@@ -20,10 +20,13 @@
 #include "QaflPalette.h"
 
 #include <QAbstractItemView>
+#include <QAbstractScrollArea>
 #include <QPainter>
 #include <QPainterPath>
+#include <QStyleOption>
 #include <QStyleOptionFrame>
 #include <QStyleOptionViewItem>
+#include <QTabBar>
 #include <QTreeView>
 
 namespace Qafl::Painter
@@ -315,6 +318,159 @@ namespace Qafl::Painter
             return true;
         }
 
+        // ------------------------------------------------------------------- tabs
+        // DESIGN.md section 5: flat underline tabs. The edge of a tab that faces its page.
+        bool tabInnerEdge(QTabBar::Shape shape, Qt::Edge& edge)
+        {
+            switch (shape) {
+            case QTabBar::RoundedNorth:
+                edge = Qt::BottomEdge;
+                return true;
+            case QTabBar::RoundedSouth:
+                edge = Qt::TopEdge;
+                return true;
+            case QTabBar::RoundedWest:
+                edge = Qt::RightEdge;
+                return true;
+            case QTabBar::RoundedEast:
+                edge = Qt::LeftEdge;
+                return true;
+            default:
+                return false; // triangular tabs: keep upstream
+            }
+        }
+
+        // A strip `thickness` px wide along `edge`, inside `r`.
+        QRect edgeStrip(const QRect& r, Qt::Edge edge, int thickness)
+        {
+            switch (edge) {
+            case Qt::TopEdge:
+                return QRect(r.left(), r.top(), r.width(), thickness);
+            case Qt::BottomEdge:
+                return QRect(r.left(), r.bottom() + 1 - thickness, r.width(), thickness);
+            case Qt::LeftEdge:
+                return QRect(r.left(), r.top(), thickness, r.height());
+            case Qt::RightEdge:
+            default:
+                return QRect(r.right() + 1 - thickness, r.top(), thickness, r.height());
+            }
+        }
+
+        bool drawTabShape(const QStyleOption* option, QPainter* p)
+        {
+            auto tab = qstyleoption_cast<const QStyleOptionTab*>(option);
+            Qt::Edge inner;
+            if (!tab || !tabInnerEdge(tab->shape, inner)) {
+                return false;
+            }
+            const Tokens t = current();
+            const bool selected = option->state & QStyle::State_Selected;
+            const bool hover =
+                !selected && (option->state & QStyle::State_Enabled) && (option->state & QStyle::State_MouseOver);
+            const bool vertical = inner == Qt::LeftEdge || inner == Qt::RightEdge;
+
+            p->save();
+            p->setRenderHint(QPainter::Antialiasing);
+            if (hover) {
+                // Soft hover pill, kept clear of the page border that the tabs overlap.
+                QRect pill = option->rect.adjusted(2, 2, -2, -2);
+                pill = pill.marginsRemoved(QMargins(inner == Qt::LeftEdge ? 2 : 0,
+                                                    inner == Qt::TopEdge ? 2 : 0,
+                                                    inner == Qt::RightEdge ? 2 : 0,
+                                                    inner == Qt::BottomEdge ? 2 : 0));
+                fillRounded(p, QRectF(pill), RadiusControl, c(t.bgControlHover));
+            }
+            if (selected) {
+                // 2px accent underline on the page border, inset from the tab's sides.
+                QRect line = edgeStrip(option->rect, inner, 2);
+                line = vertical ? line.adjusted(0, 4, 0, -4) : line.adjusted(4, 0, -4, 0);
+                fillRounded(p, QRectF(line), 1.0, c(t.accent));
+            }
+            p->restore();
+            return true;
+        }
+
+        bool drawTabWidgetFrame(const QStyleOption* option, QPainter* p)
+        {
+            // The page under the tabs: a card like the group boxes (8px radius, border.subtle).
+            const Tokens t = current();
+            p->save();
+            p->setRenderHint(QPainter::Antialiasing);
+            fillRounded(p, QRectF(option->rect), RadiusContainer, c(t.bgSurface));
+            strokeRounded(p, option->rect, RadiusContainer, c(t.borderSubtle), 1.0);
+            p->restore();
+            return true;
+        }
+
+        bool drawTabBarBase(const QStyleOption* option, QPainter* p)
+        {
+            // Tab bars without a page (document mode): one subtle line where the page would be.
+            auto base = qstyleoption_cast<const QStyleOptionTabBarBase*>(option);
+            Qt::Edge inner;
+            if (!base || !tabInnerEdge(base->shape, inner)) {
+                return false;
+            }
+            p->fillRect(edgeStrip(option->rect, inner, 1), c(current().borderSubtle));
+            return true;
+        }
+
+        // -------------------------------------------------------------- scrollbars
+        // DESIGN.md section 5: slim, no arrows, rounded thumb that grows on hover / drag.
+        constexpr qreal ScrollThumbIdle = 6.0;
+        constexpr qreal ScrollThumbActive = 8.0;
+
+        // The color behind the scrollbar: the scrolled view's own background, so the track
+        // blends in (a white list gets a white track, not a gray strip).
+        QColor scrollTrackColor(const QStyleOption* option, const QWidget* widget)
+        {
+            for (auto w = widget ? widget->parentWidget() : nullptr; w; w = w->parentWidget()) {
+                if (auto area = qobject_cast<const QAbstractScrollArea*>(w)) {
+                    if (auto viewport = area->viewport()) {
+                        return viewport->palette().color(viewport->backgroundRole());
+                    }
+                    break;
+                }
+            }
+            return option->palette.color(QPalette::Window);
+        }
+
+        bool drawScrollBar(const QStyleOptionComplex* option, QPainter* p, const QWidget* widget, const QStyle* style)
+        {
+            auto bar = qstyleoption_cast<const QStyleOptionSlider*>(option);
+            if (!bar || !style) {
+                return false;
+            }
+            const Tokens t = current();
+            const bool enabled = option->state & QStyle::State_Enabled;
+            const bool dragging =
+                (bar->activeSubControls & QStyle::SC_ScrollBarSlider) && (option->state & QStyle::State_Sunken);
+            const bool active = enabled && (dragging || (option->state & QStyle::State_MouseOver));
+
+            p->fillRect(option->rect, scrollTrackColor(option, widget));
+            if (!(bar->subControls & QStyle::SC_ScrollBarSlider) || bar->minimum == bar->maximum) {
+                return true;
+            }
+            const QRect slider = style->subControlRect(QStyle::CC_ScrollBar, bar, QStyle::SC_ScrollBarSlider, widget);
+            const qreal thick = active ? ScrollThumbActive : ScrollThumbIdle;
+            QRectF thumb;
+            if (bar->orientation == Qt::Horizontal) {
+                thumb = QRectF(slider.left() + 2, slider.top() + (slider.height() - thick) / 2.0, slider.width() - 4, thick);
+            } else {
+                thumb = QRectF(slider.left() + (slider.width() - thick) / 2.0, slider.top() + 2, thick, slider.height() - 4);
+            }
+            // Idle thumb in border.input (>= 3:1 on surfaces), hover / drag in text.secondary.
+            QColor color = c(active ? t.textSecondary : t.borderInput);
+            if (!enabled) {
+                color = c(t.borderStrong);
+            }
+            p->save();
+            p->setRenderHint(QPainter::Antialiasing);
+            fillRounded(p, thumb, thick / 2.0, color);
+            p->restore();
+            return true;
+        }
+
+
         bool drawFocusRect(const QStyleOption* option, QPainter* p)
         {
             // Item views: the selected row already shows the accent bar; a second frame is noise.
@@ -352,16 +508,66 @@ namespace Qafl::Painter
             return drawItemViewItem(option, painter, widget);
         case QStyle::PE_FrameFocusRect:
             return drawFocusRect(option, painter);
+        case QStyle::PE_FrameTabWidget:
+            return drawTabWidgetFrame(option, painter);
+        case QStyle::PE_FrameTabBarBase:
+            return drawTabBarBase(option, painter);
         default:
             return false;
         }
     }
 
+    bool drawControl(QStyle::ControlElement element,
+                     const QStyleOption* option,
+                     QPainter* painter,
+                     const QWidget* widget)
+    {
+        Q_UNUSED(widget);
+        if (!isActive() || !option || !painter) {
+            return false;
+        }
+        if (element == QStyle::CE_TabBarTabShape) {
+            return drawTabShape(option, painter);
+        }
+        return false;
+    }
+
+    bool drawComplexControl(QStyle::ComplexControl control,
+                            const QStyleOptionComplex* option,
+                            QPainter* painter,
+                            const QWidget* widget,
+                            const QStyle* style)
+    {
+        if (!isActive() || !option || !painter) {
+            return false;
+        }
+        if (control == QStyle::CC_ScrollBar) {
+            return drawScrollBar(option, painter, widget, style);
+        }
+        return false;
+    }
+
     const QStyleOption* adjustControlOption(QStyle::ControlElement element,
                                             const QStyleOption* option,
-                                            QStyleOptionButton& storage)
+                                            OptionStorage& storage)
     {
-        if (!isActive() || element != QStyle::CE_PushButtonLabel) {
+        if (!isActive() || !option) {
+            return option;
+        }
+        if (element == QStyle::CE_TabBarTabLabel) {
+            auto tab = qstyleoption_cast<const QStyleOptionTab*>(option);
+            if (!tab || !(tab->state & QStyle::State_Enabled)) {
+                return option;
+            }
+            // Selected tab: text.primary; the others: text.secondary (DESIGN.md section 5).
+            const Tokens t = current();
+            storage.tab = *tab;
+            const QColor text = c((tab->state & QStyle::State_Selected) ? t.textPrimary : t.textSecondary);
+            storage.tab.palette.setColor(QPalette::WindowText, text);
+            storage.tab.palette.setColor(QPalette::ButtonText, text);
+            return &storage.tab;
+        }
+        if (element != QStyle::CE_PushButtonLabel) {
             return option;
         }
         auto button = qstyleoption_cast<const QStyleOptionButton*>(option);
@@ -374,10 +580,10 @@ namespace Qafl::Painter
         if (!isDefault && !on) {
             return option;
         }
-        storage = *button;
+        storage.button = *button;
         const QColor text = isDefault ? c(t.accentOn) : c(t.accentSubtleText);
-        storage.palette.setColor(QPalette::ButtonText, text);
-        storage.palette.setColor(QPalette::WindowText, text);
-        return &storage;
+        storage.button.palette.setColor(QPalette::ButtonText, text);
+        storage.button.palette.setColor(QPalette::WindowText, text);
+        return &storage.button;
     }
 } // namespace Qafl::Painter

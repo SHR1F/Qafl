@@ -26,6 +26,8 @@
 #include <QDialog>
 #include <QLineEdit>
 #include <QRegularExpression>
+#include <QScrollBar>
+#include <QTabBar>
 #include <QFile>
 #include <QMainWindow>
 #include <QMenuBar>
@@ -201,7 +203,8 @@ namespace Qafl
         }
         // Hover states (and, later, hover animations) need hover events.
         if (qobject_cast<QAbstractButton*>(widget) || qobject_cast<QComboBox*>(widget)
-            || qobject_cast<QLineEdit*>(widget)) {
+            || qobject_cast<QLineEdit*>(widget) || qobject_cast<QScrollBar*>(widget)
+            || qobject_cast<QTabBar*>(widget)) {
             widget->setAttribute(Qt::WA_Hover, true);
         }
         if (auto view = qobject_cast<QAbstractItemView*>(widget)) {

@@ -20,6 +20,7 @@
 
 #include <QStyle>
 #include <QStyleOptionButton>
+#include <QStyleOptionTab>
 
 class QPainter;
 class QWidget;
@@ -33,12 +34,34 @@ namespace Qafl::Painter
                        QPainter* painter,
                        const QWidget* widget);
 
+    // Called first in BaseStyle::drawControl (QAFL-HOOK). Returns true when Qafl drew the
+    // element (tab shapes), so the upstream code is skipped.
+    bool drawControl(QStyle::ControlElement element,
+                     const QStyleOption* option,
+                     QPainter* painter,
+                     const QWidget* widget);
+
+    // Space for a changed copy of a style option (see adjustControlOption).
+    struct OptionStorage
+    {
+        QStyleOptionButton button;
+        QStyleOptionTab tab;
+    };
+
     // Called first in BaseStyle::drawControl (QAFL-HOOK). Some controls only need different
-    // colors for the upstream drawing code (button labels); then this fills `storage` and
-    // returns it, and the caller continues with it. Otherwise returns `option` unchanged.
+    // colors for the upstream drawing code (button and tab labels); then this fills `storage`
+    // and returns it, and the caller continues with it. Otherwise returns `option` unchanged.
     const QStyleOption* adjustControlOption(QStyle::ControlElement element,
                                             const QStyleOption* option,
-                                            QStyleOptionButton& storage);
+                                            OptionStorage& storage);
+
+    // Called first in BaseStyle::drawComplexControl (QAFL-HOOK). Returns true when Qafl drew
+    // the control (scrollbars). `style` is the calling style, for sub-control geometry.
+    bool drawComplexControl(QStyle::ComplexControl control,
+                            const QStyleOptionComplex* option,
+                            QPainter* painter,
+                            const QWidget* widget,
+                            const QStyle* style);
 } // namespace Qafl::Painter
 
 #endif // QAFL_PAINTER_H

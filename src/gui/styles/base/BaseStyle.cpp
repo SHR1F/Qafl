@@ -2145,8 +2145,10 @@ void BaseStyle::drawControl(ControlElement element,
                             QPainter* painter,
                             const QWidget* widget) const
 {
-    QStyleOptionButton qaflButton; // QAFL-HOOK: Qafl button label colors
-    option = Qafl::Painter::adjustControlOption(element, option, qaflButton);
+    if (Qafl::Painter::drawControl(element, option, painter, widget)) // QAFL-HOOK: Qafl tab shapes
+        return;
+    Qafl::Painter::OptionStorage qaflOption; // QAFL-HOOK: Qafl button and tab label colors
+    option = Qafl::Painter::adjustControlOption(element, option, qaflOption);
 #ifdef BUILD_WITH_EASY_PROFILER
     EASY_BLOCK("drawControl");
     const char* elemCString = QMetaEnum::fromType<QStyle::ControlElement>().valueToKey(element);
@@ -3097,6 +3099,8 @@ void BaseStyle::drawComplexControl(ComplexControl control,
                                    QPainter* painter,
                                    const QWidget* widget) const
 {
+    if (Qafl::Painter::drawComplexControl(control, option, painter, widget, proxy())) // QAFL-HOOK: scrollbars
+        return;
 #ifdef BUILD_WITH_EASY_PROFILER
     EASY_BLOCK("drawControl");
     const char* controlCString = QMetaEnum::fromType<QStyle::ComplexControl>().valueToKey(control);
