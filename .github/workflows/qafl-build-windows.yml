@@ -131,6 +131,28 @@ jobs:
           $env:QT_PLUGIN_PATH = $qwin.Directory.Parent.FullName
           Write-Host "QT_PLUGIN_PATH=$env:QT_PLUGIN_PATH"
           ctest --test-dir build --output-on-failure --timeout 600
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            # ctest did not keep the QtTest output, so rerun each failed test once and save its full
+            # report (every check, PASS/FAIL with file:line) into ci-logs/qtest for the log artifact.
+            $out = "$env:GITHUB_WORKSPACE/ci-logs/qtest"
+            New-Item -ItemType Directory -Force $out | Out-Null
+            $env:LANG = 'en_US.UTF-8'
+            $failed = Get-Content build/Testing/Temporary/LastTestsFailed.log -ErrorAction SilentlyContinue
+            foreach ($line in $failed) {
+              $name = ($line -split ':', 2)[1]
+              $exe = Get-ChildItem build/tests -Recurse -Filter "$name.exe" | Select-Object -First 1
+              if (-not $exe) { Write-Host "no exe for $name"; continue }
+              Write-Host "Rerunning $name for its QtTest report"
+              $p = Start-Process $exe.FullName -ArgumentList '-o', "`"$out/$name.txt`",txt" `
+                     -WorkingDirectory $exe.DirectoryName -NoNewWindow -PassThru
+              if (-not $p.WaitForExit(600000)) { $p.Kill(); Write-Host "$name rerun timed out" }
+              if (Test-Path "$out/$name.txt") {
+                Get-Content "$out/$name.txt" | Where-Object { $_ -match '^(FAIL!|XPASS|Totals:)|^\s+Loc:' }
+              }
+            }
+          }
+          exit $code
 
       - name: Stage app (install + Qt runtime)
         id: stage
@@ -183,7 +205,7 @@ jobs:
         run: |
           # upload-artifact needs one common root, so gather everything under the workspace first.
           $dst = "$env:GITHUB_WORKSPACE/ci-logs"
-          New-Item -ItemType Directory -Force $dst | Out-Null
+          New-Item -ItemType Directory -Force $dst | Out-Null   # may already hold qtest/ from the Test step
           foreach ($f in @('build/CMakeFiles/CMakeConfigureLog.yaml', 'build/vcpkg-manifest-install.log')) {
             if (Test-Path $f) { Copy-Item $f $dst }
           }

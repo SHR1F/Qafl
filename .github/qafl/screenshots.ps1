@@ -54,8 +54,8 @@ $themes = @(
 )
 
 # Each screen starts a fresh app instance. Keys use SendKeys syntax (^ = Ctrl, + = Shift).
-# Settings and Keyboard Shortcuts have no working default shortcut on Windows, so the throwaway
-# config above assigns Ctrl+F12 / Ctrl+F11 (KeePassXC reads custom shortcuts from [Shortcuts]).
+# Settings, Password Generator and About have no working default shortcut on Windows, so the
+# throwaway config above assigns Ctrl+F12 / F11 / F10 (KeePassXC reads custom shortcuts from [Shortcuts]).
 $screens = @(
     @{ Name = '01-welcome';           Unlock = $false; OpenDb = $false; Keys = @() },
     @{ Name = '02-unlock';            Unlock = $false; OpenDb = $true;  Keys = @() },
@@ -66,7 +66,8 @@ $screens = @(
     @{ Name = '07-app-settings';      Unlock = $false; OpenDb = $false; Keys = @('^{F12}') },
     @{ Name = '08-database-settings'; Unlock = $true;  OpenDb = $true;  Keys = @('^+,') },
     @{ Name = '09-reports';           Unlock = $true;  OpenDb = $true;  Keys = @('^+r') },
-    @{ Name = '10-keyboard-shortcuts';Unlock = $false; OpenDb = $false; Keys = @('^{F11}') }
+    @{ Name = '10-password-generator';Unlock = $false; OpenDb = $false; Keys = @('^{F11}') },
+    @{ Name = '11-about';             Unlock = $false; OpenDb = $false; Keys = @('^{F10}') }
 )
 
 $wsh = New-Object -ComObject WScript.Shell
@@ -115,7 +116,8 @@ ShowExpiredEntriesOnDatabaseUnlock=false
 
 [Shortcuts]
 actionSettings=Ctrl+F12
-actionKeyboardShortcuts=Ctrl+F11
+actionPasswordGenerator=Ctrl+F11
+actionAbout=Ctrl+F10
 "@ | Set-Content -Encoding utf8 $cfg
     if (Test-Path $local) { Remove-Item $local }
 
