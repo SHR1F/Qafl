@@ -1,3 +1,9 @@
+> [!WARNING]
+> **Qafl (قفل) — work in progress, not ready for use.**
+> This is an **unofficial**, AI-assisted UI redesign fork of [KeePassXC](https://github.com/keepassxreboot/keepassxc). It is not affiliated with or endorsed by the KeePassXC team.
+> There are no releases yet. To manage your passwords today, use [official KeePassXC](https://keepassxc.org).
+> Design plan: [DESIGN.md](DESIGN.md). Everything below this notice is the original KeePassXC README.
+
 # <img src="https://keepassxc.org/assets/img/keepassxc.svg" width="40" height="40"/> KeePassXC
 
 [![OpenSSF Best Practices](https://bestpractices.coreinfrastructure.org/projects/6326/badge)](https://bestpractices.coreinfrastructure.org/projects/6326)
