@@ -1,0 +1,8 @@
+# Qafl guardrail allowlist: protected (non-UI) files that Qafl is explicitly approved to modify.
+# One repository-relative path per line. Each entry needs a dated approval note.
+# For pull requests this file is read from the BASE branch, so a PR cannot add itself here.
+#
+# (empty: no protected file has been modified yet)
+#
+# Approved 2026-11-27 for Phase 5 (coexistence), to be added when that change lands:
+#   src/core/Config.cpp  - Qafl config folder path + one-time KeePassXC settings import

@@ -1,0 +1,121 @@
+# Reusable: build Qafl on Windows (MSVC + vcpkg) and run the full test suite (core + GUI).
+# Called from qafl-ci.yml. Permissions are bounded by the calling job.
+name: Qafl Windows build
+
+on:
+  workflow_call:
+    inputs:
+      cache-access:
+        description: "vcpkg binary cache access: 'read' (PRs) or 'readwrite' (trusted pushes)"
+        required: true
+        type: string
+
+# No permissions here on purpose: the job inherits exactly what the calling job grants
+# (qafl-ci.yml: packages: read for PRs, packages: write only for trusted pushes).
+
+env:
+  # Same vcpkg commit as the local dev build (keeps package ABI hashes comparable).
+  VCPKG_COMMIT: 9fa95bf687fa6ae7f2da0673a8067e5fc1515c27
+  MIN_FREE_GB: 20
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: windows-latest
+    timeout-minutes: 360
+    steps:
+      - name: Validate inputs
+        shell: pwsh
+        run: |
+          if ('${{ inputs.cache-access }}' -notin @('read', 'readwrite')) { throw "invalid cache-access" }
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Disk space and work drive
+        shell: pwsh
+        run: |
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}, @{n='UsedGB';e={[math]::Round($_.Used/1GB,1)}}
+          $best = Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free } | Sort-Object Free -Descending | Select-Object -First 1
+          $freeGB = [math]::Round($best.Free / 1GB, 1)
+          Write-Host "Work drive: $($best.Name): with $freeGB GB free"
+          if ($freeGB -lt $env:MIN_FREE_GB) { throw "Only $freeGB GB free; need at least $env:MIN_FREE_GB GB" }
+          "QAFL_WORK=$($best.Name):\qw" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: MSVC developer environment
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * `
+                  -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "MSVC not found" }
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { "$($matches[1])=$($matches[2])" | Out-File $env:GITHUB_ENV -Append -Encoding utf8 }
+          }
+
+      - name: vcpkg (pinned)
+        shell: pwsh
+        run: |
+          $root = "$env:QAFL_WORK\vcpkg"
+          git clone --quiet https://github.com/microsoft/vcpkg.git $root
+          git -C $root checkout --quiet $env:VCPKG_COMMIT
+          & "$root\bootstrap-vcpkg.bat" -disableMetrics
+          "VCPKG_ROOT=$root" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: vcpkg binary cache (GitHub Packages, ${{ inputs.cache-access }})
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CACHE_ACCESS: ${{ inputs.cache-access }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          $feed = "https://nuget.pkg.github.com/$env:OWNER/index.json"
+          $nuget = (& "$env:VCPKG_ROOT\vcpkg.exe" fetch nuget) | Select-Object -Last 1
+          & $nuget sources add -Source $feed -Name QaflCache -UserName $env:OWNER -Password $env:GH_TOKEN -StorePasswordInClearText | Out-Null
+          if ($env:CACHE_ACCESS -eq 'readwrite') {
+            & $nuget setapikey $env:GH_TOKEN -Source $feed | Out-Null
+            $mode = 'readwrite'
+          } else {
+            $mode = 'read'
+          }
+          Write-Host "vcpkg binary cache: $feed ($mode)"
+          "VCPKG_BINARY_SOURCES=clear;nuget,$feed,$mode" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Configure (builds dependencies via vcpkg on cache miss)
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G Ninja `
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows `
+            "-DVCPKG_INSTALL_OPTIONS=--clean-after-build;--x-buildtrees-root=$env:QAFL_WORK/vb" `
+            -DWITH_BUILD_QT=ON `
+            -DWITH_TESTS=ON `
+            -DWITH_GUI_TESTS=ON `
+            -DKPXC_FEATURE_DOCS=OFF
+
+      - name: Disk after dependencies
+        if: always()
+        shell: pwsh
+        run: Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build build --parallel
+
+      - name: Test (core + GUI)
+        shell: pwsh
+        run: ctest --test-dir build --output-on-failure --timeout 900
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qafl-ci-logs-${{ github.run_id }}
+          if-no-files-found: ignore
+          retention-days: 14
+          path: |
+            build/Testing/Temporary/*.log
+            build/vcpkg-manifest-install.log
+            ${{ env.QAFL_WORK }}/vb/**/*.log

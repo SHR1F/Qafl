@@ -1,0 +1,68 @@
+# Qafl CI: guardrails + Windows build and full test suite (core + GUI).
+#
+# Security model:
+# - Default token permissions are empty; each job grants only what it needs.
+# - Pull requests (including from forks) build with a READ-ONLY binary cache (packages: read).
+#   GitHub additionally forces a read-only token for fork PRs regardless of this file.
+# - Only pushes to branches in this repository (and manual runs) may WRITE the cache (packages: write).
+# - No pull_request_target, no secrets beyond the automatic GITHUB_TOKEN.
+# - Actions are pinned to full commit SHAs.
+name: Qafl CI
+
+on:
+  push:
+    branches-ignore:
+      - develop        # upstream mirror branch; synced, never built by Qafl CI
+  pull_request:
+    branches:
+      - qafl-dev
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: qafl-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guardrails:
+    name: Guardrails (UI-only, licensing, contrast)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run guardrails
+        shell: bash
+        env:
+          # PRs: read the allowlist from the trusted base branch, never from the PR head.
+          ALLOWLIST_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD' }}
+        run: bash .github/qafl/guardrails.sh "$ALLOWLIST_REF"
+
+  build-pr:
+    name: Windows build + tests (PR, read-only cache)
+    if: github.event_name == 'pull_request'
+    needs: guardrails
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/qafl-build-windows.yml
+    with:
+      cache-access: read
+
+  build-trusted:
+    name: Windows build + tests (push, writes cache)
+    if: github.event_name != 'pull_request' && github.repository == 'SHR1F/Qafl'
+    needs: guardrails
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/qafl-build-windows.yml
+    with:
+      cache-access: readwrite
