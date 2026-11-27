@@ -1,0 +1,304 @@
+# Qafl Design System & Redesign Plan
+
+> Status: **v0.5, approved direction; icon set approved** (2026-11-27).
+> Qafl (قفل, Arabic for "lock") is an unofficial, AI-assisted UI redesign fork of [KeePassXC](https://keepassxc.org).
+> Scope: the **UI layer only** (`src/gui/**`, `share/icons/**`, stylesheets, `.ui` layouts).
+> Crypto, file format, keys, database logic and browser integration are **off-limits**.
+
+**Changes in v0.5.1:** HIBP → cloud-alert, lock-question → custom lock with "?" (shield de-duplication).
+
+**Changes in v0.5:** icon set approved; passkey = custom shield + key; two-tone `lock-open-alert` with a new `warning.icon` token (`#B87500`, 3:1 graphic contrast); stroke 1.75/1.5 confirmed.
+
+**Changes in v0.4:** icon sheet approved with 6 fixes (key/lock icons made distinct, two custom icons, cloud-sync, lightbulb); size-dependent stroke (1.75px at 16px); coexistence decisions approved; no browser-settings warning.
+
+**Changes in v0.3:** Lucide pinned (1.82.0) and isolated as its own icon theme; KeePassXC/Qafl coexistence plan (Phase 5); security track is now auto-alert plus "as fast as possible" (no fixed SLA); fork-isolation rules for C++ styling (§12).
+
+**Changes in v0.2:** every contrast pair is now verified by script (§2.4) and the failing colors were fixed; Qt stylesheet limits and fallbacks are listed (§9); a dark-accent A/B choice was added; there's an icon contact sheet gate; a fast-track for upstream security releases; RTL/Arabic checks; "before" screenshots; GUI tests are required; and the name is now Qafl.
+
+---
+
+## 1. Design principles
+
+1. **Calm by default.** Neutral surfaces, one accent color, few borders. Color is used to say something (selected, primary action, warning), never just to decorate.
+2. **Trust through clarity.** A password manager must look precise. Aligned edges, a consistent 4px grid, no visual noise around secrets.
+3. **Native on Windows 11.** Segoe UI Variable, Fluent-like 6–8px radii, a real dark mode, and the Windows light/dark setting is followed automatically.
+4. **Balanced density.** Comfortable 32px rows: easy to scan, still efficient for vaults with thousands of entries.
+5. **Accessible and bidirectional.** WCAG 2.1 AA contrast (script-verified), visible keyboard focus everywhere, Windows High Contrast still goes to "classic" mode, and every screen works mirrored right-to-left (Arabic).
+
+Inspiration (the feel, not copied): 1Password/Bitwarden (vault layout), Linear/Raycast (calm surfaces, quiet chrome), Windows 11 inbox apps (native metrics).
+
+---
+
+## 2. Color tokens
+
+Tokens are named by *role*. **The source of truth is [`docs/design/contrast_check.py`](docs/design/contrast_check.py)**; the tables below mirror it. Each theme maps tokens to Qt `QPalette` roles (in `LightStyle.cpp` / `DarkStyle.cpp`) and to `.qss` values.
+
+### 2.1 Neutrals
+
+| Token | Light | Dark | Used for | Qt role |
+|---|---|---|---|---|
+| `bg.window` | `#F6F7F7` | `#151719` | App background, sidebar | `Window` |
+| `bg.surface` | `#FFFFFF` | `#1C1F21` | Lists, inputs, cards | `Base` |
+| `bg.surface-alt` | `#F9FAFA` | `#1F2224` | Alternating rows (very subtle) | `AlternateBase` |
+| `bg.elevated` | `#FFFFFF` | `#24282B` | Menus, popups, tooltips | (qss) |
+| `bg.control` | `#F0F2F3` | `#262A2D` | Secondary buttons | `Button` |
+| `bg.control-hover` | `#E7EAEC` | `#2E3337` | Hovered secondary button / row | `Midlight` |
+| `border.subtle` | `#E4E7E9` | `#2A2F32` | Dividers (decorative) | `Mid` |
+| `border.strong` | `#CDD2D6` | `#3A4044` | Card/container outlines (decorative) | `Dark` |
+| `border.input` | `#80898F` | `#6C747A` | **Input, checkbox, radio boundaries** (≥3:1) | (style) |
+| `text.primary` | `#1A1D1F` | `#E7E9EA` | Body text | `WindowText`, `Text` |
+| `text.secondary` | `#596167` | `#9CA4A9` | Labels, metadata | (qss) |
+| `text.placeholder` | `#687076` | `#8A9297` | Placeholders | `PlaceholderText` |
+| `text.disabled` | `#B3B9BE` | `#4F565B` | Disabled text (WCAG-exempt) | Disabled `Text` |
+
+### 2.2 Accent: teal-emerald
+
+| Token | Light | Dark (A: bright) | Dark (B: soft) | Used for |
+|---|---|---|---|---|
+| `accent.default` | `#0B7F63` | `#2DD4A0` | `#3FBF94` | Primary button, focus ring, links, checked controls |
+| `accent.hover` | `#096B54` | `#5EE2B9` | `#5CCFA8` | Hover on primary |
+| `accent.on` | `#FFFFFF` | `#04261C` | `#04261C` | Text/icons on accent fill |
+| `accent.subtle` | `#E3F3EE` | `#173A31` | `#173A31` | Selected list row background |
+| `accent.subtle-text` | `#075A46` | `#A7F0D6` | `#A7F0D6` | Text on a selected row |
+
+**Dark A vs B:** both pass. Phase 1 screenshots show them side by side, and you pick one.
+Selected rows use the **subtle** accent (calm), not a full-strength fill.
+
+### 2.3 Status colors (replace `StateColorPalette`)
+
+| Token | Light | Dark |
+|---|---|---|
+| `danger` | `#C23434` | `#F47C7C` |
+| `warning` | `#8F5B00` | `#F2C14E` |
+| `warning.icon` | `#B87500` | `#F2C14E` |
+| `info` | `#1F6FB2` | `#6CB2F0` |
+| `success` | = `accent.default` | = `accent.default` |
+| Banner bg (error / warn / info) | `#FBEAEA` / `#FBF2DE` / `#E6F0F9` | `#3A1F20` / `#3A3119` / `#1A2C3D` |
+
+`warning.icon` is for **filled graphics only** (icon badges). It needs 3:1 (SC 1.4.11), not the 4.5:1 for text. `#8F5B00` (the text color) looked dark brown on a small badge and didn't read as a warning. `#B87500` measures 3.11–3.76:1 on every light surface, including hover.
+
+Password-health colors (Critical → Excellent) keep their meaning and are only used as bar/badge fills next to a text label (color is never the only signal): `#C23434`, `#D9822B`, `#D8B000`, `#4C9F70`, `#0B7F63` (dark: lightened ~20%).
+
+### 2.4 Contrast verification
+
+Run `python docs/design/contrast_check.py`. It exits non-zero on any failure and **runs before every phase commit**.
+
+- Text pairs need **4.5:1** (SC 1.4.3). Control boundaries, focus rings and meaningful icons need **3:1** (SC 1.4.11).
+- Disabled text and decorative dividers are exempt and reported as "info" only.
+- **Current result: 151/151 required pairs pass** (light, dark-A, dark-B).
+
+Fixes made by the script run (v0.1 → v0.2):
+
+| Pair | v0.1 | Ratio | v0.2 | Ratio |
+|---|---|---|---|---|
+| Light placeholder on white | `#868E94` | 3.33 ❌ | `#687076` | 5.04 ✅ |
+| Light placeholder on window | `#868E94` | 3.10 ❌ | `#687076` | 4.69 ✅ |
+| Dark placeholder on surface | `#6F777C` | 3.63 ❌ | `#8A9297` | 5.24 ✅ |
+| Light danger on error banner | `#C93B3B` | 4.33 ❌ | `#C23434` | 4.71 ✅ |
+| Light warning on white / banner | `#A86A00` | 4.44 / 3.99 ❌ | `#8F5B00` | 5.73 / 5.15 ✅ |
+| Light input boundary on white | `#CDD2D6` | 1.52 ❌ | new `border.input` `#80898F` | 3.56 ✅ |
+| Dark input boundary on surface | `#3A4044` | 1.58 ❌ | new `border.input` `#6C747A` | 3.49 ✅ |
+| Accent claims in v0.1 | "5.0" / "9.6" | n/a | measured | 4.96 ✅ / 8.50 ✅ |
+
+---
+
+## 3. Typography
+
+- **Font:** system font, so **Segoe UI Variable** on Windows 11 (falls back to Segoe UI). Other OSes use their system font. Nothing is bundled. Arabic text falls back to Segoe UI's Arabic glyphs.
+- The user's existing "font size" setting keeps working (`Application::applyFontSize`). All sizes below are relative to the base.
+
+| Style | Size | Weight | Use |
+|---|---|---|---|
+| Caption | base − 1pt | Regular | Metadata, timestamps, hints |
+| Body | base (10pt ≈ 13px) | Regular | Default text |
+| Body strong | base | Semibold (600) | Entry titles in list, field labels |
+| Subtitle | base + 1pt | Semibold | Section headers, group box titles |
+| Title | base + 4pt | Semibold | Dialog/page titles |
+| Display | base + 10pt | Semibold | Unlock screen and welcome screen headline |
+| Mono | Cascadia Mono / Consolas, base | Regular | Passwords, TOTP codes (always LTR, even in RTL layouts) |
+
+---
+
+## 4. Spacing, size and shape
+
+- **Grid:** 4px. Allowed spacing values: `4, 8, 12, 16, 24, 32`.
+- **Control height:** 32px (buttons, inputs, combo boxes). Compact controls: 28px.
+- **List row height:** 32px.
+- **Radius:** `4px` small (checkbox), **`6px` controls**, **`8px` containers** (cards, dialogs, menus, unlock card). Tags are pill-shaped.
+- **Borders:** 1px. Inputs use `border.input`, containers use `border.subtle`/`border.strong`. No grooves, no bevels, no 3D.
+- **Focus:** 2px `accent.default` ring drawn *inside* the control's bounds with a 1px surface-colored gap (see §9 for why).
+- **Elevation:** no drop shadows inside the window. Elevation = `bg.elevated` + border.
+- **Direction:** use logical sides (leading/trailing), never hard-coded left/right, so layouts mirror correctly in RTL.
+
+---
+
+## 5. Components
+
+| Component | Spec |
+|---|---|
+| **Primary button** | `accent.default` fill, `accent.on` text, 6px radius, 32px tall, 16px horizontal padding. Hover `accent.hover`. One per dialog max. |
+| **Secondary button** | `bg.control` fill, no border, `text.primary`. Hover `bg.control-hover`. |
+| **Ghost / tool button** | Transparent; hover `bg.control-hover`; checked = `accent.subtle` + accent icon. |
+| **Text input** | `bg.surface`, 1px `border.input`, 6px radius, 32px tall, 8px leading padding. Focus = accent ring. Error = `danger` border. |
+| **Password field** | Same as input + mono font + inline reveal / generate icon buttons. |
+| **Checkbox / radio** | 16px, `border.input` outline, 4px radius (radio round). Checked = accent fill + `accent.on` check. |
+| **Combo box / spin box** | Same metrics as input; chevron in `text.secondary`. |
+| **Tabs** | Flat underline: selected = `text.primary` + 2px accent underline. |
+| **Lists / tables** | No grid lines, no outer frame on main views, 32px rows, hover `bg.control-hover`, selected `accent.subtle` + `accent.subtle-text`. Header: caption, `text.secondary`, bottom border only. |
+| **Sidebar (group tree)** | `bg.window` background, 6px-radius selection pill inset 4px. |
+| **Menus / popups** | `bg.elevated`, 8px radius (see §9), 1px `border.subtle`, 28px items, 6px item highlight. |
+| **Tooltips** | `bg.elevated` (dark `#2E3337`), `text.primary`, 6px radius. |
+| **Message banners** (`KMessageWidget`) | Status-tinted bg, 8px radius, icon + text. |
+| **Scrollbars** | Slim, no arrows, rounded thumb (see §9). |
+| **Toolbar** | Flat, icon-only, 32px buttons, groups split by 8px space. |
+| **Search box** | 8px-radius input with leading search icon. |
+| **Progress / strength bar** | 4px tall, rounded, status colors + text label. |
+
+---
+
+## 6. Icons
+
+- **Style:** thin outline, 24×24 grid, round caps and joins, **[Lucide](https://lucide.dev)** (ISC license, GPL-compatible).
+- **Stroke depends on size (approved):** **1.75px for icons ≤16px**, **1.5px for ≥20px**. Tested at 100% scaling (1× render, `docs/design/icons-stroke-test-1x-zoom3.png`): at 16px, 1.5px lines fall between pixels and look gray and faint, especially in dark mode. 1.75px is crisp and still light. 2px is too heavy for the calm style. Implementation: two folders in the `qafl` icon theme, `16x16/actions` (1.75px) and `scalable/actions` (1.5px), so Qt's icon loader picks by size and `Icons.cpp` needs no extra code. **Still to confirm in real Qt rendering** after the baseline build (the test used Edge's renderer).
+- **Color:** recolored at runtime by `Icons.cpp`, so one SVG set serves both themes.
+- **Sizes:** 16px menus/lists, 20px toolbar, 24px empty states.
+- **Pinned source:** `lucide-static` **1.82.0** from npm, integrity `sha512-Xzzpfkx06hHXjXoLWOk1RWg52OhfaRcIOIK72hCbRty8Jq29WQUV4J4Z9GvjAKDoPxGf7tlcqBbJX4qrr1U8+w==`. License: **ISC** (Lucide), and **MIT** (Cole Bemis) for the icons Lucide derived from Feather. Both go into `COPYING`. The pin is also recorded in `share/icons/qafl/LUCIDE_VERSION`. Our only modification is `stroke-width` 2 → 1.5.
+- **Scope (isolated):** the new icons live in a **separate Qt icon theme `share/icons/qafl/`** whose `index.theme` says `Inherits=application`. They use the same icon names as the originals (e.g. `entry-new`), and `Icons.cpp` switches the theme name from `application` to `qafl` (a ~2-line change). Any icon we don't replace falls back to the original automatically. Upstream's `share/icons/application/` is **left untouched**, so upstream icon updates never conflict. Brand icons (Bitwarden, 1Password, Proton, YubiKey) and KeePass entry icons (`share/icons/database/`) stay.
+- **RTL:** directional icons (arrows, chevrons, "move", sort) get checked in RTL; Qt mirrors some automatically, the rest are noted.
+- **Custom icons** (`docs/design/qafl-custom-icons/`, derived from Lucide, ISC; built from plain paths and even-odd fills because QtSvg doesn't support `<mask>`):
+  - `database-lock-all`: two locks, distinct from the single `lock`.
+  - `passkey-shield-key` (used for `passkey`): shield with an upright key, like the upstream passkey idea. Chosen over stock `shield-keyhole` because the key's tooth tells it apart from `shield-alert` (HIBP) at 16px. Comparison: `docs/design/icons-key-strip-1x-zoom3.png`.
+  - `lock-open-alert`: **two-tone**. The base layer `lock-open-alert.svg` (open lock, with a corner gap) is recolored like every icon. The badge layer `lock-open-alert.badge.svg` (solid circle with a cut-out "!") is painted in **`warning.icon`**.
+- **Badge layers (implementation):** any icon `X` may have a companion `X.badge.svg`. `Icons.cpp`'s `AdaptiveIconEngine::paint` draws the recolored base, then the badge filled with `warning.icon` from the Qafl palette. That's one small hook (`// QAFL-HOOK`) plus a helper in `src/gui/styles/qafl/`. Upstream already lets callers pass an override color, but that tints the *whole* icon, so it isn't enough here.
+- **Shield icons, one meaning each (checked at real 16px, `docs/design/icons-shield-strip-1x-zoom3.png`):** passkey and HIBP sit next to each other in the Reports sidebar, and at 16px a key and a "!" inside the same shield looked alike. So the *outline* changes, not just the inner mark: **HIBP → `cloud-alert`** (an online breach check) and **`lock-question` → custom lock with "?"** (password quality unknown in the entry list; this was the upstream concept). Only passkey (shield + key) and security-high (shield + check) remain shields, and they're clearly different.
+- **Real-app icon checks (after the baseline build, before Phase 1 sign-off):**
+  1. Stroke 1.75px@16 / 1.5px@20+ in real Qt rendering at 100% scaling (the tests so far used Edge).
+  2. Two cloud icons: `hibp` (cloud-alert) is only used in the Reports dialog sidebar; `remote-sync` (cloud-sync) only in the Database Settings sidebar and the Database → Remote Sync menu. Verified in code, they never appear side by side. Re-check if a later phase moves either one.
+  3. `lock-question` in the entry list at 16px: if the "?" reads as a plain lock, split it into base + `lock-question.badge.svg` (a "?" badge tinted with a status color, like `lock-open-alert`).
+- **Key icons are distinct at 16px:** change master key = `key-round`, copy password = `rectangle-ellipsis` (password dots), passkey = `passkey-shield-key`.
+- **Approval gate: APPROVED 2026-11-27** (`docs/design/icons-contact-sheet.png`, stamped). Before any icon file is replaced, a **before/after contact sheet** (`docs/design/icons-contact-sheet.html` + PNG: name | old | new, light and dark) is generated and **you approve it**. Rejected icons are redone or kept.
+- `COPYING` gets the Lucide (ISC) and Feather (MIT) entries, **in the same commit that adds the icon files** (COPYING describes files in the tree, so it can't list files that aren't there yet). The existing Material Design Icons entries stay, because those files stay too.
+
+---
+
+## 7. Themes
+
+- **Auto** (default) follows the Windows light/dark setting.
+- **Light** and **Dark** are both first-class.
+- **Classic** (and Windows High Contrast) stays unchanged as the escape hatch.
+- Theme config keys stay the same, so existing settings carry over.
+
+---
+
+## 8. Accessibility checklist (every phase)
+
+- [ ] `contrast_check.py` passes.
+- [ ] Keyboard only: every control reachable with Tab, and focus is always visible.
+- [ ] Windows High Contrast → classic mode still works.
+- [ ] 150% and 200% display scaling: nothing clipped.
+- [ ] **RTL:** launched with the **Arabic** translation and `-reverse`. Layout mirrors, nothing overlaps or gets clipped, Arabic text renders, and passwords/URLs/TOTP stay LTR.
+- [ ] Screen reader spot check (Narrator): main window, unlock, entry edit.
+
+---
+
+## 9. What Qt stylesheets (QSS) can't do, and the fallbacks
+
+Qt's QSS looks like CSS but is much smaller. Also, giving a widget a QSS rule makes Qt draw that widget with its own simpler QSS painter, which turns off our custom C++ style for it. So **colors come from `QPalette`, shapes come from `BaseStyle.cpp` (C++ painting), and QSS stays small.**
+
+| Wanted effect | Possible in QSS? | Fallback |
+|---|---|---|
+| CSS variables / tokens | ❌ | Tokens → `QPalette` roles; a few extra tokens substituted into the `.qss` text at load time in `src/gui/styles` (UI code only). |
+| `outline` / focus ring **offset** | ❌ (no `outline`, nothing outside the widget's box) | Paint the ring in `BaseStyle.cpp` *inside* the control, with a 1px surface-colored gap, so it looks offset. Same 2px accent ring. |
+| `box-shadow`, drop shadows, blur, glow | ❌ | No shadows. Elevation is a lighter surface plus a 1px border. |
+| Transitions / animations (hover fades) | ❌ | Instant state changes (calm anyway). |
+| **Overlay scrollbars** (float over content, auto-hide) | ❌ (scrollbars always take layout space) | Slim permanent scrollbar: 10px lane, transparent track, 4px rounded thumb that paints to 8px on hover (paint-only change in `BaseStyle.cpp`, so there's no layout jump). |
+| Rounded **menus / tooltips / popups** | ⚠️ partial (corners show square window behind) | Try: translucent background + rounded painting in `BaseStyle::polish(QMenu)`. If it causes glitches on Windows, fall back to square corners with a 1px border. |
+| Windows 11 Mica / acrylic window backdrop | ❌ | Not used. Solid `bg.window`. |
+| Rounded selection "pill" in tree/list | ⚠️ partial (`::item` radius doesn't cover the branch arrow area) | Phase 1: paint the row highlight in `BaseStyle.cpp` (`PE_PanelItemViewItem`) as a full-row rounded rect. Phase 2: a custom item delegate if needed. |
+| Flat underline tabs | ⚠️ (works via QSS but switches tabs to the QSS painter) | Draw in `BaseStyle.cpp` (`CE_TabBarTabShape`). |
+| `rem`/`em`/`%` sizing | ⚠️ limited | px values; Qt's high-DPI scaling handles 150%/200%. |
+| Logical CSS properties (`margin-inline-start`) | ❌ | Qt mirrors layouts and margins automatically in RTL. Hard-coded left/right in QSS or code are found and fixed during the RTL check. |
+| Variable font weights (e.g. 550) | ⚠️ | Use standard weights: Regular 400, Semibold 600. |
+| Hover on whole rows in item views | ✅ `::item:hover` | Paint in `BaseStyle.cpp` to avoid the QSS-painter switch. |
+
+---
+
+## 10. Phased plan
+
+Each phase: delegate (Codex / Antigravity) → **Claude reviews every diff** → build → **all tests pass, core and GUI (`WITH_GUI_TESTS=ON`)** → `contrast_check.py` → screenshots (**light, dark, RTL/Arabic**, compared with the "before" set) → your approval → commit.
+
+### Phase 0: Baseline *(no code changes)*
+- Clean Windows build (MSVC + vcpkg), full `ctest` with GUI tests: all green.
+- **"Before" screenshots** of all main screens in light, dark and RTL/Arabic, saved to `docs/screenshots/before/`. Screens: welcome, unlock, main window (demo DB), entry preview, entry edit (all tabs), password generator, settings (general + security), database settings, reports/health check, about, search, a message banner, a context menu.
+
+### Phase 1: Theme, stylesheet and icons *(no layout changes)*
+Files: new `src/gui/styles/qafl/**`, small hooks in `src/gui/styles/**` and `src/gui/Icons.cpp`, new `share/icons/qafl/**`, `COPYING`. (See §12 for how changes are isolated.)
+1. Token palettes in `qafl/QaflPalette.cpp`; `LightStyle.cpp` / `DarkStyle.cpp` only call into it.
+2. A new `qafl/qafl.qss` loaded *after* the upstream `.qss` files (kept small, see §9).
+3. Shape painting (radii, focus ring, scrollbar, tabs, item highlight) in `qafl/QaflPainter.cpp`, reached through small hooks in `BaseStyle.cpp`.
+4. Status and health colors re-tuned (`StateColorPalette.cpp` calls into the Qafl palette).
+5. **Icon contact sheet → your approval →** Lucide icons added as the `qafl` icon theme.
+6. Screenshots include **dark accent A vs B** side by side, and you pick one.
+**Done when:** the whole app looks new in light and dark, with the same layout and behavior.
+
+### Phase 2: Main window layout
+`MainWindow.ui`, `DatabaseWidget`, `EntryView`, `GroupView`, `EntryPreviewWidget`, `SearchWidget`: cleaner toolbar, sidebar-style groups and tags, quieter entry list, a calm details panel with copy buttons, prominent search.
+
+### Phase 3: Unlock and welcome screens
+`DatabaseOpenWidget.ui`, `WelcomeWidget.ui`: a centered unlock card; clear Open / New / Import actions; recent databases.
+
+### Phase 4: Editing and dialogs
+`EditEntryWidget*.ui`, `PasswordGeneratorWidget.ui`, settings, reports: aligned forms, a better generator, card-style settings.
+
+### Phase 5: Rebrand to **Qafl**
+- Name **Qafl** (قفل, "lock") in UI strings: window title, About, tray tooltip, welcome screen, installer/product text, and app/tray icons.
+- New logo: a minimal outline padlock in the accent color (a design proposal is shown before it goes in).
+- Remove KeePassXC logos and names from the app UI. **Keep** the credits: the About dialog's "Based on KeePassXC" + contributors + license, and the README.
+- **Not renamed** (stays compatible / safe): `.kdbx` format, config file *keys*, browser-integration protocol names and native-messaging IDs (security code is off-limits), and the KeePassXC-Browser extension compatibility. If a rename needs non-UI code → **stop and ask**.
+- **Coexistence with KeePassXC on the same PC**, from the code audit. **Approved 2026-11-27:** separate config folder + one-time import, new installer UpgradeCode, `Qafl.kdbx` ProgId, single-instance rename. Browser: docs only. (⚠️ = touches files outside `src/gui`; approved for exactly these changes.)
+
+| Shared thing | Where in code | What happens today if both are installed | Proposal |
+|---|---|---|---|
+| **Single-instance lock** | `src/gui/Application.cpp`: lock/socket named `keepassxc-<user>` | 🔴 Launching Qafl while KeePassXC runs just hands the file to KeePassXC and Qafl quits (or the reverse). | Rename the identifier to `qafl-<user>`. UI layer, safe. |
+| **Config folder** | `src/main.cpp` `setApplicationName("KeePassXC")` → `%APPDATA%\KeePassXC\keepassxc.ini` (`src/core/Config.cpp`) | 🟠 Both apps read and write the same settings file, and Qafl theme choices change KeePassXC's. | ⚠️ App name `Qafl` → `%APPDATA%\Qafl\`. On first run, if no Qafl config exists, offer a one-time "Import settings from KeePassXC" (copies the ini; never moves it). Needs `src/main.cpp` + a small `Config.cpp` path change (not database logic). |
+| **Launch at startup** | `WinUtils.cpp`: Run key named after `qAppName()` | 🟠 Shares the `KeePassXC` Run entry. | Fixed automatically by the app-name change. |
+| **Browser integration** | `src/browser/*`: native-messaging host `org.keepassxc.keepassxc_browser`, socket `org.keepassxc.KeePassXC.BrowserServer` | 🔴 Both register the same host. Whichever app saved settings last "owns" the browser, and the second app can't open the socket. | **Keep IDs unchanged** (the KeePassXC-Browser extension hard-codes them, and `src/browser` stays off-limits). **Decision: documentation only.** README and the Qafl docs say: "Enable browser integration in only one app (KeePassXC *or* Qafl)." No in-app warning. |
+| **Installer upgrade code** | `src/CMakeLists.txt` `CPACK_WIX_UPGRADE_GUID 88785A72-…` | 🔴 Installing the Qafl MSI would **uninstall KeePassXC** (same product family). | ⚠️ New UpgradeCode GUID and product name `Qafl`. Packaging only. |
+| **.kdbx file association** | `share/windows/wix-patch.xml` ProgId `KeePassXC.kdbx` | 🟠 The last installer wins and overwrites the other's association. | ⚠️ ProgId `Qafl.kdbx`. Windows then offers both under "Open with". |
+| **Auto-Type global shortcut** | Settings → Auto-Type | 🟡 Both register the same shortcut, so the second one fails silently. | Document it. (Optional later: a UI hint when registration fails.) |
+| **SSH agent** | `src/sshagent` | 🟡 Both can add keys to the same agent (duplicates). | Document only. |
+| **Group policy keys** | `HKLM\SOFTWARE\Policies\KeePassXC` | 🟢 Admin policies apply to both. | Keep. That's the safer default. |
+| **Debug builds** | identifier `-DEBUG` | 🟢 Already separate. | n/a |
+| **.kdbx "generator" field / TOTP issuer** | `src/core/Metadata.cpp`, `Totp.cpp` write "KeePassXC" | 🟢 Harmless label. | Leave it (core, off-limits). |
+- Translations: only the brand string changes; the existing Arabic translation is reviewed for the new name (قفل).
+
+### Phase 6: Release and upstream sync
+- README: what changed, that this is an **unofficial AI-assisted fork**, KeePassXC credit, and how to build.
+- **Upstream sync, two tracks:**
+  - **Normal track (weekly):** a GitHub Action merges `keepassxreboot/keepassxc` `develop`/latest release into a `sync/upstream-YYYY-MM-DD` branch and opens a PR. CI builds and runs all tests, then it's reviewed and merged.
+  - **Security fast-track (auto-alert):** a scheduled Action runs every 6 hours and checks upstream for new **releases**, **GitHub Security Advisories**, and "security"/CVE mentions in release notes. On a hit it immediately **opens an issue assigned to the maintainer** (GitHub emails and pushes it to the mobile app) labeled `security`, and opens a ready-to-test merge PR. There's no fixed time promise. The README says: *"Upstream security fixes are merged and released **as fast as possible**. If you need guaranteed response times, use official KeePassXC."* Security PRs skip the design-review queue (they don't touch UI) but must still pass all tests.
+  - `SECURITY.md` updated: report Qafl-specific UI issues here, and core vulnerabilities upstream to KeePassXC.
+  - Merge-conflict policy: see §12.
+
+---
+
+## 11. Guardrails
+
+- Never edit: `src/crypto`, `src/format`, `src/keys`, `src/core` (database logic), `src/browser` security code, `src/fdosecrets`, `src/sshagent`. If a UI change seems to need it → stop and ask.
+- No change may alter *what* is shown around secrets (masking, clipboard clearing, auto-lock). Only *how it looks*.
+- Every phase keeps the full test suite green: **core and GUI tests**.
+- GPL license files and original copyright headers stay. New files carry the same GPL header.
+
+---
+
+## 12. Fork isolation (keep upstream merges painless)
+
+Most styling is C++, so we keep our code **out of upstream's files** wherever possible:
+
+1. **New code goes in new files.** All Qafl styling lives in `src/gui/styles/qafl/`: `QaflTokens.h` (the token table, mirroring `contrast_check.py`), `QaflPalette.cpp` (light/dark `QPalette`), `QaflPainter.cpp` (rounded controls, focus ring, scrollbar, tabs, row highlight), and `qafl.qss`.
+2. **Upstream files get tiny hooks only.** For example, in `BaseStyle::drawPrimitive`: `if (Qafl::Painter::drawPrimitive(elem, option, painter, widget)) return;`, one line at the top. Large upstream functions are never edited inline.
+3. **Every hook is tagged** `// QAFL-HOOK: <reason>`, so `git grep QAFL-HOOK` lists every touch point. The list also lives in `docs/design/upstream-touchpoints.md`.
+4. **Upstream assets are never overwritten.** The new icons are a separate theme (`share/icons/qafl/`), and the stylesheet is an extra file loaded after the upstream ones.
+5. **One concern per commit**, so a conflicting upstream change can be resolved or reverted commit by commit.
+6. **Merge rule:** outside `src/gui/styles/qafl/`, `share/icons/qafl/` and branding files, upstream wins. Hooks are re-applied by hand if they conflict.
+7. **Layout phases (2–4)** have to edit `.ui` files in place (there's no hook mechanism for Qt Designer files). Those are the expected conflict hot spots, so we keep each `.ui` change focused and note it in the touch-points list.
