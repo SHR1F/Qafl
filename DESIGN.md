@@ -240,6 +240,7 @@ Each phase: delegate (Codex / Antigravity) → **Claude reviews every diff** →
 ### Phase 0: Baseline *(no code changes)*
 - Clean Windows build on GitHub CI (MSVC + vcpkg), full `ctest` with GUI tests: all green.
 - **"Before" screenshots** of all main screens in light, dark and RTL/Arabic, taken by CI and committed to `docs/screenshots/before/`. Screens: welcome, unlock, main window (demo DB), entry preview, entry edit (all tabs), password generator, settings (general + security), database settings, reports/health check, about, search, a message banner, a context menu.
+- **testgui flakiness baseline (CI, unchanged app, 2026-11-27): 1 failure in 7 runs.** Run 46016037551 failed once (no output captured then). Run 46019931834 and all 5 attempts of run 46023250453 passed (testgui took 39-56 s). So a single testgui failure in CI is *not* automatically ours; a repeat failure, or a failure in a new check, is. Locally, testgui also fails on `editPassword->hasFocus()` when the PC is in use (Windows blocks focus stealing), so local testgui results don't count.
 
 ### Phase 0.5: Fast local loop *(done 2026-11-27)*
 Goal: check design tweaks on the PC in seconds; GitHub stays the final check.
