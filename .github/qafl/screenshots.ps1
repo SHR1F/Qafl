@@ -50,8 +50,6 @@ Copy-Item $DemoDb $db -Force
 $themes = @(
     @{ Name = 'light'; Theme = 'light'; Lang = 'en_US'; Args = @() },
     @{ Name = 'dark';  Theme = 'dark';  Lang = 'en_US'; Args = @() },
-    # Dark with the softer accent B, for the Phase 1 "dark accent A vs B" pick (QaflPalette.cpp).
-    @{ Name = 'darkB'; Theme = 'dark';  Lang = 'en_US'; Args = @(); Env = @{ QAFL_DARK_ACCENT = 'B' } },
     @{ Name = 'rtl';   Theme = 'light'; Lang = 'ar';    Args = @('-reverse') }
 )
 

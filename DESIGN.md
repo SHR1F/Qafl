@@ -60,15 +60,15 @@ Tokens are named by *role*. **The source of truth is [`docs/design/contrast_chec
 
 ### 2.2 Accent: teal-emerald
 
-| Token | Light | Dark (A: bright) | Dark (B: soft) | Used for |
-|---|---|---|---|---|
-| `accent.default` | `#0B7F63` | `#2DD4A0` | `#3FBF94` | Primary button, focus ring, links, checked controls |
-| `accent.hover` | `#096B54` | `#5EE2B9` | `#5CCFA8` | Hover on primary |
-| `accent.on` | `#FFFFFF` | `#04261C` | `#04261C` | Text/icons on accent fill |
-| `accent.subtle` | `#E3F3EE` | `#173A31` | `#173A31` | Selected list row background |
-| `accent.subtle-text` | `#075A46` | `#A7F0D6` | `#A7F0D6` | Text on a selected row |
+| Token | Light | Dark | Used for |
+|---|---|---|---|
+| `accent.default` | `#0B7F63` | `#3FBF94` | Primary button, focus ring, links, checked controls |
+| `accent.hover` | `#096B54` | `#5CCFA8` | Hover on primary |
+| `accent.on` | `#FFFFFF` | `#04261C` | Text/icons on accent fill |
+| `accent.subtle` | `#E3F3EE` | `#173A31` | Selected list row background |
+| `accent.subtle-text` | `#075A46` | `#A7F0D6` | Text on a selected row |
 
-**Dark A vs B:** both pass. Phase 1 screenshots show them side by side, and you pick one.
+**Dark accent: B ("soft", `#3FBF94`), chosen 2026-11-27** from side-by-side screenshots (A was the brighter `#2DD4A0`).
 Selected rows use the **subtle** accent (calm), not a full-strength fill.
 
 ### 2.3 Status colors (replace `StateColorPalette`)
@@ -258,7 +258,7 @@ Files: new `src/gui/styles/qafl/**`, small hooks in `src/gui/styles/**` and `src
 3. Shape painting (radii, focus ring, scrollbar, tabs, item highlight) in `qafl/QaflPainter.cpp`, reached through small hooks in `BaseStyle.cpp`.
 4. Status and health colors re-tuned (`StateColorPalette.cpp` calls into the Qafl palette).
 5. **Icon contact sheet → your approval →** Lucide icons added as the `qafl` icon theme.
-6. Screenshots include **dark accent A vs B** side by side, and you pick one.
+6. ~~Dark accent A vs B~~ **done: B (soft) chosen 2026-11-27.**
 7. **Motion foundation** (§14, items marked P1): hover, press, focus, check and tab animations, plus the "Animation effects off" switch.
 
 Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes: radii, focus ring, inputs, buttons, rows, tabs, scrollbars → (3) motion foundation → (4) Lucide icon theme. One push and one screenshot review per batch.

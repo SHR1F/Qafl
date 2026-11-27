@@ -42,17 +42,7 @@ namespace Qafl
 
     Tokens tokens(bool dark)
     {
-        if (!dark) {
-            return LightTokens;
-        }
-        Tokens t = DarkTokens;
-        // Temporary switch for the Phase 1 "dark accent A vs B" comparison screenshots.
-        if (qgetenv("QAFL_DARK_ACCENT").toUpper() == "B") {
-            t.accent = DarkAccentSoft;
-            t.accentHover = DarkAccentSoftHover;
-            t.healthExcellent = DarkAccentSoft;
-        }
-        return t;
+        return dark ? DarkTokens : LightTokens;
     }
 
     void fillPalette(QPalette& p, bool dark)
@@ -88,7 +78,7 @@ namespace Qafl
         all(QPalette::Midlight, t.bgControlHover);
         all(QPalette::Mid, t.borderSubtle);
         all(QPalette::Dark, t.borderStrong);
-        all(QPalette::Shadow, t.borderInput);
+        all(QPalette::Shadow, t.borderStrong); // decorative frames; inputs get border.input in the painter
 
         // Disabled state.
         for (auto role : {QPalette::WindowText, QPalette::Text, QPalette::ButtonText, QPalette::PlaceholderText}) {

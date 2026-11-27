@@ -44,9 +44,6 @@ QMenu::separator {
     background-color: ${border.subtle};
 }
 
-QGroupBox {
-    background-color: transparent;
-}
 QGroupBox::title {
     color: ${text.primary};
 }

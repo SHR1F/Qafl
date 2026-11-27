@@ -45,19 +45,16 @@ namespace Qafl
         0xC23434, 0xD9822B, 0xD8B000, 0x4C9F70, 0x0B7F63,                     // password health
     };
 
-    // Dark, accent A ("bright"). Accent B ("soft") is the alternative shown for the A/B pick.
+    // Dark. Accent B ("soft" #3FBF94) chosen 2026-11-27 over A ("bright" #2DD4A0).
     constexpr Tokens DarkTokens{
         0x151719, 0x1C1F21, 0x1F2224, 0x24282B, 0x262A2D, 0x2E3337, 0x2E3337,
         0x2A2F32, 0x3A4044, 0x6C747A,
         0xE7E9EA, 0x9CA4A9, 0x8A9297, 0x4F565B,
-        0x2DD4A0, 0x5EE2B9, 0x04261C, 0x173A31, 0xA7F0D6,
+        0x3FBF94, 0x5CCFA8, 0x04261C, 0x173A31, 0xA7F0D6,
         0xF47C7C, 0xF2C14E, 0xF2C14E, 0x6CB2F0,
         0x3A1F20, 0x3A3119, 0x1A2C3D,
-        0xE56B6B, 0xE8A15A, 0xE8C833, 0x70B88F, 0x2DD4A0, // health, ~20% lighter for dark
+        0xE56B6B, 0xE8A15A, 0xE8C833, 0x70B88F, 0x3FBF94, // health, ~20% lighter for dark
     };
-
-    constexpr QRgb DarkAccentSoft = 0x3FBF94;
-    constexpr QRgb DarkAccentSoftHover = 0x5CCFA8;
 } // namespace Qafl
 
 #endif // QAFL_TOKENS_H

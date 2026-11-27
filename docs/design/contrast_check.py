@@ -55,8 +55,8 @@ THEMES = {
         "text.secondary": "#9CA4A9",
         "text.placeholder": "#8A9297",
         "text.disabled": "#4F565B",
-        "accent.default": "#2DD4A0",
-        "accent.hover": "#5EE2B9",
+        "accent.default": "#3FBF94",
+        "accent.hover": "#5CCFA8",
         "accent.on": "#04261C",
         "accent.subtle": "#173A31",
         "accent.subtle-text": "#A7F0D6",
@@ -70,8 +70,7 @@ THEMES = {
     },
 }
 
-# Optional softer dark accent candidate (for the A/B screenshot in Phase 1).
-DARK_ACCENT_SOFT = {"accent.default": "#3FBF94", "accent.hover": "#5CCFA8", "accent.on": "#04261C"}
+# Dark accent: B ("soft", #3FBF94) chosen by the owner 2026-11-27 over A ("bright", #2DD4A0).
 
 TEXT, UI, INFO = 4.5, 3.0, 0.0
 BGS_MAIN = ["bg.window", "bg.surface", "bg.surface-alt", "bg.elevated"]
@@ -145,8 +144,6 @@ def main():
     total = 0
     for name, toks in THEMES.items():
         total += check(name, toks)
-    soft = dict(THEMES["dark"], **DARK_ACCENT_SOFT)
-    total += check("dark (soft accent candidate)", soft)
     print(f"\n{'ALL PASS' if total == 0 else f'{total} FAILURE(S)'}")
     return 1 if total else 0
 

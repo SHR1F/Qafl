@@ -28,7 +28,7 @@ class StateColorPalette;
 
 namespace Qafl
 {
-    // Token set for the current theme (dark accent A, or B when QAFL_DARK_ACCENT=B).
+    // Token set for the current theme.
     Tokens tokens(bool dark);
 
     // Fill every QPalette role from the tokens. Called by LightStyle/DarkStyle::standardPalette.
