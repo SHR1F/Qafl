@@ -276,6 +276,7 @@ Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes:
 
 ### Phase 4: Editing and dialogs
 `EditEntryWidget*.ui`, `PasswordGeneratorWidget.ui`, settings, reports: aligned forms, a better generator, card-style settings.
+- **Category sidebar** (`CategoryListWidget`: Entry / Advanced / Icon … in edit entry, settings, database settings) still shows a big filled selection block from its own delegate. Make it match the list selection style: `accent.selected` tint + 3px leading accent bar (§5). *(Owner note, 2026-11-27.)*
 
 ### Phase 5: Rebrand to **Qafl**
 - Name **Qafl** (قفل, "lock") in UI strings: window title, About, tray tooltip, welcome screen, installer/product text, and app/tray icons.

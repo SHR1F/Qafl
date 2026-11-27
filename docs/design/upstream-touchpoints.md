@@ -12,9 +12,10 @@ All Qafl logic lives in `src/gui/styles/qafl/`. The hooks below only call into i
 | `src/gui/Application.cpp` | `Qafl::setTheme(...)` in `applyTheme` | tell Qafl which theme is active (light/dark; classic = off) |
 | `src/gui/styles/light/LightStyle.cpp`, `dark/DarkStyle.cpp` | `Qafl::fillPalette`, `Qafl::styleSheet`, `Qafl::polishWidget` | Qafl color tokens, extra stylesheet, hover tracking |
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::drawPrimitive` at the top of `drawPrimitive` | rounded controls, focus ring, row highlight and bar |
-| `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::adjustControlOption` at the top of `drawControl` | button label colors |
+| `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::drawControl` + `adjustControlOption` at the top of `drawControl` | tab shapes; button and tab label colors |
+| `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::drawComplexControl` at the top of `drawComplexControl` | slim scrollbars |
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::adjustAppStyleSheet` in `polish(QApplication*)` | skip upstream `QPushButton` QSS rules so Qafl can paint (and later animate) buttons |
 | `src/gui/styles/StateColorPalette.cpp` | `Qafl::fillStateColors` | status colors from Qafl tokens |
-| `src/gui/tag/TagsEdit.cpp` | `Qafl::chipBrush` | tag chip color |
+| `src/gui/tag/TagsEdit.cpp` | `Qafl::chipBrush`, `chipCloseBackground`, `chipCloseGlyph` | tag chip color, calm delete x |
 | `src/gui/styles/styles.qrc` | `qafl/qafl.qss` | ship the Qafl stylesheet |
 | `tests/gui/CMakeLists.txt` | `testqaflnewvaultdefaults` | guardrail test: new-vault defaults identical to upstream |
