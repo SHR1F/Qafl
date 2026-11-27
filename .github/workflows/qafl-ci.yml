@@ -7,6 +7,7 @@
 # - Only pushes to branches in this repository (and manual runs) may WRITE the cache (packages: write).
 # - No pull_request_target, no secrets beyond the automatic GITHUB_TOKEN.
 # - Actions are pinned to full commit SHAs.
+# - Only trusted runs upload the downloadable test-build app; PR runs upload screenshots only.
 name: Qafl CI
 
 on:
@@ -55,6 +56,7 @@ jobs:
     uses: ./.github/workflows/qafl-build-windows.yml
     with:
       cache-access: read
+      publish-app: false   # never publish a downloadable app built from PR code
 
   build-trusted:
     name: Windows build + tests (push, writes cache)
@@ -66,3 +68,4 @@ jobs:
     uses: ./.github/workflows/qafl-build-windows.yml
     with:
       cache-access: readwrite
+      publish-app: true    # test-build zip, 14-day retention, clearly labelled not for real passwords

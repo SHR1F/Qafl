@@ -1,0 +1,178 @@
+# Qafl CI screenshots: launch the built app in light, dark and Arabic RTL and capture the main screens.
+# Runs on the GitHub Windows runner against the staged (installed) app. Uses only the demo database
+# (share/demo.kdbx, password "secret") and a throwaway config, never real data.
+#
+# Usage: screenshots.ps1 -App <path\to\KeePassXC.exe> -DemoDb <path\to\demo.kdbx> -OutDir <dir> [-BeforeDir <dir>]
+param(
+    [Parameter(Mandatory)] [string] $App,
+    [Parameter(Mandatory)] [string] $DemoDb,
+    [Parameter(Mandatory)] [string] $OutDir,
+    [string] $BeforeDir
+)
+$ErrorActionPreference = 'Stop'
+
+Add-Type -AssemblyName System.Drawing
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class QaflWin {
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hgt, bool repaint);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+}
+'@
+
+$WinW = 1000; $WinH = 700
+New-Item -ItemType Directory -Force $OutDir | Out-Null
+$work = Join-Path $env:RUNNER_TEMP 'qafl-shots'
+New-Item -ItemType Directory -Force $work | Out-Null
+
+# A copy of the demo database, so nothing in the checkout is ever modified.
+$db = Join-Path $work 'demo.kdbx'
+Copy-Item $DemoDb $db -Force
+
+$themes = @(
+    @{ Name = 'light'; Theme = 'light'; Lang = 'en_US'; Args = @() },
+    @{ Name = 'dark';  Theme = 'dark';  Lang = 'en_US'; Args = @() },
+    @{ Name = 'rtl';   Theme = 'light'; Lang = 'ar';    Args = @('-reverse') }
+)
+
+# Each screen starts a fresh app instance. Keys use SendKeys syntax (^ = Ctrl, + = Shift).
+$screens = @(
+    @{ Name = '01-welcome';           Unlock = $false; OpenDb = $false; Keys = @() },
+    @{ Name = '02-unlock';            Unlock = $false; OpenDb = $true;  Keys = @() },
+    @{ Name = '03-main';              Unlock = $true;  OpenDb = $true;  Keys = @() },
+    @{ Name = '04-entry-selected';    Unlock = $true;  OpenDb = $true;  Keys = @('{DOWN}') },
+    @{ Name = '05-entry-edit';        Unlock = $true;  OpenDb = $true;  Keys = @('{DOWN}', '^e') },
+    @{ Name = '06-search';            Unlock = $true;  OpenDb = $true;  Keys = @('^f', 'a') },
+    @{ Name = '07-app-settings';      Unlock = $false; OpenDb = $false; Keys = @('^,') },
+    @{ Name = '08-database-settings'; Unlock = $true;  OpenDb = $true;  Keys = @('^+,') },
+    @{ Name = '09-reports';           Unlock = $true;  OpenDb = $true;  Keys = @('^+r') },
+    @{ Name = '10-keyboard-shortcuts';Unlock = $false; OpenDb = $false; Keys = @('^/') }
+)
+
+$wsh = New-Object -ComObject WScript.Shell
+$results = @()
+
+function Get-MainWindow([System.Diagnostics.Process] $p) {
+    for ($i = 0; $i -lt 60; $i++) {
+        $p.Refresh()
+        if ($p.HasExited) { throw "app exited early (code $($p.ExitCode))" }
+        if ($p.MainWindowHandle -ne [IntPtr]::Zero) { return $p.MainWindowHandle }
+        Start-Sleep -Milliseconds 500
+    }
+    throw 'main window did not appear'
+}
+
+function Save-Window([IntPtr] $h, [string] $file) {
+    $r = New-Object QaflWin+RECT
+    # DWMWA_EXTENDED_FRAME_BOUNDS = 9 (excludes the invisible resize border)
+    if ([QaflWin]::DwmGetWindowAttribute($h, 9, [ref] $r, 16) -ne 0) { [QaflWin]::GetWindowRect($h, [ref] $r) | Out-Null }
+    $w = $r.Right - $r.Left; $hgt = $r.Bottom - $r.Top
+    if ($w -le 0 -or $hgt -le 0) { throw "bad window size ${w}x${hgt}" }
+    $bmp = New-Object System.Drawing.Bitmap $w, $hgt
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
+    $bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
+    $g.Dispose(); $bmp.Dispose()
+}
+
+foreach ($t in $themes) {
+    $cfgDir = Join-Path $work $t.Name
+    New-Item -ItemType Directory -Force $cfgDir | Out-Null
+    $cfg = Join-Path $cfgDir 'keepassxc.ini'
+    $local = Join-Path $cfgDir 'keepassxc-local.ini'
+    @"
+[General]
+UpdateCheckMessageShown=true
+RememberLastDatabases=false
+OpenPreviousDatabasesOnStartup=false
+
+[GUI]
+ApplicationTheme=$($t.Theme)
+Language=$($t.Lang)
+CheckForUpdates=false
+ShowTrayIcon=false
+"@ | Set-Content -Encoding utf8 $cfg
+    if (Test-Path $local) { Remove-Item $local }
+
+    foreach ($s in $screens) {
+        $name = "$($t.Name)-$($s.Name)"
+        $file = Join-Path $OutDir "$name.png"
+        $p = $null
+        try {
+            $argList = @('--config', "`"$cfg`"", '--localconfig', "`"$local`"", '--allow-screencapture') + $t.Args
+            if ($s.Unlock) { $argList += '--pw-stdin' }
+            if ($s.OpenDb) { $argList += "`"$db`"" }
+
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $App
+            $psi.Arguments = ($argList -join ' ')
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardInput = $s.Unlock
+            $p = [System.Diagnostics.Process]::Start($psi)
+            if ($s.Unlock) { $p.StandardInput.WriteLine('secret'); $p.StandardInput.Close() }
+
+            $h = Get-MainWindow $p
+            [QaflWin]::ShowWindow($h, 9) | Out-Null          # SW_RESTORE
+            [QaflWin]::MoveWindow($h, 10, 10, $WinW, $WinH, $true) | Out-Null
+            [QaflWin]::SetForegroundWindow($h) | Out-Null
+            Start-Sleep -Seconds 3
+
+            foreach ($k in $s.Keys) {
+                [QaflWin]::SetForegroundWindow($h) | Out-Null
+                $wsh.SendKeys($k)
+                Start-Sleep -Milliseconds 1200
+            }
+            Start-Sleep -Seconds 1
+
+            # Capture whatever window is in front if it belongs to the app (dialogs), else the main window.
+            $fg = [QaflWin]::GetForegroundWindow()
+            $fgPid = 0
+            [QaflWin]::GetWindowThreadProcessId($fg, [ref] $fgPid) | Out-Null
+            $target = if ($fgPid -eq $p.Id) { $fg } else { $h }
+            Save-Window $target $file
+            $results += "OK      $name"
+        } catch {
+            $results += "FAILED  $name : $($_.Exception.Message)"
+        } finally {
+            if ($p -and -not $p.HasExited) { $p.Kill(); $p.WaitForExit(5000) | Out-Null }
+            Start-Sleep -Milliseconds 500
+        }
+    }
+}
+
+# Before/after: when docs/screenshots/before/<same name>.png exists, write a labelled side-by-side image.
+if ($BeforeDir -and (Test-Path $BeforeDir)) {
+    $cmpDir = Join-Path $OutDir 'compare'
+    New-Item -ItemType Directory -Force $cmpDir | Out-Null
+    $font = New-Object System.Drawing.Font 'Segoe UI', 14, ([System.Drawing.FontStyle]::Bold)
+    foreach ($after in Get-ChildItem $OutDir -Filter *.png) {
+        $beforeFile = Join-Path $BeforeDir $after.Name
+        if (-not (Test-Path $beforeFile)) { continue }
+        $a = [System.Drawing.Image]::FromFile($beforeFile)
+        $b = [System.Drawing.Image]::FromFile($after.FullName)
+        $label = 32; $gap = 16
+        $img = New-Object System.Drawing.Bitmap ($a.Width + $gap + $b.Width), ([math]::Max($a.Height, $b.Height) + $label)
+        $g = [System.Drawing.Graphics]::FromImage($img)
+        $g.Clear([System.Drawing.Color]::White)
+        $g.DrawString('BEFORE (KeePassXC)', $font, [System.Drawing.Brushes]::Black, 4, 4)
+        $g.DrawString('AFTER (Qafl)', $font, [System.Drawing.Brushes]::Black, ($a.Width + $gap + 4), 4)
+        $g.DrawImage($a, 0, $label, $a.Width, $a.Height)
+        $g.DrawImage($b, ($a.Width + $gap), $label, $b.Width, $b.Height)
+        $img.Save((Join-Path $cmpDir $after.Name), [System.Drawing.Imaging.ImageFormat]::Png)
+        $g.Dispose(); $img.Dispose(); $a.Dispose(); $b.Dispose()
+    }
+    Write-Host "Before/after images: $((Get-ChildItem $cmpDir -Filter *.png).Count)"
+}
+
+$results | ForEach-Object { Write-Host $_ }
+$results | Set-Content -Encoding utf8 (Join-Path $OutDir 'screenshots.txt')
+$ok = @($results | Where-Object { $_ -like 'OK*' }).Count
+Write-Host "$ok of $($results.Count) screenshots captured"
+if ($ok -eq 0) { throw 'no screenshots captured' }

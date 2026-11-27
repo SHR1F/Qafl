@@ -1,4 +1,5 @@
-# Reusable: build Qafl on Windows (MSVC + vcpkg) and run the full test suite (core + GUI).
+# Reusable: build Qafl on Windows (MSVC + vcpkg), run the full test suite (core + GUI),
+# take light/dark/RTL screenshots and (trusted runs only) publish a test-build zip.
 # Called from qafl-ci.yml. Permissions are bounded by the calling job.
 name: Qafl Windows build
 
@@ -9,14 +10,22 @@ on:
         description: "vcpkg binary cache access: 'read' (PRs) or 'readwrite' (trusted pushes)"
         required: true
         type: string
+      publish-app:
+        description: "Upload the test-build app zip (trusted runs only; never for PRs)"
+        required: true
+        type: boolean
 
 # No permissions here on purpose: the job inherits exactly what the calling job grants
 # (qafl-ci.yml: packages: read for PRs, packages: write only for trusted pushes).
 
 env:
-  # Same vcpkg commit as the local dev build (keeps package ABI hashes comparable).
+  # Same vcpkg commit as before (keeps package ABI hashes stable across runs).
   VCPKG_COMMIT: 9fa95bf687fa6ae7f2da0673a8067e5fc1515c27
+  # Release-only dependencies: vcpkg's community triplet skips the debug copy of every library,
+  # roughly halving dependency build time and disk use. Host tools use it too.
+  QAFL_TRIPLET: x64-windows-release
   MIN_FREE_GB: 20
+  ARTIFACT_DAYS: 14
 
 jobs:
   build-test:
@@ -88,7 +97,8 @@ jobs:
           cmake -S . -B build -G Ninja `
             -DCMAKE_BUILD_TYPE=RelWithDebInfo `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET=x64-windows `
+            -DVCPKG_TARGET_TRIPLET="$env:QAFL_TRIPLET" `
+            -DVCPKG_HOST_TRIPLET="$env:QAFL_TRIPLET" `
             "-DVCPKG_INSTALL_OPTIONS=--clean-after-build;--x-buildtrees-root=$env:QAFL_WORK/vb" `
             -DWITH_BUILD_QT=ON `
             -DWITH_TESTS=ON `
@@ -105,8 +115,54 @@ jobs:
         run: cmake --build build --parallel
 
       - name: Test (core + GUI)
+        id: tests
         shell: pwsh
         run: ctest --test-dir build --output-on-failure --timeout 900
+
+      - name: Stage app (install + Qt runtime)
+        id: stage
+        if: always() && steps.tests.conclusion != 'skipped' && steps.tests.conclusion != 'cancelled'
+        shell: pwsh
+        run: |
+          $sha = '${{ github.sha }}'.Substring(0, 7)
+          $stage = "$env:QAFL_WORK\Qafl-TEST-BUILD-$sha"
+          cmake --install build --prefix $stage
+          if (-not (Test-Path "$stage\KeePassXC.exe")) { throw "KeePassXC.exe missing from staged app" }
+          Copy-Item .github/qafl/TEST-BUILD-README.txt "$stage\TEST-BUILD-README-NOT-FOR-REAL-PASSWORDS.txt"
+          Copy-Item share/demo.kdbx "$stage\demo.kdbx"
+          "QAFL_STAGE=$stage" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "QAFL_SHA7=$sha" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          $mb = [math]::Round(((Get-ChildItem $stage -Recurse -File | Measure-Object Length -Sum).Sum) / 1MB, 1)
+          Write-Host "Staged app: $stage ($mb MB)"
+
+      - name: Screenshots (light, dark, Arabic RTL)
+        if: always() && steps.stage.outcome == 'success'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          & .github/qafl/screenshots.ps1 `
+            -App "$env:QAFL_STAGE\KeePassXC.exe" `
+            -DemoDb share/demo.kdbx `
+            -OutDir "$env:QAFL_WORK\screenshots" `
+            -BeforeDir docs/screenshots/before
+
+      - name: Upload screenshots
+        if: always() && steps.stage.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qafl-screenshots-${{ env.QAFL_SHA7 }}
+          if-no-files-found: warn
+          retention-days: ${{ env.ARTIFACT_DAYS }}
+          path: ${{ env.QAFL_WORK }}/screenshots
+
+      - name: Upload test build (NOT for real passwords)
+        if: inputs.publish-app && steps.stage.outcome == 'success' && steps.tests.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Qafl-TEST-BUILD-not-for-real-passwords-${{ env.QAFL_SHA7 }}
+          if-no-files-found: error
+          retention-days: ${{ env.ARTIFACT_DAYS }}
+          path: ${{ env.QAFL_STAGE }}
 
       - name: Upload logs on failure
         if: failure()
@@ -114,7 +170,7 @@ jobs:
         with:
           name: qafl-ci-logs-${{ github.run_id }}
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: ${{ env.ARTIFACT_DAYS }}
           path: |
             build/Testing/Temporary/*.log
             build/vcpkg-manifest-install.log
