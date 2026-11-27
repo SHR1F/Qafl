@@ -94,7 +94,12 @@ jobs:
       - name: Configure (builds dependencies via vcpkg on cache miss)
         shell: pwsh
         run: |
+          # Release-only triplet has no debug libraries. Upstream cmake/FindQREncode.cmake requires a
+          # debug "qrencoded" lib on MSVC; point it at the release lib (only used for Debug configs,
+          # never for our RelWithDebInfo build). CI-only workaround, so upstream build files stay untouched.
+          $qrRelease = "$PWD/build/vcpkg_installed/$env:QAFL_TRIPLET/lib/qrencode.lib"
           cmake -S . -B build -G Ninja `
+            "-DQRENCODE_LIBRARY_DEBUG=$qrRelease" `
             -DCMAKE_BUILD_TYPE=RelWithDebInfo `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
             -DVCPKG_TARGET_TRIPLET="$env:QAFL_TRIPLET" `
@@ -125,7 +130,7 @@ jobs:
         shell: pwsh
         run: |
           $sha = '${{ github.sha }}'.Substring(0, 7)
-          $stage = "$env:QAFL_WORK\Qafl-TEST-BUILD-$sha"
+          $stage = "$env:GITHUB_WORKSPACE\Qafl-TEST-BUILD-$sha"
           cmake --install build --prefix $stage
           if (-not (Test-Path "$stage\KeePassXC.exe")) { throw "KeePassXC.exe missing from staged app" }
           Copy-Item .github/qafl/TEST-BUILD-README.txt "$stage\TEST-BUILD-README-NOT-FOR-REAL-PASSWORDS.txt"
@@ -143,7 +148,7 @@ jobs:
           & .github/qafl/screenshots.ps1 `
             -App "$env:QAFL_STAGE\KeePassXC.exe" `
             -DemoDb share/demo.kdbx `
-            -OutDir "$env:QAFL_WORK\screenshots" `
+            -OutDir "$env:GITHUB_WORKSPACE\qafl-screenshots" `
             -BeforeDir docs/screenshots/before
 
       - name: Upload screenshots
@@ -153,7 +158,7 @@ jobs:
           name: qafl-screenshots-${{ env.QAFL_SHA7 }}
           if-no-files-found: warn
           retention-days: ${{ env.ARTIFACT_DAYS }}
-          path: ${{ env.QAFL_WORK }}/screenshots
+          path: qafl-screenshots
 
       - name: Upload test build (NOT for real passwords)
         if: inputs.publish-app && steps.stage.outcome == 'success' && steps.tests.outcome == 'success'
@@ -164,6 +169,26 @@ jobs:
           retention-days: ${{ env.ARTIFACT_DAYS }}
           path: ${{ env.QAFL_STAGE }}
 
+      - name: Collect logs on failure
+        if: failure()
+        shell: pwsh
+        run: |
+          # upload-artifact needs one common root, so gather everything under the workspace first.
+          $dst = "$env:GITHUB_WORKSPACE/ci-logs"
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          foreach ($f in @('build/CMakeFiles/CMakeConfigureLog.yaml', 'build/vcpkg-manifest-install.log')) {
+            if (Test-Path $f) { Copy-Item $f $dst }
+          }
+          if (Test-Path build/Testing/Temporary) { Copy-Item build/Testing/Temporary "$dst/tests" -Recurse }
+          if (Test-Path "$env:QAFL_WORK/vb") {
+            Get-ChildItem "$env:QAFL_WORK/vb" -Recurse -Filter *.log | ForEach-Object {
+              $rel = $_.FullName.Substring("$env:QAFL_WORK\vb\".Length)
+              $to = Join-Path "$dst/vcpkg" $rel
+              New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
+              Copy-Item $_.FullName $to
+            }
+          }
+
       - name: Upload logs on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -171,7 +196,4 @@ jobs:
           name: qafl-ci-logs-${{ github.run_id }}
           if-no-files-found: ignore
           retention-days: ${{ env.ARTIFACT_DAYS }}
-          path: |
-            build/Testing/Temporary/*.log
-            build/vcpkg-manifest-install.log
-            ${{ env.QAFL_WORK }}/vb/**/*.log
+          path: ci-logs
