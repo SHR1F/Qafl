@@ -1,9 +1,11 @@
 # Qafl Design System & Redesign Plan
 
-> Status: **v0.6, approved direction; icon set approved** (2026-11-27).
+> Status: **v0.7, approved direction; icon set approved** (2026-11-27).
 > Qafl (قفل, Arabic for "lock") is an unofficial, AI-assisted UI redesign fork of [KeePassXC](https://keepassxc.org).
 > Scope: the **UI layer only** (`src/gui/**`, `share/icons/**`, stylesheets, `.ui` layouts).
 > Crypto, file format, keys, database logic and browser integration are **off-limits**.
+
+**Changes in v0.7:** logo chosen (ق app icon with a 16px-grid small master, padlock tray icon, hand-drawn wordmark) and a Windows .ico (§13).
 
 **Changes in v0.6:** all builds run on GitHub Actions (the local vcpkg + Qt build needed ~66 GB); CI publishes test-build zips and light/dark/RTL screenshots; a fast local MSYS2 loop is planned before Phase 1 (§10, Phase 0.5); CI font check (§3).
 
@@ -315,3 +317,16 @@ Most styling is C++, so we keep our code **out of upstream's files** wherever po
 5. **One concern per commit**, so a conflicting upstream change can be resolved or reverted commit by commit.
 6. **Merge rule:** outside `src/gui/styles/qafl/`, `share/icons/qafl/` and branding files, upstream wins. Hooks are re-applied by hand if they conflict.
 7. **Layout phases (2–4)** have to edit `.ui` files in place (there's no hook mechanism for Qt Designer files). Those are the expected conflict hot spots, so we keep each `.ui` change focused and note it in the touch-points list.
+
+## 13. Brand (logo chosen 2026-11-27)
+
+- **App icon: the letter ق** (concept B), white on the teal tile (`#0B7F63`, radius 58/256). Two masters:
+  `docs/design/qafl-logo/qafl-app.svg` (32px and up) and `qafl-app-small.svg`, hand-tuned on the 16px
+  pixel grid (16–24px: separate 2px dots, 1px hole in the head loop, 2px strokes).
+- **Windows icon:** `qafl-logo/qafl.ico`, frames 16/20/24 (small master) + 32/40/48/64/128/256 (main master),
+  built and verified by `build_logo_ico.py` (every frame read back and decoded by Windows WIC = source pixels).
+- **Tray icon: concept A's padlock** (body = bowl of ق, keyhole = its two dots, stacked), monochrome,
+  locked/unlocked, dark glyph on light taskbars and white on dark. B's unlocked state was too faint at 16px.
+- **Wordmark:** hand-drawn "Qafl" + "قفل" (no font, so no font license). Arabic pending native-reader check.
+- **Avoid:** keyhole in a circle (1Password), shields (Bitwarden), key in a circle (KeePassXC).
+- Review sheet: `docs/design/qafl-logo-review.png`. Wiring into the app, installer and tray happens in Phase 5.
