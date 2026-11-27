@@ -20,6 +20,7 @@
 
 #include "QaflTokens.h"
 
+#include <QBrush>
 #include <QPalette>
 #include <QString>
 
@@ -31,14 +32,33 @@ namespace Qafl
     // Token set for the current theme.
     Tokens tokens(bool dark);
 
+    // Which theme is in use. Set by Application::applyTheme (QAFL-HOOK). Qafl painting and
+    // hooks only act when active (light/dark); the "classic" theme stays exactly upstream.
+    void setTheme(bool active, bool dark);
+    bool isActive();
+    bool isDark();
+    inline Tokens current()
+    {
+        return tokens(isDark());
+    }
+
+    // Tag chip fill (TagsEdit). Returns the upstream brush unchanged when Qafl is not active.
+    QBrush chipBrush(const QBrush& upstream);
+
+    // Removes upstream QPushButton rules from the app stylesheet: QSS-painted buttons can't be
+    // drawn (or later animated) by the Qafl painter. Called from BaseStyle::polish(QApplication*).
+    QString adjustAppStyleSheet(const QString& qss);
+
     // Fill every QPalette role from the tokens. Called by LightStyle/DarkStyle::standardPalette.
     void fillPalette(QPalette& palette, bool dark);
 
     // Qafl stylesheet (qafl.qss with tokens substituted), appended after the upstream theme qss.
     QString styleSheet(bool dark);
 
-    // Replaces the upstream per-window palette tweak. Returns true if the widget was handled.
-    bool polishWindow(QWidget* widget, bool dark);
+    // Called first from LightStyle/DarkStyle::polish. Turns on hover tracking for controls and
+    // item views, and replaces the upstream per-window palette tweak. Returns true for windows
+    // (the upstream tweak must then be skipped).
+    bool polishWidget(QWidget* widget, bool dark);
 
     // Status / password-health colors used by StateColorPalette.
     void fillStateColors(StateColorPalette& palette, bool dark);

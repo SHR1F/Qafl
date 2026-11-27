@@ -21,6 +21,8 @@
 
 #include "BaseStyle.h"
 #include "phantomcolor.h"
+#include "gui/styles/qafl/QaflPainter.h" // QAFL-HOOK: Qafl shapes
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl stylesheet filter
 
 #include <QAction>
 #include <QApplication>
@@ -1419,6 +1421,8 @@ void BaseStyle::drawPrimitive(PrimitiveElement elem,
     Q_ASSERT(option);
     if (!option)
         return;
+    if (Qafl::Painter::drawPrimitive(elem, option, painter, widget)) // QAFL-HOOK: Qafl shapes
+        return;
 #ifdef BUILD_WITH_EASY_PROFILER
     EASY_BLOCK("drawPrimitive");
     const char* elemCString = QMetaEnum::fromType<QStyle::PrimitiveElement>().valueToKey(elem);
@@ -2141,6 +2145,8 @@ void BaseStyle::drawControl(ControlElement element,
                             QPainter* painter,
                             const QWidget* widget) const
 {
+    QStyleOptionButton qaflButton; // QAFL-HOOK: Qafl button label colors
+    option = Qafl::Painter::adjustControlOption(element, option, qaflButton);
 #ifdef BUILD_WITH_EASY_PROFILER
     EASY_BLOCK("drawControl");
     const char* elemCString = QMetaEnum::fromType<QStyle::ControlElement>().valueToKey(element);
@@ -4231,6 +4237,7 @@ void BaseStyle::polish(QApplication* app)
     }
 
     stylesheet.append(getAppStyleSheet());
+    stylesheet = Qafl::adjustAppStyleSheet(stylesheet); // QAFL-HOOK: buttons are painted by Qafl, not QSS
     app->setStyleSheet(stylesheet);
     QCommonStyle::polish(app);
 }

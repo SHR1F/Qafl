@@ -30,6 +30,7 @@ namespace Qafl
         QRgb borderSubtle, borderStrong, borderInput;
         QRgb textPrimary, textSecondary, textPlaceholder, textDisabled;
         QRgb accent, accentHover, accentOn, accentSubtle, accentSubtleText;
+        QRgb accentSelected, chipBg;
         QRgb danger, warning, warningIcon, info;
         QRgb bannerDanger, bannerWarning, bannerInfo;
         QRgb healthCritical, healthBad, healthWeak, healthOk, healthExcellent;
@@ -40,6 +41,7 @@ namespace Qafl
         0xE4E7E9, 0xCDD2D6, 0x80898F,                                         // border
         0x1A1D1F, 0x596167, 0x687076, 0xB3B9BE,                               // text
         0x0B7F63, 0x096B54, 0xFFFFFF, 0xE3F3EE, 0x075A46,                     // accent
+        0xC8E7DC, 0xD6EEE6,                                                   // selected row, tag chip
         0xC23434, 0x8F5B00, 0xB87500, 0x1F6FB2,                               // status
         0xFBEAEA, 0xFBF2DE, 0xE6F0F9,                                         // banners
         0xC23434, 0xD9822B, 0xD8B000, 0x4C9F70, 0x0B7F63,                     // password health
@@ -51,6 +53,7 @@ namespace Qafl
         0x2A2F32, 0x3A4044, 0x6C747A,
         0xE7E9EA, 0x9CA4A9, 0x8A9297, 0x4F565B,
         0x3FBF94, 0x5CCFA8, 0x04261C, 0x173A31, 0xA7F0D6,
+        0x173A31, 0x1B4438,
         0xF47C7C, 0xF2C14E, 0xF2C14E, 0x6CB2F0,
         0x3A1F20, 0x3A3119, 0x1A2C3D,
         0xE56B6B, 0xE8A15A, 0xE8C833, 0x70B88F, 0x3FBF94, // health, ~20% lighter for dark

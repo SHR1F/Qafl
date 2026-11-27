@@ -114,7 +114,7 @@ QString LightStyle::getAppStyleSheet() const
 
 void LightStyle::polish(QWidget* widget)
 {
-    if (Qafl::polishWindow(widget, false)) { // QAFL-HOOK: Qafl window color
+    if (Qafl::polishWidget(widget, false)) { // QAFL-HOOK: Qafl hover tracking + window color
         return;
     }
     if (qobject_cast<QMainWindow*>(widget) || qobject_cast<QDialog*>(widget) || qobject_cast<QMenuBar*>(widget)

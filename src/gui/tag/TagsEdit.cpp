@@ -24,6 +24,7 @@
 
 #include "TagsEdit.h"
 #include "gui/MainWindow.h"
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl tag chip color
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QClipboard>
@@ -180,7 +181,8 @@ struct TagsEdit::Impl
             QPainterPath path;
             auto cornerRadius = 4;
             path.addRoundedRect(i_r, cornerRadius, cornerRadius);
-            p.fillPath(path, palette.brush(QPalette::ColorGroup::Inactive, QPalette::ColorRole::Highlight));
+            p.fillPath(path, // QAFL-HOOK: Qafl tag chip color
+                       Qafl::chipBrush(palette.brush(QPalette::ColorGroup::Inactive, QPalette::ColorRole::Highlight)));
 
             // draw text
             p.drawText(text_pos, it->text);

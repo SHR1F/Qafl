@@ -12,22 +12,13 @@ EntryPreviewWidget *:disabled[blendIn="true"] {
     background-color: ${bg.window};
 }
 
-/* Buttons: primary = accent, secondary = control surface. */
-QPushButton:default, QPushButton:checked {
-    background: ${accent.default};
-    color: ${accent.on};
-}
-QPushButton:default:hover, QPushButton:checked:hover {
-    background: ${accent.hover};
-}
-QPushButton:!default:!checked:hover {
-    background: ${bg.control-hover};
-}
+/* Buttons are painted in C++ (QaflPainter.cpp) so they can animate; no QPushButton rules here
+ * (upstream ones are filtered out too, see Qafl::adjustAppStyleSheet). */
 
-/* Selected rows use the calm subtle accent, not a full-strength fill. */
+/* Selected rows: soft accent tint (accent.selected) plus a leading accent bar painted in C++. */
 QAbstractItemView {
-    selection-background-color: ${accent.subtle};
-    selection-color: ${accent.subtle-text};
+    selection-background-color: ${accent.selected};
+    selection-color: ${text.primary};
 }
 
 QToolTip {

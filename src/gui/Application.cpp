@@ -26,6 +26,7 @@
 #include "gui/osutils/OSUtils.h"
 #include "gui/styles/dark/DarkStyle.h"
 #include "gui/styles/light/LightStyle.h"
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme state
 
 #include <QFileInfo>
 #include <QFileOpenEvent>
@@ -174,6 +175,7 @@ void Application::applyTheme()
         }
 #endif
     }
+    Qafl::setTheme(appTheme == "light" || appTheme == "dark", appTheme == "dark"); // QAFL-HOOK: theme state
     QPixmapCache::clear();
     if (appTheme == "light") {
         auto* s = new LightStyle;

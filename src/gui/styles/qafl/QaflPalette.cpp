@@ -19,8 +19,13 @@
 
 #include "gui/styles/StateColorPalette.h"
 
+#include <QAbstractButton>
+#include <QAbstractItemView>
 #include <QColor>
+#include <QComboBox>
 #include <QDialog>
+#include <QLineEdit>
+#include <QRegularExpression>
 #include <QFile>
 #include <QMainWindow>
 #include <QMenuBar>
@@ -40,9 +45,59 @@ namespace Qafl
         }
     } // namespace
 
+    namespace
+    {
+        bool g_active = false;
+        bool g_dark = false;
+    } // namespace
+
     Tokens tokens(bool dark)
     {
         return dark ? DarkTokens : LightTokens;
+    }
+
+    void setTheme(bool active, bool dark)
+    {
+        g_active = active;
+        g_dark = dark;
+    }
+
+    bool isActive()
+    {
+        return g_active;
+    }
+
+    bool isDark()
+    {
+        return g_dark;
+    }
+
+    QBrush chipBrush(const QBrush& upstream)
+    {
+        return isActive() ? QBrush(QColor(current().chipBg)) : upstream;
+    }
+
+    QString adjustAppStyleSheet(const QString& qss)
+    {
+        if (!isActive()) {
+            return qss;
+        }
+        // Drop every rule whose selector list starts with QPushButton (upstream base/light/dark
+        // qss). Comments are removed first so a commented brace can't confuse the match.
+        QString clean = qss;
+        clean.remove(QRegularExpression(QStringLiteral(R"(/\*.*?\*/)"),
+                                        QRegularExpression::DotMatchesEverythingOption));
+        // The upstream qss has no nested braces, so each "selectors { body }" is one rule.
+        static const QRegularExpression rule(QStringLiteral(R"(([^{}]*)\{([^}]*)\})"));
+        QString out;
+        auto it = rule.globalMatch(clean);
+        while (it.hasNext()) {
+            const auto m = it.next();
+            if (!m.captured(1).trimmed().startsWith(QLatin1String("QPushButton"))) {
+                out += m.captured(0) + QLatin1Char('\n');
+            }
+        }
+        return out;
     }
 
     void fillPalette(QPalette& p, bool dark)
@@ -117,6 +172,8 @@ namespace Qafl
             {"accent.on", t.accentOn},
             {"accent.subtle", t.accentSubtle},
             {"accent.subtle-text", t.accentSubtleText},
+            {"accent.selected", t.accentSelected},
+            {"chip.bg", t.chipBg},
         };
         for (const auto& v : vars) {
             qss.replace(QStringLiteral("${%1}").arg(QLatin1String(v.first)), hex(v.second));
@@ -127,8 +184,19 @@ namespace Qafl
         return qss;
     }
 
-    bool polishWindow(QWidget* widget, bool dark)
+    bool polishWidget(QWidget* widget, bool dark)
     {
+        if (!widget) {
+            return false;
+        }
+        // Hover states (and, later, hover animations) need hover events.
+        if (qobject_cast<QAbstractButton*>(widget) || qobject_cast<QComboBox*>(widget)
+            || qobject_cast<QLineEdit*>(widget)) {
+            widget->setAttribute(Qt::WA_Hover, true);
+        }
+        if (auto view = qobject_cast<QAbstractItemView*>(widget)) {
+            view->viewport()->setAttribute(Qt::WA_Hover, true);
+        }
         if (qobject_cast<QMainWindow*>(widget) || qobject_cast<QDialog*>(widget) || qobject_cast<QMenuBar*>(widget)
             || qobject_cast<QToolBar*>(widget)) {
             auto palette = widget->palette();
