@@ -1,0 +1,39 @@
+OS: Microsoft Windows Server 2025 Datacenter
+Segoe families installed: Segoe UI, Segoe UI Black, Segoe UI Emoji, Segoe UI Historic, Segoe UI Light, Segoe UI Semibold, Segoe UI Semilight, Segoe UI Symbol, Segoe UI Variable Display, Segoe UI Variable Display Light, Segoe UI Variable Display Semib, Segoe UI Variable Display Semil, Segoe UI Variable Small, Segoe UI Variable Small Light, Segoe UI Variable Small Semibol, Segoe UI Variable Small Semilig, Segoe UI Variable Text, Segoe UI Variable Text Light, Segoe UI Variable Text Semibold, Segoe UI Variable Text Semiligh
+Segoe UI Variable installed: True
+Windows UI message font (Qt default): Segoe UI 9pt
+Arabic-capable fallback present (Segoe UI / Tahoma): True / True
+
+OK      light-01-welcome
+OK      light-02-unlock
+OK      light-03-main
+OK      light-04-entry-selected
+OK      light-05-entry-edit
+OK      light-06-search
+OK      light-07-app-settings
+OK      light-08-database-settings
+OK      light-09-reports
+OK      light-10-password-generator
+OK      light-11-about
+OK      dark-01-welcome
+OK      dark-02-unlock
+OK      dark-03-main
+OK      dark-04-entry-selected
+OK      dark-05-entry-edit
+OK      dark-06-search
+OK      dark-07-app-settings
+OK      dark-08-database-settings
+OK      dark-09-reports
+OK      dark-10-password-generator
+OK      dark-11-about
+OK      rtl-01-welcome
+OK      rtl-02-unlock
+OK      rtl-03-main
+OK      rtl-04-entry-selected
+OK      rtl-05-entry-edit
+OK      rtl-06-search
+OK      rtl-07-app-settings
+OK      rtl-08-database-settings
+OK      rtl-09-reports
+OK      rtl-10-password-generator
+OK      rtl-11-about
