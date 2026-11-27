@@ -1,5 +1,5 @@
 /* Qafl stylesheet: loaded AFTER the upstream base + theme .qss, so these rules win.
- * ${token} values are substituted at load time from QaflTokens.h (QaflPalette.cpp).
+ * Dollar-brace token values (for example accent.default) are substituted at load time from QaflTokens.h (QaflPalette.cpp).
  * Keep this small: shapes are painted in C++ (DESIGN.md section 9). */
 
 /* Main window panes keep the window color when the window is inactive or disabled. */
