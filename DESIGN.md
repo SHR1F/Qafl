@@ -238,11 +238,12 @@ Each phase: delegate (Codex / Antigravity) → **Claude reviews every diff** →
 - Clean Windows build on GitHub CI (MSVC + vcpkg), full `ctest` with GUI tests: all green.
 - **"Before" screenshots** of all main screens in light, dark and RTL/Arabic, taken by CI and committed to `docs/screenshots/before/`. Screens: welcome, unlock, main window (demo DB), entry preview, entry edit (all tabs), password generator, settings (general + security), database settings, reports/health check, about, search, a message banner, a context menu.
 
-### Phase 0.5: Fast local loop *(after the baseline passes on GitHub, before Phase 1)*
+### Phase 0.5: Fast local loop *(done 2026-11-27)*
 Goal: check design tweaks on the PC in seconds; GitHub stays the final check.
-- Install **MSYS2 (UCRT64)** with prebuilt packages only: GCC, CMake, Ninja, Qt 6 (base, svg, tools, imageformats, translations, declarative), libbotan (Botan 3), qrencode, minizip, readline, zlib. Nothing big is compiled.
-- **Disk: about 5–7 GB total** (packages ≈1.9 GB installed, ≈0.3 GB download, measured from the MSYS2 package list on 2026-11-27; MSYS2 base ≈1 GB; build folder with tests 2–4 GB). Clear the package cache after install.
-- A one-command script builds Qafl and launches it with a throwaway config and the demo database, in light, dark or RTL.
+- **MSYS2 (UCRT64)** with prebuilt packages only: GCC, CMake, Ninja, Qt 6.12 (base, svg, tools, translations), libbotan 3, argon2, qrencode, minizip, readline, zlib. Nothing big is compiled.
+- **Measured:** MSYS2 was already installed, so only 25 packages were downloaded (91 MB, 0.6 GB installed). First build 6 min; the build folder `..\build-msys` (next to the repo, never in git) is 354 MB. A no-change rebuild takes about 0 s.
+- One command: `.github\qafl\local-build.ps1 [-Run [-Theme light|dark|rtl]] [-Test]`. It builds incrementally and opens the app with a throwaway config and a copy of the demo database (password `secret`).
+- Local tests: 47/48. `testcli` / `testNonAscii` fails only with MinGW (non-English command-line text becomes "??"). It passes on CI's MSVC build. CI decides pass/fail.
 - Known differences from CI: GCC instead of MSVC, and MSYS2's Qt version may differ slightly from vcpkg's. Good enough for visual checks; CI decides pass/fail.
 - **Real visual review happens on the user's PC** (true Windows 11 fonts and scaling); CI screenshots are for regressions and before/after (see §3 font note).
 
