@@ -3,6 +3,8 @@
 > This is an **unofficial**, AI-assisted UI redesign fork of [KeePassXC](https://github.com/keepassxreboot/keepassxc). It is not affiliated with or endorsed by the KeePassXC team.
 > There are no releases yet. To manage your passwords today, use [official KeePassXC](https://keepassxc.org).
 > Design plan: [DESIGN.md](DESIGN.md). Everything below this notice is the original KeePassXC README.
+>
+> The Sponsor button supports the original KeePassXC team.
 
 # <img src="https://keepassxc.org/assets/img/keepassxc.svg" width="40" height="40"/> KeePassXC
 
