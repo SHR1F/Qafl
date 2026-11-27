@@ -27,6 +27,17 @@ public static class QaflWin {
 }
 '@
 
+# Font report: which Segoe families exist on this machine, and the Windows UI font that Qt picks up
+# as its default (the system "message font"). Qafl wants Segoe UI Variable; Windows Server may lack it.
+$fontLines = @()
+$families = (New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object Name
+$fontLines += "OS: $((Get-CimInstance Win32_OperatingSystem).Caption)"
+$fontLines += "Segoe families installed: $((($families | Where-Object { $_ -like 'Segoe UI*' }) -join ', '))"
+$fontLines += "Segoe UI Variable installed: $([bool]($families | Where-Object { $_ -like 'Segoe UI Variable*' }))"
+$fontLines += "Windows UI message font (Qt default): $([System.Drawing.SystemFonts]::MessageBoxFont.Name) $([System.Drawing.SystemFonts]::MessageBoxFont.SizeInPoints)pt"
+$fontLines += "Arabic-capable fallback present (Segoe UI / Tahoma): $([bool]($families -contains 'Segoe UI')) / $([bool]($families -contains 'Tahoma'))"
+$fontLines | ForEach-Object { Write-Host $_ }
+
 $WinW = 1000; $WinH = 700
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $work = Join-Path $env:RUNNER_TEMP 'qafl-shots'
@@ -172,7 +183,7 @@ if ($BeforeDir -and (Test-Path $BeforeDir)) {
 }
 
 $results | ForEach-Object { Write-Host $_ }
-$results | Set-Content -Encoding utf8 (Join-Path $OutDir 'screenshots.txt')
+($fontLines + '' + $results) | Set-Content -Encoding utf8 (Join-Path $OutDir 'screenshots.txt')
 $ok = @($results | Where-Object { $_ -like 'OK*' }).Count
 Write-Host "$ok of $($results.Count) screenshots captured"
 if ($ok -eq 0) { throw 'no screenshots captured' }

@@ -1,9 +1,11 @@
 # Qafl Design System & Redesign Plan
 
-> Status: **v0.5, approved direction; icon set approved** (2026-11-27).
+> Status: **v0.6, approved direction; icon set approved** (2026-11-27).
 > Qafl (قفل, Arabic for "lock") is an unofficial, AI-assisted UI redesign fork of [KeePassXC](https://keepassxc.org).
 > Scope: the **UI layer only** (`src/gui/**`, `share/icons/**`, stylesheets, `.ui` layouts).
 > Crypto, file format, keys, database logic and browser integration are **off-limits**.
+
+**Changes in v0.6:** all builds run on GitHub Actions (the local vcpkg + Qt build needed ~66 GB); CI publishes test-build zips and light/dark/RTL screenshots; a fast local MSYS2 loop is planned before Phase 1 (§10, Phase 0.5); CI font check (§3).
 
 **Changes in v0.5.1:** HIBP → cloud-alert, lock-question → custom lock with "?" (shield de-duplication).
 
@@ -105,6 +107,7 @@ Fixes made by the script run (v0.1 → v0.2):
 ## 3. Typography
 
 - **Font:** system font, so **Segoe UI Variable** on Windows 11 (falls back to Segoe UI). Other OSes use their system font. Nothing is bundled. Arabic text falls back to Segoe UI's Arabic glyphs.
+- **CI font note:** GitHub's runner is Windows Server, which may not have Segoe UI Variable. The screenshot script logs which fonts are installed and which font Qt actually used. If CI falls back, decide whether to accept that for CI (regression/before-after only) and do the real visual review on a Windows 11 PC.
 - The user's existing "font size" setting keeps working (`Application::applyFontSize`). All sizes below are relative to the base.
 
 | Style | Size | Weight | Use |
@@ -225,11 +228,21 @@ Qt's QSS looks like CSS but is much smaller. Also, giving a widget a QSS rule ma
 
 ## 10. Phased plan
 
-Each phase: delegate (Codex / Antigravity) → **Claude reviews every diff** → build → **all tests pass, core and GUI (`WITH_GUI_TESTS=ON`)** → `contrast_check.py` → screenshots (**light, dark, RTL/Arabic**, compared with the "before" set) → your approval → commit.
+Each phase: delegate (Codex / Antigravity) → **Claude reviews every diff** → quick local check (MSYS2, Phase 0.5) → **one push per batch of related changes** → GitHub CI builds and runs **all tests, core and GUI (`WITH_GUI_TESTS=ON`)** + `contrast_check.py` + screenshots (**light, dark, RTL/Arabic**, side by side with the "before" set) → your approval of that batch → merge.
+
+**Where things run:** GitHub Actions (`qafl-ci.yml`, Windows, MSVC + vcpkg, release-only dependencies) is the **final check** for every change: build, all tests, screenshots, and on trusted runs a 14-day test-build zip labelled "not for real passwords". No MSVC/vcpkg build on the developer PC (it needs ~66 GB).
 
 ### Phase 0: Baseline *(no code changes)*
-- Clean Windows build (MSVC + vcpkg), full `ctest` with GUI tests: all green.
-- **"Before" screenshots** of all main screens in light, dark and RTL/Arabic, saved to `docs/screenshots/before/`. Screens: welcome, unlock, main window (demo DB), entry preview, entry edit (all tabs), password generator, settings (general + security), database settings, reports/health check, about, search, a message banner, a context menu.
+- Clean Windows build on GitHub CI (MSVC + vcpkg), full `ctest` with GUI tests: all green.
+- **"Before" screenshots** of all main screens in light, dark and RTL/Arabic, taken by CI and committed to `docs/screenshots/before/`. Screens: welcome, unlock, main window (demo DB), entry preview, entry edit (all tabs), password generator, settings (general + security), database settings, reports/health check, about, search, a message banner, a context menu.
+
+### Phase 0.5: Fast local loop *(after the baseline passes on GitHub, before Phase 1)*
+Goal: check design tweaks on the PC in seconds; GitHub stays the final check.
+- Install **MSYS2 (UCRT64)** with prebuilt packages only: GCC, CMake, Ninja, Qt 6 (base, svg, tools, imageformats, translations, declarative), libbotan (Botan 3), qrencode, minizip, readline, zlib. Nothing big is compiled.
+- **Disk: about 5–7 GB total** (packages ≈1.9 GB installed, ≈0.3 GB download, measured from the MSYS2 package list on 2026-11-27; MSYS2 base ≈1 GB; build folder with tests 2–4 GB). Clear the package cache after install.
+- A one-command script builds Qafl and launches it with a throwaway config and the demo database, in light, dark or RTL.
+- Known differences from CI: GCC instead of MSVC, and MSYS2's Qt version may differ slightly from vcpkg's. Good enough for visual checks; CI decides pass/fail.
+- **Real visual review happens on the user's PC** (true Windows 11 fonts and scaling); CI screenshots are for regressions and before/after (see §3 font note).
 
 ### Phase 1: Theme, stylesheet and icons *(no layout changes)*
 Files: new `src/gui/styles/qafl/**`, small hooks in `src/gui/styles/**` and `src/gui/Icons.cpp`, new `share/icons/qafl/**`, `COPYING`. (See §12 for how changes are isolated.)
