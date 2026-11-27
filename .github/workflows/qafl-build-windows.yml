@@ -122,7 +122,15 @@ jobs:
       - name: Test (core + GUI)
         id: tests
         shell: pwsh
-        run: ctest --test-dir build --output-on-failure --timeout 900
+        run: |
+          # Tests that open a real window (QApplication) need Qt's Windows platform plugin. The test
+          # executables are not deployed with windeployqt, so point Qt at vcpkg's plugin folder.
+          # Without it Qt shows a blocking error box and the test hangs until the timeout.
+          $qwin = Get-ChildItem build/vcpkg_installed/$env:QAFL_TRIPLET -Recurse -Filter qwindows.dll | Select-Object -First 1
+          if (-not $qwin) { throw "qwindows.dll (Qt platform plugin) not found" }
+          $env:QT_PLUGIN_PATH = $qwin.Directory.Parent.FullName
+          Write-Host "QT_PLUGIN_PATH=$env:QT_PLUGIN_PATH"
+          ctest --test-dir build --output-on-failure --timeout 600
 
       - name: Stage app (install + Qt runtime)
         id: stage
