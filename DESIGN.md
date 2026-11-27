@@ -1,9 +1,11 @@
 # Qafl Design System & Redesign Plan
 
-> Status: **v0.8, approved direction; icon set approved** (2026-11-27).
+> Status: **v0.8.1, approved direction; icon set approved** (2026-11-27).
 > Qafl (قفل, Arabic for "lock") is an unofficial, AI-assisted UI redesign fork of [KeePassXC](https://keepassxc.org).
 > Scope: the **UI layer only** (`src/gui/**`, `share/icons/**`, stylesheets, `.ui` layouts).
 > Crypto, file format, keys, database logic and browser integration are **off-limits**.
+
+**Changes in v0.8.1:** owner's guardrails for motion and setup (§11, §14, §15) with a test that locks new-vault defaults to upstream; batch 1 review fixes (stronger selected rows with an accent bar, tag chip color, generator toggles = `accent.subtle` + accent border); Qafl paints buttons in C++, so upstream `QPushButton` stylesheet rules are skipped while a Qafl theme is on (§5, §12).
 
 **Changes in v0.8:** new product goals from the owner: **motion everywhere** (§14) and **effortless setup** (§15). Phase 0.5 done; Phase 1 batch 1 (color tokens) built.
 
@@ -147,12 +149,14 @@ Fixes made by the script run (v0.1 → v0.2):
 | **Primary button** | `accent.default` fill, `accent.on` text, 6px radius, 32px tall, 16px horizontal padding. Hover `accent.hover`. One per dialog max. |
 | **Secondary button** | `bg.control` fill, no border, `text.primary`. Hover `bg.control-hover`. |
 | **Ghost / tool button** | Transparent; hover `bg.control-hover`; checked = `accent.subtle` + accent icon. |
+| **Toggle button** (e.g. generator A-Z / a-z / 0-9) | Off = secondary button. On = `accent.subtle` fill, 1px `accent.default` border, `accent.subtle-text` label (not a full accent fill: calm, not neon). |
+| **Tag chip** | `chip.bg` fill (light `#D6EEE6`, dark `#1B4438`), `text.primary` text. |
 | **Text input** | `bg.surface`, 1px `border.input`, 6px radius, 32px tall, 8px leading padding. Focus = accent ring. Error = `danger` border. |
 | **Password field** | Same as input + mono font + inline reveal / generate icon buttons. |
 | **Checkbox / radio** | 16px, `border.input` outline, 4px radius (radio round). Checked = accent fill + `accent.on` check. |
 | **Combo box / spin box** | Same metrics as input; chevron in `text.secondary`. |
 | **Tabs** | Flat underline: selected = `text.primary` + 2px accent underline. |
-| **Lists / tables** | No grid lines, no outer frame on main views, 32px rows, hover `bg.control-hover`, selected `accent.subtle` + `accent.subtle-text`. Header: caption, `text.secondary`, bottom border only. |
+| **Lists / tables** | No grid lines, no outer frame on main views, 32px rows, hover `bg.control-hover`, selected `accent.selected` (light `#C8E7DC`, dark `#173A31`) + `text.primary`, plus a 3px `accent.default` bar on the leading edge (left, or right in RTL). Header: caption, `text.secondary`, bottom border only. |
 | **Sidebar (group tree)** | `bg.window` background, 6px-radius selection pill inset 4px. |
 | **Menus / popups** | `bg.elevated`, 8px radius (see §9), 1px `border.subtle`, 28px items, 6px item highlight. |
 | **Tooltips** | `bg.elevated` (dark `#2E3337`), `text.primary`, 6px radius. |
@@ -309,6 +313,9 @@ Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes:
 
 - Never edit: `src/crypto`, `src/format`, `src/keys`, `src/core` (database logic), `src/browser` security code, `src/fdosecrets`, `src/sshagent`. If a UI change seems to need it → stop and ask.
 - No change may alter *what* is shown around secrets (masking, clipboard clearing, auto-lock). Only *how it looks*.
+- **"Copied" toast** only *displays* the existing clipboard-clear timer. It never changes clipboard behavior (what is copied, when it is cleared, or the timeout setting).
+- **New-vault defaults** (cipher, KDF and its settings, compression, recycle bin, history limits, all security settings) stay **exactly identical to upstream**. `tests/gui/TestQaflNewVaultDefaults` proves it on every CI run; its expected values were captured from the unmodified upstream wizard and must never be edited to make a Qafl change pass.
+- **Animation code** lives only in `src/gui/styles/qafl/` (or another `qafl/` folder), reached from upstream files by one-line `QAFL-HOOK`s. It respects Windows "Animation effects" off.
 - Every phase keeps the full test suite green: **core and GUI tests**.
 - GPL license files and original copyright headers stay. New files carry the same GPL header.
 
@@ -319,6 +326,7 @@ Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes:
 Most styling is C++, so we keep our code **out of upstream's files** wherever possible:
 
 1. **New code goes in new files.** All Qafl styling lives in `src/gui/styles/qafl/`: `QaflTokens.h` (the token table, mirroring `contrast_check.py`), `QaflPalette.cpp` (light/dark `QPalette`), `QaflPainter.cpp` (rounded controls, focus ring, scrollbar, tabs, row highlight), and `qafl.qss`.
+   Buttons must be painted in C++ (QSS-styled widgets can't be animated), so while a Qafl theme is on, `Qafl::adjustAppStyleSheet` drops upstream's `QPushButton` stylesheet rules and keeps all the others. The classic theme is untouched.
 2. **Upstream files get tiny hooks only.** For example, in `BaseStyle::drawPrimitive`: `if (Qafl::Painter::drawPrimitive(elem, option, painter, widget)) return;`, one line at the top. Large upstream functions are never edited inline.
 3. **Every hook is tagged** `// QAFL-HOOK: <reason>`, so `git grep QAFL-HOOK` lists every touch point. The list also lives in `docs/design/upstream-touchpoints.md`.
 4. **Upstream assets are never overwritten.** The new icons are a separate theme (`share/icons/qafl/`), and the stylesheet is an extra file loaded after the upstream ones.
@@ -359,7 +367,7 @@ Goal: the app feels alive and premium. Every interaction gets feedback, but noth
 | Checkbox / radio / toggle [P1] | fill and check mark ease in (180 ms) |
 | Tabs [P1] | underline slides to the new tab (180 ms) |
 | Scrollbars [P1] | thumb widens on hover (paint-only, 120 ms) |
-| Copy username/password/TOTP [P2] | "Copied" toast slides up and fades out; a small clipboard-timeout ring shows the auto-clear countdown |
+| Copy username/password/TOTP [P2] | "Copied" toast slides up and fades out; a small clipboard-timeout ring shows the auto-clear countdown. **Display only:** it reads the existing timer and never changes clipboard behavior (§11). |
 | Entry list → details panel [P2] | details cross-fade (150 ms) |
 | Group / tag selection [P2] | selection pill slides between rows |
 | Lock / unlock [P3] | unlock card fades and scales in (220 ms); wrong password = short shake plus a red border; success = card fades out into the vault |
@@ -368,6 +376,7 @@ Goal: the app feels alive and premium. Every interaction gets feedback, but noth
 | Dialogs [P4] | fade and scale in from 97% (180 ms) |
 
 **How (Qt Widgets)**
+- **Isolation (owner's rule):** all animation code lives in `src/gui/styles/qafl/` (or another `qafl/` folder). Upstream files only get one-line `QAFL-HOOK`s. Windows "Animation effects" off means no motion at all.
 - A small engine in `src/gui/styles/qafl/QaflMotion.cpp`: per-widget `QVariantAnimation`s keyed by state (hover, press, focus, check), used by the Qafl painter to blend colors frame by frame (the same idea as KDE Breeze's animation engine). Hooks in `BaseStyle` stay one line each (`// QAFL-HOOK`).
 - Page and dialog transitions: `QGraphicsOpacityEffect` plus `QPropertyAnimation` on geometry, in new helper classes. No changes to what any page does.
 - Tests: GUI tests run with motion disabled (`QAFL_NO_MOTION=1`, set by CTest), so timing never makes a test flaky.
@@ -377,7 +386,7 @@ Goal: the app feels alive and premium. Every interaction gets feedback, but noth
 Goal: from download to the first saved password in under a minute, with no knowledge of "KDBX", "key files" or "KDF".
 
 - **Welcome screen [P3]:** three big choices, *Create a new vault*, *Open an existing vault*, *Import from another app* (Bitwarden, 1Password, CSV, KeePass), with the logo and a short line about what Qafl is.
-- **New vault in 3 steps [P3/P4]:** (1) name and where to save it, with a sensible default folder; (2) master password with a live strength meter, a "suggest a strong passphrase" button and a plain-language warning that it can't be recovered; (3) done, with an offer to import or add the first entry. The advanced choices (encryption settings, key file, hardware key) are behind "Advanced", with secure defaults unchanged from KeePassXC. **UI only: the wizard calls the same existing database-creation code.**
+- **New vault in 3 steps [P3/P4]:** (1) name and where to save it, with a sensible default folder; (2) master password with a live strength meter, a "suggest a strong passphrase" button and a plain-language warning that it can't be recovered; (3) done, with an offer to import or add the first entry. The advanced choices (encryption settings, key file, hardware key) are behind "Advanced", with secure defaults unchanged from KeePassXC. **UI only: the wizard calls the same existing database-creation code.** The defaults must stay exactly identical to upstream, and `tests/gui/TestQaflNewVaultDefaults` checks every one of them (KDF rounds are excluded only because upstream benchmarks them per machine; the target unlock time is checked instead).
 - **First-run tips [P3]:** a dismissible empty state in the main window ("Add your first login", "Install the browser extension") instead of a blank list.
 - **Import [P4]:** the existing import wizards, restyled and reached from the welcome screen.
 - Anything that would need a change outside `src/gui` (for example new import formats) is out of scope unless the owner approves it first.
