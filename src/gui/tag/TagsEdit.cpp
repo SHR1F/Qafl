@@ -196,12 +196,12 @@ struct TagsEdit::Impl
                 // cover left rounded corners
                 crossRectBg2.addRect(
                     i_cross_r.left(), i_cross_r.bottom(), tag_cross_radius, i_cross_r.top() - i_cross_r.bottom());
-                p.fillPath(crossRectBg1, palette.highlight());
-                p.fillPath(crossRectBg2, palette.highlight());
+                p.fillPath(crossRectBg1, Qafl::chipCloseBackground(palette.highlight())); // QAFL-HOOK: calm chip x
+                p.fillPath(crossRectBg2, Qafl::chipCloseBackground(palette.highlight())); // QAFL-HOOK: calm chip x
 
                 QPen pen = p.pen();
                 pen.setWidth(2);
-                pen.setBrush(palette.highlightedText());
+                pen.setBrush(Qafl::chipCloseGlyph(palette.highlightedText())); // QAFL-HOOK: calm chip x
 
                 p.save();
                 p.setPen(pen);

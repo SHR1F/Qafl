@@ -77,6 +77,16 @@ namespace Qafl
         return isActive() ? QBrush(QColor(current().chipBg)) : upstream;
     }
 
+    QBrush chipCloseBackground(const QBrush& upstream)
+    {
+        return isActive() ? QBrush(Qt::NoBrush) : upstream;
+    }
+
+    QBrush chipCloseGlyph(const QBrush& upstream)
+    {
+        return isActive() ? QBrush(QColor(current().accentSubtleText)) : upstream;
+    }
+
     QString adjustAppStyleSheet(const QString& qss)
     {
         if (!isActive()) {

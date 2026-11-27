@@ -106,6 +106,7 @@ PAIRS += [
     ("text.secondary", "accent.selected", TEXT, "selected row metadata"),
     ("accent.default", "accent.selected", UI, "selection bar on selected row"),
     ("text.primary", "chip.bg", TEXT, "tag chip label"),
+    ("accent.subtle-text", "chip.bg", TEXT, "tag chip delete x (small glyph, held to text level)"),
     ("accent.subtle-text", "accent.subtle", TEXT, "toggle button (on) label"),
     ("accent.default", "accent.subtle", UI, "toggle button (on) border"),
     ("danger", "banner.danger", TEXT, "error banner text"),

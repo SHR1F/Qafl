@@ -44,6 +44,10 @@ namespace Qafl
 
     // Tag chip fill (TagsEdit). Returns the upstream brush unchanged when Qafl is not active.
     QBrush chipBrush(const QBrush& upstream);
+    // Tag chip delete button: Qafl draws no filled square (calm style), only the x in
+    // accent.subtle-text. Both return the upstream brush unchanged when Qafl is not active.
+    QBrush chipCloseBackground(const QBrush& upstream);
+    QBrush chipCloseGlyph(const QBrush& upstream);
 
     // Removes upstream QPushButton rules from the app stylesheet: QSS-painted buttons can't be
     // drawn (or later animated) by the Qafl painter. Called from BaseStyle::polish(QApplication*).
