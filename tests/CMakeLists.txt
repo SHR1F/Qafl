@@ -30,7 +30,8 @@ function(add_unit_test)
     add_executable(${TEST_NAME} ${TEST_SOURCES})
     target_link_libraries(${TEST_NAME} ${TEST_LIBS})
     add_test(NAME ${TEST_NAME} COMMAND ${TEST_LAUNCHER} ${TEST_NAME})
-    set_tests_properties(${TEST_NAME} PROPERTIES ENVIRONMENT "LANG=en_US.UTF-8")
+    # QAFL-HOOK: Qafl animations off in tests, so timing never makes a test flaky.
+    set_tests_properties(${TEST_NAME} PROPERTIES ENVIRONMENT "LANG=en_US.UTF-8;QAFL_NO_MOTION=1")
 endfunction()
 
 # Regression coverage for the Windows Arm64 windeployqt host-triplet resolution

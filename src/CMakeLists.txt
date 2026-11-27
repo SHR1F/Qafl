@@ -106,6 +106,7 @@ set(gui_SOURCES
         gui/styles/light/LightStyle.cpp
         gui/styles/qafl/QaflPalette.cpp # QAFL-HOOK: Qafl styling
         gui/styles/qafl/QaflPainter.cpp # QAFL-HOOK: Qafl styling
+        gui/styles/qafl/QaflMotion.cpp # QAFL-HOOK: Qafl motion
         gui/AboutDialog.cpp
         gui/ActionCollection.cpp
         gui/Application.cpp

@@ -135,6 +135,8 @@ actionAbout=Ctrl+F10
             $psi.Arguments = ($argList -join ' ')
             $psi.UseShellExecute = $false
             $psi.RedirectStandardInput = $s.Unlock
+            # Motion off: a screenshot must never catch a half-finished fade (DESIGN.md section 14).
+            $psi.EnvironmentVariables["QAFL_NO_MOTION"] = "1"
             if ($t.Env) { foreach ($k in $t.Env.Keys) { $psi.EnvironmentVariables[$k] = $t.Env[$k] } }
             $p = [System.Diagnostics.Process]::Start($psi)
             if ($s.Unlock) { $p.StandardInput.WriteLine('secret'); $p.StandardInput.Close() }
