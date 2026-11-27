@@ -296,11 +296,18 @@ namespace Qafl::Painter
                 int left = rtl ? option->rect.right() + 1 - SelectionBarWidth : option->rect.left();
                 // Tree views indent the first cell; put the bar on the view's edge instead.
                 auto tree = qobject_cast<const QTreeView*>(widget);
-                if (tree && tree->viewport()) {
+                const bool atViewEdge = tree && tree->viewport();
+                if (atViewEdge) {
                     left = rtl ? tree->viewport()->width() - SelectionBarWidth : 0;
                 }
                 QRectF bar(left, option->rect.top() + 2, SelectionBarWidth, option->rect.height() - 4);
                 p->save();
+                if (atViewEdge) {
+                    // Qt clips item painting to the (indented) cell, which would hide a bar placed
+                    // in the expand-arrow area. Lift that clip for the bar only; the window's own
+                    // update region still limits what gets painted.
+                    p->setClipping(false);
+                }
                 p->setRenderHint(QPainter::Antialiasing);
                 fillRounded(p, bar, SelectionBarWidth / 2.0, c(t.accent));
                 p->restore();
