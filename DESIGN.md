@@ -327,6 +327,6 @@ Most styling is C++, so we keep our code **out of upstream's files** wherever po
   built and verified by `build_logo_ico.py` (every frame read back and decoded by Windows WIC = source pixels).
 - **Tray icon: concept A's padlock** (body = bowl of ق, keyhole = its two dots, stacked), monochrome,
   locked/unlocked, dark glyph on light taskbars and white on dark. B's unlocked state was too faint at 16px.
-- **Wordmark:** hand-drawn "Qafl" + "قفل" (no font, so no font license). Arabic pending native-reader check.
+- **Wordmark:** hand-drawn "Qafl" + "قفل" (no font, so no font license). Arabic checked by a native reader 2026-11-27: reads correctly. **Logo approved.**
 - **Avoid:** keyhole in a circle (1Password), shields (Bitwarden), key in a circle (KeePassXC).
 - Review sheet: `docs/design/qafl-logo-review.png`. Wiring into the app, installer and tray happens in Phase 5.
