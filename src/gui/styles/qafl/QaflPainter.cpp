@@ -17,8 +17,10 @@
 
 #include "QaflPainter.h"
 
+#include "QaflMotion.h"
 #include "QaflPalette.h"
 
+#include <QAbstractButton>
 #include <QAbstractItemView>
 #include <QAbstractScrollArea>
 #include <QPainter>
@@ -71,8 +73,45 @@ namespace Qafl::Painter
             return (o->state & QStyle::State_HasFocus) && (o->state & QStyle::State_KeyboardFocusChange);
         }
 
+        // ----------------------------------------------------------------- motion
+        // Animated 0..1 progress for a state of `widget` (DESIGN.md section 14). Without a
+        // widget (or for item views, which paint many things) the state just switches.
+        qreal hoverValue(const QWidget* widget, bool on, quintptr subKey = 0)
+        {
+            return Motion::value(widget, Motion::Channel::Hover, on, Motion::Duration::Hover, -1, subKey);
+        }
+
+        qreal pressValue(const QWidget* widget, bool on)
+        {
+            return Motion::value(
+                widget, Motion::Channel::Press, on, Motion::Duration::PressIn, Motion::Duration::PressOut);
+        }
+
+        qreal focusValue(const QWidget* widget, bool on)
+        {
+            return Motion::value(widget, Motion::Channel::Focus, on, Motion::Duration::Focus);
+        }
+
+        qreal checkValue(const QWidget* widget, bool on)
+        {
+            return Motion::value(widget, Motion::Channel::Check, on, Motion::Duration::State);
+        }
+
+        QColor withAlpha(QColor color, qreal alpha)
+        {
+            color.setAlphaF(static_cast<float>(color.alphaF() * qBound<qreal>(0.0, alpha, 1.0)));
+            return color;
+        }
+
+        // The widget that owns an animation. Item views paint many indicators (row checkboxes)
+        // with one widget, so those switch instantly instead of sharing one animation.
+        const QWidget* ownWidget(const QWidget* widget)
+        {
+            return qobject_cast<const QAbstractItemView*>(widget) ? nullptr : widget;
+        }
+
         // ---------------------------------------------------------------- buttons
-        bool drawButtonPanel(const QStyleOption* option, QPainter* p)
+        bool drawButtonPanel(const QStyleOption* option, QPainter* p, const QWidget* widget)
         {
             auto button = qstyleoption_cast<const QStyleOptionButton*>(option);
             if (!button) {
@@ -82,25 +121,33 @@ namespace Qafl::Painter
             const bool enabled = option->state & QStyle::State_Enabled;
             const bool isDefault = (button->features & QStyleOptionButton::DefaultButton) && enabled;
             const bool isFlat = button->features & QStyleOptionButton::Flat;
-            const bool down = option->state & QStyle::State_Sunken;
             const bool on = option->state & QStyle::State_On;
-            const bool hover = enabled && (option->state & QStyle::State_MouseOver);
+            const QWidget* w = enabled ? ownWidget(widget) : nullptr;
+            const qreal hover = hoverValue(w, enabled && (option->state & QStyle::State_MouseOver));
+            const qreal down = pressValue(w, enabled && (option->state & QStyle::State_Sunken));
+            const qreal focus = focusValue(w, keyboardFocus(option));
 
-            QColor fill = c(t.bgControl);
+            // Rest, hover and pressed looks; the animation blends between them.
+            QColor rest = c(t.bgControl), hovered = c(t.bgControlHover), pressed = c(t.borderSubtle);
             QColor border = c(t.borderSubtle);
             if (isDefault) {
-                fill = c(hover || down ? t.accentHover : t.accent);
-                border = fill;
+                rest = c(t.accent);
+                hovered = pressed = c(t.accentHover);
             } else if (on) {
                 // Toggle "on" (e.g. generator A-Z): calm subtle fill + accent border.
-                fill = c(hover ? t.accentSelected : t.accentSubtle);
+                rest = c(t.accentSubtle);
+                hovered = pressed = c(t.accentSelected);
                 border = c(t.accent);
-            } else if (down) {
-                fill = c(t.borderSubtle);
-            } else if (hover) {
-                fill = c(t.bgControlHover);
             } else if (isFlat) {
-                return true; // flat, idle: nothing to draw
+                rest = withAlpha(hovered, 0.0);
+                border = Qt::transparent;
+                if (hover <= 0.0 && down <= 0.0) {
+                    return true; // flat, idle: nothing to draw
+                }
+            }
+            QColor fill = Motion::blend(Motion::blend(rest, hovered, hover), pressed, down);
+            if (isDefault) {
+                border = fill;
             }
             if (!enabled) {
                 fill = c(t.bgControl);
@@ -110,9 +157,9 @@ namespace Qafl::Painter
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
             QRect r = option->rect;
-            if (keyboardFocus(option)) {
+            if (focus > 0.0) {
                 // 2px accent ring, 1px gap, then the button (DESIGN.md section 4 "Focus").
-                strokeRounded(p, r, RadiusControl, c(t.accent), 2.0);
+                strokeRounded(p, r, RadiusControl, withAlpha(c(t.accent), focus), 2.0);
                 r.adjust(3, 3, -3, -3);
                 fillRounded(p, QRectF(r), RadiusControl - 2, fill);
             } else {
@@ -124,22 +171,22 @@ namespace Qafl::Painter
         }
 
         // ---------------------------------------------------------------- inputs
-        bool drawLineEditFrame(const QStyleOption* option, QPainter* p)
+        bool drawLineEditFrame(const QStyleOption* option, QPainter* p, const QWidget* widget)
         {
             const Tokens t = current();
             const bool enabled = option->state & QStyle::State_Enabled;
-            const bool focus = option->state & QStyle::State_HasFocus;
-            const bool hover = enabled && (option->state & QStyle::State_MouseOver);
+            const QWidget* w = enabled ? ownWidget(widget) : nullptr;
+            const qreal focus = focusValue(w, enabled && (option->state & QStyle::State_HasFocus));
+            const qreal hover = hoverValue(w, enabled && (option->state & QStyle::State_MouseOver));
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
-            if (focus && enabled) {
-                strokeRounded(p, option->rect, RadiusControl, c(t.accent), 2.0);
-            } else {
-                QColor border = c(enabled ? t.borderInput : t.borderSubtle);
-                if (hover) {
-                    border = c(t.textSecondary);
-                }
-                strokeRounded(p, option->rect, RadiusControl, border, 1.0);
+            if (focus < 1.0) {
+                const QColor rest = c(enabled ? t.borderInput : t.borderSubtle);
+                strokeRounded(p, option->rect, RadiusControl, Motion::blend(rest, c(t.textSecondary), hover), 1.0);
+            }
+            if (focus > 0.0) {
+                // The 2px accent focus border fades in over the normal one.
+                strokeRounded(p, option->rect, RadiusControl, withAlpha(c(t.accent), focus), 2.0);
             }
             p->restore();
             return true;
@@ -158,9 +205,8 @@ namespace Qafl::Painter
             fillRounded(p, QRectF(option->rect), RadiusControl, c(enabled ? t.bgSurface : t.bgWindow));
             p->restore();
             if (panel->lineWidth > 0) {
-                drawLineEditFrame(option, p);
+                drawLineEditFrame(option, p, widget);
             }
-            Q_UNUSED(widget);
             return true;
         }
 
@@ -177,14 +223,16 @@ namespace Qafl::Painter
             p->drawPath(path);
         }
 
-        bool drawCheckBox(const QStyleOption* option, QPainter* p)
+        bool drawCheckBox(const QStyleOption* option, QPainter* p, const QWidget* widget)
         {
             const Tokens t = current();
             const bool enabled = option->state & QStyle::State_Enabled;
-            const bool on = option->state & QStyle::State_On;
             const bool partial = option->state & QStyle::State_NoChange;
             const bool down = option->state & QStyle::State_Sunken;
-            const bool hover = enabled && (option->state & QStyle::State_MouseOver);
+            const QWidget* w = enabled ? ownWidget(widget) : nullptr;
+            const qreal hover = hoverValue(w, enabled && (option->state & QStyle::State_MouseOver));
+            const qreal check = checkValue(w, (option->state & QStyle::State_On) || partial);
+            const qreal focus = focusValue(w, keyboardFocus(option));
 
             // Square box, centred in the indicator rect.
             const int side = qMin(option->rect.width(), option->rect.height());
@@ -193,59 +241,75 @@ namespace Qafl::Painter
 
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
-            if (on || partial) {
-                const QColor fill = c(!enabled ? t.borderStrong : (hover || down ? t.accentHover : t.accent));
-                fillRounded(p, QRectF(r), RadiusSmall, fill);
-                const QColor mark = c(enabled ? t.accentOn : t.bgSurface);
-                if (partial) {
-                    const qreal y = r.center().y() + 0.5;
-                    p->setPen(QPen(mark, qMax<qreal>(1.5, side / 9.0), Qt::SolidLine, Qt::RoundCap));
-                    p->drawLine(QPointF(r.left() + side * 0.28, y), QPointF(r.right() + 1 - side * 0.28, y));
-                } else {
-                    drawCheckMark(p, QRectF(r), mark);
-                }
-            } else {
+            if (check < 1.0) {
+                // Empty box (fades out as the accent fill fades in).
                 fillRounded(p, QRectF(r), RadiusSmall, c(down ? t.accentSubtle : (enabled ? t.bgSurface : t.bgWindow)));
-                QColor border = c(enabled ? t.borderInput : t.borderSubtle);
-                if (hover) {
-                    border = c(t.accent);
-                }
-                strokeRounded(p, r, RadiusSmall, border, 1.0);
+                const QColor rest = c(enabled ? t.borderInput : t.borderSubtle);
+                strokeRounded(p, r, RadiusSmall, Motion::blend(rest, c(t.accent), hover), 1.0);
             }
-            if (keyboardFocus(option)) {
-                strokeRounded(p, r.adjusted(-3, -3, 3, 3), RadiusSmall + 2, c(t.accent), 2.0);
+            if (check > 0.0) {
+                QColor fill = Motion::blend(c(t.accent), c(t.accentHover), down ? 1.0 : hover);
+                if (!enabled) {
+                    fill = c(t.borderStrong);
+                }
+                fillRounded(p, QRectF(r), RadiusSmall, withAlpha(fill, check));
+                // The mark grows from 60% to full size while it fades in.
+                const QColor mark = withAlpha(c(enabled ? t.accentOn : t.bgSurface), check);
+                const qreal scale = 0.6 + 0.4 * check;
+                QRectF markRect(0, 0, side * scale, side * scale);
+                markRect.moveCenter(QRectF(r).center());
+                if (partial) {
+                    const qreal y = markRect.center().y() + 0.5;
+                    p->setPen(QPen(mark, qMax<qreal>(1.5, side / 9.0), Qt::SolidLine, Qt::RoundCap));
+                    p->drawLine(QPointF(markRect.left() + markRect.width() * 0.28, y),
+                                QPointF(markRect.right() - markRect.width() * 0.28, y));
+                } else {
+                    drawCheckMark(p, markRect, mark);
+                }
+            }
+            if (focus > 0.0) {
+                strokeRounded(p, r.adjusted(-3, -3, 3, 3), RadiusSmall + 2, withAlpha(c(t.accent), focus), 2.0);
             }
             p->restore();
             return true;
         }
 
-        bool drawRadio(const QStyleOption* option, QPainter* p)
+        bool drawRadio(const QStyleOption* option, QPainter* p, const QWidget* widget)
         {
             const Tokens t = current();
             const bool enabled = option->state & QStyle::State_Enabled;
-            const bool on = option->state & QStyle::State_On;
-            const bool hover = enabled && (option->state & QStyle::State_MouseOver);
+            const QWidget* w = enabled ? ownWidget(widget) : nullptr;
+            const qreal hover = hoverValue(w, enabled && (option->state & QStyle::State_MouseOver));
+            const qreal check = checkValue(w, option->state & QStyle::State_On);
+            const qreal focus = focusValue(w, keyboardFocus(option));
             const int side = qMin(option->rect.width(), option->rect.height());
             QRectF r(0, 0, side, side);
             r.moveCenter(QRectF(option->rect).center());
 
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
-            if (on) {
-                p->setPen(Qt::NoPen);
-                p->setBrush(c(!enabled ? t.borderStrong : (hover ? t.accentHover : t.accent)));
-                p->drawEllipse(r);
-                p->setBrush(c(enabled ? t.accentOn : t.bgSurface));
-                const qreal dot = side * 0.36;
-                p->drawEllipse(r.center(), dot / 2, dot / 2);
-            } else {
+            if (check < 1.0) {
                 p->setBrush(c(enabled ? t.bgSurface : t.bgWindow));
-                p->setPen(QPen(c(hover ? t.accent : (enabled ? t.borderInput : t.borderSubtle)), 1.0));
+                const QColor rest = c(enabled ? t.borderInput : t.borderSubtle);
+                p->setPen(QPen(Motion::blend(rest, c(t.accent), hover), 1.0));
                 p->drawEllipse(r.adjusted(0.5, 0.5, -0.5, -0.5));
             }
-            if (keyboardFocus(option)) {
+            if (check > 0.0) {
+                p->setPen(Qt::NoPen);
+                QColor fill = Motion::blend(c(t.accent), c(t.accentHover), hover);
+                if (!enabled) {
+                    fill = c(t.borderStrong);
+                }
+                p->setBrush(withAlpha(fill, check));
+                p->drawEllipse(r);
+                // The dot shrinks into place from the full circle as the radio turns on.
+                p->setBrush(withAlpha(c(enabled ? t.accentOn : t.bgSurface), check));
+                const qreal dot = side * (0.36 + 0.3 * (1.0 - check));
+                p->drawEllipse(r.center(), dot / 2, dot / 2);
+            }
+            if (focus > 0.0) {
                 p->setBrush(Qt::NoBrush);
-                p->setPen(QPen(c(t.accent), 2.0));
+                p->setPen(QPen(withAlpha(c(t.accent), focus), 2.0));
                 p->drawEllipse(r.adjusted(-2, -2, 2, 2));
             }
             p->restore();
@@ -278,7 +342,13 @@ namespace Qafl::Painter
             }
             const Tokens t = current();
             const bool selected = option->state & QStyle::State_Selected;
-            const bool hover = (option->state & QStyle::State_MouseOver) && (option->state & QStyle::State_Enabled);
+            // Row hover fades in and out per row (all cells of a row share one animation).
+            const auto rowKey = static_cast<quintptr>(
+                qHashMulti(0, vopt->index.row(), vopt->index.parent().row(), vopt->index.internalId()));
+            const qreal hover = hoverValue(
+                widget,
+                !selected && (option->state & QStyle::State_MouseOver) && (option->state & QStyle::State_Enabled),
+                rowKey);
 
             if (vopt->backgroundBrush.style() != Qt::NoBrush) {
                 p->fillRect(option->rect, vopt->backgroundBrush);
@@ -286,8 +356,8 @@ namespace Qafl::Painter
             if (selected) {
                 // Highlight here is the view's selection color (qafl.qss: accent.selected).
                 p->fillRect(option->rect, option->palette.color(QPalette::Active, QPalette::Highlight));
-            } else if (hover) {
-                p->fillRect(option->rect, c(t.bgControlHover));
+            } else if (hover > 0.0) {
+                p->fillRect(option->rect, withAlpha(c(t.bgControlHover), hover));
             }
 
             // Leading accent bar on the selected row, so selection never relies on a tint alone.
@@ -356,7 +426,7 @@ namespace Qafl::Painter
             }
         }
 
-        bool drawTabShape(const QStyleOption* option, QPainter* p)
+        bool drawTabShape(const QStyleOption* option, QPainter* p, const QWidget* widget)
         {
             auto tab = qstyleoption_cast<const QStyleOptionTab*>(option);
             Qt::Edge inner;
@@ -365,26 +435,31 @@ namespace Qafl::Painter
             }
             const Tokens t = current();
             const bool selected = option->state & QStyle::State_Selected;
-            const bool hover =
-                !selected && (option->state & QStyle::State_Enabled) && (option->state & QStyle::State_MouseOver);
+            const auto tabKey = static_cast<quintptr>(qHashMulti(0, option->rect.x(), option->rect.y()));
+            const qreal hover = hoverValue(
+                widget,
+                !selected && (option->state & QStyle::State_Enabled) && (option->state & QStyle::State_MouseOver),
+                tabKey);
             const bool vertical = inner == Qt::LeftEdge || inner == Qt::RightEdge;
 
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
-            if (hover) {
+            if (hover > 0.0) {
                 // Soft hover pill, kept clear of the page border that the tabs overlap.
                 QRect pill = option->rect.adjusted(2, 2, -2, -2);
                 pill = pill.marginsRemoved(QMargins(inner == Qt::LeftEdge ? 2 : 0,
                                                     inner == Qt::TopEdge ? 2 : 0,
                                                     inner == Qt::RightEdge ? 2 : 0,
                                                     inner == Qt::BottomEdge ? 2 : 0));
-                fillRounded(p, QRectF(pill), RadiusControl, c(t.bgControlHover));
+                fillRounded(p, QRectF(pill), RadiusControl, withAlpha(c(t.bgControlHover), hover));
             }
             if (selected) {
                 // 2px accent underline on the page border, inset from the tab's sides.
+                // When the selected tab changes, the underline slides over to it.
                 QRect line = edgeStrip(option->rect, inner, 2);
                 line = vertical ? line.adjusted(0, 4, 0, -4) : line.adjusted(4, 0, -4, 0);
-                fillRounded(p, QRectF(line), 1.0, c(t.accent));
+                const QRectF glide = Motion::rect(widget, QRectF(line), Motion::Duration::State);
+                fillRounded(p, glide, 1.0, c(t.accent));
             }
             p->restore();
             return true;
@@ -444,14 +519,15 @@ namespace Qafl::Painter
             const bool enabled = option->state & QStyle::State_Enabled;
             const bool dragging =
                 (bar->activeSubControls & QStyle::SC_ScrollBarSlider) && (option->state & QStyle::State_Sunken);
-            const bool active = enabled && (dragging || (option->state & QStyle::State_MouseOver));
+            const qreal active =
+                hoverValue(widget, enabled && (dragging || (option->state & QStyle::State_MouseOver)));
 
             p->fillRect(option->rect, scrollTrackColor(option, widget));
             if (!(bar->subControls & QStyle::SC_ScrollBarSlider) || bar->minimum == bar->maximum) {
                 return true;
             }
             const QRect slider = style->subControlRect(QStyle::CC_ScrollBar, bar, QStyle::SC_ScrollBarSlider, widget);
-            const qreal thick = active ? ScrollThumbActive : ScrollThumbIdle;
+            const qreal thick = ScrollThumbIdle + (ScrollThumbActive - ScrollThumbIdle) * active;
             QRectF thumb;
             if (bar->orientation == Qt::Horizontal) {
                 thumb = QRectF(slider.left() + 2, slider.top() + (slider.height() - thick) / 2.0, slider.width() - 4, thick);
@@ -459,7 +535,7 @@ namespace Qafl::Painter
                 thumb = QRectF(slider.left() + (slider.width() - thick) / 2.0, slider.top() + 2, thick, slider.height() - 4);
             }
             // Idle thumb in border.input (>= 3:1 on surfaces), hover / drag in text.secondary.
-            QColor color = c(active ? t.textSecondary : t.borderInput);
+            QColor color = Motion::blend(c(t.borderInput), c(t.textSecondary), active);
             if (!enabled) {
                 color = c(t.borderStrong);
             }
@@ -493,15 +569,15 @@ namespace Qafl::Painter
         switch (element) {
         case QStyle::PE_PanelButtonCommand:
         case QStyle::PE_PanelButtonBevel:
-            return drawButtonPanel(option, painter);
+            return drawButtonPanel(option, painter, widget);
         case QStyle::PE_FrameLineEdit:
-            return drawLineEditFrame(option, painter);
+            return drawLineEditFrame(option, painter, widget);
         case QStyle::PE_PanelLineEdit:
             return drawLineEditPanel(option, painter, widget);
         case QStyle::PE_IndicatorCheckBox:
-            return drawCheckBox(option, painter);
+            return drawCheckBox(option, painter, widget);
         case QStyle::PE_IndicatorRadioButton:
-            return drawRadio(option, painter);
+            return drawRadio(option, painter, widget);
         case QStyle::PE_FrameGroupBox:
             return drawGroupBoxFrame(option, painter);
         case QStyle::PE_PanelItemViewItem:
@@ -522,12 +598,11 @@ namespace Qafl::Painter
                      QPainter* painter,
                      const QWidget* widget)
     {
-        Q_UNUSED(widget);
         if (!isActive() || !option || !painter) {
             return false;
         }
         if (element == QStyle::CE_TabBarTabShape) {
-            return drawTabShape(option, painter);
+            return drawTabShape(option, painter, widget);
         }
         return false;
     }
