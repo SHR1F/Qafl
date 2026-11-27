@@ -1,9 +1,11 @@
 # Qafl Design System & Redesign Plan
 
-> Status: **v0.7, approved direction; icon set approved** (2026-11-27).
+> Status: **v0.8, approved direction; icon set approved** (2026-11-27).
 > Qafl (قفل, Arabic for "lock") is an unofficial, AI-assisted UI redesign fork of [KeePassXC](https://keepassxc.org).
 > Scope: the **UI layer only** (`src/gui/**`, `share/icons/**`, stylesheets, `.ui` layouts).
 > Crypto, file format, keys, database logic and browser integration are **off-limits**.
+
+**Changes in v0.8:** new product goals from the owner: **motion everywhere** (§14) and **effortless setup** (§15). Phase 0.5 done; Phase 1 batch 1 (color tokens) built.
 
 **Changes in v0.7:** logo chosen (ق app icon with a 16px-grid small master, padlock tray icon, hand-drawn wordmark) and a Windows .ico (§13).
 
@@ -23,6 +25,7 @@
 
 ## 1. Design principles
 
+0. **Delight, then get out of the way.** People should be impressed the first time they use Qafl and never slowed down after that: smooth motion on every interaction (§14), a setup that takes under a minute (§15), and nothing that ever hides or delays a secret.
 1. **Calm by default.** Neutral surfaces, one accent color, few borders. Color is used to say something (selected, primary action, warning), never just to decorate.
 2. **Trust through clarity.** A password manager must look precise. Aligned edges, a consistent 4px grid, no visual noise around secrets.
 3. **Native on Windows 11.** Segoe UI Variable, Fluent-like 6–8px radii, a real dark mode, and the Windows light/dark setting is followed automatically.
@@ -215,7 +218,7 @@ Qt's QSS looks like CSS but is much smaller. Also, giving a widget a QSS rule ma
 | CSS variables / tokens | ❌ | Tokens → `QPalette` roles; a few extra tokens substituted into the `.qss` text at load time in `src/gui/styles` (UI code only). |
 | `outline` / focus ring **offset** | ❌ (no `outline`, nothing outside the widget's box) | Paint the ring in `BaseStyle.cpp` *inside* the control, with a 1px surface-colored gap, so it looks offset. Same 2px accent ring. |
 | `box-shadow`, drop shadows, blur, glow | ❌ | No shadows. Elevation is a lighter surface plus a 1px border. |
-| Transitions / animations (hover fades) | ❌ | Instant state changes (calm anyway). |
+| Transitions / animations (hover fades) | ❌ in QSS | **Done in C++ instead** (see §14 Motion): `QVariantAnimation` per widget state, driven from the Qafl painter. |
 | **Overlay scrollbars** (float over content, auto-hide) | ❌ (scrollbars always take layout space) | Slim permanent scrollbar: 10px lane, transparent track, 4px rounded thumb that paints to 8px on hover (paint-only change in `BaseStyle.cpp`, so there's no layout jump). |
 | Rounded **menus / tooltips / popups** | ⚠️ partial (corners show square window behind) | Try: translucent background + rounded painting in `BaseStyle::polish(QMenu)`. If it causes glitches on Windows, fall back to square corners with a 1px border. |
 | Windows 11 Mica / acrylic window backdrop | ❌ | Not used. Solid `bg.window`. |
@@ -255,6 +258,9 @@ Files: new `src/gui/styles/qafl/**`, small hooks in `src/gui/styles/**` and `src
 4. Status and health colors re-tuned (`StateColorPalette.cpp` calls into the Qafl palette).
 5. **Icon contact sheet → your approval →** Lucide icons added as the `qafl` icon theme.
 6. Screenshots include **dark accent A vs B** side by side, and you pick one.
+7. **Motion foundation** (§14, items marked P1): hover, press, focus, check and tab animations, plus the "Animation effects off" switch.
+
+Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes: radii, focus ring, inputs, buttons, rows, tabs, scrollbars → (3) motion foundation → (4) Lucide icon theme. One push and one screenshot review per batch.
 **Done when:** the whole app looks new in light and dark, with the same layout and behavior.
 
 ### Phase 2: Main window layout
@@ -331,3 +337,46 @@ Most styling is C++, so we keep our code **out of upstream's files** wherever po
 - **Wordmark:** hand-drawn "Qafl" + "قفل" (no font, so no font license). Arabic checked by a native reader 2026-11-27: reads correctly. **Logo approved.**
 - **Avoid:** keyhole in a circle (1Password), shields (Bitwarden), key in a circle (KeePassXC).
 - Review sheet: `docs/design/qafl-logo-review.png`. Wiring into the app, installer and tray happens in Phase 5.
+
+## 14. Motion (added v0.8)
+
+Goal: the app feels alive and premium. Every interaction gets feedback, but nothing is slow and nothing is decorative noise.
+
+**Principles**
+- **Fast:** 120 ms for hover and press, 180 ms for state changes (check, toggle, focus), 220 ms for page and panel transitions. Nothing over 300 ms.
+- **Easing:** `OutCubic` for things entering, `InCubic` for things leaving, `InOutCubic` for moves. No bounce, except a single small "shake" on a wrong master password.
+- **Respect the system:** if Windows "Animation effects" is off (`SPI_GETCLIENTAREAANIMATION`), all motion becomes instant. Accessibility wins over delight.
+- **Never on the critical path:** typing, unlocking, copying and auto-type are never delayed by an animation. Animations run alongside the action; they never block it.
+- **Secrets stay put:** revealing or hiding a password is instant (no fade that leaves a half-visible secret).
+
+**What moves (phase in brackets)**
+| Interaction | Motion |
+|---|---|
+| Hover on buttons, tool buttons, list rows, menu items [P1] | background fades in (120 ms) |
+| Press [P1] | slightly darker fill, 80 ms in and 120 ms out |
+| Keyboard focus ring [P1] | fades in (120 ms) |
+| Checkbox / radio / toggle [P1] | fill and check mark ease in (180 ms) |
+| Tabs [P1] | underline slides to the new tab (180 ms) |
+| Scrollbars [P1] | thumb widens on hover (paint-only, 120 ms) |
+| Copy username/password/TOTP [P2] | "Copied" toast slides up and fades out; a small clipboard-timeout ring shows the auto-clear countdown |
+| Entry list → details panel [P2] | details cross-fade (150 ms) |
+| Group / tag selection [P2] | selection pill slides between rows |
+| Lock / unlock [P3] | unlock card fades and scales in (220 ms); wrong password = short shake plus a red border; success = card fades out into the vault |
+| Page switches (settings, reports, generator) [P2–P4] | slide plus fade (220 ms) |
+| Password generator [P4] | strength bar animates to its new value; new password text cross-fades |
+| Dialogs [P4] | fade and scale in from 97% (180 ms) |
+
+**How (Qt Widgets)**
+- A small engine in `src/gui/styles/qafl/QaflMotion.cpp`: per-widget `QVariantAnimation`s keyed by state (hover, press, focus, check), used by the Qafl painter to blend colors frame by frame (the same idea as KDE Breeze's animation engine). Hooks in `BaseStyle` stay one line each (`// QAFL-HOOK`).
+- Page and dialog transitions: `QGraphicsOpacityEffect` plus `QPropertyAnimation` on geometry, in new helper classes. No changes to what any page does.
+- Tests: GUI tests run with motion disabled (`QAFL_NO_MOTION=1`, set by CTest), so timing never makes a test flaky.
+
+## 15. Effortless setup (added v0.8)
+
+Goal: from download to the first saved password in under a minute, with no knowledge of "KDBX", "key files" or "KDF".
+
+- **Welcome screen [P3]:** three big choices, *Create a new vault*, *Open an existing vault*, *Import from another app* (Bitwarden, 1Password, CSV, KeePass), with the logo and a short line about what Qafl is.
+- **New vault in 3 steps [P3/P4]:** (1) name and where to save it, with a sensible default folder; (2) master password with a live strength meter, a "suggest a strong passphrase" button and a plain-language warning that it can't be recovered; (3) done, with an offer to import or add the first entry. The advanced choices (encryption settings, key file, hardware key) are behind "Advanced", with secure defaults unchanged from KeePassXC. **UI only: the wizard calls the same existing database-creation code.**
+- **First-run tips [P3]:** a dismissible empty state in the main window ("Add your first login", "Install the browser extension") instead of a blank list.
+- **Import [P4]:** the existing import wizards, restyled and reached from the welcome screen.
+- Anything that would need a change outside `src/gui` (for example new import formats) is out of scope unless the owner approves it first.
