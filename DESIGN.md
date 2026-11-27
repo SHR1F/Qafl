@@ -265,7 +265,7 @@ Files: new `src/gui/styles/qafl/**`, small hooks in `src/gui/styles/**` and `src
 6. ~~Dark accent A vs B~~ **done: B (soft) chosen 2026-11-27.**
 7. **Motion foundation** (§14, items marked P1): hover, press, focus, check and tab animations, plus the "Animation effects off" switch.
 
-Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes: radii, focus ring, inputs, buttons, rows, tabs, scrollbars → (3) motion foundation → (4) Lucide icon theme. One push and one screenshot review per batch.
+Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes: radii, focus ring, inputs, buttons, rows **[built]**, (2b) tabs, scrollbars **[built]** → (3) motion foundation **[built]** → (4) Lucide icon theme. One push and one screenshot review per batch.
 **Done when:** the whole app looks new in light and dark, with the same layout and behavior.
 
 ### Phase 2: Main window layout
@@ -380,7 +380,8 @@ Goal: the app feels alive and premium. Every interaction gets feedback, but noth
 - **Isolation (owner's rule):** all animation code lives in `src/gui/styles/qafl/` (or another `qafl/` folder). Upstream files only get one-line `QAFL-HOOK`s. Windows "Animation effects" off means no motion at all.
 - A small engine in `src/gui/styles/qafl/QaflMotion.cpp`: per-widget `QVariantAnimation`s keyed by state (hover, press, focus, check), used by the Qafl painter to blend colors frame by frame (the same idea as KDE Breeze's animation engine). Hooks in `BaseStyle` stay one line each (`// QAFL-HOOK`).
 - Page and dialog transitions: `QGraphicsOpacityEffect` plus `QPropertyAnimation` on geometry, in new helper classes. No changes to what any page does.
-- Tests: GUI tests run with motion disabled (`QAFL_NO_MOTION=1`, set by CTest), so timing never makes a test flaky.
+- Tests: GUI tests run with motion disabled (`QAFL_NO_MOTION=1`, set by CTest), so timing never makes a test flaky. CI screenshots are taken with motion off too. `tests/gui/TestQaflMotion` covers the engine itself (glides, instant when off, safe when a widget is deleted mid-animation).
+- **Built in batch 3 (P1 rows):** hover/press fades on buttons, combo boxes, list rows and tabs; focus-ring fade on buttons, inputs, checkboxes and radios; checkbox fill + growing check mark, radio dot; tab underline slides to the new tab; scrollbar thumb widens and darkens on hover/drag. Windows "Animation effects" is re-read at most once a second, so turning it off takes effect without a restart.
 
 ## 15. Effortless setup (added v0.8)
 

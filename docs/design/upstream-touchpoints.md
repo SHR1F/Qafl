@@ -8,7 +8,7 @@ All Qafl logic lives in `src/gui/styles/qafl/`. The hooks below only call into i
 
 | File | Hook | Why |
 |---|---|---|
-| `src/CMakeLists.txt` | adds `QaflPalette.cpp`, `QaflPainter.cpp` | build the Qafl styling code |
+| `src/CMakeLists.txt` | adds `QaflPalette.cpp`, `QaflPainter.cpp`, `QaflMotion.cpp` | build the Qafl styling and motion code |
 | `src/gui/Application.cpp` | `Qafl::setTheme(...)` in `applyTheme` | tell Qafl which theme is active (light/dark; classic = off) |
 | `src/gui/styles/light/LightStyle.cpp`, `dark/DarkStyle.cpp` | `Qafl::fillPalette`, `Qafl::styleSheet`, `Qafl::polishWidget` | Qafl color tokens, extra stylesheet, hover tracking |
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::drawPrimitive` at the top of `drawPrimitive` | rounded controls, focus ring, row highlight and bar |
@@ -18,4 +18,5 @@ All Qafl logic lives in `src/gui/styles/qafl/`. The hooks below only call into i
 | `src/gui/styles/StateColorPalette.cpp` | `Qafl::fillStateColors` | status colors from Qafl tokens |
 | `src/gui/tag/TagsEdit.cpp` | `Qafl::chipBrush`, `chipCloseBackground`, `chipCloseGlyph` | tag chip color, calm delete x |
 | `src/gui/styles/styles.qrc` | `qafl/qafl.qss` | ship the Qafl stylesheet |
-| `tests/gui/CMakeLists.txt` | `testqaflnewvaultdefaults` | guardrail test: new-vault defaults identical to upstream |
+| `tests/gui/CMakeLists.txt` | `testqaflnewvaultdefaults`, `testqaflmotion` | guardrail test (new-vault defaults identical to upstream); motion engine test |
+| `tests/CMakeLists.txt` | `QAFL_NO_MOTION=1` in `add_unit_test`'s test environment | animations off in every test |
