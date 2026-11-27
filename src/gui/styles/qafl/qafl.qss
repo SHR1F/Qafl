@@ -1,0 +1,66 @@
+/* Qafl stylesheet: loaded AFTER the upstream base + theme .qss, so these rules win.
+ * ${token} values are substituted at load time from QaflTokens.h (QaflPalette.cpp).
+ * Keep this small: shapes are painted in C++ (DESIGN.md section 9). */
+
+/* Main window panes keep the window color when the window is inactive or disabled. */
+DatabaseWidget:!active,
+DatabaseWidget #groupView:!active, DatabaseWidget #tagView:!active,
+EntryPreviewWidget *:!active[blendIn="true"],
+DatabaseWidget:disabled,
+DatabaseWidget #groupView:disabled, DatabaseWidget #tagView:disabled,
+EntryPreviewWidget *:disabled[blendIn="true"] {
+    background-color: ${bg.window};
+}
+
+/* Buttons: primary = accent, secondary = control surface. */
+QPushButton:default, QPushButton:checked {
+    background: ${accent.default};
+    color: ${accent.on};
+}
+QPushButton:default:hover, QPushButton:checked:hover {
+    background: ${accent.hover};
+}
+QPushButton:!default:!checked:hover {
+    background: ${bg.control-hover};
+}
+
+/* Selected rows use the calm subtle accent, not a full-strength fill. */
+QAbstractItemView {
+    selection-background-color: ${accent.subtle};
+    selection-color: ${accent.subtle-text};
+}
+
+QToolTip {
+    color: ${text.primary};
+    background-color: ${bg.tooltip};
+    border: 1px solid ${border.subtle};
+}
+
+QMenu {
+    border: 1px solid ${border.subtle};
+}
+QMenu::separator {
+    height: 1px;
+    background-color: ${border.subtle};
+}
+
+QGroupBox {
+    background-color: transparent;
+}
+QGroupBox::title {
+    color: ${text.primary};
+}
+
+/* Unlock screen card. */
+DatabaseOpenWidget #centralStack, DatabaseOpenWidget #publicSummaryLabel {
+    border: 1px solid ${border.subtle};
+    background: ${bg.surface};
+}
+
+/* "Search results" / KeeShare banners: subtle accent instead of a heavy green bar. */
+DatabaseWidget #SearchBanner, DatabaseWidget #KeeShareBanner {
+    background-color: ${accent.subtle};
+    color: ${accent.subtle-text};
+    border: none;
+    padding: 4px 8px;
+}

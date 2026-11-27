@@ -18,6 +18,7 @@
 #include "StateColorPalette.h"
 
 #include "gui/Application.h"
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl status colors
 
 StateColorPalette::StateColorPalette()
 {
@@ -26,6 +27,7 @@ StateColorPalette::StateColorPalette()
     } else {
         initDefaultPaletteLight();
     }
+    Qafl::fillStateColors(*this, kpxcApp->isDarkTheme()); // QAFL-HOOK: Qafl status colors
 }
 
 void StateColorPalette::initDefaultPaletteLight()

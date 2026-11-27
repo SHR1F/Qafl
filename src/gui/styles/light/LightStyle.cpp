@@ -16,6 +16,7 @@
  */
 
 #include "LightStyle.h"
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl palette
 
 #include <QDialog>
 #include <QFile>
@@ -97,6 +98,7 @@ QPalette LightStyle::standardPalette() const
     palette.setColor(QPalette::All, QPalette::LinkVisited, QRgb(0x507826));
     palette.setColor(QPalette::Disabled, QPalette::LinkVisited, QRgb(0x506935));
 
+    Qafl::fillPalette(palette, false); // QAFL-HOOK: Qafl color tokens
     return palette;
 }
 
@@ -104,7 +106,7 @@ QString LightStyle::getAppStyleSheet() const
 {
     QFile extStylesheetFile(QStringLiteral(":/styles/light/lightstyle.qss"));
     if (extStylesheetFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        return extStylesheetFile.readAll();
+        return extStylesheetFile.readAll() + Qafl::styleSheet(false); // QAFL-HOOK: Qafl qss
     }
     qWarning("Failed to load light theme stylesheet.");
     return {};
@@ -112,6 +114,9 @@ QString LightStyle::getAppStyleSheet() const
 
 void LightStyle::polish(QWidget* widget)
 {
+    if (Qafl::polishWindow(widget, false)) { // QAFL-HOOK: Qafl window color
+        return;
+    }
     if (qobject_cast<QMainWindow*>(widget) || qobject_cast<QDialog*>(widget) || qobject_cast<QMenuBar*>(widget)
         || qobject_cast<QToolBar*>(widget)) {
         auto palette = widget->palette();

@@ -16,6 +16,7 @@
  */
 
 #include "DarkStyle.h"
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl palette
 
 #include <QDialog>
 #include <QFile>
@@ -97,6 +98,7 @@ QPalette DarkStyle::standardPalette() const
     palette.setColor(QPalette::All, QPalette::LinkVisited, QRgb(0x75B875));
     palette.setColor(QPalette::Disabled, QPalette::LinkVisited, QRgb(0x77A677));
 
+    Qafl::fillPalette(palette, true); // QAFL-HOOK: Qafl color tokens
     return palette;
 }
 
@@ -104,7 +106,7 @@ QString DarkStyle::getAppStyleSheet() const
 {
     QFile extStylesheetFile(QStringLiteral(":/styles/dark/darkstyle.qss"));
     if (extStylesheetFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        return extStylesheetFile.readAll();
+        return extStylesheetFile.readAll() + Qafl::styleSheet(true); // QAFL-HOOK: Qafl qss
     }
     qWarning("Failed to load dark theme stylesheet.");
     return {};
@@ -112,6 +114,9 @@ QString DarkStyle::getAppStyleSheet() const
 
 void DarkStyle::polish(QWidget* widget)
 {
+    if (Qafl::polishWindow(widget, true)) { // QAFL-HOOK: Qafl window color
+        return;
+    }
     if (qobject_cast<QMainWindow*>(widget) || qobject_cast<QDialog*>(widget) || qobject_cast<QMenuBar*>(widget)
         || qobject_cast<QToolBar*>(widget)) {
         auto palette = widget->palette();
