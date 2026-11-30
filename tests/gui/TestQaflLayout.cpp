@@ -18,6 +18,7 @@
 #include "config-keepassx.h"
 #include "core/Database.h"
 #include "core/EntryAttachments.h"
+#include "core/Translator.h"
 #include "crypto/Crypto.h"
 #include "gui/Application.h"
 #include "gui/DatabaseTabWidget.h"
@@ -31,6 +32,7 @@
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupView.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflSettings.h"
 #include "gui/widgets/ElidedLabel.h"
 #include "keys/CompositeKey.h"
@@ -60,6 +62,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QToolButton>
+#include <QTranslator>
 #include <QTreeView>
 
 #include <algorithm>
@@ -71,6 +74,20 @@ namespace
     using Qafl::Settings::ListStyle;
     using Qafl::Settings::setListStyle;
     const QVariantList ClassicGroupSizes{550, 145};
+
+    auto installTestLanguage(const QString& language)
+    {
+        const auto previous = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
+        Translator::installTranslators(language);
+        return qScopeGuard([previous] {
+            const auto translators = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
+            for (auto it = translators.crbegin(); it != translators.crend(); ++it) {
+                if (!previous.contains(*it)) {
+                    delete *it;
+                }
+            }
+        });
+    }
 
     QSharedPointer<Database> makeDatabase()
     {
@@ -163,7 +180,7 @@ private slots:
         config()->set(Config::UpdateCheckMessageShown, true);
         config()->set(Config::GUI_CheckForUpdates, false);
         config()->set(Config::Messages_HidePreReleaseWarning, KEEPASSXC_VERSION);
-        Application::bootstrap();
+        Application::bootstrap(qEnvironmentVariable("QAFL_TEST_LANGUAGE", "system"));
         kpxcApp->applyTheme();
         // The demo entry's tags use the main window palette.
         m_mainWindow = std::make_unique<MainWindow>();
@@ -201,6 +218,42 @@ private slots:
         QVERIFY(!preview.entryView()->header()->isHidden());
         settings.loadSettings();
         QCOMPARE(combo->currentText(), QString("Columns"));
+    }
+
+    void testLanguageDirection_data()
+    {
+        QTest::addColumn<QString>("language");
+        QTest::addColumn<QString>("locale");
+        QTest::addColumn<QString>("theme");
+        QTest::addColumn<Qt::LayoutDirection>("direction");
+        QTest::newRow("ar-qafl") << QString("ar") << QString("C") << QString("light") << Qt::RightToLeft;
+        QTest::newRow("ar-classic") << QString("ar") << QString("C") << QString("classic") << Qt::RightToLeft;
+        QTest::newRow("en") << QString("en") << QString("ar_EG") << QString("light") << Qt::LeftToRight;
+        QTest::newRow("system-ar") << QString("system") << QString("ar_EG") << QString("light") << Qt::RightToLeft;
+        QTest::newRow("system-fallback")
+            << QString("system") << QString("fa_IR") << QString("light") << Qt::LeftToRight;
+    }
+
+    void testLanguageDirection()
+    {
+        QFETCH(QString, language);
+        QFETCH(QString, locale);
+        QFETCH(QString, theme);
+        QFETCH(Qt::LayoutDirection, direction);
+        const auto restore = qScopeGuard([previousLocale = QLocale(), previousTheme = config()->get(Config::GUI_ApplicationTheme)] {
+            QLocale::setDefault(previousLocale);
+            config()->set(Config::GUI_ApplicationTheme, previousTheme);
+            kpxcApp->applyTheme();
+        });
+        QLocale::setDefault(QLocale(locale));
+        const auto translators = installTestLanguage(language);
+        config()->set(Config::GUI_ApplicationTheme, theme);
+        kpxcApp->applyTheme();
+        QCOMPARE(QApplication::layoutDirection(), direction);
+        DatabaseWidget widget(makeDatabase());
+        QCOMPARE(widget.layoutDirection(), direction);
+        const auto searchLabel = QCoreApplication::translate("TagModel", "Clear Search");
+        QCOMPARE(searchLabel == QStringLiteral("Clear Search"), direction == Qt::LeftToRight);
     }
 
     void testCardColumnStateRoundTrip()
@@ -374,17 +427,19 @@ private slots:
         setListStyle(ListStyle::Cards);
         Qafl::Settings::setTagsExpanded(expanded);
 
+        const auto translators = installTestLanguage(direction == Qt::RightToLeft ? "ar" : "en");
+        QCOMPARE(QApplication::layoutDirection(), direction);
+        QCOMPARE(m_mainWindow->layoutDirection(), direction);
+
         Entry* sample = nullptr;
         auto db = makeCardsDatabase(sample);
         auto widget = std::make_unique<DatabaseWidget>(db);
         auto tabs = m_mainWindow->findChild<DatabaseTabWidget*>();
         QVERIFY(tabs);
         tabs->addDatabaseTab(widget.get());
-        m_mainWindow->setLayoutDirection(direction);
         const auto detach = qScopeGuard([this, tabs, &widget] {
             tabs->removeTab(tabs->indexOf(widget.get()));
             m_mainWindow->hide();
-            m_mainWindow->unsetLayoutDirection();
         });
         m_mainWindow->resize(1000, 700);
         m_mainWindow->show();
@@ -568,6 +623,28 @@ private slots:
         QVERIFY(header->isChecked());
         QVERIFY(tags->isVisible());
         QTRY_COMPARE(tags->model()->rowCount(), 7);
+        const std::array searchIcons{"dialog-close", "list", "entry-expire", "shield-alert", "totp", "tag", "tag"};
+        QList<QImage> renderedSearchIcons;
+        for (int row = 0; row < int(searchIcons.size()); ++row) {
+            QStyleOptionViewItem item;
+            item.initFrom(tags);
+            item.widget = tags;
+            item.index = tags->model()->index(row, 0);
+            item.icon = item.index.data(Qt::DecorationRole).value<QIcon>();
+            Qafl::Painter::OptionStorage storage;
+            const auto decorated = qstyleoption_cast<const QStyleOptionViewItem*>(
+                Qafl::Painter::adjustControlOption(QStyle::CE_ItemViewItem, &item, storage));
+            QVERIFY(decorated);
+            const QSize size(16, 16);
+            const auto actual = decorated->icon.pixmap(size).toImage();
+            const auto expected = icons()->icon(searchIcons[row]).pixmap(size).toImage();
+            QVERIFY(!actual.isNull());
+            QCOMPARE(actual, expected);
+            if (row < 5) {
+                QVERIFY(!renderedSearchIcons.contains(actual));
+                renderedSearchIcons.append(actual);
+            }
+        }
         QTRY_COMPARE(tags->verticalScrollBar()->maximum(), 0);
         const auto lastRow = tags->model()->index(tags->model()->rowCount() - 1, 0);
         QTRY_VERIFY(tags->viewport()->rect().contains(tags->visualRect(lastRow).bottomLeft()));
@@ -1038,7 +1115,7 @@ private:
         const auto tabWidget = preview->findChild<QTabWidget*>("entryTabWidget");
         const auto autoTypeTab = preview->findChild<QWidget*>("entryAutotypeTab");
         QVERIFY(tabWidget && autoTypeTab);
-        QCOMPARE(tabWidget->tabText(tabWidget->indexOf(autoTypeTab)), QStringLiteral("Auto-Type"));
+        QCOMPARE(tabWidget->tabText(tabWidget->indexOf(autoTypeTab)), QObject::tr("Auto-Type"));
 
         for (const auto name : {"entryCloseButton", "groupCloseButton"}) {
             const auto button = preview->findChild<QToolButton*>(name);
@@ -1055,13 +1132,16 @@ private:
         const auto buttons = preview->findChildren<QToolButton*>();
         const auto reveal = preview->findChild<QToolButton*>("togglePasswordButton");
         QVERIFY(reveal);
+        QVERIFY(reveal->autoRaise());
+        QCOMPARE(reveal->iconSize(), iconSize);
         const std::array fields{std::pair{"Copy username", "entryUsernameLabel"},
                                 std::pair{"Copy password", "passwordScrollArea"},
                                 std::pair{"Copy URL", "entryUrlLabel"}};
         QCoreApplication::processEvents();
         for (const auto& [name, valueName] : fields) {
-            const auto it = std::find_if(buttons.cbegin(), buttons.cend(), [name](const auto button) {
-                return button->accessibleName() == QLatin1String(name);
+            const auto text = EntryPreviewWidget::tr(name);
+            const auto it = std::find_if(buttons.cbegin(), buttons.cend(), [&text](const auto button) {
+                return button->accessibleName() == text;
             });
             QVERIFY2(it != buttons.cend(), name);
             const auto button = *it;
@@ -1075,6 +1155,7 @@ private:
             QVERIFY(value);
             QCOMPARE(button->x() > value->x(), direction == Qt::LeftToRight);
             if (valueName == QLatin1String("passwordScrollArea")) {
+                QCOMPARE(reveal->size(), button->size());
                 QVERIFY(!button->geometry().intersects(reveal->geometry()));
                 value = preview->findChild<QLabel*>("entryPasswordLabel");
                 QVERIFY(value);

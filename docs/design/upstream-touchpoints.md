@@ -56,5 +56,6 @@ All Qafl logic lives in `src/gui/styles/qafl/`. The hooks below only call into i
 | `src/gui/styles/styles.qrc` | `qafl/qafl.qss` | ship the Qafl stylesheet |
 | `tests/gui/CMakeLists.txt` | `testqaflnewvaultdefaults`, `testqaflmotion`, `testqaflicons` | guardrail test (new-vault defaults identical to upstream); motion engine test; icon theme test |
 | `tests/gui/CMakeLists.txt` | `add_unit_test(NAME testqafllayout SOURCES TestQaflLayout.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl layout test` | verify Qafl layout in LTR and RTL and check the classic fallback |
+| `tests/gui/CMakeLists.txt` | `add_dependencies(testqafllayout translations) # QAFL-HOOK: exercise installed UI languages in layout tests` | build the translation catalogs used by the layout tests |
 | `tests/CMakeLists.txt` | `QAFL_NO_MOTION=1` in `add_unit_test`'s test environment | animations off in every test |
 | `COPYING` | `share/icons/qafl/*` block (Lucide ISC, Feather MIT) | license for the Qafl icon theme |

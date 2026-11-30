@@ -316,15 +316,20 @@ namespace Qafl::Layout
             icon->setScaledContents(true);
         }
 
+        void polishPreviewAction(QToolButton* button)
+        {
+            button->setAutoRaise(true);
+            button->setFixedSize(24, 24);
+            button->setIconSize({16, 16});
+        }
+
         void addCopyButton(QHBoxLayout* row,
                            QWidget* value,
                            const QString& name,
                            void (DatabaseWidget::*copy)())
         {
             auto button = new QToolButton(row->parentWidget());
-            button->setAutoRaise(true);
-            button->setFixedSize(24, 24);
-            button->setIconSize({16, 16});
+            polishPreviewAction(button);
             const auto refreshIcon = [button] {
                 button->setIcon(icons()->icon("attributes-copy", true, QColor(current().textSecondary)));
             };
@@ -834,7 +839,7 @@ namespace Qafl::Layout
             tab->layout()->setContentsMargins(8, 4, 8, 0);
         }
         ui->entryTabWidget->setTabText(ui->entryTabWidget->indexOf(ui->entryAutotypeTab),
-                                       EntryPreviewWidget::tr("Auto-Type"));
+                                       QObject::tr("Auto-Type") /* existing translated string */);
 
         for (auto label : preview->findChildren<QLabel*>()) {
             const bool fieldTitle =
@@ -863,6 +868,7 @@ namespace Qafl::Layout
 
         polishPreviewHeader(ui->entryTitleLabel, ui->entryIcon);
         polishPreviewHeader(ui->groupTitleLabel, ui->groupIcon);
+        polishPreviewAction(ui->togglePasswordButton);
         addCopyButton(ui->horizontalLayout_6,
                       ui->entryUsernameLabel,
                       EntryPreviewWidget::tr("Copy username"),

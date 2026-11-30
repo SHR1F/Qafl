@@ -22,6 +22,7 @@
 #include <QStyleOptionButton>
 #include <QStyleOptionHeader>
 #include <QStyleOptionTab>
+#include <QStyleOptionViewItem>
 
 class QPainter;
 class QWidget;
@@ -48,11 +49,11 @@ namespace Qafl::Painter
         QStyleOptionButton button;
         QStyleOptionTab tab;
         QStyleOptionHeader header;
+        QStyleOptionViewItem item;
     };
 
-    // Called first in BaseStyle::drawControl (QAFL-HOOK). Some controls only need different
-    // colors for the upstream drawing code (button, tab and header labels); then this fills `storage`
-    // and returns it, and the caller continues with it. Otherwise returns `option` unchanged.
+    // Called in BaseStyle::drawControl (QAFL-HOOK) to adjust label colors and sidebar search icons.
+    // Returns the modified option in `storage` or the original option.
     const QStyleOption* adjustControlOption(QStyle::ControlElement element,
                                             const QStyleOption* option,
                                             OptionStorage& storage);

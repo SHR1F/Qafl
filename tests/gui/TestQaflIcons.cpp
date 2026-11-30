@@ -93,8 +93,8 @@ private slots:
                 ++count;
             }
         }
-        // 101 replaced icons (docs/design/icon-map.json).
-        QCOMPARE(count, 101);
+        // Icons shipped by the Qafl theme (docs/design/icon-map.json).
+        QCOMPARE(count, 103);
     }
 
     void testStrokeFolderPickedBySize()

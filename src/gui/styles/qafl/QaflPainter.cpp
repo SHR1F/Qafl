@@ -19,11 +19,14 @@
 
 #include "QaflMotion.h"
 #include "QaflPalette.h"
+#include "gui/Icons.h"
+#include "gui/tag/TagModel.h"
 
 #include <QAbstractButton>
 #include <QAbstractItemView>
 #include <QAbstractScrollArea>
 #include <QCursor>
+#include <QHash>
 #include <QPainter>
 #include <QPainterPath>
 #include <QStyleOption>
@@ -669,12 +672,11 @@ namespace Qafl::Painter
         // panel, so the upstream panel (PE_PanelButtonTool) is skipped.
         thread_local bool g_toolButtonPanelDone = false;
 
-        // Icon of a checked tool button in accent.subtle-text (DESIGN.md section 5:
-        // checked = accent.subtle + accent icon). Same pair as the "on" toggle buttons.
-        QIcon accentIcon(const QStyleOptionToolButton* button, const QPainter* p)
+        QIcon tintedToolButtonIcon(const QStyleOptionToolButton* button, const QPainter* p, const QColor& color)
         {
             const qreal dpr = p->device() ? p->device()->devicePixelRatioF() : 1.0;
-            QPixmap pm = button->icon.pixmap(button->iconSize, dpr, QIcon::Normal, QIcon::On);
+            const auto state = (button->state & QStyle::State_On) ? QIcon::On : QIcon::Off;
+            QPixmap pm = button->icon.pixmap(button->iconSize, dpr, QIcon::Normal, state);
             if (pm.isNull()) {
                 return button->icon;
             }
@@ -682,7 +684,7 @@ namespace Qafl::Painter
             {
                 QPainter ip(&img);
                 ip.setCompositionMode(QPainter::CompositionMode_SourceIn);
-                ip.fillRect(img.rect(), c(current().accentSubtleText));
+                ip.fillRect(img.rect(), color);
             }
             QPixmap tinted = QPixmap::fromImage(img);
             tinted.setDevicePixelRatio(pm.devicePixelRatio());
@@ -705,6 +707,7 @@ namespace Qafl::Painter
             const bool on = option->state & QStyle::State_On;
             const bool flat = (option->state & QStyle::State_AutoRaise)
                               || (widget && qobject_cast<const QToolBar*>(widget->parentWidget()));
+            const bool reveal = widget && widget->objectName() == QLatin1String("togglePasswordButton");
             const QWidget* w = enabled ? ownWidget(widget) : nullptr;
             const qreal hover = hoverValue(w, enabled && (option->state & QStyle::State_MouseOver));
             const qreal down = pressValue(w, enabled && (option->state & QStyle::State_Sunken));
@@ -713,15 +716,20 @@ namespace Qafl::Painter
             // Ghost / tool button (DESIGN.md section 5): transparent, hover bg.control-hover,
             // checked accent.subtle. Tool buttons outside toolbars look like secondary buttons.
             QColor rest = c(t.bgControl), hovered = c(t.bgControlHover), pressed = c(t.borderSubtle);
-            if (on) {
+            if (reveal) {
+                rest = on ? hovered : withAlpha(hovered, 0.0);
+            } else if (on) {
                 rest = c(t.accentSubtle);
                 hovered = pressed = c(t.accentSelected);
             } else if (flat) {
                 rest = withAlpha(hovered, 0.0);
             }
-            QColor fill = Motion::blend(Motion::blend(rest, hovered, hover), pressed, down);
+            QColor fill = Motion::blend(rest, hovered, hover);
+            if (!reveal) {
+                fill = Motion::blend(fill, pressed, down);
+            }
             if (!enabled) {
-                fill = (flat && !on) ? Qt::transparent : c(t.bgControl);
+                fill = (flat && !on) ? Qt::transparent : (reveal ? rest : c(t.bgControl));
             }
 
             p->save();
@@ -738,8 +746,8 @@ namespace Qafl::Painter
 
             // The upstream code paints the label (icon, text, menu arrow); its panel is skipped.
             QStyleOptionToolButton label = *button;
-            if (on && enabled) {
-                label.icon = accentIcon(button, p);
+            if (enabled && (on || reveal)) {
+                label.icon = tintedToolButtonIcon(button, p, c(reveal ? t.textSecondary : t.accentSubtleText));
             }
             g_toolButtonPanelDone = true;
             style->drawComplexControl(QStyle::CC_ToolButton, &label, p, widget);
@@ -881,6 +889,26 @@ namespace Qafl::Painter
                                             OptionStorage& storage)
     {
         if (!isActive() || !option) {
+            return option;
+        }
+        if (element == QStyle::CE_ItemViewItem) {
+            const auto item = qstyleoption_cast<const QStyleOptionViewItem*>(option);
+            const auto view = item ? sidebarView(item->widget) : nullptr;
+            const auto model = view ? qobject_cast<TagModel*>(view->model()) : nullptr;
+            if (model && item->index.isValid() && model->itemType(item->index) == TagModel::DEFAULT_SEARCH) {
+                // Use the built-in queries as keys so labels can be translated.
+                static const QHash<QString, QString> searchIcons{{QString(), QStringLiteral("dialog-close")},
+                                                                {QStringLiteral("*"), QStringLiteral("list")},
+                                                                {QStringLiteral("is:expired"), QStringLiteral("entry-expire")},
+                                                                {QStringLiteral("is:weak"), QStringLiteral("shield-alert")},
+                                                                {QStringLiteral("has:totp"), QStringLiteral("totp")}};
+                const auto icon = searchIcons.constFind(item->index.data(Qt::UserRole).toString());
+                if (icon != searchIcons.cend()) {
+                    storage.item = *item;
+                    storage.item.icon = icons()->icon(*icon);
+                    return &storage.item;
+                }
+            }
             return option;
         }
         if (element == QStyle::CE_TabBarTabLabel) {

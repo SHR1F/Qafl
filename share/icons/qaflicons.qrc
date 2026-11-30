@@ -53,6 +53,7 @@
         <file>qafl/16x16/actions/help-about.svg</file>
         <file>qafl/16x16/actions/hibp.svg</file>
         <file>qafl/16x16/actions/keyboard-shortcuts.svg</file>
+        <file>qafl/16x16/actions/list.svg</file>
         <file>qafl/16x16/actions/lock-open-alert.svg</file>
         <file>qafl/16x16/actions/lock-open.svg</file>
         <file>qafl/16x16/actions/lock-question.svg</file>
@@ -73,6 +74,7 @@
         <file>qafl/16x16/actions/remote-sync.svg</file>
         <file>qafl/16x16/actions/reports-exclude.svg</file>
         <file>qafl/16x16/actions/reports.svg</file>
+        <file>qafl/16x16/actions/shield-alert.svg</file>
         <file>qafl/16x16/actions/sort-alphabetical-ascending.svg</file>
         <file>qafl/16x16/actions/sort-alphabetical-descending.svg</file>
         <file>qafl/16x16/actions/statistics.svg</file>
@@ -155,6 +157,7 @@
         <file>qafl/scalable/actions/help-about.svg</file>
         <file>qafl/scalable/actions/hibp.svg</file>
         <file>qafl/scalable/actions/keyboard-shortcuts.svg</file>
+        <file>qafl/scalable/actions/list.svg</file>
         <file>qafl/scalable/actions/lock-open-alert.svg</file>
         <file>qafl/scalable/actions/lock-open.svg</file>
         <file>qafl/scalable/actions/lock-question.svg</file>
@@ -175,6 +178,7 @@
         <file>qafl/scalable/actions/remote-sync.svg</file>
         <file>qafl/scalable/actions/reports-exclude.svg</file>
         <file>qafl/scalable/actions/reports.svg</file>
+        <file>qafl/scalable/actions/shield-alert.svg</file>
         <file>qafl/scalable/actions/sort-alphabetical-ascending.svg</file>
         <file>qafl/scalable/actions/sort-alphabetical-descending.svg</file>
         <file>qafl/scalable/actions/statistics.svg</file>
