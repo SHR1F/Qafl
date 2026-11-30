@@ -23,6 +23,7 @@ add_unit_test(NAME testqaflnewvaultdefaults SOURCES TestQaflNewVaultDefaults.cpp
 add_unit_test(NAME testqaflmotion SOURCES TestQaflMotion.cpp LIBS ${TEST_LIBRARIES})
 # Qafl: icon theme (DESIGN.md section 6).
 add_unit_test(NAME testqaflicons SOURCES TestQaflIcons.cpp LIBS ${TEST_LIBRARIES})
+add_unit_test(NAME testqafllayout SOURCES TestQaflLayout.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl layout test
 
 file(GLOB_RECURSE ATTACHMENTS_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/attachments/*.cpp)
 add_unit_test(NAME testguiattachments SOURCES ${ATTACHMENTS_TEST_SOURCES} LIBS ${TEST_LIBRARIES})

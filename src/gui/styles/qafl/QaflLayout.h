@@ -1,0 +1,60 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#ifndef QAFL_LAYOUT_H
+#define QAFL_LAYOUT_H
+
+#include "core/Config.h"
+
+class EntryPreviewWidget;
+class QAbstractItemView;
+class QHBoxLayout;
+class QLabel;
+class QSplitter;
+class QTreeView;
+class QVBoxLayout;
+class QWidget;
+
+namespace Ui
+{
+    class EntryPreviewWidget;
+}
+
+namespace Qafl::Layout
+{
+    void polishDatabaseWidget(QSplitter* mainSplitter,
+                              QSplitter* groupSplitter,
+                              QSplitter* previewSplitter,
+                              QTreeView* groupView,
+                              QAbstractItemView* tagView,
+                              QLabel* tagsTitle,
+                              QAbstractItemView* entryView,
+                              QVBoxLayout* mainLayout,
+                              QHBoxLayout* splitterLayout,
+                              QWidget* message);
+
+    QList<int> previewSplitterSizes(const QSplitter* splitter);
+    void prepareSplitterSizes(Config::ConfigKey key,
+                              QList<int>& sizes,
+                              const QSplitter* mainSplitter,
+                              const QSplitter* groupSplitter,
+                              QSplitter* previewSplitter);
+
+    void polishEntryPreview(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui);
+} // namespace Qafl::Layout
+
+#endif // QAFL_LAYOUT_H

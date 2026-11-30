@@ -1,0 +1,498 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "core/Database.h"
+#include "crypto/Crypto.h"
+#include "gui/Application.h"
+#include "gui/DatabaseWidget.h"
+#include "gui/EntryPreviewWidget.h"
+#include "gui/MainWindow.h"
+#include "gui/MessageWidget.h"
+#include "gui/entry/EntryView.h"
+#include "gui/group/GroupView.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "keys/CompositeKey.h"
+#include "keys/PasswordKey.h"
+
+#include <QDir>
+#include <QFontInfo>
+#include <QHeaderView>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListView>
+#include <QMenuBar>
+#include <QPainter>
+#include <QScrollBar>
+#include <QSplitter>
+#include <QStyleFactory>
+#include <QStyleOptionMenuItem>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QToolButton>
+#include <QTreeView>
+
+#include <algorithm>
+#include <memory>
+
+namespace
+{
+    QSharedPointer<Database> makeDatabase()
+    {
+        auto db = QSharedPointer<Database>::create();
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create("layout-test"));
+        db->setKey(key, false, false, false);
+        db->rootGroup()->setName(QStringLiteral("Passwords %1").arg(QString(200, QLatin1Char('x'))));
+        auto branch = new Group();
+        branch->setName("Internet");
+        branch->setParent(db->rootGroup());
+        return db;
+    }
+} // namespace
+
+class TestQaflLayout : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase()
+    {
+        QVERIFY(Crypto::init());
+        QVERIFY(m_configDir.isValid());
+        Config::createConfigFromFile(m_configDir.filePath("settings.ini"), m_configDir.filePath("local.ini"));
+        Config::instance()->set(Config::GUI_ApplicationTheme, "light");
+        Config::instance()->set(Config::AutoSaveAfterEveryChange, false);
+        config()->set(Config::UpdateCheckMessageShown, true);
+        config()->set(Config::GUI_CheckForUpdates, false);
+        Application::bootstrap();
+        kpxcApp->applyTheme();
+        // The demo entry's tags use the main window palette.
+        m_mainWindow = std::make_unique<MainWindow>();
+    }
+
+    void testQaflLayout_data()
+    {
+        QTest::addColumn<Qt::LayoutDirection>("direction");
+        QTest::newRow("LTR") << Qt::LeftToRight;
+        QTest::newRow("RTL") << Qt::RightToLeft;
+    }
+
+    void testQaflLayout()
+    {
+        QFETCH(Qt::LayoutDirection, direction);
+        Qafl::setTheme(true, false);
+        DatabaseWidget widget(makeDatabase());
+        widget.setLayoutDirection(direction);
+        widget.resize(1000, 700);
+        widget.show();
+
+        const auto groupView = widget.findChild<QTreeView*>("groupView");
+        const auto tagView = widget.findChild<QListView*>("tagView");
+        const auto entryView = widget.findChild<QTreeView*>("entryView");
+        QVERIFY(groupView);
+        QVERIFY(tagView);
+        QVERIFY(entryView);
+        for (auto view : {static_cast<QAbstractItemView*>(groupView), static_cast<QAbstractItemView*>(tagView)}) {
+            QCOMPARE(view->frameShape(), QFrame::NoFrame);
+            QCOMPARE(view->textElideMode(), Qt::ElideRight);
+            QCOMPARE(view->horizontalScrollBarPolicy(), Qt::ScrollBarAlwaysOff);
+            QCOMPARE(view->viewport()->palette().color(QPalette::Base), QColor(Qafl::current().bgWindow));
+        }
+        QCOMPARE(entryView->frameShape(), QFrame::NoFrame);
+        QTRY_COMPARE(groupView->header()->sectionSize(0), groupView->viewport()->width());
+        QCOMPARE(groupView->horizontalScrollBar()->maximum(), 0);
+
+        const auto tagsTitle = tagView->parentWidget()->findChild<QLabel*>(QString(), Qt::FindDirectChildrenOnly);
+        QVERIFY(tagsTitle);
+        QCOMPARE(tagsTitle->font().weight(), QFont::DemiBold);
+        QCOMPARE(tagsTitle->palette().color(QPalette::WindowText), QColor(Qafl::current().textSecondary));
+        QCOMPARE(tagsTitle->contentsMargins(),
+                 direction == Qt::LeftToRight ? QMargins(12, 12, 0, 4) : QMargins(0, 12, 12, 4));
+
+        const auto root = groupView->model()->index(0, 0);
+        QVERIFY(root.isValid());
+        QVERIFY(groupView->model()->hasChildren(root));
+        groupView->collapse(root);
+        groupView->selectionModel()->select(root, QItemSelectionModel::ClearAndSelect);
+        const auto groupImage = groupView->viewport()->grab().toImage();
+        const int leading = direction == Qt::LeftToRight ? 0 : groupView->viewport()->width() - 1;
+        const int inward = direction == Qt::LeftToRight ? 1 : -1;
+        const int rowCenter = groupView->visualRect(root).center().y();
+        const auto groupPixel = [&groupImage, leading, inward, rowCenter](int inset, int yOffset = 0) {
+            const qreal dpr = groupImage.devicePixelRatio();
+            return groupImage.pixelColor(qRound((leading + inward * inset) * dpr), qRound((rowCenter + yOffset) * dpr));
+        };
+        QCOMPARE(groupPixel(2), QColor(Qafl::current().bgWindow));
+        QCOMPARE(groupPixel(6, -5), QColor(Qafl::current().accentSelected));
+        QCOMPARE(groupPixel(groupView->indentation() - 2), QColor(Qafl::current().accentSelected));
+
+        QTreeView otherTree;
+        otherTree.setLayoutDirection(direction);
+        auto renderChevron = [&otherTree, direction](bool expanded) {
+            QImage image(20, 20, QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QStyleOptionViewItem option;
+            option.initFrom(&otherTree);
+            option.direction = direction;
+            option.rect = image.rect();
+            option.state = QStyle::State_Enabled | QStyle::State_Children;
+            option.state.setFlag(QStyle::State_Open, expanded);
+            QPainter painter(&image);
+            otherTree.style()->drawPrimitive(QStyle::PE_IndicatorBranch, &option, &painter, &otherTree);
+            painter.end();
+            return image;
+        };
+        const auto collapsed = renderChevron(false);
+        const auto expanded = renderChevron(true);
+        const bool rtl = direction == Qt::RightToLeft;
+        QVERIFY(collapsed.pixelColor(rtl ? 8 : 11, 10).alpha() > 0);
+        QCOMPARE(collapsed.pixelColor(rtl ? 11 : 8, 10).alpha(), 0);
+        QVERIFY(expanded.pixelColor(10, 11).alpha() > 0);
+        QCOMPARE(expanded.pixelColor(10, 8).alpha(), 0);
+
+        const auto mainSplitter = widget.currentWidget()->findChild<QSplitter*>(QString(), Qt::FindDirectChildrenOnly);
+        QVERIFY(mainSplitter);
+        QCOMPARE(mainSplitter->geometry(), widget.currentWidget()->rect());
+        const auto groupSplitter = qobject_cast<QSplitter*>(mainSplitter->widget(0));
+        const auto previewSplitter = qobject_cast<QSplitter*>(entryView->parentWidget());
+        QVERIFY(groupSplitter);
+        QVERIFY(previewSplitter);
+        QCOMPARE(groupSplitter->minimumWidth(), 180);
+        for (auto splitter : {mainSplitter, groupSplitter, previewSplitter}) {
+            QCOMPARE(splitter->handleWidth(), 5);
+        }
+
+        const auto message = widget.currentWidget()->findChild<MessageWidget*>(QString(), Qt::FindDirectChildrenOnly);
+        QVERIFY(message);
+        message->setAnimate(false);
+        message->showMessage("Layout test", MessageWidget::Information, MessageWidget::DisableAutoHide);
+        QTRY_COMPARE(message->geometry().topLeft(), QPoint(8, 8));
+        QCOMPARE(message->width(), widget.currentWidget()->width() - 16);
+        message->hideMessage();
+        QTRY_COMPARE(mainSplitter->geometry(), widget.currentWidget()->rect());
+
+        for (const auto name : {"SearchBanner", "KeeShareBanner"}) {
+            const auto label = widget.findChild<QLabel*>(name);
+            QVERIFY(label);
+            label->show();
+            QTRY_COMPARE(label->geometry().topLeft(), QPoint(0, 0));
+            QCOMPARE(label->width(), mainSplitter->widget(1)->width());
+            label->hide();
+        }
+
+        const auto preview = widget.findChild<EntryPreviewWidget*>();
+        QVERIFY(preview);
+        QToolButton* copyUsername = nullptr;
+        QToolButton* copyPassword = nullptr;
+        for (auto button : preview->findChildren<QToolButton*>()) {
+            if (button->accessibleName() == QStringLiteral("Copy username")) {
+                copyUsername = button;
+            } else if (button->accessibleName() == QStringLiteral("Copy password")) {
+                copyPassword = button;
+            }
+        }
+        QVERIFY(copyUsername);
+        QVERIFY(copyPassword);
+        for (auto button : {copyUsername, copyPassword}) {
+            QCOMPARE(button->toolTip(), button->accessibleName());
+            QCOMPARE(button->size(), QSize(24, 24));
+            QVERIFY(button->autoRaise());
+        }
+
+        const auto username = preview->findChild<QLineEdit*>("entryUsernameLabel");
+        const auto password = preview->findChild<QLabel*>("entryPasswordLabel");
+        QVERIFY(username);
+        QVERIFY(password);
+        Entry entry;
+        entry.setGroup(widget.database()->rootGroup());
+        entry.setUsername("example");
+        entry.setPassword("layout-test");
+        preview->setEntry(&entry);
+        QTRY_VERIFY(preview->height() >= 200);
+        QVERIFY(username->isVisible());
+        QVERIFY(password->isVisible());
+        QVERIFY(copyUsername->isVisible());
+        QVERIFY(copyPassword->isVisible());
+        QCOMPARE(copyUsername->geometry().center().x() > username->geometry().center().x(),
+                 direction == Qt::LeftToRight);
+        username->hide();
+        password->hide();
+        QVERIFY(!copyUsername->isVisible());
+        QVERIFY(!copyPassword->isVisible());
+        username->show();
+        password->show();
+        QVERIFY(copyUsername->isVisible());
+        QVERIFY(copyPassword->isVisible());
+
+        widget.setSplitterSizes({{Config::GUI_SplitterState, {}},
+                                 {Config::GUI_GroupSplitterState, {}},
+                                 {Config::GUI_PreviewSplitterState, {}}});
+        QCOMPARE(mainSplitter->sizes().at(0), 240);
+        const auto groupSizes = groupSplitter->sizes();
+        QCOMPARE(groupSizes.at(0), qRound((groupSizes.at(0) + groupSizes.at(1)) * 0.7));
+        QCOMPARE(previewSplitter->sizes().at(1), 240);
+
+        const int mainWidth = mainSplitter->width() - mainSplitter->handleWidth();
+        const int groupHeight = groupSplitter->height() - groupSplitter->handleWidth();
+        const int previewHeight = previewSplitter->height() - previewSplitter->handleWidth();
+        widget.setSplitterSizes({{Config::GUI_SplitterState, {280, mainWidth - 280}},
+                                 {Config::GUI_GroupSplitterState, {groupHeight - 180, 180}},
+                                 {Config::GUI_PreviewSplitterState, {previewHeight - 300, 300}}});
+        QCOMPARE(mainSplitter->sizes().at(0), 280);
+        QCOMPARE(groupSplitter->sizes().at(1), 180);
+        QCOMPARE(previewSplitter->sizes().at(1), 300);
+        preview->clear();
+    }
+
+    void testPreviewHeight_data()
+    {
+        QTest::addColumn<QList<int>>("savedSizes");
+        QTest::addColumn<int>("expectedHeight");
+        QTest::newRow("default") << QList<int>{} << 240;
+        QTest::newRow("saved-while-hidden") << QList<int>{695, 0} << 240;
+        QTest::newRow("saved-height") << QList<int>{435, 260} << 260;
+    }
+
+    void testPreviewHeight()
+    {
+        QFETCH(QList<int>, savedSizes);
+        QFETCH(int, expectedHeight);
+
+        const auto path = QFINDTESTDATA("../../share/demo.kdbx");
+        QVERIFY(!path.isEmpty());
+        auto db = QSharedPointer<Database>::create();
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create("secret"));
+        QVERIFY(db->open(path, key));
+        Entry* sample = nullptr;
+        for (auto entry : db->rootGroup()->entriesRecursive()) {
+            if (entry->title() == QLatin1String("Sample Entry")) {
+                sample = entry;
+                break;
+            }
+        }
+        QVERIFY(sample);
+
+        DatabaseWidget widget(db);
+        widget.resize(1000, 700);
+        widget.show();
+        widget.groupView()->setCurrentGroup(sample->group());
+        auto view = widget.entryView();
+        view->setFocus();
+        QVERIFY(view->indexFromEntry(sample).isValid());
+        view->selectionModel()->clear();
+        QCoreApplication::processEvents();
+
+        auto preview = widget.findChild<EntryPreviewWidget*>();
+        QVERIFY(preview);
+        preview->clear();
+        QVERIFY(preview->isHidden());
+        widget.setSplitterSizes({{Config::GUI_PreviewSplitterState, savedSizes}});
+
+        QTest::keyClick(view, Qt::Key_Home);
+        for (int row = 1; row < view->model()->rowCount() && view->entryFromIndex(view->currentIndex()) != sample;
+             ++row) {
+            QTest::keyClick(view, Qt::Key_Down);
+        }
+        QCOMPARE(view->entryFromIndex(view->currentIndex()), sample);
+        if (!widget.currentSelectedEntry()) {
+            QTest::keyClick(view, Qt::Key_Space);
+        }
+        QCOMPARE(widget.currentSelectedEntry(), sample);
+        QTRY_COMPARE(preview->height(), expectedHeight);
+
+        auto splitter = qobject_cast<QSplitter*>(preview->parentWidget());
+        QVERIFY(splitter);
+        const int remaining = splitter->height() - splitter->handleWidth() - 220;
+        widget.setSplitterSizes({{Config::GUI_PreviewSplitterState, {remaining, 220}}});
+        QCOMPARE(preview->height(), 220);
+        config()->set(Config::GUI_HidePreviewPanel, true);
+        QVERIFY(preview->isHidden());
+        QCoreApplication::processEvents();
+        QCOMPARE(widget.splitterSizes().value(Config::GUI_PreviewSplitterState).value(1), 220);
+        config()->set(Config::GUI_HidePreviewPanel, false);
+        QTRY_COMPARE(preview->height(), 220);
+    }
+
+    void testMenuBar_data()
+    {
+        QTest::addColumn<QString>("theme");
+        QTest::newRow("light") << QStringLiteral("light");
+        QTest::newRow("dark") << QStringLiteral("dark");
+    }
+
+    void testMenuBar()
+    {
+        QFETCH(QString, theme);
+        config()->set(Config::GUI_ApplicationTheme, theme);
+        kpxcApp->applyTheme();
+        QMenuBar bar;
+        bar.setNativeMenuBar(false);
+        bar.addMenu("&Entries");
+        bar.resize(280, bar.sizeHint().height());
+        bar.show();
+
+        const auto t = Qafl::current();
+        const auto barImage = bar.grab().toImage();
+        QCOMPARE(barImage.pixelColor(barImage.width() / 2, barImage.height() / 2), QColor(t.bgWindow));
+
+        for (auto state : {QStyle::State_MouseOver, QStyle::State_Selected, QStyle::State_Sunken}) {
+            QImage image(100, 28, QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QStyleOptionMenuItem item;
+            item.initFrom(&bar);
+            item.rect = image.rect();
+            item.state = QStyle::State_Enabled | state;
+            item.text = "&Entries";
+            QPainter painter(&image);
+            bar.style()->drawControl(QStyle::CE_MenuBarItem, &item, &painter, &bar);
+            painter.end();
+
+            QCOMPARE(image.pixelColor(50, 1), QColor(t.bgWindow));
+            QCOMPARE(image.pixelColor(50, 26), QColor(t.bgWindow));
+            QCOMPARE(image.pixelColor(4, 14), QColor(t.bgControlHover));
+            QCOMPARE(image.pixelColor(0, 2), QColor(t.bgWindow));
+            bool hasPrimaryText = false;
+            for (int y = 5; y < 23 && !hasPrimaryText; ++y) {
+                for (int x = 25; x < 75 && !hasPrimaryText; ++x) {
+                    hasPrimaryText = image.pixelColor(x, y) == QColor(t.textPrimary);
+                }
+            }
+            QVERIFY(hasPrimaryText);
+        }
+    }
+
+    void testEntryPreviewAppearance_data()
+    {
+        QTest::addColumn<QString>("theme");
+        QTest::addColumn<Qt::LayoutDirection>("direction");
+        QTest::addColumn<QString>("filename");
+        QTest::newRow("light") << QStringLiteral("light") << Qt::LeftToRight << QStringLiteral("preview-light.png");
+        QTest::newRow("dark") << QStringLiteral("dark") << Qt::LeftToRight << QStringLiteral("preview-dark.png");
+        QTest::newRow("rtl") << QStringLiteral("light") << Qt::RightToLeft << QStringLiteral("preview-rtl.png");
+    }
+
+    void testEntryPreviewAppearance()
+    {
+        QFETCH(QString, theme);
+        QFETCH(Qt::LayoutDirection, direction);
+        QFETCH(QString, filename);
+        config()->set(Config::GUI_ApplicationTheme, theme);
+        kpxcApp->applyTheme();
+
+        auto db = makeDatabase();
+        auto group = db->rootGroup();
+        group->setName("Passwords");
+        auto entry = new Entry;
+        entry->setUuid(QUuid::createUuid());
+        entry->setTitle("Example account");
+        entry->setUsername("example-user");
+        entry->setPassword("example-password");
+        entry->setUrl("https://example.com");
+        entry->setGroup(group);
+
+        DatabaseWidget widget(db);
+        widget.setLayoutDirection(direction);
+        widget.resize(1000, 700);
+        widget.show();
+        auto preview = widget.findChild<EntryPreviewWidget*>();
+        QVERIFY(preview);
+        preview->setGroup(group);
+        group->setNotes("Example group notes");
+        QCoreApplication::processEvents();
+
+        widget.entryView()->selectionModel()->clear();
+        widget.entryView()->setCurrentEntry(entry);
+        QCOMPARE(widget.currentSelectedEntry(), entry);
+        QTRY_VERIFY(preview->isVisible() && preview->height() >= 200);
+        entry->setNotes("Example entry notes");
+        QCoreApplication::processEvents();
+
+        for (const auto name : {"entryUsernameTitleLabel",
+                                "entryPasswordTitleLabel",
+                                "entryExpirationTitleLabel",
+                                "groupAutotypeTitleLabel",
+                                "groupSearchingTitleLabel",
+                                "groupNotesTitleLabel",
+                                "groupShareTypeLabel"}) {
+            auto label = preview->findChild<QLabel*>(name);
+            QVERIFY2(label, name);
+            label->ensurePolished();
+            QVERIFY2(label->font().weight() == QFont::Normal, name);
+            QVERIFY2(!QFontInfo(label->font()).bold(), name);
+            QCOMPARE(label->palette().color(QPalette::WindowText), QColor(Qafl::current().textSecondary));
+        }
+        for (const auto name : {"entryCloseButton", "groupCloseButton"}) {
+            auto button = preview->findChild<QToolButton*>(name);
+            QVERIFY2(button, name);
+            QVERIFY2(button->autoRaise(), name);
+            QCOMPARE(button->size(), QSize(28, 28));
+        }
+
+        const auto buttons = preview->findChildren<QToolButton*>();
+        for (const auto& name : {QStringLiteral("Copy username"), QStringLiteral("Copy password")}) {
+            const auto button = std::find_if(buttons.cbegin(), buttons.cend(), [&name](const auto button) {
+                return button->accessibleName() == name;
+            });
+            QVERIFY2(button != buttons.cend() && (*button)->isVisible(), qPrintable(name));
+        }
+
+        const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
+        if (!directory.isEmpty()) {
+            QVERIFY2(QDir().mkpath(directory), qPrintable(directory));
+            const auto path = QDir(directory).filePath(filename);
+            QVERIFY2(widget.grab().save(path), qPrintable(path));
+        }
+    }
+
+    void testClassicLayout()
+    {
+        Qafl::setTheme(false, false);
+        qApp->setStyleSheet({});
+        QApplication::setStyle(QStyleFactory::create("Fusion"));
+        QTreeView upstreamView;
+        DatabaseWidget widget(makeDatabase());
+        const auto groupView = widget.findChild<QTreeView*>("groupView");
+        QVERIFY(groupView);
+        QCOMPARE(groupView->frameShape(), upstreamView.frameShape());
+        QCOMPARE(groupView->textElideMode(), Qt::ElideNone);
+
+        const auto preview = widget.findChild<EntryPreviewWidget*>();
+        QVERIFY(preview);
+        for (auto button : preview->findChildren<QToolButton*>()) {
+            QVERIFY(button->accessibleName() != QStringLiteral("Copy username"));
+            QVERIFY(button->accessibleName() != QStringLiteral("Copy password"));
+        }
+    }
+
+private:
+    QTemporaryDir m_configDir;
+    std::unique_ptr<MainWindow> m_mainWindow;
+};
+
+int main(int argc, char* argv[])
+{
+    Application app(argc, argv);
+    app.setApplicationName("KeePassXC");
+    app.setQuitOnLastWindowClosed(false);
+    QLocale::setDefault(QLocale::c());
+    TestQaflLayout test;
+    QTEST_SET_MAIN_SOURCE_PATH
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "TestQaflLayout.moc"

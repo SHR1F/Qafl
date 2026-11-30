@@ -23,6 +23,7 @@
 #include <QAbstractButton>
 #include <QAbstractItemView>
 #include <QAbstractScrollArea>
+#include <QCursor>
 #include <QPainter>
 #include <QPainterPath>
 #include <QStyleOption>
@@ -342,6 +343,89 @@ namespace Qafl::Painter
         }
 
         // ---------------------------------------------------------------- item views
+        const QAbstractItemView* sidebarView(const QWidget* widget)
+        {
+            if (widget && (widget->objectName() == QLatin1String("groupView")
+                           || widget->objectName() == QLatin1String("tagView"))) {
+                return qobject_cast<const QAbstractItemView*>(widget);
+            }
+            return nullptr;
+        }
+
+        qreal itemHover(const QWidget* view, const QStyleOption* option, const QModelIndex& index, bool selected)
+        {
+            // All cells of a row share one animation.
+            const auto rowKey = static_cast<quintptr>(qHashMulti(0, index.row(), index.parent().row(), index.internalId()));
+            bool hovered = option->state & QStyle::State_MouseOver;
+            if (const auto sidebar = sidebarView(view); qobject_cast<const QTreeView*>(sidebar)) {
+                // The disclosure and content passes receive different hover flags. Use the row in both.
+                const auto viewport = sidebar->viewport();
+                const auto cursor = viewport->mapFromGlobal(QCursor::pos());
+                hovered = viewport->underMouse() && cursor.y() >= option->rect.top()
+                          && cursor.y() <= option->rect.bottom();
+            }
+            return hoverValue(view, !selected && hovered && (option->state & QStyle::State_Enabled), rowKey);
+        }
+
+        void drawSidebarPill(const QStyleOption* option,
+                             QPainter* p,
+                             const QAbstractItemView* view,
+                             bool selected,
+                             qreal hover)
+        {
+            if (!selected && hover <= 0.0) {
+                return;
+            }
+            const QRect row(0, option->rect.y(), view->viewport()->width(), option->rect.height());
+            const auto t = current();
+            p->save();
+            // Qt paints a tree's branch and item separately. Clip each pass to its part of the pill.
+            if (qobject_cast<const QTreeView*>(view)) {
+                p->setClipRect(option->rect, Qt::IntersectClip);
+            }
+            p->setRenderHint(QPainter::Antialiasing);
+            fillRounded(p,
+                        row.adjusted(4, 1, -4, -1),
+                        RadiusControl,
+                        selected ? c(t.accentSelected) : withAlpha(c(t.bgControlHover), hover));
+            p->restore();
+        }
+
+        void drawBranchIndicator(const QStyleOption* option, QPainter* p, const QWidget* widget)
+        {
+            if (const auto view = sidebarView(widget)) {
+                // Paint under the chevron in the same branch rectangle that Qt uses for the arrow.
+                const auto index = view->indexAt(
+                    QPoint(view->viewport()->rect().center().x(), option->rect.center().y()));
+                const bool selected = option->state & QStyle::State_Selected;
+                drawSidebarPill(option, p, view, selected, itemHover(view, option, index, selected));
+            }
+            if (!(option->state & QStyle::State_Children)) {
+                return;
+            }
+
+            constexpr qreal HalfSize = 4.0;
+            constexpr qreal HalfDepth = 2.0;
+            const auto center = QRectF(option->rect).center();
+            QPainterPath chevron;
+            if (option->state & QStyle::State_Open) {
+                chevron.moveTo(center + QPointF(-HalfSize, -HalfDepth));
+                chevron.lineTo(center + QPointF(0, HalfDepth));
+                chevron.lineTo(center + QPointF(HalfSize, -HalfDepth));
+            } else {
+                const qreal depth = option->direction == Qt::RightToLeft ? -HalfDepth : HalfDepth;
+                chevron.moveTo(center + QPointF(-depth, -HalfSize));
+                chevron.lineTo(center + QPointF(depth, 0));
+                chevron.lineTo(center + QPointF(-depth, HalfSize));
+            }
+            p->save();
+            p->setRenderHint(QPainter::Antialiasing);
+            p->setPen(QPen(c(current().textSecondary), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p->setBrush(Qt::NoBrush);
+            p->drawPath(chevron);
+            p->restore();
+        }
+
         bool drawItemViewItem(const QStyleOption* option, QPainter* p, const QWidget* widget)
         {
             auto vopt = qstyleoption_cast<const QStyleOptionViewItem*>(option);
@@ -350,16 +434,14 @@ namespace Qafl::Painter
             }
             const Tokens t = current();
             const bool selected = option->state & QStyle::State_Selected;
-            // Row hover fades in and out per row (all cells of a row share one animation).
-            const auto rowKey = static_cast<quintptr>(
-                qHashMulti(0, vopt->index.row(), vopt->index.parent().row(), vopt->index.internalId()));
-            const qreal hover = hoverValue(
-                widget,
-                !selected && (option->state & QStyle::State_MouseOver) && (option->state & QStyle::State_Enabled),
-                rowKey);
+            const qreal hover = itemHover(widget, option, vopt->index, selected);
 
             if (vopt->backgroundBrush.style() != Qt::NoBrush) {
                 p->fillRect(option->rect, vopt->backgroundBrush);
+            }
+            if (const auto view = sidebarView(widget)) {
+                drawSidebarPill(option, p, view, selected, hover);
+                return true;
             }
             if (selected) {
                 // Highlight here is the view's selection color (qafl.qss: accent.selected).
@@ -393,6 +475,33 @@ namespace Qafl::Painter
                 fillRounded(p, bar, SelectionBarWidth / 2.0, c(t.accent));
                 p->restore();
             }
+            return true;
+        }
+
+        bool drawMenuBarItem(const QStyleOption* option, QPainter* p, const QWidget* widget)
+        {
+            const auto item = qstyleoption_cast<const QStyleOptionMenuItem*>(option);
+            if (!item) {
+                return false;
+            }
+            const auto t = current();
+            const bool enabled = item->state & QStyle::State_Enabled;
+            p->save();
+            p->fillRect(item->rect, c(t.bgWindow));
+            if (enabled && (item->state & (QStyle::State_Selected | QStyle::State_Sunken | QStyle::State_MouseOver))) {
+                p->setRenderHint(QPainter::Antialiasing);
+                fillRounded(p, item->rect.adjusted(0, 2, 0, -2), RadiusControl, c(t.bgControlHover));
+            }
+            int alignment = Qt::AlignCenter | Qt::TextShowMnemonic | Qt::TextSingleLine;
+            if (widget) {
+                p->setFont(widget->font());
+                if (!widget->style()->styleHint(QStyle::SH_UnderlineShortcut, item, widget)) {
+                    alignment |= Qt::TextHideMnemonic;
+                }
+            }
+            p->setPen(c(enabled ? t.textPrimary : t.textDisabled));
+            p->drawText(item->rect, alignment, item->text);
+            p->restore();
             return true;
         }
 
@@ -696,6 +805,11 @@ namespace Qafl::Painter
             return drawGroupBoxFrame(option, painter);
         case QStyle::PE_PanelItemViewItem:
             return drawItemViewItem(option, painter, widget);
+        case QStyle::PE_PanelItemViewRow:
+            return qobject_cast<const QTreeView*>(sidebarView(widget)) != nullptr;
+        case QStyle::PE_IndicatorBranch:
+            drawBranchIndicator(option, painter, widget);
+            return true;
         case QStyle::PE_FrameFocusRect:
             return drawFocusRect(option, painter);
         case QStyle::PE_FrameTabWidget:
@@ -725,6 +839,21 @@ namespace Qafl::Painter
         }
         if (element == QStyle::CE_HeaderSection) {
             return drawHeaderSection(option, painter, widget);
+        }
+        if (element == QStyle::CE_MenuBarItem) {
+            return drawMenuBarItem(option, painter, widget);
+        }
+        if (element == QStyle::CE_MenuBarEmptyArea) {
+            painter->fillRect(option->rect, c(current().bgWindow));
+            return true;
+        }
+        if (element == QStyle::CE_Splitter) {
+            const auto& rect = option->rect;
+            const bool horizontal = option->state & QStyle::State_Horizontal;
+            const QRect line = horizontal ? QRect(rect.center().x(), rect.y(), 1, rect.height())
+                                          : QRect(rect.x(), rect.center().y(), rect.width(), 1);
+            painter->fillRect(line, c(current().borderSubtle));
+            return true;
         }
         return false;
     }

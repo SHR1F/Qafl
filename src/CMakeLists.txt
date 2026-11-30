@@ -108,6 +108,7 @@ set(gui_SOURCES
         gui/styles/qafl/QaflPainter.cpp # QAFL-HOOK: Qafl styling
         gui/styles/qafl/QaflMotion.cpp # QAFL-HOOK: Qafl motion
         gui/styles/qafl/QaflIcons.cpp # QAFL-HOOK: Qafl icon theme
+        gui/styles/qafl/QaflLayout.cpp # QAFL-HOOK: Qafl layout
         gui/AboutDialog.cpp
         gui/ActionCollection.cpp
         gui/Application.cpp
@@ -369,6 +370,7 @@ target_link_libraries(keepassxc_core
         ${thirdparty_LIBRARIES})
 
 # GUI Library Definition
+set_source_files_properties(gui/styles/qafl/QaflLayout.cpp PROPERTIES SKIP_AUTOUIC ON) # QAFL-HOOK: reuse the generated entry preview header
 add_library(keepassxc_gui STATIC ${gui_SOURCES})
 target_compile_definitions(keepassxc_gui PRIVATE KPXC_BUILDING_CORE)
 target_link_libraries(keepassxc_gui

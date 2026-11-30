@@ -5,11 +5,14 @@
 /* Main window panes keep the window color when the window is inactive or disabled. */
 DatabaseWidget:!active,
 DatabaseWidget #groupView:!active, DatabaseWidget #tagView:!active,
-EntryPreviewWidget *:!active[blendIn="true"],
 DatabaseWidget:disabled,
-DatabaseWidget #groupView:disabled, DatabaseWidget #tagView:disabled,
-EntryPreviewWidget *:disabled[blendIn="true"] {
+DatabaseWidget #groupView:disabled, DatabaseWidget #tagView:disabled {
     background-color: ${bg.window};
+}
+
+EntryPreviewWidget *:!active[blendIn="true"],
+EntryPreviewWidget *:disabled[blendIn="true"] {
+    background-color: palette(window);
 }
 
 /* Buttons are painted in C++ (QaflPainter.cpp) so they can animate; no QPushButton rules here

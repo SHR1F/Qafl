@@ -25,6 +25,7 @@
 #include "core/Totp.h"
 #include "gui/Font.h"
 #include "gui/Icons.h"
+#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout
 #include "keeshare/KeeShare.h"
 #include "keeshare/KeeShareSettings.h"
 
@@ -104,6 +105,7 @@ EntryPreviewWidget::EntryPreviewWidget(QWidget* parent)
     connect(m_ui->groupTabWidget, SIGNAL(tabBarClicked(int)), SLOT(updateTabIndexes()), Qt::QueuedConnection);
 
     setFocusProxy(m_ui->entryTabWidget);
+    Qafl::Layout::polishEntryPreview(this, m_ui.data()); // QAFL-HOOK: Qafl layout
 }
 
 EntryPreviewWidget::~EntryPreviewWidget() = default;

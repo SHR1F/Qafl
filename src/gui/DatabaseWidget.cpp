@@ -54,6 +54,7 @@
 #include "gui/group/EditGroupWidget.h"
 #include "gui/group/GroupView.h"
 #include "gui/reports/ReportsDialog.h"
+#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout
 #include "gui/tag/TagView.h"
 #include "gui/widgets/ElidedLabel.h"
 #include "keeshare/KeeShare.h"
@@ -183,6 +184,7 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
     m_previewSplitter->setStretchFactor(0, 100);
     m_previewSplitter->setStretchFactor(1, 0);
     m_previewSplitter->setSizes({1, 1});
+    Qafl::Layout::polishDatabaseWidget(m_mainSplitter, m_groupSplitter, m_previewSplitter, m_groupView, m_tagView, tagsTitle, m_entryView, mainLayout, hbox, m_messageWidget); // QAFL-HOOK: Qafl layout
 
     m_editEntryWidget->setObjectName("editEntryWidget");
     m_historyEditEntryWidget->setObjectName("editEntryHistoryWidget");
@@ -378,7 +380,7 @@ QString DatabaseWidget::displayFilePath() const
 QHash<Config::ConfigKey, QList<int>> DatabaseWidget::splitterSizes() const
 {
     return {{Config::GUI_SplitterState, m_mainSplitter->sizes()},
-            {Config::GUI_PreviewSplitterState, m_previewSplitter->sizes()},
+            {Config::GUI_PreviewSplitterState, Qafl::Layout::previewSplitterSizes(m_previewSplitter)}, // QAFL-HOOK: persist preview height
             {Config::GUI_GroupSplitterState, m_groupSplitter->sizes()}};
 }
 
@@ -387,6 +389,7 @@ void DatabaseWidget::setSplitterSizes(const QHash<Config::ConfigKey, QList<int>>
     // Set the splitter sizes, if the size is invalid set a default ratio based on this widget size
     for (auto itr = sizes.constBegin(); itr != sizes.constEnd(); ++itr) {
         auto value = itr.value();
+        Qafl::Layout::prepareSplitterSizes(itr.key(), value, m_mainSplitter, m_groupSplitter, m_previewSplitter); // QAFL-HOOK: Qafl splitter defaults
         switch (itr.key()) {
         case Config::GUI_SplitterState:
             if (value.size() < 2) {
