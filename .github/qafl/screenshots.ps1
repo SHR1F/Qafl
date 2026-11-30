@@ -68,8 +68,8 @@ $screens = @(
     @{ Name = '09-reports';           Unlock = $true;  OpenDb = $true;  Keys = @('^+r') },
     @{ Name = '10-password-generator';Unlock = $false; OpenDb = $false; Keys = @('^{F11}') },
     @{ Name = '11-about';             Unlock = $false; OpenDb = $false; Keys = @('^{F10}') },
-    # Context menu on the selected entry (Shift+F10); the popup lies inside the main window, so it is captured with it.
-    @{ Name = '12-context-menu';      Unlock = $true;  OpenDb = $true;  Keys = @('{DOWN}', '+{F10}') },
+    # Entries menu (Alt+E) with one item highlighted; the popup lies inside the main window, so it is captured with it.
+    @{ Name = '12-menu';              Unlock = $true;  OpenDb = $true;  Keys = @('{DOWN}', '%e', '{DOWN}', '{DOWN}') },
     # One Esc on the unlock screen shows the 3-second "Press ESC again" warning banner.
     @{ Name = '13-warning-banner';    Unlock = $false; OpenDb = $true;  Keys = @('{ESC}') }
 )
