@@ -11,12 +11,12 @@ of KeePassXC. It was built by GitHub Actions from the commit named in the file n
 
 How to try it:
   1. Unzip this folder anywhere.
-  2. Run KeePassXC.exe.
+  2. Run Qafl.exe.
   3. Open demo.kdbx from this folder (password: secret), or create a new test database.
 
-Note: until the Phase 5 rename, this build still uses KeePassXC's settings folder
-(%APPDATA%\KeePassXC). If you also use official KeePassXC on this PC, start the test build with
-its own settings file instead:
-  KeePassXC.exe --config "%TEMP%\qafl-test.ini" --localconfig "%TEMP%\qafl-test-local.ini"
+Note: Qafl uses its own settings folder (%APPDATA%\Qafl) and can run side by side with official
+KeePassXC. On first start it offers to copy your KeePassXC settings. To keep a test build completely
+separate, start it with its own settings file:
+  Qafl.exe --config "%TEMP%\qafl-test.ini" --localconfig "%TEMP%\qafl-test-local.ini"
 
 Source and license (GPL-2/GPL-3): https://github.com/SHR1F/Qafl

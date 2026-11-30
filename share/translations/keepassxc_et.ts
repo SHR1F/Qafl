@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>KeePassXC teave</translation>
+        <source>About Qafl</source>
+        <translation>Qafl teave</translation>
     </message>
     <message>
         <source>About</source>
         <translation>Teave</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>Vigadest teatamise koht: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>Vigadest teatamise koht: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -249,16 +249,16 @@
         <translation>Kas oled kindel, et tahad kõik seaded lähtestada?</translation>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
-        <translation>KeePassXC seadete importimine</translation>
+        <source>Import Qafl Settings</source>
+        <translation>Qafl seadete importimine</translation>
     </message>
     <message>
         <source>Failed to import settings from %1, not a valid settings file.</source>
         <translation>Failist „%1” seadete importimine ei õnnestunud, tegemist pole korrektse seadete failiga.</translation>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
-        <translation>KeePassXC seadete eksportimine</translation>
+        <source>Export Qafl Settings</source>
+        <translation>Qafl seadete eksportimine</translation>
     </message>
     <message>
         <source>Small</source>
@@ -285,8 +285,8 @@
         <translation>Puudub</translation>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
-        <translation>Käivita KeePassXC uuesti töölauaportaali eelistuste rakendamiseks automaatsisestuse kontekstis.</translation>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
+        <translation>Käivita Qafl uuesti töölauaportaali eelistuste rakendamiseks automaatsisestuse kontekstis.</translation>
     </message>
 </context>
 <context>
@@ -300,12 +300,12 @@
         <translation>Käivitumine</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>Avada saab ainult ühe KeePassXC protsessi</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>Avada saab ainult ühe Qafl protsessi</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>KeePassXC käivitatakse sisselogimisel automaatselt</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>Qafl käivitatakse sisselogimisel automaatselt</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1686,15 +1686,15 @@ Varuandmebaasi asukoht: %2</translation>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>Andmebaasi luku avamine – KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>Andmebaasi luku avamine – Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>KeePassXC andmebaasi luku avamine</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>Qafl andmebaasi luku avamine</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1742,19 +1742,19 @@ Varuandmebaasi asukoht: %2</translation>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
+We recommend you update your Qafl installation.</source>
         <translation>Andmebaas, mida avada proovisid, paistab olevat loodud
-KeePassXC uuema versiooniga.
+Qafl uuema versiooniga.
 
 Võid üritada seda avada, kuid arvesta, et sisu võib olla puudulik
 ning muudatuste salvestamine võib kaasa tuua andmekadu.
 
-Hea oleks enne selle faili avamist KeePassXC-d uuendada.</translation>
+Hea oleks enne selle faili avamist Qafl-d uuendada.</translation>
     </message>
     <message>
         <source>Open database anyway</source>
@@ -1791,8 +1791,8 @@ Selle veateate ilmumise vältimiseks peaksid avama andmebaasi seadetes turvalisu
         <translation>Vanas vormingus võtmefail</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation>Kasutad vana võtmefailivormingut, mille tugi võidakse&lt;br&gt;KeePassXC-st tulevikus eemaldada.&lt;br&gt;&lt;br&gt;Palun genereeri uus võtmefail – selleks vali menüüst:&lt;br&gt;&lt;strong&gt;Andmebaas &amp;gt; Andmebaasi turvalisus &amp;gt; Muuda võtmefaili.&lt;/strong&gt;&lt;br&gt;</translation>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <translation>Kasutad vana võtmefailivormingut, mille tugi võidakse&lt;br&gt;Qafl-st tulevikus eemaldada.&lt;br&gt;&lt;br&gt;Palun genereeri uus võtmefail – selleks vali menüüst:&lt;br&gt;&lt;strong&gt;Andmebaas &amp;gt; Andmebaasi turvalisus &amp;gt; Muuda võtmefaili.&lt;/strong&gt;&lt;br&gt;</translation>
     </message>
     <message>
         <source>Don&apos;t show this warning again</source>
@@ -2000,12 +2000,12 @@ This may prevent connection to the browser plugin.</source>
 See võib tõkestada ühendumise brauseripluginaga.</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>KeePassXC seadetest ei leitud ühtki jagatud krüptimisvõtit.</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>Qafl seadetest ei leitud ühtki jagatud krüptimisvõtit.</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>%n krüptimisvõti edukalt KeePassXC seadetest eemaldatud.</numerusform><numerusform>%n krüptimisvõtit edukalt KeePassXC seadetest eemaldatud.</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>%n krüptimisvõti edukalt Qafl seadetest eemaldatud.</numerusform><numerusform>%n krüptimisvõtit edukalt Qafl seadetest eemaldatud.</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2867,9 +2867,9 @@ Kas salvestada muudatused?</translation>
         <translation>Turvalise salvestamise keelamine</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>KeePassXC-l on ebaõnnestunud mitu katset andmebaasi salvestada. Tõenäoliselt põhjustab seda mõni failisünkimisteenus, mis salvestatavat faili lukus hoiab.
+        <translation>Qafl-l on ebaõnnestunud mitu katset andmebaasi salvestada. Tõenäoliselt põhjustab seda mõni failisünkimisteenus, mis salvestatavat faili lukus hoiab.
 Kas keelata turvaline salvestamine ja proovida seejärel uuesti?</translation>
     </message>
     <message>
@@ -4747,8 +4747,8 @@ See jätab su paroolid jm tundliku teabe kaitseta!
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
-        <translation>KeePassXC - Üldised kiirklahvid</translation>
+        <source>Qafl - Global Shortcuts</source>
+        <translation>Qafl - Üldised kiirklahvid</translation>
     </message>
     <message>
         <source>The XDG Desktop Portal for global shortcuts is not available on this system.</source>
@@ -5727,8 +5727,8 @@ Kui probleem püsib, võib andmebaasifail olla rikutud.</translation>
         <translation>Vanas vormingus võtmefail</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>Valisid võtmefaili, mis on vanas vormingus, mille tugi võidakse&lt;br&gt;KeePassXC-st tulevikus eemaldada.&lt;br&gt;&lt;br&gt;Palun genereeri selle asemele uus võtmefail.</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>Valisid võtmefaili, mis on vanas vormingus, mille tugi võidakse&lt;br&gt;Qafl-st tulevikus eemaldada.&lt;br&gt;&lt;br&gt;Palun genereeri selle asemele uus võtmefail.</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6177,8 +6177,8 @@ Kas oled kindel, et soovid selle failiga jätkata?</translation>
         <translation>Käivitamisel uuenduste otsimine</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>Kas soovid, et KeePassXC käivitumisel uuenduste olemasolu kontrolliks?</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>Kas soovid, et Qafl käivitumisel uuenduste olemasolu kontrolliks?</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6189,8 +6189,8 @@ Kas oled kindel, et soovid selle failiga jätkata?</translation>
         <translation>Kuva või peida põhiaken</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>Välju KeePassXC-st</translation>
+        <source>Quit Qafl</source>
+        <translation>Välju Qafl-st</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6497,10 +6497,10 @@ Kas oled kindel, et soovid selle failiga jätkata?</translation>
         <translation>Seadista sünkimine...</translation>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
-        <translation>HOIATUS: kasutad KeePassXC-i arendusversiooni!
+        <translation>HOIATUS: kasutad Qafl-i arendusversiooni!
 Võimalikest teadmata vigadest johtuva andmekao vältimiseks palun kontrolli, et sul on alati varukoopia olemas.
 See versioon ei ole mõeldud tarbekasutuseks.</translation>
     </message>
@@ -6704,8 +6704,8 @@ See versioon ei ole mõeldud tarbekasutuseks.</translation>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>Uue KeePassXC andmebaasi loomine</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>Uue Qafl andmebaasi loomine</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6979,8 +6979,8 @@ See versioon ei ole mõeldud tarbekasutuseks.</translation>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
-        <translation>Pääsuvõtme eksportimine – KeePassXC</translation>
+        <source>Qafl - Passkey Export</source>
+        <translation>Pääsuvõtme eksportimine – Qafl</translation>
     </message>
     <message>
         <source>Filenames will be generated with title and .passkey file extension.</source>
@@ -7036,8 +7036,8 @@ Kas soovid selle üle kirjutada?</translation>
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
-        <translation>Pääsuvõtme importimine – KeePassXC</translation>
+        <source>Qafl - Passkey Import</source>
+        <translation>Pääsuvõtme importimine – Qafl</translation>
     </message>
     <message>
         <source>Username: %1</source>
@@ -7170,8 +7170,8 @@ Järgmised andmed on puudu:
         <translation>Parool on määratud, muutmiseks või eemaldamiseks klõpsa vastavat nuppu.</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Parool on esmane meetod andmebaasi turvamiseks.&lt;/p&gt;&lt;p&gt;Hea parool on pikk ja ainukordne. Soovi korral võib lasta KeePassXC-l parooli genereerida.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Parool on esmane meetod andmebaasi turvamiseks.&lt;/p&gt;&lt;p&gt;Hea parool on pikk ja ainukordne. Soovi korral võib lasta Qafl-l parooli genereerida.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9094,8 +9094,8 @@ Kernel: %3 %4</translation>
         <translation>Ootamatud andmed võtmefailis. Võtmefail võib olla rikutud.</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC – mitmeplatvormne paroolihaldur</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl – mitmeplatvormne paroolihaldur</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9126,20 +9126,20 @@ Kernel: %3 %4</translation>
         <translation>Andmebaasi lukustamine ebaõnnestus.</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>Teine KeePassXC protsess juba töötab.</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>Teine Qafl protsess juba töötab.</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
-        <translation>KeePassXC ei tööta, seega pole ühtki avatud andmebaasi, mida lukustada.</translation>
+        <source>Qafl is not running. No open database to lock</source>
+        <translation>Qafl ei tööta, seega pole ühtki avatud andmebaasi, mida lukustada.</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
         <translation>Parandamatu tõrge krüptograafiafunktsioonide testimisel.</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>Viga – KeePassXC</translation>
+        <source>Qafl - Error</source>
+        <translation>Viga – Qafl</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9783,8 +9783,8 @@ See argument on iganenud, kasuta parem &quot;--set-key-file&quot;.</translation>
         <translation>Näidatakse ka muidu aruannetest välja jäetavaid kirjeid</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>KeePassXC on kompiilitud ilma võrgufunktsioonideta, aga paroolide võrdlemiseks Have I Been Pwned’i andmebaasidega on vaja võrgujuurdepääsu.</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>Qafl on kompiilitud ilma võrgufunktsioonideta, aga paroolide võrdlemiseks Have I Been Pwned’i andmebaasidega on vaja võrgujuurdepääsu.</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10630,8 +10630,8 @@ Näide: JBSWY3DPEHPK3PXP</translation>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>Hakka oma paroole turvaliselt KeePassXC andmebaasis hoidma</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Hakka oma paroole turvaliselt Qafl andmebaasis hoidma</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10642,8 +10642,8 @@ Näide: JBSWY3DPEHPK3PXP</translation>
         <translation>Ava hiljutine andmebaas</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>Tere tulemast KeePassXC %1 kasutama!</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Tere tulemast Qafl %1 kasutama!</translation>
     </message>
     <message>
         <source>Create Database</source>

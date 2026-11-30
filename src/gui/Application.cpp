@@ -20,6 +20,7 @@
 #include "Application.h"
 
 #include "core/Bootstrap.h"
+#include "core/Resources.h"
 #include "core/Tools.h"
 #include "gui/MainWindow.h"
 #include "gui/MessageBox.h"
@@ -28,14 +29,19 @@
 #include "gui/styles/light/LightStyle.h"
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme state
 
+#include <QDir>
 #include <QFileInfo>
 #include <QFileOpenEvent>
+#include <QLibraryInfo>
 #include <QLocalSocket>
 #include <QLockFile>
+#include <QMessageBox>
 #include <QPixmapCache>
+#include <QPushButton>
 #include <QRegularExpression>
 #include <QSocketNotifier>
 #include <QStandardPaths>
+#include <QTranslator>
 
 #if defined(Q_OS_UNIX)
 #include <csignal>
@@ -50,7 +56,19 @@ namespace
     int g_OriginalFontSize = 0;
 } // namespace
 
-Application::Application(int& argc, char** argv)
+QString Application::singleInstanceId(const QString& username)
+{
+    auto identifier = QStringLiteral("qafl");
+    if (!username.isEmpty()) {
+        identifier += QChar('-') + username;
+    }
+#ifdef QT_DEBUG
+    identifier += QStringLiteral("-DEBUG");
+#endif
+    return identifier;
+}
+
+Application::Application(int& argc, char** argv, const QString& applicationName)
     : QApplication(argc, argv)
 #ifdef Q_OS_UNIX
     , m_unixSignalNotifier(nullptr)
@@ -62,20 +80,14 @@ Application::Application(int& argc, char** argv)
 #else
 {
 #endif
+    if (!applicationName.isEmpty()) {
+        setApplicationName(applicationName);
+    }
 #if defined(Q_OS_UNIX)
     registerUnixSignals();
 #endif
 
-    // Build identifier
-    auto identifier = QStringLiteral("keepassxc");
-    auto username = Tools::cleanUsername();
-    if (!username.isEmpty()) {
-        identifier += QChar('-') + username;
-    }
-#ifdef QT_DEBUG
-    // In DEBUG mode don’t interfere with Release instances
-    identifier += QStringLiteral("-DEBUG");
-#endif
+    const auto identifier = singleInstanceId(Tools::cleanUsername());
 
     QString lockName = identifier + QStringLiteral(".lock");
     m_socketName = identifier + QStringLiteral(".socket");
@@ -143,6 +155,50 @@ Application::~Application()
         m_lockFile->unlock();
         delete m_lockFile;
     }
+}
+
+void Application::offerLegacySettingsImport()
+{
+#if defined(Q_OS_WIN) && !defined(QT_DEBUG)
+    if (QStandardPaths::isTestModeEnabled() || Config::isPortable() || qEnvironmentVariableIsSet("KPXC_CONFIG")
+        || qEnvironmentVariableIsSet("KPXC_CONFIG_LOCAL")) {
+        return;
+    }
+    const auto files = Config::defaultConfigFiles();
+    const auto qaflDirs = qMakePair(QFileInfo(files.first).absolutePath(), QFileInfo(files.second).absolutePath());
+    const auto legacyDirs =
+        qMakePair(QDir::cleanPath(QDir(qaflDirs.first).filePath(QStringLiteral("../KeePassXC"))),
+                  QDir::cleanPath(QDir(qaflDirs.second).filePath(QStringLiteral("../KeePassXC"))));
+    QTranslator translator;
+    const auto installSystemTranslator = [&] {
+        const auto path = resources()->dataPath(QStringLiteral("translations"));
+        if (translator.isEmpty()
+            && (translator.load(QLocale(), "keepassxc_", "", path)
+                || translator.load(QLocale(), "keepassxc_", "", QLibraryInfo::path(QLibraryInfo::TranslationsPath)))) {
+            qApp->installTranslator(&translator);
+        }
+    };
+    if (!Config::importLegacySettings(legacyDirs, qaflDirs, [&] {
+            installSystemTranslator();
+            return confirmLegacySettingsImport();
+        })) {
+        installSystemTranslator();
+        QMessageBox::information(
+            nullptr, QStringLiteral("Qafl"), tr("Settings could not be copied. Qafl will start fresh."));
+    }
+    qApp->removeTranslator(&translator);
+#endif
+}
+
+bool Application::confirmLegacySettingsImport()
+{
+    QMessageBox dialog(QMessageBox::Question, QStringLiteral("Qafl"), tr("Import settings from KeePassXC?"));
+    const auto importButton = dialog.addButton(tr("Import"), QMessageBox::AcceptRole);
+    const auto freshButton = dialog.addButton(tr("Start fresh"), QMessageBox::RejectRole);
+    dialog.setDefaultButton(freshButton);
+    dialog.setEscapeButton(freshButton);
+    dialog.exec();
+    return dialog.clickedButton() == importButton;
 }
 
 /**
@@ -357,7 +413,7 @@ bool Application::isAlreadyRunning() const
     // In DEBUG mode we can run unlimited instances
     return false;
 #endif
-    return config()->get(Config::SingleInstance).toBool() && m_alreadyRunning;
+    return m_alreadyRunning && config()->get(Config::SingleInstance).toBool();
 }
 
 /**

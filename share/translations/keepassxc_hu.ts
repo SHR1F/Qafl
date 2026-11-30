@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>A KeePassXC névjegye</translation>
+        <source>About Qafl</source>
+        <translation>A Qafl névjegye</translation>
     </message>
     <message>
         <source>About</source>
         <translation>Névjegy</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>Hibajelentés: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>Hibajelentés: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -249,16 +249,16 @@
         <translation>Valóban visszaállítja az összes beállítást az alapértelmezésre?</translation>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
-        <translation>KeePassXC-beállítások importálása</translation>
+        <source>Import Qafl Settings</source>
+        <translation>Qafl-beállítások importálása</translation>
     </message>
     <message>
         <source>Failed to import settings from %1, not a valid settings file.</source>
         <translation>A beállítások importálása sikertelen, mivel a beállításfájl nem érvényes: %1.</translation>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
-        <translation>KeePassXC-beállítások exportálása</translation>
+        <source>Export Qafl Settings</source>
+        <translation>Qafl-beállítások exportálása</translation>
     </message>
     <message>
         <source>Small</source>
@@ -285,8 +285,8 @@
         <translation>Egyik sem</translation>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
-        <translation>Indítsa újra a KeePassXC-t, hogy alkalmazza a automatikus beírás asztali portáljának beállításait.</translation>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
+        <translation>Indítsa újra a Qafl-t, hogy alkalmazza a automatikus beírás asztali portáljának beállításait.</translation>
     </message>
 </context>
 <context>
@@ -300,12 +300,12 @@
         <translation>Indítás</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>A KeePassXC többszörös indításának tiltása</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>A Qafl többszörös indításának tiltása</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>KeePassXC automatikus indítása a rendszer indulásakor</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>Qafl automatikus indítása a rendszer indulásakor</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1684,15 +1684,15 @@ Az adatbázis biztonsági másolata:  %2</translation>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>Adatbázis feloldása – KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>Adatbázis feloldása – Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>KeePassXC adatbázis feloldása</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>Qafl adatbázis feloldása</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1740,19 +1740,19 @@ Az adatbázis biztonsági másolata:  %2</translation>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
-        <translation>A megnyitandó adatbázis valószínűleg a KeePassXC
+We recommend you update your Qafl installation.</source>
+        <translation>A megnyitandó adatbázis valószínűleg a Qafl
 újabb változatával készült.
 
 Megpróbálhatja megnyitni, de lehet hogy hiányos
 lesz, és a változások mentése adatvesztést okozhat.
 
-A KeePassXC telepítése frissítését javasoljuk.</translation>
+A Qafl telepítése frissítését javasoljuk.</translation>
     </message>
     <message>
         <source>Open database anyway</source>
@@ -1789,8 +1789,8 @@ Ezen hiba megjelenése megelőzhető az Adatbázis-beállítások → Biztonság
         <translation>Régi kulcsfájl formátum</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation>Egy régi kulcsfájl formátumot használ, amit a KeePassXC lehet&lt;br&gt;hogy nem fog támogatni a jövőben.&lt;br&gt;&lt;br&gt;Fontolja meg, hogy új kulcsfájl készít a következő menüben:&lt;br&gt;&lt;strong&gt;Adatbázis &amp;gt; Adatbázis-biztonság &amp;gt; Kulcsfájl módosítása.&lt;/strong&gt;&lt;br&gt;</translation>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <translation>Egy régi kulcsfájl formátumot használ, amit a Qafl lehet&lt;br&gt;hogy nem fog támogatni a jövőben.&lt;br&gt;&lt;br&gt;Fontolja meg, hogy új kulcsfájl készít a következő menüben:&lt;br&gt;&lt;strong&gt;Adatbázis &amp;gt; Adatbázis-biztonság &amp;gt; Kulcsfájl módosítása.&lt;/strong&gt;&lt;br&gt;</translation>
     </message>
     <message>
         <source>Don&apos;t show this warning again</source>
@@ -1998,12 +1998,12 @@ This may prevent connection to the browser plugin.</source>
 Ez megakadályozhatja a böngésző bővítményhez történő kapcsolódást.</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>Nem található megosztott titkosítási kulcs a KeePassXC beállításaiban.</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>Nem található megosztott titkosítási kulcs a Qafl beállításaiban.</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>Sikeresen eltávolításra került %n titkosítási kulcs a KeePassXC beállításokból.</numerusform><numerusform>Sikeresen eltávolításra került %n titkosítási kulcs a KeePassXC beállításokból.</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>Sikeresen eltávolításra került %n titkosítási kulcs a Qafl beállításokból.</numerusform><numerusform>Sikeresen eltávolításra került %n titkosítási kulcs a Qafl beállításokból.</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2865,9 +2865,9 @@ Menti a változásokat?</translation>
         <translation>Letiltható a biztonságos mentés?</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>A KeePassXC többször is hiába próbálta meg elmenteni az adatbázist. Ez jellemzően azért szokott előfordulni, mert egy szinkronizáló szolgáltatás zárolja a mentendő fájl.
+        <translation>A Qafl többször is hiába próbálta meg elmenteni az adatbázist. Ez jellemzően azért szokott előfordulni, mert egy szinkronizáló szolgáltatás zárolja a mentendő fájl.
 Letiltható a biztonságos mentés és úgy megkísérelhető a mentés?</translation>
     </message>
     <message>
@@ -4742,8 +4742,8 @@ This will leave your passwords and sensitive information vulnerable!
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
-        <translation>KeePassXC – Globális gyorsbillentyűk</translation>
+        <source>Qafl - Global Shortcuts</source>
+        <translation>Qafl – Globális gyorsbillentyűk</translation>
     </message>
     <message>
         <source>The XDG Desktop Portal for global shortcuts is not available on this system.</source>
@@ -5723,8 +5723,8 @@ Ha ez újból előfordul, lehet hogy az adatbázisfájl sérült.</translation>
         <translation>Régi kulcsfájl formátum</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>Egy régi kulcsfájl formátumot használ, amit a KeePassXC lehet&lt;br&gt;hogy nem fog támogatni a jövőben.&lt;br&gt;&lt;br&gt;Fontolja meg, hogy új kulcsfájlt állítson elő.</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>Egy régi kulcsfájl formátumot használ, amit a Qafl lehet&lt;br&gt;hogy nem fog támogatni a jövőben.&lt;br&gt;&lt;br&gt;Fontolja meg, hogy új kulcsfájlt állítson elő.</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6173,7 +6173,7 @@ Valóban folytatható a művelet ezzel a fájllal?</translation>
         <translation>Keressen a program induláskor frissítéseket?</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
+        <source>Would you like Qafl to check for updates on startup?</source>
         <translation>Valóban keressen a program induláskor frissítéseket?</translation>
     </message>
     <message>
@@ -6185,8 +6185,8 @@ Valóban folytatható a művelet ezzel a fájllal?</translation>
         <translation>Ablak átváltása</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>Kilépés a KeePassXC-ből</translation>
+        <source>Quit Qafl</source>
+        <translation>Kilépés a Qafl-ből</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6493,10 +6493,10 @@ Valóban folytatható a művelet ezzel a fájllal?</translation>
         <translation>Távoli szinkronizálás beállításai</translation>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
-        <translation>FIGYELEM: A KeePassXC egy fejlesztői összeállítását használja. Tartson biztonsági mentést az adatbázisairól arra az esetre, ha ismeretlen hibákba fut. Ez a verzió nem éles használatra készült.</translation>
+        <translation>FIGYELEM: A Qafl egy fejlesztői összeállítását használja. Tartson biztonsági mentést az adatbázisairól arra az esetre, ha ismeretlen hibákba fut. Ez a verzió nem éles használatra készült.</translation>
     </message>
     <message>
         <source>Clear SSH Agent</source>
@@ -6698,8 +6698,8 @@ This version is not meant for production use.</source>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>Új KeePassXC adatbázis létrehozása…</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>Új Qafl adatbázis létrehozása…</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6973,8 +6973,8 @@ This version is not meant for production use.</source>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
-        <translation>KeePassXC – Jelkulcs exportálása</translation>
+        <source>Qafl - Passkey Export</source>
+        <translation>Qafl – Jelkulcs exportálása</translation>
     </message>
     <message>
         <source>Filenames will be generated with title and .passkey file extension.</source>
@@ -7031,8 +7031,8 @@ Felülírja?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
-        <translation>KeePassXC – Jelkulcs importálása</translation>
+        <source>Qafl - Passkey Import</source>
+        <translation>Qafl – Jelkulcs importálása</translation>
     </message>
     <message>
         <source>Username: %1</source>
@@ -7165,8 +7165,8 @@ A következő adatok hiányoznak:
         <translation>Jelszó beállítva, kattintson a módosításhoz vagy eltávolításhoz</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;A jelszó az adatbázis biztonságban tartásának elsődleges módja.&lt;/p&gt;&lt;p&gt;A jó jelszavak hosszúak és egyediek. A KeePassXC elő tud állítani egyet Önnek.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;A jelszó az adatbázis biztonságban tartásának elsődleges módja.&lt;/p&gt;&lt;p&gt;A jó jelszavak hosszúak és egyediek. A Qafl elő tud állítani egyet Önnek.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9089,8 +9089,8 @@ Kernel: %3 %4</translation>
         <translation>Váratlan kulcsfájladatok. A kulcsfájl megsérülhetett.</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC – keresztplatformos jelszókezelő</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl – keresztplatformos jelszókezelő</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9121,20 +9121,20 @@ Kernel: %3 %4</translation>
         <translation>Adatbázis-zárolás sikertelen.</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>A KeePassXC egy másik példánya is fut.</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>A Qafl egy másik példánya is fut.</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
-        <translation>A KeePassXC nem fut. Nincs megnyitott adatbázis, amit zárolni lehetne</translation>
+        <source>Qafl is not running. No open database to lock</source>
+        <translation>A Qafl nem fut. Nincs megnyitott adatbázis, amit zárolni lehetne</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
         <translation>Végzetes hiba a kriptográfiai funkciók tesztelése közben.</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC – Hiba</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl – Hiba</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9778,8 +9778,8 @@ Ez a kapcsoló elavult, használja helyette a --set-key-file kapcsolót.</transl
         <translation>A jelentésekből kizárt bejegyzések megjelenítése.</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>Ez a KeePassXC build nem tartalmaz hálózati funkciókat. A jelszavak  „Have I Been Pwned” szolgáltatással való ellenőrzéshez hálózati funkciókra van szükség.</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>Ez a Qafl build nem tartalmaz hálózati funkciókat. A jelszavak  „Have I Been Pwned” szolgáltatással való ellenőrzéshez hálózati funkciókra van szükség.</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10626,8 +10626,8 @@ Példa: JBSWY3DPEHPK3PXP</translation>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>Máris elkezdhető a jelszavak titkosított tárolása a KeePassXC adatbázisban</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Máris elkezdhető a jelszavak titkosított tárolása a Qafl adatbázisban</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10638,8 +10638,8 @@ Példa: JBSWY3DPEHPK3PXP</translation>
         <translation>Legutóbbi adatbázis megnyitása</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>Üdvözöljük a KeePassXC %1 verzióban!</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Üdvözöljük a Qafl %1 verzióban!</translation>
     </message>
     <message>
         <source>Create Database</source>

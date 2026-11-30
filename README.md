@@ -1,3 +1,9 @@
+# Qafl
+
+Qafl (قفل, “lock”) is an open-source desktop password manager with a redesigned interface for KeePass-compatible `.kdbx` vaults. [Based on KeePassXC](https://github.com/keepassxreboot/keepassxc), with thanks to the KeePassXC team and contributors.
+
+**Enable browser integration in only one app (KeePassXC or Qafl).** Both apps use the same browser extension connection. If you use both apps, give them different global Auto-Type shortcuts and avoid adding the same keys to the same SSH agent twice.
+
 > [!WARNING]
 > **Qafl (قفل) — work in progress, not ready for use.**
 > This is an **unofficial**, AI-assisted UI redesign fork of [KeePassXC](https://github.com/keepassxreboot/keepassxc). It is not affiliated with or endorsed by the KeePassXC team.
@@ -6,7 +12,7 @@
 >
 > The Sponsor button supports the original KeePassXC team.
 
-# <img src="https://keepassxc.org/assets/img/keepassxc.svg" width="40" height="40"/> KeePassXC
+## KeePassXC upstream reference
 
 [![OpenSSF Best Practices](https://bestpractices.coreinfrastructure.org/projects/6326/badge)](https://bestpractices.coreinfrastructure.org/projects/6326)
 [![TeamCity Build Status](https://ci.keepassxc.org/app/rest/builds/buildType:\(project:KeepassXC\)/statusIcon)](https://ci.keepassxc.org/?guest=1)

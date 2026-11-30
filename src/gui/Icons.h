@@ -27,7 +27,6 @@
 class Icons
 {
 public:
-    QString applicationIconName();
     QIcon applicationIcon();
     QIcon trayIcon(bool unlocked = true);
     QString trayIconAppearance() const;

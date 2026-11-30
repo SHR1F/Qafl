@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>Tungkol sa KeePassXC</translation>
+        <source>About Qafl</source>
+        <translation>Tungkol sa Qafl</translation>
     </message>
     <message>
         <source>About</source>
         <translation>Tungkol</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>Mag-ulat ng mga bug sa: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>Mag-ulat ng mga bug sa: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -249,7 +249,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
+        <source>Import Qafl Settings</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -257,7 +257,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
+        <source>Export Qafl Settings</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -285,7 +285,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
         <translation type="unfinished"/>
     </message>
 </context>
@@ -300,12 +300,12 @@
         <translation>Magsimula</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>Magsimula lamang ng isang halimbawa ng KeePassXC</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>Magsimula lamang ng isang halimbawa ng Qafl</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>Awtomatikong i-launch ang KeePassXC sa pagsisimula ng system</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>Awtomatikong i-launch ang Qafl sa pagsisimula ng system</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1672,15 +1672,15 @@ Backup database na matatagpuan sa %2</translation>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>I-unlock ang Database -KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>I-unlock ang Database -Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>I-unlock ang Database ng KeePassXC</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>I-unlock ang Database ng Qafl</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1728,19 +1728,19 @@ Backup database na matatagpuan sa %2</translation>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
+We recommend you update your Qafl installation.</source>
         <translation>Ang database na sinusubukan mong buksan ay malamang na
-nilikha ng isang mas bagong bersyon ng KeePassXC.
+nilikha ng isang mas bagong bersyon ng Qafl.
 
 Maaari mo pa ring subukang buksan ito, ngunit maaaring hindi ito kumpleto
 at ang pag-save ng anumang mga pagbabago ay maaaring magkaroon ng pagkawala ng data.
 
-Inirerekomenda namin na i-update mo ang pag-install mo ng KeePassXC.</translation>
+Inirerekomenda namin na i-update mo ang pag-install mo ng Qafl.</translation>
     </message>
     <message>
         <source>Open database anyway</source>
@@ -1777,8 +1777,8 @@ Para maiwasan ang paglabas ng error na ito, dapat kang pumunta sa &quot;Settings
         <translation>File format ng dating key</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation>Gumagamit ka ng lumang format ng key file na maaaring&lt;br&gt;magpahinto sa suporta ng KeePassXC sa hinaharap.&lt;br&gt;&lt;br&gt;Mangyaring isaalang-alang ang pagbuo ng bagong key file sa pamamagitan ng pagpunta sa:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Seguridad ng Database &amp;gt; Baguhin ang Key File.&lt;/strong&gt;&lt;br&gt;</translation>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <translation>Gumagamit ka ng lumang format ng key file na maaaring&lt;br&gt;magpahinto sa suporta ng Qafl sa hinaharap.&lt;br&gt;&lt;br&gt;Mangyaring isaalang-alang ang pagbuo ng bagong key file sa pamamagitan ng pagpunta sa:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Seguridad ng Database &amp;gt; Baguhin ang Key File.&lt;/strong&gt;&lt;br&gt;</translation>
     </message>
     <message>
         <source>Don&apos;t show this warning again</source>
@@ -1982,12 +1982,12 @@ This may prevent connection to the browser plugin.</source>
 Maaaring pigilan nito ang koneksyon sa browser plugin.</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>Walang nahanap na nakabahaging encryption key sa settings ng KeePassXC.</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>Walang nahanap na nakabahaging encryption key sa settings ng Qafl.</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>Matagumpay na na-remove ang %n encryption key mula sa mga setting ng KeePassXC.</numerusform><numerusform>Matagumpay na na-remove ang %n (mga) encryption key mula sa mga setting ng KeePassXC.</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>Matagumpay na na-remove ang %n encryption key mula sa mga setting ng Qafl.</numerusform><numerusform>Matagumpay na na-remove ang %n (mga) encryption key mula sa mga setting ng Qafl.</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2837,9 +2837,9 @@ I-save ang mga pagbabago?</translation>
         <translation>I-disable ang ligtas na pag-save?</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>Nabigo ang KeePassXC na i-save ang database nang maraming beses. Ito ay malamang na sanhi ng mga serbisyo sa pag-sync ng file na may hawak na lock sa save file.
+        <translation>Nabigo ang Qafl na i-save ang database nang maraming beses. Ito ay malamang na sanhi ng mga serbisyo sa pag-sync ng file na may hawak na lock sa save file.
 I-disable ang safe save at subukang muli?</translation>
     </message>
     <message>
@@ -4715,7 +4715,7 @@ Iiwan nitong mahina ang mga mo password at sensitibong impormasyon!
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
+        <source>Qafl - Global Shortcuts</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -5690,8 +5690,8 @@ Kung maulit ito, maaaring sira ang database file mo.</translation>
         <translation>File format ng dating key</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>Pumili ka ng key file sa lumang format na maaaring hindi suporatahan ng KeePassXC&lt;br&gt;sa hinaharap.&lt;br&gt;&lt;br&gt;Mangyaring isaalang-alang ang pagbuo ng bagong key file sa halip.</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>Pumili ka ng key file sa lumang format na maaaring hindi suporatahan ng Qafl&lt;br&gt;sa hinaharap.&lt;br&gt;&lt;br&gt;Mangyaring isaalang-alang ang pagbuo ng bagong key file sa halip.</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6140,8 +6140,8 @@ Sigurado ka bang gusto mong magpatuloy sa file na ito?</translation>
         <translation>Tingnan kung may mga update sa startup?</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>Gusto mo bang tingnan ng KeePassXC ang mga update sa startup?</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>Gusto mo bang tingnan ng Qafl ang mga update sa startup?</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6152,8 +6152,8 @@ Sigurado ka bang gusto mong magpatuloy sa file na ito?</translation>
         <translation>I-toggle ang window</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>Ihinto ang KeePassXC</translation>
+        <source>Quit Qafl</source>
+        <translation>Ihinto ang Qafl</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6460,7 +6460,7 @@ Sigurado ka bang gusto mong magpatuloy sa file na ito?</translation>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
         <translation type="unfinished"/>
@@ -6665,8 +6665,8 @@ This version is not meant for production use.</source>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>Lumikha ng bagong database ng KeePassXC…</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>Lumikha ng bagong database ng Qafl…</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6940,7 +6940,7 @@ This version is not meant for production use.</source>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
+        <source>Qafl - Passkey Export</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -6996,7 +6996,7 @@ Do you want to overwrite it?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
+        <source>Qafl - Passkey Import</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -7128,8 +7128,8 @@ The following data is missing:
         <translation>Itakda ang password, i-click para baguhin o i-remove</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Ang isang password ay isang pangunahing paraan para sa pagprotekta ng database mo.&lt;/p&gt;&lt;p&gt;Ang magagandang password ay mahaba at natatangi. Ang KeePassXC ay maaaring bumuo ng isa nito para sa iyo.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Ang isang password ay isang pangunahing paraan para sa pagprotekta ng database mo.&lt;/p&gt;&lt;p&gt;Ang magagandang password ay mahaba at natatangi. Ang Qafl ay maaaring bumuo ng isa nito para sa iyo.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9052,8 +9052,8 @@ Kernel: %3 %4</translation>
         <translation>Hindi inaasahang data ng key file! Maaaring corrupt ang key file.</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC - cross-platform na password manager</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl - cross-platform na password manager</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9084,20 +9084,20 @@ Kernel: %3 %4</translation>
         <translation>Nabigong i-lock ang database.</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>Ang isa pang halimbawa ng KeePassXC ay tumatakbo na.</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>Ang isa pang halimbawa ng Qafl ay tumatakbo na.</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
-        <translation>Ang KeePassXC ay hindi tumatakbo. Walang bukas na database upang i-lock</translation>
+        <source>Qafl is not running. No open database to lock</source>
+        <translation>Ang Qafl ay hindi tumatakbo. Walang bukas na database upang i-lock</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
         <translation>Fatal na error habang sinusubukan ang mga cryptographic function.</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC - Error</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl - Error</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9740,8 +9740,8 @@ This option is deprecated, use --set-key-file instead.</source>
         <translation>Gayundin, ipakita ang mga entry na hindi kasama sa mga ulat</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>Ang build na ito ng KeePassXC ay walang mga function sa network. Kinakailangan ang networking upang suriin ang mga password mo laban sa mga database ng Have I Been Pwned.</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>Ang build na ito ng Qafl ay walang mga function sa network. Kinakailangan ang networking upang suriin ang mga password mo laban sa mga database ng Have I Been Pwned.</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10588,8 +10588,8 @@ Halimbawa: JBSWY3DPEHPK3PXP</translation>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>Simulan ang pag-store ng iyong mga password nang ligtas sa isang database ng KeePassXC</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Simulan ang pag-store ng iyong mga password nang ligtas sa isang database ng Qafl</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10600,8 +10600,8 @@ Halimbawa: JBSWY3DPEHPK3PXP</translation>
         <translation>Magbukas ng kamakailang database</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>Welcome sa KeePassXC %1</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Welcome sa Qafl %1</translation>
     </message>
     <message>
         <source>Create Database</source>

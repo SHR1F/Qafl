@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>Tentang KeePassXC</translation>
+        <source>About Qafl</source>
+        <translation>Tentang Qafl</translation>
     </message>
     <message>
         <source>About</source>
         <translation>Tentang</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>Laporkan bug di: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>Laporkan bug di: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -249,16 +249,16 @@
         <translation>Apakah Anda yakin ingin mereset semua pengaturan ke kondisi bawaan?</translation>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
-        <translation>Impor Pengaturan KeePassXC</translation>
+        <source>Import Qafl Settings</source>
+        <translation>Impor Pengaturan Qafl</translation>
     </message>
     <message>
         <source>Failed to import settings from %1, not a valid settings file.</source>
         <translation>Gagal mengimpor pengaturan dari %1, bukan berkas pengaturan yang valid.</translation>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
-        <translation>Ekspor Pengaturan KeePassXC</translation>
+        <source>Export Qafl Settings</source>
+        <translation>Ekspor Pengaturan Qafl</translation>
     </message>
     <message>
         <source>Small</source>
@@ -285,7 +285,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
         <translation type="unfinished"/>
     </message>
 </context>
@@ -300,12 +300,12 @@
         <translation>Memulai</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>Hanya mulai satu aplikasi KeePassXC</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>Hanya mulai satu aplikasi Qafl</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>Otomatis jalankan KeePassXC pada saat perangkat dinyalakan</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>Otomatis jalankan Qafl pada saat perangkat dinyalakan</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1675,15 +1675,15 @@ Lokasi cadangan basis data ada di %2</translation>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>Buka Kunci Basis Data - KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>Buka Kunci Basis Data - Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>Buka Kunci Basis Data KeePassXC</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>Buka Kunci Basis Data Qafl</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1731,19 +1731,19 @@ Lokasi cadangan basis data ada di %2</translation>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
+We recommend you update your Qafl installation.</source>
         <translation>Database yang Anda coba buka kemungkinan besar
-dibuat dengan versi KeePassXC yang lebih baru.
+dibuat dengan versi Qafl yang lebih baru.
 
 Anda dapat mencoba membukanya, tetapi mungkin tidak lengkap
 dan menyimpan perubahan apa pun dapat menimbulkan kehilangan data.
 
-Kami sarankan Anda memperbarui instalasi KeePassXC Anda.</translation>
+Kami sarankan Anda memperbarui instalasi Qafl Anda.</translation>
     </message>
     <message>
         <source>Open database anyway</source>
@@ -1779,8 +1779,8 @@ Untuk mencegah munculnya kesalahan ini, Anda harus ke &quot;Pengaturan Basis Dat
         <translation>Format berkas kunci lama</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation>Anda menggunakan sebuah format berkas kunci lama yang mungkin &lt;br&gt; tidak akan didukung lagi oleh KeePassXC di masa depan. &lt;br&gt;&lt;br&gt; Mohon buat sebuah berkas kunci baru dengan menuju ke: &lt;br&gt;&lt;strong&gt;Basis Data &amp;gt; Keamanan Basis Data &amp;gt; Ubah Berkas Kunci.&lt;/strong&gt;&lt;br&gt;</translation>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <translation>Anda menggunakan sebuah format berkas kunci lama yang mungkin &lt;br&gt; tidak akan didukung lagi oleh Qafl di masa depan. &lt;br&gt;&lt;br&gt; Mohon buat sebuah berkas kunci baru dengan menuju ke: &lt;br&gt;&lt;strong&gt;Basis Data &amp;gt; Keamanan Basis Data &amp;gt; Ubah Berkas Kunci.&lt;/strong&gt;&lt;br&gt;</translation>
     </message>
     <message>
         <source>Don&apos;t show this warning again</source>
@@ -1988,12 +1988,12 @@ This may prevent connection to the browser plugin.</source>
 Tindakan ini akan memutus koneksi ke pengaya peramban.</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>TIdak ada kunci enkripsi bersama yang ditemukan di dalam pengaturan KeePassXC.</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>TIdak ada kunci enkripsi bersama yang ditemukan di dalam pengaturan Qafl.</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>Berhasil membuang %n kunci enkripsi dari pengaturan KeePassXC.</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>Berhasil membuang %n kunci enkripsi dari pengaturan Qafl.</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2855,9 +2855,9 @@ Simpan perubahan?</translation>
         <translation>Nonaktifkan penyimpanan aman?</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>KeePassXC telah beberapa kali gagal menyimpan basis data. Hal ini mungkin disebabkan oleh layanan sinkronisasi berkas yang menghalangi berkas yang akan disimpan.
+        <translation>Qafl telah beberapa kali gagal menyimpan basis data. Hal ini mungkin disebabkan oleh layanan sinkronisasi berkas yang menghalangi berkas yang akan disimpan.
 Nonaktifkan penyimpanan aman dan coba lagi?</translation>
     </message>
     <message>
@@ -4732,7 +4732,7 @@ Ini akan membuat rentan kata sandi dan informasi sensitif Anda!
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
+        <source>Qafl - Global Shortcuts</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -5707,8 +5707,8 @@ Jika terus berulang, maka basis data Anda mungkin rusak.</translation>
         <translation>Format berkas kunci lama</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>Anda memilih sebuah berkas kunci dalam sebuah format lama yang mungkin tidak didukung lagi oleh KeePassXC &lt;br&gt; dalam masa depan. &lt;br&gt;&lt;br&gt; Mohon buat sebuah berkas kunci yang baru saja.</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>Anda memilih sebuah berkas kunci dalam sebuah format lama yang mungkin tidak didukung lagi oleh Qafl &lt;br&gt; dalam masa depan. &lt;br&gt;&lt;br&gt; Mohon buat sebuah berkas kunci yang baru saja.</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6157,8 +6157,8 @@ Apakah Anda yakin ingin melanjutkan dengan berkas ini?</translation>
         <translation>Periksa pembaruan saat memulai?</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>Apakah Anda ingin KeePassXC memeriksa pembaruan setiap memulai aplikasi?</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>Apakah Anda ingin Qafl memeriksa pembaruan setiap memulai aplikasi?</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6169,8 +6169,8 @@ Apakah Anda yakin ingin melanjutkan dengan berkas ini?</translation>
         <translation>Sakelar jendela</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>Keluar KeePassXC</translation>
+        <source>Quit Qafl</source>
+        <translation>Keluar Qafl</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6477,7 +6477,7 @@ Apakah Anda yakin ingin melanjutkan dengan berkas ini?</translation>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
         <translation type="unfinished"/>
@@ -6682,8 +6682,8 @@ This version is not meant for production use.</source>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>Buat basis data KeePassXC baru...</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>Buat basis data Qafl baru...</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6957,7 +6957,7 @@ This version is not meant for production use.</source>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
+        <source>Qafl - Passkey Export</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -7013,7 +7013,7 @@ Do you want to overwrite it?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
+        <source>Qafl - Passkey Import</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -7145,8 +7145,8 @@ The following data is missing:
         <translation>Sandi telah diatur, klik untuk mengubah atau membuang</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Kata sandi adalah metode utama untuk mengamankan basis data Anda.&lt;/p&gt;&lt;p&gt;Kata sandi yang bagus adalah unik dan panjang. KeePassXC dapat menghasilkan satu untuk Anda.&lt;/p&gt; </translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Kata sandi adalah metode utama untuk mengamankan basis data Anda.&lt;/p&gt;&lt;p&gt;Kata sandi yang bagus adalah unik dan panjang. Qafl dapat menghasilkan satu untuk Anda.&lt;/p&gt; </translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9068,8 +9068,8 @@ Kernel: %3 %4</translation>
         <translation>Data berkas kunci tidak terduga! Berkas kunci mungkin korup.</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC - pengelola sandi lintas platform</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl - pengelola sandi lintas platform</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9100,20 +9100,20 @@ Kernel: %3 %4</translation>
         <translation>Basis Data gagal dikunci.</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>Aplikasi KeePassXC lainnya sudah berjalan.</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>Aplikasi Qafl lainnya sudah berjalan.</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
-        <translation>KeePassXC tidak berjalan. Tidak ada database terbuka untuk dikunci</translation>
+        <source>Qafl is not running. No open database to lock</source>
+        <translation>Qafl tidak berjalan. Tidak ada database terbuka untuk dikunci</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
         <translation>Galat saat menguji fungsi kriptografi.</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC - Galat</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl - Galat</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9756,8 +9756,8 @@ This option is deprecated, use --set-key-file instead.</source>
         <translation>Tampilkan juga entri yang telah dikecualikan dari laporan</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>Versi KeePassXC ini tidak memiliki fungsi konektivitas jaringan. Konektivitas jaringan diperlukan untuk memeriksa kata sandi Anda terhadap basis data Have I Been Pwned.</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>Versi Qafl ini tidak memiliki fungsi konektivitas jaringan. Konektivitas jaringan diperlukan untuk memeriksa kata sandi Anda terhadap basis data Have I Been Pwned.</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10603,8 +10603,8 @@ Contoh: JBSWY3DPEHPK3PXP</translation>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>Mulai menyimpan sandi Anda dengan aman di dalam basis data KeePassXC</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Mulai menyimpan sandi Anda dengan aman di dalam basis data Qafl</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10615,8 +10615,8 @@ Contoh: JBSWY3DPEHPK3PXP</translation>
         <translation>Buka basis data terbaru</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>Selamat datang di KeePassXC %1</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Selamat datang di Qafl %1</translation>
     </message>
     <message>
         <source>Create Database</source>

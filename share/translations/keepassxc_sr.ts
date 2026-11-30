@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>O KeePassXC</translation>
+        <source>About Qafl</source>
+        <translation>O Qafl</translation>
     </message>
     <message>
         <source>About</source>
         <translation>О апликацији</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>Пријавите грешке на: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>Пријавите грешке на: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -230,7 +230,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
+        <source>Import Qafl Settings</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -238,7 +238,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
+        <source>Export Qafl Settings</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -273,12 +273,12 @@
         <translation>Покретање</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
+        <source>Start only a single instance of Qafl</source>
         <translation>Покрени само једну инстанцу KeePassX-а</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>Аутоматски покрени KeePassXC са системом</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>Аутоматски покрени Qafl са системом</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1576,15 +1576,15 @@ Backup database located at %2</source>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>Откључавање базе података - KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>Откључавање базе података - Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>Откључај KeePassXC базу података</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>Откључај Qafl базу података</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1632,12 +1632,12 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
+We recommend you update your Qafl installation.</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -1675,7 +1675,7 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
         <translation>Стари формат Кључ-Датотеке</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -1880,11 +1880,11 @@ This may prevent connection to the browser plugin.</source>
 Ово може спречити везу са додатком за прегледач.</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>Није пронађен ниједан дељени кључ за шифровање у подешавањима KeePassXC-а.</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>Није пронађен ниједан дељени кључ за шифровање у подешавањима Qafl-а.</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
         <translation><numerusform>Успешно уклоњено %n кључ(ови) за шифровање из подешавања</numerusform><numerusform>Успешно уклоњено %n кључ(ови) за шифровање из подешавања</numerusform><numerusform>Успешно уклоњено %n кључ(ови) за шифровање из подешавања</numerusform></translation>
     </message>
     <message>
@@ -2722,9 +2722,9 @@ Save changes?</source>
         <translation>Онемогућити сигурна сачувавања?</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>KeePassXC није успео да сачува базу података више пута. Ово је вероватно узроковано услугама синхронизације које држе датотеке закључане.
+        <translation>Qafl није успео да сачува базу података више пута. Ово је вероватно узроковано услугама синхронизације које држе датотеке закључане.
 Онемогућити сигурносно сачувавање и покушати поново?</translation>
     </message>
     <message>
@@ -5536,8 +5536,8 @@ If this reoccurs, then your database file may be corrupt.</source>
         <translation>Стари формат Кључ-Датотеке</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>Одабрали сте кључ-датотеку у старом формату који KeePassXC&lt;br&gt;може престати да пружа подршку у будућности.&lt;br&gt;&lt;br&gt;Размислите о томе да генеришете нову кључ-датотеку.</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>Одабрали сте кључ-датотеку у старом формату који Qafl&lt;br&gt;може престати да пружа подршку у будућности.&lt;br&gt;&lt;br&gt;Размислите о томе да генеришете нову кључ-датотеку.</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -5970,13 +5970,13 @@ Are you sure you want to continue with this file?</source>
         <translation>Не приказуј поново за ову верзију</translation>
     </message>
     <message>
-        <source>WARNING: You are using an unstable build of KeePassXC.
+        <source>WARNING: You are using an unstable build of Qafl.
 There is a high risk of corruption, maintain a backup of your databases.
 This version is not meant for production use.</source>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>NOTE: You are using a pre-release version of KeePassXC.
+        <source>NOTE: You are using a pre-release version of Qafl.
 Expect some bugs and minor issues, this version is meant for testing purposes.</source>
         <translation type="unfinished"/>
     </message>
@@ -5997,8 +5997,8 @@ Expect some bugs and minor issues, this version is meant for testing purposes.</
         <translation>Проверити ажурирања приликом покретања?</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>Да ли желите да KeePassXC провери ажурирања приликом покретања?</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>Да ли желите да Qafl провери ажурирања приликом покретања?</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6009,8 +6009,8 @@ Expect some bugs and minor issues, this version is meant for testing purposes.</
         <translation>Пребаци прозор</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>Напусти KeePassXC</translation>
+        <source>Quit Qafl</source>
+        <translation>Напусти Qafl</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6516,7 +6516,7 @@ Expect some bugs and minor issues, this version is meant for testing purposes.</
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
+        <source>Create a new Qafl database…</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -6791,7 +6791,7 @@ Expect some bugs and minor issues, this version is meant for testing purposes.</
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
+        <source>Qafl - Passkey Export</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -6847,7 +6847,7 @@ Do you want to overwrite it?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
+        <source>Qafl - Passkey Import</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -6979,8 +6979,8 @@ The following data is missing:
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Лозинка је примарна метода за осигурање ваше базе података.&lt;/p&gt;&lt;p&gt;Добре лозинке су дугачке и јединствене. KeePassXC може да генерише једну за вас.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Лозинка је примарна метода за осигурање ваше базе података.&lt;/p&gt;&lt;p&gt;Добре лозинке су дугачке и јединствене. Qafl може да генерише једну за вас.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -8896,8 +8896,8 @@ Kernel: %3 %4</source>
         <translation>Неочекивани подаци у кључ-датотеци! Кључ-датотека је можда оштећена.</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC - менаџер лозинки за више платформи</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl - менаџер лозинки за више платформи</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -8928,11 +8928,11 @@ Kernel: %3 %4</source>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>Друга инстанца KeePassXC апликације је већ активна.</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>Друга инстанца Qafl апликације је већ активна.</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
+        <source>Qafl is not running. No open database to lock</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -8940,8 +8940,8 @@ Kernel: %3 %4</source>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC - Грешка</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl - Грешка</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9557,8 +9557,8 @@ This option is deprecated, use --set-key-file instead.</source>
         <translation>Такође прикажи уносе који су изузети из извештаја</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>Ова верзија KeePassXC-а нема мрежне функције. Умрежавање је потребно за проверу лозинки у односу на базе података „Have I Been Pwned“.</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>Ова верзија Qafl-а нема мрежне функције. Умрежавање је потребно за проверу лозинки у односу на базе података „Have I Been Pwned“.</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10396,8 +10396,8 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>Почните да безбедно складиштите лозинке у KeePassXC бази података</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Почните да безбедно складиштите лозинке у Qafl бази података</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10408,8 +10408,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>Отвори недавну базу података</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>Добродошли у KeePassXC %1</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Добродошли у Qafl %1</translation>
     </message>
     <message>
         <source>Create Database</source>

@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>เกี่ยวกับ KeePassXC</translation>
+        <source>About Qafl</source>
+        <translation>เกี่ยวกับ Qafl</translation>
     </message>
     <message>
         <source>About</source>
         <translation>เกี่ยวกับ</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>รายงานจุดบกพร่องที่ &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>รายงานจุดบกพร่องที่ &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -249,16 +249,16 @@
         <translation>คุณแน่ใจหรือไม่ที่จะล้างการตั้งค่าทั้งหมดไปเป็นค่าปริยาย?</translation>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
-        <translation>นำเข้าการตั้งค่า KeePassXC</translation>
+        <source>Import Qafl Settings</source>
+        <translation>นำเข้าการตั้งค่า Qafl</translation>
     </message>
     <message>
         <source>Failed to import settings from %1, not a valid settings file.</source>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
-        <translation>ส่งออกการตั้งค่า KeePassXC</translation>
+        <source>Export Qafl Settings</source>
+        <translation>ส่งออกการตั้งค่า Qafl</translation>
     </message>
     <message>
         <source>Small</source>
@@ -285,7 +285,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
         <translation type="unfinished"/>
     </message>
 </context>
@@ -300,12 +300,12 @@
         <translation>เริ่มระบบ</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>เริ่มต้นอินสแตนซ์เดี่ยวของ KeePassXC เท่านั้น</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>เริ่มต้นอินสแตนซ์เดี่ยวของ Qafl เท่านั้น</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>เรียกใช้ KeePassXC โดยอัตโนมัติเมื่อเริ่มระบบ</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>เรียกใช้ Qafl โดยอัตโนมัติเมื่อเริ่มระบบ</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1670,15 +1670,15 @@ Backup database located at %2</source>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>ปลดล็อกฐานข้อมูล - KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>ปลดล็อกฐานข้อมูล - Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>ปลดล็อกฐานข้อมูล KeePassXC</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>ปลดล็อกฐานข้อมูล Qafl</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1726,19 +1726,19 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
+We recommend you update your Qafl installation.</source>
         <translation>ฐานข้อมูลที่คุณกำลังพยายามเปิด
-น่าจะถูกสร้างโดย KeePassXC เวอร์ชันใหม่กว่า
+น่าจะถูกสร้างโดย Qafl เวอร์ชันใหม่กว่า
 
 คุณสามารถลองเปิดดูได้ แต่อาจไม่สมบูรณ์
 และการบันทึกการเปลี่ยนแปลงใด ๆ อาจทำให้ข้อมูลสูญหายได้
 
-เราขอแนะนำให้คุณอัปเดตการติดตั้ง KeePassXC ของคุณ</translation>
+เราขอแนะนำให้คุณอัปเดตการติดตั้ง Qafl ของคุณ</translation>
     </message>
     <message>
         <source>Open database anyway</source>
@@ -1775,8 +1775,8 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
         <translation>รูปแบบแฟ้มกุญแจแบบเก่า</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation>คุณกำลังใช้รูปแบบไฟล์คีย์เก่าซึ่ง KeePassXC อาจ&lt;br&gt;หยุดรองรับในอนาคต
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <translation>คุณกำลังใช้รูปแบบไฟล์คีย์เก่าซึ่ง Qafl อาจ&lt;br&gt;หยุดรองรับในอนาคต
 &lt;br&gt;&lt;br&gt;กรุณาพิจารณาสร้างไฟล์คีย์ใหม่โดยไปที่:&lt;br&gt;&lt;strong&gt;ฐานข้อมูล &amp;gt; การรักษาความปลอดภัยของฐานข้อมูล &amp;gt; เปลี่ยนไฟล์คีย์&lt;/strong&gt;&lt;br&gt;</translation>
     </message>
     <message>
@@ -1981,12 +1981,12 @@ This may prevent connection to the browser plugin.</source>
 สิ่งนี้อาจทำให้การเชื่อมต่อกับโปรแกรมเสริมบนเบราว์เซอร์มีปัญหา</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>ไม่พบการแบ่งปันกุญแจที่ถูกเข้ารหัสลับแล้วในการตั้งค่า KeePassXC</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>ไม่พบการแบ่งปันกุญแจที่ถูกเข้ารหัสลับแล้วในการตั้งค่า Qafl</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>ลบ %n กุญแจเข้ารหัสลับจากการตั้งค่า KeePassXC สำเร็จ</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>ลบ %n กุญแจเข้ารหัสลับจากการตั้งค่า Qafl สำเร็จ</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2833,9 +2833,9 @@ Save changes?</source>
         <translation>ปิดการบันทึกแบบปลอดภัยหรือไม่</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>KeePassXC บันทึกฐานข้อมูลไม่สำเร็จอยู่หลายครั้ง สิ่งนี้อาจเกิดจากบริการเชื่อมประสานแฟ้มได้ล็อกแฟ้มที่จะบันทึกอยู่
+        <translation>Qafl บันทึกฐานข้อมูลไม่สำเร็จอยู่หลายครั้ง สิ่งนี้อาจเกิดจากบริการเชื่อมประสานแฟ้มได้ล็อกแฟ้มที่จะบันทึกอยู่
 ปิดใช้การบันทึกแบบปลอดภัยและลองอีกครั้งหรือไม่?</translation>
     </message>
     <message>
@@ -4710,7 +4710,7 @@ This will leave your passwords and sensitive information vulnerable!
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
+        <source>Qafl - Global Shortcuts</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -5686,8 +5686,8 @@ If this reoccurs, then your database file may be corrupt.</source>
         <translation>รูปแบบแฟ้มกุญแจแบบเก่า</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>คุณเลือกไฟล์คีย์ในรูปแบบเก่าซึ่ง KeePassXC&lt;br&gt;อาจหยุดรองรับในอนาคต&lt;br&gt;&lt;br&gt;กรุณาพิจารณาสร้างไฟล์คีย์ใหม่แทน</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>คุณเลือกไฟล์คีย์ในรูปแบบเก่าซึ่ง Qafl&lt;br&gt;อาจหยุดรองรับในอนาคต&lt;br&gt;&lt;br&gt;กรุณาพิจารณาสร้างไฟล์คีย์ใหม่แทน</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6136,8 +6136,8 @@ Are you sure you want to continue with this file?</source>
         <translation>ตรวจหาการปรับรุ่นเมื่อเริ่มโปรแกรมหรือไม่?</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>คุณต้องการให้ KeePassXC ตรวจหาการปรับรุ่นเมื่อเริ่มโปรแกรมหรือไม่?</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>คุณต้องการให้ Qafl ตรวจหาการปรับรุ่นเมื่อเริ่มโปรแกรมหรือไม่?</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6148,8 +6148,8 @@ Are you sure you want to continue with this file?</source>
         <translation>สลับหน้าต่าง</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>ออกจาก KeePassXC</translation>
+        <source>Quit Qafl</source>
+        <translation>ออกจาก Qafl</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6456,7 +6456,7 @@ Are you sure you want to continue with this file?</source>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
         <translation type="unfinished"/>
@@ -6661,8 +6661,8 @@ This version is not meant for production use.</source>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>สร้างฐานข้อมูล KeePassXC ใหม่…</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>สร้างฐานข้อมูล Qafl ใหม่…</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6936,7 +6936,7 @@ This version is not meant for production use.</source>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
+        <source>Qafl - Passkey Export</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -6992,7 +6992,7 @@ Do you want to overwrite it?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
+        <source>Qafl - Passkey Import</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -7124,8 +7124,8 @@ The following data is missing:
         <translation>รหัสผ่านได้รับการติดตั้ง กดเพื่อเปลี่ยน หรือลบ</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;รหัสผ่านเป็นวิธีพื้นฐานในการปกป้องฐานข้อมูลของคุณ&lt;/p&gt;&lt;p&gt;รหัสผ่านที่ดีควรยาวและมีเอกลักษณ์ KeePassXC สร้างรหัสผ่านให้คุณได้&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;รหัสผ่านเป็นวิธีพื้นฐานในการปกป้องฐานข้อมูลของคุณ&lt;/p&gt;&lt;p&gt;รหัสผ่านที่ดีควรยาวและมีเอกลักษณ์ Qafl สร้างรหัสผ่านให้คุณได้&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9049,8 +9049,8 @@ Kernel: %3 %4</source>
         <translation>ข้อมูลไฟล์คีย์โดยไม่คาดคิด! ไฟล์คีย์อาจเสียหาย</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC - แอปจัดการรหัสผ่านข้ามแพลตฟอร์ม</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl - แอปจัดการรหัสผ่านข้ามแพลตฟอร์ม</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9081,20 +9081,20 @@ Kernel: %3 %4</source>
         <translation>ล็อกฐานข้อมูลไม่สำเร็จ</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>อีกอินสแตนซ์ของ KeePassXC กำลังทำงานอยู่</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>อีกอินสแตนซ์ของ Qafl กำลังทำงานอยู่</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
-        <translation>KeePassXC ไม่ทำงาน ไม่มีฐานข้อมูลแบบเปิดให้ล็อก</translation>
+        <source>Qafl is not running. No open database to lock</source>
+        <translation>Qafl ไม่ทำงาน ไม่มีฐานข้อมูลแบบเปิดให้ล็อก</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
         <translation>เกิดข้อผิดพลาดร้ายแรงขณะทดสอบฟังก์ชั่นการเข้ารหัส</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC - ข้อผิดพลาด</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl - ข้อผิดพลาด</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9737,8 +9737,8 @@ This option is deprecated, use --set-key-file instead.</source>
         <translation>แสดงรายการที่ถูกกันออกไปจากรายงาน</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>KeePassXC รุ่นนี้ไม่มีฟังก์ชันเครือข่าย จำเป็นต้องมีการสร้างเครือข่ายเพื่อตรวจสอบรหัสผ่านของคุณกับฐานข้อมูล Have I been Pwned</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>Qafl รุ่นนี้ไม่มีฟังก์ชันเครือข่าย จำเป็นต้องมีการสร้างเครือข่ายเพื่อตรวจสอบรหัสผ่านของคุณกับฐานข้อมูล Have I been Pwned</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10584,8 +10584,8 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>เริ่มเก็บรหัสผ่านของคุณให้ปลอดภัยในฐานข้อมูลของ KeePassXC</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>เริ่มเก็บรหัสผ่านของคุณให้ปลอดภัยในฐานข้อมูลของ Qafl</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10596,8 +10596,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>เปิดฐานข้อมูลล่าสุด</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>ยินดีต้อนรับสู่ KeePassXC %1</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>ยินดีต้อนรับสู่ Qafl %1</translation>
     </message>
     <message>
         <source>Create Database</source>

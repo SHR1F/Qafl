@@ -76,7 +76,7 @@
 #include "mainwindowadaptor.h"
 #endif
 
-const QString MainWindow::BaseWindowTitle = "KeePassXC";
+const QString MainWindow::BaseWindowTitle = "Qafl";
 
 MainWindow* g_MainWindow = nullptr;
 MainWindow* getMainWindow()
@@ -621,7 +621,7 @@ MainWindow::MainWindow()
     });
 
     if (config()->get(Config::Messages_HidePreReleaseWarning) != KEEPASSXC_VERSION) {
-        m_ui->globalMessageWidget->showMessage(tr("WARNING: You are using a development snapshot build of KeePassXC.\n"
+        m_ui->globalMessageWidget->showMessage(tr("WARNING: You are using a development snapshot build of Qafl.\n"
                                                   "Maintain a backup of your databases in the event of unknown bugs.\n"
                                                   "This version is not meant for production use."),
                                                MessageWidget::Warning,
@@ -1050,9 +1050,9 @@ void MainWindow::updateWindowTitle()
 
     QString windowTitle;
     if (customWindowTitlePart.isEmpty()) {
-        windowTitle = QString("%1[*]").arg(BaseWindowTitle);
+        windowTitle = QString("%1[*]").arg(tr("Qafl"));
     } else {
-        windowTitle = QString("%1[*] - %2").arg(customWindowTitlePart, BaseWindowTitle);
+        windowTitle = QString("%1[*] - %2").arg(customWindowTitlePart, tr("Qafl"));
     }
 
     setWindowTitle(windowTitle);
@@ -1081,7 +1081,7 @@ void MainWindow::performUpdateCheck()
         auto result =
             MessageBox::question(this,
                                  tr("Check for updates on startup?"),
-                                 tr("Would you like KeePassXC to check for updates on startup?") + "\n\n"
+                                 tr("Would you like Qafl to check for updates on startup?") + "\n\n"
                                      + tr("You can always check for updates manually from the application menu."),
                                  MessageBox::Yes | MessageBox::No,
                                  MessageBox::Yes);
@@ -1541,12 +1541,12 @@ void MainWindow::updateTrayIcon()
 
             auto* actionToggle = new QAction(tr("Toggle window"), menu);
             menu->addAction(actionToggle);
-            actionToggle->setIcon(icons()->icon("keepassxc-monochrome-dark"));
+            actionToggle->setIcon(icons()->applicationIcon());
 
             menu->addAction(m_ui->actionLockAllDatabases);
 
 #ifdef Q_OS_MACOS
-            auto actionQuit = new QAction(tr("Quit KeePassXC"), menu);
+            auto actionQuit = new QAction(tr("Quit Qafl"), menu);
             connect(actionQuit, SIGNAL(triggered()), SLOT(appExit()));
             menu->addAction(actionQuit);
 #else
@@ -1950,7 +1950,7 @@ void MainWindow::displayDesktopNotification(const QString& msg, QString title, i
     }
 
     if (title.isEmpty()) {
-        title = BaseWindowTitle;
+        title = tr("Qafl");
     }
 
     m_trayIcon->showMessage(title, msg, icons()->applicationIcon(), msTimeoutHint);

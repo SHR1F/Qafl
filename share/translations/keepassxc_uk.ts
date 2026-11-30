@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>Про KeePassXC</translation>
+        <source>About Qafl</source>
+        <translation>Про Qafl</translation>
     </message>
     <message>
         <source>About</source>
         <translation>Про програму</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>Повідомляйте про помилки на &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>Повідомляйте про помилки на &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -249,16 +249,16 @@
         <translation>Ви впевнені, що хочете скинути всі налаштування до значень за замовчуванням?</translation>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
-        <translation>Імпорт налаштувань KeePassXC</translation>
+        <source>Import Qafl Settings</source>
+        <translation>Імпорт налаштувань Qafl</translation>
     </message>
     <message>
         <source>Failed to import settings from %1, not a valid settings file.</source>
         <translation>Не вдалося імпортувати налаштування з %1 — файл недійсний.</translation>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
-        <translation>Експорт налаштувань KeePassXC</translation>
+        <source>Export Qafl Settings</source>
+        <translation>Експорт налаштувань Qafl</translation>
     </message>
     <message>
         <source>Small</source>
@@ -285,8 +285,8 @@
         <translation>Немає</translation>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
-        <translation>Перезапустіть KeePassXC, щоб застосувати налаштування «Автозаповнення» для настільних порталів.</translation>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
+        <translation>Перезапустіть Qafl, щоб застосувати налаштування «Автозаповнення» для настільних порталів.</translation>
     </message>
 </context>
 <context>
@@ -300,12 +300,12 @@
         <translation>Запуск</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>Запускати лише один екземпляр KeePassXC</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>Запускати лише один екземпляр Qafl</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>Автоматично запускати KeePassXC під час запуску системи</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>Автоматично запускати Qafl під час запуску системи</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1686,15 +1686,15 @@ Backup database located at %2</source>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>Розблокувати базу даних — KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>Розблокувати базу даних — Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>Розблокувати базу даних KeePassXC</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>Розблокувати базу даних Qafl</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1742,20 +1742,20 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
+We recommend you update your Qafl installation.</source>
         <translation>База даних, яку ви намагаєтеся відкрити,
-скоріш за все була створена в новішій версії KeePassXC.
+скоріш за все була створена в новішій версії Qafl.
 
 Ви можете спробувати відкрити її попри це,
 але дані можуть бути неповними, а збереження
 будь-яких змін може призвести до їхньої втрати.
 
-Ми рекомендуємо оновити вашу версію KeePassXC.</translation>
+Ми рекомендуємо оновити вашу версію Qafl.</translation>
     </message>
     <message>
         <source>Open database anyway</source>
@@ -1792,8 +1792,8 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
         <translation>Застарілий формат ключ-файлу</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation>Ви використовуєте застарілий формат ключ-файлу,&lt;br&gt;підтримку якого KeePassXC може припинити в майбутньому.&lt;br&gt;&lt;br&gt;Будь ласка, розгляньте можливість створення нового ключ-файлу в меню:&lt;br&gt;&lt;strong&gt;База даних &amp;gt; Безпека бази даних &amp;gt; Змінити ключ-файл.&lt;/strong&gt;&lt;br&gt;</translation>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <translation>Ви використовуєте застарілий формат ключ-файлу,&lt;br&gt;підтримку якого Qafl може припинити в майбутньому.&lt;br&gt;&lt;br&gt;Будь ласка, розгляньте можливість створення нового ключ-файлу в меню:&lt;br&gt;&lt;strong&gt;База даних &amp;gt; Безпека бази даних &amp;gt; Змінити ключ-файл.&lt;/strong&gt;&lt;br&gt;</translation>
     </message>
     <message>
         <source>Don&apos;t show this warning again</source>
@@ -2001,12 +2001,12 @@ This may prevent connection to the browser plugin.</source>
 Це може завадити з’єднанню з плагіном браузера.</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>У налаштуваннях KeePassXC не знайдено спільних ключів шифрування.</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>У налаштуваннях Qafl не знайдено спільних ключів шифрування.</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>З налаштувань KeePassXC успішно видалено %n ключ шифрування.</numerusform><numerusform>З налаштувань KeePassXC успішно видалено %n ключа шифрування.</numerusform><numerusform>З налаштувань KeePassXC успішно видалено %n ключів шифрування.</numerusform><numerusform>З налаштувань KeePassXC успішно видалено %n ключів шифрування.</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>З налаштувань Qafl успішно видалено %n ключ шифрування.</numerusform><numerusform>З налаштувань Qafl успішно видалено %n ключа шифрування.</numerusform><numerusform>З налаштувань Qafl успішно видалено %n ключів шифрування.</numerusform><numerusform>З налаштувань Qafl успішно видалено %n ключів шифрування.</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2866,9 +2866,9 @@ Save changes?</source>
         <translation>Вимкнути безпечне збереження?</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>KeePassXC не зміг зберегти базу даних кілька разів поспіль. Ймовірно, це спричинено службою синхронізації, яка блокує збереження файлу.
+        <translation>Qafl не зміг зберегти базу даних кілька разів поспіль. Ймовірно, це спричинено службою синхронізації, яка блокує збереження файлу.
 Вимкнути безпечне збереження і спробувати знову?</translation>
     </message>
     <message>
@@ -4746,8 +4746,8 @@ This will leave your passwords and sensitive information vulnerable!
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
-        <translation>KeePassXC — Загальні комбінації клавіш</translation>
+        <source>Qafl - Global Shortcuts</source>
+        <translation>Qafl — Загальні комбінації клавіш</translation>
     </message>
     <message>
         <source>The XDG Desktop Portal for global shortcuts is not available on this system.</source>
@@ -5727,8 +5727,8 @@ If this reoccurs, then your database file may be corrupt.</source>
         <translation>Старий формат ключового файлу</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>Ви вибрали ключовий файл застарілого формату, який KeePassXC&lt;br&gt;може припинити підтримувати в майбутньому.&lt;br&gt;&lt;br&gt;Будь ласка, створіть новий ключовий файл.</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>Ви вибрали ключовий файл застарілого формату, який Qafl&lt;br&gt;може припинити підтримувати в майбутньому.&lt;br&gt;&lt;br&gt;Будь ласка, створіть новий ключовий файл.</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6177,8 +6177,8 @@ Are you sure you want to continue with this file?</source>
         <translation>Перевіряти наявність оновлень під час запуску?</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>Ви хочете, щоб KeePassXC перевіряв наявність оновлень під час запуску?</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>Ви хочете, щоб Qafl перевіряв наявність оновлень під час запуску?</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6189,8 +6189,8 @@ Are you sure you want to continue with this file?</source>
         <translation>Перемкнути вікно</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>Вийти з KeePassXC</translation>
+        <source>Quit Qafl</source>
+        <translation>Вийти з Qafl</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6497,10 +6497,10 @@ Are you sure you want to continue with this file?</source>
         <translation>Налаштувати віддалену синхронізацію...</translation>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
-        <translation>ПОПЕРЕДЖЕННЯ: Ви використовуєте версію KeePassXC, яка перебуває в розробці. Зберігайте резервну копію ваших баз даних на випадок невідомих помилок. Ця версія не призначена для використання в робочому середовищі.</translation>
+        <translation>ПОПЕРЕДЖЕННЯ: Ви використовуєте версію Qafl, яка перебуває в розробці. Зберігайте резервну копію ваших баз даних на випадок невідомих помилок. Ця версія не призначена для використання в робочому середовищі.</translation>
     </message>
     <message>
         <source>Clear SSH Agent</source>
@@ -6702,8 +6702,8 @@ This version is not meant for production use.</source>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>Створити нову базу даних KeePassXC…</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>Створити нову базу даних Qafl…</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6977,8 +6977,8 @@ This version is not meant for production use.</source>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
-        <translation>KeePassXC - Експорт ключа доступу</translation>
+        <source>Qafl - Passkey Export</source>
+        <translation>Qafl - Експорт ключа доступу</translation>
     </message>
     <message>
         <source>Filenames will be generated with title and .passkey file extension.</source>
@@ -7033,8 +7033,8 @@ Do you want to overwrite it?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
-        <translation>KeePassXC - Імпорт ключа доступу</translation>
+        <source>Qafl - Passkey Import</source>
+        <translation>Qafl - Імпорт ключа доступу</translation>
     </message>
     <message>
         <source>Username: %1</source>
@@ -7165,8 +7165,8 @@ The following data is missing:
         <translation>Пароль встановлено Клацніть, щоб змінити або вилучити.</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Пароль – це основний спосіб захисту вашої бази даних.&lt;/p&gt;&lt;p&gt;Надійний пароль повинен бути унікальним і мати достатню кількість символів. KeePassXC може згенерувати його для вас.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Пароль – це основний спосіб захисту вашої бази даних.&lt;/p&gt;&lt;p&gt;Надійний пароль повинен бути унікальним і мати достатню кількість символів. Qafl може згенерувати його для вас.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9089,8 +9089,8 @@ Kernel: %3 %4</source>
         <translation>Неочікувані дані ключового файлу! Він може бути пошкодженим.</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC – багатоплатформний розпорядник паролів</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl – багатоплатформний розпорядник паролів</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9121,20 +9121,20 @@ Kernel: %3 %4</source>
         <translation>Не вдалося заблокувати базу даних.</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>Інший примірник KeePassXC вже запущено.</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>Інший примірник Qafl вже запущено.</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
-        <translation>KeePassXC не працює. Не відкрита база даних для блокування</translation>
+        <source>Qafl is not running. No open database to lock</source>
+        <translation>Qafl не працює. Не відкрита база даних для блокування</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
         <translation>Невиправна помилка в процесі тестування криптографічних функцій.</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC – помилка</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl – помилка</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9778,8 +9778,8 @@ This option is deprecated, use --set-key-file instead.</source>
         <translation>Також показувати записи, які було виключено зі звітів</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>Ця збірка KeePassXC не має мережевих функцій. Мережа необхідна для перевіряння наявності паролів в базах даних Have I Been Pwned.</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>Ця збірка Qafl не має мережевих функцій. Мережа необхідна для перевіряння наявності паролів в базах даних Have I Been Pwned.</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10625,8 +10625,8 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>Почніть надійно зберігати свої паролі у базі даних KeePassXC</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Почніть надійно зберігати свої паролі у базі даних Qafl</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10637,8 +10637,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>Відкрити останню базу даних</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>Ласкаво просимо до KeePassXC %1</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Ласкаво просимо до Qafl %1</translation>
     </message>
     <message>
         <source>Create Database</source>

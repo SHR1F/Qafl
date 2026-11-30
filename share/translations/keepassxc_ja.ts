@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>KeePassXC について</translation>
+        <source>About Qafl</source>
+        <translation>Qafl について</translation>
     </message>
     <message>
         <source>About</source>
         <translation>このソフトウェアについて</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>バグ報告先: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>バグ報告先: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -249,16 +249,16 @@
         <translation>本当にすべての設定を初期設定に戻しますか？</translation>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
-        <translation>KeePassXC の設定をインポート</translation>
+        <source>Import Qafl Settings</source>
+        <translation>Qafl の設定をインポート</translation>
     </message>
     <message>
         <source>Failed to import settings from %1, not a valid settings file.</source>
         <translation>設定 %1 をインポートできませんでした: 有効な設定ファイルではありません。</translation>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
-        <translation>KeePassXC の設定をエクスポート</translation>
+        <source>Export Qafl Settings</source>
+        <translation>Qafl の設定をエクスポート</translation>
     </message>
     <message>
         <source>Small</source>
@@ -285,7 +285,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
         <translation type="unfinished"/>
     </message>
 </context>
@@ -300,12 +300,12 @@
         <translation>起動</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>KeePassXC のインスタンスを一つだけ起動する</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>Qafl のインスタンスを一つだけ起動する</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>システム起動時に KeePassXC を自動的に起動する</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>システム起動時に Qafl を自動的に起動する</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1686,15 +1686,15 @@ Backup database located at %2</source>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>データベースのロックを解除 - KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>データベースのロックを解除 - Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>KeePassXC データベースのロック解除</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>Qafl データベースのロック解除</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1742,19 +1742,19 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
+We recommend you update your Qafl installation.</source>
         <translation>開こうとしているデータベースは新しいバージョンの 
-KeePassXC によって作成されたと思われます。
+Qafl によって作成されたと思われます。
 
 開くことはできますが正常に動作するとは限らず、
 変更を保存するとデータが失われる恐れがあります。
 
-KeePassXC の更新をお勧めします。</translation>
+Qafl の更新をお勧めします。</translation>
     </message>
     <message>
         <source>Open database anyway</source>
@@ -1790,8 +1790,8 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
         <translation>古いキーファイル形式</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation>KeePassXC は将来的に、現在使用中の古いキーファイル形式を&lt;br&gt;サポートしなくなる可能性があります。&lt;br&gt;&lt;br&gt;&lt;strong&gt;データベース &amp;gt; データベースのセキュリティ &amp;gt; キーファイルを変更&lt;/strong&gt;から&lt;br&gt;新しいキーファイルを生成することを検討してください。&lt;br&gt;</translation>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <translation>Qafl は将来的に、現在使用中の古いキーファイル形式を&lt;br&gt;サポートしなくなる可能性があります。&lt;br&gt;&lt;br&gt;&lt;strong&gt;データベース &amp;gt; データベースのセキュリティ &amp;gt; キーファイルを変更&lt;/strong&gt;から&lt;br&gt;新しいキーファイルを生成することを検討してください。&lt;br&gt;</translation>
     </message>
     <message>
         <source>Don&apos;t show this warning again</source>
@@ -1999,12 +1999,12 @@ This may prevent connection to the browser plugin.</source>
 ブラウザープラグインに接続できなくなります。</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>KeePassXC の設定内に共有暗号化キーは見つかりませんでした。</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>Qafl の設定内に共有暗号化キーは見つかりませんでした。</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>KeePassXC の設定から %n 個の暗号化キーを正常に削除しました。</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>Qafl の設定から %n 個の暗号化キーを正常に削除しました。</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2864,9 +2864,9 @@ Save changes?</source>
         <translation>安全な保存を無効にしますか？</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>KeePassXC はデータベースの多段階保存に失敗しました。これは恐らく、保存するファイルをロックしているファイル同期サービスが原因だと思われます。
+        <translation>Qafl はデータベースの多段階保存に失敗しました。これは恐らく、保存するファイルをロックしているファイル同期サービスが原因だと思われます。
 安全な保存を無効にして再試行しますか？</translation>
     </message>
     <message>
@@ -4742,7 +4742,7 @@ This will leave your passwords and sensitive information vulnerable!
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
+        <source>Qafl - Global Shortcuts</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -5717,8 +5717,8 @@ If this reoccurs, then your database file may be corrupt.</source>
         <translation>古いキーファイル形式</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>KeePassXC は将来的に、選択した古い形式のキーファイルを&lt;br&gt;サポートしなくなる可能性があります。&lt;br&gt;&lt;br&gt;代わりに新しいキーファイルを生成することを検討してください。</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>Qafl は将来的に、選択した古い形式のキーファイルを&lt;br&gt;サポートしなくなる可能性があります。&lt;br&gt;&lt;br&gt;代わりに新しいキーファイルを生成することを検討してください。</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6167,8 +6167,8 @@ Are you sure you want to continue with this file?</source>
         <translation>起動時に更新を確認しますか？</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>KeePassXC 起動時に更新を確認しますか？</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>Qafl 起動時に更新を確認しますか？</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6179,8 +6179,8 @@ Are you sure you want to continue with this file?</source>
         <translation>ウィンドウ切り替え</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>KeePassXC を終了</translation>
+        <source>Quit Qafl</source>
+        <translation>Qafl を終了</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6487,7 +6487,7 @@ Are you sure you want to continue with this file?</source>
         <translation>リモート同期をセットアップ...</translation>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
         <translation type="unfinished"/>
@@ -6692,8 +6692,8 @@ This version is not meant for production use.</source>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>新しい KeePassXC データベースを作成…</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>新しい Qafl データベースを作成…</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6967,8 +6967,8 @@ This version is not meant for production use.</source>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
-        <translation>KeePassXC - パスキーのエクスポート</translation>
+        <source>Qafl - Passkey Export</source>
+        <translation>Qafl - パスキーのエクスポート</translation>
     </message>
     <message>
         <source>Filenames will be generated with title and .passkey file extension.</source>
@@ -7025,8 +7025,8 @@ Do you want to overwrite it?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
-        <translation>KeePassXC - パスキーのインポート</translation>
+        <source>Qafl - Passkey Import</source>
+        <translation>Qafl - パスキーのインポート</translation>
     </message>
     <message>
         <source>Username: %1</source>
@@ -7159,8 +7159,8 @@ The following data is missing:
         <translation>パスワードの設定 (変更か削除をクリックしてください)</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;パスワードはデータベースを保護するための基本的手段です。&lt;/p&gt;&lt;p&gt;長くて複雑なパスワードが良いパスワードとされています。KeePassXC に生成させることも可能です。&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;パスワードはデータベースを保護するための基本的手段です。&lt;/p&gt;&lt;p&gt;長くて複雑なパスワードが良いパスワードとされています。Qafl に生成させることも可能です。&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9083,8 +9083,8 @@ CPU アーキテクチャー: %2
         <translation>予期しないキーファイルデータです！キーファイルが破損している可能性があります。</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC - クロスプラットフォームのパスワードマネージャー</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl - クロスプラットフォームのパスワードマネージャー</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9115,20 +9115,20 @@ CPU アーキテクチャー: %2
         <translation>データベースのロックに失敗しました。</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>KeePassXC の別インスタンスが既に起動しています。</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>Qafl の別インスタンスが既に起動しています。</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
-        <translation>KeePassXC が実行されていません。ロックできるデータベースがありません</translation>
+        <source>Qafl is not running. No open database to lock</source>
+        <translation>Qafl が実行されていません。ロックできるデータベースがありません</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
         <translation>暗号化機能のテスト中に致命的なエラーが発生しました。</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC - エラー</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl - エラー</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9772,8 +9772,8 @@ This option is deprecated, use --set-key-file instead.</source>
         <translation>レポートから除外されているエントリーも表示する</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>このビルドの KeePassXC はネットワーク機能がありません。パスワードを Have I Been Pwned のデータベースで照合するにはネットワーク機能が必要です。</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>このビルドの Qafl はネットワーク機能がありません。パスワードを Have I Been Pwned のデータベースで照合するにはネットワーク機能が必要です。</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10619,8 +10619,8 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>KeePassXC データベースで安全にパスワードを保管する</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Qafl データベースで安全にパスワードを保管する</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10631,8 +10631,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>最近使用したデータベースを開く</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>KeePassXC %1 へようこそ</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Qafl %1 へようこそ</translation>
     </message>
     <message>
         <source>Create Database</source>

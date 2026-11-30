@@ -52,63 +52,72 @@ Icons* Icons::m_instance(nullptr);
 
 Icons::Icons() = default;
 
-QString Icons::applicationIconName()
+namespace
 {
-#ifdef KEEPASSXC_DIST_FLATPAK
-    return "org.keepassxc.KeePassXC";
-#else
-    return "keepassxc";
-#endif
+    class QaflAppIconEngine : public QIconEngine
+    {
+    public:
+        QIconEngine* clone() const override
+        {
+            return new QaflAppIconEngine(*this);
+        }
+
+        void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode, QIcon::State state) override
+        {
+            iconFor(rect.size()).paint(painter, rect, Qt::AlignCenter, mode, state);
+        }
+
+        QPixmap pixmap(const QSize& size, QIcon::Mode mode, QIcon::State state) override
+        {
+            return scaledPixmap(size, mode, state, 1);
+        }
+
+        QPixmap scaledPixmap(const QSize& size, QIcon::Mode mode, QIcon::State state, qreal scale) override
+        {
+            return iconFor(size).pixmap(size, scale, mode, state);
+        }
+
+    private:
+        const QIcon& iconFor(const QSize& size) const
+        {
+            return qMin(size.width(), size.height()) <= 24 ? m_small : m_large;
+        }
+
+        const QIcon m_small{QStringLiteral(":/qafl-brand/qafl-app-small.svg")};
+        const QIcon m_large{QStringLiteral(":/qafl-brand/qafl-app.svg")};
+    };
 }
 
 QIcon Icons::applicationIcon()
 {
-    return icon(applicationIconName(), false);
+    static const QIcon appIcon(new QaflAppIconEngine());
+    return appIcon;
 }
 
 QString Icons::trayIconAppearance() const
 {
-    auto iconAppearance = config()->get(Config::GUI_TrayIconAppearance).toString();
-    if (iconAppearance.isNull()) {
-#ifdef Q_OS_MACOS
-        iconAppearance = osUtils->isDarkMode() ? "monochrome-light" : "monochrome-dark";
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
+    return QStringLiteral("monochrome");
 #else
-        iconAppearance = "monochrome-light";
+    const auto appearance = config()->get(Config::GUI_TrayIconAppearance).toString();
+    return appearance == QStringLiteral("monochrome-dark") ? appearance : QStringLiteral("monochrome-light");
 #endif
-    }
-    return iconAppearance;
 }
 
 QIcon Icons::trayIcon(bool unlocked)
 {
-    QString suffix;
-    if (!unlocked) {
-        suffix = "-locked";
-    }
-
-    auto iconAppearance = trayIconAppearance();
-    if (!iconAppearance.startsWith("monochrome")) {
-        return icon(QString("%1%2").arg(applicationIconName(), suffix), false);
-    }
-
-    QIcon i;
-#if defined(Q_OS_WIN)
-    if (osUtils->isStatusBarDark()) {
-        i = icon(QString("keepassxc-monochrome-light%1").arg(suffix), false);
-    } else {
-        i = icon(QString("keepassxc-monochrome-dark%1").arg(suffix), false);
-    }
-#elif defined(Q_OS_MACOS)
-    i = icon(QString("keepassxc-monochrome-light%1").arg(suffix), false);
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
+    const auto lightGlyph = osUtils->isStatusBarDark();
 #else
-    i = icon(QString("%1-%2%3").arg(applicationIconName(), iconAppearance, suffix), false);
+    const auto lightGlyph = trayIconAppearance() == QStringLiteral("monochrome-light");
 #endif
-    // Set as mask to allow the operating system to recolour the tray icon. This may look weird
-    // if we failed to detect the status bar background colour correctly, but it is certainly
-    // better than a barely visible icon and even if we did guess correctly, it allows for better
-    // integration should the system's preferred colours not be 100% black or white.
-    i.setIsMask(true);
-    return i;
+    QIcon tray(QStringLiteral(":/qafl-brand/qafl-tray-%1-%2.svg")
+                   .arg(lightGlyph ? QStringLiteral("light") : QStringLiteral("dark"),
+                        unlocked ? QStringLiteral("unlocked") : QStringLiteral("locked")));
+#ifdef Q_OS_MACOS
+    tray.setIsMask(true);
+#endif
+    return tray;
 }
 
 AdaptiveIconEngine::AdaptiveIconEngine(QIcon baseIcon, QColor overrideColor)
@@ -208,6 +217,7 @@ Icons* Icons::instance()
         m_instance = new Icons();
 
         Q_INIT_RESOURCE(icons);
+        Q_INIT_RESOURCE(qaflbrand);
         QIcon::setThemeSearchPaths(QStringList{":/icons"} << QIcon::themeSearchPaths());
         QIcon::setThemeName(Qafl::IconTheme::name()); // QAFL-HOOK: Qafl icon theme
     }

@@ -111,7 +111,8 @@ namespace Qafl::Cards
                 const QFontMetrics subtitleMetrics(subtitleFont);
                 const int leading = rect.left() + Padding + IconSize + TextGap;
                 const int width = qMax(0, trailing - leading);
-                const int top = rect.y() + (rect.height() - titleMetrics.height() - subtitleMetrics.height()) / 2;
+                const int subtitleHeight = subtitle.isEmpty() ? 0 : subtitleMetrics.height();
+                const int top = rect.y() + (rect.height() - titleMetrics.height() - subtitleHeight) / 2;
                 const auto alignment = QStyle::visualAlignment(item.direction, Qt::AlignLeading | Qt::AlignVCenter);
                 const auto foreground = index.data(Qt::ForegroundRole).value<QColor>();
                 painter->setFont(titleFont);
@@ -119,11 +120,13 @@ namespace Qafl::Cards
                 painter->drawText(visual(QRect(leading, top, width, titleMetrics.height())),
                                   alignment | Qt::TextSingleLine,
                                   titleMetrics.elidedText(item.text, Qt::ElideRight, width));
-                painter->setFont(subtitleFont);
-                painter->setPen(QColor(tokens.textSecondary));
-                painter->drawText(visual(QRect(leading, top + titleMetrics.height(), width, subtitleMetrics.height())),
-                                  alignment | Qt::TextSingleLine,
-                                  subtitleMetrics.elidedText(subtitle, Qt::ElideRight, width));
+                if (!subtitle.isEmpty()) {
+                    painter->setFont(subtitleFont);
+                    painter->setPen(QColor(tokens.textSecondary));
+                    painter->drawText(visual(QRect(leading, top + titleMetrics.height(), width, subtitleHeight)),
+                                      alignment | Qt::TextSingleLine,
+                                      subtitleMetrics.elidedText(subtitle, Qt::ElideRight, width));
+                }
 
                 if (item.state & QStyle::State_HasFocus) {
                     QStyleOptionFocusRect focus;

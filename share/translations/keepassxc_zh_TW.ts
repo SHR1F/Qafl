@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>關於 KeePassXC</translation>
+        <source>About Qafl</source>
+        <translation>關於 Qafl</translation>
     </message>
     <message>
         <source>About</source>
         <translation>關於</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>回報問題請至：&lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>回報問題請至：&lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -249,16 +249,16 @@
         <translation>您確定要重置所有設定回預設值？</translation>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
-        <translation>匯入 KeePassXC 設定</translation>
+        <source>Import Qafl Settings</source>
+        <translation>匯入 Qafl 設定</translation>
     </message>
     <message>
         <source>Failed to import settings from %1, not a valid settings file.</source>
         <translation>從 %1 匯入設定失敗，並非有效的設定檔案。</translation>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
-        <translation>匯出 KeePassXC 設定</translation>
+        <source>Export Qafl Settings</source>
+        <translation>匯出 Qafl 設定</translation>
     </message>
     <message>
         <source>Small</source>
@@ -285,8 +285,8 @@
         <translation>無</translation>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
-        <translation>重啟 KeePassXC 以套用自動輸入桌面門戶選項。</translation>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
+        <translation>重啟 Qafl 以套用自動輸入桌面門戶選項。</translation>
     </message>
 </context>
 <context>
@@ -300,12 +300,12 @@
         <translation>啟動</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>只啟動單一 KeePassXC 程序</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>只啟動單一 Qafl 程序</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>系統開機時自動啟動 KeePassXC</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>系統開機時自動啟動 Qafl</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1686,15 +1686,15 @@ Backup database located at %2</source>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>解鎖資料庫 - KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>解鎖資料庫 - Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>解鎖 KeePassXC 資料庫</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>解鎖 Qafl 資料庫</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1742,19 +1742,19 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
+We recommend you update your Qafl installation.</source>
         <translation>將要開啟的資料庫可能建立自
-版本超前的 KeePassXC。
+版本超前的 Qafl。
 
 您可以嘗試直接開啟，但可能導致檔案缺損，
 擅自變更或儲存將有資料損失的風險。
 
-我們建議在此之前先更新 KeePassXC。</translation>
+我們建議在此之前先更新 Qafl。</translation>
     </message>
     <message>
         <source>Open database anyway</source>
@@ -1791,8 +1791,8 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
         <translation>舊的金鑰檔案格式</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation>您使用的金鑰檔案格式版本過舊，KeePassXC 可能&lt;br&gt;在未來停止支援。&lt;br&gt;&lt;br&gt;請考慮透過以下方式產生一組新的金鑰檔案：&lt;br&gt;&lt;strong&gt;資料庫 &amp;gt; 資料庫安全 &amp;gt; 更改金鑰檔案。&lt;/strong&gt;&lt;br&gt;</translation>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <translation>您使用的金鑰檔案格式版本過舊，Qafl 可能&lt;br&gt;在未來停止支援。&lt;br&gt;&lt;br&gt;請考慮透過以下方式產生一組新的金鑰檔案：&lt;br&gt;&lt;strong&gt;資料庫 &amp;gt; 資料庫安全 &amp;gt; 更改金鑰檔案。&lt;/strong&gt;&lt;br&gt;</translation>
     </message>
     <message>
         <source>Don&apos;t show this warning again</source>
@@ -2000,12 +2000,12 @@ This may prevent connection to the browser plugin.</source>
 這可能導致與瀏覽器插件的連結受阻。</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>在 KeePassXC 設定中找不到共享加密金鑰。</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>在 Qafl 設定中找不到共享加密金鑰。</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>成功從 KeePassXC 設定中移除 %n 組加密金鑰。</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>成功從 Qafl 設定中移除 %n 組加密金鑰。</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2867,9 +2867,9 @@ Save changes?</source>
         <translation>停用安全存檔？</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>KeePassXC 儲存資料庫已失敗數次。可能是檔案同步服務把儲存檔案鎖住了。
+        <translation>Qafl 儲存資料庫已失敗數次。可能是檔案同步服務把儲存檔案鎖住了。
 停用安全儲存後再試一次？</translation>
     </message>
     <message>
@@ -4743,8 +4743,8 @@ This will leave your passwords and sensitive information vulnerable!
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
-        <translation>KeePassXC - 全局快捷鍵</translation>
+        <source>Qafl - Global Shortcuts</source>
+        <translation>Qafl - 全局快捷鍵</translation>
     </message>
     <message>
         <source>The XDG Desktop Portal for global shortcuts is not available on this system.</source>
@@ -5724,8 +5724,8 @@ If this reoccurs, then your database file may be corrupt.</source>
         <translation>舊的金鑰檔案格式</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>您選擇的金鑰檔案格式版本過舊，KeePassXC&lt;br&gt;將來有可能停止支援。&lt;br&gt;&lt;br&gt;請考慮產生一組新的金鑰檔案。</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>您選擇的金鑰檔案格式版本過舊，Qafl&lt;br&gt;將來有可能停止支援。&lt;br&gt;&lt;br&gt;請考慮產生一組新的金鑰檔案。</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6174,8 +6174,8 @@ Are you sure you want to continue with this file?</source>
         <translation>是否在啟動時檢查更新？</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>你是否要在 KeePassXC 啟動時檢查更新？</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>你是否要在 Qafl 啟動時檢查更新？</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6186,8 +6186,8 @@ Are you sure you want to continue with this file?</source>
         <translation>切換視窗</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>退出 KeePassXC</translation>
+        <source>Quit Qafl</source>
+        <translation>退出 Qafl</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6494,10 +6494,10 @@ Are you sure you want to continue with this file?</source>
         <translation>設定遠端同步…</translation>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
-        <translation>警告：您正在使用 KeePassXC 的開發快照版本。
+        <translation>警告：您正在使用 Qafl 的開發快照版本。
 請備份您的資料庫以避免未知錯誤。
 此版本不適用於生產用途。</translation>
     </message>
@@ -6701,8 +6701,8 @@ This version is not meant for production use.</source>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>建立新的 KeePassXC 資料庫…</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>建立新的 Qafl 資料庫…</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6976,8 +6976,8 @@ This version is not meant for production use.</source>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
-        <translation>KeePassXC - 通行密鑰匯出</translation>
+        <source>Qafl - Passkey Export</source>
+        <translation>Qafl - 通行密鑰匯出</translation>
     </message>
     <message>
         <source>Filenames will be generated with title and .passkey file extension.</source>
@@ -7034,8 +7034,8 @@ Do you want to overwrite it?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
-        <translation>KeePassXC - 通行密鑰匯入</translation>
+        <source>Qafl - Passkey Import</source>
+        <translation>Qafl - 通行密鑰匯入</translation>
     </message>
     <message>
         <source>Username: %1</source>
@@ -7168,8 +7168,8 @@ The following data is missing:
         <translation>密碼已設定，點擊更改或移除</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;密碼是保全您的資料庫的主要方式。&lt;/p&gt;&lt;p&gt;好的密碼要夠長且獨特。KeePassXC 可以幫您產生一組。&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;密碼是保全您的資料庫的主要方式。&lt;/p&gt;&lt;p&gt;好的密碼要夠長且獨特。Qafl 可以幫您產生一組。&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9092,8 +9092,8 @@ Kernel: %3 %4</source>
         <translation>出現未預期的金鑰檔案資料！金鑰檔案可能已損壞。</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC - 跨平台的密碼管理工具</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl - 跨平台的密碼管理工具</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9124,20 +9124,20 @@ Kernel: %3 %4</source>
         <translation>資料庫鎖定失敗。</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>其他 KeePassXC 程式正在運行中。</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>其他 Qafl 程式正在運行中。</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
-        <translation>KeePassXC 並未執行。沒有已開啟的資料庫要鎖定</translation>
+        <source>Qafl is not running. No open database to lock</source>
+        <translation>Qafl 並未執行。沒有已開啟的資料庫要鎖定</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
         <translation>測試加密函數時發生重大錯誤。</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC - 錯誤</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl - 錯誤</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9781,8 +9781,8 @@ This option is deprecated, use --set-key-file instead.</source>
         <translation>也顯示已從報告排除的項目</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>此 KeePassXC 建置版本未包含網路功能。需要網路功能才能向 Have I Been Pwned 資料庫檢查您的密碼。</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>此 Qafl 建置版本未包含網路功能。需要網路功能才能向 Have I Been Pwned 資料庫檢查您的密碼。</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10628,8 +10628,8 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>從現在開始，將您的密碼安全地保存到 KeePassXC 資料庫</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>從現在開始，將您的密碼安全地保存到 Qafl 資料庫</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10640,8 +10640,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>開啟一個近期的資料庫</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>歡迎來到 KeePassXC %1</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>歡迎來到 Qafl %1</translation>
     </message>
     <message>
         <source>Create Database</source>

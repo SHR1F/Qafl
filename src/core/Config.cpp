@@ -22,7 +22,9 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QHash>
+#include <QLockFile>
 #include <QProcessEnvironment>
+#include <QSaveFile>
 #include <QSettings>
 #include <QSize>
 #include <QStandardPaths>
@@ -543,7 +545,8 @@ void Config::init(const QString& configFileName, const QString& localConfigFileN
     // Upgrade from previous KeePassXC version which stores its config
     // in AppData/Local on Windows instead of AppData/Roaming.
     // Move file to correct location before continuing.
-    if (!localConfigFileName.isEmpty() && QFile::exists(localConfigFileName) && !QFile::exists(configFileName)) {
+    if (QCoreApplication::applicationName() != QStringLiteral("Qafl") && !localConfigFileName.isEmpty()
+        && QFile::exists(localConfigFileName) && !QFile::exists(configFileName)) {
         QDir().mkpath(QFileInfo(configFileName).absolutePath());
         QFile::copy(localConfigFileName, configFileName);
         QFile::remove(localConfigFileName);
@@ -554,7 +557,7 @@ void Config::init(const QString& configFileName, const QString& localConfigFileN
     // Upgrade from previous KeePassXC version which stores its config
     // in ~/.cache on Linux instead of ~/.local/state.
     // Move file to correct location before continuing.
-    if (!QFile::exists(localConfigFileName)) {
+    if (QCoreApplication::applicationName() != QStringLiteral("Qafl") && !QFile::exists(localConfigFileName)) {
         QString oldLocalConfigPath =
             QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/keepassxc";
         QString suffix;
@@ -604,7 +607,8 @@ QPair<QString, QString> Config::defaultConfigFiles()
     localConfigPath = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
 #else
     // On case-sensitive Operating Systems, force use of lowercase app directories
-    configPath = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/keepassxc";
+    const auto subdir = QCoreApplication::applicationName() == QStringLiteral("Qafl") ? "/qafl" : "/keepassxc";
+    configPath = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + subdir;
     // Qt does not support XDG_STATE_HOME yet, change this once XDG_STATE_HOME is added
     // TODO: Replace with QStandardPaths::StateLocation when we move to Qt 6.7 as min version (Ubuntu Resolute).
     QString xdgStateHome = QFile::decodeName(qgetenv("XDG_STATE_HOME"));
@@ -615,7 +619,7 @@ QPair<QString, QString> Config::defaultConfigFiles()
         xdgStateHome = QDir::homePath() + "/.local/state";
     }
 
-    localConfigPath = xdgStateHome + "/keepassxc";
+    localConfigPath = xdgStateHome + subdir;
 #endif
 
     QString suffix;
@@ -632,6 +636,72 @@ QPair<QString, QString> Config::defaultConfigFiles()
     localConfigPath = env.value("KPXC_CONFIG_LOCAL", localConfigPath);
 
     return {QDir::toNativeSeparators(configPath), QDir::toNativeSeparators(localConfigPath)};
+}
+
+bool Config::importLegacySettings(const QPair<QString, QString>& legacyDirs,
+                                  const QPair<QString, QString>& qaflDirs,
+                                  const std::function<bool()>& confirmImport)
+{
+    const auto markerPath = QDir(qaflDirs.first).filePath(QStringLiteral(".keepassxc-import-decided"));
+    const auto files = {QStringLiteral("keepassxc.ini"), QStringLiteral("qafl.ini")};
+    const auto alreadyConfigured = [&] {
+        for (const auto& file : files) {
+            if (QFileInfo::exists(QDir(qaflDirs.first).filePath(file))
+                || QFileInfo::exists(QDir(qaflDirs.second).filePath(file))) {
+                return true;
+            }
+        }
+        return QFileInfo::exists(markerPath);
+    };
+    if (alreadyConfigured()) {
+        return true;
+    }
+
+    QList<QPair<QString, QString>> copies;
+    for (const auto& dirs : {qMakePair(legacyDirs.first, qaflDirs.first), qMakePair(legacyDirs.second, qaflDirs.second)}) {
+        for (const auto& file : files) {
+            const auto copy = qMakePair(QDir(dirs.first).filePath(file), QDir(dirs.second).filePath(file));
+            if (QFileInfo(copy.first).isFile() && !copies.contains(copy)) {
+                copies.append(copy);
+            }
+        }
+    }
+    if (copies.isEmpty()) {
+        return true;
+    }
+    if (!QDir().mkpath(qaflDirs.first)) {
+        return false;
+    }
+    QLockFile lock(markerPath + QStringLiteral(".lock"));
+    lock.setStaleLockTime(0);
+    if (!lock.tryLock()) {
+        return lock.error() == QLockFile::LockFailedError;
+    }
+    if (alreadyConfigured()) {
+        return true;
+    }
+
+    const bool shouldImport = confirmImport();
+    QSaveFile marker(markerPath);
+    const QByteArray decision = shouldImport ? "import\n" : "fresh\n";
+    if (!marker.open(QIODevice::WriteOnly) || marker.write(decision) != decision.size() || !marker.commit()) {
+        return false;
+    }
+    if (!shouldImport) {
+        return true;
+    }
+
+    QStringList copied;
+    for (const auto& copy : copies) {
+        if (!QDir().mkpath(QFileInfo(copy.second).absolutePath()) || !QFile::copy(copy.first, copy.second)) {
+            for (const auto& destination : copied) {
+                QFile::remove(destination);
+            }
+            return false;
+        }
+        copied.append(copy.second);
+    }
+    return true;
 }
 
 Config* Config::instance()

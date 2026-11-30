@@ -4,7 +4,7 @@ Every place where Qafl changes a file that came from upstream KeePassXC. Code ho
 `// QAFL-HOOK: <reason>`, so `git grep QAFL-HOOK` must list the same places. When merging upstream,
 re-apply any of these by hand if they conflict (DESIGN.md section 12).
 
-All Qafl logic lives in `src/gui/styles/qafl/`. The hooks below only call into it.
+Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the theme-independent product identity and the approved config, startup, and packaging boundaries documented below.
 
 | File | Hook | Why |
 |---|---|---|
@@ -67,3 +67,22 @@ cards, search results, the group tree, and previews reach `DatabaseIcons::icon()
 `Icons::entryIconPixmap` or `Icons::groupIconPixmap`. Those functions keep handling custom
 icons and database badges. The built-in icon picker uses `DefaultIconModel`, which calls
 `DatabaseIcons::icon()` directly. The icon number remains the same in Outline and Classic.
+
+## Batch 11: Product identity and coexistence
+
+| Upstream files | Why |
+|---|---|
+| `README.md` | Introduce Qafl, credit KeePassXC, and document shared browser ownership and other coexistence caveats. |
+| `src/main.cpp`, `src/gui/Application.cpp`, `src/gui/Application.h` | Set Qafl identity before config/instance initialization, use a distinct instance lock and socket, and offer the Windows settings import. |
+| `src/core/Config.cpp`, `src/core/Config.h` | Resolve separate GUI settings paths and copy legacy settings once without renaming keys, mutating upstream files, or touching database logic. |
+| `CMakeLists.txt`, `src/CMakeLists.txt`, `share/windows/icon.rc`, `share/windows/wix-patch.xml`, `share/windows/wix-template.xml`, `share/windows/KPXC_ExitDlg.wxs`, `share/windows/KPXC_InstallDirDlg.wxs` | Link brand assets, rebrand installer text, and separate the Windows product, install paths, upgrade family, shortcuts, association, and executable version information. The Windows GUI is built as `Qafl.exe` (`CMakeLists.txt` sets `PROGNAME` to `Qafl` on Windows; WiX ids `CM_FP_Qafl.exe`/`CM_CP_Qafl.exe`; installers close only `Qafl.exe`). `keepassxc-cli` and `keepassxc-proxy` keep their names. |
+| `src/gui/Icons.cpp`, `src/gui/Icons.h`, `src/gui/MainWindow.cpp`, `src/gui/MainWindow.ui` | Use the approved small/large app icons and taskbar-contrast tray variants; rebrand window, menu, and tray text for every theme. |
+| `src/gui/AboutDialog.cpp`, `src/gui/AboutDialog.ui`, `src/gui/WelcomeWidget.cpp`, `src/gui/WelcomeWidget.ui` | Show the approved palette-specific wordmark and Qafl welcome text while keeping KeePassXC attribution, contributors, and license. |
+| `src/gui/ApplicationSettingsWidget.cpp`, `src/gui/ApplicationSettingsWidgetGeneral.ui` | Rebrand settings and describe the new tray appearance choices without renaming the preference key. |
+| `src/gui/DatabaseOpenDialog.cpp`, `src/gui/DatabaseOpenWidget.cpp`, `src/gui/DatabaseOpenWidget.ui`, `src/gui/DatabaseWidget.cpp`, `src/gui/wizard/NewDatabaseWizard.cpp` | Rebrand dialogs and database messages without changing format names or vault behavior. |
+| `src/gui/databasekey/KeyFileEditWidget.cpp`, `src/gui/databasekey/PasswordEditWidget.cpp`, `src/gui/dbsettings/DatabaseSettingsWidgetBrowser.cpp`, `src/gui/passkeys/PasskeyExportDialog.ui`, `src/gui/passkeys/PasskeyImportDialog.ui`, `src/gui/reports/ReportsWidgetHibp.ui` | Rebrand app references in key, password, browser settings, passkey, and HIBP text; keep extension names and IDs. |
+| `src/gui/osutils/nixutils/GlobalShortcutsPortal.cpp`, `src/gui/osutils/nixutils/NixUtils.cpp` | Rebrand visible Linux desktop portal descriptions without changing IDs or behavior. |
+| `share/translations/keepassxc_*.ts` (all 48) | Match updated source strings and translations without reformatting XML; preserve upstream-name exceptions; the Arabic catalog writes the brand as قفل in translations only. Apply via `docs/design/rebrand_translations.py`. |
+| `tests/CMakeLists.txt`, `tests/gui/CMakeLists.txt` | Set per-test config paths under the test build tree and register the brand suite. |
+
+Fork-owned additions: `share/icons/qaflbrand.qrc`, `share/windows/qafl-installer-banner.png`, `share/windows/qafl-installer-wizard.png`, `docs/design/rebrand_translations.py`, and `tests/gui/TestQaflBrand.cpp`. The installer artwork derives from the approved light app icon and wordmark. The title-centering fix and its regression test are in the existing fork files `src/gui/styles/qafl/QaflCards.cpp` and `tests/gui/TestQaflLayout.cpp`.

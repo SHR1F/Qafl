@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>KeePassXC 정보</translation>
+        <source>About Qafl</source>
+        <translation>Qafl 정보</translation>
     </message>
     <message>
         <source>About</source>
         <translation>정보</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>&lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt; 사이트에 버그를 보고해 주십시오</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>&lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt; 사이트에 버그를 보고해 주십시오</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -249,16 +249,16 @@
         <translation>모든 설정을 기본값으로 재설정하시겠습니까?</translation>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
-        <translation>KeePassXC 설정 가져오기</translation>
+        <source>Import Qafl Settings</source>
+        <translation>Qafl 설정 가져오기</translation>
     </message>
     <message>
         <source>Failed to import settings from %1, not a valid settings file.</source>
         <translation>유효한 설정 파일이 아닌 %1에서 설정을 가져오지 못했습니다.</translation>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
-        <translation>KeePassXC 설정 내보내기</translation>
+        <source>Export Qafl Settings</source>
+        <translation>Qafl 설정 내보내기</translation>
     </message>
     <message>
         <source>Small</source>
@@ -285,8 +285,8 @@
         <translation>없음</translation>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
-        <translation>자동-입력 데스크톱 포털 기본 설정을 적용하려면 KeePassXC를 다시 시작하세요.</translation>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
+        <translation>자동-입력 데스크톱 포털 기본 설정을 적용하려면 Qafl를 다시 시작하세요.</translation>
     </message>
 </context>
 <context>
@@ -300,12 +300,12 @@
         <translation>시작</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>KeePassXC 단일 인스턴스만 사용</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>Qafl 단일 인스턴스만 사용</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>시스템 시작 시 KeePassXC 자동 시작</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>시스템 시작 시 Qafl 자동 시작</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1686,15 +1686,15 @@ Backup database located at %2</source>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>데이터베이스 잠금 해제 - KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>데이터베이스 잠금 해제 - Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>KeePassXC 데이터베이스 잠금 해제</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>Qafl 데이터베이스 잠금 해제</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1742,19 +1742,19 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
-        <translation>열려고 하는 데이터베이스가 새로운 KeePassXC
+We recommend you update your Qafl installation.</source>
+        <translation>열려고 하는 데이터베이스가 새로운 Qafl
 버전에서 생성되었을 수도 있습니다.
 
 그래도 이 데이터베이스를 열 수 있지만, 데이터가
 불완전할 수 있으며 다시 저장했을 때 손실될 수 있습니다.
 
-KeePassXC 설치본을 업데이트하기를 추천합니다.</translation>
+Qafl 설치본을 업데이트하기를 추천합니다.</translation>
     </message>
     <message>
         <source>Open database anyway</source>
@@ -1791,8 +1791,8 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
         <translation>이전 키 파일 형식</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation>KeePassXC에서 차후에 지원을 중단할 수도 있는&lt;br&gt;이전 키 파일 형식을 사용하고 있습니다.&lt;br&gt;&lt;br&gt;다음 메뉴 항목을 사용하여 새 키 파일을 생성하기를 추천합니다:&lt;br&gt;&lt;strong&gt;데이터베이스 &amp;gt; 데이터베이스 보안 &amp;gt; 키 파일 변경&lt;/strong&gt;&lt;br&gt;</translation>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <translation>Qafl에서 차후에 지원을 중단할 수도 있는&lt;br&gt;이전 키 파일 형식을 사용하고 있습니다.&lt;br&gt;&lt;br&gt;다음 메뉴 항목을 사용하여 새 키 파일을 생성하기를 추천합니다:&lt;br&gt;&lt;strong&gt;데이터베이스 &amp;gt; 데이터베이스 보안 &amp;gt; 키 파일 변경&lt;/strong&gt;&lt;br&gt;</translation>
     </message>
     <message>
         <source>Don&apos;t show this warning again</source>
@@ -2000,12 +2000,12 @@ This may prevent connection to the browser plugin.</source>
 브라우저 플러그인에 연결하지 못할 수도 있습니다.</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>KeePassXC 설정에서 공유된 암호화 키를 찾을 수 없습니다.</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>Qafl 설정에서 공유된 암호화 키를 찾을 수 없습니다.</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>KeePassXC 설정에서 암호화 키 %n개를 삭제했습니다.</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>Qafl 설정에서 암호화 키 %n개를 삭제했습니다.</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2866,9 +2866,9 @@ Save changes?</source>
         <translation>안전 저장을 비활성화 하시겠습니까?</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>KeePassXC에서 데이터베이스를 여러 번 저장하려고 시도했으나 실패했습니다. 파일 동기화 서비스에서 데이터베이스 파일을 잠근 것 같습니다.
+        <translation>Qafl에서 데이터베이스를 여러 번 저장하려고 시도했으나 실패했습니다. 파일 동기화 서비스에서 데이터베이스 파일을 잠근 것 같습니다.
 안전 저장을 비활성화 한 다음 다시 시도하시겠습니까?</translation>
     </message>
     <message>
@@ -4743,8 +4743,8 @@ This will leave your passwords and sensitive information vulnerable!
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
-        <translation>KeePassXC - 전역 단축키</translation>
+        <source>Qafl - Global Shortcuts</source>
+        <translation>Qafl - 전역 단축키</translation>
     </message>
     <message>
         <source>The XDG Desktop Portal for global shortcuts is not available on this system.</source>
@@ -5723,8 +5723,8 @@ If this reoccurs, then your database file may be corrupt.</source>
         <translation>이전 키 파일 형식</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>KeePassXC에서 차후에 지원을 중단할 수도 있는&lt;br&gt;이전 키 파일 형식을 사용하고 있습니다.&lt;br&gt;&lt;br&gt;새 키 파일을 생성하기를 추천합니다:</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>Qafl에서 차후에 지원을 중단할 수도 있는&lt;br&gt;이전 키 파일 형식을 사용하고 있습니다.&lt;br&gt;&lt;br&gt;새 키 파일을 생성하기를 추천합니다:</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6173,8 +6173,8 @@ Are you sure you want to continue with this file?</source>
         <translation>시작할 때 업데이트를 확인하시겠습니까?</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>KeePassXC를 시작할 때 업데이트를 확인하시겠습니까?</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>Qafl를 시작할 때 업데이트를 확인하시겠습니까?</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6185,8 +6185,8 @@ Are you sure you want to continue with this file?</source>
         <translation>창 전환</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>KeePassXC 끝내기</translation>
+        <source>Quit Qafl</source>
+        <translation>Qafl 끝내기</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6493,10 +6493,10 @@ Are you sure you want to continue with this file?</source>
         <translation>원격 동기화 설정…</translation>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
-        <translation>경고: 현재 KeePassXC의 개발 스냅샷 빌드를 사용하고 있습니다.
+        <translation>경고: 현재 Qafl의 개발 스냅샷 빌드를 사용하고 있습니다.
 알 수 없는 버그가 발생할 경우를 대비해 데이터베이스 백업을 유지하세요.
 이 버전은 운영 환경에서 사용하도록 설계된 것이 아닙니다.</translation>
     </message>
@@ -6700,8 +6700,8 @@ This version is not meant for production use.</source>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>새 KeePassXC 데이터베이스 만들기…</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>새 Qafl 데이터베이스 만들기…</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6975,8 +6975,8 @@ This version is not meant for production use.</source>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
-        <translation>KeePassXC - 패스키 내보내기</translation>
+        <source>Qafl - Passkey Export</source>
+        <translation>Qafl - 패스키 내보내기</translation>
     </message>
     <message>
         <source>Filenames will be generated with title and .passkey file extension.</source>
@@ -7033,8 +7033,8 @@ Do you want to overwrite it?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
-        <translation>KeePassXC - 패스키 가져오기</translation>
+        <source>Qafl - Passkey Import</source>
+        <translation>Qafl - 패스키 가져오기</translation>
     </message>
     <message>
         <source>Username: %1</source>
@@ -7167,8 +7167,8 @@ The following data is missing:
         <translation>비밀번호 설정됨, 클릭해서 변경하거나 삭제</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;비밀번호는 데이터베이스를 보호하는 주요 수단입니다.&lt;/p&gt;&lt;p&gt;좋은 비밀번호는 길고 예측할 수 없어야 합니다. KeePassXC에서 비밀번호를 생성할 수 있습니다.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;비밀번호는 데이터베이스를 보호하는 주요 수단입니다.&lt;/p&gt;&lt;p&gt;좋은 비밀번호는 길고 예측할 수 없어야 합니다. Qafl에서 비밀번호를 생성할 수 있습니다.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9091,8 +9091,8 @@ CPU 아키텍처: %2
         <translation>예상하지 못한 키 파일 데이터입니다! 키 파일이 손상되었을 수도 있습니다.</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC - 크로스 플랫폼 비밀번호 관리자</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl - 크로스 플랫폼 비밀번호 관리자</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9123,20 +9123,20 @@ CPU 아키텍처: %2
         <translation>데이터베이스를 잠글 수 없습니다.</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>다른 KeePassXC 인스턴스가 이미 실행 중입니다.</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>다른 Qafl 인스턴스가 이미 실행 중입니다.</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
-        <translation>KeePassXC가 실행 중이 아닙니다. 잠글 데이터베이스가 열리지 않았음</translation>
+        <source>Qafl is not running. No open database to lock</source>
+        <translation>Qafl가 실행 중이 아닙니다. 잠글 데이터베이스가 열리지 않았음</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
         <translation>암호화 함수를 시험하는 중 오류가 발생하였습니다.</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC - 오류</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl - 오류</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9780,8 +9780,8 @@ This option is deprecated, use --set-key-file instead.</source>
         <translation>보고서에서 제외된 항목도 표시</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>현재 KeePassXC 빌드에서 네트워크 기능을 지원하지 않습니다. Have I Been Pwned 데이터베이스에 비밀번호를 조회하려면 네트워크 기능이 필요합니다.</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>현재 Qafl 빌드에서 네트워크 기능을 지원하지 않습니다. Have I Been Pwned 데이터베이스에 비밀번호를 조회하려면 네트워크 기능이 필요합니다.</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10627,8 +10627,8 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>KeePassXC 데이터베이스에 비밀번호를 안전하게 저장하십시오</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Qafl 데이터베이스에 비밀번호를 안전하게 저장하십시오</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10639,8 +10639,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>최근 데이터베이스 열기</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>KeePassXC %1에 오신 것을 환영합니다</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Qafl %1에 오신 것을 환영합니다</translation>
     </message>
     <message>
         <source>Create Database</source>

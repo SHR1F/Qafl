@@ -295,6 +295,9 @@ Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes:
 - **Category sidebar** (`CategoryListWidget`: Entry / Advanced / Icon … in edit entry, settings, database settings) still shows a big filled selection block from its own delegate. Make it match the list selection style: `accent.selected` tint + 3px leading accent bar (§5). *(Owner note, 2026-11-27.)*
 
 ### Phase 5: Rebrand to **Qafl**
+- **Batch 11 implementation (2026-11-30):** Product identity applies to every theme. Approved app, tray, and About artwork is wired in. Windows GUI settings use `%APPDATA%\Qafl\keepassxc.ini` and `%LOCALAPPDATA%\Qafl\keepassxc.ini`; existing keys and file names are unchanged. If neither Qafl config exists, the first launch with legacy settings offers to copy each KeePassXC INI and any sibling `qafl.ini` into its matching Qafl folder. The choice is stored separately; a failed copy rolls back only files created by the import, leaving KeePassXC untouched. Portable, debug, test, and explicit-config launches skip migration.
+- **Windows packaging:** Qafl UpgradeCode is `2EB941CF-5D4F-4966-BE87-FD9F62CAC85D`. Qafl has separate installer bookkeeping, a Qafl Start-menu shortcut and the `Qafl.kdbx` ProgId. The Windows GUI executable is now `Qafl.exe` (the CMake GUI target and `PROGNAME` are `Qafl` on Windows; WiX ids become `CM_FP_Qafl.exe` / `CM_CP_Qafl.exe`; the Run-at-startup registry value is named `Qafl`). The installers close only a running `Qafl.exe` (`taskkill /IM Qafl.exe`) and never `KeePassXC.exe` or `keepassxc-proxy.exe`, so a side-by-side KeePassXC keeps running. `keepassxc-cli.exe` and `keepassxc-proxy.exe` keep their names unchanged (browser native messaging depends on them). Arabic translations write the brand as قفل while `<source>` stays `Qafl` (`docs/design/rebrand_translations.py`). Live MSI/registry validation is pending outside this batch.
+- **Browser coexistence:** Enable browser integration in only one app (KeePassXC or Qafl). No protocol, socket, extension, or host-registration changes. Use different global Auto-Type shortcuts if both apps run together; avoid adding the same keys to the same SSH agent twice.
 - Name **Qafl** (قفل, "lock") in UI strings: window title, About, tray tooltip, welcome screen, installer/product text, and app/tray icons.
 - New logo: a minimal outline padlock in the accent color (a design proposal is shown before it goes in).
 - Remove KeePassXC logos and names from the app UI. **Keep** the credits: the About dialog's "Based on KeePassXC" + contributors + license, and the README.
@@ -314,7 +317,7 @@ Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes:
 | **Group policy keys** | `HKLM\SOFTWARE\Policies\KeePassXC` | 🟢 Admin policies apply to both. | Keep. That's the safer default. |
 | **Debug builds** | identifier `-DEBUG` | 🟢 Already separate. | n/a |
 | **.kdbx "generator" field / TOTP issuer** | `src/core/Metadata.cpp`, `Totp.cpp` write "KeePassXC" | 🟢 Harmless label. | Leave it (core, off-limits). |
-- Translations: only the brand string changes; the existing Arabic translation is reviewed for the new name (قفل).
+- Translations: `python docs/design/rebrand_translations.py --check` checks the mechanical product-name changes in all 48 TS catalogs. Arabic keeps the localized brand and translates the new About and import copy.
 
 ### Phase 6: Release and upstream sync
 - README: what changed, that this is an **unofficial AI-assisted fork**, KeePassXC credit, and how to build.
@@ -362,7 +365,7 @@ Most styling is C++, so we keep our code **out of upstream's files** wherever po
   locked/unlocked, dark glyph on light taskbars and white on dark. B's unlocked state was too faint at 16px.
 - **Wordmark:** hand-drawn "Qafl" + "قفل" (no font, so no font license). Arabic checked by a native reader 2026-11-27: reads correctly. **Logo approved.**
 - **Avoid:** keyhole in a circle (1Password), shields (Bitwarden), key in a circle (KeePassXC).
-- Review sheet: `docs/design/qafl-logo-review.png`. Wiring into the app, installer and tray happens in Phase 5.
+- Review sheet: `docs/design/qafl-logo-review.png`. The approved artwork is wired into the app, Windows executable, tray, and About dialog in Phase 5.
 
 ## 14. Motion (added v0.8)
 

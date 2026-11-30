@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>Về KeePassXC</translation>
+        <source>About Qafl</source>
+        <translation>Về Qafl</translation>
     </message>
     <message>
         <source>About</source>
         <translation>Giới thiệu</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>Báo cáo lỗi tại: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>Báo cáo lỗi tại: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -249,16 +249,16 @@
         <translation>Bạn có chắc chắn muốn đặt lại tất cả cài đặt về mặc định không?</translation>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
-        <translation>Nhập cài đặt KeePassXC</translation>
+        <source>Import Qafl Settings</source>
+        <translation>Nhập cài đặt Qafl</translation>
     </message>
     <message>
         <source>Failed to import settings from %1, not a valid settings file.</source>
         <translation>Không thể nhập cài đặt từ %1, không phải tệp cài đặt hợp lệ.</translation>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
-        <translation>Xuất cài đặt KeePassXC</translation>
+        <source>Export Qafl Settings</source>
+        <translation>Xuất cài đặt Qafl</translation>
     </message>
     <message>
         <source>Small</source>
@@ -285,7 +285,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
         <translation type="unfinished"/>
     </message>
 </context>
@@ -300,12 +300,12 @@
         <translation>Khởi động</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>Chỉ khởi động một phiên bản KeePassXC</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>Chỉ khởi động một phiên bản Qafl</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>Tự động khởi chạy KeePassXC khi hệ thống khởi động</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>Tự động khởi chạy Qafl khi hệ thống khởi động</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1686,15 +1686,15 @@ Cơ sở dữ liệu sao lưu nằm tại %2</translation>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>Mở khóa cơ sở dữ liệu - KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>Mở khóa cơ sở dữ liệu - Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>Mở khóa cơ sở dữ liệu KeePassXC</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>Mở khóa cơ sở dữ liệu Qafl</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1742,19 +1742,19 @@ Cơ sở dữ liệu sao lưu nằm tại %2</translation>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
+We recommend you update your Qafl installation.</source>
         <translation>Cơ sở dữ liệu bạn đang cố mở có thể
-được tạo bởi phiên bản KeePassXC mới hơn.
+được tạo bởi phiên bản Qafl mới hơn.
 
 Bạn có thể thử mở nó, nhưng nó có thể không đầy đủ
 và lưu bất kỳ thay đổi nào có thể gây mất dữ liệu.
 
-Chúng tôi khuyên bạn nên cập nhật KeePassXC.</translation>
+Chúng tôi khuyên bạn nên cập nhật Qafl.</translation>
     </message>
     <message>
         <source>Open database anyway</source>
@@ -1791,8 +1791,8 @@ Bạn có muốn thử lại với mật khẩu &quot;trống&quot; không?
         <translation>Định dạng tệp khóa cũ</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation>Bạn đang sử dụng định dạng tệp khóa cũ mà KeePassXC có thể&lt;br&gt;ngừng hỗ trợ trong tương lai.&lt;br&gt;&lt;br&gt;Vui lòng xem xét tạo tệp khóa mới bằng cách vào:&lt;br&gt;&lt;strong&gt;Cơ sở dữ liệu &amp;gt; Bảo mật cơ sở dữ liệu &amp;gt; Thay đổi tệp khóa.&lt;/strong&gt;&lt;br&gt;</translation>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <translation>Bạn đang sử dụng định dạng tệp khóa cũ mà Qafl có thể&lt;br&gt;ngừng hỗ trợ trong tương lai.&lt;br&gt;&lt;br&gt;Vui lòng xem xét tạo tệp khóa mới bằng cách vào:&lt;br&gt;&lt;strong&gt;Cơ sở dữ liệu &amp;gt; Bảo mật cơ sở dữ liệu &amp;gt; Thay đổi tệp khóa.&lt;/strong&gt;&lt;br&gt;</translation>
     </message>
     <message>
         <source>Don&apos;t show this warning again</source>
@@ -2000,11 +2000,11 @@ This may prevent connection to the browser plugin.</source>
 Điều này có thể ngăn kết nối đến plugin trình duyệt.</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>Không tìm thấy khóa mã hóa được chia sẻ trong cài đặt KeePassXC.</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>Không tìm thấy khóa mã hóa được chia sẻ trong cài đặt Qafl.</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
         <translation type="unfinished"><numerusform></numerusform></translation>
     </message>
     <message>
@@ -2867,9 +2867,9 @@ Lưu thay đổi?</translation>
         <translation>Tắt lưu an toàn?</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>KeePassXC đã không thể lưu cơ sở dữ liệu nhiều lần. Điều này có thể do dịch vụ đồng bộ tệp đang giữ khóa trên tệp lưu.
+        <translation>Qafl đã không thể lưu cơ sở dữ liệu nhiều lần. Điều này có thể do dịch vụ đồng bộ tệp đang giữ khóa trên tệp lưu.
 Tắt lưu an toàn và thử lại?</translation>
     </message>
     <message>
@@ -4744,7 +4744,7 @@ This will leave your passwords and sensitive information vulnerable!
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
+        <source>Qafl - Global Shortcuts</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -5725,8 +5725,8 @@ Nếu điều này xảy ra lại, tệp cơ sở dữ liệu của bạn có th
         <translation>Định dạng tệp khóa cũ</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>Bạn đã chọn tệp khóa ở định dạng cũ mà KeePassXC&lt;br&gt;có thể ngừng hỗ trợ trong tương lai.&lt;br&gt;&lt;br&gt;Vui lòng xem xét tạo tệp khóa mới thay thế.</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>Bạn đã chọn tệp khóa ở định dạng cũ mà Qafl&lt;br&gt;có thể ngừng hỗ trợ trong tương lai.&lt;br&gt;&lt;br&gt;Vui lòng xem xét tạo tệp khóa mới thay thế.</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6175,8 +6175,8 @@ Bạn có chắc chắn muốn tiếp tục với tệp này không?</translatio
         <translation>Kiểm tra cập nhật khi khởi động?</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>Bạn có muốn KeePassXC kiểm tra cập nhật khi khởi động không?</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>Bạn có muốn Qafl kiểm tra cập nhật khi khởi động không?</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6187,8 +6187,8 @@ Bạn có chắc chắn muốn tiếp tục với tệp này không?</translatio
         <translation>Chuyển đổi cửa sổ</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>Thoát KeePassXC</translation>
+        <source>Quit Qafl</source>
+        <translation>Thoát Qafl</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6495,7 +6495,7 @@ Bạn có chắc chắn muốn tiếp tục với tệp này không?</translatio
         <translation>Thiết lập đồng bộ từ xa…</translation>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
         <translation type="unfinished"/>
@@ -6700,8 +6700,8 @@ This version is not meant for production use.</source>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>Tạo cơ sở dữ liệu KeePassXC mới…</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>Tạo cơ sở dữ liệu Qafl mới…</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6975,8 +6975,8 @@ This version is not meant for production use.</source>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
-        <translation>KeePassXC - Xuất Passkey</translation>
+        <source>Qafl - Passkey Export</source>
+        <translation>Qafl - Xuất Passkey</translation>
     </message>
     <message>
         <source>Filenames will be generated with title and .passkey file extension.</source>
@@ -7033,8 +7033,8 @@ Bạn có muốn ghi đè nó không?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
-        <translation>KeePassXC - Nhập Passkey</translation>
+        <source>Qafl - Passkey Import</source>
+        <translation>Qafl - Nhập Passkey</translation>
     </message>
     <message>
         <source>Username: %1</source>
@@ -7167,8 +7167,8 @@ Dữ liệu sau bị thiếu:
         <translation>Mật khẩu đã đặt, nhấp để thay đổi hoặc xóa</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Mật khẩu là phương pháp chính để bảo mật cơ sở dữ liệu của bạn.&lt;/p&gt;&lt;p&gt;Mật khẩu tốt là dài và duy nhất. KeePassXC có thể tạo một mật khẩu cho bạn.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Mật khẩu là phương pháp chính để bảo mật cơ sở dữ liệu của bạn.&lt;/p&gt;&lt;p&gt;Mật khẩu tốt là dài và duy nhất. Qafl có thể tạo một mật khẩu cho bạn.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9091,8 +9091,8 @@ Kernel: %3 %4</translation>
         <translation>Dữ liệu tệp khóa không mong đợi! Tệp khóa có thể bị hỏng.</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC - trình quản lý mật khẩu đa nền tảng</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl - trình quản lý mật khẩu đa nền tảng</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9123,20 +9123,20 @@ Kernel: %3 %4</translation>
         <translation>Không thể khóa cơ sở dữ liệu.</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>Một phiên bản khác của KeePassXC đang chạy.</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>Một phiên bản khác của Qafl đang chạy.</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
-        <translation>KeePassXC không chạy. Không có cơ sở dữ liệu nào đang mở để khóa</translation>
+        <source>Qafl is not running. No open database to lock</source>
+        <translation>Qafl không chạy. Không có cơ sở dữ liệu nào đang mở để khóa</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
         <translation>Lỗi nghiêm trọng khi kiểm tra các hàm mã hóa.</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC - Lỗi</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl - Lỗi</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9780,8 +9780,8 @@ Tùy chọn này đã lỗi thời, sử dụng --set-key-file thay thế.</tran
         <translation>Cũng hiển thị các mục đã bị loại trừ khỏi báo cáo</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>Bản dựng KeePassXC này không có chức năng mạng. Cần có mạng để kiểm tra mật khẩu của bạn với cơ sở dữ liệu Have I Been Pwned.</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>Bản dựng Qafl này không có chức năng mạng. Cần có mạng để kiểm tra mật khẩu của bạn với cơ sở dữ liệu Have I Been Pwned.</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10627,8 +10627,8 @@ Ví dụ: JBSWY3DPEHPK3PXP</translation>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>Bắt đầu lưu trữ mật khẩu của bạn một cách an toàn trong cơ sở dữ liệu KeePassXC</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Bắt đầu lưu trữ mật khẩu của bạn một cách an toàn trong cơ sở dữ liệu Qafl</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10639,8 +10639,8 @@ Ví dụ: JBSWY3DPEHPK3PXP</translation>
         <translation>Mở cơ sở dữ liệu gần đây</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>Chào mừng đến với KeePassXC %1</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Chào mừng đến với Qafl %1</translation>
     </message>
     <message>
         <source>Create Database</source>

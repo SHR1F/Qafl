@@ -23,6 +23,8 @@
 #include <QVariant>
 #include <QVector>
 
+#include <functional>
+
 class QSettings;
 
 class Config : public QObject
@@ -244,6 +246,10 @@ public:
     static void createConfigFromFile(const QString& configFileName, const QString& localConfigFileName = {});
     static bool isPortable();
     static QString portableConfigDir();
+    static QPair<QString, QString> defaultConfigFiles();
+    static bool importLegacySettings(const QPair<QString, QString>& legacyDirs,
+                                     const QPair<QString, QString>& qaflDirs,
+                                     const std::function<bool()>& confirmImport);
 
 signals:
     void changed(ConfigKey key);
@@ -253,7 +259,6 @@ private:
     explicit Config(QObject* parent);
     void init(const QString& configFileName, const QString& localConfigFileName);
     void migrate();
-    static QPair<QString, QString> defaultConfigFiles();
 
     static QPointer<Config> m_instance;
 

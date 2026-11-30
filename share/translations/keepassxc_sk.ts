@@ -2,7 +2,7 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
+        <source>About Qafl</source>
         <translation>O KeepassXC</translation>
     </message>
     <message>
@@ -10,8 +10,8 @@
         <translation>O aplikácii</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>Chyby hláste na: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>Chyby hláste na: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -249,7 +249,7 @@
         <translation>Ste si istý, že chcete resetovať všetky nastavenia na pôvodné?</translation>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
+        <source>Import Qafl Settings</source>
         <translation>Importovať nastavenia KeepassXC</translation>
     </message>
     <message>
@@ -257,7 +257,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
+        <source>Export Qafl Settings</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -285,7 +285,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
         <translation type="unfinished"/>
     </message>
 </context>
@@ -300,12 +300,12 @@
         <translation>Štart</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>Spustiť len jednu inštanciu KeePassXC</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>Spustiť len jednu inštanciu Qafl</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>Automaticky spustiť KeePassXC pri štarte systému</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>Automaticky spustiť Qafl pri štarte systému</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1672,15 +1672,15 @@ Zálohovať databázu nachádzajúcu sa na %2</translation>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>Odomknúť databázu – KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>Odomknúť databázu – Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>Odomknúť databázu KeePassXC</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>Odomknúť databázu Qafl</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1728,12 +1728,12 @@ Zálohovať databázu nachádzajúcu sa na %2</translation>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
+We recommend you update your Qafl installation.</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -1771,8 +1771,8 @@ Ak chcete zabrániť zobrazovaniu tejto chyby, musíte ísť do &quot;Nastavenia
         <translation>Starý formát kľúča</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation>Používate starý formát kľúča, ktorý KeePassXC môže&lt;br&gt;v budúcnosti prestať podporovať.&lt;br&gt;&lt;br&gt;Prosím, zvážte generovanie nového súboru kľúča v &lt;br&gt;&lt;strong&gt;Databáza &amp;gt; Bezpečnosť databázy &amp;gt; Zmeniť súbor kľúča.&lt;/strong&gt;&lt;br&gt;</translation>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <translation>Používate starý formát kľúča, ktorý Qafl môže&lt;br&gt;v budúcnosti prestať podporovať.&lt;br&gt;&lt;br&gt;Prosím, zvážte generovanie nového súboru kľúča v &lt;br&gt;&lt;strong&gt;Databáza &amp;gt; Bezpečnosť databázy &amp;gt; Zmeniť súbor kľúča.&lt;/strong&gt;&lt;br&gt;</translation>
     </message>
     <message>
         <source>Don&apos;t show this warning again</source>
@@ -1976,12 +1976,12 @@ This may prevent connection to the browser plugin.</source>
 Môže to brániť pripojeniu zásuvného modulu prehliadača.</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>V nastavení KeePassXC neboli nájdené zdieľané šifrovacie kľúče.</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>V nastavení Qafl neboli nájdené zdieľané šifrovacie kľúče.</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>Úspešne odstránený %n šifrovací kľúč z nastavení KeePassXC.</numerusform><numerusform>Úspešne odstránené %n šifrovacie kľúče z nastavení KeePassXC.</numerusform><numerusform>Úspešne odstránených %n šifrovacích kľúčov z nastavení KeePassXC.</numerusform><numerusform>Úspešne odstránených %n šifrovacích kľúčov z nastavení KeePassXC.</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>Úspešne odstránený %n šifrovací kľúč z nastavení Qafl.</numerusform><numerusform>Úspešne odstránené %n šifrovacie kľúče z nastavení Qafl.</numerusform><numerusform>Úspešne odstránených %n šifrovacích kľúčov z nastavení Qafl.</numerusform><numerusform>Úspešne odstránených %n šifrovacích kľúčov z nastavení Qafl.</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2822,9 +2822,9 @@ Uložiť zmeny?</translation>
         <translation>Vypnúť bezpečné ukladanie?</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>KeePassXC pri ukladaní databázy viac krát zlyhal. Pravdepodobne to je spôsobené službou synchronizácie súborov, ktorá drží zámok na ukladanom súbore.
+        <translation>Qafl pri ukladaní databázy viac krát zlyhal. Pravdepodobne to je spôsobené službou synchronizácie súborov, ktorá drží zámok na ukladanom súbore.
 Vypnúť bezpečné ukladanie a skúsiť znova?</translation>
     </message>
     <message>
@@ -4701,7 +4701,7 @@ This will leave your passwords and sensitive information vulnerable!
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
+        <source>Qafl - Global Shortcuts</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -5677,8 +5677,8 @@ Ak sa to opakuje, potom môže byť súbor databázy poškodený.</translation>
         <translation>Starý formát kľúča</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>Zvolili ste starý formát kľúča, ktorý KeePassXC&lt;br&gt;môže v budúcnosti prestať podporovať.&lt;br&gt;&lt;br&gt;Prosím, zvážte generovať nový súbor kľúča.</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>Zvolili ste starý formát kľúča, ktorý Qafl&lt;br&gt;môže v budúcnosti prestať podporovať.&lt;br&gt;&lt;br&gt;Prosím, zvážte generovať nový súbor kľúča.</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6127,8 +6127,8 @@ Naozaj chcete pokračovať s týmto súborom?</translation>
         <translation>Skontrolovať aktualizácie pri štarte?</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>Chcete aby KeePassXC skontroloval aktualizácie pri štarte?</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>Chcete aby Qafl skontroloval aktualizácie pri štarte?</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6139,8 +6139,8 @@ Naozaj chcete pokračovať s týmto súborom?</translation>
         <translation>Prepnúť okno</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>Skončiť KeePassXC</translation>
+        <source>Quit Qafl</source>
+        <translation>Skončiť Qafl</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6447,7 +6447,7 @@ Naozaj chcete pokračovať s týmto súborom?</translation>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
         <translation type="unfinished"/>
@@ -6652,8 +6652,8 @@ This version is not meant for production use.</source>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>Vytvoriť novú databázu KeePassXC...</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>Vytvoriť novú databázu Qafl...</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6927,7 +6927,7 @@ This version is not meant for production use.</source>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
+        <source>Qafl - Passkey Export</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -6983,7 +6983,7 @@ Do you want to overwrite it?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
+        <source>Qafl - Passkey Import</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -7115,8 +7115,8 @@ The following data is missing:
         <translation>Heslo nastavené, kliknite na zmenu alebo odstránenie</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Heslo je primárna metóda na zabezpečenie svojej databázy.&lt;/p&gt;&lt;p&gt;Dobré heslá sú dlhé a jedinečné. KeePassXC Vám môže nejaké vygenerovať.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Heslo je primárna metóda na zabezpečenie svojej databázy.&lt;/p&gt;&lt;p&gt;Dobré heslá sú dlhé a jedinečné. Qafl Vám môže nejaké vygenerovať.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9037,8 +9037,8 @@ Jadro: %3 %4</translation>
         <translation>Neočakávané dáta súboru kľúča! Súbor kľúča môže byť poškodený.</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC – multi-platformový správca hesiel</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl – multi-platformový správca hesiel</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9069,11 +9069,11 @@ Jadro: %3 %4</translation>
         <translation>Zamknutie databázy zlyhalo.</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>Už je spustená iná inštancia KeePassXC.</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>Už je spustená iná inštancia Qafl.</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
+        <source>Qafl is not running. No open database to lock</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -9081,8 +9081,8 @@ Jadro: %3 %4</translation>
         <translation>Fatálna chyba pri testovaní kryptografických funkcií.</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC – Chyba</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl – Chyba</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9725,8 +9725,8 @@ This option is deprecated, use --set-key-file instead.</source>
         <translation>Zobraziť aj položky vylúčené z hlásení</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>Toto zostavenie KeePassXC nemá sieťové funkcie. Sieť je potrebná na overenie vašich hesiel pomocou databáz Have I Been Pwned.</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>Toto zostavenie Qafl nemá sieťové funkcie. Sieť je potrebná na overenie vašich hesiel pomocou databáz Have I Been Pwned.</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10572,8 +10572,8 @@ Napríklad: JBSWY3DPEHPK3PXP</translation>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>Začnite ukladať svoje heslá bezpečne v databáze KeePassXC</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Začnite ukladať svoje heslá bezpečne v databáze Qafl</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10584,8 +10584,8 @@ Napríklad: JBSWY3DPEHPK3PXP</translation>
         <translation>Otvoriť nedávnu databázu</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>Vitajte v KeePassXC %1</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Vitajte v Qafl %1</translation>
     </message>
     <message>
         <source>Create Database</source>

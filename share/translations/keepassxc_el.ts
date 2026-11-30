@@ -2,7 +2,7 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
+        <source>About Qafl</source>
         <translation>Σχετικά με το KeepPassXC</translation>
     </message>
     <message>
@@ -10,8 +10,8 @@
         <translation>Σχετικά</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>Αναφέρετε σφάλματα στο: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>Αναφέρετε σφάλματα στο: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -249,7 +249,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
+        <source>Import Qafl Settings</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -257,7 +257,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
+        <source>Export Qafl Settings</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -285,7 +285,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
         <translation type="unfinished"/>
     </message>
 </context>
@@ -300,12 +300,12 @@
         <translation>Startup</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>Εκκίνηση μόνον μιας περίπτωσης KeePassXC</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>Εκκίνηση μόνον μιας περίπτωσης Qafl</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>Αυτόματη εκκίνηση του KeePassXC κατά την εκκίνηση του συστήματος </translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>Αυτόματη εκκίνηση του Qafl κατά την εκκίνηση του συστήματος </translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1672,15 +1672,15 @@ Backup database located at %2</source>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>Ξεκλείδωμα Βάσης Δεδομένων - KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>Ξεκλείδωμα Βάσης Δεδομένων - Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>Ξεκλείδωμα Βάσης Δεδομένων KeePassXC</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>Ξεκλείδωμα Βάσης Δεδομένων Qafl</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1728,19 +1728,19 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
+We recommend you update your Qafl installation.</source>
         <translation>Η βάση δεδομένων που προσπαθείτε να ανοίξετε πιθανότατα
-δημιουργήθηκε από μια νεότερη έκδοση του KeePassXC.
+δημιουργήθηκε από μια νεότερη έκδοση του Qafl.
 
 Μπορείτε να προσπαθήσετε να την ανοίξετε ούτως ή άλλως, αλλά μπορεί να είναι ελλιπής
 και η αποθήκευση τυχόν αλλαγών ενδέχεται να υποστεί απώλεια δεδομένων.
 
-Σας συνιστούμε να ενημερώσετε την εγκατάσταση του KeePassXC.</translation>
+Σας συνιστούμε να ενημερώσετε την εγκατάσταση του Qafl.</translation>
     </message>
     <message>
         <source>Open database anyway</source>
@@ -1777,8 +1777,8 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
         <translation>Παλιά μορφή αρχείου κλειδιού</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation>Χρησιμοποιείτε μια παλιά μορφή αρχείου κλειδιού που το KeePassXC μπορεί να&lt;br&gt;σταματήσει να υποστηρίζει στο μέλλον.&lt;br&gt;&lt;br&gt;Εξετάστε το ενδεχόμενο δημιουργίας ενός νέου αρχείου κλειδιού, πηγαίνοντας στο:&lt;br&gt;&lt;strong&gt;Βάση Δεδομένων &amp;gt; Ασφάλεια Βάσης Δεδομένων &amp;gt; Αλλαγή Αρχείου Κλειδιού.&lt;/strong&gt;&lt;br&gt;</translation>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <translation>Χρησιμοποιείτε μια παλιά μορφή αρχείου κλειδιού που το Qafl μπορεί να&lt;br&gt;σταματήσει να υποστηρίζει στο μέλλον.&lt;br&gt;&lt;br&gt;Εξετάστε το ενδεχόμενο δημιουργίας ενός νέου αρχείου κλειδιού, πηγαίνοντας στο:&lt;br&gt;&lt;strong&gt;Βάση Δεδομένων &amp;gt; Ασφάλεια Βάσης Δεδομένων &amp;gt; Αλλαγή Αρχείου Κλειδιού.&lt;/strong&gt;&lt;br&gt;</translation>
     </message>
     <message>
         <source>Don&apos;t show this warning again</source>
@@ -1986,12 +1986,12 @@ This may prevent connection to the browser plugin.</source>
 Αυτό μπορεί να εμποδίσει τη σύνδεση με το πρόσθετο του προγράμματος περιήγησης.</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>Δεν βρέθηκαν κοινόχρηστα κλειδιά κρυπτογράφησης στις ρυθμίσεις KeePassXC.</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>Δεν βρέθηκαν κοινόχρηστα κλειδιά κρυπτογράφησης στις ρυθμίσεις Qafl.</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>Καταργήθηκε με επιτυχία %n κλειδί κρυπτογράφησης από τις ρυθμίσεις KeePassXC.</numerusform><numerusform>Καταργήθηκαν επιτυχώς %n κλειδιά κρυπτογράφησης από τις ρυθμίσεις KeePassXC.</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>Καταργήθηκε με επιτυχία %n κλειδί κρυπτογράφησης από τις ρυθμίσεις Qafl.</numerusform><numerusform>Καταργήθηκαν επιτυχώς %n κλειδιά κρυπτογράφησης από τις ρυθμίσεις Qafl.</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2841,9 +2841,9 @@ Save changes?</source>
         <translation>Απενεργοποίηση ασφαλών αποθηκεύσεων;</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>Το KeePassXC απέτυχε να αποθηκεύσει τη βάση δεδομένων πολλές φορές. Αυτό πιθανότατα προκαλείται από υπηρεσίες συγχρονισμού αρχείων που κρατούν ένα κλείδωμα στο αρχείο αποθήκευσης.
+        <translation>Το Qafl απέτυχε να αποθηκεύσει τη βάση δεδομένων πολλές φορές. Αυτό πιθανότατα προκαλείται από υπηρεσίες συγχρονισμού αρχείων που κρατούν ένα κλείδωμα στο αρχείο αποθήκευσης.
 Απενεργοποίηση ασφαλών αποθηκεύσεων και δοκιμή ξανά;</translation>
     </message>
     <message>
@@ -4718,7 +4718,7 @@ This will leave your passwords and sensitive information vulnerable!
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
+        <source>Qafl - Global Shortcuts</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -5693,8 +5693,8 @@ If this reoccurs, then your database file may be corrupt.</source>
         <translation>Παλιά μορφή αρχείου κλειδιού</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>Επιλέξατε ένα αρχείο κλειδί σε παλιά μορφή που το KeePassXC&lt;br&gt;μπορεί να σταματήσει να υποστηρίζει στο μέλλον.&lt;br&gt;&lt;br&gt;Εξετάστε το ενδεχόμενο δημιουργίας ενός νέου αρχείου κλειδιού.</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>Επιλέξατε ένα αρχείο κλειδί σε παλιά μορφή που το Qafl&lt;br&gt;μπορεί να σταματήσει να υποστηρίζει στο μέλλον.&lt;br&gt;&lt;br&gt;Εξετάστε το ενδεχόμενο δημιουργίας ενός νέου αρχείου κλειδιού.</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6143,8 +6143,8 @@ Are you sure you want to continue with this file?</source>
         <translation>Έλεγχος για ενημερώσεις κατά την εκκίνηση;</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>Θέλετε το KeePassXC να ελέγχει για ενημερώσεις κατά την εκκίνηση;</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>Θέλετε το Qafl να ελέγχει για ενημερώσεις κατά την εκκίνηση;</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6155,8 +6155,8 @@ Are you sure you want to continue with this file?</source>
         <translation>Εναλλαγή παραθύρων</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>Κλείσιμο KeePassXC</translation>
+        <source>Quit Qafl</source>
+        <translation>Κλείσιμο Qafl</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6463,7 +6463,7 @@ Are you sure you want to continue with this file?</source>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
         <translation type="unfinished"/>
@@ -6668,8 +6668,8 @@ This version is not meant for production use.</source>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>Δημιουργία μιας νέας βάσης δεδομένων KeePassXC…</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>Δημιουργία μιας νέας βάσης δεδομένων Qafl…</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6943,8 +6943,8 @@ This version is not meant for production use.</source>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
-        <translation>KeePassXC - Εξαγωγή Passkey</translation>
+        <source>Qafl - Passkey Export</source>
+        <translation>Qafl - Εξαγωγή Passkey</translation>
     </message>
     <message>
         <source>Filenames will be generated with title and .passkey file extension.</source>
@@ -7001,8 +7001,8 @@ Do you want to overwrite it?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
-        <translation>KeePassXC - Εισαγωγή Passkey</translation>
+        <source>Qafl - Passkey Import</source>
+        <translation>Qafl - Εισαγωγή Passkey</translation>
     </message>
     <message>
         <source>Username: %1</source>
@@ -7133,8 +7133,8 @@ The following data is missing:
         <translation>Ο Κωδικού πρόσβασης ορίστηκε, κάντε κλικ για να τον αλλάξετε ή να τον καταργήσετε</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Ένας κωδικός πρόσβασης είναι η κύρια μέθοδος για την ασφάλεια της βάσης δεδομένων σας.&lt;/p&gt;&lt;p&gt;Οι καλοί κωδικοί πρόσβασης είναι μεγάλοι και μοναδικοί. Το KeePassXC μπορεί να δημιουργήσει έναν για εσάς.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Ένας κωδικός πρόσβασης είναι η κύρια μέθοδος για την ασφάλεια της βάσης δεδομένων σας.&lt;/p&gt;&lt;p&gt;Οι καλοί κωδικοί πρόσβασης είναι μεγάλοι και μοναδικοί. Το Qafl μπορεί να δημιουργήσει έναν για εσάς.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9056,8 +9056,8 @@ Kernel: %3 %4</source>
         <translation>Μη αναμενόμενα δεδομένα αρχείου κλειδιού! Το αρχείο κλειδί μπορεί να είναι κατεστραμμένο.</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC - διαχειριστής κωδικών πρόσβασης πολλαπλών πλατφορμών</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl - διαχειριστής κωδικών πρόσβασης πολλαπλών πλατφορμών</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9088,20 +9088,20 @@ Kernel: %3 %4</source>
         <translation>Απέτυχε το κλείδωμα της βάσης δεδομένων.</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>Μία άλλη διεργασία του KeePassXC εκτελείται ήδη.</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>Μία άλλη διεργασία του Qafl εκτελείται ήδη.</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
-        <translation>Το KeePassXC δεν εκτελείται.  Δεν υπάρχει ανοιχτή βάση δεδομένων για κλείδωμα</translation>
+        <source>Qafl is not running. No open database to lock</source>
+        <translation>Το Qafl δεν εκτελείται.  Δεν υπάρχει ανοιχτή βάση δεδομένων για κλείδωμα</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
         <translation>Ανεπανόρθωτο σφάλμα κατά τον έλεγχο των κρυπτογραφικών λειτουργιών.</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC - Σφάλμα</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl - Σφάλμα</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9744,8 +9744,8 @@ This option is deprecated, use --set-key-file instead.</source>
         <translation>Εμφάνιση επίσης καταχωρήσεων που έχουν εξαιρεθεί από αναφορές</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>Αυτή η κατασκευή του KeePassXC δεν έχει λειτουργίες δικτύου. Απαιτείται δικτύωση για να ελέγξετε τους κωδικούς πρόσβασής στη βάση δεδομένων του Have I Been Pwned.</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>Αυτή η κατασκευή του Qafl δεν έχει λειτουργίες δικτύου. Απαιτείται δικτύωση για να ελέγξετε τους κωδικούς πρόσβασής στη βάση δεδομένων του Have I Been Pwned.</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10591,8 +10591,8 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>Ξεκινήστε να αποθηκεύετε τους κωδικούς σας με ασφάλεια σε μία βάση δεδομένων KeePassXC</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Ξεκινήστε να αποθηκεύετε τους κωδικούς σας με ασφάλεια σε μία βάση δεδομένων Qafl</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10603,8 +10603,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>Άνοιγμα μιας πρόσφατης βάσης δεδομένων</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>Καλώς ορίσατε στο KeePassXC %1</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Καλώς ορίσατε στο Qafl %1</translation>
     </message>
     <message>
         <source>Create Database</source>

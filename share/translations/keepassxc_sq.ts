@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>Mbi KeePassXC-ën</translation>
+        <source>About Qafl</source>
+        <translation>Mbi Qafl-ën</translation>
     </message>
     <message>
         <source>About</source>
         <translation>Mbi</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>Njoftoni të meta te: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>Njoftoni të meta te: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -249,16 +249,16 @@
         <translation>Jeni i sigurt se doni të kthehen krejt rregullimet te parazgedhjet?</translation>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
-        <translation>Importo Rregullime KeePassXC</translation>
+        <source>Import Qafl Settings</source>
+        <translation>Importo Rregullime Qafl</translation>
     </message>
     <message>
         <source>Failed to import settings from %1, not a valid settings file.</source>
         <translation>S’u arrit të importoheshin rregullime nga %1, s’është kartelë rregullimesh e vlefshme.</translation>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
-        <translation>Eksporto Rregullime KeePassXC</translation>
+        <source>Export Qafl Settings</source>
+        <translation>Eksporto Rregullime Qafl</translation>
     </message>
     <message>
         <source>Small</source>
@@ -285,7 +285,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
         <translation type="unfinished"/>
     </message>
 </context>
@@ -300,12 +300,12 @@
         <translation>Nisje</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>Nis vetëm një instancë njëshe të KeePassXC-së</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>Nis vetëm një instancë njëshe të Qafl-së</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>Hape automatikisht KeePassXC-në gjatë nisjes së sistemit</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>Hape automatikisht Qafl-në gjatë nisjes së sistemit</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1675,15 +1675,15 @@ Kopjeruaj bazë të dhënash që gjendet te %2</translation>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>Shkyçni Bazë të Dhënash - KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>Shkyçni Bazë të Dhënash - Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>Shkyçni Bazë të Dhënash KeePassXC</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>Shkyçni Bazë të Dhënash Qafl</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1731,20 +1731,20 @@ Kopjeruaj bazë të dhënash që gjendet te %2</translation>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
+We recommend you update your Qafl installation.</source>
         <translation>Gjasat janë që baza e të dhënave që po provoni të hapni
-të qe krijuar nga një version më i ri i KeePassXC-së.
+të qe krijuar nga një version më i ri i Qafl-së.
 
 Mund të provoni ta hapni, sido që të jetë, por mund të
 jetë e paplotë dhe ruajtja e çfarëdo ndryshimesh mund
 të sjellë humbje të dhënash.
 
-Rekomandojmë të përditësoni instalimin tuaj të KeePassXC-së.</translation>
+Rekomandojmë të përditësoni instalimin tuaj të Qafl-së.</translation>
     </message>
     <message>
         <source>Open database anyway</source>
@@ -1781,8 +1781,8 @@ Që të pengoni shfaqjen e këtij gabimi, duhet të kaloni te  “Rregullime baz
         <translation>Format i vjetër kartele kyçi</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation>Po përdorni një format të vjetër kartelash kyçesh, të cilin KeePassXC-ja mund &lt;br&gt;të reshtë ta mbulojë në të ardhmen.&lt;br&gt;&lt;br&gt;Ju lutemi, shihni mundësinë e prodhimit të një kartelë të re kyçi, duke kaluar te:&lt;br&gt;&lt;strong&gt;Bazë të dhënash &amp;gt; Siguri Baze të Dhënash &amp;gt; Ndryshoni Kartelë Kyç.&lt;/strong&gt;&lt;br&gt;</translation>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <translation>Po përdorni një format të vjetër kartelash kyçesh, të cilin Qafl-ja mund &lt;br&gt;të reshtë ta mbulojë në të ardhmen.&lt;br&gt;&lt;br&gt;Ju lutemi, shihni mundësinë e prodhimit të një kartelë të re kyçi, duke kaluar te:&lt;br&gt;&lt;strong&gt;Bazë të dhënash &amp;gt; Siguri Baze të Dhënash &amp;gt; Ndryshoni Kartelë Kyç.&lt;/strong&gt;&lt;br&gt;</translation>
     </message>
     <message>
         <source>Don&apos;t show this warning again</source>
@@ -1990,12 +1990,12 @@ This may prevent connection to the browser plugin.</source>
 Kjo mund të pengojë lidhjen me shtojcën e shfletuesit.</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>Te rregullimet e KeePassXC-së s’u gjetën kyçe të përbashkët fshehtëzimi.</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>Te rregullimet e Qafl-së s’u gjetën kyçe të përbashkët fshehtëzimi.</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>U hoq me sukses %n kyç fshehtëzimi që nga rregullimet e KeePassXC-së.</numerusform><numerusform>U hoqën me sukses %n kyçe fshehtëzimi që nga rregullimet e KeePassXC-së.</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>U hoq me sukses %n kyç fshehtëzimi që nga rregullimet e Qafl-së.</numerusform><numerusform>U hoqën me sukses %n kyçe fshehtëzimi që nga rregullimet e Qafl-së.</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2857,9 +2857,9 @@ Të ruhen ndryshimet?</translation>
         <translation>Të çaktivizohen ruajtje të parrezik?</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>KeePassXC ka dështuar disa herë të ruajë bazën e të dhënave. Kjo ka gjasa të jetë shkaktuar nga shërbime njëkohësimi kartelash që ruajnë një kyçje te kartela që duhet ruajtur.
+        <translation>Qafl ka dështuar disa herë të ruajë bazën e të dhënave. Kjo ka gjasa të jetë shkaktuar nga shërbime njëkohësimi kartelash që ruajnë një kyçje te kartela që duhet ruajtur.
 Të çaktivizohet ruajtje të parrezik dhe të riprovohet?</translation>
     </message>
     <message>
@@ -4735,7 +4735,7 @@ Kjo do t’i lërë të cenueshme fjalëkalimet tuaja dhe informacione me spec!
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
+        <source>Qafl - Global Shortcuts</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -5716,8 +5716,8 @@ Nëse kjo ndodh sërish, ahere baza juaj e të dhënave mund të jetë e dëmtua
         <translation>Format i vjetër kartele kyçi</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>Përzgjodhët një kartelë kyçi në një format të vjetër. të cilin KeePassXC-ja&lt;br&gt;mund të reshtë së mbuluari në të ardhmen.&lt;br&gt;&lt;br&gt;Ju lutemi, në vend të kësaj, shihni mundësinë e prodhimit të një kartele të re.</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>Përzgjodhët një kartelë kyçi në një format të vjetër. të cilin Qafl-ja&lt;br&gt;mund të reshtë së mbuluari në të ardhmen.&lt;br&gt;&lt;br&gt;Ju lutemi, në vend të kësaj, shihni mundësinë e prodhimit të një kartele të re.</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6167,8 +6167,8 @@ Jeni i sigurt se doni të vazhdohet me këtë kartelë?</translation>
         <translation>Të kontrollohet për përditësime gjatë nisjes?</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>Doni që KeePassXC-ja gjatë nisjes të kontrollojë për përditësime?</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>Doni që Qafl-ja gjatë nisjes të kontrollojë për përditësime?</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6179,8 +6179,8 @@ Jeni i sigurt se doni të vazhdohet me këtë kartelë?</translation>
         <translation>Shfaq/Fshih dritare</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>Mbylle KeePassXC-ën</translation>
+        <source>Quit Qafl</source>
+        <translation>Mbylle Qafl-ën</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6487,7 +6487,7 @@ Jeni i sigurt se doni të vazhdohet me këtë kartelë?</translation>
         <translation>Ujdisni Njëkohësim të Largët…</translation>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
         <translation type="unfinished"/>
@@ -6692,8 +6692,8 @@ This version is not meant for production use.</source>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>Krijoni bazë të re të dhënash KeePassXC…</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>Krijoni bazë të re të dhënash Qafl…</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6967,8 +6967,8 @@ This version is not meant for production use.</source>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
-        <translation>KeePassXC - Eksportim Kyçkalimi</translation>
+        <source>Qafl - Passkey Export</source>
+        <translation>Qafl - Eksportim Kyçkalimi</translation>
     </message>
     <message>
         <source>Filenames will be generated with title and .passkey file extension.</source>
@@ -7025,8 +7025,8 @@ Doni të mbishkruhet?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
-        <translation>KeePassXC - Importim Kyçkalimi</translation>
+        <source>Qafl - Passkey Import</source>
+        <translation>Qafl - Importim Kyçkalimi</translation>
     </message>
     <message>
         <source>Username: %1</source>
@@ -7159,8 +7159,8 @@ Mungojnë të dhënat vijues:
         <translation>Fjalëkalimi u caktua, klikoni që ta ndryshoni, ose hiqni</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Një fjalëkalim përbën metodën parësore për sigurimin e bazës suaj të të dhënave.&lt;/p&gt;&lt;p&gt;Fjalëkalimet e mirë janë të gjatë dhe unikë. KeePassXC-ja mund të prodhojë një të tillë për ju.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Një fjalëkalim përbën metodën parësore për sigurimin e bazës suaj të të dhënave.&lt;/p&gt;&lt;p&gt;Fjalëkalimet e mirë janë të gjatë dhe unikë. Qafl-ja mund të prodhojë një të tillë për ju.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9083,8 +9083,8 @@ Kernel: %3 %4</translation>
         <translation>Të dhëna të papritura kartele kyçi! Kartela e kyçit mund të jetë e dëmtuar.</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC - përgjegjës ndërplatformësh fjalëkalimesh</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl - përgjegjës ndërplatformësh fjalëkalimesh</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9115,20 +9115,20 @@ Kernel: %3 %4</translation>
         <translation>S’u arrit të kyçej bazë të dhënash.</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>Ka tashmë në xhirim e sipër një instancë të KeePassXC-së.</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>Ka tashmë në xhirim e sipër një instancë të Qafl-së.</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
-        <translation>KeePassXC-ja s’po xhiron. S’ka të hapur bazë të dhënash, që të kyçet</translation>
+        <source>Qafl is not running. No open database to lock</source>
+        <translation>Qafl-ja s’po xhiron. S’ka të hapur bazë të dhënash, që të kyçet</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
         <translation>Gabim fatal teksa testoheshin funksione kriptografike.</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC - Gabim</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl - Gabim</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9772,8 +9772,8 @@ Kjo mundësi është nxjerrë nga përdorimi, në vend të saj përdorni --set-k
         <translation>Shfaq gjithashtu zëra që janë përjashtuar nga raporte</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>Ky montim i KeePassXC-së s’ka funksione rrjeti. Punimi në rrjet është i domosdoshëm për të kontrolluar fjalëkalimet tuaj me bazat e të dhënave të shërbimit “I Been Pwned”.</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>Ky montim i Qafl-së s’ka funksione rrjeti. Punimi në rrjet është i domosdoshëm për të kontrolluar fjalëkalimet tuaj me bazat e të dhënave të shërbimit “I Been Pwned”.</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10619,8 +10619,8 @@ Shembull: JBSWY3DPEHPK3PXP</translation>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>Filloni t’i depozitoni fjalëkalimet tuaj në mënyrë të siguruar te një bazë të dhënash KeePassXC</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Filloni t’i depozitoni fjalëkalimet tuaj në mënyrë të siguruar te një bazë të dhënash Qafl</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10631,8 +10631,8 @@ Shembull: JBSWY3DPEHPK3PXP</translation>
         <translation>Hapni një bazë të dhënash së fundi</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>Mirë se vini te KeePassXC %1</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Mirë se vini te Qafl %1</translation>
     </message>
     <message>
         <source>Create Database</source>

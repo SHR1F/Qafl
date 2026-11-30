@@ -162,7 +162,7 @@ jobs:
           $sha = '${{ github.sha }}'.Substring(0, 7)
           $stage = "$env:GITHUB_WORKSPACE\Qafl-TEST-BUILD-$sha"
           cmake --install build --prefix $stage
-          if (-not (Test-Path "$stage\KeePassXC.exe")) { throw "KeePassXC.exe missing from staged app" }
+          if (-not (Test-Path "$stage\Qafl.exe")) { throw "Qafl.exe missing from staged app" }
           Copy-Item .github/qafl/TEST-BUILD-README.txt "$stage\TEST-BUILD-README-NOT-FOR-REAL-PASSWORDS.txt"
           Copy-Item share/demo.kdbx "$stage\demo.kdbx"
           "QAFL_STAGE=$stage" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
@@ -176,7 +176,7 @@ jobs:
         shell: pwsh
         run: |
           & .github/qafl/screenshots.ps1 `
-            -App "$env:QAFL_STAGE\KeePassXC.exe" `
+            -App "$env:QAFL_STAGE\Qafl.exe" `
             -DemoDb share/demo.kdbx `
             -OutDir "$env:GITHUB_WORKSPACE\qafl-screenshots" `
             -BeforeDir docs/screenshots/before

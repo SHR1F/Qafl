@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>Apie KeePassXC</translation>
+        <source>About Qafl</source>
+        <translation>Apie Qafl</translation>
     </message>
     <message>
         <source>About</source>
         <translation>Apie</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>Apie klaidas praneškite adresu: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>Apie klaidas praneškite adresu: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -249,16 +249,16 @@
         <translation>Ar norite atstatyti visus nustatymus į numatytąsias reikšmes?</translation>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
-        <translation>Importuoti KeePassXC nustatymus</translation>
+        <source>Import Qafl Settings</source>
+        <translation>Importuoti Qafl nustatymus</translation>
     </message>
     <message>
         <source>Failed to import settings from %1, not a valid settings file.</source>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
-        <translation>Eksportuoti KeePassXC nustatymus</translation>
+        <source>Export Qafl Settings</source>
+        <translation>Eksportuoti Qafl nustatymus</translation>
     </message>
     <message>
         <source>Small</source>
@@ -285,7 +285,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
         <translation type="unfinished"/>
     </message>
 </context>
@@ -300,12 +300,12 @@
         <translation>Įjungimo</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>Paleisti tik vieną KeePassXC egzempliorių</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>Paleisti tik vieną Qafl egzempliorių</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>Automatiškai paleisti KeePassXC paleidžiant sistemą</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>Automatiškai paleisti Qafl paleidžiant sistemą</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1672,15 +1672,15 @@ Atsarginė duomenų bazė, esanti %2</translation>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>Atrakinti duomenų bazę - KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>Atrakinti duomenų bazę - Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>Atrakinti KeePassXC duomenų bazę</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>Atrakinti Qafl duomenų bazę</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1728,19 +1728,19 @@ Atsarginė duomenų bazė, esanti %2</translation>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
+We recommend you update your Qafl installation.</source>
         <translation>Duomenų bazė, kurią bandote atidaryti, greičiausiai buvo
-sukurta su naujesne KeePassXC versija.
+sukurta su naujesne Qafl versija.
 
 Vis tiek galite pabandyti ją atidaryti, tačiau ji gali būti neišbaigta
 ir išsaugant bet kokius pakeitimus gali būti prarasti duomenys.
 
-Rekomenduojame atnaujinti KeePassXC diegimą.</translation>
+Rekomenduojame atnaujinti Qafl diegimą.</translation>
     </message>
     <message>
         <source>Open database anyway</source>
@@ -1777,7 +1777,7 @@ Kad ši klaida nepasirodytų, turite eiti į &quot;Duomenų bazės nustatymai / 
         <translation>Senas rakto failo formatas</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
         <translation>Jūs naudojate seną rakto failo formatą, kurį keePassXC gali&lt;br&gt;nustokite remti ateityje.&lt;br&gt;&lt;br&gt;Apsvarstykite galimybę sugeneruoti naują rakto failą apsilankę:&lt;br&gt;&lt;strong&gt;Duomenų bazės &amp;gt; duomenų bazės saugos &amp;gt; keisti rakto failą.&lt;/strong&gt;&lt;br&gt;</translation>
     </message>
     <message>
@@ -1982,12 +1982,12 @@ This may prevent connection to the browser plugin.</source>
 Tai gali nebeleisti prisijungti prie naršyklės plėtinio.</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>KeePassXC nustatymuose nerasta bendrų šifravimo raktų.</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>Qafl nustatymuose nerasta bendrų šifravimo raktų.</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>Iš &quot;KeePassXC&quot; nustatymų sėkmingai pašalintas %n šifravimo raktas.</numerusform><numerusform>Iš &quot;KeePassXC&quot; nustatymų sėkmingai pašalinta %n šifravimo raktų.</numerusform><numerusform>Iš &quot;KeePassXC&quot; nustatymų sėkmingai pašalinta %n šifravimo raktų.</numerusform><numerusform>Iš &quot;KeePassXC&quot; nustatymų sėkmingai pašalinta %n šifravimo raktų.</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>Iš &quot;Qafl&quot; nustatymų sėkmingai pašalintas %n šifravimo raktas.</numerusform><numerusform>Iš &quot;Qafl&quot; nustatymų sėkmingai pašalinta %n šifravimo raktų.</numerusform><numerusform>Iš &quot;Qafl&quot; nustatymų sėkmingai pašalinta %n šifravimo raktų.</numerusform><numerusform>Iš &quot;Qafl&quot; nustatymų sėkmingai pašalinta %n šifravimo raktų.</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2828,9 +2828,9 @@ Išsaugoti pakeitimus?</translation>
         <translation>Išjungti saugų išsaugojimą?</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>KeePassXC nepavyko išsaugoti duomenų bazės kelis kartus. Tikėtina, kad taip atsitiko dėl to, kad failų sinchronizavimo paslaugos užrakino išsaugojimo failą.
+        <translation>Qafl nepavyko išsaugoti duomenų bazės kelis kartus. Tikėtina, kad taip atsitiko dėl to, kad failų sinchronizavimo paslaugos užrakino išsaugojimo failą.
 Išjunkite saugų išsaugojimą ir bandykite dar kartą?</translation>
     </message>
     <message>
@@ -4708,7 +4708,7 @@ Dėl to jūsų slaptažodžiai ir slapta informacija bus pažeidžiami!
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
+        <source>Qafl - Global Shortcuts</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -5683,8 +5683,8 @@ Jei tai kartojasi, jūsų duomenų bazės failas gali būti sugadintas.</transla
         <translation>Senas rakto failo formatas</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>Pasirinkote seno formato rakto failą, kurio KeePassXC&lt;br&gt;ateityje gali nebepalaikyti.&lt;br&gt;&lt;br&gt;Apsvarstykite galimybę vietoj jo sukurti naują rakto failą.</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>Pasirinkote seno formato rakto failą, kurio Qafl&lt;br&gt;ateityje gali nebepalaikyti.&lt;br&gt;&lt;br&gt;Apsvarstykite galimybę vietoj jo sukurti naują rakto failą.</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6133,8 +6133,8 @@ Ar tikrai norite tęsti darbą su šiuo failu?</translation>
         <translation>Tikrinti ar yra atnaujinimų paleidimo metu?</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>Ar norite, kad KeePassXC patikrintų, ar yra atnaujinimų paleidimo metu?</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>Ar norite, kad Qafl patikrintų, ar yra atnaujinimų paleidimo metu?</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6145,8 +6145,8 @@ Ar tikrai norite tęsti darbą su šiuo failu?</translation>
         <translation>Perjungti langą</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>Išeiti iš KeePassXC</translation>
+        <source>Quit Qafl</source>
+        <translation>Išeiti iš Qafl</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6453,7 +6453,7 @@ Ar tikrai norite tęsti darbą su šiuo failu?</translation>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
         <translation type="unfinished"/>
@@ -6658,8 +6658,8 @@ This version is not meant for production use.</source>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>Sukurti naują KeePassXC duomenų bazę...</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>Sukurti naują Qafl duomenų bazę...</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6933,7 +6933,7 @@ This version is not meant for production use.</source>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
+        <source>Qafl - Passkey Export</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -6989,7 +6989,7 @@ Do you want to overwrite it?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
+        <source>Qafl - Passkey Import</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -7121,8 +7121,8 @@ The following data is missing:
         <translation>Slaptažodis nustatytas, spustelėkite, jei norite pakeisti arba pašalinti</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Slaptažodis yra pagrindinis būdas apsaugoti jūsų duomenų bazę.&lt;/p&gt;&lt;p&gt;Geri slaptažodžiai yra ilgi ir unikalūs. KeePassXC gali jį sugeneruoti už jus.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Slaptažodis yra pagrindinis būdas apsaugoti jūsų duomenų bazę.&lt;/p&gt;&lt;p&gt;Geri slaptažodžiai yra ilgi ir unikalūs. Qafl gali jį sugeneruoti už jus.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9044,8 +9044,8 @@ Branduolys: %3 %4</translation>
         <translation>Netikėti rakto failo duomenys! Rakto failas gali būti sugadintas.</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC - daugiaplatformė slaptažodžių tvarkytuvė</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl - daugiaplatformė slaptažodžių tvarkytuvė</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9076,20 +9076,20 @@ Branduolys: %3 %4</translation>
         <translation>Duomenų bazės nepavyko užrakinti.</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>Jau yra paleistas kitas KeePassXC egzempliorius.</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>Jau yra paleistas kitas Qafl egzempliorius.</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
-        <translation>KeePassXC nėra įjungtas. Nėra atviros duomenų bazės, kurią būtų galima užrakinti</translation>
+        <source>Qafl is not running. No open database to lock</source>
+        <translation>Qafl nėra įjungtas. Nėra atviros duomenų bazės, kurią būtų galima užrakinti</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
         <translation>Lemtingoji klaida, testuojant šifravimo funkcijas.</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC - Klaida</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl - Klaida</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9732,8 +9732,8 @@ This option is deprecated, use --set-key-file instead.</source>
         <translation>Taip pat rodyti įrašus, kurie nebuvo įtraukti į ataskaitas</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>Ši &quot;KeePassXC&quot; versija neturi tinklo funkcijų. Norint patikrinti savo slaptažodžius pagal &quot;Have I Been Pwned&quot; duomenų bazes, reikalingas tinklas.</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>Ši &quot;Qafl&quot; versija neturi tinklo funkcijų. Norint patikrinti savo slaptažodžius pagal &quot;Have I Been Pwned&quot; duomenų bazes, reikalingas tinklas.</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10579,8 +10579,8 @@ Pavyzdys: JBSWY3DPEHPK3PXP</translation>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>Pradėkite saugiai laikyti savo slaptažodžius KeePassXC duomenų bazėje</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Pradėkite saugiai laikyti savo slaptažodžius Qafl duomenų bazėje</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10591,8 +10591,8 @@ Pavyzdys: JBSWY3DPEHPK3PXP</translation>
         <translation>Atidaryti neseniai naudotą duomenų bazę</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>Sveiki atvykę į KeePassXC %1</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Sveiki atvykę į Qafl %1</translation>
     </message>
     <message>
         <source>Create Database</source>

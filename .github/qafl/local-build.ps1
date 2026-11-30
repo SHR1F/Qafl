@@ -63,6 +63,6 @@ ShowExpiredEntriesOnDatabaseUnlock=false
     $appArgs = @('--config', "`"$work\keepassxc.ini`"", '--localconfig', "`"$work\keepassxc-local.ini`"", '--allow-screencapture')
     if ($Theme -eq 'rtl') { $appArgs += '-reverse' }
     $appArgs += "`"$work\demo.kdbx`""
-    Start-Process "$build\src\KeePassXC.exe" -ArgumentList $appArgs
+    Start-Process "$build\src\Qafl.exe" -ArgumentList $appArgs
     Write-Host 'App started with demo.kdbx (password: secret).'
 }

@@ -386,7 +386,6 @@ void ApplicationSettingsWidget::loadSettings()
             comboBox->addItem(tr("Monochrome (light)"), "monochrome-light");
             comboBox->addItem(tr("Monochrome (dark)"), "monochrome-dark");
 #endif
-            comboBox->addItem(tr("Colorful"), "colorful");
             int trayIconIndex = comboBox->findData(icons()->trayIconAppearance());
             if (trayIconIndex > 0) {
                 comboBox->setCurrentIndex(trayIconIndex);
@@ -555,7 +554,7 @@ void ApplicationSettingsWidget::saveSettings()
             config()->get(Config::AutoTypePreferDesktopPortals).toBool() != preferDesktopPortals;
         if (preferDesktopPortalsChanged) {
             getMainWindow()->displayGlobalMessage(
-                tr("Restart KeePassXC to apply the Auto-Type desktop portals preference."), MessageWidget::Information);
+                tr("Restart Qafl to apply the Auto-Type desktop portals preference."), MessageWidget::Information);
         }
         config()->set(Config::AutoTypePreferDesktopPortals, preferDesktopPortals);
     }
@@ -621,7 +620,7 @@ void ApplicationSettingsWidget::resetSettings()
 
 void ApplicationSettingsWidget::importSettings()
 {
-    auto file = fileDialog()->getOpenFileName(this, tr("Import KeePassXC Settings"), {}, "*.ini");
+    auto file = fileDialog()->getOpenFileName(this, tr("Import Qafl Settings"), {}, "*.ini");
     if (file.isEmpty()) {
         return;
     }
@@ -638,7 +637,7 @@ void ApplicationSettingsWidget::importSettings()
 
 void ApplicationSettingsWidget::exportSettings()
 {
-    auto file = fileDialog()->getSaveFileName(this, tr("Export KeePassXC Settings"), {}, "*.ini");
+    auto file = fileDialog()->getSaveFileName(this, tr("Export Qafl Settings"), {}, "*.ini");
     if (file.isEmpty()) {
         return;
     }
@@ -708,8 +707,10 @@ void ApplicationSettingsWidget::hideWindowOnCopyCheckBoxToggled(bool checked)
 
 void ApplicationSettingsWidget::systrayToggled(bool checked)
 {
-    m_generalUi->trayIconAppearance->setEnabled(checked && !config()->isManaged(Config::GUI_TrayIconAppearance));
-    m_generalUi->trayIconAppearanceLabel->setEnabled(checked && !config()->isManaged(Config::GUI_TrayIconAppearance));
+    const auto canChooseAppearance = checked && m_generalUi->trayIconAppearance->count() > 1
+                                     && !config()->isManaged(Config::GUI_TrayIconAppearance);
+    m_generalUi->trayIconAppearance->setEnabled(canChooseAppearance);
+    m_generalUi->trayIconAppearanceLabel->setEnabled(canChooseAppearance);
     m_generalUi->systrayMinimizeToTrayCheckBox->setEnabled(checked && !config()->isManaged(Config::GUI_MinimizeToTray));
 }
 

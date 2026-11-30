@@ -1,2 +1,2 @@
-IDI_ICON1    ICON    DISCARDABLE    "keepassxc.ico"
+IDI_ICON1    ICON    DISCARDABLE    "../../docs/design/qafl-logo/qafl.ico"
 IDI_KDBX     ICON    DISCARDABLE    "keepassxc-kdbx.ico"

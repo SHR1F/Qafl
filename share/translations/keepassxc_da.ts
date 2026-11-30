@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>Om KeePassXC</translation>
+        <source>About Qafl</source>
+        <translation>Om Qafl</translation>
     </message>
     <message>
         <source>About</source>
         <translation>Om</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>Rapportér fejl på: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>Rapportér fejl på: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -241,12 +241,12 @@
         <translation>Opstart</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>Start kun én instans af KeePassXC</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>Start kun én instans af Qafl</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>Start KeePassXC automatisk ved opstart af system</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>Start Qafl automatisk ved opstart af system</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1451,15 +1451,15 @@ Backup database located at %2</source>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>Lås op for database - KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>Lås op for database - Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>Lås op for KeePassXC Database</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>Lås op for Qafl Database</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1545,12 +1545,12 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
+We recommend you update your Qafl installation.</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -1588,7 +1588,7 @@ For at forhindre, at denne fejl vises, skal du gå til &quot;Databaseindstilling
         <translation>Gammelt nøglefilformat</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -1739,20 +1739,20 @@ This may prevent connection to the browser plugin.</source>
 Det kan forhindre forbindelse til browserpluginet.</translation>
     </message>
     <message>
-        <source>KeePassXC: No keys found</source>
-        <translation>KeePassXC: Ingen nøgler fundet</translation>
+        <source>Qafl: No keys found</source>
+        <translation>Qafl: Ingen nøgler fundet</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>Fandt ingen delte krypteringsnøgler i KeePassXC-indstillinger.</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>Fandt ingen delte krypteringsnøgler i Qafl-indstillinger.</translation>
     </message>
     <message>
-        <source>KeePassXC: Removed keys from database</source>
-        <translation>KeePassXC: Fjernede nøgler fra database</translation>
+        <source>Qafl: Removed keys from database</source>
+        <translation>Qafl: Fjernede nøgler fra database</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>Det lykkedes at fjerne %n krypteret nøgle fra KeePassXC-indstillingerne.</numerusform><numerusform>Det lykkedes at fjerne %n krypteret nøgler fra KeePassXC-indstillingerne.</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>Det lykkedes at fjerne %n krypteret nøgle fra Qafl-indstillingerne.</numerusform><numerusform>Det lykkedes at fjerne %n krypteret nøgler fra Qafl-indstillingerne.</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -1769,16 +1769,16 @@ Tilladelser til at tilgå poster tilbagekaldes.</translation>
         <translation>Afbryd</translation>
     </message>
     <message>
-        <source>KeePassXC: Removed permissions</source>
-        <translation>KeePassXC: Fjernede tilladelser</translation>
+        <source>Qafl: Removed permissions</source>
+        <translation>Qafl: Fjernede tilladelser</translation>
     </message>
     <message numerus="yes">
         <source>Successfully removed permissions from %n entry(s).</source>
         <translation><numerusform>Det lykkedes at fjerne tilladelser fra %n post.</numerusform><numerusform>Det lykkedes at fjerne tilladelser fra %n poster.</numerusform></translation>
     </message>
     <message>
-        <source>KeePassXC: No entry with permissions found!</source>
-        <translation>KeePassXC: Ingen nøgler fundet!</translation>
+        <source>Qafl: No entry with permissions found!</source>
+        <translation>Qafl: Ingen nøgler fundet!</translation>
     </message>
     <message>
         <source>The active database does not contain an entry with permissions.</source>
@@ -2460,9 +2460,9 @@ Fejl: %1</translation>
         <translation>Slå sikre gem til?</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>KeePassXC har ikke været i stand til at gemme databasen flere gange. Dette er formentlig fordi en filsynkroniseringstjeneste har en lås på filen.
+        <translation>Qafl har ikke været i stand til at gemme databasen flere gange. Dette er formentlig fordi en filsynkroniseringstjeneste har en lås på filen.
 Så sikre gem fra og prøv igen?</translation>
     </message>
     <message>
@@ -4927,7 +4927,7 @@ Hvis dette gentager sig, kan din databasefil være beskadiget.</translation>
         <translation>Gammelt nøglefilsformat</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -5440,18 +5440,18 @@ Are you sure you want to continue with this file?</source>
         <translation>Vis ikke igen for denne version</translation>
     </message>
     <message>
-        <source>WARNING: You are using an unstable build of KeePassXC.
+        <source>WARNING: You are using an unstable build of Qafl.
 There is a high risk of corruption, maintain a backup of your databases.
 This version is not meant for production use.</source>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>NOTE: You are using a pre-release version of KeePassXC.
+        <source>NOTE: You are using a pre-release version of Qafl.
 Expect some bugs and minor issues, this version is meant for testing purposes.</source>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>WARNING: Your Qt version may cause KeePassXC to crash with an On-Screen Keyboard.
+        <source>WARNING: Your Qt version may cause Qafl to crash with an On-Screen Keyboard.
 We recommend you use the AppImage available on our downloads page.</source>
         <translation type="unfinished"/>
     </message>
@@ -5472,8 +5472,8 @@ We recommend you use the AppImage available on our downloads page.</source>
         <translation>Søg efter opdateringer ved opstart?</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>Skal KeePassXC søge efter opdateringer ved opstart?</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>Skal Qafl søge efter opdateringer ved opstart?</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -5484,8 +5484,8 @@ We recommend you use the AppImage available on our downloads page.</source>
         <translation>Skift vindue</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>Luk KeePassXC</translation>
+        <source>Quit Qafl</source>
+        <translation>Luk Qafl</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -5632,7 +5632,7 @@ We recommend you use the AppImage available on our downloads page.</source>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
+        <source>Create a new Qafl database…</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -5907,7 +5907,7 @@ We recommend you use the AppImage available on our downloads page.</source>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
+        <source>Qafl - Passkey Export</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -5963,7 +5963,7 @@ Do you want to overwrite it?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
+        <source>Qafl - Passkey Import</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -6089,8 +6089,8 @@ Do you want to overwrite it?
         <translation>Adgangskode indstillet, klik for at ændre eller fjerne</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;En adgangskode er den primære metode til at sikre din database.&lt;/p&gt;&lt;p&gt;Gode adgangskoder er lange og unikke. KeePassXC kan generere en for dig.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;En adgangskode er den primære metode til at sikre din database.&lt;/p&gt;&lt;p&gt;Gode adgangskoder er lange og unikke. Qafl kan generere en for dig.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -8027,8 +8027,8 @@ Kerne: %3 %4</translation>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC - adgangskodehåndtering på tværs af platforme</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl - adgangskodehåndtering på tværs af platforme</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -8063,11 +8063,11 @@ Kerne: %3 %4</translation>
         <translation>Låsning af database mislykkedes.</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>En anden instans af KeePassXC kører allerede.</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>En anden instans af Qafl kører allerede.</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
+        <source>Qafl is not running. No open database to lock</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -8075,8 +8075,8 @@ Kerne: %3 %4</translation>
         <translation>Fatal fejl ved test af kryptografiske funktioner.</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC - Fejl</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl - Fejl</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -8403,7 +8403,7 @@ Kerne: %3 %4</translation>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -9203,8 +9203,8 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>Gem dine adgangskoder sikkert i en KeePassXC-database</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Gem dine adgangskoder sikkert i en Qafl-database</translation>
     </message>
     <message>
         <source>Create new database</source>
@@ -9235,8 +9235,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>Åbn en af de seneste databaser</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>Velkommen til KeePassXC %1</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Velkommen til Qafl %1</translation>
     </message>
 </context>
 <context>

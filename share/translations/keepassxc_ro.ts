@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>Despre KeePassXC</translation>
+        <source>About Qafl</source>
+        <translation>Despre Qafl</translation>
     </message>
     <message>
         <source>About</source>
         <translation>Despre</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>Raportați erorile la: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>Raportați erorile la: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -250,16 +250,16 @@
         <translation>Sunteți sigur că doriți să resetați toate setările la valorile implicite?</translation>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
-        <translation>Importați setările KeePassXC</translation>
+        <source>Import Qafl Settings</source>
+        <translation>Importați setările Qafl</translation>
     </message>
     <message>
         <source>Failed to import settings from %1, not a valid settings file.</source>
         <translation>Importarea setărilor din %1 a eșuat, nu este un fișier valid de setări.</translation>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
-        <translation>Exportați setările KeePassXC</translation>
+        <source>Export Qafl Settings</source>
+        <translation>Exportați setările Qafl</translation>
     </message>
     <message>
         <source>Small</source>
@@ -286,7 +286,7 @@
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
         <translation type="unfinished"/>
     </message>
 </context>
@@ -301,12 +301,12 @@
         <translation>Pornire</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>Pornește doar o singură instanță de KeePassXC</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>Pornește doar o singură instanță de Qafl</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
-        <translation>Lansarea automată a KeePassXC la pornirea sistemului</translation>
+        <source>Automatically launch Qafl at system startup</source>
+        <translation>Lansarea automată a Qafl la pornirea sistemului</translation>
     </message>
     <message>
         <source>Minimize window at application startup</source>
@@ -1673,15 +1673,15 @@ Baza de date de rezervă localizată la %2</translation>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>Deblocare bază de date - KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>Deblocare bază de date - Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>Deblocați baza de date KeePassXC</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>Deblocați baza de date Qafl</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1729,19 +1729,19 @@ Baza de date de rezervă localizată la %2</translation>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
+We recommend you update your Qafl installation.</source>
         <translation>Baza de date pe care încercați să o deschideți a fost cel mai probabil
-creată de o versiune mai nouă a KeePassXC.
+creată de o versiune mai nouă a Qafl.
 
 Puteți încerca să o deschideți oricum, dar este posibil să fie incompletă
 iar salvarea oricăror modificări poate atrage pierderi de date.
 
-Vă recomandăm să vă actualizați instalarea KeePassXC.</translation>
+Vă recomandăm să vă actualizați instalarea Qafl.</translation>
     </message>
     <message>
         <source>Open database anyway</source>
@@ -1778,7 +1778,7 @@ Pentru a preveni apariția acestei erori, trebuie să accesați „Setări baza 
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -1987,12 +1987,12 @@ This may prevent connection to the browser plugin.</source>
 Acest lucru poate împiedica conectarea la plugin-ul browser-ului.</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>Nu sunt găsite chei de criptare partajate în setările KeePassXC.</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>Nu sunt găsite chei de criptare partajate în setările Qafl.</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>S-a eliminat cu succes %n cheie de criptare din setările KeePassXC.</numerusform><numerusform>S-a eliminat cu succes %n cheie de criptare din setările KeePassXC.</numerusform><numerusform>S-a eliminat cu succes %n chei de criptare din setările KeePassXC.</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>S-a eliminat cu succes %n cheie de criptare din setările Qafl.</numerusform><numerusform>S-a eliminat cu succes %n cheie de criptare din setările Qafl.</numerusform><numerusform>S-a eliminat cu succes %n chei de criptare din setările Qafl.</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2834,9 +2834,9 @@ Salvați modificările?</translation>
         <translation>Dezactivați salvarea sigură?</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>KeePassXC nu a reușit să salveze baza de date de mai multe ori. Acest lucru este probabil cauzat de serviciile de sincronizare a fișierelor care dețin o blocare pe fișierul de salvare.
+        <translation>Qafl nu a reușit să salveze baza de date de mai multe ori. Acest lucru este probabil cauzat de serviciile de sincronizare a fișierelor care dețin o blocare pe fișierul de salvare.
 Dezactivați salvarea sigură și încercați din nou?</translation>
     </message>
     <message>
@@ -4704,7 +4704,7 @@ This will leave your passwords and sensitive information vulnerable!
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
+        <source>Qafl - Global Shortcuts</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -5679,7 +5679,7 @@ Dacă reîncepe, atunci fișierul dvs. de bază de date poate fi corupt.</transl
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -6129,8 +6129,8 @@ Sigur doriți să continuați cu acest fișier?</translation>
         <translation>Căutați actualizări la pornire?</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>Doriți ca KeePassXC să caute actualizări la pornire?</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>Doriți ca Qafl să caute actualizări la pornire?</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6141,8 +6141,8 @@ Sigur doriți să continuați cu acest fișier?</translation>
         <translation>Comutare fereastră</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>Părăsiți KeePassXC</translation>
+        <source>Quit Qafl</source>
+        <translation>Părăsiți Qafl</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6449,7 +6449,7 @@ Sigur doriți să continuați cu acest fișier?</translation>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
         <translation type="unfinished"/>
@@ -6654,8 +6654,8 @@ This version is not meant for production use.</source>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>Crearea unei noi baze de date KeePassXC...</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>Crearea unei noi baze de date Qafl...</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6929,8 +6929,8 @@ This version is not meant for production use.</source>
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
-        <translation>KeePassXC - Export de chei de acces</translation>
+        <source>Qafl - Passkey Export</source>
+        <translation>Qafl - Export de chei de acces</translation>
     </message>
     <message>
         <source>Filenames will be generated with title and .passkey file extension.</source>
@@ -6985,8 +6985,8 @@ Do you want to overwrite it?
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
-        <translation>KeePassXC - Importare cheie de acces</translation>
+        <source>Qafl - Passkey Import</source>
+        <translation>Qafl - Importare cheie de acces</translation>
     </message>
     <message>
         <source>Username: %1</source>
@@ -7119,8 +7119,8 @@ Următoarele date lipsesc:
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;O parolă este metoda primară pentru securizarea bazei de date.&lt;/p&gt;&lt;p&gt;Parolele bune sunt lungi și unice. KeePassXC poate genera una pentru tine.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;O parolă este metoda primară pentru securizarea bazei de date.&lt;/p&gt;&lt;p&gt;Parolele bune sunt lungi și unice. Qafl poate genera una pentru tine.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9041,8 +9041,8 @@ Nucleu (Kernel): %3 %4</translation>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC - manager de parole multi-platformă</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl - manager de parole multi-platformă</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9073,20 +9073,20 @@ Nucleu (Kernel): %3 %4</translation>
         <translation>Nu s-a reușit blocarea bazei de date.</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>O altă instanță a KeePassXC este deja în execuție.</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>O altă instanță a Qafl este deja în execuție.</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
-        <translation>KeePassXC nu rulează. Nu există o bază de date deschisă pentru a fi blocată</translation>
+        <source>Qafl is not running. No open database to lock</source>
+        <translation>Qafl nu rulează. Nu există o bază de date deschisă pentru a fi blocată</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
         <translation>Eroare fatală în timpul testării funcțiilor criptografice.</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC - Eroare</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl - Eroare</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9729,7 +9729,7 @@ This option is deprecated, use --set-key-file instead.</source>
         <translation type="unfinished"/>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
         <translation type="unfinished"/>
     </message>
     <message>
@@ -10576,8 +10576,8 @@ Exemplu: JBSWY3DPEHPK3PXP</translation>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>Începeți să stocați parolele în siguranță într-o bază de date KeePassXC</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Începeți să stocați parolele în siguranță într-o bază de date Qafl</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10588,8 +10588,8 @@ Exemplu: JBSWY3DPEHPK3PXP</translation>
         <translation>Deschidere bază de date recentă</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>Bun venit la KeePassXC %1</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Bun venit la Qafl %1</translation>
     </message>
     <message>
         <source>Create Database</source>

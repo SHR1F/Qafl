@@ -2,16 +2,16 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <source>About KeePassXC</source>
-        <translation>À propos de KeePassXC</translation>
+        <source>About Qafl</source>
+        <translation>À propos de Qafl</translation>
     </message>
     <message>
         <source>About</source>
         <translation>À propos</translation>
     </message>
     <message>
-        <source>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</source>
-        <translation>Signaler les bogues sur : &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</translation>
+        <source>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</source>
+        <translation>Signaler les bogues sur : &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</translation>
     </message>
     <message>
         <source>KeePassXC is distributed under the terms of the GNU General Public License (GPL) version 2 or (at your option) version 3.</source>
@@ -249,16 +249,16 @@
         <translation>Voulez-vous rétablir les valeurs par défaut de tous les paramètres?</translation>
     </message>
     <message>
-        <source>Import KeePassXC Settings</source>
-        <translation>Importer les paramètres de KeePassXC</translation>
+        <source>Import Qafl Settings</source>
+        <translation>Importer les paramètres de Qafl</translation>
     </message>
     <message>
         <source>Failed to import settings from %1, not a valid settings file.</source>
         <translation>Échec d’importation des paramètres, car %1 n’est pas fichier de paramètre valide.</translation>
     </message>
     <message>
-        <source>Export KeePassXC Settings</source>
-        <translation>Exporter les paramètres de KeePassXC</translation>
+        <source>Export Qafl Settings</source>
+        <translation>Exporter les paramètres de Qafl</translation>
     </message>
     <message>
         <source>Small</source>
@@ -285,8 +285,8 @@
         <translation>Aucun</translation>
     </message>
     <message>
-        <source>Restart KeePassXC to apply the Auto-Type desktop portals preference.</source>
-        <translation>Redémarrez KeePassXC pour que la préférence de saisie automatique des portails des bureau soit prise en compte.</translation>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
+        <translation>Redémarrez Qafl pour que la préférence de saisie automatique des portails des bureau soit prise en compte.</translation>
     </message>
 </context>
 <context>
@@ -300,11 +300,11 @@
         <translation>Démarrage</translation>
     </message>
     <message>
-        <source>Start only a single instance of KeePassXC</source>
-        <translation>Ne démarrer qu’une seule instance de KeePassXC</translation>
+        <source>Start only a single instance of Qafl</source>
+        <translation>Ne démarrer qu’une seule instance de Qafl</translation>
     </message>
     <message>
-        <source>Automatically launch KeePassXC at system startup</source>
+        <source>Automatically launch Qafl at system startup</source>
         <translation>Lancer automatiquement KeepassXC au démarrage du système.</translation>
     </message>
     <message>
@@ -1685,15 +1685,15 @@ La base de données de sauvegarde est située sur %2</translation>
 <context>
     <name>DatabaseOpenDialog</name>
     <message>
-        <source>Unlock Database - KeePassXC</source>
-        <translation>Déverrouiller la base de données – KeePassXC</translation>
+        <source>Unlock Database - Qafl</source>
+        <translation>Déverrouiller la base de données – Qafl</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
-        <source>Unlock KeePassXC Database</source>
-        <translation>Déverrouiller la base de données KeePassXC</translation>
+        <source>Unlock Qafl Database</source>
+        <translation>Déverrouiller la base de données Qafl</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1741,17 +1741,17 @@ La base de données de sauvegarde est située sur %2</translation>
     </message>
     <message>
         <source>The database you are trying to open was most likely
-created by a newer version of KeePassXC.
+created by a newer version of Qafl.
 
 You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
-We recommend you update your KeePassXC installation.</source>
-        <translation>La base de données que vous tentez d’ouvrir a probablement été créée avec une version plus récente de KeePassXC.
+We recommend you update your Qafl installation.</source>
+        <translation>La base de données que vous tentez d’ouvrir a probablement été créée avec une version plus récente de Qafl.
 
 Vous pouvez quand même tenter de l’ouvrir, mais elle pourrait être incomplète et l’enregistrement de changements pourrait entraîner une perte de données.
 
-Nous vous recommandons de mettre KeePassXC à jour.</translation>
+Nous vous recommandons de mettre Qafl à jour.</translation>
     </message>
     <message>
         <source>Open database anyway</source>
@@ -1788,8 +1788,8 @@ Pour empêcher que cette erreur survienne, vous devez accéder à « Paramètre
         <translation>Ancien format de fichier clé</translation>
     </message>
     <message>
-        <source>You are using an old key file format which KeePassXC may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation>Vous utilisez un ancien format de fichier clé que KeePassXC pourrait&lt;br&gt;ne plus prendre en charge à l’avenir.&lt;br&gt;&lt;br&gt;Envisagez de générer un nouveau fichier clé en allant dans :&lt;br&gt;&lt;strong&gt;Base de données &amp;gt; Sécurité de la base de données &amp;gt; Changer le fichier clé.&lt;/strong&gt;&lt;br&gt;</translation>
+        <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
+        <translation>Vous utilisez un ancien format de fichier clé que Qafl pourrait&lt;br&gt;ne plus prendre en charge à l’avenir.&lt;br&gt;&lt;br&gt;Envisagez de générer un nouveau fichier clé en allant dans :&lt;br&gt;&lt;strong&gt;Base de données &amp;gt; Sécurité de la base de données &amp;gt; Changer le fichier clé.&lt;/strong&gt;&lt;br&gt;</translation>
     </message>
     <message>
         <source>Don&apos;t show this warning again</source>
@@ -1999,12 +1999,12 @@ This may prevent connection to the browser plugin.</source>
 Cela pourrait empêcher la connexion avec l’extension pour navigateurs.</translation>
     </message>
     <message>
-        <source>No shared encryption keys found in KeePassXC settings.</source>
-        <translation>Aucune clé de chiffrement partagée n’a été trouvée dans les paramètres de KeePassXC.</translation>
+        <source>No shared encryption keys found in Qafl settings.</source>
+        <translation>Aucune clé de chiffrement partagée n’a été trouvée dans les paramètres de Qafl.</translation>
     </message>
     <message numerus="yes">
-        <source>Successfully removed %n encryption key(s) from KeePassXC settings.</source>
-        <translation><numerusform>%n clé de chiffrement a été supprimée des paramètres de KeePassXC.</numerusform><numerusform>%n clés de chiffrement ont été supprimées des paramètres de KeePassXC.</numerusform><numerusform>%n clés de chiffrement ont été supprimées des paramètres de KeePassXC.</numerusform></translation>
+        <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
+        <translation><numerusform>%n clé de chiffrement a été supprimée des paramètres de Qafl.</numerusform><numerusform>%n clés de chiffrement ont été supprimées des paramètres de Qafl.</numerusform><numerusform>%n clés de chiffrement ont été supprimées des paramètres de Qafl.</numerusform></translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2855,9 +2855,9 @@ Enregistrer les changements ?</translation>
         <translation>Désactiver les enregistrements sécurisés ?</translation>
     </message>
     <message>
-        <source>KeePassXC has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
+        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation>KeePassXC n’a pas réussi à enregistrer la base de données à plusieurs reprises. Le fichier à enregistrer est probablement verrouillé par les services de synchronisation de fichiers.
+        <translation>Qafl n’a pas réussi à enregistrer la base de données à plusieurs reprises. Le fichier à enregistrer est probablement verrouillé par les services de synchronisation de fichiers.
 Désactiver les enregistrements sécurisés et réessayer ?</translation>
     </message>
     <message>
@@ -4735,8 +4735,8 @@ Cela rendra vos mots de passe et données sensibles vulnérables !</translatio
 <context>
     <name>GlobalShortcutsPortal</name>
     <message>
-        <source>KeePassXC - Global Shortcuts</source>
-        <translation>KeePassXC – Raccourcis globaux</translation>
+        <source>Qafl - Global Shortcuts</source>
+        <translation>Qafl – Raccourcis globaux</translation>
     </message>
     <message>
         <source>The XDG Desktop Portal for global shortcuts is not available on this system.</source>
@@ -5715,8 +5715,8 @@ Si le problème persiste, le fichier de la base de données pourrait être corro
         <translation>Ancien format de fichier clé</translation>
     </message>
     <message>
-        <source>You selected a key file in an old format which KeePassXC&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>Vous utilisez un ancien format de fichier clé que KeePassXC &lt;br&gt;pourrait ne plus prendre en charge à l’avenir.&lt;br&gt;&lt;br&gt;Envisagez de plutôt générer un nouveau fichier clé.</translation>
+        <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
+        <translation>Vous utilisez un ancien format de fichier clé que Qafl &lt;br&gt;pourrait ne plus prendre en charge à l’avenir.&lt;br&gt;&lt;br&gt;Envisagez de plutôt générer un nouveau fichier clé.</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6165,8 +6165,8 @@ Voulez-vous poursuivre avec ce fichier ?</translation>
         <translation>Chercher des mises à jour au démarrage ?</translation>
     </message>
     <message>
-        <source>Would you like KeePassXC to check for updates on startup?</source>
-        <translation>Voulez-vous que KeePassXC cherche des mises à jour lors du démarrage ?</translation>
+        <source>Would you like Qafl to check for updates on startup?</source>
+        <translation>Voulez-vous que Qafl cherche des mises à jour lors du démarrage ?</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
@@ -6177,8 +6177,8 @@ Voulez-vous poursuivre avec ce fichier ?</translation>
         <translation>Activer ou désactiver la fenêtre</translation>
     </message>
     <message>
-        <source>Quit KeePassXC</source>
-        <translation>Fermer KeePassXC</translation>
+        <source>Quit Qafl</source>
+        <translation>Fermer Qafl</translation>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
@@ -6485,10 +6485,10 @@ Voulez-vous poursuivre avec ce fichier ?</translation>
         <translation>Configurer la synchronisation à distance…</translation>
     </message>
     <message>
-        <source>WARNING: You are using a development snapshot build of KeePassXC.
+        <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
-        <translation>Avertissement : Vous utilisez une version de développement de KeePassXC.
+        <translation>Avertissement : Vous utilisez une version de développement de Qafl.
 Conservez une sauvegarde de vos bases de données au cas où des bogues inattendus surviendraient.
 Cette version n’est pas destinée à une utilisation en production.</translation>
     </message>
@@ -6692,8 +6692,8 @@ Cette version n’est pas destinée à une utilisation en production.</translati
 <context>
     <name>NewDatabaseWizard</name>
     <message>
-        <source>Create a new KeePassXC database…</source>
-        <translation>Créer une nouvelle base de données KeePassXC…</translation>
+        <source>Create a new Qafl database…</source>
+        <translation>Créer une nouvelle base de données Qafl…</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6967,8 +6967,8 @@ Cette version n’est pas destinée à une utilisation en production.</translati
 <context>
     <name>PasskeyExportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Export</source>
-        <translation>KeePassXC – Exporter une clé d’accès</translation>
+        <source>Qafl - Passkey Export</source>
+        <translation>Qafl – Exporter une clé d’accès</translation>
     </message>
     <message>
         <source>Filenames will be generated with title and .passkey file extension.</source>
@@ -7024,8 +7024,8 @@ Le remplacer ?</translation>
 <context>
     <name>PasskeyImportDialog</name>
     <message>
-        <source>KeePassXC - Passkey Import</source>
-        <translation>KeePassXC – Importer une clé d’accès</translation>
+        <source>Qafl - Passkey Import</source>
+        <translation>Qafl – Importer une clé d’accès</translation>
     </message>
     <message>
         <source>Username: %1</source>
@@ -7158,8 +7158,8 @@ Les données suivantes manquent :
         <translation>Le mot de passe est défini, cliquez pour le changer ou le supprimer</translation>
     </message>
     <message>
-        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. KeePassXC can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Un mot de passe est le moyen principal pour sécuriser votre base de données.&lt;/p&gt;&lt;p&gt;Les bons mots de passe sont longs et uniques. KeePassXC peut en générer un pour vous.&lt;/p&gt;</translation>
+        <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;Un mot de passe est le moyen principal pour sécuriser votre base de données.&lt;/p&gt;&lt;p&gt;Les bons mots de passe sont longs et uniques. Qafl peut en générer un pour vous.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -9081,8 +9081,8 @@ Noyau : %3 %4</translation>
         <translation>Les données du fichier clé ne sont pas celles attendues. Le fichier clé pourrait être corrompu.</translation>
     </message>
     <message>
-        <source>KeePassXC - cross-platform password manager</source>
-        <translation>KeePassXC – Gestionnaire de mots de passe multiplateforme</translation>
+        <source>Qafl - cross-platform password manager</source>
+        <translation>Qafl – Gestionnaire de mots de passe multiplateforme</translation>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
@@ -9113,20 +9113,20 @@ Noyau : %3 %4</translation>
         <translation>Échec de verrouillage de la base de données.</translation>
     </message>
     <message>
-        <source>Another instance of KeePassXC is already running.</source>
-        <translation>Une autre instance de KeePassXC est déjà en cours d’exécution.</translation>
+        <source>Another instance of Qafl is already running.</source>
+        <translation>Une autre instance de Qafl est déjà en cours d’exécution.</translation>
     </message>
     <message>
-        <source>KeePassXC is not running. No open database to lock</source>
-        <translation>KeePassXC n’est pas lancé. Aucune base de données ouverte à verrouiller</translation>
+        <source>Qafl is not running. No open database to lock</source>
+        <translation>Qafl n’est pas lancé. Aucune base de données ouverte à verrouiller</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
         <translation>Erreur fatale d’évaluation des fonctions cryptographiques.</translation>
     </message>
     <message>
-        <source>KeePassXC - Error</source>
-        <translation>KeePassXC – Erreur</translation>
+        <source>Qafl - Error</source>
+        <translation>Qafl – Erreur</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9770,8 +9770,8 @@ Cette option est déconseillée, utiliser plutôt --set-key-file.</translation>
         <translation>Afficher aussi les entrées exclues des relevés</translation>
     </message>
     <message>
-        <source>This build of KeePassXC does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
-        <translation>Cette version de KeePassXC n’a pas de fonction réseau. Une connexion à Internet est nécessaire pour vérifier vos mots de passe sur le service « Have I Been Pwned ».</translation>
+        <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
+        <translation>Cette version de Qafl n’a pas de fonction réseau. Une connexion à Internet est nécessaire pour vérifier vos mots de passe sur le service « Have I Been Pwned ».</translation>
     </message>
     <message>
         <source>Congratulations, no exposed passwords!</source>
@@ -10618,8 +10618,8 @@ Exemple : JBSWY3DPEHPK3PXP</translation>
 <context>
     <name>WelcomeWidget</name>
     <message>
-        <source>Start storing your passwords securely in a KeePassXC database</source>
-        <translation>Commencez à enregistrer vos mots de passe en toute sécurité dans une base de données KeePassXC</translation>
+        <source>Start storing your passwords securely in a Qafl database</source>
+        <translation>Commencez à enregistrer vos mots de passe en toute sécurité dans une base de données Qafl</translation>
     </message>
     <message>
         <source>Recent databases</source>
@@ -10630,8 +10630,8 @@ Exemple : JBSWY3DPEHPK3PXP</translation>
         <translation>Ouvrir une base de données récente</translation>
     </message>
     <message>
-        <source>Welcome to KeePassXC %1</source>
-        <translation>Bienvenue sur KeePassXC %1</translation>
+        <source>Welcome to Qafl %1</source>
+        <translation>Bienvenue sur Qafl %1</translation>
     </message>
     <message>
         <source>Create Database</source>

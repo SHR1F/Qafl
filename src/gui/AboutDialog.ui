@@ -11,7 +11,7 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>About KeePassXC</string>
+   <string>About Qafl</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout_2" stretch="0,1,0">
    <item>
@@ -32,14 +32,14 @@
        </property>
        <property name="minimumSize">
         <size>
-         <width>48</width>
-         <height>48</height>
+         <width>240</width>
+         <height>50</height>
         </size>
        </property>
        <property name="maximumSize">
         <size>
-         <width>48</width>
-         <height>48</height>
+         <width>240</width>
+         <height>50</height>
         </size>
        </property>
       </widget>
@@ -59,7 +59,7 @@
         </font>
        </property>
        <property name="text">
-        <string notr="true">&lt;span style=&quot;font-size: 20pt&quot;&gt; KeePassXC ${VERSION}&lt;/span&gt;</string>
+        <string notr="true">${VERSION}</string>
        </property>
        <property name="margin">
         <number>0</number>
@@ -90,7 +90,7 @@
           </sizepolicy>
          </property>
          <property name="text">
-          <string notr="true">Website: &lt;a href=&quot;https://keepassxc.org/&quot; style=&quot;text-decoration: underline&quot;&gt;https://keepassxc.org&lt;/a&gt;</string>
+          <string>&lt;a href=&quot;https://keepassxc.org/&quot;&gt;Based on KeePassXC&lt;/a&gt;</string>
          </property>
          <property name="openExternalLinks">
           <bool>true</bool>
@@ -100,7 +100,7 @@
        <item>
         <widget class="QLabel" name="label_5">
          <property name="text">
-          <string>Report bugs at: &lt;a href=&quot;https://github.com/keepassxreboot/keepassxc/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com&lt;/a&gt;</string>
+          <string>Report bugs at: &lt;a href=&quot;https://github.com/SHR1F/Qafl/issues&quot; style=&quot;text-decoration: underline;&quot;&gt;https://github.com/SHR1F/Qafl&lt;/a&gt;</string>
          </property>
          <property name="openExternalLinks">
           <bool>true</bool>

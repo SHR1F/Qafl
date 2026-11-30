@@ -488,6 +488,46 @@ private slots:
         ini.remove("MainWindow/CardWidth");
     }
 
+    void testSingleLineCardTitleIsCentered()
+    {
+        config()->set(Config::GUI_ApplicationTheme, "light");
+        kpxcApp->applyTheme();
+        setListStyle(ListStyle::Cards);
+        Entry* sample = nullptr;
+        auto db = makeCardsDatabase(sample);
+        sample->setTitle("HHHH");
+        sample->setUsername({});
+        DatabaseWidget widget(db);
+        auto view = widget.entryView();
+        const auto index = view->indexFromEntry(sample);
+        QVERIFY(index.isValid());
+        const auto delegate = view->itemDelegateForIndex(index);
+        QVERIFY(delegate);
+        QStyleOptionViewItem option;
+        option.initFrom(view);
+        option.rect = QRect(0, 0, 300, delegate->sizeHint(option, index).height());
+        QCOMPARE(option.rect.height(), 48);
+        QImage image(option.rect.size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        delegate->paint(&painter, option, index);
+        painter.end();
+
+        const QColor titleColor(Qafl::current().textPrimary);
+        int firstInk = image.height();
+        int lastInk = -1;
+        for (int row = 0; row < image.height(); ++row) {
+            for (int column = 42; column < 110; ++column) {
+                if (image.pixelColor(column, row) == titleColor) {
+                    firstInk = qMin(firstInk, row);
+                    lastInk = qMax(lastInk, row);
+                }
+            }
+        }
+        QVERIFY(lastInk >= firstInk);
+        QVERIFY(qAbs((firstInk + lastInk) / 2 - option.rect.center().y()) <= 3);
+    }
+
     void testCardAppearance_data()
     {
         QTest::addColumn<QString>("theme");

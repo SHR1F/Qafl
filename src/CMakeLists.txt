@@ -220,6 +220,7 @@ set(gui_SOURCES
         quickunlock/QuickUnlockInterface.cpp
         ../share/icons/icons.qrc
         ../share/icons/qaflicons.qrc # QAFL-HOOK: Qafl icon theme
+        ../share/icons/qaflbrand.qrc
         ../share/wizard/wizard.qrc)
 
 if(APPLE)
@@ -430,13 +431,17 @@ if(WIN32)
     include(GenerateProductVersion)
     generate_product_version(
             WIN32_ResourceFiles
-            NAME "KeePassXC"
-            COMPANY_NAME "KeePassXC Team"
+            NAME "Qafl"
+            ORIGINAL_FILENAME "${PROGNAME}.exe"
+            COMPANY_NAME "KeePassXC Team (upstream) and Qafl contributors"
+            COMPANY_COPYRIGHT "Copyright (C) KeePassXC Team and Qafl contributors"
             VERSION_MAJOR ${KEEPASSXC_VERSION_MAJOR}
             VERSION_MINOR ${KEEPASSXC_VERSION_MINOR}
             VERSION_PATCH ${KEEPASSXC_VERSION_PATCH}
     )
     list(APPEND WIN32_ResourceFiles "${CMAKE_SOURCE_DIR}/share/windows/icon.rc")
+    set_property(SOURCE "${CMAKE_SOURCE_DIR}/share/windows/icon.rc" APPEND PROPERTY OBJECT_DEPENDS
+                 "${CMAKE_SOURCE_DIR}/docs/design/qafl-logo/qafl.ico")
     target_sources(${PROGNAME} PUBLIC ${WIN32_ResourceFiles})
 
 elseif(APPLE AND WITH_APP_BUNDLE)
@@ -515,31 +520,32 @@ if(WIN32)
     set(CPACK_GENERATOR "ZIP;WIX")
     set(CPACK_COMPONENTS_ALL "")
     set(CPACK_STRIP_FILES OFF)
-    set(CPACK_PACKAGE_FILE_NAME "${PROGNAME}-${KEEPASSXC_VERSION}-${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}")
-    set(CPACK_PACKAGE_INSTALL_DIRECTORY ${PROGNAME})
+    set(CPACK_PACKAGE_NAME "Qafl")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Qafl password manager")
+    set(CPACK_PACKAGE_FILE_NAME "Qafl-${KEEPASSXC_VERSION}-${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}")
+    set(CPACK_PACKAGE_INSTALL_DIRECTORY "Qafl")
     set(CPACK_PACKAGE_VERSION ${KEEPASSXC_VERSION_CLEAN})
-    set(CPACK_PACKAGE_VENDOR "${PROGNAME} Team")
+    set(CPACK_PACKAGE_VENDOR "Qafl")
     set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_BINARY_DIR}/INSTALLER_LICENSE.txt")
     set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
-    set(CPACK_NSIS_MUI_ICON "${CMAKE_SOURCE_DIR}/share/windows/keepassxc.ico")
+    set(CPACK_NSIS_MUI_ICON "${CMAKE_SOURCE_DIR}/docs/design/qafl-logo/qafl.ico")
     set(CPACK_NSIS_MUI_UNIICON "${CPACK_NSIS_MUI_ICON}")
     set(CPACK_NSIS_INSTALLED_ICON_NAME "\\\\${PROGNAME}.exe")
-    set(CPACK_NSIS_MUI_WELCOMEFINISHPAGE_BITMAP "${CMAKE_SOURCE_DIR}/share/windows/installer-wizard.png")
-    set(CPACK_NSIS_MUI_UNWELCOMEFINISHPAGE_BITMAP "${CMAKE_SOURCE_DIR}/share/windows/installer-wizard.png")
-    set(CPACK_NSIS_CREATE_ICONS_EXTRA "CreateShortCut '$SMPROGRAMS\\\\$STARTMENU_FOLDER\\\\${PROGNAME}.lnk' '$INSTDIR\\\\${PROGNAME}.exe'")
-    set(CPACK_NSIS_DELETE_ICONS_EXTRA "Delete '$SMPROGRAMS\\\\$START_MENU\\\\${PROGNAME}.lnk'")
-    set(CPACK_NSIS_EXTRA_PREINSTALL_COMMANDS "ExecWait 'Taskkill /IM KeePassXC.exe'")
-    set(CPACK_NSIS_EXTRA_PREINSTALL_COMMANDS "${CPACK_NSIS_EXTRA_PREINSTALL_COMMANDS}\nExecWait 'Taskkill /IM keepassxc-proxy.exe /F'")
-    set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS "ExecWait 'Taskkill /IM KeePassXC.exe'")
-    set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS "${CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS}\nExecWait 'Taskkill /IM keepassxc-proxy.exe /F'")
+    set(CPACK_NSIS_MUI_WELCOMEFINISHPAGE_BITMAP "${CMAKE_SOURCE_DIR}/share/windows/qafl-installer-wizard.png")
+    set(CPACK_NSIS_MUI_UNWELCOMEFINISHPAGE_BITMAP "${CMAKE_SOURCE_DIR}/share/windows/qafl-installer-wizard.png")
+    set(CPACK_NSIS_CREATE_ICONS_EXTRA "CreateShortCut '$SMPROGRAMS\\\\$STARTMENU_FOLDER\\\\Qafl.lnk' '$INSTDIR\\\\${PROGNAME}.exe'")
+    set(CPACK_NSIS_DELETE_ICONS_EXTRA "Delete '$SMPROGRAMS\\\\$START_MENU\\\\Qafl.lnk'")
+    # Close a running Qafl.exe only; never KeePassXC.exe or keepassxc-proxy.exe (side-by-side installs)
+    set(CPACK_NSIS_EXTRA_PREINSTALL_COMMANDS "ExecWait 'Taskkill /IM ${PROGNAME}.exe'")
+    set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS "ExecWait 'Taskkill /IM ${PROGNAME}.exe'")
     set(CPACK_NSIS_URL_INFO_ABOUT "https://keepassxc.org")
-    set(CPACK_NSIS_DISPLAY_NAME ${PROGNAME})
-    set(CPACK_NSIS_PACKAGE_NAME "${PROGNAME} v${KEEPASSXC_VERSION}")
+    set(CPACK_NSIS_DISPLAY_NAME "Qafl")
+    set(CPACK_NSIS_PACKAGE_NAME "Qafl v${KEEPASSXC_VERSION}")
     set(CPACK_NSIS_MUI_FINISHPAGE_RUN "../${PROGNAME}.exe")
-    set(CPACK_WIX_UPGRADE_GUID 88785A72-3EAE-4F29-89E3-BC6B19BA9A5B)
-    set(CPACK_WIX_PRODUCT_ICON "${CMAKE_SOURCE_DIR}/share/windows/keepassxc.ico")
-    set(CPACK_WIX_UI_BANNER "${CMAKE_SOURCE_DIR}/share/windows/installer-banner.png")
-    set(CPACK_WIX_UI_DIALOG "${CMAKE_SOURCE_DIR}/share/windows/installer-wizard.png")
+    set(CPACK_WIX_UPGRADE_GUID 2EB941CF-5D4F-4966-BE87-FD9F62CAC85D)
+    set(CPACK_WIX_PRODUCT_ICON "${CMAKE_SOURCE_DIR}/docs/design/qafl-logo/qafl.ico")
+    set(CPACK_WIX_UI_BANNER "${CMAKE_SOURCE_DIR}/share/windows/qafl-installer-banner.png")
+    set(CPACK_WIX_UI_DIALOG "${CMAKE_SOURCE_DIR}/share/windows/qafl-installer-wizard.png")
     set(CPACK_WIX_UI_REF "KPXC_InstallDir")
     set(CPACK_WIX_TEMPLATE "${CMAKE_SOURCE_DIR}/share/windows/wix-template.xml")
     set(CPACK_WIX_PATCH_FILE "${CMAKE_SOURCE_DIR}/share/windows/wix-patch.xml")

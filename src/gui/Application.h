@@ -38,11 +38,14 @@ class Application : public QApplication
     Q_OBJECT
 
 public:
-    Application(int& argc, char** argv);
+    Application(int& argc, char** argv, const QString& applicationName = {});
     ~Application() override;
 
     static void bootstrap(const QString& uiLanguage = "system");
     static void applyFontSize();
+    static QString singleInstanceId(const QString& username);
+    static void offerLegacySettingsImport();
+    static bool confirmLegacySettingsImport();
 
     void applyTheme();
 

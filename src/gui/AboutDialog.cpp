@@ -325,16 +325,17 @@ AboutDialog::AboutDialog(QWidget* parent)
 {
     m_ui->setupUi(this);
 
-    resize(minimumSize());
     setWindowFlags(Qt::Sheet);
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
 
     m_ui->nameLabel->setText(m_ui->nameLabel->text().replace("${VERSION}", KEEPASSXC_VERSION));
-    QFont nameLabelFont = m_ui->nameLabel->font();
-    nameLabelFont.setPointSize(nameLabelFont.pointSize() + 4);
-    m_ui->nameLabel->setFont(nameLabelFont);
-
-    m_ui->iconLabel->setPixmap(icons()->applicationIcon().pixmap(48));
+    setWindowIcon(icons()->applicationIcon());
+    const bool dark = palette().color(QPalette::Window).lightness() < 128;
+    const QIcon wordmark(dark ? QStringLiteral(":/qafl-brand/qafl-wordmark-dark.svg")
+                              : QStringLiteral(":/qafl-brand/qafl-wordmark-light.svg"));
+    m_ui->iconLabel->setPixmap(wordmark.pixmap(m_ui->iconLabel->minimumSize(), devicePixelRatioF()));
+    m_ui->iconLabel->setAccessibleName(QStringLiteral("Qafl"));
+    resize(minimumSize());
 
     QString debugInfo = Tools::debugInfo().append("\n").append(Crypto::debugInfo());
     m_ui->debugInfo->setPlainText(debugInfo);

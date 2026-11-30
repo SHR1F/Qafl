@@ -2,7 +2,7 @@
 # Runs on the GitHub Windows runner against the staged (installed) app. Uses only the demo database
 # (share/demo.kdbx, password "secret") and a throwaway config, never real data.
 #
-# Usage: screenshots.ps1 -App <path\to\KeePassXC.exe> -DemoDb <path\to\demo.kdbx> -OutDir <dir> [-BeforeDir <dir>]
+# Usage: screenshots.ps1 -App <path\to\Qafl.exe> -DemoDb <path\to\demo.kdbx> -OutDir <dir> [-BeforeDir <dir>]
 param(
     [Parameter(Mandatory)] [string] $App,
     [Parameter(Mandatory)] [string] $DemoDb,
