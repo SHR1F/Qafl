@@ -17,6 +17,7 @@
 
 #include "QaflPalette.h"
 
+#include "QaflIcons.h"
 #include "QaflSettings.h"
 #include "gui/styles/StateColorPalette.h"
 
@@ -68,8 +69,13 @@ namespace Qafl
         const bool changed = active != g_active || (active && dark != g_dark);
         g_active = active;
         g_dark = dark;
-        if (changed && Settings::iconStyle() == Settings::IconStyle::Outline) {
-            emit Settings::changes().databaseIconsChanged();
+        if (changed) {
+            IconTheme::clearLetterTiles();
+            if (Settings::iconStyle() == Settings::IconStyle::Outline) {
+                emit Settings::changes().databaseIconsChanged();
+            } else {
+                emit Settings::changes().letterTilesChanged();
+            }
         }
     }
 

@@ -562,8 +562,7 @@ void EntryView::startDrag(Qt::DropActions supportedActions)
             break;
         }
 
-        QIcon icon;
-        icon.addPixmap(m_sortModel->data(index, Qt::DecorationRole).value<QPixmap>());
+        auto icon = Qafl::Cards::entryDragIcon(m_sortModel->data(index, Qt::DecorationRole)); // QAFL-HOOK: preserve letter tile colors in drag feedback
 
         auto item = new QListWidgetItem;
         item->setText(m_sortModel->data(index, Qt::DisplayRole).toString());

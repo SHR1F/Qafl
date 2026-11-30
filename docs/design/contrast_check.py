@@ -76,6 +76,33 @@ THEMES = {
     },
 }
 
+TILE_COLORS = {
+    "light": {
+        "teal": ("#DBF1EB", "#10594E"),
+        "blue": ("#DEECFA", "#194D7F"),
+        "indigo": ("#E5E9FC", "#393E88"),
+        "violet": ("#EFE4FA", "#593485"),
+        "pink": ("#F8E3EF", "#822F63"),
+        "red": ("#FAE5E4", "#8A3736"),
+        "orange": ("#FAEAD8", "#80460F"),
+        "green": ("#E4F1E0", "#345E2C"),
+    },
+    "dark": {
+        "teal": ("#1C3B36", "#A6E7D6"),
+        "blue": ("#22384C", "#B2D9FD"),
+        "indigo": ("#2B3153", "#C6CEFF"),
+        "violet": ("#3C2C4B", "#E2C4F7"),
+        "pink": ("#492D41", "#F4BCD9"),
+        "red": ("#4B302F", "#F5C1BE"),
+        "orange": ("#493521", "#F5D0A3"),
+        "green": ("#303E29", "#C9E6BD"),
+    },
+}
+for theme, colors in TILE_COLORS.items():
+    for hue, (bg, fg) in colors.items():
+        THEMES[theme][f"tile.{hue}.bg"] = bg
+        THEMES[theme][f"tile.{hue}.fg"] = fg
+
 # Dark accent: B ("soft", #3FBF94) chosen by the owner 2026-11-27 over A ("bright", #2DD4A0).
 
 TEXT, UI, INFO = 4.5, 3.0, 0.0
@@ -122,6 +149,8 @@ PAIRS += [
     ("border.subtle", "bg.surface", INFO, "divider (decorative, exempt)"),
     ("border.strong", "bg.surface", INFO, "container outline (decorative, exempt)"),
 ]
+for hue in TILE_COLORS["light"]:
+    PAIRS.append((f"tile.{hue}.fg", f"tile.{hue}.bg", TEXT, "letter tile"))
 
 
 def lum(hexc):

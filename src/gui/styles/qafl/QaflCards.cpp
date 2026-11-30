@@ -17,6 +17,7 @@
 
 #include "QaflCards.h"
 
+#include "QaflIcons.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
 #include "gui/entry/EntryView.h"
@@ -34,7 +35,7 @@ namespace Qafl::Cards
     {
         constexpr int RowHeight = 48;
         constexpr int Padding = 16;
-        constexpr int IconSize = 24;
+        constexpr int IconSize = IconTheme::CardTileSize;
         constexpr int TextGap = 12;
         constexpr int IndicatorSize = 16;
         constexpr int IndicatorGap = 8;
@@ -57,7 +58,11 @@ namespace Qafl::Cards
             void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
             {
                 auto item = option;
-                initStyleOption(&item, index);
+                // Use just the roles needed by the card; its icon is rendered at the card's own size.
+                item.index = index;
+                item.backgroundBrush = index.data(Qt::BackgroundRole).value<QBrush>();
+                item.font = index.data(Qt::FontRole).value<QFont>().resolve(option.font);
+                item.text = index.data(Qt::DisplayRole).toString();
                 const auto& rect = item.rect;
                 const auto tokens = current();
                 const auto visual = [&item, &rect](const QRect& logical) {
@@ -68,7 +73,8 @@ namespace Qafl::Cards
                 painter->setClipRect(rect, Qt::IntersectClip);
                 m_view->style()->drawPrimitive(QStyle::PE_PanelItemViewItem, &item, painter, m_view);
 
-                const auto titleIcon = index.data(Qt::DecorationRole).value<QPixmap>();
+                const auto titleIcon =
+                    IconTheme::entryIconPixmap(m_view->entryFromIndex(index), ::IconSize::Default, m_view, IconSize);
                 if (!titleIcon.isNull()) {
                     painter->setRenderHint(QPainter::SmoothPixmapTransform);
                     painter->drawPixmap(visual(QRect(rect.left() + Padding,
@@ -261,5 +267,15 @@ namespace Qafl::Cards
     {
         controller(view)->setColumnState(state);
         return !state.isEmpty();
+    }
+
+    QIcon entryDragIcon(const QVariant& decoration)
+    {
+        if (isActive() && decoration.metaType() == QMetaType::fromType<QIcon>()) {
+            return decoration.value<QIcon>();
+        }
+        QIcon icon;
+        icon.addPixmap(decoration.value<QPixmap>());
+        return icon;
     }
 } // namespace Qafl::Cards

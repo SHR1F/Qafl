@@ -36,10 +36,12 @@ namespace Qafl::Settings
     {
         constexpr auto ListStyleKey = "MainWindow/ListStyle";
         constexpr auto IconStyleKey = "MainWindow/IconStyle";
+        constexpr auto LetterTilesKey = "MainWindow/LetterTiles";
         constexpr auto CardWidthKey = "MainWindow/CardWidth";
         constexpr auto TagsExpandedKey = "MainWindow/TagsExpanded";
         constexpr auto ListStyleControl = "qaflListStyle";
         constexpr auto IconStyleControl = "qaflIconStyle";
+        constexpr auto LetterTilesControl = "qaflLetterTiles";
         constexpr int DefaultCardWidth = 360;
 
         QSettings& store()
@@ -115,6 +117,28 @@ namespace Qafl::Settings
         }
     }
 
+    LetterTiles letterTiles()
+    {
+        const auto value = store().value(QLatin1String(LetterTilesKey)).toString();
+        if (value == QLatin1String("always")) {
+            return LetterTiles::Always;
+        }
+        if (value == QLatin1String("never")) {
+            return LetterTiles::Never;
+        }
+        return LetterTiles::Default;
+    }
+
+    void setLetterTiles(LetterTiles mode)
+    {
+        const auto previous = letterTiles();
+        const auto value = mode == LetterTiles::Always ? "always" : mode == LetterTiles::Never ? "never" : "default";
+        store().setValue(QLatin1String(LetterTilesKey), QLatin1String(value));
+        if (isActive() && previous != mode) {
+            emit changes().letterTilesChanged();
+        }
+    }
+
     Changes& changes()
     {
         static Changes notifier;
@@ -160,6 +184,12 @@ namespace Qafl::Settings
                   IconStyleControl,
                   ApplicationSettingsWidget::tr("Entry icons:"),
                   {ApplicationSettingsWidget::tr("Outline"), ApplicationSettingsWidget::tr("Classic")});
+        addChoice(interfaceLayout,
+                  LetterTilesControl,
+                  ApplicationSettingsWidget::tr("Letter tiles:"),
+                  {ApplicationSettingsWidget::tr("Default-icon entries"),
+                   ApplicationSettingsWidget::tr("Always"),
+                   ApplicationSettingsWidget::tr("Never")});
     }
 
     void loadAppearanceControls(QGridLayout* interfaceLayout)
@@ -167,6 +197,7 @@ namespace Qafl::Settings
         auto parent = interfaceLayout->parentWidget();
         loadChoice(parent, ListStyleControl, int(listStyle()));
         loadChoice(parent, IconStyleControl, int(iconStyle()));
+        loadChoice(parent, LetterTilesControl, int(letterTiles()));
     }
 
     void saveAppearanceControls(QGridLayout* interfaceLayout)
@@ -181,6 +212,9 @@ namespace Qafl::Settings
         }
         if (auto combo = parent->findChild<QComboBox*>(QLatin1String(IconStyleControl))) {
             setIconStyle(static_cast<IconStyle>(combo->currentData().toInt()));
+        }
+        if (auto combo = parent->findChild<QComboBox*>(QLatin1String(LetterTilesControl))) {
+            setLetterTiles(static_cast<LetterTiles>(combo->currentData().toInt()));
         }
     }
 } // namespace Qafl::Settings

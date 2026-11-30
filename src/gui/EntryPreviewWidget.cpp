@@ -240,7 +240,7 @@ void EntryPreviewWidget::updateEntryHeaderLine()
     Q_ASSERT(m_currentEntry);
     const QString title = m_currentEntry->resolveMultiplePlaceholders(m_currentEntry->title());
     Qafl::Layout::setEntryPreviewTitle(this, m_ui->entryTitleLabel, title, hierarchy(m_currentEntry->group(), title), m_currentEntry->group()); // QAFL-HOOK: split the title and path in the details card
-    m_ui->entryIcon->setPixmap(Icons::entryIconPixmap(m_currentEntry, IconSize::Large));
+    Qafl::Layout::setEntryPreviewIcon(m_ui->entryIcon, m_currentEntry); // QAFL-HOOK: main-window entry letter tiles
 }
 
 void EntryPreviewWidget::updateEntryTotp()

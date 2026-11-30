@@ -20,8 +20,16 @@
 
 #include <QRgb>
 
+#include <array>
+
 namespace Qafl
 {
+    struct LetterTileColors
+    {
+        QRgb background;
+        QRgb foreground;
+    };
+
     // Qafl color tokens, named by role. MUST mirror docs/design/contrast_check.py,
     // which verifies every text/UI pair against WCAG 2.1 (DESIGN.md section 2).
     struct Tokens
@@ -35,6 +43,8 @@ namespace Qafl
         QRgb bannerDanger, bannerWarning, bannerInfo;
         QRgb healthCritical, healthBad, healthWeak, healthOk, healthExcellent;
         QRgb iconDisabled;
+        // FNV-1a index order: teal, blue, indigo, violet, pink, red, orange, green.
+        std::array<LetterTileColors, 8> letterTiles;
     };
 
     constexpr Tokens LightTokens{
@@ -47,6 +57,14 @@ namespace Qafl
         0xFBEAEA, 0xFBF2DE, 0xE6F0F9,                                         // banners
         0xC23434, 0xD9822B, 0xD8B000, 0x4C9F70, 0x0B7F63,                     // password health
         0x9AA1A7, // disabled icons: darker than text.disabled so they look disabled, not missing
+        {{{0xDBF1EB, 0x10594E},
+          {0xDEECFA, 0x194D7F},
+          {0xE5E9FC, 0x393E88},
+          {0xEFE4FA, 0x593485},
+          {0xF8E3EF, 0x822F63},
+          {0xFAE5E4, 0x8A3736},
+          {0xFAEAD8, 0x80460F},
+          {0xE4F1E0, 0x345E2C}}},
     };
 
     // Dark. Accent B ("soft" #3FBF94) chosen 2026-11-27 over A ("bright" #2DD4A0).
@@ -60,6 +78,14 @@ namespace Qafl
         0x3A1F20, 0x3B2A14, 0x1A2C3D,
         0xE56B6B, 0xE8A15A, 0xE8C833, 0x70B88F, 0x3FBF94, // health, ~20% lighter for dark
         0x4F565B, // disabled icons: same as text.disabled (already ~2.4:1 on bg.window)
+        {{{0x1C3B36, 0xA6E7D6},
+          {0x22384C, 0xB2D9FD},
+          {0x2B3153, 0xC6CEFF},
+          {0x3C2C4B, 0xE2C4F7},
+          {0x492D41, 0xF4BCD9},
+          {0x4B302F, 0xF5C1BE},
+          {0x493521, 0xF5D0A3},
+          {0x303E29, 0xC9E6BD}}},
     };
 } // namespace Qafl
 

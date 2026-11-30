@@ -30,6 +30,7 @@
 #include "core/PasswordHealth.h"
 #include "gui/Icons.h"
 #include "gui/styles/StateColorPalette.h"
+#include "gui/styles/qafl/QaflIcons.h" // QAFL-HOOK: main-window entry letter tiles
 #ifdef Q_OS_MACOS
 #include "gui/osutils/macutils/MacUtils.h"
 #endif
@@ -281,7 +282,7 @@ QVariant EntryModel::data(const QModelIndex& index, int role) const
             }
             break;
         case Title:
-            return Icons::entryIconPixmap(entry);
+            return Qafl::IconTheme::entryListIcon(entry, parent()); // QAFL-HOOK: main-window entry letter tiles
         case Paperclip:
             if (!entry->attachments()->isEmpty()) {
                 return icons()->icon("paperclip");

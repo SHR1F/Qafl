@@ -18,6 +18,7 @@
 #include "config-keepassx.h"
 #include "core/Database.h"
 #include "core/EntryAttachments.h"
+#include "core/Metadata.h"
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
 #include "gui/Application.h"
@@ -32,6 +33,7 @@
 #include "gui/MessageWidget.h"
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupView.h"
+#include "gui/styles/qafl/QaflIcons.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflSettings.h"
@@ -78,8 +80,10 @@ namespace
 {
     using Qafl::Settings::ListStyle;
     using Qafl::Settings::IconStyle;
+    using Qafl::Settings::LetterTiles;
     using Qafl::Settings::setIconStyle;
     using Qafl::Settings::setListStyle;
+    using Qafl::Settings::setLetterTiles;
     const QVariantList ClassicGroupSizes{550, 145};
 
     auto installTestLanguage(const QString& language)
@@ -241,8 +245,8 @@ private slots:
         QCOMPARE(combo->parentWidget(), listStyle->parentWidget());
         const auto grid = combo->parentWidget()->findChild<QGridLayout*>("gridLayout_3");
         QVERIFY(grid);
-        QCOMPARE(grid->itemAtPosition(grid->rowCount() - 2, 1)->widget(), listStyle);
-        QCOMPARE(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget(), combo);
+        QCOMPARE(grid->itemAtPosition(grid->rowCount() - 3, 1)->widget(), listStyle);
+        QCOMPARE(grid->itemAtPosition(grid->rowCount() - 2, 1)->widget(), combo);
         QVERIFY(!combo->isHidden());
         combo->setCurrentIndex(1);
         Qafl::Settings::saveAppearanceControls(grid);
@@ -716,6 +720,179 @@ private slots:
         QVERIFY(index.isValid());
         QCOMPARE(index.data(Qt::DecorationRole).value<QPixmap>().toImage(),
                  databaseIcons()->icon(sample->iconNumber()).toImage());
+    }
+
+    void testLetterTilesInMainWindow_data()
+    {
+        QTest::addColumn<QString>("language");
+        QTest::addColumn<QString>("theme");
+        QTest::addColumn<bool>("cards");
+        QTest::addColumn<QString>("filename");
+        QTest::newRow("light") << QString("en") << QString("light") << true << QString("tiles-light.png");
+        QTest::newRow("dark") << QString("en") << QString("dark") << true << QString("tiles-dark.png");
+        QTest::newRow("rtl") << QString("ar") << QString("light") << true << QString("tiles-rtl.png");
+        QTest::newRow("columns") << QString("en") << QString("light") << false << QString("tiles-columns-light.png");
+    }
+
+    void testLetterTilesInMainWindow()
+    {
+        QFETCH(QString, language);
+        QFETCH(QString, theme);
+        QFETCH(bool, cards);
+        QFETCH(QString, filename);
+        const auto translators = installTestLanguage(language);
+        const auto previousTheme = config()->get(Config::GUI_ApplicationTheme);
+        const auto restore = qScopeGuard([previousTheme] {
+            setLetterTiles(LetterTiles::Default);
+            setIconStyle(IconStyle::Outline);
+            config()->set(Config::GUI_ApplicationTheme, previousTheme);
+            kpxcApp->applyTheme();
+        });
+        setListStyle(cards ? ListStyle::Cards : ListStyle::Columns);
+        QSettings ini(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
+        ini.remove("MainWindow/LetterTiles");
+        QCOMPARE(Qafl::Settings::letterTiles(), LetterTiles::Default);
+        config()->set(Config::GUI_ApplicationTheme, theme);
+        kpxcApp->applyTheme();
+        QCOMPARE(qApp->layoutDirection(), language == "ar" ? Qt::RightToLeft : Qt::LeftToRight);
+
+        const auto db = makeDatabase();
+        const auto root = db->rootGroup();
+        root->setName("Personal");
+        auto sample = addEntry(root, "GitHub", "alex.morgan");
+        sample->setUrl("https://example.test/github");
+        addEntry(root, "Cedar Health", "alex.morgan");
+        addEntry(root, "Grove", "alex.g");
+        addEntry(root, "Daisy", "alex.d");
+        addEntry(root, "Harbor", "alex@harbor.example");
+        addEntry(root, "Cloud", "alex.cloud");
+        addEntry(root, QStringLiteral("🔑 Vault"), "alex");
+        addEntry(root, QStringLiteral("قفل"));
+        addEntry(root, QStringLiteral("بنك مصر"));
+        addEntry(root, QStringLiteral("Gmail حساب"), "alex.mail");
+        auto builtIn = addEntry(root, "Studio Tools", "alex.ops", 5);
+        auto custom = addEntry(root, "Northstar Website", "alex@northstar.example");
+        QImage logo(32, 32, QImage::Format_ARGB32_Premultiplied);
+        logo.fill(QColor("#255BE1"));
+        QPainter logoPainter(&logo);
+        logoPainter.setRenderHint(QPainter::Antialiasing);
+        logoPainter.setPen(Qt::NoPen);
+        logoPainter.setBrush(Qt::white);
+        logoPainter.drawPolygon(QPolygon({QPoint(16, 5), QPoint(21, 14), QPoint(27, 16), QPoint(21, 19),
+                                          QPoint(16, 27), QPoint(12, 19), QPoint(5, 16), QPoint(12, 13)}));
+        logoPainter.end();
+        const auto customUuid = QUuid::createUuid();
+        db->metadata()->addCustomIcon(customUuid, Icons::saveToBytes(logo));
+        custom->setIcon(customUuid);
+
+        auto widget = std::make_unique<DatabaseWidget>(db);
+        auto tabs = m_mainWindow->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs);
+        tabs->addDatabaseTab(widget.get());
+        const auto detach = qScopeGuard([this, tabs, &widget] {
+            tabs->removeTab(tabs->indexOf(widget.get()));
+            m_mainWindow->hide();
+        });
+        m_mainWindow->resize(1120, 860);
+        m_mainWindow->show();
+        auto view = widget->entryView();
+        view->setCurrentEntry(sample);
+        QTRY_COMPARE(view->model()->rowCount(), 12);
+        const auto preview = widget->findChild<EntryPreviewWidget*>();
+        QVERIFY(preview);
+        const auto label = preview->findChild<QLabel*>("entryIcon");
+        QVERIFY(label);
+        using namespace Qafl::IconTheme;
+        const auto listIcon = [view](Entry* entry, QIcon::Mode mode = QIcon::Normal) {
+            const auto decoration = view->indexFromEntry(entry).data(Qt::DecorationRole);
+            if (decoration.metaType() == QMetaType::fromType<QIcon>()) {
+                return decoration.value<QIcon>().pixmap({ColumnTileSize, ColumnTileSize},
+                                                       view->devicePixelRatioF(),
+                                                       mode);
+            }
+            return decoration.value<QPixmap>();
+        };
+        const auto expectedTile = [](const Entry* entry, const QWidget* host, int size) {
+            return letterTile(letters(entry->title()), letterTileHue(entry->title()), size, host->devicePixelRatioF());
+        };
+        QCOMPARE(label->size(), cards ? QSize(32, 32) : QSize(24, 24));
+        QTRY_COMPARE(label->pixmap().toImage(), expectedTile(sample, label, label->width()).toImage());
+        QCOMPARE(listIcon(sample).toImage(), expectedTile(sample, view, ColumnTileSize).toImage());
+        QCOMPARE(listIcon(sample, QIcon::Selected).toImage(), listIcon(sample).toImage());
+        QCOMPARE(listIcon(builtIn).toImage(), databaseIcons()->icon(5).toImage());
+        QCOMPARE(listIcon(custom).toImage(), Icons::entryIconPixmap(custom).toImage());
+
+        const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
+        if (!directory.isEmpty()) {
+            QVERIFY(QDir().mkpath(directory));
+            const auto capture = m_mainWindow->findChild<QAction*>("actionAllowScreenCapture");
+            QVERIFY(capture);
+            const auto restoreCapture = qScopeGuard([capture, checked = capture->isChecked()] {
+                capture->setChecked(checked);
+            });
+            capture->setChecked(true);
+            const auto banner = m_mainWindow->findChild<MessageWidget*>("globalMessageWidget");
+            QVERIFY(banner);
+            banner->hideMessage();
+            QCoreApplication::processEvents();
+            const auto path = QDir(directory).filePath(filename);
+            QVERIFY2(m_mainWindow->grab().save(path), qPrintable(path));
+        }
+
+        // The same open list, search results and details header respond to saving the control.
+        ApplicationSettingsWidget settings;
+        settings.loadSettings();
+        const auto choice = settings.findChild<QComboBox*>("qaflLetterTiles");
+        const auto iconStyle = settings.findChild<QComboBox*>("qaflIconStyle");
+        QVERIFY(choice && iconStyle);
+        QCOMPARE(choice->parentWidget(), iconStyle->parentWidget());
+        QVERIFY(!choice->isHidden());
+        QCOMPARE(choice->count(), 3);
+        QCOMPARE(choice->currentIndex(), 0);
+        if (language == "en") {
+            QCOMPARE(choice->itemText(0), QString("Default-icon entries"));
+            QCOMPARE(choice->itemText(1), QString("Always"));
+            QCOMPARE(choice->itemText(2), QString("Never"));
+        }
+        const auto grid = choice->parentWidget()->findChild<QGridLayout*>("gridLayout_3");
+        QVERIFY(grid);
+        choice->setCurrentIndex(1);
+        Qafl::Settings::saveAppearanceControls(grid);
+        QCOMPARE(ini.value("MainWindow/LetterTiles").toString(), QString("always"));
+        QCOMPARE(listIcon(builtIn).toImage(), expectedTile(builtIn, view, ColumnTileSize).toImage());
+        QCOMPARE(listIcon(custom).toImage(), Icons::entryIconPixmap(custom).toImage());
+        view->setCurrentEntry(builtIn);
+        QTRY_COMPARE(label->pixmap().toImage(), expectedTile(builtIn, label, label->width()).toImage());
+        choice->setCurrentIndex(2);
+        Qafl::Settings::saveAppearanceControls(grid);
+        QTRY_COMPARE(label->pixmap().toImage(), databaseIcons()->icon(5, Large).toImage());
+        QCOMPARE(ini.value("MainWindow/LetterTiles").toString(), QString("never"));
+
+        choice->setCurrentIndex(0);
+        Qafl::Settings::saveAppearanceControls(grid);
+        QCOMPARE(ini.value("MainWindow/LetterTiles").toString(), QString("default"));
+        widget->search("title:GitHub");
+        QTRY_COMPARE(view->model()->rowCount(), 1);
+        view->setCurrentEntry(sample);
+        QCOMPARE(listIcon(sample).toImage(), expectedTile(sample, view, ColumnTileSize).toImage());
+        QCOMPARE(sample->iconNumber(), 0);
+        QCOMPARE(builtIn->iconNumber(), 5);
+        QCOMPARE(custom->iconUuid(), customUuid);
+
+        setListStyle(cards ? ListStyle::Columns : ListStyle::Cards);
+        QTRY_COMPARE(label->size(), cards ? QSize(24, 24) : QSize(32, 32));
+        QTRY_COMPARE(label->pixmap().toImage(), expectedTile(sample, label, label->width()).toImage());
+
+        // Tiles continue to follow the Qafl palette when the built-in icon style is Classic.
+        setIconStyle(IconStyle::Classic);
+        const auto restorePalette = qScopeGuard([&theme] { Qafl::setTheme(true, theme == "dark"); });
+        const auto original = label->pixmap().toImage();
+        QVERIFY(!original.isNull());
+        Qafl::setTheme(true, theme != "dark");
+        QVERIFY(label->pixmap().toImage() != original);
+        Qafl::setTheme(false, false);
+        QCOMPARE(label->pixmap().toImage(), databaseIcons()->icon(0, Large).toImage());
+        QCOMPARE(listIcon(sample).toImage(), databaseIcons()->icon(0).toImage());
     }
 
     void testCardKeyboardAndCopyAction()
@@ -1313,6 +1490,7 @@ private slots:
         ApplicationSettingsWidget settings;
         QVERIFY(!settings.findChild<QComboBox*>("qaflIconStyle"));
         QVERIFY(!settings.findChild<QComboBox*>("qaflListStyle"));
+        QVERIFY(!settings.findChild<QComboBox*>("qaflLetterTiles"));
         DatabaseWidget widget(makeDatabase());
         const auto groupView = widget.findChild<QTreeView*>("groupView");
         QVERIFY(groupView);

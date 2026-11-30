@@ -18,6 +18,8 @@
 #ifndef QAFL_ICONS_H
 #define QAFL_ICONS_H
 
+#include "gui/DatabaseIcons.h"
+
 #include <QColor>
 #include <QIcon>
 #include <QString>
@@ -27,10 +29,13 @@
 
 class Database;
 class DatabaseTabWidget;
+class Entry;
 class QAbstractButton;
 class QAbstractItemModel;
 class QLabel;
 class QObject;
+class QVariant;
+class QWidget;
 template<typename T> class QSharedPointer;
 
 // The Qafl icon theme (DESIGN.md section 6): Lucide icons in share/icons/qafl/, a separate Qt
@@ -56,6 +61,16 @@ namespace Qafl::IconTheme
 
     QStringList databaseIconNames();
     QPixmap databaseIcon(int index, int size);
+
+    constexpr int ColumnTileSize = 16;
+    constexpr int CardTileSize = 24;
+    QString letters(QStringView title);
+    int letterTileHue(QStringView title);
+    QPixmap letterTile(const QString& letters, int hue, int size, qreal scale);
+    void clearLetterTiles();
+    QPixmap entryIconPixmap(const Entry* entry, IconSize size, const QWidget* widget, int tileSize);
+    QVariant entryListIcon(const Entry* entry, const QObject* modelParent);
+
     void watchDatabaseIcons(QObject* context, std::function<void()> refresh);
     void watchDatabaseIconModel(QAbstractItemModel* model);
     void watchPublicTabIcons(DatabaseTabWidget* tabs);

@@ -19,12 +19,17 @@
 
 #include "QaflPalette.h"
 #include "QaflSettings.h"
+#include "core/Entry.h"
 #include "gui/DatabaseIcons.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
+#include "gui/Icons.h"
+#include "gui/entry/EntryView.h"
 
 #include <QAbstractButton>
 #include <QAbstractItemModel>
+#include <QApplication>
+#include <QCache>
 #include <QFile>
 #include <QGuiApplication>
 #include <QIconEngine>
@@ -38,6 +43,7 @@
 #include <QPixmap>
 #include <QPixmapCache>
 #include <QSvgRenderer>
+#include <QTextOption>
 
 // Q_INIT_RESOURCE must be used outside of any namespace.
 static void initQaflIconResources()
@@ -47,6 +53,12 @@ static void initQaflIconResources()
 
 namespace
 {
+    QCache<QString, QPixmap>& letterTiles()
+    {
+        static QCache<QString, QPixmap> cache(2 * 1024 * 1024);
+        return cache;
+    }
+
     class BadgeIconEngine : public QIconEngine
     {
     public:
@@ -195,6 +207,155 @@ namespace Qafl::IconTheme
         pixmap.setDevicePixelRatio(scale);
         QPixmapCache::insert(key, pixmap);
         return pixmap;
+    }
+
+    QString letters(QStringView title)
+    {
+        char32_t first = 0;
+        char32_t second = 0;
+        bool afterFirstWord = false;
+        for (qsizetype i = 0; i < title.size();) {
+            const QChar ch = title[i++];
+            char32_t codePoint = ch.unicode();
+            if (ch.isHighSurrogate() && i < title.size() && title[i].isLowSurrogate()) {
+                codePoint = QChar::surrogateToUcs4(ch, title[i++]);
+            }
+            if (QChar::isSpace(codePoint)) {
+                afterFirstWord = first != 0;
+            } else if (QChar::isLetterOrNumber(codePoint)) {
+                if (!first) {
+                    first = codePoint;
+                } else if (afterFirstWord) {
+                    // Arabic and other scripts with bidi class AL can join across the word boundary.
+                    const bool joining = QChar::direction(first) == QChar::DirAL
+                                         && QChar::direction(codePoint) == QChar::DirAL;
+                    const char32_t initials[] = {
+                        QChar::toUpper(first), joining ? U'\u200C' : QChar::toUpper(codePoint), QChar::toUpper(codePoint)};
+                    return QString::fromUcs4(initials, joining ? 3 : 2);
+                } else if (!second) {
+                    second = codePoint;
+                }
+            }
+        }
+
+        const char32_t singleWord[] = {QChar::toUpper(first), QChar::toLower(second)};
+        return first ? QString::fromUcs4(singleWord, second ? 2 : 1) : QString{};
+    }
+
+    int letterTileHue(QStringView title)
+    {
+        const auto bytes = title.trimmed().toString().toCaseFolded().toUtf8();
+        quint32 hash = 2166136261u;
+        for (const unsigned char byte : bytes) {
+            hash = (hash ^ byte) * 16777619u;
+        }
+        return hash % LightTokens.letterTiles.size();
+    }
+
+    QPixmap letterTile(const QString& letters, int hue, int size, qreal scale)
+    {
+        const auto key = QStringLiteral("%1/%2/%3/%4/%5")
+                             .arg(letters)
+                             .arg(hue)
+                             .arg(size)
+                             .arg(scale, 0, 'g', 17)
+                             .arg(isDark());
+        auto& cache = letterTiles();
+        static QFont cachedFont;
+        const auto appFont = QApplication::font();
+        if (cachedFont != appFont) {
+            cache.clear();
+            cachedFont = appFont;
+        }
+        if (const auto pixmap = cache.object(key)) {
+            return *pixmap;
+        }
+
+        const auto colors = (isDark() ? DarkTokens : LightTokens).letterTiles[hue];
+        const int side = qRound(size * scale);
+        QPixmap pixmap(side, side);
+        pixmap.setDevicePixelRatio(scale);
+        pixmap.fill(Qt::transparent);
+        const QRectF rect(QPointF(0, 0), pixmap.deviceIndependentSize());
+        QPainter painter(&pixmap);
+        painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(colors.background));
+        const auto radius = qRound(size * 0.25);
+        painter.drawRoundedRect(rect, radius, radius);
+
+        auto font = appFont;
+        font.setWeight(QFont::DemiBold);
+        font.setPixelSize(qMax(7, qRound(size * 0.42)));
+        painter.setFont(font);
+        painter.setPen(QColor(colors.foreground));
+        QTextOption text(Qt::AlignCenter);
+        text.setWrapMode(QTextOption::NoWrap);
+        text.setTextDirection(letters.isRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight);
+        painter.drawText(rect, letters, text);
+        painter.end();
+        cache.insert(key, new QPixmap(pixmap), qsizetype(side) * side * 4);
+        return pixmap;
+    }
+
+    void clearLetterTiles()
+    {
+        letterTiles().clear();
+    }
+
+    namespace
+    {
+        struct EntryIcon
+        {
+            QPixmap pixmap;
+            bool isTile = false;
+        };
+
+        EntryIcon resolveEntryIcon(const Entry* entry, IconSize size, const QWidget* widget, int tileSize)
+        {
+            if (!isActive() || !entry->iconUuid().isNull()) {
+                return {Icons::entryIconPixmap(entry, size)};
+            }
+            const auto mode = Settings::letterTiles();
+            if (mode == Settings::LetterTiles::Never
+                || (mode == Settings::LetterTiles::Default && entry->iconNumber() != 0)) {
+                return {Icons::entryIconPixmap(entry, size)};
+            }
+
+            const auto title = entry->title();
+            const auto text = letters(title);
+            const auto scale = widget ? widget->devicePixelRatioF() : qGuiApp->devicePixelRatio();
+            auto pixmap = text.isEmpty() ? databaseIcons()->icon(0, size)
+                                         : letterTile(text, letterTileHue(title), tileSize, scale);
+            if (entry->isExpired()) {
+                pixmap = databaseIcons()->applyBadge(pixmap, DatabaseIcons::Badges::Expired);
+            }
+            return {pixmap, !text.isEmpty()};
+        }
+    } // namespace
+
+    QPixmap entryIconPixmap(const Entry* entry, IconSize size, const QWidget* widget, int tileSize)
+    {
+        return resolveEntryIcon(entry, size, widget, tileSize).pixmap;
+    }
+
+    QVariant entryListIcon(const Entry* entry, const QObject* modelParent)
+    {
+        if (isActive()) {
+            if (const auto view = qobject_cast<const EntryView*>(modelParent)) {
+                const auto icon = resolveEntryIcon(entry, IconSize::Default, view, ColumnTileSize);
+                if (!icon.isTile) {
+                    return icon.pixmap;
+                }
+                // Give Qt explicit pixmaps for every mode to keep the tile's contrast on selected rows.
+                QIcon decoration;
+                for (const auto mode : {QIcon::Normal, QIcon::Selected, QIcon::Active, QIcon::Disabled}) {
+                    decoration.addPixmap(icon.pixmap, mode);
+                }
+                return decoration;
+            }
+        }
+        return Icons::entryIconPixmap(entry);
     }
 
     void watchDatabaseIcons(QObject* context, std::function<void()> refresh)

@@ -69,6 +69,7 @@ namespace Qafl::Layout
                             const QPointer<Group>& group,
                             const bool& locked);
     QRect previewTagRect(const QWidget* tags, const QRect& bounds, const QRect& logical);
+    void setEntryPreviewIcon(QLabel* label, const Entry* entry);
     void setEntryPreviewTitle(EntryPreviewWidget* preview,
                               ElidedLabel* label,
                               const QString& title,

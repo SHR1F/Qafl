@@ -717,6 +717,9 @@ namespace Qafl::Layout
     {
         IconTheme::watchDatabaseIcons(groupView, [groupView] { groupView->viewport()->update(); });
         IconTheme::watchDatabaseIcons(entryView, [entryView] { entryView->viewport()->update(); });
+        QObject::connect(&Settings::changes(), &Settings::Changes::letterTilesChanged, entryView, [entryView] {
+            entryView->viewport()->update();
+        });
         if (!isActive()) {
             return;
         }
@@ -811,13 +814,15 @@ namespace Qafl::Layout
                             const QPointer<Group>& group,
                             const bool& locked)
     {
-        IconTheme::watchDatabaseIcons(preview, [ui, &entry, &group, &locked] {
-            if (locked) {
-                return;
+        const auto refreshEntryIcon = [ui, &entry, &locked] {
+            if (!locked && entry && entry->iconUuid().isNull()) {
+                setEntryPreviewIcon(ui->entryIcon, entry);
             }
-            if (entry && entry->iconUuid().isNull()) {
-                ui->entryIcon->setPixmap(Icons::entryIconPixmap(entry, IconSize::Large));
-            } else if (group && group->iconUuid().isNull()) {
+        };
+        QObject::connect(&Settings::changes(), &Settings::Changes::letterTilesChanged, preview, refreshEntryIcon);
+        IconTheme::watchDatabaseIcons(preview, [ui, &group, &locked, refreshEntryIcon] {
+            refreshEntryIcon();
+            if (!locked && group && group->iconUuid().isNull()) {
                 ui->groupIcon->setPixmap(Icons::groupIconPixmap(group, IconSize::Large));
             }
         });
@@ -885,6 +890,15 @@ namespace Qafl::Layout
         }
 
         polishPreviewHeader(ui->entryTitleLabel, ui->entryIcon);
+        new WidgetObserver(ui->entryIcon, [refreshEntryIcon](QEvent::Type event) {
+            if (event == QEvent::Resize || event == QEvent::Show || event == QEvent::ApplicationFontChange
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+                || event == QEvent::DevicePixelRatioChange
+#endif
+            ) {
+                refreshEntryIcon();
+            }
+        });
         polishPreviewHeader(ui->groupTitleLabel, ui->groupIcon);
         polishPreviewAction(ui->togglePasswordButton);
         addCopyButton(ui->horizontalLayout_6,
@@ -912,6 +926,11 @@ namespace Qafl::Layout
             return QStyle::visualRect(Qt::RightToLeft, bounds, logical);
         }
         return logical;
+    }
+
+    void setEntryPreviewIcon(QLabel* label, const Entry* entry)
+    {
+        label->setPixmap(IconTheme::entryIconPixmap(entry, IconSize::Large, label, label->width()));
     }
 
     void setEntryPreviewTitle(EntryPreviewWidget* preview,

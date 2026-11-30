@@ -23,6 +23,8 @@
 #include <functional>
 
 class EntryView;
+class QIcon;
+class QVariant;
 
 namespace Qafl::Cards
 {
@@ -30,6 +32,7 @@ namespace Qafl::Cards
     bool isEntryListActive(const EntryView* view);
     QByteArray entryListState(const EntryView* view);
     bool setEntryListState(EntryView* view, const QByteArray& state);
+    QIcon entryDragIcon(const QVariant& decoration);
 } // namespace Qafl::Cards
 
 #endif // QAFL_CARDS_H

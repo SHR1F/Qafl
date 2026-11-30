@@ -49,6 +49,7 @@ class TestQaflIcons : public QObject
     Q_OBJECT
 
     using IconStyle = Qafl::Settings::IconStyle;
+    using LetterTiles = Qafl::Settings::LetterTiles;
     QTemporaryDir m_config;
 
     static QImage render(const QIcon& icon, int size)
@@ -95,6 +96,7 @@ private slots:
     {
         Qafl::setTheme(false, false);
         Qafl::Settings::setIconStyle(IconStyle::Outline);
+        Qafl::Settings::setLetterTiles(LetterTiles::Default);
     }
 
     void testThemeIsQafl()
@@ -311,6 +313,8 @@ private slots:
         Qafl::Settings::setIconStyle(IconStyle::Classic);
         QCOMPARE(changed.size(), 2);
         QCOMPARE(ini.value("MainWindow/IconStyle").toString(), QString("classic"));
+        Qafl::Settings::setLetterTiles(LetterTiles::Always);
+        QCOMPARE(changed.size(), 2);
 
         // Point Config at a separate directory to cause Qafl::Settings to reopen its INI.
         QTemporaryDir other;
@@ -321,6 +325,174 @@ private slots:
         QCOMPARE(Qafl::Settings::iconStyle(), IconStyle::Classic);
         Qafl::setTheme(false, false);
         QCOMPARE(index.data(Qt::DecorationRole).value<QPixmap>().toImage(), databaseIcons()->icon(13, Medium).toImage());
+    }
+
+    void testLetters_data()
+    {
+        QTest::addColumn<QString>("title");
+        QTest::addColumn<QString>("letters");
+        QTest::newRow("single word") << QStringLiteral("GitHub") << QStringLiteral("Gi");
+        QTest::newRow("initials") << QStringLiteral("Cedar Health") << QStringLiteral("CH");
+        QTest::newRow("whitespace") << QStringLiteral("  the   bank ") << QStringLiteral("TB");
+        QTest::newRow("Unicode whitespace") << QStringLiteral("the\u2003bank") << QStringLiteral("TB");
+        QTest::newRow("one letter") << QStringLiteral("x") << QStringLiteral("X");
+        QTest::newRow("digits") << QStringLiteral("123 Main") << QStringLiteral("1M");
+        QTest::newRow("punctuation") << QStringLiteral("(Work) Mail") << QStringLiteral("WM");
+        QTest::newRow("emoji prefix") << QStringLiteral("🔑 Vault") << QStringLiteral("Va");
+        QTest::newRow("emoji only") << QStringLiteral("🔑") << QString{};
+        QTest::newRow("empty") << QStringLiteral("  ") << QString{};
+        QTest::newRow("Arabic word") << QStringLiteral("قفل") << QStringLiteral("قف");
+        QTest::newRow("Arabic initials") << QStringLiteral("بنك مصر") << QStringLiteral("ب\u200Cم");
+        QTest::newRow("mixed initials") << QStringLiteral("Gmail حساب") << QStringLiteral("Gح");
+        QTest::newRow("supplementary letter") << QStringLiteral("𝐀bc") << QStringLiteral("𝐀b");
+        QTest::newRow("supplementary case") << QStringLiteral("𐐨𐐁") << QStringLiteral("𐐀𐐩");
+    }
+
+    void testLetters()
+    {
+        QFETCH(QString, title);
+        QFETCH(QString, letters);
+        QCOMPARE(Qafl::IconTheme::letters(title), letters);
+    }
+
+    void testLetterTileHue()
+    {
+        using Qafl::IconTheme::letterTileHue;
+        QCOMPARE(letterTileHue(u"GitHub"), 2);
+        QCOMPARE(letterTileHue(u"  GROVE  "), 0);
+        QCOMPARE(letterTileHue(u"123 Main"), 4);
+        QCOMPARE(letterTileHue(u"Daisy"), 1);
+        QCOMPARE(letterTileHue(u"🔑 Vault"), 7);
+        QCOMPARE(letterTileHue(u"  GITHUB "), letterTileHue(u"github"));
+    }
+
+    void testLetterTileRendering()
+    {
+        using namespace Qafl::IconTheme;
+        const auto direction = qApp->layoutDirection();
+        const auto restoreDirection = qScopeGuard([direction] { qApp->setLayoutDirection(direction); });
+        const auto text = letters(u"بنك مصر");
+        for (const bool dark : {false, true}) {
+            Qafl::setTheme(true, dark);
+            const auto colors = Qafl::current().letterTiles;
+            for (const auto& color : colors) {
+                QVERIFY(contrast(QColor(color.foreground), QColor(color.background)) >= 4.5);
+            }
+            for (const int size : {16, 24, 36}) {
+                for (const qreal scale : {1.0, 1.25, 1.5, 2.0}) {
+                    qApp->setLayoutDirection(Qt::LeftToRight);
+                    const auto tile = letterTile(text, 0, size, scale);
+                    const int side = qRound(size * scale);
+                    QCOMPARE(tile.size(), QSize(side, side));
+                    QCOMPARE(tile.devicePixelRatio(), scale);
+                    QCOMPARE(tile.cacheKey(), letterTile(text, 0, size, scale).cacheKey());
+                    const auto img = tile.toImage();
+                    QCOMPARE(img.pixelColor(0, 0).alpha(), 0);
+                    QCOMPARE(img.pixelColor(side / 2, side / 6), QColor(colors[0].background));
+                    clearLetterTiles();
+                    qApp->setLayoutDirection(Qt::RightToLeft);
+                    QCOMPARE(letterTile(text, 0, size, scale).toImage(), img);
+                }
+            }
+        }
+        const auto dark = letterTile(text, 0, 24, 1);
+        Qafl::setTheme(true, false);
+        const auto light = letterTile(text, 0, 24, 1);
+        QVERIFY(light.toImage() != dark.toImage());
+        Qafl::setTheme(true, true);
+        QVERIFY(letterTile(text, 0, 24, 1).cacheKey() != dark.cacheKey());
+    }
+
+    void testLetterTileEligibility()
+    {
+        using namespace Qafl::IconTheme;
+        using Qafl::Settings::setLetterTiles;
+        Database db;
+        auto group = db.rootGroup();
+        auto entry = new Entry;
+        entry->setGroup(group);
+        entry->setTitle("GitHub");
+        group->setIcon(0);
+        const auto shown = [entry] { return entryIconPixmap(entry, Default, nullptr, ColumnTileSize).toImage(); };
+        const auto normal = [entry] { return Icons::entryIconPixmap(entry).toImage(); };
+        Qafl::setTheme(true, false);
+        setLetterTiles(LetterTiles::Default);
+        QVERIFY(shown() != normal());
+        QCOMPARE(entry->iconNumber(), 0);
+        QVERIFY(entry->iconUuid().isNull());
+        QCOMPARE(Icons::groupIconPixmap(group).toImage(), databaseIcons()->icon(0).toImage());
+
+        entry->setIcon(5);
+        QCOMPARE(shown(), normal());
+        setLetterTiles(LetterTiles::Always);
+        QVERIFY(shown() != normal());
+        QCOMPARE(entry->iconNumber(), 5);
+        setLetterTiles(LetterTiles::Never);
+        QCOMPARE(shown(), normal());
+        entry->setIcon(0);
+        QCOMPARE(shown(), normal());
+
+        setLetterTiles(LetterTiles::Always);
+        entry->setTitle(QStringLiteral("🔑"));
+        QCOMPARE(shown(), normal());
+        entry->setIcon(5);
+        QCOMPARE(shown(), databaseIcons()->icon(0).toImage());
+        QCOMPARE(entry->iconNumber(), 5);
+        entry->setTitle("GitHub");
+        Qafl::setTheme(false, false);
+        QCOMPARE(shown(), normal());
+
+        Qafl::setTheme(true, false);
+        QImage custom(32, 32, QImage::Format_ARGB32);
+        custom.fill(QColor(203, 37, 110));
+        const auto uuid = QUuid::createUuid();
+        db.metadata()->addCustomIcon(uuid, Icons::saveToBytes(custom));
+        entry->setIcon(uuid);
+        const auto number = entry->iconNumber();
+        for (const auto mode : {LetterTiles::Default, LetterTiles::Always, LetterTiles::Never}) {
+            setLetterTiles(mode);
+            QVERIFY(hasPixelNear(shown(), custom.pixelColor(0, 0)));
+            QCOMPARE(shown(), normal());
+            QCOMPARE(entry->iconUuid(), uuid);
+            QCOMPARE(entry->iconNumber(), number);
+        }
+    }
+
+    void testLetterTileContactSheet()
+    {
+        const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
+        if (directory.isEmpty()) {
+            return;
+        }
+        QVERIFY(QDir().mkpath(directory));
+
+        const QStringList hues{"Teal", "Blue", "Indigo", "Violet", "Pink", "Red", "Orange", "Green"};
+        const QStringList samples{"Gr", "Da", "Gi", "Ha", "1M", "Bl", "Cl", "Va"};
+        constexpr int panel = 160;
+        constexpr int heading = 64;
+        constexpr int rowHeight = 39;
+        QImage sheet(2 * panel, heading + hues.size() * rowHeight + 12, QImage::Format_RGB32);
+        QPainter painter(&sheet);
+        painter.setFont(QApplication::font());
+        for (const bool dark : {false, true}) {
+            Qafl::setTheme(true, dark);
+            const auto tokens = Qafl::current();
+            const int x = dark ? panel : 0;
+            painter.fillRect(x, 0, panel, sheet.height(), QColor(tokens.bgWindow));
+            painter.setPen(QColor(tokens.textPrimary));
+            painter.drawText(QRect(x, 0, panel, 40), Qt::AlignCenter, dark ? "Dark" : "Light");
+            painter.drawText(QRect(x + 72, 38, 40, 20), Qt::AlignCenter, "16 px");
+            painter.drawText(QRect(x + 112, 38, 40, 20), Qt::AlignCenter, "24 px");
+            for (int i = 0; i < hues.size(); ++i) {
+                const auto y = heading + i * rowHeight;
+                painter.drawText(QRect(x + 16, y, 56, rowHeight), Qt::AlignVCenter, hues[i]);
+                painter.drawPixmap(x + 84, y + 11, Qafl::IconTheme::letterTile(samples[i], i, 16, 1));
+                painter.drawPixmap(x + 120, y + 7, Qafl::IconTheme::letterTile(samples[i], i, 24, 1));
+            }
+        }
+        painter.end();
+        const auto path = QDir(directory).filePath("tiles-sheet.png");
+        QVERIFY2(sheet.save(path), qPrintable(path));
     }
 
     void testDatabaseIconContactSheet()

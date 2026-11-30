@@ -26,6 +26,7 @@ namespace Qafl::Settings
 {
     enum class ListStyle { Cards, Columns };
     enum class IconStyle { Outline, Classic };
+    enum class LetterTiles { Default, Always, Never };
 
     class Changes : public QObject
     {
@@ -34,6 +35,7 @@ namespace Qafl::Settings
     signals:
         void listStyleChanged();
         void databaseIconsChanged();
+        void letterTilesChanged();
         void tagsExpandedChanged(bool expanded);
     };
 
@@ -41,6 +43,8 @@ namespace Qafl::Settings
     void setListStyle(ListStyle style);
     IconStyle iconStyle();
     void setIconStyle(IconStyle style);
+    LetterTiles letterTiles();
+    void setLetterTiles(LetterTiles mode);
     Changes& changes();
 
     int cardWidth();
