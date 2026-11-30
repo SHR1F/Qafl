@@ -40,6 +40,12 @@ namespace Qafl::Painter
         // DESIGN.md section 4.
         constexpr qreal RadiusSmall = 4.0; // checkbox
         constexpr qreal RadiusControl = 6.0; // buttons, inputs
+        constexpr qreal RadiusSearch = 8.0; // the main search box (DESIGN.md section 5)
+
+        qreal inputRadius(const QWidget* widget)
+        {
+            return widget && widget->objectName() == QLatin1String("searchEdit") ? RadiusSearch : RadiusControl;
+        }
         constexpr qreal RadiusContainer = 8.0; // group boxes, cards
         constexpr int SelectionBarWidth = 3;
 
@@ -184,11 +190,11 @@ namespace Qafl::Painter
             p->setRenderHint(QPainter::Antialiasing);
             if (focus < 1.0) {
                 const QColor rest = c(enabled ? t.borderInput : t.borderSubtle);
-                strokeRounded(p, option->rect, RadiusControl, Motion::blend(rest, c(t.textSecondary), hover), 1.0);
+                strokeRounded(p, option->rect, inputRadius(widget), Motion::blend(rest, c(t.textSecondary), hover), 1.0);
             }
             if (focus > 0.0) {
                 // The 2px accent focus border fades in over the normal one.
-                strokeRounded(p, option->rect, RadiusControl, withAlpha(c(t.accent), focus), 2.0);
+                strokeRounded(p, option->rect, inputRadius(widget), withAlpha(c(t.accent), focus), 2.0);
             }
             p->restore();
             return true;
@@ -204,7 +210,7 @@ namespace Qafl::Painter
             const bool enabled = option->state & QStyle::State_Enabled;
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
-            fillRounded(p, QRectF(option->rect), RadiusControl, c(enabled ? t.bgSurface : t.bgWindow));
+            fillRounded(p, QRectF(option->rect), inputRadius(widget), c(enabled ? t.bgSurface : t.bgWindow));
             p->restore();
             if (panel->lineWidth > 0) {
                 drawLineEditFrame(option, p, widget);

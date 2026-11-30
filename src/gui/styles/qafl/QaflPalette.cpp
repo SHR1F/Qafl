@@ -183,6 +183,7 @@ namespace Qafl
             {"border.input", t.borderInput},
             {"text.primary", t.textPrimary},
             {"text.secondary", t.textSecondary},
+            {"text.disabled", t.textDisabled},
             {"accent.default", t.accent},
             {"accent.hover", t.accentHover},
             {"accent.on", t.accentOn},

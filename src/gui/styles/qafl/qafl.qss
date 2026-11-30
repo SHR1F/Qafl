@@ -27,11 +27,27 @@ QToolTip {
     border: 1px solid ${border.subtle};
 }
 
+/* Menus (DESIGN.md section 5): elevated surface, 1px border, 28px items, 6px rounded item
+ * highlight in a neutral tint. The menu window itself stays square (section 9 fallback). */
 QMenu {
+    background-color: ${bg.elevated};
     border: 1px solid ${border.subtle};
+    padding: 4px;
+}
+QMenu::item {
+    color: ${text.primary};
+    padding: 6px 24px 6px 8px;
+    border-radius: 6px;
+}
+QMenu::item:selected {
+    background-color: ${bg.control-hover};
+}
+QMenu::item:disabled {
+    color: ${text.disabled};
 }
 QMenu::separator {
     height: 1px;
+    margin: 4px 8px;
     background-color: ${border.subtle};
 }
 

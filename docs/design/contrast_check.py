@@ -71,7 +71,7 @@ THEMES = {
         "warning.icon": "#F2C14E",
         "info": "#6CB2F0",
         "banner.danger": "#3A1F20",
-        "banner.warning": "#3A3119",
+        "banner.warning": "#3B2A14",
         "banner.info": "#1A2C3D",
     },
 }

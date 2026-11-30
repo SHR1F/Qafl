@@ -1,9 +1,11 @@
 # Qafl Design System & Redesign Plan
 
-> Status: **v0.8.2, approved direction; icon set approved** (2026-11-27, fixes 2026-11-30).
+> Status: **v0.8.3, approved direction; icon set approved** (2026-11-27, fixes 2026-11-30).
 > Qafl (قفل, Arabic for "lock") is an unofficial, AI-assisted UI redesign fork of [KeePassXC](https://keepassxc.org).
 > Scope: the **UI layer only** (`src/gui/**`, `share/icons/**`, stylesheets, `.ui` layouts).
 > Crypto, file format, keys, database logic and browser integration are **off-limits**.
+
+**Changes in v0.8.3:** batch 5 approved; batch 6 (search radius, menus, cooler dark warning banner); legacy icons = option D (outline + classic switch); RTL tree elision note.
 
 **Changes in v0.8.2:** batch 4 (Lucide icon theme) built and approved; owner's icon fixes (batch 4b): `trash` → Lucide trash, `dialog-error` → `circle-alert` ("!", not "×"), `password-generator` → `dice-5`, `preferences-other` → `settings-2`; new `icon.disabled` token so disabled light-theme icons look disabled, not missing; Phase 2 note on the legacy KeePass icons.
 
@@ -85,7 +87,7 @@ Selected rows use the **subtle** accent (calm), not a full-strength fill.
 | `warning.icon` | `#B87500` | `#F2C14E` |
 | `info` | `#1F6FB2` | `#6CB2F0` |
 | `success` | = `accent.default` | = `accent.default` |
-| Banner bg (error / warn / info) | `#FBEAEA` / `#FBF2DE` / `#E6F0F9` | `#3A1F20` / `#3A3119` / `#1A2C3D` |
+| Banner bg (error / warn / info) | `#FBEAEA` / `#FBF2DE` / `#E6F0F9` | `#3A1F20` / `#3B2A14` / `#1A2C3D` |
 
 `warning.icon` is for **filled graphics only** (icon badges). It needs 3:1 (SC 1.4.11), not the 4.5:1 for text. `#8F5B00` (the text color) looked dark brown on a small badge and didn't read as a warning. `#B87500` measures 3.11–3.76:1 on every light surface, including hover.
 
@@ -276,7 +278,9 @@ Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes:
 ### Phase 2: Main window layout
 `MainWindow.ui`, `DatabaseWidget`, `EntryView`, `GroupView`, `EntryPreviewWidget`, `SearchWidget`: cleaner toolbar, sidebar-style groups and tags, quieter entry list, a calm details panel with copy buttons, prominent search.
 - **Batch 5 [built]** (painting only, no layout changes): tool buttons painted by Qafl (transparent, hover `bg.control-hover` with the hover fade, checked = `accent.subtle` + `accent.subtle-text` icon; tool buttons outside toolbars look like secondary buttons); toolbar groups split by space instead of lines; list headers with `text.secondary` captions and a bottom border only; message banners in the soft status tints (`banner.*`, `accent.subtle` for positive) with `text.primary` text and 8px radius.
-- **Legacy KeePass group/entry icons (owner note, 2026-11-30):** the colorful built-in icons (`share/icons/database/`) clash with the calm style. Propose options before building; whatever we pick is **display only** and must never change the icon number or custom icon stored in the .kdbx.
+- **Legacy KeePass group/entry icons (owner note, 2026-11-30):** the colorful built-in icons (`share/icons/database/`) clash with the calm style. Propose options before building; whatever we pick is **display only** and must never change the icon number or custom icon stored in the .kdbx. **Owner picked option D** (2026-11-30): outline versions of the built-in icons plus a setting to switch back to classic; website/custom icons stay as they are. Own batch, contact sheet approval first.
+- **Batch 6 [built]:** search box with the 8px container radius; menus on `bg.elevated` with 28px items and a 6px `bg.control-hover` item highlight (square menu window, §9 fallback); dark `banner.warning` moved from an olive `#3A3119` to a cooler, darker amber `#3B2A14`.
+- **RTL tree elision (owner note, 2026-11-30):** in Arabic the group tree cuts names off ("swords", "rnet"). Fix the sidebar width and elision in the layout work of this phase.
 
 ### Phase 3: Unlock and welcome screens
 `DatabaseOpenWidget.ui`, `WelcomeWidget.ui`: a centered unlock card; clear Open / New / Import actions; recent databases.
