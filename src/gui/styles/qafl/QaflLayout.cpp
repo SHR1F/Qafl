@@ -17,6 +17,7 @@
 
 #include "QaflLayout.h"
 
+#include "QaflPainter.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
 #include "core/Group.h"
@@ -25,15 +26,18 @@
 #include "gui/Icons.h"
 #include "ui_EntryPreviewWidget.h"
 
+#include <QAbstractItemModel>
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QEvent>
 #include <QHash>
 #include <QHeaderView>
+#include <QKeyEvent>
 #include <QLineEdit>
 #include <QPainter>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QStyleOption>
 #include <QTabWidget>
 #include <QTextEdit>
 #include <QSplitter>
@@ -56,6 +60,7 @@ namespace Qafl::Layout
         constexpr auto PreviewHeightProperty = "qaflPreviewHeight";
         constexpr auto PreviewCardProperty = "qaflPreviewCard";
         constexpr auto CardTagsProperty = "qaflCardTags";
+        constexpr auto TagsHeaderName = "qaflTagsHeader";
         constexpr int CardMargin = 8;
 
         class WidgetObserver : public QObject
@@ -166,24 +171,124 @@ namespace Qafl::Layout
             view->setTextElideMode(Qt::ElideRight);
         }
 
-        void polishTagsTitle(QLabel* label)
+        class TagsHeader : public QToolButton
         {
-            label->setProperty("title", false); // Release the upstream bold stylesheet rule.
-            QFont font;
-            font.setWeight(QFont::DemiBold);
-            label->setFont(font);
-            setColor(label, &Tokens::textSecondary, {QPalette::WindowText});
+        public:
+            explicit TagsHeader(const QString& title, QWidget* parent)
+                : QToolButton(parent)
+            {
+                setObjectName(QLatin1String(TagsHeaderName));
+                setText(title);
+                setAccessibleName(title);
+                setCheckable(true);
+                setFocusPolicy(Qt::StrongFocus);
+                setFixedHeight(28);
+                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                QFont labelFont;
+                labelFont.setWeight(QFont::DemiBold);
+                setFont(labelFont);
+            }
 
-            auto applyMargins = [label] {
-                const bool rtl = label->isRightToLeft();
-                label->setContentsMargins(rtl ? 0 : 12, 12, rtl ? 12 : 0, 4);
+        protected:
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+                    if (!event->isAutoRepeat()) {
+                        click();
+                    }
+                    event->accept();
+                    return;
+                }
+                QAbstractButton::keyPressEvent(event);
+            }
+
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                const auto colors = current();
+                const auto pill = rect().adjusted(4, 1, -4, -1);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(isEnabled() && underMouse() ? QColor(colors.bgControlHover) : Qt::transparent);
+                if (hasFocus()) {
+                    painter.setPen(QPen(QColor(colors.accent), 1));
+                }
+                painter.drawRoundedRect(pill, 6, 6);
+
+                QStyleOption branch;
+                branch.initFrom(this);
+                branch.state |= QStyle::State_Children;
+                branch.state.setFlag(QStyle::State_Open, isChecked());
+                branch.rect = QStyle::visualRect(layoutDirection(), rect(), QRect(8, 0, 16, height()));
+                Painter::drawPrimitive(QStyle::PE_IndicatorBranch, &branch, &painter, this);
+
+                painter.setPen(QColor(isEnabled() ? colors.textSecondary : colors.textDisabled));
+                const auto labelRect = rect().adjusted(28, 0, -8, 0);
+                const auto label = painter.fontMetrics().elidedText(text(), Qt::ElideRight, labelRect.width());
+                painter.drawText(QStyle::visualRect(layoutDirection(), rect(), labelRect),
+                                 QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
+                                 label);
+            }
+        };
+
+        void polishTagsSection(QSplitter* splitter, QAbstractItemView* view, QLabel* title)
+        {
+            auto section = title->parentWidget();
+            auto header = new TagsHeader(title->text(), section);
+            delete section->layout()->replaceWidget(title, header);
+            delete title;
+            section->layout()->setSpacing(0);
+            view->setSizePolicy(view->sizePolicy().horizontalPolicy(), QSizePolicy::Ignored);
+            view->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+            splitter->setCollapsible(1, false);
+            splitter->handle(1)->setEnabled(false);
+
+            const auto updateHeight = [splitter, section, header, view] {
+                if (!isActive()) {
+                    return;
+                }
+                const int headerHeight = header->height();
+                const int sidebarHeight = splitter->contentsRect().height();
+                const int maxRowsHeight = sidebarHeight * 2 / 5;
+                int rowsHeight = 0;
+                if (header->isChecked()) {
+                    for (int row = 0; row < view->model()->rowCount() && rowsHeight < maxRowsHeight; ++row) {
+                        rowsHeight += qMax(0, view->sizeHintForRow(row));
+                    }
+                }
+                const int height = headerHeight + qMin(rowsHeight, maxRowsHeight);
+                if (section->minimumHeight() != height) {
+                    section->setFixedHeight(height);
+                }
+                const QList<int> sizes{qMax(1, sidebarHeight - splitter->handleWidth() - height), height};
+                if (splitter->sizes() != sizes) {
+                    splitter->setSizes(sizes);
+                }
             };
-            applyMargins();
-            new WidgetObserver(label, [applyMargins](QEvent::Type event) {
-                if (event == QEvent::LayoutDirectionChange) {
-                    applyMargins();
+            const auto applyExpanded = [header, view, updateHeight](bool expanded) {
+                if (!isActive()) {
+                    return;
+                }
+                header->setChecked(expanded);
+                view->setVisible(expanded);
+                updateHeight();
+            };
+            QObject::connect(header, &QAbstractButton::clicked, header, &Settings::setTagsExpanded);
+            QObject::connect(&Settings::changes(), &Settings::Changes::tagsExpandedChanged, header, applyExpanded);
+            QObject::connect(view->model(), &QAbstractItemModel::modelReset, header, updateHeight);
+            new WidgetObserver(splitter, [updateHeight](QEvent::Type event) {
+                if (event == QEvent::Resize || event == QEvent::Show) {
+                    updateHeight();
                 }
             });
+            new WidgetObserver(view, [header, view, updateHeight](QEvent::Type event) {
+                if (event == QEvent::StyleChange || event == QEvent::FontChange) {
+                    updateHeight();
+                } else if (event == QEvent::EnabledChange) {
+                    header->setEnabled(view->isEnabled());
+                }
+            });
+            applyExpanded(Settings::tagsExpanded());
         }
 
         void polishPreviewHeader(QLabel* title, QLabel* icon)
@@ -214,14 +319,21 @@ namespace Qafl::Layout
         void addCopyButton(QHBoxLayout* row,
                            QWidget* value,
                            const QString& name,
-                           const QString& iconName,
                            void (DatabaseWidget::*copy)())
         {
             auto button = new QToolButton(row->parentWidget());
             button->setAutoRaise(true);
             button->setFixedSize(24, 24);
             button->setIconSize({16, 16});
-            button->setIcon(icons()->icon(iconName));
+            const auto refreshIcon = [button] {
+                button->setIcon(icons()->icon("attributes-copy", true, QColor(current().textSecondary)));
+            };
+            refreshIcon();
+            new WidgetObserver(button, [refreshIcon](QEvent::Type event) {
+                if (event == QEvent::StyleChange || event == QEvent::ThemeChange) {
+                    refreshIcon();
+                }
+            });
             button->setToolTip(name);
             button->setAccessibleName(name);
             row->addWidget(button);
@@ -354,14 +466,14 @@ namespace Qafl::Layout
         class PreviewCard : public QObject
         {
         public:
-            PreviewCard(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui)
+            PreviewCard(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui, QHBoxLayout* urlRow)
                 : QObject(preview)
                 , m_preview(preview)
                 , m_ui(ui)
                 , m_entryFields(ui->gridLayout,
                                 {{ui->entryUsernameTitleLabel, nullptr, ui->horizontalLayout_6},
                                  {ui->entryPasswordTitleLabel, nullptr, ui->horizontalLayout_7},
-                                 {ui->entryUrlTitleLabel, ui->entryUrlLabel},
+                                 {ui->entryUrlTitleLabel, ui->entryUrlLabel, urlRow},
                                  {ui->entryTagsTitleLabel, ui->entryTagsList},
                                  {ui->entryExpirationTitleLabel, ui->entryExpirationLabel},
                                  {ui->entryNotesTitleLabel, nullptr, ui->horizontalLayout_3}})
@@ -604,7 +716,6 @@ namespace Qafl::Layout
         polishSidebarView(tagView);
         groupView->header()->setSectionResizeMode(QHeaderView::Stretch);
         groupSplitter->setMinimumWidth(180);
-        polishTagsTitle(tagsTitle);
         entryView->setFrameShape(QFrame::NoFrame);
 
         mainLayout->setContentsMargins(0, 0, 0, 0);
@@ -622,6 +733,7 @@ namespace Qafl::Layout
         for (auto splitter : {mainSplitter, groupSplitter, previewSplitter}) {
             splitter->setHandleWidth(HandleWidth);
         }
+        polishTagsSection(groupSplitter, tagView, tagsTitle);
         restorePreviewOnShow(previewSplitter);
         QObject::connect(&Settings::changes(), &Settings::Changes::listStyleChanged, previewSplitter, [previewSplitter] {
             applyPreviewLayout(previewSplitter);
@@ -638,10 +750,17 @@ namespace Qafl::Layout
         return sizes;
     }
 
+    void updateSplitterSizes(QHash<Config::ConfigKey, QList<int>>& saved, QHash<Config::ConfigKey, QList<int>> sizes)
+    {
+        if (isActive()) {
+            sizes[Config::GUI_GroupSplitterState] = saved.value(Config::GUI_GroupSplitterState);
+        }
+        saved = std::move(sizes);
+    }
+
     void prepareSplitterSizes(Config::ConfigKey key,
                               QList<int>& sizes,
                               const QSplitter* mainSplitter,
-                              const QSplitter* groupSplitter,
                               QSplitter* previewSplitter)
     {
         if (!isActive()) {
@@ -654,24 +773,26 @@ namespace Qafl::Layout
             sizes = sizesForPreview(previewSplitter, previewSplitter->orientation());
             return;
         }
-        if (sizes.size() >= 2) {
-            return;
-        }
-
-        switch (key) {
-        case Config::GUI_SplitterState: {
+        if (key == Config::GUI_SplitterState && sizes.size() < 2) {
             const int width = mainSplitter->contentsRect().width() - mainSplitter->handleWidth();
             sizes = {SidebarWidth, qMax(1, width - SidebarWidth)};
-            break;
         }
-        case Config::GUI_GroupSplitterState: {
-            const int height = qMax(1, groupSplitter->contentsRect().height() - groupSplitter->handleWidth());
-            const int groupsHeight = qRound(height * 0.7);
-            sizes = {qMax(1, groupsHeight), qMax(1, height - groupsHeight)};
-            break;
+    }
+
+    void restoreGroupSplitterSizes(QSplitter* splitter, const QList<int>& sizes)
+    {
+        if (!isActive()) {
+            splitter->setSizes(sizes);
         }
-        default:
-            break;
+    }
+
+    void insertTagsHeaderInFocusOrder(QList<QWidget*>& sequence, QWidget* tagView)
+    {
+        if (isActive() && tagView) {
+            if (auto header = tagView->parentWidget()->findChild<QWidget*>(QLatin1String(TagsHeaderName),
+                                                                         Qt::FindDirectChildrenOnly)) {
+                sequence.insert(sequence.indexOf(tagView), header);
+            }
         }
     }
 
@@ -698,14 +819,22 @@ namespace Qafl::Layout
             grid->setVerticalSpacing(8);
         }
         // The scrollable fields only need room for one line at their minimum size.
-        ui->passwordScrollArea->setMinimumHeight(ui->entryPasswordLabel->fontMetrics().height()
-                                                  + ui->passwordScrollArea->horizontalScrollBar()->sizeHint().height());
+        auto passwordArea = ui->passwordScrollArea;
+        passwordArea->setFrameShape(QFrame::NoFrame);
+        passwordArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        setColor(passwordArea, &Tokens::bgSurface, {QPalette::Window, QPalette::Base});
+        passwordArea->viewport()->setAutoFillBackground(false);
+        passwordArea->widget()->setAutoFillBackground(false);
+        passwordArea->setMinimumHeight(ui->entryPasswordLabel->fontMetrics().height()
+                                       + passwordArea->horizontalScrollBar()->sizeHint().height());
         for (auto notes : {ui->entryNotesTextEdit, ui->groupNotesTextEdit}) {
             notes->setMinimumHeight(notes->fontMetrics().height());
         }
         for (auto tab : {ui->entryGeneralTab, ui->groupGeneralTab, ui->entryAdvancedTab}) {
             tab->layout()->setContentsMargins(8, 4, 8, 0);
         }
+        ui->entryTabWidget->setTabText(ui->entryTabWidget->indexOf(ui->entryAutotypeTab),
+                                       EntryPreviewWidget::tr("Auto-Type"));
 
         for (auto label : preview->findChildren<QLabel*>()) {
             const bool fieldTitle =
@@ -723,8 +852,13 @@ namespace Qafl::Layout
         for (auto button : {ui->entryCloseButton, ui->groupCloseButton}) {
             button->setAutoRaise(true);
             button->setFixedSize(28, 28);
-            // Upstream uses a down arrow for the entry panel; a side card closes with the same × as groups.
-            button->setIcon(icons()->icon("dialog-close"));
+            const auto refreshIcon = [button] { button->setIcon(icons()->icon("dialog-close")); };
+            refreshIcon();
+            new WidgetObserver(button, [refreshIcon](QEvent::Type event) {
+                if (event == QEvent::StyleChange || event == QEvent::ThemeChange) {
+                    refreshIcon();
+                }
+            });
         }
 
         polishPreviewHeader(ui->entryTitleLabel, ui->entryIcon);
@@ -732,14 +866,19 @@ namespace Qafl::Layout
         addCopyButton(ui->horizontalLayout_6,
                       ui->entryUsernameLabel,
                       EntryPreviewWidget::tr("Copy username"),
-                      QStringLiteral("username-copy"),
                       &DatabaseWidget::copyUsername);
         addCopyButton(ui->horizontalLayout_7,
                       ui->entryPasswordLabel,
                       EntryPreviewWidget::tr("Copy password"),
-                      QStringLiteral("password-copy"),
                       &DatabaseWidget::copyPassword);
-        auto card = new PreviewCard(preview, ui);
+        auto urlRow = new QHBoxLayout;
+        int row, column, rowSpan, columnSpan;
+        ui->gridLayout->getItemPosition(ui->gridLayout->indexOf(ui->entryUrlLabel), &row, &column, &rowSpan, &columnSpan);
+        ui->gridLayout->removeWidget(ui->entryUrlLabel);
+        ui->gridLayout->addLayout(urlRow, row, column, rowSpan, columnSpan);
+        urlRow->addWidget(ui->entryUrlLabel, 1);
+        addCopyButton(urlRow, ui->entryUrlLabel, EntryPreviewWidget::tr("Copy URL"), &DatabaseWidget::copyURL);
+        auto card = new PreviewCard(preview, ui, urlRow);
         preview->setProperty(PreviewCardProperty, QVariant::fromValue(static_cast<QObject*>(card)));
     }
 

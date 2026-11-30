@@ -19,10 +19,14 @@ All Qafl logic lives in `src/gui/styles/qafl/`. The hooks below only call into i
 | `src/gui/ApplicationSettingsWidget.cpp` | `saveListStyleControl` in `saveSettings` | save the selected style and notify open views |
 | `src/gui/DatabaseWidgetStateSync.cpp` | `#include "gui/styles/qafl/QaflCards.h" // QAFL-HOOK: card list state guard` | declare the Cards-mode guard |
 | `src/gui/DatabaseWidgetStateSync.cpp` | `isEntryListActive` in `updateViewState` | skip capturing header changes in Cards mode |
+| `src/gui/DatabaseWidgetStateSync.cpp` | `#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: splitter state guard` | declare the splitter state helper |
+| `src/gui/DatabaseWidgetStateSync.cpp` | `updateSplitterSizes` in `updateSplitterSizes` | preserve the saved classic sidebar sizes while Qafl manages the tags height |
 | `src/gui/DatabaseWidget.cpp` | `#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout` | declare the layout helpers |
 | `src/gui/DatabaseWidget.cpp` | `Qafl::Layout::polishDatabaseWidget(m_mainSplitter, m_groupSplitter, m_previewSplitter, m_groupView, m_tagView, tagsTitle, m_entryView, mainLayout, hbox, m_messageWidget); // QAFL-HOOK: Qafl layout` | style the sidebar, entry list, splitter handles and banner spacing, and switch the preview layout live |
 | `src/gui/DatabaseWidget.cpp` | `{Config::GUI_PreviewSplitterState, Qafl::Layout::previewSplitterSizes(m_previewSplitter)}, // QAFL-HOOK: persist preview height` | preserve the vertical preview height while the preview is hidden or horizontal |
-| `src/gui/DatabaseWidget.cpp` | `Qafl::Layout::prepareSplitterSizes(itr.key(), value, m_mainSplitter, m_groupSplitter, m_previewSplitter); // QAFL-HOOK: Qafl splitter defaults` | apply splitter defaults and keep the remembered width and height separate |
+| `src/gui/DatabaseWidget.cpp` | `Qafl::Layout::prepareSplitterSizes(itr.key(), value, m_mainSplitter, m_previewSplitter); // QAFL-HOOK: Qafl splitter defaults` | apply splitter defaults and keep the remembered width and height separate |
+| `src/gui/DatabaseWidget.cpp` | `restoreGroupSplitterSizes` in `setSplitterSizes` | restore saved sidebar sizes in Classic while Qafl fits the tags section to its contents |
+| `src/gui/DatabaseWidget.cpp` | `insertTagsHeaderInFocusOrder` in `focusNextPrevChild` | add the Qafl tags disclosure header to sidebar keyboard navigation |
 | `src/gui/EntryPreviewWidget.cpp` | `#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout` | declare the preview layout helper |
 | `src/gui/EntryPreviewWidget.cpp` | `Qafl::Layout::polishEntryPreview(this, m_ui.data()); // QAFL-HOOK: Qafl layout` | style the preview and add buttons that call the existing copy actions |
 | `src/gui/EntryPreviewWidget.cpp` | `setEntryPreviewTitle` in `updateEntryHeaderLine` | show the existing title and group path on separate lines in Cards mode |

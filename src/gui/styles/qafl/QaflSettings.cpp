@@ -36,6 +36,7 @@ namespace Qafl::Settings
     {
         constexpr auto ListStyleKey = "MainWindow/ListStyle";
         constexpr auto CardWidthKey = "MainWindow/CardWidth";
+        constexpr auto TagsExpandedKey = "MainWindow/TagsExpanded";
         constexpr auto ControlName = "qaflListStyle";
         constexpr auto LabelName = "qaflListStyleLabel";
         constexpr int DefaultCardWidth = 360;
@@ -85,6 +86,19 @@ namespace Qafl::Settings
     void setCardWidth(int width)
     {
         store().setValue(QLatin1String(CardWidthKey), qMax(MinimumCardWidth, width));
+    }
+
+    bool tagsExpanded()
+    {
+        return store().value(QLatin1String(TagsExpandedKey), true).toBool();
+    }
+
+    void setTagsExpanded(bool expanded)
+    {
+        if (tagsExpanded() != expanded) {
+            store().setValue(QLatin1String(TagsExpandedKey), expanded);
+            emit changes().tagsExpandedChanged(expanded);
+        }
     }
 
     void addListStyleControl(QGridLayout* interfaceLayout)

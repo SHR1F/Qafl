@@ -25,6 +25,7 @@
 #include "gui/ApplicationSettingsWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
+#include "gui/Icons.h"
 #include "gui/MainWindow.h"
 #include "gui/MessageWidget.h"
 #include "gui/entry/EntryView.h"
@@ -35,6 +36,8 @@
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
+#include <QAbstractButton>
+#include <QAccessible>
 #include <QClipboard>
 #include <QComboBox>
 #include <QDir>
@@ -47,11 +50,13 @@
 #include <QMenuBar>
 #include <QPainter>
 #include <QScopeGuard>
+#include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
 #include <QSplitter>
 #include <QStyleFactory>
 #include <QStyleOptionMenuItem>
+#include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QToolButton>
@@ -65,6 +70,7 @@ namespace
 {
     using Qafl::Settings::ListStyle;
     using Qafl::Settings::setListStyle;
+    const QVariantList ClassicGroupSizes{550, 145};
 
     QSharedPointer<Database> makeDatabase()
     {
@@ -153,6 +159,7 @@ private slots:
         Config::createConfigFromFile(m_configDir.filePath("settings.ini"), m_configDir.filePath("local.ini"));
         Config::instance()->set(Config::GUI_ApplicationTheme, "light");
         Config::instance()->set(Config::AutoSaveAfterEveryChange, false);
+        config()->set(Config::GUI_GroupSplitterState, ClassicGroupSizes);
         config()->set(Config::UpdateCheckMessageShown, true);
         config()->set(Config::GUI_CheckForUpdates, false);
         config()->set(Config::Messages_HidePreReleaseWarning, KEEPASSXC_VERSION);
@@ -166,7 +173,9 @@ private slots:
     {
         // The Batch 7 layout assertions exercise Columns.
         setListStyle(ListStyle::Columns);
-        QSettings(m_configDir.filePath("qafl.ini"), QSettings::IniFormat).remove("MainWindow/CardWidth");
+        QSettings ini(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
+        ini.remove("MainWindow/CardWidth");
+        ini.remove("MainWindow/TagsExpanded");
     }
 
     void testListStyleSettings()
@@ -321,6 +330,20 @@ private slots:
         QCOMPARE(password->text(), revealed);
         reveal->click();
         QCOMPARE(password->text(), mask);
+        auto passwordArea = preview->findChild<QScrollArea*>("passwordScrollArea");
+        QVERIFY(passwordArea);
+        QCOMPARE(passwordArea->frameShape(), QFrame::NoFrame);
+        QCOMPARE(passwordArea->viewport()->palette().color(QPalette::Base), QColor(Qafl::current().bgSurface));
+        QVERIFY(!passwordArea->horizontalScrollBar()->isVisible());
+        const auto longPassword = QString(160, QLatin1Char('x'));
+        sample->setPassword(longPassword);
+        reveal->click();
+        QCOMPARE(password->text(), longPassword);
+        QTRY_VERIFY(passwordArea->horizontalScrollBar()->isVisible());
+        QVERIFY(passwordArea->horizontalScrollBar()->maximum() > 0);
+        reveal->click();
+        QCOMPARE(password->text(), mask);
+        QTRY_VERIFY(!passwordArea->horizontalScrollBar()->isVisible());
         ini.remove("MainWindow/CardWidth");
     }
 
@@ -329,11 +352,14 @@ private slots:
         QTest::addColumn<QString>("theme");
         QTest::addColumn<Qt::LayoutDirection>("direction");
         QTest::addColumn<bool>("search");
+        QTest::addColumn<bool>("expanded");
         QTest::addColumn<QString>("filename");
-        QTest::newRow("light") << QString("light") << Qt::LeftToRight << false << QString("cards-light.png");
-        QTest::newRow("dark") << QString("dark") << Qt::LeftToRight << false << QString("cards-dark.png");
-        QTest::newRow("rtl") << QString("light") << Qt::RightToLeft << false << QString("cards-rtl.png");
-        QTest::newRow("search") << QString("light") << Qt::LeftToRight << true << QString("cards-search-light.png");
+        QTest::newRow("light") << QString("light") << Qt::LeftToRight << false << true << QString("cards-light.png");
+        QTest::newRow("dark") << QString("dark") << Qt::LeftToRight << false << true << QString("cards-dark.png");
+        QTest::newRow("rtl") << QString("light") << Qt::RightToLeft << false << true << QString("cards-rtl.png");
+        QTest::newRow("collapsed")
+            << QString("light") << Qt::LeftToRight << false << false << QString("sidebar-tags-collapsed-light.png");
+        QTest::newRow("search") << QString("light") << Qt::LeftToRight << true << true << QString("cards-search-light.png");
     }
 
     void testCardAppearance()
@@ -341,10 +367,12 @@ private slots:
         QFETCH(QString, theme);
         QFETCH(Qt::LayoutDirection, direction);
         QFETCH(bool, search);
+        QFETCH(bool, expanded);
         QFETCH(QString, filename);
         config()->set(Config::GUI_ApplicationTheme, theme);
         kpxcApp->applyTheme();
         setListStyle(ListStyle::Cards);
+        Qafl::Settings::setTagsExpanded(expanded);
 
         Entry* sample = nullptr;
         auto db = makeCardsDatabase(sample);
@@ -383,24 +411,21 @@ private slots:
         QCOMPARE(row.height(), 48);
         QCOMPARE(row.width(), view->viewport()->width());
         QCOMPARE(view->horizontalScrollBar()->maximum(), 0);
+        const auto tagView = widget->findChild<QListView*>("tagView");
+        QVERIFY(tagView);
+        QCOMPARE(tagView->isVisible(), expanded);
+        QTRY_COMPARE(tagView->model()->rowCount(), 7);
+        const auto tagsSection = tagView->parentWidget();
+        const auto sidebar = tagsSection->parentWidget();
+        QTRY_COMPARE(sidebar->height(), sidebar->parentWidget()->contentsRect().height());
+        QTRY_COMPARE(tagsSection->geometry().bottom(), sidebar->contentsRect().bottom());
+        if (expanded) {
+            QCOMPARE(tagView->verticalScrollBar()->maximum(), 0);
+        }
 
-        auto username = preview->findChild<QLineEdit*>("entryUsernameLabel");
-        const auto buttons = preview->findChildren<QToolButton*>();
-        const auto copy = std::find_if(buttons.cbegin(), buttons.cend(), [](auto button) {
-            return button->accessibleName() == QStringLiteral("Copy username");
-        });
-        QVERIFY(copy != buttons.cend() && (*copy)->isVisible());
-        QCOMPARE((*copy)->x() > username->x(), direction == Qt::LeftToRight);
         const auto title = preview->findChild<ElidedLabel*>("entryTitleLabel");
         QCOMPARE(title->alignment().testFlag(Qt::AlignRight), direction == Qt::RightToLeft);
-        const auto copyPassword = std::find_if(buttons.cbegin(), buttons.cend(), [](auto button) {
-            return button->accessibleName() == QStringLiteral("Copy password");
-        });
-        const auto revealPassword = preview->findChild<QToolButton*>("togglePasswordButton");
-        QVERIFY(copyPassword != buttons.cend() && revealPassword);
-        QTRY_VERIFY((*copyPassword)->isVisible() && revealPassword->isVisible()
-                    && !(*copyPassword)->geometry().intersects(revealPassword->geometry()));
-        QCoreApplication::processEvents();
+        verifyPreviewControls(preview, direction);
 
         const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
         if (!directory.isEmpty()) {
@@ -515,6 +540,91 @@ private slots:
         QVERIFY(searchMs <= searchBaseline * SlowdownAllowance);
     }
 
+    void testTagsSidebar()
+    {
+        QCOMPARE(config()->get(Config::GUI_GroupSplitterState).toList(), ClassicGroupSizes);
+        QSettings ini(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
+        QVERIFY(!ini.contains("MainWindow/TagsExpanded"));
+        QVERIFY(Qafl::Settings::tagsExpanded());
+
+        Entry* sample = nullptr;
+        DatabaseWidget widget(makeCardsDatabase(sample));
+        widget.resize(1000, 700);
+        widget.show();
+        DatabaseWidgetStateSync sync;
+        sync.setActive(&widget);
+
+        const auto tags = widget.findChild<QListView*>("tagView");
+        const auto header = widget.findChild<QAbstractButton*>("qaflTagsHeader");
+        QVERIFY(tags);
+        QVERIFY(header);
+        const auto accessibleHeader = QAccessible::queryAccessibleInterface(header);
+        QVERIFY(accessibleHeader);
+        QCOMPARE(accessibleHeader->text(QAccessible::Name), QStringLiteral("Searches and Tags"));
+        QVERIFY(accessibleHeader->state().focusable);
+        const auto section = tags->parentWidget();
+        const auto splitter = qobject_cast<QSplitter*>(section->parentWidget());
+        QVERIFY(splitter);
+        QVERIFY(header->isChecked());
+        QVERIFY(tags->isVisible());
+        QTRY_COMPARE(tags->model()->rowCount(), 7);
+        QTRY_COMPARE(tags->verticalScrollBar()->maximum(), 0);
+        const auto lastRow = tags->model()->index(tags->model()->rowCount() - 1, 0);
+        QTRY_VERIFY(tags->viewport()->rect().contains(tags->visualRect(lastRow).bottomLeft()));
+        const int expandedHeight = section->height();
+
+        QApplication::setActiveWindow(&widget);
+        widget.groupView()->setFocus();
+        QVERIFY(widget.groupView()->hasFocus());
+        QTest::keyClick(widget.groupView(), Qt::Key_Tab);
+        QTRY_VERIFY(header->hasFocus());
+        QTest::keyClick(header, Qt::Key_Space);
+        QVERIFY(!header->isChecked());
+        QVERIFY(!tags->isVisible());
+        QTRY_COMPARE(section->height(), 28);
+        QVERIFY(!Qafl::Settings::tagsExpanded());
+        QVERIFY(ini.contains("MainWindow/TagsExpanded"));
+        QCOMPARE(ini.value("MainWindow/TagsExpanded").toBool(), false);
+
+        DatabaseWidget reopened(makeDatabase());
+        const auto reopenedTags = reopened.findChild<QListView*>("tagView");
+        QVERIFY(reopenedTags);
+        QVERIFY(reopenedTags->isHidden());
+        setListStyle(ListStyle::Cards);
+        setListStyle(ListStyle::Columns);
+        QVERIFY(!tags->isVisible());
+        QTest::keyClick(header, Qt::Key_Return);
+        QVERIFY(header->isChecked());
+        QVERIFY(tags->isVisible());
+        QVERIFY(!reopenedTags->isHidden());
+        QTRY_COMPARE(section->height(), expandedHeight);
+        QVERIFY(Qafl::Settings::tagsExpanded());
+        QCOMPARE(ini.value("MainWindow/TagsExpanded").toBool(), true);
+        QTest::mouseClick(header, Qt::LeftButton);
+        QVERIFY(!tags->isVisible());
+        QTest::mouseClick(header, Qt::LeftButton);
+        QVERIFY(tags->isVisible());
+
+        QStringList manyTags;
+        for (int i = 0; i < 40; ++i) {
+            manyTags.append(QStringLiteral("Tag %1").arg(i));
+        }
+        sample->setTags(manyTags.join(QLatin1Char(';')));
+        QTRY_COMPARE(tags->model()->rowCount(), 45);
+        QTRY_COMPARE(tags->height(), splitter->contentsRect().height() * 2 / 5);
+        QTRY_VERIFY(tags->verticalScrollBar()->maximum() > 0);
+        widget.resize(1000, 550);
+        QTRY_COMPARE(tags->height(), splitter->contentsRect().height() * 2 / 5);
+        sample->setTags("Health; Personal");
+        QTRY_COMPARE(tags->model()->rowCount(), 7);
+        QTRY_COMPARE(section->height(), expandedHeight);
+        QTRY_COMPARE(tags->verticalScrollBar()->maximum(), 0);
+
+        sync.setActive(nullptr);
+        QVERIFY(QMetaObject::invokeMethod(&sync, "sync"));
+        QCOMPARE(config()->get(Config::GUI_GroupSplitterState).toList(), ClassicGroupSizes);
+    }
+
     void testQaflLayout_data()
     {
         QTest::addColumn<Qt::LayoutDirection>("direction");
@@ -547,12 +657,11 @@ private slots:
         QTRY_COMPARE(groupView->header()->sectionSize(0), groupView->viewport()->width());
         QCOMPARE(groupView->horizontalScrollBar()->maximum(), 0);
 
-        const auto tagsTitle = tagView->parentWidget()->findChild<QLabel*>(QString(), Qt::FindDirectChildrenOnly);
-        QVERIFY(tagsTitle);
-        QCOMPARE(tagsTitle->font().weight(), QFont::DemiBold);
-        QCOMPARE(tagsTitle->palette().color(QPalette::WindowText), QColor(Qafl::current().textSecondary));
-        QCOMPARE(tagsTitle->contentsMargins(),
-                 direction == Qt::LeftToRight ? QMargins(12, 12, 0, 4) : QMargins(0, 12, 12, 4));
+        const auto tagsHeader = widget.findChild<QAbstractButton*>("qaflTagsHeader");
+        QVERIFY(tagsHeader);
+        QCOMPARE(tagsHeader->font().weight(), QFont::DemiBold);
+        QCOMPARE(tagsHeader->height(), 28);
+        QCOMPARE(tagsHeader->accessibleName(), QStringLiteral("Searches and Tags"));
 
         const auto root = groupView->model()->index(0, 0);
         QVERIFY(root.isValid());
@@ -673,8 +782,8 @@ private slots:
                                  {Config::GUI_GroupSplitterState, {}},
                                  {Config::GUI_PreviewSplitterState, {}}});
         QCOMPARE(mainSplitter->sizes().at(0), 240);
-        const auto groupSizes = groupSplitter->sizes();
-        QCOMPARE(groupSizes.at(0), qRound((groupSizes.at(0) + groupSizes.at(1)) * 0.7));
+        const int tagsHeight = tagView->parentWidget()->height();
+        QCOMPARE(groupSplitter->sizes().at(1), tagsHeight);
         QCOMPARE(previewSplitter->sizes().at(1), 240);
 
         const int mainWidth = mainSplitter->width() - mainSplitter->handleWidth();
@@ -684,7 +793,7 @@ private slots:
                                  {Config::GUI_GroupSplitterState, {groupHeight - 180, 180}},
                                  {Config::GUI_PreviewSplitterState, {previewHeight - 300, 300}}});
         QCOMPARE(mainSplitter->sizes().at(0), 280);
-        QCOMPARE(groupSplitter->sizes().at(1), 180);
+        QCOMPARE(groupSplitter->sizes().at(1), tagsHeight);
         QCOMPARE(previewSplitter->sizes().at(1), 300);
         preview->clear();
     }
@@ -874,13 +983,7 @@ private slots:
             QCOMPARE(button->size(), QSize(28, 28));
         }
 
-        const auto buttons = preview->findChildren<QToolButton*>();
-        for (const auto& name : {QStringLiteral("Copy username"), QStringLiteral("Copy password")}) {
-            const auto button = std::find_if(buttons.cbegin(), buttons.cend(), [&name](const auto button) {
-                return button->accessibleName() == name;
-            });
-            QVERIFY2(button != buttons.cend() && (*button)->isVisible(), qPrintable(name));
-        }
+        verifyPreviewControls(preview, direction);
 
         const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
         if (!directory.isEmpty()) {
@@ -888,6 +991,12 @@ private slots:
             const auto path = QDir(directory).filePath(filename);
             QVERIFY2(widget.grab().save(path), qPrintable(path));
         }
+
+        config()->set(Config::GUI_ApplicationTheme, theme == "light" ? "dark" : "light");
+        kpxcApp->applyTheme();
+        preview->setGroup(group);
+        preview->setEntry(entry);
+        verifyPreviewControls(preview, direction);
     }
 
     void testClassicLayout()
@@ -903,16 +1012,81 @@ private slots:
         QVERIFY(groupView);
         QCOMPARE(groupView->frameShape(), upstreamView.frameShape());
         QCOMPARE(groupView->textElideMode(), Qt::ElideNone);
+        QVERIFY(!widget.findChild<QAbstractButton*>("qaflTagsHeader"));
+        widget.resize(1000, 700);
+        widget.show();
+        auto tagView = widget.findChild<QListView*>("tagView");
+        QVERIFY(tagView);
+        auto splitter = qobject_cast<QSplitter*>(tagView->parentWidget()->parentWidget());
+        QVERIFY(splitter);
+        const int height = splitter->height() - splitter->handleWidth();
+        widget.setSplitterSizes({{Config::GUI_GroupSplitterState, {height - 180, 180}}});
+        QCOMPARE(splitter->sizes().at(1), 180);
 
         const auto preview = widget.findChild<EntryPreviewWidget*>();
         QVERIFY(preview);
         for (auto button : preview->findChildren<QToolButton*>()) {
             QVERIFY(button->accessibleName() != QStringLiteral("Copy username"));
             QVERIFY(button->accessibleName() != QStringLiteral("Copy password"));
+            QVERIFY(button->accessibleName() != QStringLiteral("Copy URL"));
         }
     }
 
 private:
+    static void verifyPreviewControls(EntryPreviewWidget* preview, Qt::LayoutDirection direction)
+    {
+        const auto tabWidget = preview->findChild<QTabWidget*>("entryTabWidget");
+        const auto autoTypeTab = preview->findChild<QWidget*>("entryAutotypeTab");
+        QVERIFY(tabWidget && autoTypeTab);
+        QCOMPARE(tabWidget->tabText(tabWidget->indexOf(autoTypeTab)), QStringLiteral("Auto-Type"));
+
+        for (const auto name : {"entryCloseButton", "groupCloseButton"}) {
+            const auto button = preview->findChild<QToolButton*>(name);
+            QVERIFY2(button, name);
+            const auto expected = icons()->icon("dialog-close").pixmap(button->iconSize()).toImage();
+            QVERIFY(!expected.isNull());
+            QCOMPARE(button->icon().pixmap(button->iconSize()).toImage(), expected);
+        }
+
+        const QSize iconSize(16, 16);
+        const auto icon = icons()->icon("attributes-copy", true, QColor(Qafl::current().textSecondary));
+        const auto expected = icon.pixmap(iconSize).toImage();
+        QVERIFY(!expected.isNull());
+        const auto buttons = preview->findChildren<QToolButton*>();
+        const auto reveal = preview->findChild<QToolButton*>("togglePasswordButton");
+        QVERIFY(reveal);
+        const std::array fields{std::pair{"Copy username", "entryUsernameLabel"},
+                                std::pair{"Copy password", "passwordScrollArea"},
+                                std::pair{"Copy URL", "entryUrlLabel"}};
+        QCoreApplication::processEvents();
+        for (const auto& [name, valueName] : fields) {
+            const auto it = std::find_if(buttons.cbegin(), buttons.cend(), [name](const auto button) {
+                return button->accessibleName() == QLatin1String(name);
+            });
+            QVERIFY2(it != buttons.cend(), name);
+            const auto button = *it;
+            QVERIFY2(button->isVisible(), name);
+            QCOMPARE(button->toolTip(), button->accessibleName());
+            QCOMPARE(button->size(), QSize(24, 24));
+            QCOMPARE(button->iconSize(), iconSize);
+            QVERIFY(button->autoRaise());
+            QCOMPARE(button->icon().pixmap(iconSize).toImage(), expected);
+            auto value = preview->findChild<QWidget*>(valueName);
+            QVERIFY(value);
+            QCOMPARE(button->x() > value->x(), direction == Qt::LeftToRight);
+            if (valueName == QLatin1String("passwordScrollArea")) {
+                QVERIFY(!button->geometry().intersects(reveal->geometry()));
+                value = preview->findChild<QLabel*>("entryPasswordLabel");
+                QVERIFY(value);
+            }
+            value->hide();
+            QVERIFY(!button->isVisible());
+            value->show();
+            QVERIFY(button->isVisible());
+        }
+        QCoreApplication::processEvents();
+    }
+
     QTemporaryDir m_configDir;
     std::unique_ptr<MainWindow> m_mainWindow;
 };

@@ -53,11 +53,13 @@ namespace Qafl::Layout
                               QWidget* message);
 
     QList<int> previewSplitterSizes(const QSplitter* splitter);
+    void updateSplitterSizes(QHash<Config::ConfigKey, QList<int>>& saved, QHash<Config::ConfigKey, QList<int>> sizes);
     void prepareSplitterSizes(Config::ConfigKey key,
                               QList<int>& sizes,
                               const QSplitter* mainSplitter,
-                              const QSplitter* groupSplitter,
                               QSplitter* previewSplitter);
+    void restoreGroupSplitterSizes(QSplitter* splitter, const QList<int>& sizes);
+    void insertTagsHeaderInFocusOrder(QList<QWidget*>& sequence, QWidget* tagView);
 
     void polishEntryPreview(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui);
     QRect previewTagRect(const QWidget* tags, const QRect& bounds, const QRect& logical);

@@ -389,7 +389,7 @@ void DatabaseWidget::setSplitterSizes(const QHash<Config::ConfigKey, QList<int>>
     // Set the splitter sizes, if the size is invalid set a default ratio based on this widget size
     for (auto itr = sizes.constBegin(); itr != sizes.constEnd(); ++itr) {
         auto value = itr.value();
-        Qafl::Layout::prepareSplitterSizes(itr.key(), value, m_mainSplitter, m_groupSplitter, m_previewSplitter); // QAFL-HOOK: Qafl splitter defaults
+        Qafl::Layout::prepareSplitterSizes(itr.key(), value, m_mainSplitter, m_previewSplitter); // QAFL-HOOK: Qafl splitter defaults
         switch (itr.key()) {
         case Config::GUI_SplitterState:
             if (value.size() < 2) {
@@ -407,7 +407,7 @@ void DatabaseWidget::setSplitterSizes(const QHash<Config::ConfigKey, QList<int>>
             if (value.size() < 2) {
                 value = QList({static_cast<int>(height() * 0.6), static_cast<int>(height() * 0.4)});
             }
-            m_groupSplitter->setSizes(value);
+            Qafl::Layout::restoreGroupSplitterSizes(m_groupSplitter, value); // QAFL-HOOK: let Qafl size the tags section
             break;
         default:
             break;
@@ -1987,6 +1987,7 @@ bool DatabaseWidget::focusNextPrevChild(bool next)
 {
     // [parent] <-> GroupView <-> TagView <-> EntryView <-> EntryPreview <-> [parent]
     QList<QWidget*> sequence = {m_groupView, m_tagView, m_entryView, m_previewView};
+    Qafl::Layout::insertTagsHeaderInFocusOrder(sequence, m_tagView); // QAFL-HOOK: include the sidebar header in keyboard navigation
     auto widget = qApp->focusWidget();
     if (!widget) {
         return QStackedWidget::focusNextPrevChild(next);

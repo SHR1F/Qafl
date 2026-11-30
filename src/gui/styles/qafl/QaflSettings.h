@@ -32,6 +32,7 @@ namespace Qafl::Settings
 
     signals:
         void listStyleChanged();
+        void tagsExpandedChanged(bool expanded);
     };
 
     ListStyle listStyle();
@@ -41,6 +42,9 @@ namespace Qafl::Settings
     int cardWidth();
     void setCardWidth(int width);
     constexpr int MinimumCardWidth = 300;
+
+    bool tagsExpanded();
+    void setTagsExpanded(bool expanded);
 
     void addListStyleControl(QGridLayout* interfaceLayout);
     void loadListStyleControl(QGridLayout* interfaceLayout);

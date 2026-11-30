@@ -22,6 +22,7 @@
 #include <QCoreApplication>
 
 #include "gui/styles/qafl/QaflCards.h" // QAFL-HOOK: card list state guard
+#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: splitter state guard
 
 DatabaseWidgetStateSync::DatabaseWidgetStateSync(QObject* parent)
     : QObject(parent)
@@ -148,7 +149,7 @@ void DatabaseWidgetStateSync::updateAll(bool forceSync)
 void DatabaseWidgetStateSync::updateSplitterSizes()
 {
     if (!m_blockUpdates) {
-        m_splitterSizes = m_activeDbWidget->splitterSizes();
+        Qafl::Layout::updateSplitterSizes(m_splitterSizes, m_activeDbWidget->splitterSizes()); // QAFL-HOOK: retain classic sidebar sizes
         m_syncTimer.start();
     }
 }
