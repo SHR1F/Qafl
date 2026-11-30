@@ -35,6 +35,7 @@ namespace Qafl::Settings
     namespace
     {
         constexpr auto ListStyleKey = "MainWindow/ListStyle";
+        constexpr auto CardSortKey = "MainWindow/CardSort";
         constexpr auto IconStyleKey = "MainWindow/IconStyle";
         constexpr auto LetterTilesKey = "MainWindow/LetterTiles";
         constexpr auto CardWidthKey = "MainWindow/CardWidth";
@@ -100,6 +101,28 @@ namespace Qafl::Settings
         }
     }
 
+    CardSort cardSort()
+    {
+        const auto value = store().value(QLatin1String(CardSortKey)).toString();
+        if (value == QLatin1String("modified")) {
+            return CardSort::Modified;
+        }
+        if (value == QLatin1String("created")) {
+            return CardSort::Created;
+        }
+        return CardSort::Title;
+    }
+
+    void setCardSort(CardSort sort)
+    {
+        const auto previous = cardSort();
+        const auto value = sort == CardSort::Modified ? "modified" : sort == CardSort::Created ? "created" : "title";
+        store().setValue(QLatin1String(CardSortKey), QLatin1String(value));
+        if (previous != sort) {
+            emit changes().cardSortChanged();
+        }
+    }
+
     IconStyle iconStyle()
     {
         return store().value(QLatin1String(IconStyleKey)).toString() == QLatin1String("classic")
@@ -143,6 +166,12 @@ namespace Qafl::Settings
     {
         static Changes notifier;
         return notifier;
+    }
+
+    QLocale uiLocale()
+    {
+        const auto language = config()->get(Config::GUI_Language).toString();
+        return language.isEmpty() || language == QLatin1String("system") ? QLocale() : QLocale(language);
     }
 
     int cardWidth()

@@ -708,6 +708,7 @@ namespace Qafl::Painter
             const bool flat = (option->state & QStyle::State_AutoRaise)
                               || (widget && qobject_cast<const QToolBar*>(widget->parentWidget()));
             const bool reveal = widget && widget->objectName() == QLatin1String("togglePasswordButton");
+            const bool favorite = widget && widget->objectName() == QLatin1String("qaflFavoriteButton");
             const QWidget* w = enabled ? ownWidget(widget) : nullptr;
             const qreal hover = hoverValue(w, enabled && (option->state & QStyle::State_MouseOver));
             const qreal down = pressValue(w, enabled && (option->state & QStyle::State_Sunken));
@@ -746,7 +747,7 @@ namespace Qafl::Painter
 
             // The upstream code paints the label (icon, text, menu arrow); its panel is skipped.
             QStyleOptionToolButton label = *button;
-            if (enabled && (on || reveal)) {
+            if (enabled && (on || reveal) && !favorite) {
                 label.icon = tintedToolButtonIcon(button, p, c(reveal ? t.textSecondary : t.accentSubtleText));
             }
             g_toolButtonPanelDone = true;

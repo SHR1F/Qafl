@@ -16,6 +16,7 @@
  */
 
 #include "config-keepassx.h"
+#include "core/Clock.h"
 #include "core/Database.h"
 #include "core/EntryAttachments.h"
 #include "core/Metadata.h"
@@ -33,10 +34,12 @@
 #include "gui/MessageWidget.h"
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupView.h"
+#include "gui/styles/qafl/QaflCards.h"
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflSettings.h"
+#include "gui/tag/TagsEdit.h"
 #include "gui/widgets/ElidedLabel.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
@@ -46,6 +49,8 @@
 #include <QAction>
 #include <QClipboard>
 #include <QComboBox>
+#include <QFile>
+#include <QFileInfo>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFontInfo>
@@ -54,6 +59,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
+#include <QMenu>
 #include <QMenuBar>
 #include <QPainter>
 #include <QScopeGuard>
@@ -81,10 +87,41 @@ namespace
     using Qafl::Settings::ListStyle;
     using Qafl::Settings::IconStyle;
     using Qafl::Settings::LetterTiles;
+    using Qafl::Settings::CardSort;
+    using Qafl::Settings::setCardSort;
     using Qafl::Settings::setIconStyle;
     using Qafl::Settings::setListStyle;
     using Qafl::Settings::setLetterTiles;
     const QVariantList ClassicGroupSizes{550, 145};
+
+    class CardClock final : public Clock
+    {
+    public:
+        static auto install()
+        {
+            setInstance(new CardClock);
+            return qScopeGuard([] { resetInstance(); });
+        }
+
+    private:
+        QDateTime currentDateTimeImpl() const override
+        {
+            return datetime(2026, 6, 18, 12, 0, 0);
+        }
+
+        QDateTime currentDateTimeUtcImpl() const override
+        {
+            return currentDateTimeImpl().toUTC();
+        }
+    };
+
+    void setEntryDates(Entry* entry, const QDateTime& modified, const QDateTime& created)
+    {
+        auto dates = entry->timeInfo();
+        dates.setLastModificationTime(modified.toUTC());
+        dates.setCreationTime(created.toUTC());
+        entry->setTimeInfo(dates);
+    }
 
     auto installTestLanguage(const QString& language)
     {
@@ -195,12 +232,16 @@ private slots:
         kpxcApp->applyTheme();
         // The demo entry's tags use the main window palette.
         m_mainWindow = std::make_unique<MainWindow>();
+        if (qEnvironmentVariableIsSet("QAFL_SHOT_DIR")) {
+            m_mainWindow->findChild<QAction*>("actionAllowScreenCapture")->setChecked(true);
+        }
     }
 
     void init()
     {
         // The Batch 7 layout assertions exercise Columns.
         setListStyle(ListStyle::Columns);
+        setCardSort(CardSort::Title);
         QSettings ini(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
         ini.remove("MainWindow/CardWidth");
         ini.remove("MainWindow/TagsExpanded");
@@ -277,8 +318,8 @@ private slots:
         const auto view = widget.findChild<QListView*>("tagView");
         QVERIFY(view);
         QCOMPARE(view->layoutDirection(), direction);
-        const auto clear = view->model()->index(0, 0);
-        const auto all = view->model()->index(1, 0);
+        const auto clear = view->model()->index(1, 0);
+        const auto all = view->model()->index(2, 0);
         QCOMPARE(view->currentIndex(), clear);
         QTRY_VERIFY(view->visualRect(clear).isValid());
 
@@ -601,7 +642,7 @@ private slots:
         const auto tagView = widget->findChild<QListView*>("tagView");
         QVERIFY(tagView);
         QCOMPARE(tagView->isVisible(), expanded);
-        QTRY_COMPARE(tagView->model()->rowCount(), 7);
+        QTRY_COMPARE(tagView->model()->rowCount(), 8);
         const auto tagsSection = tagView->parentWidget();
         const auto sidebar = tagsSection->parentWidget();
         QTRY_COMPARE(sidebar->height(), sidebar->parentWidget()->contentsRect().height());
@@ -938,6 +979,349 @@ private slots:
         QVERIFY(widget->isEntryEditActive());
     }
 
+    void testFavorites_data()
+    {
+        QTest::addColumn<QString>("theme");
+        QTest::newRow("light") << QStringLiteral("light");
+        QTest::newRow("dark") << QStringLiteral("dark");
+    }
+
+    void testFavorites()
+    {
+        QFETCH(QString, theme);
+        const auto previousTheme = config()->get(Config::GUI_ApplicationTheme);
+        const auto restoreTheme = qScopeGuard([previousTheme] {
+            config()->set(Config::GUI_ApplicationTheme, previousTheme);
+            kpxcApp->applyTheme();
+        });
+        config()->set(Config::GUI_ApplicationTheme, theme);
+        kpxcApp->applyTheme();
+        setListStyle(ListStyle::Cards);
+        const auto clock = CardClock::install();
+
+        Entry* sample = nullptr;
+        auto db = makeCardsDatabase(sample);
+        auto work = db->rootGroup()->children().constFirst();
+        auto legacy = work->entries().constFirst();
+        legacy->setTags("favorite; FAVORITE; Work");
+        auto nearMatch = work->entries().constLast();
+        nearMatch->setTags("Favorites");
+        setEntryDates(sample, Clock::currentDateTime().addDays(-1), Clock::currentDateTime().addDays(-2));
+        db->markAsClean();
+
+        auto widget = std::make_unique<DatabaseWidget>(db);
+        auto tabs = m_mainWindow->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs);
+        tabs->addDatabaseTab(widget.get());
+        const auto detach = qScopeGuard([this, tabs, &widget] {
+            tabs->removeTab(tabs->indexOf(widget.get()));
+            m_mainWindow->hide();
+        });
+        m_mainWindow->resize(1120, 760);
+        m_mainWindow->show();
+        auto view = widget->entryView();
+        auto sidebar = widget->findChild<QListView*>("tagView");
+        auto preview = widget->findChild<EntryPreviewWidget*>();
+        QVERIFY(sidebar && preview);
+        auto star = preview->findChild<QToolButton*>("qaflFavoriteButton");
+        auto chips = preview->findChild<TagsEdit*>("entryTagsList");
+        auto copyUser = preview->findChild<QToolButton*>("qaflCopyUsername");
+        auto copyPassword = preview->findChild<QToolButton*>("qaflCopyPassword");
+        auto copyUrl = preview->findChild<QToolButton*>("qaflCopyUrl");
+        QVERIFY(star && chips && copyUser && copyPassword && copyUrl);
+        auto banner = widget->findChild<QLabel*>("SearchBanner");
+        QVERIFY(banner);
+
+        view->clearSelection();
+        view->setCurrentEntry(sample);
+        QTRY_VERIFY(star->isVisible());
+        QVERIFY(star->isEnabled());
+        QVERIFY(star->autoRaise());
+        QCOMPARE(star->size(), QSize(24, 24));
+        QVERIFY(!star->isChecked());
+        QCOMPARE(star->accessibleName(), QStringLiteral("Add to Favorites"));
+        QCOMPARE(star->accessibleName(), star->toolTip());
+        QVERIFY(copyUser->isVisible() && copyPassword->isVisible() && copyUrl->isVisible());
+
+        const auto originalTags = sample->tagList();
+        const auto previousModified = sample->timeInfo().lastModificationTime();
+        const auto historyCount = sample->historyItems().size();
+        QTest::mouseClick(star, Qt::LeftButton);
+        QCOMPARE(sample->tagList(), QStringList({"Favorite", "Health", "Personal"}));
+        QCOMPARE(sample->historyItems().size(), historyCount + 1);
+        QCOMPARE(sample->historyItems().constLast()->tagList(), originalTags);
+        QVERIFY(sample->timeInfo().lastModificationTime() > previousModified);
+        QTRY_VERIFY(db->isModified());
+        QVERIFY(star->isChecked());
+        QCOMPARE(star->accessibleName(), QStringLiteral("Remove from Favorites"));
+        QCOMPARE(star->accessibleName(), star->toolTip());
+        QCOMPARE(chips->tags(), originalTags);
+
+        widget->switchToEntryEdit();
+        auto edit = widget->findChild<QWidget*>("editEntryWidget");
+        QVERIFY(edit);
+        auto tagEdit = edit->findChild<TagsEdit*>("tagsList");
+        QVERIFY(tagEdit && tagEdit->tags().contains(QStringLiteral("Favorite")));
+        QTest::keyClick(edit, Qt::Key_Escape);
+        QTRY_VERIFY(widget->isEntryViewActive());
+
+        const auto showFavorites = [sidebar] {
+            QTest::mouseClick(sidebar->viewport(),
+                              Qt::LeftButton,
+                              Qt::NoModifier,
+                              sidebar->visualRect(sidebar->model()->index(0, 0)).center());
+        };
+        QCOMPARE(sidebar->model()->index(0, 0).data().toString(), QStringLiteral("Favorites"));
+        for (int row = 1; row < sidebar->model()->rowCount(); ++row) {
+            QVERIFY(sidebar->model()->index(row, 0).data().toString().compare("Favorite", Qt::CaseInsensitive) != 0);
+        }
+        widget->setSearchLimitGroup(true);
+        showFavorites();
+        QTRY_COMPARE(Qafl::Cards::entryCount(view), 2);
+        QVERIFY(view->indexFromEntry(sample).isValid());
+        QVERIFY(view->indexFromEntry(legacy).isValid());
+        QVERIFY(!view->indexFromEntry(nearMatch).isValid());
+        view->setCurrentEntry(sample);
+        QTRY_VERIFY(star->isVisible() && star->isChecked());
+
+        const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
+        if (!directory.isEmpty()) {
+            QVERIFY(QDir().mkpath(directory));
+            QCoreApplication::processEvents();
+            QVERIFY(m_mainWindow->grab().save(QDir(directory).filePath(QStringLiteral("favorites-%1.png").arg(theme))));
+        }
+
+        QTest::mouseClick(star, Qt::LeftButton);
+        QCOMPARE(sample->tagList(), originalTags);
+        QCOMPARE(sample->historyItems().size(), historyCount + 2);
+        QTRY_COMPARE(Qafl::Cards::entryCount(view), 1);
+        QCOMPARE(view->currentEntry(), legacy);
+        QVERIFY(star->isChecked());
+        QCOMPARE(chips->tags(), QStringList({"Work"}));
+        QVERIFY(copyUser->isHidden() && copyPassword->isHidden() && copyUrl->isHidden());
+
+        QTest::mouseClick(star, Qt::LeftButton);
+        QCOMPARE(legacy->tagList(), QStringList({"Work"}));
+        QCOMPARE(legacy->historyItems().size(), 1);
+        QTRY_COMPARE(Qafl::Cards::entryCount(view), 0);
+        QCOMPARE(banner->text(), QStringLiteral("No favorites yet. Use the star in an item's details to add one."));
+        QVERIFY(banner->isVisible());
+    }
+
+    void testFavoriteDisabled()
+    {
+        setListStyle(ListStyle::Cards);
+        Entry* sample = nullptr;
+        auto db = makeCardsDatabase(sample);
+        DatabaseWidget widget(db);
+        widget.resize(1000, 720);
+        widget.show();
+        auto view = widget.entryView();
+        auto star = widget.findChild<QToolButton*>("qaflFavoriteButton");
+        QVERIFY(star);
+        view->setCurrentEntry(sample);
+        QTRY_VERIFY(star->isVisible() && star->isEnabled());
+        const auto tags = sample->tagList();
+
+        QFile file(QDir::temp().filePath(QStringLiteral("qafl-read-only-%1").arg(QUuid::createUuid().toString())));
+        QVERIFY2(file.open(QIODevice::WriteOnly), qPrintable(file.errorString()));
+        file.close();
+        QVERIFY(file.setPermissions(QFileDevice::ReadOwner | QFileDevice::ReadUser));
+        const auto restorePermissions = qScopeGuard([&file] {
+            file.setPermissions(QFileDevice::ReadOwner | QFileDevice::ReadUser | QFileDevice::WriteOwner
+                                | QFileDevice::WriteUser);
+            file.remove();
+        });
+        QVERIFY(!QFileInfo(file.fileName()).isWritable());
+        db->setFilePath(file.fileName());
+        QVERIFY(!star->isEnabled());
+        star->click();
+        QCOMPARE(sample->tagList(), tags);
+        db->setFilePath(QString());
+        QVERIFY(star->isEnabled());
+
+        db->recycleEntry(sample);
+        auto bin = db->metadata()->recycleBin();
+        QVERIFY(bin);
+        widget.groupView()->setCurrentGroup(bin);
+        view->clearSelection();
+        view->setCurrentEntry(sample);
+        QTRY_VERIFY(star->isVisible());
+        QVERIFY(!star->isEnabled());
+        star->click();
+        QCOMPARE(sample->tagList(), tags);
+
+        db->markAsClean();
+        QVERIFY(widget.lock());
+        QVERIFY(widget.isLocked());
+        QVERIFY(!star->isEnabled());
+    }
+
+    void testDateSections_data()
+    {
+        QTest::addColumn<QString>("language");
+        QTest::newRow("light") << QStringLiteral("en_US");
+        QTest::newRow("rtl") << QStringLiteral("ar_EG");
+    }
+
+    void testDateSections()
+    {
+        QFETCH(QString, language);
+        const QLocale locale(language);
+        const bool rtl = locale.textDirection() == Qt::RightToLeft;
+        const auto previousLanguage = config()->get(Config::GUI_Language);
+        const auto previousLocale = QLocale();
+        const auto previousDirection = qApp->layoutDirection();
+        const auto restoreLanguage = qScopeGuard([previousLanguage, previousLocale, previousDirection] {
+            config()->set(Config::GUI_Language, previousLanguage);
+            QLocale::setDefault(previousLocale);
+            QApplication::setLayoutDirection(previousDirection);
+        });
+        const auto translators = installTestLanguage(rtl ? "ar" : "en");
+        config()->set(Config::GUI_Language, language);
+        QLocale::setDefault(locale);
+        QApplication::setLayoutDirection(locale.textDirection());
+        kpxcApp->applyTheme();
+        setListStyle(ListStyle::Cards);
+        const auto clock = CardClock::install();
+
+        auto db = makeDatabase();
+        auto root = db->rootGroup();
+        root->setName(rtl ? QStringLiteral("حساباتي") : QStringLiteral("My vault"));
+        root->children().constFirst()->setName(rtl ? QStringLiteral("العمل") : QStringLiteral("Work"));
+        const QStringList titles = rtl ? QStringList({"حساب البريد", "البوابة الطبية", "مساحة العمل", "حساب السفر",
+                                                      "حساب الجامعة", "خدمة الاستضافة", "خزانة المستندات"})
+                                       : QStringList({"Northstar Mail", "Cedar Health Portal", "Studio Portal",
+                                                      "Trailhead Rewards", "Beacon University", "Cloudberry Drive",
+                                                      "Document Library"});
+        const QList<QDate> dates{QDate(2026, 6, 18), QDate(2026, 6, 18), QDate(2026, 6, 17), QDate(2026, 6, 16),
+                                 QDate(2026, 6, 8), QDate(2026, 3, 2), QDate(2025, 11, 4)};
+        QList<Entry*> entries;
+        for (int i = 0; i < titles.size(); ++i) {
+            auto entry = addEntry(root, titles.at(i), QStringLiteral("alex"));
+            if (i == 1) {
+                entry->setPassword("example-only");
+                entry->setUrl("https://cedar.example");
+                entry->setTags(rtl ? QStringLiteral("الصحة") : QStringLiteral("Health"));
+            }
+            setEntryDates(entry,
+                          dates.at(i).startOfDay().addSecs(3600 * (12 - i)),
+                          dates.at(titles.size() - i - 1).startOfDay().addSecs(3600 * i));
+            entries.append(entry);
+        }
+
+        auto widget = std::make_unique<DatabaseWidget>(db);
+        auto tabs = m_mainWindow->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs);
+        tabs->addDatabaseTab(widget.get());
+        const auto detach = qScopeGuard([this, tabs, &widget] {
+            tabs->removeTab(tabs->indexOf(widget.get()));
+            m_mainWindow->hide();
+        });
+        m_mainWindow->resize(1120, 800);
+        m_mainWindow->show();
+        auto view = widget->entryView();
+        auto sort = widget->findChild<QToolButton*>("qaflCardSort");
+        QVERIFY(sort);
+        QTRY_VERIFY(sort->isVisible());
+        QCOMPARE(view->layoutDirection(), locale.textDirection());
+        QCOMPARE(view->model()->rowCount(), entries.size());
+        auto menu = sort->findChild<QMenu*>();
+        QVERIFY(menu);
+        QVERIFY(!sort->menu()); // opened by hand, so Qt never draws its menu indicator under the text
+        QCOMPARE(menu->actions().size(), 3);
+        menu->actions().at(1)->trigger();
+        QCOMPARE(Qafl::Settings::cardSort(), CardSort::Modified);
+        QVERIFY(sort->text().startsWith(menu->actions().at(1)->text())); // the button shows the current sort
+        QSettings ini(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
+        QCOMPARE(ini.value("MainWindow/CardSort").toString(), QStringLiteral("modified"));
+
+        auto model = view->model();
+        const auto status = m_mainWindow->findChild<QLabel*>("statusBarLabel");
+        QVERIFY(status);
+        QCOMPARE(status->text(), MainWindow::tr("%1 Entry(s)", "", 7).arg(7));
+        QCOMPARE(Qafl::Cards::entryCount(view), entries.size());
+        QCOMPARE(model->rowCount(), entries.size() + 6);
+        const auto year = locale.language() == QLocale::Arabic ? QStringLiteral("٢٠٢٥") : QStringLiteral("2025");
+        const QStringList sections = rtl ? QStringList({"اليوم", "أمس", "هذا الأسبوع", "هذا الشهر"})
+                                         : QStringList({"Today", "Yesterday", "This week", "This month"});
+        QStringList labels;
+        QList<Entry*> ordered;
+        for (int row = 0; row < model->rowCount(); ++row) {
+            const auto index = model->index(row, EntryModel::Title);
+            if (Qafl::Cards::isSectionHeader(index)) {
+                QCOMPARE(index.flags(), Qt::NoItemFlags);
+                QVERIFY(view->entryFromIndex(index) == nullptr);
+                QCOMPARE(view->sizeHintForRow(row), 28);
+                labels.append(index.data().toString());
+            } else {
+                ordered.append(view->entryFromIndex(index));
+            }
+        }
+        QCOMPARE(ordered, entries);
+        QCOMPARE(labels, sections + QStringList({locale.standaloneMonthName(3, QLocale::LongFormat), year}));
+
+        view->setFocus();
+        QTest::keyClick(view, Qt::Key_End);
+        QCOMPARE(view->currentEntry(), entries.constLast());
+        QTest::keyClick(view, Qt::Key_Home);
+        QCOMPARE(view->currentEntry(), entries.constFirst());
+        QTest::keyClick(view, Qt::Key_Down);
+        QTest::keyClick(view, Qt::Key_Down);
+        QCOMPARE(view->currentEntry(), entries.at(2));
+        QTest::keyClick(view, Qt::Key_Up);
+        QCOMPARE(view->currentEntry(), entries.at(1));
+        QTest::keyClick(view, Qt::Key_PageDown);
+        QVERIFY(view->currentEntry() && view->currentEntry() != entries.at(1));
+        QTest::keyClick(view, Qt::Key_PageUp);
+        QVERIFY(view->currentEntry());
+        view->selectAll();
+        QCOMPARE(view->numberOfSelectedEntries(), entries.size());
+        QCOMPARE(view->selectedEntries().size(), entries.size());
+        QVERIFY(view->selectedEntries().contains(entries.constFirst()));
+        view->setCurrentEntry(entries.at(1));
+        view->scrollToTop();
+
+        const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
+        if (!directory.isEmpty()) {
+            QVERIFY(QDir().mkpath(directory));
+            QCoreApplication::processEvents();
+            const QDir shots(directory);
+            QVERIFY(m_mainWindow->grab().save(shots.filePath(rtl ? "dates-rtl.png" : "dates-light.png")));
+            if (!rtl) {
+                const auto origin = sort->mapToGlobal(QPoint(0, sort->height()));
+                menu->popup(origin);
+                QTRY_VERIFY(menu->isVisible());
+                auto windowShot = m_mainWindow->grab();
+                QPainter painter(&windowShot);
+                painter.drawPixmap(m_mainWindow->mapFromGlobal(menu->mapToGlobal(QPoint())), menu->grab());
+                painter.end();
+                QVERIFY(windowShot.save(shots.filePath("sort-menu-light.png")));
+                menu->hide();
+            }
+        }
+
+        widget->search("alex");
+        QVERIFY(view->inSearchMode());
+        QCOMPARE(Qafl::Cards::entryCount(view), 7);
+        QCOMPARE(view->model()->index(0, EntryModel::Title).data().toString(), labels.constFirst());
+        QCOMPARE(view->currentEntry(), entries.constFirst());
+        menu->actions().constLast()->trigger();
+        QCOMPARE(Qafl::Settings::cardSort(), CardSort::Created);
+        QCOMPARE(view->entryFromIndex(view->model()->index(1, EntryModel::Title)), entries.constLast());
+        QCOMPARE(view->currentEntry(), entries.constFirst());
+        setListStyle(ListStyle::Columns);
+        QVERIFY(sort->isHidden() || !sort->isVisible());
+        QCOMPARE(view->model()->rowCount(), 7);
+        QCOMPARE(view->currentEntry(), entries.constFirst());
+        setListStyle(ListStyle::Cards);
+        QVERIFY(sort->isVisible());
+        QCOMPARE(view->model()->rowCount(), 13);
+        menu->actions().constFirst()->trigger();
+        QCOMPARE(view->model()->rowCount(), 7);
+        QCOMPARE(view->currentEntry(), entries.constFirst());
+    }
+
     void testListPerformance_data()
     {
         QTest::addColumn<bool>("cards");
@@ -1000,6 +1384,82 @@ private slots:
         QVERIFY(searchMs <= searchBaseline * SlowdownAllowance);
     }
 
+    void testDateSortPerformance()
+    {
+        setListStyle(ListStyle::Cards);
+        const auto clock = CardClock::install();
+        auto db = makeDatabase();
+        auto group = db->rootGroup()->children().constFirst();
+        const auto now = Clock::currentDateTime();
+        for (int i = 0; i < 5000; ++i) {
+            auto entry = addEntry(group, QString(i % 2 ? "Quarterly account %1" : "Annual account %1").arg(i), "alex");
+            const auto modified = now.addDays(-((i * 79) % 720)).addSecs(-i);
+            setEntryDates(entry, modified, modified);
+        }
+
+        // Alternate the order of the two sorts to reduce the effect of UI cache warming.
+        std::array<std::array<QList<qint64>, 3>, 2> samples;
+        for (int run = 0; run <= 7; ++run) {
+            for (int pass = 0; pass < 2; ++pass) {
+                const int mode = (run + pass) % 2;
+                setCardSort(mode == 0 ? CardSort::Title : CardSort::Modified);
+                DatabaseWidget widget(db);
+                widget.resize(1000, 700);
+                widget.show();
+                auto view = widget.entryView();
+                const auto draw = [view] {
+                    QCoreApplication::processEvents();
+                    view->viewport()->repaint();
+                };
+                draw();
+                QElapsedTimer timer;
+                timer.start();
+                widget.groupView()->setCurrentGroup(group);
+                draw();
+                const auto display = timer.nsecsElapsed();
+                QCOMPARE(Qafl::Cards::entryCount(view), 5000);
+
+                const int last = view->model()->rowCount() - 1;
+                timer.restart();
+                for (int step = 0; step <= 8; ++step) {
+                    auto index = view->model()->index(last * step / 8, EntryModel::Title);
+                    if (Qafl::Cards::isSectionHeader(index)) {
+                        index = index.siblingAtRow(index.row() + 1);
+                    }
+                    view->scrollTo(index, QAbstractItemView::PositionAtTop);
+                    draw();
+                }
+                const auto scroll = timer.nsecsElapsed();
+
+                timer.restart();
+                widget.search("title:Quarterly");
+                draw();
+                const auto search = timer.nsecsElapsed();
+                QCOMPARE(Qafl::Cards::entryCount(view), 2500);
+                if (run > 0) {
+                    samples[mode][0].append(display);
+                    samples[mode][1].append(scroll);
+                    samples[mode][2].append(search);
+                }
+            }
+        }
+
+        const auto median = [](QList<qint64>& times) {
+            std::sort(times.begin(), times.end());
+            return times.at(times.size() / 2) / 1000000.0;
+        };
+        for (int operation = 0; operation < 3; ++operation) {
+            const auto title = median(samples[0][operation]);
+            const auto modified = median(samples[1][operation]);
+            constexpr std::array names{"display", "scroll", "search"};
+            qInfo("5000 entries %s (7-run median): Title %.2f ms, Last modified %.2f ms (%+.1f%%)",
+                  names[operation],
+                  title,
+                  modified,
+                  (modified / title - 1) * 100);
+        }
+    }
+
     void testTagsSidebar()
     {
         QCOMPARE(config()->get(Config::GUI_GroupSplitterState).toList(), ClassicGroupSizes);
@@ -1027,14 +1487,14 @@ private slots:
         QVERIFY(splitter);
         QVERIFY(header->isChecked());
         QVERIFY(tags->isVisible());
-        QTRY_COMPARE(tags->model()->rowCount(), 7);
+        QTRY_COMPARE(tags->model()->rowCount(), 8);
         const std::array searchIcons{"dialog-close", "list", "entry-expire", "shield-alert", "totp", "tag", "tag"};
         QList<QImage> renderedSearchIcons;
         for (int row = 0; row < int(searchIcons.size()); ++row) {
             QStyleOptionViewItem item;
             item.initFrom(tags);
             item.widget = tags;
-            item.index = tags->model()->index(row, 0);
+            item.index = tags->model()->index(row + 1, 0);
             item.icon = item.index.data(Qt::DecorationRole).value<QIcon>();
             Qafl::Painter::OptionStorage storage;
             const auto decorated = qstyleoption_cast<const QStyleOptionViewItem*>(
@@ -1092,13 +1552,13 @@ private slots:
             manyTags.append(QStringLiteral("Tag %1").arg(i));
         }
         sample->setTags(manyTags.join(QLatin1Char(';')));
-        QTRY_COMPARE(tags->model()->rowCount(), 45);
+        QTRY_COMPARE(tags->model()->rowCount(), 46);
         QTRY_COMPARE(tags->height(), splitter->contentsRect().height() * 2 / 5);
         QTRY_VERIFY(tags->verticalScrollBar()->maximum() > 0);
         widget.resize(1000, 550);
         QTRY_COMPARE(tags->height(), splitter->contentsRect().height() * 2 / 5);
         sample->setTags("Health; Personal");
-        QTRY_COMPARE(tags->model()->rowCount(), 7);
+        QTRY_COMPARE(tags->model()->rowCount(), 8);
         QTRY_COMPARE(section->height(), expandedHeight);
         QTRY_COMPARE(tags->verticalScrollBar()->maximum(), 0);
 

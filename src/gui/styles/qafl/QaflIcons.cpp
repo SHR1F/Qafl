@@ -209,11 +209,46 @@ namespace Qafl::IconTheme
         return pixmap;
     }
 
+    QIcon favoriteStar(bool filled)
+    {
+        const auto colors = current();
+        const QColor color(filled ? colors.accent : colors.textSecondary);
+        const auto scale = qGuiApp->devicePixelRatio();
+        QIcon icon;
+        for (const int size : {12, 16}) {
+            const auto key = QStringLiteral("qafl-favorite-%1-%2-%3-%4").arg(filled).arg(size).arg(scale).arg(color.name());
+            QPixmap pixmap;
+            if (!QPixmapCache::find(key, &pixmap)) {
+                QFile file(QStringLiteral(":/icons/qafl/database/star.svg"));
+                if (!file.open(QIODevice::ReadOnly)) {
+                    return {};
+                }
+                auto svg = file.readAll();
+                if (filled) {
+                    svg.replace("fill=\"none\"", "fill=\"currentColor\"");
+                }
+                svg.replace("currentColor", color.name().toLatin1());
+                QSvgRenderer renderer(svg);
+                const int side = qRound(size * scale);
+                pixmap = QPixmap(side, side);
+                pixmap.fill(Qt::transparent);
+                QPainter painter(&pixmap);
+                renderer.render(&painter);
+                painter.end();
+                pixmap.setDevicePixelRatio(scale);
+                QPixmapCache::insert(key, pixmap);
+            }
+            icon.addPixmap(pixmap);
+        }
+        return icon;
+    }
+
     QString letters(QStringView title)
     {
         char32_t first = 0;
         char32_t second = 0;
         bool afterFirstWord = false;
+        bool atWordStart = true;
         for (qsizetype i = 0; i < title.size();) {
             const QChar ch = title[i++];
             char32_t codePoint = ch.unicode();
@@ -222,7 +257,16 @@ namespace Qafl::IconTheme
             }
             if (QChar::isSpace(codePoint)) {
                 afterFirstWord = first != 0;
+                atWordStart = true;
             } else if (QChar::isLetterOrNumber(codePoint)) {
+                // Arabic definite article: skip a word's leading "ال" when a letter follows, so
+                // "البوابة الطبية" gives "ب‌ط" and "البنك" gives "بن" instead of "اا" / "ال".
+                if (atWordStart && codePoint == U'ا' && i + 1 < title.size() && title[i] == QChar(0x0644)
+                    && title[i + 1].isLetter()) {
+                    ++i; // skip the lam; the next iteration reads the word's first real letter
+                    continue;
+                }
+                atWordStart = false;
                 if (!first) {
                     first = codePoint;
                 } else if (afterFirstWord) {

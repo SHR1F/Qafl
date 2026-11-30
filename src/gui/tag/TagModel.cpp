@@ -21,6 +21,8 @@
 #include "core/Metadata.h"
 #include "gui/Icons.h"
 #include "gui/MessageBox.h"
+#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: sidebar favorites
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate reserved tag presentation
 
 #include <QApplication>
 #include <QMenu>
@@ -32,6 +34,7 @@ TagModel::TagModel(QObject* parent)
                       << qMakePair(tr("Expired"), QString("is:expired"))
                       << qMakePair(tr("Weak Passwords"), QString("is:weak"))
                       << qMakePair(tr("TOTP Entries"), QString("has:totp"));
+    Qafl::Layout::prependFavoritesSearch(m_defaultSearches); // QAFL-HOOK: first built-in search
 }
 
 TagModel::~TagModel() = default;
@@ -68,6 +71,7 @@ void TagModel::updateTagList()
 
     m_tagListStart = m_tagList.size();
     for (auto tag : m_db->tagList()) {
+        if (Qafl::isActive() && Qafl::Layout::isFavoriteTag(tag)) continue; // QAFL-HOOK: replace the reserved tag with Favorites
         auto escapedTag = tag;
         escapedTag.replace("\"", "\\\"");
         m_tagList << qMakePair(tag, QString("tag:\"%1\"").arg(escapedTag));
@@ -103,7 +107,7 @@ QVariant TagModel::data(const QModelIndex& index, int role) const
     switch (role) {
     case Qt::DecorationRole:
         if (row < m_tagListStart) {
-            return icons()->icon("database-search");
+            return Qafl::Layout::sidebarSearchIcon(row == 0, m_tagList.at(row).second); // QAFL-HOOK: decorate Favorites with a star
         }
         return icons()->icon("tag");
     case Qt::DisplayRole:

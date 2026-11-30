@@ -137,7 +137,7 @@ EntryView::EntryView(QWidget* parent)
     connect(header(), SIGNAL(sectionMoved(int, int, int)), SIGNAL(viewStateChanged()));
     connect(header(), SIGNAL(sectionResized(int, int, int)), SIGNAL(viewStateChanged()));
     connect(header(), SIGNAL(sortIndicatorChanged(int, Qt::SortOrder)), SLOT(sortIndicatorChanged(int, Qt::SortOrder)));
-    Qafl::Cards::polishEntryList(this, [this](bool restored) { if (restored) m_columnsNeedRelayout = false; if (m_columnsNeedRelayout && isVisible()) { m_columnsNeedRelayout = false; fitColumnsToWindow(); } }); // QAFL-HOOK: switch entry list styles
+    Qafl::Cards::polishEntryList(this, m_model, [this](bool restored) { if (restored) m_columnsNeedRelayout = false; if (m_columnsNeedRelayout && isVisible()) { m_columnsNeedRelayout = false; fitColumnsToWindow(); } }); // QAFL-HOOK: switch entry list styles and date sections
 }
 
 void EntryView::contextMenuShortcutPressed()
@@ -187,7 +187,7 @@ void EntryView::keyPressEvent(QKeyEvent* event)
     }
 
     int last = m_model->rowCount() - 1;
-    if (last > 0) {
+    if (last > 0 && !Qafl::Cards::hasDateSections(this)) { // QAFL-HOOK: use native navigation past disabled section headers
         QAccessibleEvent accessibleEvent(this, QAccessible::PageChanged);
         if (event->key() == Qt::Key_Up && currentIndex().row() == 0) {
             QModelIndex index = m_sortModel->mapToSource(m_sortModel->index(last, 0));
@@ -229,8 +229,8 @@ void EntryView::displaySearch(const QList<Entry*>& entries)
     setFirstEntryActive();
 
     // Reset sort column to 'Group', overrides DatabaseWidgetStateSync
-    m_sortModel->sort(EntryModel::ParentGroup, Qt::AscendingOrder);
-    sortByColumn(EntryModel::ParentGroup, Qt::AscendingOrder);
+    if (!Qafl::Cards::isEntryListActive(this)) m_sortModel->sort(EntryModel::ParentGroup, Qt::AscendingOrder); // QAFL-HOOK: preserve card search sort
+    if (!Qafl::Cards::isEntryListActive(this)) sortByColumn(EntryModel::ParentGroup, Qt::AscendingOrder); // QAFL-HOOK: leave card sort independent of the column header
 
     m_inSearchMode = true;
 }
@@ -238,7 +238,7 @@ void EntryView::displaySearch(const QList<Entry*>& entries)
 void EntryView::setFirstEntryActive()
 {
     if (m_model->rowCount() > 0) {
-        QModelIndex index = m_sortModel->mapToSource(m_sortModel->index(0, 0));
+        QModelIndex index = Qafl::Cards::sourceIndex(Qafl::Cards::firstEntryIndex(this)); // QAFL-HOOK: skip the first date header
         setCurrentEntry(m_model->entryFromIndex(index));
     } else {
         emit entrySelectionChanged(currentEntry());
@@ -252,13 +252,13 @@ bool EntryView::inSearchMode()
 
 bool EntryView::isSorted()
 {
-    return header()->sortIndicatorSection() != -1;
+    return Qafl::Cards::isEntryListActive(this) || header()->sortIndicatorSection() != -1; // QAFL-HOOK: cards always have a sort order
 }
 
 void EntryView::emitEntryActivated(const QModelIndex& index)
 {
     Entry* entry = entryFromIndex(index);
-    emit entryActivated(entry, static_cast<EntryModel::ModelColumn>(m_sortModel->mapToSource(index).column()));
+    if (entry) emit entryActivated(entry, static_cast<EntryModel::ModelColumn>(index.column())); // QAFL-HOOK: section headers cannot be activated
 }
 
 void EntryView::setModel(QAbstractItemModel* model)
@@ -271,7 +271,7 @@ Entry* EntryView::currentEntry()
 {
     QModelIndexList list = selectionModel()->selectedRows();
     if (list.size() == 1) {
-        return m_model->entryFromIndex(m_sortModel->mapToSource(list.first()));
+        return entryFromIndex(list.first()); // QAFL-HOOK: resolve selection through the visible model
     } else {
         return nullptr;
     }
@@ -281,7 +281,7 @@ QList<Entry*> EntryView::selectedEntries()
 {
     QList<Entry*> list;
     for (auto row : selectionModel()->selectedRows()) {
-        list.append(m_model->entryFromIndex(m_sortModel->mapToSource(row)));
+        if (auto entry = entryFromIndex(row)) list.append(entry); // QAFL-HOOK: resolve only real entries
     }
     return list;
 }
@@ -295,15 +295,15 @@ void EntryView::setCurrentEntry(Entry* entry)
 {
     auto index = m_model->indexFromEntry(entry);
     if (index.isValid()) {
-        selectionModel()->setCurrentIndex(m_sortModel->mapFromSource(index),
+        selectionModel()->setCurrentIndex(Qafl::Cards::viewIndex(this, index), // QAFL-HOOK: map into the visible model
                                           QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
     }
 }
 
 Entry* EntryView::entryFromIndex(const QModelIndex& index)
 {
-    if (index.isValid()) {
-        return m_model->entryFromIndex(m_sortModel->mapToSource(index));
+    if (index.isValid() && !Qafl::Cards::isSectionHeader(index)) { // QAFL-HOOK: do not resolve section headers as entries
+        return m_model->entryFromIndex(Qafl::Cards::sourceIndex(index)); // QAFL-HOOK: map real rows through the visible model
     } else {
         return nullptr;
     }
@@ -311,14 +311,14 @@ Entry* EntryView::entryFromIndex(const QModelIndex& index)
 
 QModelIndex EntryView::indexFromEntry(Entry* entry)
 {
-    return m_sortModel->mapFromSource(m_model->indexFromEntry(entry));
+    return Qafl::Cards::viewIndex(this, m_model->indexFromEntry(entry)); // QAFL-HOOK: locate an entry in the visible model
 }
 
 int EntryView::currentEntryIndex()
 {
     QModelIndexList list = selectionModel()->selectedRows();
     if (list.size() == 1) {
-        auto index = m_sortModel->mapToSource(list.first());
+        auto index = Qafl::Cards::sourceIndex(list.first()); // QAFL-HOOK: exclude date headers from the source position
         return index.row();
     } else {
         return -1;
@@ -547,7 +547,7 @@ void EntryView::startDrag(Qt::DropActions supportedActions)
     }
 
     // Create a mime data object for the selected rows
-    auto mimeData = m_sortModel->mimeData(selectedIndexes);
+    auto mimeData = model()->mimeData(selectedIndexes); // QAFL-HOOK: drag real rows through the visible model
     if (!mimeData) {
         return;
     }
@@ -562,10 +562,10 @@ void EntryView::startDrag(Qt::DropActions supportedActions)
             break;
         }
 
-        auto icon = Qafl::Cards::entryDragIcon(m_sortModel->data(index, Qt::DecorationRole)); // QAFL-HOOK: preserve letter tile colors in drag feedback
+        auto icon = Qafl::Cards::entryDragIcon(index.data(Qt::DecorationRole)); // QAFL-HOOK: preserve visible entry icons in drag feedback
 
         auto item = new QListWidgetItem;
-        item->setText(m_sortModel->data(index, Qt::DisplayRole).toString());
+        item->setText(index.data(Qt::DisplayRole).toString()); // QAFL-HOOK: read the visible model for drag feedback
         item->setIcon(icon);
         listWidget.addItem(item);
     }

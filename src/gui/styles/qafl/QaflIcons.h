@@ -58,6 +58,7 @@ namespace Qafl::IconTheme
     // Adds the icon's badge layer (share/icons/qafl/badges/<name>.svg), painted in warning.icon
     // on top of the recolored icon. Icons without a badge are returned unchanged.
     QIcon withBadge(const QIcon& icon, const QString& name);
+    QIcon favoriteStar(bool filled);
 
     QStringList databaseIconNames();
     QPixmap databaseIcon(int index, int size);

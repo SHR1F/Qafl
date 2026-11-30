@@ -2766,6 +2766,14 @@ This is definitely a bug, please report it to the developers.</source>
 <context>
     <name>DatabaseWidget</name>
     <message>
+        <source>Favorites</source>
+        <translation>المفضلة</translation>
+    </message>
+    <message>
+        <source>No favorites yet. Use the star in an item&apos;s details to add one.</source>
+        <translation>لا توجد عناصر مفضلة بعد. استخدم النجمة في تفاصيل العنصر لإضافته.</translation>
+    </message>
+    <message>
         <source>Searches and Tags</source>
         <translation>البحوث و الوسوم</translation>
     </message>
@@ -4463,6 +4471,14 @@ Would you like to overwrite the existing attachment?</source>
 <context>
     <name>EntryPreviewWidget</name>
     <message>
+        <source>Remove from Favorites</source>
+        <translation>إزالة من المفضلة</translation>
+    </message>
+    <message>
+        <source>Add to Favorites</source>
+        <translation>إضافة إلى المفضلة</translation>
+    </message>
+    <message>
         <source>Display current TOTP value</source>
         <translation>اظهر قيمة TOTP الحالية</translation>
     </message>
@@ -4580,6 +4596,38 @@ Would you like to overwrite the existing attachment?</source>
 </context>
 <context>
     <name>EntryView</name>
+    <message>
+        <source>Today</source>
+        <translation>اليوم</translation>
+    </message>
+    <message>
+        <source>Yesterday</source>
+        <translation>أمس</translation>
+    </message>
+    <message>
+        <source>This week</source>
+        <translation>هذا الأسبوع</translation>
+    </message>
+    <message>
+        <source>This month</source>
+        <translation>هذا الشهر</translation>
+    </message>
+    <message>
+        <source>Sort</source>
+        <translation>فرز</translation>
+    </message>
+    <message>
+        <source>Title (A–Z)</source>
+        <translation>العنوان (أ–ي)</translation>
+    </message>
+    <message>
+        <source>Last modified</source>
+        <translation>آخر تعديل</translation>
+    </message>
+    <message>
+        <source>Date created</source>
+        <translation>تاريخ الإنشاء</translation>
+    </message>
     <message>
         <source>Fit to window</source>
         <translation>ﻻئم النافذة</translation>

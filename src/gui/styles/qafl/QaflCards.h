@@ -23,16 +23,27 @@
 #include <functional>
 
 class EntryView;
+class EntryModel;
 class QIcon;
+class QModelIndex;
 class QVariant;
+class QVBoxLayout;
+class QWidget;
 
 namespace Qafl::Cards
 {
-    void polishEntryList(EntryView* view, std::function<void(bool)> finishRestore);
+    void polishEntryList(EntryView* view, EntryModel* entries, std::function<void(bool)> finishRestore);
     bool isEntryListActive(const EntryView* view);
     QByteArray entryListState(const EntryView* view);
     bool setEntryListState(EntryView* view, const QByteArray& state);
     QIcon entryDragIcon(const QVariant& decoration);
+    void addSortControl(EntryView* view, QVBoxLayout* layout, QWidget* before);
+    bool hasDateSections(const EntryView* view);
+    bool isSectionHeader(const QModelIndex& index);
+    QModelIndex firstEntryIndex(const EntryView* view);
+    QModelIndex sourceIndex(const QModelIndex& index);
+    QModelIndex viewIndex(const EntryView* view, const QModelIndex& source);
+    int entryCount(const EntryView* view);
 } // namespace Qafl::Cards
 
 #endif // QAFL_CARDS_H

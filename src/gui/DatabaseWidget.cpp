@@ -1749,7 +1749,7 @@ void DatabaseWidget::search(const QString& searchtext)
         searchGroup = currentGroup();
     }
 
-    auto results = m_entrySearcher->search(searchtext, searchGroup);
+    auto results = Qafl::Layout::searchEntries(m_entrySearcher.data(), searchtext, searchGroup, m_db->rootGroup()); // QAFL-HOOK: exact vault-wide favorites search
 
     // Display a label detailing our search results
     if (!m_nextSearchLabelText.isEmpty()) {
@@ -1763,7 +1763,7 @@ void DatabaseWidget::search(const QString& searchtext)
     } else if (!results.isEmpty()) {
         m_searchingLabel->setText(tr("Search Results (%1)").arg(results.size()));
     } else {
-        m_searchingLabel->setText(tr("No Results"));
+        m_searchingLabel->setText(Qafl::Layout::emptySearchText(searchtext, tr("No Results"))); // QAFL-HOOK: Favorites empty state
     }
 
     emit searchModeAboutToActivate();
@@ -1933,6 +1933,7 @@ void DatabaseWidget::emitGroupContextMenuRequested(const QPoint& pos)
 
 void DatabaseWidget::emitEntryContextMenuRequested(const QPoint& pos)
 {
+    if (Qafl::Layout::isEntrySectionHeader(m_entryView, pos)) return; // QAFL-HOOK: leave date headers inert
     emit entryContextMenuRequested(m_entryView->viewport()->mapToGlobal(pos));
 }
 
@@ -1988,6 +1989,7 @@ bool DatabaseWidget::focusNextPrevChild(bool next)
     // [parent] <-> GroupView <-> TagView <-> EntryView <-> EntryPreview <-> [parent]
     QList<QWidget*> sequence = {m_groupView, m_tagView, m_entryView, m_previewView};
     Qafl::Layout::insertTagsHeaderInFocusOrder(sequence, m_tagView); // QAFL-HOOK: include the sidebar header in keyboard navigation
+    Qafl::Layout::insertSortInFocusOrder(sequence, m_entryView); // QAFL-HOOK: include card sorting in keyboard navigation
     auto widget = qApp->focusWidget();
     if (!widget) {
         return QStackedWidget::focusNextPrevChild(next);

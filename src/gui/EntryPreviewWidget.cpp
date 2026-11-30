@@ -401,8 +401,9 @@ void EntryPreviewWidget::updateEntryGeneralTab()
     const TimeInfo entryTime = m_currentEntry->timeInfo();
     const QString expires = entryTime.expires() ? Clock::toString(entryTime.expiryTime().toLocalTime()) : tr("Never");
     m_ui->entryExpirationLabel->setText(expires);
-    m_ui->entryTagsList->tags(m_currentEntry->tagList());
+    m_ui->entryTagsList->tags(Qafl::Layout::previewTags(m_currentEntry)); // QAFL-HOOK: omit the reserved tag from preview chips
     m_ui->entryTagsList->setReadOnly(true);
+    Qafl::Layout::refreshEntryDetails(this, m_ui.data(), m_currentEntry); // QAFL-HOOK: refresh favorite and available copy buttons
 }
 
 void EntryPreviewWidget::updateEntryAdvancedTab()

@@ -48,6 +48,7 @@
 #include "gui/SearchWidget.h"
 #include "gui/ShortcutSettingsPage.h"
 #include "gui/entry/EntryView.h"
+#include "gui/styles/qafl/QaflCards.h" // QAFL-HOOK: count entries independently of date sections
 #include "gui/osutils/OSUtils.h"
 #include "gui/remote/RemoteSettings.h"
 #include "keeshare/KeeShare.h"
@@ -1601,7 +1602,7 @@ void MainWindow::updateEntryCountLabel()
 {
     auto dbWidget = m_ui->tabWidget->currentDatabaseWidget();
     if (dbWidget && dbWidget->currentMode() == DatabaseWidget::Mode::ViewMode) {
-        int numEntries = dbWidget->entryView()->model()->rowCount();
+        int numEntries = Qafl::Cards::entryCount(dbWidget->entryView()); // QAFL-HOOK: count real entries only
         m_statusBarLabel->setText(tr("%1 Entry(s)", "", numEntries).arg(numEntries));
     } else {
         m_statusBarLabel->setText("");

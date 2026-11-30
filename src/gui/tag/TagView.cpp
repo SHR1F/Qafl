@@ -23,6 +23,7 @@
 #include "gui/Application.h"
 #include "gui/Icons.h"
 #include "gui/MessageBox.h"
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate sidebar defaults
 
 #include <QMenu>
 #include <QPainter>
@@ -67,7 +68,7 @@ void TagView::setDatabase(QSharedPointer<Database> db)
 {
     m_db = db;
     m_model->setDatabase(db);
-    setCurrentIndex(m_model->index(0));
+    setCurrentIndex(m_model->index(Qafl::isActive() ? 1 : 0)); // QAFL-HOOK: keep Clear Search current at startup
 }
 
 void TagView::contextMenuRequested(const QPoint& pos)

@@ -18,6 +18,7 @@
 #ifndef QAFL_SETTINGS_H
 #define QAFL_SETTINGS_H
 
+#include <QLocale>
 #include <QObject>
 
 class QGridLayout;
@@ -25,6 +26,7 @@ class QGridLayout;
 namespace Qafl::Settings
 {
     enum class ListStyle { Cards, Columns };
+    enum class CardSort { Title, Modified, Created };
     enum class IconStyle { Outline, Classic };
     enum class LetterTiles { Default, Always, Never };
 
@@ -34,6 +36,7 @@ namespace Qafl::Settings
 
     signals:
         void listStyleChanged();
+        void cardSortChanged();
         void databaseIconsChanged();
         void letterTilesChanged();
         void tagsExpandedChanged(bool expanded);
@@ -41,11 +44,14 @@ namespace Qafl::Settings
 
     ListStyle listStyle();
     void setListStyle(ListStyle style);
+    CardSort cardSort();
+    void setCardSort(CardSort sort);
     IconStyle iconStyle();
     void setIconStyle(IconStyle style);
     LetterTiles letterTiles();
     void setLetterTiles(LetterTiles mode);
     Changes& changes();
+    QLocale uiLocale();
 
     int cardWidth();
     void setCardWidth(int width);

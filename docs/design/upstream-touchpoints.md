@@ -29,8 +29,11 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/DatabaseWidget.cpp` | `Qafl::Layout::prepareSplitterSizes(itr.key(), value, m_mainSplitter, m_previewSplitter); // QAFL-HOOK: Qafl splitter defaults` | apply splitter defaults and keep the remembered width and height separate |
 | `src/gui/DatabaseWidget.cpp` | `restoreGroupSplitterSizes` in `setSplitterSizes` | restore saved sidebar sizes in Classic while Qafl fits the tags section to its contents |
 | `src/gui/DatabaseWidget.cpp` | `insertTagsHeaderInFocusOrder` in `focusNextPrevChild` | add the Qafl tags disclosure header to sidebar keyboard navigation |
+| `src/gui/DatabaseWidget.cpp` | `searchEntries` and `emptySearchText` in `search` | use exact, case-insensitive matching across the vault for Favorites and supply its empty state |
+| `src/gui/DatabaseWidget.cpp` | `isEntrySectionHeader` in `emitEntryContextMenuRequested` and `insertSortInFocusOrder` in `focusNextPrevChild` | keep date headers inert and make the Cards sort control keyboard-accessible |
 | `src/gui/EntryPreviewWidget.cpp` | `#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout` | declare the preview layout helper |
 | `src/gui/EntryPreviewWidget.cpp` | `Qafl::Layout::polishEntryPreview` with the current entry, group and lock state | style the preview, add buttons that call the existing copy actions, and refresh the entry or group outline icon on appearance changes |
+| `src/gui/EntryPreviewWidget.cpp` | `previewTags` and `refreshEntryDetails` in `updateEntryGeneralTab` | hide the reserved tag in the preview and refresh the favorite and copy buttons |
 | `src/gui/EntryPreviewWidget.cpp` | `setEntryPreviewTitle` in `updateEntryHeaderLine` | show the existing title and group path on separate lines in Cards mode |
 | `src/gui/EntryPreviewWidget.cpp` | `Qafl::Layout::setEntryPreviewIcon` in `updateEntryHeaderLine` | resolve the details header icon with the Qafl letter tile rule |
 | `src/gui/entry/EntryModel.cpp` | `QaflIcons.h` include and `Qafl::IconTheme::entryListIcon` in the title decoration role | resolve letter tiles for the main-window entry list and search results |
@@ -39,6 +42,10 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/entry/EntryView.cpp` | `polishEntryList` in the constructor | switch styles live and finish deferred Columns sizing |
 | `src/gui/entry/EntryView.cpp` | `isEntryListActive` in `displayGroup` | preserve the title-only header mask when changing groups |
 | `src/gui/entry/EntryView.cpp` | `isEntryListActive` in `displaySearch` | keep the group column hidden while the delegate shows it in the subtitle |
+| `src/gui/entry/EntryView.cpp` | `hasDateSections` in `keyPressEvent` and `firstEntryIndex` in `setFirstEntryActive` | skip disabled date section rows during keyboard and initial selection |
+| `src/gui/entry/EntryView.cpp` | `isEntryListActive` around column sorting in `displaySearch` and in `isSorted` | preserve the chosen Cards sort in search and disable manual reordering of sorted cards |
+| `src/gui/entry/EntryView.cpp` | `entryFromIndex`, `sourceIndex`, `viewIndex` and `isSectionHeader` in activation, selection and index lookup | route actions through the visible model and resolve real entries |
+| `src/gui/entry/EntryView.cpp` | `model()->mimeData` and `index.data` in `startDrag` | drag entries and render their feedback through the active model |
 | `src/gui/entry/EntryView.cpp` | `entryListState` in `viewState` | provide the parked Columns header when Cards is active |
 | `src/gui/entry/EntryView.cpp` | `setEntryListState` in `setViewState` | retain incoming group or search header state for Columns |
 | `src/gui/entry/EntryView.cpp` | `isEntryListActive` in `resetFixedColumns` | skip column resizing during Cards presentation and header restoration |
@@ -54,10 +61,13 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/Icons.cpp` | `Qafl::IconTheme::selectedIconColor` in `AdaptiveIconEngine::paint` | icons on selected rows use text.primary on the soft tint |
 | `src/gui/Icons.cpp` | `Qafl::IconTheme::disabledIconColor` in `AdaptiveIconEngine::paint` | disabled icons use icon.disabled (visible, still clearly lighter) |
 | `src/gui/Icons.cpp` | `Qafl::IconTheme::withBadge` in `Icons::icon` | two-tone `lock-open-alert` (badge in warning.icon) |
+| `src/gui/MainWindow.cpp` | `QaflCards.h` include and `Qafl::Cards::entryCount` in `updateEntryCountLabel` | count entries in the status bar without the date headers |
 | `src/gui/KMessageWidget.cpp` | `Qafl::styleMessageBanner` at the end of `setMessageType` | soft status-tinted banners, 8px radius |
 | `src/gui/tag/TagsEdit.cpp` | `Qafl::chipBrush`, `chipCloseBackground`, `chipCloseGlyph` | tag chip color, calm delete x |
 | `src/gui/tag/TagsEdit.cpp` | `#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: details card tag geometry` | declare the card tag layout helper |
 | `src/gui/tag/TagsEdit.cpp` | `previewTagRect` in `calcRects` | mirror read-only tag chips and hit areas in the RTL details card |
+| `src/gui/tag/TagModel.cpp` | `QaflLayout.h` and `QaflPalette.h` includes, `prependFavoritesSearch`, `sidebarSearchIcon`, and `isFavoriteTag` | put Favorites first, give it a star, and hide the reserved tag from the tag rows |
+| `src/gui/tag/TagView.cpp` | `QaflPalette.h` include and initial row in `setDatabase` | keep Clear Search current when Favorites is first |
 | `src/gui/styles/styles.qrc` | `qafl/qafl.qss` | ship the Qafl stylesheet |
 | `tests/gui/CMakeLists.txt` | `testqaflnewvaultdefaults`, `testqaflmotion`, `testqaflicons` | guardrail test (new-vault defaults identical to upstream); motion engine test; icon theme test |
 | `tests/gui/CMakeLists.txt` | `add_unit_test(NAME testqafllayout SOURCES TestQaflLayout.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl layout test` | verify Qafl layout in LTR and RTL and check the classic fallback |

@@ -17,21 +17,26 @@
 
 #include "QaflLayout.h"
 
+#include "QaflCards.h"
 #include "QaflIcons.h"
 #include "QaflPainter.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
+#include "core/Database.h"
 #include "core/Entry.h"
+#include "core/EntrySearcher.h"
 #include "core/Group.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
 #include "gui/Icons.h"
+#include "gui/entry/EntryView.h"
 #include "ui_EntryPreviewWidget.h"
 
 #include <QAbstractItemModel>
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QEvent>
+#include <QFileInfo>
 #include <QHash>
 #include <QHeaderView>
 #include <QKeyEvent>
@@ -62,8 +67,49 @@ namespace Qafl::Layout
         constexpr auto PreviewHeightProperty = "qaflPreviewHeight";
         constexpr auto PreviewCardProperty = "qaflPreviewCard";
         constexpr auto CardTagsProperty = "qaflCardTags";
+        constexpr auto CopyHasValueProperty = "qaflCopyHasValue";
         constexpr auto TagsHeaderName = "qaflTagsHeader";
         constexpr int CardMargin = 8;
+        const auto FavoriteTag = QStringLiteral("Favorite");
+        const auto FavoritesQuery = QStringLiteral("tag:\"Favorite\"");
+
+        bool isFavoritesQuery(const QString& query)
+        {
+            return isActive() && query == FavoritesQuery;
+        }
+
+        DatabaseWidget* databaseWidget(QWidget* widget)
+        {
+            for (auto parent = widget->parentWidget(); parent; parent = parent->parentWidget()) {
+                if (auto database = qobject_cast<DatabaseWidget*>(parent)) {
+                    return database;
+                }
+            }
+            return nullptr;
+        }
+
+        bool canFavorite(EntryPreviewWidget* preview, const Entry* entry)
+        {
+            const auto widget = databaseWidget(preview);
+            if (!entry || !entry->group() || !widget || widget->isLocked() || entry->isRecycled()
+                || entry->group()->database() != widget->database().data()) {
+                return false;
+            }
+            const QFileInfo file(widget->database()->filePath());
+            return !file.exists() || file.isWritable();
+        }
+
+        void refreshFavoriteButton(EntryPreviewWidget* preview, QToolButton* button, const Entry* entry)
+        {
+            const bool favorite = isFavorite(entry);
+            button->setChecked(favorite);
+            button->setEnabled(canFavorite(preview, entry));
+            button->setIcon(IconTheme::favoriteStar(favorite));
+            const auto label = favorite ? EntryPreviewWidget::tr("Remove from Favorites")
+                                        : EntryPreviewWidget::tr("Add to Favorites");
+            button->setToolTip(label);
+            button->setAccessibleName(label);
+        }
 
         class WidgetObserver : public QObject
         {
@@ -327,10 +373,12 @@ namespace Qafl::Layout
 
         void addCopyButton(QHBoxLayout* row,
                            QWidget* value,
+                           const char* objectName,
                            const QString& name,
                            void (DatabaseWidget::*copy)())
         {
             auto button = new QToolButton(row->parentWidget());
+            button->setObjectName(QLatin1String(objectName));
             polishPreviewAction(button);
             const auto refreshIcon = [button] {
                 button->setIcon(icons()->icon("attributes-copy", true, QColor(current().textSecondary)));
@@ -344,18 +392,58 @@ namespace Qafl::Layout
             button->setToolTip(name);
             button->setAccessibleName(name);
             row->addWidget(button);
-            followVisibility(value, [button](bool visible) { button->setVisible(visible); });
+            followVisibility(value, [button](bool visible) {
+                button->setVisible(visible && button->property(CopyHasValueProperty).toBool());
+            });
 
             QObject::connect(button, &QToolButton::clicked, button, [button, copy] {
                 if (!isActive()) {
                     return;
                 }
-                for (auto parent = button->parentWidget(); parent; parent = parent->parentWidget()) {
-                    if (auto database = qobject_cast<DatabaseWidget*>(parent)) {
-                        (database->*copy)();
-                        return;
-                    }
+                if (auto database = databaseWidget(button)) {
+                    (database->*copy)();
                 }
+            });
+        }
+
+        void refreshCopyButton(QWidget* page, const char* name, const QWidget* field, bool hasValue)
+        {
+            auto button = page->findChild<QToolButton*>(QLatin1String(name));
+            button->setProperty(CopyHasValueProperty, hasValue);
+            button->setVisible(hasValue && field->isVisible());
+        }
+
+        void addFavoriteButton(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui, const QPointer<Entry>& entry)
+        {
+            auto button = new QToolButton(ui->pageEntry);
+            button->setObjectName(QStringLiteral("qaflFavoriteButton"));
+            button->setCheckable(true);
+            polishPreviewAction(button);
+            ui->entryHorizontalLayout->insertWidget(ui->entryHorizontalLayout->indexOf(ui->entryCloseButton), button);
+            const auto refresh = [preview, button, &entry] { refreshFavoriteButton(preview, button, entry); };
+            refresh();
+            new WidgetObserver(button, [refresh](QEvent::Type event) {
+                if (event == QEvent::StyleChange || event == QEvent::ThemeChange || event == QEvent::Show) {
+                    refresh();
+                }
+            });
+            if (auto database = databaseWidget(preview)) {
+                QObject::connect(database, &DatabaseWidget::currentModeChanged, button, refresh);
+                QObject::connect(database, &DatabaseWidget::databaseFilePathChanged, button, refresh);
+            }
+            QObject::connect(button, &QToolButton::clicked, button, [preview, &entry, refresh] {
+                if (isActive() && canFavorite(preview, entry)) {
+                    auto selected = entry.data();
+                    auto tags = selected->tagList();
+                    const auto removed = tags.removeIf([](const QString& tag) { return isFavoriteTag(tag); });
+                    if (!removed) {
+                        tags.append(FavoriteTag);
+                    }
+                    selected->beginUpdate();
+                    selected->setTags(tags.join(QLatin1Char(';')));
+                    selected->endUpdate();
+                }
+                refresh();
             });
         }
         struct Field
@@ -746,6 +834,9 @@ namespace Qafl::Layout
             splitter->setHandleWidth(HandleWidth);
         }
         polishTagsSection(groupSplitter, tagView, tagsTitle);
+        if (auto layout = qobject_cast<QVBoxLayout*>(previewSplitter->parentWidget()->layout())) {
+            Cards::addSortControl(qobject_cast<EntryView*>(entryView), layout, previewSplitter);
+        }
         restorePreviewOnShow(previewSplitter);
         QObject::connect(&Settings::changes(), &Settings::Changes::listStyleChanged, previewSplitter, [previewSplitter] {
             applyPreviewLayout(previewSplitter);
@@ -806,6 +897,66 @@ namespace Qafl::Layout
                 sequence.insert(sequence.indexOf(tagView), header);
             }
         }
+    }
+
+    void insertSortInFocusOrder(QList<QWidget*>& sequence, QWidget* entryView)
+    {
+        if (isActive()) {
+            auto pane = entryView->parentWidget()->parentWidget();
+            if (auto sort = pane->findChild<QToolButton*>(QStringLiteral("qaflCardSort"))) {
+                sequence.insert(sequence.indexOf(entryView), sort);
+            }
+        }
+    }
+
+    bool isEntrySectionHeader(const QAbstractItemView* view, const QPoint& pos)
+    {
+        return isActive() && Cards::isSectionHeader(view->indexAt(pos));
+    }
+
+    bool isFavoriteTag(QStringView tag)
+    {
+        return tag.compare(FavoriteTag, Qt::CaseInsensitive) == 0;
+    }
+
+    bool isFavorite(const Entry* entry)
+    {
+        if (!entry) {
+            return false;
+        }
+        const auto tags = entry->tagList();
+        return std::any_of(tags.cbegin(), tags.cend(), [](const QString& tag) { return isFavoriteTag(tag); });
+    }
+
+    void prependFavoritesSearch(QList<QPair<QString, QString>>& searches)
+    {
+        if (isActive()) {
+            const auto label = DatabaseWidget::tr("Favorites");
+            searches.prepend({label, FavoritesQuery});
+        }
+    }
+
+    QIcon sidebarSearchIcon(bool firstRow, const QString& query)
+    {
+        return firstRow && isFavoritesQuery(query) ? IconTheme::favoriteStar(false) : icons()->icon("database-search");
+    }
+
+    QList<Entry*> searchEntries(EntrySearcher* searcher, const QString& query, Group* searchGroup, Group* root)
+    {
+        if (!isFavoritesQuery(query)) {
+            return searcher->search(query, searchGroup);
+        }
+        auto entries = root->entriesRecursive();
+        entries.removeIf([](const Entry* entry) { return entry->isRecycled() || !isFavorite(entry); });
+        return entries;
+    }
+
+    QString emptySearchText(const QString& query, const QString& defaultText)
+    {
+        if (!isFavoritesQuery(query)) {
+            return defaultText;
+        }
+        return DatabaseWidget::tr("No favorites yet. Use the star in an item's details to add one.");
     }
 
     void polishEntryPreview(EntryPreviewWidget* preview,
@@ -901,12 +1052,15 @@ namespace Qafl::Layout
         });
         polishPreviewHeader(ui->groupTitleLabel, ui->groupIcon);
         polishPreviewAction(ui->togglePasswordButton);
+        addFavoriteButton(preview, ui, entry);
         addCopyButton(ui->horizontalLayout_6,
                       ui->entryUsernameLabel,
+                      "qaflCopyUsername",
                       EntryPreviewWidget::tr("Copy username"),
                       &DatabaseWidget::copyUsername);
         addCopyButton(ui->horizontalLayout_7,
                       ui->entryPasswordLabel,
+                      "qaflCopyPassword",
                       EntryPreviewWidget::tr("Copy password"),
                       &DatabaseWidget::copyPassword);
         auto urlRow = new QHBoxLayout;
@@ -915,9 +1069,31 @@ namespace Qafl::Layout
         ui->gridLayout->removeWidget(ui->entryUrlLabel);
         ui->gridLayout->addLayout(urlRow, row, column, rowSpan, columnSpan);
         urlRow->addWidget(ui->entryUrlLabel, 1);
-        addCopyButton(urlRow, ui->entryUrlLabel, EntryPreviewWidget::tr("Copy URL"), &DatabaseWidget::copyURL);
+        addCopyButton(urlRow, ui->entryUrlLabel, "qaflCopyUrl", EntryPreviewWidget::tr("Copy URL"), &DatabaseWidget::copyURL);
         auto card = new PreviewCard(preview, ui, urlRow);
         preview->setProperty(PreviewCardProperty, QVariant::fromValue(static_cast<QObject*>(card)));
+    }
+
+    QStringList previewTags(const Entry* entry)
+    {
+        auto tags = entry->tagList();
+        if (isActive()) {
+            tags.removeIf([](const QString& tag) { return isFavoriteTag(tag); });
+        }
+        return tags;
+    }
+
+    void refreshEntryDetails(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui, const Entry* entry)
+    {
+        if (!isActive()) {
+            return;
+        }
+        if (auto button = ui->pageEntry->findChild<QToolButton*>(QStringLiteral("qaflFavoriteButton"))) {
+            refreshFavoriteButton(preview, button, entry);
+            refreshCopyButton(ui->pageEntry, "qaflCopyUsername", ui->entryUsernameLabel, !entry->username().isEmpty());
+            refreshCopyButton(ui->pageEntry, "qaflCopyPassword", ui->entryPasswordLabel, !entry->password().isEmpty());
+            refreshCopyButton(ui->pageEntry, "qaflCopyUrl", ui->entryUrlLabel, !entry->url().isEmpty());
+        }
     }
 
     QRect previewTagRect(const QWidget* tags, const QRect& bounds, const QRect& logical)

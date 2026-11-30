@@ -344,6 +344,12 @@ private slots:
         QTest::newRow("Arabic word") << QStringLiteral("قفل") << QStringLiteral("قف");
         QTest::newRow("Arabic initials") << QStringLiteral("بنك مصر") << QStringLiteral("ب\u200Cم");
         QTest::newRow("mixed initials") << QStringLiteral("Gmail حساب") << QStringLiteral("Gح");
+        // Arabic definite article "ال" is skipped at the start of a word when a letter follows.
+        QTest::newRow("Arabic article initials") << QStringLiteral("البوابة الطبية") << QStringLiteral("ب‌ط");
+        QTest::newRow("Arabic article word") << QStringLiteral("البنك") << QStringLiteral("بن");
+        QTest::newRow("Arabic article mixed") << QStringLiteral("حساب البريد") << QStringLiteral("ح‌ب");
+        QTest::newRow("Arabic bare article") << QStringLiteral("ال") << QStringLiteral("ال");
+        QTest::newRow("Arabic alef not article") << QStringLiteral("أمل") << QStringLiteral("أم");
         QTest::newRow("supplementary letter") << QStringLiteral("𝐀bc") << QStringLiteral("𝐀b");
         QTest::newRow("supplementary case") << QStringLiteral("𐐨𐐁") << QStringLiteral("𐐀𐐩");
     }

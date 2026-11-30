@@ -23,10 +23,13 @@
 class ElidedLabel;
 class Entry;
 class EntryPreviewWidget;
+class EntrySearcher;
 class Group;
 class QAbstractItemView;
 class QHBoxLayout;
+class QIcon;
 class QLabel;
+class QPoint;
 class QRect;
 class QSplitter;
 class QTreeView;
@@ -62,6 +65,14 @@ namespace Qafl::Layout
                               QSplitter* previewSplitter);
     void restoreGroupSplitterSizes(QSplitter* splitter, const QList<int>& sizes);
     void insertTagsHeaderInFocusOrder(QList<QWidget*>& sequence, QWidget* tagView);
+    void insertSortInFocusOrder(QList<QWidget*>& sequence, QWidget* entryView);
+    bool isEntrySectionHeader(const QAbstractItemView* view, const QPoint& pos);
+    bool isFavoriteTag(QStringView tag);
+    bool isFavorite(const Entry* entry);
+    void prependFavoritesSearch(QList<QPair<QString, QString>>& searches);
+    QIcon sidebarSearchIcon(bool firstRow, const QString& query);
+    QList<Entry*> searchEntries(EntrySearcher* searcher, const QString& query, Group* searchGroup, Group* root);
+    QString emptySearchText(const QString& query, const QString& defaultText);
 
     void polishEntryPreview(EntryPreviewWidget* preview,
                             Ui::EntryPreviewWidget* ui,
@@ -69,6 +80,8 @@ namespace Qafl::Layout
                             const QPointer<Group>& group,
                             const bool& locked);
     QRect previewTagRect(const QWidget* tags, const QRect& bounds, const QRect& logical);
+    QStringList previewTags(const Entry* entry);
+    void refreshEntryDetails(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui, const Entry* entry);
     void setEntryPreviewIcon(QLabel* label, const Entry* entry);
     void setEntryPreviewTitle(EntryPreviewWidget* preview,
                               ElidedLabel* label,
