@@ -1,9 +1,11 @@
 # Qafl Design System & Redesign Plan
 
-> Status: **v0.8.1, approved direction; icon set approved** (2026-11-27).
+> Status: **v0.8.2, approved direction; icon set approved** (2026-11-27, fixes 2026-11-30).
 > Qafl (قفل, Arabic for "lock") is an unofficial, AI-assisted UI redesign fork of [KeePassXC](https://keepassxc.org).
 > Scope: the **UI layer only** (`src/gui/**`, `share/icons/**`, stylesheets, `.ui` layouts).
 > Crypto, file format, keys, database logic and browser integration are **off-limits**.
+
+**Changes in v0.8.2:** batch 4 (Lucide icon theme) built and approved; owner's icon fixes (batch 4b): `trash` → Lucide trash, `dialog-error` → `circle-alert` ("!", not "×"), `password-generator` → `dice-5`, `preferences-other` → `settings-2`; new `icon.disabled` token so disabled light-theme icons look disabled, not missing; Phase 2 note on the legacy KeePass icons.
 
 **Changes in v0.8.1:** owner's guardrails for motion and setup (§11, §14, §15) with a test that locks new-vault defaults to upstream; batch 1 review fixes (stronger selected rows with an accent bar, tag chip color, generator toggles = `accent.subtle` + accent border); Qafl paints buttons in C++, so upstream `QPushButton` stylesheet rules are skipped while a Qafl theme is on (§5, §12).
 
@@ -59,6 +61,7 @@ Tokens are named by *role*. **The source of truth is [`docs/design/contrast_chec
 | `text.secondary` | `#596167` | `#9CA4A9` | Labels, metadata | (qss) |
 | `text.placeholder` | `#687076` | `#8A9297` | Placeholders | `PlaceholderText` |
 | `text.disabled` | `#B3B9BE` | `#4F565B` | Disabled text (WCAG-exempt) | Disabled `Text` |
+| `icon.disabled` | `#9AA1A7` | `#4F565B` | Disabled icons (WCAG-exempt; 2.44:1 light, 2.41:1 dark on `bg.window`) | Disabled icons via `Icons.cpp` |
 
 ### 2.2 Accent: teal-emerald
 
@@ -189,6 +192,7 @@ Fixes made by the script run (v0.1 → v0.2):
   2. Two cloud icons: `hibp` (cloud-alert) is only used in the Reports dialog sidebar; `remote-sync` (cloud-sync) only in the Database Settings sidebar and the Database → Remote Sync menu. Verified in code, they never appear side by side. Re-check if a later phase moves either one.
   3. `lock-question` in the entry list at 16px: if the "?" reads as a plain lock, split it into base + `lock-question.badge.svg` (a "?" badge tinted with a status color, like `lock-open-alert`).
 - **Key icons are distinct at 16px:** change master key = `key-round`, copy password = `rectangle-ellipsis` (password dots), passkey = `passkey-shield-key`.
+- **Owner fixes 2026-11-30 (batch 4b):** `trash` (Remove tag, Delete wordlist) now uses Lucide `trash`, like Empty Recycle Bin. `dialog-error` is `circle-alert`: in Reports it marks warnings such as "expired" or "short passwords", and an "×" read too strong (it is also the error mark in the password and URL fields; message banners show no type icon). `password-generator` is `dice-5`: `dices` read like a share/export box at 20px. `preferences-other` is `settings-2` instead of `ellipsis`, which looked like a placeholder; the same upstream icon name is also "General" in Application and Database Settings, so those change too.
 - **Approval gate: APPROVED 2026-11-27** (`docs/design/icons-contact-sheet.png`, stamped). Before any icon file is replaced, a **before/after contact sheet** (`docs/design/icons-contact-sheet.html` + PNG: name | old | new, light and dark) is generated and **you approve it**. Rejected icons are redone or kept.
 - `COPYING` gets the Lucide (ISC) and Feather (MIT) entries, **in the same commit that adds the icon files** (COPYING describes files in the tree, so it can't list files that aren't there yet). The existing Material Design Icons entries stay, because those files stay too.
 
@@ -271,6 +275,7 @@ Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes:
 
 ### Phase 2: Main window layout
 `MainWindow.ui`, `DatabaseWidget`, `EntryView`, `GroupView`, `EntryPreviewWidget`, `SearchWidget`: cleaner toolbar, sidebar-style groups and tags, quieter entry list, a calm details panel with copy buttons, prominent search.
+- **Legacy KeePass group/entry icons (owner note, 2026-11-30):** the colorful built-in icons (`share/icons/database/`) clash with the calm style. Propose options before building; whatever we pick is **display only** and must never change the icon number or custom icon stored in the .kdbx.
 
 ### Phase 3: Unlock and welcome screens
 `DatabaseOpenWidget.ui`, `WelcomeWidget.ui`: a centered unlock card; clear Open / New / Import actions; recent databases.

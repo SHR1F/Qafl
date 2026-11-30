@@ -28,6 +28,7 @@ THEMES = {
         "text.secondary": "#596167",
         "text.placeholder": "#687076",
         "text.disabled": "#B3B9BE",
+        "icon.disabled": "#9AA1A7",
         "accent.default": "#0B7F63",
         "accent.hover": "#096B54",
         "accent.on": "#FFFFFF",
@@ -57,6 +58,7 @@ THEMES = {
         "text.secondary": "#9CA4A9",
         "text.placeholder": "#8A9297",
         "text.disabled": "#4F565B",
+        "icon.disabled": "#4F565B",
         "accent.default": "#3FBF94",
         "accent.hover": "#5CCFA8",
         "accent.on": "#04261C",
@@ -116,6 +118,7 @@ PAIRS += [
     ("text.primary", "banner.warning", TEXT, "warning banner body"),
     ("text.primary", "banner.info", TEXT, "info banner body"),
     ("text.disabled", "bg.surface", INFO, "disabled text (exempt)"),
+    ("icon.disabled", "bg.window", INFO, "disabled toolbar icon (exempt)"),
     ("border.subtle", "bg.surface", INFO, "divider (decorative, exempt)"),
     ("border.strong", "bg.surface", INFO, "container outline (decorative, exempt)"),
 ]

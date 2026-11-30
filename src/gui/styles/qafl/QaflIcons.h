@@ -35,6 +35,10 @@ namespace Qafl::IconTheme
     // (which is white in the light theme and would vanish on the tint).
     QColor selectedIconColor(const QColor& upstream);
 
+    // Disabled icon color (icon.disabled). In the light theme text.disabled is so pale that
+    // disabled toolbar icons looked missing, so icons get a slightly darker gray.
+    QColor disabledIconColor(const QColor& upstream);
+
     // Adds the icon's badge layer (share/icons/qafl/badges/<name>.svg), painted in warning.icon
     // on top of the recolored icon. Icons without a badge are returned unchanged.
     QIcon withBadge(const QIcon& icon, const QString& name);

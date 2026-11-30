@@ -87,6 +87,7 @@
         <file>qafl/16x16/actions/totp-edit.svg</file>
         <file>qafl/16x16/actions/totp-invalid.svg</file>
         <file>qafl/16x16/actions/totp.svg</file>
+        <file>qafl/16x16/actions/trash.svg</file>
         <file>qafl/16x16/actions/url-copy.svg</file>
         <file>qafl/16x16/actions/user-guide.svg</file>
         <file>qafl/16x16/actions/username-copy.svg</file>
@@ -188,6 +189,7 @@
         <file>qafl/scalable/actions/totp-edit.svg</file>
         <file>qafl/scalable/actions/totp-invalid.svg</file>
         <file>qafl/scalable/actions/totp.svg</file>
+        <file>qafl/scalable/actions/trash.svg</file>
         <file>qafl/scalable/actions/url-copy.svg</file>
         <file>qafl/scalable/actions/user-guide.svg</file>
         <file>qafl/scalable/actions/username-copy.svg</file>

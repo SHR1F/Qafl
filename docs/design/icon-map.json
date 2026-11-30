@@ -1,7 +1,7 @@
 {
   "_comment": "Qafl icon mapping: upstream icon name -> Lucide (lucide-static 1.82.0) icon name. null = keep upstream icon. {'custom': name} = Qafl-drawn icon in docs/design/qafl-custom-icons/ (derived from Lucide, ISC). 'mirror': true = flip horizontally (RTL variant).",
   "lucide_version": "1.82.0",
-  "approved": "2026-11-27",
+  "approved": "2026-11-27; batch 4b fixes 2026-11-30",
   "stroke_width": 1.5,
   "stroke_width_16px": 1.75,
   "actions": {
@@ -70,7 +70,7 @@
     "paperclip": "paperclip",
     "passkey": {"custom": "passkey-shield-key"},
     "password-copy": "rectangle-ellipsis",
-    "password-generator": "dices",
+    "password-generator": "dice-5",
     "password-show-off": "eye-off",
     "password-show-on": "eye",
     "proton": null,
@@ -93,6 +93,7 @@
     "totp-edit": "timer-reset",
     "totp-invalid": "clock-alert",
     "totp": "timer",
+    "trash": "trash",
     "url-copy": "link",
     "user-guide": "book-open",
     "username-copy": "user",
@@ -101,14 +102,14 @@
     "yubikey-refresh": null
   },
   "status": {
-    "dialog-error": "circle-x",
+    "dialog-error": "circle-alert",
     "dialog-information": "info",
     "dialog-warning": "triangle-alert",
     "security-high": "shield-check"
   },
   "categories": {
     "label": "tag",
-    "preferences-other": "ellipsis"
+    "preferences-other": "settings-2"
   },
   "apps": {
     "internet-web-browser": "globe",

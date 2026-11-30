@@ -54,7 +54,7 @@ namespace
             m_badge.paint(&p, img.rect(), Qt::AlignCenter, QIcon::Normal, state);
             p.setCompositionMode(QPainter::CompositionMode_SourceIn);
             const auto t = Qafl::current();
-            p.fillRect(img.rect(), QColor(mode == QIcon::Disabled ? t.textDisabled : t.warningIcon));
+            p.fillRect(img.rect(), QColor(mode == QIcon::Disabled ? t.iconDisabled : t.warningIcon));
             p.end();
             painter->drawImage(rect, img);
         }
@@ -95,6 +95,11 @@ namespace Qafl::IconTheme
     QColor selectedIconColor(const QColor& upstream)
     {
         return Qafl::isActive() ? QColor(Qafl::current().textPrimary) : upstream;
+    }
+
+    QColor disabledIconColor(const QColor& upstream)
+    {
+        return Qafl::isActive() ? QColor(Qafl::current().iconDisabled) : upstream;
     }
 
     QIcon withBadge(const QIcon& icon, const QString& name)

@@ -141,7 +141,8 @@ void AdaptiveIconEngine::paint(QPainter* painter, const QRect& rect, QIcon::Mode
             p.fillRect(img.rect(), // QAFL-HOOK: Qafl selected-row icon color
                        Qafl::IconTheme::selectedIconColor(palette.color(QPalette::Active, QPalette::HighlightedText)));
         } else if (mode == QIcon::Disabled) {
-            p.fillRect(img.rect(), palette.color(QPalette::Disabled, QPalette::WindowText));
+            p.fillRect(img.rect(), // QAFL-HOOK: Qafl disabled icon color
+                       Qafl::IconTheme::disabledIconColor(palette.color(QPalette::Disabled, QPalette::WindowText)));
         } else {
             p.fillRect(img.rect(), palette.color(QPalette::Normal, QPalette::WindowText));
         }

@@ -18,6 +18,7 @@ All Qafl logic lives in `src/gui/styles/qafl/`. The hooks below only call into i
 | `src/gui/styles/StateColorPalette.cpp` | `Qafl::fillStateColors` | status colors from Qafl tokens |
 | `src/gui/Icons.cpp` | `Qafl::IconTheme::name()` in the two `setThemeName` calls | use the `qafl` icon theme (inherits `application`, so unreplaced icons stay upstream) |
 | `src/gui/Icons.cpp` | `Qafl::IconTheme::selectedIconColor` in `AdaptiveIconEngine::paint` | icons on selected rows use text.primary on the soft tint |
+| `src/gui/Icons.cpp` | `Qafl::IconTheme::disabledIconColor` in `AdaptiveIconEngine::paint` | disabled icons use icon.disabled (visible, still clearly lighter) |
 | `src/gui/Icons.cpp` | `Qafl::IconTheme::withBadge` in `Icons::icon` | two-tone `lock-open-alert` (badge in warning.icon) |
 | `src/gui/tag/TagsEdit.cpp` | `Qafl::chipBrush`, `chipCloseBackground`, `chipCloseGlyph` | tag chip color, calm delete x |
 | `src/gui/styles/styles.qrc` | `qafl/qafl.qss` | ship the Qafl stylesheet |

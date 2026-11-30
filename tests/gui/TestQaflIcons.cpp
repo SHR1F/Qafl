@@ -93,8 +93,8 @@ private slots:
                 ++count;
             }
         }
-        // 100 replaced icons (docs/design/icon-map.json).
-        QCOMPARE(count, 100);
+        // 101 replaced icons (docs/design/icon-map.json).
+        QCOMPARE(count, 101);
     }
 
     void testStrokeFolderPickedBySize()
@@ -109,7 +109,7 @@ private slots:
     void testKeptIconsComeFromUpstream()
     {
         // Brand icons and anything not in the map fall back to the KeePassXC theme.
-        for (const QString name : {"bitwarden", "onepassword", "proton", "yubikey-refresh", "trash"}) {
+        for (const QString name : {"bitwarden", "onepassword", "proton", "yubikey-refresh"}) {
             const QString upstream = QStringLiteral(":/icons/application/scalable/actions/%1.svg").arg(name);
             QVERIFY2(QFile::exists(upstream), qPrintable(name));
             QCOMPARE(render(QIcon::fromTheme(name), 16), render(QIcon(upstream), 16));
@@ -128,6 +128,22 @@ private slots:
             QCOMPARE(icon, QColor(t.textPrimary));
             // Meaningful icons need 3:1 (WCAG SC 1.4.11).
             QVERIFY(contrast(icon, QColor(t.accentSelected)) >= 3.0);
+        }
+    }
+
+    void testDisabledIconColor()
+    {
+        const QColor upstream(0xB3B9BE);
+        QCOMPARE(Qafl::IconTheme::disabledIconColor(upstream), upstream); // not a Qafl theme: unchanged
+        for (const bool dark : {false, true}) {
+            Qafl::setTheme(true, dark);
+            const auto t = Qafl::tokens(dark);
+            const QColor icon = Qafl::IconTheme::disabledIconColor(upstream);
+            QCOMPARE(icon, QColor(t.iconDisabled));
+            // Visible enough to read as "disabled", clearly weaker than an enabled icon.
+            const double disabled = contrast(icon, QColor(t.bgWindow));
+            QVERIFY2(disabled >= 2.2, qPrintable(QString::number(disabled)));
+            QVERIFY(contrast(QColor(t.textPrimary), QColor(t.bgWindow)) > 2 * disabled);
         }
     }
 
