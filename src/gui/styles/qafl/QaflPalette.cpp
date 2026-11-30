@@ -17,6 +17,7 @@
 
 #include "QaflPalette.h"
 
+#include "QaflSettings.h"
 #include "gui/styles/StateColorPalette.h"
 
 #include <QAbstractButton>
@@ -64,8 +65,12 @@ namespace Qafl
 
     void setTheme(bool active, bool dark)
     {
+        const bool changed = active != g_active || (active && dark != g_dark);
         g_active = active;
         g_dark = dark;
+        if (changed && Settings::iconStyle() == Settings::IconStyle::Outline) {
+            emit Settings::changes().databaseIconsChanged();
+        }
     }
 
     bool isActive()

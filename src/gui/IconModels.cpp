@@ -20,10 +20,12 @@
 #include <QUuid>
 
 #include "gui/DatabaseIcons.h"
+#include "gui/styles/qafl/QaflIcons.h" // QAFL-HOOK: live database icon picker
 
 DefaultIconModel::DefaultIconModel(QObject* parent)
     : QAbstractListModel(parent)
 {
+    Qafl::IconTheme::watchDatabaseIconModel(this); // QAFL-HOOK: live database icon picker
 }
 
 int DefaultIconModel::rowCount(const QModelIndex& parent) const

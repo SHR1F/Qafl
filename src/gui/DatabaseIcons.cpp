@@ -19,6 +19,7 @@
 
 #include "core/Config.h"
 #include "core/Global.h"
+#include "gui/styles/qafl/QaflIcons.h" // QAFL-HOOK: outline database icons
 
 #include <QDir>
 #include <QImageReader>
@@ -61,6 +62,8 @@ QPixmap DatabaseIcons::icon(int index, IconSize size)
         index = 0;
         Q_ASSERT_X(false, "DatabaseIcons::icon", "invalid icon index %d");
     }
+
+    if (const auto outline = Qafl::IconTheme::databaseIcon(index, iconSize(size)); !outline.isNull()) return outline; // QAFL-HOOK: outline database icons
 
     auto cacheKey = QString::number(index);
     auto icon = m_iconCache.value(cacheKey);

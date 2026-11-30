@@ -906,6 +906,11 @@ namespace Qafl::Painter
                 if (icon != searchIcons.cend()) {
                     storage.item = *item;
                     storage.item.icon = icons()->icon(*icon);
+                    if (icon.key().isEmpty()) {
+                        // TagView makes Clear Search current at startup. Keep it navigable while
+                        // omitting selection and current-row styling, including the focus frame.
+                        storage.item.state &= ~(QStyle::State_Selected | QStyle::State_HasFocus);
+                    }
                     return &storage.item;
                 }
             }

@@ -25,6 +25,7 @@ class QGridLayout;
 namespace Qafl::Settings
 {
     enum class ListStyle { Cards, Columns };
+    enum class IconStyle { Outline, Classic };
 
     class Changes : public QObject
     {
@@ -32,11 +33,14 @@ namespace Qafl::Settings
 
     signals:
         void listStyleChanged();
+        void databaseIconsChanged();
         void tagsExpandedChanged(bool expanded);
     };
 
     ListStyle listStyle();
     void setListStyle(ListStyle style);
+    IconStyle iconStyle();
+    void setIconStyle(IconStyle style);
     Changes& changes();
 
     int cardWidth();
@@ -46,9 +50,9 @@ namespace Qafl::Settings
     bool tagsExpanded();
     void setTagsExpanded(bool expanded);
 
-    void addListStyleControl(QGridLayout* interfaceLayout);
-    void loadListStyleControl(QGridLayout* interfaceLayout);
-    void saveListStyleControl(QGridLayout* interfaceLayout);
+    void addAppearanceControls(QGridLayout* interfaceLayout);
+    void loadAppearanceControls(QGridLayout* interfaceLayout);
+    void saveAppearanceControls(QGridLayout* interfaceLayout);
 } // namespace Qafl::Settings
 
 #endif // QAFL_SETTINGS_H

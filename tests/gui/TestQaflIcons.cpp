@@ -15,13 +15,28 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "core/Config.h"
+#include "core/Database.h"
+#include "core/Entry.h"
+#include "core/Group.h"
+#include "core/Metadata.h"
+#include "crypto/Crypto.h"
+#include "gui/DatabaseIcons.h"
+#include "gui/IconModels.h"
 #include "gui/Icons.h"
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflSettings.h"
 
 #include <QApplication>
+#include <QBuffer>
 #include <QDir>
 #include <QImage>
+#include <QPainter>
+#include <QScopeGuard>
+#include <QSettings>
+#include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include <cmath>
@@ -32,6 +47,9 @@
 class TestQaflIcons : public QObject
 {
     Q_OBJECT
+
+    using IconStyle = Qafl::Settings::IconStyle;
+    QTemporaryDir m_config;
 
     static QImage render(const QIcon& icon, int size)
     {
@@ -67,12 +85,16 @@ class TestQaflIcons : public QObject
 private slots:
     void initTestCase()
     {
+        QVERIFY(Crypto::init());
+        QVERIFY(m_config.isValid());
+        Config::createConfigFromFile(m_config.filePath("settings.ini"), m_config.filePath("local.ini"));
         icons(); // sets up the icon theme like the app does
     }
 
     void cleanup()
     {
         Qafl::setTheme(false, false);
+        Qafl::Settings::setIconStyle(IconStyle::Outline);
     }
 
     void testThemeIsQafl()
@@ -159,6 +181,193 @@ private slots:
             // Icons without a badge layer stay one color.
             QVERIFY(!hasPixelNear(render(icons()->icon("lock-open", true, base), 48), QColor(t.warningIcon)));
         }
+    }
+
+    void testDatabaseIconMap()
+    {
+        const auto names = Qafl::IconTheme::databaseIconNames();
+        QCOMPARE(names.size(), 69);
+        QCOMPARE(databaseIcons()->count(), names.size());
+        QCOMPARE(names[13], QString("key"));
+        Qafl::Settings::setIconStyle(IconStyle::Outline);
+        for (const bool dark : {false, true}) {
+            Qafl::setTheme(true, dark);
+            for (int i = 0; i < names.size(); ++i) {
+                QVERIFY2(QFile::exists(QString(":/icons/qafl/database/%1.svg").arg(names[i])), qPrintable(names[i]));
+                for (const int size : {16, 22, 24, 32}) {
+                    const auto pixmap = Qafl::IconTheme::databaseIcon(i, size);
+                    QVERIFY2(!pixmap.isNull(), qPrintable(names[i]));
+                    QCOMPARE(pixmap.deviceIndependentSize().toSize(), QSize(size, size));
+                    const auto image = pixmap.toImage();
+                    bool visible = false;
+                    for (int y = 0; y < image.height() && !visible; ++y) {
+                        for (int x = 0; x < image.width() && !visible; ++x) {
+                            const auto c = image.pixelColor(x, y);
+                            if (c.alpha() >= 128) {
+                                const QColor expected(Qafl::current().textPrimary);
+                                QVERIFY(qAbs(c.red() - expected.red()) <= 2);
+                                QVERIFY(qAbs(c.green() - expected.green()) <= 2);
+                                QVERIFY(qAbs(c.blue() - expected.blue()) <= 2);
+                                visible = true;
+                            }
+                        }
+                    }
+                    QVERIFY2(visible, qPrintable(names[i]));
+                }
+                QCOMPARE(databaseIcons()->icon(i).toImage(),
+                         Qafl::IconTheme::databaseIcon(i, databaseIcons()->iconSize(Default)).toImage());
+            }
+        }
+        const auto direction = qApp->layoutDirection();
+        const auto restore = qScopeGuard([direction] { qApp->setLayoutDirection(direction); });
+        qApp->setLayoutDirection(Qt::LeftToRight);
+        const auto key = databaseIcons()->icon(13).toImage();
+        QVERIFY(key != databaseIcons()->icon(0).toImage());
+        qApp->setLayoutDirection(Qt::RightToLeft);
+        QCOMPARE(databaseIcons()->icon(13).toImage(), key);
+    }
+
+    void testClassicDatabaseIcons()
+    {
+        for (const auto size : {Default, Medium, Large}) {
+            QList<QImage> upstream;
+            Qafl::setTheme(false, false);
+            for (int i = 0; i < databaseIcons()->count(); ++i) {
+                upstream.append(databaseIcons()->icon(i, size).toImage());
+            }
+            Qafl::setTheme(true, false);
+            Qafl::Settings::setIconStyle(IconStyle::Outline);
+            for (int i = 0; i < upstream.size(); ++i) {
+                QVERIFY(databaseIcons()->icon(i, size).toImage() != upstream[i]);
+            }
+            Qafl::Settings::setIconStyle(IconStyle::Classic);
+            for (const bool dark : {false, true}) {
+                Qafl::setTheme(true, dark);
+                for (int i = 0; i < upstream.size(); ++i) {
+                    QCOMPARE(databaseIcons()->icon(i, size).toImage(), upstream[i]);
+                }
+            }
+        }
+    }
+
+    void testEntryAndGroupIconsAreDisplayOnly()
+    {
+        Database db;
+        auto group = db.rootGroup();
+        auto entry = new Entry;
+        entry->setGroup(group);
+        Qafl::setTheme(true, false);
+        Qafl::Settings::setIconStyle(IconStyle::Outline);
+        for (int i = 0; i < databaseIcons()->count(); ++i) {
+            entry->setIcon(i);
+            group->setIcon(i);
+            QCOMPARE(Icons::entryIconPixmap(entry).toImage(), databaseIcons()->icon(i).toImage());
+            QCOMPARE(Icons::groupIconPixmap(group).toImage(), databaseIcons()->icon(i).toImage());
+            QCOMPARE(entry->iconNumber(), i);
+            QCOMPARE(group->iconNumber(), i);
+        }
+
+        QImage custom(32, 32, QImage::Format_ARGB32);
+        custom.fill(QColor(203, 37, 110));
+        QBuffer bytes;
+        QVERIFY(bytes.open(QIODevice::WriteOnly));
+        QVERIFY(custom.save(&bytes, "PNG"));
+        const auto uuid = QUuid::createUuid();
+        db.metadata()->addCustomIcon(uuid, bytes.data());
+        entry->setIcon(uuid);
+        group->setIcon(uuid);
+        const auto number = entry->iconNumber();
+        const auto groupNumber = group->iconNumber();
+        Qafl::setTheme(false, false);
+        const auto upstream = Icons::entryIconPixmap(entry).toImage();
+        QVERIFY(hasPixelNear(upstream, custom.pixelColor(0, 0)));
+        for (const bool dark : {false, true}) {
+            Qafl::setTheme(true, dark);
+            for (const auto mode : {IconStyle::Outline, IconStyle::Classic}) {
+                Qafl::Settings::setIconStyle(mode);
+                QCOMPARE(Icons::entryIconPixmap(entry).toImage(), upstream);
+                QCOMPARE(Icons::groupIconPixmap(group).toImage(), upstream);
+                QCOMPARE(entry->iconUuid(), uuid);
+                QCOMPARE(group->iconUuid(), uuid);
+                QCOMPARE(entry->iconNumber(), number);
+                QCOMPARE(group->iconNumber(), groupNumber);
+            }
+        }
+    }
+
+    void testIconStylePersistenceAndPicker()
+    {
+        QSettings ini(m_config.filePath("qafl.ini"), QSettings::IniFormat);
+        ini.remove("MainWindow/IconStyle");
+        QCOMPARE(Qafl::Settings::iconStyle(), IconStyle::Outline);
+        Qafl::setTheme(true, false);
+        DefaultIconModel picker;
+        QSignalSpy changed(&picker, &QAbstractItemModel::dataChanged);
+        const auto index = picker.index(13, 0);
+        const auto outline = index.data(Qt::DecorationRole).value<QPixmap>().toImage();
+        Qafl::setTheme(true, true);
+        QCOMPARE(changed.size(), 1);
+        QVERIFY(index.data(Qt::DecorationRole).value<QPixmap>().toImage() != outline);
+        Qafl::Settings::setIconStyle(IconStyle::Classic);
+        QCOMPARE(changed.size(), 2);
+        QCOMPARE(ini.value("MainWindow/IconStyle").toString(), QString("classic"));
+
+        // Point Config at a separate directory to cause Qafl::Settings to reopen its INI.
+        QTemporaryDir other;
+        QVERIFY(other.isValid());
+        Config::createConfigFromFile(other.filePath("settings.ini"), other.filePath("local.ini"));
+        QCOMPARE(Qafl::Settings::iconStyle(), IconStyle::Outline);
+        Config::createConfigFromFile(m_config.filePath("settings.ini"), m_config.filePath("local.ini"));
+        QCOMPARE(Qafl::Settings::iconStyle(), IconStyle::Classic);
+        Qafl::setTheme(false, false);
+        QCOMPARE(index.data(Qt::DecorationRole).value<QPixmap>().toImage(), databaseIcons()->icon(13, Medium).toImage());
+    }
+
+    void testDatabaseIconContactSheet()
+    {
+        const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
+        if (directory.isEmpty()) {
+            return;
+        }
+        QVERIFY(QDir().mkpath(directory));
+
+        const auto names = Qafl::IconTheme::databaseIconNames();
+        constexpr int columns = 6;
+        constexpr int cellWidth = 116;
+        constexpr int cellHeight = 57;
+        constexpr int heading = 36;
+        const int rows = (names.size() + columns - 1) / columns;
+        const int panel = columns * cellWidth;
+        QImage sheet(2 * panel, heading + rows * cellHeight, QImage::Format_RGB32);
+        QPainter painter(&sheet);
+        Qafl::Settings::setIconStyle(IconStyle::Outline);
+        for (const bool dark : {false, true}) {
+            Qafl::setTheme(true, dark);
+            const auto tokens = Qafl::current();
+            const int start = dark ? panel : 0;
+            painter.fillRect(start, 0, panel, sheet.height(), QColor(tokens.bgWindow));
+            painter.setPen(QColor(tokens.textPrimary));
+            painter.drawText(QRect(start, 0, panel, heading),
+                             Qt::AlignCenter,
+                             dark ? "Dark   /   16 px and 24 px" : "Light   /   16 px and 24 px");
+            QFont labelFont = painter.font();
+            labelFont.setPixelSize(10);
+            painter.save();
+            painter.setFont(labelFont);
+            for (int i = 0; i < names.size(); ++i) {
+                const int x = start + (i % columns) * cellWidth;
+                const int y = heading + (i / columns) * cellHeight;
+                painter.drawPixmap(x + 34, y + 10, Qafl::IconTheme::databaseIcon(i, 16));
+                painter.drawPixmap(x + 57, y + 6, Qafl::IconTheme::databaseIcon(i, 24));
+                painter.drawText(QRect(x, y + 31, cellWidth, 18),
+                                 Qt::AlignCenter,
+                                 QString("%1 %2").arg(i, 2, 10, QLatin1Char('0')).arg(names[i]));
+            }
+            painter.restore();
+        }
+        painter.end();
+        const auto path = QDir(directory).filePath("icons-sheet.png");
+        QVERIFY2(sheet.save(path), qPrintable(path));
     }
 };
 

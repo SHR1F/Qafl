@@ -105,7 +105,7 @@ EntryPreviewWidget::EntryPreviewWidget(QWidget* parent)
     connect(m_ui->groupTabWidget, SIGNAL(tabBarClicked(int)), SLOT(updateTabIndexes()), Qt::QueuedConnection);
 
     setFocusProxy(m_ui->entryTabWidget);
-    Qafl::Layout::polishEntryPreview(this, m_ui.data()); // QAFL-HOOK: Qafl layout
+    Qafl::Layout::polishEntryPreview(this, m_ui.data(), m_currentEntry, m_currentGroup, m_locked); // QAFL-HOOK: Qafl layout and live preview icons
 }
 
 EntryPreviewWidget::~EntryPreviewWidget() = default;

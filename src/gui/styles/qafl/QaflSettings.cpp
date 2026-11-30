@@ -35,10 +35,11 @@ namespace Qafl::Settings
     namespace
     {
         constexpr auto ListStyleKey = "MainWindow/ListStyle";
+        constexpr auto IconStyleKey = "MainWindow/IconStyle";
         constexpr auto CardWidthKey = "MainWindow/CardWidth";
         constexpr auto TagsExpandedKey = "MainWindow/TagsExpanded";
-        constexpr auto ControlName = "qaflListStyle";
-        constexpr auto LabelName = "qaflListStyleLabel";
+        constexpr auto ListStyleControl = "qaflListStyle";
+        constexpr auto IconStyleControl = "qaflIconStyle";
         constexpr int DefaultCardWidth = 360;
 
         QSettings& store()
@@ -49,6 +50,33 @@ namespace Qafl::Settings
                 settings = std::make_unique<QSettings>(fileName, QSettings::IniFormat);
             }
             return *settings;
+        }
+
+        void addChoice(QGridLayout* layout, const char* name, const QString& title, const QStringList& choices)
+        {
+            auto combo = new QComboBox(layout->parentWidget());
+            combo->setObjectName(QLatin1String(name));
+            for (const auto& choice : choices) {
+                combo->addItem(choice, combo->count());
+            }
+
+            auto label = new QLabel(title, combo->parentWidget());
+            label->setObjectName(combo->objectName() + QStringLiteral("Label"));
+            label->setBuddy(combo);
+            label->setAlignment(Qt::AlignTrailing | Qt::AlignVCenter);
+            const int row = layout->rowCount();
+            layout->addWidget(label, row, 0);
+            layout->addWidget(combo, row, 1);
+        }
+
+        void loadChoice(QWidget* parent, const char* name, int value)
+        {
+            if (auto combo = parent->findChild<QComboBox*>(QLatin1String(name))) {
+                combo->setCurrentIndex(combo->findData(value));
+                combo->setVisible(isActive());
+                combo->setEnabled(isActive());
+                parent->findChild<QLabel*>(combo->objectName() + QStringLiteral("Label"))->setVisible(isActive());
+            }
         }
     } // namespace
 
@@ -67,6 +95,23 @@ namespace Qafl::Settings
                           style == ListStyle::Cards ? QStringLiteral("cards") : QStringLiteral("columns"));
         if (previous != style) {
             emit changes().listStyleChanged();
+        }
+    }
+
+    IconStyle iconStyle()
+    {
+        return store().value(QLatin1String(IconStyleKey)).toString() == QLatin1String("classic")
+                   ? IconStyle::Classic
+                   : IconStyle::Outline;
+    }
+
+    void setIconStyle(IconStyle style)
+    {
+        const auto previous = iconStyle();
+        store().setValue(QLatin1String(IconStyleKey),
+                         style == IconStyle::Classic ? QStringLiteral("classic") : QStringLiteral("outline"));
+        if (isActive() && previous != style) {
+            emit changes().databaseIconsChanged();
         }
     }
 
@@ -101,42 +146,41 @@ namespace Qafl::Settings
         }
     }
 
-    void addListStyleControl(QGridLayout* interfaceLayout)
+    void addAppearanceControls(QGridLayout* interfaceLayout)
     {
         if (!isActive()) {
             return;
         }
 
-        auto combo = new QComboBox(interfaceLayout->parentWidget());
-        combo->setObjectName(QLatin1String(ControlName));
-        combo->addItem(ApplicationSettingsWidget::tr("Cards"), int(ListStyle::Cards));
-        combo->addItem(ApplicationSettingsWidget::tr("Columns"), int(ListStyle::Columns));
-
-        auto label = new QLabel(ApplicationSettingsWidget::tr("List style:"), combo->parentWidget());
-        label->setObjectName(QLatin1String(LabelName));
-        label->setBuddy(combo);
-        label->setAlignment(Qt::AlignTrailing | Qt::AlignVCenter);
-        // The theme selector lives in View > Theme. Place the list style with the General appearance controls.
-        const int row = interfaceLayout->rowCount();
-        interfaceLayout->addWidget(label, row, 0);
-        interfaceLayout->addWidget(combo, row, 1);
+        addChoice(interfaceLayout,
+                  ListStyleControl,
+                  ApplicationSettingsWidget::tr("List style:"),
+                  {ApplicationSettingsWidget::tr("Cards"), ApplicationSettingsWidget::tr("Columns")});
+        addChoice(interfaceLayout,
+                  IconStyleControl,
+                  ApplicationSettingsWidget::tr("Entry icons:"),
+                  {ApplicationSettingsWidget::tr("Outline"), ApplicationSettingsWidget::tr("Classic")});
     }
 
-    void loadListStyleControl(QGridLayout* interfaceLayout)
+    void loadAppearanceControls(QGridLayout* interfaceLayout)
     {
-        if (auto combo = interfaceLayout->parentWidget()->findChild<QComboBox*>(QLatin1String(ControlName))) {
-            combo->setCurrentIndex(combo->findData(int(listStyle())));
-            combo->setVisible(isActive());
-            combo->setEnabled(isActive());
-            interfaceLayout->parentWidget()->findChild<QLabel*>(QLatin1String(LabelName))->setVisible(isActive());
+        auto parent = interfaceLayout->parentWidget();
+        loadChoice(parent, ListStyleControl, int(listStyle()));
+        loadChoice(parent, IconStyleControl, int(iconStyle()));
+    }
+
+    void saveAppearanceControls(QGridLayout* interfaceLayout)
+    {
+        if (!isActive()) {
+            return;
         }
-    }
 
-    void saveListStyleControl(QGridLayout* interfaceLayout)
-    {
-        auto combo = interfaceLayout->parentWidget()->findChild<QComboBox*>(QLatin1String(ControlName));
-        if (isActive() && combo) {
+        auto parent = interfaceLayout->parentWidget();
+        if (auto combo = parent->findChild<QComboBox*>(QLatin1String(ListStyleControl))) {
             setListStyle(static_cast<ListStyle>(combo->currentData().toInt()));
+        }
+        if (auto combo = parent->findChild<QComboBox*>(QLatin1String(IconStyleControl))) {
+            setIconStyle(static_cast<IconStyle>(combo->currentData().toInt()));
         }
     }
 } // namespace Qafl::Settings

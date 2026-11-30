@@ -60,6 +60,36 @@ def stroke_svg(src_svg, stroke, mirror, note):
             f'stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round">\n{drawing}\n</svg>\n')
 
 
+def add_database_icons(pkg, files):
+    """Register the approved database icon map and reuse identical scalable artwork."""
+    map_name = "database-icon-map.json"
+    mapping = json.loads(read(os.path.join(DESIGN, map_name)))["icons"]
+    if [icon["index"] for icon in mapping] != list(range(69)) or mapping[13]["lucide"] != "key":
+        raise SystemExit("unexpected database icon map")
+
+    def drawing(svg):
+        return body(svg).replace("currentColor", "#000000")
+
+    existing = {}
+    for path in sorted(files):
+        if path.startswith("scalable/"):
+            existing.setdefault(drawing(read(os.path.join(OUT, path))), path)
+
+    resources = [f'        <file alias="qafl/database/{map_name}">../../docs/design/{map_name}</file>']
+    for name in sorted({icon["lucide"] for icon in mapping}):
+        source = os.path.join(pkg, "icons", name + ".svg")
+        path = existing.get(drawing(read(source)))
+        if path:
+            resources.append(f'        <file alias="qafl/database/{name}.svg">qafl/{path}</file>')
+        else:
+            path = f"database/{name}.svg"
+            destination = os.path.join(OUT, path)
+            os.makedirs(os.path.dirname(destination), exist_ok=True)
+            shutil.copyfile(source, destination)
+            resources.append(f"        <file>qafl/{path}</file>")
+    return resources
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
@@ -114,6 +144,7 @@ def main():
 
     qrc = ["<!DOCTYPE RCC>", '<RCC version="1.0">', '    <qresource prefix="/icons">', "        <file>qafl/index.theme</file>"]
     qrc += [f"        <file>qafl/{f}</file>" for f in sorted(files)]
+    qrc += add_database_icons(pkg, files)
     qrc += ["    </qresource>", "</RCC>", ""]
     write(os.path.join(OUT, "..", "qaflicons.qrc"), "\n".join(qrc))
     print(f"{len(files)} files written to {OUT}")

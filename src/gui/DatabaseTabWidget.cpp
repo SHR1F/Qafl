@@ -26,6 +26,7 @@
 #include "format/CsvExporter.h"
 #include "gui/Clipboard.h"
 #include "gui/DatabaseIcons.h"
+#include "gui/styles/qafl/QaflIcons.h" // QAFL-HOOK: live public tab icons
 #include "gui/DatabaseOpenDialog.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/DatabaseWidgetStateSync.h"
@@ -50,6 +51,7 @@ DatabaseTabWidget::DatabaseTabWidget(QWidget* parent)
     tabBar->setChangeCurrentOnDrag(true);
     setTabBar(tabBar);
     setDocumentMode(true);
+    Qafl::IconTheme::watchPublicTabIcons(this); // QAFL-HOOK: live public tab icons
 
     // clang-format off
     connect(this, SIGNAL(tabCloseRequested(int)), SLOT(closeDatabaseTab(int)));

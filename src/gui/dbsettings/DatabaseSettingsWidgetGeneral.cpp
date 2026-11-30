@@ -29,12 +29,14 @@
 #include "gui/DatabaseIcons.h"
 #include "gui/IconModels.h"
 #include "gui/MessageBox.h"
+#include "gui/styles/qafl/QaflIcons.h" // QAFL-HOOK: live public icon button
 
 DatabaseSettingsWidgetGeneral::DatabaseSettingsWidgetGeneral(QWidget* parent)
     : DatabaseSettingsWidget(parent)
     , m_ui(new Ui::DatabaseSettingsWidgetGeneral())
 {
     m_ui->setupUi(this);
+    Qafl::IconTheme::watchPublicIconButton(m_ui->dbPublicIconButton); // QAFL-HOOK: live public icon button
 
     connect(m_ui->dbPublicColorButton, &QPushButton::clicked, this, &DatabaseSettingsWidgetGeneral::pickPublicColor);
     connect(m_ui->dbPublicColorClearButton, &QPushButton::clicked, this, [this] { setupPublicColorButton({}); });

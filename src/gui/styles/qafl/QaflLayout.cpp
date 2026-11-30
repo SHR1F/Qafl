@@ -17,9 +17,11 @@
 
 #include "QaflLayout.h"
 
+#include "QaflIcons.h"
 #include "QaflPainter.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
+#include "core/Entry.h"
 #include "core/Group.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
@@ -713,6 +715,8 @@ namespace Qafl::Layout
                               QHBoxLayout* splitterLayout,
                               QWidget* message)
     {
+        IconTheme::watchDatabaseIcons(groupView, [groupView] { groupView->viewport()->update(); });
+        IconTheme::watchDatabaseIcons(entryView, [entryView] { entryView->viewport()->update(); });
         if (!isActive()) {
             return;
         }
@@ -801,8 +805,22 @@ namespace Qafl::Layout
         }
     }
 
-    void polishEntryPreview(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui)
+    void polishEntryPreview(EntryPreviewWidget* preview,
+                            Ui::EntryPreviewWidget* ui,
+                            const QPointer<Entry>& entry,
+                            const QPointer<Group>& group,
+                            const bool& locked)
     {
+        IconTheme::watchDatabaseIcons(preview, [ui, &entry, &group, &locked] {
+            if (locked) {
+                return;
+            }
+            if (entry && entry->iconUuid().isNull()) {
+                ui->entryIcon->setPixmap(Icons::entryIconPixmap(entry, IconSize::Large));
+            } else if (group && group->iconUuid().isNull()) {
+                ui->groupIcon->setPixmap(Icons::groupIconPixmap(group, IconSize::Large));
+            }
+        });
         if (!isActive()) {
             return;
         }

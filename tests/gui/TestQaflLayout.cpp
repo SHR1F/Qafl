@@ -22,6 +22,7 @@
 #include "crypto/Crypto.h"
 #include "gui/Application.h"
 #include "gui/DatabaseTabWidget.h"
+#include "gui/DatabaseIcons.h"
 #include "gui/DatabaseWidgetStateSync.h"
 #include "gui/ApplicationSettingsWidget.h"
 #include "gui/DatabaseWidget.h"
@@ -40,11 +41,13 @@
 
 #include <QAbstractButton>
 #include <QAccessible>
+#include <QAction>
 #include <QClipboard>
 #include <QComboBox>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFontInfo>
+#include <QGridLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
@@ -55,9 +58,11 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
+#include <QSignalSpy>
 #include <QSplitter>
 #include <QStyleFactory>
 #include <QStyleOptionMenuItem>
+#include <QStyledItemDelegate>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTest>
@@ -72,6 +77,8 @@
 namespace
 {
     using Qafl::Settings::ListStyle;
+    using Qafl::Settings::IconStyle;
+    using Qafl::Settings::setIconStyle;
     using Qafl::Settings::setListStyle;
     const QVariantList ClassicGroupSizes{550, 145};
 
@@ -218,6 +225,87 @@ private slots:
         QVERIFY(!preview.entryView()->header()->isHidden());
         settings.loadSettings();
         QCOMPARE(combo->currentText(), QString("Columns"));
+    }
+
+    void testIconStyleSettings()
+    {
+        ApplicationSettingsWidget settings;
+        setIconStyle(IconStyle::Outline);
+        const auto restore = qScopeGuard([] { setIconStyle(IconStyle::Outline); });
+        settings.loadSettings();
+        const auto combo = settings.findChild<QComboBox*>("qaflIconStyle");
+        const auto listStyle = settings.findChild<QComboBox*>("qaflListStyle");
+        QVERIFY(combo && listStyle);
+        QCOMPARE(combo->currentText(), QString("Outline"));
+        QCOMPARE(combo->itemText(1), QString("Classic"));
+        QCOMPARE(combo->parentWidget(), listStyle->parentWidget());
+        const auto grid = combo->parentWidget()->findChild<QGridLayout*>("gridLayout_3");
+        QVERIFY(grid);
+        QCOMPARE(grid->itemAtPosition(grid->rowCount() - 2, 1)->widget(), listStyle);
+        QCOMPARE(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget(), combo);
+        QVERIFY(!combo->isHidden());
+        combo->setCurrentIndex(1);
+        Qafl::Settings::saveAppearanceControls(grid);
+        QCOMPARE(Qafl::Settings::iconStyle(), IconStyle::Classic);
+        settings.loadSettings();
+        QCOMPARE(combo->currentIndex(), 1);
+    }
+
+    void testClearSearchAppearance_data()
+    {
+        QTest::addColumn<QString>("language");
+        QTest::addColumn<Qt::LayoutDirection>("direction");
+        QTest::newRow("ltr") << QString("en") << Qt::LeftToRight;
+        QTest::newRow("rtl") << QString("ar") << Qt::RightToLeft;
+    }
+
+    void testClearSearchAppearance()
+    {
+        QFETCH(QString, language);
+        QFETCH(Qt::LayoutDirection, direction);
+        const auto translators = installTestLanguage(language);
+        kpxcApp->applyTheme();
+        setListStyle(ListStyle::Cards);
+        DatabaseWidget widget(makeDatabase());
+        widget.resize(900, 650);
+        widget.show();
+
+        const auto view = widget.findChild<QListView*>("tagView");
+        QVERIFY(view);
+        QCOMPARE(view->layoutDirection(), direction);
+        const auto clear = view->model()->index(0, 0);
+        const auto all = view->model()->index(1, 0);
+        QCOMPARE(view->currentIndex(), clear);
+        QTRY_VERIFY(view->visualRect(clear).isValid());
+
+        const auto paint = [view](const QModelIndex& index, bool selected) {
+            QStyleOptionViewItem option;
+            option.initFrom(view);
+            option.widget = view;
+            option.rect = view->visualRect(index);
+            option.decorationSize = QSize(16, 16);
+            option.state &= ~(QStyle::State_Selected | QStyle::State_MouseOver | QStyle::State_HasFocus);
+            if (selected) {
+                option.state |= QStyle::State_Selected | QStyle::State_HasFocus;
+            }
+            QImage image(view->viewport()->width(), option.rect.height(), QImage::Format_RGB32);
+            image.fill(QColor(Qafl::current().bgWindow));
+            QPainter painter(&image);
+            painter.translate(0, -option.rect.y());
+            view->itemDelegate()->paint(&painter, option, index);
+            return image;
+        };
+        QCOMPARE(paint(clear, true), paint(clear, false));
+        QVERIFY(paint(all, true) != paint(all, false));
+
+        // The real row remains selectable so existing click and keyboard handling can clear a search.
+        QSignalSpy request(&widget, &DatabaseWidget::requestSearch);
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, view->visualRect(clear).center());
+        QCOMPARE(request.size(), 1);
+        QCOMPARE(request.takeFirst().constFirst().toString(), QString());
+        QTest::keyClick(view, Qt::Key_Return);
+        QCOMPARE(request.size(), 1);
+        QCOMPARE(request.takeFirst().constFirst().toString(), QString());
     }
 
     void testLanguageDirection_data()
@@ -488,6 +576,106 @@ private slots:
             const auto path = QDir(directory).filePath(filename);
             QVERIFY2(m_mainWindow->grab().save(path), qPrintable(path));
         }
+    }
+
+    void testDatabaseIconModes()
+    {
+        const auto previousTheme = config()->get(Config::GUI_ApplicationTheme);
+        const auto restore = qScopeGuard([previousTheme] {
+            setIconStyle(IconStyle::Outline);
+            config()->set(Config::GUI_ApplicationTheme, previousTheme);
+            kpxcApp->applyTheme();
+        });
+        const auto translators = installTestLanguage("en");
+        config()->set(Config::GUI_ApplicationTheme, "light");
+        kpxcApp->applyTheme();
+        setListStyle(ListStyle::Cards);
+        setIconStyle(IconStyle::Outline);
+
+        const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
+        const auto capture = m_mainWindow->findChild<QAction*>("actionAllowScreenCapture");
+        QVERIFY(capture);
+        const auto restoreCapture = qScopeGuard([capture, checked = capture->isChecked()] {
+            capture->setChecked(checked);
+        });
+        if (!directory.isEmpty()) {
+            QVERIFY(QDir().mkpath(directory));
+            capture->setChecked(true);
+            const auto banner = m_mainWindow->findChild<MessageWidget*>("globalMessageWidget");
+            QVERIFY(banner);
+            banner->hideMessage();
+        }
+
+        Entry* sample = nullptr;
+        auto db = makeCardsDatabase(sample);
+        auto group = db->rootGroup();
+        group->setIcon(48);
+        addEntry(group, "Artwork Archive", {}, 55);
+        addEntry(group, "Backup Key", {}, 13);
+        addEntry(group, "Home Automation", {}, 60);
+        addEntry(group, "Office Printer", {}, 31);
+        addEntry(group, "Signing Certificate", {}, 67);
+        addEntry(group, "Studio Network", {}, 27);
+        addEntry(group, "Video Library", {}, 28);
+
+        auto widget = std::make_unique<DatabaseWidget>(db);
+        const auto tabs = m_mainWindow->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs);
+        tabs->addDatabaseTab(widget.get());
+        const auto detach = qScopeGuard([this, tabs, &widget] {
+            tabs->removeTab(tabs->indexOf(widget.get()));
+            m_mainWindow->hide();
+        });
+        m_mainWindow->resize(1080, 800);
+        m_mainWindow->show();
+        const auto view = widget->entryView();
+        view->setCurrentEntry(sample);
+        const auto preview = widget->findChild<EntryPreviewWidget*>();
+        QVERIFY(preview);
+        const auto entryIcon = preview->findChild<QLabel*>("entryIcon");
+        QVERIFY(entryIcon);
+        QTRY_VERIFY(!entryIcon->pixmap().isNull());
+        QCOMPARE(view->model()->rowCount(), 12);
+
+        const auto shot = [this, &directory](const QString& name) {
+            if (!directory.isEmpty()) {
+                const auto path = QDir(directory).filePath(name);
+                QVERIFY2(m_mainWindow->grab().save(path), qPrintable(path));
+            }
+        };
+        const auto light = entryIcon->pixmap().toImage();
+        QCOMPARE(light, databaseIcons()->icon(sample->iconNumber(), Large).toImage());
+        QCoreApplication::processEvents();
+        shot("icons-outline-light.png");
+
+        config()->set(Config::GUI_ApplicationTheme, "dark");
+        kpxcApp->applyTheme();
+        QTRY_COMPARE(entryIcon->pixmap().toImage(), databaseIcons()->icon(sample->iconNumber(), Large).toImage());
+        QVERIFY(entryIcon->pixmap().toImage() != light);
+        QCoreApplication::processEvents();
+        shot("icons-outline-dark.png");
+
+        config()->set(Config::GUI_ApplicationTheme, "light");
+        kpxcApp->applyTheme();
+        QTRY_COMPARE(entryIcon->pixmap().toImage(), light);
+        setIconStyle(IconStyle::Classic);
+        QTRY_COMPARE(entryIcon->pixmap().toImage(), databaseIcons()->icon(sample->iconNumber(), Large).toImage());
+        QVERIFY(entryIcon->pixmap().toImage() != light);
+        const auto groups = widget->groupView()->model();
+        QCOMPARE(groups->index(0, 0).data(Qt::DecorationRole).value<QPixmap>().toImage(),
+                 databaseIcons()->icon(group->iconNumber()).toImage());
+        QCoreApplication::processEvents();
+        shot("icons-classic-light.png");
+
+        const auto searchEdit = m_mainWindow->findChild<QLineEdit*>("searchEdit");
+        QVERIFY(searchEdit);
+        searchEdit->setText("title:Portal");
+        QTRY_VERIFY(widget->isSearchActive());
+        setIconStyle(IconStyle::Outline);
+        const auto index = view->indexFromEntry(sample);
+        QVERIFY(index.isValid());
+        QCOMPARE(index.data(Qt::DecorationRole).value<QPixmap>().toImage(),
+                 databaseIcons()->icon(sample->iconNumber()).toImage());
     }
 
     void testCardKeyboardAndCopyAction()
@@ -1083,6 +1271,7 @@ private slots:
         QApplication::setStyle(QStyleFactory::create("Fusion"));
         QTreeView upstreamView;
         ApplicationSettingsWidget settings;
+        QVERIFY(!settings.findChild<QComboBox*>("qaflIconStyle"));
         QVERIFY(!settings.findChild<QComboBox*>("qaflListStyle"));
         DatabaseWidget widget(makeDatabase());
         const auto groupView = widget.findChild<QTreeView*>("groupView");

@@ -18,13 +18,26 @@
 #include "QaflIcons.h"
 
 #include "QaflPalette.h"
+#include "QaflSettings.h"
+#include "gui/DatabaseIcons.h"
+#include "gui/DatabaseTabWidget.h"
+#include "gui/DatabaseWidget.h"
 
+#include <QAbstractButton>
+#include <QAbstractItemModel>
 #include <QFile>
+#include <QGuiApplication>
 #include <QIconEngine>
 #include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
 #include <QPainter>
 #include <QPaintDevice>
 #include <QPixmap>
+#include <QPixmapCache>
+#include <QSvgRenderer>
 
 // Q_INIT_RESOURCE must be used outside of any namespace.
 static void initQaflIconResources()
@@ -111,5 +124,121 @@ namespace Qafl::IconTheme
         QIcon badged(new BadgeIconEngine(icon, QIcon(path)));
         badged.setIsMask(icon.isMask());
         return badged;
+    }
+
+    QStringList databaseIconNames()
+    {
+        static const auto names = [] {
+            name(); // Register the resources before loading the map.
+            QFile file(QStringLiteral(":/icons/qafl/database/database-icon-map.json"));
+            QStringList result;
+            if (file.open(QIODevice::ReadOnly)) {
+                const auto icons = QJsonDocument::fromJson(file.readAll()).object().value("icons").toArray();
+                for (const auto& item : icons) {
+                    const auto entry = item.toObject();
+                    if (entry.value("index").toInt(-1) != result.size()) {
+                        return QStringList{};
+                    }
+                    result.append(entry.value("lucide").toString());
+                }
+            }
+            return result;
+        }();
+        return names;
+    }
+
+    QPixmap databaseIcon(int index, int size)
+    {
+        if (!isActive() || Settings::iconStyle() != Settings::IconStyle::Outline) {
+            return {};
+        }
+
+        const auto name = databaseIconNames().value(index);
+        if (name.isEmpty()) {
+            return {};
+        }
+
+        const auto color = QColor(current().textPrimary).name();
+        const auto scale = qGuiApp->devicePixelRatio();
+        // Outline has its own cache, independent of the original database icon cache.
+        const auto key = QStringLiteral("qafl-database-outline-%1-%2-%3-%4").arg(index).arg(size).arg(scale).arg(color);
+        QPixmap pixmap;
+        if (QPixmapCache::find(key, &pixmap)) {
+            return pixmap;
+        }
+
+        QFile file(QStringLiteral(":/icons/qafl/database/%1.svg").arg(name));
+        if (!file.open(QIODevice::ReadOnly)) {
+            return {};
+        }
+        auto svg = file.readAll();
+        svg.replace("currentColor", color.toLatin1());
+        svg.replace("#000000", color.toLatin1());
+        if (size < 20) {
+            svg.replace("stroke-width=\"2\"", "stroke-width=\"1.75\"");
+            svg.replace("stroke-width=\"1.5\"", "stroke-width=\"1.75\"");
+        } else {
+            svg.replace("stroke-width=\"2\"", "stroke-width=\"1.5\"");
+        }
+
+        QSvgRenderer renderer(svg);
+        if (!renderer.isValid()) {
+            return {};
+        }
+        const auto side = qRound(size * scale);
+        pixmap = QPixmap(side, side);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing);
+        renderer.render(&painter);
+        painter.end();
+        pixmap.setDevicePixelRatio(scale);
+        QPixmapCache::insert(key, pixmap);
+        return pixmap;
+    }
+
+    void watchDatabaseIcons(QObject* context, std::function<void()> refresh)
+    {
+        QObject::connect(&Settings::changes(), &Settings::Changes::databaseIconsChanged, context, std::move(refresh));
+    }
+
+    void watchDatabaseIconModel(QAbstractItemModel* model)
+    {
+        watchDatabaseIcons(model, [model] {
+            if (const auto rows = model->rowCount(); rows > 0) {
+                emit model->dataChanged(model->index(0, 0), model->index(rows - 1, 0), {Qt::DecorationRole});
+            }
+        });
+    }
+
+    void watchPublicTabIcons(DatabaseTabWidget* tabs)
+    {
+        watchDatabaseIcons(tabs, [tabs] {
+            for (int i = 0; i < tabs->count(); ++i) {
+                const auto index = tabs->databaseWidgetFromIndex(i)->database()->publicIcon();
+                if (index >= 0 && index < databaseIcons()->count()) {
+                    tabs->setTabIcon(i, databaseIcons()->icon(index));
+                }
+            }
+        });
+    }
+
+    void watchPublicUnlockIcon(QLabel* label, const QSharedPointer<Database>& db)
+    {
+        watchDatabaseIcons(label, [label, &db] {
+            if (db && db->publicIcon() >= 0 && db->publicIcon() < databaseIcons()->count()) {
+                label->setPixmap(databaseIcons()->icon(db->publicIcon(), IconSize::Large));
+            }
+        });
+    }
+
+    void watchPublicIconButton(QAbstractButton* button)
+    {
+        watchDatabaseIcons(button, [button] {
+            const auto index = button->property("iconIndex");
+            if (index.isValid() && index.toInt() >= 0 && index.toInt() < databaseIcons()->count()) {
+                button->setIcon(databaseIcons()->icon(index.toInt()));
+            }
+        });
     }
 } // namespace Qafl::IconTheme

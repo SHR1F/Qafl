@@ -21,6 +21,7 @@
 #include "core/Config.h"
 
 class ElidedLabel;
+class Entry;
 class EntryPreviewWidget;
 class Group;
 class QAbstractItemView;
@@ -31,6 +32,7 @@ class QSplitter;
 class QTreeView;
 class QVBoxLayout;
 class QWidget;
+template<typename T> class QPointer;
 
 namespace Ui
 {
@@ -61,7 +63,11 @@ namespace Qafl::Layout
     void restoreGroupSplitterSizes(QSplitter* splitter, const QList<int>& sizes);
     void insertTagsHeaderInFocusOrder(QList<QWidget*>& sequence, QWidget* tagView);
 
-    void polishEntryPreview(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui);
+    void polishEntryPreview(EntryPreviewWidget* preview,
+                            Ui::EntryPreviewWidget* ui,
+                            const QPointer<Entry>& entry,
+                            const QPointer<Group>& group,
+                            const bool& locked);
     QRect previewTagRect(const QWidget* tags, const QRect& bounds, const QRect& logical);
     void setEntryPreviewTitle(EntryPreviewWidget* preview,
                               ElidedLabel* label,

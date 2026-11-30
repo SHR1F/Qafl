@@ -23,6 +23,7 @@
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
 #include "gui/MessageBox.h"
+#include "gui/styles/qafl/QaflIcons.h" // QAFL-HOOK: live public unlock icon
 #include "keys/ChallengeResponseKey.h"
 #include "keys/FileKey.h"
 #include "keys/drivers/YubiKeyInterfaceUSB.h"
@@ -53,6 +54,7 @@ DatabaseOpenWidget::DatabaseOpenWidget(QWidget* parent)
     , m_deviceListener(new DeviceListener(this))
 {
     m_ui->setupUi(this);
+    Qafl::IconTheme::watchPublicUnlockIcon(m_ui->dbIconLabel, m_db); // QAFL-HOOK: live public unlock icon
 
     m_ui->messageWidget->setHidden(true);
 

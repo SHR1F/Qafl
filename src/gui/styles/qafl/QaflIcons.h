@@ -21,6 +21,17 @@
 #include <QColor>
 #include <QIcon>
 #include <QString>
+#include <QStringList>
+
+#include <functional>
+
+class Database;
+class DatabaseTabWidget;
+class QAbstractButton;
+class QAbstractItemModel;
+class QLabel;
+class QObject;
+template<typename T> class QSharedPointer;
 
 // The Qafl icon theme (DESIGN.md section 6): Lucide icons in share/icons/qafl/, a separate Qt
 // icon theme that inherits KeePassXC's "application" theme, so every icon Qafl doesn't replace
@@ -42,6 +53,14 @@ namespace Qafl::IconTheme
     // Adds the icon's badge layer (share/icons/qafl/badges/<name>.svg), painted in warning.icon
     // on top of the recolored icon. Icons without a badge are returned unchanged.
     QIcon withBadge(const QIcon& icon, const QString& name);
+
+    QStringList databaseIconNames();
+    QPixmap databaseIcon(int index, int size);
+    void watchDatabaseIcons(QObject* context, std::function<void()> refresh);
+    void watchDatabaseIconModel(QAbstractItemModel* model);
+    void watchPublicTabIcons(DatabaseTabWidget* tabs);
+    void watchPublicUnlockIcon(QLabel* label, const QSharedPointer<Database>& db);
+    void watchPublicIconButton(QAbstractButton* button);
 } // namespace Qafl::IconTheme
 
 #endif // QAFL_ICONS_H
