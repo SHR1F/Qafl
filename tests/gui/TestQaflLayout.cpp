@@ -15,9 +15,14 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "config-keepassx.h"
 #include "core/Database.h"
+#include "core/EntryAttachments.h"
 #include "crypto/Crypto.h"
 #include "gui/Application.h"
+#include "gui/DatabaseTabWidget.h"
+#include "gui/DatabaseWidgetStateSync.h"
+#include "gui/ApplicationSettingsWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
 #include "gui/MainWindow.h"
@@ -25,10 +30,15 @@
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupView.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflSettings.h"
+#include "gui/widgets/ElidedLabel.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
+#include <QClipboard>
+#include <QComboBox>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFontInfo>
 #include <QHeaderView>
 #include <QLabel>
@@ -36,7 +46,9 @@
 #include <QListView>
 #include <QMenuBar>
 #include <QPainter>
+#include <QScopeGuard>
 #include <QScrollBar>
+#include <QSettings>
 #include <QSplitter>
 #include <QStyleFactory>
 #include <QStyleOptionMenuItem>
@@ -46,10 +58,14 @@
 #include <QTreeView>
 
 #include <algorithm>
+#include <array>
 #include <memory>
 
 namespace
 {
+    using Qafl::Settings::ListStyle;
+    using Qafl::Settings::setListStyle;
+
     QSharedPointer<Database> makeDatabase()
     {
         auto db = QSharedPointer<Database>::create();
@@ -61,6 +77,67 @@ namespace
         branch->setName("Internet");
         branch->setParent(db->rootGroup());
         return db;
+    }
+
+    Entry* addEntry(Group* group, const QString& title, const QString& username = {}, int icon = 0)
+    {
+        auto entry = new Entry;
+        entry->setUuid(QUuid::createUuid());
+        entry->setTitle(title);
+        entry->setUsername(username);
+        entry->setIcon(icon);
+        entry->setGroup(group);
+        return entry;
+    }
+
+    QSharedPointer<Database> makeCardsDatabase(Entry*& selected)
+    {
+        auto db = makeDatabase();
+        auto personal = db->rootGroup();
+        personal->setName("Personal");
+        auto work = personal->children().constFirst();
+        work->setName("Work");
+        auto selectedEntry = addEntry(personal, "Cedar Health Portal", "alex.morgan", 9);
+        selectedEntry->setPassword("sample-password");
+        selectedEntry->setUrl("https://cedar.example");
+        selectedEntry->setTags("Health; Personal");
+        selectedEntry->setNotes("Use the member portal to view appointments.\nRecovery instructions are attached.");
+        selectedEntry->attachments()->set("recovery.txt", "Sample recovery instructions.");
+        addEntry(personal, "Cloudberry Drive", "alex@northstar.example", 12);
+        addEntry(personal, "Northstar Mail", "alex@northstar.example", 19);
+        addEntry(personal, "Rivermark Bank", "amorgan", 29);
+        addEntry(personal, "Trailhead Rewards", {}, 1);
+        addEntry(work, "Beacon Admin Portal", {}, 3);
+        addEntry(work, "Domain Registry", "alex.ops", 1);
+        addEntry(work, "Studio Portal", "alex@studio.example", 48);
+        selected = selectedEntry;
+        return db;
+    }
+
+    struct Column
+    {
+        int visualIndex;
+        bool hidden;
+        int width;
+        QHeaderView::ResizeMode resizeMode;
+
+        bool operator==(const Column& other) const
+        {
+            return visualIndex == other.visualIndex && hidden == other.hidden && width == other.width
+                   && resizeMode == other.resizeMode;
+        }
+    };
+
+    QList<Column> columns(const QHeaderView* header)
+    {
+        QList<Column> result;
+        for (int column = 0; column < header->count(); ++column) {
+            result.append({header->visualIndex(column),
+                           header->isSectionHidden(column),
+                           header->sectionSize(column),
+                           header->sectionResizeMode(column)});
+        }
+        return result;
     }
 } // namespace
 
@@ -78,10 +155,364 @@ private slots:
         Config::instance()->set(Config::AutoSaveAfterEveryChange, false);
         config()->set(Config::UpdateCheckMessageShown, true);
         config()->set(Config::GUI_CheckForUpdates, false);
+        config()->set(Config::Messages_HidePreReleaseWarning, KEEPASSXC_VERSION);
         Application::bootstrap();
         kpxcApp->applyTheme();
         // The demo entry's tags use the main window palette.
         m_mainWindow = std::make_unique<MainWindow>();
+    }
+
+    void init()
+    {
+        // The Batch 7 layout assertions exercise Columns.
+        setListStyle(ListStyle::Columns);
+        QSettings(m_configDir.filePath("qafl.ini"), QSettings::IniFormat).remove("MainWindow/CardWidth");
+    }
+
+    void testListStyleSettings()
+    {
+        QSettings ini(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
+        ini.remove("MainWindow/ListStyle");
+        QCOMPARE(Qafl::Settings::listStyle(), ListStyle::Cards);
+
+        ApplicationSettingsWidget settings;
+        settings.loadSettings();
+        const auto combo = settings.findChild<QComboBox*>("qaflListStyle");
+        QVERIFY(combo);
+        QCOMPARE(combo->currentText(), QString("Cards"));
+        QCOMPARE(combo->itemText(1), QString("Columns"));
+        QCOMPARE(combo->parentWidget()->objectName(), QString("generalGroup"));
+        QVERIFY(!combo->isHidden());
+        QVERIFY(combo->isEnabled());
+
+        DatabaseWidget preview(makeDatabase());
+        QVERIFY(preview.entryView()->header()->isHidden());
+        setListStyle(ListStyle::Columns);
+        QCOMPARE(ini.value("MainWindow/ListStyle").toString(), QString("columns"));
+        QVERIFY(!preview.entryView()->header()->isHidden());
+        settings.loadSettings();
+        QCOMPARE(combo->currentText(), QString("Columns"));
+    }
+
+    void testCardColumnStateRoundTrip()
+    {
+        Entry* sample = nullptr;
+        auto db = makeCardsDatabase(sample);
+        DatabaseWidget widget(db);
+        widget.resize(1000, 700);
+        widget.show();
+        QCoreApplication::processEvents();
+
+        auto view = widget.entryView();
+        auto header = view->header();
+        DatabaseWidgetStateSync sync;
+        sync.setActive(&widget);
+        header->resizeSection(EntryModel::Title, 137);
+        header->resizeSection(EntryModel::Username, 113);
+        header->moveSection(header->visualIndex(EntryModel::Username), header->visualIndex(EntryModel::Title));
+        header->hideSection(EntryModel::Notes);
+        header->showSection(EntryModel::Password);
+        header->setSortIndicator(EntryModel::Url, Qt::DescendingOrder);
+        const auto listColumns = columns(header);
+        const auto listState = view->viewState();
+
+        widget.search("title:Portal");
+        QVERIFY(widget.isSearchActive());
+        header->resizeSection(EntryModel::ParentGroup, 161);
+        header->resizeSection(EntryModel::Title, 179);
+        header->hideSection(EntryModel::Username);
+        header->moveSection(header->visualIndex(EntryModel::ParentGroup), header->visualIndex(EntryModel::Title));
+        const auto searchColumns = columns(header);
+        const auto searchState = view->viewState();
+        QVERIFY(QMetaObject::invokeMethod(&sync, "sync"));
+        QCOMPARE(config()->get(Config::GUI_ListViewState).toByteArray(), listState);
+        QCOMPARE(config()->get(Config::GUI_SearchViewState).toByteArray(), searchState);
+
+        setListStyle(ListStyle::Cards);
+        QVERIFY(header->isHidden());
+        QCOMPARE(view->viewState(), searchState);
+        QCOMPARE(header->hiddenSectionCount(), header->count() - 1);
+        widget.search({});
+        QVERIFY(!widget.isSearchActive());
+        QCOMPARE(view->viewState(), listState);
+        QCOMPARE(header->hiddenSectionCount(), header->count() - 1);
+        sync.setActive(nullptr);
+        QVERIFY(QMetaObject::invokeMethod(&sync, "sync"));
+        QCOMPARE(config()->get(Config::GUI_ListViewState).toByteArray(), listState);
+        QCOMPARE(config()->get(Config::GUI_SearchViewState).toByteArray(), searchState);
+        sync.setActive(&widget);
+
+        setListStyle(ListStyle::Columns);
+        QVERIFY(!header->isHidden());
+        QCOMPARE(columns(header), listColumns);
+        QCOMPARE(header->sortIndicatorSection(), int(EntryModel::Url));
+        QCOMPARE(header->sortIndicatorOrder(), Qt::DescendingOrder);
+        setListStyle(ListStyle::Cards);
+        widget.search("title:Portal");
+        QCOMPARE(view->viewState(), searchState);
+        setListStyle(ListStyle::Columns);
+        QCOMPARE(columns(header), searchColumns);
+        QCOMPARE(header->sortIndicatorSection(), int(EntryModel::ParentGroup));
+        sync.setActive(nullptr);
+        config()->remove(Config::GUI_ListViewState);
+        config()->remove(Config::GUI_SearchViewState);
+    }
+
+    void testCardWidthAndMasking()
+    {
+        config()->set(Config::GUI_HideUsernames, true);
+        config()->set(Config::Security_HidePasswordPreviewPanel, true);
+        const auto restoreConfig = qScopeGuard([] {
+            config()->remove(Config::GUI_HideUsernames);
+            config()->remove(Config::Security_HidePasswordPreviewPanel);
+        });
+        Entry* sample = nullptr;
+        auto db = makeCardsDatabase(sample);
+        DatabaseWidget widget(db);
+        widget.resize(1000, 700);
+        widget.show();
+        auto view = widget.entryView();
+        view->setCurrentEntry(sample);
+        auto preview = widget.findChild<EntryPreviewWidget*>();
+        auto splitter = qobject_cast<QSplitter*>(view->parentWidget());
+        QVERIFY(preview);
+        QVERIFY(splitter);
+        QTRY_VERIFY(preview->isVisible());
+        widget.setSplitterSizes({{Config::GUI_PreviewSplitterState, {430, 265}}});
+        QCOMPARE(splitter->sizes().at(1), 265);
+
+        QSettings ini(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
+        ini.remove("MainWindow/CardWidth");
+        setListStyle(ListStyle::Cards);
+        QCOMPARE(splitter->orientation(), Qt::Horizontal);
+        QCOMPARE(preview->minimumWidth(), 300);
+        QTRY_COMPARE(preview->width(), 360);
+
+        auto title = preview->findChild<ElidedLabel*>("entryTitleLabel");
+        auto path = preview->findChild<ElidedLabel*>("qaflEntryGroupPath");
+        QCOMPARE(title->rawText(), sample->title());
+        QCOMPARE(path->rawText(), QString("Personal"));
+        auto user = preview->findChild<QLineEdit*>("entryUsernameLabel");
+        auto password = preview->findChild<QLabel*>("entryPasswordLabel");
+        const auto mask = QString(QChar(0x25cf)).repeated(6);
+        QCOMPARE(user->text(), mask);
+        QCOMPARE(password->text(), mask);
+        QCOMPARE(view->indexFromEntry(sample).siblingAtColumn(EntryModel::Username).data().toString(), mask);
+        auto reveal = preview->findChild<QToolButton*>("togglePasswordButton");
+        QVERIFY(reveal->isVisible());
+        reveal->click();
+        QVERIFY(!password->text().isEmpty());
+        QVERIFY(password->text() != mask);
+        const auto revealed = password->text();
+
+        // Send the same splitterMoved signal as a drag after sizing the panes.
+        splitter->setSizes({splitter->width() - splitter->handleWidth() - 402, 402});
+        Q_EMIT splitter->splitterMoved(splitter->sizes().at(0), 1);
+        QCOMPARE(ini.value("MainWindow/CardWidth").toInt(), 402);
+        QCOMPARE(widget.splitterSizes().value(Config::GUI_PreviewSplitterState).at(1), 265);
+        setListStyle(ListStyle::Columns);
+        QCOMPARE(splitter->orientation(), Qt::Vertical);
+        QCOMPARE(preview->height(), 265);
+        QCOMPARE(title->rawText(), QString("Personal / Cedar Health Portal"));
+        QVERIFY(path->isHidden());
+        QCOMPARE(password->text(), revealed);
+        setListStyle(ListStyle::Cards);
+        QTRY_COMPARE(preview->width(), 402);
+        QCOMPARE(password->text(), revealed);
+        reveal->click();
+        QCOMPARE(password->text(), mask);
+        ini.remove("MainWindow/CardWidth");
+    }
+
+    void testCardAppearance_data()
+    {
+        QTest::addColumn<QString>("theme");
+        QTest::addColumn<Qt::LayoutDirection>("direction");
+        QTest::addColumn<bool>("search");
+        QTest::addColumn<QString>("filename");
+        QTest::newRow("light") << QString("light") << Qt::LeftToRight << false << QString("cards-light.png");
+        QTest::newRow("dark") << QString("dark") << Qt::LeftToRight << false << QString("cards-dark.png");
+        QTest::newRow("rtl") << QString("light") << Qt::RightToLeft << false << QString("cards-rtl.png");
+        QTest::newRow("search") << QString("light") << Qt::LeftToRight << true << QString("cards-search-light.png");
+    }
+
+    void testCardAppearance()
+    {
+        QFETCH(QString, theme);
+        QFETCH(Qt::LayoutDirection, direction);
+        QFETCH(bool, search);
+        QFETCH(QString, filename);
+        config()->set(Config::GUI_ApplicationTheme, theme);
+        kpxcApp->applyTheme();
+        setListStyle(ListStyle::Cards);
+
+        Entry* sample = nullptr;
+        auto db = makeCardsDatabase(sample);
+        auto widget = std::make_unique<DatabaseWidget>(db);
+        auto tabs = m_mainWindow->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs);
+        tabs->addDatabaseTab(widget.get());
+        m_mainWindow->setLayoutDirection(direction);
+        const auto detach = qScopeGuard([this, tabs, &widget] {
+            tabs->removeTab(tabs->indexOf(widget.get()));
+            m_mainWindow->hide();
+            m_mainWindow->unsetLayoutDirection();
+        });
+        m_mainWindow->resize(1000, 700);
+        m_mainWindow->show();
+        QCoreApplication::processEvents();
+
+        if (search) {
+            const auto searchEdit = m_mainWindow->findChild<QLineEdit*>("searchEdit");
+            QVERIFY(searchEdit);
+            searchEdit->setText("title:Portal");
+            QTRY_VERIFY(widget->isSearchActive());
+        }
+        auto view = widget->entryView();
+        view->selectionModel()->clear();
+        view->setCurrentEntry(sample);
+        auto preview = widget->findChild<EntryPreviewWidget*>();
+        QCOMPARE(widget->currentSelectedEntry(), sample);
+        QTRY_VERIFY(preview && preview->isVisible() && preview->width() == 360);
+        QCOMPARE(widget->isSearchActive(), search);
+        QCOMPARE(view->model()->rowCount(), search ? 3 : 5);
+        QCOMPARE(preview->x() > view->x(), direction == Qt::LeftToRight);
+        QVERIFY(view->uniformRowHeights());
+        QVERIFY(view->header()->isHidden());
+        const auto row = view->visualRect(view->indexFromEntry(sample));
+        QCOMPARE(row.height(), 48);
+        QCOMPARE(row.width(), view->viewport()->width());
+        QCOMPARE(view->horizontalScrollBar()->maximum(), 0);
+
+        auto username = preview->findChild<QLineEdit*>("entryUsernameLabel");
+        const auto buttons = preview->findChildren<QToolButton*>();
+        const auto copy = std::find_if(buttons.cbegin(), buttons.cend(), [](auto button) {
+            return button->accessibleName() == QStringLiteral("Copy username");
+        });
+        QVERIFY(copy != buttons.cend() && (*copy)->isVisible());
+        QCOMPARE((*copy)->x() > username->x(), direction == Qt::LeftToRight);
+        const auto title = preview->findChild<ElidedLabel*>("entryTitleLabel");
+        QCOMPARE(title->alignment().testFlag(Qt::AlignRight), direction == Qt::RightToLeft);
+        const auto copyPassword = std::find_if(buttons.cbegin(), buttons.cend(), [](auto button) {
+            return button->accessibleName() == QStringLiteral("Copy password");
+        });
+        const auto revealPassword = preview->findChild<QToolButton*>("togglePasswordButton");
+        QVERIFY(copyPassword != buttons.cend() && revealPassword);
+        QTRY_VERIFY((*copyPassword)->isVisible() && revealPassword->isVisible()
+                    && !(*copyPassword)->geometry().intersects(revealPassword->geometry()));
+        QCoreApplication::processEvents();
+
+        const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
+        if (!directory.isEmpty()) {
+            QVERIFY2(QDir().mkpath(directory), qPrintable(directory));
+            const auto path = QDir(directory).filePath(filename);
+            QVERIFY2(m_mainWindow->grab().save(path), qPrintable(path));
+        }
+    }
+
+    void testCardKeyboardAndCopyAction()
+    {
+        setListStyle(ListStyle::Cards);
+        Entry* sample = nullptr;
+        auto db = makeCardsDatabase(sample);
+        auto widget = std::make_unique<DatabaseWidget>(db);
+        auto tabs = m_mainWindow->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs);
+        tabs->addDatabaseTab(widget.get());
+        const auto detach = qScopeGuard([this, tabs, &widget] {
+            tabs->removeTab(tabs->indexOf(widget.get()));
+            m_mainWindow->hide();
+        });
+        m_mainWindow->resize(1000, 700);
+        m_mainWindow->show();
+        auto view = widget->entryView();
+        view->setFocus();
+        QTRY_VERIFY(view->isVisible());
+        QTest::keyClick(view, Qt::Key_End);
+        QCOMPARE(view->currentIndex().row(), view->model()->rowCount() - 1);
+        QTest::keyClick(view, Qt::Key_Home);
+        QCOMPARE(view->currentIndex().row(), 0);
+        QTest::keyClick(view, Qt::Key_Down);
+        QCOMPARE(view->currentIndex().row(), 1);
+        QTest::keyClick(view, Qt::Key_Up);
+        QCOMPARE(view->currentIndex().row(), 0);
+        QTest::keyClick(view, Qt::Key_PageDown);
+        QCOMPARE(view->currentIndex().row(), view->model()->rowCount() - 1);
+        QTest::keyClick(view, Qt::Key_PageUp);
+        QCOMPARE(view->currentIndex().row(), 0);
+        view->setCurrentEntry(sample);
+        QCOMPARE(widget->currentSelectedEntry(), sample);
+        const auto action = m_mainWindow->findChild<QAction*>("actionEntryCopyPassword");
+        QVERIFY(action);
+        QVERIFY(action->isEnabled());
+        auto clipboard = QApplication::clipboard();
+        const auto clearClipboard = qScopeGuard([clipboard] { clipboard->clear(); });
+        action->trigger();
+        QCOMPARE(clipboard->text(), sample->password());
+        QTest::keyClick(view, Qt::Key_Return);
+        QVERIFY(widget->isEntryEditActive());
+    }
+
+    void testListPerformance_data()
+    {
+        QTest::addColumn<bool>("cards");
+        QTest::newRow("cards") << true;
+        QTest::newRow("columns") << false;
+    }
+
+    void testListPerformance()
+    {
+        QFETCH(bool, cards);
+        setListStyle(cards ? ListStyle::Cards : ListStyle::Columns);
+        auto db = makeDatabase();
+        auto group = db->rootGroup()->children().constFirst();
+        for (int i = 0; i < 5000; ++i) {
+            addEntry(group, QString(i % 2 ? "Quarterly account %1" : "Annual account %1").arg(i), "benchmark-user");
+        }
+
+        DatabaseWidget widget(db);
+        widget.resize(1000, 700);
+        widget.show();
+        auto view = widget.entryView();
+        QCOMPARE(view->header()->isHidden(), cards);
+        const auto paintList = [view] {
+            QCoreApplication::processEvents();
+            view->viewport()->repaint();
+        };
+        paintList();
+
+        QElapsedTimer timer;
+        timer.start();
+        widget.groupView()->setCurrentGroup(group);
+        paintList();
+        const auto displayMs = timer.restart();
+        QCOMPARE(view->model()->rowCount(), 5000);
+
+        auto bar = view->verticalScrollBar();
+        view->scrollToBottom();
+        const int end = bar->maximum();
+        QVERIFY(end > 0);
+        QCOMPARE(bar->value(), end);
+        paintList();
+        for (int step = 0; step <= 6; ++step) {
+            bar->setValue(end * step / 6);
+            paintList();
+        }
+        const auto scrollMs = timer.restart();
+
+        widget.search("title:Quarterly");
+        paintList();
+        const auto searchMs = timer.elapsed();
+        QCOMPARE(view->model()->rowCount(), 2500);
+        qInfo().nospace() << "5000 entries (" << (cards ? "cards" : "columns") << "): display " << displayMs
+                          << " ms, scroll " << scrollMs << " ms, search " << searchMs << " ms";
+        // Peak times from three local UCRT64 runs, with headroom for shared CI workers.
+        constexpr int SlowdownAllowance = 5;
+        const auto [displayBaseline, scrollBaseline, searchBaseline] =
+            cards ? std::array{449, 402, 275} : std::array{346, 425, 263};
+        QVERIFY(displayMs <= displayBaseline * SlowdownAllowance);
+        QVERIFY(scrollMs <= scrollBaseline * SlowdownAllowance);
+        QVERIFY(searchMs <= searchBaseline * SlowdownAllowance);
     }
 
     void testQaflLayout_data()
@@ -465,6 +896,8 @@ private slots:
         qApp->setStyleSheet({});
         QApplication::setStyle(QStyleFactory::create("Fusion"));
         QTreeView upstreamView;
+        ApplicationSettingsWidget settings;
+        QVERIFY(!settings.findChild<QComboBox*>("qaflListStyle"));
         DatabaseWidget widget(makeDatabase());
         const auto groupView = widget.findChild<QTreeView*>("groupView");
         QVERIFY(groupView);

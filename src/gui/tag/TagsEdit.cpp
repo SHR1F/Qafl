@@ -24,6 +24,7 @@
 
 #include "TagsEdit.h"
 #include "gui/MainWindow.h"
+#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: details card tag geometry
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl tag chip color
 #include <QAbstractItemView>
 #include <QApplication>
@@ -268,7 +269,7 @@ struct TagsEdit::Impl
                 lt = i_r.topLeft();
             }
 
-            it->rect = i_r;
+            it->rect = Qafl::Layout::previewTagRect(ifce, r, i_r); // QAFL-HOOK: mirror tags in the details card
             it->row = row;
             lt.setX(i_r.right() + tag_h_spacing);
         }

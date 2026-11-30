@@ -21,6 +21,8 @@
 
 #include <QCoreApplication>
 
+#include "gui/styles/qafl/QaflCards.h" // QAFL-HOOK: card list state guard
+
 DatabaseWidgetStateSync::DatabaseWidgetStateSync(QObject* parent)
     : QObject(parent)
     , m_activeDbWidget(nullptr)
@@ -159,6 +161,8 @@ void DatabaseWidgetStateSync::updateViewState()
     if (m_blockUpdates) {
         return;
     }
+
+    if (Qafl::Cards::isEntryListActive(m_activeDbWidget->entryView())) return; // QAFL-HOOK: preserve saved column headers in cards mode
 
     if (m_activeDbWidget->isSearchActive()) {
         m_searchViewState = m_activeDbWidget->entryViewState();

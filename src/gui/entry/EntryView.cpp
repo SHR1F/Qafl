@@ -32,6 +32,7 @@
 
 #include "gui/Icons.h"
 #include "gui/SortFilterHideProxyModel.h"
+#include "gui/styles/qafl/QaflCards.h" // QAFL-HOOK: card list
 
 #define ICON_ONLY_SECTION_SIZE 26
 
@@ -136,6 +137,7 @@ EntryView::EntryView(QWidget* parent)
     connect(header(), SIGNAL(sectionMoved(int, int, int)), SIGNAL(viewStateChanged()));
     connect(header(), SIGNAL(sectionResized(int, int, int)), SIGNAL(viewStateChanged()));
     connect(header(), SIGNAL(sortIndicatorChanged(int, Qt::SortOrder)), SLOT(sortIndicatorChanged(int, Qt::SortOrder)));
+    Qafl::Cards::polishEntryList(this, [this](bool restored) { if (restored) m_columnsNeedRelayout = false; if (m_columnsNeedRelayout && isVisible()) { m_columnsNeedRelayout = false; fitColumnsToWindow(); } }); // QAFL-HOOK: switch entry list styles
 }
 
 void EntryView::contextMenuShortcutPressed()
@@ -214,7 +216,7 @@ void EntryView::focusInEvent(QFocusEvent* event)
 void EntryView::displayGroup(Group* group)
 {
     m_model->setGroup(group);
-    header()->hideSection(EntryModel::ParentGroup);
+    if (!Qafl::Cards::isEntryListActive(this)) header()->hideSection(EntryModel::ParentGroup); // QAFL-HOOK: keep card columns hidden
     setFirstEntryActive();
     m_inSearchMode = false;
 }
@@ -222,7 +224,7 @@ void EntryView::displayGroup(Group* group)
 void EntryView::displaySearch(const QList<Entry*>& entries)
 {
     m_model->setEntries(entries);
-    header()->showSection(EntryModel::ParentGroup);
+    if (!Qafl::Cards::isEntryListActive(this)) header()->showSection(EntryModel::ParentGroup); // QAFL-HOOK: show the group in the card subtitle
 
     setFirstEntryActive();
 
@@ -328,6 +330,7 @@ int EntryView::currentEntryIndex()
  */
 QByteArray EntryView::viewState() const
 {
+    if (Qafl::Cards::isEntryListActive(this)) return Qafl::Cards::entryListState(this); // QAFL-HOOK: report the parked column state
     return header()->saveState();
 }
 
@@ -336,6 +339,7 @@ QByteArray EntryView::viewState() const
  */
 bool EntryView::setViewState(const QByteArray& state)
 {
+    if (Qafl::Cards::isEntryListActive(this)) return Qafl::Cards::setEntryListState(this, state); // QAFL-HOOK: park incoming column state
     // Reset to unsorted first (https://bugreports.qt.io/browse/QTBUG-86694)
     header()->setSortIndicator(-1, Qt::AscendingOrder);
     bool status = header()->restoreState(state);
@@ -443,6 +447,7 @@ void EntryView::fitColumnsToContents()
  */
 void EntryView::resetFixedColumns()
 {
+    if (Qafl::Cards::isEntryListActive(this)) return; // QAFL-HOOK: keep card header sizing separate
     for (const auto& col : {EntryModel::Paperclip, EntryModel::Totp, EntryModel::PasswordStrength}) {
         if (!isColumnHidden(col)) {
             header()->setSectionResizeMode(col, QHeaderView::Fixed);
@@ -528,7 +533,7 @@ void EntryView::showEvent(QShowEvent* event)
 
     // Check if header columns need to be resized to sensible defaults.
     // This is only needed if no previous view state has been loaded.
-    if (m_columnsNeedRelayout) {
+    if (m_columnsNeedRelayout && !Qafl::Cards::isEntryListActive(this)) { // QAFL-HOOK: defer the initial column fit in cards mode
         fitColumnsToWindow();
         m_columnsNeedRelayout = false;
     }

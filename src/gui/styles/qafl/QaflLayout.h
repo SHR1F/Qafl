@@ -20,10 +20,13 @@
 
 #include "core/Config.h"
 
+class ElidedLabel;
 class EntryPreviewWidget;
+class Group;
 class QAbstractItemView;
 class QHBoxLayout;
 class QLabel;
+class QRect;
 class QSplitter;
 class QTreeView;
 class QVBoxLayout;
@@ -31,7 +34,9 @@ class QWidget;
 
 namespace Ui
 {
-    class EntryPreviewWidget;
+    class ElidedLabel;
+class EntryPreviewWidget;
+class Group;
 }
 
 namespace Qafl::Layout
@@ -55,6 +60,12 @@ namespace Qafl::Layout
                               QSplitter* previewSplitter);
 
     void polishEntryPreview(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui);
+    QRect previewTagRect(const QWidget* tags, const QRect& bounds, const QRect& logical);
+    void setEntryPreviewTitle(EntryPreviewWidget* preview,
+                              ElidedLabel* label,
+                              const QString& title,
+                              const QString& fullTitle,
+                              const Group* group);
 } // namespace Qafl::Layout
 
 #endif // QAFL_LAYOUT_H

@@ -239,7 +239,7 @@ void EntryPreviewWidget::updateEntryHeaderLine()
 {
     Q_ASSERT(m_currentEntry);
     const QString title = m_currentEntry->resolveMultiplePlaceholders(m_currentEntry->title());
-    m_ui->entryTitleLabel->setRawText(hierarchy(m_currentEntry->group(), title));
+    Qafl::Layout::setEntryPreviewTitle(this, m_ui->entryTitleLabel, title, hierarchy(m_currentEntry->group(), title), m_currentEntry->group()); // QAFL-HOOK: split the title and path in the details card
     m_ui->entryIcon->setPixmap(Icons::entryIconPixmap(m_currentEntry, IconSize::Large));
 }
 

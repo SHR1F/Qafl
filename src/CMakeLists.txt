@@ -109,6 +109,8 @@ set(gui_SOURCES
         gui/styles/qafl/QaflMotion.cpp # QAFL-HOOK: Qafl motion
         gui/styles/qafl/QaflIcons.cpp # QAFL-HOOK: Qafl icon theme
         gui/styles/qafl/QaflLayout.cpp # QAFL-HOOK: Qafl layout
+        gui/styles/qafl/QaflSettings.cpp # QAFL-HOOK: Qafl appearance settings
+        gui/styles/qafl/QaflCards.cpp # QAFL-HOOK: Qafl card list
         gui/AboutDialog.cpp
         gui/ActionCollection.cpp
         gui/Application.cpp

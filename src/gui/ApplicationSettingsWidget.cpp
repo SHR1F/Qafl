@@ -17,6 +17,8 @@
  */
 
 #include "ApplicationSettingsWidget.h"
+
+#include "gui/styles/qafl/QaflSettings.h" // QAFL-HOOK: list style setting
 #include "gui/osutils/OSUtilsBase.h"
 #include "ui_ApplicationSettingsWidgetGeneral.h"
 #include "ui_ApplicationSettingsWidgetSecurity.h"
@@ -81,6 +83,7 @@ ApplicationSettingsWidget::ApplicationSettingsWidget(QWidget* parent)
 
     m_secUi->setupUi(m_secWidget);
     m_generalUi->setupUi(m_generalWidget);
+    Qafl::Settings::addListStyleControl(m_generalUi->gridLayout_3); // QAFL-HOOK: add the list style control
     addPage(tr("General"), icons()->icon("preferences-other"), m_generalWidget);
     addPage(tr("Security"), icons()->icon("security-high"), m_secWidget);
 
@@ -337,6 +340,8 @@ void ApplicationSettingsWidget::loadSettings()
 #endif
     m_generalUi->launchAtStartup->setChecked(osUtils->isLaunchAtStartupEnabled());
 
+    Qafl::Settings::loadListStyleControl(m_generalUi->gridLayout_3); // QAFL-HOOK: load the list style
+
     // Set the values for each config
     for (auto it = m_configWidgetMap.cbegin(); it != m_configWidgetMap.cend(); ++it) {
         Config::ConfigKey configKey = it.key();
@@ -480,6 +485,8 @@ void ApplicationSettingsWidget::saveSettings()
 #ifndef QT_DEBUG
     osUtils->setLaunchAtStartup(m_generalUi->launchAtStartup->isChecked());
 #endif
+
+    Qafl::Settings::saveListStyleControl(m_generalUi->gridLayout_3); // QAFL-HOOK: apply the list style
 
     // Iterate over the config-to-widget map
     for (auto it = m_configWidgetMap.cbegin(); it != m_configWidgetMap.cend(); ++it) {

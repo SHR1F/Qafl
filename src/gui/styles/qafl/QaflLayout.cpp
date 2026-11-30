@@ -18,6 +18,8 @@
 #include "QaflLayout.h"
 
 #include "QaflPalette.h"
+#include "QaflSettings.h"
+#include "core/Group.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
 #include "gui/Icons.h"
@@ -26,13 +28,22 @@
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QEvent>
+#include <QHash>
 #include <QHeaderView>
+#include <QLineEdit>
+#include <QPainter>
+#include <QScrollArea>
 #include <QScrollBar>
+#include <QTabWidget>
+#include <QTextEdit>
 #include <QSplitter>
 #include <QToolButton>
 #include <QTreeView>
 
+#include <algorithm>
 #include <functional>
+#include <memory>
+#include <vector>
 #include <utility>
 
 namespace Qafl::Layout
@@ -43,6 +54,9 @@ namespace Qafl::Layout
         constexpr int PreviewHeight = 240;
         constexpr int HandleWidth = 5;
         constexpr auto PreviewHeightProperty = "qaflPreviewHeight";
+        constexpr auto PreviewCardProperty = "qaflPreviewCard";
+        constexpr auto CardTagsProperty = "qaflCardTags";
+        constexpr int CardMargin = 8;
 
         class WidgetObserver : public QObject
         {
@@ -77,37 +91,49 @@ namespace Qafl::Layout
             });
         }
 
-        QList<int> sizesForPreview(const QSplitter* splitter)
+        void rememberPreviewHeight(QSplitter* splitter)
         {
-            const int remembered = splitter->property(PreviewHeightProperty).toInt();
-            const int height = remembered > 0 ? remembered : PreviewHeight;
-            const int available = splitter->contentsRect().height() - splitter->handleWidth();
-            return {qMax(1, available - height), height};
+            const int height = splitter->sizes().value(1);
+            if (height > 0) {
+                splitter->setProperty(PreviewHeightProperty, height);
+            }
+        }
+
+        QList<int> sizesForPreview(const QSplitter* splitter, Qt::Orientation orientation)
+        {
+            const auto rect = splitter->contentsRect();
+            const bool horizontal = orientation == Qt::Horizontal;
+            const int rememberedHeight = splitter->property(PreviewHeightProperty).toInt();
+            const int extent = horizontal ? Settings::cardWidth() : (rememberedHeight > 0 ? rememberedHeight : PreviewHeight);
+            const int available = (horizontal ? rect.width() : rect.height()) - splitter->handleWidth();
+            return {qMax(1, available - extent), extent};
         }
 
         void restorePreviewOnShow(QSplitter* splitter)
         {
             auto preview = splitter->widget(1);
-            auto rememberHeight = [splitter] {
-                const int height = splitter->sizes().value(1);
-                if (height > 0) {
-                    splitter->setProperty(PreviewHeightProperty, height);
+            QObject::connect(splitter, &QSplitter::splitterMoved, preview, [splitter] {
+                if (!isActive()) {
+                    return;
                 }
-            };
-            QObject::connect(splitter, &QSplitter::splitterMoved, preview, [rememberHeight] {
-                if (isActive()) {
-                    rememberHeight();
+                if (splitter->orientation() == Qt::Horizontal) {
+                    const int width = splitter->sizes().value(1);
+                    if (width > 0) {
+                        Settings::setCardWidth(width);
+                    }
+                } else {
+                    rememberPreviewHeight(splitter);
                 }
             });
-            new WidgetObserver(preview, [preview, splitter, rememberHeight](QEvent::Type event) {
-                if (event == QEvent::Hide) {
-                    rememberHeight();
+            new WidgetObserver(preview, [preview, splitter](QEvent::Type event) {
+                if (event == QEvent::Hide && splitter->orientation() == Qt::Vertical) {
+                    rememberPreviewHeight(splitter);
                 } else if (event == QEvent::Show) {
-                    // Let the splitter process the child's visibility before restoring its height.
+                    // Let the splitter process the child's visibility before restoring its size.
                     QMetaObject::invokeMethod(preview, [preview, splitter] {
                         if (isActive() && preview->isVisible()) {
                             splitter->refresh();
-                            splitter->setSizes(sizesForPreview(splitter));
+                            splitter->setSizes(sizesForPreview(splitter, splitter->orientation()));
                         }
                     }, Qt::QueuedConnection);
                 }
@@ -213,6 +239,350 @@ namespace Qafl::Layout
                 }
             });
         }
+        struct Field
+        {
+            QLabel* label;
+            QWidget* value;
+            QLayout* valueRow = nullptr;
+        };
+
+        // The Designer grid and its layout items are reused in both layouts. Only their positions change.
+        class FieldStack
+        {
+        public:
+            FieldStack(QGridLayout* grid, std::initializer_list<Field> fields)
+                : m_grid(grid)
+                , m_fields(fields)
+            {
+            }
+
+            void rememberLabelAlignments(QHash<QLabel*, Qt::Alignment>& alignments) const
+            {
+                for (const auto& field : m_fields) {
+                    alignments.insert(field.label, field.label->alignment());
+                    if (auto value = qobject_cast<QLabel*>(field.value)) {
+                        alignments.insert(value, value->alignment());
+                    }
+                }
+            }
+
+            void stack()
+            {
+                for (int i = 0; i < m_grid->count(); ++i) {
+                    Cell cell{m_grid->itemAt(i), 0, 0, 0, 0};
+                    m_grid->getItemPosition(i, &cell.row, &cell.column, &cell.rows, &cell.columns);
+                    m_cells.append(cell);
+                }
+                while (auto item = m_grid->takeAt(0)) {
+                    if (item->spacerItem()) {
+                        m_spacers.emplace_back(item);
+                    }
+                }
+
+                m_body = new QVBoxLayout;
+                m_body->setSpacing(12);
+                m_grid->addLayout(m_body, 0, 0, 1, m_grid->columnCount());
+                for (const auto& field : m_fields) {
+                    auto pair = new QVBoxLayout;
+                    pair->setSpacing(4);
+                    m_body->addLayout(pair);
+                    pair->addItem(itemFor(field.label));
+                    if (field.valueRow) {
+                        pair->addLayout(field.valueRow);
+                    } else {
+                        pair->addItem(itemFor(field.value));
+                    }
+                    field.label->setStyleSheet(QStringLiteral("font-size: 12px; font-weight: normal;"));
+                }
+            }
+
+            void unstack()
+            {
+                while (auto pair = m_body->takeAt(0)) {
+                    while (pair->layout()->takeAt(0)) {
+                        // Each item is still referenced by its original grid cell.
+                    }
+                    delete pair;
+                }
+                m_grid->removeItem(m_body);
+                delete m_body;
+                m_body = nullptr;
+
+                for (const auto& cell : m_cells) {
+                    if (auto layout = cell.item->layout()) {
+                        m_grid->addLayout(layout, cell.row, cell.column, cell.rows, cell.columns);
+                    } else {
+                        m_grid->addItem(cell.item, cell.row, cell.column, cell.rows, cell.columns);
+                    }
+                }
+                for (auto& spacer : m_spacers) {
+                    spacer.release();
+                }
+                m_spacers.clear();
+                m_cells.clear();
+                for (const auto& field : m_fields) {
+                    field.label->setStyleSheet(QStringLiteral("font-weight: normal;"));
+                }
+            }
+
+        private:
+            struct Cell
+            {
+                QLayoutItem* item;
+                int row;
+                int column;
+                int rows;
+                int columns;
+            };
+
+            QLayoutItem* itemFor(QWidget* widget) const
+            {
+                const auto cell = std::find_if(m_cells.cbegin(), m_cells.cend(), [widget](const Cell& candidate) {
+                    return candidate.item->widget() == widget;
+                });
+                Q_ASSERT(cell != m_cells.cend());
+                return cell->item;
+            }
+
+            QGridLayout* const m_grid;
+            const QList<Field> m_fields;
+            QList<Cell> m_cells;
+            std::vector<std::unique_ptr<QLayoutItem>> m_spacers;
+            QVBoxLayout* m_body = nullptr;
+        };
+
+        class PreviewCard : public QObject
+        {
+        public:
+            PreviewCard(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui)
+                : QObject(preview)
+                , m_preview(preview)
+                , m_ui(ui)
+                , m_entryFields(ui->gridLayout,
+                                {{ui->entryUsernameTitleLabel, nullptr, ui->horizontalLayout_6},
+                                 {ui->entryPasswordTitleLabel, nullptr, ui->horizontalLayout_7},
+                                 {ui->entryUrlTitleLabel, ui->entryUrlLabel},
+                                 {ui->entryTagsTitleLabel, ui->entryTagsList},
+                                 {ui->entryExpirationTitleLabel, ui->entryExpirationLabel},
+                                 {ui->entryNotesTitleLabel, nullptr, ui->horizontalLayout_3}})
+                , m_groupFields(ui->gridLayout_2,
+                                {{ui->groupSearchingTitleLabel, ui->groupSearchingLabel},
+                                 {ui->groupAutotypeTitleLabel, ui->groupAutotypeLabel},
+                                 {ui->groupExpirationTitleLabel, ui->groupExpirationLabel},
+                                 {ui->groupNotesTitleLabel, nullptr, ui->horizontalLayout_4}})
+                , m_advancedFields(ui->gridLayout_1,
+                                   {{ui->attributesTitleLabel, ui->entryAttributesTable},
+                                    {ui->attachmentsTitleLabel, ui->entryAttachmentsWidget}})
+                , m_autoTypeFields(ui->gridLayout_3, {{ui->entrySequenceTitleLabel, ui->entrySequenceLabel}})
+                , m_usernameAlignment(ui->entryUsernameLabel->alignment())
+            {
+                for (auto fields : {&m_entryFields, &m_groupFields, &m_advancedFields, &m_autoTypeFields}) {
+                    fields->rememberLabelAlignments(m_labelAlignments);
+                }
+                for (QLabel* label : QList<QLabel*>{ui->entryTitleLabel, ui->groupTitleLabel, ui->entryPasswordLabel}) {
+                    m_labelAlignments.insert(label, label->alignment());
+                }
+                preview->installEventFilter(this);
+            }
+
+            void apply(bool cards)
+            {
+                if (cards == m_active) {
+                    return;
+                }
+                m_active = cards;
+                m_preview->setMinimumWidth(cards ? Settings::MinimumCardWidth : 0);
+                m_preview->setAutoFillBackground(!cards);
+                m_ui->verticalLayout_7->setContentsMargins(cards ? QMargins(CardMargin, CardMargin, CardMargin, CardMargin)
+                                                               : QMargins());
+                for (auto tabs : {m_ui->entryTabWidget, m_ui->groupTabWidget}) {
+                    tabs->setDocumentMode(cards);
+                }
+                for (auto icon : {m_ui->entryIcon, m_ui->groupIcon}) {
+                    const int size = cards ? 32 : 24;
+                    icon->setFixedSize(size, size);
+                }
+
+                repositionValue(m_ui->horizontalLayout_6, m_ui->entryUsernameLabel, cards);
+                repositionValue(m_ui->horizontalLayout_7, m_ui->passwordScrollArea, cards);
+                repositionValue(m_ui->horizontalLayout_3, m_ui->entryNotesTextEdit, cards);
+                repositionValue(m_ui->horizontalLayout_4, m_ui->groupNotesTextEdit, cards);
+
+                for (auto fields : {&m_entryFields, &m_groupFields, &m_advancedFields, &m_autoTypeFields}) {
+                    if (cards) {
+                        fields->stack();
+                    } else {
+                        fields->unstack();
+                    }
+                }
+                setScrollable(m_ui->verticalLayout_5, m_ui->entryGeneralWidget, m_entryScroll, cards);
+                setScrollable(m_ui->verticalLayout_8, m_ui->groupGeneralWidget, m_groupScroll, cards);
+                for (auto notes : {m_ui->entryNotesTextEdit, m_ui->groupNotesTextEdit}) {
+                    notes->setMaximumHeight(cards ? 128 : QWIDGETSIZE_MAX);
+                }
+                updateHeading();
+                alignText();
+                m_preview->update();
+            }
+
+            void setTitle(const QString& title, const QString& fullTitle, const Group* group)
+            {
+                m_title = title.isEmpty() ? fullTitle : title;
+                m_fullTitle = fullTitle;
+                m_path = group && !title.isEmpty() ? group->hierarchy().join(QStringLiteral(" / ")) : QString();
+                updateHeading();
+            }
+
+        protected:
+            bool eventFilter(QObject*, QEvent* event) override
+            {
+                if (m_active && event->type() == QEvent::Paint) {
+                    QPainter painter(m_preview);
+                    painter.setRenderHint(QPainter::Antialiasing);
+                    const auto colors = current();
+                    painter.setPen(QColor(colors.borderSubtle));
+                    painter.setBrush(QColor(colors.bgSurface));
+                    constexpr qreal inset = CardMargin + 0.5;
+                    painter.drawRoundedRect(QRectF(m_preview->rect()).adjusted(inset, inset, -inset, -inset), 8, 8);
+                } else if (m_active && event->type() == QEvent::LayoutDirectionChange) {
+                    alignText();
+                }
+                return false;
+            }
+
+        private:
+            void alignText()
+            {
+                const auto leading = QStyle::visualAlignment(m_preview->layoutDirection(), Qt::AlignLeading);
+                for (auto it = m_labelAlignments.cbegin(); it != m_labelAlignments.cend(); ++it) {
+                    it.key()->setAlignment(m_active ? (it.value() & Qt::AlignVertical_Mask) | leading : it.value());
+                }
+                const auto userLeading = (m_usernameAlignment & Qt::AlignVertical_Mask) | leading;
+                m_ui->entryUsernameLabel->setAlignment(m_active ? userLeading : m_usernameAlignment);
+                if (m_active) {
+                    m_groupPath->setAlignment(Qt::AlignVCenter | leading);
+                }
+                for (auto notes : {m_ui->entryNotesTextEdit, m_ui->groupNotesTextEdit}) {
+                    auto option = notes->document()->defaultTextOption();
+                    option.setAlignment(m_active ? leading : Qt::AlignLeft);
+                    notes->document()->setDefaultTextOption(option);
+                }
+                auto tags = m_ui->entryTagsList;
+                tags->setProperty(CardTagsProperty, m_active && m_preview->isRightToLeft());
+                tags->tags(tags->tags());
+            }
+
+            static void repositionValue(QHBoxLayout* row, QWidget* value, bool cards)
+            {
+                auto item = row->takeAt(row->indexOf(value));
+                row->insertItem(cards ? 0 : 1, item);
+            }
+
+            static void setScrollable(QVBoxLayout* layout, QWidget* contents, QScrollArea*& scroll, bool cards)
+            {
+                if (cards) {
+                    if (!scroll) {
+                        scroll = new QScrollArea(layout->parentWidget());
+                        scroll->setFrameShape(QFrame::NoFrame);
+                        scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+                        scroll->setWidgetResizable(true);
+                        scroll->viewport()->setAutoFillBackground(false);
+                        setColor(scroll, &Tokens::bgSurface, {QPalette::Window, QPalette::Base});
+                        scroll->setStyleSheet(QStringLiteral("*[blendIn=\"true\"] { background-color: transparent; }"));
+                    }
+                    layout->removeWidget(contents);
+                    scroll->setWidget(contents);
+                    contents->setAutoFillBackground(false);
+                    layout->addWidget(scroll);
+                    scroll->show();
+                } else {
+                    layout->removeWidget(scroll);
+                    scroll->hide();
+                    scroll->takeWidget();
+                    contents->setAutoFillBackground(false);
+                    layout->addWidget(contents);
+                    contents->show();
+                }
+            }
+
+            void updateHeading()
+            {
+                auto row = m_ui->horizontalLayout;
+                auto title = m_ui->entryTitleLabel;
+                if (m_active && !m_heading) {
+                    if (!m_groupPath) {
+                        m_groupPath = new ElidedLabel(m_ui->pageEntry);
+                        m_groupPath->setObjectName(QStringLiteral("qaflEntryGroupPath"));
+                        m_groupPath->setTextFormat(Qt::PlainText);
+                        m_groupPath->setElideMode(Qt::ElideRight);
+                        m_groupPath->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+                        setColor(m_groupPath, &Tokens::textSecondary, {QPalette::WindowText});
+                    }
+                    m_heading = new QVBoxLayout;
+                    m_heading->setSpacing(0);
+                    m_heading->addItem(row->takeAt(row->indexOf(title)));
+                    m_heading->addWidget(m_groupPath);
+                    row->addLayout(m_heading, 1);
+                } else if (!m_active && m_heading) {
+                    auto titleItem = m_heading->takeAt(0);
+                    m_heading->removeWidget(m_groupPath);
+                    m_groupPath->hide();
+                    row->removeItem(m_heading);
+                    delete m_heading;
+                    m_heading = nullptr;
+                    row->addItem(titleItem);
+                }
+
+                title->setRawText(m_active ? m_title : m_fullTitle);
+                if (m_active) {
+                    m_groupPath->setRawText(m_path);
+                    m_groupPath->setVisible(!m_groupPath->rawText().isEmpty());
+                }
+            }
+
+            EntryPreviewWidget* const m_preview;
+            Ui::EntryPreviewWidget* const m_ui;
+            FieldStack m_entryFields;
+            FieldStack m_groupFields;
+            FieldStack m_advancedFields;
+            FieldStack m_autoTypeFields;
+            QScrollArea* m_entryScroll = nullptr;
+            QScrollArea* m_groupScroll = nullptr;
+            QVBoxLayout* m_heading = nullptr;
+            ElidedLabel* m_groupPath = nullptr;
+            const Qt::Alignment m_usernameAlignment;
+            QHash<QLabel*, Qt::Alignment> m_labelAlignments;
+            QString m_title;
+            QString m_fullTitle;
+            QString m_path;
+            bool m_active = false;
+        };
+
+        PreviewCard* previewCard(const QWidget* preview)
+        {
+            return static_cast<PreviewCard*>(preview->property(PreviewCardProperty).value<QObject*>());
+        }
+
+        void applyPreviewLayout(QSplitter* splitter)
+        {
+            const bool cards = isActive() && Settings::listStyle() == Settings::ListStyle::Cards;
+            if (cards == (splitter->orientation() == Qt::Horizontal)) {
+                return;
+            }
+
+            if (cards) {
+                rememberPreviewHeight(splitter);
+            }
+            splitter->setOrientation(cards ? Qt::Horizontal : Qt::Vertical);
+            // A horizontal splitter has a preferred height. Give it the extra space below the banners.
+            auto layout = qobject_cast<QVBoxLayout*>(splitter->parentWidget()->layout());
+            layout->setStretchFactor(splitter, cards ? 1 : 0);
+            splitter->setCollapsible(1, !cards);
+            auto preview = splitter->widget(1);
+            previewCard(preview)->apply(cards);
+            splitter->refresh();
+            splitter->setSizes(sizesForPreview(splitter, splitter->orientation()));
+        }
     } // namespace
 
     void polishDatabaseWidget(QSplitter* mainSplitter,
@@ -253,12 +623,19 @@ namespace Qafl::Layout
             splitter->setHandleWidth(HandleWidth);
         }
         restorePreviewOnShow(previewSplitter);
+        QObject::connect(&Settings::changes(), &Settings::Changes::listStyleChanged, previewSplitter, [previewSplitter] {
+            applyPreviewLayout(previewSplitter);
+        });
+        applyPreviewLayout(previewSplitter);
     }
 
     QList<int> previewSplitterSizes(const QSplitter* splitter)
     {
         auto sizes = splitter->sizes();
-        return isActive() && sizes.value(1) <= 0 ? sizesForPreview(splitter) : sizes;
+        if (isActive() && (splitter->orientation() == Qt::Horizontal || sizes.value(1) <= 0)) {
+            return sizesForPreview(splitter, Qt::Vertical);
+        }
+        return sizes;
     }
 
     void prepareSplitterSizes(Config::ConfigKey key,
@@ -274,7 +651,7 @@ namespace Qafl::Layout
             if (sizes.value(1) > 0) {
                 previewSplitter->setProperty(PreviewHeightProperty, sizes.at(1));
             }
-            sizes = sizesForPreview(previewSplitter);
+            sizes = sizesForPreview(previewSplitter, previewSplitter->orientation());
             return;
         }
         if (sizes.size() >= 2) {
@@ -346,6 +723,8 @@ namespace Qafl::Layout
         for (auto button : {ui->entryCloseButton, ui->groupCloseButton}) {
             button->setAutoRaise(true);
             button->setFixedSize(28, 28);
+            // Upstream uses a down arrow for the entry panel; a side card closes with the same × as groups.
+            button->setIcon(icons()->icon("dialog-close"));
         }
 
         polishPreviewHeader(ui->entryTitleLabel, ui->entryIcon);
@@ -360,5 +739,28 @@ namespace Qafl::Layout
                       EntryPreviewWidget::tr("Copy password"),
                       QStringLiteral("password-copy"),
                       &DatabaseWidget::copyPassword);
+        auto card = new PreviewCard(preview, ui);
+        preview->setProperty(PreviewCardProperty, QVariant::fromValue(static_cast<QObject*>(card)));
+    }
+
+    QRect previewTagRect(const QWidget* tags, const QRect& bounds, const QRect& logical)
+    {
+        if (isActive() && tags->property(CardTagsProperty).toBool() && logical.width() <= bounds.width()) {
+            return QStyle::visualRect(Qt::RightToLeft, bounds, logical);
+        }
+        return logical;
+    }
+
+    void setEntryPreviewTitle(EntryPreviewWidget* preview,
+                              ElidedLabel* label,
+                              const QString& title,
+                              const QString& fullTitle,
+                              const Group* group)
+    {
+        if (auto card = previewCard(preview)) {
+            card->setTitle(title, fullTitle, group);
+        } else {
+            label->setRawText(fullTitle);
+        }
     }
 } // namespace Qafl::Layout
