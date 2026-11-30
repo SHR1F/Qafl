@@ -275,6 +275,7 @@ Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes:
 
 ### Phase 2: Main window layout
 `MainWindow.ui`, `DatabaseWidget`, `EntryView`, `GroupView`, `EntryPreviewWidget`, `SearchWidget`: cleaner toolbar, sidebar-style groups and tags, quieter entry list, a calm details panel with copy buttons, prominent search.
+- **Batch 5 [built]** (painting only, no layout changes): tool buttons painted by Qafl (transparent, hover `bg.control-hover` with the hover fade, checked = `accent.subtle` + `accent.subtle-text` icon; tool buttons outside toolbars look like secondary buttons); toolbar groups split by space instead of lines; list headers with `text.secondary` captions and a bottom border only; message banners in the soft status tints (`banner.*`, `accent.subtle` for positive) with `text.primary` text and 8px radius.
 - **Legacy KeePass group/entry icons (owner note, 2026-11-30):** the colorful built-in icons (`share/icons/database/`) clash with the calm style. Propose options before building; whatever we pick is **display only** and must never change the icon number or custom icon stored in the .kdbx.
 
 ### Phase 3: Unlock and welcome screens

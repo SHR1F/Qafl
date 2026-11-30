@@ -29,6 +29,8 @@
 #include <QStyleOptionFrame>
 #include <QStyleOptionViewItem>
 #include <QTabBar>
+#include <QToolBar>
+#include <QToolButton>
 #include <QTreeView>
 
 namespace Qafl::Painter
@@ -547,6 +549,112 @@ namespace Qafl::Painter
         }
 
 
+        // ---------------------------------------------------------------- tool buttons
+        // Set while the upstream code paints a tool button's label after Qafl painted its
+        // panel, so the upstream panel (PE_PanelButtonTool) is skipped.
+        thread_local bool g_toolButtonPanelDone = false;
+
+        // Icon of a checked tool button in accent.subtle-text (DESIGN.md section 5:
+        // checked = accent.subtle + accent icon). Same pair as the "on" toggle buttons.
+        QIcon accentIcon(const QStyleOptionToolButton* button, const QPainter* p)
+        {
+            const qreal dpr = p->device() ? p->device()->devicePixelRatioF() : 1.0;
+            QPixmap pm = button->icon.pixmap(button->iconSize, dpr, QIcon::Normal, QIcon::On);
+            if (pm.isNull()) {
+                return button->icon;
+            }
+            QImage img = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+            {
+                QPainter ip(&img);
+                ip.setCompositionMode(QPainter::CompositionMode_SourceIn);
+                ip.fillRect(img.rect(), c(current().accentSubtleText));
+            }
+            QPixmap tinted = QPixmap::fromImage(img);
+            tinted.setDevicePixelRatio(pm.devicePixelRatio());
+            QIcon icon;
+            for (const auto mode : {QIcon::Normal, QIcon::Active}) {
+                icon.addPixmap(tinted, mode, QIcon::On);
+                icon.addPixmap(tinted, mode, QIcon::Off);
+            }
+            return icon;
+        }
+
+        bool drawToolButton(const QStyleOptionComplex* option, QPainter* p, const QWidget* widget, const QStyle* style)
+        {
+            auto button = qstyleoption_cast<const QStyleOptionToolButton*>(option);
+            if (!button || !style || g_toolButtonPanelDone) {
+                return false;
+            }
+            const Tokens t = current();
+            const bool enabled = option->state & QStyle::State_Enabled;
+            const bool on = option->state & QStyle::State_On;
+            const bool flat = (option->state & QStyle::State_AutoRaise)
+                              || (widget && qobject_cast<const QToolBar*>(widget->parentWidget()));
+            const QWidget* w = enabled ? ownWidget(widget) : nullptr;
+            const qreal hover = hoverValue(w, enabled && (option->state & QStyle::State_MouseOver));
+            const qreal down = pressValue(w, enabled && (option->state & QStyle::State_Sunken));
+            const qreal focus = focusValue(w, keyboardFocus(option));
+
+            // Ghost / tool button (DESIGN.md section 5): transparent, hover bg.control-hover,
+            // checked accent.subtle. Tool buttons outside toolbars look like secondary buttons.
+            QColor rest = c(t.bgControl), hovered = c(t.bgControlHover), pressed = c(t.borderSubtle);
+            if (on) {
+                rest = c(t.accentSubtle);
+                hovered = pressed = c(t.accentSelected);
+            } else if (flat) {
+                rest = withAlpha(hovered, 0.0);
+            }
+            QColor fill = Motion::blend(Motion::blend(rest, hovered, hover), pressed, down);
+            if (!enabled) {
+                fill = (flat && !on) ? Qt::transparent : c(t.bgControl);
+            }
+
+            p->save();
+            p->setRenderHint(QPainter::Antialiasing);
+            QRect r = option->rect;
+            if (focus > 0.0) {
+                strokeRounded(p, r, RadiusControl, withAlpha(c(t.accent), focus), 2.0);
+                r.adjust(3, 3, -3, -3);
+                fillRounded(p, QRectF(r), RadiusControl - 2, fill);
+            } else if (fill.alpha() > 0) {
+                fillRounded(p, QRectF(r), RadiusControl, fill);
+            }
+            p->restore();
+
+            // The upstream code paints the label (icon, text, menu arrow); its panel is skipped.
+            QStyleOptionToolButton label = *button;
+            if (on && enabled) {
+                label.icon = accentIcon(button, p);
+            }
+            g_toolButtonPanelDone = true;
+            style->drawComplexControl(QStyle::CC_ToolButton, &label, p, widget);
+            g_toolButtonPanelDone = false;
+            return true;
+        }
+
+        // ---------------------------------------------------------------- list headers
+        // Lists / tables (DESIGN.md section 5): header on the list's own background, bottom
+        // border only, no column lines. Vertical headers keep the upstream look.
+        bool drawHeaderSection(const QStyleOption* option, QPainter* p, const QWidget* widget)
+        {
+            auto header = qstyleoption_cast<const QStyleOptionHeader*>(option);
+            if (!header || header->orientation != Qt::Horizontal) {
+                return false;
+            }
+            const Tokens t = current();
+            QColor bg = option->palette.color(QPalette::Base);
+            if (auto view = widget ? qobject_cast<const QAbstractItemView*>(widget->parentWidget()) : nullptr) {
+                bg = view->viewport()->palette().color(view->viewport()->backgroundRole());
+            }
+            if ((option->state & QStyle::State_Enabled) && (option->state & QStyle::State_MouseOver)) {
+                bg = c(t.bgControlHover);
+            }
+            p->fillRect(option->rect, bg);
+            const QRect r = option->rect;
+            p->fillRect(QRect(r.left(), r.bottom(), r.width(), 1), c(t.borderSubtle));
+            return true;
+        }
+
         bool drawFocusRect(const QStyleOption* option, QPainter* p)
         {
             // Item views: the selected row already shows the accent bar; a second frame is noise.
@@ -588,6 +696,11 @@ namespace Qafl::Painter
             return drawTabWidgetFrame(option, painter);
         case QStyle::PE_FrameTabBarBase:
             return drawTabBarBase(option, painter);
+        case QStyle::PE_PanelButtonTool:
+        case QStyle::PE_FrameButtonTool:
+            return g_toolButtonPanelDone; // Qafl already painted the tool button panel
+        case QStyle::PE_IndicatorToolBarSeparator:
+            return true; // toolbar groups are split by space, not lines (DESIGN.md section 5)
         default:
             return false;
         }
@@ -604,6 +717,9 @@ namespace Qafl::Painter
         if (element == QStyle::CE_TabBarTabShape) {
             return drawTabShape(option, painter, widget);
         }
+        if (element == QStyle::CE_HeaderSection) {
+            return drawHeaderSection(option, painter, widget);
+        }
         return false;
     }
 
@@ -618,6 +734,9 @@ namespace Qafl::Painter
         }
         if (control == QStyle::CC_ScrollBar) {
             return drawScrollBar(option, painter, widget, style);
+        }
+        if (control == QStyle::CC_ToolButton) {
+            return drawToolButton(option, painter, widget, style);
         }
         return false;
     }
@@ -641,6 +760,18 @@ namespace Qafl::Painter
             storage.tab.palette.setColor(QPalette::WindowText, text);
             storage.tab.palette.setColor(QPalette::ButtonText, text);
             return &storage.tab;
+        }
+        if (element == QStyle::CE_HeaderLabel) {
+            auto header = qstyleoption_cast<const QStyleOptionHeader*>(option);
+            if (!header || header->orientation != Qt::Horizontal || !(header->state & QStyle::State_Enabled)) {
+                return option;
+            }
+            // Header captions in text.secondary (DESIGN.md section 5).
+            storage.header = *header;
+            const QColor text = c(current().textSecondary);
+            storage.header.palette.setColor(QPalette::ButtonText, text);
+            storage.header.palette.setColor(QPalette::WindowText, text);
+            return &storage.header;
         }
         if (element != QStyle::CE_PushButtonLabel) {
             return option;

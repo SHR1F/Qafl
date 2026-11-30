@@ -22,6 +22,7 @@
 
 #include "core/Global.h"
 #include "gui/Icons.h"
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl banner colors
 
 #include <QAction>
 #include <QBoxLayout>
@@ -318,6 +319,8 @@ void KMessageWidget::setMessageType(KMessageWidget::MessageType type)
         .arg(style()->pixelMetric(QStyle::PM_DefaultFrameWidth, nullptr, this) - 1)
         .arg(fg.name())
     );
+    Qafl::styleMessageBanner(d->content, d->closeButton, type, d->closeButtonPixmap, // QAFL-HOOK: Qafl banner colors
+                             style()->pixelMetric(QStyle::PM_DefaultFrameWidth, nullptr, this) - 1);
 }
 
 QSize KMessageWidget::sizeHint() const

@@ -24,6 +24,9 @@
 #include <QPalette>
 #include <QString>
 
+class QFrame;
+class QPixmap;
+class QToolButton;
 class QWidget;
 class StateColorPalette;
 
@@ -66,6 +69,11 @@ namespace Qafl
 
     // Status / password-health colors used by StateColorPalette.
     void fillStateColors(StateColorPalette& palette, bool dark);
+
+    // Message banners (KMessageWidget, QAFL-HOOK in setMessageType): status-tinted background,
+    // text.primary text, 8px radius (DESIGN.md section 5). `type` is KMessageWidget::MessageType.
+    // Does nothing when no Qafl theme is active.
+    void styleMessageBanner(QFrame* content, QToolButton* closeButton, int type, const QPixmap& closeIcon, int margin);
 } // namespace Qafl
 
 #endif // QAFL_PALETTE_H

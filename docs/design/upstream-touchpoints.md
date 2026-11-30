@@ -20,6 +20,7 @@ All Qafl logic lives in `src/gui/styles/qafl/`. The hooks below only call into i
 | `src/gui/Icons.cpp` | `Qafl::IconTheme::selectedIconColor` in `AdaptiveIconEngine::paint` | icons on selected rows use text.primary on the soft tint |
 | `src/gui/Icons.cpp` | `Qafl::IconTheme::disabledIconColor` in `AdaptiveIconEngine::paint` | disabled icons use icon.disabled (visible, still clearly lighter) |
 | `src/gui/Icons.cpp` | `Qafl::IconTheme::withBadge` in `Icons::icon` | two-tone `lock-open-alert` (badge in warning.icon) |
+| `src/gui/KMessageWidget.cpp` | `Qafl::styleMessageBanner` at the end of `setMessageType` | soft status-tinted banners, 8px radius |
 | `src/gui/tag/TagsEdit.cpp` | `Qafl::chipBrush`, `chipCloseBackground`, `chipCloseGlyph` | tag chip color, calm delete x |
 | `src/gui/styles/styles.qrc` | `qafl/qafl.qss` | ship the Qafl stylesheet |
 | `tests/gui/CMakeLists.txt` | `testqaflnewvaultdefaults`, `testqaflmotion`, `testqaflicons` | guardrail test (new-vault defaults identical to upstream); motion engine test; icon theme test |

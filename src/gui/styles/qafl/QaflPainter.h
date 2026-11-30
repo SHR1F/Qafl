@@ -20,6 +20,7 @@
 
 #include <QStyle>
 #include <QStyleOptionButton>
+#include <QStyleOptionHeader>
 #include <QStyleOptionTab>
 
 class QPainter;
@@ -35,7 +36,7 @@ namespace Qafl::Painter
                        const QWidget* widget);
 
     // Called first in BaseStyle::drawControl (QAFL-HOOK). Returns true when Qafl drew the
-    // element (tab shapes), so the upstream code is skipped.
+    // element (tab shapes, list headers), so the upstream code is skipped.
     bool drawControl(QStyle::ControlElement element,
                      const QStyleOption* option,
                      QPainter* painter,
@@ -46,10 +47,11 @@ namespace Qafl::Painter
     {
         QStyleOptionButton button;
         QStyleOptionTab tab;
+        QStyleOptionHeader header;
     };
 
     // Called first in BaseStyle::drawControl (QAFL-HOOK). Some controls only need different
-    // colors for the upstream drawing code (button and tab labels); then this fills `storage`
+    // colors for the upstream drawing code (button, tab and header labels); then this fills `storage`
     // and returns it, and the caller continues with it. Otherwise returns `option` unchanged.
     const QStyleOption* adjustControlOption(QStyle::ControlElement element,
                                             const QStyleOption* option,

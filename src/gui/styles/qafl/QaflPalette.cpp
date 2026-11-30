@@ -29,6 +29,10 @@
 #include <QScrollBar>
 #include <QTabBar>
 #include <QFile>
+#include <QFrame>
+#include <QPainter>
+#include <QPixmap>
+#include <QToolButton>
 #include <QMainWindow>
 #include <QMenuBar>
 #include <QToolBar>
@@ -241,5 +245,55 @@ namespace Qafl
         // True / False are used as *text* colors.
         p.setColor(R::True, QColor(t.accent));
         p.setColor(R::False, QColor(t.danger));
+    }
+    void styleMessageBanner(QFrame* content, QToolButton* closeButton, int type, const QPixmap& closeIcon, int margin)
+    {
+        if (!isActive() || !content || !closeButton) {
+            return;
+        }
+        const Tokens t = current();
+        // KMessageWidget::MessageType: Positive, Information, Warning, Error.
+        QColor bg, status;
+        switch (type) {
+        case 0:
+            bg = QColor(t.accentSubtle);
+            status = QColor(t.accent);
+            break;
+        case 2:
+            bg = QColor(t.bannerWarning);
+            status = QColor(t.warning);
+            break;
+        case 3:
+            bg = QColor(t.bannerDanger);
+            status = QColor(t.danger);
+            break;
+        default:
+            bg = QColor(t.bannerInfo);
+            status = QColor(t.info);
+            break;
+        }
+        auto mix = [](const QColor& a, const QColor& b, qreal f) {
+            return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * f,
+                                    a.greenF() + (b.greenF() - a.greenF()) * f,
+                                    a.blueF() + (b.blueF() - a.blueF()) * f);
+        };
+        const QColor text(t.textPrimary);
+
+        QPixmap icon = closeIcon;
+        if (!icon.isNull()) {
+            QPainter p(&icon);
+            p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            p.fillRect(icon.rect(), text);
+        }
+        closeButton->setIcon(icon);
+        closeButton->setStyleSheet(QStringLiteral("QToolButton { background: transparent; border: none; border-radius: 4px; }"
+                                                  "QToolButton:hover, QToolButton:focus { background: %1; }")
+                                       .arg(mix(bg, status, 0.18).name()));
+        content->setStyleSheet(QStringLiteral(".QFrame { background-color: %1; border: 1px solid %2; border-radius: 8px;"
+                                              " margin: %3px; padding: 5px; }"
+                                              ".QLabel { color: %4; }")
+                                   .arg(bg.name(), mix(bg, status, 0.35).name())
+                                   .arg(margin)
+                                   .arg(text.name()));
     }
 } // namespace Qafl
