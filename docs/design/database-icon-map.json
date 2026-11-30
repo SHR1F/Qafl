@@ -1,6 +1,6 @@
 {
   "_comment": "Qafl outline versions of the 69 built-in KeePass icons (share/icons/database). Display only: the icon number stored in the .kdbx never changes. Lucide 1.82.0. Picked by what the classic picture shows (file names don't always match, e.g. 16 'Firebird' is a bookmark).",
-  "status": "proposal, awaiting owner approval",
+  "status": "approved 2026-11-30 with owner swaps (#08 plug, #13 key, #15 scan-line, #25 inbox, #44 notepad-text)",
   "icons": [
     {
       "index": 0,
@@ -45,7 +45,7 @@
     {
       "index": 8,
       "upstream": "C08_Socket.svg",
-      "lucide": "arrow-up-from-dot"
+      "lucide": "plug"
     },
     {
       "index": 9,
@@ -80,7 +80,7 @@
     {
       "index": 15,
       "upstream": "C15_Scanner.svg",
-      "lucide": "projector"
+      "lucide": "scan-line"
     },
     {
       "index": 16,
@@ -130,7 +130,7 @@
     {
       "index": 25,
       "upstream": "C25_Folder_Mail.svg",
-      "lucide": "vault"
+      "lucide": "inbox"
     },
     {
       "index": 26,
@@ -227,7 +227,7 @@
     {
       "index": 44,
       "upstream": "C44_KNotes.svg",
-      "lucide": "sticky-note"
+      "lucide": "notepad-text"
     },
     {
       "index": 45,
