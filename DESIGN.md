@@ -171,8 +171,9 @@ Fixes made by the script run (v0.1 → v0.2):
 ## 6. Icons
 
 - **Style:** thin outline, 24×24 grid, round caps and joins, **[Lucide](https://lucide.dev)** (ISC license, GPL-compatible).
-- **Stroke depends on size (approved):** **1.75px for icons ≤16px**, **1.5px for ≥20px**. Tested at 100% scaling (1× render, `docs/design/icons-stroke-test-1x-zoom3.png`): at 16px, 1.5px lines fall between pixels and look gray and faint, especially in dark mode. 1.75px is crisp and still light. 2px is too heavy for the calm style. Implementation: two folders in the `qafl` icon theme, `16x16/actions` (1.75px) and `scalable/actions` (1.5px), so Qt's icon loader picks by size and `Icons.cpp` needs no extra code. **Still to confirm in real Qt rendering** after the baseline build (the test used Edge's renderer).
-- **Color:** recolored at runtime by `Icons.cpp`, so one SVG set serves both themes.
+- **Stroke depends on size (approved):** **1.75px for icons ≤16px**, **1.5px for ≥20px**. Tested at 100% scaling (1× render, `docs/design/icons-stroke-test-1x-zoom3.png`): at 16px, 1.5px lines fall between pixels and look gray and faint, especially in dark mode. 1.75px is crisp and still light. 2px is too heavy for the calm style. Implementation: two folders in the `qafl` icon theme, `16x16/actions` (1.75px) and `scalable/actions` (1.5px), so Qt's icon loader picks by size and `Icons.cpp` needs no extra code. Confirmed in the real app (batch 4) and by `testqaflicons`, which checks that 16px loads the 1.75px file and 24px the 1.5px file.
+- **Color:** recolored at runtime by `Icons.cpp`, so one SVG set serves both themes. On a **selected row** icons use `text.primary` (like the row text), not upstream's `HighlightedText`: our selection is a soft tint, and `accent.on` (white in light) vanished on it. Measured on the selected demo row: 12.8:1 light, 10.2:1 dark.
+- **Build:** `python docs/design/build_qafl_icons.py <extracted lucide-static package>` rewrites `share/icons/qafl/` and `share/icons/qaflicons.qrc` from `icon-map.json`; it refuses any version other than the pin.
 - **Sizes:** 16px menus/lists, 20px toolbar, 24px empty states.
 - **Pinned source:** `lucide-static` **1.82.0** from npm, integrity `sha512-Xzzpfkx06hHXjXoLWOk1RWg52OhfaRcIOIK72hCbRty8Jq29WQUV4J4Z9GvjAKDoPxGf7tlcqBbJX4qrr1U8+w==`. License: **ISC** (Lucide), and **MIT** (Cole Bemis) for the icons Lucide derived from Feather. Both go into `COPYING`. The pin is also recorded in `share/icons/qafl/LUCIDE_VERSION`. Our only modification is `stroke-width` 2 → 1.5.
 - **Scope (isolated):** the new icons live in a **separate Qt icon theme `share/icons/qafl/`** whose `index.theme` says `Inherits=application`. They use the same icon names as the originals (e.g. `entry-new`), and `Icons.cpp` switches the theme name from `application` to `qafl` (a ~2-line change). Any icon we don't replace falls back to the original automatically. Upstream's `share/icons/application/` is **left untouched**, so upstream icon updates never conflict. Brand icons (Bitwarden, 1Password, Proton, YubiKey) and KeePass entry icons (`share/icons/database/`) stay.
@@ -265,7 +266,7 @@ Files: new `src/gui/styles/qafl/**`, small hooks in `src/gui/styles/**` and `src
 6. ~~Dark accent A vs B~~ **done: B (soft) chosen 2026-11-27.**
 7. **Motion foundation** (§14, items marked P1): hover, press, focus, check and tab animations, plus the "Animation effects off" switch.
 
-Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes: radii, focus ring, inputs, buttons, rows **[built]**, (2b) tabs, scrollbars **[built]** → (3) motion foundation **[built]** → (4) Lucide icon theme. One push and one screenshot review per batch.
+Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes: radii, focus ring, inputs, buttons, rows **[built]**, (2b) tabs, scrollbars **[built]** → (3) motion foundation **[built]** → (4) Lucide icon theme **[built]**. One push and one screenshot review per batch.
 **Done when:** the whole app looks new in light and dark, with the same layout and behavior.
 
 ### Phase 2: Main window layout

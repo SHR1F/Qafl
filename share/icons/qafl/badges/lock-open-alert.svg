@@ -1,0 +1,4 @@
+<!-- Qafl badge layer, painted in the warning.icon color. Derived from Lucide (ISC). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path fill="#000000" fill-rule="evenodd" d="M18 13.25a4.75 4.75 0 1 0 0 9.5a4.75 4.75 0 1 0 0-9.5z M17.2 15.6a.8.8 0 0 1 1.6 0v2.6a.8.8 0 0 1-1.6 0z M18 19.55a.95.95 0 1 0 0 1.9a.95.95 0 1 0 0-1.9z" />
+</svg>

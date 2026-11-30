@@ -107,6 +107,7 @@ set(gui_SOURCES
         gui/styles/qafl/QaflPalette.cpp # QAFL-HOOK: Qafl styling
         gui/styles/qafl/QaflPainter.cpp # QAFL-HOOK: Qafl styling
         gui/styles/qafl/QaflMotion.cpp # QAFL-HOOK: Qafl motion
+        gui/styles/qafl/QaflIcons.cpp # QAFL-HOOK: Qafl icon theme
         gui/AboutDialog.cpp
         gui/ActionCollection.cpp
         gui/Application.cpp
@@ -215,6 +216,7 @@ set(gui_SOURCES
         gui/wizard/NewDatabaseWizardPageDatabaseKey.cpp
         quickunlock/QuickUnlockInterface.cpp
         ../share/icons/icons.qrc
+        ../share/icons/qaflicons.qrc # QAFL-HOOK: Qafl icon theme
         ../share/wizard/wizard.qrc)
 
 if(APPLE)

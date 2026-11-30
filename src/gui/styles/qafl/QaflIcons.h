@@ -1,0 +1,43 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#ifndef QAFL_ICONS_H
+#define QAFL_ICONS_H
+
+#include <QColor>
+#include <QIcon>
+#include <QString>
+
+// The Qafl icon theme (DESIGN.md section 6): Lucide icons in share/icons/qafl/, a separate Qt
+// icon theme that inherits KeePassXC's "application" theme, so every icon Qafl doesn't replace
+// still comes from upstream. Icons.cpp calls these through one-line QAFL-HOOKs.
+namespace Qafl::IconTheme
+{
+    // Theme name for QIcon::setThemeName(); registers the theme's resources on first use.
+    QString name();
+
+    // Icon color on a selected item-view row. Qafl selects rows with a soft tint and keeps the
+    // row text in text.primary, so icons follow the text instead of the accent-on color
+    // (which is white in the light theme and would vanish on the tint).
+    QColor selectedIconColor(const QColor& upstream);
+
+    // Adds the icon's badge layer (share/icons/qafl/badges/<name>.svg), painted in warning.icon
+    // on top of the recolored icon. Icons without a badge are returned unchanged.
+    QIcon withBadge(const QIcon& icon, const QString& name);
+} // namespace Qafl::IconTheme
+
+#endif // QAFL_ICONS_H

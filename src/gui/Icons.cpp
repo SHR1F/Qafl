@@ -32,6 +32,7 @@
 #include "gui/DatabaseIcons.h"
 #include "gui/MainWindow.h"
 #include "gui/osutils/OSUtils.h"
+#include "gui/styles/qafl/QaflIcons.h" // QAFL-HOOK: Qafl icon theme
 #include "keeshare/KeeShare.h"
 
 class AdaptiveIconEngine : public QIconEngine
@@ -137,7 +138,8 @@ void AdaptiveIconEngine::paint(QPainter* painter, const QRect& rect, QIcon::Mode
         if (mode == QIcon::Active) {
             p.fillRect(img.rect(), palette.color(QPalette::Active, QPalette::ButtonText));
         } else if (mode == QIcon::Selected) {
-            p.fillRect(img.rect(), palette.color(QPalette::Active, QPalette::HighlightedText));
+            p.fillRect(img.rect(), // QAFL-HOOK: Qafl selected-row icon color
+                       Qafl::IconTheme::selectedIconColor(palette.color(QPalette::Active, QPalette::HighlightedText)));
         } else if (mode == QIcon::Disabled) {
             p.fillRect(img.rect(), palette.color(QPalette::Disabled, QPalette::WindowText));
         } else {
@@ -172,7 +174,7 @@ QIcon Icons::icon(const QString& name, bool recolor, const QColor& overrideColor
     //
     // See issue #4963: https://github.com/keepassxreboot/keepassxc/issues/4963
     // and qt5ct issue #80: https://sourceforge.net/p/qt5ct/tickets/80/
-    QIcon::setThemeName("application");
+    QIcon::setThemeName(Qafl::IconTheme::name()); // QAFL-HOOK: Qafl icon theme
 #endif
 
     QString cacheName =
@@ -188,6 +190,7 @@ QIcon Icons::icon(const QString& name, bool recolor, const QColor& overrideColor
         icon = QIcon(new AdaptiveIconEngine(icon, overrideColor));
         icon.setIsMask(true);
     }
+    icon = Qafl::IconTheme::withBadge(icon, name); // QAFL-HOOK: Qafl two-tone icon badges
 
     m_iconCache.insert(cacheName, icon);
     return icon;
@@ -205,7 +208,7 @@ Icons* Icons::instance()
 
         Q_INIT_RESOURCE(icons);
         QIcon::setThemeSearchPaths(QStringList{":/icons"} << QIcon::themeSearchPaths());
-        QIcon::setThemeName("application");
+        QIcon::setThemeName(Qafl::IconTheme::name()); // QAFL-HOOK: Qafl icon theme
     }
 
     return m_instance;
