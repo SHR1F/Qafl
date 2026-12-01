@@ -74,11 +74,6 @@ namespace Qafl::Layout
         const auto FavoriteTag = QStringLiteral("Favorite");
         const auto FavoritesQuery = QStringLiteral("tag:\"Favorite\"");
 
-        bool isFavoritesQuery(const QString& query)
-        {
-            return isActive() && query == FavoritesQuery;
-        }
-
         DatabaseWidget* databaseWidget(QWidget* widget)
         {
             for (auto parent = widget->parentWidget(); parent; parent = parent->parentWidget()) {
@@ -902,6 +897,7 @@ namespace Qafl::Layout
     void insertTagsHeaderInFocusOrder(QList<QWidget*>& sequence, QWidget* tagView)
     {
         if (isActive() && tagView) {
+            Shell::insertSidebarInFocusOrder(sequence, sequence.constFirst());
             if (auto header = tagView->parentWidget()->findChild<QWidget*>(QLatin1String(TagsHeaderName),
                                                                          Qt::FindDirectChildrenOnly)) {
                 sequence.insert(sequence.indexOf(tagView), header);
@@ -936,6 +932,11 @@ namespace Qafl::Layout
         }
         const auto tags = entry->tagList();
         return std::any_of(tags.cbegin(), tags.cend(), [](const QString& tag) { return isFavoriteTag(tag); });
+    }
+
+    bool isFavoritesQuery(const QString& query)
+    {
+        return isActive() && query == FavoritesQuery;
     }
 
     void prependFavoritesSearch(QList<QPair<QString, QString>>& searches)

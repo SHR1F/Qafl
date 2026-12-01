@@ -77,6 +77,7 @@ void TestGuiBrowser::initTestCase()
     config()->set(Config::UpdateCheckMessageShown, true);
     // Disable quick unlock
     config()->set(Config::Security_QuickUnlock, false);
+    config()->set(Config::GUI_ApplicationTheme, "classic"); kpxcApp->applyTheme(); // QAFL-HOOK: upstream GUI tests drive the classic toolbar
 
     m_mainWindow.reset(new MainWindow());
     m_tabWidget = m_mainWindow->findChild<DatabaseTabWidget*>("tabWidget");

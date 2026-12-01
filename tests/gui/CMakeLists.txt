@@ -25,6 +25,8 @@ add_unit_test(NAME testqaflmotion SOURCES TestQaflMotion.cpp LIBS ${TEST_LIBRARI
 add_unit_test(NAME testqaflicons SOURCES TestQaflIcons.cpp LIBS ${TEST_LIBRARIES})
 add_unit_test(NAME testqafllayout SOURCES TestQaflLayout.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl layout test
 add_dependencies(testqafllayout translations) # QAFL-HOOK: exercise installed UI languages in layout tests
+add_unit_test(NAME testqaflshell SOURCES TestQaflShell.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl main window shell test
+add_dependencies(testqaflshell translations) # QAFL-HOOK: exercise Arabic shell translations
 add_unit_test(NAME testqafltype SOURCES TestQaflType.cpp LIBS ${TEST_LIBRARIES})
 target_compile_definitions(testqafltype PRIVATE QAFL_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_unit_test(NAME testqaflcommandpalette SOURCES TestQaflCommandPalette.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl quick search test

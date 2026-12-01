@@ -383,6 +383,10 @@ namespace Qafl::Painter
                              bool selected,
                              qreal hover)
         {
+            const bool shellFolders = view->property("qaflShellFolders").toBool();
+            if (shellFolders && view->property("qaflShellSuppressSelection").toBool()) {
+                selected = false;
+            }
             if (!selected && hover <= 0.0) {
                 return;
             }
@@ -396,8 +400,17 @@ namespace Qafl::Painter
             p->setRenderHint(QPainter::Antialiasing);
             fillRounded(p,
                         row.adjusted(4, 1, -4, -1),
-                        RadiusControl,
-                        selected ? c(t.accentSelected) : withAlpha(c(t.bgControlHover), hover));
+                        shellFolders ? 8.0 : RadiusControl,
+                        selected ? c(shellFolders ? t.accentSubtle : t.accentSelected)
+                                 : withAlpha(c(t.bgControlHover), hover));
+            if (shellFolders && selected) {
+                const bool rtl = option->direction == Qt::RightToLeft;
+                const int barX = rtl ? row.right() - 4 - SelectionBarWidth + 1 : row.left() + 4;
+                fillRounded(p,
+                            QRectF(barX, row.top() + 9, SelectionBarWidth, qMax(8, row.height() - 18)),
+                            SelectionBarWidth / 2.0,
+                            c(t.accent));
+            }
             p->restore();
         }
 

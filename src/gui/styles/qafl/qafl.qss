@@ -58,6 +58,59 @@ QGroupBox::title {
     color: ${text.primary};
 }
 
+QToolButton[qaflShellButton="true"] {
+    background: transparent;
+    color: ${text.primary};
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 0 12px;
+}
+QToolButton[qaflShellButton="true"]:hover {
+    background: ${bg.control-hover};
+}
+QToolButton[qaflShellButton="true"]:focus {
+    border-color: ${accent.default};
+}
+QToolButton[qaflShellButton="true"][qaflSoftButton="true"] {
+    background: ${accent.subtle};
+    color: ${accent.subtle-text};
+}
+QToolButton[qaflShellButton="true"][qaflSoftButton="true"]:hover {
+    background: ${accent.selected};
+}
+QToolButton[qaflShellButton="true"]:disabled {
+    color: ${text.disabled};
+}
+QToolButton[qaflShellButton="true"][qaflSoftButton="true"]:disabled {
+    background: ${bg.control};
+    color: ${text.disabled};
+}
+QToolButton#qaflLock {
+    padding: 0;
+}
+QToolButton#qaflMore {
+    padding: 0 10px;
+}
+QToolButton#qaflMore::menu-indicator {
+    image: none;
+}
+QToolButton#qaflCommandChip {
+    background: ${bg.control};
+    border: 1px solid ${border.strong};
+    border-radius: 5px;
+    color: ${text.secondary};
+    padding: 0 6px;
+}
+QToolButton#qaflCommandChip:hover {
+    background: ${bg.control-hover};
+}
+QToolButton#qaflCommandChip:focus {
+    border-color: ${accent.default};
+}
+QToolButton#qaflCommandChip:disabled {
+    color: ${text.disabled};
+}
+
 /* Welcome and unlock surfaces. QPushButton selectors are filtered out (QaflPalette.cpp), so the
  * choice cards and link buttons use attribute-only selectors. */
 #qaflWelcomeBody {

@@ -11459,4 +11459,91 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>مستبعد من تقارير كلمات المرور</translation>
     </message>
 </context>
+<context>
+    <name>Qafl::Shell</name>
+    <message>
+        <source>All items</source>
+        <translation>كل العناصر</translation>
+    </message>
+    <message>
+        <source>Favorites</source>
+        <translation>المفضلة</translation>
+    </message>
+    <message>
+        <source>Safety check</source>
+        <translation>فحص الأمان</translation>
+    </message>
+    <message>
+        <source>Recycle bin</source>
+        <translation>سلة المحذوفات</translation>
+    </message>
+    <message>
+        <source>Folders</source>
+        <translation>المجلدات</translation>
+    </message>
+    <message>
+        <source>Vaults</source>
+        <translation>الخزنات</translation>
+    </message>
+    <message>
+        <source>Switch vault (%1)</source>
+        <translation>تبديل الخزنة (%1)</translation>
+    </message>
+    <message>
+        <source>Switch vault (%1, Ctrl+1–9)</source>
+        <translation>تبديل الخزنة (%1، Ctrl+1–9)</translation>
+    </message>
+    <message>
+        <source>Open or create a vault</source>
+        <translation>افتح خزنة أو أنشئ جديدة</translation>
+    </message>
+    <message>
+        <source>Open vault…</source>
+        <translation>فتح خزنة…</translation>
+    </message>
+    <message>
+        <source>New vault…</source>
+        <translation>خزنة جديدة…</translation>
+    </message>
+    <message>
+        <source>Close vault</source>
+        <translation>إغلاق الخزنة</translation>
+    </message>
+    <message>
+        <source>Search or type a command</source>
+        <translation>ابحث أو اكتب أمرًا</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>بحث</translation>
+    </message>
+    <message>
+        <source>Ctrl K</source>
+        <translation>Ctrl K</translation>
+    </message>
+    <message>
+        <source>Open command palette</source>
+        <translation>فتح لوحة الأوامر</translation>
+    </message>
+    <message>
+        <source>+ New item</source>
+        <translation>+ عنصر جديد</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>حفظ</translation>
+    </message>
+    <message>
+        <source>Lock vault</source>
+        <translation>قفل الخزنة</translation>
+    </message>
+    <message>
+        <source>⋯ More</source>
+        <translation>⋯ المزيد</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>المزيد</translation>
+    </message>
+</context>
 </TS>

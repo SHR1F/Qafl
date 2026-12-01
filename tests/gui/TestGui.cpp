@@ -101,6 +101,7 @@ void TestGui::initTestCase()
 
     QLocale::setDefault(QLocale::c());
     Application::bootstrap();
+    config()->set(Config::GUI_ApplicationTheme, "classic"); kpxcApp->applyTheme(); kpxcApp->setStyleSheet(kpxcApp->styleSheet() + "\nQRadioButton { spacing: 4px; }"); // QAFL-HOOK: upstream GUI tests drive the classic toolbar
 
     m_mainWindow.reset(new MainWindow());
     m_tabWidget = m_mainWindow->findChild<DatabaseTabWidget*>("tabWidget");

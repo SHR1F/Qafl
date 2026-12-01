@@ -667,6 +667,7 @@ MainWindow::MainWindow()
     if (Qafl::isActive()) Qafl::EmergencySheet::install(this, m_ui->tabWidget); // QAFL-HOOK: Database menu emergency sheet action
     if (Qafl::isActive()) Qafl::Watchtower::installAction(this, m_ui->tabWidget); // QAFL-HOOK: Database menu Watchtower action
     if (Qafl::isActive()) Qafl::Onboarding::installWelcome(m_ui->welcomeWidget, m_ui->actionDatabaseNew, m_ui->actionDatabaseOpen, m_ui->actionImport); // QAFL-HOOK: present existing vault actions and recents
+    if (Qafl::isActive()) Qafl::Shell::install(this, m_ui->tabWidget); // QAFL-HOOK: Qafl main window shell
 }
 
 MainWindow::~MainWindow()

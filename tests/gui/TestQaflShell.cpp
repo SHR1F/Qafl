@@ -1,0 +1,990 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "QaflScreenshotFont.h"
+#include "config-keepassx.h"
+#include "core/Config.h"
+#include "core/Database.h"
+#include "core/Entry.h"
+#include "core/Group.h"
+#include "core/Metadata.h"
+#include "core/Translator.h"
+#include "crypto/Crypto.h"
+#include "crypto/kdf/AesKdf.h"
+#include "gui/Application.h"
+#include "gui/Clipboard.h"
+#include "gui/DatabaseTabWidget.h"
+#include "gui/DatabaseWidget.h"
+#include "gui/MainWindow.h"
+#include "gui/MessageBox.h"
+#include "gui/PasswordWidget.h"
+#include "gui/SearchWidget.h"
+#include "gui/entry/EditEntryWidget.h"
+#include "gui/entry/EntryView.h"
+#include "gui/group/GroupView.h"
+#include "gui/reports/ReportsDialog.h"
+#include "gui/styles/qafl/QaflLanguage.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflSettings.h"
+#include "keys/CompositeKey.h"
+#include "keys/PasswordKey.h"
+
+#include <QAction>
+#include <QClipboard>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QHash>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
+#include <QMenuBar>
+#include <QPainter>
+#include <QPushButton>
+#include <QScopeGuard>
+#include <QSet>
+#include <QSettings>
+#include <QSplitter>
+#include <QTabBar>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QToolBar>
+#include <QToolButton>
+#include <QTranslator>
+
+#include <memory>
+#include <vector>
+
+namespace
+{
+    auto installTestLanguage(const QString& language)
+    {
+        const auto previous = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
+        const auto previousDirection = QGuiApplication::layoutDirection();
+        Translator::installTranslators(language);
+        Qafl::applyUiLayoutDirection();
+        return qScopeGuard([previous, previousDirection] {
+            const auto translators = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
+            for (auto it = translators.crbegin(); it != translators.crend(); ++it) {
+                if (!previous.contains(*it)) {
+                    delete *it;
+                }
+            }
+            QGuiApplication::setLayoutDirection(previousDirection);
+        });
+    }
+
+    QSharedPointer<Database> makeVault(const QString& name, bool withRecycleBin = true, bool arabic = false)
+    {
+        auto db = QSharedPointer<Database>::create();
+        auto kdf = QSharedPointer<AesKdf>::create();
+        kdf->setRounds(1);
+        db->setKdf(kdf);
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create("shell-test"));
+        db->setKey(key, false, false, false);
+        db->metadata()->setName(name);
+        db->rootGroup()->setName(name);
+        if (withRecycleBin) {
+            db->metadata()->setRecycleBinEnabled(true);
+            auto* bin = new Group();
+            bin->setName(arabic ? QStringLiteral("سلة المحذوفات") : QStringLiteral("Recycle Bin"));
+            bin->setParent(db->rootGroup());
+            db->metadata()->setRecycleBin(bin);
+        } else {
+            db->metadata()->setRecycleBinEnabled(false);
+        }
+        return db;
+    }
+
+    Entry* addEntry(Group* group,
+                    const QString& title,
+                    const QString& username,
+                    const QString& password = QStringLiteral("Strong#Pass99!"),
+                    const QString& url = {},
+                    const QString& tags = {},
+                    int icon = 0)
+    {
+        auto* entry = new Entry();
+        entry->setUuid(QUuid::createUuid());
+        entry->setTitle(title);
+        entry->setUsername(username);
+        entry->setPassword(password);
+        entry->setUrl(url);
+        entry->setTags(tags);
+        entry->setIcon(icon);
+        entry->setGroup(group);
+        return entry;
+    }
+
+    QSharedPointer<Database> makeDemoVault(const QString& name, Entry*& primaryEntry, bool arabic = false)
+    {
+        auto db = makeVault(name, true, arabic);
+        auto* root = db->rootGroup();
+        auto* work = new Group();
+        work->setName(arabic ? QStringLiteral("العمل") : QStringLiteral("Work"));
+        work->setParent(root);
+        auto* finance = new Group();
+        finance->setName(arabic ? QStringLiteral("المالية") : QStringLiteral("Finance"));
+        finance->setParent(root);
+
+        if (arabic) {
+            primaryEntry = addEntry(root,
+                                    QStringLiteral("بوابة النور البريدية"),
+                                    QStringLiteral("sara@noor.example"),
+                                    QStringLiteral("Noor#2026!Secure"),
+                                    QStringLiteral("https://mail.noor.example"),
+                                    QStringLiteral("Favorite; بريد"),
+                                    0);
+            addEntry(root, QStringLiteral("حساب السحابة"), QStringLiteral("sara.m"), QStringLiteral("weak"),
+                     QStringLiteral("https://cloud.example"), {}, 0);
+            addEntry(work, QStringLiteral("لوحة المطورين"), QStringLiteral("dev@company.example"),
+                     QStringLiteral("Work#Pass88!"), QStringLiteral("https://dev.company.example"), {}, 0);
+            addEntry(finance, QStringLiteral("البنك الأهلي"), QStringLiteral("sara.bank"),
+                     QStringLiteral("Bank#Vault77!"), QStringLiteral("https://bank.example"),
+                     QStringLiteral("Favorite"), 0);
+        } else {
+            primaryEntry = addEntry(root,
+                                    QStringLiteral("Cedar Health Portal"),
+                                    QStringLiteral("alex.morgan"),
+                                    QStringLiteral("Cedar#Health2026!"),
+                                    QStringLiteral("https://cedar.example"),
+                                    QStringLiteral("Favorite; Health"),
+                                    0);
+            addEntry(root, QStringLiteral("Cloudberry Drive"), QStringLiteral("alex@northstar.example"),
+                     QStringLiteral("Cloud#Drive42!"), QStringLiteral("https://drive.northstar.example"), {}, 0);
+            addEntry(root, QStringLiteral("Northstar Mail"), QStringLiteral("alex@northstar.example"),
+                     QStringLiteral("weak"), QStringLiteral("https://mail.northstar.example"), {}, 0);
+            addEntry(work, QStringLiteral("Beacon Admin"), QStringLiteral("alex.ops"),
+                     QStringLiteral("Ops#Admin91!"), QStringLiteral("https://admin.beacon.example"), {}, 0);
+            addEntry(finance, QStringLiteral("Rivermark Bank"), QStringLiteral("amorgan"),
+                     QStringLiteral("River#Bank88!"), QStringLiteral("https://rivermark.example"),
+                     QStringLiteral("Favorite"), 0);
+        }
+        db->markAsClean();
+        return db;
+    }
+
+    QList<QWidget*> visibleToolbarWidgets(QToolBar* toolbar)
+    {
+        QList<QWidget*> widgets;
+        for (QAction* action : toolbar->actions()) {
+            if (action->isSeparator() || !action->isVisible()) {
+                continue;
+            }
+            if (auto* widget = toolbar->widgetForAction(action); widget && !widget->isHidden()) {
+                widgets.append(widget);
+            }
+        }
+        return widgets;
+    }
+
+    void collectActions(const QMenu* menu, QSet<const QAction*>& out)
+    {
+        if (!menu) {
+            return;
+        }
+        for (const QAction* action : menu->actions()) {
+            if (action->isSeparator()) {
+                continue;
+            }
+            if (const QMenu* sub = action->menu()) {
+                collectActions(sub, out);
+            } else {
+                out.insert(action);
+            }
+        }
+    }
+
+    QHash<QString, QKeySequence> collectShortcuts(const MainWindow* window)
+    {
+        QHash<QString, QKeySequence> shortcuts;
+        for (const QAction* action : window->findChildren<QAction*>()) {
+            if (!action->objectName().isEmpty()) {
+                shortcuts.insert(action->objectName(), action->shortcut());
+            }
+        }
+        return shortcuts;
+    }
+
+    DatabaseWidget* addOpenVault(MainWindow& window, const QSharedPointer<Database>& db)
+    {
+        auto* tabs = window.findChild<DatabaseTabWidget*>("tabWidget");
+        auto* widget = new DatabaseWidget(db, tabs);
+        tabs->addDatabaseTab(widget);
+        QCoreApplication::processEvents();
+        return widget;
+    }
+
+    void saveCompositeShot(MainWindow& window, QMenu* popup, const QString& path, const QPoint& overrideOffset = {-1, -1})
+    {
+        QCoreApplication::processEvents();
+        QPixmap canvas = window.grab();
+        if (popup && popup->isVisible()) {
+            QPixmap menuShot = popup->grab();
+            QPainter painter(&canvas);
+            const QPoint offset = overrideOffset.x() >= 0
+                                      ? overrideOffset
+                                      : popup->mapToGlobal(QPoint(0, 0)) - window.mapToGlobal(QPoint(0, 0));
+            painter.drawPixmap(offset, menuShot);
+        }
+        QVERIFY2(canvas.save(path), qPrintable(path));
+    }
+} // namespace
+
+class TestQaflShell : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase()
+    {
+        QVERIFY(Crypto::init());
+        QVERIFY(m_configDir.isValid());
+        Config::createConfigFromFile(m_configDir.filePath("settings.ini"), m_configDir.filePath("local.ini"));
+        config()->set(Config::GUI_ApplicationTheme, "light");
+        config()->set(Config::AutoSaveAfterEveryChange, false);
+        config()->set(Config::UpdateCheckMessageShown, true);
+        config()->set(Config::GUI_CheckForUpdates, false);
+        config()->set(Config::Messages_HidePreReleaseWarning, KEEPASSXC_VERSION);
+        Application::bootstrap("en");
+        Qafl::applyUiLayoutDirection();
+        Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
+        Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
+        kpxcApp->applyTheme();
+    }
+
+    void init()
+    {
+        config()->set(Config::GUI_ApplicationTheme, "light");
+        config()->set(Config::GUI_HideToolbar, false);
+        config()->set(Config::GUI_HideGroupPanel, false);
+        config()->set(Config::GUI_HidePreviewPanel, false);
+        config()->remove(Config::GUI_HideMenubar);
+        config()->sync();
+        QSettings ini(config()->getFileName(), QSettings::IniFormat);
+        ini.remove(QStringLiteral("GUI/HideMenubar"));
+        ini.sync();
+        Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
+        Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
+        kpxcApp->applyTheme();
+    }
+
+    void cleanupTestCase()
+    {
+        for (auto& window : m_windows) {
+            window->hide();
+        }
+        m_windows.clear();
+    }
+
+    void testToolbarAndClassicParity()
+    {
+        auto& qaflWindow = createWindow();
+        const auto hideQafl = qScopeGuard([&] { qaflWindow.hide(); });
+        qaflWindow.resize(1200, 760);
+        Entry* selected = nullptr;
+        auto db = makeDemoVault("Personal", selected);
+        addOpenVault(qaflWindow, db);
+        qaflWindow.show();
+        QCoreApplication::processEvents();
+
+        auto* toolbar = qaflWindow.findChild<QToolBar*>("toolBar");
+        QVERIFY(toolbar);
+
+        const auto cleanWidgets = visibleToolbarWidgets(toolbar);
+        QCOMPARE(cleanWidgets.size(), 5);
+        QCOMPARE(cleanWidgets.at(0)->objectName(), QString("qaflVaultSwitcher"));
+        QCOMPARE(cleanWidgets.at(1)->objectName(), QString("SearchWidget"));
+        QCOMPARE(cleanWidgets.at(2)->objectName(), QString("qaflNewItem"));
+        QCOMPARE(cleanWidgets.at(3)->objectName(), QString("qaflLock"));
+        QCOMPARE(cleanWidgets.at(4)->objectName(), QString("qaflMore"));
+
+        auto* switcher = qaflWindow.findChild<QToolButton*>("qaflVaultSwitcher");
+        auto* searchField = qaflWindow.findChild<QWidget*>("qaflSearchField");
+        auto* searchEdit = qaflWindow.findChild<QLineEdit*>("searchEdit");
+        auto* chip = qaflWindow.findChild<QToolButton*>("qaflCommandChip");
+        auto* add = qaflWindow.findChild<QToolButton*>("qaflNewItem");
+        auto* save = qaflWindow.findChild<QToolButton*>("qaflSave");
+        QVERIFY(switcher && searchField && searchEdit && chip && add && save);
+
+        QCOMPARE(switcher->width(), 220);
+        QCOMPARE(switcher->height(), 36);
+        QCOMPARE(searchField->maximumWidth(), 480);
+        QCOMPARE(searchEdit->placeholderText(), QString("Search or type a command"));
+        QCOMPARE(add->height(), 36);
+        QVERIFY(add->property("qaflSoftButton").toBool());
+        QCOMPARE(save->height(), 36);
+        QVERIFY(save->property("qaflSoftButton").toBool());
+        QVERIFY(!save->isVisible());
+
+        // Clicking Ctrl K chip opens the existing command palette.
+        chip->click();
+        QCoreApplication::processEvents();
+        auto* palette = qaflWindow.findChild<QWidget*>("qaflCommandPalette");
+        QVERIFY(palette && palette->isVisible());
+        QTest::keyClick(palette, Qt::Key_Escape);
+        QCoreApplication::processEvents();
+        QVERIFY(!palette->isVisible());
+
+        // Ctrl+F still focuses search.
+        QTest::keyClick(&qaflWindow, Qt::Key_F, Qt::ControlModifier);
+        QCoreApplication::processEvents();
+        QVERIFY(searchEdit->hasFocus());
+
+        // Unsaved changes reveal the Save button in position 4 (before Lock and More).
+        db->markAsModified();
+        QTRY_COMPARE(visibleToolbarWidgets(toolbar).size(), 6);
+        const auto dirtyWidgets = visibleToolbarWidgets(toolbar);
+        QCOMPARE(dirtyWidgets.at(0)->objectName(), QString("qaflVaultSwitcher"));
+        QCOMPARE(dirtyWidgets.at(1)->objectName(), QString("SearchWidget"));
+        QCOMPARE(dirtyWidgets.at(2)->objectName(), QString("qaflNewItem"));
+        QCOMPARE(dirtyWidgets.at(3)->objectName(), QString("qaflSave"));
+        QCOMPARE(dirtyWidgets.at(4)->objectName(), QString("qaflLock"));
+        QCOMPARE(dirtyWidgets.at(5)->objectName(), QString("qaflMore"));
+
+        db->markAsClean();
+        QTRY_COMPARE(visibleToolbarWidgets(toolbar).size(), 5);
+
+        // Classic theme toolbar stays unchanged (upstream actions visible, no Qafl shell buttons).
+        config()->set(Config::GUI_ApplicationTheme, "classic");
+        kpxcApp->applyTheme();
+        QVERIFY(!Qafl::isActive());
+        auto& classicWindow = createWindow();
+        const auto hideClassic = qScopeGuard([&] { classicWindow.hide(); });
+        classicWindow.resize(1200, 760);
+        classicWindow.show();
+        QCoreApplication::processEvents();
+
+        auto* classicToolbar = classicWindow.findChild<QToolBar*>("toolBar");
+        QVERIFY(classicToolbar);
+        QVERIFY(!classicWindow.findChild<QWidget*>("qaflVaultSwitcher"));
+        QVERIFY(!classicWindow.findChild<QWidget*>("qaflNewItem"));
+        QVERIFY(!classicWindow.findChild<QWidget*>("qaflMore"));
+        for (const auto* actionName : {"actionDatabaseOpen",
+                                       "actionDatabaseSave",
+                                       "actionLockDatabaseToolbar",
+                                       "actionEntryNew",
+                                       "actionEntryEdit",
+                                       "actionEntryDelete",
+                                       "actionEntryCopyUsername",
+                                       "actionEntryCopyPassword",
+                                       "actionEntryCopyURL",
+                                       "actionDatabaseSettings",
+                                       "actionReports",
+                                       "actionPasswordGenerator",
+                                       "actionSettings"}) {
+            auto* action = classicWindow.findChild<QAction*>(QLatin1String(actionName));
+            QVERIFY2(action && classicToolbar->widgetForAction(action), actionName);
+            QVERIFY2(classicToolbar->widgetForAction(action)->isVisible(), actionName);
+        }
+    }
+
+    void testMoreMenuCoversAllMenubarActions()
+    {
+        auto& window = createWindow();
+        auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
+        QVERIFY(moreMenu);
+
+        // Order: Database, Entries, Groups, Tools, View, Help, separator, Settings.
+        const auto topActions = moreMenu->actions();
+        QCOMPARE(topActions.size(), 8);
+        const char* expectedMenus[] = {"menuFile", "menuEntries", "menuGroups", "menuTools", "menuView", "menuHelp"};
+        for (int i = 0; i < 6; ++i) {
+            auto* sub = topActions.at(i)->menu();
+            QVERIFY2(sub, expectedMenus[i]);
+            QCOMPARE(sub->objectName(), QLatin1String(expectedMenus[i]));
+            QVERIFY2(!sub->icon().isNull(), expectedMenus[i]);
+        }
+        QVERIFY(topActions.at(6)->isSeparator());
+        QCOMPARE(topActions.at(7)->objectName(), QString("actionSettings"));
+
+        // Walk both trees and verify every menubar action is reachable from More.
+        QSet<const QAction*> menubarActions;
+        for (const QAction* top : window.menuBar()->actions()) {
+            collectActions(top->menu(), menubarActions);
+        }
+        QSet<const QAction*> moreActions;
+        collectActions(moreMenu, moreActions);
+
+        QVERIFY(!menubarActions.isEmpty());
+        for (const QAction* action : menubarActions) {
+            QVERIFY2(moreActions.contains(action), qPrintable(action->objectName() + " / " + action->text()));
+        }
+    }
+
+    void testShortcutParity()
+    {
+        auto& qaflWindow = createWindow();
+        QTest::qWait(20);
+        const auto qaflShortcuts = collectShortcuts(&qaflWindow);
+
+        config()->set(Config::GUI_ApplicationTheme, "classic");
+        kpxcApp->applyTheme();
+        auto& classicWindow = createWindow();
+        QTest::qWait(20);
+        const auto classicShortcuts = collectShortcuts(&classicWindow);
+
+        QVERIFY(!classicShortcuts.isEmpty());
+        for (auto it = classicShortcuts.cbegin(); it != classicShortcuts.cend(); ++it) {
+            QVERIFY2(qaflShortcuts.contains(it.key()), qPrintable(it.key()));
+            QCOMPARE(qaflShortcuts.value(it.key()), it.value());
+        }
+    }
+
+    void testHiddenToolbarActionsStillTrigger()
+    {
+        config()->set(Config::Security_ClearClipboard, true);
+        config()->set(Config::Security_ClearClipboardTimeout, 10);
+        config()->set(Config::Security_NoConfirmMoveEntryToRecycleBin, false);
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+
+        // Save a real temp vault so Save and Lock operate on a backed .kdbx file.
+        Entry* selected = nullptr;
+        auto db = makeDemoVault("FlowVault", selected);
+        const QString vaultPath = m_configDir.filePath("flow-vault.kdbx");
+        QVERIFY(db->saveAs(vaultPath));
+        QVERIFY(!db->isModified());
+
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* toolbar = window.findChild<QToolBar*>("toolBar");
+        auto* newItemButton = window.findChild<QToolButton*>("qaflNewItem");
+        auto* saveButton = window.findChild<QToolButton*>("qaflSave");
+        auto* lockButton = window.findChild<QToolButton*>("qaflLock");
+        auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
+        auto* copyPassword = window.findChild<QAction*>("actionEntryCopyPassword");
+        auto* editEntry = window.findChild<QAction*>("actionEntryEdit");
+        auto* deleteEntry = window.findChild<QAction*>("actionEntryDelete");
+        QVERIFY(toolbar && newItemButton && saveButton && lockButton && moreMenu && copyPassword && editEntry && deleteEntry);
+        QVERIFY(!toolbar->actions().contains(copyPassword));
+        QVERIFY(!toolbar->actions().contains(editEntry));
+        QVERIFY(!toolbar->actions().contains(deleteEntry));
+        QVERIFY(!saveButton->isVisible());
+
+        // 1. Create an entry via the "+ New item" button.
+        const int beforeCount = db->rootGroup()->entries().size();
+        newItemButton->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(dbWidget->currentMode(), DatabaseWidget::Mode::EditEntryMode);
+        auto* editWidget = dbWidget->findChild<EditEntryWidget*>("editEntryWidget");
+        QVERIFY(editWidget);
+        auto* titleEdit = editWidget->findChild<QLineEdit*>("titleEdit");
+        auto* passwordWidget = editWidget->findChild<PasswordWidget*>("passwordEdit");
+        auto* passwordEdit = passwordWidget ? passwordWidget->findChild<QLineEdit*>("passwordEdit") : nullptr;
+        auto* buttonBox = editWidget->findChild<QDialogButtonBox*>("buttonBox");
+        QVERIFY(titleEdit && passwordEdit && buttonBox);
+        titleEdit->setText(QStringLiteral("Shell Created Item"));
+        passwordEdit->setText(QStringLiteral("QaflShell#Secret99"));
+        buttonBox->button(QDialogButtonBox::Ok)->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(dbWidget->currentMode(), DatabaseWidget::Mode::ViewMode);
+        QCOMPARE(db->rootGroup()->entries().size(), beforeCount + 1);
+
+        Entry* created = nullptr;
+        for (Entry* entry : db->rootGroup()->entries()) {
+            if (entry->title() == QStringLiteral("Shell Created Item")) {
+                created = entry;
+                break;
+            }
+        }
+        QVERIFY(created);
+
+        // 2. Edit the entry via Ctrl+E (with Edit toolbar button hidden).
+        dbWidget->entryView()->setCurrentEntry(created);
+        dbWidget->entryView()->setFocus();
+        QCoreApplication::processEvents();
+        QTest::keyClick(dbWidget->entryView(), Qt::Key_E, Qt::ControlModifier);
+        QCoreApplication::processEvents();
+        QCOMPARE(dbWidget->currentMode(), DatabaseWidget::Mode::EditEntryMode);
+        titleEdit->setText(QStringLiteral("Shell Edited Item"));
+        buttonBox->button(QDialogButtonBox::Ok)->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(dbWidget->currentMode(), DatabaseWidget::Mode::ViewMode);
+        QCOMPARE(created->title(), QStringLiteral("Shell Edited Item"));
+
+        // 3. Copy the password via Ctrl+C with the toolbar button hidden; verify value + clear timer started.
+        dbWidget->entryView()->setCurrentEntry(created);
+        dbWidget->entryView()->setFocus();
+        QCoreApplication::processEvents();
+        clipboard()->clearCopiedText();
+        QApplication::clipboard()->clear();
+        QTest::keyClick(dbWidget->entryView(), Qt::Key_C, Qt::ControlModifier);
+        QTRY_COMPARE(QApplication::clipboard()->text(), QStringLiteral("QaflShell#Secret99"));
+        QVERIFY(clipboard()->secondsToClear() > 0);
+        clipboard()->clearCopiedText();
+        QApplication::clipboard()->clear();
+
+        // 4. Delete the entry via the More menu (Entries > Delete).
+        QMenu* entriesSubmenu = nullptr;
+        for (QAction* act : moreMenu->actions()) {
+            if (act->menu() && act->menu()->objectName() == QStringLiteral("menuEntries")) {
+                entriesSubmenu = act->menu();
+                break;
+            }
+        }
+        QVERIFY(entriesSubmenu);
+        QVERIFY(entriesSubmenu->actions().contains(deleteEntry));
+        QVERIFY(deleteEntry->isEnabled());
+        MessageBox::setNextAnswer(MessageBox::Move);
+        deleteEntry->trigger();
+        QCoreApplication::processEvents();
+        QVERIFY(created->isRecycled());
+        QCOMPARE(db->rootGroup()->entries().size(), beforeCount);
+
+        // 5. Save via the Save button after changes.
+        QTRY_VERIFY(saveButton->isVisible());
+        QVERIFY(db->isModified());
+        saveButton->click();
+        QTRY_VERIFY(!db->isModified());
+        QTRY_VERIFY(!saveButton->isVisible());
+
+        // 6. Lock via the Lock icon button.
+        QVERIFY(lockButton->isEnabled());
+        lockButton->click();
+        QTRY_VERIFY(dbWidget->isLocked());
+    }
+
+    void testVaultSwitcherAndTabBar()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        Entry* entry1 = nullptr;
+        Entry* entry2 = nullptr;
+        auto db1 = makeDemoVault("Personal Vault", entry1);
+        auto db2 = makeDemoVault("Work Vault", entry2);
+        QVERIFY(db1->saveAs(m_configDir.filePath("personal-switcher.kdbx")));
+        QVERIFY(db2->saveAs(m_configDir.filePath("work-switcher.kdbx")));
+        addOpenVault(window, db1);
+        addOpenVault(window, db2);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* tabs = window.findChild<DatabaseTabWidget*>("tabWidget");
+        auto* tabBar = tabs->findChild<QTabBar*>(QString(), Qt::FindDirectChildrenOnly);
+        auto* switcher = window.findChild<QToolButton*>("qaflVaultSwitcher");
+        auto* vaultMenu = window.findChild<QMenu*>("qaflVaultMenu");
+        QVERIFY(tabs && tabBar && switcher && vaultMenu);
+        QCOMPARE(tabs->count(), 2);
+        QVERIFY(!tabBar->isVisible());
+        QCOMPARE(switcher->text(), QString("Work Vault"));
+
+        vaultMenu->popup(switcher->mapToGlobal(QPoint(0, switcher->height())));
+        QCoreApplication::processEvents();
+        const auto actions = vaultMenu->actions();
+        QCOMPARE(actions.size(), 6);
+        QVERIFY(actions.at(0)->isCheckable() && !actions.at(0)->isChecked());
+        QVERIFY(actions.at(1)->isCheckable() && actions.at(1)->isChecked());
+        QVERIFY(actions.at(2)->isSeparator());
+        QVERIFY(actions.at(3)->text().startsWith(QStringLiteral("Open vault")));
+        QVERIFY(actions.at(4)->text().startsWith(QStringLiteral("New vault")));
+        QVERIFY(actions.at(5)->text().startsWith(QStringLiteral("Close vault")));
+
+        actions.at(0)->trigger();
+        vaultMenu->hide();
+        QCoreApplication::processEvents();
+        QCOMPARE(tabs->currentIndex(), 0);
+        QCOMPARE(switcher->text(), QString("Personal Vault"));
+
+        // Ctrl+2 switches back to second vault.
+        QTest::keyClick(&window, Qt::Key_2, Qt::ControlModifier);
+        QCoreApplication::processEvents();
+        QCOMPARE(tabs->currentIndex(), 1);
+        QCOMPARE(switcher->text(), QString("Work Vault"));
+
+        // Classic theme shows the tab bar when two vaults are open.
+        config()->set(Config::GUI_ApplicationTheme, "classic");
+        kpxcApp->applyTheme();
+        auto& classicWindow = createWindow();
+        const auto hideClassic = qScopeGuard([&] { classicWindow.hide(); });
+        classicWindow.resize(1200, 760);
+        addOpenVault(classicWindow, makeVault("First"));
+        addOpenVault(classicWindow, makeVault("Second"));
+        classicWindow.show();
+        QCoreApplication::processEvents();
+        auto* classicTabs = classicWindow.findChild<DatabaseTabWidget*>("tabWidget");
+        auto* classicTabBar = classicTabs->findChild<QTabBar*>(QString(), Qt::FindDirectChildrenOnly);
+        QVERIFY(classicTabBar && classicTabBar->isVisible());
+    }
+
+    void testMenubarDefaultHiddenAndAltAndSetting()
+    {
+        // Default in Qafl: menubar hidden.
+        {
+            auto& window = createWindow();
+            const auto hideWindow = qScopeGuard([&] { window.hide(); });
+            window.resize(1100, 700);
+            window.show();
+            QCoreApplication::processEvents();
+
+            auto* showMenubar = window.findChild<QAction*>("actionShowMenubar");
+            QVERIFY(showMenubar);
+            QCOMPARE(showMenubar->isChecked(), false);
+            QCOMPARE(window.menuBar()->maximumHeight(), 0);
+
+            // Pressing and releasing Alt shows the menu bar.
+            // Note: QKeyEvent::modifiers() XORs Qt::AltModifier for Key_Alt, matching platform key events.
+            window.activateWindow();
+            QCoreApplication::processEvents();
+            QKeyEvent press(QEvent::KeyPress, Qt::Key_Alt, Qt::NoModifier);
+            QKeyEvent release(QEvent::KeyRelease, Qt::Key_Alt, Qt::AltModifier);
+            QCoreApplication::sendEvent(&window, &press);
+            QCoreApplication::sendEvent(&window, &release);
+            QVERIFY(window.menuBar()->maximumHeight() > 0);
+            QCoreApplication::processEvents();
+
+            // Turning "Show menubar" on persists and wins on next launch.
+            showMenubar->setChecked(true);
+            QCoreApplication::processEvents();
+            QVERIFY(window.menuBar()->maximumHeight() > 0);
+        }
+
+        // Next MainWindow respects the user's "Show menubar" = on choice.
+        {
+            auto& window = createWindow();
+            const auto hideWindow = qScopeGuard([&] { window.hide(); });
+            window.show();
+            QCoreApplication::processEvents();
+            auto* showMenubar = window.findChild<QAction*>("actionShowMenubar");
+            QVERIFY(showMenubar && showMenubar->isChecked());
+            QVERIFY(window.menuBar()->maximumHeight() > 0);
+        }
+    }
+
+    void testSidebarNavigationAndRecycleBin()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        Entry* selected = nullptr;
+        auto db = makeDemoVault("Personal", selected);
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* all = dbWidget->findChild<QToolButton*>("qaflAllItems");
+        auto* favorites = dbWidget->findChild<QToolButton*>("qaflFavorites");
+        auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
+        auto* foldersHeader = dbWidget->findChild<QLabel*>("qaflFoldersHeader");
+        auto* recycle = dbWidget->findChild<QToolButton*>("qaflRecycleBin");
+        auto* tagsHeader = dbWidget->findChild<QToolButton*>("qaflTagsHeader");
+        QVERIFY(all && favorites && safety && foldersHeader && recycle && tagsHeader);
+
+        QCOMPARE(all->height(), 36);
+        QCOMPARE(favorites->height(), 36);
+        QCOMPARE(safety->height(), 36);
+        QCOMPARE(recycle->height(), 36);
+        QVERIFY(recycle->isVisible());
+
+        // Vertical order top to bottom.
+        const auto yOf = [&](QWidget* w) { return w->mapTo(&window, QPoint(0, 0)).y(); };
+        QVERIFY(yOf(all) < yOf(favorites));
+        QVERIFY(yOf(favorites) < yOf(safety));
+        QVERIFY(yOf(safety) < yOf(foldersHeader));
+        QVERIFY(yOf(foldersHeader) < yOf(dbWidget->groupView()));
+        QVERIFY(yOf(dbWidget->groupView()) < yOf(recycle));
+        QVERIFY(yOf(recycle) < yOf(tagsHeader));
+
+        // All items.
+        all->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(dbWidget->getCurrentSearch(), QString("*"));
+        QVERIFY(all->isChecked());
+        QVERIFY(!favorites->isChecked());
+
+        // Favorites.
+        favorites->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(dbWidget->getCurrentSearch(), QString("tag:\"Favorite\""));
+        QVERIFY(favorites->isChecked());
+        QVERIFY(!all->isChecked());
+
+        // Safety check opens Watchtower page in Reports.
+        safety->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(dbWidget->currentMode(), DatabaseWidget::Mode::ReportsMode);
+        auto* watchtower = dbWidget->findChild<QWidget*>("qaflWatchtower");
+        QVERIFY(watchtower && watchtower->isVisible());
+        dbWidget->switchToMainView();
+        QCoreApplication::processEvents();
+
+        // Recycle bin selects the recycle bin group.
+        recycle->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(dbWidget->currentGroup(), db->metadata()->recycleBin());
+        QVERIFY(recycle->isChecked());
+
+        // Vault without a recycle bin hides the Recycle bin row.
+        auto noBinDb = makeVault("Minimal", false);
+        auto* noBinWidget = addOpenVault(window, noBinDb);
+        QCoreApplication::processEvents();
+        auto* noBinRecycle = noBinWidget->findChild<QToolButton*>("qaflRecycleBin");
+        QVERIFY(noBinRecycle);
+        QVERIFY(noBinRecycle->isHidden());
+    }
+
+    void testKeyboardTabOrderAndAccessibility()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        Entry* selected = nullptr;
+        auto db1 = makeDemoVault("Personal", selected);
+        auto db2 = makeVault("Second", true);
+        auto* dbWidget = addOpenVault(window, db1);
+        window.show();
+        QCoreApplication::processEvents();
+
+        // Every toolbar button has accessible name & tooltip; shortcutted buttons include their shortcut.
+        for (const auto* name : {"qaflVaultSwitcher", "qaflCommandChip", "qaflNewItem", "qaflSave", "qaflLock", "qaflMore"}) {
+            auto* button = window.findChild<QToolButton*>(QLatin1String(name));
+            QVERIFY2(button, name);
+            QVERIFY2(!button->accessibleName().isEmpty(), name);
+            QVERIFY2(!button->toolTip().isEmpty(), name);
+        }
+        auto* lock = window.findChild<QToolButton*>("qaflLock");
+        auto* lockAction = window.findChild<QAction*>("actionLockDatabase");
+        QVERIFY(lock->toolTip().contains(lockAction->shortcut().toString(QKeySequence::NativeText)));
+
+        // Verify Tab order with 1 vault AND with 2 vaults: search -> sidebar -> list -> details -> search.
+        auto verifyCycle = [&] {
+            auto* searchEdit = window.findChild<QLineEdit*>("searchEdit");
+            auto* all = dbWidget->findChild<QToolButton*>("qaflAllItems");
+            auto* entryView = dbWidget->entryView();
+            auto* preview = dbWidget->findChild<QWidget*>("previewWidget");
+            QVERIFY(searchEdit && all && entryView && preview);
+
+            searchEdit->setFocus();
+            QCoreApplication::processEvents();
+            QVERIFY(searchEdit->hasFocus());
+
+            QTest::keyClick(searchEdit, Qt::Key_Tab);
+            QCoreApplication::processEvents();
+            QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(all));
+
+            bool sawList = false;
+            bool sawDetails = false;
+            bool wrappedToSearch = false;
+            for (int step = 0; step < 20; ++step) {
+                QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
+                QCoreApplication::processEvents();
+                QWidget* focused = QApplication::focusWidget();
+                if (focused == entryView) {
+                    sawList = true;
+                } else if (focused == preview || preview->isAncestorOf(focused)) {
+                    QVERIFY(sawList);
+                    sawDetails = true;
+                } else if (focused == searchEdit && sawDetails) {
+                    wrappedToSearch = true;
+                    break;
+                }
+            }
+            QVERIFY(sawList);
+            QVERIFY(sawDetails);
+            QVERIFY(wrappedToSearch);
+        };
+
+        dbWidget->entryView()->setCurrentEntry(selected);
+        QCoreApplication::processEvents();
+        verifyCycle();
+
+        // Add second vault, switch back to first, and verify Tab cycle still skips hidden tab bar cleanly.
+        addOpenVault(window, db2);
+        auto* tabs = window.findChild<DatabaseTabWidget*>("tabWidget");
+        tabs->setCurrentWidget(dbWidget);
+        QCoreApplication::processEvents();
+        verifyCycle();
+    }
+
+    void testRtlMirroringAndArabic()
+    {
+        const auto translators = installTestLanguage("ar");
+        kpxcApp->applyTheme();
+        QCOMPARE(QApplication::layoutDirection(), Qt::RightToLeft);
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        Entry* selected = nullptr;
+        auto db = makeDemoVault(QStringLiteral("الخزنة الشخصية"), selected, true);
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* switcher = window.findChild<QToolButton*>("qaflVaultSwitcher");
+        auto* more = window.findChild<QToolButton*>("qaflMore");
+        auto* searchEdit = window.findChild<QLineEdit*>("searchEdit");
+        auto* chip = window.findChild<QToolButton*>("qaflCommandChip");
+        auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
+        QVERIFY(switcher && more && searchEdit && chip && safety);
+
+        QCOMPARE(searchEdit->placeholderText(), QStringLiteral("ابحث أو اكتب أمرًا"));
+        QCOMPARE(safety->text(), QStringLiteral("فحص الأمان"));
+        QCOMPARE(chip->layoutDirection(), Qt::LeftToRight);
+
+        const int switcherX = switcher->mapTo(&window, QPoint(0, 0)).x();
+        const int moreX = more->mapTo(&window, QPoint(0, 0)).x();
+        QVERIFY2(switcherX > moreX, qPrintable(QStringLiteral("switcherX=%1 moreX=%2").arg(switcherX).arg(moreX)));
+    }
+
+    void testCaptureScreenshots()
+    {
+        const auto shotDir = qEnvironmentVariable("QAFL_SHOT_DIR");
+        if (shotDir.isEmpty()) {
+            return;
+        }
+        QVERIFY(QDir().mkpath(shotDir));
+        const QDir dir(shotDir);
+
+        auto showPreview = [](DatabaseWidget* dbWidget, Entry* selected) {
+            if (auto* preview = dbWidget->findChild<QWidget*>("previewWidget")) {
+                preview->show();
+            }
+            dbWidget->entryView()->clearSelection();
+            dbWidget->entryView()->setCurrentEntry(selected);
+            QCoreApplication::processEvents();
+            QTest::qWait(20);
+        };
+
+        // 1. Main warm light
+        {
+            const auto translators = installTestLanguage("en");
+            config()->set(Config::GUI_ApplicationTheme, "light");
+            Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
+            kpxcApp->applyTheme();
+
+            auto& window = createWindow();
+            const auto hideWindow = qScopeGuard([&] { window.hide(); });
+            window.findChild<QAction*>("actionAllowScreenCapture")->setChecked(true);
+            window.resize(1280, 800);
+            Entry* selected = nullptr;
+            auto db = makeDemoVault("Personal", selected, false);
+            QVERIFY(db->saveAs(m_configDir.filePath("shot-personal-light.kdbx")));
+            auto* dbWidget = addOpenVault(window, db);
+            window.show();
+            showPreview(dbWidget, selected);
+
+            saveCompositeShot(window, nullptr, dir.filePath("main-warm-light.png"));
+
+            // 4. More menu open (light)
+            auto* more = window.findChild<QToolButton*>("qaflMore");
+            auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
+            QVERIFY(more && moreMenu);
+            moreMenu->popup(more->mapToGlobal(QPoint(0, more->height())));
+            QCoreApplication::processEvents();
+            const QPoint moreOffset =
+                more->mapTo(&window, QPoint(more->width() - moreMenu->width(), more->height() + 2));
+            saveCompositeShot(window, moreMenu, dir.filePath("more-menu-light.png"), moreOffset);
+            moreMenu->hide();
+
+            // 6. Unsaved state with Save button (light)
+            auto* saveButton = window.findChild<QToolButton*>("qaflSave");
+            QVERIFY(saveButton);
+            db->markAsModified();
+            QTRY_VERIFY(saveButton->isVisible());
+            saveCompositeShot(window, nullptr, dir.filePath("unsaved-save-button-light.png"));
+            db->markAsClean();
+            QTRY_VERIFY(!saveButton->isVisible());
+
+            // 5. Vault switcher open with two vaults (light)
+            Entry* workEntry = nullptr;
+            auto workDb = makeDemoVault("Work", workEntry, false);
+            QVERIFY(workDb->saveAs(m_configDir.filePath("shot-work-light.kdbx")));
+            addOpenVault(window, workDb);
+            auto* tabs = window.findChild<DatabaseTabWidget*>("tabWidget");
+            tabs->setCurrentWidget(dbWidget);
+            showPreview(dbWidget, selected);
+            auto* switcher = window.findChild<QToolButton*>("qaflVaultSwitcher");
+            auto* vaultMenu = window.findChild<QMenu*>("qaflVaultMenu");
+            QVERIFY(switcher && vaultMenu);
+            vaultMenu->popup(switcher->mapToGlobal(QPoint(0, switcher->height())));
+            QCoreApplication::processEvents();
+            const QPoint switcherOffset = switcher->mapTo(&window, QPoint(0, switcher->height() + 2));
+            saveCompositeShot(window, vaultMenu, dir.filePath("vault-switcher-two-vaults-light.png"), switcherOffset);
+            vaultMenu->hide();
+        }
+
+        // 2. Night dark
+        {
+            const auto translators = installTestLanguage("en");
+            config()->set(Config::GUI_ApplicationTheme, "dark");
+            Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
+            kpxcApp->applyTheme();
+
+            auto& window = createWindow();
+            const auto hideWindow = qScopeGuard([&] { window.hide(); });
+            window.findChild<QAction*>("actionAllowScreenCapture")->setChecked(true);
+            window.resize(1280, 800);
+            Entry* selected = nullptr;
+            auto db = makeDemoVault("Personal", selected, false);
+            QVERIFY(db->saveAs(m_configDir.filePath("shot-personal-dark.kdbx")));
+            auto* dbWidget = addOpenVault(window, db);
+            window.show();
+            showPreview(dbWidget, selected);
+
+            saveCompositeShot(window, nullptr, dir.filePath("main-night-dark.png"));
+        }
+
+        // 3. Arabic warm light
+        {
+            const auto translators = installTestLanguage("ar");
+            config()->set(Config::GUI_ApplicationTheme, "light");
+            Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
+            kpxcApp->applyTheme();
+
+            auto& window = createWindow();
+            const auto hideWindow = qScopeGuard([&] { window.hide(); });
+            window.findChild<QAction*>("actionAllowScreenCapture")->setChecked(true);
+            window.resize(1280, 800);
+            Entry* selected = nullptr;
+            auto db = makeDemoVault(QStringLiteral("الخزنة الشخصية"), selected, true);
+            QVERIFY(db->saveAs(m_configDir.filePath("shot-personal-ar.kdbx")));
+            auto* dbWidget = addOpenVault(window, db);
+            window.show();
+            showPreview(dbWidget, selected);
+
+            saveCompositeShot(window, nullptr, dir.filePath("main-arabic-warm-light.png"));
+        }
+    }
+
+private:
+    MainWindow& createWindow()
+    {
+        m_windows.push_back(std::make_unique<MainWindow>());
+        return *m_windows.back();
+    }
+
+    QTemporaryDir m_configDir;
+    std::vector<std::unique_ptr<MainWindow>> m_windows;
+};
+
+int main(int argc, char* argv[])
+{
+    Application app(argc, argv);
+    Qafl::Test::applyScreenshotFont();
+    TestQaflShell test;
+    QTEST_SET_MAIN_SOURCE_PATH
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "TestQaflShell.moc"

@@ -18,6 +18,7 @@
 #ifndef QAFL_PALETTE_H
 #define QAFL_PALETTE_H
 
+#include "QaflShell.h"
 #include "QaflTokens.h"
 
 #include <QBrush>

@@ -69,6 +69,7 @@ namespace Qafl::Layout
     bool isEntrySectionHeader(const QAbstractItemView* view, const QPoint& pos);
     bool isFavoriteTag(QStringView tag);
     bool isFavorite(const Entry* entry);
+    bool isFavoritesQuery(const QString& query);
     void prependFavoritesSearch(QList<QPair<QString, QString>>& searches);
     QIcon sidebarSearchIcon(bool firstRow, const QString& query);
     QList<Entry*> searchEntries(EntrySearcher* searcher, const QString& query, Group* searchGroup, Group* root);
