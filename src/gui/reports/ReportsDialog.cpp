@@ -32,6 +32,8 @@
 
 #include "core/Global.h"
 #include "core/Group.h"
+#include "gui/styles/qafl/QaflPalette.h"    // QAFL-HOOK: Watchtower page
+#include "gui/styles/qafl/QaflWatchtower.h"  // QAFL-HOOK: Watchtower page
 
 class ReportsDialog::ExtraPage
 {
@@ -70,6 +72,7 @@ ReportsDialog::ReportsDialog(QWidget* parent)
     m_ui->setupUi(this);
 
     connect(m_ui->buttonBox, SIGNAL(rejected()), SLOT(reject()));
+    if (Qafl::isActive()) Qafl::Watchtower::install(this); // QAFL-HOOK: Watchtower overview page, first
     addPage(m_statPage);
     addPage(m_healthPage);
 #ifdef KPXC_FEATURE_BROWSER

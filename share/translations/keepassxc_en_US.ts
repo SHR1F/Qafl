@@ -10817,4 +10817,21 @@ Example: JBSWY3DPEHPK3PXP</translation>
         <translation>Unknown</translation>
     </message>
 </context>
+<context>
+    <name>Qafl::Watchtower</name>
+    <message numerus="yes">
+        <source>Used in %n item(s)</source>
+        <translation>
+            <numerusform>Used in %n item</numerusform>
+            <numerusform>Used in %n items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) need attention</source>
+        <translation>
+            <numerusform>%n item needs attention</numerusform>
+            <numerusform>%n items need attention</numerusform>
+        </translation>
+    </message>
+</context>
 </TS>

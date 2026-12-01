@@ -32,6 +32,8 @@ add_unit_test(NAME testqaflnewvault SOURCES TestQaflNewVault.cpp LIBS ${TEST_LIB
 add_dependencies(testqaflnewvault translations) # QAFL-HOOK: exercise Arabic new-vault translations
 add_unit_test(NAME testqaflemergencysheet SOURCES TestQaflEmergencySheet.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: test the Qafl emergency sheet
 add_dependencies(testqaflemergencysheet translations) # QAFL-HOOK: exercise Arabic emergency sheet translations
+add_unit_test(NAME testqaflwatchtower SOURCES TestQaflWatchtower.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: test the Qafl Watchtower page
+add_dependencies(testqaflwatchtower translations) # QAFL-HOOK: exercise Arabic Watchtower translations
 add_dependencies(testqaflwelcome translations) # QAFL-HOOK: exercise Arabic onboarding translations
 add_unit_test(NAME testqaflbrand SOURCES TestQaflBrand.cpp LIBS ${TEST_LIBRARIES})
 target_compile_definitions(testqaflbrand PRIVATE QAFL_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

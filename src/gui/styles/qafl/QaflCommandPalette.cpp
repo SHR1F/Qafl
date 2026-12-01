@@ -694,6 +694,7 @@ namespace Qafl
         addAction(tr("Lock database"), "actionLockDatabase");
         addAction(tr("Password generator"), "actionPasswordGenerator");
         addAction(tr("Settings"), "actionSettings");
+        addAction(tr("Watchtower"), "actionWatchtower");
         addAction(tr("Emergency sheet…"), "actionEmergencySheet");
         addAction(tr("Open database"), "actionDatabaseOpen");
         Row style;

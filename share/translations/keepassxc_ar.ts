@@ -10953,6 +10953,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Emergency sheet…</source>
         <translation>ورقة الطوارئ…</translation>
     </message>
+    <message>
+        <source>Watchtower</source>
+        <translation>برج المراقبة</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::WelcomePage</name>
@@ -11271,6 +11275,121 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Keep this sheet somewhere safe. It contains no passwords.</source>
         <translation>احتفظ بهذه الورقة في مكان آمن. لا تحتوي على أي كلمات مرور.</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Watchtower</name>
+    <message>
+        <source>Watchtower</source>
+        <translation>برج المراقبة</translation>
+    </message>
+    <message>
+        <source>Weak passwords</source>
+        <translation>كلمات مرور ضعيفة</translation>
+    </message>
+    <message>
+        <source>Reused passwords</source>
+        <translation>كلمات مرور مكررة</translation>
+    </message>
+    <message>
+        <source>Old passwords</source>
+        <translation>كلمات مرور قديمة</translation>
+    </message>
+    <message>
+        <source>Expiring soon</source>
+        <translation>تنتهي صلاحيتها قريبًا</translation>
+    </message>
+    <message>
+        <source>Missing 2FA</source>
+        <translation>بدون مصادقة ثنائية</translation>
+    </message>
+    <message>
+        <source>Passwords that are easy to guess. Replace them with stronger ones.</source>
+        <translation>كلمات مرور يسهل تخمينها. استبدل بها كلمات أقوى.</translation>
+    </message>
+    <message>
+        <source>The same password is used in more than one item.</source>
+        <translation>كلمة المرور نفسها مستخدمة في أكثر من عنصر.</translation>
+    </message>
+    <message>
+        <source>Passwords that have not been changed for more than a year.</source>
+        <translation>كلمات مرور لم تتغير منذ أكثر من سنة.</translation>
+    </message>
+    <message>
+        <source>Items that have expired or expire within 30 days.</source>
+        <translation>عناصر انتهت صلاحيتها أو ستنتهي خلال 30 يومًا.</translation>
+    </message>
+    <message>
+        <source>Logins with a website but no one-time code. Many sites offer two-factor sign-in.</source>
+        <translation>حسابات لها موقع إلكتروني لكن بلا رمز لمرة واحدة. تتيح مواقع كثيرة تسجيل الدخول بمصادقة ثنائية.</translation>
+    </message>
+    <message>
+        <source>Untitled</source>
+        <translation>بلا عنوان</translation>
+    </message>
+    <message>
+        <source>Expired %1</source>
+        <translation>انتهت الصلاحية في %1</translation>
+    </message>
+    <message>
+        <source>Expires on %1</source>
+        <translation>تنتهي الصلاحية في %1</translation>
+    </message>
+    <message>
+        <source>Weak</source>
+        <translation>ضعيفة</translation>
+    </message>
+    <message>
+        <source>Very weak</source>
+        <translation>ضعيفة جدًا</translation>
+    </message>
+    <message>
+        <source>Not changed since %1</source>
+        <translation>لم تتغير منذ %1</translation>
+    </message>
+    <message>
+        <source>Site may support 2FA</source>
+        <translation>قد يدعم الموقع المصادقة الثنائية</translation>
+    </message>
+    <message>
+        <source>Everything looks good</source>
+        <translation>كل شيء يبدو جيدًا</translation>
+    </message>
+    <message>
+        <source>Nothing to fix here.</source>
+        <translation>لا شيء يحتاج إلى إصلاح هنا.</translation>
+    </message>
+    <message>
+        <source>Check for breached passwords</source>
+        <translation>التحقق من كلمات المرور المسرّبة</translation>
+    </message>
+    <message>
+        <source>Compare your passwords with known data breaches. This sends a partial hash of each password online, so it is optional and only runs when you start it.</source>
+        <translation>قارن كلمات مرورك بحالات تسرّب البيانات المعروفة. يرسل هذا بصمة جزئية لكل كلمة مرور عبر الإنترنت، لذا فهو اختياري ولا يعمل إلا عندما تبدأه.</translation>
+    </message>
+    <message>
+        <source>Open breach check</source>
+        <translation>فتح فحص التسرّب</translation>
+    </message>
+    <message>
+        <source>Items that need attention</source>
+        <translation>عناصر تحتاج إلى انتباه</translation>
+    </message>
+    <message>
+        <source>Edit item…</source>
+        <translation>تحرير العنصر…</translation>
+    </message>
+    <message>
+        <source>Exclude from reports</source>
+        <translation>استبعاد من التقارير</translation>
+    </message>
+    <message numerus="yes">
+        <source>Used in %n item(s)</source>
+        <translation><numerusform>مستخدمة في %n عنصر</numerusform><numerusform>مستخدمة في عنصر واحد</numerusform><numerusform>مستخدمة في عنصرين</numerusform><numerusform>مستخدمة في %n عناصر</numerusform><numerusform>مستخدمة في %n عنصرًا</numerusform><numerusform>مستخدمة في %n عنصر</numerusform></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) need attention</source>
+        <translation><numerusform>لا توجد عناصر تحتاج إلى انتباه</numerusform><numerusform>عنصر واحد يحتاج إلى انتباه</numerusform><numerusform>عنصران يحتاجان إلى انتباه</numerusform><numerusform>%n عناصر تحتاج إلى انتباه</numerusform><numerusform>%n عنصرًا يحتاج إلى انتباه</numerusform><numerusform>%n عنصر يحتاج إلى انتباه</numerusform></translation>
     </message>
 </context>
 </TS>
