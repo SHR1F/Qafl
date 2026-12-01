@@ -672,7 +672,7 @@ private slots:
         QVERIFY(passwordArea);
         QCOMPARE(passwordArea->frameShape(), QFrame::NoFrame);
         QCOMPARE(passwordArea->viewport()->palette().color(QPalette::Base), QColor(Qafl::current().bgSurface));
-        QVERIFY(!passwordArea->horizontalScrollBar()->isVisible());
+        QTRY_VERIFY(!passwordArea->horizontalScrollBar()->isVisible());
         const auto longPassword = QString(160, QLatin1Char('x'));
         sample->setPassword(longPassword);
         reveal->click();

@@ -24,14 +24,20 @@
 #include "QaflPalette.h"
 #include "QaflSettings.h"
 #include "core/Clock.h"
+#include "core/Config.h"
+#include "gui/EntryPreviewWidget.h"
+#include "gui/Icons.h"
 #include "gui/SortFilterHideProxyModel.h"
 #include "gui/entry/EntryView.h"
 
 #include <QActionGroup>
 #include <QBoxLayout>
+#include <QEvent>
 #include <QHeaderView>
+#include <QLabel>
 #include <QMenu>
 #include <QPainter>
+#include <QProgressBar>
 #include <QSignalBlocker>
 #include <QStyledItemDelegate>
 #include <QTimer>
@@ -680,6 +686,176 @@ namespace Qafl::Cards
             return static_cast<CardList*>(view->property(ControllerProperty).value<QObject*>());
         }
     } // namespace
+
+    TotpPreview::TotpPreview(EntryPreviewWidget* preview, TotpControls controls, const bool& locked)
+        : QObject(preview)
+        , m_preview(preview)
+        , m_controls(controls)
+        , m_locked(locked)
+        , m_parking(std::make_unique<QWidget>())
+        , m_value(new QLabel(controls.header->parentWidget()))
+        , m_copy(new QToolButton(controls.header->parentWidget()))
+        , m_progressMin(controls.progress->minimumSize())
+        , m_progressMax(controls.progress->maximumSize())
+        , m_eyeAutoRaise(controls.eye->autoRaise())
+    {
+        m_parking->setAttribute(Qt::WA_DontShowOnScreen);
+        m_value->setObjectName(QStringLiteral("qaflTotpValue"));
+        m_value->setTextFormat(Qt::PlainText);
+        m_value->setLayoutDirection(Qt::LeftToRight);
+        Type::applyMono(m_value);
+        m_copy->setObjectName(QStringLiteral("qaflCopyTotp"));
+        m_copy->setAutoRaise(true);
+        m_copy->setFixedSize(24, 24);
+        m_copy->setIconSize({16, 16});
+
+        auto header = controls.header;
+        header->insertWidget(header->indexOf(controls.display->parentWidget()), m_value);
+        header->insertWidget(header->indexOf(controls.eye) + 1, m_copy);
+        m_value->hide();
+        m_copy->hide();
+        m_value->installEventFilter(this);
+        controls.progress->installEventFilter(this);
+        preview->installEventFilter(this);
+        connect(controls.eye, &QToolButton::toggled, this, [this] { sync(); });
+        connect(controls.progress, &QProgressBar::valueChanged, this, [this] {
+            if (m_active && m_controls.eye->isChecked()) {
+                updateCode();
+            }
+        });
+        connect(m_copy, &QToolButton::clicked, this, [this] {
+            // Use the same preview signal as double-clicking the revealed code.
+            if (m_active && !m_locked && m_entry && m_entry->hasTotp()) {
+                emit m_preview->copyTextRequested(m_entry->totp());
+            }
+        });
+    }
+
+    TotpPreview::~TotpPreview() = default;
+
+    void TotpPreview::setActive(bool active)
+    {
+        m_active = active;
+        const auto progress = m_controls.progress;
+        const auto code = m_controls.code;
+        m_controls.eye->setAutoRaise(active || m_eyeAutoRaise);
+        if (active) {
+            progress->setFixedSize(16, 16);
+            // Upstream updates its original label even while its widget is hidden. Keep that label outside
+            // the card, including during an entry change from a revealed code to a new masked one.
+            code->hide();
+            code->setParent(m_parking.get());
+            code->clear();
+        } else {
+            m_controls.display->insertWidget(0, code);
+            code->show();
+            progress->setMinimumSize(m_progressMin);
+            progress->setMaximumSize(m_progressMax);
+            m_controls.eye->setIcon(icons()->icon(QStringLiteral("totp")));
+            m_controls.eye->setToolTip(EntryPreviewWidget::tr("Display current TOTP value"));
+            m_controls.eye->setAccessibleName({});
+            if (m_entry && m_entry->hasTotp() && !m_locked) {
+                QMetaObject::invokeMethod(m_preview, "updateTotpLabel", Qt::DirectConnection);
+                m_controls.display->parentWidget()->setVisible(m_controls.eye->isChecked());
+            }
+        }
+        sync();
+    }
+
+    void TotpPreview::setEntry(const Entry* entry)
+    {
+        const bool hasTotp = entry->hasTotp();
+        const bool reset = hasTotp && (m_entry != entry || !m_hadTotp);
+        m_entry = entry;
+        m_hadTotp = hasTotp;
+        if (m_active && reset) {
+            m_controls.eye->setChecked(!config()->get(Config::Security_HideTotpPreviewPanel).toBool());
+        }
+        sync();
+    }
+
+    void TotpPreview::sync()
+    {
+        const auto eye = m_controls.eye;
+        const bool hasTotp = m_active && !m_locked && m_entry && m_entry->hasTotp();
+        const bool revealed = hasTotp && eye->isChecked();
+        m_value->setVisible(hasTotp);
+        updateCode();
+        m_copy->setVisible(hasTotp);
+        if (!m_active) {
+            return;
+        }
+
+        const auto colors = current();
+        auto palette = m_value->palette();
+        palette.setColor(QPalette::All, QPalette::WindowText, QColor(revealed ? colors.textPrimary : colors.textSecondary));
+        m_value->setPalette(palette);
+        m_value->setTextInteractionFlags(revealed ? m_controls.code->textInteractionFlags() : Qt::NoTextInteraction);
+        m_value->setToolTip(revealed ? m_controls.code->toolTip() : QString());
+        eye->setIcon(icons()->onOffIcon(QStringLiteral("password-show"), revealed));
+        const auto eyeText = revealed ? EntryPreviewWidget::tr("Hide one-time code")
+                                      : EntryPreviewWidget::tr("Show one-time code");
+        eye->setToolTip(eyeText);
+        eye->setAccessibleName(eyeText);
+        m_copy->setIcon(icons()->icon(QStringLiteral("attributes-copy"), true, QColor(colors.textSecondary)));
+        const auto copyText = EntryPreviewWidget::tr("Copy one-time code");
+        m_copy->setToolTip(copyText);
+        m_copy->setAccessibleName(copyText);
+    }
+
+    void TotpPreview::updateCode()
+    {
+        if (!m_active || !m_value->isVisible() || m_locked || !m_entry || !m_entry->hasTotp()) {
+            m_value->clear();
+            return;
+        }
+        if (!m_controls.eye->isChecked()) {
+            m_value->setText(QStringLiteral("••• •••"));
+            return;
+        }
+        bool valid = false;
+        auto code = m_entry->totp(&valid);
+        if (valid) {
+            code.insert(code.size() / 2, QLatin1Char(' '));
+        }
+        m_value->setText(code);
+    }
+
+    bool TotpPreview::eventFilter(QObject* watched, QEvent* event)
+    {
+        if (!m_active) {
+            return false;
+        }
+        if (watched == m_preview) {
+            if (event->type() == QEvent::LanguageChange || event->type() == QEvent::StyleChange
+                || event->type() == QEvent::Show || (m_locked && event->type() == QEvent::Hide)) {
+                sync();
+            }
+        } else if (watched == m_value) {
+            if (event->type() == QEvent::Hide) {
+                m_value->clear();
+            } else if (event->type() == QEvent::Show) {
+                updateCode();
+            } else if (event->type() == QEvent::MouseButtonDblClick && m_controls.eye->isChecked()) {
+                m_copy->click();
+                m_value->clearFocus();
+                return true;
+            }
+        } else if (event->type() == QEvent::Paint) {
+            const auto bar = m_controls.progress;
+            const auto colors = current();
+            QPainter painter(bar);
+            painter.setRenderHint(QPainter::Antialiasing);
+            const auto circle = QRectF(bar->rect()).adjusted(2, 2, -2, -2);
+            painter.setPen(QPen(QColor(colors.borderInput), 1.5));
+            painter.drawEllipse(circle);
+            const auto span = 360.0 * bar->value() / qMax(1, bar->maximum());
+            painter.setPen(QPen(QColor(colors.accent), 2, Qt::SolidLine, Qt::RoundCap));
+            painter.drawArc(circle, 90 * 16, -qRound(span * 16));
+            return true;
+        }
+        return false;
+    }
 
     void polishEntryList(EntryView* view, EntryModel* entries, std::function<void(bool)> finishRestore)
     {

@@ -46,9 +46,13 @@ namespace Qafl::Painter
         constexpr qreal RadiusSmall = 4.0; // checkbox
         constexpr qreal RadiusControl = 6.0; // buttons, inputs
         constexpr qreal RadiusSearch = 8.0; // the main search box (DESIGN.md section 5)
+        constexpr qreal RadiusUnlock = 10.0;
 
         qreal inputRadius(const QWidget* widget)
         {
+            if (widget && widget->property("qaflUnlockPassword").toBool()) {
+                return RadiusUnlock;
+            }
             return widget && widget->objectName() == QLatin1String("searchEdit") ? RadiusSearch : RadiusControl;
         }
         constexpr qreal RadiusContainer = 8.0; // group boxes, cards
@@ -132,7 +136,9 @@ namespace Qafl::Painter
             }
             const Tokens t = current();
             const bool enabled = option->state & QStyle::State_Enabled;
-            const bool isDefault = (button->features & QStyleOptionButton::DefaultButton) && enabled;
+            const bool unlock = widget && widget->property("qaflUnlockPrimary").toBool();
+            const bool isDefault = (unlock || (button->features & QStyleOptionButton::DefaultButton)) && enabled;
+            const qreal radius = unlock ? RadiusUnlock : RadiusControl;
             const bool isFlat = button->features & QStyleOptionButton::Flat;
             const bool on = option->state & QStyle::State_On;
             const QWidget* w = enabled ? ownWidget(widget) : nullptr;
@@ -172,12 +178,12 @@ namespace Qafl::Painter
             QRect r = option->rect;
             if (focus > 0.0) {
                 // 2px accent ring, 1px gap, then the button (DESIGN.md section 4 "Focus").
-                strokeRounded(p, r, RadiusControl, withAlpha(c(t.accent), focus), 2.0);
+                strokeRounded(p, r, radius, withAlpha(c(t.accent), focus), 2.0);
                 r.adjust(3, 3, -3, -3);
-                fillRounded(p, QRectF(r), RadiusControl - 2, fill);
+                fillRounded(p, QRectF(r), radius - 2, fill);
             } else {
-                fillRounded(p, QRectF(r), RadiusControl, fill);
-                strokeRounded(p, r, RadiusControl, border, 1.0);
+                fillRounded(p, QRectF(r), radius, fill);
+                strokeRounded(p, r, radius, border, 1.0);
             }
             p->restore();
             return true;
@@ -974,7 +980,8 @@ namespace Qafl::Painter
             return option;
         }
         const Tokens t = current();
-        const bool isDefault = button->features & QStyleOptionButton::DefaultButton;
+        const bool isDefault = (button->features & QStyleOptionButton::DefaultButton)
+            || (button->styleObject && button->styleObject->property("qaflUnlockPrimary").toBool());
         const bool on = button->state & QStyle::State_On;
         if (!isDefault && !on) {
             return option;

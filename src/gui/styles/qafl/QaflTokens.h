@@ -42,6 +42,7 @@ namespace Qafl
         QRgb danger, warning, warningIcon, info;
         QRgb bannerDanger, bannerWarning, bannerInfo;
         QRgb success, bannerSuccess;
+        QRgb successText;
         QRgb healthCritical, healthBad, healthWeak, healthOk, healthExcellent;
         QRgb iconDisabled;
         QRgb favoriteStar;
@@ -58,6 +59,7 @@ namespace Qafl
         0xC23434, 0x8F5B00, 0xB87500, 0x1F6FB2,                               // status
         0xFBEAEA, 0xFBF2DE, 0xE6F0F9,                                         // banners
         0x0B7F63, 0xE3F3EE,                                                   // success and its banner
+        0x0A5C4E,                                                             // success text on its tint
         0xC23434, 0xD9822B, 0xD8B000, 0x4C9F70, 0x0B7F63,                     // password health
         0x9AA1A7, // disabled icons: darker than text.disabled so they look disabled, not missing
         0x0B7F63, // favorite
@@ -80,6 +82,7 @@ namespace Qafl
         0xF47C7C, 0xF2C14E, 0xF2C14E, 0x6CB2F0,
         0x3A1F20, 0x3B2A14, 0x1A2C3D,
         0x3FBF94, 0x173A31, // success and its banner
+        0x3FBF94, // success text on its tint
         0xE56B6B, 0xE8A15A, 0xE8C833, 0x70B88F, 0x3FBF94, // health, ~20% lighter for dark
         0x4F565B, // disabled icons: same as text.disabled (already ~2.4:1 on bg.window)
         0x3FBF94, // favorite

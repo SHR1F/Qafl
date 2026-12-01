@@ -264,8 +264,8 @@ namespace Qafl::Watchtower
         case PasswordHealth::Quality::Bad:
         case PasswordHealth::Quality::Poor: return Strength::VeryWeak;
         case PasswordHealth::Quality::Weak: return Strength::Weak;
-        case PasswordHealth::Quality::Good: return Strength::Fair;
-        case PasswordHealth::Quality::Excellent: return Strength::Strong;
+        case PasswordHealth::Quality::Good: return Strength::Good;
+        case PasswordHealth::Quality::Excellent: return Strength::Excellent;
         }
         return Strength::VeryWeak;
     }
@@ -275,6 +275,11 @@ namespace Qafl::Watchtower
         // Password references always start with an opening brace. Skip matching ordinary passwords.
         return !password.isEmpty() && !entry->isRecycled()
                && (!password.contains(QLatin1Char('{')) || !entry->isAttributeReference(EntryAttributes::PasswordKey));
+    }
+
+    QString reuseText(int count)
+    {
+        return Text::tr("Used in %n item(s)", nullptr, count);
     }
 
     QDateTime passwordChangedAt(const Entry* entry)
@@ -388,7 +393,7 @@ namespace Qafl::Watchtower
                         if (!clusters.contains(password)) {
                             clusters.insert(password, static_cast<int>(clusters.size()));
                         }
-                        add(Category::Reused, entry, base, Text::tr("Used in %n item(s)", "", count), 0,
+                        add(Category::Reused, entry, base, reuseText(count), 0,
                             clusters.value(password));
                     }
 
@@ -611,7 +616,8 @@ namespace Qafl::Watchtower
         layout->setContentsMargins(PageMargin, 22, PageMargin, 22);
         layout->setSpacing(14);
 
-        m_heading = new QLabel(Text::tr("Watchtower"), this);
+        setAccessibleName(Text::tr("Safety check"));
+        m_heading = new QLabel(Text::tr("Safety check"), this);
         m_heading->setObjectName(QStringLiteral("qaflWatchtowerHeading"));
         m_heading->setTextFormat(Qt::PlainText);
         Type::apply(m_heading, Type::title);
@@ -1008,7 +1014,7 @@ namespace Qafl::Watchtower
         public:
             QString name() override
             {
-                return Text::tr("Watchtower");
+                return Text::tr("Safety check");
             }
 
             QIcon icon() override
@@ -1071,7 +1077,7 @@ namespace Qafl::Watchtower
 
     void installAction(MainWindow* window, DatabaseTabWidget* tabs)
     {
-        auto action = new QAction(Text::tr("Watchtower"), window);
+        auto action = new QAction(Text::tr("Safety check"), window);
         action->setObjectName(QStringLiteral("actionWatchtower"));
         action->setEnabled(false);
         if (auto menu = window->findChild<QMenu*>(QStringLiteral("menuFile"))) {

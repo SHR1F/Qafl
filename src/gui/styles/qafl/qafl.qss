@@ -119,7 +119,7 @@ QToolButton#qaflCommandChip:disabled {
 QLabel[qaflSecondary="true"] {
     color: ${text.secondary};
 }
-*[qaflWelcomeChoice="true"], QWidget[qaflUnlockCard="true"] {
+*[qaflWelcomeChoice="true"] {
     background: ${bg.elevated};
     border: 1px solid ${border.subtle};
     border-radius: 8px;
@@ -151,6 +151,24 @@ WelcomeWidget QListWidget#recentListWidget {
 }
 *[qaflLinkButton="true"]:focus {
     border-color: ${accent.default};
+}
+QWidget[qaflUnlockCard="true"] {
+    background: ${bg.window};
+    border: none;
+}
+#qaflUnlockMethods {
+    border: 1px solid ${border.subtle};
+    border-radius: 10px;
+}
+*[qaflUnlockLink="true"] {
+    color: ${accent.default};
+    padding: 3px 6px;
+}
+*[qaflUnlockSecondaryLink="true"] {
+    color: ${text.secondary};
+}
+*[qaflUnlockLink="true"]:disabled {
+    color: ${text.disabled};
 }
 /* New-vault wizard: 40 px inputs, and a calm information note under the master password. */
 NewDatabaseWizardPage QLineEdit {

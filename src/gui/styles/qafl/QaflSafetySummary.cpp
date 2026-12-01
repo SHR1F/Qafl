@@ -29,15 +29,19 @@
 #include "core/Group.h"
 #include "core/Metadata.h"
 #include "core/PasswordHealth.h"
+#include "gui/Icons.h"
 
 #include <QCoreApplication>
 #include <QEvent>
 #include <QHash>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLayout>
 #include <QLocale>
 #include <QPainter>
+#include <QPixmapCache>
 #include <QRandomGenerator>
+#include <QStyle>
 #include <QVBoxLayout>
 
 #include <botan/hash.h>
@@ -188,10 +192,10 @@ namespace Qafl::SafetySummary
         QString strengthText(Watchtower::Strength strength)
         {
             switch (strength) {
-            case Watchtower::Strength::Strong: return Text::tr("Strong password");
-            case Watchtower::Strength::Fair: return Text::tr("Fair password");
-            case Watchtower::Strength::Weak: return Text::tr("Weak password");
-            case Watchtower::Strength::VeryWeak: return Text::tr("Very weak password");
+            case Watchtower::Strength::Excellent: return Text::tr("Excellent");
+            case Watchtower::Strength::Good: return Text::tr("Good");
+            case Watchtower::Strength::Weak: return Text::tr("Weak");
+            case Watchtower::Strength::VeryWeak: return Text::tr("Very weak");
             }
             return {};
         }
@@ -199,8 +203,8 @@ namespace Qafl::SafetySummary
         Tone strengthTone(Watchtower::Strength strength)
         {
             switch (strength) {
-            case Watchtower::Strength::Strong: return Tone::Good;
-            case Watchtower::Strength::Fair: return Tone::Neutral;
+            case Watchtower::Strength::Excellent:
+            case Watchtower::Strength::Good: return Tone::Good;
             default: return Tone::Bad;
             }
         }
@@ -211,6 +215,7 @@ namespace Qafl::SafetySummary
             case Tone::Good: return QColor(colors.healthOk);
             case Tone::Attention: return QColor(colors.warningIcon);
             case Tone::Bad: return QColor(colors.danger);
+            case Tone::Info: return QColor(colors.info);
             case Tone::Neutral: return QColor(colors.textSecondary);
             }
             return QColor(colors.textSecondary);
@@ -219,8 +224,34 @@ namespace Qafl::SafetySummary
         void setTextColor(QLabel* label, QRgb color)
         {
             auto palette = label->palette();
-            palette.setColor(QPalette::All, QPalette::WindowText, QColor(color));
-            label->setPalette(palette);
+            const QColor foreground(color);
+            if (palette.color(QPalette::WindowText) != foreground) {
+                palette.setColor(QPalette::All, QPalette::WindowText, foreground);
+                label->setPalette(palette);
+            }
+        }
+
+        struct StatusColors
+        {
+            QRgb text;
+            QRgb tint;
+        };
+
+        StatusColors statusColors(Tone tone, const Tokens& colors)
+        {
+            switch (tone) {
+            case Tone::Good: return {colors.successText, colors.bannerSuccess};
+            case Tone::Attention: return {colors.warning, colors.bannerWarning};
+            case Tone::Bad: return {colors.danger, colors.bannerDanger};
+            case Tone::Info: return {colors.info, colors.bannerInfo};
+            case Tone::Neutral: return {colors.textSecondary, colors.bgControl};
+            }
+            return {colors.textSecondary, colors.bgControl};
+        }
+
+        QString shortDate(const QDateTime& date)
+        {
+            return isolated(Settings::uiLocale().toString(date.toLocalTime().date(), QLocale::ShortFormat));
         }
     } // namespace
 
@@ -229,54 +260,79 @@ namespace Qafl::SafetySummary
         return otherUsers(entry, entry->password());
     }
 
-    QList<Row> rows(const Entry* entry, const QDateTime& now)
+    Summary summarize(const Entry* entry, const QDateTime& now)
     {
-        QList<Row> result;
+        Summary result;
         if (!entry) {
             return result;
         }
         const auto password = entry->password();
-        if (password.isEmpty()) {
-            return result;
+        const bool hasPassword = !password.isEmpty();
+        const auto strength = hasPassword ? Watchtower::strengthOf(PasswordHealth(password))
+                                          : Watchtower::Strength::VeryWeak;
+        if (hasPassword) {
+            result.strength = {strengthTone(strength), strengthText(strength)};
         }
 
+        const bool hasTotp = entry->hasTotp();
+        QDateTime changed;
+        if (hasPassword && !entry->isAttributeReference(EntryAttributes::PasswordKey)) {
+            changed = Watchtower::passwordChangedAt(entry);
+        }
+        const bool old = changed.isValid() && changed.addYears(1) <= now;
         if (entry->excludeFromReports()) {
-            result.append({Tone::Neutral, Text::tr("Excluded from password reports"), {}});
-        } else {
-            // Watchtower uses the unadjusted PasswordHealth quality for strength.
-            const auto strength = Watchtower::strengthOf(PasswordHealth(password));
-            Row status{strengthTone(strength), strengthText(strength), {}};
+            result.rows.append({Tone::Neutral, Text::tr("Excluded from password reports")});
+        } else if (!entry->isRecycled()) {
+            const auto& time = entry->timeInfo();
+            const auto expiry = time.expires() ? time.expiryTime() : QDateTime();
+            if (expiry.isValid() && expiry <= now) {
+                result.problems.append({Tone::Bad,
+                                        Text::tr("Expired"),
+                                        Text::tr("This item expired on %1.").arg(shortDate(expiry)),
+                                        QStringLiteral("entry-expire")});
+            }
             if (Watchtower::countsForReuse(entry, password)) {
                 if (const int others = otherUsers(entry, password); others > 0) {
-                    status.reuseText = Text::tr("Reused in %n other item(s)", nullptr, others);
-                    if (status.tone != Tone::Bad) {
-                        status.tone = Tone::Attention;
-                    }
+                    result.problems.append({Tone::Bad,
+                                            Watchtower::reuseText(others + 1),
+                                            Text::tr("Use a different password for each item."),
+                                            QStringLiteral("entry-clone")});
                 }
             }
-            result.append(status);
-        }
-
-        // Not alarming: whether a site supports 2FA is unknown until the site list exists (batch 20).
-        if (entry->hasTotp()) {
-            result.append({Tone::Good, Text::tr("2FA code saved"), {}});
-        } else if (!entry->url().trimmed().isEmpty()) {
-            result.append({Tone::Neutral, Text::tr("No 2FA code saved"), {}});
-        }
-
-        // Recovery codes (batch 13) plug in here.
-
-        // A password that points at another entry has no age of its own (as in Watchtower).
-        if (!entry->isAttributeReference(EntryAttributes::PasswordKey)) {
-            const auto changed = Watchtower::passwordChangedAt(entry);
-            if (changed.isValid()) {
-                if (changed.addYears(1) <= now) {
-                    result.append({Tone::Attention, Text::tr("Not changed for over a year"), {}});
-                } else {
-                    const auto date = Settings::uiLocale().toString(changed.toLocalTime().date(), QLocale::ShortFormat);
-                    result.append({Tone::Good, Text::tr("Changed %1").arg(isolated(date)), {}});
-                }
+            // We only repeat the badge's weakness in a banner, where the explanation is useful.
+            if (result.problems.isEmpty() && hasPassword && strength <= Watchtower::Strength::Weak) {
+                result.problems.append({Tone::Bad,
+                                        strength == Watchtower::Strength::VeryWeak
+                                            ? Text::tr("Very weak password")
+                                            : Text::tr("Weak password"),
+                                        Text::tr("Replace this password with a stronger one."),
+                                        QStringLiteral("shield-alert")});
             }
+            if (old) {
+                result.problems.append({Tone::Attention,
+                                        Text::tr("Not changed for over a year"),
+                                        Text::tr("Last changed on %1.").arg(shortDate(changed)),
+                                        QStringLiteral("view-history")});
+            }
+            if (expiry.isValid() && expiry > now && expiry <= now.addDays(Watchtower::ExpiringWithinDays)) {
+                result.problems.append({Tone::Attention,
+                                        Text::tr("Expires soon"),
+                                        Text::tr("This item expires on %1.").arg(shortDate(expiry)),
+                                        QStringLiteral("entry-expire")});
+            }
+            if (hasPassword && !hasTotp && !entry->url().trimmed().isEmpty()) {
+                result.problems.append({Tone::Info,
+                                        Text::tr("Missing 2FA"),
+                                        Text::tr("The site may support two-factor authentication."),
+                                        QStringLiteral("fingerprint")});
+            }
+        }
+
+        if (hasPassword && hasTotp) {
+            result.rows.append({Tone::Good, Text::tr("2FA code saved")});
+        }
+        if (changed.isValid() && !old) {
+            result.rows.append({Tone::Good, Text::tr("Changed %1").arg(shortDate(changed))});
         }
         return result;
     }
@@ -295,6 +351,228 @@ namespace Qafl::SafetySummary
 
     // -------------------------------------------------------------------------------------------------------------
     // Widget
+
+    namespace
+    {
+        // A chip keeps its natural width and moves to the next line when it reaches the trailing edge.
+        class ChipLayout final : public QLayout
+        {
+        public:
+            explicit ChipLayout(QWidget* parent)
+                : QLayout(parent)
+            {
+                setContentsMargins(0, 0, 0, 0);
+            }
+
+            ~ChipLayout() override
+            {
+                while (auto item = takeAt(0)) {
+                    delete item;
+                }
+            }
+
+            void addItem(QLayoutItem* item) override { m_items.append(item); }
+            int count() const override { return m_items.size(); }
+            QLayoutItem* itemAt(int index) const override { return m_items.value(index); }
+            QLayoutItem* takeAt(int index) override
+            {
+                return index >= 0 && index < m_items.size() ? m_items.takeAt(index) : nullptr;
+            }
+            bool hasHeightForWidth() const override { return true; }
+            int heightForWidth(int width) const override { return arrange(QRect(0, 0, width, 0), false); }
+            QSize sizeHint() const override { return minimumSize(); }
+            QSize minimumSize() const override
+            {
+                QSize size(0, 0);
+                for (const auto item : m_items) {
+                    if (!item->isEmpty()) {
+                        size = size.expandedTo(item->sizeHint());
+                    }
+                }
+                return size;
+            }
+            void setGeometry(const QRect& rect) override
+            {
+                QLayout::setGeometry(rect);
+                arrange(rect, true);
+            }
+
+        private:
+            int arrange(const QRect& rect, bool place) const
+            {
+                constexpr int Gap = 6;
+                constexpr int Height = 24;
+                int x = 0;
+                int y = 0;
+                bool any = false;
+                for (const auto item : m_items) {
+                    if (item->isEmpty()) {
+                        continue;
+                    }
+                    const int width = item->sizeHint().width();
+                    if (x > 0 && x + width > rect.width()) {
+                        x = 0;
+                        y += Height + Gap;
+                    }
+                    if (place) {
+                        const QRect cell(rect.x() + x, rect.y() + y, width, Height);
+                        item->setGeometry(QStyle::visualRect(parentWidget()->layoutDirection(), rect, cell));
+                    }
+                    x += width + Gap;
+                    any = true;
+                }
+                return any ? y + Height : 0;
+            }
+
+            QList<QLayoutItem*> m_items;
+        };
+
+        void setStatusSurface(QWidget* widget, StatusColors colors, int radius, bool border = false)
+        {
+            const auto outline = QColor(colors.text);
+            const auto borderRule = border ? QStringLiteral("border: 1px solid rgba(%1,%2,%3,89);")
+                                                  .arg(outline.red()).arg(outline.green()).arg(outline.blue())
+                                           : QString();
+            const auto textRule = qobject_cast<QLabel*>(widget) ? QStringLiteral("color: %1;").arg(outline.name())
+                                                               : QString();
+            const auto stylesheet = QStringLiteral("#%1 { background: %2; border-radius: %3px; %4 %5 }")
+                                       .arg(widget->objectName(), QColor(colors.tint).name())
+                                       .arg(radius)
+                                       .arg(borderRule, textRule);
+            if (widget->styleSheet() != stylesheet) {
+                widget->setStyleSheet(stylesheet);
+            }
+        }
+
+        void setProblemIcon(QLabel* label, const Problem& problem, QRgb color)
+        {
+            const auto key = QStringLiteral("qaflDetails:%1:%2:%3:%4")
+                                 .arg(problem.icon, QColor(color).name())
+                                 .arg(label->width())
+                                 .arg(label->devicePixelRatioF());
+            QPixmap pixmap;
+            if (!QPixmapCache::find(key, &pixmap)) {
+                pixmap = icons()->icon(problem.icon, true, QColor(color)).pixmap(label->size(), label->devicePixelRatioF());
+                QPixmapCache::insert(key, pixmap);
+            }
+            if (label->pixmap().cacheKey() != pixmap.cacheKey()) {
+                label->setPixmap(pixmap);
+            }
+        }
+    } // namespace
+
+    class Section::Attention final : public QWidget
+    {
+    public:
+        explicit Attention(QWidget* parent)
+            : QWidget(parent)
+            , m_banner(new QFrame(this))
+            , m_icon(new QLabel(m_banner))
+            , m_title(new QLabel(m_banner))
+            , m_explanation(new QLabel(m_banner))
+            , m_chipHost(new QWidget(this))
+        {
+            setObjectName(QStringLiteral("qaflNeedsAttention"));
+            auto column = new QVBoxLayout(this);
+            column->setContentsMargins(0, 0, 0, 0);
+            column->setSpacing(6);
+            m_banner->setObjectName(QStringLiteral("qaflAttentionBanner"));
+            auto bannerRow = new QHBoxLayout(m_banner);
+            bannerRow->setContentsMargins(14, 12, 14, 12);
+            bannerRow->setSpacing(8);
+            m_icon->setFixedSize(16, 16);
+            bannerRow->addWidget(m_icon, 0, Qt::AlignTop);
+            auto copy = new QVBoxLayout;
+            copy->setSpacing(2);
+            m_title->setObjectName(QStringLiteral("qaflAttentionTitle"));
+            m_explanation->setObjectName(QStringLiteral("qaflAttentionExplanation"));
+            Type::apply(m_title, Type::bodyStrong);
+            Type::apply(m_explanation, Type::caption);
+            for (auto label : {m_title, m_explanation}) {
+                label->setTextFormat(Qt::PlainText);
+                label->setWordWrap(true);
+                copy->addWidget(label);
+            }
+            bannerRow->addLayout(copy, 1);
+            column->addWidget(m_banner);
+
+            m_chipHost->setObjectName(QStringLiteral("qaflAttentionChips"));
+            auto flow = new ChipLayout(m_chipHost);
+            for (auto& chip : m_chips) {
+                chip.frame = new QFrame(m_chipHost);
+                chip.frame->setObjectName(QStringLiteral("qaflAttentionChip"));
+                chip.frame->setFixedHeight(24);
+                auto row = new QHBoxLayout(chip.frame);
+                row->setContentsMargins(8, 0, 8, 0);
+                row->setSpacing(4);
+                chip.icon = new QLabel(chip.frame);
+                chip.icon->setFixedSize(12, 12);
+                chip.label = new QLabel(chip.frame);
+                chip.label->setTextFormat(Qt::PlainText);
+                Type::apply(chip.label, Type::caption);
+                row->addWidget(chip.icon);
+                row->addWidget(chip.label);
+                flow->addWidget(chip.frame);
+            }
+            column->addWidget(m_chipHost);
+            hide();
+        }
+
+        void showProblems(const QList<Problem>& problems, const Tokens& colors)
+        {
+            QStringList description;
+            if (problems.isEmpty()) {
+                m_title->clear();
+                m_explanation->clear();
+            } else {
+                const auto& first = problems.first();
+                const auto status = statusColors(first.tone, colors);
+                setStatusSurface(m_banner, status, 10, true);
+                setProblemIcon(m_icon, first, status.text);
+                m_title->setText(first.title);
+                m_explanation->setText(first.explanation);
+                setTextColor(m_title, status.text);
+                setTextColor(m_explanation, colors.textPrimary);
+                description << first.title << first.explanation;
+            }
+            Q_ASSERT(problems.size() <= qsizetype(m_chips.size() + 1));
+            for (size_t i = 0; i < m_chips.size(); ++i) {
+                auto& chip = m_chips[i];
+                const bool show = qsizetype(i + 1) < problems.size();
+                if (show) {
+                    const auto& problem = problems.at(i + 1);
+                    const auto status = statusColors(problem.tone, colors);
+                    setStatusSurface(chip.frame, status, 12);
+                    setProblemIcon(chip.icon, problem, status.text);
+                    chip.label->setText(problem.title);
+                    setTextColor(chip.label, status.text);
+                    description << problem.title;
+                } else {
+                    chip.label->clear();
+                }
+                chip.frame->setVisible(show);
+            }
+            m_chipHost->setVisible(problems.size() > 1);
+            setAccessibleName(problems.isEmpty() ? QString() : Text::tr("Needs attention"));
+            setAccessibleDescription(description.join(QLatin1String("\n")));
+            setVisible(!problems.isEmpty());
+        }
+
+    private:
+        struct Chip
+        {
+            QFrame* frame;
+            QLabel* icon;
+            QLabel* label;
+        };
+        QFrame* const m_banner;
+        QLabel* const m_icon;
+        QLabel* const m_title;
+        QLabel* const m_explanation;
+        QWidget* const m_chipHost;
+        // Expired and Expires soon are mutually exclusive, and weakness only appears in a banner.
+        std::array<Chip, 3> m_chips;
+    };
 
     class Dot : public QWidget
     {
@@ -353,25 +631,14 @@ namespace Qafl::SafetySummary
         {
             m_dot->setColor(dotColor(item.tone, colors));
             setTextColor(m_label, colors.textPrimary);
-            if (item.reuseText.isEmpty()) {
-                m_label->setTextFormat(Qt::PlainText);
-                m_label->setText(item.text);
-                m_label->setAccessibleName({});
-            } else {
-                const auto combined = Text::tr("%1 · %2");
-                const auto warning = QStringLiteral("<span style=\"color:%1\">%2</span>")
-                                         .arg(QColor(colors.warning).name(), item.reuseText.toHtmlEscaped());
-                m_label->setTextFormat(Qt::RichText);
-                m_label->setText(combined.toHtmlEscaped().arg(item.text.toHtmlEscaped(), warning));
-                m_label->setAccessibleName(combined.arg(item.text, item.reuseText));
-            }
+            m_label->setTextFormat(Qt::PlainText);
+            m_label->setText(item.text);
             show();
         }
 
         void clear()
         {
             m_label->clear();
-            m_label->setAccessibleName({});
             hide();
         }
 
@@ -380,10 +647,21 @@ namespace Qafl::SafetySummary
         QLabel* const m_label;
     };
 
-    Section::Section(QWidget* parent)
+    Section::Section(QWidget* parent, QHBoxLayout* passwordRow)
         : QWidget(parent)
+        , m_passwordRow(passwordRow)
+        , m_attention(new Attention(parent))
+        , m_badge(new QLabel(parent))
         , m_title(new QLabel(Text::tr("Account safety"), this))
     {
+        m_badge->setObjectName(QStringLiteral("qaflStrengthBadge"));
+        m_badge->setTextFormat(Qt::PlainText);
+        m_badge->setContentsMargins(8, 0, 8, 0);
+        m_badge->setFixedHeight(20);
+        m_badge->setAlignment(Qt::AlignCenter);
+        Type::apply(m_badge, Type::captionStrong);
+        m_badge->hide();
+
         setObjectName(QStringLiteral("qaflSafetySummary"));
         auto layout = new QVBoxLayout(this);
         layout->setContentsMargins(0, 0, 0, 0);
@@ -401,9 +679,22 @@ namespace Qafl::SafetySummary
         hide();
     }
 
+    QWidget* Section::attention() const
+    {
+        return m_attention;
+    }
+
     void Section::setAvailable(bool available)
     {
+        if (m_available == available) {
+            return;
+        }
         m_available = available;
+        if (available) {
+            m_passwordRow->insertWidget(1, m_badge, 0, Qt::AlignVCenter);
+        } else {
+            m_passwordRow->removeWidget(m_badge);
+        }
         rebuild();
     }
 
@@ -415,7 +706,7 @@ namespace Qafl::SafetySummary
 
     int Section::rowCount() const
     {
-        return static_cast<int>(m_rows.size());
+        return static_cast<int>(m_summary.rows.size());
     }
 
     void Section::changeEvent(QEvent* event)
@@ -431,20 +722,25 @@ namespace Qafl::SafetySummary
 
     void Section::rebuild()
     {
-        m_rows = m_available && m_entry ? rows(m_entry) : QList<Row>();
+        m_summary = m_available && m_entry ? summarize(m_entry) : Summary();
         applyColors();
-        setVisible(!m_rows.isEmpty());
+        setVisible(!m_summary.rows.isEmpty());
     }
 
     void Section::applyColors()
     {
         const auto colors = current();
+        const auto status = statusColors(m_summary.strength.tone, colors);
+        m_badge->setText(m_summary.strength.text);
+        setStatusSurface(m_badge, status, 10);
+        m_badge->setVisible(!m_summary.strength.text.isEmpty());
+        m_attention->showProblems(m_summary.problems, colors);
         setTextColor(m_title, colors.textSecondary);
-        const auto count = static_cast<size_t>(m_rows.size());
+        const auto count = static_cast<size_t>(m_summary.rows.size());
         Q_ASSERT(count <= m_lines.size());
         for (size_t i = 0; i < m_lines.size(); ++i) {
             if (i < count) {
-                m_lines[i]->showStatus(m_rows[static_cast<qsizetype>(i)], colors);
+                m_lines[i]->showStatus(m_summary.rows[static_cast<qsizetype>(i)], colors);
             } else {
                 m_lines[i]->clear();
             }

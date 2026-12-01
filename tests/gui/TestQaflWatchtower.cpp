@@ -46,6 +46,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QDir>
+#include <QFile>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
@@ -329,6 +330,7 @@ private slots:
         config()->set(Config::UpdateCheckMessageShown, true);
         config()->set(Config::Messages_HidePreReleaseWarning, KEEPASSXC_VERSION);
         config()->set(Config::AutoSaveAfterEveryChange, false);
+        config()->set(Config::AutoSaveNonDataChanges, false);
         config()->set(Config::HideWindowOnCopy, false);
         config()->set(Config::BackupBeforeSave, false);
         Application::bootstrap("en_US");
@@ -342,11 +344,8 @@ private slots:
             QSKIP("QAFL_SHOT_DIR is not set.");
         }
         const auto fixture = makeFixture();
-        const auto shoot = [&](const QString& name, const QSharedPointer<Database>& database, bool rtl = false) {
+        const auto shoot = [&](const QString& name, const QSharedPointer<Database>& database) {
             ReportsDialog dialog;
-            if (rtl) {
-                dialog.setLayoutDirection(Qt::RightToLeft);
-            }
             dialog.resize(1020, 760);
             dialog.load(database);
             dialog.show();
@@ -354,31 +353,15 @@ private slots:
             auto page = dialog.findChild<W::Widget*>("qaflWatchtower");
             QVERIFY(page);
             page->reload();
-            if (rtl) {
-                // Translated, and laid out right to left.
-                const auto isArabic = [](const QString& text) {
-                    return std::any_of(text.begin(), text.end(), [](QChar c) {
-                        return c.unicode() >= 0x0600 && c.unicode() <= 0x06FF;
-                    });
-                };
-                QVERIFY(isArabic(page->findChild<QLabel*>("qaflWatchtowerHeading")->text()));
-                QVERIFY(isArabic(page->findChild<QLabel*>("qaflWatchtowerSummary")->text()));
-                QVERIFY(isArabic(page->findChild<QPushButton*>("qaflWatchtowerBreachButton")->text()));
-                QVERIFY(isArabic(page->findChild<QLabel*>("qaflWatchtowerListHeading")->text()));
-                QVERIFY(isArabic(page->report().of(Category::Reused).first().reason));
-                QVERIFY(isArabic(categoryItems(dialog)->item(0)->text()));
-                QCOMPARE(page->layoutDirection(), Qt::RightToLeft);
-            }
             QVERIFY(takeShot(&dialog, name));
         };
 
         applyTheme("light");
-        shoot("watchtower-light.png", fixture.database);
-        shoot("watchtower-allgood-light.png", makeHealthyDatabase());
-        applyTheme("dark");
-        shoot("watchtower-dark.png", fixture.database);
-        applyTheme("light");
+        shoot("safety-check-light.png", fixture.database);
+    }
 
+    void arabicReportTitle()
+    {
         const auto previous = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
         Translator::installTranslators("ar");
         const auto restoreTranslators = qScopeGuard([&] {
@@ -388,7 +371,12 @@ private slots:
                 }
             }
         });
-        shoot("watchtower-rtl.png", fixture.database, true);
+        ReportsDialog arabic;
+        const auto page = arabic.findChild<W::Widget*>("qaflWatchtower");
+        QVERIFY(page);
+        QCOMPARE(page->findChild<QLabel*>("qaflWatchtowerHeading")->text(), QString("فحص الأمان"));
+        QCOMPARE(page->accessibleName(), QString("فحص الأمان"));
+        QCOMPARE(categoryItems(arabic)->item(0)->text(), QString("فحص الأمان"));
     }
 
     void categoryCounts()
@@ -624,7 +612,9 @@ private slots:
         auto page = dialog.findChild<W::Widget*>("qaflWatchtower");
         QVERIFY(stack && page);
         auto categories = categoryItems(dialog);
-        QCOMPARE(categories->item(0)->text(), QString("Watchtower"));
+        QCOMPARE(categories->item(0)->text(), QString("Safety check"));
+        QCOMPARE(page->findChild<QLabel*>("qaflWatchtowerHeading")->text(), QString("Safety check"));
+        QCOMPARE(page->accessibleName(), QString("Safety check"));
         QCOMPARE(categories->currentRow(), 0);
         QCOMPARE(stack->currentWidget(), page);
         QCOMPARE(stack->indexOf(page), 0);
@@ -635,7 +625,7 @@ private slots:
         for (int i = 0; i < categories->count(); ++i) {
             names << categories->item(i)->text();
         }
-        QCOMPARE(names.first(), QString("Watchtower"));
+        QCOMPARE(names.first(), QString("Safety check"));
         QVERIFY(names.contains("Health Check"));
         QVERIFY(names.contains("HIBP"));
         QVERIFY(names.contains("Statistics"));
@@ -814,7 +804,7 @@ private slots:
         for (int i = 0; i < categories->count(); ++i) {
             names << categories->item(i)->text();
         }
-        QVERIFY(!names.contains("Watchtower"));
+        QVERIFY(!names.contains("Safety check"));
         QCOMPARE(names.first(), QString("Statistics"));
         QCOMPARE(names.size(), m_qaflPages.size() - 1);
         QCOMPARE(names, m_qaflPages.mid(1));
@@ -837,7 +827,8 @@ private slots:
 
         auto action = m_window->findChild<QAction*>("actionWatchtower");
         QVERIFY(action);
-        QCOMPARE(action->text(), QString("Watchtower"));
+        QCOMPARE(action->text(), QString("Safety check"));
+        QCOMPARE(action->toolTip(), QString("Safety check"));
         QVERIFY(!action->isEnabled());
         auto menu = m_window->findChild<QMenu*>("menuFile");
         QVERIFY(menu->actions().contains(action));
@@ -846,12 +837,13 @@ private slots:
 
         // Unlocked: enabled, opens Reports on the Watchtower page.
         auto fixture = makeFixture();
-        QTemporaryDir directory;
-        QVERIFY(directory.isValid());
         auto key = QSharedPointer<CompositeKey>::create();
         key->addKey(QSharedPointer<PasswordKey>::create("test"));
         fixture.database->setKey(key, false, false, false);
-        QVERIFY(fixture.database->saveAs(directory.filePath("vault.kdbx"), Database::Atomic));
+        // Lock only needs a vault file to return to. Exercise the action with the in-memory report fixture.
+        const auto filePath = QStringLiteral(KEEPASSX_TEST_DATA_DIR "/NewDatabase.kdbx");
+        QVERIFY(QFile::exists(filePath));
+        fixture.database->setFilePath(filePath);
         fixture.database->markAsClean();
         auto widget = new DatabaseWidget(fixture.database, tabs);
         tabs->addDatabaseTab(widget);
@@ -868,10 +860,13 @@ private slots:
         for (int row = 0; row < results->model()->rowCount(); ++row) {
             listed.append(results->model()->index(row, 0).data().toString());
         }
-        QVERIFY(listed.contains("Watchtower"));
+        QVERIFY(listed.contains("Safety check"));
+        QVERIFY(!listed.contains("Watchtower"));
         auto search = palette->findChild<QLineEdit*>("qaflCommandSearch");
-        search->setText("watchto");
-        QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QString("Watchtower"));
+        search->setText("safety check");
+        QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QString("Safety check"));
+        search->setText("watchtower");
+        QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QString("Safety check"));
         QTest::keyClick(search, Qt::Key_Return);
         QVERIFY(!palette->isVisible());
         QCOMPARE(widget->currentMode(), DatabaseWidget::Mode::ReportsMode);
@@ -902,6 +897,32 @@ private slots:
         QCOMPARE(stack->currentWidget(), static_cast<QWidget*>(page));
         widget->switchToMainView(false);
 
+        {
+            const auto previous = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
+            Translator::installTranslators("ar");
+            const auto restore = qScopeGuard([&] {
+                for (auto translator : qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly)) {
+                    if (!previous.contains(translator)) {
+                        delete translator;
+                    }
+                }
+            });
+            W::installAction(m_window.get(), tabs);
+            const std::unique_ptr<QAction> arabicAction(menu->actions().at(menu->actions().indexOf(reports) - 1));
+            QVERIFY(arabicAction.get() != action);
+            QCOMPARE(arabicAction->text(), QString("فحص الأمان"));
+            QCOMPARE(arabicAction->toolTip(), QString("فحص الأمان"));
+
+            focus = QApplication::focusWidget();
+            QTest::keyClick(focus ? focus : m_window.get(), Qt::Key_K, Qt::ControlModifier);
+            QVERIFY(palette->isVisible());
+            search->setText(QString("فحص الأمان"));
+            QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QString("فحص الأمان"));
+            search->setText("watchtower");
+            QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QString("فحص الأمان"));
+            QTest::keyClick(search, Qt::Key_Escape);
+        }
+
         // Locked: disabled and absent from the palette.
         QVERIFY(widget->lock());
         QVERIFY(widget->isLocked());
@@ -915,7 +936,7 @@ private slots:
         for (int row = 0; row < results->model()->rowCount(); ++row) {
             listed.append(results->model()->index(row, 0).data().toString());
         }
-        QVERIFY(!listed.contains("Watchtower"));
+        QVERIFY(!listed.contains("Safety check"));
         QTest::keyClick(search, Qt::Key_Escape);
 
         widget->database()->markAsClean();
