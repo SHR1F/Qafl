@@ -483,17 +483,31 @@ Goal: Qafl must not look like any other password manager. The identity comes fro
 | accent.subtle / selected text | #DDF1E9 / #0A5C4E (6.7:1) | #16382F / #A7F0D6 (9.8:1) |
 | brass (favorite star, crest ring only) | #8A6A28 (4.95:1) | #CDB27A (8.1:1) |
 
-- The owner will confirm warm sand vs cool grey on a real screen (canvas board "Warm sand vs cool grey"). Cool grey keeps the section 2 neutrals with the same accent.
+- **Locked 2026-12-01:** warm sand is the light theme and night teal is the dark theme. Cool grey (light) and cool charcoal (dark) stay available as **Settings › Appearance › Neutrals: Warm sand / Night teal · Cool grey / Charcoal**. They use the section 2 neutrals with the same accent.
 - **Brass is never a status color.** It is close to the warning amber, so it is used only for favorite stars and the thin ring around the ق crest. Warnings (weak, breached, expired) keep their own colors and an icon.
 
 **The mashrabiya lattice**
-- Pattern L1, a turned-wood grid: straight bars, a round bead where bars cross, and a spindle bulge in the middle of each bar (24px tile, 1px line). L2 (diagonal) and L3 (tight spindles) are alternatives. **No star motifs**: the earlier two-overlapping-squares star resembles Rub el Hizb, a Quran section marker, and was removed.
+- **Pattern L1 (locked), a turned-wood grid:** straight bars, a round bead where bars cross, and a spindle bulge in the middle of each bar. **32px cells with a 1.33px line**, so it reads as woodwork, not graph paper (canvas board "L1 at 24px vs 32px"). L2 (diagonal) and L3 (tight spindles) were rejected. **No star motifs**: the earlier two-overlapping-squares star resembles Rub el Hizb, a Quran section marker, and was removed.
 - **Only in brand moments:** unlock, empty states, onboarding, About, and the Home greeting corner. **Never behind data**, never behind text, at 14% (light) / 20% (dark) of the accent, faded out toward the content.
 - **Lock motion:** two lattice panels close over the already-emptied window (220 ms), settle (80 ms), then the unlock card fades in (120 ms). Unlock plays it in reverse. With Windows "animations off" or QAFL_NO_MOTION the switch is instant. Code lives in `src/gui/styles/qafl/` (QaflMotion), with one hook on the existing lock signal.
 
 **Shape and type**
 - The ق crest (approved app icon) sits in the vault switcher and title bar.
 - Letter tiles have softly cut, octagon-like corners (24% cut). Arabic titles get one letter.
+- **Tiles always use the coloured tile palette, never a beige or neutral tile.** Rule, checked with CIE76 ΔE: every tile background is ≥ 11 from bg.window and bg.surface and ≥ 7 from the selected-row color, and its letter is ≥ 4.5:1. The warm/night palette (all 16 pairs pass):
+
+  | Hue | Light bg / letter | Dark bg / letter |
+  |---|---|---|
+  | lagoon (replaces teal, which vanished on the teal selection) | #CFE8EE / #0F5566 | #1D4A5A / #B9E6F5 |
+  | blue | #DEECFA / #194D7F | #1F3B55 / #B2D9FD |
+  | indigo | #E5E9FC / #393E88 | #2B3153 / #C6CEFF |
+  | violet | #EEE5FA / #5B3A8A | #382D52 / #DCC8FF |
+  | pink | #F8E3EF / #822F63 | #492D41 / #F4BCD9 |
+  | red | #FADCD8 / #8A2E28 | #4A2A2A / #F6B8B2 |
+  | orange (stronger, the old one looked beige on sand) | #FCDFC6 / #7A3D0C | #493521 / #F5D0A3 |
+  | green | #DCEFD6 / #2F5A26 | #2F4526 / #C9E6BD |
+
+  `contrast_check.py` gets this ΔE rule in the tokens batch, for every Neutrals option.
 - The selected row has a 3px teal bar at its start edge.
 - **Display font:** Reem Kufi (OFL 1.1, bundled unmodified) is used only for the **Arabic** Home greeting and the Arabic unlock "أهلًا بعودتك", at 24px and up. The English equivalents use IBM Plex Sans SemiBold, because Reem Kufi's Latin letters look like a logo rather than a greeting. Everything else uses the UI font.
 
