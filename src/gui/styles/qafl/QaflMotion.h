@@ -58,6 +58,7 @@ namespace Qafl::Motion
         constexpr int Strength = 180;
         constexpr int Password = 120;
         constexpr int Page = 220;
+        constexpr int Menu = 100;
     } // namespace Duration
 
     // True when animations should play right now.
@@ -84,6 +85,8 @@ namespace Qafl::Motion
     void shakeUnlockCard(QWidget* card);
     void watchPasswordField(QLineEdit* field);
     void watchSettingsPages(QStackedWidget* stack);
+    void fadeInMenu(QWidget* menu, const QColor& surface);
+    void stopMenuFade(QWidget* menu);
 
     // Linear mix of two colors: t = 0 gives `from`, t = 1 gives `to`.
     QColor blend(const QColor& from, const QColor& to, qreal t);

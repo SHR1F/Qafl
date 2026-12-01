@@ -4,6 +4,7 @@
  */
 
 #include "QaflShell.h"
+#include "QaflMenus.h"
 
 #include "QaflIcons.h"
 #include "QaflLayout.h"
@@ -812,6 +813,7 @@ namespace Qafl::Shell
 
     void install(MainWindow* window, DatabaseTabWidget* tabs)
     {
+        Menus::install(window, tabs);
         auto* toolbar = window->findChild<QToolBar*>(QStringLiteral("toolBar"));
         auto* search = toolbar->findChild<SearchWidget*>();
         toolbar->setContentsMargins(4, 4, 4, 4);

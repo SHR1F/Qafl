@@ -46,6 +46,8 @@ add_dependencies(testqaflwelcome translations) # QAFL-HOOK: exercise Arabic onbo
 add_unit_test(NAME testqaflbrand SOURCES TestQaflBrand.cpp LIBS ${TEST_LIBRARIES})
 target_compile_definitions(testqaflbrand PRIVATE QAFL_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_dependencies(testqaflbrand translations)
+add_unit_test(NAME testqaflmenus SOURCES TestQaflMenus.cpp LIBS ${TEST_LIBRARIES})
+add_dependencies(testqaflmenus translations)
 
 file(GLOB_RECURSE ATTACHMENTS_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/attachments/*.cpp)
 add_unit_test(NAME testguiattachments SOURCES ${ATTACHMENTS_TEST_SOURCES} LIBS ${TEST_LIBRARIES})
