@@ -11020,8 +11020,40 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>Qafl::UnlockCard</name>
     <message>
-        <source>Unlock %1</source>
-        <translation>افتح قفل &#x2068;%1&#x2069;</translation>
+        <source>Welcome back</source>
+        <translation>أهلًا بعودتك</translation>
+    </message>
+    <message>
+        <source>Main password</source>
+        <translation>كلمة المرور الرئيسية</translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation>افتح الخزنة</translation>
+    </message>
+    <message>
+        <source>More ways to unlock</source>
+        <translation>خيارات فتح أخرى</translation>
+    </message>
+    <message>
+        <source>Key file</source>
+        <translation>ملف المفتاح</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>اختر…</translation>
+    </message>
+    <message>
+        <source>Security key</source>
+        <translation>مفتاح الأمان</translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation>غير متصل</translation>
+    </message>
+    <message>
+        <source>Open another vault</source>
+        <translation>افتح خزنة أخرى</translation>
     </message>
 </context>
 <context>
