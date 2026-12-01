@@ -10950,4 +10950,77 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>تم النسخ إلى الحافظة</translation>
     </message>
 </context>
+<context>
+    <name>Qafl::WelcomePage</name>
+    <message>
+        <source>Welcome to Qafl</source>
+        <translation>مرحبًا بك في قفل</translation>
+    </message>
+    <message>
+        <source>Free, offline, no account needed. Your passwords stay on this computer.</source>
+        <translation>مجاني، يعمل دون إنترنت ولا يتطلب حسابًا. تبقى كلمات مرورك على هذا الكمبيوتر.</translation>
+    </message>
+    <message>
+        <source>Create a new vault</source>
+        <translation>أنشئ خزنة جديدة</translation>
+    </message>
+    <message>
+        <source>Start fresh in under a minute.</source>
+        <translation>ابدأ من الصفر في أقل من دقيقة.</translation>
+    </message>
+    <message>
+        <source>Open an existing vault</source>
+        <translation>افتح خزنة موجودة</translation>
+    </message>
+    <message>
+        <source>Open a .kdbx file from KeePassXC, KeePassDX or Strongbox.</source>
+        <translation>افتح ملفًا بامتداد &#x2066;.kdbx&#x2069; من KeePassXC أو KeePassDX أو Strongbox.</translation>
+    </message>
+    <message>
+        <source>Import from another app</source>
+        <translation>استورد من تطبيق آخر</translation>
+    </message>
+    <message>
+        <source>Bitwarden, 1Password, CSV or KeePass 1.</source>
+        <translation>من Bitwarden أو 1Password أو CSV أو KeePass 1.</translation>
+    </message>
+    <message>
+        <source>Recent vaults</source>
+        <translation>الخزنات الأخيرة</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::UnlockCard</name>
+    <message>
+        <source>Unlock %1</source>
+        <translation>افتح قفل &#x2068;%1&#x2069;</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::EmptyState</name>
+    <message>
+        <source>Your vault is empty</source>
+        <translation>خزنتك فارغة</translation>
+    </message>
+    <message>
+        <source>Add your first login. It stays encrypted on this computer.</source>
+        <translation>أضف بيانات دخولك الأولى. ستبقى مشفّرة على هذا الكمبيوتر.</translation>
+    </message>
+    <message>
+        <source>Add your first login</source>
+        <translation>أضف بيانات دخولك الأولى</translation>
+    </message>
+    <message>
+        <source>Import from another app</source>
+        <translation>استورد من تطبيق آخر</translation>
+    </message>
+    <message>
+        <source>No matches for “%1”</source>
+        <translation>لا توجد نتائج لـ «&#x2068;%1&#x2069;»</translation>
+    </message>
+    <message>
+        <source>No items in this group</source>
+        <translation>لا توجد عناصر في هذه المجموعة</translation>
+    </message>
+</context>
 </TS>

@@ -192,6 +192,11 @@ namespace Qafl::Painter
             const qreal hover = hoverValue(w, enabled && (option->state & QStyle::State_MouseOver));
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
+            if (widget && widget->property("qaflUnlockError").toBool()) {
+                strokeRounded(p, option->rect, inputRadius(widget), c(t.danger), focus > 0.0 ? 2.0 : 1.0);
+                p->restore();
+                return true;
+            }
             if (focus < 1.0) {
                 const QColor rest = c(enabled ? t.borderInput : t.borderSubtle);
                 strokeRounded(p, option->rect, inputRadius(widget), Motion::blend(rest, c(t.textSecondary), hover), 1.0);

@@ -58,8 +58,53 @@ QGroupBox::title {
     color: ${text.primary};
 }
 
-/* Unlock screen card. */
-DatabaseOpenWidget #centralStack, DatabaseOpenWidget #publicSummaryLabel {
+/* Welcome and unlock surfaces. QPushButton selectors are filtered out (QaflPalette.cpp), so the
+ * choice cards and link buttons use attribute-only selectors. */
+#qaflWelcomeBody {
+    background: ${bg.window};
+}
+QLabel[qaflSecondary="true"] {
+    color: ${text.secondary};
+    font-weight: normal;
+}
+*[qaflWelcomeChoice="true"], QWidget[qaflUnlockCard="true"] {
+    background: ${bg.elevated};
+    border: 1px solid ${border.subtle};
+    border-radius: 8px;
+}
+*[qaflWelcomeChoice="true"]:hover {
+    background: ${bg.control-hover};
+}
+*[qaflWelcomeChoice="true"]:pressed {
+    background: ${accent.selected};
+}
+*[qaflWelcomeChoice="true"]:focus {
+    border: 2px solid ${accent.default};
+}
+WelcomeWidget QListWidget#recentListWidget {
+    background: ${bg.elevated};
+    border: 1px solid ${border.subtle};
+    border-radius: 8px;
+}
+*[qaflLinkButton="true"] {
+    background: transparent;
+    color: ${accent.subtle-text};
+    border: 2px solid transparent;
+    border-radius: 8px;
+    padding: 3px 12px;
+    text-decoration: underline;
+}
+*[qaflLinkButton="true"]:hover {
+    background: ${accent.subtle};
+}
+*[qaflLinkButton="true"]:focus {
+    border-color: ${accent.default};
+}
+DatabaseOpenWidget #centralStack {
+    background: transparent;
+    border: none;
+}
+DatabaseOpenWidget #publicSummaryLabel {
     border: 1px solid ${border.subtle};
     background: ${bg.surface};
 }

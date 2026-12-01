@@ -20,11 +20,15 @@
 #include <QAbstractScrollArea>
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QGraphicsEffect>
 #include <QHash>
+#include <QPainter>
 #include <QPointer>
 #include <QSet>
 #include <QVariantAnimation>
 #include <QWidget>
+
+#include <cmath>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -35,6 +39,89 @@ namespace Qafl::Motion
     namespace
     {
         std::optional<bool> g_override;
+
+        class UnlockCardEffect : public QGraphicsEffect
+        {
+        public:
+            explicit UnlockCardEffect(QWidget* page, QWidget* card)
+                : QGraphicsEffect(card)
+                , m_card(card)
+            {
+                setEnabled(false);
+                setObjectName("qaflUnlockMotion");
+                m_animation.setParent(this);
+                m_animation.setStartValue(0.0);
+                m_animation.setEndValue(1.0);
+                connect(&m_animation, &QVariantAnimation::valueChanged, this, [this] {
+                    if (!Motion::enabled()) {
+                        reset();
+                        return;
+                    }
+                    update();
+                });
+                connect(&m_animation, &QVariantAnimation::finished, this, &UnlockCardEffect::reset);
+                page->installEventFilter(this);
+            }
+
+            void play(bool shake)
+            {
+                reset();
+                if (!Motion::enabled() || !m_card->isVisible()) {
+                    return;
+                }
+                m_shake = shake;
+                m_animation.setDuration(shake ? 300 : 220);
+                m_animation.setEasingCurve(shake ? QEasingCurve::Linear : QEasingCurve::OutCubic);
+                setEnabled(true);
+                m_animation.start();
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() == QEvent::Show) {
+                    play(false);
+                } else if (event->type() == QEvent::Hide) {
+                    reset();
+                }
+                return QGraphicsEffect::eventFilter(watched, event);
+            }
+
+            QRectF boundingRectFor(const QRectF& sourceRect) const override
+            {
+                return sourceRect.adjusted(-8, 0, 8, 0);
+            }
+
+            void draw(QPainter* painter) override
+            {
+                const auto progress = m_animation.currentValue().toReal();
+                painter->save();
+                if (m_shake) {
+                    constexpr double ThreeCycles = 6 * 3.141592653589793;
+                    painter->translate(8 * std::sin(progress * ThreeCycles) * (1 - progress), 0);
+                } else {
+                    const auto center = sourceBoundingRect().center();
+                    const auto scale = 0.97 + 0.03 * progress;
+                    painter->setOpacity(progress);
+                    painter->translate(center);
+                    painter->scale(scale, scale);
+                    painter->translate(-center);
+                }
+                drawSource(painter);
+                painter->restore();
+            }
+
+        private:
+            void reset()
+            {
+                m_animation.stop();
+                setEnabled(false);
+            }
+
+            QWidget* const m_card;
+            QVariantAnimation m_animation;
+            bool m_shake = false;
+        };
 
         struct Key
         {
@@ -284,6 +371,18 @@ namespace Qafl::Motion
         it->anim->setDuration(duration);
         it->anim->start();
         return it->value;
+    }
+
+    void watchUnlockCard(QWidget* page, QWidget* card)
+    {
+        card->setGraphicsEffect(new UnlockCardEffect(page, card));
+    }
+
+    void shakeUnlockCard(QWidget* card)
+    {
+        if (auto effect = dynamic_cast<UnlockCardEffect*>(card->graphicsEffect())) {
+            effect->play(true);
+        }
     }
 
     QColor blend(const QColor& from, const QColor& to, qreal t)

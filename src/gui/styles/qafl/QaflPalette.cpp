@@ -289,7 +289,8 @@ namespace Qafl
                                     a.greenF() + (b.greenF() - a.greenF()) * f,
                                     a.blueF() + (b.blueF() - a.blueF()) * f);
         };
-        const QColor text(t.textPrimary);
+        const bool unlockError = type == 3 && content->parentWidget()->property("qaflUnlockMessages").toBool();
+        const QColor text(unlockError ? t.danger : t.textPrimary);
 
         QPixmap icon = closeIcon;
         if (!icon.isNull()) {

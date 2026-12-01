@@ -55,6 +55,8 @@
 #include "gui/group/GroupView.h"
 #include "gui/reports/ReportsDialog.h"
 #include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout
+#include "gui/styles/qafl/QaflOnboarding.h" // QAFL-HOOK: card list empty state
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate the empty state on the Qafl theme
 #include "gui/tag/TagView.h"
 #include "gui/widgets/ElidedLabel.h"
 #include "keeshare/KeeShare.h"
@@ -171,6 +173,7 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
     m_searchingLabel->setText(tr("Searching…"));
     m_searchingLabel->setAlignment(Qt::AlignCenter);
     m_searchingLabel->setVisible(false);
+    if (Qafl::isActive()) Qafl::Onboarding::installEmptyState(this, m_entryView, m_searchingLabel); // QAFL-HOOK: display empty vault, group, and search states
 
     m_shareLabel->setObjectName("KeeShareBanner");
     m_shareLabel->setRawText(tr("Shared group…"));

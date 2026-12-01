@@ -24,6 +24,8 @@
 #include "gui/MainWindow.h"
 #include "gui/MessageBox.h"
 #include "gui/styles/qafl/QaflIcons.h" // QAFL-HOOK: live public unlock icon
+#include "gui/styles/qafl/QaflOnboarding.h" // QAFL-HOOK: unlock presentation
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate unlock presentation on the Qafl theme
 #include "keys/ChallengeResponseKey.h"
 #include "keys/FileKey.h"
 #include "keys/drivers/YubiKeyInterfaceUSB.h"
@@ -126,6 +128,7 @@ DatabaseOpenWidget::DatabaseOpenWidget(QWidget* parent)
     connect(m_ui->quickUnlockButton, &QPushButton::pressed, this, [this] { openDatabase(); });
     connect(m_ui->resetQuickUnlockButton, &QPushButton::pressed, this, [this] { resetQuickUnlock(); });
     m_ui->resetQuickUnlockButton->setShortcut(Qt::Key_Escape);
+    if (Qafl::isActive()) Qafl::Onboarding::installUnlock(this, *m_ui); // QAFL-HOOK: arrange the existing unlock controls
 }
 
 DatabaseOpenWidget::~DatabaseOpenWidget() = default;
@@ -258,6 +261,7 @@ void DatabaseOpenWidget::load(const QString& filename)
         label.append(QString(": %1").arg(m_db->publicName()));
     }
     m_ui->labelHeadline->setText(label);
+    if (Qafl::isActive()) Qafl::Onboarding::setUnlockTitle(*m_ui, m_filename, m_db->publicName()); // QAFL-HOOK: display the public vault name and path
 
     // Apply the public color to the central unlock stack if defined
     auto color = m_db->publicColor();
@@ -410,6 +414,7 @@ void DatabaseOpenWidget::openDatabase()
 
         m_retryUnlockWithEmptyPassword = false;
         m_ui->messageWidget->showMessage(error, MessageWidget::MessageType::Error);
+        if (Qafl::isActive()) Qafl::Onboarding::showUnlockFailure(*m_ui); // QAFL-HOOK: visually mark the existing unlock failure
 
         if (!isOnQuickUnlockScreen()) {
             // Focus on the password field and select the input for easy retry

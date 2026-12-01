@@ -50,6 +50,7 @@
 #include "gui/entry/EntryView.h"
 #include "gui/styles/qafl/QaflCards.h" // QAFL-HOOK: count entries independently of date sections
 #include "gui/styles/qafl/QaflCommandPalette.h" // QAFL-HOOK: in-app quick search
+#include "gui/styles/qafl/QaflOnboarding.h" // QAFL-HOOK: welcome cards
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme guard
 #include "gui/osutils/OSUtils.h"
 #include "gui/remote/RemoteSettings.h"
@@ -661,6 +662,7 @@ MainWindow::MainWindow()
     restoreConfigState();
     updateMenuActionState();
     if (Qafl::isActive()) Qafl::QaflCommandPalette::install(this, m_ui->tabWidget); // QAFL-HOOK: in-app quick search
+    if (Qafl::isActive()) Qafl::Onboarding::installWelcome(m_ui->welcomeWidget, m_ui->actionDatabaseNew, m_ui->actionDatabaseOpen, m_ui->actionImport); // QAFL-HOOK: present existing vault actions and recents
 }
 
 MainWindow::~MainWindow()

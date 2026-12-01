@@ -75,6 +75,9 @@ namespace Qafl::Motion
     // A rectangle that glides to `target` (for example the selected tab's underline).
     QRectF rect(const QWidget* widget, const QRectF& target, int duration);
 
+    void watchUnlockCard(QWidget* page, QWidget* card);
+    void shakeUnlockCard(QWidget* card);
+
     // Linear mix of two colors: t = 0 gives `from`, t = 1 gives `to`.
     QColor blend(const QColor& from, const QColor& to, qreal t);
 } // namespace Qafl::Motion

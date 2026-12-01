@@ -112,6 +112,7 @@ set(gui_SOURCES
         gui/styles/qafl/QaflSettings.cpp # QAFL-HOOK: Qafl appearance settings
         gui/styles/qafl/QaflCards.cpp # QAFL-HOOK: Qafl card list
         gui/styles/qafl/QaflCommandPalette.cpp # QAFL-HOOK: Qafl quick search
+        gui/styles/qafl/QaflOnboarding.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/AboutDialog.cpp
         gui/ActionCollection.cpp
         gui/Application.cpp
@@ -375,6 +376,7 @@ target_link_libraries(keepassxc_core
 
 # GUI Library Definition
 set_source_files_properties(gui/styles/qafl/QaflLayout.cpp PROPERTIES SKIP_AUTOUIC ON) # QAFL-HOOK: reuse the generated entry preview header
+set_source_files_properties(gui/styles/qafl/QaflOnboarding.cpp PROPERTIES SKIP_AUTOUIC ON) # QAFL-HOOK: reuse the generated unlock UI header
 add_library(keepassxc_gui STATIC ${gui_SOURCES})
 target_compile_definitions(keepassxc_gui PRIVATE KPXC_BUILDING_CORE)
 target_link_libraries(keepassxc_gui
