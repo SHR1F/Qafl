@@ -21,6 +21,7 @@
 #include "QaflIcons.h"
 #include "QaflPainter.h"
 #include "QaflPalette.h"
+#include "QaflSafetySummary.h"
 #include "QaflSettings.h"
 #include "core/Database.h"
 #include "core/Entry.h"
@@ -473,6 +474,12 @@ namespace Qafl::Layout
                 }
             }
 
+            void insertBefore(QLabel* field, QWidget* section)
+            {
+                m_section = section;
+                m_beforeField = field;
+            }
+
             void stack()
             {
                 for (int i = 0; i < m_grid->count(); ++i) {
@@ -490,6 +497,9 @@ namespace Qafl::Layout
                 m_body->setSpacing(12);
                 m_grid->addLayout(m_body, 0, 0, 1, m_grid->columnCount());
                 for (const auto& field : m_fields) {
+                    if (field.label == m_beforeField) {
+                        m_body->addWidget(m_section);
+                    }
                     auto pair = new QVBoxLayout;
                     pair->setSpacing(4);
                     m_body->addLayout(pair);
@@ -505,6 +515,9 @@ namespace Qafl::Layout
 
             void unstack()
             {
+                if (m_section) {
+                    m_body->removeWidget(m_section);
+                }
                 while (auto pair = m_body->takeAt(0)) {
                     while (pair->layout()->takeAt(0)) {
                         // Each item is still referenced by its original grid cell.
@@ -556,6 +569,8 @@ namespace Qafl::Layout
             QList<Cell> m_cells;
             std::vector<std::unique_ptr<QLayoutItem>> m_spacers;
             QVBoxLayout* m_body = nullptr;
+            QWidget* m_section = nullptr;
+            QLabel* m_beforeField = nullptr;
         };
 
         class PreviewCard : public QObject
@@ -586,10 +601,17 @@ namespace Qafl::Layout
                 for (auto fields : {&m_entryFields, &m_groupFields, &m_advancedFields, &m_autoTypeFields}) {
                     fields->rememberLabelAlignments(m_labelAlignments);
                 }
+                m_safety = new SafetySummary::Section(ui->entryGeneralWidget);
+                m_entryFields.insertBefore(ui->entryNotesTitleLabel, m_safety);
                 for (QLabel* label : QList<QLabel*>{ui->entryTitleLabel, ui->groupTitleLabel, ui->entryPasswordLabel}) {
                     m_labelAlignments.insert(label, label->alignment());
                 }
                 preview->installEventFilter(this);
+            }
+
+            void setEntry(const Entry* entry)
+            {
+                m_safety->setEntry(entry);
             }
 
             void apply(bool cards)
@@ -622,6 +644,7 @@ namespace Qafl::Layout
                         fields->unstack();
                     }
                 }
+                m_safety->setAvailable(cards);
                 setScrollable(m_ui->verticalLayout_5, m_ui->entryGeneralWidget, m_entryScroll, cards);
                 setScrollable(m_ui->verticalLayout_8, m_ui->groupGeneralWidget, m_groupScroll, cards);
                 for (auto notes : {m_ui->entryNotesTextEdit, m_ui->groupNotesTextEdit}) {
@@ -757,6 +780,7 @@ namespace Qafl::Layout
             QScrollArea* m_groupScroll = nullptr;
             QVBoxLayout* m_heading = nullptr;
             ElidedLabel* m_groupPath = nullptr;
+            SafetySummary::Section* m_safety = nullptr;
             const Qt::Alignment m_usernameAlignment;
             QHash<QLabel*, Qt::Alignment> m_labelAlignments;
             QString m_title;
@@ -1093,6 +1117,9 @@ namespace Qafl::Layout
             refreshCopyButton(ui->pageEntry, "qaflCopyUsername", ui->entryUsernameLabel, !entry->username().isEmpty());
             refreshCopyButton(ui->pageEntry, "qaflCopyPassword", ui->entryPasswordLabel, !entry->password().isEmpty());
             refreshCopyButton(ui->pageEntry, "qaflCopyUrl", ui->entryUrlLabel, !entry->url().isEmpty());
+        }
+        if (auto card = static_cast<PreviewCard*>(preview->property(PreviewCardProperty).value<QObject*>())) {
+            card->setEntry(entry);
         }
     }
 

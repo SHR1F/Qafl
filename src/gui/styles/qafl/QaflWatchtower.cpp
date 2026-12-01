@@ -249,6 +249,25 @@ namespace Qafl::Watchtower
     // ---------------------------------------------------------------------------------------------------------------
     // Analysis
 
+    Strength strengthOf(const PasswordHealth& health)
+    {
+        switch (health.quality()) {
+        case PasswordHealth::Quality::Bad:
+        case PasswordHealth::Quality::Poor: return Strength::VeryWeak;
+        case PasswordHealth::Quality::Weak: return Strength::Weak;
+        case PasswordHealth::Quality::Good: return Strength::Fair;
+        case PasswordHealth::Quality::Excellent: return Strength::Strong;
+        }
+        return Strength::VeryWeak;
+    }
+
+    bool countsForReuse(const Entry* entry, const QString& password)
+    {
+        // Password references always start with an opening brace. Skip matching ordinary passwords.
+        return !password.isEmpty() && !entry->isRecycled()
+               && (!password.contains(QLatin1Char('{')) || !entry->isAttributeReference(EntryAttributes::PasswordKey));
+    }
+
     QDateTime passwordChangedAt(const Entry* entry)
     {
         const auto current = entry->password();
@@ -279,11 +298,9 @@ namespace Qafl::Watchtower
         // reference another entry's password. Excluded entries count as users too, as they do there.
         QHash<QString, int> uses;
         for (const auto entry : root->entriesRecursive()) {
-            if (!entry->isRecycled() && !entry->isAttributeReference(EntryAttributes::PasswordKey)) {
-                const auto password = entry->password();
-                if (!password.isEmpty()) {
-                    ++uses[password];
-                }
+            const auto password = entry->password();
+            if (countsForReuse(entry, password)) {
+                ++uses[password];
             }
         }
 
@@ -347,11 +364,12 @@ namespace Qafl::Watchtower
 
                 // Weak: the same test and threshold as the Health Check page (quality below "good").
                 const PasswordHealth health(password);
-                if (health.quality() < PasswordHealth::Quality::Good) {
+                const auto strength = strengthOf(health);
+                if (strength <= Strength::Weak) {
                     add(Category::Weak,
                         entry,
                         base,
-                        health.quality() == PasswordHealth::Quality::Weak ? Text::tr("Weak") : Text::tr("Very weak"),
+                        strength == Strength::Weak ? Text::tr("Weak") : Text::tr("Very weak"),
                         health.score());
                 }
 

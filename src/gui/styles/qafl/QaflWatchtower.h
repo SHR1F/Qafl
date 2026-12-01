@@ -32,6 +32,7 @@ class Database;
 class DatabaseTabWidget;
 class Entry;
 class MainWindow;
+class PasswordHealth;
 class QLabel;
 class QListView;
 class QPushButton;
@@ -89,6 +90,21 @@ namespace Qafl::Watchtower
     // excluded from reports are skipped, as on the Health Check page. Passwords are read only to hand them to
     // PasswordHealth and to compare them in memory; none is stored.
     Report analyze(const QSharedPointer<Database>& database, const QDateTime& now = QDateTime::currentDateTime());
+
+    // Strength tiers from the unadjusted PasswordHealth quality. Watchtower reports Bad and Poor as "very weak"
+    // and Weak as "weak". The other tiers are Good ("fair") and Excellent ("strong").
+    enum class Strength
+    {
+        VeryWeak,
+        Weak,
+        Fair,
+        Strong,
+    };
+    Strength strengthOf(const PasswordHealth& health);
+
+    // Whether the entry's password takes part in re-use counting, as in HealthChecker: outside the Recycle Bin and not
+    // a reference to another entry's password. (Excluded entries count too.)
+    bool countsForReuse(const Entry* entry, const QString& password);
 
     // When the entry's current password was set: the time of the first version that carries it, found by scanning
     // the history for the newest item with a different password. Falls back to the creation time. Read-only.

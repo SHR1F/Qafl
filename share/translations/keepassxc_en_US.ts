@@ -10834,4 +10834,14 @@ Example: JBSWY3DPEHPK3PXP</translation>
         </translation>
     </message>
 </context>
+<context>
+    <name>Qafl::SafetySummary</name>
+    <message numerus="yes">
+        <source>Reused in %n other item(s)</source>
+        <translation>
+            <numerusform>Reused in %n other item</numerusform>
+            <numerusform>Reused in %n other items</numerusform>
+        </translation>
+    </message>
+</context>
 </TS>

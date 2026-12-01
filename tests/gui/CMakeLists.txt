@@ -34,6 +34,8 @@ add_unit_test(NAME testqaflemergencysheet SOURCES TestQaflEmergencySheet.cpp LIB
 add_dependencies(testqaflemergencysheet translations) # QAFL-HOOK: exercise Arabic emergency sheet translations
 add_unit_test(NAME testqaflwatchtower SOURCES TestQaflWatchtower.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: test the Qafl Watchtower page
 add_dependencies(testqaflwatchtower translations) # QAFL-HOOK: exercise Arabic Watchtower translations
+add_unit_test(NAME testqaflsafetysummary SOURCES TestQaflSafetySummary.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: test the Qafl account safety summary
+add_dependencies(testqaflsafetysummary translations) # QAFL-HOOK: exercise Arabic safety summary translations
 add_dependencies(testqaflwelcome translations) # QAFL-HOOK: exercise Arabic onboarding translations
 add_unit_test(NAME testqaflbrand SOURCES TestQaflBrand.cpp LIBS ${TEST_LIBRARIES})
 target_compile_definitions(testqaflbrand PRIVATE QAFL_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

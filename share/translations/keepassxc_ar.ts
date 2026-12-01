@@ -11392,4 +11392,55 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation><numerusform>لا توجد عناصر تحتاج إلى انتباه</numerusform><numerusform>عنصر واحد يحتاج إلى انتباه</numerusform><numerusform>عنصران يحتاجان إلى انتباه</numerusform><numerusform>%n عناصر تحتاج إلى انتباه</numerusform><numerusform>%n عنصرًا يحتاج إلى انتباه</numerusform><numerusform>%n عنصر يحتاج إلى انتباه</numerusform></translation>
     </message>
 </context>
+<context>
+    <name>Qafl::SafetySummary</name>
+    <message>
+        <source>Account safety</source>
+        <translation>أمان الحساب</translation>
+    </message>
+    <message>
+        <source>Strong password</source>
+        <translation>كلمة مرور قوية</translation>
+    </message>
+    <message>
+        <source>Fair password</source>
+        <translation>كلمة مرور مقبولة</translation>
+    </message>
+    <message>
+        <source>Weak password</source>
+        <translation>كلمة مرور ضعيفة</translation>
+    </message>
+    <message>
+        <source>Very weak password</source>
+        <translation>كلمة مرور ضعيفة جدًا</translation>
+    </message>
+    <message numerus="yes">
+        <source>Reused in %n other item(s)</source>
+        <translation><numerusform>مستخدمة في %n عنصر آخر</numerusform><numerusform>مستخدمة في عنصر آخر واحد</numerusform><numerusform>مستخدمة في عنصرين آخرين</numerusform><numerusform>مستخدمة في %n عناصر أخرى</numerusform><numerusform>مستخدمة في %n عنصرًا آخر</numerusform><numerusform>مستخدمة في %n عنصر آخر</numerusform></translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>2FA code saved</source>
+        <translation>رمز المصادقة الثنائية محفوظ</translation>
+    </message>
+    <message>
+        <source>No 2FA code saved</source>
+        <translation>لا يوجد رمز مصادقة ثنائية محفوظ</translation>
+    </message>
+    <message>
+        <source>Changed %1</source>
+        <translation>تم التغيير في %1</translation>
+    </message>
+    <message>
+        <source>Not changed for over a year</source>
+        <translation>لم تتغير منذ أكثر من سنة</translation>
+    </message>
+    <message>
+        <source>Excluded from password reports</source>
+        <translation>مستبعد من تقارير كلمات المرور</translation>
+    </message>
+</context>
 </TS>

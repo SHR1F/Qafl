@@ -37,7 +37,7 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/DatabaseWidget.cpp` | `isEntrySectionHeader` in `emitEntryContextMenuRequested` and `insertSortInFocusOrder` in `focusNextPrevChild` | keep date headers inert and make the Cards sort control keyboard-accessible |
 | `src/gui/EntryPreviewWidget.cpp` | `#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout` | declare the preview layout helper |
 | `src/gui/EntryPreviewWidget.cpp` | `Qafl::Layout::polishEntryPreview` with the current entry, group and lock state | style the preview, add buttons that call the existing copy actions, and refresh the entry or group outline icon on appearance changes |
-| `src/gui/EntryPreviewWidget.cpp` | `previewTags` and `refreshEntryDetails` in `updateEntryGeneralTab` | hide the reserved tag in the preview and refresh the favorite and copy buttons |
+| `src/gui/EntryPreviewWidget.cpp` | `previewTags` and `refreshEntryDetails` in `updateEntryGeneralTab` | hide the reserved tag in the preview and refresh the favorite, copy buttons and Account safety section. Batch 22a reuses the existing hook. |
 | `src/gui/EntryPreviewWidget.cpp` | `setEntryPreviewTitle` in `updateEntryHeaderLine` | show the existing title and group path on separate lines in Cards mode |
 | `src/gui/EntryPreviewWidget.cpp` | `Qafl::Layout::setEntryPreviewIcon` in `updateEntryHeaderLine` | resolve the details header icon with the Qafl letter tile rule |
 | `src/gui/entry/EntryModel.cpp` | `QaflIcons.h` include and `Qafl::IconTheme::entryListIcon` in the title decoration role | resolve letter tiles for the main-window entry list and search results |
@@ -97,6 +97,9 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/MainWindow.cpp` | `QaflWatchtower.h` include; `if (Qafl::isActive()) Qafl::Watchtower::installAction(this, m_ui->tabWidget); // QAFL-HOOK: Database menu Watchtower action` | adds the "Watchtower" action (object name `actionWatchtower`) to the Database menu directly before Reports, enabled only while the current vault is unlocked; it calls `DatabaseWidget::switchToDatabaseReports()` and selects the Watchtower page |
 | `src/gui/styles/qafl/QaflCommandPalette.cpp` | `addAction(tr("Watchtower"), "actionWatchtower")` | list the action in Ctrl+K when it is enabled (Qafl file, no upstream change) |
 | `tests/gui/CMakeLists.txt` | `testqaflwatchtower` and its translation dependency | exercise the category counts, the no-secrets guarantee, the page order, the action, the breach card and Arabic screenshots |
+| `src/CMakeLists.txt` | `gui/styles/qafl/QaflSafetySummary.cpp # QAFL-HOOK: Qafl account safety summary` | build the Account safety section for Qafl cards |
+| `tests/gui/CMakeLists.txt` | `testqaflsafetysummary` and its translation dependency | test the status rows, Watchtower parity, cache lifetime, secret safety, classic theme, 5,000-entry selection timing and localized rendering |
+| `share/translations/keepassxc_ar.ts`, `share/translations/keepassxc_en_US.ts` | `Qafl::SafetySummary` | translate the section into Arabic and provide all six Arabic and both English reuse plural forms |
 | `share/translations/keepassxc_ar.ts` | `Qafl::Watchtower` context (with the two plural messages in all six Arabic forms) and "Watchtower" in `Qafl::QaflCommandPalette` | localize the Watchtower page and palette action |
 | `tests/CMakeLists.txt` | `QAFL_NO_MOTION=1` in `add_unit_test`'s test environment | animations off in every test |
 | `COPYING` | `share/icons/qafl/*` block (Lucide ISC, Feather MIT) | license for the Qafl icon theme |
