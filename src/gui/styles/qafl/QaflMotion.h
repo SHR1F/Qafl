@@ -23,6 +23,8 @@
 
 #include <optional>
 
+class QLineEdit;
+class QStackedWidget;
 class QWidget;
 
 // Paint-only animation engine for the Qafl styles (DESIGN.md section 14).
@@ -53,6 +55,9 @@ namespace Qafl::Motion
         constexpr int PressOut = 120;
         constexpr int Focus = 120;
         constexpr int State = 180; // check, toggle, tab underline
+        constexpr int Strength = 180;
+        constexpr int Password = 120;
+        constexpr int Page = 220;
     } // namespace Duration
 
     // True when animations should play right now.
@@ -77,6 +82,8 @@ namespace Qafl::Motion
 
     void watchUnlockCard(QWidget* page, QWidget* card);
     void shakeUnlockCard(QWidget* card);
+    void watchPasswordField(QLineEdit* field);
+    void watchSettingsPages(QStackedWidget* stack);
 
     // Linear mix of two colors: t = 0 gives `from`, t = 1 gives `to`.
     QColor blend(const QColor& from, const QColor& to, qreal t);

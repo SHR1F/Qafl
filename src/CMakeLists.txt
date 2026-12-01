@@ -117,6 +117,7 @@ set(gui_SOURCES
         gui/styles/qafl/QaflEmergencySheet.cpp # QAFL-HOOK: Qafl emergency sheet
         gui/styles/qafl/QaflWatchtower.cpp # QAFL-HOOK: Qafl Watchtower page
         gui/styles/qafl/QaflSafetySummary.cpp # QAFL-HOOK: Qafl account safety summary
+        gui/styles/qafl/QaflDialogs.cpp # QAFL-HOOK: Qafl generator and application settings
         gui/AboutDialog.cpp
         gui/ActionCollection.cpp
         gui/Application.cpp

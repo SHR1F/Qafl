@@ -129,3 +129,147 @@ DatabaseWidget #SearchBanner, DatabaseWidget #KeeShareBanner {
     border: none;
     padding: 4px 8px;
 }
+
+/* Password generator and application settings. The original widgets own their actions. */
+*[qaflGeneratorField="true"] {
+    background: ${bg.elevated};
+    border: 1px solid ${border.subtle};
+    border-radius: 8px;
+}
+QLineEdit[qaflGeneratorText="true"] {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 0 12px;
+}
+QLineEdit[qaflGeneratorText="true"]:focus {
+    border-color: ${accent.default};
+}
+QLabel[qaflGeneratorStat="true"] {
+    color: ${text.secondary};
+    font-size: 12px;
+    font-weight: normal;
+}
+QTabWidget[qaflGeneratorTabs="true"]::pane {
+    background: ${bg.elevated};
+    border: 1px solid ${border.subtle};
+    border-radius: 8px;
+}
+QGroupBox[qaflGeneratorClasses="true"] {
+    background: transparent;
+    border: 1px solid transparent;
+    padding-top: 21px;
+    font-weight: normal;
+}
+*[qaflGeneratorPill="true"] {
+    min-width: 28px;
+    min-height: 18px;
+    padding: 5px 12px;
+    border: 1px solid ${border.subtle};
+    border-radius: 15px;
+    background: ${bg.control};
+    color: ${text.primary};
+    font-weight: 600;
+}
+*[qaflGeneratorPill="true"]:checked {
+    border-color: ${accent.selected};
+    background: ${accent.subtle};
+    color: ${accent.subtle-text};
+}
+*[qaflGeneratorPill="true"]:hover {
+    background: ${bg.control-hover};
+}
+*[qaflGeneratorPill="true"]:checked:hover {
+    background: ${accent.selected};
+}
+*[qaflGeneratorPill="true"]:focus {
+    border-color: ${accent.default};
+}
+QSlider[qaflGeneratorSlider="true"]::groove:horizontal {
+    height: 6px;
+    background: ${bg.control-hover};
+    border-radius: 3px;
+}
+QSlider[qaflGeneratorSlider="true"][qaflSliderRtl="false"]::sub-page:horizontal,
+QSlider[qaflGeneratorSlider="true"][qaflSliderRtl="true"]::add-page:horizontal {
+    background: ${accent.default};
+    border-radius: 3px;
+}
+QSlider[qaflGeneratorSlider="true"]::handle:horizontal {
+    width: 14px;
+    margin: -5px 0;
+    background: ${bg.elevated};
+    border: 1px solid ${accent.default};
+    border-radius: 8px;
+}
+QSlider[qaflGeneratorSlider="true"]::handle:horizontal:focus,
+QSlider[qaflGeneratorSlider="true"]::handle:horizontal:hover {
+    background: ${accent.subtle};
+}
+*[qaflDialogAction="ghost"] {
+    background: transparent;
+    color: ${text.secondary};
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 5px 8px;
+}
+*[qaflDialogAction="ghost"]:hover,
+*[qaflDialogAction="ghost"]:checked {
+    background: ${bg.control-hover};
+    color: ${text.primary};
+}
+*[qaflDialogAction="ghost"]:pressed {
+    background: ${accent.selected};
+}
+*[qaflDialogAction="ghost"]:focus {
+    border-color: ${accent.default};
+}
+*[qaflDialogAction="primary"] {
+    background: ${accent.default};
+    color: ${accent.on};
+    border: 1px solid ${accent.default};
+    border-radius: 6px;
+    min-height: 22px;
+    padding: 4px 16px;
+}
+*[qaflDialogAction="primary"]:hover,
+*[qaflDialogAction="primary"]:pressed {
+    background: ${accent.hover};
+}
+*[qaflDialogAction="primary"]:focus {
+    border-color: ${accent.on};
+}
+*[qaflDialogAction="primary"]:disabled,
+*[qaflDialogAction="ghost"]:disabled {
+    background: ${bg.control};
+    color: ${text.disabled};
+    border-color: ${border.subtle};
+}
+*[qaflDialogAction="primary"]#buttonCopy {
+    padding: 0;
+}
+QListWidget[qaflSettingsCategories="true"] {
+    background: ${bg.window};
+    border: none;
+}
+QTabWidget[qaflSettingsTabs="true"]::pane {
+    background: transparent;
+    border: none;
+}
+QGroupBox[qaflSettingsSection="true"] {
+    background: transparent;
+    border: none;
+    margin: 0;
+    padding: 0;
+    color: ${text.primary};
+    font-size: 14px;
+    font-weight: 600;
+}
+QGroupBox[qaflSettingsSection="true"]::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    background: transparent;
+    color: ${text.primary};
+    margin: 0;
+    padding: 0;
+}

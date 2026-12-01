@@ -683,7 +683,7 @@
     </message>
     <message>
         <source>Show autocomplete suggestions for username and additional attributes</source>
-        <translation type="unfinished"/>
+        <translation>أظهر اقتراحات الإكمال التلقائي لاسم المستخدم والسمات الإضافية</translation>
     </message>
 </context>
 <context>
@@ -7276,7 +7276,7 @@ The following data is missing:
     </message>
     <message>
         <source>Special characters</source>
-        <translation type="unfinished"/>
+        <translation>رموز خاصة</translation>
     </message>
     <message>
         <source>Quotes</source>
@@ -7344,7 +7344,7 @@ The following data is missing:
     </message>
     <message>
         <source>Excluded characters</source>
-        <translation type="unfinished"/>
+        <translation>الأحرف المستبعدة</translation>
     </message>
     <message>
         <source>Also choose from:</source>
@@ -7416,7 +7416,7 @@ The following data is missing:
     </message>
     <message>
         <source>(SYSTEM)</source>
-        <translation type="unfinished"/>
+        <translation>(النظام)</translation>
     </message>
     <message>
         <source>Entropy: %1 bit</source>
@@ -7478,7 +7478,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Logograms</source>
-        <translation type="unfinished"/>
+        <translation>الرموز الكتابية</translation>
     </message>
     <message>
         <source>Special Characters</source>
@@ -7490,7 +7490,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Characters: %1</source>
-        <translation type="unfinished"/>
+        <translation>عدد الأحرف: %1</translation>
     </message>
     <message>
         <source>MIXED case</source>
@@ -7498,7 +7498,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Excluded characters: &quot;0&quot;, &quot;1&quot;, &quot;l&quot;, &quot;I&quot;, &quot;O&quot;, &quot;|&quot;, &quot;﹒&quot;, &quot;B&quot;, &quot;8&quot;, &quot;G&quot;, &quot;6&quot;</source>
-        <translation type="unfinished"/>
+        <translation>الأحرف المستبعدة: &quot;0&quot;، &quot;1&quot;، &quot;l&quot;، &quot;I&quot;، &quot;O&quot;، &quot;|&quot;، &quot;﹒&quot;، &quot;B&quot;، &quot;8&quot;، &quot;G&quot;، &quot;6&quot;</translation>
     </message>
     <message>
         <source>Warning: the chosen wordlist is smaller than the minimum recommended size!</source>
@@ -9424,7 +9424,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Shortcuts</source>
-        <translation type="unfinished"/>
+        <translation>اختصارات لوحة المفاتيح</translation>
     </message>
     <message>
         <source>Unknown passkeys error</source>

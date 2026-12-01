@@ -354,7 +354,8 @@ namespace Qafl::Painter
         const QAbstractItemView* sidebarView(const QWidget* widget)
         {
             if (widget && (widget->objectName() == QLatin1String("groupView")
-                           || widget->objectName() == QLatin1String("tagView"))) {
+                           || widget->objectName() == QLatin1String("tagView")
+                           || widget->property("qaflSettingsCategories").toBool())) {
                 return qobject_cast<const QAbstractItemView*>(widget);
             }
             return nullptr;

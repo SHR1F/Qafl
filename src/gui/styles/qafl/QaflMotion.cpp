@@ -22,9 +22,11 @@
 #include <QElapsedTimer>
 #include <QGraphicsEffect>
 #include <QHash>
+#include <QLineEdit>
 #include <QPainter>
 #include <QPointer>
 #include <QSet>
+#include <QStackedWidget>
 #include <QVariantAnimation>
 #include <QWidget>
 
@@ -39,6 +41,71 @@ namespace Qafl::Motion
     namespace
     {
         std::optional<bool> g_override;
+
+        class FadeEffect : public QGraphicsEffect
+        {
+        public:
+            explicit FadeEffect(QWidget* widget)
+                : QGraphicsEffect(widget)
+            {
+                setEnabled(false);
+                m_animation.setParent(this);
+                m_animation.setStartValue(0.0);
+                m_animation.setEndValue(1.0);
+                m_animation.setEasingCurve(QEasingCurve::OutCubic);
+                connect(&m_animation, &QVariantAnimation::valueChanged, this, [this] {
+                    if (Motion::enabled()) {
+                        update();
+                    } else {
+                        stop();
+                    }
+                });
+                connect(&m_animation, &QVariantAnimation::finished, this, &FadeEffect::stop);
+                widget->installEventFilter(this);
+            }
+
+            void play(int duration, int offset = 0)
+            {
+                stop();
+                if (!Motion::enabled()) {
+                    return;
+                }
+                m_offset = offset;
+                m_animation.setDuration(duration);
+                setEnabled(true);
+                m_animation.start();
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() == QEvent::Hide) {
+                    stop();
+                }
+                return QGraphicsEffect::eventFilter(watched, event);
+            }
+
+            void draw(QPainter* painter) override
+            {
+                const auto progress = m_animation.currentValue().toReal();
+                painter->save();
+                painter->setClipRect(sourceBoundingRect(), Qt::IntersectClip);
+                painter->setOpacity(progress);
+                painter->translate(m_offset * (1.0 - progress), 0);
+                drawSource(painter);
+                painter->restore();
+            }
+
+        private:
+            void stop()
+            {
+                m_animation.stop();
+                setEnabled(false);
+            }
+
+            QVariantAnimation m_animation;
+            int m_offset = 0;
+        };
 
         class UnlockCardEffect : public QGraphicsEffect
         {
@@ -383,6 +450,30 @@ namespace Qafl::Motion
         if (auto effect = dynamic_cast<UnlockCardEffect*>(card->graphicsEffect())) {
             effect->play(true);
         }
+    }
+
+    void watchPasswordField(QLineEdit* field)
+    {
+        auto effect = new FadeEffect(field);
+        field->setGraphicsEffect(effect);
+        // Paint the current field over its stable background. The previous password is never
+        // read or captured, and the signal's text argument never enters the animation.
+        QObject::connect(field, &QLineEdit::textChanged, effect, [field, effect] {
+            if (field->isVisible()) {
+                effect->play(Duration::Password);
+            }
+        });
+    }
+
+    void watchSettingsPages(QStackedWidget* stack)
+    {
+        auto effect = new FadeEffect(stack);
+        stack->setGraphicsEffect(effect);
+        QObject::connect(stack, &QStackedWidget::currentChanged, effect, [stack, effect](int index) {
+            if (index >= 0 && stack->isVisible()) {
+                effect->play(Duration::Page, stack->isRightToLeft() ? -12 : 12);
+            }
+        });
     }
 
     QColor blend(const QColor& from, const QColor& to, qreal t)

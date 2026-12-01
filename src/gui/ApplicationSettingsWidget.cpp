@@ -19,6 +19,7 @@
 #include "ApplicationSettingsWidget.h"
 
 #include "gui/styles/qafl/QaflSettings.h" // QAFL-HOOK: appearance settings
+#include "gui/styles/qafl/QaflDialogs.h" // QAFL-HOOK: application settings presentation
 #include "gui/osutils/OSUtilsBase.h"
 #include "ui_ApplicationSettingsWidgetGeneral.h"
 #include "ui_ApplicationSettingsWidgetSecurity.h"
@@ -316,6 +317,7 @@ ApplicationSettingsWidget::ApplicationSettingsWidget(QWidget* parent)
     m_generalUi->faviconTimeoutLabel->setVisible(false);
     m_generalUi->faviconTimeoutSpinBox->setVisible(false);
 #endif
+    if (Qafl::isActive()) Qafl::Dialogs::installSettings(this); // QAFL-HOOK: style the existing settings pages and categories
 }
 
 ApplicationSettingsWidget::~ApplicationSettingsWidget() = default;

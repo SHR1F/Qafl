@@ -1,0 +1,553 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "QaflDialogs.h"
+#include "QaflMotion.h"
+#include "QaflPainter.h"
+
+#include "gui/ApplicationSettingsWidget.h"
+#include "gui/Font.h"
+#include "gui/Icons.h"
+#include "gui/PasswordGeneratorWidget.h"
+#include "gui/PasswordWidget.h"
+
+#include <QAction>
+#include <QDialogButtonBox>
+#include <QEvent>
+#include <QGridLayout>
+#include <QGroupBox>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QPainter>
+#include <QPointer>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QSlider>
+#include <QStackedWidget>
+#include <QStyledItemDelegate>
+#include <QTabBar>
+#include <QTabWidget>
+#include <QVBoxLayout>
+
+namespace Qafl::Dialogs
+{
+    namespace
+    {
+        void repolish(QWidget* widget)
+        {
+            widget->style()->unpolish(widget);
+            widget->style()->polish(widget);
+            widget->update();
+        }
+
+        void styleProperty(QWidget* widget, const char* name, const QVariant& value)
+        {
+            widget->setProperty(name, value);
+            repolish(widget);
+        }
+
+        class GeneratorSectionTitle : public QObject
+        {
+        public:
+            explicit GeneratorSectionTitle(QGroupBox* box)
+                : QObject(box)
+                , m_box(box)
+            {
+                styleProperty(box, "qaflGeneratorClasses", true);
+                box->installEventFilter(this);
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() != QEvent::Paint) {
+                    return QObject::eventFilter(watched, event);
+                }
+
+                const auto t = current();
+                QPainter painter(m_box);
+                QFont font = m_box->font();
+                font.setPixelSize(13);
+                font.setWeight(QFont::DemiBold);
+                painter.setFont(font);
+                painter.setPen(QColor(m_box->isEnabled() ? t.textPrimary : t.textDisabled));
+                painter.drawText(m_box->rect(),
+                                 QStyle::visualAlignment(m_box->layoutDirection(), Qt::AlignLeading | Qt::AlignTop)
+                                     | Qt::TextShowMnemonic,
+                                 m_box->title());
+                return true;
+            }
+
+        private:
+            QGroupBox* const m_box;
+        };
+
+        // The original bar remains the accessible source of the value. Tween only its painted fill.
+        class StrengthPaint : public QObject
+        {
+        public:
+            explicit StrengthPaint(QProgressBar* meter)
+                : QObject(meter)
+                , m_meter(meter)
+            {
+                meter->setFixedHeight(6);
+                meter->installEventFilter(this);
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() != QEvent::Paint) {
+                    return QObject::eventFilter(watched, event);
+                }
+
+                const auto t = current();
+                const auto quality = static_cast<PasswordHealth::Quality>(m_meter->property("qaflQuality").toInt());
+                QRgb color = t.healthCritical;
+                switch (quality) {
+                case PasswordHealth::Quality::Bad:
+                case PasswordHealth::Quality::Poor:
+                    break;
+                case PasswordHealth::Quality::Weak:
+                    color = t.healthBad;
+                    break;
+                case PasswordHealth::Quality::Good:
+                    color = t.healthOk;
+                    break;
+                case PasswordHealth::Quality::Excellent:
+                    color = t.healthExcellent;
+                    break;
+                }
+
+                const int range = qMax(1, m_meter->maximum() - m_meter->minimum());
+                const auto fraction = qBound(0.0, qreal(m_meter->value() - m_meter->minimum()) / range, 1.0);
+                const auto fill = Motion::rect(m_meter, QRectF(0, 0, fraction, 1), Motion::Duration::Strength);
+                QRectF track(m_meter->rect());
+                QRectF chunk = track;
+                chunk.setWidth(track.width() * fill.width());
+                if (m_meter->isRightToLeft() != m_meter->invertedAppearance()) {
+                    chunk.moveRight(track.right());
+                }
+
+                QPainter painter(m_meter);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(QColor(t.bgControlHover));
+                painter.drawRoundedRect(track, 3, 3);
+                painter.setBrush(QColor(color));
+                painter.drawRoundedRect(chunk, 3, 3);
+                return true;
+            }
+
+        private:
+            QProgressBar* const m_meter;
+        };
+
+        class GeneratorPresentation : public QObject
+        {
+        public:
+            GeneratorPresentation(PasswordGeneratorWidget* generator, QLineEdit* field, QTabWidget* tabs)
+                : QObject(generator)
+                , m_generator(generator)
+                , m_field(field)
+                , m_tabs(tabs)
+                , m_apply(generator->findChild<QPushButton*>("buttonApply"))
+                , m_copy(generator->findChild<QPushButton*>("buttonCopy"))
+            {
+                for (auto action : field->actions()) {
+                    if (action->isCheckable()) {
+                        m_visibility = action;
+                        connect(action, &QAction::toggled, this, &GeneratorPresentation::refreshVisibilityIcon);
+                        break;
+                    }
+                }
+                m_apply->installEventFilter(this);
+                generator->installEventFilter(this);
+                m_field->installEventFilter(this);
+                for (int i = 0; i < m_tabs->count(); ++i) {
+                    m_tabs->widget(i)->installEventFilter(this);
+                }
+                connect(tabs, &QTabWidget::currentChanged, this, &GeneratorPresentation::fitOptions);
+                refreshIcons();
+                setFieldFont();
+                fitOptions();
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (watched == m_field && event->type() == QEvent::FontChange) {
+                    setFieldFont();
+                } else if ((event->type() == QEvent::LayoutRequest || event->type() == QEvent::Show) && m_tabs
+                           && watched == m_tabs->currentWidget()) {
+                    fitOptions();
+                } else if (event->type() == QEvent::PaletteChange || event->type() == QEvent::StyleChange
+                           || event->type() == QEvent::ShowToParent || event->type() == QEvent::HideToParent) {
+                    refreshIcons();
+                }
+                return QObject::eventFilter(watched, event);
+            }
+
+        private:
+            void fitOptions()
+            {
+                if (auto page = m_tabs->currentWidget()) {
+                    // The upstream tab widget sizes to the largest page, including controls
+                    // that are currently hidden. Leave just the active page's preferred height.
+                    m_tabs->setMaximumHeight(page->layout()->sizeHint().height() + m_tabs->tabBar()->sizeHint().height()
+                                             + 4);
+                }
+            }
+
+            void setFieldFont()
+            {
+                QFont font = Font::fixedFont();
+                font.setPixelSize(19);
+                if (m_field->font().pixelSize() != 19 || m_field->font().family() != font.family()) {
+                    m_field->setFont(font);
+                }
+            }
+
+            void refreshVisibilityIcon()
+            {
+                if (m_visibility) {
+                    m_visibility->setIcon(icons()->icon(m_visibility->isChecked() ? "password-show-on"
+                                                                                  : "password-show-off",
+                                                      true,
+                                                      QColor(current().textSecondary)));
+                }
+            }
+
+            void refreshIcons()
+            {
+                const bool primary = m_apply->isHidden();
+                const auto t = current();
+                styleProperty(m_copy, "qaflDialogAction", primary ? "primary" : "ghost");
+                m_copy->setIcon(icons()->icon("clipboard-text", true, QColor(primary ? t.accentOn : t.textSecondary)));
+                for (auto match : {std::pair{"buttonGenerate", "refresh"},
+                                   std::pair{"buttonAddWordList", "document-new"},
+                                   std::pair{"buttonDeleteWordList", "trash"}}) {
+                    m_generator->findChild<QPushButton*>(match.first)
+                        ->setIcon(icons()->icon(match.second, true, QColor(t.textSecondary)));
+                }
+                refreshVisibilityIcon();
+            }
+
+            PasswordGeneratorWidget* const m_generator;
+            QLineEdit* const m_field;
+            const QPointer<QTabWidget> m_tabs;
+            QPushButton* const m_apply;
+            QPushButton* const m_copy;
+            QAction* m_visibility = nullptr;
+        };
+
+        class GeneratorSlider : public QObject
+        {
+        public:
+            explicit GeneratorSlider(QSlider* slider)
+                : QObject(slider)
+                , m_slider(slider)
+            {
+                slider->setTickPosition(QSlider::NoTicks);
+                slider->setProperty("qaflGeneratorSlider", true);
+                refresh();
+                slider->installEventFilter(this);
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() == QEvent::LayoutDirectionChange) {
+                    refresh();
+                }
+                return QObject::eventFilter(watched, event);
+            }
+
+        private:
+            void refresh()
+            {
+                styleProperty(m_slider, "qaflSliderRtl", m_slider->isRightToLeft());
+            }
+
+            QSlider* const m_slider;
+        };
+
+        class CategoryRows : public QStyledItemDelegate
+        {
+        public:
+            explicit CategoryRows(QListWidget* list)
+                : QStyledItemDelegate(list)
+                , m_list(list)
+            {
+            }
+
+            QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override
+            {
+                return {m_list->viewport()->width(), 40};
+            }
+
+            void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
+            {
+                QStyleOptionViewItem item(option);
+                initStyleOption(&item, index);
+                Painter::drawPrimitive(QStyle::PE_PanelItemViewItem, &item, painter, m_list);
+
+                const auto t = current();
+                const bool enabled = item.state & QStyle::State_Enabled;
+                const auto iconRect = QStyle::visualRect(
+                    item.direction, item.rect, QRect(item.rect.left() + 16, item.rect.center().y() - 7, 16, 16));
+                const auto textRect = QStyle::visualRect(
+                    item.direction, item.rect, item.rect.adjusted(42, 0, -12, 0));
+                painter->save();
+                painter->setFont(item.font);
+                painter->setPen(QColor(enabled ? t.textPrimary : t.textDisabled));
+                const auto mode = enabled ? QIcon::Normal : QIcon::Disabled;
+                if (item.icon.isMask()) {
+                    auto icon = item.icon.pixmap(iconRect.size(), painter->device()->devicePixelRatioF(), mode);
+                    QPainter tint(&icon);
+                    tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
+                    tint.fillRect(icon.rect(), QColor(enabled ? t.textSecondary : t.iconDisabled));
+                    tint.end();
+                    painter->drawPixmap(iconRect, icon);
+                } else {
+                    item.icon.paint(painter, iconRect, Qt::AlignCenter, mode);
+                }
+                painter->drawText(textRect,
+                                  QStyle::visualAlignment(item.direction, Qt::AlignLeading | Qt::AlignVCenter),
+                                  item.fontMetrics.elidedText(item.text, Qt::ElideRight, textRect.width()));
+
+                if (item.state & QStyle::State_HasFocus && item.state & QStyle::State_KeyboardFocusChange) {
+                    painter->setRenderHint(QPainter::Antialiasing);
+                    painter->setPen(QColor(t.accent));
+                    painter->setBrush(Qt::NoBrush);
+                    painter->drawRoundedRect(item.rect.adjusted(4, 1, -5, -2), 6, 6);
+                }
+                painter->restore();
+            }
+
+        private:
+            QListWidget* const m_list;
+        };
+
+        class SettingsPages : public QObject
+        {
+        public:
+            explicit SettingsPages(ApplicationSettingsWidget* dialog)
+                : QObject(dialog)
+                , m_categories(dialog->findChild<QListWidget*>("categoryList"))
+                , m_stack(dialog->findChild<QStackedWidget*>("stackedWidget"))
+            {
+                dialog->installEventFilter(this);
+                m_categories->setProperty("qaflSettingsCategories", true);
+                m_categories->setViewMode(QListView::ListMode);
+                m_categories->setWordWrap(false);
+                m_categories->setVerticalScrollMode(QAbstractItemView::ScrollPerItem);
+                // CategoryListWidget reinstalls its default delegate on resize. The column
+                // delegate takes precedence while the list's selection and scroll paths stay native.
+                m_categories->setItemDelegateForColumn(0, new CategoryRows(m_categories));
+                Motion::watchSettingsPages(m_stack);
+                polishPages();
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() == QEvent::Show || event->type() == QEvent::FontChange
+                    || event->type() == QEvent::PaletteChange) {
+                    polishPages();
+                }
+                return QObject::eventFilter(watched, event);
+            }
+
+        private:
+            void polishPages()
+            {
+                int sidebarWidth = 156;
+                for (int i = 0; i < m_categories->count(); ++i) {
+                    sidebarWidth = qMax(sidebarWidth,
+                                        m_categories->fontMetrics().horizontalAdvance(m_categories->item(i)->text())
+                                            + 56);
+                }
+                m_categories->parentWidget()->setFixedWidth(qMin(sidebarWidth, 220));
+                m_categories->viewport()->update();
+
+                // MainWindow supplies feature-specific pages after construction, before Show.
+                for (int i = 0; i < m_stack->count(); ++i) {
+                    auto scroll = qobject_cast<QScrollArea*>(m_stack->widget(i));
+                    if (!scroll || !scroll->widget() || scroll->property("qaflSettingsPage").toBool()) {
+                        continue;
+                    }
+                    scroll->setProperty("qaflSettingsPage", true);
+                    scroll->setAlignment(Qt::AlignLeading | Qt::AlignTop);
+                    auto page = scroll->widget();
+                    page->setMaximumWidth(688);
+                    if (auto layout = page->layout()) {
+                        layout->setContentsMargins(24, 0, 24, 16);
+                        layout->setSpacing(24);
+                    }
+                    for (auto tabs : page->findChildren<QTabWidget*>()) {
+                        styleProperty(tabs, "qaflSettingsTabs", true);
+                        for (int index = 0; index < tabs->count(); ++index) {
+                            if (auto layout = tabs->widget(index)->layout()) {
+                                const auto margins = layout->contentsMargins();
+                                layout->setContentsMargins(0, margins.top(), 0, margins.bottom());
+                            }
+                        }
+                    }
+                    if (auto contents = page->findChild<QWidget*>("scrollAreaWidgetContents"); contents && contents->layout()) {
+                        contents->layout()->setContentsMargins(0, 0, 0, 16);
+                        contents->layout()->setSpacing(24);
+                    }
+                    for (auto group : page->findChildren<QGroupBox*>()) {
+                        group->setAlignment(Qt::AlignLeading);
+                        styleProperty(group, "qaflSettingsSection", true);
+                        if (auto layout = group->layout()) {
+                            const int titleHeight = group->title().isEmpty() ? 0 : group->fontMetrics().height();
+                            const int indicatorHeight = group->isCheckable()
+                                ? group->style()->pixelMetric(QStyle::PM_IndicatorHeight, nullptr, group)
+                                : 0;
+                            const int headingHeight = qMax(titleHeight, indicatorHeight);
+                            layout->setContentsMargins(0, headingHeight > 0 ? headingHeight + 8 : 0, 0, 0);
+                        }
+                    }
+                    for (auto label : page->findChildren<QLabel*>()) {
+                        if (label->wordWrap() && !label->buddy()) {
+                            styleProperty(label, "qaflSecondary", true);
+                        }
+                    }
+                }
+            }
+
+            QListWidget* const m_categories;
+            QStackedWidget* const m_stack;
+        };
+    } // namespace
+
+    void installGenerator(PasswordGeneratorWidget* generator)
+    {
+        auto root = generator->layout();
+        root->setContentsMargins(24, 24, 24, 24);
+        root->setSpacing(16);
+
+        auto field = generator->findChild<PasswordWidget*>("editNewPassword");
+        auto line = field->findChild<QLineEdit*>("passwordEdit");
+        auto meter = generator->findChild<QProgressBar*>("entropyProgressBar");
+        auto fieldLayout = generator->findChild<QGridLayout*>("passwordFieldLayout");
+        auto stats = generator->findChild<QHBoxLayout*>("passwordStrengthTextLayout");
+        fieldLayout->setHorizontalSpacing(8);
+        fieldLayout->setVerticalSpacing(8);
+        fieldLayout->setColumnStretch(0, 1);
+        fieldLayout->removeWidget(meter);
+        fieldLayout->addWidget(meter, 1, 0, 1, 3);
+        fieldLayout->removeItem(stats);
+        fieldLayout->addLayout(stats, 2, 0, 1, 3);
+        stats->setSpacing(12);
+        for (int i = 0; i < stats->count(); ++i) {
+            auto item = stats->itemAt(i);
+            if (auto label = qobject_cast<QLabel*>(item->widget())) {
+                styleProperty(label, "qaflGeneratorStat", true);
+                label->setMinimumSize(0, 0);
+                label->setMargin(0);
+            } else if (auto spacer = item->spacerItem()) {
+                spacer->changeSize(0, 0, QSizePolicy::Expanding, QSizePolicy::Fixed);
+            }
+        }
+
+        field->setMinimumWidth(0);
+        field->setFixedHeight(48);
+        field->setAttribute(Qt::WA_StyledBackground);
+        styleProperty(field, "qaflGeneratorField", true);
+        line->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        styleProperty(line, "qaflGeneratorText", true);
+        Motion::watchPasswordField(line);
+        new StrengthPaint(meter);
+
+        for (auto name : {"buttonGenerate", "buttonCopy", "buttonAddWordList", "buttonDeleteWordList"}) {
+            auto button = generator->findChild<QPushButton*>(name);
+            styleProperty(button, "qaflDialogAction", "ghost");
+            button->setFixedSize(36, 36);
+        }
+        styleProperty(generator->findChild<QPushButton*>("buttonApply"), "qaflDialogAction", "primary");
+        styleProperty(generator->findChild<QPushButton*>("buttonAdvancedMode"), "qaflDialogAction", "ghost");
+
+        for (auto slider : generator->findChildren<QSlider*>()) {
+            new GeneratorSlider(slider);
+        }
+
+        auto tabs = generator->findChild<QTabWidget*>("tabWidget");
+        styleProperty(tabs, "qaflGeneratorTabs", true);
+        tabs->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        for (int i = 0; i < tabs->count(); ++i) {
+            tabs->widget(i)->layout()->setContentsMargins(16, 16, 16, 16);
+            tabs->widget(i)->layout()->setSpacing(16);
+            tabs->widget(i)->layout()->setAlignment(Qt::AlignTop);
+        }
+        auto passphraseLayout = tabs->widget(PasswordGeneratorWidget::Diceware)->layout();
+        for (int i = 0; i < passphraseLayout->count(); ++i) {
+            if (auto spacer = passphraseLayout->itemAt(i)->spacerItem()) {
+                spacer->changeSize(0, 0, QSizePolicy::Fixed, QSizePolicy::Fixed);
+            }
+        }
+        generator->findChild<QHBoxLayout*>("passwordLengthSliderLayout")->setSpacing(12);
+        auto classes = generator->findChild<QGroupBox*>("groupBox");
+        new GeneratorSectionTitle(classes);
+        classes->setMinimumSize(0, 0);
+        classes->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+        classes->layout()->setContentsMargins(0, 0, 0, 0);
+        for (int i = 0; i < classes->layout()->count(); ++i) {
+            if (auto spacer = classes->layout()->itemAt(i)->spacerItem()) {
+                spacer->changeSize(0, 0, QSizePolicy::Fixed, QSizePolicy::Fixed);
+            }
+        }
+        auto buttons = generator->findChild<QGridLayout*>("characterButtons");
+        buttons->setSpacing(8);
+        buttons->setColumnStretch(5, 1);
+        for (auto button : classes->findChildren<QPushButton*>()) {
+            if (button->isCheckable()) {
+                styleProperty(button, "qaflGeneratorPill", true);
+            }
+        }
+        generator->findChild<QWidget*>("advancedContainer")->layout()->setSpacing(12);
+        new GeneratorPresentation(generator, line, tabs);
+    }
+
+    void updateGeneratorStrength(QProgressBar* meter, PasswordHealth::Quality quality)
+    {
+        meter->setProperty("qaflQuality", static_cast<int>(quality));
+        meter->update();
+    }
+
+    void installSettings(ApplicationSettingsWidget* settings)
+    {
+        settings->layout()->setContentsMargins(24, 16, 24, 16);
+        settings->layout()->setSpacing(12);
+        auto columns = settings->findChild<QHBoxLayout*>("horizontalLayout");
+        columns->setSpacing(16);
+        columns->setStretch(1, 1);
+        auto headline = settings->headlineLabel();
+        auto font = headline->font();
+        font.setPixelSize(20);
+        font.setWeight(QFont::DemiBold);
+        headline->setFont(font);
+        auto buttons = settings->findChild<QDialogButtonBox*>("buttonBox");
+        styleProperty(buttons->button(QDialogButtonBox::Ok), "qaflDialogAction", "primary");
+        new SettingsPages(settings);
+    }
+} // namespace Qafl::Dialogs
+

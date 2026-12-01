@@ -32,6 +32,7 @@
 #include "gui/Icons.h"
 #include "gui/MessageBox.h"
 #include "gui/styles/StateColorPalette.h"
+#include "gui/styles/qafl/QaflDialogs.h" // QAFL-HOOK: generator presentation
 
 PasswordGeneratorWidget::PasswordGeneratorWidget(QWidget* parent)
     : QWidget(parent)
@@ -120,6 +121,7 @@ PasswordGeneratorWidget::PasswordGeneratorWidget(QWidget* parent)
     auto color = statePalette.color(StateColorPalette::ColorRole::False);
     m_ui->labelWordListWarning->setStyleSheet(QString("QLabel { color: %1; }").arg(color.name()));
 
+    if (Qafl::isActive()) Qafl::Dialogs::installGenerator(this); // QAFL-HOOK: restyle the existing generator controls
     loadSettings();
 }
 
@@ -319,6 +321,7 @@ void PasswordGeneratorWidget::updatePasswordStrength()
         m_ui->strengthLabel->setText(tr("Password Quality: %1").arg(tr("Excellent", "Password quality")));
         break;
     }
+    if (Qafl::isActive()) Qafl::Dialogs::updateGeneratorStrength(m_ui->entropyProgressBar, passwordHealth.quality()); // QAFL-HOOK: paint the existing quality level
 }
 
 void PasswordGeneratorWidget::updatePasswordLengthLabel(const QString& password)
