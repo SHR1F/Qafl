@@ -531,11 +531,22 @@ private slots:
     {
         m_window->hide();
         applyTheme("classic");
-        auto classicWindow = std::make_unique<MainWindow>();
-        QVERIFY(!classicWindow->findChild<QAction*>("actionEmergencySheet"));
-        classicWindow->hide();
-        // Keep the window alive: MainWindow actions live in a process-wide collection.
-        m_classic = std::move(classicWindow);
+        m_classic = std::make_unique<MainWindow>();
+        QVERIFY(!m_classic->findChild<QAction*>("actionEmergencySheet"));
+        m_classic->hide();
+    }
+
+    void cleanupTestCase()
+    {
+        // Child destruction can invoke these filters after the window UI has been destroyed.
+        // Both filters look up the most recently created MainWindow through getMainWindow().
+        for (auto* window : {m_window.get(), m_classic.get()}) {
+            if (window) {
+                delete window->findChild<MainWindowEventFilter*>(QString(), Qt::FindDirectChildrenOnly);
+            }
+        }
+        m_window.reset();
+        m_classic.reset();
     }
 
 private:
