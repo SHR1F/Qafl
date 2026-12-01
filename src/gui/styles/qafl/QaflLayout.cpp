@@ -42,6 +42,7 @@
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QLineEdit>
+#include <QListView>
 #include <QPainter>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -231,6 +232,18 @@ namespace Qafl::Layout
                 Type::apply(this, Type::subtitle);
             }
 
+            void setRefreshHeight(std::function<void()> refresh)
+            {
+                m_refreshHeight = std::move(refresh);
+            }
+
+            void refreshHeight() const
+            {
+                if (m_refreshHeight) {
+                    m_refreshHeight();
+                }
+            }
+
             QSize sizeHint() const override
             {
                 auto size = QToolButton::sizeHint();
@@ -278,6 +291,9 @@ namespace Qafl::Layout
                                  QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
                                  label);
             }
+
+        private:
+            std::function<void()> m_refreshHeight;
         };
 
         void polishTagsSection(QSplitter* splitter, QAbstractItemView* view, QLabel* title)
@@ -301,7 +317,11 @@ namespace Qafl::Layout
                 const int maxRowsHeight = sidebarHeight * 2 / 5;
                 int rowsHeight = 0;
                 if (header->isChecked()) {
+                    const auto* listView = qobject_cast<QListView*>(view);
                     for (int row = 0; row < view->model()->rowCount() && rowsHeight < maxRowsHeight; ++row) {
+                        if (listView && listView->isRowHidden(row)) {
+                            continue;
+                        }
                         rowsHeight += qMax(0, view->sizeHintForRow(row));
                     }
                 }
@@ -314,6 +334,7 @@ namespace Qafl::Layout
                     splitter->setSizes(sizes);
                 }
             };
+            header->setRefreshHeight(updateHeight);
             const auto applyExpanded = [header, view, updateHeight](bool expanded) {
                 if (!isActive()) {
                     return;
@@ -902,6 +923,13 @@ namespace Qafl::Layout
                                                                          Qt::FindDirectChildrenOnly)) {
                 sequence.insert(sequence.indexOf(tagView), header);
             }
+        }
+    }
+
+    void refreshTagsSection(QWidget* tagsHeader)
+    {
+        if (auto* header = dynamic_cast<TagsHeader*>(tagsHeader)) {
+            header->refreshHeight();
         }
     }
 

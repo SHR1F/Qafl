@@ -35,8 +35,10 @@
 #include "gui/SearchWidget.h"
 #include "gui/entry/EditEntryWidget.h"
 #include "gui/entry/EntryView.h"
+#include "gui/group/GroupModel.h"
 #include "gui/group/GroupView.h"
 #include "gui/reports/ReportsDialog.h"
+#include "gui/tag/TagView.h"
 #include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflSettings.h"
@@ -175,6 +177,7 @@ namespace
                      QStringLiteral("River#Bank88!"), QStringLiteral("https://rivermark.example"),
                      QStringLiteral("Favorite"), 0);
         }
+        db->updateTagList();
         db->markAsClean();
         return db;
     }
@@ -687,14 +690,56 @@ private slots:
         auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
         auto* foldersHeader = dbWidget->findChild<QLabel*>("qaflFoldersHeader");
         auto* recycle = dbWidget->findChild<QToolButton*>("qaflRecycleBin");
-        auto* tagsHeader = dbWidget->findChild<QToolButton*>("qaflTagsHeader");
-        QVERIFY(all && favorites && safety && foldersHeader && recycle && tagsHeader);
+        auto* tagsHeader = dbWidget->findChild<QAbstractButton*>("qaflTagsHeader");
+        auto* tagView = dbWidget->findChild<TagView*>("tagView");
+        QVERIFY(all && favorites && safety && foldersHeader && recycle && tagsHeader && tagView);
 
         QCOMPARE(all->height(), 36);
         QCOMPARE(favorites->height(), 36);
         QCOMPARE(safety->height(), 36);
         QCOMPARE(recycle->height(), 36);
         QVERIFY(recycle->isVisible());
+        QCOMPARE(tagsHeader->text(), QStringLiteral("Tags and searches"));
+        QCOMPARE(tagsHeader->accessibleName(), QStringLiteral("Tags and searches"));
+
+        // Recycle Bin row is hidden in the Folders tree view while still present in the model.
+        auto* groupModel = qobject_cast<GroupModel*>(dbWidget->groupView()->model());
+        QVERIFY(groupModel);
+        auto* bin = db->metadata()->recycleBin();
+        QVERIFY(bin);
+        const QModelIndex binIndex = groupModel->index(bin);
+        QVERIFY(binIndex.isValid());
+        QVERIFY(dbWidget->groupView()->isRowHidden(binIndex.row(), binIndex.parent()));
+        QVERIFY(dbWidget->groupView()->visualRect(binIndex).isEmpty());
+
+        // Add a recycled entry and a saved search to verify both behaviors.
+        auto* trashed = addEntry(bin, QStringLiteral("Old Account"), QStringLiteral("old.user"));
+        QVERIFY(trashed);
+        db->metadata()->addSavedSearch(QStringLiteral("Custom Search"), QStringLiteral("title:Cedar"));
+        QCoreApplication::processEvents();
+
+        // Tags and searches section hides All Entries and Favorites, keeping all other rows visible.
+        QStringList visibleTagRows;
+        QStringList hiddenTagRows;
+        for (int row = 0; row < tagView->model()->rowCount(); ++row) {
+            const QString label = tagView->model()->index(row, 0).data(Qt::DisplayRole).toString();
+            if (tagView->isRowHidden(row)) {
+                hiddenTagRows.append(label);
+            } else {
+                visibleTagRows.append(label);
+            }
+        }
+        QVERIFY(hiddenTagRows.contains(QStringLiteral("Favorites")));
+        QVERIFY(hiddenTagRows.contains(QStringLiteral("All Entries")));
+        QCOMPARE(hiddenTagRows.size(), 2);
+        for (const QString& expected : {QStringLiteral("Clear Search"),
+                                        QStringLiteral("Expired"),
+                                        QStringLiteral("Weak Passwords"),
+                                        QStringLiteral("TOTP Entries"),
+                                        QStringLiteral("Custom Search"),
+                                        QStringLiteral("Health")}) {
+            QVERIFY2(visibleTagRows.contains(expected), qPrintable(expected));
+        }
 
         // Vertical order top to bottom.
         const auto yOf = [&](QWidget* w) { return w->mapTo(&window, QPoint(0, 0)).y(); };
@@ -728,11 +773,12 @@ private slots:
         dbWidget->switchToMainView();
         QCoreApplication::processEvents();
 
-        // Recycle bin selects the recycle bin group.
+        // Recycle bin selects the recycle bin group and displays its items.
         recycle->click();
         QCoreApplication::processEvents();
-        QCOMPARE(dbWidget->currentGroup(), db->metadata()->recycleBin());
+        QCOMPARE(dbWidget->currentGroup(), bin);
         QVERIFY(recycle->isChecked());
+        QVERIFY(dbWidget->entryView()->indexFromEntry(trashed).isValid());
 
         // Vault without a recycle bin hides the Recycle bin row.
         auto noBinDb = makeVault("Minimal", false);
@@ -741,6 +787,38 @@ private slots:
         auto* noBinRecycle = noBinWidget->findChild<QToolButton*>("qaflRecycleBin");
         QVERIFY(noBinRecycle);
         QVERIFY(noBinRecycle->isHidden());
+
+        // Classic theme shows Recycle Bin in the folder tree and all upstream rows in Searches and Tags.
+        config()->set(Config::GUI_ApplicationTheme, "classic");
+        kpxcApp->applyTheme();
+        auto& classicWindow = createWindow();
+        const auto hideClassic = qScopeGuard([&] { classicWindow.hide(); });
+        classicWindow.resize(1200, 760);
+        Entry* classicSelected = nullptr;
+        auto classicDb = makeDemoVault("ClassicVault", classicSelected);
+        auto* classicDbWidget = addOpenVault(classicWindow, classicDb);
+        classicWindow.show();
+        QCoreApplication::processEvents();
+
+        auto* classicGroupModel = qobject_cast<GroupModel*>(classicDbWidget->groupView()->model());
+        QVERIFY(classicGroupModel);
+        const QModelIndex classicBinIndex = classicGroupModel->index(classicDb->metadata()->recycleBin());
+        QVERIFY(classicBinIndex.isValid());
+        QVERIFY(!classicDbWidget->groupView()->isRowHidden(classicBinIndex.row(), classicBinIndex.parent()));
+        QVERIFY(!classicDbWidget->groupView()->visualRect(classicBinIndex).isEmpty());
+
+        auto* classicTagView = classicDbWidget->findChild<TagView*>("tagView");
+        QVERIFY(classicTagView);
+        bool sawClassicAllEntries = false;
+        for (int row = 0; row < classicTagView->model()->rowCount(); ++row) {
+            QVERIFY(!classicTagView->isRowHidden(row));
+            if (classicTagView->model()->index(row, 0).data(Qt::DisplayRole).toString()
+                == QStringLiteral("All Entries")) {
+                sawClassicAllEntries = true;
+            }
+        }
+        QVERIFY(sawClassicAllEntries);
+        QVERIFY(!classicDbWidget->findChild<QAbstractButton*>("qaflTagsHeader"));
     }
 
     void testKeyboardTabOrderAndAccessibility()
@@ -836,10 +914,12 @@ private slots:
         auto* searchEdit = window.findChild<QLineEdit*>("searchEdit");
         auto* chip = window.findChild<QToolButton*>("qaflCommandChip");
         auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
-        QVERIFY(switcher && more && searchEdit && chip && safety);
+        auto* tagsHeader = dbWidget->findChild<QAbstractButton*>("qaflTagsHeader");
+        QVERIFY(switcher && more && searchEdit && chip && safety && tagsHeader);
 
         QCOMPARE(searchEdit->placeholderText(), QStringLiteral("ابحث أو اكتب أمرًا"));
         QCOMPARE(safety->text(), QStringLiteral("فحص الأمان"));
+        QCOMPARE(tagsHeader->text(), QStringLiteral("الوسوم وعمليات البحث"));
         QCOMPARE(chip->layoutDirection(), Qt::LeftToRight);
 
         const int switcherX = switcher->mapTo(&window, QPoint(0, 0)).x();

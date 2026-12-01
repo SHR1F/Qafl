@@ -11482,6 +11482,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>المجلدات</translation>
     </message>
     <message>
+        <source>Tags and searches</source>
+        <translation>الوسوم وعمليات البحث</translation>
+    </message>
+    <message>
         <source>Vaults</source>
         <translation>الخزنات</translation>
     </message>

@@ -1273,7 +1273,11 @@ private slots:
         QTest::keyClick(edit, Qt::Key_Escape);
         QTRY_VERIFY(widget->isEntryViewActive());
 
-        const auto showFavorites = [sidebar] {
+        const auto showFavorites = [sidebar, &widget] {
+            if (auto* favoritesButton = widget->findChild<QToolButton*>("qaflFavorites")) {
+                favoritesButton->click();
+                return;
+            }
             QTest::mouseClick(sidebar->viewport(),
                               Qt::LeftButton,
                               Qt::NoModifier,

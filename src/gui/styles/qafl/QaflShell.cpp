@@ -18,7 +18,9 @@
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
 #include "gui/SearchWidget.h"
+#include "gui/group/GroupModel.h"
 #include "gui/group/GroupView.h"
+#include "gui/tag/TagModel.h"
 #include "gui/tag/TagView.h"
 
 #include <QActionGroup>
@@ -34,6 +36,7 @@
 #include <QMenuBar>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPersistentModelIndex>
 #include <QPointer>
 #include <QSettings>
 #include <QShortcut>
@@ -151,14 +154,22 @@ namespace Qafl::Shell
                 const QRect crestRect = visual(QRect(6, (height() - 28) / 2, 28, 28));
                 icon().paint(&painter, crestRect, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
 
-                const QRect textRect = visual(rect().adjusted(42, 0, -26, 0));
+                constexpr int TextStart = 42;
+                constexpr int ChevronGap = 8;
+                constexpr int ChevronWidth = 8;
+                constexpr int TrailingPad = 6;
+                const int maxTextWidth = qMax(0, width() - TextStart - ChevronGap - ChevronWidth - TrailingPad);
                 painter.setFont(Type::bodyStrong());
+                const QString elided = painter.fontMetrics().elidedText(m_vaultLabel, Qt::ElideRight, maxTextWidth);
+                const int textWidth = qMin(maxTextWidth, painter.fontMetrics().horizontalAdvance(elided));
+                const QRect textRect = visual(QRect(TextStart, 0, maxTextWidth, height()));
                 painter.setPen(QColor(isEnabled() ? colors.textPrimary : colors.textDisabled));
                 painter.drawText(textRect,
                                  QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
-                                 painter.fontMetrics().elidedText(m_vaultLabel, Qt::ElideRight, textRect.width()));
+                                 elided);
 
-                const QPointF chevronCenter = QRectF(visual(QRect(width() - 22, 0, 16, height()))).center();
+                const QPointF chevronCenter =
+                    QRectF(visual(QRect(TextStart + textWidth + ChevronGap, 0, ChevronWidth, height()))).center();
                 QPainterPath chevron;
                 chevron.moveTo(chevronCenter + QPointF(-4.0, -2.0));
                 chevron.lineTo(chevronCenter + QPointF(0.0, 2.0));
@@ -290,6 +301,7 @@ namespace Qafl::Shell
                 : m_database(database)
                 , m_groups(database->groupView())
                 , m_tags(database->findChild<TagView*>(QStringLiteral("tagView")))
+                , m_tagsHeader(database->findChild<QAbstractButton*>(QStringLiteral("qaflTagsHeader")))
                 , m_all(new SidebarButton("qaflAllItems", Text::tr("All items"), icons()->icon("list"), this))
                 , m_favorites(new SidebarButton("qaflFavorites", Text::tr("Favorites"), IconTheme::favoriteStar(false), this))
                 , m_safety(new SidebarButton("qaflSafetyCheck", Text::tr("Safety check"), icons()->icon("shield-alert"), this))
@@ -310,6 +322,11 @@ namespace Qafl::Shell
                 m_groups->setProperty("qaflShellFolders", true);
                 m_groups->setIndentation(24);
                 m_groups->setItemDelegate(new FolderDelegate(m_groups));
+                if (m_tagsHeader) {
+                    const QString tagsTitle = Text::tr("Tags and searches");
+                    m_tagsHeader->setText(tagsTitle);
+                    m_tagsHeader->setAccessibleName(tagsTitle);
+                }
 
                 auto* layout = new QVBoxLayout(this);
                 layout->setContentsMargins(0, 4, 0, 0);
@@ -345,12 +362,21 @@ namespace Qafl::Shell
                 connect(database, &DatabaseWidget::databaseReplaced, this, &Sidebar::refresh);
                 connect(database, &DatabaseWidget::databaseUnlocked, this, &Sidebar::refresh);
                 connect(database, &DatabaseWidget::currentModeChanged, this, &Sidebar::refresh);
+                connect(m_groups->model(), &QAbstractItemModel::rowsInserted, this, &Sidebar::syncRecycleBinRow);
+                connect(m_groups->model(), &QAbstractItemModel::rowsRemoved, this, &Sidebar::syncRecycleBinRow);
+                connect(m_groups->model(), &QAbstractItemModel::rowsMoved, this, &Sidebar::syncRecycleBinRow);
+                connect(m_groups->model(), &QAbstractItemModel::modelReset, this, &Sidebar::syncRecycleBinRow);
                 connect(m_groups->model(), &QAbstractItemModel::rowsInserted, this, &Sidebar::refresh,
                         Qt::QueuedConnection);
                 connect(m_groups->model(), &QAbstractItemModel::rowsRemoved, this, &Sidebar::refresh,
                         Qt::QueuedConnection);
                 connect(m_groups->model(), &QAbstractItemModel::modelReset, this, &Sidebar::refresh,
                         Qt::QueuedConnection);
+                if (m_tags && m_tags->model()) {
+                    connect(m_tags->model(), &QAbstractItemModel::modelReset, this, &Sidebar::syncHiddenTagRows);
+                    connect(m_tags->model(), &QAbstractItemModel::rowsInserted, this, &Sidebar::syncHiddenTagRows);
+                    connect(m_tags->model(), &QAbstractItemModel::rowsRemoved, this, &Sidebar::syncHiddenTagRows);
+                }
                 refresh();
             }
 
@@ -400,8 +426,55 @@ namespace Qafl::Shell
                 return metadata && metadata->recycleBinEnabled() ? metadata->recycleBin() : nullptr;
             }
 
+            void syncRecycleBinRow()
+            {
+                auto* model = qobject_cast<GroupModel*>(m_groups->model());
+                if (!model) {
+                    return;
+                }
+                auto* bin = recycleBin();
+                const QModelIndex target = bin ? model->index(bin) : QModelIndex();
+                if (m_hiddenRecycleIndex.isValid() && m_hiddenRecycleIndex != target) {
+                    m_groups->setRowHidden(m_hiddenRecycleIndex.row(), m_hiddenRecycleIndex.parent(), false);
+                    m_hiddenRecycleIndex = QPersistentModelIndex();
+                }
+                if (target.isValid()) {
+                    if (!m_groups->isRowHidden(target.row(), target.parent())) {
+                        m_groups->setRowHidden(target.row(), target.parent(), true);
+                    }
+                    m_hiddenRecycleIndex = target;
+                }
+            }
+
+            void syncHiddenTagRows()
+            {
+                if (!m_tags) {
+                    return;
+                }
+                auto* model = qobject_cast<TagModel*>(m_tags->model());
+                if (!model) {
+                    return;
+                }
+                bool changed = false;
+                for (int row = 0; row < model->rowCount(); ++row) {
+                    const auto index = model->index(row, 0);
+                    const auto query = index.data(Qt::UserRole).toString();
+                    const bool hide = model->itemType(index) == TagModel::DEFAULT_SEARCH
+                                      && (Layout::isFavoritesQuery(query) || query == u"*");
+                    if (m_tags->isRowHidden(row) != hide) {
+                        m_tags->setRowHidden(row, hide);
+                        changed = true;
+                    }
+                }
+                if (changed && m_tagsHeader) {
+                    Layout::refreshTagsSection(m_tagsHeader);
+                }
+            }
+
             void refresh()
             {
+                syncRecycleBinRow();
+                syncHiddenTagRows();
                 const auto search = m_database->getCurrentSearch();
                 const bool inReports = m_database->currentMode() == DatabaseWidget::Mode::ReportsMode;
                 m_all->setChecked(!inReports && search == u"*");
@@ -422,10 +495,12 @@ namespace Qafl::Shell
             DatabaseWidget* const m_database;
             GroupView* const m_groups;
             TagView* const m_tags;
+            QAbstractButton* const m_tagsHeader;
             SidebarButton* const m_all;
             SidebarButton* const m_favorites;
             SidebarButton* const m_safety;
             SidebarButton* const m_recycle;
+            QPersistentModelIndex m_hiddenRecycleIndex;
         };
 
         class TabFocus final : public QObject

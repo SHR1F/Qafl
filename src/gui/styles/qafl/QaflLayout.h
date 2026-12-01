@@ -65,6 +65,7 @@ namespace Qafl::Layout
                               QSplitter* previewSplitter);
     void restoreGroupSplitterSizes(QSplitter* splitter, const QList<int>& sizes);
     void insertTagsHeaderInFocusOrder(QList<QWidget*>& sequence, QWidget* tagView);
+    void refreshTagsSection(QWidget* tagsHeader);
     void insertSortInFocusOrder(QList<QWidget*>& sequence, QWidget* entryView);
     bool isEntrySectionHeader(const QAbstractItemView* view, const QPoint& pos);
     bool isFavoriteTag(QStringView tag);
