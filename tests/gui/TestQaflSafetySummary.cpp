@@ -31,6 +31,7 @@
 #include "keys/PasswordKey.h"
 #include "QaflScreenshotFont.h"
 #include "gui/Application.h"
+#include "gui/Clipboard.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
 #include "gui/MainWindow.h"
@@ -42,8 +43,10 @@
 #include "gui/styles/qafl/QaflWatchtower.h"
 
 #include <QAbstractButton>
+#include <QAbstractItemView>
 #include <QAccessible>
 #include <QAction>
+#include <QClipboard>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QElapsedTimer>
@@ -52,8 +55,12 @@
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QScopeGuard>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QTemporaryDir>
+#include <QToolButton>
 #include <QTest>
+#include <QTextEdit>
 #include <QTranslator>
 
 #include <algorithm>
@@ -132,6 +139,14 @@ namespace
         entry->setTimeInfo(time);
     }
 
+    void setExpiry(Entry* entry, const QDateTime& expires)
+    {
+        auto time = entry->timeInfo();
+        time.setExpires(true);
+        time.setExpiryTime(expires);
+        entry->setTimeInfo(time);
+    }
+
     void changePassword(Entry* entry, const QString& password)
     {
         entry->beginUpdate();
@@ -158,20 +173,40 @@ namespace
             "aB3$kP9!zX2#mQ", "aB3$kP9!zX2#mQ7%", "Tg5!hN8@cV2#bM4$",
             "Zq7!vR2#mK9$tL4@xW8&nP5^probe-Xc3!"};
         for (const auto& candidate : candidates) {
-            if (PasswordHealth(candidate).quality() == quality) {
-                return candidate;
+            for (qsizetype length = candidate.size(); length > 0; --length) {
+                const auto value = candidate.left(length);
+                if (PasswordHealth(value).quality() == quality) {
+                    return value;
+                }
             }
         }
         return {};
     }
 
-    QStringList texts(const QList<S::Row>& rows)
+    QStringList rowsOf(const S::Summary& summary)
     {
         QStringList result;
-        for (const auto& row : rows) {
+        for (const auto& row : summary.rows) {
             result << row.text;
-            if (!row.reuseText.isEmpty()) {
-                result << row.reuseText;
+        }
+        return result;
+    }
+
+    QStringList problemsOf(const S::Summary& summary)
+    {
+        QStringList result;
+        for (const auto& problem : summary.problems) {
+            result << problem.title;
+        }
+        return result;
+    }
+
+    QStringList chipTexts(QWidget* card)
+    {
+        QStringList result;
+        for (const auto chip : card->findChildren<QWidget*>("qaflAttentionChip")) {
+            if (chip->isVisible()) {
+                result << chip->findChildren<QLabel*>().last()->text();
             }
         }
         return result;
@@ -190,8 +225,21 @@ namespace
                 result << accessible->text(QAccessible::Name) << accessible->text(QAccessible::Description)
                        << accessible->text(QAccessible::Value) << accessible->text(QAccessible::Help);
             }
-            if (const auto label = qobject_cast<QLabel*>(widget)) {
-                result << label->text();
+            if (const auto notes = qobject_cast<QTextEdit*>(widget)) {
+                result << notes->toPlainText();
+            }
+            if (const auto view = qobject_cast<QAbstractItemView*>(widget); view && view->model()) {
+                const auto model = view->model();
+                const auto rootIndex = view->rootIndex();
+                for (int row = 0; row < model->rowCount(rootIndex); ++row) {
+                    for (int column = 0; column < model->columnCount(rootIndex); ++column) {
+                        const auto index = model->index(row, column, rootIndex);
+                        for (const auto role : {Qt::DisplayRole, Qt::ToolTipRole, Qt::AccessibleTextRole,
+                                                Qt::AccessibleDescriptionRole}) {
+                            result << index.data(role).toString();
+                        }
+                    }
+                }
             }
             for (const auto& name : widget->dynamicPropertyNames()) {
                 result << QString::fromUtf8(name) << widget->property(name).toString();
@@ -212,14 +260,6 @@ namespace
         return preview->findChild<S::Section*>("qaflSafetySummary");
     }
 
-    QStringList visibleRowTexts(S::Section* section)
-    {
-        QStringList result;
-        for (auto label : section->findChildren<QLabel*>("qaflSafetyText")) {
-            result << (label->accessibleName().isEmpty() ? label->text() : label->accessibleName());
-        }
-        return result;
-    }
 } // namespace
 
 class TestQaflSafetySummary : public QObject
@@ -241,6 +281,7 @@ private slots:
         config()->set(Config::BackupBeforeSave, false);
         config()->set(Config::GUI_HidePreviewPanel, false);
         config()->set(Config::Security_HidePasswordPreviewPanel, true);
+        config()->set(Config::Security_HideNotes, true);
         config()->set(Config::Security_HideTotpPreviewPanel, true);
         Application::bootstrap("en_US");
         kpxcApp->applyTheme();
@@ -255,56 +296,53 @@ private slots:
             QSKIP("QAFL_SHOT_DIR is not set.");
         }
         auto database = makeDatabase();
-        const auto group = addGroup(database->rootGroup(), "Personal");
+        const auto group = database->rootGroup();
+        group->setName("Personal");
         auto good = addEntry(group, "Mail", strong("mail"), "https://mail.example");
         good->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
         setTimes(good, Now.addDays(-40), Now.addDays(-40));
-        good->setNotes("Used for personal email.");
-        auto weak = addEntry(group, "Netflix", passwordOfQuality(Quality::Weak), "https://netflix.example");
+        auto weak = addEntry(group, "Streaming", passwordOfQuality(Quality::Weak), "https://stream.example");
         setTimes(weak, Now.addDays(-700), Now.addDays(-700));
-        weak->setNotes("Family plan.");
-        addEntry(group, "Netflix (old)", weak->password(), "https://netflix.example");
-        addEntry(group, "Streaming", weak->password());
+        setExpiry(weak, Now.addDays(-5));
+        auto family = addEntry(group, "Family streaming", weak->password());
+        auto old = addEntry(group, "Old streaming login", weak->password());
+        auto healthy = addEntry(group, "Personal library", strong("library"));
+        setTimes(healthy, Now.addDays(-40), Now.addDays(-40));
 
-        const auto shoot = [&](const QString& name, Entry* entry, bool rtl = false) {
+        const auto shoot = [&](const QString& name, Entry* entry, bool attention, bool rtl = false) {
             DatabaseWidget widget(database);
             if (rtl) {
                 widget.setLayoutDirection(Qt::RightToLeft);
             }
-            widget.resize(1100, 700);
+            widget.resize(1100, 740);
             widget.show();
             QVERIFY(QTest::qWaitForWindowExposed(&widget));
-
             widget.groupView()->setCurrentGroup(group);
             widget.entryView()->selectionModel()->clearSelection();
             widget.entryView()->setCurrentEntry(entry);
-            QCOMPARE(widget.currentSelectedEntry(), entry);
             const auto preview = widget.findChild<EntryPreviewWidget*>();
-            QTRY_VERIFY(preview->isVisible() && preview->height() >= 200);
-            const auto section = sectionOf(preview);
-            QVERIFY(section);
-            QTRY_VERIFY(section->isVisible());
-            const auto emptyState = widget.findChild<QWidget*>("qaflEmptyState");
-            QVERIFY(emptyState);
-            QTRY_VERIFY(!emptyState->isVisible());
-            QCOMPARE(section->rowCount(), 3);
+            QTRY_VERIFY(preview->isVisible());
+            QTRY_VERIFY(!widget.findChild<QWidget*>("qaflEmptyState")->isVisible());
+            QTRY_COMPARE(preview->findChild<QWidget*>("qaflAttentionBanner")->isVisible(), attention);
+            const auto scroll = preview->findChild<QScrollArea*>("entryGeneralWidgetScroll");
+            QVERIFY(scroll);
+            QTRY_VERIFY(!scroll->verticalScrollBar()->isVisible());
             if (rtl) {
-                const auto title = section->findChild<QLabel*>("qaflSafetyTitle");
-                QVERIFY(title->text().contains(QRegularExpression(QStringLiteral("\\p{Arabic}"),
-                                                                   QRegularExpression::UseUnicodePropertiesOption)));
-                const auto row = section->findChild<QWidget*>("qaflSafetyRow");
-                const auto label = row->findChild<QLabel*>("qaflSafetyText");
-                const auto dot = row->findChild<QWidget*>("qaflSafetyDot");
-                QVERIFY(dot->geometry().left() > label->geometry().right());
+                QCOMPARE(preview->findChild<QLabel*>("qaflAttentionTitle")->text(), QString("منتهي الصلاحية"));
+                QCOMPARE(preview->findChild<QLabel*>("qaflStrengthBadge")->text(), QString("ضعيفة"));
+                QCOMPARE(chipTexts(preview), (QStringList{"مستخدمة في 3 عناصر",
+                                                          "لم تتغير منذ أكثر من سنة",
+                                                          "المصادقة الثنائية غير محفوظة"}));
             }
             QVERIFY(takeShot(&widget, name));
         };
 
         applyTheme("light");
-        shoot("safety-strong-light.png", good);
-        shoot("safety-weak-reused-light.png", weak);
+        shoot("details-attention-warm-light.png", weak, true);
+        shoot("details-totp-hidden-light.png", good, false);
+        shoot("details-healthy-light.png", healthy, false);
         applyTheme("dark");
-        shoot("safety-dark.png", weak);
+        shoot("details-attention-night-dark.png", weak, true);
         applyTheme("light");
 
         const auto previous = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
@@ -319,34 +357,66 @@ private slots:
                 }
             }
         });
-        shoot("safety-rtl.png", weak, true);
+        group->setName(QString("شخصي"));
+        good->setTitle(QString("البريد"));
+        weak->setTitle(QString("اشتراك البث"));
+        family->setTitle(QString("البث العائلي"));
+        old->setTitle(QString("اشتراك قديم"));
+        healthy->setTitle(QString("المكتبة الشخصية"));
+        shoot("details-attention-arabic.png", weak, true, true);
     }
 
-    void testStrengthRows()
+    void testStrengthBadge_data()
     {
-        auto database = makeDatabase();
-        const auto group = addGroup(database->rootGroup(), "G");
-        const auto veryWeak = passwordOfQuality(Quality::Poor).isEmpty() ? passwordOfQuality(Quality::Bad)
-                                                                         : passwordOfQuality(Quality::Poor);
-        const auto weak = passwordOfQuality(Quality::Weak);
-        const auto fair = passwordOfQuality(Quality::Good);
-        const auto strongPassword = passwordOfQuality(Quality::Excellent);
-        QVERIFY(!veryWeak.isEmpty());
-        QVERIFY(!weak.isEmpty());
-        QVERIFY(!fair.isEmpty());
-        QVERIFY(!strongPassword.isEmpty());
+        QTest::addColumn<int>("quality");
+        QTest::addColumn<QString>("label");
+        QTest::addColumn<int>("tone");
+        QTest::newRow("Very weak") << int(Quality::Poor) << QString("Very weak") << int(Tone::Bad);
+        QTest::newRow("Weak") << int(Quality::Weak) << QString("Weak") << int(Tone::Bad);
+        QTest::newRow("Good") << int(Quality::Good) << QString("Good") << int(Tone::Good);
+        QTest::newRow("Excellent") << int(Quality::Excellent) << QString("Excellent") << int(Tone::Good);
+    }
 
-        const auto check = [&](const QString& password, const QString& text, Tone tone) {
-            auto entry = addEntry(group, "x", password);
-            const auto rows = S::rows(entry, Now);
-            QVERIFY2(!rows.isEmpty(), qPrintable(text));
-            QCOMPARE(rows.first().text, text);
-            QCOMPARE(rows.first().tone, tone);
-        };
-        check(veryWeak, "Very weak password", Tone::Bad);
-        check(weak, "Weak password", Tone::Bad);
-        check(fair, "Fair password", Tone::Neutral);
-        check(strongPassword, "Strong password", Tone::Good);
+    void testStrengthBadge()
+    {
+        QFETCH(int, quality);
+        QFETCH(QString, label);
+        QFETCH(int, tone);
+        const auto password = passwordOfQuality(Quality(quality));
+        QVERIFY(!password.isEmpty());
+        const auto database = makeDatabase();
+        auto entry = addEntry(database->rootGroup(), "Mail", password);
+        QCOMPARE(S::summarize(entry, Now).strength.text, label);
+        QCOMPARE(S::summarize(entry, Now).strength.tone, Tone(tone));
+
+        DatabaseWidget widget(database);
+        widget.resize(1100, 700);
+        widget.show();
+        auto preview = widget.findChild<EntryPreviewWidget*>();
+        preview->setEntry(entry);
+        const auto badge = preview->findChild<QLabel*>("qaflStrengthBadge");
+        QTRY_VERIFY(badge && badge->isVisible());
+        QCOMPARE(badge->text(), label);
+        QCOMPARE(badge->height(), 20);
+        QCOMPARE(badge->contentsMargins(), QMargins(8, 0, 8, 0));
+        QCOMPARE(badge->font().weight(), QFont::DemiBold);
+        const auto colors = Qafl::current();
+        const bool weak = tone == int(Tone::Bad);
+        const auto text = weak ? colors.danger : colors.successText;
+        const auto tint = weak ? colors.bannerDanger : colors.bannerSuccess;
+        QCOMPARE(badge->palette().color(QPalette::WindowText), QColor(text));
+        QVERIFY(badge->styleSheet().contains(QColor(tint).name()));
+        int instances = 0;
+        for (auto item : preview->findChildren<QLabel*>()) {
+            instances += item->text() == label ? 1 : 0;
+        }
+        QCOMPARE(instances, 1);
+        if (weak) {
+            QCOMPARE(preview->findChild<QLabel*>("qaflAttentionTitle")->text(), label + " password");
+            QVERIFY(chipTexts(preview).isEmpty());
+        }
+        const auto eye = preview->findChild<QToolButton*>("togglePasswordButton");
+        QVERIFY(badge->mapToGlobal(badge->rect().topRight()).x() < eye->mapToGlobal(QPoint()).x());
     }
 
     void testReuseCountsLikeWatchtower()
@@ -358,16 +428,16 @@ private slots:
         auto b = addEntry(group, "B", strong("shared"));
         auto lone = addEntry(group, "Lone", strong("lone"));
         QCOMPARE(S::otherUsers(a), 1);
-        QCOMPARE(texts(S::rows(a, Now)).filter("Reused"), QStringList{"Reused in 1 other item"});
-        QCOMPARE(S::rows(a, Now).first().tone, Tone::Attention);
+        QCOMPARE(problemsOf(S::summarize(a, Now)), QStringList{"Used in 2 items"});
+        QCOMPARE(S::summarize(a, Now).problems.first().tone, Tone::Bad);
         QCOMPARE(S::otherUsers(lone), 0);
-        QVERIFY(texts(S::rows(lone, Now)).filter("Reused").isEmpty());
+        QVERIFY(S::summarize(lone, Now).problems.isEmpty());
 
         const auto reference = QStringLiteral("{REF:P@I:%1}").arg(a->uuidToHex());
         auto ref = addEntry(group, "Reference", reference);
         addEntry(group, "Second reference", reference);
         QCOMPARE(S::otherUsers(ref), 0);
-        QVERIFY(S::rows(ref, Now).first().reuseText.isEmpty());
+        QVERIFY(problemsOf(S::summarize(ref, Now)).filter("Used in").isEmpty());
 
         // The Recycle Bin is never counted.
         auto bin = addGroup(root, "Deleted");
@@ -379,7 +449,7 @@ private slots:
         auto excluded = addEntry(group, "Excluded", strong("shared"));
         excluded->setExcludeFromReports(true);
         QCOMPARE(S::otherUsers(a), 2);
-        QCOMPARE(texts(S::rows(a, Now)).filter("Reused"), QStringList{"Reused in 2 other items"});
+        QCOMPARE(problemsOf(S::summarize(a, Now)), QStringList{"Used in 3 items"});
         // A binned entry itself reports the live users and does not count itself.
         QCOMPARE(S::otherUsers(binned), 3);
         Q_UNUSED(b);
@@ -400,19 +470,14 @@ private slots:
         auto totpNoUrl = addEntry(group, "TN", strong("tn"));
         totpNoUrl->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
 
-        QVERIFY(texts(S::rows(withTotp, Now)).contains("2FA code saved"));
-        QCOMPARE(S::rows(withTotp, Now)[1].tone, Tone::Good);
-        QVERIFY(texts(S::rows(totpNoUrl, Now)).contains("2FA code saved"));
-        QVERIFY(texts(S::rows(urlOnly, Now)).contains("No 2FA code saved"));
-        // Calm: unknown 2FA support is neutral, never a warning.
-        const auto rows = S::rows(urlOnly, Now);
-        const auto row = std::find_if(rows.cbegin(), rows.cend(), [](const S::Row& r) { return r.text.startsWith("No 2FA"); });
-        QVERIFY(row != rows.cend());
-        QCOMPARE(row->tone, Tone::Neutral);
-        QVERIFY(row->reuseText.isEmpty());
-        for (const auto& text : texts(S::rows(neither, Now))) {
-            QVERIFY2(!text.contains("2FA"), qPrintable(text));
-        }
+        QVERIFY(rowsOf(S::summarize(withTotp, Now)).contains("2FA code saved"));
+        QCOMPARE(S::summarize(withTotp, Now).rows.first().tone, Tone::Good);
+        QVERIFY(rowsOf(S::summarize(totpNoUrl, Now)).contains("2FA code saved"));
+        const auto missing = S::summarize(urlOnly, Now).problems;
+        QCOMPARE(missing.size(), 1);
+        QCOMPARE(missing.first().title, QString("Missing 2FA"));
+        QCOMPARE(missing.first().tone, Tone::Info);
+        QVERIFY(S::summarize(neither, Now).problems.isEmpty());
     }
 
     void testAgeRows()
@@ -434,13 +499,13 @@ private slots:
         const auto last = [](const QList<S::Row>& rows) { return rows.last(); };
         const auto freshDate = Qafl::Settings::uiLocale().toString(Now.addDays(-30).toLocalTime().date(),
                                                                    QLocale::ShortFormat);
-        QVERIFY(last(S::rows(fresh, Now)).text.contains(freshDate));
-        QCOMPARE(last(S::rows(fresh, Now)).tone, Tone::Good);
-        QCOMPARE(last(S::rows(old, Now)).text, QString("Not changed for over a year"));
-        QCOMPARE(last(S::rows(old, Now)).tone, Tone::Attention);
-        QCOMPARE(last(S::rows(anniversary, Now)).tone, Tone::Attention);
-        QVERIFY(last(S::rows(recent, Now)).text.startsWith("Changed "));
-        QCOMPARE(last(S::rows(recent, Now)).tone, Tone::Good);
+        QVERIFY(last(S::summarize(fresh, Now).rows).text.contains(freshDate));
+        QCOMPARE(last(S::summarize(fresh, Now).rows).tone, Tone::Good);
+        QCOMPARE(S::summarize(old, Now).problems.first().title, QString("Not changed for over a year"));
+        QCOMPARE(S::summarize(old, Now).problems.first().tone, Tone::Attention);
+        QCOMPARE(S::summarize(anniversary, Now).problems.first().tone, Tone::Attention);
+        QVERIFY(last(S::summarize(recent, Now).rows).text.startsWith("Changed "));
+        QCOMPARE(last(S::summarize(recent, Now).rows).tone, Tone::Good);
     }
 
     void testExcludedEntry()
@@ -452,26 +517,26 @@ private slots:
         auto excluded = addEntry(group, "Excluded", password, "https://x.example");
         excluded->setExcludeFromReports(true);
         QVERIFY(twin);
-        const auto rows = S::rows(excluded, Now);
-        QCOMPARE(rows.first().text, QString("Excluded from password reports"));
-        QCOMPARE(rows.first().tone, Tone::Neutral);
-        for (const auto& text : texts(rows)) {
-            QVERIFY2(!text.contains("password") || text.startsWith("Excluded"), qPrintable(text));
-            QVERIFY2(!text.contains("Reused"), qPrintable(text));
-        }
-        // The other rows (2FA, age) stay.
-        QVERIFY(texts(rows).contains("No 2FA code saved"));
+        const auto summary = S::summarize(excluded, Now);
+        QCOMPARE(summary.rows.first().text, QString("Excluded from password reports"));
+        QCOMPARE(summary.rows.first().tone, Tone::Neutral);
+        QVERIFY(summary.problems.isEmpty());
     }
 
     void testNoPasswordNoRows()
     {
         auto database = makeDatabase();
-        const auto group = addGroup(database->rootGroup(), "G");
-        QVERIFY(S::rows(addEntry(group, "Empty", QString(), "https://x.example"), Now).isEmpty());
+        const auto summary = S::summarize(addEntry(database->rootGroup(), "Empty", {}, "https://x.example"), Now);
+        QVERIFY(summary.rows.isEmpty());
+        QVERIFY(summary.problems.isEmpty());
+        QVERIFY(summary.strength.text.isEmpty());
     }
 
     void testClassificationMatchesWatchtower()
     {
+        QCOMPARE(W::strengthOf(PasswordHealth(0.0)), W::Strength::VeryWeak);
+        QCOMPARE(W::strengthOf(PasswordHealth(75.0)), W::Strength::Good);
+        QCOMPARE(W::strengthOf(PasswordHealth(99.0)), W::Strength::Good);
         auto database = makeDatabase();
         const auto root = database->rootGroup();
         const auto group = addGroup(root, "G");
@@ -496,24 +561,21 @@ private slots:
             return QString();
         };
         for (const auto entry : group->entries()) {
-            const auto rows = S::rows(entry, Now);
+            const auto summary = S::summarize(entry, Now);
+            const auto problems = problemsOf(summary);
             const auto weakReason = reasonOf(W::Category::Weak, entry);
-            if (weakReason == "Very weak") {
-                QCOMPARE(rows.first().text, QString("Very weak password"));
-            } else if (weakReason == "Weak") {
-                QCOMPARE(rows.first().text, QString("Weak password"));
-            } else {
-                QVERIFY2(rows.first().text == "Fair password" || rows.first().text == "Strong password",
-                         qPrintable(entry->title() + rows.first().text));
-            }
             const auto reused = reasonOf(W::Category::Reused, entry);
-            QCOMPARE(texts(rows).filter("Reused").size(), reused.isEmpty() ? 0 : 1);
-            if (!reused.isEmpty()) {
-                QCOMPARE(S::otherUsers(entry), 1); // "Used in 2 items"
+            if (!weakReason.isEmpty()) {
+                QCOMPARE(summary.strength.text, weakReason);
+                QCOMPARE(problems.contains(weakReason + " password"), reused.isEmpty());
+            } else {
+                QCOMPARE(summary.strength.tone, Tone::Good);
             }
-            QCOMPARE(texts(rows).contains("Not changed for over a year"),
+            const auto reusedProblems = problems.filter("Used in");
+            QCOMPARE(reusedProblems, reused.isEmpty() ? QStringList{} : QStringList{reused});
+            QCOMPARE(problems.contains("Not changed for over a year"),
                      !reasonOf(W::Category::Old, entry).isEmpty());
-            QCOMPARE(texts(rows).contains("No 2FA code saved"), !reasonOf(W::Category::MissingTotp, entry).isEmpty());
+            QCOMPARE(problems.contains("Missing 2FA"), !reasonOf(W::Category::MissingTotp, entry).isEmpty());
         }
     }
 
@@ -528,7 +590,7 @@ private slots:
         // Selecting other entries does not rebuild.
         for (int i = 0; i < 5; ++i) {
             QCOMPARE(S::otherUsers(b), 1);
-            S::rows(a, Now);
+            S::summarize(a, Now);
         }
         QCOMPARE(S::indexBuilds(database.data()), builds);
 
@@ -615,7 +677,7 @@ private slots:
         const auto group = addGroup(database->rootGroup(), "G");
         const auto tag = QString::number(QRandomGenerator::global()->generate64());
         const auto password = QStringLiteral("SecretPw%1Zq7!vR2#mK9").arg(tag);
-        const auto seed = QStringLiteral("JBSWY3DPEHPK3PXP");
+        const auto seed = QStringLiteral("KVKFKRCPNZQUYMLXJYPQ4LKY");
         auto entry = addEntry(group, "Mail", password, "https://mail.example");
         entry->setTotp(Totp::createSettings(seed));
         addEntry(group, "Twin", password);
@@ -632,30 +694,157 @@ private slots:
         const auto section = sectionOf(preview);
         QVERIFY(section);
         QTRY_VERIFY(section->isVisible());
-        QCOMPARE(section->rowCount(), 3);
+        QCOMPARE(section->rowCount(), 2);
         QVERIFY(section->findChildren<QAbstractButton*>().isEmpty());
         QVERIFY(section->findChildren<QAction*>().isEmpty());
 
-        const auto all = everything(section);
+        const auto all = everything(preview);
         QVERIFY(!all.isEmpty());
+        const auto code = entry->totp();
+        QVERIFY(!code.isEmpty());
+        auto groupedCode = code;
+        groupedCode.insert(groupedCode.size() / 2, QLatin1Char(' '));
         for (const auto& text : all) {
-            QVERIFY2(!text.contains(tag), qPrintable(text));
-            QVERIFY2(!text.contains("SecretPw"), qPrintable(text));
-            QVERIFY2(!text.contains(seed), qPrintable(text));
-            QVERIFY2(!text.contains("NoteSecret"), qPrintable(text));
-            QVERIFY2(!text.contains("PinSecret"), qPrintable(text));
-            QVERIFY2(!text.contains("Zq7!vR2"), qPrintable(text));
+            QVERIFY(!text.contains(tag));
+            QVERIFY(!text.contains("SecretPw"));
+            QVERIFY(!text.contains(seed));
+            QVERIFY(!text.contains("NoteSecret"));
+            QVERIFY(!text.contains("PinSecret"));
+            QVERIFY(!text.contains(code));
+            QVERIFY(!text.contains(groupedCode));
         }
-        // The section says only category words. Every visible sentence is one of the known strings.
-        for (const auto& text : visibleRowTexts(section)) {
-            QVERIFY2(text.startsWith("Strong password") || text.startsWith("Fair password")
-                         || text.startsWith("Weak password") || text.startsWith("Very weak password")
-                         || text.startsWith("2FA code saved")
-                         || text.startsWith("No 2FA code saved") || text.startsWith("Changed ")
-                         || text.startsWith("Not changed for over a year"),
-                     qPrintable(text));
+        QCOMPARE(preview->findChild<QLabel*>("qaflAttentionTitle")->text(), QString("Used in 2 items"));
+    }
+
+    void testAttentionPriority()
+    {
+        const auto database = makeDatabase();
+        const auto group = database->rootGroup();
+        const auto password = passwordOfQuality(Quality::Weak);
+        QVERIFY(!password.isEmpty());
+        auto urgent = addEntry(group, "Urgent", password, "https://mail.example");
+        addEntry(group, "Twin", password);
+        setTimes(urgent, Now.addYears(-2), Now.addYears(-2));
+        setExpiry(urgent, Now.addDays(-1));
+        auto later = addEntry(group, "Later", strong("later"), "https://mail.example");
+        setTimes(later, Now.addYears(-2), Now.addYears(-2));
+        setExpiry(later, Now.addDays(30));
+        auto healthy = addEntry(group, "Healthy", strong("healthy"));
+        auto excluded = addEntry(group, "Excluded", password);
+        excluded->setExcludeFromReports(true);
+        setExpiry(excluded, Now.addDays(-1));
+
+        QCOMPARE(problemsOf(S::summarize(later, Now)),
+                 (QStringList{"Not changed for over a year", "Expires soon", "Missing 2FA"}));
+        DatabaseWidget widget(database);
+        widget.resize(1100, 740);
+        widget.show();
+        const auto preview = widget.findChild<EntryPreviewWidget*>();
+        const auto details = preview->findChild<QWidget*>("qaflNeedsAttention");
+        const auto banner = details->findChild<QWidget*>("qaflAttentionBanner");
+        const auto view = widget.entryView();
+        view->setCurrentEntry(urgent);
+        QTRY_VERIFY(banner->isVisible());
+        QCOMPARE(banner->findChild<QLabel*>("qaflAttentionTitle")->text(), QString("Expired"));
+        const QStringList expectedChips{"Used in 3 items", "Not changed for over a year", "Missing 2FA"};
+        QCOMPARE(chipTexts(preview), expectedChips);
+        const auto description = details->accessibleDescription();
+        QVERIFY(description.startsWith("Expired\n"));
+        QCOMPARE(description.split(QLatin1Char('\n')).mid(2), expectedChips);
+        for (auto child : details->findChildren<QWidget*>()) {
+            QCOMPARE(child->focusPolicy(), Qt::NoFocus);
         }
-        QVERIFY(visibleRowTexts(section).first().contains("Reused in 1 other item"));
+        QTest::mouseClick(banner, Qt::LeftButton);
+        QVERIFY(banner->isVisible());
+
+        const auto scroll = preview->findChild<QScrollArea*>("entryGeneralWidgetScroll");
+        QVERIFY(scroll);
+        const auto scrollbar = scroll->verticalScrollBar();
+        for (const auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+            widget.setLayoutDirection(direction);
+            QTRY_VERIFY(!scrollbar->isVisible());
+            QCOMPARE(scrollbar->maximum(), 0);
+        }
+        widget.resize(1100, 400);
+        QTRY_VERIFY(scrollbar->isVisible());
+        widget.resize(1100, 740);
+        QTRY_VERIFY(!scrollbar->isVisible());
+        view->setCurrentEntry(healthy);
+        QVERIFY(!banner->isVisible());
+        QVERIFY(chipTexts(preview).isEmpty());
+        QVERIFY(details->accessibleDescription().isEmpty());
+        QVERIFY(rowsOf(S::summarize(healthy, Now)).first().startsWith("Changed "));
+        view->setCurrentEntry(excluded);
+        QVERIFY(!banner->isVisible());
+        QVERIFY(chipTexts(preview).isEmpty());
+        QVERIFY(rowsOf(S::summarize(excluded, Now)).contains("Excluded from password reports"));
+    }
+
+    void testTotpPreview()
+    {
+        const auto database = makeDatabase();
+        const auto group = database->rootGroup();
+        auto entry = addEntry(group, "Mail", {});
+        auto other = addEntry(group, "Other", {});
+        const auto settings = Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP"));
+        entry->setTotp(settings);
+        other->setTotp(settings);
+        config()->set(Config::Security_ClearClipboard, true);
+        config()->set(Config::Security_ClearClipboardTimeout, 7);
+        config()->set(Config::Security_HideTotpPreviewPanel, true);
+        const auto restore = qScopeGuard([] {
+            config()->set(Config::Security_HideTotpPreviewPanel, true);
+            clipboard()->clearCopiedText();
+        });
+
+        DatabaseWidget widget(database);
+        widget.resize(1100, 700);
+        widget.show();
+        const auto preview = widget.findChild<EntryPreviewWidget*>();
+        preview->setEntry(entry);
+        const auto value = preview->findChild<QLabel*>("qaflTotpValue");
+        const auto eye = preview->findChild<QToolButton*>("entryTotpButton");
+        const auto copy = preview->findChild<QToolButton*>("qaflCopyTotp");
+        const auto ring = preview->findChild<QWidget*>("entryTotpProgress");
+        QTRY_VERIFY(value && value->isVisible());
+        QCOMPARE(value->text(), QString("••• •••"));
+        QCOMPARE(value->palette().color(QPalette::WindowText), QColor(Qafl::current().textSecondary));
+        QVERIFY(eye->isVisible());
+        QVERIFY(copy->isVisible());
+        QVERIFY(!ring->isVisible());
+        QTest::qWait(1100); // The upstream one-second refresh must not reinsert a hidden code.
+        QVERIFY(!preview->findChild<QLabel*>("entryTotpLabel"));
+        for (const auto label : preview->findChildren<QLabel*>()) {
+            const auto text = label->text();
+            QVERIFY(std::none_of(text.cbegin(), text.cend(), [](QChar c) { return c.isDigit(); }));
+        }
+        QVERIFY(!ring->isVisible());
+
+        const auto before = entry->totp();
+        QTest::mouseClick(copy, Qt::LeftButton);
+        const auto copied = QApplication::clipboard()->text();
+        QVERIFY(!copied.isEmpty() && (copied == before || copied == entry->totp()));
+        QCOMPARE(clipboard()->secondsToClear(), 7);
+        QTRY_COMPARE_WITH_TIMEOUT(clipboard()->secondsToClear(), 6, 2000);
+        QCOMPARE(value->text(), QString("••• •••"));
+
+        QTest::mouseClick(eye, Qt::LeftButton);
+        QVERIFY(value->isVisible() && !value->text().isEmpty());
+        QVERIFY(value->text().at(0).isDigit());
+        QVERIFY(ring->isVisible());
+        preview->setEntry(other);
+        QCOMPARE(value->text(), QString("••• •••"));
+        QVERIFY(!ring->isVisible());
+        QVERIFY(!preview->findChild<QLabel*>("entryTotpLabel"));
+
+        config()->set(Config::Security_HideTotpPreviewPanel, false);
+        QTRY_VERIFY(value->isVisible() && !value->text().isEmpty());
+        QVERIFY(value->text().at(0).isDigit());
+        QVERIFY(ring->isVisible());
+        preview->hide();
+        QVERIFY(value->text().isEmpty());
+        preview->show();
+        QVERIFY(!value->text().isEmpty() && value->text().at(0).isDigit());
     }
 
     void testSectionInTheCard()
@@ -677,7 +866,7 @@ private slots:
 
         preview->setEntry(entry);
         QTRY_VERIFY(section->isVisible());
-        QVERIFY(section->rowCount() >= 2);
+        QVERIFY(section->rowCount() >= 1);
         // After the main fields and before the notes.
         const auto top = [&](QWidget* w) { return w->mapTo(preview, QPoint(0, 0)).y(); };
         QVERIFY(top(section) > top(preview->findChild<QLabel*>("entryExpirationLabel")));
@@ -716,6 +905,9 @@ private slots:
             QTRY_VERIFY(preview->isVisible());
             QVERIFY(!preview->findChild<QWidget*>("qaflSafetySummary"));
             QVERIFY(!preview->findChild<QLabel*>("qaflSafetyTitle"));
+            QVERIFY(!preview->findChild<QLabel*>("qaflStrengthBadge"));
+            QVERIFY(!preview->findChild<QWidget*>("qaflAttentionBanner"));
+            QVERIFY(!preview->findChild<QToolButton*>("qaflCopyTotp"));
         }
         applyTheme("light");
     }
@@ -748,9 +940,9 @@ private slots:
         for (int i = 0; i < 100; ++i) {
             const auto entry = entries[(i * 37) % entries.size()];
             timer.restart();
-            const auto rows = S::rows(entry, Now);
+            const auto summary = S::summarize(entry, Now);
             samples << timer.nsecsElapsed() / 1e6;
-            QVERIFY(!rows.isEmpty());
+            QVERIFY(!summary.strength.text.isEmpty());
         }
         std::sort(samples.begin(), samples.end());
         const auto median = samples[samples.size() / 2];
@@ -786,7 +978,7 @@ private slots:
         const auto editedSelection = timer.nsecsElapsed() / 1e6;
         QCOMPARE(S::indexBuilds(database.data()), builds + 1);
 
-        qInfo() << "SAFETY PERF: index build" << buildMs << "ms; rows() median" << median << "ms, worst" << worst
+        qInfo() << "SAFETY PERF: index build" << buildMs << "ms; summary median" << median << "ms, worst" << worst
                 << "ms; cached selection median" << selections[50] << "ms, p95" << selections[94] << "ms, worst"
                 << selections.last() << "ms; selection after edit" << editedSelection << "ms";
         QVERIFY2(median < 5.0, qPrintable(QString::number(median)));

@@ -470,6 +470,11 @@ namespace Qafl::Layout
                 m_beforeField = field;
             }
 
+            void prepend(QWidget* widget)
+            {
+                m_top = widget;
+            }
+
             void stack()
             {
                 for (int i = 0; i < m_grid->count(); ++i) {
@@ -486,6 +491,9 @@ namespace Qafl::Layout
                 m_body = new QVBoxLayout;
                 m_body->setSpacing(12);
                 m_grid->addLayout(m_body, 0, 0, 1, m_grid->columnCount());
+                if (m_top) {
+                    m_body->addWidget(m_top);
+                }
                 for (const auto& field : m_fields) {
                     if (field.label == m_beforeField) {
                         m_body->addWidget(m_section);
@@ -504,6 +512,9 @@ namespace Qafl::Layout
 
             void unstack()
             {
+                if (m_top) {
+                    m_body->removeWidget(m_top);
+                }
                 if (m_section) {
                     m_body->removeWidget(m_section);
                 }
@@ -556,16 +567,24 @@ namespace Qafl::Layout
             std::vector<std::unique_ptr<QLayoutItem>> m_spacers;
             QVBoxLayout* m_body = nullptr;
             QWidget* m_section = nullptr;
+            QWidget* m_top = nullptr;
             QLabel* m_beforeField = nullptr;
         };
 
         class PreviewCard : public QObject
         {
         public:
-            PreviewCard(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui, QHBoxLayout* urlRow)
+            PreviewCard(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui, QHBoxLayout* urlRow, const bool& locked)
                 : QObject(preview)
                 , m_preview(preview)
                 , m_ui(ui)
+                , m_totp(new Cards::TotpPreview(preview,
+                                               {ui->entryHorizontalLayout,
+                                                ui->verticalLayout_2,
+                                                ui->entryTotpLabel,
+                                                ui->entryTotpProgress,
+                                                ui->entryTotpButton},
+                                               locked))
                 , m_entryFields(ui->gridLayout,
                                 {{ui->entryUsernameTitleLabel, nullptr, ui->horizontalLayout_6},
                                  {ui->entryPasswordTitleLabel, nullptr, ui->horizontalLayout_7},
@@ -587,8 +606,10 @@ namespace Qafl::Layout
                 for (auto fields : {&m_entryFields, &m_groupFields, &m_advancedFields, &m_autoTypeFields}) {
                     fields->rememberLabelAlignments(m_labelAlignments);
                 }
-                m_safety = new SafetySummary::Section(ui->entryGeneralWidget);
+                m_safety = new SafetySummary::Section(ui->entryGeneralWidget, ui->horizontalLayout_7);
                 m_entryFields.insertBefore(ui->entryNotesTitleLabel, m_safety);
+                m_entryFields.prepend(m_safety->attention());
+                connect(ui->entryNotesTextEdit, &QTextEdit::textChanged, this, &PreviewCard::updateEntryNotesHeight);
                 for (QLabel* label : QList<QLabel*>{ui->entryTitleLabel, ui->groupTitleLabel, ui->entryPasswordLabel}) {
                     m_labelAlignments.insert(label, label->alignment());
                 }
@@ -597,6 +618,7 @@ namespace Qafl::Layout
 
             void setEntry(const Entry* entry)
             {
+                m_totp->setEntry(entry);
                 m_safety->setEntry(entry);
             }
 
@@ -606,6 +628,10 @@ namespace Qafl::Layout
                     return;
                 }
                 m_active = cards;
+                m_totp->setActive(cards);
+                if (!cards) {
+                    m_safety->setAvailable(false);
+                }
                 m_preview->setMinimumWidth(cards ? Settings::MinimumCardWidth : 0);
                 m_preview->setAutoFillBackground(!cards);
                 m_ui->verticalLayout_7->setContentsMargins(cards ? QMargins(CardMargin, CardMargin, CardMargin, CardMargin)
@@ -630,12 +656,13 @@ namespace Qafl::Layout
                         fields->unstack();
                     }
                 }
-                m_safety->setAvailable(cards);
+                if (cards) {
+                    m_safety->setAvailable(true);
+                }
                 setScrollable(m_ui->verticalLayout_5, m_ui->entryGeneralWidget, m_entryScroll, cards);
                 setScrollable(m_ui->verticalLayout_8, m_ui->groupGeneralWidget, m_groupScroll, cards);
-                for (auto notes : {m_ui->entryNotesTextEdit, m_ui->groupNotesTextEdit}) {
-                    notes->setMaximumHeight(cards ? 128 : QWIDGETSIZE_MAX);
-                }
+                updateEntryNotesHeight();
+                m_ui->groupNotesTextEdit->setMaximumHeight(cards ? 128 : QWIDGETSIZE_MAX);
                 updateHeading();
                 alignText();
                 m_preview->update();
@@ -667,6 +694,15 @@ namespace Qafl::Layout
             }
 
         private:
+            void updateEntryNotesHeight()
+            {
+                constexpr int MaxNotesHeight = 128;
+                const auto notes = m_ui->entryNotesTextEdit;
+                // An empty editor needs one line. Extra blank space can make the whole card scroll.
+                const int cardHeight = notes->document()->isEmpty() ? notes->minimumHeight() : MaxNotesHeight;
+                notes->setMaximumHeight(m_active ? cardHeight : QWIDGETSIZE_MAX);
+            }
+
             void alignText()
             {
                 const auto leading = QStyle::visualAlignment(m_preview->layoutDirection(), Qt::AlignLeading);
@@ -699,6 +735,7 @@ namespace Qafl::Layout
                 if (cards) {
                     if (!scroll) {
                         scroll = new QScrollArea(layout->parentWidget());
+                        scroll->setObjectName(contents->objectName() + QStringLiteral("Scroll"));
                         scroll->setFrameShape(QFrame::NoFrame);
                         scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
                         scroll->setWidgetResizable(true);
@@ -758,6 +795,7 @@ namespace Qafl::Layout
 
             EntryPreviewWidget* const m_preview;
             Ui::EntryPreviewWidget* const m_ui;
+            Cards::TotpPreview* const m_totp;
             FieldStack m_entryFields;
             FieldStack m_groupFields;
             FieldStack m_advancedFields;
@@ -1090,7 +1128,7 @@ namespace Qafl::Layout
         ui->gridLayout->addLayout(urlRow, row, column, rowSpan, columnSpan);
         urlRow->addWidget(ui->entryUrlLabel, 1);
         addCopyButton(urlRow, ui->entryUrlLabel, "qaflCopyUrl", EntryPreviewWidget::tr("Copy URL"), &DatabaseWidget::copyURL);
-        auto card = new PreviewCard(preview, ui, urlRow);
+        auto card = new PreviewCard(preview, ui, urlRow, locked);
         preview->setProperty(PreviewCardProperty, QVariant::fromValue(static_cast<QObject*>(card)));
     }
 

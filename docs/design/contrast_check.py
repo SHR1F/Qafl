@@ -46,6 +46,7 @@ THEMES = {
         "banner.info": "#E6F0F9",
         "success": "#0B7F63",
         "banner.success": "#E3F3EE",
+        "success.text": "#0A5C4E",
         "favorite.star": "#0B7F63",
     },
     "cool dark": {
@@ -80,6 +81,7 @@ THEMES = {
         "banner.info": "#1A2C3D",
         "success": "#3FBF94",
         "banner.success": "#173A31",
+        "success.text": "#3FBF94",
         "favorite.star": "#3FBF94",
     },
 }
@@ -194,6 +196,7 @@ PAIRS += [
     ("danger", "banner.danger", TEXT, "error banner text"),
     ("warning", "banner.warning", TEXT, "warning banner text"),
     ("info", "banner.info", TEXT, "info banner text"),
+    ("success.text", "banner.success", TEXT, "success badge text"),
     ("text.primary", "banner.danger", TEXT, "error banner body"),
     ("text.primary", "banner.warning", TEXT, "warning banner body"),
     ("text.primary", "banner.info", TEXT, "info banner body"),

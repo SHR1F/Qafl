@@ -93,6 +93,11 @@ namespace Qafl::Type
         return uiFont(-1, QFont::Normal, 9);
     }
 
+    QFont captionStrong()
+    {
+        return uiFont(-1, QFont::DemiBold, 9);
+    }
+
     QFont body()
     {
         return uiFont(0, QFont::Normal);

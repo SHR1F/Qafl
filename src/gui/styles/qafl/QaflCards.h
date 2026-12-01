@@ -19,19 +19,68 @@
 #define QAFL_CARDS_H
 
 #include <QByteArray>
+#include <QObject>
+#include <QPointer>
+#include <QSize>
+
+#include <memory>
 
 #include <functional>
 
 class EntryView;
 class EntryModel;
+class Entry;
+class EntryPreviewWidget;
+class QBoxLayout;
 class QIcon;
+class QLabel;
 class QModelIndex;
+class QProgressBar;
+class QToolButton;
 class QVariant;
 class QVBoxLayout;
 class QWidget;
 
 namespace Qafl::Cards
 {
+    struct TotpControls
+    {
+        QBoxLayout* header;
+        QBoxLayout* display;
+        QLabel* code;
+        QProgressBar* progress;
+        QToolButton* eye;
+    };
+
+    class TotpPreview final : public QObject
+    {
+    public:
+        TotpPreview(EntryPreviewWidget* preview, TotpControls controls, const bool& locked);
+        ~TotpPreview() override;
+        void setActive(bool active);
+        void setEntry(const Entry* entry);
+
+    protected:
+        bool eventFilter(QObject* watched, QEvent* event) override;
+
+    private:
+        void sync();
+        void updateCode();
+
+        EntryPreviewWidget* const m_preview;
+        const TotpControls m_controls;
+        const bool& m_locked;
+        const std::unique_ptr<QWidget> m_parking;
+        QLabel* const m_value;
+        QToolButton* const m_copy;
+        QPointer<const Entry> m_entry;
+        QSize m_progressMin;
+        QSize m_progressMax;
+        const bool m_eyeAutoRaise;
+        bool m_hadTotp = false;
+        bool m_active = false;
+    };
+
     void polishEntryList(EntryView* view, EntryModel* entries, std::function<void(bool)> finishRestore);
     bool isEntryListActive(const EntryView* view);
     QByteArray entryListState(const EntryView* view);

@@ -25,6 +25,7 @@ class QWidget;
 namespace Qafl::Type
 {
     QFont caption();
+    QFont captionStrong();
     QFont body();
     QFont bodyStrong();
     QFont subtitle();

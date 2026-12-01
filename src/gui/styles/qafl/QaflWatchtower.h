@@ -92,15 +92,16 @@ namespace Qafl::Watchtower
     Report analyze(const QSharedPointer<Database>& database, const QDateTime& now = QDateTime::currentDateTime());
 
     // Strength tiers from the unadjusted PasswordHealth quality. Watchtower reports Bad and Poor as "very weak"
-    // and Weak as "weak". The other tiers are Good ("fair") and Excellent ("strong").
+    // and uses the remaining KeePassXC quality levels directly.
     enum class Strength
     {
         VeryWeak,
         Weak,
-        Fair,
-        Strong,
+        Good,
+        Excellent,
     };
     Strength strengthOf(const PasswordHealth& health);
+    QString reuseText(int count);
 
     // Whether the entry's password takes part in re-use counting, as in HealthChecker: outside the Recycle Bin and not
     // a reference to another entry's password. (Excluded entries count too.)

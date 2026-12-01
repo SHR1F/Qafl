@@ -29,6 +29,7 @@
 
 class Database;
 class Entry;
+class QHBoxLayout;
 class QLabel;
 
 // "Account safety" in the Qafl details card (DESIGN.md, batch 22a): a few calm rows about the selected item, each a
@@ -41,17 +42,31 @@ namespace Qafl::SafetySummary
         Attention,
         Bad,
         Neutral,
+        Info,
     };
 
     struct Row
     {
         Tone tone = Tone::Neutral;
         QString text;
-        QString reuseText; // optional warning alongside the strength
     };
 
-    // The rows for an entry, in display order. Empty when the entry has no password. Read-only.
-    QList<Row> rows(const Entry* entry, const QDateTime& now = QDateTime::currentDateTime());
+    struct Problem
+    {
+        Tone tone;
+        QString title;
+        QString explanation;
+        QString icon;
+    };
+
+    struct Summary
+    {
+        Row strength;
+        QList<Problem> problems; // the banner followed by any chips, in display order
+        QList<Row> rows;
+    };
+
+    Summary summarize(const Entry* entry, const QDateTime& now = QDateTime::currentDateTime());
 
     // How many other (non-recycled, non-reference) items use the entry's password. Uses the cached index.
     int otherUsers(const Entry* entry);
@@ -65,7 +80,8 @@ namespace Qafl::SafetySummary
         Q_OBJECT
 
     public:
-        explicit Section(QWidget* parent);
+        Section(QWidget* parent, QHBoxLayout* passwordRow);
+        QWidget* attention() const;
 
         // The section is only part of the card layout; the list layout never shows it.
         void setAvailable(bool available);
@@ -79,14 +95,18 @@ namespace Qafl::SafetySummary
 
     private:
         class StatusLine;
+        class Attention;
 
         void rebuild();
         void applyColors();
 
         QPointer<const Entry> m_entry;
+        QHBoxLayout* const m_passwordRow;
+        Attention* m_attention;
+        QLabel* m_badge;
         QLabel* m_title;
         std::array<StatusLine*, 3> m_lines;
-        QList<Row> m_rows;
+        Summary m_summary;
         bool m_available = false;
     };
 } // namespace Qafl::SafetySummary

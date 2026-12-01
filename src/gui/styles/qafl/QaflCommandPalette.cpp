@@ -63,6 +63,7 @@ namespace
         QString title;
         QString username;
         QString group;
+        QStringList keywords;
         QList<int> highlights;
         QPointer<Entry> entry;
         QPointer<QAction> action;
@@ -683,11 +684,12 @@ namespace Qafl
         }
 
         QList<Row> commands;
-        const auto addAction = [&](const QString& name, const char* actionName) {
+        const auto addAction = [&](const QString& name, const char* actionName, const QStringList& keywords = {}) {
             auto existing = action(actionName);
             if (existing && existing->isEnabled()) {
                 Row row;
                 row.title = name;
+                row.keywords = keywords;
                 row.action = existing;
                 commands.append(std::move(row));
             }
@@ -696,7 +698,7 @@ namespace Qafl
         addAction(tr("Lock database"), "actionLockDatabase");
         addAction(tr("Password generator"), "actionPasswordGenerator");
         addAction(tr("Settings"), "actionSettings");
-        addAction(tr("Watchtower"), "actionWatchtower");
+        addAction(tr("Safety check"), "actionWatchtower", {QStringLiteral("watchtower")});
         addAction(tr("Emergency sheet…"), "actionEmergencySheet");
         addAction(tr("Open database"), "actionDatabaseOpen");
         Row style;
@@ -716,7 +718,13 @@ namespace Qafl
             commands.prepend(std::move(unlock));
         }
         if (!query.isEmpty()) {
-            const auto score = [&query](const Row& row) { return fuzzyScore(normalized(row.title), query); };
+            const auto score = [&query](const Row& row) {
+                auto best = fuzzyScore(normalized(row.title), query);
+                for (const auto& keyword : row.keywords) {
+                    best = qMax(best, fuzzyScore(keyword, query));
+                }
+                return best;
+            };
             commands.removeIf([&score](const Row& row) { return score(row) == NoMatch; });
             std::stable_sort(commands.begin(), commands.end(),
                              [&score](const Row& a, const Row& b) { return score(a) > score(b); });

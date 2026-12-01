@@ -4487,6 +4487,18 @@ Would you like to overwrite the existing attachment?</source>
 <context>
     <name>EntryPreviewWidget</name>
     <message>
+        <source>Show one-time code</source>
+        <translation>إظهار رمز الاستخدام لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>Hide one-time code</source>
+        <translation>إخفاء رمز الاستخدام لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>Copy one-time code</source>
+        <translation>نسخ رمز الاستخدام لمرة واحدة</translation>
+    </message>
+    <message>
         <source>Remove from Favorites</source>
         <translation>إزالة من المفضلة</translation>
     </message>
@@ -10970,8 +10982,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>ورقة الطوارئ…</translation>
     </message>
     <message>
-        <source>Watchtower</source>
-        <translation>برج المراقبة</translation>
+        <source>Safety check</source>
+        <translation>فحص الأمان</translation>
     </message>
 </context>
 <context>
@@ -11328,8 +11340,8 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>Qafl::Watchtower</name>
     <message>
-        <source>Watchtower</source>
-        <translation>برج المراقبة</translation>
+        <source>Safety check</source>
+        <translation>فحص الأمان</translation>
     </message>
     <message>
         <source>Weak passwords</source>
@@ -11447,12 +11459,20 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>أمان الحساب</translation>
     </message>
     <message>
-        <source>Strong password</source>
-        <translation>كلمة مرور قوية</translation>
+        <source>Excellent</source>
+        <translation>ممتازة</translation>
     </message>
     <message>
-        <source>Fair password</source>
-        <translation>كلمة مرور مقبولة</translation>
+        <source>Good</source>
+        <translation>جيدة</translation>
+    </message>
+    <message>
+        <source>Weak</source>
+        <translation>ضعيفة</translation>
+    </message>
+    <message>
+        <source>Very weak</source>
+        <translation>ضعيفة جدًا</translation>
     </message>
     <message>
         <source>Weak password</source>
@@ -11462,21 +11482,49 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Very weak password</source>
         <translation>كلمة مرور ضعيفة جدًا</translation>
     </message>
-    <message numerus="yes">
-        <source>Reused in %n other item(s)</source>
-        <translation><numerusform>مستخدمة في %n عنصر آخر</numerusform><numerusform>مستخدمة في عنصر آخر واحد</numerusform><numerusform>مستخدمة في عنصرين آخرين</numerusform><numerusform>مستخدمة في %n عناصر أخرى</numerusform><numerusform>مستخدمة في %n عنصرًا آخر</numerusform><numerusform>مستخدمة في %n عنصر آخر</numerusform></translation>
+    <message>
+        <source>Needs attention</source>
+        <translation>يحتاج إلى انتباه</translation>
     </message>
     <message>
-        <source>%1 · %2</source>
-        <translation>%1 · %2</translation>
+        <source>Expired</source>
+        <translation>منتهي الصلاحية</translation>
+    </message>
+    <message>
+        <source>This item expired on %1.</source>
+        <translation>انتهت صلاحية هذا العنصر في %1.</translation>
+    </message>
+    <message>
+        <source>Use a different password for each item.</source>
+        <translation>استخدم كلمة مرور مختلفة لكل عنصر.</translation>
+    </message>
+    <message>
+        <source>Replace this password with a stronger one.</source>
+        <translation>استبدل كلمة المرور هذه بأخرى أقوى.</translation>
+    </message>
+    <message>
+        <source>Last changed on %1.</source>
+        <translation>آخر تغيير في %1.</translation>
+    </message>
+    <message>
+        <source>Expires soon</source>
+        <translation>ينتهي قريبًا</translation>
+    </message>
+    <message>
+        <source>This item expires on %1.</source>
+        <translation>تنتهي صلاحية هذا العنصر في %1.</translation>
     </message>
     <message>
         <source>2FA code saved</source>
         <translation>رمز المصادقة الثنائية محفوظ</translation>
     </message>
     <message>
-        <source>No 2FA code saved</source>
-        <translation>لا يوجد رمز مصادقة ثنائية محفوظ</translation>
+        <source>Missing 2FA</source>
+        <translation>المصادقة الثنائية غير محفوظة</translation>
+    </message>
+    <message>
+        <source>The site may support two-factor authentication.</source>
+        <translation>قد يدعم الموقع المصادقة الثنائية.</translation>
     </message>
     <message>
         <source>Changed %1</source>
