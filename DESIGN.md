@@ -462,3 +462,46 @@ The redesigned toolbar keeps vault switcher, search, + New item, lock and ⋯ Mo
 - **Folder right-click:** new, edit, duplicate, sort, download all icons, delete. Recycle bin: empty, restore.
 - **Ctrl K** lists every action. **Every shortcut stays the same.** **Alt** shows the classic menu bar; View › Show menu bar keeps it on.
 - The full action-by-action map is on the canvas page "Where features live".
+
+## 18. Identity C: "Mashrabiya + Warm night" (chosen by the owner 2026-12-01)
+
+Goal: Qafl must not look like any other password manager. The identity comes from two things the owner chose:
+- **The lock.** The wooden pin lock of ancient Egypt is among the oldest known lock designs. Its pin-tumbler idea lives on in the cylinder locks on most doors today (Linus Yale's 19th-century design was based on it). Say "among the oldest", never "the oldest": Mesopotamian finds may be as old.
+- **The mashrabiya.** The carved wooden window screen of Arab houses lets people inside see out without being seen. That is what Qafl does for passwords.
+
+**Colors** (all pairs checked with the contrast_check formula)
+
+| Token | Light (warm sand) | Dark (night teal) |
+|---|---|---|
+| bg.window | #F7F4EE | #0D1919 |
+| bg.surface | #FFFDF9 | #122121 |
+| bg.control | #F1ECE3 | #1B2E2E |
+| border.subtle / strong | #E8E1D5 / #D3C8B6 | #203434 / #2E4545 |
+| border.input (≥ 3:1) | #857B6C (4.1:1) | #6F837F (3.7:1) |
+| text.primary / secondary | #1F1B16 / #5E574D (7.0:1) | #E6EEEC / #9DB1AD (7.4:1) |
+| accent (more confident teal) | #007866, white text 5.4:1 | #2CC9A0, text #04261C 7.7:1 |
+| accent.subtle / selected text | #DDF1E9 / #0A5C4E (6.7:1) | #16382F / #A7F0D6 (9.8:1) |
+| brass (favorite star, crest ring only) | #8A6A28 (4.95:1) | #CDB27A (8.1:1) |
+
+- The owner will confirm warm sand vs cool grey on a real screen (canvas board "Warm sand vs cool grey"). Cool grey keeps the section 2 neutrals with the same accent.
+- **Brass is never a status color.** It is close to the warning amber, so it is used only for favorite stars and the thin ring around the ق crest. Warnings (weak, breached, expired) keep their own colors and an icon.
+
+**The mashrabiya lattice**
+- Pattern L1, a turned-wood grid: straight bars, a round bead where bars cross, and a spindle bulge in the middle of each bar (24px tile, 1px line). L2 (diagonal) and L3 (tight spindles) are alternatives. **No star motifs**: the earlier two-overlapping-squares star resembles Rub el Hizb, a Quran section marker, and was removed.
+- **Only in brand moments:** unlock, empty states, onboarding, About, and the Home greeting corner. **Never behind data**, never behind text, at 14% (light) / 20% (dark) of the accent, faded out toward the content.
+- **Lock motion:** two lattice panels close over the already-emptied window (220 ms), settle (80 ms), then the unlock card fades in (120 ms). Unlock plays it in reverse. With Windows "animations off" or QAFL_NO_MOTION the switch is instant. Code lives in `src/gui/styles/qafl/` (QaflMotion), with one hook on the existing lock signal.
+
+**Shape and type**
+- The ق crest (approved app icon) sits in the vault switcher and title bar.
+- Letter tiles have softly cut, octagon-like corners (24% cut). Arabic titles get one letter.
+- The selected row has a 3px teal bar at its start edge.
+- **Display font:** Reem Kufi (OFL 1.1, bundled unmodified) is used only for the **Arabic** Home greeting and the Arabic unlock "أهلًا بعودتك", at 24px and up. The English equivalents use IBM Plex Sans SemiBold, because Reem Kufi's Latin letters look like a logo rather than a greeting. Everything else uses the UI font.
+
+**Home (default view)**
+- Shows the greeting, the safety score with "Open Safety check", backup / 2FA / auto-lock status, recently used items (each with Fill), and favorites.
+- Setting: **Settings › Appearance › Open to: Home / All items** (default Home).
+- **Name:** asked once on Home ("What should Qafl call you?", Save / Not now). It is stored in Qafl's app settings on this computer, **never in the vault**. With no name the greeting is just "Good evening" / "مساء الخير". The greeting follows the local time: morning, afternoon or evening.
+
+**Details header:** Fill (Auto-Type) is the primary button, followed by Edit and ⋯. Favorites are a brass star.
+
+Mockups: canvas page "Identity C". The A/B/C options stay on "Identity options (C chosen)".
