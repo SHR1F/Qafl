@@ -12,6 +12,18 @@ Qafl (قفل, “lock”) is an open-source desktop password manager with a rede
 >
 > The Sponsor button supports the original KeePassXC team.
 
+## Installing the 0.1 beta on Windows (when it is released)
+
+The beta installer and portable zip are **not code-signed yet** (signing comes with v1.0 through a free open-source signing program). Because of that, Windows shows a warning:
+
+1. **Download only from this repository's Releases page.** Compare the file's SHA-256 checksum with the one in the release notes (PowerShell: `Get-FileHash .\Qafl-*.msi`).
+2. When **"Windows protected your PC"** (Microsoft Defender SmartScreen) appears, click **More info**, check that the app name is Qafl, then click **Run anyway**.
+3. If **Smart App Control** is turned on (Windows 11), it blocks unsigned apps and offers no "Run anyway". Please wait for the signed v1.0 instead of turning Smart App Control off just for Qafl.
+
+**Beta: keep a backup of your vault.** Your vault is a normal `.kdbx` file and still opens in KeePassXC.
+
+Report bugs in [Issues](../../issues) (Arabic or English; never paste passwords or vault files). Ideas and questions go to [Discussions](../../discussions).
+
 ## KeePassXC upstream reference
 
 [![OpenSSF Best Practices](https://bestpractices.coreinfrastructure.org/projects/6326/badge)](https://bestpractices.coreinfrastructure.org/projects/6326)

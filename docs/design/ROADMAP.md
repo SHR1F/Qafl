@@ -8,6 +8,41 @@
 - **Offline:** smart features work offline. **No new network calls** without the owner's OK.
 - Every batch: all tests green, screenshots in light, dark and Arabic; Codex codes, Claude designs, reviews and commits.
 
+## FROZEN: public 0.1 beta scope (owner approved 2026-12-01)
+Only what is listed here ships in 0.1. Everything else in this file waits until after the beta. Changing this list needs the owner's OK.
+
+**Already built (kept, restyled to identity C):** cards list + details (8, 8b), Arabic RTL (9), outline icons (10), rebrand + side-by-side with KeePassXC (11), letter tiles + favorites (12), welcome / unlock / new vault + backups / emergency sheet (17a–c), Safety check (19), safety summary + restyled generator and settings (22a, 22b).
+
+**To build, in this order:**
+1. **R7a** identity C colours, Neutrals setting, octagon tiles, selected-row bar.
+2. **R1** design tokens. **Font for the beta: system font (Segoe UI).** No bundled font; Plex vs Readex is decided after the beta.
+3. **R2 + R10 + I3** new shell, menu redesign, Smart More menu (one unit).
+4. **R3** one-letter Arabic tiles, "Safety check" everywhere.
+5. **R4** details pane states.
+6. **R5** unlock screen.
+7. **R8** Fill button + "Locks in 4 min".
+8. **Home** (greeting, safety score, recents, favorites) + setting "Open to: Home / All items".
+9. **I1** command palette hub (Arabic-normalized matching inside the palette only).
+10. **I2** quick-action bar with keys 1–4 (behavior in section 2d).
+11. **Batch 18** upstream security sync.
+12. **Batch 25, short version:** "How Qafl keeps you safe" page in the app and README.
+13. **Release basics:** CI builds, unsigned installer + portable zip with SHA-256 checksums, release notes, KeePassXC credit, README note on the Windows "unknown publisher" warning, feedback channels (below).
+
+**Feedback:** GitHub Issues for bugs (one simple bug template in Arabic + English: what happened, what you expected, steps, Qafl version, Windows version; never paste passwords or vault files) and GitHub Discussions for ideas and questions.
+
+**Release checks (all must pass before the beta goes out):**
+- All tests green; `contrast_check.py` ALL PASS.
+- Light, dark and Arabic screenshots of every beta screen, approved by the owner.
+- A vault saved by Qafl opens in KeePassXC (automated round-trip test).
+- **Clipboard clearing and auto-lock behave exactly as upstream** (automated tests: same clear timeout, clear only if the clipboard still holds our value, lock on idle / screen lock / minimize per the same settings).
+- **Visible beta notice** in the app (welcome screen and About): "Beta: keep a backup of your vault. Your vault still opens in KeePassXC." In Arabic and English.
+- Classic theme unchanged; no new network calls; no new `src/core` changes (see the allowlist review).
+- Extra secrets review of I1 and I2.
+- Latest upstream security fixes merged.
+- A native Arabic reader checks the strings on the beta screens.
+
+**After the beta (not in 0.1):** item types (13), New Item flow (15), sign in with another item (16), guided imports (21), smart features S1–S9, I4–I7, full Appearance page (R6), Arabic numbers (R9), bundled font choice (Plex vs Readex), motion polish (23), full Arabic review (24), extra themes, code signing for v1.0, Linux/macOS builds.
+
 ## 0. Finish current follow-ups (now)
 | Batch | What |
 |---|---|
@@ -27,7 +62,7 @@
 | 17 | **Onboarding + unlock/welcome:** create a vault in under a minute with the same safe defaults as upstream (existing guardrail test); **set up and explain automatic backups** (KeePassXC's existing backup option); a calm unlock card and recent vaults. **Printable emergency sheet** (print or PDF, offline): where the vault is, where the backups are, whether a key file is used, and what to do if the PC is lost. **No secrets are ever printed** (a test proves it). |
 | 18 | **Fast upstream security sync** (before any public build): weekly merges from KeePassXC and an automatic alert within 6 hours of an upstream security release, so no beta user ever runs a version missing an upstream security fix. |
 
-**→ Public 0.x beta** after batch 18: test builds for real users and a feedback channel. This also builds the release history that code signing needs.
+**→ Public 0.1 beta:** see the frozen scope at the top of this file. The beta also builds the release history that code signing needs.
 
 ## 2. Smart (all offline)
 | Batch | What |
@@ -80,7 +115,7 @@ Rules for every batch here: secrets stay **masked by default** (palette, peek, t
 | Batch | What | Notes |
 |---|---|---|
 | **I1 (build 1st)** | **Command palette as the hub (Ctrl K):** items and actions in one list ("lock", "new card", "generate password", "github copy code"), each with its shortcut, Arabic-normalized matching (shares S9's Qafl filter). | Extends batch 14. Item + action phrases run the same actions as the menus. No secret is ever shown in results. |
-| **I2 (build 2nd)** | **Quick-action bar** on the selected item: 1 Fill · 2 Copy password · 3 Copy code · 4 Open website. Toast shows the existing clear timer. | Bare keys 1–4 only while the entry list or details has focus, never in a text field (Ctrl+1–9 stays "switch vault tab"). Buttons hide when the item has no password / code / URL. |
+| **I2 (build 2nd)** | **Quick-action bar** on the selected item: 1 Fill · 2 Copy password · 3 Copy code · 4 Open website. Toast shows the existing clear timer. | Bare keys 1–4 (and number pad) only while the entry list or details has focus, never in a text field (Ctrl+1–9 stays "switch vault tab"). **Type-to-select wins while typing:** a digit within the Windows type-ahead delay after a letter continues the title search ("win10"); titles that start with a digit are found with search or Ctrl K. **Fill (1) safety:** whenever KeePassXC's own Auto-Type confirmation would not be shown ("Always ask before Auto-Type" off, or "skip confirmation from the main window" on), the first press only shows "Press 1 again to fill" and a second press within 2 s fills. Buttons and keys do nothing when the item has no password / code / URL. |
 | **I3 (build 3rd)** | **Smart More menu:** grouped panel (Vault, Item, Tools, View, Help, App) with its own search and "Recently used" on top; every KeePassXC menu action reachable, shortcuts shown. | Needed by R2 (the slimmer toolbar). Recent list is stored in qafl.ini, action names only. A test checks every upstream menu action appears in the panel. |
 | I4 | **Space Peek:** read-only card over the list; arrows move to the next item while open; Enter opens, Space/Esc closes. | Password and code masked; "Show" follows the existing hide settings. |
 | I5 | **Context menu with info:** header line with password age + strength, code seconds left, last used; then actions with shortcuts; "Change password…" (S5). | Uses existing entry data only. |
