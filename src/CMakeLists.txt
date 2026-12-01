@@ -111,6 +111,7 @@ set(gui_SOURCES
         gui/styles/qafl/QaflLayout.cpp # QAFL-HOOK: Qafl layout
         gui/styles/qafl/QaflSettings.cpp # QAFL-HOOK: Qafl appearance settings
         gui/styles/qafl/QaflCards.cpp # QAFL-HOOK: Qafl card list
+        gui/styles/qafl/QaflCommandPalette.cpp # QAFL-HOOK: Qafl quick search
         gui/AboutDialog.cpp
         gui/ActionCollection.cpp
         gui/Application.cpp

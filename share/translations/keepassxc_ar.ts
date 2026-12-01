@@ -10855,4 +10855,99 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation type="unfinished"/>
     </message>
 </context>
+<context>
+    <name>Qafl::QaflCommandPalette</name>
+    <message>
+        <source>%1, %2, %3</source>
+        <translation>%1، %2، %3</translation>
+    </message>
+    <message>
+        <source>Quick search</source>
+        <translation>البحث السريع</translation>
+    </message>
+    <message>
+        <source>Search items and actions</source>
+        <translation>ابحث في العناصر والإجراءات</translation>
+    </message>
+    <message>
+        <source>Quick search results</source>
+        <translation>نتائج البحث السريع</translation>
+    </message>
+    <message>
+        <source>(Untitled)</source>
+        <translation>(بلا عنوان)</translation>
+    </message>
+    <message>
+        <source>Favorites</source>
+        <translation>المفضلة</translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <translation>الأخيرة</translation>
+    </message>
+    <message>
+        <source>Items</source>
+        <translation>العناصر</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>الإجراءات</translation>
+    </message>
+    <message>
+        <source>New item</source>
+        <translation>عنصر جديد</translation>
+    </message>
+    <message>
+        <source>Lock database</source>
+        <translation>قفل قاعدة البيانات</translation>
+    </message>
+    <message>
+        <source>Password generator</source>
+        <translation>مولّد كلمات المرور</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>الإعدادات</translation>
+    </message>
+    <message>
+        <source>Open database</source>
+        <translation>فتح قاعدة بيانات</translation>
+    </message>
+    <message>
+        <source>Switch list style to Columns</source>
+        <translation>تبديل عرض القائمة إلى الأعمدة</translation>
+    </message>
+    <message>
+        <source>Switch list style to Cards</source>
+        <translation>تبديل عرض القائمة إلى البطاقات</translation>
+    </message>
+    <message>
+        <source>Unlock database</source>
+        <translation>إلغاء قفل قاعدة البيانات</translation>
+    </message>
+    <message>
+        <source>Unlock this database to search its items.</source>
+        <translation>ألغِ قفل قاعدة البيانات للبحث في عناصرها.</translation>
+    </message>
+    <message>
+        <source>Open a database to search its items.</source>
+        <translation>افتح قاعدة بيانات للبحث في عناصرها.</translation>
+    </message>
+    <message>
+        <source>No matching items or actions.</source>
+        <translation>لا توجد عناصر أو إجراءات مطابقة.</translation>
+    </message>
+    <message>
+        <source>↑/↓ Move   Enter Select   Esc Close</source>
+        <translation>&#x2066;↑/↓&#x2069; تنقّل   &#x2066;Enter&#x2069; اختيار   &#x2066;Esc&#x2069; إغلاق</translation>
+    </message>
+    <message>
+        <source>Ctrl+B Username   Ctrl+C Password   Ctrl+U URL   Ctrl+T TOTP   Shift+Enter Open URL</source>
+        <translation>&#x2066;Ctrl+B&#x2069; اسم المستخدم   &#x2066;Ctrl+C&#x2069; كلمة المرور   &#x2066;Ctrl+U&#x2069; الرابط   &#x2066;Ctrl+T&#x2069; الرمز المؤقت   &#x2066;Shift+Enter&#x2069; فتح الرابط</translation>
+    </message>
+    <message>
+        <source>Copied to clipboard</source>
+        <translation>تم النسخ إلى الحافظة</translation>
+    </message>
+</context>
 </TS>

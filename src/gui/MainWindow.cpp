@@ -49,6 +49,8 @@
 #include "gui/ShortcutSettingsPage.h"
 #include "gui/entry/EntryView.h"
 #include "gui/styles/qafl/QaflCards.h" // QAFL-HOOK: count entries independently of date sections
+#include "gui/styles/qafl/QaflCommandPalette.h" // QAFL-HOOK: in-app quick search
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme guard
 #include "gui/osutils/OSUtils.h"
 #include "gui/remote/RemoteSettings.h"
 #include "keeshare/KeeShare.h"
@@ -658,6 +660,7 @@ MainWindow::MainWindow()
 
     restoreConfigState();
     updateMenuActionState();
+    if (Qafl::isActive()) Qafl::QaflCommandPalette::install(this, m_ui->tabWidget); // QAFL-HOOK: in-app quick search
 }
 
 MainWindow::~MainWindow()
