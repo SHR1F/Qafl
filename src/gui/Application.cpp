@@ -28,8 +28,8 @@
 #include "gui/styles/dark/DarkStyle.h"
 #include "gui/styles/light/LightStyle.h"
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme state
+#include "gui/styles/qafl/QaflSettingsImport.h" // QAFL-HOOK: first-run settings import
 
-#include <QDir>
 #include <QFileInfo>
 #include <QFileOpenEvent>
 #include <QLibraryInfo>
@@ -160,15 +160,6 @@ Application::~Application()
 void Application::offerLegacySettingsImport()
 {
 #if defined(Q_OS_WIN) && !defined(QT_DEBUG)
-    if (QStandardPaths::isTestModeEnabled() || Config::isPortable() || qEnvironmentVariableIsSet("KPXC_CONFIG")
-        || qEnvironmentVariableIsSet("KPXC_CONFIG_LOCAL")) {
-        return;
-    }
-    const auto files = Config::defaultConfigFiles();
-    const auto qaflDirs = qMakePair(QFileInfo(files.first).absolutePath(), QFileInfo(files.second).absolutePath());
-    const auto legacyDirs =
-        qMakePair(QDir::cleanPath(QDir(qaflDirs.first).filePath(QStringLiteral("../KeePassXC"))),
-                  QDir::cleanPath(QDir(qaflDirs.second).filePath(QStringLiteral("../KeePassXC"))));
     QTranslator translator;
     const auto installSystemTranslator = [&] {
         const auto path = resources()->dataPath(QStringLiteral("translations"));
@@ -178,7 +169,7 @@ void Application::offerLegacySettingsImport()
             qApp->installTranslator(&translator);
         }
     };
-    if (!Config::importLegacySettings(legacyDirs, qaflDirs, [&] {
+    if (!Qafl::SettingsImport::importFromKeePassXC([&] {
             installSystemTranslator();
             return confirmLegacySettingsImport();
         })) {

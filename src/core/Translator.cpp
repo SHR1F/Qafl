@@ -27,32 +27,6 @@
 
 #include "core/Resources.h"
 
-namespace
-{
-    class ApplicationTranslator : public QTranslator
-    {
-    public:
-        using QTranslator::QTranslator;
-
-        bool isEmpty() const override
-        {
-            return false; // The layout direction is available even without a translation file.
-        }
-
-        QString translate(const char* context, const char* sourceText, const char* disambiguation, int n) const override
-        {
-            // Provide Qt's direction marker from the loaded application language. This
-            // also works without qtbase translations and lets Qt handle -reverse.
-            if (qstrcmp(context, "QGuiApplication") == 0 && qstrcmp(sourceText, "QT_LAYOUT_DIRECTION") == 0) {
-                return !language().isEmpty() && QLocale(language()).textDirection() == Qt::RightToLeft
-                           ? QStringLiteral("RTL")
-                           : QStringLiteral("LTR");
-            }
-            return QTranslator::translate(context, sourceText, disambiguation, n);
-        }
-    };
-} // namespace
-
 /**
  * Install all KeePassXC and Qt translators.
  */
@@ -85,20 +59,20 @@ void Translator::installTranslators(const QString& uiLanguage)
  *
  * @param languages priority-ordered list of languages
  * @param path absolute search path
- * @return true if a KeePassXC translation was loaded and installed
+ * @return true on success
  */
 bool Translator::installTranslator(const QStringList& languages, const QString& path)
 {
-    QScopedPointer<ApplicationTranslator> translator(new ApplicationTranslator(qApp));
     for (const auto& language : languages) {
         QLocale locale(language);
-        if (translator->load(locale, "keepassxc_", "", path)
-            || translator->load(locale, "keepassxc_", "", QLibraryInfo::location(QLibraryInfo::TranslationsPath))) {
+        QScopedPointer<QTranslator> translator(new QTranslator(qApp));
+        if (translator->load(locale, "keepassxc_", "", path)) {
+            return QCoreApplication::installTranslator(translator.take());
+        } else if (translator->load(locale, "keepassxc_", "", QLibraryInfo::location(QLibraryInfo::TranslationsPath))) {
             return QCoreApplication::installTranslator(translator.take());
         }
     }
 
-    QCoreApplication::installTranslator(translator.take());
     return false;
 }
 

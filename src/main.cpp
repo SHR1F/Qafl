@@ -31,6 +31,7 @@
 #include "gui/MainWindow.h"
 #include "gui/MessageBox.h"
 #include "gui/osutils/OSUtils.h"
+#include "gui/styles/qafl/QaflLanguage.h" // QAFL-HOOK: layout direction from the UI language
 
 #if defined(WITH_ASAN) && defined(WITH_LSAN)
 #include <sanitizer/lsan_interface.h>
@@ -198,6 +199,7 @@ int main(int argc, char** argv)
     app.applyTheme();
 
     Application::bootstrap(config()->get(Config::GUI_Language).toString());
+    Qafl::applyUiLayoutDirection(); // QAFL-HOOK: layout direction from the UI language
 
     MainWindow mainWindow;
 #ifdef Q_OS_WIN

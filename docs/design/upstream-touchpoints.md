@@ -11,6 +11,8 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/CMakeLists.txt` | adds `QaflPalette.cpp`, `QaflPainter.cpp`, `QaflMotion.cpp`, `QaflIcons.cpp` and `../share/icons/qaflicons.qrc` | build the Qafl styling, motion and icon theme |
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflLayout.cpp # QAFL-HOOK: Qafl layout` | build the Qafl layout helpers |
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflSettings.cpp # QAFL-HOOK: Qafl appearance settings` | build the Qafl INI store and settings control |
+| `src/CMakeLists.txt` | `QaflLanguage.cpp` and `QaflSettingsImport.cpp` sources | build the GUI layout-direction helper and first-run settings import |
+| `src/main.cpp` | `Qafl::applyUiLayoutDirection(); // QAFL-HOOK: layout direction from the UI language` immediately after `Application::bootstrap(...)` | set direction from the UI language selected at startup for all themes |
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflCards.cpp # QAFL-HOOK: Qafl card list` | build the entry card delegate and column-state controller |
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflCommandPalette.cpp # QAFL-HOOK: Qafl quick search` | build the command palette |
 | `src/CMakeLists.txt` | `QaflOnboarding.cpp` source and `SKIP_AUTOUIC` | build the Qafl screens using the existing generated unlock UI header |
@@ -54,7 +56,7 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/entry/EntryView.cpp` | `setEntryListState` in `setViewState` | retain incoming group or search header state for Columns |
 | `src/gui/entry/EntryView.cpp` | `isEntryListActive` in `resetFixedColumns` | skip column resizing during Cards presentation and header restoration |
 | `src/gui/entry/EntryView.cpp` | `isEntryListActive` in `showEvent` | defer fitting default column widths until switching to Columns |
-| `src/gui/Application.cpp` | `Qafl::setTheme(...)` in `applyTheme` | tell Qafl which theme is active (light/dark; classic = off) |
+| `src/gui/Application.cpp` | `Qafl::setTheme(...)` in `applyTheme` and `Qafl::SettingsImport::importFromKeePassXC(...)` in `offerLegacySettingsImport` | select the active theme and dispatch the Windows first-run settings import while retaining the existing prompt |
 | `src/gui/styles/light/LightStyle.cpp`, `dark/DarkStyle.cpp` | `Qafl::fillPalette`, `Qafl::styleSheet`, `Qafl::polishWidget` | Qafl color tokens, extra stylesheet, hover tracking |
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::drawPrimitive` at the top of `drawPrimitive` | rounded controls, focus rings, row highlights, and tree chevrons |
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::drawControl` + `adjustControlOption` at the top of `drawControl` | tab, splitter, and menu bar painting and control label colors |
@@ -126,8 +128,7 @@ own bidi order without an inserted separator.
 | Upstream files | Why |
 |---|---|
 | `README.md` | Introduce Qafl, credit KeePassXC, and document shared browser ownership and other coexistence caveats. |
-| `src/main.cpp`, `src/gui/Application.cpp`, `src/gui/Application.h` | Set Qafl identity before config/instance initialization, use a distinct instance lock and socket, and offer the Windows settings import. |
-| `src/core/Config.cpp`, `src/core/Config.h` | Resolve separate GUI settings paths and copy legacy settings once without renaming keys, mutating upstream files, or touching database logic. |
+| `src/main.cpp`, `src/gui/Application.cpp`, `src/gui/Application.h` | Set Qafl identity before config and instance initialization, use a distinct instance lock and socket, and offer the Windows settings import through the Qafl helper. |
 | `CMakeLists.txt`, `src/CMakeLists.txt`, `share/windows/icon.rc`, `share/windows/wix-patch.xml`, `share/windows/wix-template.xml`, `share/windows/KPXC_ExitDlg.wxs`, `share/windows/KPXC_InstallDirDlg.wxs` | Link brand assets, rebrand installer text, and separate the Windows product, install paths, upgrade family, shortcuts, association, and executable version information. The Windows GUI is built as `Qafl.exe` (`CMakeLists.txt` sets `PROGNAME` to `Qafl` on Windows; WiX ids `CM_FP_Qafl.exe`/`CM_CP_Qafl.exe`; installers close only `Qafl.exe`). `keepassxc-cli` and `keepassxc-proxy` keep their names. |
 | `src/gui/Icons.cpp`, `src/gui/Icons.h`, `src/gui/MainWindow.cpp`, `src/gui/MainWindow.ui` | Use the approved small/large app icons and taskbar-contrast tray variants; rebrand window, menu, and tray text for every theme. |
 | `src/gui/AboutDialog.cpp`, `src/gui/AboutDialog.ui`, `src/gui/WelcomeWidget.cpp`, `src/gui/WelcomeWidget.ui` | Show the approved palette-specific wordmark and Qafl welcome text while keeping KeePassXC attribution, contributors, and license. |
@@ -139,6 +140,11 @@ own bidi order without an inserted separator.
 | `tests/CMakeLists.txt`, `tests/gui/CMakeLists.txt` | Set per-test config paths under the test build tree and register the brand suite. |
 
 Fork-owned additions: `share/icons/qaflbrand.qrc`, `share/windows/qafl-installer-banner.png`, `share/windows/qafl-installer-wizard.png`, `docs/design/rebrand_translations.py`, and `tests/gui/TestQaflBrand.cpp`. The installer artwork derives from the approved light app icon and wordmark. The title-centering fix and its regression test are in the existing fork files `src/gui/styles/qafl/QaflCards.cpp` and `tests/gui/TestQaflLayout.cpp`.
+
+Windows configuration paths follow the application name, so the upstream settings upgrade runs
+within Qafl's own roaming and local folders. The first-run Qafl importer reads KeePassXC's settings
+files from separate folders. Linux folder separation is intentionally deferred until after the beta.
+On Linux, Qafl uses upstream's `keepassxc` config and state paths and its existing cache migration.
 
 ## Batch 14: Quick search ranking
 

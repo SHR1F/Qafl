@@ -110,6 +110,8 @@ set(gui_SOURCES
         gui/styles/qafl/QaflIcons.cpp # QAFL-HOOK: Qafl icon theme
         gui/styles/qafl/QaflLayout.cpp # QAFL-HOOK: Qafl layout
         gui/styles/qafl/QaflSettings.cpp # QAFL-HOOK: Qafl appearance settings
+        gui/styles/qafl/QaflLanguage.cpp # QAFL-HOOK: UI layout direction
+        gui/styles/qafl/QaflSettingsImport.cpp # QAFL-HOOK: first-run settings import
         gui/styles/qafl/QaflCards.cpp # QAFL-HOOK: Qafl card list
         gui/styles/qafl/QaflCommandPalette.cpp # QAFL-HOOK: Qafl quick search
         gui/styles/qafl/QaflOnboarding.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state

@@ -8,21 +8,27 @@
 #include "gui/DatabaseOpenDialog.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
+#include "gui/styles/qafl/QaflLanguage.h"
+#include "gui/styles/qafl/QaflSettingsImport.h"
 
 #include <QAbstractButton>
+#include <QDateTime>
 #include <QDir>
+#include <QEvent>
 #include <QFile>
 #include <QFileInfo>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QStandardPaths>
 #include <QStyleOptionTitleBar>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
 #include <QTranslator>
+#include <QUuid>
 
 #include <memory>
 
@@ -51,6 +57,7 @@ namespace
             delete translator;
         }
         Translator::installTranslators(language);
+        Qafl::applyUiLayoutDirection();
     }
 
     bool saveShot(QWidget& widget, const QString& filename)
@@ -117,7 +124,8 @@ private slots:
     void importSettings_data()
     {
         QTest::addColumn<QString>("scenario");
-        for (const auto* scenario : {"copy", "decline", "existing-roaming", "existing-local", "failure", "no-source"}) {
+        for (const auto* scenario :
+             {"copy", "decline", "existing-roaming", "existing-local", "marker-present", "failure", "no-source"}) {
             QTest::newRow(scenario) << QString::fromLatin1(scenario);
         }
     }
@@ -125,10 +133,19 @@ private slots:
     void importSettings()
     {
         QFETCH(QString, scenario);
-        QTemporaryDir fixture;
-        QVERIFY(fixture.isValid());
+        // Let the fixture inherit permissions so it can create nested roaming and local directories.
+        const auto temp = QDir::temp();
+        const auto fixtureName = QStringLiteral("qafl-import-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+        QVERIFY(temp.mkdir(fixtureName));
+        QDir fixture(temp.filePath(fixtureName));
+        const auto removeFixture = qScopeGuard([&fixture] { fixture.removeRecursively(); });
         const auto legacy = qMakePair(fixture.filePath("roaming/KeePassXC"), fixture.filePath("local/KeePassXC"));
         const auto qafl = qMakePair(fixture.filePath("roaming/Qafl"), fixture.filePath("local/Qafl"));
+        const auto marker = QDir(qafl.first).filePath(".keepassxc-import-decided");
+        const auto vault = QDir(legacy.first).filePath("example.kdbx");
+        const QByteArray vaultContents("fixture vault");
+        QVERIFY(writeFile(vault, vaultContents));
+        const auto vaultModified = QFileInfo(vault).lastModified();
         const QMap<QString, QByteArray> sourceFiles = {
             {"roaming/keepassxc.ini", "[General]\nConfigVersion=2\nNumberOfRememberedLastDatabases=4\n"},
             {"local/keepassxc.ini", "[General]\nConfigVersion=2\nLastDatabases=C:/fixture/example.kdbx\n"},
@@ -147,6 +164,8 @@ private slots:
             QVERIFY(writeFile(QDir(qafl.first).filePath("keepassxc.ini"), "existing"));
         } else if (scenario == "existing-local") {
             QVERIFY(writeFile(QDir(qafl.second).filePath("qafl.ini"), "existing"));
+        } else if (scenario == "marker-present") {
+            QVERIFY(writeFile(marker, "fresh\n"));
         } else if (scenario == "failure") {
             QVERIFY(writeFile(qafl.second, "not a directory"));
         }
@@ -155,7 +174,7 @@ private slots:
             ++prompts;
             return scenario != "decline";
         };
-        QCOMPARE(Config::importLegacySettings(legacy, qafl, confirm), scenario != "failure");
+        QCOMPARE(Qafl::SettingsImport::importSettings(legacy, qafl, confirm), scenario != "failure");
         for (auto file = sourceFiles.cbegin(); file != sourceFiles.cend(); ++file) {
             if (scenario != "no-source") {
                 QCOMPARE(readFile(pathFor(legacy, file.key())), file.value());
@@ -171,9 +190,66 @@ private slots:
                 QVERIFY(!QFileInfo::exists(destination));
             }
         }
-        QVERIFY(Config::importLegacySettings(legacy, qafl, confirm));
+        QVERIFY(Qafl::SettingsImport::importSettings(legacy, qafl, confirm));
         const bool expectsPrompt = scenario == "copy" || scenario == "decline" || scenario == "failure";
         QCOMPARE(prompts, expectsPrompt ? 1 : 0);
+        if (expectsPrompt || scenario == "marker-present") {
+            QCOMPARE(readFile(marker), scenario == "decline" || scenario == "marker-present" ? "fresh\n" : "import\n");
+        } else {
+            QVERIFY(!QFileInfo::exists(marker));
+        }
+        QCOMPARE(QFileInfo(vault).lastModified(), vaultModified);
+        QCOMPARE(readFile(vault), vaultContents);
+        for (const auto& directory : {qafl.first, qafl.second}) {
+            QVERIFY(!QFileInfo::exists(QDir(directory).filePath("example.kdbx")));
+        }
+    }
+
+    void layoutDirectionAfterLanguageChange_data()
+    {
+        QTest::addColumn<QString>("theme");
+        QTest::addColumn<QString>("language");
+        QTest::addColumn<Qt::LayoutDirection>("direction");
+        QTest::newRow("light-arabic") << QString("light") << QString("ar") << Qt::RightToLeft;
+        QTest::newRow("light-english") << QString("light") << QString("en") << Qt::LeftToRight;
+        QTest::newRow("classic-arabic") << QString("classic") << QString("ar") << Qt::RightToLeft;
+        QTest::newRow("classic-english") << QString("classic") << QString("en") << Qt::LeftToRight;
+        QTest::newRow("system-arabic") << QString("light") << QString("system") << Qt::RightToLeft;
+        QTest::newRow("english-fallback") << QString("light") << QString("ur_PK") << Qt::LeftToRight;
+    }
+
+    void layoutDirectionAfterLanguageChange()
+    {
+        QFETCH(QString, theme);
+        QFETCH(QString, language);
+        QFETCH(Qt::LayoutDirection, direction);
+        const QLocale previousLocale;
+        const auto previousLanguage = config()->get(Config::GUI_Language);
+        const auto restoreLanguage = qScopeGuard([previousLocale, previousLanguage] {
+            QLocale::setDefault(previousLocale);
+            config()->set(Config::GUI_Language, previousLanguage);
+        });
+        if (language == "system") {
+            QLocale::setDefault(QLocale("ar_EG"));
+        }
+        config()->set(Config::GUI_ApplicationTheme, theme);
+        config()->set(Config::GUI_Language, language);
+        kpxcApp->applyTheme();
+        QGuiApplication::setLayoutDirection(direction == Qt::RightToLeft ? Qt::LeftToRight : Qt::RightToLeft);
+        setLanguage(config()->get(Config::GUI_Language).toString());
+        QCOMPARE(QGuiApplication::layoutDirection(), direction);
+
+        QEvent change(QEvent::LanguageChange);
+        QCoreApplication::sendEvent(qApp, &change);
+        QCOMPARE(QGuiApplication::layoutDirection(), direction);
+
+        QTranslator extra;
+        QVERIFY(QCoreApplication::installTranslator(&extra));
+        QCoreApplication::processEvents();
+        QCOMPARE(QGuiApplication::layoutDirection(), direction);
+        QVERIFY(QCoreApplication::removeTranslator(&extra));
+        QCoreApplication::processEvents();
+        QCOMPARE(QGuiApplication::layoutDirection(), direction);
     }
 
     void browserIdentifiersUnchanged()

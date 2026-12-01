@@ -37,6 +37,7 @@
 #include "gui/group/GroupView.h"
 #include "gui/styles/qafl/QaflCards.h"
 #include "gui/styles/qafl/QaflIcons.h"
+#include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflSettings.h"
@@ -127,14 +128,17 @@ namespace
     auto installTestLanguage(const QString& language)
     {
         const auto previous = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
+        const auto previousDirection = QGuiApplication::layoutDirection();
         Translator::installTranslators(language);
-        return qScopeGuard([previous] {
+        Qafl::applyUiLayoutDirection();
+        return qScopeGuard([previous, previousDirection] {
             const auto translators = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
             for (auto it = translators.crbegin(); it != translators.crend(); ++it) {
                 if (!previous.contains(*it)) {
                     delete *it;
                 }
             }
+            QGuiApplication::setLayoutDirection(previousDirection);
         });
     }
 
@@ -230,6 +234,7 @@ private slots:
         config()->set(Config::GUI_CheckForUpdates, false);
         config()->set(Config::Messages_HidePreReleaseWarning, KEEPASSXC_VERSION);
         Application::bootstrap(qEnvironmentVariable("QAFL_TEST_LANGUAGE", "system"));
+        Qafl::applyUiLayoutDirection();
         kpxcApp->applyTheme();
         // The demo entry's tags use the main window palette.
         m_mainWindow = std::make_unique<MainWindow>();
