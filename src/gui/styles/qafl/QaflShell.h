@@ -7,6 +7,7 @@
 #define QAFL_SHELL_H
 
 #include <QList>
+#include <QString>
 
 class DatabaseTabWidget;
 class MainWindow;
@@ -16,6 +17,7 @@ namespace Qafl::Shell
 {
     void install(MainWindow* window, DatabaseTabWidget* tabs);
     void insertSidebarInFocusOrder(QList<QWidget*>& sequence, QWidget* groupView);
+    QString formatLockCountdown(int remainingMs);
 }
 
 #endif // QAFL_SHELL_H

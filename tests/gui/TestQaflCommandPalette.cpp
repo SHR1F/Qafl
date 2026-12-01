@@ -168,12 +168,17 @@ private slots:
         QTest::keyClick(widget->groupView(), Qt::Key_Space, Qt::ControlModifier);
         QVERIFY(!palette()->isVisible());
 
-        QWidget otherWindow;
-        otherWindow.show();
-        QApplication::setActiveWindow(&otherWindow);
-        QTest::keyClick(&otherWindow, Qt::Key_K, Qt::ControlModifier);
-        QVERIFY(!palette()->isVisible());
-        QApplication::setActiveWindow(m_window.get());
+        {
+            QWidget otherWindow;
+            otherWindow.show();
+            otherWindow.activateWindow();
+            QApplication::setActiveWindow(&otherWindow);
+            QTest::keyClick(&otherWindow, Qt::Key_K, Qt::ControlModifier);
+            QVERIFY(!palette()->isVisible());
+            otherWindow.hide();
+        }
+        QCoreApplication::processEvents();
+        activateMainWindow();
     }
 
     void rankingAndSecretRoles()
@@ -188,6 +193,8 @@ private slots:
         const auto variant = QStringLiteral("\u0622\u0644\u0649\u0629 \u0625\u0633\u0645");
         addEntry(group, variant);
         auto host = addEntry(group, "Portal");
+        // Keep the referenced UUID deterministic so random hex digits cannot match test queries like "cafe" or totpCode.
+        host->setUuid(QUuid(QStringLiteral("{bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb}")));
         host->setUrl("https://userinfo@granite.example/pathonly?apikey=queryonly");
         host->setTags("Operations; Green");
         const QString privateToken = "zz-private-only-81402";
@@ -536,10 +543,23 @@ private:
         return widget;
     }
 
+    void activateMainWindow()
+    {
+        m_window->raise();
+        m_window->activateWindow();
+        if (!m_window->isActiveWindow() && !QTest::qWaitForWindowActive(m_window.get(), 1000)) {
+            QApplication::setActiveWindow(m_window.get());
+        }
+    }
+
     bool openPalette()
     {
+        if (!m_window->isActiveWindow()) {
+            activateMainWindow();
+        }
         auto focus = QApplication::focusWidget();
-        QTest::keyClick(focus ? focus : m_window.get(), Qt::Key_K, Qt::ControlModifier);
+        QWidget* target = (focus && focus->window() == m_window.get()) ? focus : m_window.get();
+        QTest::keyClick(target, Qt::Key_K, Qt::ControlModifier);
         return palette() && palette()->isVisible();
     }
 

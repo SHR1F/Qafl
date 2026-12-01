@@ -11,8 +11,10 @@
 #include "QaflType.h"
 #include "core/Config.h"
 #include "core/Database.h"
+#include "core/InactivityTimer.h"
 #include "core/Metadata.h"
 #include "core/Tools.h"
+#include "gui/ApplicationSettingsWidget.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/Icons.h"
@@ -43,6 +45,7 @@
 #include <QSplitter>
 #include <QStyledItemDelegate>
 #include <QTabBar>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 
@@ -652,6 +655,134 @@ namespace Qafl::Shell
             layout->addStretch(1);
         }
 
+        class LockCountdown final : public QLabel
+        {
+        public:
+            LockCountdown(MainWindow* window, DatabaseTabWidget* tabs, QToolBar* toolbar)
+                : QLabel(toolbar)
+                , m_tabs(tabs)
+            {
+                setObjectName(QStringLiteral("qaflLockCountdown"));
+                setProperty("qaflSecondary", true);
+                setTextFormat(Qt::PlainText);
+                setFocusPolicy(Qt::NoFocus);
+                setAlignment(Qt::AlignVCenter | Qt::AlignLeading);
+                setContentsMargins(6, 0, 6, 0);
+                Type::apply(this, Type::caption);
+
+                if (auto* inactivity = window->findChild<InactivityTimer*>(QString{}, Qt::FindDirectChildrenOnly)) {
+                    for (auto* child : inactivity->findChildren<QTimer*>(QString{}, Qt::FindDirectChildrenOnly)) {
+                        if (!child->isSingleShot()) {
+                            m_inactivityTimer = child;
+                            break;
+                        }
+                    }
+                    connect(inactivity, &InactivityTimer::inactivityDetected, this, &LockCountdown::scheduleRefresh);
+                }
+
+                m_action = toolbar->addWidget(this);
+
+                m_refreshTimer.setSingleShot(false);
+                m_refreshTimer.setInterval(15000);
+                connect(&m_refreshTimer, &QTimer::timeout, this, &LockCountdown::refresh);
+
+                connect(tabs, &DatabaseTabWidget::databaseOpened, this, &LockCountdown::scheduleRefresh);
+                connect(tabs, &DatabaseTabWidget::databaseClosed, this, &LockCountdown::refresh);
+                connect(tabs, &DatabaseTabWidget::databaseUnlocked, this, &LockCountdown::refresh);
+                connect(tabs, &DatabaseTabWidget::databaseLocked, this, &LockCountdown::refresh);
+                connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, this, &LockCountdown::refresh);
+                connect(config(), &Config::changed, this, [this](Config::ConfigKey key) {
+                    if (key == Config::Security_LockDatabaseIdle || key == Config::Security_LockDatabaseIdleSeconds) {
+                        scheduleRefresh();
+                    }
+                });
+                if (auto* settings = window->findChild<ApplicationSettingsWidget*>(QStringLiteral("settingsWidget"))) {
+                    connect(settings, &ApplicationSettingsWidget::accepted, this, &LockCountdown::scheduleRefresh);
+                    connect(settings, &ApplicationSettingsWidget::settingsReset, this, &LockCountdown::scheduleRefresh);
+                }
+                refresh();
+            }
+
+            ~LockCountdown() override
+            {
+                m_refreshTimer.stop();
+                if (m_filterInstalled && qApp) {
+                    qApp->removeEventFilter(this);
+                }
+            }
+
+            void refresh()
+            {
+                m_refreshQueued = false;
+                const bool autoLock = config()->get(Config::Security_LockDatabaseIdle).toBool();
+                const bool unlocked = m_tabs && m_tabs->hasLockableDatabases();
+                const int remainingMs = (autoLock && unlocked && m_inactivityTimer && m_inactivityTimer->isActive())
+                    ? m_inactivityTimer->remainingTime()
+                    : -1;
+                const bool show = remainingMs >= 0;
+                if (show) {
+                    const QString label = formatLockCountdown(remainingMs);
+                    if (text() != label) {
+                        setText(label);
+                    }
+                    if (!m_refreshTimer.isActive()) {
+                        m_refreshTimer.start();
+                    }
+                    if (!m_filterInstalled && qApp) {
+                        qApp->installEventFilter(this);
+                        m_filterInstalled = true;
+                    }
+                } else {
+                    if (m_refreshTimer.isActive()) {
+                        m_refreshTimer.stop();
+                    }
+                    if (m_filterInstalled && qApp) {
+                        qApp->removeEventFilter(this);
+                        m_filterInstalled = false;
+                    }
+                }
+                if (m_action) {
+                    m_action->setVisible(show);
+                }
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                const auto type = event->type();
+                if ((type >= QEvent::MouseButtonPress && type <= QEvent::KeyRelease)
+                    || (type >= QEvent::HoverEnter && type <= QEvent::HoverMove) || type == QEvent::Wheel) {
+                    scheduleRefresh();
+                }
+                return QLabel::eventFilter(watched, event);
+            }
+
+            void changeEvent(QEvent* event) override
+            {
+                QLabel::changeEvent(event);
+                if (event->type() == QEvent::LanguageChange) {
+                    refresh();
+                }
+            }
+
+        private:
+            void scheduleRefresh()
+            {
+                if (m_refreshQueued) {
+                    return;
+                }
+                m_refreshQueued = true;
+                QMetaObject::invokeMethod(this, &LockCountdown::refresh, Qt::QueuedConnection);
+            }
+
+            QPointer<DatabaseTabWidget> m_tabs;
+            QPointer<const QTimer> m_inactivityTimer;
+            QPointer<QAction> m_action;
+            QTimer m_refreshTimer;
+            bool m_filterInstalled = false;
+            bool m_refreshQueued = false;
+        };
+
         void installMore(MainWindow* window, QToolButton* button)
         {
             auto* menu = new QMenu(button);
@@ -726,6 +857,8 @@ namespace Qafl::Shell
         QObject::connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, saveItem, updateSave);
         updateSave();
 
+        new LockCountdown(window, tabs, toolbar);
+
         auto* lock = toolbarButton(toolbar, "qaflLock", Text::tr("Lock vault"));
         lock->setToolButtonStyle(Qt::ToolButtonIconOnly);
         lock->setFixedWidth(RowHeight);
@@ -785,5 +918,14 @@ namespace Qafl::Shell
         if (auto* sidebar = dynamic_cast<Sidebar*>(groupView->parentWidget())) {
             sidebar->insertFocusOrder(sequence);
         }
+    }
+
+    QString formatLockCountdown(int remainingMs)
+    {
+        if (remainingMs < 60000) {
+            return Text::tr("Locks in under a minute");
+        }
+        const int minutes = qMax(1, (remainingMs + 30000) / 60000);
+        return Text::tr("Locks in %n min", nullptr, minutes);
     }
 } // namespace Qafl::Shell

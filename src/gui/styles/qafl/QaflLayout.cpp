@@ -36,6 +36,7 @@
 
 #include <QAbstractItemModel>
 #include <QAbstractItemView>
+#include <QAction>
 #include <QEvent>
 #include <QFileInfo>
 #include <QHash>
@@ -44,6 +45,7 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QPainter>
+#include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStyleOption>
@@ -418,6 +420,162 @@ namespace Qafl::Layout
             auto button = page->findChild<QToolButton*>(QLatin1String(name));
             button->setProperty(CopyHasValueProperty, hasValue);
             button->setVisible(hasValue && field->isVisible());
+        }
+
+        class FillButton final : public QPushButton
+        {
+        public:
+            explicit FillButton(QWidget* parent)
+                : QPushButton(parent)
+            {
+                setObjectName(QStringLiteral("qaflFillButton"));
+                setProperty("qaflPrimaryButton", true);
+                setAutoDefault(false);
+                setDefault(false);
+                setFocusPolicy(Qt::StrongFocus);
+                setFixedHeight(32);
+                setIconSize({16, 16});
+                setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+                Type::apply(this, Type::bodyStrong);
+                refreshText();
+                refreshIcon();
+                connect(this, &QPushButton::clicked, this, [this] {
+                    if (isActive() && m_action && m_action->isEnabled()) {
+                        m_action->trigger();
+                    }
+                });
+                sync();
+            }
+
+            void sync()
+            {
+                bindAction();
+                const bool available = isActive() && m_action && m_action->isVisible() && m_action->isEnabled();
+                setEnabled(available);
+                setVisible(available);
+                refreshTooltip();
+            }
+
+            QSize sizeHint() const override
+            {
+                constexpr int HorizontalPadding = 12;
+                constexpr int IconGap = 6;
+                const int textWidth = fontMetrics().horizontalAdvance(text());
+                const int iconWidth = icon().isNull() ? 0 : iconSize().width() + IconGap;
+                return {HorizontalPadding * 2 + iconWidth + textWidth, 32};
+            }
+
+            QSize minimumSizeHint() const override
+            {
+                return sizeHint();
+            }
+
+        protected:
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
+                    click();
+                    event->accept();
+                    return;
+                }
+                QPushButton::keyPressEvent(event);
+            }
+
+            void changeEvent(QEvent* event) override
+            {
+                QPushButton::changeEvent(event);
+                switch (event->type()) {
+                case QEvent::StyleChange:
+                case QEvent::ThemeChange:
+                    refreshIcon();
+                    updateGeometry();
+                    break;
+                case QEvent::LanguageChange:
+                    refreshText();
+                    refreshTooltip();
+                    updateGeometry();
+                    break;
+                case QEvent::ParentChange:
+                    sync();
+                    break;
+                default:
+                    break;
+                }
+            }
+
+            void showEvent(QShowEvent* event) override
+            {
+                QPushButton::showEvent(event);
+                if (!m_action) {
+                    sync();
+                }
+            }
+
+        private:
+            void bindAction()
+            {
+                QWidget* top = window();
+                if (!top) {
+                    return;
+                }
+                auto* action = top->findChild<QAction*>(QStringLiteral("actionEntryAutoType"));
+                if (action && action != m_action) {
+                    if (m_action) {
+                        disconnect(m_action, &QAction::changed, this, &FillButton::sync);
+                    }
+                    m_action = action;
+                    connect(m_action, &QAction::changed, this, &FillButton::sync);
+                }
+                auto* sequence = top->findChild<QAction*>(QStringLiteral("actionEntryAutoTypeSequence"));
+                if (sequence && sequence != m_sequenceAction) {
+                    if (m_sequenceAction) {
+                        disconnect(m_sequenceAction, &QAction::changed, this, &FillButton::refreshTooltip);
+                    }
+                    m_sequenceAction = sequence;
+                    connect(m_sequenceAction, &QAction::changed, this, &FillButton::refreshTooltip);
+                }
+            }
+
+            void refreshText()
+            {
+                const QString label = EntryPreviewWidget::tr("Fill");
+                setText(label);
+                setAccessibleName(label);
+            }
+
+            void refreshIcon()
+            {
+                setIcon(icons()->icon(QStringLiteral("auto-type"), true, QColor(current().accentOn)));
+            }
+
+            void refreshTooltip()
+            {
+                QKeySequence shortcut = m_action ? m_action->shortcut() : QKeySequence();
+                if (shortcut.isEmpty() && m_sequenceAction) {
+                    shortcut = m_sequenceAction->shortcut();
+                }
+                if (shortcut.isEmpty()) {
+                    shortcut = QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_V);
+                }
+                const QString shortcutText = shortcut.toString(QKeySequence::NativeText);
+                setToolTip(shortcutText.isEmpty()
+                               ? EntryPreviewWidget::tr("Fill into the previous window")
+                               : EntryPreviewWidget::tr("Fill into the previous window (%1)").arg(shortcutText));
+            }
+
+            QPointer<QAction> m_action;
+            QPointer<QAction> m_sequenceAction;
+        };
+
+        void addFillButton(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui)
+        {
+            auto* button = new FillButton(ui->pageEntry);
+            ui->entryHorizontalLayout->insertWidget(ui->entryHorizontalLayout->indexOf(ui->entryCloseButton), button);
+            new WidgetObserver(preview, [button](QEvent::Type event) {
+                if (event == QEvent::ParentChange || event == QEvent::Show) {
+                    button->sync();
+                }
+            });
         }
 
         void addFavoriteButton(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui, const QPointer<Entry>& entry)
@@ -978,6 +1136,14 @@ namespace Qafl::Layout
             if (auto sort = pane->findChild<QToolButton*>(QStringLiteral("qaflCardSort"))) {
                 sequence.insert(sequence.indexOf(entryView), sort);
             }
+            for (int i = 0; i < sequence.size(); ++i) {
+                if (auto* preview = qobject_cast<EntryPreviewWidget*>(sequence.at(i))) {
+                    if (auto* fill = preview->findChild<QWidget*>(QStringLiteral("qaflFillButton"))) {
+                        sequence.insert(i, fill);
+                    }
+                    break;
+                }
+            }
         }
     }
 
@@ -1139,6 +1305,7 @@ namespace Qafl::Layout
         });
         polishPreviewHeader(ui->groupTitleLabel, ui->groupIcon);
         polishPreviewAction(ui->togglePasswordButton);
+        addFillButton(preview, ui);
         addFavoriteButton(preview, ui, entry);
         addCopyButton(ui->horizontalLayout_6,
                       ui->entryUsernameLabel,
@@ -1174,6 +1341,9 @@ namespace Qafl::Layout
     {
         if (!isActive()) {
             return;
+        }
+        if (auto* fill = dynamic_cast<FillButton*>(ui->pageEntry->findChild<QPushButton*>(QStringLiteral("qaflFillButton")))) {
+            fill->sync();
         }
         if (auto button = ui->pageEntry->findChild<QToolButton*>(QStringLiteral("qaflFavoriteButton"))) {
             refreshFavoriteButton(preview, button, entry);
