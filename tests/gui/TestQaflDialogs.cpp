@@ -18,6 +18,7 @@
 #include "core/Config.h"
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
+#include "QaflScreenshotFont.h"
 #include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
 #include "gui/Clipboard.h"
@@ -555,6 +556,7 @@ private:
 int main(int argc, char** argv)
 {
     Application app(argc, argv);
+    Qafl::Test::applyScreenshotFont();
     app.setApplicationName("testqafldialogs");
     app.setQuitOnLastWindowClosed(false);
     QLocale::setDefault(QLocale::c());

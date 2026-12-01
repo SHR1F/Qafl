@@ -15,6 +15,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "QaflScreenshotFont.h"
 #include "gui/styles/dark/DarkStyle.h"
 #include "gui/styles/light/LightStyle.h"
 #include "gui/styles/qafl/QaflMotion.h"
@@ -43,6 +44,11 @@ class TestQaflMotion : public QObject
     Q_OBJECT
 
 private slots:
+    void initTestCase()
+    {
+        Qafl::Test::applyScreenshotFont();
+    }
+
     void cleanup()
     {
         Motion::setEnabledOverride(std::nullopt);

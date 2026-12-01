@@ -15,6 +15,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "QaflScreenshotFont.h"
 #include "core/Config.h"
 #include "core/Database.h"
 #include "core/Entry.h"
@@ -86,6 +87,7 @@ class TestQaflIcons : public QObject
 private slots:
     void initTestCase()
     {
+        Qafl::Test::applyScreenshotFont();
         QVERIFY(Crypto::init());
         QVERIFY(m_config.isValid());
         Config::createConfigFromFile(m_config.filePath("settings.ini"), m_config.filePath("local.ini"));

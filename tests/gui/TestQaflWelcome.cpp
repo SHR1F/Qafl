@@ -23,6 +23,7 @@
 #include "core/Group.h"
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
+#include "QaflScreenshotFont.h"
 #include "gui/Application.h"
 #include "gui/DatabaseOpenWidget.h"
 #include "gui/DatabaseTabWidget.h"
@@ -445,6 +446,7 @@ private:
 int main(int argc, char** argv)
 {
     Application app(argc, argv);
+    Qafl::Test::applyScreenshotFont();
     app.setQuitOnLastWindowClosed(false);
     QLocale::setDefault(QLocale::c());
     TestQaflWelcome test;

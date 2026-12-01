@@ -3,6 +3,7 @@
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
 #include "gui/AboutDialog.h"
+#include "QaflScreenshotFont.h"
 #include "gui/Application.h"
 #include "gui/DatabaseOpenDialog.h"
 #include "gui/Icons.h"
@@ -287,6 +288,7 @@ int main(int argc, char** argv)
     qputenv("KPXC_CONFIG_LOCAL", QFile::encodeName(settings.filePath("local/keepassxc.ini")));
     QStandardPaths::setTestModeEnabled(true);
     Application app(argc, argv, QStringLiteral("Qafl"));
+    Qafl::Test::applyScreenshotFont();
     app.setQuitOnLastWindowClosed(false);
     Config::createConfigFromFile(settings.filePath("roaming/keepassxc.ini"), settings.filePath("local/keepassxc.ini"));
     TestQaflBrand test;

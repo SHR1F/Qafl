@@ -29,6 +29,7 @@
 #include "crypto/Crypto.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
+#include "QaflScreenshotFont.h"
 #include "gui/Application.h"
 #include "gui/CategoryListWidget.h"
 #include "gui/DatabaseTabWidget.h"
@@ -954,6 +955,7 @@ private:
 int main(int argc, char** argv)
 {
     Application app(argc, argv);
+    Qafl::Test::applyScreenshotFont();
     app.setQuitOnLastWindowClosed(false);
     QLocale::setDefault(QLocale::c());
     TestQaflWatchtower test;

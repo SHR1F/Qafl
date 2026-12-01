@@ -23,6 +23,7 @@
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
 #include "crypto/kdf/Argon2Kdf.h"
+#include "QaflScreenshotFont.h"
 #include "gui/Application.h"
 #include "gui/PasswordWidget.h"
 #include "gui/databasekey/PasswordEditWidget.h"
@@ -466,6 +467,7 @@ private:
 int main(int argc, char** argv)
 {
     Application app(argc, argv);
+    Qafl::Test::applyScreenshotFont();
     app.setQuitOnLastWindowClosed(false);
     QLocale::setDefault(QLocale::c());
     TestQaflNewVault test;

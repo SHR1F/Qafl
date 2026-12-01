@@ -22,6 +22,7 @@
 #include "core/Metadata.h"
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
+#include "QaflScreenshotFont.h"
 #include "gui/Application.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseIcons.h"
@@ -2042,6 +2043,7 @@ private:
 int main(int argc, char* argv[])
 {
     Application app(argc, argv);
+    Qafl::Test::applyScreenshotFont();
     app.setApplicationName("KeePassXC");
     app.setQuitOnLastWindowClosed(false);
     QLocale::setDefault(QLocale::c());
