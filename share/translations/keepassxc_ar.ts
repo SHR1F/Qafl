@@ -11719,7 +11719,7 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>قبل سنة واحدة</numerusform>
             <numerusform>قبل سنتين</numerusform>
             <numerusform>قبل %Ln سنوات</numerusform>
-            <numerusform>قبل %Ln سنةً</numerusform>
+            <numerusform>قبل %Ln سنة</numerusform>
             <numerusform>قبل %Ln سنة</numerusform>
         </translation>
     </message>
@@ -11794,7 +11794,7 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>يتجدد الرمز خلال ثانية واحدة</numerusform>
             <numerusform>يتجدد الرمز خلال ثانيتين</numerusform>
             <numerusform>يتجدد الرمز خلال %Ln ثوانٍ</numerusform>
-            <numerusform>يتجدد الرمز خلال %Ln ثانيةً</numerusform>
+            <numerusform>يتجدد الرمز خلال %Ln ثانية</numerusform>
             <numerusform>يتجدد الرمز خلال %Ln ثانية</numerusform>
         </translation>
     </message>

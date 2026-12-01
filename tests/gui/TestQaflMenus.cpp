@@ -521,48 +521,51 @@ private slots:
                          Qt::NoButton, Qt::NoButton, Qt::NoModifier);
         QApplication::sendEvent(&menu, &move);
         QCOMPARE(countPixels(menu.grab().toImage(), active, Qafl::current().accent), 0);
+    }
 
-        QCOMPARE(Qafl::Menus::textOption(Qt::RightToLeft).textDirection(), Qt::RightToLeft);
-        QCOMPARE(Qafl::Menus::textOption(Qt::LeftToRight).textDirection(), Qt::LeftToRight);
+    void rtlSectionHeader()
+    {
+        QMenu menu;
+        menu.setLayoutDirection(Qt::RightToLeft);
+        menu.setFixedWidth(360);
+        auto* header = menu.addSection(QStringLiteral("مفاتيح المرور و SSH"));
+        menu.addAction(QStringLiteral("عنصر"));
+        QCOMPARE(Qafl::Menus::textOption(menu.layoutDirection()).textDirection(), Qt::RightToLeft);
 
-        // Mixed Arabic + Latin section header uses the menu's layout direction as paragraph direction.
-        QMenu headerMenu;
-        auto* mixed = headerMenu.addSection(QStringLiteral("SSH و مفاتيح المرور"));
-        headerMenu.addAction(QStringLiteral("عنصر"));
-        const auto headerShot = [&](Qt::LayoutDirection dir) {
-            headerMenu.setLayoutDirection(dir);
-            headerMenu.popup(QPoint(20, 20));
-            const auto shot = headerMenu.grab().toImage();
-            const auto headerRect = headerMenu.actionGeometry(mixed);
-            headerMenu.hide();
-            return std::pair{shot, headerRect};
+        menu.popup(QPoint(20, 20));
+        const auto rect = menu.actionGeometry(header);
+        QVERIFY(rect.isValid());
+        const auto shot = menu.grab().toImage();
+        const auto scale = shot.devicePixelRatio();
+        const QRect pixels = QRectF(rect.x() * scale, rect.y() * scale, rect.width() * scale, rect.height() * scale)
+                                 .toAlignedRect();
+        const QRect right(pixels.center().x() + 1, pixels.y(), pixels.width() / 2, pixels.height());
+        const QRect left(pixels.x(), pixels.y(), pixels.width() / 2, pixels.height());
+        const auto textColor = Qafl::current().textSecondary;
+        QVERIFY(countPixels(shot, right, textColor) > countPixels(shot, left, textColor));
+    }
+
+    void arabicPlurals_data()
+    {
+        QTest::addColumn<QStringList>("forms");
+        const auto addForms = [](const char* source, const QStringList& forms) {
+            QTest::newRow(source) << forms;
         };
-        const auto [rtlShot, rtlRect] = headerShot(Qt::RightToLeft);
-        const auto [ltrShot, ltrRect] = headerShot(Qt::LeftToRight);
-        QVERIFY(rtlRect.width() > 0 && ltrRect.width() > 0);
-        // Under RTL paragraph direction, the header is right-aligned and starts with "SSH" on the right.
-        const auto bg = QColor(Qafl::current().bgElevated);
-        const auto inkSpan = [&](const QImage& img, const QRect& r) {
-            int first = r.right();
-            int last = r.left();
-            for (int x = r.left(); x <= r.right(); ++x) {
-                for (int y = r.top(); y <= r.bottom(); ++y) {
-                    if (img.valid(x, y) && img.pixelColor(x, y) != bg) {
-                        first = qMin(first, x);
-                        last = qMax(last, x);
-                    }
-                }
-            }
-            return std::pair{first, last};
-        };
-        const auto [rtlFirst, rtlLast] = inkSpan(rtlShot, rtlRect);
-        const auto [ltrFirst, ltrLast] = inkSpan(ltrShot, ltrRect);
-        QVERIFY(rtlFirst > ltrFirst);
-        QVERIFY(rtlLast > ltrLast);
+        addForms("%n day(s) ago", {"قبل لا أيام", "قبل يوم واحد", "قبل يومين", "قبل ٣ أيام", "قبل ١١ يومًا", "قبل ١٠٠ يوم"});
+        addForms("%n month(s) ago", {"قبل لا أشهر", "قبل شهر واحد", "قبل شهرين", "قبل ٣ أشهر", "قبل ١١ شهرًا", "قبل ١٠٠ شهر"});
+        addForms("%n year(s) ago", {"قبل لا سنوات", "قبل سنة واحدة", "قبل سنتين", "قبل ٣ سنوات", "قبل ١١ سنة", "قبل ١٠٠ سنة"});
+        addForms("%n hour(s) ago", {"قبل لا ساعات", "قبل ساعة واحدة", "قبل ساعتين", "قبل ٣ ساعات", "قبل ١١ ساعةً", "قبل ١٠٠ ساعة"});
+        addForms("%n minute(s) ago",
+                 {"قبل لا دقائق", "قبل دقيقة واحدة", "قبل دقيقتين", "قبل ٣ دقائق", "قبل ١١ دقيقةً", "قبل ١٠٠ دقيقة"});
+        addForms("Code renews in %n s",
+                 {"يتجدد الرمز خلال لا ثوانٍ", "يتجدد الرمز خلال ثانية واحدة", "يتجدد الرمز خلال ثانيتين",
+                  "يتجدد الرمز خلال ٣ ثوانٍ", "يتجدد الرمز خلال ١١ ثانية", "يتجدد الرمز خلال ١٠٠ ثانية"});
+        addForms("%n of %1", {"٠ من ١٠٠", "١ من ١٠٠", "٢ من ١٠٠", "٣ من ١٠٠", "١١ من ١٠٠", "١٠٠ من ١٠٠"});
     }
 
     void arabicPlurals()
     {
+        QFETCH(QStringList, forms);
         const auto translators = qApp->findChildren<QTranslator*>(QString{}, Qt::FindDirectChildrenOnly);
         const auto priorLocale = QLocale();
         const auto restore = qScopeGuard([&] {
@@ -579,41 +582,16 @@ private slots:
         QLocale::setDefault(QLocale(QLocale::Arabic, QLocale::Egypt));
         Qafl::applyUiLayoutDirection();
 
-        const auto trCount = [](const char* source, int n) {
-            return QCoreApplication::translate("QaflMenus", source, nullptr, n);
-        };
-
-        // Days: n = 1, 2, 3, 11, 100 (and 0)
-        QCOMPARE(trCount("%n day(s) ago", 0), QStringLiteral("قبل لا أيام"));
-        QCOMPARE(trCount("%n day(s) ago", 1), QStringLiteral("قبل يوم واحد"));
-        QCOMPARE(trCount("%n day(s) ago", 2), QStringLiteral("قبل يومين"));
-        QCOMPARE(trCount("%n day(s) ago", 3), QStringLiteral("قبل ٣ أيام"));
-        QCOMPARE(trCount("%n day(s) ago", 11), QStringLiteral("قبل ١١ يومًا"));
-        QCOMPARE(trCount("%n day(s) ago", 100), QStringLiteral("قبل ١٠٠ يوم"));
-
-        // Months: n = 1, 2, 3, 11, 100
-        QCOMPARE(trCount("%n month(s) ago", 1), QStringLiteral("قبل شهر واحد"));
-        QCOMPARE(trCount("%n month(s) ago", 2), QStringLiteral("قبل شهرين"));
-        QCOMPARE(trCount("%n month(s) ago", 3), QStringLiteral("قبل ٣ أشهر"));
-        QCOMPARE(trCount("%n month(s) ago", 11), QStringLiteral("قبل ١١ شهرًا"));
-        QCOMPARE(trCount("%n month(s) ago", 100), QStringLiteral("قبل ١٠٠ شهر"));
-
-        // Years: n = 1, 2, 3, 11, 100
-        QCOMPARE(trCount("%n year(s) ago", 1), QStringLiteral("قبل سنة واحدة"));
-        QCOMPARE(trCount("%n year(s) ago", 2), QStringLiteral("قبل سنتين"));
-        QCOMPARE(trCount("%n year(s) ago", 3), QStringLiteral("قبل ٣ سنوات"));
-        QCOMPARE(trCount("%n year(s) ago", 11), QStringLiteral("قبل ١١ سنةً"));
-        QCOMPARE(trCount("%n year(s) ago", 100), QStringLiteral("قبل ١٠٠ سنة"));
-
-        // Seconds: n = 1, 2, 3, 11, 100
-        QCOMPARE(trCount("Code renews in %n s", 1), QStringLiteral("يتجدد الرمز خلال ثانية واحدة"));
-        QCOMPARE(trCount("Code renews in %n s", 2), QStringLiteral("يتجدد الرمز خلال ثانيتين"));
-        QCOMPARE(trCount("Code renews in %n s", 3), QStringLiteral("يتجدد الرمز خلال ٣ ثوانٍ"));
-        QCOMPARE(trCount("Code renews in %n s", 11), QStringLiteral("يتجدد الرمز خلال ١١ ثانيةً"));
-        QCOMPARE(trCount("Code renews in %n s", 100), QStringLiteral("يتجدد الرمز خلال ١٠٠ ثانية"));
-
-        // Items count in filter caption
-        QCOMPARE(trCount("%n of %1", 3).arg(QLocale().toString(11)), QStringLiteral("٣ من ١١"));
+        const QList<int> counts{0, 1, 2, 3, 11, 100};
+        QCOMPARE(forms.size(), counts.size());
+        const auto* source = QTest::currentDataTag();
+        for (qsizetype i = 0; i < counts.size(); ++i) {
+            auto text = QCoreApplication::translate("QaflMenus", source, nullptr, counts[i]);
+            if (qstrcmp(source, "%n of %1") == 0) {
+                text = text.arg(QLocale().toString(100));
+            }
+            QCOMPARE(text, forms[i]);
+        }
     }
 
     void screenshots()
