@@ -11,3 +11,4 @@ Collected from a native reader's review. Each row: current upstream Arabic → c
 | Group preview "Autotype" label (English UI) | Autotype | Auto-Type | match the spelling used everywhere else |
 | Development snapshot warning banner | (untranslated, English) | needs an Arabic translation | upstream `MainWindow` string |
 | Brand name in Arabic UI | Qafl | قفل | applied in batch 11 via the translation script + MainWindow title |
+- "I have a key file" (unlock screen) has no Arabic translation.

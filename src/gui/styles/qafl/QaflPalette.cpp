@@ -202,6 +202,7 @@ namespace Qafl
             {"accent.subtle-text", t.accentSubtleText},
             {"accent.selected", t.accentSelected},
             {"chip.bg", t.chipBg},
+            {"banner.info", t.bannerInfo},
         };
         for (const auto& v : vars) {
             qss.replace(QStringLiteral("${%1}").arg(QLatin1String(v.first)), hex(v.second));

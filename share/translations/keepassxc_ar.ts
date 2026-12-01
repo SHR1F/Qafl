@@ -10988,6 +10988,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Recent vaults</source>
         <translation>الخزنات الأخيرة</translation>
     </message>
+    <message>
+        <source>More import options…</source>
+        <translation>خيارات استيراد أخرى…</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::UnlockCard</name>
@@ -11021,6 +11025,97 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>No items in this group</source>
         <translation>لا توجد عناصر في هذه المجموعة</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::NewVault</name>
+    <message>
+        <source>Create a new vault</source>
+        <translation>إنشاء خزنة جديدة</translation>
+    </message>
+    <message>
+        <source>Step %1 of %2</source>
+        <translation>الخطوة %1 من %2</translation>
+    </message>
+    <message>
+        <source>Name your vault</source>
+        <translation>سمِّ خزنتك</translation>
+    </message>
+    <message>
+        <source>Give your vault a name. You can change it later.</source>
+        <translation>اختر اسمًا لخزنتك. يمكنك تغييره لاحقًا.</translation>
+    </message>
+    <message>
+        <source>The recommended settings are already chosen. Only change them if you know what you need.</source>
+        <translation>تم اختيار الإعدادات الموصى بها بالفعل. لا تغيّرها إلا إذا كنت تعرف ما تحتاج إليه.</translation>
+    </message>
+    <message>
+        <source>Choose your master password</source>
+        <translation>اختر كلمة المرور الرئيسية</translation>
+    </message>
+    <message>
+        <source>One password opens your vault. Make it long, and make it yours.</source>
+        <translation>كلمة مرور واحدة تفتح خزنتك. اجعلها طويلة وخاصة بك.</translation>
+    </message>
+    <message>
+        <source>Qafl cannot recover this password. Write it down and keep it somewhere safe.</source>
+        <translation>لا يستطيع قفل استعادة كلمة المرور هذه. اكتبها واحتفظ بها في مكان آمن.</translation>
+    </message>
+    <message>
+        <source>Automatic backups</source>
+        <translation>النسخ الاحتياطي التلقائي</translation>
+    </message>
+    <message>
+        <source>Qafl can keep a safety copy of your vault every time you save.</source>
+        <translation>يمكن لقفل الاحتفاظ بنسخة احتياطية من خزنتك في كل مرة تحفظ فيها.</translation>
+    </message>
+    <message>
+        <source>Keep a backup copy each time I save (recommended)</source>
+        <translation>احتفظ بنسخة احتياطية في كل مرة أحفظ فيها (موصى به)</translation>
+    </message>
+    <message>
+        <source>Backups are saved next to your vault, named with the pattern %1.</source>
+        <translation>تُحفظ النسخ الاحتياطية بجوار خزنتك، وتُسمّى وفق النمط %1.</translation>
+    </message>
+    <message>
+        <source>Backups are saved using the path pattern %1.</source>
+        <translation>تُحفظ النسخ الاحتياطية وفق نمط المسار %1.</translation>
+    </message>
+    <message>
+        <source>This setting applies to all your vaults on this computer. You can change it later in Settings.</source>
+        <translation>يسري هذا الإعداد على جميع خزناتك على هذا الكمبيوتر. يمكنك تغييره لاحقًا من الإعدادات.</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>متابعة</translation>
+    </message>
+    <message>
+        <source>Create vault</source>
+        <translation>إنشاء الخزنة</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>رجوع</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Vault name</source>
+        <translation>اسم الخزنة</translation>
+    </message>
+    <message>
+        <source>Description (optional)</source>
+        <translation>الوصف (اختياري)</translation>
+    </message>
+    <message>
+        <source>Advanced options…</source>
+        <translation>خيارات متقدمة…</translation>
+    </message>
+    <message>
+        <source>Security settings</source>
+        <translation>إعدادات الأمان</translation>
     </message>
 </context>
 </TS>

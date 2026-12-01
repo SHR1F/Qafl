@@ -82,6 +82,11 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `tests/gui/CMakeLists.txt` | `testqaflwelcome` and its translation dependency | exercise onboarding, classic, and Arabic screenshots |
 | `share/translations/keepassxc_ar.ts` | `Qafl::QaflCommandPalette` context | localize palette commands, labels, hints, and feedback |
 | `share/translations/keepassxc_ar.ts` | `Qafl::WelcomePage`, `Qafl::UnlockCard`, and `Qafl::EmptyState` contexts | localize the Qafl welcome, unlock title, and empty states |
+| `src/CMakeLists.txt` | `gui/styles/qafl/QaflNewVault.cpp # QAFL-HOOK: Qafl new-vault steps and automatic backups` | build the Qafl new-vault flow |
+| `src/gui/wizard/NewDatabaseWizard.cpp` | `QaflNewVault.h` and `QaflPalette.h` includes; `if (Qafl::isActive()) Qafl::NewVault::install(this); // QAFL-HOOK: present the pages as three calm steps with automatic backups` | Qafl replaces the page headers with a three-step indicator, styles the pages, adds the master password note, and adds an "Automatic backups" section to the password page that only reads and writes `Config::BackupBeforeSave` (on accept). Page order, ids and navigation are untouched |
+| `src/gui/styles/qafl/QaflPalette.cpp`, `qafl.qss` | `banner.info` token and `QFrame[qaflNote="info"]` rules | calm information note |
+| `tests/gui/CMakeLists.txt` | `testqaflnewvault` and its translation dependency | exercise the Qafl new-vault flow, backup checkbox, secret handling, classic fallback, and Arabic screenshots |
+| `share/translations/keepassxc_ar.ts` | `Qafl::NewVault` context | localize the Qafl new-vault steps |
 | `tests/CMakeLists.txt` | `QAFL_NO_MOTION=1` in `add_unit_test`'s test environment | animations off in every test |
 | `COPYING` | `share/icons/qafl/*` block (Lucide ISC, Feather MIT) | license for the Qafl icon theme |
 

@@ -100,6 +100,19 @@ WelcomeWidget QListWidget#recentListWidget {
 *[qaflLinkButton="true"]:focus {
     border-color: ${accent.default};
 }
+/* New-vault wizard: 40 px inputs, and a calm information note under the master password. */
+NewDatabaseWizardPage QLineEdit {
+    min-height: 30px; /* about 41 px with the native frame */
+}
+QFrame[qaflNote="info"] {
+    background: ${banner.info};
+    border: 1px solid ${border.subtle};
+    border-radius: 8px;
+}
+QFrame[qaflNote="info"] QLabel {
+    background: transparent;
+    color: ${text.primary};
+}
 DatabaseOpenWidget #centralStack {
     background: transparent;
     border: none;

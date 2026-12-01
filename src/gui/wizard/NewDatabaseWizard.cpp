@@ -22,6 +22,8 @@
 
 #include "core/Global.h"
 #include "core/Group.h"
+#include "gui/styles/qafl/QaflNewVault.h" // QAFL-HOOK: three-step Qafl wizard
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme state
 
 #include <QFrame>
 #include <QPalette>
@@ -61,6 +63,7 @@ NewDatabaseWizard::NewDatabaseWizard(QWidget* parent)
     framePalette.setBrush(QPalette::Window, windowColor.lighter(120));
     framePalette.setBrush(QPalette::Base, baseColor.lighter(120));
     pageFrame->setPalette(framePalette);
+    if (Qafl::isActive()) Qafl::NewVault::install(this); // QAFL-HOOK: present the pages as three calm steps with automatic backups
 }
 
 NewDatabaseWizard::~NewDatabaseWizard() = default;

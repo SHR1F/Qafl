@@ -189,7 +189,7 @@ namespace Qafl
                 auto unused = new QWidget(welcome);
                 unused->hide();
                 welcome->findChild<QLabel*>("startLabel")->setParent(unused);
-                for (const auto name : {"buttonNewDatabase", "buttonOpenDatabase", "buttonImport"}) {
+                for (const auto name : {"buttonNewDatabase", "buttonOpenDatabase"}) {
                     welcome->findChild<QPushButton*>(name)->setParent(unused);
                 }
                 delete welcome->layout();
@@ -265,6 +265,17 @@ namespace Qafl
                                             tr("Import from another app"),
                                             tr("Bitwarden, 1Password, CSV or KeePass 1."));
 
+                // The upstream import button stays reachable (and keeps its connections) as a small link row.
+                auto moreImport = welcome->findChild<QPushButton*>("buttonImport");
+                moreImport->setParent(column);
+                moreImport->setIcon(QIcon());
+                moreImport->setText(tr("More import options…"));
+                moreImport->setProperty("qaflLinkButton", true);
+                moreImport->setCursor(Qt::PointingHandCursor);
+                moreImport->style()->unpolish(moreImport);
+                moreImport->style()->polish(moreImport);
+                content->addWidget(moreImport, 0, Qt::AlignHCenter);
+
                 auto recents = new QWidget(column);
                 auto recentLayout = new QVBoxLayout(recents);
                 recentLayout->setContentsMargins(0, 12, 0, 0);
@@ -299,7 +310,8 @@ namespace Qafl
                 updateRecents();
                 QWidget::setTabOrder(createCard, openCard);
                 QWidget::setTabOrder(openCard, importCard);
-                QWidget::setTabOrder(importCard, recentList);
+                QWidget::setTabOrder(importCard, moreImport);
+                QWidget::setTabOrder(moreImport, recentList);
             }
 
         private:
