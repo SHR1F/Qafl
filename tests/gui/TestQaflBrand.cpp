@@ -1,5 +1,6 @@
 #include "config-keepassx.h"
 #include "core/Config.h"
+#include "core/Resources.h"
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
 #include "gui/AboutDialog.h"
@@ -9,28 +10,41 @@
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
 #include "gui/styles/qafl/QaflLanguage.h"
+#include "gui/styles/qafl/QaflLinks.h"
 #include "gui/styles/qafl/QaflSettingsImport.h"
 
 #include <QAbstractButton>
+#include <QAction>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDir>
 #include <QEvent>
 #include <QFile>
 #include <QFileInfo>
 #include <QLabel>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QScopeGuard>
 #include <QStandardPaths>
 #include <QStyleOptionTitleBar>
+#include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
 #include <QTranslator>
+#include <QUrl>
 #include <QUuid>
+#include <QXmlStreamReader>
 
 #include <memory>
+#include <vector>
+
+#ifdef KPXC_FEATURE_UPDATES
+#error "The Qafl beta must build with KPXC_FEATURE_UPDATES=OFF"
+#endif
 
 namespace
 {
@@ -57,6 +71,14 @@ namespace
             delete translator;
         }
         Translator::installTranslators(language);
+        // For screenshots, use a scratch catalog built from the reviewer TSV after the regular Arabic catalog.
+        const auto preview = qEnvironmentVariable("QAFL_DK_AR_PREVIEW_QM");
+        if (language == "ar" && !preview.isEmpty()) {
+            auto overlay = std::make_unique<QTranslator>(qApp);
+            if (overlay->load(preview) && QCoreApplication::installTranslator(overlay.get())) {
+                overlay.release();
+            }
+        }
         Qafl::applyUiLayoutDirection();
     }
 
@@ -66,7 +88,14 @@ namespace
         if (directory.isEmpty()) {
             return true;
         }
+        if (!QDir().mkpath(directory)) {
+            return false;
+        }
         const auto client = widget.grab();
+        const auto path = QDir(directory).filePath(filename);
+        if (widget.windowType() == Qt::Popup) {
+            return client.save(path);
+        }
         const int titleHeight = 32;
         const auto ratio = client.devicePixelRatio();
         QPixmap shot(client.width(), client.height() + qRound(titleHeight * ratio));
@@ -85,7 +114,7 @@ namespace
         widget.style()->drawComplexControl(QStyle::CC_TitleBar, &title, &painter, &widget);
         painter.drawPixmap(0, titleHeight, client);
         painter.end();
-        return QDir().mkpath(directory) && shot.save(QDir(directory).filePath(filename));
+        return shot.save(path);
     }
 }
 
@@ -313,20 +342,329 @@ private slots:
         if (theme != "classic") {
             QVERIFY(saveShot(window, language == "ar" ? "main-rtl.png" : QString("main-%1.png").arg(theme)));
         }
-        if (language == "en" && theme != "classic") {
-            AboutDialog about(&window);
-            about.setAttribute(Qt::WA_DeleteOnClose, false);
+    }
+
+    void aboutDialog_data()
+    {
+        QTest::addColumn<QString>("theme");
+        QTest::addColumn<QString>("language");
+        QTest::newRow("light") << QString("light") << QString("en_US");
+        QTest::newRow("dark") << QString("dark") << QString("en_US");
+        QTest::newRow("arabic") << QString("light") << QString("ar");
+        QTest::newRow("classic") << QString("classic") << QString("en_US");
+    }
+
+    void aboutDialog()
+    {
+        QFETCH(QString, theme);
+        QFETCH(QString, language);
+        const bool arabic = language == "ar";
+        setLanguage(language);
+        config()->set(Config::GUI_ApplicationTheme, theme);
+        kpxcApp->applyTheme();
+        AboutDialog about;
+        about.setAttribute(Qt::WA_DeleteOnClose, false);
+        about.show();
+        QApplication::processEvents();
+        QCOMPARE(about.layoutDirection(), arabic ? Qt::RightToLeft : Qt::LeftToRight);
+
+        auto* tabs = about.findChild<QTabWidget*>("tabWidget");
+        auto* originalIcon = about.findChild<QLabel*>("iconLabel");
+        QVERIFY(tabs && originalIcon);
+        QCOMPARE(tabs->count(), 3);
+        if (theme == "classic") {
             QCOMPARE(about.windowTitle(), QStringLiteral("About Qafl"));
-            QVERIFY(about.findChild<QLabel*>("label_2")->text().contains(QStringLiteral("Based on KeePassXC")));
-            about.show();
-            QApplication::processEvents();
-            const auto path = theme == "dark" ? ":/qafl-brand/qafl-wordmark-dark.svg"
-                                              : ":/qafl-brand/qafl-wordmark-light.svg";
-            const auto logo = about.findChild<QLabel*>("iconLabel");
-            QCOMPARE(logo->pixmap().toImage(),
-                     QIcon(QString::fromLatin1(path)).pixmap(logo->minimumSize(), about.devicePixelRatioF()).toImage());
-            QVERIFY(saveShot(about, QString("about-%1.png").arg(theme)));
+            QVERIFY(originalIcon->isVisible());
+            const auto* basedOn = about.findChild<QLabel*>("label_2");
+            const auto* license = about.findChild<QLabel*>("label_3");
+            QVERIFY(basedOn && basedOn->isVisible() && basedOn->text().contains("Based on KeePassXC"));
+            QVERIFY(license && license->isVisible() && license->text().contains("GNU General Public License (GPL)"));
+            QVERIFY(!about.findChild<QLabel*>("qaflAboutCrest"));
+            return;
         }
+
+        auto* title = about.findChild<QLabel*>("qaflAboutTitle");
+        auto* caption = about.findChild<QLabel*>("qaflAboutCaption");
+        auto* story = about.findChild<QLabel*>("qaflAboutStory");
+        auto* credit = about.findChild<QLabel*>("qaflAboutCredit");
+        auto* links = about.findChild<QLabel*>("qaflAboutLinks");
+        auto* crest = about.findChild<QLabel*>("qaflAboutCrest");
+        QVERIFY(title && caption && story && credit && links && crest);
+        QVERIFY(title->isVisible() && caption->isVisible() && story->isVisible() && credit->isVisible()
+                && links->isVisible() && crest->isVisible());
+        QVERIFY(!originalIcon->isVisible());
+        QCOMPARE(credit->layoutDirection(), about.layoutDirection());
+        QVERIFY(credit->alignment().testFlag(arabic ? Qt::AlignRight : Qt::AlignLeft));
+        QCOMPARE(crest->size(), QSize(76, 76));
+        QCOMPARE(crest->pixmap().toImage(),
+                 QIcon(":/qafl-brand/qafl-app.svg").pixmap(QSize(56, 56), crest->devicePixelRatioF()).toImage());
+        QVERIFY(credit->openExternalLinks() && links->openExternalLinks());
+        QVERIFY(credit->text().contains("href=\"https://keepassxc.org\""));
+        QVERIFY(credit->text().contains("href=\"https://www.gnu.org/licenses/\""));
+        QVERIFY(credit->text().contains("GNU GPL"));
+        for (const auto* url : {Qafl::qaflRepo, Qafl::qaflIssues, "https://keepassxc.org/donate"}) {
+            QVERIFY(links->text().contains(QStringLiteral("href=\"%1\"").arg(QString::fromLatin1(url))));
+        }
+
+        auto* maintainers = about.findChild<QLabel*>("maintainers");
+        auto* thanks = about.findChild<QLabel*>("label_7");
+        QVERIFY(maintainers && maintainers->isVisible() && maintainers->text().contains("Jonathan White"));
+        QVERIFY(thanks && thanks->isVisible() && thanks->text().contains("debfx"));
+        for (int tab = 1; tab < tabs->count(); ++tab) {
+            tabs->setCurrentIndex(tab);
+            QVERIFY(originalIcon->isVisible());
+        }
+        tabs->setCurrentIndex(0);
+        QApplication::processEvents();
+        QVERIFY(!originalIcon->isVisible());
+        for (auto* label : {caption, story, credit, links, maintainers, thanks}) {
+            QVERIFY2(label->height() >= label->heightForWidth(label->width()), qPrintable(label->objectName()));
+        }
+
+        if (arabic && QCoreApplication::translate("Qafl::Dialogs", "Qafl · قفل") == QStringLiteral("Qafl · قفل")) {
+            QSKIP("Arabic catalog for batch DK is applied after merge");
+        }
+
+        if (arabic) {
+            QVERIFY(title->text().contains(QStringLiteral("قفل <span")));
+            QCOMPARE(caption->text(),
+                     QStringLiteral("قفل \u20660.1.0 تجريبي\u2069 · مبني على \u2066KeePassXC %1\u2069")
+                         .arg(KEEPASSXC_VERSION));
+            QVERIFY(story->text().startsWith(QStringLiteral("مدير كلمات مرور هادئ وخاص")));
+            QVERIFY(credit->text().contains(QStringLiteral("مبني على KeePassXC")));
+            QVERIFY(links->text().contains(QStringLiteral("قفل على GitHub")));
+            QVERIFY(links->text().contains(QStringLiteral("الإبلاغ عن مشكلة")));
+            QVERIFY(links->text().contains(QStringLiteral("ادعم KeePassXC (المشروع الأصلي)")));
+        } else {
+            QVERIFY(title->text().contains(QStringLiteral("Qafl <span")));
+            QVERIFY(title->text().contains(QStringLiteral("</span> قفل")));
+            QCOMPARE(caption->text(), QStringLiteral("Qafl 0.1.0 beta · based on KeePassXC ") + KEEPASSXC_VERSION);
+            QCOMPARE(story->text(),
+                     QStringLiteral("Qafl means \"lock\" in Arabic. A calm, private password manager: your vault stays "
+                                    "on your device, no account, works offline, at home in Arabic and English."));
+            QVERIFY(credit->text().contains("Built on KeePassXC."));
+            QVERIFY(credit->text().contains("Vault files (.kdbx) stay fully compatible."));
+            QVERIFY(links->text().contains("Qafl on GitHub"));
+            QVERIFY(links->text().contains("Report a problem"));
+            QVERIFY(links->text().contains("Support KeePassXC (upstream)"));
+        }
+        QVERIFY(saveShot(about, arabic ? "about-ar.png" : QString("about-%1.png").arg(theme)));
+    }
+
+    void helpMenu_data()
+    {
+        QTest::addColumn<bool>("arabic");
+        QTest::newRow("english") << false;
+        QTest::newRow("arabic") << true;
+    }
+
+    void helpMenu()
+    {
+        QFETCH(bool, arabic);
+        setLanguage(arabic ? "ar" : "en_US");
+        config()->set(Config::GUI_ApplicationTheme, "light");
+        kpxcApp->applyTheme();
+        // Construct under the chosen catalog so Qt Designer resolves QAction labels before menu layout.
+        auto& window = *m_helpWindows.emplace_back(std::make_unique<MainWindow>());
+        window.setAllowScreenCapture(true);
+        auto* help = window.findChild<QMenu*>("menuHelp");
+        auto* update = window.findChild<QAction*>("actionCheckForUpdates");
+        QVERIFY(help && update);
+        QVERIFY(!update->isVisible());
+        QCOMPARE(help->layoutDirection(), arabic ? Qt::RightToLeft : Qt::LeftToRight);
+
+        const struct
+        {
+            const char* action;
+            const char* source;
+            const char* english;
+            const char* arabic;
+        } labels[] = {
+            {"actionGettingStarted", "&Getting Started", "&Getting Started (KeePassXC)", "دليل البدء (KeePassXC)"},
+            {"actionUserGuide", "&User Guide", "&User Guide (KeePassXC)", "دليل المستخدم (KeePassXC)"},
+            {"actionKeyboardShortcuts", "&Keyboard Shortcuts", "&Keyboard Shortcuts (KeePassXC)",
+             "اختصارات لوحة المفاتيح (KeePassXC)"},
+            {"actionOnlineHelp", "&Online Help", "KeePassXC documentation (upstream)", "وثائق KeePassXC (المشروع الأصلي)"},
+            {"actionDonate", "&Donate", "Support KeePassXC (upstream)", "ادعم KeePassXC (المشروع الأصلي)"},
+        };
+        for (const auto& label : labels) {
+            auto* action = window.findChild<QAction*>(label.action);
+            QVERIFY(action && help->actions().contains(action));
+            if (arabic && (action->text() == QString::fromUtf8(label.source) || !action->text().contains("KeePassXC"))) {
+                QSKIP("Arabic catalog for batch DK is applied after merge");
+            }
+            QCOMPARE(action->text(), QString::fromUtf8(arabic ? label.arabic : label.english));
+            // Include the manuals in the review shot even on builds configured without generated docs.
+            action->setVisible(true);
+        }
+
+        window.resize(960, 660);
+        window.show();
+        help->popup(window.mapToGlobal(QPoint(12, 48)));
+        QApplication::processEvents();
+        QVERIFY(saveShot(*help, arabic ? "help-menu-ar.png" : "help-menu-en.png"));
+        help->hide();
+        window.hide();
+
+        if (!arabic) {
+            QDesktopServices::setUrlHandler("https", this, "captureUrl");
+            QDesktopServices::setUrlHandler("file", this, "captureUrl");
+            const auto restoreHandlers = qScopeGuard([] {
+                QDesktopServices::unsetUrlHandler("https");
+                QDesktopServices::unsetUrlHandler("file");
+            });
+            const QList<QPair<const char*, QUrl>> routes{
+                {"actionBugReport", QUrl(Qafl::qaflIssues)},
+                {"actionDonate", QUrl("https://keepassxc.org/donate")},
+                {"actionOnlineHelp", QUrl("https://keepassxc.org/docs/")},
+                {"actionGettingStarted", QUrl("file:///" + resources()->dataPath("docs/KeePassXC_GettingStarted.html"))},
+                {"actionUserGuide", QUrl("file:///" + resources()->dataPath("docs/KeePassXC_UserGuide.html"))},
+                {"actionKeyboardShortcuts",
+                 QUrl("file:///" + resources()->dataPath("docs/KeePassXC_KeyboardShortcuts.html"))},
+            };
+            for (const auto& [name, expected] : routes) {
+                m_openedUrl.clear();
+                auto* action = window.findChild<QAction*>(name);
+                QVERIFY(action);
+                action->trigger();
+                QCOMPARE(m_openedUrl, expected);
+            }
+        }
+    }
+
+    void catalogBrandDecisions()
+    {
+        setLanguage("en_US");
+        const QRegularExpression runningApp(QStringLiteral("\\bKeePassXC\\b(?!-Browser)"));
+        const struct
+        {
+            const char* context;
+            const char* source;
+            bool rebrand;
+        } messages[] = {
+            {"AutoType",
+             "KeePassXC requires the Accessibility permission in order to perform entry level Auto-Type. "
+             "If you already granted permission, you may have to restart KeePassXC.", true},
+            {"AutoType",
+             "KeePassXC requires the Accessibility and Screen Recorder permission in order to perform global "
+             "Auto-Type. Screen Recording is necessary to use the window title to find entries. If you already "
+             "granted permission, you may have to restart KeePassXC.", true},
+            {"BrowserService", "KeePassXC - Create a new group", true},
+            {"BrowserService", "KeePassXC - New key association request", true},
+            {"BrowserService", "KeePassXC - Overwrite existing key?", true},
+            {"BrowserService", "KeePassXC - Passkey credentials", true},
+            {"BrowserService", "KeePassXC - Update passkey", true},
+            {"BrowserService", "KeePassXC - Update Entry", true},
+            {"BrowserService", "KeePassXC - Delete entry", true},
+            {"QObject", "KeePassXC association failed, try again", true},
+            {"BrowserSettingsWidget",
+             "Updates KeePassXC or keepassxc-proxy binary path automatically to native messaging scripts on startup.",
+             true},
+            {"BrowserSettingsWidget", "This is required for accessing your databases with KeePassXC-Browser", false},
+            {"BrowserSettingsWidget",
+             "KeePassXC-Browser is needed for the browser integration to work. <br />Download it for %1 and %2 and %3.",
+             false},
+            {"Application", "Import settings from KeePassXC?", false},
+            {"DatabaseOpenWidget", "KeePassXC database file selected", false},
+            {"UpdateCheckDialog",
+             "<strong>A new version is available.</strong><br/>KeePassXC %1 can be "
+             "<a href=\"https://keepassxc.org/download/\">downloaded here</a>.", false},
+            {"UpdateCheckDialog", "You have the latest version of KeePassXC", false},
+            {"EditGroupWidgetKeeShare",
+             "Your KeePassXC version does not support sharing this container type.\nSupported extensions are: %1.",
+             true},
+            {"QObject", "Failed to init KeePassXC crypto.", true},
+            {"QObject",
+             "WARNING: You are using an old key file format which KeePassXC may\n"
+             "stop supporting in the future.\n\nPlease consider generating a new key file.", true},
+            {"AutoTypeSelectDialog", "Auto-Type - KeePassXC", true},
+            {"PickcharsDialog", "KeePassXC - Pick Characters", true},
+            {"BrowserAccessControlDialog", "KeePassXC - Browser Access Request", true},
+            {"BrowserEntrySaveDialog", "KeePassXC - Select Database", true},
+            {"BrowserPasskeysConfirmationDialog", "KeePassXC - Passkey credentials", true},
+            {"AccessControlDialog", "KeePassXC -  Access Request", true},
+            {"AccessControlDialog",
+             "Your decision will be remembered for the duration while both the requesting client AND KeePassXC are running.",
+             true},
+            {"DatabaseSettingsWidgetBrowser", "KeePassXC-Browser settings", false},
+            {"DatabaseSettingsWidgetBrowser",
+             "Convert legacy KeePassHTTP attributes to KeePassXC-Browser compatible custom data", false},
+        };
+        for (const auto& message : messages) {
+            auto expected = QString::fromUtf8(message.source);
+            if (message.rebrand) {
+                expected.replace(runningApp, "Qafl");
+            }
+            QCOMPARE(QCoreApplication::translate(message.context, message.source), expected);
+        }
+    }
+
+    void installerIdentity()
+    {
+        const QDir base(QStringLiteral(QAFL_SOURCE_DIR));
+        const auto cmake = QString::fromUtf8(readFile(base.filePath("src/CMakeLists.txt")));
+        const auto cpack = [&](const QString& key) {
+            const QRegularExpression assignment(QStringLiteral("\\bset\\(%1\\s+\"?([^\"\\)\\r\\n]+)\"?\\)").arg(key));
+            return assignment.match(cmake).captured(1).trimmed();
+        };
+        const QString qaflUpgrade = "2EB941CF-5D4F-4966-BE87-FD9F62CAC85D";
+        QCOMPARE(cpack("CPACK_WIX_UPGRADE_GUID").toUpper(), qaflUpgrade);
+        QCOMPARE(cpack("CPACK_PACKAGE_INSTALL_DIRECTORY"), QString("Qafl"));
+        QCOMPARE(cpack("CPACK_PACKAGE_VENDOR"), QString("Qafl"));
+        QCOMPARE(cpack("CPACK_WIX_PROPERTY_ARPURLINFOABOUT"), QString::fromLatin1(Qafl::qaflRepo));
+        QCOMPARE(cpack("CPACK_NSIS_URL_INFO_ABOUT"), QString::fromLatin1(Qafl::qaflRepo));
+        const QString assetDir = "${CMAKE_SOURCE_DIR}/share/windows/";
+        QCOMPARE(cpack("CPACK_WIX_UI_BANNER"), assetDir + "qafl-wix-banner.bmp");
+        QCOMPARE(cpack("CPACK_WIX_UI_DIALOG"), assetDir + "qafl-wix-dialog.bmp");
+        for (const auto* key : {"CPACK_NSIS_MUI_WELCOMEFINISHPAGE_BITMAP", "CPACK_NSIS_MUI_UNWELCOMEFINISHPAGE_BITMAP"}) {
+            QCOMPARE(cpack(key), assetDir + "qafl-nsis-wizard.bmp");
+        }
+
+        const QRegularExpression upstreamExecutable(R"(\b(?:keepassxc|keepassxc-proxy)\.exe\b)",
+                                                     QRegularExpression::CaseInsensitiveOption);
+        bool closeCommand = false;
+        bool closeAction = false;
+        bool startMenuFolder = false;
+        bool qaflRegistry = false;
+        bool desktopShortcut = false;
+        bool progId = false;
+        for (const auto* name : {"share/windows/wix-template.xml", "share/windows/wix-patch.xml"}) {
+            QXmlStreamReader wix(readFile(base.filePath(name)));
+            while (!wix.atEnd()) {
+                if (wix.readNext() != QXmlStreamReader::StartElement) {
+                    continue;
+                }
+                const auto attributes = wix.attributes();
+                const auto id = attributes.value("Id");
+                const auto value = attributes.value("Value");
+                const auto key = attributes.value("Key");
+                const auto element = wix.name();
+                if (element == u"CloseApplication" || element.startsWith(u"Remove") || element == u"CustomAction"
+                    || element == u"Custom" || id.endsWith(u"ExecCmdLine")) {
+                    for (const auto& attr : attributes) {
+                        QVERIFY(!upstreamExecutable.matchView(attr.value()).hasMatch());
+                    }
+                }
+                QVERIFY(!key.toString().startsWith("Software\\KeePassXC", Qt::CaseInsensitive));
+                if (wix.name() == u"Property" && id == u"WixQuietExecCmdLine") {
+                    closeCommand = value == u"\"[SystemFolder]taskkill.exe\" /IM Qafl.exe";
+                } else if (wix.name() == u"Custom" && attributes.value("Before") == u"InstallValidate") {
+                    closeAction = attributes.value("Action") == u"KillQafl";
+                } else if (wix.name() == u"Directory" && id == u"ApplicationProgramsFolder") {
+                    startMenuFolder = attributes.value("Name") == u"Qafl";
+                } else if (wix.name() == u"RegistryValue" && key == u"Software\\Qafl") {
+                    qaflRegistry = attributes.value("Root") == u"HKCU";
+                } else if (wix.name() == u"Component" && id == u"DesktopShortcut") {
+                    const auto guid = attributes.value("Guid").toString();
+                    desktopShortcut = !QUuid(guid).isNull()
+                                      && guid.compare("F8AFBA1C-296C-41AA-B968-60323A206665", Qt::CaseInsensitive) != 0;
+                } else if (wix.name() == u"ProgId") {
+                    progId = id == u"Qafl.kdbx";
+                }
+            }
+            QVERIFY2(!wix.hasError(), qPrintable(wix.errorString()));
+        }
+        QVERIFY(closeCommand && closeAction && startMenuFolder && qaflRegistry && desktopShortcut && progId);
     }
 
     void importPrompt()
@@ -351,7 +689,14 @@ private slots:
     }
 
 private:
+    Q_INVOKABLE void captureUrl(const QUrl& url)
+    {
+        m_openedUrl = url;
+    }
+
     std::unique_ptr<MainWindow> m_window;
+    std::vector<std::unique_ptr<MainWindow>> m_helpWindows;
+    QUrl m_openedUrl;
 };
 
 int main(int argc, char** argv)

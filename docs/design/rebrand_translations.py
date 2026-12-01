@@ -1,4 +1,4 @@
-"""Apply the Batch 11 product-name migration to existing Qt TS messages.
+"""Check the Batch 11 migration and apply Batch DK wording to the English Qt catalog.
 
 Run from any directory: python docs/design/rebrand_translations.py [--check]
 Only source and translation text of matching messages changes. XML formatting,
@@ -6,15 +6,15 @@ line endings, plural forms, unfinished status and obsolete entries stay intact.
 
 The brand is "Qafl" in every <source> and in every language's <translation>, except
 Arabic (keepassxc_ar.ts) where it is written in Arabic script inside <translation>.
-The script is idempotent: selected messages are recognised by either the legacy
-"KeePassXC" or the migrated "Qafl" source text, so re-running it also converts the
-Arabic translations that the first run had changed to "Qafl".
+Batch DK leaves the source keys intact and only writes keepassxc_en_US.ts.
+The reviewer applies dk-arabic-strings.tsv separately.
 """
 
 import argparse
 from pathlib import Path
 import re
 import xml.etree.ElementTree as XML
+from xml.sax.saxutils import escape
 
 
 CATALOGS = Path(__file__).resolve().parents[2] / "share" / "translations"
@@ -53,6 +53,67 @@ ANY_BRAND = re.compile(rb"\b(?:KeePassXC|Qafl)\b(?!-Browser)")
 CONTEXT = re.compile(rb"<context>\s*<name>([^<]+)</name>.*?</context>", re.S)
 MESSAGE = re.compile(rb"<message\b[^>]*>.*?</message>", re.S)
 TEXT = re.compile(rb"(<(?:source|translation)\b[^>]*>)(.*?)(</(?:source|translation)>)", re.S)
+TRANSLATION = re.compile(rb"<translation(?:\s[^>]*)?(?:/>|>.*?</translation>)", re.S)
+ENGLISH_CATALOG = "keepassxc_en_US.ts"
+
+DK_APP_CONTEXTS = {
+    "AccessControlDialog",
+    "AutoType",
+    "AutoTypeSelectDialog",
+    "BrowserAccessControlDialog",
+    "BrowserEntrySaveDialog",
+    "BrowserPasskeysConfirmationDialog",
+    "BrowserService",
+    "BrowserSettingsWidget",
+    "EditGroupWidgetKeeShare",
+    "PickcharsDialog",
+}
+DK_QOBJECT_KEYS = {
+    "KeePassXC association failed, try again",
+    "Failed to init KeePassXC crypto.",
+    "WARNING: You are using an old key file format which KeePassXC may\n"
+    "stop supporting in the future.\n\nPlease consider generating a new key file.",
+}
+DK_HELP = {
+    "&Donate": "Support KeePassXC (upstream)",
+    "&Getting Started": "&Getting Started (KeePassXC)",
+    "&User Guide": "&User Guide (KeePassXC)",
+    "&Keyboard Shortcuts": "&Keyboard Shortcuts (KeePassXC)",
+    "&Online Help": "KeePassXC documentation (upstream)",
+}
+
+
+def apply_dk(catalog):
+    count = 0
+
+    def context(match):
+        name = match[1].decode("utf-8")
+        if name not in DK_APP_CONTEXTS | {"MainWindow", "QObject"}:
+            return match[0]
+
+        def message(node):
+            nonlocal count
+            raw = node[0]
+            parsed = XML.fromstring(raw)
+            translation = parsed.find("translation")
+            if translation is None or translation.get("type") in {"vanished", "obsolete"}:
+                return raw
+            source = parsed.findtext("source", "")
+            if name == "MainWindow":
+                wording = DK_HELP.get(source, source)
+            elif name in DK_APP_CONTEXTS or source in DK_QOBJECT_KEYS:
+                wording = BRAND.sub(b"Qafl", source.encode("utf-8")).decode("utf-8")
+            else:
+                wording = source
+            if wording == source or wording == translation.text:
+                return raw
+            count += 1
+            encoded = escape(wording, {'"': "&quot;", "'": "&apos;"}).encode("utf-8")
+            return TRANSLATION.sub(lambda _: b"<translation>" + encoded + b"</translation>", raw, count=1)
+
+        return MESSAGE.sub(message, match[0])
+
+    return CONTEXT.sub(context, catalog), count
 
 
 def migrate(catalog, arabic=False):
@@ -95,14 +156,17 @@ def migrate(catalog, arabic=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="fail if any selected legacy source keys remain")
+    parser.add_argument("--check", action="store_true", help="check Batch 11 keys and Batch DK English wording")
     args = parser.parse_args()
-    catalogs = sorted(CATALOGS.glob("*.ts"))
+    catalogs = sorted(CATALOGS.glob("*.ts")) if args.check else [CATALOGS / ENGLISH_CATALOG]
     matched = 0
     updated = 0
     for catalog in catalogs:
         original = catalog.read_bytes()
         revised, count = migrate(original, catalog.name == ARABIC_CATALOG)
+        if catalog.name == ENGLISH_CATALOG:
+            revised, dk_count = apply_dk(revised)
+            count += dk_count
         XML.fromstring(revised)
         if revised != original:
             updated += 1

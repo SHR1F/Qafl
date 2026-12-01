@@ -51,6 +51,7 @@
 #include "gui/styles/qafl/QaflCards.h" // QAFL-HOOK: count entries independently of date sections
 #include "gui/styles/qafl/QaflCommandPalette.h" // QAFL-HOOK: in-app quick search
 #include "gui/styles/qafl/QaflEmergencySheet.h" // QAFL-HOOK: emergency sheet action
+#include "gui/styles/qafl/QaflLinks.h" // QAFL-HOOK: declare the Qafl issue tracker URL
 #include "gui/styles/qafl/QaflWatchtower.h" // QAFL-HOOK: Watchtower action
 #include "gui/styles/qafl/QaflOnboarding.h" // QAFL-HOOK: welcome cards
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme guard
@@ -1148,7 +1149,7 @@ void MainWindow::openDonateUrl()
 
 void MainWindow::openBugReportUrl()
 {
-    customOpenUrl("https://github.com/keepassxreboot/keepassxc/issues");
+    customOpenUrl(QString::fromLatin1(Qafl::qaflIssues)); // QAFL-HOOK: report Qafl bugs to the Qafl issue tracker
 }
 
 void MainWindow::openGettingStartedGuide()

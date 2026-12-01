@@ -27,6 +27,7 @@
 
 #include <QActionGroup>
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QEvent>
 #include <QFocusEvent>
 #include <QHBoxLayout>
@@ -685,6 +686,11 @@ namespace Qafl::Shell
                 m_refreshTimer.setSingleShot(false);
                 m_refreshTimer.setInterval(15000);
                 connect(&m_refreshTimer, &QTimer::timeout, this, &LockCountdown::refresh);
+                m_activityRefresh.setSingleShot(true);
+                connect(&m_activityRefresh, &QTimer::timeout, this, [this] {
+                    m_lastActivityRefresh.start();
+                    refresh();
+                });
 
                 connect(tabs, &DatabaseTabWidget::databaseOpened, this, &LockCountdown::scheduleRefresh);
                 connect(tabs, &DatabaseTabWidget::databaseClosed, this, &LockCountdown::refresh);
@@ -733,6 +739,7 @@ namespace Qafl::Shell
                         m_filterInstalled = true;
                     }
                 } else {
+                    m_activityRefresh.stop();
                     if (m_refreshTimer.isActive()) {
                         m_refreshTimer.stop();
                     }
@@ -747,14 +754,17 @@ namespace Qafl::Shell
             }
 
         protected:
-            bool eventFilter(QObject* watched, QEvent* event) override
+            bool eventFilter(QObject*, QEvent* event) override
             {
                 const auto type = event->type();
-                if ((type >= QEvent::MouseButtonPress && type <= QEvent::KeyRelease)
-                    || (type >= QEvent::HoverEnter && type <= QEvent::HoverMove) || type == QEvent::Wheel) {
-                    scheduleRefresh();
+                if ((type == QEvent::MouseButtonPress || type == QEvent::KeyPress || type == QEvent::Wheel)
+                    && !m_activityRefresh.isActive()) {
+                    // Read after the inactivity filter has handled the input, at most once a second.
+                    const auto delay = m_lastActivityRefresh.isValid()
+                        ? qMax<qint64>(0, 1000 - m_lastActivityRefresh.elapsed()) : 0;
+                    m_activityRefresh.start(static_cast<int>(delay));
                 }
-                return QLabel::eventFilter(watched, event);
+                return false;
             }
 
             void changeEvent(QEvent* event) override
@@ -779,6 +789,8 @@ namespace Qafl::Shell
             QPointer<const QTimer> m_inactivityTimer;
             QPointer<QAction> m_action;
             QTimer m_refreshTimer;
+            QTimer m_activityRefresh;
+            QElapsedTimer m_lastActivityRefresh;
             bool m_filterInstalled = false;
             bool m_refreshQueued = false;
         };

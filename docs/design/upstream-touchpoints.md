@@ -79,6 +79,7 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/tag/TagView.cpp` | `QaflPalette.h` include and initial row in `setDatabase` | keep Clear Search current when Favorites is first |
 | `src/gui/styles/styles.qrc` | `qafl/qafl.qss` | ship the Qafl stylesheet |
 | `tests/gui/CMakeLists.txt` | `testqaflnewvaultdefaults`, `testqaflmotion`, `testqaflicons` | guardrail test (new-vault defaults identical to upstream); motion engine test; icon theme test |
+| `tests/gui/CMakeLists.txt` | `testqaflperf` and its `RUN_SERIAL` property | measure interactive paint latency against Classic in a 500-entry synthetic vault without parallel tests competing for CPU or focus |
 | `tests/gui/CMakeLists.txt` | `add_unit_test(NAME testqafllayout SOURCES TestQaflLayout.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl layout test` | verify Qafl layout in LTR and RTL and check the classic fallback |
 | `tests/gui/CMakeLists.txt` | `add_dependencies(testqafllayout translations) # QAFL-HOOK: exercise installed UI languages in layout tests` | build the translation catalogs used by the layout tests |
 | `tests/gui/CMakeLists.txt` | `testqaflcommandpalette` and its translation dependency | exercise Qafl quick search and Arabic localization |
@@ -159,3 +160,29 @@ and uninterrupted runs earn bonuses. Gaps and longer fields lower the score. The
 determines the entry rank, with a bonus for title matches and most recently modified first on ties.
 For example, `gh` ranks GitHub above Graph Hub because its first matching letters are closer together.
 Favorites appear once in the empty-query view. Recent shows up to eight other entries by modification time.
+
+## Batch DK: Windows branding, Help and About
+
+| File | Hook | Why |
+|---|---|---|
+| `share/windows/icon.rc` | `IDI_KDBX` | Compile the Qafl document icon into the existing file association slot. |
+| `src/CMakeLists.txt` | `CPACK_NSIS_MUI_WELCOMEFINISHPAGE_BITMAP` | Use the Qafl BMP on NSIS installer pages. |
+| `src/CMakeLists.txt` | `CPACK_NSIS_MUI_UNWELCOMEFINISHPAGE_BITMAP` | Use the Qafl BMP on NSIS uninstaller pages. |
+| `src/CMakeLists.txt` | `CPACK_WIX_UI_BANNER` | Use the Qafl WiX banner BMP. |
+| `src/CMakeLists.txt` | `CPACK_WIX_UI_DIALOG` | Use the Qafl WiX dialog BMP. |
+| `src/CMakeLists.txt` | `CPACK_NSIS_URL_INFO_ABOUT` | Point the NSIS product link to Qafl on GitHub. |
+| `src/CMakeLists.txt` | `CPACK_WIX_PROPERTY_ARPURLINFOABOUT` | Point the MSI product link to Qafl on GitHub. |
+| `share/windows/wix-template.xml` | `DesktopShortcut` component GUID | Give the Qafl desktop shortcut a different Windows Installer component identity from KeePassXC. |
+| `CMakeLists.txt` | `KPXC_FEATURE_UPDATES` default | Disable the update checker while the beta has no Qafl feed. |
+| `CMakeLists.txt` | `QAFL_VERSION` | Record the Qafl beta identifier. |
+| `CMakeLists.txt` | `QAFL_VERSION_DISPLAY` | Record the Qafl version shown in About. |
+| `src/config-keepassx.h.in` | `QAFL_VERSION` | Expose the Qafl beta identifier to C++. |
+| `src/config-keepassx.h.in` | `QAFL_VERSION_DISPLAY` | Expose the About version label to C++. |
+| `src/gui/MainWindow.cpp` | `QaflLinks.h` include | Declare the Qafl issue tracker URL. |
+| `src/gui/MainWindow.cpp` | `openBugReportUrl` | Open the Qafl issue tracker in every theme. |
+| `src/gui/AboutDialog.cpp` | `QaflDialogs.h` include | Declare the Qafl About tab helper. |
+| `src/gui/AboutDialog.cpp` | `Qafl::Dialogs::polishAbout` | Present the Qafl About tab under the Qafl theme. |
+
+The English catalog maps the Help and A14 wording using the original source keys. Apply
+`dk-arabic-strings.tsv` after merging the Arabic catalog work. Decode literal `\n` as line
+breaks in the multiline TS entries and preserve the bidi isolates in the About caption.

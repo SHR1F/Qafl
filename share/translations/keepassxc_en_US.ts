@@ -50,7 +50,7 @@
     <name>AccessControlDialog</name>
     <message>
         <source>KeePassXC -  Access Request</source>
-        <translation>KeePassXC -  Access Request</translation>
+        <translation>Qafl -  Access Request</translation>
     </message>
     <message>
         <source>Non-existing/inaccessible executable path. Please double-check the client is legit.</source>
@@ -82,7 +82,7 @@
     </message>
     <message>
         <source>Your decision will be remembered for the duration while both the requesting client AND KeePassXC are running.</source>
-        <translation>Your decision will be remembered for the duration while both the requesting client AND KeePassXC are running.</translation>
+        <translation>Your decision will be remembered for the duration while both the requesting client AND Qafl are running.</translation>
     </message>
     <message>
         <source>Remember</source>
@@ -779,11 +779,11 @@
     </message>
     <message>
         <source>KeePassXC requires the Accessibility permission in order to perform entry level Auto-Type. If you already granted permission, you may have to restart KeePassXC.</source>
-        <translation>KeePassXC requires the Accessibility permission in order to perform entry level Auto-Type. If you already granted permission, you may have to restart KeePassXC.</translation>
+        <translation>Qafl requires the Accessibility permission in order to perform entry level Auto-Type. If you already granted permission, you may have to restart Qafl.</translation>
     </message>
     <message>
         <source>KeePassXC requires the Accessibility and Screen Recorder permission in order to perform global Auto-Type. Screen Recording is necessary to use the window title to find entries. If you already granted permission, you may have to restart KeePassXC.</source>
-        <translation>KeePassXC requires the Accessibility and Screen Recorder permission in order to perform global Auto-Type. Screen Recording is necessary to use the window title to find entries. If you already granted permission, you may have to restart KeePassXC.</translation>
+        <translation>Qafl requires the Accessibility and Screen Recorder permission in order to perform global Auto-Type. Screen Recording is necessary to use the window title to find entries. If you already granted permission, you may have to restart Qafl.</translation>
     </message>
     <message>
         <source>Invalid entry provided</source>
@@ -890,7 +890,7 @@
     <name>AutoTypeSelectDialog</name>
     <message>
         <source>Auto-Type - KeePassXC</source>
-        <translation>Auto-Type - KeePassXC</translation>
+        <translation>Auto-Type - Qafl</translation>
     </message>
     <message>
         <source>Double click a row to perform Auto-Type or find an entry using the search:</source>
@@ -994,7 +994,7 @@ Ctrl+Shift+4 - Copy URL&lt;br/&gt;
     <name>BrowserAccessControlDialog</name>
     <message>
         <source>KeePassXC - Browser Access Request</source>
-        <translation>KeePassXC - Browser Access Request</translation>
+        <translation>Qafl - Browser Access Request</translation>
     </message>
     <message>
         <source>%1 is requesting access to the following entries:</source>
@@ -1047,7 +1047,7 @@ Please select the correct database for saving credentials.</translation>
     </message>
     <message>
         <source>KeePassXC - Select Database</source>
-        <translation>KeePassXC - Select Database</translation>
+        <translation>Qafl - Select Database</translation>
     </message>
 </context>
 <context>
@@ -1086,7 +1086,7 @@ Please select the correct database for saving credentials.</translation>
     </message>
     <message>
         <source>KeePassXC - Passkey credentials</source>
-        <translation>KeePassXC - Passkey credentials</translation>
+        <translation>Qafl - Passkey credentials</translation>
     </message>
     <message>
         <source>Add to existing entry</source>
@@ -1161,7 +1161,7 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Create a new group</source>
-        <translation>KeePassXC - Create a new group</translation>
+        <translation>Qafl - Create a new group</translation>
     </message>
     <message>
         <source>Disable</source>
@@ -1169,19 +1169,19 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Overwrite existing key?</source>
-        <translation>KeePassXC - Overwrite existing key?</translation>
+        <translation>Qafl - Overwrite existing key?</translation>
     </message>
     <message>
         <source>KeePassXC - Update Entry</source>
-        <translation>KeePassXC - Update Entry</translation>
+        <translation>Qafl - Update Entry</translation>
     </message>
     <message>
         <source>KeePassXC - Delete entry</source>
-        <translation>KeePassXC - Delete entry</translation>
+        <translation>Qafl - Delete entry</translation>
     </message>
     <message>
         <source>KeePassXC - New key association request</source>
-        <translation>KeePassXC - New key association request</translation>
+        <translation>Qafl - New key association request</translation>
     </message>
     <message>
         <source>Passkey</source>
@@ -1189,7 +1189,7 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Passkey credentials</source>
-        <translation>KeePassXC - Passkey credentials</translation>
+        <translation>Qafl - Passkey credentials</translation>
     </message>
     <message>
         <source>Register a new passkey to this entry:</source>
@@ -1197,7 +1197,7 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Update passkey</source>
-        <translation>KeePassXC - Update passkey</translation>
+        <translation>Qafl - Update passkey</translation>
     </message>
     <message>
         <source>Entry already has a passkey.
@@ -1339,7 +1339,7 @@ Do you want to overwrite the passkey in %1 - %2?</translation>
     </message>
     <message>
         <source>Updates KeePassXC or keepassxc-proxy binary path automatically to native messaging scripts on startup.</source>
-        <translation>Updates KeePassXC or keepassxc-proxy binary path automatically to native messaging scripts on startup.</translation>
+        <translation>Updates Qafl or keepassxc-proxy binary path automatically to native messaging scripts on startup.</translation>
     </message>
     <message>
         <source>Update native messaging manifest files at startup</source>
@@ -3782,7 +3782,7 @@ Would you like to correct it?</translation>
     <message>
         <source>Your KeePassXC version does not support sharing this container type.
 Supported extensions are: %1.</source>
-        <translation>Your KeePassXC version does not support sharing this container type.
+        <translation>Your Qafl version does not support sharing this container type.
 Supported extensions are: %1.</translation>
     </message>
     <message>
@@ -6053,7 +6053,7 @@ Are you sure you want to continue with this file?</translation>
     </message>
     <message>
         <source>&amp;Donate</source>
-        <translation>&amp;Donate</translation>
+        <translation>Support KeePassXC (upstream)</translation>
     </message>
     <message>
         <source>Report a &amp;Bug</source>
@@ -6061,7 +6061,7 @@ Are you sure you want to continue with this file?</translation>
     </message>
     <message>
         <source>&amp;Getting Started</source>
-        <translation>&amp;Getting Started</translation>
+        <translation>&amp;Getting Started (KeePassXC)</translation>
     </message>
     <message>
         <source>Open Getting Started Guide</source>
@@ -6069,11 +6069,11 @@ Are you sure you want to continue with this file?</translation>
     </message>
     <message>
         <source>&amp;Online Help</source>
-        <translation>&amp;Online Help</translation>
+        <translation>KeePassXC documentation (upstream)</translation>
     </message>
     <message>
         <source>&amp;User Guide</source>
-        <translation>&amp;User Guide</translation>
+        <translation>&amp;User Guide (KeePassXC)</translation>
     </message>
     <message>
         <source>Open User Guide</source>
@@ -6081,7 +6081,7 @@ Are you sure you want to continue with this file?</translation>
     </message>
     <message>
         <source>&amp;Keyboard Shortcuts</source>
-        <translation>&amp;Keyboard Shortcuts</translation>
+        <translation>&amp;Keyboard Shortcuts (KeePassXC)</translation>
     </message>
     <message>
         <source>Save Database Backup…</source>
@@ -7527,7 +7527,7 @@ Do you want to overwrite it?</translation>
     <name>PickcharsDialog</name>
     <message>
         <source>KeePassXC - Pick Characters</source>
-        <translation>KeePassXC - Pick Characters</translation>
+        <translation>Qafl - Pick Characters</translation>
     </message>
     <message>
         <source>Select characters to type, navigate with arrow keys, Ctrl + S submits.</source>
@@ -7624,7 +7624,7 @@ Do you want to overwrite it?</translation>
     </message>
     <message>
         <source>KeePassXC association failed, try again</source>
-        <translation>KeePassXC association failed, try again</translation>
+        <translation>Qafl association failed, try again</translation>
     </message>
     <message>
         <source>Encryption key is not recognized</source>
@@ -8716,7 +8716,7 @@ Available commands:
 stop supporting in the future.
 
 Please consider generating a new key file.</source>
-        <translation>WARNING: You are using an old key file format which KeePassXC may
+        <translation>WARNING: You are using an old key file format which Qafl may
 stop supporting in the future.
 
 Please consider generating a new key file.</translation>
@@ -9263,7 +9263,7 @@ This option is deprecated, use --set-key-file instead.</translation>
     </message>
     <message>
         <source>Failed to init KeePassXC crypto.</source>
-        <translation>Failed to init KeePassXC crypto.</translation>
+        <translation>Failed to init Qafl crypto.</translation>
     </message>
     <message>
         <source>Failed to encrypt key data.</source>

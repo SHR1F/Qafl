@@ -54,7 +54,7 @@ namespace Qafl
     QBrush chipCloseGlyph(const QBrush& upstream);
 
     // Removes upstream QPushButton rules from the app stylesheet: QSS-painted buttons can't be
-    // drawn (or later animated) by the Qafl painter. Called from BaseStyle::polish(QApplication*).
+    // drawn by the Qafl painter. Called from BaseStyle::polish(QApplication*).
     QString adjustAppStyleSheet(const QString& qss);
 
     // Fill every QPalette role from the tokens. Called by LightStyle/DarkStyle::standardPalette.

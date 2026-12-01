@@ -23,6 +23,7 @@
 #include "core/Tools.h"
 #include "crypto/Crypto.h"
 #include "gui/Icons.h"
+#include "gui/styles/qafl/QaflDialogs.h" // QAFL-HOOK: declare the Qafl About tab
 
 #include <QClipboard>
 
@@ -348,6 +349,7 @@ AboutDialog::AboutDialog(QWidget* parent)
     connect(m_ui->copyToClipboard, SIGNAL(clicked()), SLOT(copyToClipboard()));
 
     m_ui->buttonBox->button(QDialogButtonBox::Close)->setDefault(true);
+    if (Qafl::isActive()) Qafl::Dialogs::polishAbout(this); // QAFL-HOOK: present the Qafl About tab
 }
 
 AboutDialog::~AboutDialog() = default;

@@ -21,6 +21,8 @@ set(KEEPASSXC_VERSION_MAJOR "2")
 set(KEEPASSXC_VERSION_MINOR "8")
 set(KEEPASSXC_VERSION_PATCH "0")
 set(KEEPASSXC_VERSION "${KEEPASSXC_VERSION_MAJOR}.${KEEPASSXC_VERSION_MINOR}.${KEEPASSXC_VERSION_PATCH}")
+set(QAFL_VERSION "0.1.0-beta.1") # QAFL-HOOK: Qafl beta version
+set(QAFL_VERSION_DISPLAY "0.1.0 beta") # QAFL-HOOK: Qafl About display version
 
 string(TOLOWER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE_LOWER)
 
@@ -63,7 +65,7 @@ endif()
 
 # Minor Feature Flags
 option(KPXC_FEATURE_NETWORK "Include code that reaches out to external networks (e.g. downloading icons)" ON)
-option(KPXC_FEATURE_UPDATES "Include automatic update checks; disable for managed distributions" ON)
+option(KPXC_FEATURE_UPDATES "Include automatic update checks; disable for managed distributions" OFF) # QAFL-HOOK: no update checks until Qafl has its own release feed
 option(KPXC_FEATURE_DOCS "Build offline documentation; requires asciidoctor tool" ON)
 
 # Reconcile update feature with overall network feature

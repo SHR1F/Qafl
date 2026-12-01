@@ -456,7 +456,7 @@ private slots:
         }
     }
 
-    void motionFinishes()
+    void generatorAndSettingsAreInstant()
     {
         applyTheme("light");
         Qafl::Motion::setEnabledOverride(true);
@@ -474,25 +474,20 @@ private slots:
         QVERIFY(meter->value() > firstValue);
         QVERIFY(!meter->grab().isNull());
         const auto animations = qApp->findChildren<QAbstractAnimation*>();
-        QVERIFY(std::any_of(animations.cbegin(), animations.cend(), [](auto animation) {
-            return animation->duration() == 180 && animation->state() == QAbstractAnimation::Running;
-        }));
-        auto fade = field->findChild<QAbstractAnimation*>();
-        QVERIFY(fade);
-        QCOMPARE(fade->duration(), 120);
-        QCOMPARE(fade->state(), QAbstractAnimation::Running);
-        QTRY_COMPARE(fade->state(), QAbstractAnimation::Stopped);
+        for (auto animation : animations) {
+            QCOMPARE(animation->state(), QAbstractAnimation::Stopped);
+        }
+        QVERIFY(!field->findChild<QAbstractAnimation*>());
+        QVERIFY(!field->graphicsEffect());
 
         ApplicationSettingsWidget settings;
         settings.loadSettings();
         settings.show();
         auto stack = settings.findChild<QStackedWidget*>("stackedWidget");
         settings.setCurrentPage(1);
-        auto slide = stack->findChild<QAbstractAnimation*>();
-        QVERIFY(slide);
-        QCOMPARE(slide->duration(), 220);
-        QCOMPARE(slide->state(), QAbstractAnimation::Running);
-        QTRY_COMPARE(slide->state(), QAbstractAnimation::Stopped);
+        QCOMPARE(stack->currentIndex(), 1);
+        QVERIFY(!stack->findChild<QAbstractAnimation*>());
+        QVERIFY(!stack->graphicsEffect());
     }
 
     void screenshots()

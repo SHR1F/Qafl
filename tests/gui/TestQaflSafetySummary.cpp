@@ -970,13 +970,14 @@ private slots:
         }
         std::sort(selections.begin(), selections.end());
 
-        // After an edit the index is rebuilt once (lazily), then it is cached again.
+        // After an edit, the large index rebuild is queued and then cached again.
         const auto builds = S::indexBuilds(database.data());
         entries[10]->setPassword(strong("edited"));
         timer.restart();
         view->setCurrentEntry(entries[10]);
         const auto editedSelection = timer.nsecsElapsed() / 1e6;
-        QCOMPARE(S::indexBuilds(database.data()), builds + 1);
+        QCOMPARE(S::indexBuilds(database.data()), builds);
+        QTRY_COMPARE(S::indexBuilds(database.data()), builds + 1);
 
         qInfo() << "SAFETY PERF: index build" << buildMs << "ms; summary median" << median << "ms, worst" << worst
                 << "ms; cached selection median" << selections[50] << "ms, p95" << selections[94] << "ms, worst"

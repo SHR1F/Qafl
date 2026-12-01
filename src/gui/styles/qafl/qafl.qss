@@ -15,7 +15,7 @@ EntryPreviewWidget *:disabled[blendIn="true"] {
     background-color: palette(window);
 }
 
-/* Buttons are painted in C++ (QaflPainter.cpp) so they can animate; no QPushButton rules here
+/* Buttons are painted in C++ (QaflPainter.cpp). No QPushButton rules here
  * (upstream ones are filtered out too, see Qafl::adjustAppStyleSheet). */
 
 /* Selected rows: soft accent tint (accent.selected) plus a leading accent bar painted in C++. */
@@ -109,6 +109,26 @@ QToolButton#qaflCommandChip:focus {
 }
 QToolButton#qaflCommandChip:disabled {
     color: ${text.disabled};
+}
+
+QFrame#qaflCommandCard {
+    background: ${bg.elevated};
+    border: 1px solid ${border.subtle};
+    border-radius: 12px;
+}
+QLineEdit#qaflCommandSearch {
+    background: transparent;
+    border: none;
+    padding: 0 10px;
+}
+QListView#qaflCommandResults {
+    background: ${bg.elevated};
+    border: none;
+    outline: 0;
+}
+QLabel#qaflCommandHint, QLabel#qaflCommandFooter {
+    color: ${text.secondary};
+    padding: 3px 10px;
 }
 
 /* Welcome and unlock surfaces. QPushButton selectors are filtered out (QaflPalette.cpp), so the

@@ -782,7 +782,7 @@ namespace Qafl::Cards
         m_value->setVisible(hasTotp);
         updateCode();
         m_copy->setVisible(hasTotp);
-        if (!m_active) {
+        if (!hasTotp) {
             return;
         }
 

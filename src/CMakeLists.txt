@@ -543,21 +543,21 @@ if(WIN32)
     set(CPACK_NSIS_MUI_ICON "${CMAKE_SOURCE_DIR}/docs/design/qafl-logo/qafl.ico")
     set(CPACK_NSIS_MUI_UNIICON "${CPACK_NSIS_MUI_ICON}")
     set(CPACK_NSIS_INSTALLED_ICON_NAME "\\\\${PROGNAME}.exe")
-    set(CPACK_NSIS_MUI_WELCOMEFINISHPAGE_BITMAP "${CMAKE_SOURCE_DIR}/share/windows/qafl-installer-wizard.png")
-    set(CPACK_NSIS_MUI_UNWELCOMEFINISHPAGE_BITMAP "${CMAKE_SOURCE_DIR}/share/windows/qafl-installer-wizard.png")
+    set(CPACK_NSIS_MUI_WELCOMEFINISHPAGE_BITMAP "${CMAKE_SOURCE_DIR}/share/windows/qafl-nsis-wizard.bmp") # QAFL-HOOK: Qafl NSIS installer artwork
+    set(CPACK_NSIS_MUI_UNWELCOMEFINISHPAGE_BITMAP "${CMAKE_SOURCE_DIR}/share/windows/qafl-nsis-wizard.bmp") # QAFL-HOOK: Qafl NSIS uninstaller artwork
     set(CPACK_NSIS_CREATE_ICONS_EXTRA "CreateShortCut '$SMPROGRAMS\\\\$STARTMENU_FOLDER\\\\Qafl.lnk' '$INSTDIR\\\\${PROGNAME}.exe'")
     set(CPACK_NSIS_DELETE_ICONS_EXTRA "Delete '$SMPROGRAMS\\\\$START_MENU\\\\Qafl.lnk'")
     # Close a running Qafl.exe only; never KeePassXC.exe or keepassxc-proxy.exe (side-by-side installs)
     set(CPACK_NSIS_EXTRA_PREINSTALL_COMMANDS "ExecWait 'Taskkill /IM ${PROGNAME}.exe'")
     set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS "ExecWait 'Taskkill /IM ${PROGNAME}.exe'")
-    set(CPACK_NSIS_URL_INFO_ABOUT "https://keepassxc.org")
+    set(CPACK_NSIS_URL_INFO_ABOUT "https://github.com/SHR1F/Qafl") # QAFL-HOOK: Qafl NSIS About URL
     set(CPACK_NSIS_DISPLAY_NAME "Qafl")
     set(CPACK_NSIS_PACKAGE_NAME "Qafl v${KEEPASSXC_VERSION}")
     set(CPACK_NSIS_MUI_FINISHPAGE_RUN "../${PROGNAME}.exe")
     set(CPACK_WIX_UPGRADE_GUID 2EB941CF-5D4F-4966-BE87-FD9F62CAC85D)
     set(CPACK_WIX_PRODUCT_ICON "${CMAKE_SOURCE_DIR}/docs/design/qafl-logo/qafl.ico")
-    set(CPACK_WIX_UI_BANNER "${CMAKE_SOURCE_DIR}/share/windows/qafl-installer-banner.png")
-    set(CPACK_WIX_UI_DIALOG "${CMAKE_SOURCE_DIR}/share/windows/qafl-installer-wizard.png")
+    set(CPACK_WIX_UI_BANNER "${CMAKE_SOURCE_DIR}/share/windows/qafl-wix-banner.bmp") # QAFL-HOOK: Qafl WiX banner artwork
+    set(CPACK_WIX_UI_DIALOG "${CMAKE_SOURCE_DIR}/share/windows/qafl-wix-dialog.bmp") # QAFL-HOOK: Qafl WiX dialog artwork
     set(CPACK_WIX_UI_REF "KPXC_InstallDir")
     set(CPACK_WIX_TEMPLATE "${CMAKE_SOURCE_DIR}/share/windows/wix-template.xml")
     set(CPACK_WIX_PATCH_FILE "${CMAKE_SOURCE_DIR}/share/windows/wix-patch.xml")
@@ -565,7 +565,7 @@ if(WIN32)
             "${CMAKE_SOURCE_DIR}/share/windows/KPXC_InstallDir.wxs"
             "${CMAKE_SOURCE_DIR}/share/windows/KPXC_InstallDirDlg.wxs"
             "${CMAKE_SOURCE_DIR}/share/windows/KPXC_ExitDlg.wxs")
-    set(CPACK_WIX_PROPERTY_ARPURLINFOABOUT  "https://keepassxc.org")
+    set(CPACK_WIX_PROPERTY_ARPURLINFOABOUT "https://github.com/SHR1F/Qafl") # QAFL-HOOK: Qafl WiX About URL
     set(CPACK_WIX_EXTENSIONS "WixUtilExtension.dll")
     string(TOLOWER "${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}" _windows_package_arch)
     if(NOT _windows_package_arch)

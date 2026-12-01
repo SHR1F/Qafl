@@ -94,15 +94,22 @@ namespace Qafl::Layout
                 || entry->group()->database() != widget->database().data()) {
                 return false;
             }
-            const QFileInfo file(widget->database()->filePath());
+            const auto path = widget->database()->filePath();
+            if (path.isEmpty()) {
+                return true;
+            }
+            const QFileInfo file(path);
             return !file.exists() || file.isWritable();
         }
 
-        void refreshFavoriteButton(EntryPreviewWidget* preview, QToolButton* button, const Entry* entry)
+        void refreshFavoriteButton(EntryPreviewWidget* preview, QToolButton* button, const Entry* entry, bool restyle = false)
         {
             const bool favorite = isFavorite(entry);
-            button->setChecked(favorite);
             button->setEnabled(canFavorite(preview, entry));
+            if (!restyle && button->isChecked() == favorite && !button->icon().isNull()) {
+                return;
+            }
+            button->setChecked(favorite);
             button->setIcon(IconTheme::favoriteStar(favorite));
             const auto label = favorite ? EntryPreviewWidget::tr("Remove from Favorites")
                                         : EntryPreviewWidget::tr("Add to Favorites");
@@ -380,11 +387,11 @@ namespace Qafl::Layout
             button->setIconSize({16, 16});
         }
 
-        void addCopyButton(QHBoxLayout* row,
-                           QWidget* value,
-                           const char* objectName,
-                           const QString& name,
-                           void (DatabaseWidget::*copy)())
+        QToolButton* addCopyButton(QHBoxLayout* row,
+                                   QWidget* value,
+                                   const char* objectName,
+                                   const QString& name,
+                                   void (DatabaseWidget::*copy)())
         {
             auto button = new QToolButton(row->parentWidget());
             button->setObjectName(QLatin1String(objectName));
@@ -413,12 +420,14 @@ namespace Qafl::Layout
                     (database->*copy)();
                 }
             });
+            return button;
         }
 
-        void refreshCopyButton(QWidget* page, const char* name, const QWidget* field, bool hasValue)
+        void refreshCopyButton(QToolButton* button, const QWidget* field, bool hasValue)
         {
-            auto button = page->findChild<QToolButton*>(QLatin1String(name));
-            button->setProperty(CopyHasValueProperty, hasValue);
+            if (button->property(CopyHasValueProperty).toBool() != hasValue) {
+                button->setProperty(CopyHasValueProperty, hasValue);
+            }
             button->setVisible(hasValue && field->isVisible());
         }
 
@@ -515,9 +524,10 @@ namespace Qafl::Layout
             void bindAction()
             {
                 QWidget* top = window();
-                if (!top) {
+                if (!top || (top == m_actionWindow && m_action && m_sequenceAction)) {
                     return;
                 }
+                m_actionWindow = top;
                 auto* action = top->findChild<QAction*>(QStringLiteral("actionEntryAutoType"));
                 if (action && action != m_action) {
                     if (m_action) {
@@ -565,9 +575,10 @@ namespace Qafl::Layout
 
             QPointer<QAction> m_action;
             QPointer<QAction> m_sequenceAction;
+            QPointer<QWidget> m_actionWindow;
         };
 
-        void addFillButton(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui)
+        FillButton* addFillButton(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui)
         {
             auto* button = new FillButton(ui->pageEntry);
             ui->entryHorizontalLayout->insertWidget(ui->entryHorizontalLayout->indexOf(ui->entryCloseButton), button);
@@ -576,9 +587,10 @@ namespace Qafl::Layout
                     button->sync();
                 }
             });
+            return button;
         }
 
-        void addFavoriteButton(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui, const QPointer<Entry>& entry)
+        QToolButton* addFavoriteButton(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui, const QPointer<Entry>& entry)
         {
             auto button = new QToolButton(ui->pageEntry);
             button->setObjectName(QStringLiteral("qaflFavoriteButton"));
@@ -587,8 +599,10 @@ namespace Qafl::Layout
             ui->entryHorizontalLayout->insertWidget(ui->entryHorizontalLayout->indexOf(ui->entryCloseButton), button);
             const auto refresh = [preview, button, &entry] { refreshFavoriteButton(preview, button, entry); };
             refresh();
-            new WidgetObserver(button, [refresh](QEvent::Type event) {
-                if (event == QEvent::StyleChange || event == QEvent::ThemeChange || event == QEvent::Show) {
+            new WidgetObserver(button, [preview, button, &entry, refresh](QEvent::Type event) {
+                if (event == QEvent::StyleChange || event == QEvent::ThemeChange || event == QEvent::LanguageChange) {
+                    refreshFavoriteButton(preview, button, entry, true);
+                } else if (event == QEvent::Show) {
                     refresh();
                 }
             });
@@ -596,7 +610,7 @@ namespace Qafl::Layout
                 QObject::connect(database, &DatabaseWidget::currentModeChanged, button, refresh);
                 QObject::connect(database, &DatabaseWidget::databaseFilePathChanged, button, refresh);
             }
-            QObject::connect(button, &QToolButton::clicked, button, [preview, &entry, refresh] {
+            QObject::connect(button, &QToolButton::clicked, button, [preview, button, &entry] {
                 if (isActive() && canFavorite(preview, entry)) {
                     auto selected = entry.data();
                     auto tags = selected->tagList();
@@ -608,8 +622,9 @@ namespace Qafl::Layout
                     selected->setTags(tags.join(QLatin1Char(';')));
                     selected->endUpdate();
                 }
-                refresh();
+                refreshFavoriteButton(preview, button, entry, true);
             });
+            return button;
         }
         struct Field
         {
@@ -748,10 +763,22 @@ namespace Qafl::Layout
         class PreviewCard : public QObject
         {
         public:
-            PreviewCard(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui, QHBoxLayout* urlRow, const bool& locked)
+            PreviewCard(EntryPreviewWidget* preview,
+                        Ui::EntryPreviewWidget* ui,
+                        QHBoxLayout* urlRow,
+                        const QPointer<Entry>& entry,
+                        const bool& locked)
                 : QObject(preview)
                 , m_preview(preview)
                 , m_ui(ui)
+                , m_fill(addFillButton(preview, ui))
+                , m_favorite(addFavoriteButton(preview, ui, entry))
+                , m_copyUsername(addCopyButton(ui->horizontalLayout_6, ui->entryUsernameLabel, "qaflCopyUsername",
+                                               EntryPreviewWidget::tr("Copy username"), &DatabaseWidget::copyUsername))
+                , m_copyPassword(addCopyButton(ui->horizontalLayout_7, ui->entryPasswordLabel, "qaflCopyPassword",
+                                               EntryPreviewWidget::tr("Copy password"), &DatabaseWidget::copyPassword))
+                , m_copyUrl(addCopyButton(urlRow, ui->entryUrlLabel, "qaflCopyUrl",
+                                         EntryPreviewWidget::tr("Copy URL"), &DatabaseWidget::copyURL))
                 , m_totp(new Cards::TotpPreview(preview,
                                                {ui->entryHorizontalLayout,
                                                 ui->verticalLayout_2,
@@ -792,6 +819,11 @@ namespace Qafl::Layout
 
             void setEntry(const Entry* entry)
             {
+                m_fill->sync();
+                refreshFavoriteButton(m_preview, m_favorite, entry);
+                refreshCopyButton(m_copyUsername, m_ui->entryUsernameLabel, !entry->username().isEmpty());
+                refreshCopyButton(m_copyPassword, m_ui->entryPasswordLabel, !entry->password().isEmpty());
+                refreshCopyButton(m_copyUrl, m_ui->entryUrlLabel, !entry->url().isEmpty());
                 m_totp->setEntry(entry);
                 m_safety->setEntry(entry);
             }
@@ -969,6 +1001,11 @@ namespace Qafl::Layout
 
             EntryPreviewWidget* const m_preview;
             Ui::EntryPreviewWidget* const m_ui;
+            FillButton* const m_fill;
+            QToolButton* const m_favorite;
+            QToolButton* const m_copyUsername;
+            QToolButton* const m_copyPassword;
+            QToolButton* const m_copyUrl;
             Cards::TotpPreview* const m_totp;
             FieldStack m_entryFields;
             FieldStack m_groupFields;
@@ -1305,26 +1342,13 @@ namespace Qafl::Layout
         });
         polishPreviewHeader(ui->groupTitleLabel, ui->groupIcon);
         polishPreviewAction(ui->togglePasswordButton);
-        addFillButton(preview, ui);
-        addFavoriteButton(preview, ui, entry);
-        addCopyButton(ui->horizontalLayout_6,
-                      ui->entryUsernameLabel,
-                      "qaflCopyUsername",
-                      EntryPreviewWidget::tr("Copy username"),
-                      &DatabaseWidget::copyUsername);
-        addCopyButton(ui->horizontalLayout_7,
-                      ui->entryPasswordLabel,
-                      "qaflCopyPassword",
-                      EntryPreviewWidget::tr("Copy password"),
-                      &DatabaseWidget::copyPassword);
         auto urlRow = new QHBoxLayout;
         int row, column, rowSpan, columnSpan;
         ui->gridLayout->getItemPosition(ui->gridLayout->indexOf(ui->entryUrlLabel), &row, &column, &rowSpan, &columnSpan);
         ui->gridLayout->removeWidget(ui->entryUrlLabel);
         ui->gridLayout->addLayout(urlRow, row, column, rowSpan, columnSpan);
         urlRow->addWidget(ui->entryUrlLabel, 1);
-        addCopyButton(urlRow, ui->entryUrlLabel, "qaflCopyUrl", EntryPreviewWidget::tr("Copy URL"), &DatabaseWidget::copyURL);
-        auto card = new PreviewCard(preview, ui, urlRow, locked);
+        auto card = new PreviewCard(preview, ui, urlRow, entry, locked);
         preview->setProperty(PreviewCardProperty, QVariant::fromValue(static_cast<QObject*>(card)));
     }
 
@@ -1337,19 +1361,10 @@ namespace Qafl::Layout
         return tags;
     }
 
-    void refreshEntryDetails(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui, const Entry* entry)
+    void refreshEntryDetails(EntryPreviewWidget* preview, Ui::EntryPreviewWidget*, const Entry* entry)
     {
         if (!isActive()) {
             return;
-        }
-        if (auto* fill = dynamic_cast<FillButton*>(ui->pageEntry->findChild<QPushButton*>(QStringLiteral("qaflFillButton")))) {
-            fill->sync();
-        }
-        if (auto button = ui->pageEntry->findChild<QToolButton*>(QStringLiteral("qaflFavoriteButton"))) {
-            refreshFavoriteButton(preview, button, entry);
-            refreshCopyButton(ui->pageEntry, "qaflCopyUsername", ui->entryUsernameLabel, !entry->username().isEmpty());
-            refreshCopyButton(ui->pageEntry, "qaflCopyPassword", ui->entryPasswordLabel, !entry->password().isEmpty());
-            refreshCopyButton(ui->pageEntry, "qaflCopyUrl", ui->entryUrlLabel, !entry->url().isEmpty());
         }
         if (auto card = static_cast<PreviewCard*>(preview->property(PreviewCardProperty).value<QObject*>())) {
             card->setEntry(entry);

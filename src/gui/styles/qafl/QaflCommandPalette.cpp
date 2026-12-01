@@ -13,6 +13,7 @@
 
 #include "QaflIcons.h"
 #include "QaflLayout.h"
+#include "QaflMotion.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
 #include "core/Entry.h"
@@ -27,14 +28,13 @@
 #include <QAbstractListModel>
 #include <QAction>
 #include <QApplication>
-#include <QGraphicsDropShadowEffect>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
 #include <QPainter>
+#include <QSet>
 #include <QShortcut>
-#include <QStatusBar>
 #include <QStyledItemDelegate>
 #include <QTextLayout>
 #include <QUrl>
@@ -422,20 +422,28 @@ namespace Qafl
         shortcut->setAutoRepeat(false);
 
         const auto actions = window->findChildren<QAction*>();
-        const auto updateShortcut = [window, shortcut, key] {
-            const auto actions = window->findChildren<QAction*>();
-            const auto conflict = std::any_of(actions.cbegin(), actions.cend(), [&key](const QAction* action) {
-                const auto shortcuts = action->shortcuts();
-                return std::any_of(shortcuts.cbegin(), shortcuts.cend(), [&key](const QKeySequence& assigned) {
-                    return key.matches(assigned) != QKeySequence::NoMatch;
-                });
-            });
-            shortcut->setEnabled(!conflict);
-        };
+        const auto conflicts = std::make_shared<QSet<const QAction*>>();
         for (const auto other : actions) {
+            const auto updateShortcut = [other, shortcut, key, conflicts] {
+                const auto assigned = other->shortcuts();
+                const bool conflictsWithPalette = std::any_of(assigned.cbegin(), assigned.cend(), [&key](const auto& sequence) {
+                    return key.matches(sequence) != QKeySequence::NoMatch;
+                });
+                if (conflictsWithPalette) {
+                    conflicts->insert(other);
+                } else {
+                    conflicts->remove(other);
+                }
+                shortcut->setEnabled(conflicts->isEmpty());
+            };
             connect(other, &QAction::changed, shortcut, updateShortcut);
+            connect(other, &QObject::destroyed, shortcut, [other, shortcut, conflicts] {
+                if (conflicts->remove(other)) {
+                    shortcut->setEnabled(conflicts->isEmpty());
+                }
+            });
+            updateShortcut();
         }
-        updateShortcut();
 
         connect(shortcut, &QShortcut::activated, window, [window, tabs] {
             if (!isActive() || !window->isActiveWindow() || QApplication::activePopupWidget()
@@ -451,7 +459,7 @@ namespace Qafl
     }
 
     QaflCommandPalette::QaflCommandPalette(MainWindow* window, DatabaseTabWidget* tabs)
-        : QWidget(window)
+        : QWidget(window, Qt::Tool | Qt::FramelessWindowHint)
         , m_window(window)
         , m_tabs(tabs)
         , m_card(new QFrame(this))
@@ -463,6 +471,7 @@ namespace Qafl
         , m_snapshot(std::make_unique<Snapshot>())
     {
         setObjectName(QStringLiteral("qaflCommandPalette"));
+        setAttribute(Qt::WA_TranslucentBackground);
         m_card->setObjectName(QStringLiteral("qaflCommandCard"));
         m_search->setObjectName(QStringLiteral("qaflCommandSearch"));
         m_results->setObjectName(QStringLiteral("qaflCommandResults"));
@@ -490,11 +499,6 @@ namespace Qafl
         layout->addWidget(m_results);
         layout->addWidget(m_footer);
 
-        auto shadow = new QGraphicsDropShadowEffect(m_card);
-        shadow->setBlurRadius(26);
-        shadow->setOffset(0, 8);
-        shadow->setColor(QColor(0, 0, 0, 50));
-        m_card->setGraphicsEffect(shadow);
         hide();
 
         connect(m_search, &QLineEdit::textChanged, this, &QaflCommandPalette::updateResults);
@@ -502,6 +506,11 @@ namespace Qafl
             activateResult(index, Operation::Select);
         });
         connect(m_tabs, &DatabaseTabWidget::currentChanged, this, &QaflCommandPalette::dismiss);
+        connect(qApp, &QApplication::focusChanged, this, [this](QWidget*, QWidget* focused) {
+            if (isVisible() && focused && focused->window() != this && focused->window() != m_window) {
+                dismiss();
+            }
+        });
     }
 
     QaflCommandPalette::~QaflCommandPalette() = default;
@@ -536,22 +545,14 @@ namespace Qafl
             }
         }
 
-        const auto colors = current();
         m_search->setAccessibleName(tr("Quick search"));
         m_search->setPlaceholderText(tr("Search items and actions"));
         m_results->setAccessibleName(tr("Quick search results"));
-        m_card->setStyleSheet(QStringLiteral(
-            "QFrame#qaflCommandCard { background: %1; border: 1px solid %2; border-radius: 12px; }"
-            "QLineEdit#qaflCommandSearch { background: transparent; border: none; padding: 0 10px; }"
-            "QListView#qaflCommandResults { background: %1; border: none; outline: 0; }"
-            "QLabel#qaflCommandHint, QLabel#qaflCommandFooter { color: %3; padding: 3px 10px; }")
-            .arg(QColor(colors.bgElevated).name(), QColor(colors.borderSubtle).name(),
-                 QColor(colors.textSecondary).name()));
         setLayoutDirection(m_window->layoutDirection());
         updateResults();
         qApp->installEventFilter(this);
-        show();
-        raise();
+        Motion::showPalette(this);
+        activateWindow();
         m_search->setFocus(Qt::ShortcutFocusReason);
     }
 
@@ -561,7 +562,11 @@ namespace Qafl
             return;
         }
         qApp->removeEventFilter(this);
+        const bool restoreActivation = isActiveWindow() && m_window->isVisible();
         hide();
+        if (restoreActivation) {
+            m_window->activateWindow();
+        }
         for (const auto& connection : m_databaseConnections) {
             disconnect(connection);
         }
@@ -579,9 +584,8 @@ namespace Qafl
 
     void QaflCommandPalette::updateGeometryForWindow()
     {
-        setGeometry(m_window->rect());
-        const int cardWidth = qMin(560, width() * 4 / 5);
-        const int cardTop = height() * 15 / 100;
+        const int cardWidth = qMin(560, m_window->width() * 4 / 5);
+        const int cardTop = m_window->height() * 15 / 100;
         m_card->resize(cardWidth, m_card->height());
 
         int bodyHeight = 0;
@@ -600,8 +604,11 @@ namespace Qafl
         const int hintHeight = m_hint->isHidden() ? 0 : m_hint->heightForWidth(contentWidth) + layout->spacing();
         const int chrome = layout->contentsMargins().top() + layout->contentsMargins().bottom()
             + m_search->height() + footerHeight + hintHeight + 2 * layout->spacing();
-        m_results->setFixedHeight(qMin(bodyHeight, qMax(0, height() - cardTop - chrome - 12)));
-        m_card->setGeometry((width() - cardWidth) / 2, cardTop, cardWidth, chrome + m_results->height());
+        m_results->setFixedHeight(qMin(bodyHeight, qMax(0, m_window->height() - cardTop - chrome - 12)));
+        const QSize size(cardWidth, chrome + m_results->height());
+        const auto origin = m_window->mapToGlobal(QPoint((m_window->width() - cardWidth) / 2, cardTop));
+        m_card->setGeometry(QRect(QPoint(), size));
+        setGeometry(QRect(origin, size));
     }
 
     void QaflCommandPalette::updateResults()
@@ -777,32 +784,44 @@ namespace Qafl
 
     bool QaflCommandPalette::eventFilter(QObject* object, QEvent* event)
     {
+        const auto type = event->type();
         if (object == m_window) {
-            switch (event->type()) {
+            switch (type) {
+            case QEvent::Move:
             case QEvent::Resize:
                 updateGeometryForWindow();
-                break;
+                return false;
             case QEvent::Hide:
-            case QEvent::WindowDeactivate:
             case QEvent::StyleChange:
                 dismiss();
-                break;
+                return false;
             default: break;
             }
         }
+        if (object == this && type == QEvent::Close) {
+            dismiss();
+            return false;
+        }
+        if (object == this && type == QEvent::WindowDeactivate) {
+            QMetaObject::invokeMethod(this, [this] {
+                auto active = QApplication::activeWindow();
+                if (active != this && active != m_window) {
+                    dismiss();
+                }
+            }, Qt::QueuedConnection);
+            return false;
+        }
+        if (type != QEvent::ShortcutOverride && type != QEvent::KeyPress && type != QEvent::MouseButtonPress) {
+            return false;
+        }
         if (const auto widget = qobject_cast<QWidget*>(object)) {
-            const bool insideCard = widget == m_card || m_card->isAncestorOf(widget);
-            if (insideCard || widget == this) {
-                if (event->type() == QEvent::ShortcutOverride) {
+            if (widget == this || isAncestorOf(widget)) {
+                if (type == QEvent::ShortcutOverride) {
                     event->accept();
                     return true;
                 }
-                if (event->type() == QEvent::KeyPress && handleKey(static_cast<QKeyEvent*>(event))) {
-                    return true;
-                }
-            }
-            if (event->type() == QEvent::MouseButtonPress && !insideCard
-                && (widget == m_window || m_window->isAncestorOf(widget))) {
+                return type == QEvent::KeyPress && handleKey(static_cast<QKeyEvent*>(event));
+            } else if (type == QEvent::MouseButtonPress && widget->window() == m_window) {
                 dismiss();
                 return true;
             }
@@ -845,13 +864,16 @@ namespace Qafl
         if (modifiers != Qt::NoModifier) {
             return false;
         }
-        const int page = qBound(1, m_results->viewport()->height() / rowHeight(false), MaximumVisibleRows);
         switch (key) {
         case Qt::Key_Escape: dismiss(); return true;
         case Qt::Key_Up: moveSelection(-1); return true;
         case Qt::Key_Down: moveSelection(1); return true;
-        case Qt::Key_PageUp: moveSelection(-page); return true;
-        case Qt::Key_PageDown: moveSelection(page); return true;
+        case Qt::Key_PageUp:
+        case Qt::Key_PageDown: {
+            const int page = qBound(1, m_results->viewport()->height() / rowHeight(false), MaximumVisibleRows);
+            moveSelection(key == Qt::Key_PageUp ? -page : page);
+            return true;
+        }
         case Qt::Key_Home: moveSelection(-m_model->rowCount() - 1); return true;
         case Qt::Key_End: moveSelection(m_model->rowCount() + 1); return true;
         case Qt::Key_Return:
@@ -948,6 +970,6 @@ namespace Qafl
             return;
         case Operation::Select: return;
         }
-        m_window->statusBar()->showMessage(tr("Copied to clipboard"), 2500);
+        Motion::showToast(m_window, tr("Copied to clipboard"));
     }
 } // namespace Qafl
