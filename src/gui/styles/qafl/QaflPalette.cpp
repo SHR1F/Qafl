@@ -18,6 +18,7 @@
 #include "QaflPalette.h"
 
 #include "QaflIcons.h"
+#include "QaflMenus.h"
 #include "QaflSettings.h"
 #include "gui/styles/StateColorPalette.h"
 
@@ -75,6 +76,7 @@ namespace Qafl
         g_active = active;
         g_dark = dark;
         g_neutrals = neutrals;
+        Menus::setActive(active);
         if (changed) {
             IconTheme::clearLetterTiles();
             if (Settings::iconStyle() == Settings::IconStyle::Outline) {
@@ -115,8 +117,8 @@ namespace Qafl
         if (!isActive()) {
             return qss;
         }
-        // Drop every rule whose selector list starts with QPushButton (upstream base/light/dark
-        // qss). Comments are removed first so a commented brace can't confuse the match.
+        // Buttons and popup menus are painted by the Qafl styles.
+        // Comments are removed first so a commented brace can't confuse the match.
         QString clean = qss;
         clean.remove(QRegularExpression(QStringLiteral(R"(/\*.*?\*/)"),
                                         QRegularExpression::DotMatchesEverythingOption));
@@ -126,7 +128,9 @@ namespace Qafl
         auto it = rule.globalMatch(clean);
         while (it.hasNext()) {
             const auto m = it.next();
-            if (!m.captured(1).trimmed().startsWith(QLatin1String("QPushButton"))) {
+            const auto selectors = m.captured(1).trimmed();
+            if (!selectors.startsWith(QLatin1String("QPushButton")) && selectors != QLatin1String("QMenu")
+                && !selectors.startsWith(QLatin1String("QMenu::"))) {
                 out += m.captured(0) + QLatin1Char('\n');
             }
         }

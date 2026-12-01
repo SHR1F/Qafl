@@ -64,13 +64,14 @@ namespace Qafl::Motion
                 widget->installEventFilter(this);
             }
 
-            void play(int duration, int offset = 0)
+            void play(int duration, int offset = 0, const QColor& surface = {})
             {
                 stop();
                 if (!Motion::enabled()) {
                     return;
                 }
                 m_offset = offset;
+                m_surface = surface;
                 m_animation.setDuration(duration);
                 setEnabled(true);
                 m_animation.start();
@@ -90,21 +91,26 @@ namespace Qafl::Motion
                 const auto progress = m_animation.currentValue().toReal();
                 painter->save();
                 painter->setClipRect(sourceBoundingRect(), Qt::IntersectClip);
+                if (m_surface.isValid()) {
+                    painter->fillRect(sourceBoundingRect(), m_surface);
+                }
                 painter->setOpacity(progress);
                 painter->translate(m_offset * (1.0 - progress), 0);
                 drawSource(painter);
                 painter->restore();
             }
 
-        private:
+        public:
             void stop()
             {
                 m_animation.stop();
                 setEnabled(false);
             }
 
+        private:
             QVariantAnimation m_animation;
             int m_offset = 0;
+            QColor m_surface;
         };
 
         class UnlockCardEffect : public QGraphicsEffect
@@ -474,6 +480,29 @@ namespace Qafl::Motion
                 effect->play(Duration::Page, stack->isRightToLeft() ? -12 : 12);
             }
         });
+    }
+
+    void fadeInMenu(QWidget* menu, const QColor& surface)
+    {
+        if (!enabled()) {
+            stopMenuFade(menu);
+            return;
+        }
+        auto* effect = dynamic_cast<FadeEffect*>(menu->graphicsEffect());
+        if (!effect && !menu->graphicsEffect()) {
+            effect = new FadeEffect(menu);
+            menu->setGraphicsEffect(effect);
+        }
+        if (effect) {
+            effect->play(Duration::Menu, 0, surface);
+        }
+    }
+
+    void stopMenuFade(QWidget* menu)
+    {
+        if (auto* effect = dynamic_cast<FadeEffect*>(menu->graphicsEffect())) {
+            effect->stop();
+        }
     }
 
     QColor blend(const QColor& from, const QColor& to, qreal t)
