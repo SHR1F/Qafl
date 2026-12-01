@@ -200,6 +200,22 @@
 <context>
     <name>ApplicationSettingsWidget</name>
     <message>
+        <source>Theme:</source>
+        <translation>السِمة:</translation>
+    </message>
+    <message>
+        <source>Neutrals:</source>
+        <translation>المحايدة:</translation>
+    </message>
+    <message>
+        <source>Warm sand / Night teal</source>
+        <translation>رملي دافئ / أزرق ليلي</translation>
+    </message>
+    <message>
+        <source>Cool grey / Charcoal</source>
+        <translation>رمادي بارد / فحمي</translation>
+    </message>
+    <message>
         <source>Application Settings</source>
         <translation>إعدادات التطبيق</translation>
     </message>

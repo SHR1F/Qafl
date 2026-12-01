@@ -207,6 +207,7 @@ namespace Qafl::Watchtower
                 };
 
                 const bool selected = option.state.testFlag(QStyle::State_Selected);
+                const QColor secondary(selected ? colors.textSelectedSecondary : colors.textSecondary);
                 if (selected || option.state.testFlag(QStyle::State_MouseOver)) {
                     painter->setPen(Qt::NoPen);
                     painter->setBrush(QColor(selected ? colors.accentSelected : colors.bgControlHover));
@@ -230,15 +231,14 @@ namespace Qafl::Watchtower
                     const int maximum = textRect.width() * 45 / 100;
                     const int width = qMin(maximum, option.fontMetrics.horizontalAdvance(reason) + 2);
                     const QRect reasonRect(textRect.right() - width + 1, rect.top(), width, rect.height());
-                    drawText(painter, visual(reasonRect), reason, option.font, QColor(colors.textSecondary),
-                             option.direction, true);
+                    drawText(painter, visual(reasonRect), reason, option.font, secondary, option.direction, true);
                     textRect.adjust(0, 0, -width - 16, 0);
                 }
 
                 auto subtitleFont = option.font;
                 subtitleFont.setPointSizeF(qMax(8.0, subtitleFont.pointSizeF() - 1));
                 drawText(painter, visual(textRect.adjusted(0, 21, 0, -2)), index.data(SubtitleRole).toString(),
-                         subtitleFont, QColor(colors.textSecondary), option.direction);
+                         subtitleFont, secondary, option.direction);
                 drawText(painter, visual(textRect.adjusted(0, 3, 0, -19)), index.data().toString(), option.font,
                          QColor(colors.textPrimary), option.direction);
                 painter->restore();

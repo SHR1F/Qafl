@@ -39,11 +39,14 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPaintDevice>
 #include <QPixmap>
 #include <QPixmapCache>
 #include <QSvgRenderer>
 #include <QTextOption>
+
+#include <algorithm>
 
 // Q_INIT_RESOURCE must be used outside of any namespace.
 static void initQaflIconResources()
@@ -212,7 +215,7 @@ namespace Qafl::IconTheme
     QIcon favoriteStar(bool filled)
     {
         const auto colors = current();
-        const QColor color(filled ? colors.accent : colors.textSecondary);
+        const QColor color(filled ? colors.favoriteStar : colors.textSecondary);
         const auto scale = qGuiApp->devicePixelRatio();
         QIcon icon;
         for (const int size : {12, 16}) {
@@ -245,45 +248,68 @@ namespace Qafl::IconTheme
 
     QString letters(QStringView title)
     {
-        char32_t first = 0;
-        char32_t second = 0;
-        bool afterFirstWord = false;
-        bool atWordStart = true;
-        for (qsizetype i = 0; i < title.size();) {
-            const QChar ch = title[i++];
-            char32_t codePoint = ch.unicode();
-            if (ch.isHighSurrogate() && i < title.size() && title[i].isLowSurrogate()) {
-                codePoint = QChar::surrogateToUcs4(ch, title[i++]);
-            }
-            if (QChar::isSpace(codePoint)) {
-                afterFirstWord = first != 0;
-                atWordStart = true;
-            } else if (QChar::isLetterOrNumber(codePoint)) {
-                // Arabic definite article: skip a word's leading "ال" when a letter follows, so
-                // "البوابة الطبية" gives "ب‌ط" and "البنك" gives "بن" instead of "اا" / "ال".
-                if (atWordStart && codePoint == U'ا' && i + 1 < title.size() && title[i] == QChar(0x0644)
-                    && title[i + 1].isLetter()) {
-                    ++i; // skip the lam; the next iteration reads the word's first real letter
-                    continue;
-                }
-                atWordStart = false;
-                if (!first) {
-                    first = codePoint;
-                } else if (afterFirstWord) {
-                    // Arabic and other scripts with bidi class AL can join across the word boundary.
-                    const bool joining = QChar::direction(first) == QChar::DirAL
-                                         && QChar::direction(codePoint) == QChar::DirAL;
-                    const char32_t initials[] = {
-                        QChar::toUpper(first), joining ? U'\u200C' : QChar::toUpper(codePoint), QChar::toUpper(codePoint)};
-                    return QString::fromUcs4(initials, joining ? 3 : 2);
-                } else if (!second) {
-                    second = codePoint;
+        const auto codePoints = title.toUcs4();
+        const auto begin = codePoints.cbegin();
+        const auto end = codePoints.cend();
+        const auto firstLetter = std::find_if(begin, end, [](uint cp) { return QChar::isLetter(cp); });
+        const bool hasLetters = firstLetter != end;
+        // Number-only titles still get a tile.
+        const auto first = hasLetters ? firstLetter : std::find_if(begin, end, [](uint cp) { return QChar::isNumber(cp); });
+        if (first == end) {
+            return {};
+        }
+        const auto scriptOf = [](char32_t cp) {
+            auto script = QChar::script(cp);
+            if (script == QChar::Script_Common && QChar::isLetter(cp)) {
+                // Treat styled compatibility letters such as 𝐀 as part of their underlying script.
+                const auto base = QChar::decomposition(cp);
+                if (!base.isEmpty()) {
+                    script = base.front().script();
                 }
             }
+            return script;
+        };
+        const auto script = scriptOf(*first);
+        if (hasLetters && script == QChar::Script_Arabic) {
+            char32_t initial = *first;
+            const auto next = first + 1;
+            if (initial == U'ا' && next != end && *next == U'ل') {
+                const auto afterArticle = std::find_if_not(next + 1, end, [](uint cp) { return QChar::isMark(cp); });
+                if (afterArticle != end && QChar::isLetter(*afterArticle) && scriptOf(*afterArticle) == script) {
+                    initial = *afterArticle;
+                }
+            }
+            return QString::fromUcs4(&initial, 1);
         }
 
-        const char32_t singleWord[] = {QChar::toUpper(first), QChar::toLower(second)};
-        return first ? QString::fromUcs4(singleWord, second ? 2 : 1) : QString{};
+        char32_t second = 0;
+        bool inFirstWord = true;
+        bool atWordStart = false;
+        for (auto it = first + 1; it != end; ++it) {
+            const char32_t cp = *it;
+            if (QChar::isSpace(cp)) {
+                inFirstWord = false;
+                atWordStart = true;
+                continue;
+            }
+            if (!(hasLetters ? QChar::isLetter(cp) : QChar::isNumber(cp))) {
+                continue;
+            }
+            const bool sameScript = scriptOf(cp) == script;
+            if (atWordStart && sameScript) {
+                // Join-capable scripts such as Syriac keep initials from different words separate.
+                const bool joining = QChar::direction(*first) == QChar::DirAL && QChar::direction(cp) == QChar::DirAL;
+                const char32_t initials[] = {QChar::toUpper(*first), joining ? U'\u200C' : QChar::toUpper(cp),
+                                             QChar::toUpper(cp)};
+                return QString::fromUcs4(initials, joining ? 3 : 2);
+            }
+            if (inFirstWord && !second && sameScript) {
+                second = cp;
+            }
+            atWordStart = false;
+        }
+        const char32_t singleWord[] = {QChar::toUpper(*first), QChar::toLower(second)};
+        return QString::fromUcs4(singleWord, second ? 2 : 1);
     }
 
     int letterTileHue(QStringView title)
@@ -293,7 +319,7 @@ namespace Qafl::IconTheme
         for (const unsigned char byte : bytes) {
             hash = (hash ^ byte) * 16777619u;
         }
-        return hash % LightTokens.letterTiles.size();
+        return hash % WarmLightTokens.letterTiles.size();
     }
 
     QPixmap letterTile(const QString& letters, int hue, int size, qreal scale)
@@ -315,7 +341,7 @@ namespace Qafl::IconTheme
             return *pixmap;
         }
 
-        const auto colors = (isDark() ? DarkTokens : LightTokens).letterTiles[hue];
+        const auto colors = current().letterTiles[hue];
         const int side = qRound(size * scale);
         QPixmap pixmap(side, side);
         pixmap.setDevicePixelRatio(scale);
@@ -325,8 +351,19 @@ namespace Qafl::IconTheme
         painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(colors.background));
-        const auto radius = qRound(size * 0.25);
-        painter.drawRoundedRect(rect, radius, radius);
+        const qreal edge = rect.width();
+        const qreal cut = edge * 0.24;
+        QPainterPath shape;
+        shape.moveTo(cut, 0);
+        shape.lineTo(edge - cut, 0);
+        shape.lineTo(edge, cut);
+        shape.lineTo(edge, edge - cut);
+        shape.lineTo(edge - cut, edge);
+        shape.lineTo(cut, edge);
+        shape.lineTo(0, edge - cut);
+        shape.lineTo(0, cut);
+        shape.closeSubpath();
+        painter.drawPath(shape);
 
         auto font = appFont;
         font.setWeight(QFont::DemiBold);

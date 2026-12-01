@@ -479,11 +479,14 @@ Goal: Qafl must not look like any other password manager. The identity comes fro
 | border.subtle / strong | #E8E1D5 / #D3C8B6 | #203434 / #2E4545 |
 | border.input (≥ 3:1) | #857B6C (4.1:1) | #6F837F (3.7:1) |
 | text.primary / secondary | #1F1B16 / #5E574D (7.0:1) | #E6EEEC / #9DB1AD (7.4:1) |
+| text.selected-secondary | #5E574D | #B4C7C3 |
+| warning.icon | #A86C00 | #F2C14E |
 | accent (more confident teal) | #007866, white text 5.4:1 | #2CC9A0, text #04261C 7.7:1 |
 | accent.subtle / selected text | #DDF1E9 / #0A5C4E (6.7:1) | #16382F / #A7F0D6 (9.8:1) |
 | brass (favorite star, crest ring only) | #8A6A28 (4.95:1) | #CDB27A (8.1:1) |
 
 - **Locked 2026-12-01:** warm sand is the light theme and night teal is the dark theme. Cool grey (light) and cool charcoal (dark) stay available as **Settings › Appearance › Neutrals: Warm sand / Night teal · Cool grey / Charcoal**. They use the section 2 neutrals with the same accent.
+- Cool grey uses #596167 for selected-row secondary text, and cool charcoal uses #B3BBC0. Cool grey keeps the #B87500 warning icon.
 - **Brass is never a status color.** It is close to the warning amber, so it is used only for favorite stars and the thin ring around the ق crest. Warnings (weak, breached, expired) keep their own colors and an icon.
 
 **The mashrabiya lattice**
@@ -494,20 +497,19 @@ Goal: Qafl must not look like any other password manager. The identity comes fro
 **Shape and type**
 - The ق crest (approved app icon) sits in the vault switcher and title bar.
 - Letter tiles have softly cut, octagon-like corners (24% cut). Arabic titles get one letter.
-- **Tiles always use the coloured tile palette, never a beige or neutral tile.** Rule, checked with CIE76 ΔE: every tile background is ≥ 11 from bg.window and bg.surface and ≥ 7 from the selected-row color, and its letter is ≥ 4.5:1. The warm/night palette (all 16 pairs pass):
+- **Tiles always use the coloured tile palette, never a beige or neutral tile** (owner decision). Both light themes share the same palette. The table also shows the Night teal palette. `contrast_check.py` checks every Neutrals option for CIE76 ΔE ≥ 11 from `bg.window` and `bg.surface`, ΔE ≥ 7 from `accent.subtle`, and letter contrast ≥ 4.5:1.
 
   | Hue | Light bg / letter | Dark bg / letter |
   |---|---|---|
-  | lagoon (replaces teal, which vanished on the teal selection) | #CFE8EE / #0F5566 | #1D4A5A / #B9E6F5 |
-  | blue | #DEECFA / #194D7F | #1F3B55 / #B2D9FD |
-  | indigo | #E5E9FC / #393E88 | #2B3153 / #C6CEFF |
+  | lagoon (replaces teal, which vanished on the teal selection) | #CBE6EE / #0F5566 | #1D4A5A / #B9E6F5 |
+  | blue | #D8E8F9 / #194D7F | #1F3B55 / #B2D9FD |
+  | indigo | #E0E5FB / #393E88 | #2B3153 / #C6CEFF |
   | violet | #EEE5FA / #5B3A8A | #382D52 / #DCC8FF |
   | pink | #F8E3EF / #822F63 | #492D41 / #F4BCD9 |
   | red | #FADCD8 / #8A2E28 | #4A2A2A / #F6B8B2 |
   | orange (stronger, the old one looked beige on sand) | #FCDFC6 / #7A3D0C | #493521 / #F5D0A3 |
   | green | #DCEFD6 / #2F5A26 | #2F4526 / #C9E6BD |
 
-  `contrast_check.py` gets this ΔE rule in the tokens batch, for every Neutrals option.
 - The selected row has a 3px teal bar at its start edge.
 - **Display font:** Reem Kufi (OFL 1.1, bundled unmodified) is used only for the **Arabic** Home greeting and the Arabic unlock "أهلًا بعودتك", at 24px and up. The English equivalents use IBM Plex Sans SemiBold, because Reem Kufi's Latin letters look like a logo rather than a greeting. Everything else uses the UI font.
 

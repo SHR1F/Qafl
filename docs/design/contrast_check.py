@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Qafl design tokens: WCAG 2.1 contrast checker.
+Qafl design tokens: WCAG 2.1 contrast and CIE76 tile separation.
 
 Single source of truth for the color tokens in DESIGN.md. Run:
     python docs/design/contrast_check.py
@@ -14,7 +14,7 @@ Disabled text and purely decorative dividers are exempt (WCAG) and are reported 
 import sys
 
 THEMES = {
-    "light": {
+    "cool light": {
         "bg.window": "#F6F7F7",
         "bg.surface": "#FFFFFF",
         "bg.surface-alt": "#F9FAFA",
@@ -26,15 +26,16 @@ THEMES = {
         "border.input": "#80898F",
         "text.primary": "#1A1D1F",
         "text.secondary": "#596167",
+        "text.selected-secondary": "#596167",
         "text.placeholder": "#687076",
         "text.disabled": "#B3B9BE",
         "icon.disabled": "#9AA1A7",
-        "accent.default": "#0B7F63",
-        "accent.hover": "#096B54",
+        "accent.default": "#007866",
+        "accent.hover": "#006656",
         "accent.on": "#FFFFFF",
-        "accent.subtle": "#E3F3EE",
-        "accent.subtle-text": "#075A46",
-        "accent.selected": "#C8E7DC",
+        "accent.subtle": "#DDF3EC",
+        "accent.subtle-text": "#0A5C4E",
+        "accent.selected": "#C6E6DA",
         "chip.bg": "#D6EEE6",
         "danger": "#C23434",
         "warning": "#8F5B00",
@@ -43,8 +44,11 @@ THEMES = {
         "banner.danger": "#FBEAEA",
         "banner.warning": "#FBF2DE",
         "banner.info": "#E6F0F9",
+        "success": "#0B7F63",
+        "banner.success": "#E3F3EE",
+        "favorite.star": "#0B7F63",
     },
-    "dark": {
+    "cool dark": {
         "bg.window": "#151719",
         "bg.surface": "#1C1F21",
         "bg.surface-alt": "#1F2224",
@@ -56,15 +60,16 @@ THEMES = {
         "border.input": "#6C747A",
         "text.primary": "#E7E9EA",
         "text.secondary": "#9CA4A9",
+        "text.selected-secondary": "#B3BBC0",
         "text.placeholder": "#8A9297",
         "text.disabled": "#4F565B",
         "icon.disabled": "#4F565B",
-        "accent.default": "#3FBF94",
-        "accent.hover": "#5CCFA8",
+        "accent.default": "#2CC9A0",
+        "accent.hover": "#52D6B3",
         "accent.on": "#04261C",
-        "accent.subtle": "#173A31",
+        "accent.subtle": "#16382F",
         "accent.subtle-text": "#A7F0D6",
-        "accent.selected": "#173A31",
+        "accent.selected": "#1D4A3E",
         "chip.bg": "#1B4438",
         "danger": "#F47C7C",
         "warning": "#F2C14E",
@@ -73,22 +78,64 @@ THEMES = {
         "banner.danger": "#3A1F20",
         "banner.warning": "#3B2A14",
         "banner.info": "#1A2C3D",
+        "success": "#3FBF94",
+        "banner.success": "#173A31",
+        "favorite.star": "#3FBF94",
     },
 }
 
+THEMES["warm light"] = {
+    **THEMES["cool light"],
+    "bg.window": "#F7F4EE",
+    "bg.surface": "#FFFDF9",
+    "bg.surface-alt": "#FBF8F2",
+    "bg.elevated": "#FFFDF9",
+    "bg.control": "#F1ECE3",
+    "bg.control-hover": "#E9E2D6",
+    "border.subtle": "#E8E1D5",
+    "border.strong": "#D3C8B6",
+    "border.input": "#857B6C",
+    "text.primary": "#1F1B16",
+    "text.secondary": "#5E574D",
+    "text.selected-secondary": "#5E574D",
+    "text.placeholder": "#6B6357",
+    "accent.subtle": "#DDF1E9",
+    "warning.icon": "#A86C00",
+    "favorite.star": "#8A6A28",
+}
+THEMES["night dark"] = {
+    **THEMES["cool dark"],
+    "bg.window": "#0D1919",
+    "bg.surface": "#122121",
+    "bg.surface-alt": "#152626",
+    "bg.elevated": "#182A2A",
+    "bg.control": "#1B2E2E",
+    "bg.control-hover": "#213636",
+    "border.subtle": "#203434",
+    "border.strong": "#2E4545",
+    "border.input": "#6F837F",
+    "text.primary": "#E6EEEC",
+    "text.secondary": "#9DB1AD",
+    "text.selected-secondary": "#B4C7C3",
+    "text.placeholder": "#8FA39F",
+    "favorite.star": "#CDB27A",
+}
+
+LIGHT_TILES = {
+    "lagoon": ("#CBE6EE", "#0F5566"),
+    "blue": ("#D8E8F9", "#194D7F"),
+    "indigo": ("#E0E5FB", "#393E88"),
+    "violet": ("#EEE5FA", "#5B3A8A"),
+    "pink": ("#F8E3EF", "#822F63"),
+    "red": ("#FADCD8", "#8A2E28"),
+    "orange": ("#FCDFC6", "#7A3D0C"),
+    "green": ("#DCEFD6", "#2F5A26"),
+}
 TILE_COLORS = {
-    "light": {
-        "teal": ("#DBF1EB", "#10594E"),
-        "blue": ("#DEECFA", "#194D7F"),
-        "indigo": ("#E5E9FC", "#393E88"),
-        "violet": ("#EFE4FA", "#593485"),
-        "pink": ("#F8E3EF", "#822F63"),
-        "red": ("#FAE5E4", "#8A3736"),
-        "orange": ("#FAEAD8", "#80460F"),
-        "green": ("#E4F1E0", "#345E2C"),
-    },
-    "dark": {
-        "teal": ("#1C3B36", "#A6E7D6"),
+    "cool light": LIGHT_TILES,
+    "warm light": LIGHT_TILES,
+    "cool dark": {
+        "lagoon": ("#1D4A5A", "#B9E6F5"),
         "blue": ("#22384C", "#B2D9FD"),
         "indigo": ("#2B3153", "#C6CEFF"),
         "violet": ("#3C2C4B", "#E2C4F7"),
@@ -98,13 +145,19 @@ TILE_COLORS = {
         "green": ("#303E29", "#C9E6BD"),
     },
 }
+TILE_COLORS["night dark"] = {
+    **TILE_COLORS["cool dark"],
+    "blue": ("#1F3B55", "#B2D9FD"),
+    "violet": ("#382D52", "#DCC8FF"),
+    "red": ("#4A2A2A", "#F6B8B2"),
+    "green": ("#2F4526", "#C9E6BD"),
+}
 for theme, colors in TILE_COLORS.items():
     for hue, (bg, fg) in colors.items():
         THEMES[theme][f"tile.{hue}.bg"] = bg
         THEMES[theme][f"tile.{hue}.fg"] = fg
 
-# Dark accent: B ("soft", #3FBF94) chosen by the owner 2026-11-27 over A ("bright", #2DD4A0).
-
+TILE_SEPARATION = {"bg.window": 11, "bg.surface": 11, "accent.subtle": 7}
 TEXT, UI, INFO = 4.5, 3.0, 0.0
 BGS_MAIN = ["bg.window", "bg.surface", "bg.surface-alt", "bg.elevated"]
 BGS_ALL = BGS_MAIN + ["bg.control", "bg.control-hover"]
@@ -128,11 +181,11 @@ PAIRS += [
     ("accent.on", "accent.hover", TEXT, "primary button label (hover)"),
     ("accent.subtle-text", "accent.subtle", TEXT, "selected row text"),
     ("text.primary", "accent.subtle", TEXT, "selected row secondary-free text"),
-    ("text.secondary", "accent.subtle", TEXT, "selected row metadata"),
+    ("text.selected-secondary", "accent.subtle", TEXT, "selected row metadata"),
     # Batch 2 (owner feedback): stronger row selection + leading accent bar; tag chips; toggles.
     ("text.primary", "accent.selected", TEXT, "selected row text"),
     ("accent.subtle-text", "accent.selected", TEXT, "selected row accent text"),
-    ("text.secondary", "accent.selected", TEXT, "selected row metadata"),
+    ("text.selected-secondary", "accent.selected", TEXT, "selected row metadata"),
     ("accent.default", "accent.selected", UI, "selection bar on selected row"),
     ("text.primary", "chip.bg", TEXT, "tag chip label"),
     ("accent.subtle-text", "chip.bg", TEXT, "tag chip delete x (small glyph, held to text level)"),
@@ -149,17 +202,21 @@ PAIRS += [
     ("border.subtle", "bg.surface", INFO, "divider (decorative, exempt)"),
     ("border.strong", "bg.surface", INFO, "container outline (decorative, exempt)"),
 ]
-for hue in TILE_COLORS["light"]:
+for hue in TILE_COLORS["warm light"]:
     PAIRS.append((f"tile.{hue}.fg", f"tile.{hue}.bg", TEXT, "letter tile"))
 
 
-def lum(hexc):
+def linear_rgb(hexc):
     h = hexc.lstrip("#")
     out = []
     for i in (0, 2, 4):
         c = int(h[i:i + 2], 16) / 255
         out.append(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
-    r, g, b = out
+    return out
+
+
+def lum(hexc):
+    r, g, b = linear_rgb(hexc)
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
@@ -167,6 +224,23 @@ def ratio(a, b):
     la, lb = lum(a), lum(b)
     hi, lo = max(la, lb), min(la, lb)
     return (hi + 0.05) / (lo + 0.05)
+
+
+def lab(hexc):
+    r, g, b = linear_rgb(hexc)
+    # sRGB to XYZ, normalized to the D65 reference white.
+    xyz = (
+        (0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047,
+        0.2126729 * r + 0.7151522 * g + 0.0721750 * b,
+        (0.0193339 * r + 0.1191920 * g + 0.9503041 * b) / 1.08883,
+    )
+    d = 6 / 29
+    x, y, z = (v ** (1 / 3) if v > d ** 3 else v / (3 * d ** 2) + 4 / 29 for v in xyz)
+    return 116 * y - 16, 500 * (x - y), 200 * (y - z)
+
+
+def delta_e(a, b):
+    return sum((x - y) ** 2 for x, y in zip(lab(a), lab(b))) ** 0.5
 
 
 def check(name, tokens):
@@ -182,6 +256,14 @@ def check(name, tokens):
             status = "FAIL"
             fails += 1
         print(f"  {status:4}  {r:5.2f}:1  (need {need or '-':>3})  {fg:<20} {tokens[fg]} on {bg:<17} {tokens[bg]}  {label}")
+    for hue, (tile, _) in TILE_COLORS[name].items():
+        for bg, need in TILE_SEPARATION.items():
+            distance = delta_e(tile, tokens[bg])
+            passed = distance >= need
+            fails += not passed
+            status = "PASS" if passed else "FAIL"
+            print(f"  {status:4}  {distance:5.2f}    (need {need:>3})  tile.{hue + '.bg':<15} {tile}"
+                  f" vs {bg:<17} {tokens[bg]}  CIE76")
     return fails
 
 

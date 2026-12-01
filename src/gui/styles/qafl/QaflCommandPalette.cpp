@@ -232,6 +232,7 @@ namespace
             }
 
             const bool selected = option.state.testFlag(QStyle::State_Selected);
+            const QColor secondary(selected ? colors.textSelectedSecondary : colors.textSecondary);
             if (selected || option.state.testFlag(QStyle::State_MouseOver)) {
                 painter->setPen(Qt::NoPen);
                 painter->setBrush(QColor(selected ? colors.accentSelected : colors.bgControlHover));
@@ -256,8 +257,7 @@ namespace
             if (!shortcut.isEmpty()) {
                 const int width = option.fontMetrics.horizontalAdvance(shortcut) + 2;
                 const auto shortcutRect = QRect(textRect.right() - width + 1, rect.top(), width, rect.height());
-                drawText(painter, visual(shortcutRect), shortcut, option.font, QColor(colors.textSecondary),
-                         Qt::LeftToRight);
+                drawText(painter, visual(shortcutRect), shortcut, option.font, secondary, Qt::LeftToRight);
                 textRect.adjust(0, 0, -width - 12, 0);
             }
 
@@ -272,7 +272,7 @@ namespace
                     subtitle = QStringLiteral("\u2068%1\u2069 · \u2068%2\u2069").arg(username, group);
                 }
                 drawText(painter, visual(textRect.adjusted(0, 20, 0, -2)), subtitle, subtitleFont,
-                         QColor(colors.textSecondary), option.direction);
+                         secondary, option.direction);
                 textRect.adjust(0, 2, 0, -19);
             }
             drawText(painter, visual(textRect), title, option.font, QColor(colors.textPrimary), option.direction,

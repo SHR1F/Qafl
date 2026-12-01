@@ -19,6 +19,7 @@
 
 #include "QaflPalette.h"
 #include "core/Config.h"
+#include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
 
 #include <QComboBox>
@@ -40,6 +41,7 @@ namespace Qafl::Settings
         constexpr auto LetterTilesKey = "MainWindow/LetterTiles";
         constexpr auto CardWidthKey = "MainWindow/CardWidth";
         constexpr auto TagsExpandedKey = "MainWindow/TagsExpanded";
+        constexpr auto NeutralsKey = "Appearance/Neutrals";
         constexpr auto ListStyleControl = "qaflListStyle";
         constexpr auto IconStyleControl = "qaflIconStyle";
         constexpr auto LetterTilesControl = "qaflLetterTiles";
@@ -159,6 +161,26 @@ namespace Qafl::Settings
         store().setValue(QLatin1String(LetterTilesKey), QLatin1String(value));
         if (isActive() && previous != mode) {
             emit changes().letterTilesChanged();
+        }
+    }
+
+    Neutrals neutrals()
+    {
+        return store().value(QLatin1String(NeutralsKey)).toString() == QLatin1String("cool") ? Neutrals::Cool
+                                                                                         : Neutrals::Warm;
+    }
+
+    void setNeutrals(Neutrals value)
+    {
+        const auto previous = neutrals();
+        store().setValue(QLatin1String(NeutralsKey),
+                         value == Neutrals::Cool ? QStringLiteral("cool") : QStringLiteral("warm"));
+        if (isActive() && previous != value) {
+            if (auto app = kpxcApp) {
+                app->applyTheme();
+            } else {
+                setTheme(true, isDark());
+            }
         }
     }
 

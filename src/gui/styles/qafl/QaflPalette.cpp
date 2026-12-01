@@ -57,18 +57,24 @@ namespace Qafl
     {
         bool g_active = false;
         bool g_dark = false;
+        auto g_neutrals = Settings::Neutrals::Warm;
     } // namespace
 
     Tokens tokens(bool dark)
     {
-        return dark ? DarkTokens : LightTokens;
+        if (g_neutrals == Settings::Neutrals::Cool) {
+            return dark ? CoolDarkTokens : CoolLightTokens;
+        }
+        return dark ? NightDarkTokens : WarmLightTokens;
     }
 
     void setTheme(bool active, bool dark)
     {
-        const bool changed = active != g_active || (active && dark != g_dark);
+        const auto neutrals = active ? Settings::neutrals() : g_neutrals;
+        const bool changed = active != g_active || (active && (dark != g_dark || neutrals != g_neutrals));
         g_active = active;
         g_dark = dark;
+        g_neutrals = neutrals;
         if (changed) {
             IconTheme::clearLetterTiles();
             if (Settings::iconStyle() == Settings::IconStyle::Outline) {
@@ -194,6 +200,7 @@ namespace Qafl
             {"border.input", t.borderInput},
             {"text.primary", t.textPrimary},
             {"text.secondary", t.textSecondary},
+            {"text.selected-secondary", t.textSelectedSecondary},
             {"text.disabled", t.textDisabled},
             {"accent.default", t.accent},
             {"accent.hover", t.accentHover},
@@ -256,7 +263,7 @@ namespace Qafl
         p.setColor(R::HealthExcellent, QColor(t.healthExcellent));
 
         // True / False are used as *text* colors.
-        p.setColor(R::True, QColor(t.accent));
+        p.setColor(R::True, QColor(t.success));
         p.setColor(R::False, QColor(t.danger));
     }
     void styleMessageBanner(QFrame* content, QToolButton* closeButton, int type, const QPixmap& closeIcon, int margin)
@@ -269,8 +276,8 @@ namespace Qafl
         QColor bg, status;
         switch (type) {
         case 0:
-            bg = QColor(t.accentSubtle);
-            status = QColor(t.accent);
+            bg = QColor(t.bannerSuccess);
+            status = QColor(t.success);
             break;
         case 2:
             bg = QColor(t.bannerWarning);

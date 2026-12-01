@@ -220,6 +220,7 @@ QSlider[qaflGeneratorSlider="true"]::handle:horizontal:hover {
 }
 *[qaflDialogAction="ghost"]:pressed {
     background: ${accent.selected};
+    color: ${text.selected-secondary};
 }
 *[qaflDialogAction="ghost"]:focus {
     border-color: ${accent.default};

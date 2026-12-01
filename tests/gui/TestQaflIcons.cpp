@@ -51,6 +51,7 @@ class TestQaflIcons : public QObject
 
     using IconStyle = Qafl::Settings::IconStyle;
     using LetterTiles = Qafl::Settings::LetterTiles;
+    using Neutrals = Qafl::Settings::Neutrals;
     QTemporaryDir m_config;
 
     static QImage render(const QIcon& icon, int size)
@@ -99,6 +100,7 @@ private slots:
         Qafl::setTheme(false, false);
         Qafl::Settings::setIconStyle(IconStyle::Outline);
         Qafl::Settings::setLetterTiles(LetterTiles::Default);
+        Qafl::Settings::setNeutrals(Neutrals::Warm);
     }
 
     void testThemeIsQafl()
@@ -333,25 +335,31 @@ private slots:
     {
         QTest::addColumn<QString>("title");
         QTest::addColumn<QString>("letters");
-        QTest::newRow("single word") << QStringLiteral("GitHub") << QStringLiteral("Gi");
-        QTest::newRow("initials") << QStringLiteral("Cedar Health") << QStringLiteral("CH");
         QTest::newRow("whitespace") << QStringLiteral("  the   bank ") << QStringLiteral("TB");
         QTest::newRow("Unicode whitespace") << QStringLiteral("the\u2003bank") << QStringLiteral("TB");
         QTest::newRow("one letter") << QStringLiteral("x") << QStringLiteral("X");
-        QTest::newRow("digits") << QStringLiteral("123 Main") << QStringLiteral("1M");
+        QTest::newRow("digits before first letter") << QStringLiteral("123 Main") << QStringLiteral("Ma");
+        QTest::newRow("digits only") << QStringLiteral("123 456") << QStringLiteral("14");
         QTest::newRow("punctuation") << QStringLiteral("(Work) Mail") << QStringLiteral("WM");
         QTest::newRow("emoji prefix") << QStringLiteral("🔑 Vault") << QStringLiteral("Va");
         QTest::newRow("emoji only") << QStringLiteral("🔑") << QString{};
         QTest::newRow("empty") << QStringLiteral("  ") << QString{};
-        QTest::newRow("Arabic word") << QStringLiteral("قفل") << QStringLiteral("قف");
-        QTest::newRow("Arabic initials") << QStringLiteral("بنك مصر") << QStringLiteral("ب\u200Cم");
-        QTest::newRow("mixed initials") << QStringLiteral("Gmail حساب") << QStringLiteral("Gح");
+        QTest::newRow("Arabic word") << QStringLiteral("قفل") << QStringLiteral("ق");
+        QTest::newRow("Arabic first word") << QStringLiteral("شبكة المنزل") << QStringLiteral("ش");
+        QTest::newRow("Latin first") << QStringLiteral("Gmail حساب") << QStringLiteral("Gm");
+        QTest::newRow("Arabic first") << QStringLiteral("حساب Gmail") << QStringLiteral("ح");
+        QTest::newRow("skip intervening Arabic word") << QStringLiteral("Gmail حساب Drive") << QStringLiteral("GD");
+        QTest::newRow("skip a word starting with Arabic") << QStringLiteral("Gmail حInbox") << QStringLiteral("Gm");
+        QTest::newRow("mixed scripts in one word") << QStringLiteral("Aحb") << QStringLiteral("Ab");
         // Arabic definite article "ال" is skipped at the start of a word when a letter follows.
-        QTest::newRow("Arabic article initials") << QStringLiteral("البوابة الطبية") << QStringLiteral("ب‌ط");
-        QTest::newRow("Arabic article word") << QStringLiteral("البنك") << QStringLiteral("بن");
-        QTest::newRow("Arabic article mixed") << QStringLiteral("حساب البريد") << QStringLiteral("ح‌ب");
-        QTest::newRow("Arabic bare article") << QStringLiteral("ال") << QStringLiteral("ال");
-        QTest::newRow("Arabic alef not article") << QStringLiteral("أمل") << QStringLiteral("أم");
+        QTest::newRow("Arabic article first word") << QStringLiteral("البنك الأهلي") << QStringLiteral("ب");
+        QTest::newRow("Arabic article word") << QStringLiteral("البنك") << QStringLiteral("ب");
+        QTest::newRow("Arabic article with diacritic") << QStringLiteral("الْبنك") << QStringLiteral("ب");
+        QTest::newRow("Arabic article mixed") << QStringLiteral("حساب البريد") << QStringLiteral("ح");
+        QTest::newRow("Arabic bare article") << QStringLiteral("ال") << QStringLiteral("ا");
+        QTest::newRow("Arabic alef without article") << QStringLiteral("أمل") << QStringLiteral("أ");
+        QTest::newRow("GitHub") << QStringLiteral("GitHub") << QStringLiteral("Gi");
+        QTest::newRow("Cedar Health") << QStringLiteral("Cedar Health") << QStringLiteral("CH");
         QTest::newRow("supplementary letter") << QStringLiteral("𝐀bc") << QStringLiteral("𝐀b");
         QTest::newRow("supplementary case") << QStringLiteral("𐐨𐐁") << QStringLiteral("𐐀𐐩");
     }
@@ -409,6 +417,41 @@ private slots:
         QVERIFY(light.toImage() != dark.toImage());
         Qafl::setTheme(true, true);
         QVERIFY(letterTile(text, 0, 24, 1).cacheKey() != dark.cacheKey());
+    }
+
+    void testIdentityTilePalettes()
+    {
+        using namespace Qafl::IconTheme;
+        using Qafl::Settings::setNeutrals;
+        const Qafl::LetterTileColors expected[][8] = {
+            {{0xCBE6EE, 0x0F5566}, {0xD8E8F9, 0x194D7F}, {0xE0E5FB, 0x393E88}, {0xEEE5FA, 0x5B3A8A},
+             {0xF8E3EF, 0x822F63}, {0xFADCD8, 0x8A2E28}, {0xFCDFC6, 0x7A3D0C}, {0xDCEFD6, 0x2F5A26}},
+            {{0x1D4A5A, 0xB9E6F5}, {0x1F3B55, 0xB2D9FD}, {0x2B3153, 0xC6CEFF}, {0x382D52, 0xDCC8FF},
+             {0x492D41, 0xF4BCD9}, {0x4A2A2A, 0xF6B8B2}, {0x493521, 0xF5D0A3}, {0x2F4526, 0xC9E6BD}},
+            {{0x1D4A5A, 0xB9E6F5}, {0x22384C, 0xB2D9FD}, {0x2B3153, 0xC6CEFF}, {0x3C2C4B, 0xE2C4F7},
+             {0x492D41, 0xF4BCD9}, {0x4B302F, 0xF5C1BE}, {0x493521, 0xF5D0A3}, {0x303E29, 0xC9E6BD}},
+        };
+        for (const auto neutrals : {Neutrals::Warm, Neutrals::Cool}) {
+            setNeutrals(neutrals);
+            for (const bool dark : {false, true}) {
+                Qafl::setTheme(true, dark);
+                const auto t = Qafl::current();
+                const auto& expectedTiles = expected[dark ? (neutrals == Neutrals::Warm ? 1 : 2) : 0];
+                for (int hue = 0; hue < int(t.letterTiles.size()); ++hue) {
+                    const auto [bg, fg] = expectedTiles[hue];
+                    QCOMPARE(t.letterTiles[hue].background, bg);
+                    QCOMPARE(t.letterTiles[hue].foreground, fg);
+                    const auto image = letterTile("Gi", hue, 100, 1).toImage();
+                    QCOMPARE(image.pixelColor(50, 10), QColor(bg));
+                    QVERIFY(hasPixelNear(image, QColor(fg)));
+                    // The corner starts 24px from the vertex and antialiases along the diagonal.
+                    QCOMPARE(image.pixelColor(6, 15).alpha(), 0);
+                    const auto diagonal = image.pixelColor(11, 12).alpha();
+                    QVERIFY(diagonal > 0 && diagonal < 255);
+                    QCOMPARE(image.pixelColor(12, 12), QColor(bg));
+                }
+            }
+        }
     }
 
     void testLetterTileEligibility()

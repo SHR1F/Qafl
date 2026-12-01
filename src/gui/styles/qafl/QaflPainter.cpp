@@ -20,6 +20,7 @@
 #include "QaflMotion.h"
 #include "QaflPalette.h"
 #include "gui/Icons.h"
+#include "gui/entry/EntryView.h"
 #include "gui/tag/TagModel.h"
 
 #include <QAbstractButton>
@@ -472,7 +473,6 @@ namespace Qafl::Painter
                 if (atViewEdge) {
                     left = rtl ? tree->viewport()->width() - SelectionBarWidth : 0;
                 }
-                QRectF bar(left, option->rect.top() + 2, SelectionBarWidth, option->rect.height() - 4);
                 p->save();
                 if (atViewEdge) {
                     // Qt clips item painting to the (indented) cell, which would hide a bar placed
@@ -480,8 +480,13 @@ namespace Qafl::Painter
                     // update region still limits what gets painted.
                     p->setClipping(false);
                 }
-                p->setRenderHint(QPainter::Antialiasing);
-                fillRounded(p, bar, SelectionBarWidth / 2.0, c(t.accent));
+                if (qobject_cast<const EntryView*>(widget)) {
+                    p->fillRect(QRect(left, option->rect.top(), SelectionBarWidth, option->rect.height()), c(t.accent));
+                } else {
+                    const QRectF bar(left, option->rect.top() + 2, SelectionBarWidth, option->rect.height() - 4);
+                    p->setRenderHint(QPainter::Antialiasing);
+                    fillRounded(p, bar, SelectionBarWidth / 2.0, c(t.accent));
+                }
                 p->restore();
             }
             return true;

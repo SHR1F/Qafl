@@ -18,14 +18,19 @@
 #include "QaflDialogs.h"
 #include "QaflMotion.h"
 #include "QaflPainter.h"
+#include "QaflSettings.h"
 
+#include "core/Config.h"
+#include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
 #include "gui/Font.h"
 #include "gui/Icons.h"
+#include "gui/MainWindow.h"
 #include "gui/PasswordGeneratorWidget.h"
 #include "gui/PasswordWidget.h"
 
 #include <QAction>
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QEvent>
 #include <QGridLayout>
@@ -33,11 +38,13 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QPainter>
 #include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSignalBlocker>
 #include <QSlider>
 #include <QStackedWidget>
 #include <QStyledItemDelegate>
@@ -362,12 +369,17 @@ namespace Qafl::Dialogs
                 // delegate takes precedence while the list's selection and scroll paths stay native.
                 m_categories->setItemDelegateForColumn(0, new CategoryRows(m_categories));
                 Motion::watchSettingsPages(m_stack);
+                installAppearanceChoices(dialog);
                 polishPages();
             }
 
         protected:
             bool eventFilter(QObject* watched, QEvent* event) override
             {
+                if (event->type() == QEvent::Show) {
+                    const QSignalBlocker blocker(m_neutrals);
+                    m_neutrals->setCurrentIndex(m_neutrals->findData(int(Settings::neutrals())));
+                }
                 if (event->type() == QEvent::Show || event->type() == QEvent::FontChange
                     || event->type() == QEvent::PaletteChange) {
                     polishPages();
@@ -376,6 +388,63 @@ namespace Qafl::Dialogs
             }
 
         private:
+            void installAppearanceChoices(ApplicationSettingsWidget* dialog)
+            {
+                auto grid = dialog->findChild<QGridLayout*>("gridLayout_3");
+                auto addChoice = [grid](const char* name, const QString& title) {
+                    auto combo = new QComboBox(grid->parentWidget());
+                    combo->setObjectName(QLatin1String(name));
+                    auto label = new QLabel(title, combo->parentWidget());
+                    label->setObjectName(combo->objectName() + QStringLiteral("Label"));
+                    label->setBuddy(combo);
+                    label->setAlignment(Qt::AlignTrailing | Qt::AlignVCenter);
+                    const int row = grid->rowCount();
+                    grid->addWidget(label, row, 0);
+                    grid->addWidget(combo, row, 1);
+                    return combo;
+                };
+                auto theme = addChoice("qaflTheme", ApplicationSettingsWidget::tr("Theme:"));
+                theme->addItem(MainWindow::tr("Automatic"), QStringLiteral("auto"));
+                theme->addItem(MainWindow::tr("Light"), QStringLiteral("light"));
+                theme->addItem(MainWindow::tr("Dark"), QStringLiteral("dark"));
+                if (qobject_cast<MainWindow*>(dialog->window())) {
+                    theme->addItem(MainWindow::tr("Classic (Platform-native)"), QStringLiteral("classic"));
+                }
+                auto loadTheme = [theme] {
+                    theme->setCurrentIndex(theme->findData(config()->get(Config::GUI_ApplicationTheme)));
+                };
+                loadTheme();
+                connect(config(), &Config::changed, theme, [loadTheme](Config::ConfigKey key) {
+                    if (key == Config::GUI_ApplicationTheme) {
+                        loadTheme();
+                    }
+                });
+                connect(theme, &QComboBox::activated, this, [dialog, theme](int index) {
+                    const auto value = theme->itemData(index);
+                    if (auto menu = dialog->window()->findChild<QMenu*>("menuTheme")) {
+                        for (auto action : menu->actions()) {
+                            if (action->data() == value) {
+                                // Share the View menu's live switching and Classic restart behavior.
+                                action->trigger();
+                                return;
+                            }
+                        }
+                    }
+                    if (value != QStringLiteral("classic") && kpxcApp) {
+                        config()->set(Config::GUI_ApplicationTheme, value);
+                        kpxcApp->applyTheme();
+                    }
+                });
+
+                m_neutrals = addChoice("qaflNeutrals", ApplicationSettingsWidget::tr("Neutrals:"));
+                m_neutrals->addItem(ApplicationSettingsWidget::tr("Warm sand / Night teal"), int(Settings::Neutrals::Warm));
+                m_neutrals->addItem(ApplicationSettingsWidget::tr("Cool grey / Charcoal"), int(Settings::Neutrals::Cool));
+                m_neutrals->setCurrentIndex(m_neutrals->findData(int(Settings::neutrals())));
+                connect(m_neutrals, &QComboBox::currentIndexChanged, this, [this](int index) {
+                    Settings::setNeutrals(static_cast<Settings::Neutrals>(m_neutrals->itemData(index).toInt()));
+                });
+            }
+
             void polishPages()
             {
                 int sidebarWidth = 156;
@@ -436,6 +505,7 @@ namespace Qafl::Dialogs
 
             QListWidget* const m_categories;
             QStackedWidget* const m_stack;
+            QComboBox* m_neutrals = nullptr;
         };
     } // namespace
 

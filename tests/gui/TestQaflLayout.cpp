@@ -79,6 +79,7 @@
 #include <QToolButton>
 #include <QTranslator>
 #include <QTreeView>
+#include <QtMath>
 
 #include <algorithm>
 #include <array>
@@ -89,11 +90,13 @@ namespace
     using Qafl::Settings::ListStyle;
     using Qafl::Settings::IconStyle;
     using Qafl::Settings::LetterTiles;
+    using Qafl::Settings::Neutrals;
     using Qafl::Settings::CardSort;
     using Qafl::Settings::setCardSort;
     using Qafl::Settings::setIconStyle;
     using Qafl::Settings::setListStyle;
     using Qafl::Settings::setLetterTiles;
+    using Qafl::Settings::setNeutrals;
     const QVariantList ClassicGroupSizes{550, 145};
 
     class CardClock final : public Clock
@@ -253,6 +256,146 @@ private slots:
         ini.remove("MainWindow/TagsExpanded");
     }
 
+    void testIdentityPalette()
+    {
+        const auto restore = qScopeGuard([] {
+            setNeutrals(Neutrals::Warm);
+            config()->set(Config::GUI_ApplicationTheme, "light");
+            kpxcApp->applyTheme();
+        });
+        struct ThemeCase
+        {
+            const char* theme;
+            Neutrals neutrals;
+            std::array<QRgb, 19> expected;
+            QRgb selectedSecondary;
+            QRgb warningIcon;
+        };
+        const ThemeCase cases[] = {
+            {"light", Neutrals::Warm,
+             {0xF7F4EE, 0xFFFDF9, 0xFBF8F2, 0xFFFDF9, 0xF1ECE3, 0xE9E2D6, 0xE8E1D5, 0xD3C8B6, 0x857B6C,
+              0x1F1B16, 0x5E574D, 0x6B6357, 0x007866, 0x006656, 0xFFFFFF, 0xDDF1E9, 0x0A5C4E, 0xC6E6DA, 0x8A6A28},
+             0x5E574D, 0xA86C00},
+            {"dark", Neutrals::Warm,
+             {0x0D1919, 0x122121, 0x152626, 0x182A2A, 0x1B2E2E, 0x213636, 0x203434, 0x2E4545, 0x6F837F,
+              0xE6EEEC, 0x9DB1AD, 0x8FA39F, 0x2CC9A0, 0x52D6B3, 0x04261C, 0x16382F, 0xA7F0D6, 0x1D4A3E, 0xCDB27A},
+             0xB4C7C3, 0xF2C14E},
+            {"light", Neutrals::Cool,
+             {0xF6F7F7, 0xFFFFFF, 0xF9FAFA, 0xFFFFFF, 0xF0F2F3, 0xE7EAEC, 0xE4E7E9, 0xCDD2D6, 0x80898F,
+              0x1A1D1F, 0x596167, 0x687076, 0x007866, 0x006656, 0xFFFFFF, 0xDDF3EC, 0x0A5C4E, 0xC6E6DA, 0x0B7F63},
+             0x596167, 0xB87500},
+            {"dark", Neutrals::Cool,
+             {0x151719, 0x1C1F21, 0x1F2224, 0x24282B, 0x262A2D, 0x2E3337, 0x2A2F32, 0x3A4044, 0x6C747A,
+              0xE7E9EA, 0x9CA4A9, 0x8A9297, 0x2CC9A0, 0x52D6B3, 0x04261C, 0x16382F, 0xA7F0D6, 0x1D4A3E, 0x3FBF94},
+             0xB3BBC0, 0xF2C14E},
+        };
+        for (const auto& test : cases) {
+            config()->set(Config::GUI_ApplicationTheme, QString::fromLatin1(test.theme));
+            kpxcApp->applyTheme();
+            setNeutrals(test.neutrals);
+            const auto t = Qafl::current();
+            const std::array actual{t.bgWindow, t.bgSurface, t.bgSurfaceAlt, t.bgElevated, t.bgControl, t.bgControlHover,
+                                    t.borderSubtle, t.borderStrong, t.borderInput, t.textPrimary, t.textSecondary,
+                                    t.textPlaceholder, t.accent, t.accentHover, t.accentOn, t.accentSubtle,
+                                    t.accentSubtleText, t.accentSelected, t.favoriteStar};
+            QCOMPARE(actual, test.expected);
+            QCOMPARE(t.textSelectedSecondary, test.selectedSecondary);
+            QCOMPARE(t.warningIcon, test.warningIcon);
+            const std::array statuses{t.danger, t.warning, t.info, t.success,
+                                      t.bannerDanger, t.bannerWarning, t.bannerInfo, t.bannerSuccess};
+            const std::array<QRgb, 8> lightStatuses{
+                0xC23434, 0x8F5B00, 0x1F6FB2, 0x0B7F63, 0xFBEAEA, 0xFBF2DE, 0xE6F0F9, 0xE3F3EE};
+            const std::array<QRgb, 8> darkStatuses{
+                0xF47C7C, 0xF2C14E, 0x6CB2F0, 0x3FBF94, 0x3A1F20, 0x3B2A14, 0x1A2C3D, 0x173A31};
+            QCOMPARE(statuses, Qafl::isDark() ? darkStatuses : lightStatuses);
+            const auto palette = qApp->palette();
+            QCOMPARE(palette.color(QPalette::Window), QColor(t.bgWindow));
+            QCOMPARE(palette.color(QPalette::Base), QColor(t.bgSurface));
+            QCOMPARE(palette.color(QPalette::Text), QColor(t.textPrimary));
+            QCOMPARE(palette.color(QPalette::PlaceholderText), QColor(t.textPlaceholder));
+            QCOMPARE(palette.color(QPalette::Highlight), QColor(t.accent));
+            QCOMPARE(palette.color(QPalette::HighlightedText), QColor(t.accentOn));
+        }
+    }
+
+    void testIdentityNeutralsLive()
+    {
+        const auto translators = installTestLanguage("en");
+        QSettings ini(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
+        ini.remove("Appearance/Neutrals");
+        QVERIFY(!ini.contains("Appearance/Neutrals"));
+        QCOMPARE(Qafl::Settings::neutrals(), Neutrals::Warm);
+        config()->set(Config::GUI_ApplicationTheme, "light");
+        kpxcApp->applyTheme();
+
+        auto& window = *m_mainWindow;
+        auto settingsAction = window.findChild<QAction*>("actionSettings");
+        QVERIFY(settingsAction);
+        const auto closeSettings = qScopeGuard([&window, settingsAction] {
+            settingsAction->setChecked(false);
+            window.hide();
+        });
+        window.resize(1080, 860);
+        window.show();
+        settingsAction->trigger();
+        auto settings = window.findChild<ApplicationSettingsWidget*>("settingsWidget");
+        QVERIFY(settings);
+        auto choice = settings->findChild<QComboBox*>("qaflNeutrals");
+        auto theme = settings->findChild<QComboBox*>("qaflTheme");
+        QVERIFY(choice && theme);
+        QTRY_VERIFY(choice->isVisible());
+        QCOMPARE(choice->currentText(), QString("Warm sand / Night teal"));
+        QCOMPARE(theme->currentData().toString(), QString("light"));
+        QCOMPARE(choice->itemText(1), QString("Cool grey / Charcoal"));
+        const auto label = settings->findChild<QLabel*>("qaflNeutralsLabel");
+        QVERIFY(label && label->buddy() == choice);
+        QCOMPARE(label->text(), QString("Neutrals:"));
+        const auto themeLabel = settings->findChild<QLabel*>("qaflThemeLabel");
+        QVERIFY(themeLabel && themeLabel->buddy() == theme);
+        QCOMPARE(themeLabel->text(), QString("Theme:"));
+        QCOMPARE(settings->palette().color(QPalette::Window), QColor("#F7F4EE"));
+
+        const auto restore = qScopeGuard([choice] { choice->setCurrentIndex(0); });
+        choice->setCurrentIndex(1);
+        QCOMPARE(Qafl::Settings::neutrals(), Neutrals::Cool);
+        QCOMPARE(ini.value("Appearance/Neutrals").toString(), QString("cool"));
+        QCOMPARE(settings->palette().color(QPalette::Window), QColor("#F6F7F7"));
+        QVERIFY(qApp->styleSheet().contains("#DDF3EC"));
+        const auto darkAction = window.findChild<QAction*>("actionThemeDark");
+        QVERIFY(darkAction);
+        // Select Dark through Settings and verify the View menu action follows.
+        const int dark = theme->findData(QString("dark"));
+        QVERIFY(dark >= 0);
+        theme->setCurrentIndex(dark);
+        emit theme->activated(dark);
+        QVERIFY(darkAction->isChecked());
+        QCOMPARE(settings->palette().color(QPalette::Window), QColor("#151719"));
+        choice->setCurrentIndex(0);
+        QCOMPARE(ini.value("Appearance/Neutrals").toString(), QString("warm"));
+        QCOMPARE(settings->palette().color(QPalette::Window), QColor("#0D1919"));
+        const auto lightAction = window.findChild<QAction*>("actionThemeLight");
+        QVERIFY(lightAction);
+        lightAction->trigger();
+        QCOMPARE(theme->currentData().toString(), QString("light"));
+        QCOMPARE(settings->palette().color(QPalette::Window), QColor("#F7F4EE"));
+
+        const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
+        if (!directory.isEmpty()) {
+            QVERIFY(QDir().mkpath(directory));
+            const auto capture = window.findChild<QAction*>("actionAllowScreenCapture");
+            QVERIFY(capture);
+            capture->setChecked(true);
+            for (auto parent = choice->parentWidget(); parent; parent = parent->parentWidget()) {
+                if (auto scroll = qobject_cast<QScrollArea*>(parent)) {
+                    scroll->ensureWidgetVisible(choice, 20, 100);
+                }
+            }
+            QCoreApplication::processEvents();
+            const auto path = QDir(directory).filePath("settings-neutrals.png");
+            QVERIFY2(settings->grab().save(path), qPrintable(path));
+        }
+    }
+
     void testListStyleSettings()
     {
         QSettings ini(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
@@ -292,8 +435,11 @@ private slots:
         QCOMPARE(combo->parentWidget(), listStyle->parentWidget());
         const auto grid = combo->parentWidget()->findChild<QGridLayout*>("gridLayout_3");
         QVERIFY(grid);
-        QCOMPARE(grid->itemAtPosition(grid->rowCount() - 3, 1)->widget(), listStyle);
-        QCOMPARE(grid->itemAtPosition(grid->rowCount() - 2, 1)->widget(), combo);
+        int row, column, rowSpan, columnSpan;
+        grid->getItemPosition(grid->indexOf(combo), &row, &column, &rowSpan, &columnSpan);
+        QCOMPARE(column, 1);
+        QVERIFY(row > 0 && grid->itemAtPosition(row - 1, column));
+        QCOMPARE(grid->itemAtPosition(row - 1, column)->widget(), listStyle);
         QVERIFY(!combo->isHidden());
         combo->setCurrentIndex(1);
         Qafl::Settings::saveAppearanceControls(grid);
@@ -760,6 +906,10 @@ private slots:
 
         const auto searchEdit = m_mainWindow->findChild<QLineEdit*>("searchEdit");
         QVERIFY(searchEdit);
+        const auto clearSearch = qScopeGuard([searchEdit] {
+            searchEdit->clear();
+            QCoreApplication::processEvents();
+        });
         searchEdit->setText("title:Portal");
         QTRY_VERIFY(widget->isSearchActive());
         setIconStyle(IconStyle::Outline);
@@ -774,11 +924,14 @@ private slots:
         QTest::addColumn<QString>("language");
         QTest::addColumn<QString>("theme");
         QTest::addColumn<bool>("cards");
+        QTest::addColumn<bool>("cool");
         QTest::addColumn<QString>("filename");
-        QTest::newRow("light") << QString("en") << QString("light") << true << QString("tiles-light.png");
-        QTest::newRow("dark") << QString("en") << QString("dark") << true << QString("tiles-dark.png");
-        QTest::newRow("rtl") << QString("ar") << QString("light") << true << QString("tiles-rtl.png");
-        QTest::newRow("columns") << QString("en") << QString("light") << false << QString("tiles-columns-light.png");
+        QTest::newRow("light") << QString("en") << QString("light") << true << false << QString("main-warm-light.png");
+        QTest::newRow("dark") << QString("en") << QString("dark") << true << false << QString("main-night-dark.png");
+        QTest::newRow("cool") << QString("en") << QString("light") << true << true << QString("main-cool-light.png");
+        QTest::newRow("rtl") << QString("ar") << QString("light") << true << false << QString("main-arabic-warm-light.png");
+        QTest::newRow("columns") << QString("en") << QString("light") << false << false << QString();
+        QTest::newRow("rtl columns") << QString("ar") << QString("light") << false << false << QString();
     }
 
     void testLetterTilesInMainWindow()
@@ -786,12 +939,15 @@ private slots:
         QFETCH(QString, language);
         QFETCH(QString, theme);
         QFETCH(bool, cards);
+        QFETCH(bool, cool);
         QFETCH(QString, filename);
+        const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
         const auto translators = installTestLanguage(language);
         const auto previousTheme = config()->get(Config::GUI_ApplicationTheme);
         const auto restore = qScopeGuard([previousTheme] {
             setLetterTiles(LetterTiles::Default);
             setIconStyle(IconStyle::Outline);
+            setNeutrals(Neutrals::Warm);
             config()->set(Config::GUI_ApplicationTheme, previousTheme);
             kpxcApp->applyTheme();
         });
@@ -801,21 +957,22 @@ private slots:
         QCOMPARE(Qafl::Settings::letterTiles(), LetterTiles::Default);
         config()->set(Config::GUI_ApplicationTheme, theme);
         kpxcApp->applyTheme();
+        setNeutrals(cool ? Neutrals::Cool : Neutrals::Warm);
         QCOMPARE(qApp->layoutDirection(), language == "ar" ? Qt::RightToLeft : Qt::LeftToRight);
 
         const auto db = makeDatabase();
         const auto root = db->rootGroup();
-        root->setName("Personal");
-        auto sample = addEntry(root, "GitHub", "alex.morgan");
-        sample->setUrl("https://example.test/github");
+        const bool rtl = language == "ar";
+        root->setName(rtl ? QStringLiteral("شخصي") : QStringLiteral("Personal"));
+        addEntry(root, "GitHub", "alex.morgan");
         addEntry(root, "Cedar Health", "alex.morgan");
         addEntry(root, "Grove", "alex.g");
         addEntry(root, "Daisy", "alex.d");
-        addEntry(root, "Harbor", "alex@harbor.example");
-        addEntry(root, "Cloud", "alex.cloud");
+        auto harbor = addEntry(root, "Harbor", "alex@harbor.example");
+        auto cloud = addEntry(root, "Cloud", "alex.cloud");
         addEntry(root, QStringLiteral("🔑 Vault"), "alex");
-        addEntry(root, QStringLiteral("قفل"));
-        addEntry(root, QStringLiteral("بنك مصر"));
+        addEntry(root, QStringLiteral("شبكة المنزل"));
+        auto bank = addEntry(root, QStringLiteral("البنك الأهلي"), "alex.morgan");
         addEntry(root, QStringLiteral("Gmail حساب"), "alex.mail");
         auto builtIn = addEntry(root, "Studio Tools", "alex.ops", 5);
         auto custom = addEntry(root, "Northstar Website", "alex@northstar.example");
@@ -831,19 +988,27 @@ private slots:
         const auto customUuid = QUuid::createUuid();
         db->metadata()->addCustomIcon(customUuid, Icons::saveToBytes(logo));
         custom->setIcon(customUuid);
+        auto sample = rtl ? bank : (theme == "dark" ? harbor : cloud);
+        sample->setUrl(QStringLiteral("https://example.test/%1").arg(rtl ? QStringLiteral("bank") : sample->title().toLower()));
+        sample->setTags("Favorite");
 
+        auto& window = *m_mainWindow;
+        const auto searchEdit = window.findChild<QLineEdit*>("searchEdit");
+        QVERIFY(searchEdit);
         auto widget = std::make_unique<DatabaseWidget>(db);
-        auto tabs = m_mainWindow->findChild<DatabaseTabWidget*>();
+        auto tabs = window.findChild<DatabaseTabWidget*>();
         QVERIFY(tabs);
         tabs->addDatabaseTab(widget.get());
-        const auto detach = qScopeGuard([this, tabs, &widget] {
+        const auto detach = qScopeGuard([tabs, &widget, &window, searchEdit] {
+            searchEdit->clear();
             tabs->removeTab(tabs->indexOf(widget.get()));
-            m_mainWindow->hide();
+            window.hide();
         });
-        m_mainWindow->resize(1120, 860);
-        m_mainWindow->show();
+        window.resize(1120, 860);
+        window.show();
         auto view = widget->entryView();
         view->setCurrentEntry(sample);
+        view->scrollTo(view->indexFromEntry(sample));
         QTRY_COMPARE(view->model()->rowCount(), 12);
         const auto preview = widget->findChild<EntryPreviewWidget*>();
         QVERIFY(preview);
@@ -869,21 +1034,48 @@ private slots:
         QCOMPARE(listIcon(builtIn).toImage(), databaseIcons()->icon(5).toImage());
         QCOMPARE(listIcon(custom).toImage(), Icons::entryIconPixmap(custom).toImage());
 
-        const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
-        if (!directory.isEmpty()) {
+        const auto row = view->visualRect(view->indexFromEntry(sample));
+        QVERIFY(view->viewport()->rect().contains(QPoint(row.center().x(), row.top())));
+        const auto viewport = view->viewport()->grab();
+        const auto image = viewport.toImage();
+        const auto scale = viewport.devicePixelRatio();
+        const auto accent = QColor(Qafl::current().accent);
+        const auto pixel = [&](int fromStart, int y) {
+            const int x = qFloor((fromStart + 0.5) * scale);
+            return image.pixelColor(rtl ? image.width() - 1 - x : x, qFloor((y + 0.5) * scale));
+        };
+        for (const int y : {row.top(), row.center().y(), row.bottom()}) {
+            for (int x = 0; x < 3; ++x) {
+                QCOMPARE(pixel(x, y), accent);
+            }
+            QVERIFY(pixel(3, y) != accent);
+            QVERIFY(pixel(view->viewport()->width() - 1, y) != accent);
+        }
+
+        if (!directory.isEmpty() && !filename.isEmpty()) {
             QVERIFY(QDir().mkpath(directory));
-            const auto capture = m_mainWindow->findChild<QAction*>("actionAllowScreenCapture");
+            const auto capture = window.findChild<QAction*>("actionAllowScreenCapture");
             QVERIFY(capture);
             const auto restoreCapture = qScopeGuard([capture, checked = capture->isChecked()] {
                 capture->setChecked(checked);
             });
             capture->setChecked(true);
-            const auto banner = m_mainWindow->findChild<MessageWidget*>("globalMessageWidget");
+            const auto banner = window.findChild<MessageWidget*>("globalMessageWidget");
             QVERIFY(banner);
             banner->hideMessage();
             QCoreApplication::processEvents();
             const auto path = QDir(directory).filePath(filename);
-            QVERIFY2(m_mainWindow->grab().save(path), qPrintable(path));
+            QVERIFY2(window.grab().save(path), qPrintable(path));
+        }
+
+        const auto originalTile = label->pixmap().toImage();
+        setNeutrals(cool ? Neutrals::Warm : Neutrals::Cool);
+        QTRY_COMPARE(label->pixmap().toImage(), expectedTile(sample, label, label->width()).toImage());
+        QCOMPARE(listIcon(sample).toImage(), expectedTile(sample, view, ColumnTileSize).toImage());
+        if (theme == "light") {
+            QCOMPARE(label->pixmap().toImage(), originalTile);
+        } else {
+            QVERIFY(label->pixmap().toImage() != originalTile);
         }
 
         // The same open list, search results and details header respond to saving the control.
@@ -900,6 +1092,16 @@ private slots:
             QCOMPARE(choice->itemText(0), QString("Default-icon entries"));
             QCOMPARE(choice->itemText(1), QString("Always"));
             QCOMPARE(choice->itemText(2), QString("Never"));
+        } else {
+            auto neutrals = settings.findChild<QComboBox*>("qaflNeutrals");
+            auto label = settings.findChild<QLabel*>("qaflNeutralsLabel");
+            QVERIFY(neutrals && label);
+            QCOMPARE(label->text(), QStringLiteral("المحايدة:"));
+            const auto themeLabel = settings.findChild<QLabel*>("qaflThemeLabel");
+            QVERIFY(themeLabel);
+            QCOMPARE(themeLabel->text(), QStringLiteral("السِمة:"));
+            QCOMPARE(neutrals->itemText(0), QStringLiteral("رملي دافئ / أزرق ليلي"));
+            QCOMPARE(neutrals->itemText(1), QStringLiteral("رمادي بارد / فحمي"));
         }
         const auto grid = choice->parentWidget()->findChild<QGridLayout*>("gridLayout_3");
         QVERIFY(grid);
@@ -918,7 +1120,7 @@ private slots:
         choice->setCurrentIndex(0);
         Qafl::Settings::saveAppearanceControls(grid);
         QCOMPARE(ini.value("MainWindow/LetterTiles").toString(), QString("default"));
-        widget->search("title:GitHub");
+        searchEdit->setText(QStringLiteral("title:\"%1\"").arg(sample->title()));
         QTRY_COMPARE(view->model()->rowCount(), 1);
         view->setCurrentEntry(sample);
         QCOMPARE(listIcon(sample).toImage(), expectedTile(sample, view, ColumnTileSize).toImage());
@@ -1949,15 +2151,26 @@ private slots:
 
     void testClassicLayout()
     {
-        Qafl::setTheme(false, false);
         qApp->setStyleSheet({});
         QApplication::setStyle(QStyleFactory::create("Fusion"));
+        qApp->setPalette(qApp->style()->standardPalette());
+        config()->set(Config::GUI_ApplicationTheme, "classic");
+        kpxcApp->applyTheme();
+        const auto classicPalette = qApp->palette();
+        setNeutrals(Neutrals::Cool);
+        QCOMPARE(qApp->palette(), classicPalette);
+        setNeutrals(Neutrals::Warm);
+        QCOMPARE(qApp->palette(), classicPalette);
         QTreeView upstreamView;
         ApplicationSettingsWidget settings;
         QVERIFY(!settings.findChild<QComboBox*>("qaflIconStyle"));
         QVERIFY(!settings.findChild<QComboBox*>("qaflListStyle"));
         QVERIFY(!settings.findChild<QComboBox*>("qaflLetterTiles"));
-        DatabaseWidget widget(makeDatabase());
+        QVERIFY(!settings.findChild<QComboBox*>("qaflNeutrals"));
+        QVERIFY(!settings.findChild<QComboBox*>("qaflTheme"));
+        const auto db = makeDatabase();
+        const auto sample = addEntry(db->rootGroup(), "GitHub");
+        DatabaseWidget widget(db);
         const auto groupView = widget.findChild<QTreeView*>("groupView");
         QVERIFY(groupView);
         QCOMPARE(groupView->frameShape(), upstreamView.frameShape());
@@ -1965,6 +2178,9 @@ private slots:
         QVERIFY(!widget.findChild<QAbstractButton*>("qaflTagsHeader"));
         widget.resize(1000, 700);
         widget.show();
+        widget.entryView()->setCurrentEntry(sample);
+        const auto decoration = widget.entryView()->indexFromEntry(sample).data(Qt::DecorationRole);
+        QCOMPARE(decoration.value<QPixmap>().toImage(), Icons::entryIconPixmap(sample).toImage());
         auto tagView = widget.findChild<QListView*>("tagView");
         QVERIFY(tagView);
         auto splitter = qobject_cast<QSplitter*>(tagView->parentWidget()->parentWidget());

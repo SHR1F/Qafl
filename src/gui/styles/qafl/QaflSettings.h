@@ -29,6 +29,7 @@ namespace Qafl::Settings
     enum class CardSort { Title, Modified, Created };
     enum class IconStyle { Outline, Classic };
     enum class LetterTiles { Default, Always, Never };
+    enum class Neutrals { Warm, Cool };
 
     class Changes : public QObject
     {
@@ -50,6 +51,8 @@ namespace Qafl::Settings
     void setIconStyle(IconStyle style);
     LetterTiles letterTiles();
     void setLetterTiles(LetterTiles mode);
+    Neutrals neutrals();
+    void setNeutrals(Neutrals value);
     Changes& changes();
     QLocale uiLocale();
 

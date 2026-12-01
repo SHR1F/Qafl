@@ -453,7 +453,8 @@ namespace Qafl::Cards
                 }
                 if (!subtitle.isEmpty()) {
                     painter->setFont(subtitleFont);
-                    painter->setPen(QColor(tokens.textSecondary));
+                    painter->setPen(QColor(item.state.testFlag(QStyle::State_Selected) ? tokens.textSelectedSecondary
+                                                                                      : tokens.textSecondary));
                     painter->drawText(visual(QRect(leading, top + titleMetrics.height(), width, subtitleHeight)),
                                       alignment | Qt::TextSingleLine,
                                       subtitleMetrics.elidedText(subtitle, Qt::ElideRight, width));
