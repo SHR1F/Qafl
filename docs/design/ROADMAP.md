@@ -72,6 +72,24 @@ Order: R batches first (they define the look), then S1 → S2 → S3 (with batch
 
 Batch 15 (New Item flow) and the batch 22b dialogs follow the redesign look once R1–R2 land.
 
+## 2d. Interaction (Qafl's own way of working)
+Mockups: "Interaction concepts" page on the design canvas (identity C, light, dark, Arabic).
+Rules for every batch here: secrets stay **masked by default** (palette, peek, tray, menus); copying uses the **existing clipboard and its clear timer**, nothing new; everything works **by keyboard** with visible shortcuts; motion respects "animations off"; existing KeePassXC shortcuts are not changed.
+
+| Batch | What | Notes |
+|---|---|---|
+| **I1 (build 1st)** | **Command palette as the hub (Ctrl K):** items and actions in one list ("lock", "new card", "generate password", "github copy code"), each with its shortcut, Arabic-normalized matching (shares S9's Qafl filter). | Extends batch 14. Item + action phrases run the same actions as the menus. No secret is ever shown in results. |
+| **I2 (build 2nd)** | **Quick-action bar** on the selected item: 1 Fill · 2 Copy password · 3 Copy code · 4 Open website. Toast shows the existing clear timer. | Bare keys 1–4 only while the entry list or details has focus, never in a text field (Ctrl+1–9 stays "switch vault tab"). Buttons hide when the item has no password / code / URL. |
+| **I3 (build 3rd)** | **Smart More menu:** grouped panel (Vault, Item, Tools, View, Help, App) with its own search and "Recently used" on top; every KeePassXC menu action reachable, shortcuts shown. | Needed by R2 (the slimmer toolbar). Recent list is stored in qafl.ini, action names only. A test checks every upstream menu action appears in the panel. |
+| I4 | **Space Peek:** read-only card over the list; arrows move to the next item while open; Enter opens, Space/Esc closes. | Password and code masked; "Show" follows the existing hide settings. |
+| I5 | **Context menu with info:** header line with password age + strength, code seconds left, last used; then actions with shortcuts; "Change password…" (S5). | Uses existing entry data only. |
+| I6 | **Icon rail + focus mode:** sidebar collapses to a 56px rail (button, Ctrl Shift \\); focus mode (Ctrl Shift F) shows only search + details. Remembered in qafl.ini. | Ctrl B stays "Copy username". |
+| I7 | **Tray mini window:** click the tray padlock → small search-and-copy window. No global system hotkey. Locked vault asks for the password first; closes on focus loss. | Tray code is in upstream MainWindow.cpp: needs one `QAFL-HOOK`, listed in upstream-touchpoints.md. |
+
+Why these three first: the palette makes every feature one keystroke away, the quick bar makes the most common jobs one keypress, and the More menu is required before R2 can slim the toolbar without losing KeePassXC features.
+
+Order with the rest: I1–I3 right after R2 (they share the new shell), then I4 → I5 → I6 → I7 alongside the S batches.
+
 **→ Motion polish pass (batch 23)** once the main screens are built: one pass over all transitions, tested by the owner in daily use. All motion code stays in `src/gui/styles/qafl/` and respects Windows "animations off".
 
 ## 3. Trust
