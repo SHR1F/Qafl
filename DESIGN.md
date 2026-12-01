@@ -519,3 +519,17 @@ Goal: Qafl must not look like any other password manager. The identity comes fro
 **Details header:** Fill (Auto-Type) is the primary button, followed by Edit and ⋯. Favorites are a brass star.
 
 Mockups: canvas page "Identity C". The A/B/C options stay on "Identity options (C chosen)".
+
+## 19. Menus (identity C, added 2026-12-01)
+Applies to every QMenu in Qafl themes (right-click menus, toolbar dropdowns, the long menus behind "More"). Drawn by the Qafl style; upstream `.ui` files are not edited. Mockup: "Menus" page on the design canvas.
+
+- **Surface:** `bg.elevated` (#FFFDF9 / #182A2A), 1 px `border.strong`, 6 px padding.
+- **Corners and shadow:** Windows 11: ask DWM for rounded corners (8 px, "round" preference) and keep the native popup shadow. Windows 10, Linux, macOS: square corners + border. No translucent/painted shadows (slow layered windows, flicker over Remote Desktop).
+- **Rows:** 32 px high. Hover/current pill inset 6 px, radius 5, `bg.control-hover`. Icons 16 px in one 28 px column on every item (checkmark replaces the icon for checkable items; empty slot keeps alignment). Shortcut end-aligned, 12 px, `text.secondary`, always LTR.
+- **Sections:** 12 px semibold `text.secondary` headers ("Copy", "Item", "Vault") instead of bare dividers. One divider only, before the destructive group.
+- **Destructive:** Delete and similar are always last, after a divider, text and icon in `danger` (#C23434 / #F47C7C).
+- **Info line (item menus):** non-clickable block on `bg.surface-alt` at the top: password age + strength, code seconds left, last used. Password age comes from the entry history (last version with a different password); without history it reads "Item changed …". Never shows a secret.
+- **Type-to-filter:** menus with 10+ items. Typing shows a filter field at the top, removes non-matching rows from that menu only (actions shared with the toolbar are untouched), underlines the match, shows "3 of 18". Esc clears, second Esc closes. Short menus keep normal letter (mnemonic) navigation.
+- **Keyboard:** native arrows / Enter / Esc / submenu arrows, mirrored in RTL. A 2 px accent ring on the current row appears only after keyboard navigation (focus-visible); mouse hover shows the pill only.
+- **Motion:** 100 ms opacity fade-in on open (QaflMotion), none on close, off when animations are off.
+- **Contrast (script-checked):** text 16.9 / 12.7, shortcuts 7.0 / 6.6 (5.5 / 5.7 on the pill), danger 5.4 / 5.7, focus ring vs pill 4.2 / 6.1.

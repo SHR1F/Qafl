@@ -51,6 +51,7 @@ Owner asked 2026-12-01 for a redesign that beats every other password manager. C
 | R7 | **Own identity** (owner feedback 2026-12-01: "too close to 1Password"): ق mark in the vault switcher and title bar; more confident teal (#007866 light, 5.4:1 on white; #2CC9A0 dark); teal start bar on the selected row; a subtle khatam (8-point star) pattern on the unlock screen and empty states only. | Accent token (all tokens re-checked in `contrast_check.py`), batch 17a empty states |
 | R8 | **Fill + lock countdown.** Primary "Fill" button in the details header = KeePassXC's existing Auto-Type (Ctrl+Shift+V), so + New item becomes a soft button. "Locks in 4 min" next to the lock button, shown only when auto-lock is on, read from KeePassXC's existing lock timer (display only). | |
 | R9 | **Arabic numbers.** Setting "Numbers in Arabic: ١٢٣ / 123" (default ١٢٣ when the UI language is Arabic). Counts, dates, timers and units are localized ("18s" → "١٨ ث"). Secrets, one-time codes, shortcuts and URLs always stay Western digits and LTR. | Part of batch 24 |
+| R10 | **Menus redesign** (DESIGN.md §19): icon column, muted end-aligned shortcuts, section headers, Delete last in danger colour, inset pill, Windows 11 rounded corners + native shadow, 100 ms fade, info line on item menus, type-to-filter on long menus, RTL + focus-visible ring. | Qafl style + runtime re-ordering from src/gui/styles/qafl/; no .ui edits. Ships with R2. |
 | Later | Pure-black dark theme, high-contrast theme. | |
 
 ## 2c. Smart features (all offline)
