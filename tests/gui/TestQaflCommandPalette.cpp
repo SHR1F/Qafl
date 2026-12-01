@@ -500,13 +500,26 @@ private slots:
         m_window->hide();
         config()->set(Config::GUI_ApplicationTheme, "classic");
         kpxcApp->applyTheme();
-        auto classicWindow = std::make_unique<MainWindow>();
-        classicWindow->show();
-        QApplication::setActiveWindow(classicWindow.get());
-        QVERIFY(classicWindow->isActiveWindow());
-        QVERIFY(!classicWindow->findChild<QShortcut*>("qaflCommandPaletteShortcut"));
-        QTest::keyClick(classicWindow.get(), Qt::Key_K, Qt::ControlModifier);
-        QVERIFY(!classicWindow->findChild<Qafl::QaflCommandPalette*>());
+        m_classic = std::make_unique<MainWindow>();
+        m_classic->show();
+        QApplication::setActiveWindow(m_classic.get());
+        QVERIFY(m_classic->isActiveWindow());
+        QVERIFY(!m_classic->findChild<QShortcut*>("qaflCommandPaletteShortcut"));
+        QTest::keyClick(m_classic.get(), Qt::Key_K, Qt::ControlModifier);
+        QVERIFY(!m_classic->findChild<Qafl::QaflCommandPalette*>());
+        m_classic->hide();
+    }
+
+    void cleanupTestCase()
+    {
+        // The filters use the most recently created MainWindow, including during child destruction.
+        for (auto* window : {m_window.get(), m_classic.get()}) {
+            if (window) {
+                delete window->findChild<MainWindowEventFilter*>(QString(), Qt::FindDirectChildrenOnly);
+            }
+        }
+        m_window.reset();
+        m_classic.reset();
     }
 
     void captureUrl(const QUrl& url)
@@ -573,6 +586,7 @@ private:
 
     QTemporaryDir m_configDir;
     std::unique_ptr<MainWindow> m_window;
+    std::unique_ptr<MainWindow> m_classic;
     DatabaseTabWidget* m_tabs = nullptr;
     QUrl m_openedUrl;
 };

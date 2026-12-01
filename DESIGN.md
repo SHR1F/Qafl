@@ -118,8 +118,8 @@ Fixes made by the script run (v0.1 → v0.2):
 
 ## 3. Typography
 
-- **Font (until R1 lands):** system font, so **Segoe UI Variable** on Windows 11 (falls back to Segoe UI). Other OSes use their system font. Arabic text falls back to Segoe UI's Arabic glyphs.
-- **Bundled Qafl font (proposal, owner picks from the canvas mockups):**
+- **Font:** system font, so **Segoe UI Variable** on Windows 11 (falls back to Segoe UI). Other OSes use their system font. Arabic text uses the system font's Arabic glyphs.
+- 0.1 beta: system font (owner decision 2026-12-01). The Plex vs Readex comparison happens after the beta.
 
   | Option | Files | Size | License |
   |---|---|---|---|

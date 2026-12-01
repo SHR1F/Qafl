@@ -41,6 +41,7 @@
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflSettings.h"
+#include "gui/styles/qafl/QaflType.h"
 #include "gui/tag/TagsEdit.h"
 #include "gui/widgets/ElidedLabel.h"
 #include "keys/CompositeKey.h"
@@ -55,7 +56,6 @@
 #include <QFileInfo>
 #include <QDir>
 #include <QElapsedTimer>
-#include <QFontInfo>
 #include <QGridLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -2122,8 +2122,8 @@ private slots:
             auto label = preview->findChild<QLabel*>(name);
             QVERIFY2(label, name);
             label->ensurePolished();
-            QVERIFY2(label->font().weight() == QFont::Normal, name);
-            QVERIFY2(!QFontInfo(label->font()).bold(), name);
+            QCOMPARE(label->font().weight(), Qafl::Type::bodyStrong().weight());
+            QCOMPARE(label->font().pointSizeF(), Qafl::Type::bodyStrong().pointSizeF());
             QCOMPARE(label->palette().color(QPalette::WindowText), QColor(Qafl::current().textSecondary));
         }
         for (const auto name : {"entryCloseButton", "groupCloseButton"}) {

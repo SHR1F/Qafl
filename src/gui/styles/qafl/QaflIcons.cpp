@@ -17,6 +17,8 @@
 
 #include "QaflIcons.h"
 
+#include "QaflType.h"
+
 #include "QaflPalette.h"
 #include "QaflSettings.h"
 #include "core/Entry.h"
@@ -44,7 +46,6 @@
 #include <QPixmap>
 #include <QPixmapCache>
 #include <QSvgRenderer>
-#include <QTextOption>
 
 #include <algorithm>
 
@@ -365,15 +366,17 @@ namespace Qafl::IconTheme
         shape.closeSubpath();
         painter.drawPath(shape);
 
-        auto font = appFont;
-        font.setWeight(QFont::DemiBold);
-        font.setPixelSize(qMax(7, qRound(size * 0.42)));
-        painter.setFont(font);
-        painter.setPen(QColor(colors.foreground));
-        QTextOption text(Qt::AlignCenter);
-        text.setWrapMode(QTextOption::NoWrap);
-        text.setTextDirection(letters.isRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight);
-        painter.drawText(rect, letters, text);
+        // Scale the glyph artwork with the icon so labels fit every tile size.
+        QPainterPath glyphs;
+        glyphs.addText(QPointF(), Type::bodyStrong(), letters);
+        const auto bounds = glyphs.boundingRect();
+        if (!bounds.isEmpty()) {
+            const auto glyphScale = qMin(edge * 0.68 / bounds.width(), edge * 0.38 / bounds.height());
+            painter.translate(rect.center());
+            painter.scale(glyphScale, glyphScale);
+            painter.translate(-bounds.center());
+            painter.fillPath(glyphs, QColor(colors.foreground));
+        }
         painter.end();
         cache.insert(key, new QPixmap(pixmap), qsizetype(side) * side * 4);
         return pixmap;

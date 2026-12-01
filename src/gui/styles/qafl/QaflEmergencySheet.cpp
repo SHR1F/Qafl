@@ -17,6 +17,8 @@
 
 #include "QaflEmergencySheet.h"
 
+#include "QaflType.h"
+
 #include "QaflPalette.h"
 #include "QaflSettings.h"
 
@@ -38,7 +40,6 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QFont>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -50,7 +51,9 @@
 #include <QPdfWriter>
 #include <QPushButton>
 #include <QStandardPaths>
+#include <QTextBlock>
 #include <QTextBrowser>
+#include <QTextCursor>
 #include <QTextDocument>
 #include <QTextOption>
 #include <QVBoxLayout>
@@ -76,14 +79,16 @@ namespace Qafl::EmergencySheet
 
         QString paragraph(const QString& text, const QString& cssClass = {})
         {
-            return QStringLiteral("<p%1>%2</p>")
-                .arg(cssClass.isEmpty() ? QString() : QStringLiteral(" class=\"%1\"").arg(cssClass), text);
+            if (cssClass.isEmpty()) {
+                return QStringLiteral("<p>%1</p>").arg(text);
+            }
+            return QStringLiteral("<p class=\"%1\"><a name=\"caption\">%2</a></p>").arg(cssClass, text);
         }
 
         // Tables are not mirrored by the text engine, so the number cell moves to the right-hand side by hand.
         QString step(int number, const QString& text, bool rtl)
         {
-            const auto digits = QStringLiteral("<b>⁦%1.⁩</b>").arg(number);
+            const auto digits = QStringLiteral("<a name=\"strong\">⁦%1.⁩</a>").arg(number);
             return rtl ? QStringLiteral("<tr><td>%1</td><td width=\"28\" valign=\"top\" align=\"right\">%2</td></tr>")
                              .arg(text, digits)
                        : QStringLiteral("<tr><td width=\"28\" valign=\"top\">%1</td><td>%2</td></tr>")
@@ -130,10 +135,7 @@ namespace Qafl::EmergencySheet
                 auto heading = new QLabel(Text::tr("Emergency sheet"), this);
                 heading->setObjectName("qaflEmergencyHeading");
                 heading->setTextFormat(Qt::PlainText);
-                auto font = heading->font();
-                font.setBold(true);
-                font.setPointSize(font.pointSize() + 6);
-                heading->setFont(font);
+                Type::apply(heading, Type::title);
                 layout->addWidget(heading);
 
                 auto intro = new QLabel(Text::tr("A one-page summary of where your vault and its backups are, and what "
@@ -272,12 +274,12 @@ namespace Qafl::EmergencySheet
         const auto logo = QStringLiteral("<img src=\"%1\" width=\"28\" height=\"28\">").arg(QLatin1String(LogoResource));
         const auto brand = Text::tr("Qafl").toHtmlEscaped();
         body += rtl ? QStringLiteral("<table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\"><tr>"
-                                     "<td valign=\"middle\" align=\"right\" class=\"brand\">%2</td>"
+                                     "<td valign=\"middle\" align=\"right\" class=\"brand\"><a name=\"strong\">%2</a></td>"
                                      "<td width=\"40\" valign=\"middle\" align=\"right\">%1</td></tr></table>")
                           .arg(logo, brand)
                     : QStringLiteral("<table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\"><tr>"
                                      "<td width=\"40\" valign=\"middle\">%1</td>"
-                                     "<td valign=\"middle\" class=\"brand\">%2</td></tr></table>")
+                                     "<td valign=\"middle\" class=\"brand\"><a name=\"strong\">%2</a></td></tr></table>")
                           .arg(logo, brand);
         body += QStringLiteral("<h1>%1</h1>").arg(Text::tr("Emergency sheet for %1").arg(isolated(facts.vaultName)));
         body += paragraph(Text::tr("Made on %1").arg(isolated(Settings::uiLocale().toString(facts.madeOn, QLocale::LongFormat))),
@@ -288,7 +290,7 @@ namespace Qafl::EmergencySheet
         if (facts.filePath.isEmpty()) {
             body += paragraph(Text::tr("This vault has not been saved to a file yet."));
         } else {
-            body += QStringLiteral("<p dir=\"ltr\" class=\"path\">%1</p>")
+            body += QStringLiteral("<p dir=\"ltr\"><a name=\"mono\">%1</a></p>")
                         .arg(QDir::toNativeSeparators(facts.filePath).toHtmlEscaped());
             if (facts.lastSaved.isValid()) {
                 body += paragraph(Text::tr("Last saved: %1")
@@ -304,7 +306,7 @@ namespace Qafl::EmergencySheet
             body += paragraph(Text::tr("A backup copy is saved each time you save."));
             if (!facts.backupLocation.isEmpty()) {
                 body += paragraph(Text::tr("Backup location:"), "muted");
-                body += QStringLiteral("<p dir=\"ltr\" class=\"path\">%1</p>").arg(facts.backupLocation.toHtmlEscaped());
+                body += QStringLiteral("<p dir=\"ltr\"><a name=\"mono\">%1</a></p>").arg(facts.backupLocation.toHtmlEscaped());
             } else {
                 body += paragraph(Text::tr("Backup copies are saved next to your vault, named with the pattern %1.")
                                       .arg(isolated(facts.backupPattern)),
@@ -357,27 +359,56 @@ namespace Qafl::EmergencySheet
     std::unique_ptr<QTextDocument> buildDocument(const Facts& facts, bool rtl)
     {
         auto document = std::make_unique<QTextDocument>();
-        auto font = document->defaultFont();
-        font.setPointSizeF(11);
-        font.setWeight(QFont::Normal);
-        font.setBold(false);
-        document->setDefaultFont(font);
+        document->setDefaultFont(Type::body());
         QTextOption option;
         option.setTextDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
         document->setDefaultTextOption(option);
         document->setDocumentMargin(0);
         document->setDefaultStyleSheet(QStringLiteral(
-            "body { color: #000000; font-weight: normal; }"
-            "h1 { font-size: 20pt; font-weight: 600; margin-top: 14px; margin-bottom: 2px; }"
-            "h2 { font-size: 13pt; font-weight: 600; margin-top: 20px; margin-bottom: 4px; }"
+            "body { color: #000000; }"
+            "h1 { margin-top: 14px; margin-bottom: 2px; }"
+            "h2 { margin-top: 20px; margin-bottom: 4px; }"
             "p { margin-top: 3px; margin-bottom: 3px; }"
-            ".brand { font-size: 12pt; font-weight: 600; color: #333333; }"
+            ".brand { color: #333333; }"
             ".muted { color: #444444; }"
-            ".path { font-family: Consolas, 'Courier New', monospace; font-size: 10pt; }"
             "hr { color: #888888; }"));
         const auto logo = icons()->applicationIcon().pixmap(QSize(56, 56)).toImage();
         document->addResource(QTextDocument::ImageResource, QUrl(QLatin1String(LogoResource)), logo);
         document->setHtml(buildHtml(facts, rtl));
+
+        // HTML carries the document structure and colors. Apply the same QFont styles as the UI
+        // to headings and to blocks marked with named anchors (which are also used in PDF export).
+        QTextCursor cursor(document.get());
+        for (auto block = document->begin(); block.isValid(); block = block.next()) {
+            Type::Style style = nullptr;
+            switch (block.blockFormat().headingLevel()) {
+            case 1:
+                style = Type::title;
+                break;
+            case 2:
+                style = Type::subtitle;
+                break;
+            default:
+                const auto anchors = block.begin().fragment().charFormat().anchorNames();
+                if (anchors.contains(QStringLiteral("strong"))) {
+                    style = Type::bodyStrong;
+                } else if (anchors.contains(QStringLiteral("caption"))) {
+                    style = Type::caption;
+                } else if (anchors.contains(QStringLiteral("mono"))) {
+                    style = Type::mono;
+                }
+                break;
+            }
+            if (style && block.length() > 1) {
+                cursor.setPosition(block.position());
+                cursor.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+                QTextCharFormat format;
+                format.setFont(style());
+                // Qt gives HTML headings a relative size adjustment as well as a font.
+                format.setProperty(QTextFormat::FontSizeAdjustment, 0);
+                cursor.mergeCharFormat(format);
+            }
+        }
         return document;
     }
 

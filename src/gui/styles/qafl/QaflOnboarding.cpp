@@ -16,6 +16,8 @@
  */
 
 #include "QaflOnboarding.h"
+
+#include "QaflType.h"
 #include "QaflCards.h"
 #include "QaflLayout.h"
 #include "QaflMotion.h"
@@ -49,7 +51,10 @@ namespace Qafl
 {
     namespace
     {
-        constexpr int RecentRowHeight = 44;
+        int recentRowHeight()
+        {
+            return qMax(44, QFontMetrics(Type::bodyStrong()).height() + QFontMetrics(Type::caption()).height() + 8);
+        }
 
         QLabel* plainLabel(const QString& text, bool wrap = false)
         {
@@ -57,14 +62,6 @@ namespace Qafl
             label->setTextFormat(Qt::PlainText);
             label->setWordWrap(wrap);
             return label;
-        }
-
-        void emphasize(QLabel* label, int pointIncrease = 0)
-        {
-            auto font = label->font();
-            font.setBold(true);
-            font.setPointSize(font.pointSize() + pointIncrease);
-            label->setFont(font);
         }
 
         class PageButton : public QPushButton
@@ -111,7 +108,7 @@ namespace Qafl
 
             QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override
             {
-                return {0, RecentRowHeight};
+                return {0, recentRowHeight()};
             }
 
             void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
@@ -126,18 +123,18 @@ namespace Qafl
                 const auto bounds = row.rect.adjusted(12, 4, -12, -4);
                 const auto tokens = current();
                 painter->save();
-                auto titleFont = row.font;
-                titleFont.setBold(true);
-                painter->setFont(titleFont);
+                painter->setFont(Type::bodyStrong());
                 painter->setPen(QColor::fromRgb(tokens.textPrimary));
                 const auto name = painter->fontMetrics().elidedText(file.fileName(), Qt::ElideMiddle, bounds.width());
                 const auto flags = QStyle::visualAlignment(row.direction, Qt::AlignLeading) | Qt::AlignVCenter;
-                auto title = bounds;
-                title.setHeight(bounds.height() / 2);
+                const auto captionFont = Type::caption();
+                const int titleHeight = painter->fontMetrics().height();
+                const int captionHeight = QFontMetrics(captionFont).height();
+                const int top = bounds.top() + (bounds.height() - titleHeight - captionHeight) / 2;
+                const QRect title(bounds.left(), top, bounds.width(), titleHeight);
+                const QRect folder(bounds.left(), title.bottom() + 1, bounds.width(), captionHeight);
                 painter->drawText(title, flags, name);
-                auto folder = bounds;
-                folder.setTop(title.bottom() + 1);
-                painter->setFont(row.font);
+                painter->setFont(captionFont);
                 painter->setPen(QColor::fromRgb(tokens.textSecondary));
                 const auto path = QDir::toNativeSeparators(file.path());
                 painter->drawText(folder, flags, painter->fontMetrics().elidedText(path, Qt::ElideMiddle, bounds.width()));
@@ -241,7 +238,7 @@ namespace Qafl
                 logo->setPixmap(icons()->applicationIcon().pixmap(QSize(56, 56), welcome->devicePixelRatioF()));
                 content->addWidget(logo, 0, Qt::AlignHCenter);
                 title->setText(tr("Welcome to Qafl"));
-                emphasize(title, 6);
+                Type::apply(title, Type::display);
                 content->addWidget(title);
                 auto tagline = plainLabel(tr("Free, offline, no account needed. Your passwords stay on this computer."), true);
                 tagline->setProperty("qaflSecondary", true);
@@ -281,7 +278,7 @@ namespace Qafl
                 recentLayout->setContentsMargins(0, 12, 0, 0);
                 recentLayout->setSpacing(6);
                 recentTitle->setText(tr("Recent vaults"));
-                emphasize(recentTitle, 1);
+                Type::apply(recentTitle, Type::subtitle);
                 recentLayout->addWidget(recentTitle);
                 recentList->setItemDelegate(new RecentVaultDelegate(recentList));
                 recentList->setFrameShape(QFrame::NoFrame);
@@ -297,7 +294,7 @@ namespace Qafl
                         auto item = recentList->item(row);
                         item->setToolTip(item->text());
                     }
-                    recentList->setFixedHeight(qMin(count, 3) * RecentRowHeight + 2);
+                    recentList->setFixedHeight(qMin(count, 3) * recentRowHeight() + 2);
                     recents->setVisible(count > 0);
                 };
                 QObject::connect(recentList->model(), &QAbstractItemModel::rowsInserted, recents, updateRecents);
@@ -339,7 +336,7 @@ namespace Qafl
                 auto text = new QVBoxLayout;
                 text->setSpacing(3);
                 auto heading = plainLabel(title, true);
-                emphasize(heading);
+                Type::apply(heading, Type::bodyStrong);
                 heading->setAttribute(Qt::WA_TransparentForMouseEvents);
                 text->addWidget(heading);
                 auto subtitle = plainLabel(caption, true);
@@ -408,7 +405,7 @@ namespace Qafl
                 m_title = plainLabel(tr("Your vault is empty"), true);
                 m_title->setObjectName("qaflEmptyTitle");
                 m_title->setAlignment(Qt::AlignCenter);
-                emphasize(m_title, 5);
+                Type::apply(m_title, Type::title);
                 layout->addWidget(m_title);
                 m_message = plainLabel({}, true);
                 m_message->setObjectName("qaflEmptyMessage");
@@ -563,9 +560,11 @@ namespace Qafl
             ui.messageWidget->setWordWrap(true);
             ui.horizontalLayout->removeItem(ui.horizontalSpacer_2);
             delete ui.horizontalSpacer_2;
+            Type::apply(ui.labelHeadline, Type::display);
             ui.labelHeadline->setTextFormat(Qt::PlainText);
             ui.labelHeadline->setWordWrap(true);
             ui.labelHeadline->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+            Type::apply(ui.fileNameLabel, Type::caption);
             ui.fileNameLabel->setTextFormat(Qt::PlainText);
             ui.fileNameLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
             ui.fileNameLabel->setProperty("qaflSecondary", true);
@@ -577,6 +576,8 @@ namespace Qafl
             ui.selectKeyFileComponentLayout->setSpacing(4);
             ui.selectKeyFileComponentLayout->setContentsMargins(0, 0, 0, 0);
             auto edit = ui.editPassword->findChild<QLineEdit*>("passwordEdit");
+            Type::applyMono(edit);
+            Type::applyMono(ui.keyFileLineEdit->findChild<QLineEdit*>("passwordEdit"));
             edit->setMinimumHeight(40);
             QObject::connect(edit, &QLineEdit::textEdited, edit, [edit] {
                 edit->setProperty("qaflUnlockError", false);

@@ -23,6 +23,7 @@
 #include "QaflPalette.h"
 #include "QaflSafetySummary.h"
 #include "QaflSettings.h"
+#include "QaflType.h"
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/EntrySearcher.h"
@@ -35,7 +36,6 @@
 
 #include <QAbstractItemModel>
 #include <QAbstractItemView>
-#include <QApplication>
 #include <QEvent>
 #include <QFileInfo>
 #include <QHash>
@@ -231,11 +231,16 @@ namespace Qafl::Layout
                 setAccessibleName(title);
                 setCheckable(true);
                 setFocusPolicy(Qt::StrongFocus);
-                setFixedHeight(28);
+                setMinimumHeight(28);
                 setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-                QFont labelFont;
-                labelFont.setWeight(QFont::DemiBold);
-                setFont(labelFont);
+                Type::apply(this, Type::subtitle);
+            }
+
+            QSize sizeHint() const override
+            {
+                auto size = QToolButton::sizeHint();
+                size.setHeight(qMax(minimumHeight(), fontMetrics().height() + 8));
+                return size;
             }
 
         protected:
@@ -344,22 +349,7 @@ namespace Qafl::Layout
         {
             // ElidedLabel can shrink below the width of its current text.
             title->setSizePolicy(QSizePolicy::Ignored, title->sizePolicy().verticalPolicy());
-            auto applyFont = [title] {
-                auto font = QApplication::font();
-                if (font.pointSizeF() > 0) {
-                    font.setPointSizeF(font.pointSizeF() * 1.25);
-                } else {
-                    font.setPixelSize(qRound(font.pixelSize() * 1.25));
-                }
-                font.setWeight(QFont::DemiBold);
-                title->setFont(font);
-            };
-            applyFont();
-            new WidgetObserver(title, [applyFont](QEvent::Type event) {
-                if (event == QEvent::ApplicationFontChange) {
-                    applyFont();
-                }
-            });
+            Type::apply(title, Type::title);
             // The preview sets the entry or group pixmap on each refresh. Scale the display only.
             icon->setFixedSize(24, 24);
             icon->setScaledContents(true);
@@ -509,7 +499,6 @@ namespace Qafl::Layout
                     } else {
                         pair->addItem(itemFor(field.value));
                     }
-                    field.label->setStyleSheet(QStringLiteral("font-size: 12px; font-weight: normal;"));
                 }
             }
 
@@ -540,9 +529,6 @@ namespace Qafl::Layout
                 }
                 m_spacers.clear();
                 m_cells.clear();
-                for (const auto& field : m_fields) {
-                    field.label->setStyleSheet(QStringLiteral("font-weight: normal;"));
-                }
             }
 
         private:
@@ -1028,8 +1014,19 @@ namespace Qafl::Layout
         setColor(passwordArea, &Tokens::bgSurface, {QPalette::Window, QPalette::Base});
         passwordArea->viewport()->setAutoFillBackground(false);
         passwordArea->widget()->setAutoFillBackground(false);
-        passwordArea->setMinimumHeight(ui->entryPasswordLabel->fontMetrics().height()
-                                       + passwordArea->horizontalScrollBar()->sizeHint().height());
+        Type::applyMono(ui->entryPasswordLabel);
+        Type::applyMono(ui->entryTotpLabel);
+        const auto fitPassword = [passwordArea, password = ui->entryPasswordLabel] {
+            const auto scrollbarHeight = passwordArea->horizontalScrollBar()->sizeHint().height();
+            passwordArea->setMinimumHeight(password->fontMetrics().height() + scrollbarHeight);
+            passwordArea->setMaximumHeight(password->sizeHint().height() + scrollbarHeight);
+        };
+        fitPassword();
+        new WidgetObserver(ui->entryPasswordLabel, [passwordArea, fitPassword](QEvent::Type event) {
+            if (event == QEvent::FontChange) {
+                QMetaObject::invokeMethod(passwordArea, fitPassword, Qt::QueuedConnection);
+            }
+        });
         for (auto notes : {ui->entryNotesTextEdit, ui->groupNotesTextEdit}) {
             notes->setMinimumHeight(notes->fontMetrics().height());
         }
@@ -1047,8 +1044,7 @@ namespace Qafl::Layout
             }
             label->unsetLayoutDirection();
             label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-            // Qt's stylesheet polish can restore the bold font from the .ui file.
-            label->setStyleSheet(QStringLiteral("font-weight: normal;"));
+            Type::apply(label, Type::bodyStrong);
             setColor(label, &Tokens::textSecondary, {QPalette::WindowText});
         }
 

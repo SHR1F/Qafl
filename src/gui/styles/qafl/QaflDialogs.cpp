@@ -16,6 +16,8 @@
  */
 
 #include "QaflDialogs.h"
+
+#include "QaflType.h"
 #include "QaflMotion.h"
 #include "QaflPainter.h"
 #include "QaflSettings.h"
@@ -23,7 +25,6 @@
 #include "core/Config.h"
 #include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
-#include "gui/Font.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
 #include "gui/PasswordGeneratorWidget.h"
@@ -77,6 +78,7 @@ namespace Qafl::Dialogs
                 , m_box(box)
             {
                 styleProperty(box, "qaflGeneratorClasses", true);
+                Type::apply(box, Type::subtitle);
                 box->installEventFilter(this);
             }
 
@@ -89,10 +91,7 @@ namespace Qafl::Dialogs
 
                 const auto t = current();
                 QPainter painter(m_box);
-                QFont font = m_box->font();
-                font.setPixelSize(13);
-                font.setWeight(QFont::DemiBold);
-                painter.setFont(font);
+                painter.setFont(Type::subtitle());
                 painter.setPen(QColor(m_box->isEnabled() ? t.textPrimary : t.textDisabled));
                 painter.drawText(m_box->rect(),
                                  QStyle::visualAlignment(m_box->layoutDirection(), Qt::AlignLeading | Qt::AlignTop)
@@ -172,7 +171,6 @@ namespace Qafl::Dialogs
             GeneratorPresentation(PasswordGeneratorWidget* generator, QLineEdit* field, QTabWidget* tabs)
                 : QObject(generator)
                 , m_generator(generator)
-                , m_field(field)
                 , m_tabs(tabs)
                 , m_apply(generator->findChild<QPushButton*>("buttonApply"))
                 , m_copy(generator->findChild<QPushButton*>("buttonCopy"))
@@ -186,22 +184,18 @@ namespace Qafl::Dialogs
                 }
                 m_apply->installEventFilter(this);
                 generator->installEventFilter(this);
-                m_field->installEventFilter(this);
                 for (int i = 0; i < m_tabs->count(); ++i) {
                     m_tabs->widget(i)->installEventFilter(this);
                 }
                 connect(tabs, &QTabWidget::currentChanged, this, &GeneratorPresentation::fitOptions);
                 refreshIcons();
-                setFieldFont();
                 fitOptions();
             }
 
         protected:
             bool eventFilter(QObject* watched, QEvent* event) override
             {
-                if (watched == m_field && event->type() == QEvent::FontChange) {
-                    setFieldFont();
-                } else if ((event->type() == QEvent::LayoutRequest || event->type() == QEvent::Show) && m_tabs
+                if ((event->type() == QEvent::LayoutRequest || event->type() == QEvent::Show) && m_tabs
                            && watched == m_tabs->currentWidget()) {
                     fitOptions();
                 } else if (event->type() == QEvent::PaletteChange || event->type() == QEvent::StyleChange
@@ -219,15 +213,6 @@ namespace Qafl::Dialogs
                     // that are currently hidden. Leave just the active page's preferred height.
                     m_tabs->setMaximumHeight(page->layout()->sizeHint().height() + m_tabs->tabBar()->sizeHint().height()
                                              + 4);
-                }
-            }
-
-            void setFieldFont()
-            {
-                QFont font = Font::fixedFont();
-                font.setPixelSize(19);
-                if (m_field->font().pixelSize() != 19 || m_field->font().family() != font.family()) {
-                    m_field->setFont(font);
                 }
             }
 
@@ -257,7 +242,6 @@ namespace Qafl::Dialogs
             }
 
             PasswordGeneratorWidget* const m_generator;
-            QLineEdit* const m_field;
             const QPointer<QTabWidget> m_tabs;
             QPushButton* const m_apply;
             QPushButton* const m_copy;
@@ -486,6 +470,7 @@ namespace Qafl::Dialogs
                     for (auto group : page->findChildren<QGroupBox*>()) {
                         group->setAlignment(Qt::AlignLeading);
                         styleProperty(group, "qaflSettingsSection", true);
+                        Type::apply(group, Type::subtitle);
                         if (auto layout = group->layout()) {
                             const int titleHeight = group->title().isEmpty() ? 0 : group->fontMetrics().height();
                             const int indicatorHeight = group->isCheckable()
@@ -532,6 +517,7 @@ namespace Qafl::Dialogs
             auto item = stats->itemAt(i);
             if (auto label = qobject_cast<QLabel*>(item->widget())) {
                 styleProperty(label, "qaflGeneratorStat", true);
+                Type::apply(label, Type::caption);
                 label->setMinimumSize(0, 0);
                 label->setMargin(0);
             } else if (auto spacer = item->spacerItem()) {
@@ -545,6 +531,7 @@ namespace Qafl::Dialogs
         styleProperty(field, "qaflGeneratorField", true);
         line->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         styleProperty(line, "qaflGeneratorText", true);
+        Type::applyMono(line);
         Motion::watchPasswordField(line);
         new StrengthPaint(meter);
 
@@ -591,6 +578,7 @@ namespace Qafl::Dialogs
         for (auto button : classes->findChildren<QPushButton*>()) {
             if (button->isCheckable()) {
                 styleProperty(button, "qaflGeneratorPill", true);
+                Type::apply(button, Type::bodyStrong);
             }
         }
         generator->findChild<QWidget*>("advancedContainer")->layout()->setSpacing(12);
@@ -610,11 +598,7 @@ namespace Qafl::Dialogs
         auto columns = settings->findChild<QHBoxLayout*>("horizontalLayout");
         columns->setSpacing(16);
         columns->setStretch(1, 1);
-        auto headline = settings->headlineLabel();
-        auto font = headline->font();
-        font.setPixelSize(20);
-        font.setWeight(QFont::DemiBold);
-        headline->setFont(font);
+        Type::apply(settings->headlineLabel(), Type::title);
         auto buttons = settings->findChild<QDialogButtonBox*>("buttonBox");
         styleProperty(buttons->button(QDialogButtonBox::Ok), "qaflDialogAction", "primary");
         new SettingsPages(settings);

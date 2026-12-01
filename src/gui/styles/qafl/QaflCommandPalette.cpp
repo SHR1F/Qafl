@@ -9,6 +9,8 @@
 
 #include "QaflCommandPalette.h"
 
+#include "QaflType.h"
+
 #include "QaflIcons.h"
 #include "QaflLayout.h"
 #include "QaflPalette.h"
@@ -43,8 +45,14 @@
 
 namespace
 {
-    constexpr int RowHeight = 44;
-    constexpr int HeadingHeight = 24;
+    int rowHeight(bool heading)
+    {
+        if (heading) {
+            return qMax(24, QFontMetrics(Qafl::Type::subtitle()).height() + 4);
+        }
+        return qMax(44, QFontMetrics(Qafl::Type::bodyStrong()).height()
+                            + QFontMetrics(Qafl::Type::caption()).height() + 8);
+    }
     constexpr int MaximumVisibleRows = 8;
     constexpr int MaximumRecent = 8;
 
@@ -210,7 +218,7 @@ namespace
 
         QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex& index) const override
         {
-            return {0, index.data(HeadingRole).toBool() ? HeadingHeight : RowHeight};
+            return {0, rowHeight(index.data(HeadingRole).toBool())};
         }
 
         void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
@@ -225,7 +233,7 @@ namespace
             };
             const auto title = index.data().toString();
             if (index.data(HeadingRole).toBool()) {
-                drawText(painter, visual(rect.adjusted(10, 0, -10, 0)), title, option.font,
+                drawText(painter, visual(rect.adjusted(10, 0, -10, 0)), title, Qafl::Type::subtitle(),
                          QColor(colors.textSecondary), option.direction);
                 painter->restore();
                 return;
@@ -255,27 +263,31 @@ namespace
             auto textRect = rect.adjusted(44, 0, -10, 0);
             const auto shortcut = index.data(ShortcutRole).toString();
             if (!shortcut.isEmpty()) {
-                const int width = option.fontMetrics.horizontalAdvance(shortcut) + 2;
+                const auto shortcutFont = Qafl::Type::caption();
+                const int width = QFontMetrics(shortcutFont).horizontalAdvance(shortcut) + 2;
                 const auto shortcutRect = QRect(textRect.right() - width + 1, rect.top(), width, rect.height());
-                drawText(painter, visual(shortcutRect), shortcut, option.font, secondary, Qt::LeftToRight);
+                drawText(painter, visual(shortcutRect), shortcut, shortcutFont, secondary, Qt::LeftToRight);
                 textRect.adjust(0, 0, -width - 12, 0);
             }
 
+            const auto titleFont = Qafl::Type::bodyStrong();
             const auto username = index.data(UsernameRole).toString();
             const auto group = index.data(GroupRole).toString();
             if (!group.isEmpty()) {
-                auto subtitleFont = option.font;
-                subtitleFont.setPointSizeF(qMax(8.0, subtitleFont.pointSizeF() - 1));
+                const auto subtitleFont = Qafl::Type::caption();
                 auto subtitle = group;
                 if (!username.isEmpty()) {
                     // Keep mixed-direction usernames and group paths in their own bidi runs.
                     subtitle = QStringLiteral("\u2068%1\u2069 · \u2068%2\u2069").arg(username, group);
                 }
-                drawText(painter, visual(textRect.adjusted(0, 20, 0, -2)), subtitle, subtitleFont,
-                         secondary, option.direction);
-                textRect.adjust(0, 2, 0, -19);
+                const int titleHeight = QFontMetrics(titleFont).height();
+                const int captionHeight = QFontMetrics(subtitleFont).height();
+                textRect.setTop(textRect.top() + (textRect.height() - titleHeight - captionHeight) / 2);
+                textRect.setHeight(titleHeight);
+                const QRect subtitleRect(textRect.left(), textRect.bottom() + 1, textRect.width(), captionHeight);
+                drawText(painter, visual(subtitleRect), subtitle, subtitleFont, secondary, option.direction);
             }
-            drawText(painter, visual(textRect), title, option.font, QColor(colors.textPrimary), option.direction,
+            drawText(painter, visual(textRect), title, titleFont, QColor(colors.textPrimary), option.direction,
                      index.data(HighlightsRole).value<QList<int>>());
             painter->restore();
         }
@@ -292,10 +304,7 @@ namespace
             if (rect.width() <= 0) {
                 return;
             }
-            auto bold = font;
-            bold.setBold(true);
-            const auto visibleText = QFontMetrics(highlights.isEmpty() ? font : bold).elidedText(
-                text, Qt::ElideRight, rect.width());
+            const auto visibleText = QFontMetrics(font).elidedText(text, Qt::ElideRight, rect.width());
             QTextLayout layout(visibleText, font);
             QTextOption textOption;
             textOption.setTextDirection(direction);
@@ -309,7 +318,6 @@ namespace
                 }
                 const int length = text.at(position).isHighSurrogate() ? 2 : 1;
                 QTextCharFormat format;
-                format.setFontWeight(QFont::Bold);
                 format.setForeground(QColor(Qafl::current().accentSubtleText));
                 formats.append({position, length, format});
             }
@@ -459,10 +467,11 @@ namespace Qafl
         m_results->setObjectName(QStringLiteral("qaflCommandResults"));
         m_hint->setObjectName(QStringLiteral("qaflCommandHint"));
         m_footer->setObjectName(QStringLiteral("qaflCommandFooter"));
+        Type::apply(m_footer, Type::caption);
         setFocusPolicy(Qt::NoFocus);
         m_hint->setWordWrap(true);
         m_footer->setWordWrap(true);
-        m_search->setFixedHeight(40);
+        m_search->setMinimumHeight(40);
         m_search->setFrame(false);
         m_search->addAction(icons()->icon(QStringLiteral("system-search")), QLineEdit::LeadingPosition);
         m_results->setFrameShape(QFrame::NoFrame);
@@ -538,13 +547,6 @@ namespace Qafl
             .arg(QColor(colors.bgElevated).name(), QColor(colors.borderSubtle).name(),
                  QColor(colors.textSecondary).name()));
         setLayoutDirection(m_window->layoutDirection());
-        auto baseFont = m_window->font();
-        baseFont.setStyleName({});
-        baseFont.setWeight(QFont::Normal);
-        m_card->setFont(baseFont);
-        auto smallFont = baseFont;
-        smallFont.setPointSizeF(qMax(8.0, smallFont.pointSizeF() - 1));
-        m_footer->setFont(smallFont);
         updateResults();
         qApp->installEventFilter(this);
         show();
@@ -585,9 +587,9 @@ namespace Qafl
         int items = 0;
         for (int row = 0; row < m_model->rowCount() && items < MaximumVisibleRows; ++row) {
             if (m_model->row(m_model->index(row)).heading) {
-                bodyHeight += HeadingHeight;
+                bodyHeight += rowHeight(true);
             } else {
-                bodyHeight += RowHeight;
+                bodyHeight += rowHeight(false);
                 ++items;
             }
         }
@@ -835,7 +837,7 @@ namespace Qafl
         if (modifiers != Qt::NoModifier) {
             return false;
         }
-        const int page = qBound(1, m_results->viewport()->height() / RowHeight, MaximumVisibleRows);
+        const int page = qBound(1, m_results->viewport()->height() / rowHeight(false), MaximumVisibleRows);
         switch (key) {
         case Qt::Key_Escape: dismiss(); return true;
         case Qt::Key_Up: moveSelection(-1); return true;

@@ -26,6 +26,7 @@
 #include "gui/PasswordWidget.h"
 #include "gui/ShortcutSettingsPage.h"
 #include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflType.h"
 
 #include <QAbstractAnimation>
 #include <QAccessible>
@@ -406,7 +407,7 @@ private slots:
 
                 for (auto group : {section, checkable}) {
                     QVERIFY(group->property("qaflSettingsSection").toBool());
-                    QCOMPARE(group->font().pixelSize(), 14);
+                    QCOMPARE(group->font().pointSizeF(), Qafl::Type::subtitle().pointSizeF());
                     QCOMPARE(group->font().weight(), QFont::DemiBold);
                     QStyleOptionGroupBox option;
                     option.initFrom(group);
@@ -466,7 +467,8 @@ private slots:
         auto field = generator.findChild<QLineEdit*>("passwordEdit");
         auto meter = generator.findChild<QProgressBar*>("entropyProgressBar");
         QCoreApplication::processEvents();
-        QCOMPARE(field->font().pixelSize(), 19);
+        QCOMPARE(field->font(), Qafl::Type::mono());
+        QCOMPARE(field->layoutDirection(), Qt::LeftToRight);
         const auto firstValue = meter->value();
         generator.setPasswordLength(60);
         QVERIFY(meter->value() > firstValue);

@@ -17,6 +17,8 @@
 
 #include "QaflCards.h"
 
+#include "QaflType.h"
+
 #include "QaflIcons.h"
 #include "QaflLayout.h"
 #include "QaflPalette.h"
@@ -362,7 +364,6 @@ namespace Qafl::Cards
                 // Use just the roles needed by the card; its icon is rendered at the card's own size.
                 item.index = index;
                 item.backgroundBrush = index.data(Qt::BackgroundRole).value<QBrush>();
-                item.font = index.data(Qt::FontRole).value<QFont>().resolve(option.font);
                 item.text = index.data(Qt::DisplayRole).toString();
                 const auto& rect = item.rect;
                 const auto tokens = current();
@@ -373,9 +374,7 @@ namespace Qafl::Cards
                 painter->save();
                 painter->setClipRect(rect, Qt::IntersectClip);
                 if (isSectionHeader(index)) {
-                    auto font = option.font;
-                    font.setWeight(QFont::DemiBold);
-                    painter->setFont(font);
+                    painter->setFont(Type::subtitle());
                     painter->setPen(QColor(tokens.textSecondary));
                     painter->drawText(rect.adjusted(Padding, 0, -Padding, 0),
                                       QStyle::visualAlignment(item.direction, Qt::AlignLeading | Qt::AlignVCenter),
@@ -421,10 +420,9 @@ namespace Qafl::Cards
                     }
                 }
 
-                auto titleFont = item.font;
-                titleFont.setWeight(QFont::DemiBold);
-                auto subtitleFont = option.font;
-                subtitleFont.setWeight(QFont::Normal);
+                auto titleFont = Type::bodyStrong();
+                titleFont.setStrikeOut(index.data(Qt::FontRole).value<QFont>().strikeOut());
+                const auto subtitleFont = Type::caption();
                 const QFontMetrics titleMetrics(titleFont);
                 const QFontMetrics subtitleMetrics(subtitleFont);
                 const int leading = rect.left() + Padding + IconSize + TextGap;

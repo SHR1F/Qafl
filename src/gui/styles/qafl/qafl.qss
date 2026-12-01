@@ -65,7 +65,6 @@ QGroupBox::title {
 }
 QLabel[qaflSecondary="true"] {
     color: ${text.secondary};
-    font-weight: normal;
 }
 *[qaflWelcomeChoice="true"], QWidget[qaflUnlockCard="true"] {
     background: ${bg.elevated};
@@ -147,8 +146,6 @@ QLineEdit[qaflGeneratorText="true"]:focus {
 }
 QLabel[qaflGeneratorStat="true"] {
     color: ${text.secondary};
-    font-size: 12px;
-    font-weight: normal;
 }
 QTabWidget[qaflGeneratorTabs="true"]::pane {
     background: ${bg.elevated};
@@ -159,7 +156,6 @@ QGroupBox[qaflGeneratorClasses="true"] {
     background: transparent;
     border: 1px solid transparent;
     padding-top: 21px;
-    font-weight: normal;
 }
 *[qaflGeneratorPill="true"] {
     min-width: 28px;
@@ -169,7 +165,6 @@ QGroupBox[qaflGeneratorClasses="true"] {
     border-radius: 15px;
     background: ${bg.control};
     color: ${text.primary};
-    font-weight: 600;
 }
 *[qaflGeneratorPill="true"]:checked {
     border-color: ${accent.selected};
@@ -263,8 +258,6 @@ QGroupBox[qaflSettingsSection="true"] {
     margin: 0;
     padding: 0;
     color: ${text.primary};
-    font-size: 14px;
-    font-weight: 600;
 }
 QGroupBox[qaflSettingsSection="true"]::title {
     subcontrol-origin: margin;

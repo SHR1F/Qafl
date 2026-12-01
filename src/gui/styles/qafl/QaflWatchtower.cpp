@@ -17,6 +17,8 @@
 
 #include "QaflWatchtower.h"
 
+#include "QaflType.h"
+
 #include "QaflIcons.h"
 #include "QaflPalette.h"
 
@@ -192,7 +194,8 @@ namespace Qafl::Watchtower
 
             QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override
             {
-                return {0, RowHeight};
+                return {0, qMax(RowHeight, QFontMetrics(Type::bodyStrong()).height()
+                                              + QFontMetrics(Type::caption()).height() + 8)};
             }
 
             void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
@@ -229,18 +232,24 @@ namespace Qafl::Watchtower
                 const auto reason = index.data(ReasonRole).toString();
                 if (!reason.isEmpty()) {
                     const int maximum = textRect.width() * 45 / 100;
-                    const int width = qMin(maximum, option.fontMetrics.horizontalAdvance(reason) + 2);
+                    const auto reasonFont = Type::caption();
+                    const int width = qMin(maximum, QFontMetrics(reasonFont).horizontalAdvance(reason) + 2);
                     const QRect reasonRect(textRect.right() - width + 1, rect.top(), width, rect.height());
-                    drawText(painter, visual(reasonRect), reason, option.font, secondary, option.direction, true);
+                    drawText(painter, visual(reasonRect), reason, reasonFont, secondary, option.direction, true);
                     textRect.adjust(0, 0, -width - 16, 0);
                 }
 
-                auto subtitleFont = option.font;
-                subtitleFont.setPointSizeF(qMax(8.0, subtitleFont.pointSizeF() - 1));
-                drawText(painter, visual(textRect.adjusted(0, 21, 0, -2)), index.data(SubtitleRole).toString(),
-                         subtitleFont, secondary, option.direction);
-                drawText(painter, visual(textRect.adjusted(0, 3, 0, -19)), index.data().toString(), option.font,
+                const auto titleFont = Type::bodyStrong();
+                const auto subtitleFont = Type::caption();
+                const int titleHeight = QFontMetrics(titleFont).height();
+                const int captionHeight = QFontMetrics(subtitleFont).height();
+                const int top = textRect.top() + (textRect.height() - titleHeight - captionHeight) / 2;
+                const QRect titleRect(textRect.left(), top, textRect.width(), titleHeight);
+                const QRect subtitleRect(textRect.left(), titleRect.bottom() + 1, textRect.width(), captionHeight);
+                drawText(painter, visual(titleRect), index.data().toString(), titleFont,
                          QColor(colors.textPrimary), option.direction);
+                drawText(painter, visual(subtitleRect), index.data(SubtitleRole).toString(),
+                         subtitleFont, secondary, option.direction);
                 painter->restore();
             }
         };
@@ -470,6 +479,11 @@ namespace Qafl::Watchtower
             setCount(0);
         }
 
+        int countRowHeight() const
+        {
+            return qMax(32, QFontMetrics(Type::display()).height());
+        }
+
         Category category() const
         {
             return m_category;
@@ -492,7 +506,7 @@ namespace Qafl::Watchtower
 
         QSize sizeHint() const override
         {
-            return {150, TileHeight};
+            return {150, qMax(TileHeight, 28 + countRowHeight() + 2 * fontMetrics().height())};
         }
 
     protected:
@@ -539,12 +553,11 @@ namespace Qafl::Watchtower
             const auto pixmap = icons()->icon(iconName, true, iconColor).pixmap(QSize(iconSize, iconSize), devicePixelRatioF());
             painter.drawPixmap(visual(QRect(inner.left(), inner.top(), iconSize, iconSize)).topLeft(), pixmap);
 
-            auto countFont = font();
-            countFont.setPixelSize(24);
-            countFont.setWeight(QFont::DemiBold);
+            const auto countFont = Type::display();
+            const int countHeight = countRowHeight();
             const auto number = QLocale().toString(m_count);
             drawText(&painter,
-                     visual(QRect(inner.left() + iconSize + 6, inner.top() - 4, inner.width() - iconSize - 6, 32)),
+                     visual(QRect(inner.left() + iconSize + 6, inner.top() - 4, inner.width() - iconSize - 6, countHeight)),
                      number,
                      countFont,
                      QColor(colors.textPrimary),
@@ -552,9 +565,9 @@ namespace Qafl::Watchtower
                      true);
 
             // Label: up to two lines under the icon.
-            const QRect labelRect = visual(QRect(inner.left(), inner.top() + 30, inner.width(), inner.height() - 30));
+            const QRect labelRect = visual(inner.adjusted(0, countHeight - 2, 0, 0));
             painter.setPen(QColor(colors.textPrimary));
-            painter.setFont(font());
+            painter.setFont(Type::body());
             QTextOption option(Qt::AlignAbsolute | (direction == Qt::RightToLeft ? Qt::AlignRight : Qt::AlignLeft));
             option.setTextDirection(direction);
             option.setWrapMode(QTextOption::WordWrap);
@@ -601,10 +614,7 @@ namespace Qafl::Watchtower
         m_heading = new QLabel(Text::tr("Watchtower"), this);
         m_heading->setObjectName(QStringLiteral("qaflWatchtowerHeading"));
         m_heading->setTextFormat(Qt::PlainText);
-        auto headingFont = m_heading->font();
-        headingFont.setBold(true);
-        headingFont.setPointSize(headingFont.pointSize() + 6);
-        m_heading->setFont(headingFont);
+        Type::apply(m_heading, Type::title);
         layout->addWidget(m_heading);
 
         auto summaryRow = new QHBoxLayout;
@@ -642,10 +652,7 @@ namespace Qafl::Watchtower
         m_listHeading = new QLabel(m_listSection);
         m_listHeading->setObjectName(QStringLiteral("qaflWatchtowerListHeading"));
         m_listHeading->setTextFormat(Qt::PlainText);
-        auto listHeadingFont = m_listHeading->font();
-        listHeadingFont.setBold(true);
-        listHeadingFont.setPointSize(listHeadingFont.pointSize() + 1);
-        m_listHeading->setFont(listHeadingFont);
+        Type::apply(m_listHeading, Type::subtitle);
         m_listDescription = new QLabel(m_listSection);
         m_listDescription->setObjectName(QStringLiteral("qaflWatchtowerListDescription"));
         m_listDescription->setTextFormat(Qt::PlainText);
@@ -696,9 +703,7 @@ namespace Qafl::Watchtower
         auto breachHeading = new QLabel(Text::tr("Check for breached passwords"), m_breachCard);
         breachHeading->setObjectName(QStringLiteral("qaflWatchtowerBreachHeading"));
         breachHeading->setTextFormat(Qt::PlainText);
-        auto breachHeadingFont = breachHeading->font();
-        breachHeadingFont.setBold(true);
-        breachHeading->setFont(breachHeadingFont);
+        Type::apply(breachHeading, Type::subtitle);
         auto breachBody = new QLabel(Text::tr("Compare your passwords with known data breaches. This sends a partial "
                                               "hash of each password online, so it is optional and only runs when you "
                                               "start it."),

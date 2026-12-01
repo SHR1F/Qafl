@@ -17,6 +17,8 @@
 
 #include "QaflNewVault.h"
 
+#include "QaflType.h"
+
 #include "core/Config.h"
 #include "gui/Icons.h"
 #include "gui/dbsettings/DatabaseSettingsWidget.h"
@@ -113,10 +115,7 @@ namespace Qafl
                 layout->setSpacing(8);
                 auto title = plainLabel(tr("Automatic backups"));
                 title->setObjectName("qaflBackupTitle");
-                auto font = title->font();
-                font.setBold(true);
-                font.setPointSize(font.pointSize() + 2);
-                title->setFont(font);
+                Type::apply(title, Type::subtitle);
                 layout->addWidget(title);
                 layout->addWidget(plainLabel(tr("Qafl can keep a safety copy of your vault every time you save."), true));
                 m_check = new QCheckBox(tr("Keep a backup copy each time I save (recommended)"), this);
@@ -190,6 +189,16 @@ namespace Qafl
                 addHeader(password, tr("Step %1 of %2").arg(3).arg(StepCount), tr("Choose your master password"),
                           tr("One password opens your vault. Make it long, and make it yours."));
                 auto backups = polishPasswordPage(password);
+                connect(m_wizard, &QWizard::currentIdChanged, password, [password](int id) {
+                    if (id == PasswordPage) {
+                        for (auto edit : password->findChildren<QLineEdit*>("passwordEdit")) {
+                            if (!edit->property("qaflMono").toBool()) {
+                                Type::applyMono(edit);
+                                edit->setProperty("qaflMono", true);
+                            }
+                        }
+                    }
+                });
                 connect(m_wizard, &QDialog::accepted, backups, &BackupSection::save);
 
                 m_wizard->setButtonText(QWizard::NextButton, tr("Continue"));
@@ -218,13 +227,11 @@ namespace Qafl
                 layout->setSpacing(4);
                 auto stepLabel = plainLabel(step, true);
                 stepLabel->setObjectName("qaflStepLabel");
+                Type::apply(stepLabel, Type::caption);
                 layout->addWidget(stepLabel);
                 auto heading = plainLabel(title);
                 heading->setObjectName("qaflStepTitle");
-                auto font = heading->font();
-                font.setBold(true);
-                font.setPointSize(font.pointSize() + 6);
-                heading->setFont(font);
+                Type::apply(heading, Type::title);
                 layout->addWidget(heading);
                 auto sentence = plainLabel(subtitle, true);
                 sentence->setObjectName("qaflStepSubtitle");

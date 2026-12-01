@@ -17,6 +17,8 @@
 
 #include "QaflSafetySummary.h"
 
+#include "QaflType.h"
+
 #include "QaflPalette.h"
 #include "QaflSettings.h"
 #include "QaflWatchtower.h"
@@ -388,7 +390,7 @@ namespace Qafl::SafetySummary
         layout->setSpacing(RowGap);
 
         m_title->setObjectName(QStringLiteral("qaflSafetyTitle"));
-        m_title->setStyleSheet(QStringLiteral("font-size: 12px; font-weight: normal;"));
+        Type::apply(m_title, Type::subtitle);
         m_title->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
         layout->addWidget(m_title);
         for (auto& line : m_lines) {
