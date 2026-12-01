@@ -21,6 +21,7 @@
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/Group.h"
+#include "core/InactivityTimer.h"
 #include "core/Metadata.h"
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
@@ -42,6 +43,8 @@
 #include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflSettings.h"
+#include "gui/styles/qafl/QaflShell.h"
+#include "gui/styles/qafl/QaflType.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
@@ -60,10 +63,12 @@
 #include <QScopeGuard>
 #include <QSet>
 #include <QSettings>
+#include <QSignalSpy>
 #include <QSplitter>
 #include <QTabBar>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 #include <QTranslator>
@@ -277,6 +282,8 @@ private slots:
         config()->set(Config::GUI_HideToolbar, false);
         config()->set(Config::GUI_HideGroupPanel, false);
         config()->set(Config::GUI_HidePreviewPanel, false);
+        config()->set(Config::Security_LockDatabaseIdle, true);
+        config()->set(Config::Security_LockDatabaseIdleSeconds, 900);
         config()->remove(Config::GUI_HideMenubar);
         config()->sync();
         QSettings ini(config()->getFileName(), QSettings::IniFormat);
@@ -310,12 +317,13 @@ private slots:
         QVERIFY(toolbar);
 
         const auto cleanWidgets = visibleToolbarWidgets(toolbar);
-        QCOMPARE(cleanWidgets.size(), 5);
+        QCOMPARE(cleanWidgets.size(), 6);
         QCOMPARE(cleanWidgets.at(0)->objectName(), QString("qaflVaultSwitcher"));
         QCOMPARE(cleanWidgets.at(1)->objectName(), QString("SearchWidget"));
         QCOMPARE(cleanWidgets.at(2)->objectName(), QString("qaflNewItem"));
-        QCOMPARE(cleanWidgets.at(3)->objectName(), QString("qaflLock"));
-        QCOMPARE(cleanWidgets.at(4)->objectName(), QString("qaflMore"));
+        QCOMPARE(cleanWidgets.at(3)->objectName(), QString("qaflLockCountdown"));
+        QCOMPARE(cleanWidgets.at(4)->objectName(), QString("qaflLock"));
+        QCOMPARE(cleanWidgets.at(5)->objectName(), QString("qaflMore"));
 
         auto* switcher = qaflWindow.findChild<QToolButton*>("qaflVaultSwitcher");
         auto* searchField = qaflWindow.findChild<QWidget*>("qaflSearchField");
@@ -331,6 +339,8 @@ private slots:
         QCOMPARE(searchEdit->placeholderText(), QString("Search or type a command"));
         QCOMPARE(add->height(), 36);
         QVERIFY(add->property("qaflSoftButton").toBool());
+        QVERIFY(!add->property("qaflPrimaryButton").toBool());
+        QVERIFY(add->property("qaflDialogAction").toString() != QStringLiteral("primary"));
         QCOMPARE(save->height(), 36);
         QVERIFY(save->property("qaflSoftButton").toBool());
         QVERIFY(!save->isVisible());
@@ -349,19 +359,20 @@ private slots:
         QCoreApplication::processEvents();
         QVERIFY(searchEdit->hasFocus());
 
-        // Unsaved changes reveal the Save button in position 4 (before Lock and More).
+        // Unsaved changes reveal the Save button in position 4 (before Countdown, Lock and More).
         db->markAsModified();
-        QTRY_COMPARE(visibleToolbarWidgets(toolbar).size(), 6);
+        QTRY_COMPARE(visibleToolbarWidgets(toolbar).size(), 7);
         const auto dirtyWidgets = visibleToolbarWidgets(toolbar);
         QCOMPARE(dirtyWidgets.at(0)->objectName(), QString("qaflVaultSwitcher"));
         QCOMPARE(dirtyWidgets.at(1)->objectName(), QString("SearchWidget"));
         QCOMPARE(dirtyWidgets.at(2)->objectName(), QString("qaflNewItem"));
         QCOMPARE(dirtyWidgets.at(3)->objectName(), QString("qaflSave"));
-        QCOMPARE(dirtyWidgets.at(4)->objectName(), QString("qaflLock"));
-        QCOMPARE(dirtyWidgets.at(5)->objectName(), QString("qaflMore"));
+        QCOMPARE(dirtyWidgets.at(4)->objectName(), QString("qaflLockCountdown"));
+        QCOMPARE(dirtyWidgets.at(5)->objectName(), QString("qaflLock"));
+        QCOMPARE(dirtyWidgets.at(6)->objectName(), QString("qaflMore"));
 
         db->markAsClean();
-        QTRY_COMPARE(visibleToolbarWidgets(toolbar).size(), 5);
+        QTRY_COMPARE(visibleToolbarWidgets(toolbar).size(), 6);
 
         // Classic theme toolbar stays unchanged (upstream actions visible, no Qafl shell buttons).
         config()->set(Config::GUI_ApplicationTheme, "classic");
@@ -377,6 +388,7 @@ private slots:
         QVERIFY(classicToolbar);
         QVERIFY(!classicWindow.findChild<QWidget*>("qaflVaultSwitcher"));
         QVERIFY(!classicWindow.findChild<QWidget*>("qaflNewItem"));
+        QVERIFY(!classicWindow.findChild<QWidget*>("qaflLockCountdown"));
         QVERIFY(!classicWindow.findChild<QWidget*>("qaflMore"));
         for (const auto* actionName : {"actionDatabaseOpen",
                                        "actionDatabaseSave",
@@ -927,6 +939,237 @@ private slots:
         QVERIFY2(switcherX > moreX, qPrintable(QStringLiteral("switcherX=%1 moreX=%2").arg(switcherX).arg(moreX)));
     }
 
+    void testFillButtonInDetailsHeader()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1280, 800);
+        Entry* selected = nullptr;
+        auto db = makeDemoVault("Personal", selected);
+        auto* noAutoType = addEntry(db->rootGroup(),
+                                    QStringLiteral("Manual Login"),
+                                    QStringLiteral("manual@example.com"),
+                                    QStringLiteral("Manual#Pass77!"));
+        noAutoType->setAutoTypeEnabled(false);
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        if (auto* preview = dbWidget->findChild<QWidget*>("previewWidget")) {
+            preview->show();
+        }
+        dbWidget->entryView()->setCurrentEntry(selected);
+        QCoreApplication::processEvents();
+
+        auto* autoTypeAction = window.findChild<QAction*>("actionEntryAutoType");
+        auto* fillButton = dbWidget->findChild<QPushButton*>("qaflFillButton");
+        auto* favoriteButton = dbWidget->findChild<QToolButton*>("qaflFavoriteButton");
+        auto* closeButton = dbWidget->findChild<QToolButton*>("entryCloseButton");
+        auto* newItemButton = window.findChild<QToolButton*>("qaflNewItem");
+        QVERIFY(autoTypeAction && fillButton && favoriteButton && closeButton && newItemButton);
+
+        // Style and placement: primary button in details header before star and close.
+        QVERIFY(autoTypeAction->isEnabled());
+        QVERIFY(fillButton->isVisible());
+        QVERIFY(fillButton->isEnabled());
+        QCOMPARE(fillButton->height(), 32);
+        QCOMPARE(fillButton->iconSize(), QSize(16, 16));
+        QVERIFY(!fillButton->icon().isNull());
+        QVERIFY(fillButton->font().weight() >= QFont::DemiBold);
+        QCOMPARE(fillButton->text(), QStringLiteral("Fill"));
+        QCOMPARE(fillButton->accessibleName(), QStringLiteral("Fill"));
+        QCOMPARE(fillButton->toolTip(), QStringLiteral("Fill into the previous window (Ctrl+Shift+V)"));
+        QVERIFY(fillButton->property("qaflPrimaryButton").toBool());
+        QVERIFY(!fillButton->property("qaflSoftButton").toBool());
+
+        const int fillX = fillButton->mapTo(&window, QPoint(0, 0)).x();
+        const int starX = favoriteButton->mapTo(&window, QPoint(0, 0)).x();
+        const int closeX = closeButton->mapTo(&window, QPoint(0, 0)).x();
+        QVERIFY(fillX < starX);
+        QVERIFY(starX < closeX);
+
+        // "+ New item" stays soft (tinted), not primary.
+        QVERIFY(newItemButton->property("qaflSoftButton").toBool());
+        QVERIFY(!newItemButton->property("qaflPrimaryButton").toBool());
+        QVERIFY(newItemButton->property("qaflDialogAction").toString() != QStringLiteral("primary"));
+        const QImage fillImg = fillButton->grab().toImage();
+        const QImage newItemImg = newItemButton->grab().toImage();
+        const auto tokens = Qafl::current();
+        QCOMPARE(fillImg.pixelColor(4, fillImg.height() / 2), QColor(tokens.accent));
+        QCOMPARE(newItemImg.pixelColor(4, newItemImg.height() / 2), QColor(tokens.accentSubtle));
+
+        // Disconnect real Auto-Type execution and spy on actionEntryAutoType::triggered.
+        QObject::disconnect(autoTypeAction, &QAction::triggered, nullptr, nullptr);
+        config()->set(Config::Security_AutoTypeAsk, true);
+        config()->set(Config::Security_AutoTypeSkipMainWindowConfirmation, false);
+        MessageBox::setNextAnswer(MessageBox::No);
+        QSignalSpy triggered(autoTypeAction, &QAction::triggered);
+
+        fillButton->click();
+        QCOMPARE(triggered.size(), 1);
+
+        // Reachable by Tab from entry list; Enter and Space trigger the action.
+        dbWidget->entryView()->setFocus();
+        QCoreApplication::processEvents();
+        QVERIFY(dbWidget->entryView()->hasFocus());
+        QTest::keyClick(dbWidget->entryView(), Qt::Key_Tab);
+        QCoreApplication::processEvents();
+        QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(fillButton));
+
+        QTest::keyClick(fillButton, Qt::Key_Return);
+        QCOMPARE(triggered.size(), 2);
+        QTest::keyClick(fillButton, Qt::Key_Space);
+        QCOMPARE(triggered.size(), 3);
+
+        // Mirrors actionEntryAutoType enabled state live (hidden when entry has no Auto-Type).
+        dbWidget->entryView()->setCurrentEntry(noAutoType);
+        QCoreApplication::processEvents();
+        QVERIFY(!autoTypeAction->isEnabled());
+        QVERIFY(!fillButton->isVisible());
+
+        dbWidget->entryView()->setCurrentEntry(selected);
+        QCoreApplication::processEvents();
+        QVERIFY(autoTypeAction->isEnabled());
+        QVERIFY(fillButton->isVisible());
+
+        autoTypeAction->setEnabled(false);
+        QVERIFY(!fillButton->isVisible());
+        autoTypeAction->setEnabled(true);
+        QVERIFY(fillButton->isVisible());
+
+        // Arabic localization.
+        {
+            const auto translators = installTestLanguage("ar");
+            QCoreApplication::processEvents();
+            QCOMPARE(fillButton->text(), QStringLiteral("املأ"));
+            QCOMPARE(fillButton->accessibleName(), QStringLiteral("املأ"));
+            QCOMPARE(fillButton->toolTip(), QStringLiteral("املأ في النافذة السابقة (Ctrl+Shift+V)"));
+        }
+
+        // Classic theme has no Fill button.
+        config()->set(Config::GUI_ApplicationTheme, "classic");
+        kpxcApp->applyTheme();
+        auto& classicWindow = createWindow();
+        const auto hideClassic = qScopeGuard([&] { classicWindow.hide(); });
+        classicWindow.resize(1200, 760);
+        Entry* classicSelected = nullptr;
+        auto classicDb = makeDemoVault("ClassicVault", classicSelected);
+        auto* classicDbWidget = addOpenVault(classicWindow, classicDb);
+        classicWindow.show();
+        classicDbWidget->entryView()->setCurrentEntry(classicSelected);
+        QCoreApplication::processEvents();
+        QVERIFY(!classicDbWidget->findChild<QWidget*>("qaflFillButton"));
+    }
+
+    void testLockCountdown()
+    {
+        // Unit-check formatting for English and Arabic plural forms.
+        QCOMPARE(Qafl::Shell::formatLockCountdown(240000), QStringLiteral("Locks in 4 min"));
+        QCOMPARE(Qafl::Shell::formatLockCountdown(239000), QStringLiteral("Locks in 4 min"));
+        QCOMPARE(Qafl::Shell::formatLockCountdown(60000), QStringLiteral("Locks in 1 min"));
+        QCOMPARE(Qafl::Shell::formatLockCountdown(59999), QStringLiteral("Locks in under a minute"));
+        QCOMPARE(Qafl::Shell::formatLockCountdown(15000), QStringLiteral("Locks in under a minute"));
+        {
+            const auto translators = installTestLanguage("ar");
+            QCOMPARE(Qafl::Shell::formatLockCountdown(45000), QStringLiteral("يُقفل خلال أقل من دقيقة"));
+            QCOMPARE(Qafl::Shell::formatLockCountdown(60000), QStringLiteral("يُقفل خلال دقيقة واحدة"));
+            QCOMPARE(Qafl::Shell::formatLockCountdown(120000), QStringLiteral("يُقفل خلال دقيقتين"));
+            QCOMPARE(Qafl::Shell::formatLockCountdown(240000), QStringLiteral("يُقفل خلال 4 دقائق"));
+            QCOMPARE(Qafl::Shell::formatLockCountdown(900000), QStringLiteral("يُقفل خلال 15 دقيقة"));
+        }
+
+        // Hidden when auto-lock is off.
+        config()->set(Config::Security_LockDatabaseIdle, false);
+        config()->set(Config::Security_LockDatabaseIdleSeconds, 240);
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1280, 800);
+        Entry* selected = nullptr;
+        auto db = makeDemoVault("Personal", selected);
+        QVERIFY(db->saveAs(m_configDir.filePath("countdown-vault.kdbx")));
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* countdown = window.findChild<QLabel*>("qaflLockCountdown");
+        auto* lockButton = window.findChild<QToolButton*>("qaflLock");
+        auto* inactivity = window.findChild<InactivityTimer*>(QString(), Qt::FindDirectChildrenOnly);
+        QVERIFY(countdown && lockButton && inactivity);
+        QTimer* inactivityTimer = nullptr;
+        for (auto* timer : inactivity->findChildren<QTimer*>(QString(), Qt::FindDirectChildrenOnly)) {
+            if (!timer->isSingleShot()) {
+                inactivityTimer = timer;
+                break;
+            }
+        }
+        QVERIFY(inactivityTimer);
+        QVERIFY(!inactivityTimer->isActive());
+        QVERIFY(!countdown->isVisible());
+
+        // Countdown refreshes while disabled never start or alter the inactivity timer.
+        const int disabledInterval = inactivityTimer->interval();
+        for (int i = 0; i < 20; ++i) {
+            QEvent langEvent(QEvent::LanguageChange);
+            QCoreApplication::sendEvent(countdown, &langEvent);
+        }
+        QVERIFY(!inactivityTimer->isActive());
+        QCOMPARE(inactivityTimer->interval(), disabledInterval);
+
+        // Enable auto-lock for 4 min -> visible next to lock button with caption + secondary style.
+        config()->set(Config::Security_LockDatabaseIdle, true);
+        config()->set(Config::Security_LockDatabaseIdleSeconds, 240);
+        QVERIFY(QMetaObject::invokeMethod(&window, "applySettingsChanges", Qt::DirectConnection));
+        QCoreApplication::processEvents();
+
+        QVERIFY(inactivityTimer->isActive());
+        QCOMPARE(inactivityTimer->interval(), 240000);
+        QTRY_VERIFY(countdown->isVisible());
+        QCOMPARE(countdown->text(), QStringLiteral("Locks in 4 min"));
+        QVERIFY(countdown->property("qaflSecondary").toBool());
+        QCOMPARE(countdown->font().pointSizeF(), Qafl::Type::caption().pointSizeF());
+        const int countdownX = countdown->mapTo(&window, QPoint(0, 0)).x();
+        const int lockX = lockButton->mapTo(&window, QPoint(0, 0)).x();
+        QVERIFY(countdownX < lockX);
+
+        // Many refreshes never start, stop, reset, or alter the inactivity timer.
+        const bool activeBefore = inactivityTimer->isActive();
+        const int intervalBefore = inactivityTimer->interval();
+        const int remainingBefore = inactivityTimer->remainingTime();
+        QTest::qWait(30);
+        for (int i = 0; i < 25; ++i) {
+            QEvent langEvent(QEvent::LanguageChange);
+            QCoreApplication::sendEvent(countdown, &langEvent);
+        }
+        QCOMPARE(inactivityTimer->isActive(), activeBefore);
+        QCOMPARE(inactivityTimer->interval(), intervalBefore);
+        QVERIFY(inactivityTimer->remainingTime() <= remainingBefore);
+
+        // Under 1 minute text.
+        config()->set(Config::Security_LockDatabaseIdleSeconds, 45);
+        QVERIFY(QMetaObject::invokeMethod(&window, "applySettingsChanges", Qt::DirectConnection));
+        QTRY_COMPARE(countdown->text(), QStringLiteral("Locks in under a minute"));
+
+        // Arabic text live on the widget.
+        config()->set(Config::Security_LockDatabaseIdleSeconds, 240);
+        QVERIFY(QMetaObject::invokeMethod(&window, "applySettingsChanges", Qt::DirectConnection));
+        QTRY_COMPARE(countdown->text(), QStringLiteral("Locks in 4 min"));
+        {
+            const auto translators = installTestLanguage("ar");
+            QTRY_COMPARE(countdown->text(), QStringLiteral("يُقفل خلال 4 دقائق"));
+        }
+
+        // Hidden when vault is locked.
+        lockButton->click();
+        QTRY_VERIFY(dbWidget->isLocked());
+        QTRY_VERIFY(!countdown->isVisible());
+
+        // Classic theme has no countdown label.
+        config()->set(Config::GUI_ApplicationTheme, "classic");
+        kpxcApp->applyTheme();
+        auto& classicWindow = createWindow();
+        const auto hideClassic = qScopeGuard([&] { classicWindow.hide(); });
+        QVERIFY(!classicWindow.findChild<QWidget*>("qaflLockCountdown"));
+    }
+
     void testCaptureScreenshots()
     {
         const auto shotDir = qEnvironmentVariable("QAFL_SHOT_DIR");
@@ -946,6 +1189,9 @@ private slots:
             QTest::qWait(20);
         };
 
+        config()->set(Config::Security_LockDatabaseIdle, true);
+        config()->set(Config::Security_LockDatabaseIdleSeconds, 240);
+
         // 1. Main warm light
         {
             const auto translators = installTestLanguage("en");
@@ -963,6 +1209,11 @@ private slots:
             auto* dbWidget = addOpenVault(window, db);
             window.show();
             showPreview(dbWidget, selected);
+            auto* fill = dbWidget->findChild<QPushButton*>("qaflFillButton");
+            auto* countdown = window.findChild<QLabel*>("qaflLockCountdown");
+            QVERIFY(fill && fill->isVisible());
+            QVERIFY(countdown && countdown->isVisible());
+            QCOMPARE(countdown->text(), QStringLiteral("Locks in 4 min"));
 
             saveCompositeShot(window, nullptr, dir.filePath("main-warm-light.png"));
 
@@ -1021,6 +1272,11 @@ private slots:
             auto* dbWidget = addOpenVault(window, db);
             window.show();
             showPreview(dbWidget, selected);
+            auto* fill = dbWidget->findChild<QPushButton*>("qaflFillButton");
+            auto* countdown = window.findChild<QLabel*>("qaflLockCountdown");
+            QVERIFY(fill && fill->isVisible());
+            QVERIFY(countdown && countdown->isVisible());
+            QCOMPARE(countdown->text(), QStringLiteral("Locks in 4 min"));
 
             saveCompositeShot(window, nullptr, dir.filePath("main-night-dark.png"));
         }
@@ -1042,6 +1298,11 @@ private slots:
             auto* dbWidget = addOpenVault(window, db);
             window.show();
             showPreview(dbWidget, selected);
+            auto* fill = dbWidget->findChild<QPushButton*>("qaflFillButton");
+            auto* countdown = window.findChild<QLabel*>("qaflLockCountdown");
+            QVERIFY(fill && fill->isVisible());
+            QVERIFY(countdown && countdown->isVisible());
+            QCOMPARE(countdown->text(), QStringLiteral("يُقفل خلال 4 دقائق"));
 
             saveCompositeShot(window, nullptr, dir.filePath("main-arabic-warm-light.png"));
         }

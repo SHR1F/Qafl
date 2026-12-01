@@ -4507,6 +4507,18 @@ Would you like to overwrite the existing attachment?</source>
         <translation>إضافة إلى المفضلة</translation>
     </message>
     <message>
+        <source>Fill</source>
+        <translation>املأ</translation>
+    </message>
+    <message>
+        <source>Fill into the previous window (%1)</source>
+        <translation>املأ في النافذة السابقة (%1)</translation>
+    </message>
+    <message>
+        <source>Fill into the previous window</source>
+        <translation>املأ في النافذة السابقة</translation>
+    </message>
+    <message>
         <source>Display current TOTP value</source>
         <translation>اظهر قيمة TOTP الحالية</translation>
     </message>
@@ -11620,6 +11632,14 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Lock vault</source>
         <translation>قفل الخزنة</translation>
+    </message>
+    <message>
+        <source>Locks in under a minute</source>
+        <translation>يُقفل خلال أقل من دقيقة</translation>
+    </message>
+    <message numerus="yes">
+        <source>Locks in %n min</source>
+        <translation><numerusform>يُقفل خلال %n دقيقة</numerusform><numerusform>يُقفل خلال دقيقة واحدة</numerusform><numerusform>يُقفل خلال دقيقتين</numerusform><numerusform>يُقفل خلال %n دقائق</numerusform><numerusform>يُقفل خلال %n دقيقة</numerusform><numerusform>يُقفل خلال %n دقيقة</numerusform></translation>
     </message>
     <message>
         <source>⋯ More</source>

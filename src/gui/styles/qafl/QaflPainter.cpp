@@ -137,8 +137,9 @@ namespace Qafl::Painter
             const Tokens t = current();
             const bool enabled = option->state & QStyle::State_Enabled;
             const bool unlock = widget && widget->property("qaflUnlockPrimary").toBool();
-            const bool isDefault = (unlock || (button->features & QStyleOptionButton::DefaultButton)) && enabled;
-            const qreal radius = unlock ? RadiusUnlock : RadiusControl;
+            const bool primary = unlock || (widget && widget->property("qaflPrimaryButton").toBool());
+            const bool isDefault = (primary || (button->features & QStyleOptionButton::DefaultButton)) && enabled;
+            const qreal radius = unlock ? RadiusUnlock : (primary ? RadiusContainer : RadiusControl);
             const bool isFlat = button->features & QStyleOptionButton::Flat;
             const bool on = option->state & QStyle::State_On;
             const QWidget* w = enabled ? ownWidget(widget) : nullptr;
@@ -981,7 +982,8 @@ namespace Qafl::Painter
         }
         const Tokens t = current();
         const bool isDefault = (button->features & QStyleOptionButton::DefaultButton)
-            || (button->styleObject && button->styleObject->property("qaflUnlockPrimary").toBool());
+            || (button->styleObject && (button->styleObject->property("qaflUnlockPrimary").toBool()
+                                        || button->styleObject->property("qaflPrimaryButton").toBool()));
         const bool on = button->state & QStyle::State_On;
         if (!isDefault && !on) {
             return option;
