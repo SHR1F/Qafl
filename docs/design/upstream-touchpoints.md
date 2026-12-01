@@ -87,6 +87,11 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/styles/qafl/QaflPalette.cpp`, `qafl.qss` | `banner.info` token and `QFrame[qaflNote="info"]` rules | calm information note |
 | `tests/gui/CMakeLists.txt` | `testqaflnewvault` and its translation dependency | exercise the Qafl new-vault flow, backup checkbox, secret handling, classic fallback, and Arabic screenshots |
 | `share/translations/keepassxc_ar.ts` | `Qafl::NewVault` context | localize the Qafl new-vault steps |
+| `src/CMakeLists.txt` | `gui/styles/qafl/QaflEmergencySheet.cpp # QAFL-HOOK: Qafl emergency sheet` | build the emergency sheet |
+| `src/gui/MainWindow.cpp` | `QaflEmergencySheet.h` include; `if (Qafl::isActive()) Qafl::EmergencySheet::install(this, m_ui->tabWidget); // QAFL-HOOK: Database menu emergency sheet action` | adds the "Emergency sheet…" action (object name `actionEmergencySheet`) to the Database menu before Reports, enabled only while the current vault is unlocked. The dialog reads only the vault file path, public name, file modified time, `BackupBeforeSave`, `BackupFilePathPattern` (resolved with `Tools::substituteBackupFilePath`) and whether the key holds a key file or challenge-response key. No entry, group, description or key data is read |
+| `src/gui/styles/qafl/QaflCommandPalette.cpp` | `addAction(tr("Emergency sheet…"), "actionEmergencySheet")` | list the action in Ctrl+K when it is enabled (Qafl file, no upstream change) |
+| `tests/gui/CMakeLists.txt` | `testqaflemergencysheet` and its translation dependency | exercise the sheet content, the no-secrets guarantee, the PDF, the action and Arabic screenshots |
+| `share/translations/keepassxc_ar.ts` | `Qafl::EmergencySheet` context and "Emergency sheet…" in `Qafl::QaflCommandPalette` | localize the emergency sheet and palette action |
 | `tests/CMakeLists.txt` | `QAFL_NO_MOTION=1` in `add_unit_test`'s test environment | animations off in every test |
 | `COPYING` | `share/icons/qafl/*` block (Lucide ISC, Feather MIT) | license for the Qafl icon theme |
 

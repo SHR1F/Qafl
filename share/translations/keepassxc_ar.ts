@@ -10949,6 +10949,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Copied to clipboard</source>
         <translation>تم النسخ إلى الحافظة</translation>
     </message>
+    <message>
+        <source>Emergency sheet…</source>
+        <translation>ورقة الطوارئ…</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::WelcomePage</name>
@@ -11116,6 +11120,157 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Security settings</source>
         <translation>إعدادات الأمان</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::EmergencySheet</name>
+    <message>
+        <source>Emergency sheet</source>
+        <translation>ورقة الطوارئ</translation>
+    </message>
+    <message>
+        <source>Emergency sheet…</source>
+        <translation>ورقة الطوارئ…</translation>
+    </message>
+    <message>
+        <source>A one-page summary of where your vault and its backups are, and what to do if your computer is lost. It contains no passwords.</source>
+        <translation>ملخص من صفحة واحدة يوضح مكان خزنتك ونسخها الاحتياطية، وما يجب فعله إذا فُقد حاسوبك. لا تحتوي على أي كلمات مرور.</translation>
+    </message>
+    <message>
+        <source>Save as PDF…</source>
+        <translation>حفظ بصيغة PDF…</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>Save emergency sheet</source>
+        <translation>حفظ ورقة الطوارئ</translation>
+    </message>
+    <message>
+        <source>PDF files (*.pdf)</source>
+        <translation>ملفات PDF (*.pdf)</translation>
+    </message>
+    <message>
+        <source>%1 - emergency sheet.pdf</source>
+        <translation>%1 - ورقة الطوارئ.pdf</translation>
+    </message>
+    <message>
+        <source>Vault</source>
+        <translation>خزنة</translation>
+    </message>
+    <message>
+        <source>Saved to %1</source>
+        <translation>تم الحفظ في %1</translation>
+    </message>
+    <message>
+        <source>The sheet could not be saved. Check that the folder can be written to and try again.</source>
+        <translation>تعذّر حفظ الورقة. تأكد من إمكانية الكتابة في المجلد ثم حاول مرة أخرى.</translation>
+    </message>
+    <message>
+        <source>The file could not be written.</source>
+        <translation>تعذّرت كتابة الملف.</translation>
+    </message>
+    <message>
+        <source>Qafl</source>
+        <translation>قفل</translation>
+    </message>
+    <message>
+        <source>Emergency sheet for %1</source>
+        <translation>ورقة الطوارئ لـ %1</translation>
+    </message>
+    <message>
+        <source>Made on %1</source>
+        <translation>أُعدّت بتاريخ %1</translation>
+    </message>
+    <message>
+        <source>Where your vault is</source>
+        <translation>مكان خزنتك</translation>
+    </message>
+    <message>
+        <source>This vault has not been saved to a file yet.</source>
+        <translation>لم تُحفظ هذه الخزنة في ملف بعد.</translation>
+    </message>
+    <message>
+        <source>Last saved: %1</source>
+        <translation>آخر حفظ: %1</translation>
+    </message>
+    <message>
+        <source>Backups</source>
+        <translation>النسخ الاحتياطية</translation>
+    </message>
+    <message>
+        <source>A backup copy is saved each time you save.</source>
+        <translation>تُحفظ نسخة احتياطية في كل مرة تحفظ فيها.</translation>
+    </message>
+    <message>
+        <source>Backup location:</source>
+        <translation>مكان النسخة الاحتياطية:</translation>
+    </message>
+    <message>
+        <source>Backup copies are saved next to your vault, named with the pattern %1.</source>
+        <translation>تُحفظ النسخ الاحتياطية بجوار خزنتك، وتُسمّى وفق النمط %1.</translation>
+    </message>
+    <message>
+        <source>Automatic backups are off. Turn them on in Settings → General.</source>
+        <translation>النسخ الاحتياطي التلقائي متوقف. فعّله من الإعدادات ← العام.</translation>
+    </message>
+    <message>
+        <source>Other copies I keep (USB stick, cloud folder…):</source>
+        <translation>نسخ أخرى أحتفظ بها (ذاكرة USB، مجلد سحابي…):</translation>
+    </message>
+    <message>
+        <source>How you unlock it</source>
+        <translation>كيف تفتحها</translation>
+    </message>
+    <message>
+        <source>Master password: yes (never written on this sheet)</source>
+        <translation>كلمة المرور الرئيسية: نعم (لا تُكتب أبدًا في هذه الورقة)</translation>
+    </message>
+    <message>
+        <source>Key file: yes</source>
+        <translation>ملف المفتاح: نعم</translation>
+    </message>
+    <message>
+        <source>Key file: no</source>
+        <translation>ملف المفتاح: لا</translation>
+    </message>
+    <message>
+        <source>Keep a copy of your key file somewhere safe. Without it the vault cannot be opened.</source>
+        <translation>احتفظ بنسخة من ملف المفتاح في مكان آمن. بدونه لا يمكن فتح الخزنة.</translation>
+    </message>
+    <message>
+        <source>Hardware key (YubiKey/OnlyKey): yes</source>
+        <translation>مفتاح الأجهزة (YubiKey/OnlyKey): نعم</translation>
+    </message>
+    <message>
+        <source>Hardware key (YubiKey/OnlyKey): no</source>
+        <translation>مفتاح الأجهزة (YubiKey/OnlyKey): لا</translation>
+    </message>
+    <message>
+        <source>If your computer is lost or broken</source>
+        <translation>إذا فُقد حاسوبك أو تعطّل</translation>
+    </message>
+    <message>
+        <source>Get your newest backup copy of the vault file.</source>
+        <translation>احصل على أحدث نسخة احتياطية من ملف الخزنة.</translation>
+    </message>
+    <message>
+        <source>Install Qafl, or KeePassXC (Windows, macOS, Linux), KeePassDX (Android) or Strongbox (iPhone). This vault format works in all of them.</source>
+        <translation>ثبّت قفل، أو KeePassXC (ويندوز، macOS، لينكس)، أو KeePassDX (أندرويد)، أو Strongbox (آيفون). صيغة هذه الخزنة تعمل في جميعها.</translation>
+    </message>
+    <message>
+        <source>Open the vault file with the app.</source>
+        <translation>افتح ملف الخزنة بالتطبيق.</translation>
+    </message>
+    <message>
+        <source>Enter your master password, plus your key file or hardware key if this vault uses one.</source>
+        <translation>أدخل كلمة المرور الرئيسية، مع ملف المفتاح أو مفتاح الأجهزة إذا كانت هذه الخزنة تستخدم أحدهما.</translation>
+    </message>
+    <message>
+        <source>Keep this sheet somewhere safe. It contains no passwords.</source>
+        <translation>احتفظ بهذه الورقة في مكان آمن. لا تحتوي على أي كلمات مرور.</translation>
     </message>
 </context>
 </TS>

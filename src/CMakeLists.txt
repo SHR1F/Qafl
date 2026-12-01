@@ -114,6 +114,7 @@ set(gui_SOURCES
         gui/styles/qafl/QaflCommandPalette.cpp # QAFL-HOOK: Qafl quick search
         gui/styles/qafl/QaflOnboarding.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/styles/qafl/QaflNewVault.cpp # QAFL-HOOK: Qafl new-vault steps and automatic backups
+        gui/styles/qafl/QaflEmergencySheet.cpp # QAFL-HOOK: Qafl emergency sheet
         gui/AboutDialog.cpp
         gui/ActionCollection.cpp
         gui/Application.cpp

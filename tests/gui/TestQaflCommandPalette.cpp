@@ -213,7 +213,7 @@ private slots:
         QVERIFY(openPalette());
 
         search()->setText("GH");
-        QCOMPARE(titles(), QStringList({"GitHub", "Graph Hub"}));
+        QCOMPARE(titles(), QStringList({"GitHub", "Graph Hub", "Emergency sheet…"}));
         auto model = results()->model();
         const auto firstResult = results()->currentIndex();
         QCOMPARE(firstResult.data(Qt::AccessibleTextRole).toString(), QString("GitHub, developer, Personal / Work"));
