@@ -878,6 +878,7 @@ namespace Qafl
                 connect(database, &DatabaseWidget::searchModeActivated, this, schedule);
                 connect(database, &DatabaseWidget::listModeActivated, this, schedule);
                 connect(database, &DatabaseWidget::currentModeChanged, this, schedule);
+                connect(database, &DatabaseWidget::entrySelectionChanged, this, schedule);
                 connect(&Settings::changes(), &Settings::Changes::listStyleChanged, this, schedule);
                 view->viewport()->installEventFilter(this);
                 schedule();
@@ -935,21 +936,25 @@ namespace Qafl
                     return;
                 }
 
+                const bool typeFiltered = Cards::activeTypeFilter(m_view) != nullptr;
                 const bool search = m_database->isSearchActive();
                 const auto query = m_database->getCurrentSearch();
-                // Favorites already has its own empty message in the search banner.
-                if (search && !Layout::emptySearchText(query, {}).isEmpty()) {
+                // Favorites and sidebar categories have their own empty message in the search banner.
+                if (search && !typeFiltered && !Layout::emptySearchText(query, {}).isEmpty()) {
                     hide();
                     return;
                 }
                 const auto group = m_database->currentGroup();
-                const bool firstRun = !search && group && !group->isRecycled()
+                const bool firstRun = !typeFiltered && !search && group && !group->isRecycled()
                     && !hasVaultEntries(database->rootGroup(), database->metadata()->recycleBin());
                 m_icon->setVisible(firstRun);
                 m_title->setVisible(firstRun);
                 m_create->setVisible(firstRun);
                 m_import->setVisible(firstRun);
-                if (search) {
+                if (typeFiltered) {
+                    m_searchBanner->hide();
+                    m_message->setText(tr("No items of this type"));
+                } else if (search) {
                     m_searchBanner->hide();
                     m_message->setText(tr("No matches for “%1”").arg(query));
                 } else if (firstRun) {

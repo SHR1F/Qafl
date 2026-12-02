@@ -45,10 +45,12 @@
 #include "gui/group/GroupView.h"
 #include "gui/reports/ReportsDialog.h"
 #include "gui/tag/TagView.h"
+#include "gui/styles/qafl/QaflCards.h"
 #include "gui/styles/qafl/QaflEdit.h"
 #include "gui/styles/qafl/QaflHome.h"
 #include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflLayout.h"
+#include "gui/styles/qafl/QaflNewItem.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflSettings.h"
 #include "gui/styles/qafl/QaflShell.h"
@@ -65,6 +67,7 @@
 #include <QDateTime>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QFile>
 #include <QHash>
 #include <QKeyEvent>
 #include <QLabel>
@@ -82,6 +85,7 @@
 #include <QTabBar>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTextStream>
 #include <QTime>
 #include <QMessageBox>
 #include <QTimer>
@@ -310,6 +314,258 @@ namespace
         entry->setTimeInfo(ti);
     }
 
+    class PendingArTypesTranslator final : public QTranslator
+    {
+    public:
+        PendingArTypesTranslator()
+        {
+            QFile file(QFINDTESTDATA("../../docs/design/pending-ar-types.txt"));
+            if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                return;
+            }
+            QTextStream in(&file);
+            while (!in.atEnd()) {
+                const QString line = in.readLine();
+                if (line.trimmed() == QLatin1String("DESIGN NOTES")) {
+                    break;
+                }
+                const QStringList parts = line.split(QLatin1Char('\t'));
+                if (parts.size() != 3) {
+                    continue;
+                }
+                m_entries.insert(parts[0] + QLatin1Char('\n') + parts[1], parts[2]);
+            }
+        }
+
+        bool isEmpty() const override
+        {
+            return m_entries.isEmpty();
+        }
+
+        QString translate(const char* context,
+                          const char* sourceText,
+                          const char* = nullptr,
+                          int n = -1) const override
+        {
+            if (!context || !sourceText) {
+                return {};
+            }
+            const auto it = m_entries.constFind(QString::fromUtf8(context) + QLatin1Char('\n')
+                                                + QString::fromUtf8(sourceText));
+            if (it == m_entries.constEnd()) {
+                return {};
+            }
+            const QString& value = it.value();
+            if (n < 0 || !value.contains(QStringLiteral(" | "))) {
+                return value;
+            }
+            const QStringList forms = value.split(QStringLiteral(" | "));
+            if (forms.size() < 6) {
+                return value;
+            }
+            int form = 5;
+            if (n == 0) {
+                form = 0;
+            } else if (n == 1) {
+                form = 1;
+            } else if (n == 2) {
+                form = 2;
+            } else {
+                const int mod100 = n % 100;
+                if (mod100 >= 3 && mod100 <= 10) {
+                    form = 3;
+                } else if (mod100 >= 11 && mod100 <= 99) {
+                    form = 4;
+                }
+            }
+            return forms.at(form);
+        }
+
+    private:
+        QHash<QString, QString> m_entries;
+    };
+
+    void setEntryTimes(Entry* entry, const QDateTime& created, const QDateTime& modified)
+    {
+        auto ti = entry->timeInfo();
+        ti.setCreationTime(created.toUTC());
+        ti.setLastModificationTime(modified.toUTC());
+        entry->setTimeInfo(ti);
+    }
+
+    QSharedPointer<Database> makeTypedVault(const QString& name,
+                                            Entry*& primaryEntry,
+                                            Group*& workOut,
+                                            Group*& financeOut,
+                                            bool arabic = false)
+    {
+        auto db = makeVault(name, true, arabic);
+        auto* root = db->rootGroup();
+        workOut = new Group();
+        workOut->setName(arabic ? QStringLiteral("العمل") : QStringLiteral("Work"));
+        workOut->setParent(root);
+        financeOut = new Group();
+        financeOut->setName(arabic ? QStringLiteral("المالية") : QStringLiteral("Finance"));
+        financeOut->setParent(root);
+
+        const QDateTime now = Clock::currentDateTime();
+        const QDateTime old = now.addDays(-60);
+
+        auto addTyped = [&](Group* group,
+                            const QString& title,
+                            const QString& username,
+                            const QString& password,
+                            const QString& url,
+                            const QString& notes,
+                            const QString& typeId,
+                            const QDateTime& created,
+                            const QDateTime& modified,
+                            const QString& tags = {}) {
+            auto* entry = addEntry(group, title, username, password, url, tags);
+            entry->setNotes(notes);
+            if (!typeId.isEmpty()) {
+                entry->attributes()->set(QStringLiteral("Qafl type"), typeId);
+            }
+            setEntryTimes(entry, created, modified);
+            return entry;
+        };
+
+        // 3 Logins (2 tagged + 1 untagged legacy)
+        primaryEntry = addTyped(root,
+                                arabic ? QStringLiteral("بوابة النور البريدية") : QStringLiteral("Cedar Health Portal"),
+                                arabic ? QStringLiteral("sara@noor.example") : QStringLiteral("alex.morgan"),
+                                QStringLiteral("Cedar#Health2026!"),
+                                QStringLiteral("https://cedar.example"),
+                                {},
+                                QStringLiteral("login"),
+                                now.addDays(-2),
+                                now.addSecs(-3600),
+                                QStringLiteral("Favorite"));
+        addTyped(root,
+                 arabic ? QStringLiteral("حساب السحابة") : QStringLiteral("Northstar Mail"),
+                 arabic ? QStringLiteral("sara.m") : QStringLiteral("alex@northstar.example"),
+                 QStringLiteral("North#Mail42!"),
+                 QStringLiteral("https://mail.northstar.example"),
+                 {},
+                 QStringLiteral("login"),
+                 old,
+                 old);
+        addTyped(workOut,
+                 arabic ? QStringLiteral("لوحة المطورين") : QStringLiteral("Legacy Admin"),
+                 QStringLiteral("ops@company.example"),
+                 QStringLiteral("Legacy#Admin91!"),
+                 QStringLiteral("https://admin.company.example"),
+                 {},
+                 {}, // untagged -> inferred login
+                 old.addDays(-5),
+                 now.addDays(-3));
+
+        // 2 Secure notes (1 tagged + 1 untagged notes-only)
+        addTyped(root,
+                 arabic ? QStringLiteral("ملاحظة النسخ الاحتياطي") : QStringLiteral("Recovery Codes"),
+                 {},
+                 {},
+                 {},
+                 QStringLiteral("Stored in home safe."),
+                 QStringLiteral("secure-note"),
+                 now.addDays(-1),
+                 now.addSecs(-7200));
+        addTyped(root,
+                 arabic ? QStringLiteral("ملاحظة قديمة") : QStringLiteral("Legacy Travel Note"),
+                 {},
+                 {},
+                 {},
+                 QStringLiteral("Passport renewal reminders."),
+                 {}, // untagged notes-only -> inferred secure-note
+                 old,
+                 old);
+
+        // 2 Cards (root + Finance, distinct timestamps for date headers)
+        addTyped(root,
+                 arabic ? QStringLiteral("البطاقة الرئيسية") : QStringLiteral("Cedar Visa Card"),
+                 {},
+                 {},
+                 {},
+                 {},
+                 QStringLiteral("card"),
+                 now.addSecs(-1800),
+                 now.addSecs(-1800));
+        addTyped(financeOut,
+                 arabic ? QStringLiteral("بطاقة العمل") : QStringLiteral("Rivermark Debit Card"),
+                 {},
+                 {},
+                 {},
+                 {},
+                 QStringLiteral("card"),
+                 old.addDays(-10),
+                 old.addDays(-10));
+
+        // 1 Wi-Fi (Work)
+        addTyped(workOut,
+                 arabic ? QStringLiteral("شبكة المكتب") : QStringLiteral("Office Wi-Fi"),
+                 {},
+                 QStringLiteral("Wifi#Pass88!"),
+                 {},
+                 {},
+                 QStringLiteral("wifi"),
+                 now.addDays(-4),
+                 now.addDays(-4));
+
+        // 1 API key (Work)
+        addTyped(workOut,
+                 arabic ? QStringLiteral("مفتاح الخادم") : QStringLiteral("Deploy API Key"),
+                 {},
+                 QStringLiteral("api_tok_001"),
+                 {},
+                 {},
+                 QStringLiteral("api-key"),
+                 old.addDays(-15),
+                 now.addDays(-2));
+
+        // Recycled entries (must NOT appear in Categories counts or category filtering)
+        auto* bin = db->metadata()->recycleBin();
+        addTyped(bin,
+                 QStringLiteral("Expired Card"),
+                 {},
+                 {},
+                 {},
+                 {},
+                 QStringLiteral("card"),
+                 old,
+                 old);
+        addTyped(bin,
+                 QStringLiteral("Old Passport"),
+                 {},
+                 {},
+                 {},
+                 {},
+                 QStringLiteral("passport"),
+                 old,
+                 old);
+
+        db->updateTagList();
+        db->markAsClean();
+        return db;
+    }
+
+    QStringList collectActionTexts(const QMenu* menu)
+    {
+        QStringList texts;
+        if (!menu) {
+            return texts;
+        }
+        for (const QAction* act : menu->actions()) {
+            texts.append(act->text());
+            texts.append(act->toolTip());
+            texts.append(act->statusTip());
+            texts.append(act->whatsThis());
+            if (const QMenu* sub = act->menu()) {
+                texts.append(collectActionTexts(sub));
+            }
+        }
+        return texts;
+    }
+
     QStringList collectWidgetTexts(QWidget* root)
     {
         QStringList texts;
@@ -387,6 +643,8 @@ private slots:
         Qafl::Settings::setOpenTo(Qafl::Settings::OpenTo::Home);
         Qafl::Settings::setHomeUserName({});
         Qafl::Settings::setHomeNameAsked(false);
+        Qafl::Settings::setCategoriesExpanded(true);
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title);
         Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
         Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
         kpxcApp->applyTheme();
@@ -1124,7 +1382,7 @@ private slots:
             bool sawList = false;
             bool sawDetails = false;
             bool wrappedToSearch = false;
-            for (int step = 0; step < 25; ++step) {
+            for (int step = 0; step < 35; ++step) {
                 QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
                 QCoreApplication::processEvents();
                 QWidget* focused = QApplication::focusWidget();
@@ -2398,6 +2656,510 @@ private slots:
         QVERIFY(!classicWidget->findChild<QWidget*>("qaflContentStack"));
     }
 
+    void testItemTypeDetection()
+    {
+        auto db = makeVault("TypeDetection");
+        auto* root = db->rootGroup();
+
+        // 1. All 10 known Qafl type attributes map directly to their type table entry.
+        const auto& types = Qafl::NewItem::itemTypes();
+        QCOMPARE(int(types.size()), Qafl::NewItem::TypeCount);
+        for (int i = 0; i < Qafl::NewItem::TypeCount; ++i) {
+            auto* entry = addEntry(root, QStringLiteral("Tagged %1").arg(i), {}, {}, {}, {});
+            entry->attributes()->set(QStringLiteral("Qafl type"), QString::fromLatin1(types[i].id));
+            QCOMPARE(Qafl::NewItem::detectTypeIndex(entry), i);
+            QCOMPARE(QByteArray(Qafl::NewItem::detectType(entry).id), QByteArray(types[i].id));
+        }
+
+        // Case-insensitive and trimmed attribute matching.
+        auto* trimmedWifi = addEntry(root, QStringLiteral("Trimmed WiFi"), {}, {}, {}, {});
+        trimmedWifi->attributes()->set(QStringLiteral("Qafl type"), QStringLiteral("  WiFi  "));
+        QCOMPARE(QByteArray(Qafl::NewItem::detectType(trimmedWifi).id), QByteArray("wifi"));
+
+        // 2. Unknown Qafl type falls back to untagged inference.
+        auto* unknownNote = addEntry(root, QStringLiteral("Unknown Note"), {}, {}, {}, {});
+        unknownNote->setNotes(QStringLiteral("Plain note text"));
+        unknownNote->attributes()->set(QStringLiteral("Qafl type"), QStringLiteral("future-unknown-type"));
+        QCOMPARE(QByteArray(Qafl::NewItem::detectType(unknownNote).id), QByteArray("secure-note"));
+
+        auto* unknownOther = addEntry(root, QStringLiteral("Unknown Other"), {}, {}, {}, {});
+        unknownOther->attributes()->set(QStringLiteral("Qafl type"), QStringLiteral("future-unknown-type"));
+        QCOMPARE(QByteArray(Qafl::NewItem::detectType(unknownOther).id), QByteArray("login"));
+
+        // 3. Protected "Qafl type" attribute is never read as a type; falls back to inference.
+        auto* protectedType = addEntry(root, QStringLiteral("Protected Type"), {}, {}, {}, {});
+        protectedType->attributes()->set(QStringLiteral("Qafl type"), QStringLiteral("card"), true);
+        QCOMPARE(QByteArray(Qafl::NewItem::detectType(protectedType).id), QByteArray("login"));
+
+        // 4. Untagged legacy inference rules.
+        auto* totpOnly = addEntry(root, QStringLiteral("TOTP Only"), {}, {}, {}, {});
+        totpOnly->setTotp(Totp::createSettings("JBSWY3DPEHPK3PXP"));
+        QCOMPARE(QByteArray(Qafl::NewItem::detectType(totpOnly).id), QByteArray("login"));
+
+        auto* urlOnly = addEntry(root, QStringLiteral("URL Only"), {}, {}, QStringLiteral("https://example.invalid"));
+        QCOMPARE(QByteArray(Qafl::NewItem::detectType(urlOnly).id), QByteArray("login"));
+
+        auto* userPass = addEntry(root, QStringLiteral("User+Pass"), QStringLiteral("u"), QStringLiteral("p"));
+        QCOMPARE(QByteArray(Qafl::NewItem::detectType(userPass).id), QByteArray("login"));
+
+        auto* notesOnly = addEntry(root, QStringLiteral("Notes Only"), {}, {}, {}, {});
+        notesOnly->setNotes(QStringLiteral("Only notes here."));
+        QCOMPARE(QByteArray(Qafl::NewItem::detectType(notesOnly).id), QByteArray("secure-note"));
+
+        auto* protectedNotesOnly = addEntry(root, QStringLiteral("Protected Notes Only"), {}, {}, {}, {});
+        protectedNotesOnly->attributes()->set(EntryAttributes::NotesKey, QStringLiteral("Protected note"), true);
+        QCOMPARE(QByteArray(Qafl::NewItem::detectType(protectedNotesOnly).id), QByteArray("secure-note"));
+
+        auto* notesWithTotp = addEntry(root, QStringLiteral("Notes+TOTP"), {}, {}, {}, {});
+        notesWithTotp->setNotes(QStringLiteral("Has TOTP too."));
+        notesWithTotp->setTotp(Totp::createSettings("JBSWY3DPEHPK3PXP"));
+        QCOMPARE(QByteArray(Qafl::NewItem::detectType(notesWithTotp).id), QByteArray("login"));
+
+        auto* userOnly = addEntry(root, QStringLiteral("User Only"), QStringLiteral("only-user"), {});
+        QCOMPARE(QByteArray(Qafl::NewItem::detectType(userOnly).id), QByteArray("login"));
+
+        auto* passOnly = addEntry(root, QStringLiteral("Pass Only"), {}, QStringLiteral("only-pass"));
+        QCOMPARE(QByteArray(Qafl::NewItem::detectType(passOnly).id), QByteArray("login"));
+
+        auto* userNotes = addEntry(root, QStringLiteral("User+Notes"), QStringLiteral("u"), {});
+        userNotes->setNotes(QStringLiteral("With username"));
+        QCOMPARE(QByteArray(Qafl::NewItem::detectType(userNotes).id), QByteArray("login"));
+
+        auto* emptyEntry = addEntry(root, QStringLiteral("Empty"), {}, {}, {}, {});
+        QCOMPARE(QByteArray(Qafl::NewItem::detectType(emptyEntry).id), QByteArray("login"));
+
+        // 5. Detection and counting are strictly read-only on entries and database.
+        db->markAsClean();
+        QVERIFY(!db->isModified());
+        const auto counts = Qafl::NewItem::countByType(db.data());
+        QVERIFY(!db->isModified());
+        QVERIFY(!notesOnly->attributes()->contains(QStringLiteral("Qafl type")));
+        QVERIFY(!userPass->attributes()->contains(QStringLiteral("Qafl type")));
+        QCOMPARE(counts[0], 11); // 1 tagged login + 1 unknownOther + 1 protectedType + 8 inferred logins
+        QCOMPARE(counts[1], 4);  // 1 tagged secure-note + 1 unknownNote + 2 inferred notes
+        QCOMPARE(counts[5], 2);  // 1 tagged wifi + 1 trimmed wifi
+    }
+
+    void testSidebarCategoriesAndHeaderFilter()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1280, 800);
+        Entry* primary = nullptr;
+        Group* work = nullptr;
+        Group* finance = nullptr;
+        auto db = makeTypedVault("TypedVault", primary, work, finance, false);
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
+        auto* catHeader = dbWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
+        auto* catList = dbWidget->findChild<QWidget*>("qaflCategoriesList");
+        auto* foldersHeader = dbWidget->findChild<QLabel*>("qaflFoldersHeader");
+        auto* allBtn = dbWidget->findChild<QToolButton*>("qaflAllItems");
+        auto* favBtn = dbWidget->findChild<QToolButton*>("qaflFavorites");
+        auto* recycleBtn = dbWidget->findChild<QToolButton*>("qaflRecycleBin");
+        auto* homeBtn = dbWidget->findChild<QToolButton*>("qaflHome");
+        auto* headerTitle = dbWidget->findChild<QLabel*>("qaflListHeaderTitle");
+        auto* typeFilterBtn = dbWidget->findChild<QToolButton*>("qaflTypeFilter");
+        auto* typeFilterMenu = dbWidget->findChild<QMenu*>("qaflTypeFilterMenu");
+        auto* view = dbWidget->entryView();
+        QVERIFY(safety && catHeader && catList && foldersHeader && allBtn && favBtn && recycleBtn && homeBtn
+                && headerTitle && typeFilterBtn && typeFilterMenu && view);
+
+        // 1. Categories section sits between Safety check and Folders, showing only non-empty non-recycled types.
+        QVERIFY(catHeader->isVisible());
+        QVERIFY(catHeader->isChecked());
+        QVERIFY(catList->isVisible());
+        const auto yOf = [&](QWidget* w) { return w->mapTo(&window, QPoint(0, 0)).y(); };
+        QVERIFY(yOf(safety) < yOf(catHeader));
+        QVERIFY(yOf(catHeader) < yOf(catList));
+        QVERIFY(yOf(catList) < yOf(foldersHeader));
+
+        auto* loginCat = dbWidget->findChild<QToolButton*>("qaflCategory_login");
+        auto* noteCat = dbWidget->findChild<QToolButton*>("qaflCategory_secure-note");
+        auto* cardCat = dbWidget->findChild<QToolButton*>("qaflCategory_card");
+        auto* apiCat = dbWidget->findChild<QToolButton*>("qaflCategory_api-key");
+        auto* wifiCat = dbWidget->findChild<QToolButton*>("qaflCategory_wifi");
+        auto* passportCat = dbWidget->findChild<QToolButton*>("qaflCategory_passport");
+        auto* identityCat = dbWidget->findChild<QToolButton*>("qaflCategory_identity");
+        QVERIFY(loginCat && noteCat && cardCat && apiCat && wifiCat && passportCat && identityCat);
+
+        QVERIFY(loginCat->isVisible());
+        QVERIFY(noteCat->isVisible());
+        QVERIFY(cardCat->isVisible());
+        QVERIFY(apiCat->isVisible());
+        QVERIFY(wifiCat->isVisible());
+        // Passport exists only in Recycle Bin -> must stay hidden; Identity has 0 items -> hidden.
+        QVERIFY(passportCat->isHidden());
+        QVERIFY(identityCat->isHidden());
+        const auto expectedCategoryA11y = [](const QString& name, int count) {
+            return QCoreApplication::translate("Qafl::Shell", "%1, %n item(s)", nullptr, count).arg(name);
+        };
+        QCOMPARE(loginCat->accessibleName(), expectedCategoryA11y(QStringLiteral("Login"), 3));
+        QCOMPARE(noteCat->accessibleName(), expectedCategoryA11y(QStringLiteral("Secure note"), 2));
+        QCOMPARE(cardCat->accessibleName(), expectedCategoryA11y(QStringLiteral("Card"), 2));
+        QCOMPARE(apiCat->accessibleName(), expectedCategoryA11y(QStringLiteral("API key"), 1));
+        QCOMPARE(wifiCat->accessibleName(), expectedCategoryA11y(QStringLiteral("Wi-Fi"), 1));
+
+        // 2. Collapse & expand Categories header persists in settings.
+        catHeader->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!catHeader->isChecked());
+        QVERIFY(catList->isHidden());
+        QCOMPARE(Qafl::Settings::categoriesExpanded(), false);
+
+        catHeader->click();
+        QCoreApplication::processEvents();
+        QVERIFY(catHeader->isChecked());
+        QVERIFY(catList->isVisible());
+        QCOMPARE(Qafl::Settings::categoriesExpanded(), true);
+
+        // 3. Selecting a category filters vault-wide (excluding Recycle Bin) and sets list header title.
+        cardCat->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(dbWidget->getCurrentSearch(), Qafl::Layout::typeQuery("card"));
+        QVERIFY(cardCat->isChecked());
+        QVERIFY(!allBtn->isChecked());
+        QCOMPARE(Qafl::Cards::entryCount(view), 2);
+        QVERIFY(headerTitle->isVisible());
+        QCOMPARE(headerTitle->text(), QStringLiteral("Card"));
+        QVERIFY(typeFilterBtn->isHidden());
+
+        noteCat->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(Qafl::Cards::entryCount(view), 2); // 1 tagged + 1 untagged legacy note
+        QCOMPARE(headerTitle->text(), QStringLiteral("Secure note"));
+
+        // 4. All items shows the header type filter menu with non-empty counts; filters under Title & date sorts.
+        allBtn->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(Qafl::Cards::entryCount(view), 9);
+        QVERIFY(headerTitle->isHidden());
+        QVERIFY(typeFilterBtn->isVisible());
+        QCOMPARE(typeFilterBtn->text(), QStringLiteral("All types ▾"));
+        QCOMPARE(typeFilterBtn->accessibleName(), QStringLiteral("Filter by type: All types"));
+
+        typeFilterBtn->click();
+        QCoreApplication::processEvents();
+        QVERIFY(typeFilterMenu->isVisible());
+        auto* cardAction = typeFilterMenu->findChild<QAction*>("qaflTypeFilterAction_card");
+        auto* loginAction = typeFilterMenu->findChild<QAction*>("qaflTypeFilterAction_login");
+        auto* passportAction = typeFilterMenu->findChild<QAction*>("qaflTypeFilterAction_passport");
+        QVERIFY(cardAction && loginAction);
+        QVERIFY(!passportAction);
+        QCOMPARE(loginAction->text(), QStringLiteral("Login\t3"));
+        QCOMPARE(cardAction->text(), QStringLiteral("Card\t2"));
+
+        cardAction->trigger();
+        typeFilterMenu->hide();
+        QCoreApplication::processEvents();
+        QCOMPARE(Qafl::Cards::entryCount(view), 2);
+        QCOMPARE(typeFilterBtn->text(), QStringLiteral("Card ▾"));
+        QCOMPARE(typeFilterBtn->accessibleName(), QStringLiteral("Filter by type: Card"));
+        QVERIFY(Qafl::Cards::activeTypeFilter(view) != nullptr);
+
+        // Date headers and sort keep working with the active type filter.
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Modified);
+        QCoreApplication::processEvents();
+        QVERIFY(Qafl::Cards::hasDateSections(view));
+        QCOMPARE(Qafl::Cards::entryCount(view), 2);
+        QVERIFY(view->model()->rowCount() > 2);
+        QVERIFY(Qafl::Cards::isSectionHeader(view->model()->index(0, 0)));
+
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Created);
+        QCoreApplication::processEvents();
+        QVERIFY(Qafl::Cards::hasDateSections(view));
+        QCOMPARE(Qafl::Cards::entryCount(view), 2);
+
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title);
+        QCoreApplication::processEvents();
+        QVERIFY(!Qafl::Cards::hasDateSections(view));
+        QCOMPARE(Qafl::Cards::entryCount(view), 2);
+
+        // 5. Picking another sidebar entry resets the header type filter; Favorites & Recycle Bin hide the button.
+        favBtn->click();
+        QCoreApplication::processEvents();
+        QVERIFY(Qafl::Cards::activeTypeFilter(view) == nullptr);
+        QVERIFY(typeFilterBtn->isHidden());
+
+        allBtn->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(typeFilterBtn->text(), QStringLiteral("All types ▾"));
+        QCOMPARE(Qafl::Cards::entryCount(view), 9);
+
+        // Folder filtering & reset when switching folders.
+        dbWidget->endSearch();
+        dbWidget->groupView()->setCurrentGroup(work);
+        QCoreApplication::processEvents();
+        QVERIFY(typeFilterBtn->isVisible());
+        QCOMPARE(Qafl::Cards::entryCount(view), 3); // 1 legacy login + 1 wifi + 1 api-key
+        typeFilterBtn->click();
+        QCoreApplication::processEvents();
+        auto* wifiAction = typeFilterMenu->findChild<QAction*>("qaflTypeFilterAction_wifi");
+        auto* folderCardAction = typeFilterMenu->findChild<QAction*>("qaflTypeFilterAction_card");
+        QVERIFY(wifiAction && !folderCardAction);
+        QCOMPARE(wifiAction->text(), QStringLiteral("Wi-Fi\t1"));
+        wifiAction->trigger();
+        typeFilterMenu->hide();
+        QCoreApplication::processEvents();
+        QCOMPARE(Qafl::Cards::entryCount(view), 1);
+
+        // Switching to Finance resets the filter back to All types.
+        dbWidget->groupView()->setCurrentGroup(finance);
+        QCoreApplication::processEvents();
+        QVERIFY(Qafl::Cards::activeTypeFilter(view) == nullptr);
+        QCOMPARE(typeFilterBtn->text(), QStringLiteral("All types ▾"));
+        QCOMPARE(Qafl::Cards::entryCount(view), 1); // 1 card in Finance
+
+        // Recycle Bin hides the header type filter.
+        recycleBtn->click();
+        QCoreApplication::processEvents();
+        QVERIFY(typeFilterBtn->isHidden());
+
+        // 6. Debounced refresh updates counts when entries are added or recycled.
+        auto* addedPassport = addEntry(db->rootGroup(), QStringLiteral("New Passport"), {}, {}, {}, {});
+        addedPassport->attributes()->set(QStringLiteral("Qafl type"), QStringLiteral("passport"));
+        QTRY_VERIFY(passportCat->isVisible());
+        QCOMPARE(passportCat->accessibleName(), expectedCategoryA11y(QStringLiteral("Passport"), 1));
+
+        addedPassport->setGroup(db->metadata()->recycleBin());
+        QTRY_VERIFY(passportCat->isHidden());
+
+        // 7. Empty vault hides the Categories section completely.
+        auto emptyDb = makeVault("EmptyTypedVault", true, false);
+        auto* emptyWidget = addOpenVault(window, emptyDb);
+        QCoreApplication::processEvents();
+        auto* emptyCatHeader = emptyWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
+        auto* emptyCatList = emptyWidget->findChild<QWidget*>("qaflCategoriesList");
+        QVERIFY(emptyCatHeader && emptyCatList);
+        QVERIFY(emptyCatHeader->isHidden());
+        QVERIFY(emptyCatList->isHidden());
+    }
+
+    void testTypesKeyboardRtlSecretsClassic()
+    {
+        // 1. Keyboard navigation (Up/Down + Tab + Enter/Space) and secret-token confinement.
+        {
+            auto& window = createWindow();
+            const auto hideWindow = qScopeGuard([&] { window.hide(); });
+            window.resize(1280, 800);
+            Entry* primary = nullptr;
+            Group* work = nullptr;
+            Group* finance = nullptr;
+            auto db = makeTypedVault("KeyboardSecretsVault", primary, work, finance, false);
+
+            const QString secretPass = QStringLiteral("QAFL_SECRET_PASS_9182");
+            const QString secretNote = QStringLiteral("QAFL_SECRET_NOTE_7364");
+            const QString secretProtAttr = QStringLiteral("QAFL_SECRET_PROT_ATTR_5541");
+            const QString secretProtType = QStringLiteral("QAFL_SECRET_PROT_TYPE_3319");
+            const QString secretTotpSeed = QStringLiteral("JBSWY3DPEHPK3PXP");
+
+            auto* secretEntry = addEntry(db->rootGroup(), QStringLiteral("Secret Vault Item"), QStringLiteral("user"), secretPass);
+            secretEntry->setNotes(secretNote);
+            secretEntry->attributes()->set(QStringLiteral("SecretCustom"), secretProtAttr, true);
+            secretEntry->attributes()->set(QStringLiteral("Qafl type"), secretProtType, true);
+            secretEntry->setTotp(Totp::createSettings(secretTotpSeed));
+            const QString secretTotpCode = secretEntry->totp();
+            QVERIFY(!secretTotpCode.isEmpty());
+            db->markAsClean();
+
+            auto* dbWidget = addOpenVault(window, db);
+            window.show();
+            window.raise();
+            window.activateWindow();
+            if (!window.isActiveWindow() && !QTest::qWaitForWindowActive(&window, 1000)) {
+                QApplication::setActiveWindow(&window);
+            }
+            QCoreApplication::processEvents();
+
+            auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
+            auto* catHeader = dbWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
+            auto* loginCat = dbWidget->findChild<QToolButton*>("qaflCategory_login");
+            auto* noteCat = dbWidget->findChild<QToolButton*>("qaflCategory_secure-note");
+            auto* cardCat = dbWidget->findChild<QToolButton*>("qaflCategory_card");
+            auto* allBtn = dbWidget->findChild<QToolButton*>("qaflAllItems");
+            auto* typeFilterBtn = dbWidget->findChild<QToolButton*>("qaflTypeFilter");
+            auto* typeFilterMenu = dbWidget->findChild<QMenu*>("qaflTypeFilterMenu");
+            auto* sortBar = dbWidget->findChild<QWidget*>("qaflCardSortBar");
+            QVERIFY(safety && catHeader && loginCat && noteCat && cardCat && allBtn && typeFilterBtn && typeFilterMenu
+                    && sortBar);
+
+            // Arrow navigation from Safety check -> Categories header -> Login -> Secure note -> Card.
+            safety->setFocus();
+            QCoreApplication::processEvents();
+            QTest::keyClick(safety, Qt::Key_Down);
+            QCoreApplication::processEvents();
+            QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(catHeader));
+
+            QTest::keyClick(catHeader, Qt::Key_Down);
+            QCoreApplication::processEvents();
+            QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(loginCat));
+
+            QTest::keyClick(loginCat, Qt::Key_Down);
+            QCoreApplication::processEvents();
+            QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(noteCat));
+
+            QTest::keyClick(noteCat, Qt::Key_Up);
+            QCoreApplication::processEvents();
+            QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(loginCat));
+
+            // Space collapses Categories header; Down then skips hidden rows straight to groupView.
+            catHeader->setFocus();
+            QCoreApplication::processEvents();
+            QTest::keyClick(catHeader, Qt::Key_Space);
+            QCoreApplication::processEvents();
+            QVERIFY(!catHeader->isChecked());
+            QTest::keyClick(catHeader, Qt::Key_Down);
+            QCoreApplication::processEvents();
+            QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(dbWidget->groupView()));
+
+            // Re-expand and activate a category with Return.
+            catHeader->setFocus();
+            QCoreApplication::processEvents();
+            QTest::keyClick(catHeader, Qt::Key_Space);
+            QCoreApplication::processEvents();
+            QVERIFY(catHeader->isChecked());
+            cardCat->setFocus();
+            QCoreApplication::processEvents();
+            QTest::keyClick(cardCat, Qt::Key_Return);
+            QCoreApplication::processEvents();
+            QCOMPARE(dbWidget->getCurrentSearch(), Qafl::Layout::typeQuery("card"));
+
+            // Tab order includes Categories header, visible categories, and qaflTypeFilter.
+            allBtn->click();
+            QCoreApplication::processEvents();
+            safety->setFocus();
+            QCoreApplication::processEvents();
+            bool sawCatHeader = false;
+            bool sawLoginCat = false;
+            bool sawTypeFilter = false;
+            for (int step = 0; step < 20; ++step) {
+                QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
+                QCoreApplication::processEvents();
+                QWidget* focused = QApplication::focusWidget();
+                if (focused == catHeader) {
+                    sawCatHeader = true;
+                } else if (focused == loginCat) {
+                    QVERIFY(sawCatHeader);
+                    sawLoginCat = true;
+                } else if (focused == typeFilterBtn) {
+                    QVERIFY(sawLoginCat);
+                    sawTypeFilter = true;
+                    break;
+                }
+            }
+            QVERIFY(sawCatHeader);
+            QVERIFY(sawLoginCat);
+            QVERIFY(sawTypeFilter);
+
+            // Return on qaflTypeFilter opens the menu.
+            typeFilterBtn->setFocus();
+            QCoreApplication::processEvents();
+            QTest::keyClick(typeFilterBtn, Qt::Key_Return);
+            QCoreApplication::processEvents();
+            QVERIFY(typeFilterMenu->isVisible());
+
+            // Secret confinement: no planted secret appears in any category, header bar, or menu text/tooltip/a11y.
+            QStringList allVisibleMeta = collectWidgetTexts(catHeader);
+            allVisibleMeta.append(collectWidgetTexts(dbWidget->findChild<QWidget*>("qaflCategoriesList")));
+            allVisibleMeta.append(collectWidgetTexts(sortBar));
+            allVisibleMeta.append(collectWidgetTexts(typeFilterMenu));
+            allVisibleMeta.append(collectActionTexts(typeFilterMenu));
+            const QString combined = allVisibleMeta.join(QLatin1Char('\n'));
+            for (const QString& token : {secretPass, secretNote, secretProtAttr, secretProtType, secretTotpSeed, secretTotpCode}) {
+                QVERIFY2(!combined.contains(token), qPrintable(QStringLiteral("Leaked secret token: ") + token));
+            }
+            typeFilterMenu->hide();
+        }
+
+        // 2. Arabic RTL mirroring and all 6 Arabic plural forms.
+        {
+            const auto translators = installTestLanguage("ar");
+            PendingArTypesTranslator pendingAr;
+            QVERIFY(!pendingAr.isEmpty());
+            QCoreApplication::installTranslator(&pendingAr);
+            const auto removePending = qScopeGuard([&] { QCoreApplication::removeTranslator(&pendingAr); });
+            kpxcApp->applyTheme();
+            QCOMPARE(QApplication::layoutDirection(), Qt::RightToLeft);
+
+            // Verify all 6 Arabic plural forms via QCoreApplication::translate.
+            const QString sampleType = QStringLiteral("بطاقة");
+            QCOMPARE(QCoreApplication::translate("Qafl::Shell", "%1, %n item(s)", nullptr, 0).arg(sampleType),
+                     QStringLiteral("بطاقة، لا توجد عناصر"));
+            QCOMPARE(QCoreApplication::translate("Qafl::Shell", "%1, %n item(s)", nullptr, 1).arg(sampleType),
+                     QStringLiteral("بطاقة، عنصر واحد"));
+            QCOMPARE(QCoreApplication::translate("Qafl::Shell", "%1, %n item(s)", nullptr, 2).arg(sampleType),
+                     QStringLiteral("بطاقة، عنصران"));
+            QCOMPARE(QCoreApplication::translate("Qafl::Shell", "%1, %n item(s)", nullptr, 3).arg(sampleType),
+                     QStringLiteral("بطاقة، 3 عناصر"));
+            QCOMPARE(QCoreApplication::translate("Qafl::Shell", "%1, %n item(s)", nullptr, 11).arg(sampleType),
+                     QStringLiteral("بطاقة، 11 عنصرًا"));
+            QCOMPARE(QCoreApplication::translate("Qafl::Shell", "%1, %n item(s)", nullptr, 100).arg(sampleType),
+                     QStringLiteral("بطاقة، 100 عنصر"));
+
+            auto& arWindow = createWindow();
+            const auto hideAr = qScopeGuard([&] { arWindow.hide(); });
+            arWindow.resize(1280, 800);
+            Entry* arPrimary = nullptr;
+            Group* arWork = nullptr;
+            Group* arFinance = nullptr;
+            auto arDb = makeTypedVault(QStringLiteral("الخزنة الشخصية"), arPrimary, arWork, arFinance, true);
+            auto* arWidget = addOpenVault(arWindow, arDb);
+            arWindow.show();
+            QCoreApplication::processEvents();
+
+            auto* arCatHeader = arWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
+            auto* arLoginCat = arWidget->findChild<QToolButton*>("qaflCategory_login");
+            auto* arAllBtn = arWidget->findChild<QToolButton*>("qaflAllItems");
+            auto* arSortBtn = arWidget->findChild<QToolButton*>("qaflCardSort");
+            auto* arTypeBtn = arWidget->findChild<QToolButton*>("qaflTypeFilter");
+            auto* arTypeMenu = arWidget->findChild<QMenu*>("qaflTypeFilterMenu");
+            QVERIFY(arCatHeader && arLoginCat && arAllBtn && arSortBtn && arTypeBtn && arTypeMenu);
+
+            arAllBtn->click();
+            QCoreApplication::processEvents();
+            QCOMPARE(arCatHeader->text(), QStringLiteral("الفئات"));
+            QCOMPARE(arTypeBtn->text(), QStringLiteral("كل الأنواع ▾"));
+            QVERIFY(arLoginCat->accessibleName().contains(QStringLiteral("3 عناصر")));
+
+            // RTL layout: sidebar on right of entry list; typeFilter button sits left of sort button in RTL header.
+            const int catX = arCatHeader->mapTo(&arWindow, QPoint(0, 0)).x();
+            const int listX = arWidget->entryView()->mapTo(&arWindow, QPoint(0, 0)).x();
+            QVERIFY2(catX > listX, qPrintable(QStringLiteral("catX=%1 listX=%2").arg(catX).arg(listX)));
+            const int sortX = arSortBtn->mapTo(&arWindow, QPoint(0, 0)).x();
+            const int typeX = arTypeBtn->mapTo(&arWindow, QPoint(0, 0)).x();
+            QVERIFY2(typeX < sortX, qPrintable(QStringLiteral("typeX=%1 sortX=%2").arg(typeX).arg(sortX)));
+
+            arTypeBtn->click();
+            QCoreApplication::processEvents();
+            QCOMPARE(arTypeMenu->layoutDirection(), Qt::RightToLeft);
+            arTypeMenu->hide();
+        }
+
+        // 3. Classic theme stays unchanged: no Categories widgets or type filter button.
+        config()->set(Config::GUI_ApplicationTheme, "classic");
+        kpxcApp->applyTheme();
+        QVERIFY(!Qafl::isActive());
+        QVERIFY(Qafl::Layout::typeFromQuery(Qafl::Layout::typeQuery("login")) == nullptr);
+        auto& classicWindow = createWindow();
+        const auto hideClassic = qScopeGuard([&] { classicWindow.hide(); });
+        classicWindow.resize(1200, 760);
+        Entry* classicPrimary = nullptr;
+        Group* classicWork = nullptr;
+        Group* classicFinance = nullptr;
+        auto classicDb = makeTypedVault("ClassicTypes", classicPrimary, classicWork, classicFinance, false);
+        auto* classicWidget = addOpenVault(classicWindow, classicDb);
+        classicWindow.show();
+        QCoreApplication::processEvents();
+        QVERIFY(!classicWidget->findChild<QWidget*>("qaflCategoriesHeader"));
+        QVERIFY(!classicWidget->findChild<QWidget*>("qaflCategoriesList"));
+        QVERIFY(!classicWidget->findChild<QWidget*>("qaflCategory_login"));
+        QVERIFY(!classicWidget->findChild<QWidget*>("qaflTypeFilter"));
+        QVERIFY(!classicWidget->findChild<QWidget*>("qaflListHeaderTitle"));
+    }
+
     void testCaptureScreenshots()
     {
         const auto shotDir = qEnvironmentVariable("QAFL_SHOT_DIR");
@@ -2631,6 +3393,96 @@ private slots:
                 QCoreApplication::processEvents();
                 QTest::qWait(20);
                 saveCompositeShot(window, nullptr, dir.filePath("home-ar.png"));
+            }
+        }
+
+        // 5. Browse-by-type screenshots: types-sidebar-light.png, types-sidebar-dark.png,
+        //    types-sidebar-ar.png, types-menu-light.png
+        {
+            // types-sidebar-light.png + types-menu-light.png
+            {
+                const auto translators = installTestLanguage("en");
+                config()->set(Config::GUI_ApplicationTheme, "light");
+                Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
+                Qafl::Settings::setCategoriesExpanded(true);
+                Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title);
+                kpxcApp->applyTheme();
+
+                auto& window = createWindow();
+                const auto hideWindow = qScopeGuard([&] { window.hide(); });
+                window.findChild<QAction*>("actionAllowScreenCapture")->setChecked(true);
+                window.resize(1280, 800);
+                Entry* selected = nullptr;
+                Group* work = nullptr;
+                Group* finance = nullptr;
+                auto db = makeTypedVault("Personal", selected, work, finance, false);
+                auto* dbWidget = addOpenVault(window, db);
+                window.show();
+                dbWidget->findChild<QToolButton*>("qaflAllItems")->click();
+                showPreview(dbWidget, selected);
+                saveCompositeShot(window, nullptr, dir.filePath("types-sidebar-light.png"));
+
+                auto* typeBtn = dbWidget->findChild<QToolButton*>("qaflTypeFilter");
+                auto* typeMenu = dbWidget->findChild<QMenu*>("qaflTypeFilterMenu");
+                QVERIFY(typeBtn && typeMenu);
+                typeBtn->click();
+                QCoreApplication::processEvents();
+                const QPoint menuOffset = typeBtn->mapTo(&window, QPoint(0, typeBtn->height() + 2));
+                saveCompositeShot(window, typeMenu, dir.filePath("types-menu-light.png"), menuOffset);
+                typeMenu->hide();
+            }
+
+            // types-sidebar-dark.png
+            {
+                const auto translators = installTestLanguage("en");
+                config()->set(Config::GUI_ApplicationTheme, "dark");
+                Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
+                Qafl::Settings::setCategoriesExpanded(true);
+                Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title);
+                kpxcApp->applyTheme();
+
+                auto& window = createWindow();
+                const auto hideWindow = qScopeGuard([&] { window.hide(); });
+                window.findChild<QAction*>("actionAllowScreenCapture")->setChecked(true);
+                window.resize(1280, 800);
+                Entry* selected = nullptr;
+                Group* work = nullptr;
+                Group* finance = nullptr;
+                auto db = makeTypedVault("Personal", selected, work, finance, false);
+                auto* dbWidget = addOpenVault(window, db);
+                window.show();
+                dbWidget->findChild<QToolButton*>("qaflCategory_card")->click();
+                QCoreApplication::processEvents();
+                QTest::qWait(20);
+                saveCompositeShot(window, nullptr, dir.filePath("types-sidebar-dark.png"));
+            }
+
+            // types-sidebar-ar.png
+            {
+                const auto translators = installTestLanguage("ar");
+                PendingArTypesTranslator pendingAr;
+                QVERIFY(!pendingAr.isEmpty());
+                QCoreApplication::installTranslator(&pendingAr);
+                const auto removePending = qScopeGuard([&] { QCoreApplication::removeTranslator(&pendingAr); });
+                config()->set(Config::GUI_ApplicationTheme, "light");
+                Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
+                Qafl::Settings::setCategoriesExpanded(true);
+                Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title);
+                kpxcApp->applyTheme();
+
+                auto& window = createWindow();
+                const auto hideWindow = qScopeGuard([&] { window.hide(); });
+                window.findChild<QAction*>("actionAllowScreenCapture")->setChecked(true);
+                window.resize(1280, 800);
+                Entry* selected = nullptr;
+                Group* work = nullptr;
+                Group* finance = nullptr;
+                auto db = makeTypedVault(QStringLiteral("الخزنة الشخصية"), selected, work, finance, true);
+                auto* dbWidget = addOpenVault(window, db);
+                window.show();
+                dbWidget->findChild<QToolButton*>("qaflAllItems")->click();
+                showPreview(dbWidget, selected);
+                saveCompositeShot(window, nullptr, dir.filePath("types-sidebar-ar.png"));
             }
         }
     }

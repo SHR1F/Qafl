@@ -3067,6 +3067,10 @@ Disable safe saves and try again?</source>
         <source>Merge canceled, no changes were made.</source>
         <translation type="unfinished"/>
     </message>
+    <message>
+        <source>No items in this category.</source>
+        <translation>لا توجد عناصر في هذه الفئة.</translation>
+    </message>
 </context>
 <context>
     <name>EditEntryAttachmentsDialog</name>
@@ -4730,6 +4734,14 @@ Would you like to overwrite the existing attachment?</source>
     <message numerus="yes">
         <source>+ %1 entry(s)...</source>
         <translation><numerusform>+ %1 مُدخل</numerusform><numerusform>+ %1 مُدخل</numerusform><numerusform>+ %1 مُدخلات</numerusform><numerusform>+ %1 مُدخلات</numerusform><numerusform>+ %1 مُدخل</numerusform><numerusform>+ %1 مُدخل</numerusform></translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>كل الأنواع</translation>
+    </message>
+    <message>
+        <source>Filter by type: %1</source>
+        <translation>تصفية حسب النوع: %1</translation>
     </message>
 </context>
 <context>
@@ -11173,6 +11185,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>No items in this group</source>
         <translation>لا توجد عناصر في هذه المجموعة</translation>
     </message>
+    <message>
+        <source>No items of this type</source>
+        <translation>لا توجد عناصر من هذا النوع</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::NewVault</name>
@@ -11771,6 +11787,14 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Home</source>
         <translation>الرئيسية</translation>
+    </message>
+    <message>
+        <source>Categories</source>
+        <translation>الفئات</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1, %n item(s)</source>
+        <translation><numerusform>%1، لا توجد عناصر</numerusform><numerusform>%1، عنصر واحد</numerusform><numerusform>%1، عنصران</numerusform><numerusform>%1، %n عناصر</numerusform><numerusform>%1، %n عنصرًا</numerusform><numerusform>%1، %n عنصر</numerusform></translation>
     </message>
 </context>
 <context>

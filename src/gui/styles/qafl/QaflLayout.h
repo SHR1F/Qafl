@@ -45,6 +45,11 @@ class EntryPreviewWidget;
 class Group;
 }
 
+namespace Qafl::NewItem
+{
+    struct TypeInfo;
+}
+
 namespace Qafl::Layout
 {
     void polishDatabaseWidget(QSplitter* mainSplitter,
@@ -72,6 +77,8 @@ namespace Qafl::Layout
     bool isFavoriteTag(QStringView tag);
     bool isFavorite(const Entry* entry);
     bool isFavoritesQuery(const QString& query);
+    QString typeQuery(const char* typeId);
+    const NewItem::TypeInfo* typeFromQuery(const QString& query);
     void prependFavoritesSearch(QList<QPair<QString, QString>>& searches);
     QIcon sidebarSearchIcon(bool firstRow, const QString& query);
     QList<Entry*> searchEntries(EntrySearcher* searcher, const QString& query, Group* searchGroup, Group* root);
