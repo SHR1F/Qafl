@@ -35,6 +35,7 @@
 #include "gui/styles/qafl/QaflLinks.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflType.h"
+#include "gui/styles/qafl/QaflSettings.h"
 #include "gui/wizard/ImportWizard.h"
 
 #include <QAbstractAnimation>
@@ -454,6 +455,57 @@ private slots:
         QCOMPARE(countdown.count(), 1);
         QCOMPARE(countdown.first().first().toInt(), 100);
         QCOMPARE(clipboard()->secondsToClear(), 17);
+    }
+
+    void settingsOpenToAndSiteLogos()
+    {
+        QTemporaryFile fixture(QDir::temp().filePath("qafl-dialog-settings-XXXXXX.ini"));
+        QVERIFY2(fixture.open(), qPrintable(fixture.errorString()));
+        const auto ini = QByteArray("[General]\nConfigVersion=2\n[GUI]\nApplicationTheme=light\n");
+        QCOMPARE(fixture.write(ini), ini.size());
+        fixture.close();
+        Config::createConfigFromFile(fixture.fileName(), fixture.fileName());
+        applyTheme("light");
+        const auto previousOpenTo = Qafl::Settings::openTo();
+        const auto previousLogos = Qafl::Settings::fetchSiteLogos();
+        const auto restore = qScopeGuard([&] {
+            Qafl::Settings::setOpenTo(previousOpenTo);
+            Qafl::Settings::setFetchSiteLogos(previousLogos);
+        });
+        Qafl::Settings::setOpenTo(Qafl::Settings::OpenTo::Home);
+        Qafl::Settings::setFetchSiteLogos(true);
+
+        ApplicationSettingsWidget settings;
+        settings.loadSettings();
+        settings.resize(900, 720);
+        settings.show();
+        QCoreApplication::processEvents();
+        auto* stack = settings.findChild<QStackedWidget*>("stackedWidget");
+        QVERIFY(stack);
+
+        // "Open Qafl to" sits in General > Startup and tray; "Fetch site logos" in Security > Privacy.
+        auto* openTo = settings.findChild<QComboBox*>("qaflOpenTo");
+        QVERIFY(openTo);
+        QVERIFY(stack->widget(0)->isAncestorOf(openTo));
+        QVERIFY(settings.findChild<QWidget*>("qaflSectionStartup")->isAncestorOf(openTo));
+        QCOMPARE(openTo->currentData().toInt(), int(Qafl::Settings::OpenTo::Home));
+        QVERIFY(!openTo->accessibleDescription().isEmpty());
+#ifdef KPXC_FEATURE_NETWORK
+        auto* logos = settings.findChild<QCheckBox*>("qaflFetchSiteLogos");
+        QVERIFY(logos);
+        QVERIFY(stack->widget(2)->isAncestorOf(logos));
+        QVERIFY(settings.findChild<QWidget*>("qaflSectionPrivacy")->isAncestorOf(logos));
+        QVERIFY(logos->isChecked());
+        QCOMPARE(logos->accessibleDescription(), Qafl::Settings::fetchSiteLogosDescription());
+        logos->setChecked(false);
+#endif
+
+        openTo->setCurrentIndex(openTo->findData(int(Qafl::Settings::OpenTo::AllItems)));
+        QVERIFY(QMetaObject::invokeMethod(&settings, "saveSettings"));
+        QCOMPARE(Qafl::Settings::openTo(), Qafl::Settings::OpenTo::AllItems);
+#ifdef KPXC_FEATURE_NETWORK
+        QVERIFY(!Qafl::Settings::fetchSiteLogos());
+#endif
     }
 
     void settingsParity()

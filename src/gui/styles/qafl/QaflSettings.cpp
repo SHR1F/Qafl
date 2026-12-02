@@ -21,7 +21,9 @@
 #include "core/Config.h"
 #include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
+#include "config-keepassx.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
 #include <QFileInfo>
@@ -49,6 +51,8 @@ namespace Qafl::Settings
         constexpr auto ListStyleControl = "qaflListStyle";
         constexpr auto IconStyleControl = "qaflIconStyle";
         constexpr auto LetterTilesControl = "qaflLetterTiles";
+        constexpr auto OpenToControl = "qaflOpenTo";
+        constexpr auto FetchSiteLogosControl = "qaflFetchSiteLogos";
         constexpr int DefaultCardWidth = 360;
 
         QSettings& store()
@@ -336,6 +340,15 @@ namespace Qafl::Settings
                   {ApplicationSettingsWidget::tr("Default-icon entries"),
                    ApplicationSettingsWidget::tr("Always"),
                    ApplicationSettingsWidget::tr("Never")});
+        addChoice(interfaceLayout,
+                  OpenToControl,
+                  ApplicationSettingsWidget::tr("Open Qafl to:"),
+                  {ApplicationSettingsWidget::tr("Home"), ApplicationSettingsWidget::tr("All items")});
+#ifdef KPXC_FEATURE_NETWORK
+        auto* fetchLogos = new QCheckBox(fetchSiteLogosTitle(), interfaceLayout->parentWidget());
+        fetchLogos->setObjectName(QLatin1String(FetchSiteLogosControl));
+        interfaceLayout->addWidget(fetchLogos, interfaceLayout->rowCount(), 1);
+#endif
     }
 
     void loadAppearanceControls(QGridLayout* interfaceLayout)
@@ -347,6 +360,11 @@ namespace Qafl::Settings
         loadChoice(root, ListStyleControl, int(listStyle()));
         loadChoice(root, IconStyleControl, int(iconStyle()));
         loadChoice(root, LetterTilesControl, int(letterTiles()));
+        loadChoice(root, OpenToControl, int(openTo()));
+        if (auto check = root->findChild<QCheckBox*>(QLatin1String(FetchSiteLogosControl))) {
+            check->setChecked(fetchSiteLogos());
+            check->setVisible(isActive());
+        }
     }
 
     void saveAppearanceControls(QGridLayout* interfaceLayout)
@@ -367,6 +385,12 @@ namespace Qafl::Settings
         }
         if (auto combo = root->findChild<QComboBox*>(QLatin1String(LetterTilesControl))) {
             setLetterTiles(static_cast<LetterTiles>(combo->currentData().toInt()));
+        }
+        if (auto combo = root->findChild<QComboBox*>(QLatin1String(OpenToControl))) {
+            setOpenTo(static_cast<OpenTo>(combo->currentData().toInt()));
+        }
+        if (auto check = root->findChild<QCheckBox*>(QLatin1String(FetchSiteLogosControl))) {
+            setFetchSiteLogos(check->isChecked());
         }
     }
 } // namespace Qafl::Settings

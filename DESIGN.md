@@ -316,6 +316,7 @@ Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes:
 - **RTL tree elision (owner note, 2026-11-30):** in Arabic the group tree cuts names off ("swords", "rnet"). Fix the sidebar width and elision in the layout work of this phase.
 
 - **Batch Q2-NEWITEM [built].** The Qafl top-bar New item button opens an instant, searchable type picker with a mirrored grid in Arabic, website suggestions that prefill Login titles and URLs, and a link to the existing import action. Type templates apply before the entry editor opens and use ordinary custom attributes with English names and protection flags. Ctrl+N and the New Entry action continue to open a plain Login directly.
+- **Settings placement for Q2-HOME and Q2-LOGOS [built]:** "Open Qafl to" (Home / All items, default Home) sits in General › Startup and tray; "Fetch site logos" (default on, only when built with network support) sits in Security › Privacy and confirmations with the sentence "When you save an item with a website, Qafl asks that website for its logo once. Nothing else is sent." Both are Qafl controls created in `QaflSettings.cpp` and saved with OK like the other Qafl options.
 
 ### Phase 3: Unlock and welcome screens
 `DatabaseOpenWidget.ui`, `WelcomeWidget.ui`: a centered unlock card; clear Open / New / Import actions; recent databases.

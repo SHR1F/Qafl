@@ -335,6 +335,18 @@
         <source>When you save an item with a website, Qafl asks that website for its logo once. Nothing else is sent.</source>
         <translation>عند حفظ عنصر يحتوي على موقع ويب، يطلب قفل شعاره من ذلك الموقع مرة واحدة فقط. لا يُرسل أي شيء آخر.</translation>
     </message>
+    <message>
+        <source>Open Qafl to:</source>
+        <translation>افتح قفل على:</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>الرئيسية</translation>
+    </message>
+    <message>
+        <source>All items</source>
+        <translation>كل العناصر</translation>
+    </message>
 </context>
 <context>
     <name>ApplicationSettingsWidgetGeneral</name>
@@ -12432,6 +12444,10 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Open the full About dialog with contributors, license, and debug information.</source>
         <translation>افتح مربع حوار «حول» الكامل لعرض المساهمين والترخيص ومعلومات التشخيص.</translation>
+    </message>
+    <message>
+        <source>Choose what you see after you unlock a vault.</source>
+        <translation>اختر ما تراه بعد فتح الخزنة.</translation>
     </message>
 </context>
 <context>

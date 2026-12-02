@@ -716,6 +716,11 @@ namespace Qafl::SettingsPages
                     startup,
                     findWidget<QCheckBox>(generalContents, "systrayMinimizeOnStartup", generalWidget),
                     Text::tr("Start Qafl minimized in the background."));
+                addLabeledOption(page,
+                                 startup,
+                                 findWidget<QLabel>(generalContents, "qaflOpenToLabel"),
+                                 findWidget<QComboBox>(generalContents, "qaflOpenTo"),
+                                 Text::tr("Choose what you see after you unlock a vault."));
                 finalizeSection(startup);
 
                 // Section 2: Vaults & saving
@@ -1046,6 +1051,10 @@ namespace Qafl::SettingsPages
                     privacy,
                     findWidget<QCheckBox>(generalContents, "ConfirmMoveEntryToRecycleBinCheckBox"),
                     Text::tr("Ask before moving an item to the recycle bin."));
+                addCheckOption(page,
+                               privacy,
+                               findWidget<QCheckBox>(generalContents, "qaflFetchSiteLogos"),
+                               Settings::fetchSiteLogosDescription());
                 finalizeSection(privacy);
 
                 applyTabOrder(page.tabOrder);
