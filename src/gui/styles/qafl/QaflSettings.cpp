@@ -43,6 +43,9 @@ namespace Qafl::Settings
         constexpr auto TagsExpandedKey = "MainWindow/TagsExpanded";
         constexpr auto FetchSiteLogosKey = "MainWindow/FetchSiteLogos";
         constexpr auto NeutralsKey = "Appearance/Neutrals";
+        constexpr auto OpenToKey = "Home/OpenTo";
+        constexpr auto HomeUserNameKey = "Home/UserName";
+        constexpr auto HomeNameAskedKey = "Home/NameAsked";
         constexpr auto ListStyleControl = "qaflListStyle";
         constexpr auto IconStyleControl = "qaflIconStyle";
         constexpr auto LetterTilesControl = "qaflLetterTiles";
@@ -255,6 +258,60 @@ namespace Qafl::Settings
     {
         return ApplicationSettingsWidget::tr(
             "When you save an item with a website, Qafl asks that website for its logo once. Nothing else is sent.");
+    OpenTo openTo()
+    {
+        return store().value(QLatin1String(OpenToKey)).toString() == QLatin1String("all")
+                   ? OpenTo::AllItems
+                   : OpenTo::Home;
+    }
+
+    void setOpenTo(OpenTo value)
+    {
+        const auto previous = openTo();
+        auto& settings = store();
+        settings.setValue(QLatin1String(OpenToKey),
+                          value == OpenTo::AllItems ? QStringLiteral("all") : QStringLiteral("home"));
+        settings.sync();
+        if (previous != value) {
+            emit changes().openToChanged();
+        }
+    }
+
+    QString homeUserName()
+    {
+        return store().value(QLatin1String(HomeUserNameKey)).toString().trimmed();
+    }
+
+    void setHomeUserName(const QString& name)
+    {
+        const auto trimmed = name.trimmed();
+        const auto previous = homeUserName();
+        auto& settings = store();
+        if (trimmed.isEmpty()) {
+            settings.remove(QLatin1String(HomeUserNameKey));
+        } else {
+            settings.setValue(QLatin1String(HomeUserNameKey), trimmed);
+        }
+        settings.sync();
+        if (previous != trimmed) {
+            emit changes().homeNameChanged();
+        }
+    }
+
+    bool homeNameAsked()
+    {
+        return store().value(QLatin1String(HomeNameAskedKey), false).toBool();
+    }
+
+    void setHomeNameAsked(bool asked)
+    {
+        const bool previous = homeNameAsked();
+        auto& settings = store();
+        settings.setValue(QLatin1String(HomeNameAskedKey), asked);
+        settings.sync();
+        if (previous != asked) {
+            emit changes().homeNameChanged();
+        }
     }
 
     void addAppearanceControls(QGridLayout* interfaceLayout)

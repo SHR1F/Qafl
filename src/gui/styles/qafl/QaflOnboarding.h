@@ -18,11 +18,14 @@
 #ifndef QAFL_ONBOARDING_H
 #define QAFL_ONBOARDING_H
 
+#include <QPainterPath>
+
 class QAction;
 class DatabaseOpenWidget;
 class DatabaseWidget;
 class EntryView;
 class QLabel;
+class QSize;
 class QString;
 class WelcomeWidget;
 
@@ -38,6 +41,7 @@ namespace Qafl::Onboarding
     void setUnlockTitle(Ui::DatabaseOpenWidget& ui, const QString& path, const QString& publicName);
     void showUnlockFailure(Ui::DatabaseOpenWidget& ui);
     void installEmptyState(DatabaseWidget* database, EntryView* view, QLabel* searchBanner);
+    QPainterPath latticeStrokes(const QSize& size);
 } // namespace Qafl::Onboarding
 
 #endif // QAFL_ONBOARDING_H

@@ -204,6 +204,7 @@ Favorites appear once in the empty-query view. Recent shows up to eight other en
 | `src/gui/EntryPreviewWidget.cpp` | Clear retained preview values when the hidden preview is cleared on lock. |
 | `src/gui/MainWindow.cpp` | Ask the active vault to resolve its edit draft before opening application Settings. |
 | `tests/gui/TestQaflLayout.cpp` | Exercise the edit actions, transactions, draft navigation, masking and lock, and RTL in the existing GUI suite. The Arabic fixture reads the pending strings above until they are merged into the catalog. |
+| `src/CMakeLists.txt` | `gui/styles/qafl/QaflHome.cpp # QAFL-HOOK: Qafl Home view` | build the Qafl Home view page |
 
 The English catalog maps the Help and A14 wording using the original source keys. Apply
 `dk-arabic-strings.tsv` after merging the Arabic catalog work. Decode literal `\n` as line

@@ -404,7 +404,7 @@ namespace Qafl
 
                 if (m_latticeSize != size()) {
                     m_latticeSize = size();
-                    m_strokes = latticeStrokes(size());
+                    m_strokes = Onboarding::latticeStrokes(size());
                 }
                 painter.setClipRegion(QRegion(rect()).subtracted(m_card->geometry()));
                 painter.setRenderHint(QPainter::Antialiasing);
@@ -412,35 +412,6 @@ namespace Qafl
             }
 
         private:
-            static QPainterPath latticeStrokes(const QSize& size)
-            {
-                // Stroke the whole lattice with one gradient so overlaps keep the same opacity.
-                constexpr int Tile = 32;
-                constexpr qreal Scale = 4.0 / 3.0;
-                constexpr qreal Half = Tile / 2.0;
-                QPainterPath lattice;
-                for (int x = 0; x <= size.width(); x += Tile) {
-                    lattice.moveTo(x + Half, 0);
-                    lattice.lineTo(x + Half, size.height());
-                }
-                for (int y = 0; y <= size.height(); y += Tile) {
-                    lattice.moveTo(0, y + Half);
-                    lattice.lineTo(size.width(), y + Half);
-                    for (int x = 0; x <= size.width(); x += Tile) {
-                        lattice.addEllipse(QPointF(x + Half, y + Half), 2.6 * Scale, 2.6 * Scale);
-                        for (const int offset : {8, 24}) {
-                            lattice.addEllipse(QPointF(x + offset, y + Half), 2.2 * Scale, 1.4 * Scale);
-                            lattice.addEllipse(QPointF(x + Half, y + offset), 1.4 * Scale, 2.2 * Scale);
-                        }
-                    }
-                }
-                QPainterPathStroker stroker;
-                stroker.setWidth(1.33);
-                auto strokes = stroker.createStroke(lattice);
-                strokes.setFillRule(Qt::WindingFill);
-                return strokes;
-            }
-
             QWidget* const m_card;
             QSize m_latticeSize;
             QPainterPath m_strokes;
@@ -1040,6 +1011,35 @@ namespace Qafl
         void installEmptyState(DatabaseWidget* database, EntryView* view, QLabel* searchBanner)
         {
             new EmptyState(database, view, searchBanner);
+        }
+
+        QPainterPath latticeStrokes(const QSize& size)
+        {
+            // Stroke the whole lattice with one gradient so overlaps keep the same opacity.
+            constexpr int Tile = 32;
+            constexpr qreal Scale = 4.0 / 3.0;
+            constexpr qreal Half = Tile / 2.0;
+            QPainterPath lattice;
+            for (int x = 0; x <= size.width(); x += Tile) {
+                lattice.moveTo(x + Half, 0);
+                lattice.lineTo(x + Half, size.height());
+            }
+            for (int y = 0; y <= size.height(); y += Tile) {
+                lattice.moveTo(0, y + Half);
+                lattice.lineTo(size.width(), y + Half);
+                for (int x = 0; x <= size.width(); x += Tile) {
+                    lattice.addEllipse(QPointF(x + Half, y + Half), 2.6 * Scale, 2.6 * Scale);
+                    for (const int offset : {8, 24}) {
+                        lattice.addEllipse(QPointF(x + offset, y + Half), 2.2 * Scale, 1.4 * Scale);
+                        lattice.addEllipse(QPointF(x + Half, y + offset), 1.4 * Scale, 2.2 * Scale);
+                    }
+                }
+            }
+            QPainterPathStroker stroker;
+            stroker.setWidth(1.33);
+            auto strokes = stroker.createStroke(lattice);
+            strokes.setFillRule(Qt::WindingFill);
+            return strokes;
         }
     } // namespace Onboarding
 } // namespace Qafl

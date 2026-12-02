@@ -10,6 +10,7 @@
 #include <QString>
 
 class DatabaseTabWidget;
+class DatabaseWidget;
 class MainWindow;
 class QWidget;
 
@@ -17,6 +18,8 @@ namespace Qafl::Shell
 {
     void install(MainWindow* window, DatabaseTabWidget* tabs);
     void insertSidebarInFocusOrder(QList<QWidget*>& sequence, QWidget* groupView);
+    bool isHomeVisible(const DatabaseWidget* database);
+    void hideHome(DatabaseWidget* database);
     QString formatLockCountdown(int remainingMs);
 }
 

@@ -19,6 +19,7 @@
 #include "autotype/AutoType.h"
 #include "autotype/test/AutoTypeTest.h"
 #include "config-keepassx.h"
+#include "core/Clock.h"
 #include "core/Config.h"
 #include "core/Database.h"
 #include "core/Entry.h"
@@ -26,6 +27,7 @@
 #include "core/Group.h"
 #include "core/InactivityTimer.h"
 #include "core/Metadata.h"
+#include "core/Totp.h"
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
 #include "crypto/kdf/AesKdf.h"
@@ -44,18 +46,23 @@
 #include "gui/reports/ReportsDialog.h"
 #include "gui/tag/TagView.h"
 #include "gui/styles/qafl/QaflEdit.h"
+#include "gui/styles/qafl/QaflHome.h"
 #include "gui/styles/qafl/QaflLanguage.h"
+#include "gui/styles/qafl/QaflLayout.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflSettings.h"
 #include "gui/styles/qafl/QaflShell.h"
 #include "gui/styles/qafl/QaflType.h"
+#include "gui/styles/qafl/QaflWatchtower.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
 #include <QAbstractButton>
 #include <QAbstractItemView>
+#include <QAccessible>
 #include <QAction>
 #include <QClipboard>
+#include <QDateTime>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QHash>
@@ -71,9 +78,11 @@
 #include <QSettings>
 #include <QSignalSpy>
 #include <QSplitter>
+#include <QStackedWidget>
 #include <QTabBar>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTime>
 #include <QMessageBox>
 #include <QTimer>
 #include <QToolBar>
@@ -265,6 +274,75 @@ namespace
         }
         QVERIFY2(canvas.save(path), qPrintable(path));
     }
+
+    class FixedClock final : public Clock
+    {
+    public:
+        static auto install(const QDateTime& fixedTime)
+        {
+            setInstance(new FixedClock(fixedTime));
+            return qScopeGuard([] { resetInstance(); });
+        }
+
+    private:
+        explicit FixedClock(const QDateTime& fixedTime)
+            : m_time(fixedTime)
+        {
+        }
+
+        QDateTime currentDateTimeImpl() const override
+        {
+            return m_time;
+        }
+
+        QDateTime currentDateTimeUtcImpl() const override
+        {
+            return m_time.toUTC();
+        }
+
+        QDateTime m_time;
+    };
+
+    void setLastAccessTime(Entry* entry, const QDateTime& accessTime)
+    {
+        auto ti = entry->timeInfo();
+        ti.setLastAccessTime(accessTime.toUTC());
+        entry->setTimeInfo(ti);
+    }
+
+    QStringList collectWidgetTexts(QWidget* root)
+    {
+        QStringList texts;
+        if (!root) {
+            return texts;
+        }
+        auto gather = [&texts](QWidget* w) {
+            texts.append(w->toolTip());
+            texts.append(w->statusTip());
+            texts.append(w->whatsThis());
+            texts.append(w->accessibleName());
+            texts.append(w->accessibleDescription());
+            if (auto* label = qobject_cast<QLabel*>(w)) {
+                texts.append(label->text());
+            } else if (auto* button = qobject_cast<QAbstractButton*>(w)) {
+                texts.append(button->text());
+            } else if (auto* edit = qobject_cast<QLineEdit*>(w)) {
+                texts.append(edit->text());
+                texts.append(edit->placeholderText());
+            }
+            if (auto* iface = QAccessible::queryAccessibleInterface(w)) {
+                texts.append(iface->text(QAccessible::Name));
+                texts.append(iface->text(QAccessible::Description));
+                texts.append(iface->text(QAccessible::Value));
+                texts.append(iface->text(QAccessible::Help));
+            }
+        };
+        gather(root);
+        for (auto* child : root->findChildren<QWidget*>()) {
+            gather(child);
+        }
+        return texts;
+    }
 } // namespace
 
 class TestQaflShell : public QObject
@@ -297,6 +375,8 @@ private slots:
         config()->set(Config::GUI_HideToolbar, false);
         config()->set(Config::GUI_HideGroupPanel, false);
         config()->set(Config::GUI_HidePreviewPanel, false);
+        config()->set(Config::GUI_HideUsernames, false);
+        config()->set(Config::BackupBeforeSave, false);
         config()->set(Config::Security_LockDatabaseIdle, true);
         config()->set(Config::Security_LockDatabaseIdleSeconds, 900);
         config()->remove(Config::GUI_HideMenubar);
@@ -304,6 +384,9 @@ private slots:
         QSettings ini(config()->getFileName(), QSettings::IniFormat);
         ini.remove(QStringLiteral("GUI/HideMenubar"));
         ini.sync();
+        Qafl::Settings::setOpenTo(Qafl::Settings::OpenTo::Home);
+        Qafl::Settings::setHomeUserName({});
+        Qafl::Settings::setHomeNameAsked(false);
         Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
         Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
         kpxcApp->applyTheme();
@@ -855,6 +938,7 @@ private slots:
         window.show();
         QCoreApplication::processEvents();
 
+        auto* home = dbWidget->findChild<QToolButton*>("qaflHome");
         auto* all = dbWidget->findChild<QToolButton*>("qaflAllItems");
         auto* favorites = dbWidget->findChild<QToolButton*>("qaflFavorites");
         auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
@@ -862,8 +946,9 @@ private slots:
         auto* recycle = dbWidget->findChild<QToolButton*>("qaflRecycleBin");
         auto* tagsHeader = dbWidget->findChild<QAbstractButton*>("qaflTagsHeader");
         auto* tagView = dbWidget->findChild<TagView*>("tagView");
-        QVERIFY(all && favorites && safety && foldersHeader && recycle && tagsHeader && tagView);
+        QVERIFY(home && all && favorites && safety && foldersHeader && recycle && tagsHeader && tagView);
 
+        QCOMPARE(home->height(), 36);
         QCOMPARE(all->height(), 36);
         QCOMPARE(favorites->height(), 36);
         QCOMPARE(safety->height(), 36);
@@ -913,6 +998,7 @@ private slots:
 
         // Vertical order top to bottom.
         const auto yOf = [&](QWidget* w) { return w->mapTo(&window, QPoint(0, 0)).y(); };
+        QVERIFY(yOf(home) < yOf(all));
         QVERIFY(yOf(all) < yOf(favorites));
         QVERIFY(yOf(favorites) < yOf(safety));
         QVERIFY(yOf(safety) < yOf(foldersHeader));
@@ -1017,10 +1103,11 @@ private slots:
         // Verify Tab order with 1 vault AND with 2 vaults: search -> sidebar -> list -> details -> search.
         auto verifyCycle = [&] {
             auto* searchEdit = window.findChild<QLineEdit*>("searchEdit");
+            auto* home = dbWidget->findChild<QToolButton*>("qaflHome");
             auto* all = dbWidget->findChild<QToolButton*>("qaflAllItems");
             auto* entryView = dbWidget->entryView();
             auto* preview = dbWidget->findChild<QWidget*>("previewWidget");
-            QVERIFY(searchEdit && all && entryView && preview);
+            QVERIFY(searchEdit && home && all && entryView && preview);
 
             searchEdit->setFocus();
             QCoreApplication::processEvents();
@@ -1028,12 +1115,16 @@ private slots:
 
             QTest::keyClick(searchEdit, Qt::Key_Tab);
             QCoreApplication::processEvents();
+            QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(home));
+
+            QTest::keyClick(home, Qt::Key_Tab);
+            QCoreApplication::processEvents();
             QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(all));
 
             bool sawList = false;
             bool sawDetails = false;
             bool wrappedToSearch = false;
-            for (int step = 0; step < 20; ++step) {
+            for (int step = 0; step < 25; ++step) {
                 QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
                 QCoreApplication::processEvents();
                 QWidget* focused = QApplication::focusWidget();
@@ -1659,6 +1750,644 @@ private slots:
         }
     }
 
+    void testHomeUnlockDefaultAndSetting()
+    {
+        QCOMPARE(Qafl::Settings::openTo(), Qafl::Settings::OpenTo::Home);
+
+        Entry* primary = nullptr;
+        auto seedDb = makeDemoVault("HomeUnlock", primary);
+        const QString vaultPath = m_configDir.filePath("home-unlock.kdbx");
+        QVERIFY(seedDb->saveAs(vaultPath));
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1280, 800);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* tabs = window.findChild<DatabaseTabWidget*>("tabWidget");
+        QVERIFY(tabs);
+        tabs->addDatabaseTab(vaultPath, false, QStringLiteral("shell-test"));
+        auto* dbWidget = tabs->currentDatabaseWidget();
+        QVERIFY(dbWidget);
+        QTRY_VERIFY(!dbWidget->isLocked());
+        QCoreApplication::processEvents();
+
+        auto* homeBtn = dbWidget->findChild<QToolButton*>("qaflHome");
+        auto* allBtn = dbWidget->findChild<QToolButton*>("qaflAllItems");
+        auto* homePage = dbWidget->findChild<QWidget*>("qaflHomePage");
+        auto* stack = dbWidget->findChild<QStackedWidget*>("qaflContentStack");
+        auto* listPane = stack ? stack->widget(0) : nullptr; // the list + details pane (page 0)
+        window.raise();
+        window.activateWindow();
+        if (!window.isActiveWindow()) {
+            QApplication::setActiveWindow(&window);
+        }
+        auto* searchEdit = window.findChild<QLineEdit*>("searchEdit");
+        QVERIFY(homeBtn);
+        QVERIFY(allBtn);
+        QVERIFY(homePage);
+        QVERIFY(stack);
+        QVERIFY(listPane);
+        QVERIFY(searchEdit);
+
+        // Default after unlock: Home is shown in place of list + details.
+        QVERIFY(Qafl::Home::isVisibleFor(dbWidget));
+        QCOMPARE(stack->currentWidget(), homePage);
+        QVERIFY(homePage->isVisible());
+        QVERIFY(!listPane->isVisible());
+        QVERIFY(homeBtn->isChecked());
+        QVERIFY(!allBtn->isChecked());
+
+        // Typing in top-bar search leaves Home and brings back list + details.
+        searchEdit->setFocus();
+        QCoreApplication::processEvents();
+        QTest::keyClicks(searchEdit, QStringLiteral("Cedar"));
+        QCoreApplication::processEvents();
+        QVERIFY(!Qafl::Home::isVisibleFor(dbWidget));
+        QCOMPARE(stack->currentWidget(), listPane);
+        QVERIFY(listPane->isVisible());
+        QTest::keyClick(searchEdit, Qt::Key_Escape);
+        searchEdit->clear();
+        QCoreApplication::processEvents();
+
+        // Clicking Home brings it back; clicking a folder leaves Home.
+        homeBtn->click();
+        QCoreApplication::processEvents();
+        QVERIFY(Qafl::Home::isVisibleFor(dbWidget));
+        QVERIFY(homePage->isVisible());
+        auto* workGroup = dbWidget->database()->rootGroup()->children().constFirst();
+        QVERIFY(workGroup);
+        auto* groupModel = qobject_cast<GroupModel*>(dbWidget->groupView()->model());
+        QVERIFY(groupModel);
+        const QModelIndex workIdx = groupModel->index(workGroup);
+        QVERIFY(workIdx.isValid());
+        dbWidget->groupView()->setCurrentGroup(workGroup);
+        emit dbWidget->groupView()->clicked(workIdx);
+        QCoreApplication::processEvents();
+        QVERIFY(!Qafl::Home::isVisibleFor(dbWidget));
+        QVERIFY(listPane->isVisible());
+
+        // Clicking a tag/saved search leaves Home.
+        homeBtn->click();
+        QCoreApplication::processEvents();
+        QVERIFY(Qafl::Home::isVisibleFor(dbWidget));
+        auto* tagView = dbWidget->findChild<TagView*>("tagView");
+        QVERIFY(tagView && tagView->model() && tagView->model()->rowCount() > 0);
+        emit tagView->clicked(tagView->model()->index(0, 0));
+        QCoreApplication::processEvents();
+        QVERIFY(!Qafl::Home::isVisibleFor(dbWidget));
+        QVERIFY(listPane->isVisible());
+
+        // Locking clears/hides Home; setting OpenTo::AllItems opens to All items on unlock.
+        homeBtn->click();
+        QCoreApplication::processEvents();
+        QVERIFY(Qafl::Home::isVisibleFor(dbWidget));
+        QVERIFY(dbWidget->lock());
+        QTRY_VERIFY(dbWidget->isLocked());
+        QVERIFY(!Qafl::Home::isVisibleFor(dbWidget));
+
+        Qafl::Settings::setOpenTo(Qafl::Settings::OpenTo::AllItems);
+        QCOMPARE(Qafl::Settings::openTo(), Qafl::Settings::OpenTo::AllItems);
+        {
+            QSettings qaflIni(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
+            QCOMPARE(qaflIni.value(QStringLiteral("Home/OpenTo")).toString(), QStringLiteral("all"));
+        }
+
+        dbWidget->performUnlockDatabase(QStringLiteral("shell-test"));
+        QTRY_VERIFY(!dbWidget->isLocked());
+        QCoreApplication::processEvents();
+        QVERIFY(!Qafl::Home::isVisibleFor(dbWidget));
+        QCOMPARE(stack->currentWidget(), listPane);
+        QVERIFY(listPane->isVisible());
+        QCOMPARE(dbWidget->getCurrentSearch(), QStringLiteral("*"));
+        QVERIFY(allBtn->isChecked());
+        QVERIFY(!homeBtn->isChecked());
+        auto* palette = window.findChild<QWidget*>("qaflCommandPalette");
+        QVERIFY(!palette || !palette->isVisible());
+    }
+
+    void testHomeGreetingAndNamePrompt()
+    {
+        // Fixed-time greeting boundary tests.
+        QCOMPARE(Qafl::Home::greetingText(QTime(4, 59)), QStringLiteral("Good evening"));
+        QCOMPARE(Qafl::Home::greetingText(QTime(4, 59), QStringLiteral("Sam")), QStringLiteral("Good evening, Sam"));
+        QCOMPARE(Qafl::Home::greetingText(QTime(5, 0)), QStringLiteral("Good morning"));
+        QCOMPARE(Qafl::Home::greetingText(QTime(5, 0), QStringLiteral("  Sam  ")), QStringLiteral("Good morning, Sam"));
+        QCOMPARE(Qafl::Home::greetingText(QTime(11, 59)), QStringLiteral("Good morning"));
+        QCOMPARE(Qafl::Home::greetingText(QTime(12, 0)), QStringLiteral("Good afternoon"));
+        QCOMPARE(Qafl::Home::greetingText(QTime(12, 0), QStringLiteral("Sam")), QStringLiteral("Good afternoon, Sam"));
+        QCOMPARE(Qafl::Home::greetingText(QTime(17, 59)), QStringLiteral("Good afternoon"));
+        QCOMPARE(Qafl::Home::greetingText(QTime(18, 0)), QStringLiteral("Good evening"));
+        QCOMPARE(Qafl::Home::greetingText(QTime(18, 0), QStringLiteral("Sam")), QStringLiteral("Good evening, Sam"));
+        QCOMPARE(Qafl::Home::greetingText(QTime(23, 59)), QStringLiteral("Good evening"));
+        QCOMPARE(Qafl::Home::greetingText(QTime(0, 0), QStringLiteral("   ")), QStringLiteral("Good evening"));
+
+        const auto clock = FixedClock::install(Clock::datetime(2026, 6, 18, 9, 15, 0));
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1280, 800);
+        Entry* primary = nullptr;
+        auto db = makeDemoVault("NamePromptVault", primary);
+        const QStringList metadataKeysBefore = db->metadata()->customData()->keys();
+        QHash<QUuid, QList<QString>> attrKeysBefore;
+        for (const Entry* entry : db->rootGroup()->entriesRecursive()) {
+            attrKeysBefore.insert(entry->uuid(), entry->attributes()->keys());
+        }
+
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* homeBtn = dbWidget->findChild<QToolButton*>("qaflHome");
+        QVERIFY(homeBtn);
+        homeBtn->click();
+        QCoreApplication::processEvents();
+
+        auto* greeting = dbWidget->findChild<QLabel*>("qaflHomeGreeting");
+        auto* nameCard = dbWidget->findChild<QWidget*>("qaflHomeNameCard");
+        auto* nameEdit = dbWidget->findChild<QLineEdit*>("qaflHomeNameEdit");
+        auto* nameSave = dbWidget->findChild<QPushButton*>("qaflHomeNameSave");
+        auto* nameDismiss = dbWidget->findChild<QPushButton*>("qaflHomeNameDismiss");
+        QVERIFY(greeting && nameCard && nameEdit && nameSave && nameDismiss);
+
+        QCOMPARE(greeting->text(), QStringLiteral("Good morning"));
+        QVERIFY(nameCard->isVisible());
+        QVERIFY(!nameSave->isEnabled());
+
+        nameEdit->setText(QStringLiteral("Layla"));
+        QVERIFY(nameSave->isEnabled());
+        nameSave->click();
+        QCoreApplication::processEvents();
+
+        QVERIFY(!nameCard->isVisible());
+        QCOMPARE(greeting->text(), QStringLiteral("Good morning, Layla"));
+        QCOMPARE(Qafl::Settings::homeUserName(), QStringLiteral("Layla"));
+        QVERIFY(Qafl::Settings::homeNameAsked());
+
+        // Name lives only in QSettings (qafl.ini), never in the database metadata or attributes.
+        {
+            QSettings qaflIni(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
+            QCOMPARE(qaflIni.value(QStringLiteral("Home/UserName")).toString(), QStringLiteral("Layla"));
+            QCOMPARE(qaflIni.value(QStringLiteral("Home/NameAsked")).toBool(), true);
+        }
+        QVERIFY(!db->isModified());
+        QCOMPARE(db->metadata()->customData()->keys(), metadataKeysBefore);
+        QVERIFY(!db->metadata()->customData()->containsValue(QStringLiteral("Layla")));
+        for (const Entry* entry : db->rootGroup()->entriesRecursive()) {
+            QCOMPARE(entry->attributes()->keys(), attrKeysBefore.value(entry->uuid()));
+            QVERIFY(!entry->attributes()->containsValue(QStringLiteral("Layla")));
+        }
+
+        // "Not now" dismisses once without storing a name and without touching the database.
+        Qafl::Settings::setHomeUserName({});
+        Qafl::Settings::setHomeNameAsked(false);
+        QCoreApplication::processEvents();
+        QVERIFY(nameCard->isVisible());
+        nameDismiss->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!nameCard->isVisible());
+        QVERIFY(Qafl::Settings::homeNameAsked());
+        QVERIFY(Qafl::Settings::homeUserName().isEmpty());
+        QVERIFY(!db->isModified());
+    }
+
+    void testHomeSafetyChipsRecentFillAndFavorites()
+    {
+        const auto clock = FixedClock::install(Clock::datetime(2026, 6, 18, 14, 0, 0));
+
+        auto db = makeVault("HomeData", true);
+        auto* root = db->rootGroup();
+        auto* work = new Group();
+        work->setName(QStringLiteral("Work"));
+        work->setParent(root);
+        auto* bin = db->metadata()->recycleBin();
+        QVERIFY(bin);
+
+        // Recycled entry has the newest lastAccessTime AND Favorite tag: must be excluded from both lists.
+        auto* recycled = addEntry(bin,
+                                  QStringLiteral("Trashed Account"),
+                                  QStringLiteral("trash@example.com"),
+                                  QStringLiteral("Strong#Trash01!"),
+                                  QStringLiteral("https://trash.example"),
+                                  QStringLiteral("Favorite"));
+        setLastAccessTime(recycled, Clock::datetime(2026, 6, 18, 20, 0, 0));
+
+        // 8 active entries with strictly ordered lastAccessTime (two in a subgroup).
+        QList<Entry*> byAccessDesc;
+        for (int i = 0; i < 8; ++i) {
+            Group* target = (i == 1 || i == 2) ? work : root;
+            const QString pw = (i == 0) ? QStringLiteral("weak")
+                                        : QStringLiteral("Unique#HomePass%1!").arg(i + 10);
+            const QString tags = (i < 5) ? QStringLiteral("Favorite") : QString();
+            auto* entry = addEntry(target,
+                                   QStringLiteral("Recent %1").arg(i + 1),
+                                   QStringLiteral("user%1@example.com").arg(i + 1),
+                                   pw,
+                                   QStringLiteral("https://site%1.example").arg(i + 1),
+                                   tags);
+            if (i != 0 && i != 1) {
+                entry->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
+            }
+            setLastAccessTime(entry, Clock::datetime(2026, 6, 18, 12, 0, 0).addSecs(-i * 3600));
+            byAccessDesc.append(entry);
+        }
+
+        // Extra favorites (mixed case and multi-tag) to exceed cap of 8, plus near-match "Favorites".
+        for (int i = 0; i < 5; ++i) {
+            auto* fav = addEntry(root,
+                                 QStringLiteral("Starred %1").arg(i + 1),
+                                 QStringLiteral("star%1@example.com").arg(i + 1),
+                                 QStringLiteral("Strong#StarPass%1!").arg(i + 20),
+                                 {},
+                                 (i % 2 == 0) ? QStringLiteral("favorite") : QStringLiteral("Work; Favorite"));
+            setLastAccessTime(fav, Clock::datetime(2026, 6, 1, 8, 0, 0).addSecs(-i * 60));
+        }
+        auto* nearMatch = addEntry(root,
+                                   QStringLiteral("Not A Favorite"),
+                                   QStringLiteral("near@example.com"),
+                                   QStringLiteral("Strong#NearMatch99!"),
+                                   {},
+                                   QStringLiteral("Favorites"));
+        setLastAccessTime(nearMatch, Clock::datetime(2026, 5, 1, 8, 0, 0));
+        db->updateTagList();
+        db->markAsClean();
+
+        // Pure helper assertions: recent order, cap at 6, Recycle Bin excluded.
+        const auto recents = Qafl::Home::recentEntries(db);
+        QCOMPARE(recents.size(), Qafl::Home::MaxRecentItems);
+        for (int i = 0; i < Qafl::Home::MaxRecentItems; ++i) {
+            QCOMPARE(recents.at(i), byAccessDesc.at(i));
+        }
+        QVERIFY(!recents.contains(recycled));
+
+        // Pure helper assertions: favorites match FavoritesQuery rule, cap at 8, Recycle Bin excluded.
+        const auto favs = Qafl::Home::favoriteEntries(db);
+        QCOMPARE(favs.size(), Qafl::Home::MaxFavoriteItems);
+        for (Entry* entry : favs) {
+            QVERIFY(Qafl::Layout::isFavorite(entry));
+            QVERIFY(!entry->isRecycled());
+        }
+        QVERIFY(!favs.contains(recycled));
+        QVERIFY(!favs.contains(nearMatch));
+
+        // UI verification in MainWindow.
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1280, 800);
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* homeBtn = dbWidget->findChild<QToolButton*>("qaflHome");
+        QVERIFY(homeBtn);
+        homeBtn->click();
+        QCoreApplication::processEvents();
+
+        auto* homePage = dbWidget->findChild<QWidget*>("qaflHomePage");
+        auto* safetySummary = homePage->findChild<QLabel*>("qaflHomeSafetySummary");
+        auto* openSafety = homePage->findChild<QPushButton*>("qaflHomeOpenSafety");
+        auto* backupChip = homePage->findChild<QAbstractButton*>("qaflHomeChipBackup");
+        auto* totpChip = homePage->findChild<QAbstractButton*>("qaflHomeChipTotp");
+        auto* autoLockChip = homePage->findChild<QAbstractButton*>("qaflHomeChipAutoLock");
+        QVERIFY(homePage && safetySummary && openSafety && backupChip && totpChip && autoLockChip);
+
+        // Safety card summary matches Watchtower::analyze and opens Safety check.
+        const auto report = Qafl::Watchtower::analyze(db);
+        QVERIFY(report.attention > 0);
+        QCOMPARE(safetySummary->text(),
+                 QCoreApplication::translate("Qafl::Home", "%n item(s) need attention", nullptr, report.attention));
+        openSafety->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(dbWidget->currentMode(), DatabaseWidget::Mode::ReportsMode);
+        auto* watchtower = dbWidget->findChild<QWidget*>("qaflWatchtower");
+        QVERIFY(watchtower && watchtower->isVisible());
+        homeBtn->click();
+        QCoreApplication::processEvents();
+        QVERIFY(Qafl::Home::isVisibleFor(dbWidget));
+
+        // Status chips reflect settings and analysis, and each opens Settings.
+        QCOMPARE(backupChip->text(), QStringLiteral("Backups off"));
+        config()->set(Config::BackupBeforeSave, true);
+        QCoreApplication::processEvents();
+        QCOMPARE(backupChip->text(), QStringLiteral("Backups on"));
+
+        const int missingTotp = report.count(Qafl::Watchtower::Category::MissingTotp);
+        QVERIFY(missingTotp > 0);
+        QCOMPARE(totpChip->text(),
+                 QCoreApplication::translate("Qafl::Home", "%n login(s) without 2FA", nullptr, missingTotp));
+
+        QCOMPARE(autoLockChip->text(),
+                 QCoreApplication::translate("Qafl::Home", "Locks after %n minute(s)", nullptr, 15));
+        config()->set(Config::Security_LockDatabaseIdle, false);
+        QCoreApplication::processEvents();
+        QCOMPARE(autoLockChip->text(), QStringLiteral("Auto-lock off"));
+
+        auto* settingsAction = window.findChild<QAction*>("actionSettings");
+        QVERIFY(settingsAction);
+        for (QAbstractButton* chip : {backupChip, totpChip, autoLockChip}) {
+            settingsAction->setChecked(false);
+            QCoreApplication::processEvents();
+            chip->click();
+            QCoreApplication::processEvents();
+            QVERIFY2(settingsAction->isChecked(), qPrintable(chip->objectName()));
+            settingsAction->setChecked(false);
+            QCoreApplication::processEvents();
+        }
+
+        // Recent rows: 6 rows at 56 px matching order.
+        const auto recentRows = homePage->findChildren<QWidget*>("qaflHomeRecentRow");
+        QCOMPARE(recentRows.size(), Qafl::Home::MaxRecentItems);
+        for (int i = 0; i < recentRows.size(); ++i) {
+            QCOMPARE(recentRows.at(i)->height(), 56);
+            auto* itemBtn = recentRows.at(i)->findChild<QAbstractButton*>("qaflHomeRecentItem");
+            QVERIFY(itemBtn);
+            QCOMPARE(itemBtn->text(), byAccessDesc.at(i)->title());
+        }
+
+        // Fill on a recent row (in a subgroup) selects that entry and triggers actionEntryAutoType.
+        {
+            auto* autoTypeAction = window.findChild<QAction*>("actionEntryAutoType");
+            QVERIFY(autoTypeAction);
+            auto* targetRow = recentRows.at(2);
+            auto* fillBtn = targetRow->findChild<QPushButton*>("qaflHomeRecentFill");
+            QVERIFY(fillBtn && fillBtn->isVisible() && fillBtn->isEnabled());
+            QCOMPARE(fillBtn->text(), QStringLiteral("Fill"));
+
+            QObject::disconnect(autoTypeAction, &QAction::triggered, nullptr, nullptr);
+            QSignalSpy triggered(autoTypeAction, &QAction::triggered);
+            Entry* selectedAtTrigger = nullptr;
+            connect(autoTypeAction, &QAction::triggered, &window, [&] {
+                selectedAtTrigger = dbWidget->currentSelectedEntry();
+            });
+            fillBtn->click();
+            QCOMPARE(triggered.size(), 1);
+            QCOMPARE(selectedAtTrigger, byAccessDesc.at(2));
+        }
+
+        // Clicking a recent row selects that entry in All items and shows its details card.
+        {
+            auto* itemBtn = recentRows.at(1)->findChild<QAbstractButton*>("qaflHomeRecentItem");
+            QVERIFY(itemBtn);
+            itemBtn->click();
+            QCoreApplication::processEvents();
+            QVERIFY(!Qafl::Home::isVisibleFor(dbWidget));
+            QCOMPARE(dbWidget->getCurrentSearch(), QStringLiteral("*"));
+            QCOMPARE(dbWidget->currentSelectedEntry(), byAccessDesc.at(1));
+            auto* preview = dbWidget->findChild<QWidget*>("previewWidget");
+            QVERIFY(preview && preview->isVisible());
+        }
+
+        // Favorites grid: 8 tiles matching favoriteEntries; clicking selects entry in All items + details card.
+        homeBtn->click();
+        QCoreApplication::processEvents();
+        const auto favTiles = homePage->findChildren<QAbstractButton*>("qaflHomeFavoriteTile");
+        QCOMPARE(favTiles.size(), Qafl::Home::MaxFavoriteItems);
+        for (int i = 0; i < favTiles.size(); ++i) {
+            QCOMPARE(favTiles.at(i)->text(), favs.at(i)->title());
+        }
+        favTiles.at(0)->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!Qafl::Home::isVisibleFor(dbWidget));
+        QCOMPARE(dbWidget->getCurrentSearch(), QStringLiteral("*"));
+        QCOMPARE(dbWidget->currentSelectedEntry(), favs.at(0));
+
+        // Healthy vault with no favorites shows calm empty/healthy states.
+        auto healthyDb = makeVault("HealthyVault", true);
+        auto* healthyEntry = addEntry(healthyDb->rootGroup(),
+                                      QStringLiteral("Secure Mail"),
+                                      QStringLiteral("safe@example.com"),
+                                      QStringLiteral("X9#kL2$mP8!qR4vW"),
+                                      QStringLiteral("https://safe.example"));
+        healthyEntry->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
+        auto* healthyWidget = addOpenVault(window, healthyDb);
+        auto* healthyHomeBtn = healthyWidget->findChild<QToolButton*>("qaflHome");
+        QVERIFY(healthyHomeBtn);
+        healthyHomeBtn->click();
+        QCoreApplication::processEvents();
+        auto* healthyPage = healthyWidget->findChild<QWidget*>("qaflHomePage");
+        QCOMPARE(healthyPage->findChild<QLabel*>("qaflHomeSafetySummary")->text(),
+                 QStringLiteral("Everything looks good"));
+        QCOMPARE(healthyPage->findChild<QAbstractButton*>("qaflHomeChipTotp")->text(),
+                 QStringLiteral("2FA saved everywhere"));
+        auto* favEmpty = healthyPage->findChild<QLabel*>("qaflHomeFavoritesEmpty");
+        QVERIFY(favEmpty && favEmpty->isVisible());
+        QCOMPARE(favEmpty->text(), QStringLiteral("Star an item to keep it here."));
+
+        // Verify Fill on Home still honors "Always ask before Auto-Type" through the real action.
+        const auto askBefore = config()->get(Config::Security_AutoTypeAsk);
+        const auto skipBefore = config()->get(Config::Security_AutoTypeSkipMainWindowConfirmation);
+        const auto restoreAutoType = qScopeGuard([&] {
+            config()->set(Config::Security_AutoTypeAsk, askBefore);
+            config()->set(Config::Security_AutoTypeSkipMainWindowConfirmation, skipBefore);
+            MessageBox::setNextAnswer(MessageBox::NoButton);
+        });
+        config()->set(Config::Security_AutoTypeAsk, true);
+        config()->set(Config::Security_AutoTypeSkipMainWindowConfirmation, false);
+        auto* platform = dynamic_cast<AutoTypePlatformTest*>(autoType()->platform());
+        QVERIFY(platform);
+        platform->clearActions();
+
+        auto& askWindow = createWindow();
+        const auto hideAsk = qScopeGuard([&] { askWindow.hide(); });
+        askWindow.resize(1280, 800);
+        auto askDb = makeVault("AskHome", true);
+        auto* askEntry = addEntry(askDb->rootGroup(), QStringLiteral("Bank Login"), QStringLiteral("alex"));
+        askEntry->setDefaultAutoTypeSequence(QStringLiteral("fixture"));
+        auto* askWidget = addOpenVault(askWindow, askDb);
+        askWindow.show();
+        askWidget->findChild<QToolButton*>("qaflHome")->click();
+        QCoreApplication::processEvents();
+        auto* askFill = askWidget->findChild<QPushButton*>("qaflHomeRecentFill");
+        QVERIFY(askFill && askFill->isVisible());
+        MessageBox::setNextAnswer(MessageBox::No);
+        askFill->click();
+        QCOMPARE(platform->actionCount(), 0);
+    }
+
+    void testHomeNoSecretsAndKeyboardRtlClassic()
+    {
+        const auto clock = FixedClock::install(Clock::datetime(2026, 6, 18, 10, 0, 0));
+
+        // 1. Secret safety: planted tokens must never appear in any Home widget text, tooltip, or accessible text.
+        const QString pwToken = QStringLiteral("TKNhomePw91a2!");
+        const QString notesToken = QStringLiteral("TKNhomeNotes82b3");
+        const QString protAttrToken = QStringLiteral("TKNhomeProtAttr73c4");
+        const QString plainAttrToken = QStringLiteral("TKNhomePlainAttr64d5");
+        const QString totpSeed = QStringLiteral("ONSWG4TFOQQG63TH");
+        const QString protTitleToken = QStringLiteral("TKNhomeProtTitle55e6");
+        const QString protUserToken = QStringLiteral("TKNhomeProtUser46f7");
+        const QString urlToken = QStringLiteral("TKNhomeUrl37g8");
+
+        auto secretDb = makeVault("SecretHomeVault", true);
+        auto* e1 = addEntry(secretDb->rootGroup(),
+                            QStringLiteral("Visible Service"),
+                            QStringLiteral("visible.user"),
+                            pwToken,
+                            QStringLiteral("https://%1.example").arg(urlToken),
+                            QStringLiteral("Favorite"));
+        e1->setNotes(notesToken);
+        e1->attributes()->set(QStringLiteral("secret-attr"), protAttrToken, true);
+        e1->attributes()->set(QStringLiteral("plain-attr"), plainAttrToken, false);
+        e1->setTotp(Totp::createSettings(totpSeed));
+        const QString totpCode = e1->totp();
+        QVERIFY(!totpCode.isEmpty());
+
+        auto* e2 = addEntry(secretDb->rootGroup(),
+                            protTitleToken,
+                            protUserToken,
+                            QStringLiteral("TKNhomePwSecond11!"),
+                            QStringLiteral("https://%1-two.example").arg(urlToken),
+                            QStringLiteral("Favorite"));
+        e2->attributes()->set(EntryAttributes::TitleKey, protTitleToken, true);
+        e2->attributes()->set(EntryAttributes::UserNameKey, protUserToken, true);
+        e2->setNotes(notesToken);
+        secretDb->updateTagList();
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1280, 800);
+        auto* dbWidget = addOpenVault(window, secretDb);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* homeBtn = dbWidget->findChild<QToolButton*>("qaflHome");
+        auto* allBtn = dbWidget->findChild<QToolButton*>("qaflAllItems");
+        auto* homePage = dbWidget->findChild<QWidget*>("qaflHomePage");
+        QVERIFY(homeBtn && allBtn && homePage);
+        homeBtn->click();
+        QCoreApplication::processEvents();
+
+        const QStringList forbidden{pwToken,
+                                    notesToken,
+                                    protAttrToken,
+                                    plainAttrToken,
+                                    totpSeed,
+                                    totpCode,
+                                    protTitleToken,
+                                    protUserToken,
+                                    urlToken,
+                                    QStringLiteral("otpauth")};
+        const QStringList homeTexts = collectWidgetTexts(homePage);
+        QVERIFY(!homeTexts.isEmpty());
+        for (const QString& text : homeTexts) {
+            for (const QString& secret : forbidden) {
+                QVERIFY2(!text.contains(secret, Qt::CaseInsensitive),
+                         qPrintable(QStringLiteral("Home leaked %1 in %2").arg(secret, text)));
+            }
+        }
+
+        // 2. Keyboard navigation and accessible names.
+        QVERIFY(!homeBtn->accessibleName().isEmpty());
+        for (auto* control : homePage->findChildren<QWidget*>()) {
+            if (qobject_cast<QAbstractButton*>(control) || qobject_cast<QLineEdit*>(control)) {
+                QVERIFY2(!control->accessibleName().isEmpty(), qPrintable(control->objectName()));
+            }
+        }
+
+        window.raise();
+        window.activateWindow();
+        if (!window.isActiveWindow()) {
+            QApplication::setActiveWindow(&window);
+        }
+        auto* searchEdit = window.findChild<QLineEdit*>("searchEdit");
+        QVERIFY(searchEdit);
+        searchEdit->setFocus();
+        QCoreApplication::processEvents();
+        QTest::keyClick(searchEdit, Qt::Key_Tab);
+        QCoreApplication::processEvents();
+        QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(homeBtn));
+
+        // Arrow keys in sidebar move between Home and All items.
+        QTest::keyClick(homeBtn, Qt::Key_Down);
+        QCoreApplication::processEvents();
+        QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(allBtn));
+        QTest::keyClick(allBtn, Qt::Key_Up);
+        QCoreApplication::processEvents();
+        QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(homeBtn));
+
+        // Tab walks inside Home in visual order.
+        auto* nameEdit = homePage->findChild<QLineEdit*>("qaflHomeNameEdit");
+        auto* nameDismiss = homePage->findChild<QPushButton*>("qaflHomeNameDismiss");
+        auto* openSafety = homePage->findChild<QPushButton*>("qaflHomeOpenSafety");
+        auto* backupChip = homePage->findChild<QAbstractButton*>("qaflHomeChipBackup");
+        auto* totpChip = homePage->findChild<QAbstractButton*>("qaflHomeChipTotp");
+        auto* autoLockChip = homePage->findChild<QAbstractButton*>("qaflHomeChipAutoLock");
+        const auto recentItems = homePage->findChildren<QAbstractButton*>("qaflHomeRecentItem");
+        const auto recentFills = homePage->findChildren<QPushButton*>("qaflHomeRecentFill");
+        const auto favTiles = homePage->findChildren<QAbstractButton*>("qaflHomeFavoriteTile");
+        QVERIFY(nameEdit && nameDismiss && openSafety && backupChip && totpChip && autoLockChip);
+        QVERIFY(!recentItems.isEmpty() && !recentFills.isEmpty() && !favTiles.isEmpty());
+
+        nameEdit->setFocus();
+        QCoreApplication::processEvents();
+        const QList<QWidget*> expectedHomeTabs{
+            nameDismiss, openSafety, backupChip, totpChip, autoLockChip, recentItems.first(), recentFills.first()};
+        for (QWidget* expected : expectedHomeTabs) {
+            QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
+            QCoreApplication::processEvents();
+            QCOMPARE(QApplication::focusWidget(), expected);
+        }
+
+        // 3. RTL mirroring in Arabic.
+        {
+            const auto translators = installTestLanguage("ar");
+            Qafl::Settings::setHomeUserName(QStringLiteral("سارة"));
+            Qafl::Settings::setHomeNameAsked(true);
+            kpxcApp->applyTheme();
+
+            auto& arWindow = createWindow();
+            const auto hideAr = qScopeGuard([&] { arWindow.hide(); });
+            arWindow.resize(1280, 800);
+            Entry* arSelected = nullptr;
+            auto arDb = makeDemoVault(QStringLiteral("الخزنة الشخصية"), arSelected, true);
+            auto* arWidget = addOpenVault(arWindow, arDb);
+            arWindow.show();
+            QCoreApplication::processEvents();
+
+            auto* arHomeBtn = arWidget->findChild<QToolButton*>("qaflHome");
+            auto* arHomePage = arWidget->findChild<QWidget*>("qaflHomePage");
+            QVERIFY(arHomeBtn && arHomePage);
+            arHomeBtn->click();
+            QCoreApplication::processEvents();
+
+            QCOMPARE(arHomePage->layoutDirection(), Qt::RightToLeft);
+            const int sidebarX = arHomeBtn->mapTo(&arWindow, QPoint(0, 0)).x();
+            const int pageX = arHomePage->mapTo(&arWindow, QPoint(0, 0)).x();
+            QVERIFY2(sidebarX > pageX, qPrintable(QStringLiteral("sidebarX=%1 pageX=%2").arg(sidebarX).arg(pageX)));
+
+            auto* arBackup = arHomePage->findChild<QAbstractButton*>("qaflHomeChipBackup");
+            auto* arTotp = arHomePage->findChild<QAbstractButton*>("qaflHomeChipTotp");
+            auto* arAutoLock = arHomePage->findChild<QAbstractButton*>("qaflHomeChipAutoLock");
+            QVERIFY(arBackup && arTotp && arAutoLock);
+            QVERIFY(arBackup->mapTo(&arWindow, QPoint(0, 0)).x() > arTotp->mapTo(&arWindow, QPoint(0, 0)).x());
+            QVERIFY(arTotp->mapTo(&arWindow, QPoint(0, 0)).x() > arAutoLock->mapTo(&arWindow, QPoint(0, 0)).x());
+
+            auto* arRow = arHomePage->findChild<QWidget*>("qaflHomeRecentRow");
+            QVERIFY(arRow);
+            auto* arItem = arRow->findChild<QAbstractButton*>("qaflHomeRecentItem");
+            auto* arFill = arRow->findChild<QPushButton*>("qaflHomeRecentFill");
+            QVERIFY(arItem && arFill);
+            QVERIFY(arFill->mapTo(&arWindow, QPoint(0, 0)).x() < arItem->mapTo(&arWindow, QPoint(0, 0)).x());
+        }
+
+        // 4. Classic theme has no Home button, Home page, or content stack.
+        config()->set(Config::GUI_ApplicationTheme, "classic");
+        kpxcApp->applyTheme();
+        auto& classicWindow = createWindow();
+        const auto hideClassic = qScopeGuard([&] { classicWindow.hide(); });
+        classicWindow.resize(1200, 760);
+        Entry* classicSelected = nullptr;
+        auto classicDb = makeDemoVault("ClassicNoHome", classicSelected);
+        auto* classicWidget = addOpenVault(classicWindow, classicDb);
+        classicWindow.show();
+        QCoreApplication::processEvents();
+        QVERIFY(!classicWidget->findChild<QWidget*>("qaflHome"));
+        QVERIFY(!classicWidget->findChild<QWidget*>("qaflHomePage"));
+        QVERIFY(!classicWidget->findChild<QWidget*>("qaflContentStack"));
+    }
+
     void testCaptureScreenshots()
     {
         const auto shotDir = qEnvironmentVariable("QAFL_SHOT_DIR");
@@ -1797,6 +2526,102 @@ private slots:
             const QPoint moreOffset = more->mapTo(&window, QPoint(0, more->height() + 2));
             saveCompositeShot(window, moreMenu, dir.filePath("more-menu-ar.png"), moreOffset);
             moreMenu->hide();
+        }
+
+        // 4. Home screenshots: home-light.png, home-dark.png, home-ar.png, home-name-prompt-light.png
+        {
+            const auto clock = FixedClock::install(Clock::datetime(2026, 6, 18, 9, 30, 0));
+            config()->set(Config::BackupBeforeSave, true);
+            config()->set(Config::Security_LockDatabaseIdle, true);
+            config()->set(Config::Security_LockDatabaseIdleSeconds, 900);
+
+            auto populateHomeTimestamps = [](const QSharedPointer<Database>& db) {
+                int step = 0;
+                for (Entry* entry : db->rootGroup()->entriesRecursive()) {
+                    if (!entry->isRecycled()) {
+                        setLastAccessTime(entry, Clock::datetime(2026, 6, 18, 9, 15, 0).addSecs(-step * 1800));
+                        ++step;
+                    }
+                }
+            };
+
+            // home-light.png + home-name-prompt-light.png
+            {
+                const auto translators = installTestLanguage("en");
+                config()->set(Config::GUI_ApplicationTheme, "light");
+                Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
+                Qafl::Settings::setHomeUserName(QStringLiteral("Alex"));
+                Qafl::Settings::setHomeNameAsked(true);
+                kpxcApp->applyTheme();
+
+                auto& window = createWindow();
+                const auto hideWindow = qScopeGuard([&] { window.hide(); });
+                window.findChild<QAction*>("actionAllowScreenCapture")->setChecked(true);
+                window.resize(1280, 800);
+                Entry* selected = nullptr;
+                auto db = makeDemoVault("Personal", selected, false);
+                populateHomeTimestamps(db);
+                auto* dbWidget = addOpenVault(window, db);
+                window.show();
+                dbWidget->findChild<QToolButton*>("qaflHome")->click();
+                QCoreApplication::processEvents();
+                QTest::qWait(20);
+                saveCompositeShot(window, nullptr, dir.filePath("home-light.png"));
+
+                Qafl::Settings::setHomeUserName({});
+                Qafl::Settings::setHomeNameAsked(false);
+                QCoreApplication::processEvents();
+                QTest::qWait(20);
+                saveCompositeShot(window, nullptr, dir.filePath("home-name-prompt-light.png"));
+            }
+
+            // home-dark.png
+            {
+                const auto translators = installTestLanguage("en");
+                config()->set(Config::GUI_ApplicationTheme, "dark");
+                Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
+                Qafl::Settings::setHomeUserName(QStringLiteral("Alex"));
+                Qafl::Settings::setHomeNameAsked(true);
+                kpxcApp->applyTheme();
+
+                auto& window = createWindow();
+                const auto hideWindow = qScopeGuard([&] { window.hide(); });
+                window.findChild<QAction*>("actionAllowScreenCapture")->setChecked(true);
+                window.resize(1280, 800);
+                Entry* selected = nullptr;
+                auto db = makeDemoVault("Personal", selected, false);
+                populateHomeTimestamps(db);
+                auto* dbWidget = addOpenVault(window, db);
+                window.show();
+                dbWidget->findChild<QToolButton*>("qaflHome")->click();
+                QCoreApplication::processEvents();
+                QTest::qWait(20);
+                saveCompositeShot(window, nullptr, dir.filePath("home-dark.png"));
+            }
+
+            // home-ar.png
+            {
+                const auto translators = installTestLanguage("ar");
+                config()->set(Config::GUI_ApplicationTheme, "light");
+                Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
+                Qafl::Settings::setHomeUserName(QStringLiteral("سارة"));
+                Qafl::Settings::setHomeNameAsked(true);
+                kpxcApp->applyTheme();
+
+                auto& window = createWindow();
+                const auto hideWindow = qScopeGuard([&] { window.hide(); });
+                window.findChild<QAction*>("actionAllowScreenCapture")->setChecked(true);
+                window.resize(1280, 800);
+                Entry* selected = nullptr;
+                auto db = makeDemoVault(QStringLiteral("الخزنة الشخصية"), selected, true);
+                populateHomeTimestamps(db);
+                auto* dbWidget = addOpenVault(window, db);
+                window.show();
+                dbWidget->findChild<QToolButton*>("qaflHome")->click();
+                QCoreApplication::processEvents();
+                QTest::qWait(20);
+                saveCompositeShot(window, nullptr, dir.filePath("home-ar.png"));
+            }
         }
     }
 

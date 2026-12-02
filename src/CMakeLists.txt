@@ -112,6 +112,7 @@ set(gui_SOURCES
         gui/styles/qafl/QaflLayout.cpp # QAFL-HOOK: Qafl layout
         gui/styles/qafl/QaflEdit.cpp # QAFL-HOOK: Qafl in-place editor
         gui/styles/qafl/QaflShell.cpp # QAFL-HOOK: Qafl main window shell
+        gui/styles/qafl/QaflHome.cpp # QAFL-HOOK: Qafl Home view
         gui/styles/qafl/QaflMenus.cpp # QAFL-HOOK: Qafl menus
         gui/styles/qafl/QaflSettings.cpp # QAFL-HOOK: Qafl appearance settings
         gui/styles/qafl/QaflLanguage.cpp # QAFL-HOOK: UI layout direction

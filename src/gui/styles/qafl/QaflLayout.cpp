@@ -18,6 +18,7 @@
 #include "QaflLayout.h"
 
 #include "QaflCards.h"
+#include "QaflHome.h"
 #include "QaflIcons.h"
 #include "QaflPainter.h"
 #include "QaflPalette.h"
@@ -2256,6 +2257,7 @@ namespace Qafl::Layout
     void insertSortInFocusOrder(QList<QWidget*>& sequence, QWidget* entryView)
     {
         if (isActive()) {
+            Home::insertInFocusOrder(sequence, entryView);
             auto pane = entryView->parentWidget()->parentWidget();
             if (auto sort = pane->findChild<QToolButton*>(QStringLiteral("qaflCardSort"))) {
                 sequence.insert(sequence.indexOf(entryView), sort);

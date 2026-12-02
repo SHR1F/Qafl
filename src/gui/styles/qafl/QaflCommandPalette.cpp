@@ -9,6 +9,7 @@
 
 #include "QaflCommandPalette.h"
 
+#include "QaflHome.h"
 #include "QaflIcons.h"
 #include "QaflLayout.h"
 #include "QaflMotion.h"
@@ -824,6 +825,7 @@ namespace Qafl
         showDatabasePage();
         auto* database = m_tabs->currentDatabaseWidget();
         if (database && !database->isLocked()) {
+            Home::hideFor(database);
             if (!database->isEntryViewActive()) {
                 database->switchToMainView();
             }
@@ -1419,6 +1421,7 @@ namespace Qafl
         if (!database->isEntryViewActive()) {
             database->switchToMainView();
         }
+        Home::hideFor(database);
         {
             const QScopedValueRollback suppress(m_suppressInput, true);
             database->endSearch();
