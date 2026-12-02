@@ -47,6 +47,19 @@ namespace Qafl::Type
             return font;
         }
 
+        QFont scaledPxFont(qreal pxAtDefault, QFont::Weight weight, qreal letterSpacing = 0.0)
+        {
+            auto font = QApplication::font();
+            // Default UI font is 9 pt (12 px at 96 DPI); scale proportionally with user font-size settings.
+            font.setPointSizeF(qMax<qreal>(8.0, pxAtDefault * baseSize(font) / 12.0));
+            font.setStyleName({});
+            font.setWeight(weight);
+            if (letterSpacing > 0.0) {
+                font.setLetterSpacing(QFont::AbsoluteSpacing, letterSpacing);
+            }
+            return font;
+        }
+
         class WidgetFont : public QObject
         {
         public:
@@ -55,7 +68,14 @@ namespace Qafl::Type
                 , m_widget(widget)
                 , m_style(style)
             {
+                setObjectName(QStringLiteral("qaflWidgetFont"));
                 widget->installEventFilter(this);
+                refresh();
+            }
+
+            void setStyle(Style style)
+            {
+                m_style = style;
                 refresh();
             }
 
@@ -83,7 +103,7 @@ namespace Qafl::Type
             }
 
             QWidget* const m_widget;
-            const Style m_style;
+            Style m_style;
             bool m_refreshing = false;
         };
     } // namespace
@@ -141,8 +161,72 @@ namespace Qafl::Type
         return font;
     }
 
+    QFont listTitle()
+    {
+        return scaledPxFont(14.0, QFont::Medium);
+    }
+
+    QFont listTitleSelected()
+    {
+        return scaledPxFont(14.0, QFont::DemiBold);
+    }
+
+    QFont listSecondary()
+    {
+        return scaledPxFont(12.5, QFont::Normal);
+    }
+
+    QFont listSection()
+    {
+        return scaledPxFont(11.5, QFont::DemiBold, 0.6);
+    }
+
+    QFont controlLabel()
+    {
+        return scaledPxFont(13.5, QFont::DemiBold);
+    }
+
+    QFont controlLabelRegular()
+    {
+        return scaledPxFont(13.5, QFont::Medium);
+    }
+
+    QFont detailTitle()
+    {
+        return scaledPxFont(23.0, QFont::DemiBold);
+    }
+
+    QFont fieldLabel()
+    {
+        return scaledPxFont(12.0, QFont::Normal);
+    }
+
+    QFont fieldValue()
+    {
+        return scaledPxFont(14.5, QFont::Normal);
+    }
+
+    QFont fieldValueMono()
+    {
+        auto font = mono();
+        font.setPointSizeF(qMax<qreal>(8.0, 14.5 * baseSize(QApplication::font()) / 12.0));
+        font.setLetterSpacing(QFont::AbsoluteSpacing, 0.5);
+        return font;
+    }
+
+    QFont metaText()
+    {
+        return scaledPxFont(13.0, QFont::Normal);
+    }
+
     void apply(QWidget* widget, Style style)
     {
+        for (auto* child : widget->children()) {
+            if (auto* existing = dynamic_cast<WidgetFont*>(child)) {
+                existing->setStyle(style);
+                return;
+            }
+        }
         new WidgetFont(widget, style);
     }
 

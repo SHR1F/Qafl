@@ -34,11 +34,14 @@
 #include <QBoxLayout>
 #include <QEvent>
 #include <QHeaderView>
+#include <QIconEngine>
 #include <QLabel>
 #include <QMenu>
 #include <QPainter>
+#include <QPainterPath>
 #include <QProgressBar>
 #include <QSignalBlocker>
+#include <QStyle>
 #include <QStyledItemDelegate>
 #include <QTimer>
 #include <QToolButton>
@@ -51,16 +54,71 @@ namespace Qafl::Cards
 {
     namespace
     {
-        constexpr int RowHeight = 48;
+        constexpr int RowHeight = 56;
         constexpr int SectionHeight = 28;
-        constexpr int Padding = 16;
-        constexpr int IconSize = IconTheme::CardTileSize;
+        constexpr int RowInset = 8;
+        constexpr int RowPadding = 12;
+        constexpr qreal RowRadius = 8.0;
+        constexpr int IconSize = IconTheme::ListRowTileSize;
+        constexpr qreal IconRadius = 8.0;
         constexpr int TextGap = 12;
         constexpr int IndicatorSize = 16;
         constexpr int IndicatorGap = 8;
+        constexpr int SortBarHeight = 46;
         constexpr auto ControllerProperty = "qaflCardListController";
         constexpr int SectionRole = Qt::UserRole + 2;
         using Settings::CardSort;
+
+        QString isolated(const QString& text)
+        {
+            return text.isEmpty() ? text : QStringLiteral("\u2068%1\u2069").arg(text);
+        }
+
+        class SortIconEngine final : public QIconEngine
+        {
+        public:
+            void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode, QIcon::State) override
+            {
+                const auto colors = current();
+                const QColor color(mode == QIcon::Disabled ? colors.iconDisabled : colors.textSecondary);
+                painter->save();
+                painter->setRenderHint(QPainter::Antialiasing);
+                const qreal s = qMin(rect.width(), rect.height()) / 16.0;
+                painter->translate(rect.left() + (rect.width() - 16.0 * s) / 2.0,
+                                   rect.top() + (rect.height() - 16.0 * s) / 2.0);
+                painter->scale(s, s);
+                painter->setPen(QPen(color, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                painter->setBrush(Qt::NoBrush);
+                // Up/down arrows matching the Qafl 2 board sort icon.
+                painter->drawLine(QPointF(5.0, 3.0), QPointF(5.0, 13.0));
+                QPainterPath down;
+                down.moveTo(2.5, 10.5);
+                down.lineTo(5.0, 13.0);
+                down.lineTo(7.5, 10.5);
+                painter->drawPath(down);
+                painter->drawLine(QPointF(11.0, 13.0), QPointF(11.0, 3.0));
+                QPainterPath up;
+                up.moveTo(8.5, 5.5);
+                up.lineTo(11.0, 3.0);
+                up.lineTo(13.5, 5.5);
+                painter->drawPath(up);
+                painter->restore();
+            }
+
+            QPixmap pixmap(const QSize& size, QIcon::Mode mode, QIcon::State state) override
+            {
+                QPixmap pm(size);
+                pm.fill(Qt::transparent);
+                QPainter painter(&pm);
+                paint(&painter, QRect(QPoint(0, 0), size), mode, state);
+                return pm;
+            }
+
+            QIconEngine* clone() const override
+            {
+                return new SortIconEngine();
+            }
+        };
 
         QLocale dateLocale()
         {
@@ -380,28 +438,52 @@ namespace Qafl::Cards
                 painter->save();
                 painter->setClipRect(rect, Qt::IntersectClip);
                 if (isSectionHeader(index)) {
-                    painter->setFont(Type::subtitle());
-                    painter->setPen(QColor(tokens.textSecondary));
-                    painter->drawText(rect.adjusted(Padding, 0, -Padding, 0),
+                    painter->setFont(Type::listSection());
+                    painter->setPen(QColor(tokens.textPlaceholder));
+                    const int side = RowInset + RowPadding;
+                    const auto heading = item.direction == Qt::RightToLeft ? item.text : item.text.toUpper();
+                    painter->drawText(rect.adjusted(side, 0, -side, 0),
                                       QStyle::visualAlignment(item.direction, Qt::AlignLeading | Qt::AlignVCenter),
-                                      item.text);
+                                      heading);
                     painter->restore();
                     return;
                 }
-                m_view->style()->drawPrimitive(QStyle::PE_PanelItemViewItem, &item, painter, m_view);
+
+                const bool selected = item.state.testFlag(QStyle::State_Selected);
+                const bool hovered = !selected && item.state.testFlag(QStyle::State_Enabled)
+                                     && item.state.testFlag(QStyle::State_MouseOver);
+                const QRectF pill = QRectF(rect).adjusted(RowInset, 1, -RowInset, -1);
+                if (item.backgroundBrush.style() != Qt::NoBrush) {
+                    painter->fillRect(rect, item.backgroundBrush);
+                }
+                if (selected || hovered) {
+                    painter->save();
+                    painter->setRenderHint(QPainter::Antialiasing);
+                    painter->setPen(Qt::NoPen);
+                    painter->setBrush(QColor(selected ? tokens.accentSubtle : tokens.bgControlHover));
+                    painter->drawRoundedRect(pill, RowRadius, RowRadius);
+                    painter->restore();
+                }
 
                 const auto entry = m_view->entryFromIndex(index);
                 const auto titleIcon = IconTheme::entryIconPixmap(entry, ::IconSize::Default, m_view, IconSize);
                 if (!titleIcon.isNull()) {
-                    painter->setRenderHint(QPainter::SmoothPixmapTransform);
-                    painter->drawPixmap(visual(QRect(rect.left() + Padding,
-                                                     rect.top() + (rect.height() - IconSize) / 2,
-                                                     IconSize,
-                                                     IconSize)),
-                                        titleIcon);
+                    const QRect iconRect = visual(QRect(rect.left() + RowInset + RowPadding,
+                                                        rect.top() + (rect.height() - IconSize) / 2,
+                                                        IconSize,
+                                                        IconSize));
+                    painter->save();
+                    painter->setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+                    if (entry && !entry->iconUuid().isNull()) {
+                        QPainterPath clip;
+                        clip.addRoundedRect(QRectF(iconRect), IconRadius, IconRadius);
+                        painter->setClipPath(clip, Qt::IntersectClip);
+                    }
+                    painter->drawPixmap(iconRect, titleIcon);
+                    painter->restore();
                 }
 
-                int trailing = rect.right() + 1 - Padding;
+                int trailing = rect.right() + 1 - RowInset - RowPadding;
                 for (const auto column : {EntryModel::Totp, EntryModel::Paperclip}) {
                     const auto icon = index.siblingAtColumn(column).data(Qt::DecorationRole).value<QIcon>();
                     if (!icon.isNull()) {
@@ -422,16 +504,18 @@ namespace Qafl::Cards
                     if (subtitle.isEmpty()) {
                         subtitle = group;
                     } else if (!group.isEmpty()) {
-                        subtitle += QStringLiteral(" · ") + group;
+                        subtitle = isolated(subtitle) + QStringLiteral(" · ") + isolated(group);
                     }
+                } else {
+                    subtitle = isolated(subtitle);
                 }
 
-                auto titleFont = Type::bodyStrong();
+                auto titleFont = selected ? Type::listTitleSelected() : Type::listTitle();
                 titleFont.setStrikeOut(index.data(Qt::FontRole).value<QFont>().strikeOut());
-                const auto subtitleFont = Type::caption();
+                const auto subtitleFont = Type::listSecondary();
                 const QFontMetrics titleMetrics(titleFont);
                 const QFontMetrics subtitleMetrics(subtitleFont);
-                const int leading = rect.left() + Padding + IconSize + TextGap;
+                const int leading = rect.left() + RowInset + RowPadding + IconSize + TextGap;
                 const int width = qMax(0, trailing - leading);
                 const int subtitleHeight = subtitle.isEmpty() ? 0 : subtitleMetrics.height();
                 const int top = rect.y() + (rect.height() - titleMetrics.height() - subtitleHeight) / 2;
@@ -446,7 +530,7 @@ namespace Qafl::Cards
                 const auto title = titleMetrics.elidedText(item.text, Qt::ElideRight, titleWidth);
                 painter->drawText(visual(QRect(leading, top, titleWidth, titleMetrics.height())),
                                   alignment | Qt::TextSingleLine,
-                                  title);
+                                  isolated(title));
                 if (favorite) {
                     const int starLeading = leading + titleMetrics.horizontalAdvance(title) + StarGap;
                     IconTheme::favoriteStar(true).paint(painter,
@@ -457,19 +541,20 @@ namespace Qafl::Cards
                 }
                 if (!subtitle.isEmpty()) {
                     painter->setFont(subtitleFont);
-                    painter->setPen(QColor(item.state.testFlag(QStyle::State_Selected) ? tokens.textSelectedSecondary
-                                                                                      : tokens.textSecondary));
+                    painter->setPen(QColor(selected ? tokens.textSelectedSecondary : tokens.textSecondary));
                     painter->drawText(visual(QRect(leading, top + titleMetrics.height(), width, subtitleHeight)),
                                       alignment | Qt::TextSingleLine,
                                       subtitleMetrics.elidedText(subtitle, Qt::ElideRight, width));
                 }
 
-                if (item.state & QStyle::State_HasFocus) {
-                    QStyleOptionFocusRect focus;
-                    focus.initFrom(m_view);
-                    focus.rect = rect;
-                    focus.state = item.state | QStyle::State_Item;
-                    m_view->style()->drawPrimitive(QStyle::PE_FrameFocusRect, &focus, painter, m_view);
+                if ((item.state & QStyle::State_HasFocus) && (item.state & QStyle::State_KeyboardFocusChange)
+                    && !selected) {
+                    painter->save();
+                    painter->setRenderHint(QPainter::Antialiasing);
+                    painter->setPen(QPen(QColor(tokens.accent), 1.5));
+                    painter->setBrush(Qt::NoBrush);
+                    painter->drawRoundedRect(pill.adjusted(0.75, 0.75, -0.75, -0.75), RowRadius, RowRadius);
+                    painter->restore();
                 }
                 painter->restore();
             }
@@ -489,6 +574,7 @@ namespace Qafl::Cards
                 , m_dates(new DateSections(view, entries))
                 , m_finishRestore(std::move(finishRestore))
             {
+                m_view->installEventFilter(this);
                 connect(&Settings::changes(), &Settings::Changes::listStyleChanged, this, &CardList::apply);
                 connect(&Settings::changes(), &Settings::Changes::cardSortChanged, this, &CardList::applySort);
             }
@@ -506,13 +592,33 @@ namespace Qafl::Cards
             void addSortControl(QVBoxLayout* layout, QWidget* before)
             {
                 m_sortBar = new QWidget(layout->parentWidget());
+                m_sortBar->setObjectName(QStringLiteral("qaflCardSortBar"));
+                m_sortBar->setFixedHeight(SortBarHeight);
                 auto row = new QHBoxLayout(m_sortBar);
-                row->setContentsMargins(8, 2, 8, 0);
+                row->setContentsMargins(12, 0, 12, 0);
+                row->setSpacing(6);
+
                 auto button = new QToolButton(m_sortBar);
                 button->setObjectName(QStringLiteral("qaflCardSort"));
                 button->setAutoRaise(true);
-                button->setMinimumHeight(24);
+                button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+                button->setIconSize({15, 15});
+                button->setFixedHeight(28);
                 button->setFocusPolicy(Qt::StrongFocus);
+                Type::apply(button, Type::controlLabel);
+
+                auto sortIconButton = new QToolButton(m_sortBar);
+                sortIconButton->setObjectName(QStringLiteral("qaflCardSortIcon"));
+                sortIconButton->setAutoRaise(true);
+                sortIconButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
+                sortIconButton->setFixedSize(32, 32);
+                sortIconButton->setIconSize({16, 16});
+                sortIconButton->setIcon(QIcon(new SortIconEngine()));
+                sortIconButton->setFocusPolicy(Qt::StrongFocus);
+                const auto sortLabel = EntryView::tr("Sort");
+                sortIconButton->setToolTip(sortLabel);
+                sortIconButton->setAccessibleName(sortLabel);
+
                 // The button shows the current sort with a small inline chevron ("Title (A–Z) ▾").
                 // The menu is opened by hand so Qt's own menu indicator (drawn under the text) never appears.
                 auto menu = new QMenu(button);
@@ -529,31 +635,45 @@ namespace Qafl::Cards
                           CardSort::Modified);
                 addChoice(EntryView::tr("Date created"),
                           CardSort::Created);
-                const auto updateButton = [button, actions] {
+                const auto refreshIcons = [button] {
+                    button->setIcon(icons()->icon(QStringLiteral("list"), true, QColor(current().accent)));
+                };
+                refreshIcons();
+                const auto updateButton = [button, sortIconButton, actions] {
                     const int sort = int(Settings::cardSort());
                     for (auto action : actions->actions()) {
                         action->setChecked(action->data().toInt() == sort);
                         if (action->isChecked()) {
                             button->setText(action->text() + QStringLiteral(" ▾"));
-                            button->setAccessibleName(EntryView::tr("Sort") + QStringLiteral(": ") + action->text());
+                            const auto accessible = EntryView::tr("Sort") + QStringLiteral(": ") + action->text();
+                            button->setAccessibleName(accessible);
+                            sortIconButton->setToolTip(accessible);
+                            sortIconButton->setAccessibleName(accessible);
                         }
                     }
                 };
                 updateButton();
+                m_sortBar->installEventFilter(this);
+                m_refreshSortIcons = refreshIcons;
                 connect(actions, &QActionGroup::triggered, this, [](QAction* action) {
                     Settings::setCardSort(CardSort(action->data().toInt()));
                 });
                 connect(&Settings::changes(), &Settings::Changes::cardSortChanged, button, updateButton);
-                connect(button, &QToolButton::clicked, button, [button, menu, updateButton] {
+                const auto openMenu = [menu, updateButton](QToolButton* anchorButton) {
                     updateButton();
-                    auto anchor = button->rect().bottomLeft();
-                    if (button->isRightToLeft()) {
-                        anchor = button->rect().bottomRight() - QPoint(menu->sizeHint().width(), 0);
+                    auto anchor = anchorButton->rect().bottomLeft();
+                    if (anchorButton->isRightToLeft()) {
+                        anchor = anchorButton->rect().bottomRight() - QPoint(menu->sizeHint().width(), 0);
                     }
-                    menu->popup(button->mapToGlobal(anchor));
+                    menu->popup(anchorButton->mapToGlobal(anchor));
+                };
+                connect(button, &QToolButton::clicked, button, [button, openMenu] { openMenu(button); });
+                connect(sortIconButton, &QToolButton::clicked, sortIconButton, [sortIconButton, openMenu] {
+                    openMenu(sortIconButton);
                 });
                 row->addWidget(button);
                 row->addStretch();
+                row->addWidget(sortIconButton);
                 layout->insertWidget(layout->indexOf(before), m_sortBar);
                 m_sortBar->setVisible(m_active);
             }
@@ -591,7 +711,10 @@ namespace Qafl::Cards
                     m_view->setItemDelegateForColumn(EntryModel::Title, m_delegate);
                     m_view->setAlternatingRowColors(false);
                     m_view->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+                    m_view->setMouseTracking(true);
+                    m_view->viewport()->setAttribute(Qt::WA_Hover, true);
                     m_view->setTreePosition(EntryModel::Title);
+                    applyBackground();
                     applySort();
                 } else {
                     const auto state = columnState();
@@ -613,6 +736,7 @@ namespace Qafl::Cards
                     m_view->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
                     m_view->setTreePosition(-1);
                     m_view->setUniformRowHeights(true);
+                    applyBackground();
                     header->show();
                     selection.restore(m_view);
                     // Column fitting can dispatch a pending search refresh. Restore its current entry first.
@@ -621,7 +745,31 @@ namespace Qafl::Cards
                 m_view->doItemsLayout();
             }
 
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (isActive() && (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange)) {
+                    if (watched == m_view) {
+                        applyBackground();
+                    } else if (watched == m_sortBar && m_refreshSortIcons) {
+                        m_refreshSortIcons();
+                    }
+                }
+                return QObject::eventFilter(watched, event);
+            }
+
         private:
+            void applyBackground()
+            {
+                if (!isActive()) {
+                    return;
+                }
+                auto palette = m_view->palette();
+                const auto colors = current();
+                palette.setColor(QPalette::All, QPalette::Base, QColor(m_active ? colors.bgWindow : colors.bgSurface));
+                palette.setColor(QPalette::All, QPalette::Window, QColor(colors.bgWindow));
+                m_view->setPalette(palette);
+            }
             void applySort()
             {
                 if (!m_active || !isActive()) {
@@ -672,6 +820,7 @@ namespace Qafl::Cards
             SortFilterHideProxyModel* const m_columns;
             DateSections* const m_dates;
             const std::function<void(bool)> m_finishRestore;
+            std::function<void()> m_refreshSortIcons;
             QWidget* m_sortBar = nullptr;
             QAbstractItemDelegate* m_originalDelegate = nullptr;
             QByteArray m_defaultState;
@@ -690,14 +839,18 @@ namespace Qafl::Cards
     TotpPreview::TotpPreview(EntryPreviewWidget* preview, TotpControls controls, const bool& locked)
         : QObject(preview)
         , m_preview(preview)
-        , m_controls(controls)
+        , m_controls(std::move(controls))
         , m_locked(locked)
         , m_parking(std::make_unique<QWidget>())
-        , m_value(new QLabel(controls.header->parentWidget()))
-        , m_copy(new QToolButton(controls.header->parentWidget()))
-        , m_progressMin(controls.progress->minimumSize())
-        , m_progressMax(controls.progress->maximumSize())
-        , m_eyeAutoRaise(controls.eye->autoRaise())
+        , m_displayContainer(m_controls.display->parentWidget())
+        , m_value(new QLabel(m_controls.cardsRow ? m_controls.cardsRow : m_controls.header->parentWidget()))
+        , m_copy(new QToolButton(m_controls.cardsRow ? m_controls.cardsRow : m_controls.header->parentWidget()))
+        , m_progressMin(m_controls.progress->minimumSize())
+        , m_progressMax(m_controls.progress->maximumSize())
+        , m_eyeMin(m_controls.eye->minimumSize())
+        , m_eyeMax(m_controls.eye->maximumSize())
+        , m_eyeIconSize(m_controls.eye->iconSize())
+        , m_eyeAutoRaise(m_controls.eye->autoRaise())
     {
         m_parking->setAttribute(Qt::WA_DontShowOnScreen);
         m_value->setObjectName(QStringLiteral("qaflTotpValue"));
@@ -706,19 +859,25 @@ namespace Qafl::Cards
         Type::applyMono(m_value);
         m_copy->setObjectName(QStringLiteral("qaflCopyTotp"));
         m_copy->setAutoRaise(true);
-        m_copy->setFixedSize(24, 24);
+        m_copy->setFocusPolicy(Qt::StrongFocus);
+        m_copy->setFixedSize(28, 28);
         m_copy->setIconSize({16, 16});
 
-        auto header = controls.header;
-        header->insertWidget(header->indexOf(controls.display->parentWidget()), m_value);
-        header->insertWidget(header->indexOf(controls.eye) + 1, m_copy);
+        if (m_controls.cardsRow && m_controls.cardsValueSlot) {
+            m_controls.cardsValueSlot->addWidget(m_value);
+            m_controls.cardsRow->hide();
+        } else {
+            auto header = m_controls.header;
+            header->insertWidget(header->indexOf(m_displayContainer), m_value);
+            header->insertWidget(header->indexOf(m_controls.eye) + 1, m_copy);
+        }
         m_value->hide();
         m_copy->hide();
         m_value->installEventFilter(this);
-        controls.progress->installEventFilter(this);
+        m_controls.progress->installEventFilter(this);
         preview->installEventFilter(this);
-        connect(controls.eye, &QToolButton::toggled, this, [this] { sync(); });
-        connect(controls.progress, &QProgressBar::valueChanged, this, [this] {
+        connect(m_controls.eye, &QToolButton::toggled, this, [this] { sync(); });
+        connect(m_controls.progress, &QProgressBar::valueChanged, this, [this] {
             if (m_active && m_controls.eye->isChecked()) {
                 updateCode();
             }
@@ -735,28 +894,58 @@ namespace Qafl::Cards
 
     void TotpPreview::setActive(bool active)
     {
+        if (m_active == active) {
+            return;
+        }
         m_active = active;
         const auto progress = m_controls.progress;
         const auto code = m_controls.code;
-        m_controls.eye->setAutoRaise(active || m_eyeAutoRaise);
+        const auto eye = m_controls.eye;
+        eye->setAutoRaise(active || m_eyeAutoRaise);
+        eye->setProperty("qaflGhostToggle", active);
         if (active) {
-            progress->setFixedSize(16, 16);
+            if (m_controls.cardsRow && m_controls.cardsActionsSlot) {
+                m_controls.header->removeWidget(m_displayContainer);
+                m_controls.header->removeWidget(eye);
+                m_controls.cardsActionsSlot->addWidget(m_displayContainer, 0, Qt::AlignVCenter);
+                m_controls.cardsActionsSlot->addWidget(eye, 0, Qt::AlignVCenter);
+                m_controls.cardsActionsSlot->addWidget(m_copy, 0, Qt::AlignVCenter);
+                eye->setFixedSize(28, 28);
+                eye->setIconSize({16, 16});
+                Type::apply(m_value, Type::fieldValueMono);
+                progress->setFixedSize(22, 22);
+            } else {
+                progress->setFixedSize(16, 16);
+            }
             // Upstream updates its original label even while its widget is hidden. Keep that label outside
             // the card, including during an entry change from a revealed code to a new masked one.
             code->hide();
             code->setParent(m_parking.get());
             code->clear();
         } else {
+            if (m_controls.cardsRow && m_controls.cardsActionsSlot) {
+                m_controls.cardsActionsSlot->removeWidget(m_displayContainer);
+                m_controls.cardsActionsSlot->removeWidget(eye);
+                m_controls.cardsActionsSlot->removeWidget(m_copy);
+                m_copy->hide();
+                m_controls.cardsRow->hide();
+                m_controls.header->insertWidget(1, m_displayContainer);
+                m_controls.header->insertWidget(2, eye);
+                eye->setMinimumSize(m_eyeMin);
+                eye->setMaximumSize(m_eyeMax);
+                eye->setIconSize(m_eyeIconSize);
+                Type::apply(m_value, Type::mono);
+            }
             m_controls.display->insertWidget(0, code);
             code->show();
             progress->setMinimumSize(m_progressMin);
             progress->setMaximumSize(m_progressMax);
-            m_controls.eye->setIcon(icons()->icon(QStringLiteral("totp")));
-            m_controls.eye->setToolTip(EntryPreviewWidget::tr("Display current TOTP value"));
-            m_controls.eye->setAccessibleName({});
+            eye->setIcon(icons()->icon(QStringLiteral("totp")));
+            eye->setToolTip(EntryPreviewWidget::tr("Display current TOTP value"));
+            eye->setAccessibleName({});
             if (m_entry && m_entry->hasTotp() && !m_locked) {
                 QMetaObject::invokeMethod(m_preview, "updateTotpLabel", Qt::DirectConnection);
-                m_controls.display->parentWidget()->setVisible(m_controls.eye->isChecked());
+                m_displayContainer->setVisible(eye->isChecked());
             }
         }
         sync();
@@ -779,14 +968,24 @@ namespace Qafl::Cards
         const auto eye = m_controls.eye;
         const bool hasTotp = m_active && !m_locked && m_entry && m_entry->hasTotp();
         const bool revealed = hasTotp && eye->isChecked();
+        if (m_controls.cardsRow) {
+            m_controls.cardsRow->setVisible(hasTotp);
+            if (m_controls.onVisibilityChanged) {
+                m_controls.onVisibilityChanged(hasTotp);
+            }
+        }
         m_value->setVisible(hasTotp);
         updateCode();
         m_copy->setVisible(hasTotp);
+        if (m_active) {
+            m_displayContainer->setVisible(revealed);
+        }
         if (!hasTotp) {
             return;
         }
 
         const auto colors = current();
+        m_value->setAlignment(QStyle::visualAlignment(m_preview->layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter));
         auto palette = m_value->palette();
         palette.setColor(QPalette::All, QPalette::WindowText, QColor(revealed ? colors.textPrimary : colors.textSecondary));
         m_value->setPalette(palette);
@@ -805,7 +1004,11 @@ namespace Qafl::Cards
 
     void TotpPreview::updateCode()
     {
-        if (!m_active || !m_value->isVisible() || m_locked || !m_entry || !m_entry->hasTotp()) {
+        // When m_preview receives QEvent::Show synchronously, child show events may still be queued.
+        const bool visible = m_value->isVisible()
+                             || (m_preview->isVisible() && !m_value->isHidden()
+                                 && (!m_controls.cardsRow || !m_controls.cardsRow->isHidden()));
+        if (!m_active || !visible || m_locked || !m_entry || !m_entry->hasTotp()) {
             m_value->clear();
             return;
         }
@@ -827,8 +1030,13 @@ namespace Qafl::Cards
             return false;
         }
         if (watched == m_preview) {
-            if (event->type() == QEvent::LanguageChange || event->type() == QEvent::StyleChange
-                || event->type() == QEvent::Show || (m_locked && event->type() == QEvent::Hide)) {
+            if (event->type() == QEvent::Hide) {
+                m_value->clear();
+                if (m_locked) {
+                    sync();
+                }
+            } else if (event->type() == QEvent::LanguageChange || event->type() == QEvent::StyleChange
+                       || event->type() == QEvent::LayoutDirectionChange || event->type() == QEvent::Show) {
                 sync();
             }
         } else if (watched == m_value) {
@@ -846,11 +1054,13 @@ namespace Qafl::Cards
             const auto colors = current();
             QPainter painter(bar);
             painter.setRenderHint(QPainter::Antialiasing);
-            const auto circle = QRectF(bar->rect()).adjusted(2, 2, -2, -2);
-            painter.setPen(QPen(QColor(colors.borderInput), 1.5));
+            const qreal inset = bar->width() >= 20 ? 3.0 : 2.0;
+            const qreal stroke = bar->width() >= 20 ? 2.4 : 2.0;
+            const auto circle = QRectF(bar->rect()).adjusted(inset, inset, -inset, -inset);
+            painter.setPen(QPen(QColor(colors.borderSubtle), stroke));
             painter.drawEllipse(circle);
             const auto span = 360.0 * bar->value() / qMax(1, bar->maximum());
-            painter.setPen(QPen(QColor(colors.accent), 2, Qt::SolidLine, Qt::RoundCap));
+            painter.setPen(QPen(QColor(colors.accent), stroke, Qt::SolidLine, Qt::RoundCap));
             painter.drawArc(circle, 90 * 16, -qRound(span * 16));
             return true;
         }

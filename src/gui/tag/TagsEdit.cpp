@@ -180,7 +180,7 @@ struct TagsEdit::Impl
             // draw tag rect
             auto palette = getMainWindow()->palette();
             QPainterPath path;
-            auto cornerRadius = 4;
+            auto cornerRadius = (Qafl::isActive() && !cross_deleter) ? i_r.height() / 2 : 4; // QAFL-HOOK: pill tags in preview
             path.addRoundedRect(i_r, cornerRadius, cornerRadius);
             p.fillPath(path, // QAFL-HOOK: Qafl tag chip color
                        Qafl::chipBrush(palette.brush(QPalette::ColorGroup::Inactive, QPalette::ColorRole::Highlight)));

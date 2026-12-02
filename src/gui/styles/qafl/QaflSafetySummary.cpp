@@ -721,13 +721,73 @@ namespace Qafl::SafetySummary
         QLabel* const m_label;
     };
 
-    class Section::Badge final : public StatusSurface<QLabel>
+    class Section::Badge final : public QWidget
     {
+        class Ring final : public QWidget
+        {
+        public:
+            explicit Ring(QWidget* parent)
+                : QWidget(parent)
+            {
+                setObjectName(QStringLiteral("qaflStrengthRing"));
+                setFixedSize(12, 12);
+                setAttribute(Qt::WA_TransparentForMouseEvents);
+            }
+
+            void setColor(const QColor& color)
+            {
+                if (m_color != color) {
+                    m_color = color;
+                    update();
+                }
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setBrush(Qt::NoBrush);
+                painter.setPen(QPen(m_color, 2.4));
+                const QRectF circle = QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5);
+                painter.drawEllipse(circle);
+            }
+
+        private:
+            QColor m_color;
+        };
+
     public:
         explicit Badge(QWidget* parent)
-            : StatusSurface(parent, 10)
+            : QWidget(parent)
+            , m_label(new QLabel(this))
+            , m_ring(new Ring(this))
         {
+            setObjectName(QStringLiteral("qaflStrengthIndicator"));
+            auto* layout = new QHBoxLayout(this);
+            layout->setContentsMargins(0, 0, 0, 0);
+            layout->setSpacing(6);
+            m_label->setObjectName(QStringLiteral("qaflStrengthBadge"));
+            m_label->setTextFormat(Qt::PlainText);
+            m_label->setAlignment(Qt::AlignVCenter | Qt::AlignLeading);
+            Type::apply(m_label, Type::listSecondary);
+            layout->addWidget(m_label);
+            layout->addWidget(m_ring, 0, Qt::AlignVCenter);
+            hide();
         }
+
+        void showStrength(const Row& strength, const Tokens& colors)
+        {
+            const bool visible = !strength.text.isEmpty();
+            m_label->setText(strength.text);
+            setTextColor(m_label, colors.textSecondary);
+            m_ring->setColor(QColor(strength.tone == Tone::Good ? colors.accent : colors.danger));
+            setVisible(visible);
+        }
+
+    private:
+        QLabel* const m_label;
+        Ring* const m_ring;
     };
 
     Section::Section(QWidget* parent, QHBoxLayout* passwordRow)
@@ -737,21 +797,13 @@ namespace Qafl::SafetySummary
         , m_badge(new Badge(parent))
         , m_title(new QLabel(Text::tr("Account safety"), this))
     {
-        m_badge->setObjectName(QStringLiteral("qaflStrengthBadge"));
-        m_badge->setTextFormat(Qt::PlainText);
-        m_badge->setContentsMargins(8, 0, 8, 0);
-        m_badge->setFixedHeight(20);
-        m_badge->setAlignment(Qt::AlignCenter);
-        Type::apply(m_badge, Type::captionStrong);
-        m_badge->hide();
-
         setObjectName(QStringLiteral("qaflSafetySummary"));
         auto layout = new QVBoxLayout(this);
         layout->setContentsMargins(0, 0, 0, 0);
         layout->setSpacing(RowGap);
 
         m_title->setObjectName(QStringLiteral("qaflSafetyTitle"));
-        Type::apply(m_title, Type::subtitle);
+        Type::apply(m_title, Type::fieldLabel);
         m_title->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
         layout->addWidget(m_title);
         for (auto& line : m_lines) {
@@ -774,9 +826,10 @@ namespace Qafl::SafetySummary
         }
         m_available = available;
         if (available) {
-            m_passwordRow->insertWidget(1, m_badge, 0, Qt::AlignVCenter);
+            m_passwordRow->insertWidget(0, m_badge, 0, Qt::AlignVCenter);
         } else {
             m_passwordRow->removeWidget(m_badge);
+            m_badge->hide();
         }
         rebuild();
     }
@@ -842,11 +895,7 @@ namespace Qafl::SafetySummary
     void Section::applyColors()
     {
         const auto colors = current();
-        const auto status = statusColors(m_summary.strength.tone, colors);
-        m_badge->setText(m_summary.strength.text);
-        m_badge->setColors(status);
-        setTextColor(m_badge, status.text);
-        m_badge->setVisible(!m_summary.strength.text.isEmpty());
+        m_badge->showStrength(m_summary.strength, colors);
         m_attention->showProblems(m_summary.problems, colors);
         setTextColor(m_title, colors.textSecondary);
         const auto count = static_cast<size_t>(m_summary.rows.size());

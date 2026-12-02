@@ -20,10 +20,12 @@
 #include "core/Database.h"
 #include "core/EntryAttachments.h"
 #include "core/Metadata.h"
+#include "core/Totp.h"
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
 #include "QaflScreenshotFont.h"
 #include "gui/Application.h"
+#include "gui/Clipboard.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseIcons.h"
 #include "gui/DatabaseWidgetStateSync.h"
@@ -64,6 +66,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QPainter>
+#include <QPushButton>
 #include <QScopeGuard>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -76,6 +79,7 @@
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTextEdit>
 #include <QToolButton>
 #include <QTranslator>
 #include <QTreeView>
@@ -698,7 +702,7 @@ private slots:
         auto passwordArea = preview->findChild<QScrollArea*>("passwordScrollArea");
         QVERIFY(passwordArea);
         QCOMPARE(passwordArea->frameShape(), QFrame::NoFrame);
-        QCOMPARE(passwordArea->viewport()->palette().color(QPalette::Base), QColor(Qafl::current().bgSurface));
+        QCOMPARE(passwordArea->viewport()->palette().color(QPalette::Base), QColor(Qafl::current().bgElevated));
         QTRY_VERIFY(!passwordArea->horizontalScrollBar()->isVisible());
         const auto longPassword = QString(160, QLatin1Char('x'));
         sample->setPassword(longPassword);
@@ -730,7 +734,7 @@ private slots:
         QStyleOptionViewItem option;
         option.initFrom(view);
         option.rect = QRect(0, 0, 300, delegate->sizeHint(option, index).height());
-        QCOMPARE(option.rect.height(), 48);
+        QCOMPARE(option.rect.height(), 56);
         QImage image(option.rect.size(), QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);
         QPainter painter(&image);
@@ -741,7 +745,7 @@ private slots:
         int firstInk = image.height();
         int lastInk = -1;
         for (int row = 0; row < image.height(); ++row) {
-            for (int column = 42; column < 110; ++column) {
+            for (int column = 64; column < 150; ++column) {
                 if (image.pixelColor(column, row) == titleColor) {
                     firstInk = qMin(firstInk, row);
                     lastInk = qMax(lastInk, row);
@@ -813,7 +817,7 @@ private slots:
         QVERIFY(view->uniformRowHeights());
         QVERIFY(view->header()->isHidden());
         const auto row = view->visualRect(view->indexFromEntry(sample));
-        QCOMPARE(row.height(), 48);
+        QCOMPARE(row.height(), 56);
         QCOMPARE(row.width(), view->viewport()->width());
         QCOMPARE(view->horizontalScrollBar()->maximum(), 0);
         const auto tagView = widget->findChild<QListView*>("tagView");
@@ -1052,7 +1056,7 @@ private slots:
         const auto expectedTile = [](const Entry* entry, const QWidget* host, int size) {
             return letterTile(letters(entry->title()), letterTileHue(entry->title()), size, host->devicePixelRatioF());
         };
-        QCOMPARE(label->size(), cards ? QSize(32, 32) : QSize(24, 24));
+        QCOMPARE(label->size(), cards ? QSize(60, 60) : QSize(24, 24));
         QTRY_COMPARE(label->pixmap().toImage(), expectedTile(sample, label, label->width()).toImage());
         QCOMPARE(listIcon(sample).toImage(), expectedTile(sample, view, ColumnTileSize).toImage());
         QCOMPARE(listIcon(sample, QIcon::Selected).toImage(), listIcon(sample).toImage());
@@ -1069,12 +1073,19 @@ private slots:
             const int x = qFloor((fromStart + 0.5) * scale);
             return image.pixelColor(rtl ? image.width() - 1 - x : x, qFloor((y + 0.5) * scale));
         };
-        for (const int y : {row.top(), row.center().y(), row.bottom()}) {
-            for (int x = 0; x < 3; ++x) {
-                QCOMPARE(pixel(x, y), accent);
+        if (cards) {
+            const QColor listBg(Qafl::current().bgWindow);
+            const QColor selectedPill(Qafl::current().accentSubtle);
+            QCOMPARE(pixel(2, row.center().y()), listBg);
+            QCOMPARE(pixel(12, row.center().y()), selectedPill);
+        } else {
+            for (const int y : {row.top(), row.center().y(), row.bottom()}) {
+                for (int x = 0; x < 3; ++x) {
+                    QCOMPARE(pixel(x, y), accent);
+                }
+                QVERIFY(pixel(3, y) != accent);
+                QVERIFY(pixel(view->viewport()->width() - 1, y) != accent);
             }
-            QVERIFY(pixel(3, y) != accent);
-            QVERIFY(pixel(view->viewport()->width() - 1, y) != accent);
         }
 
         if (!directory.isEmpty() && !filename.isEmpty()) {
@@ -1154,7 +1165,7 @@ private slots:
         QCOMPARE(custom->iconUuid(), customUuid);
 
         setListStyle(cards ? ListStyle::Columns : ListStyle::Cards);
-        QTRY_COMPARE(label->size(), cards ? QSize(24, 24) : QSize(32, 32));
+        QTRY_COMPARE(label->size(), cards ? QSize(24, 24) : QSize(60, 60));
         QTRY_COMPARE(label->pixmap().toImage(), expectedTile(sample, label, label->width()).toImage());
 
         // Tiles continue to follow the Qafl palette when the built-in icon style is Classic.
@@ -1270,7 +1281,7 @@ private slots:
         QTRY_VERIFY(star->isVisible());
         QVERIFY(star->isEnabled());
         QVERIFY(star->autoRaise());
-        QCOMPARE(star->size(), QSize(24, 24));
+        QCOMPARE(star->size(), QSize(32, 32));
         QVERIFY(!star->isChecked());
         QCOMPARE(star->accessibleName(), QStringLiteral("Add to Favorites"));
         QCOMPARE(star->accessibleName(), star->toolTip());
@@ -1928,7 +1939,9 @@ private slots:
         QVERIFY(copyPassword);
         for (auto button : {copyUsername, copyPassword}) {
             QCOMPARE(button->toolTip(), button->accessibleName());
-            QCOMPARE(button->size(), QSize(24, 24));
+            const auto detailsBody = preview->findChild<QWidget*>("qaflDetailsBody");
+            const QSize expectedActionSize = (detailsBody && !detailsBody->isHidden()) ? QSize(28, 28) : QSize(24, 24);
+            QCOMPARE(button->size(), expectedActionSize);
             QVERIFY(button->autoRaise());
         }
 
@@ -2220,10 +2233,304 @@ private slots:
 
         const auto preview = widget.findChild<EntryPreviewWidget*>();
         QVERIFY(preview);
+        QVERIFY(!preview->findChild<QWidget*>("qaflDetailsTopBar"));
+        QVERIFY(!preview->findChild<QWidget*>("qaflFieldsCard"));
+        QVERIFY(!preview->findChild<QWidget*>("qaflEditButton"));
+        QVERIFY(!preview->findChild<QWidget*>("qaflItemMoreButton"));
+        QVERIFY(!preview->findChild<QWidget*>("qaflLastEditedToggle"));
         for (auto button : preview->findChildren<QToolButton*>()) {
             QVERIFY(button->accessibleName() != QStringLiteral("Copy username"));
             QVERIFY(button->accessibleName() != QStringLiteral("Copy password"));
             QVERIFY(button->accessibleName() != QStringLiteral("Copy URL"));
+        }
+    }
+
+    void testDetailsCardAndListRedesign()
+    {
+        const auto previousTheme = config()->get(Config::GUI_ApplicationTheme);
+        const auto previousHidePw = config()->get(Config::Security_HidePasswordPreviewPanel);
+        const auto previousHideTotp = config()->get(Config::Security_HideTotpPreviewPanel);
+        const auto previousHideNotes = config()->get(Config::Security_HideNotes);
+        const auto previousClearClip = config()->get(Config::Security_ClearClipboard);
+        const auto previousClipTimeout = config()->get(Config::Security_ClearClipboardTimeout);
+        const auto restore = qScopeGuard([&] {
+            config()->set(Config::GUI_ApplicationTheme, previousTheme);
+            config()->set(Config::Security_HidePasswordPreviewPanel, previousHidePw);
+            config()->set(Config::Security_HideTotpPreviewPanel, previousHideTotp);
+            config()->set(Config::Security_HideNotes, previousHideNotes);
+            config()->set(Config::Security_ClearClipboard, previousClearClip);
+            config()->set(Config::Security_ClearClipboardTimeout, previousClipTimeout);
+            clipboard()->clearCopiedText();
+            kpxcApp->applyTheme();
+        });
+        config()->set(Config::GUI_ApplicationTheme, "light");
+        config()->set(Config::Security_HidePasswordPreviewPanel, true);
+        config()->set(Config::Security_HideTotpPreviewPanel, true);
+        config()->set(Config::Security_HideNotes, true);
+        config()->set(Config::Security_ClearClipboard, true);
+        config()->set(Config::Security_ClearClipboardTimeout, 8);
+        const auto enTranslators = installTestLanguage("en");
+        kpxcApp->applyTheme();
+        setListStyle(ListStyle::Cards);
+
+        const auto clock = CardClock::install();
+        Entry* withTotp = nullptr;
+        auto db = makeCardsDatabase(withTotp);
+        auto* work = db->rootGroup()->children().constFirst();
+        auto* nested = new Group();
+        nested->setName("Health");
+        nested->setParent(work);
+        withTotp->setGroup(nested);
+        withTotp->setIcon(0);
+        withTotp->setUsername("alex.morgan@northstar.example");
+        withTotp->setPassword("SuperSecret!Pass#99");
+        withTotp->setNotes("HiddenRecoveryNote99");
+        withTotp->attributes()->set("PIN", "4242", true);
+        const auto totpSettings = Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP"));
+        withTotp->setTotp(totpSettings);
+        setEntryDates(withTotp, Clock::currentDateTime().addDays(-1), Clock::currentDateTime().addDays(-10));
+
+        auto* noTotp = addEntry(work, "Plain Item", "plain@example.com");
+        noTotp->setPassword("Another#Pass77!");
+        noTotp->setUrl("https://plain.example");
+        noTotp->setTags("Work");
+        setEntryDates(noTotp, Clock::currentDateTime().addDays(-2), Clock::currentDateTime().addDays(-20));
+
+        auto widget = std::make_unique<DatabaseWidget>(db);
+        auto* tabs = m_mainWindow->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs);
+        tabs->addDatabaseTab(widget.get());
+        const auto detach = qScopeGuard([this, tabs, &widget] {
+            tabs->removeTab(tabs->indexOf(widget.get()));
+            m_mainWindow->hide();
+        });
+        m_mainWindow->resize(1280, 800);
+        m_mainWindow->show();
+        auto* view = widget->entryView();
+        auto* preview = widget->findChild<EntryPreviewWidget*>();
+        QVERIFY(view && preview);
+
+        // 1. List row height 56 px with 32 px tile; instant hover & selection pills.
+        widget->groupView()->setCurrentGroup(nested);
+        view->clearSelection();
+        view->setCurrentEntry(withTotp);
+        QTRY_VERIFY(preview->isVisible());
+        const auto idx = view->indexFromEntry(withTotp);
+        QVERIFY(idx.isValid());
+        QCOMPARE(view->visualRect(idx).height(), 56);
+        const auto* delegate = view->itemDelegateForIndex(idx);
+        QVERIFY(delegate);
+        {
+            QStyleOptionViewItem opt;
+            opt.initFrom(view);
+            opt.rect = QRect(0, 0, 320, 56);
+            opt.state = QStyle::State_Enabled | QStyle::State_MouseOver;
+            QImage hoverImg(opt.rect.size(), QImage::Format_ARGB32_Premultiplied);
+            hoverImg.fill(Qt::transparent);
+            QPainter p(&hoverImg);
+            delegate->paint(&p, opt, idx);
+            p.end();
+            QCOMPARE(hoverImg.pixelColor(12, 28), QColor(Qafl::current().bgControlHover));
+            QCOMPARE(hoverImg.pixelColor(2, 28).alpha(), 0);
+            // 32px letter tile sits at x = 20..52, y = 12..44.
+            const QColor tileBg(Qafl::current().letterTiles[Qafl::IconTheme::letterTileHue(withTotp->title())].background);
+            QCOMPARE(hoverImg.pixelColor(36, 15), tileBg);
+
+            opt.state = QStyle::State_Enabled | QStyle::State_Selected;
+            QImage selImg(opt.rect.size(), QImage::Format_ARGB32_Premultiplied);
+            selImg.fill(Qt::transparent);
+            QPainter sp(&selImg);
+            delegate->paint(&sp, opt, idx);
+            sp.end();
+            QCOMPARE(selImg.pixelColor(12, 28), QColor(Qafl::current().accentSubtle));
+        }
+
+        // 2. Details card top line order: breadcrumb, star, Fill, Edit, ⋯.
+        auto* topBar = preview->findChild<QWidget*>("qaflDetailsTopBar");
+        auto* breadcrumb = preview->findChild<ElidedLabel*>("qaflEntryGroupPath");
+        auto* star = preview->findChild<QToolButton*>("qaflFavoriteButton");
+        auto* fill = preview->findChild<QPushButton*>("qaflFillButton");
+        auto* edit = preview->findChild<QPushButton*>("qaflEditButton");
+        auto* more = preview->findChild<QToolButton*>("qaflItemMoreButton");
+        auto* icon = preview->findChild<QLabel*>("entryIcon");
+        auto* title = preview->findChild<ElidedLabel*>("entryTitleLabel");
+        auto* fieldsCard = preview->findChild<QWidget*>("qaflFieldsCard");
+        auto* usernameRow = preview->findChild<QWidget*>("qaflUsernameRow");
+        auto* passwordRow = preview->findChild<QWidget*>("qaflPasswordRow");
+        auto* totpRow = preview->findChild<QWidget*>("qaflTotpRow");
+        auto* totpValue = preview->findChild<QLabel*>("qaflTotpValue");
+        auto* totpRing = preview->findChild<QWidget*>("entryTotpProgress");
+        auto* strengthWord = preview->findChild<QLabel*>("qaflStrengthBadge");
+        auto* strengthRing = preview->findChild<QWidget*>("qaflStrengthRing");
+        auto* urlLabel = preview->findChild<ElidedLabel*>("entryUrlLabel");
+        auto* notesEdit = preview->findChild<QTextEdit*>("entryNotesTextEdit");
+        auto* tagsList = preview->findChild<TagsEdit*>("entryTagsList");
+        auto* safety = preview->findChild<QWidget*>("qaflSafetySummary");
+        auto* lastEdited = preview->findChild<QToolButton*>("qaflLastEditedToggle");
+        auto* timestampsDetails = preview->findChild<QWidget*>("qaflTimestampsDetails");
+        auto* createdLabel = preview->findChild<QLabel*>("qaflCreatedLabel");
+        auto* modifiedLabel = preview->findChild<QLabel*>("qaflModifiedLabel");
+        auto* expirationLabel = preview->findChild<QLabel*>("entryExpirationLabel");
+        auto* attributesBlock = preview->findChild<QWidget*>("qaflAttributesBlock");
+        auto* attachmentsBlock = preview->findChild<QWidget*>("qaflAttachmentsBlock");
+        QVERIFY(topBar && breadcrumb && star && fill && edit && more && icon && title && fieldsCard && usernameRow
+                && passwordRow && totpRow && totpValue && totpRing && strengthWord && strengthRing && urlLabel
+                && notesEdit && tagsList && safety && lastEdited && timestampsDetails && createdLabel && modifiedLabel
+                && expirationLabel && attributesBlock && attachmentsBlock);
+
+        const auto xOf = [preview](QWidget* w) { return w->mapTo(preview, QPoint(0, 0)).x(); };
+        const auto yOf = [preview](QWidget* w) { return w->mapTo(preview, QPoint(0, 0)).y(); };
+        QVERIFY(xOf(breadcrumb) < xOf(star));
+        QVERIFY(xOf(star) < xOf(fill));
+        QVERIFY(xOf(fill) < xOf(edit));
+        QVERIFY(xOf(edit) < xOf(more));
+        QVERIFY(fill->property("qaflSecondaryButton").toBool());
+        QVERIFY(edit->property("qaflPrimaryButton").toBool());
+
+        // 3. Title block (60 px icon, 23 px DemiBold title) and bordered fields card (>= 44 px rows).
+        QCOMPARE(icon->size(), QSize(60, 60));
+        QCOMPARE(title->font().weight(), QFont::DemiBold);
+        QVERIFY(title->font().pointSizeF() > Qafl::Type::body().pointSizeF() + 4.0);
+        QVERIFY(fieldsCard->isVisible());
+        QVERIFY(usernameRow->height() >= 44);
+        QVERIFY(passwordRow->height() >= 44);
+        QVERIFY(totpRow->isVisible() && totpRow->height() >= 44);
+        QVERIFY(yOf(usernameRow) < yOf(passwordRow));
+        QVERIFY(yOf(passwordRow) < yOf(totpRow));
+        QVERIFY(strengthWord->isVisible() && strengthRing->isVisible());
+
+        // 4. Below card: website, notes, tags, safety, collapsed "Last edited" that expands, quiet extras.
+        QVERIFY(yOf(fieldsCard) < yOf(urlLabel));
+        QVERIFY(yOf(urlLabel) < yOf(notesEdit));
+        QVERIFY(yOf(notesEdit) < yOf(tagsList));
+        QVERIFY(yOf(tagsList) < yOf(safety));
+        QVERIFY(yOf(safety) < yOf(lastEdited));
+        QVERIFY(attributesBlock->isVisible());
+        QVERIFY(attachmentsBlock->isVisible());
+
+        QVERIFY(!lastEdited->isChecked());
+        QVERIFY(!timestampsDetails->isVisible());
+        QVERIFY(createdLabel->text().isEmpty() && modifiedLabel->text().isEmpty());
+        QVERIFY(lastEdited->text().startsWith(QStringLiteral("Last edited")));
+        lastEdited->click();
+        QVERIFY(lastEdited->isChecked());
+        QVERIFY(timestampsDetails->isVisible());
+        QVERIFY(!createdLabel->text().isEmpty());
+        QVERIFY(!modifiedLabel->text().isEmpty());
+        QVERIFY(expirationLabel->isVisible());
+        lastEdited->click();
+        QVERIFY(!timestampsDetails->isVisible());
+
+        // 5. No secret text in any label, tooltip or accessible name when masked.
+        const QString code = withTotp->totp();
+        QString groupedCode = code;
+        groupedCode.insert(groupedCode.size() / 2, QLatin1Char(' '));
+        const QStringList secrets{"SuperSecret!Pass#99", "JBSWY3DPEHPK3PXP", code, groupedCode, "HiddenRecoveryNote99", "4242"};
+        for (const auto* w : preview->findChildren<QWidget*>()) {
+            const QStringList texts{w->toolTip(), w->accessibleName(), w->accessibleDescription()};
+            for (const auto& t : texts) {
+                for (const auto& secret : secrets) {
+                    QVERIFY2(!t.contains(secret), qPrintable(w->objectName() + ":" + t));
+                }
+            }
+            if (const auto* lbl = qobject_cast<const QLabel*>(w)) {
+                for (const auto& secret : secrets) {
+                    QVERIFY2(!lbl->text().contains(secret), qPrintable(lbl->objectName() + ":" + lbl->text()));
+                }
+            }
+        }
+
+        // 6. Copy password through existing DatabaseWidget action & clipboard clear timer unchanged.
+        auto* copyPw = preview->findChild<QToolButton*>("qaflCopyPassword");
+        QVERIFY(copyPw && copyPw->isVisible());
+        copyPw->click();
+        QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("SuperSecret!Pass#99"));
+        QCOMPARE(clipboard()->secondsToClear(), 8);
+
+        // 7. Widget reuse across selections (exact same pointers; TOTP row hides when entry has no TOTP).
+        widget->groupView()->setCurrentGroup(work);
+        view->clearSelection();
+        view->setCurrentEntry(noTotp);
+        QTRY_VERIFY(!totpRow->isVisible());
+        QVERIFY(!attributesBlock->isVisible());
+        QVERIFY(!attachmentsBlock->isVisible());
+        QCOMPARE(preview->findChild<QWidget*>("qaflDetailsTopBar"), topBar);
+        QCOMPARE(preview->findChild<ElidedLabel*>("qaflEntryGroupPath"), breadcrumb);
+        QCOMPARE(preview->findChild<QToolButton*>("qaflFavoriteButton"), star);
+        QCOMPARE(preview->findChild<QPushButton*>("qaflFillButton"), fill);
+        QCOMPARE(preview->findChild<QPushButton*>("qaflEditButton"), edit);
+        QCOMPARE(preview->findChild<QToolButton*>("qaflItemMoreButton"), more);
+        QCOMPARE(preview->findChild<QWidget*>("qaflFieldsCard"), fieldsCard);
+        QCOMPARE(preview->findChild<QWidget*>("qaflTotpRow"), totpRow);
+        QCOMPARE(preview->findChild<QLabel*>("qaflTotpValue"), totpValue);
+        QCOMPARE(preview->findChild<QLabel*>("qaflStrengthBadge"), strengthWord);
+        QCOMPARE(preview->findChild<QWidget*>("qaflStrengthRing"), strengthRing);
+        QCOMPARE(preview->findChild<QWidget*>("qaflSafetySummary"), safety);
+        QCOMPARE(preview->findChild<QToolButton*>("qaflLastEditedToggle"), lastEdited);
+        QCOMPARE(preview->findChild<QWidget*>("qaflTimestampsDetails"), timestampsDetails);
+
+        widget->groupView()->setCurrentGroup(nested);
+        view->clearSelection();
+        view->setCurrentEntry(withTotp);
+        QTRY_VERIFY(totpRow->isVisible());
+        QCOMPARE(preview->findChild<QWidget*>("qaflFieldsCard"), fieldsCard);
+        QCOMPARE(preview->findChild<QWidget*>("qaflTotpRow"), totpRow);
+
+        // 8. RTL mirroring with LTR values, unclipped Arabic breadcrumb, and mirrored disclosure chevron.
+        {
+            const auto translators = installTestLanguage("ar");
+            db->rootGroup()->setName(QStringLiteral("الخزنة الشخصية"));
+            withTotp->setGroup(db->rootGroup());
+            widget->groupView()->setCurrentGroup(db->rootGroup());
+            view->clearSelection();
+            view->setCurrentEntry(withTotp);
+            if (auto* previewSplitter = qobject_cast<QSplitter*>(preview->parentWidget())) {
+                previewSplitter->setSizes({previewSplitter->width() - 560, 560});
+            }
+            preview->refresh();
+            QCoreApplication::processEvents();
+            QCOMPARE(m_mainWindow->layoutDirection(), Qt::RightToLeft);
+            QTRY_VERIFY(xOf(breadcrumb) > xOf(star));
+            QVERIFY(xOf(star) > xOf(fill));
+            QVERIFY(xOf(fill) > xOf(edit));
+            QVERIFY(xOf(edit) > xOf(more));
+            QCOMPARE(preview->findChild<QLineEdit*>("entryUsernameLabel")->layoutDirection(), Qt::LeftToRight);
+            QCOMPARE(preview->findChild<QLabel*>("entryPasswordLabel")->layoutDirection(), Qt::LeftToRight);
+            QCOMPARE(urlLabel->layoutDirection(), Qt::LeftToRight);
+            QCOMPARE(totpValue->layoutDirection(), Qt::LeftToRight);
+
+            // Breadcrumb uses free width between folder icon and star instead of clipping early.
+            QTRY_VERIFY2(breadcrumb->width() >= 150, qPrintable(QString::number(breadcrumb->width())));
+            QVERIFY2(!breadcrumb->text().endsWith(QChar(0x2026)), qPrintable(breadcrumb->text()));
+
+            // Collapsed disclosure chevron points left in RTL (tip x < arm x inside leading chevron box).
+            QVERIFY(!lastEdited->isChecked());
+            const QPixmap shot = lastEdited->grab();
+            const QImage img = shot.toImage();
+            const qreal dpr = shot.devicePixelRatio();
+            const int xStart = qFloor((lastEdited->width() - 20) * dpr);
+            const int xEnd = qMin(img.width() - 1, qCeil((lastEdited->width() - 6) * dpr));
+            const int cy = img.height() / 2;
+            const int armOffset = qMax(2, qRound(3.0 * dpr));
+            const QColor bg = img.pixelColor(xStart, 0);
+            const auto centerX = [&](int y) {
+                double sumX = 0.0;
+                double sumW = 0.0;
+                for (int x = xStart; x <= xEnd; ++x) {
+                    const QColor px = img.pixelColor(x, y);
+                    const double diff = qAbs(px.red() - bg.red()) + qAbs(px.green() - bg.green())
+                                        + qAbs(px.blue() - bg.blue());
+                    if (diff > 20.0) {
+                        sumX += x * diff;
+                        sumW += diff;
+                    }
+                }
+                return sumW > 0.0 ? sumX / sumW : -1.0;
+            };
+            const double tipX = centerX(cy);
+            const double armsX = (centerX(cy - armOffset) + centerX(cy + armOffset)) / 2.0;
+            QVERIFY2(tipX > 0 && armsX > 0 && tipX < armsX,
+                     qPrintable(QStringLiteral("tipX=%1 armsX=%2").arg(tipX).arg(armsX)));
         }
     }
 
@@ -2265,7 +2572,9 @@ private:
             const auto button = *it;
             QVERIFY2(button->isVisible(), name);
             QCOMPARE(button->toolTip(), button->accessibleName());
-            QCOMPARE(button->size(), QSize(24, 24));
+            const auto detailsBody = preview->findChild<QWidget*>("qaflDetailsBody");
+            const QSize expectedActionSize = (detailsBody && !detailsBody->isHidden()) ? QSize(28, 28) : QSize(24, 24);
+            QCOMPARE(button->size(), expectedActionSize);
             QCOMPARE(button->iconSize(), iconSize);
             QVERIFY(button->autoRaise());
             QCOMPARE(button->icon().pixmap(iconSize).toImage(), expected);

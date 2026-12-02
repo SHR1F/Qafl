@@ -50,6 +50,10 @@ namespace Qafl::Cards
         QLabel* code;
         QProgressBar* progress;
         QToolButton* eye;
+        QWidget* cardsRow = nullptr;
+        QBoxLayout* cardsValueSlot = nullptr;
+        QBoxLayout* cardsActionsSlot = nullptr;
+        std::function<void(bool)> onVisibilityChanged = {};
     };
 
     class TotpPreview final : public QObject
@@ -71,11 +75,15 @@ namespace Qafl::Cards
         const TotpControls m_controls;
         const bool& m_locked;
         const std::unique_ptr<QWidget> m_parking;
+        QWidget* const m_displayContainer;
         QLabel* const m_value;
         QToolButton* const m_copy;
         QPointer<const Entry> m_entry;
         QSize m_progressMin;
         QSize m_progressMax;
+        QSize m_eyeMin;
+        QSize m_eyeMax;
+        QSize m_eyeIconSize;
         const bool m_eyeAutoRaise;
         bool m_hadTotp = false;
         bool m_active = false;

@@ -219,7 +219,7 @@ namespace Qafl::IconTheme
         const QColor color(filled ? colors.favoriteStar : colors.textSecondary);
         const auto scale = qGuiApp->devicePixelRatio();
         QIcon icon;
-        for (const int size : {12, 16}) {
+        for (const int size : {12, 16, 18}) {
             const auto key = QStringLiteral("qafl-favorite-%1-%2-%3-%4").arg(filled).arg(size).arg(scale).arg(color.name());
             QPixmap pixmap;
             if (!QPixmapCache::find(key, &pixmap)) {
@@ -353,18 +353,8 @@ namespace Qafl::IconTheme
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(colors.background));
         const qreal edge = rect.width();
-        const qreal cut = edge * 0.24;
-        QPainterPath shape;
-        shape.moveTo(cut, 0);
-        shape.lineTo(edge - cut, 0);
-        shape.lineTo(edge, cut);
-        shape.lineTo(edge, edge - cut);
-        shape.lineTo(edge - cut, edge);
-        shape.lineTo(cut, edge);
-        shape.lineTo(0, edge - cut);
-        shape.lineTo(0, cut);
-        shape.closeSubpath();
-        painter.drawPath(shape);
+        const qreal radius = edge >= 56.0 ? edge * (14.0 / 60.0) : edge * 0.25;
+        painter.drawRoundedRect(rect, radius, radius);
 
         // Scale the glyph artwork with the icon so labels fit every tile size.
         QPainterPath glyphs;

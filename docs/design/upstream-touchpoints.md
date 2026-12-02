@@ -73,6 +73,7 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/MainWindow.cpp` | `QaflOnboarding.h` include and `installWelcome` in the constructor | present the existing new, open, and import actions and recents in the Qafl welcome page |
 | `src/gui/KMessageWidget.cpp` | `Qafl::styleMessageBanner` at the end of `setMessageType` | soft status-tinted banners, 8px radius |
 | `src/gui/tag/TagsEdit.cpp` | `Qafl::chipBrush`, `chipCloseBackground`, `chipCloseGlyph` | tag chip color, calm delete x |
+| `src/gui/tag/TagsEdit.cpp` | `auto cornerRadius = (Qafl::isActive() && !cross_deleter) ? i_r.height() / 2 : 4; // QAFL-HOOK: pill tags in preview` | render read-only preview tags as rounded pills in Qafl while leaving edit mode and Classic unchanged |
 | `src/gui/tag/TagsEdit.cpp` | `#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: details card tag geometry` | declare the card tag layout helper |
 | `src/gui/tag/TagsEdit.cpp` | `previewTagRect` in `calcRects` | mirror read-only tag chips and hit areas in the RTL details card |
 | `src/gui/tag/TagModel.cpp` | `QaflLayout.h` and `QaflPalette.h` includes, `prependFavoritesSearch`, `sidebarSearchIcon`, and `isFavoriteTag` | put Favorites first, give it a star, and hide the reserved tag from the tag rows |

@@ -65,6 +65,8 @@ namespace Qafl::IconTheme
 
     constexpr int ColumnTileSize = 16;
     constexpr int CardTileSize = 24;
+    constexpr int ListRowTileSize = 32;
+    constexpr int DetailTileSize = 60;
     QString letters(QStringView title);
     int letterTileHue(QStringView title);
     QPixmap letterTile(const QString& letters, int hue, int size, qreal scale);

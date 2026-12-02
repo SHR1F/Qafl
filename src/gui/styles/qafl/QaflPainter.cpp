@@ -100,8 +100,9 @@ namespace Qafl::Painter
             const bool enabled = option->state & QStyle::State_Enabled;
             const bool unlock = widget && widget->property("qaflUnlockPrimary").toBool();
             const bool primary = unlock || (widget && widget->property("qaflPrimaryButton").toBool());
+            const bool secondary = widget && widget->property("qaflSecondaryButton").toBool();
             const bool isDefault = (primary || (button->features & QStyleOptionButton::DefaultButton)) && enabled;
-            const qreal radius = unlock ? RadiusUnlock : (primary ? RadiusContainer : RadiusControl);
+            const qreal radius = unlock ? RadiusUnlock : ((primary || secondary) ? RadiusContainer : RadiusControl);
             const bool isFlat = button->features & QStyleOptionButton::Flat;
             const bool on = option->state & QStyle::State_On;
             const bool hover = enabled && (option->state & QStyle::State_MouseOver);
@@ -119,6 +120,9 @@ namespace Qafl::Painter
                 rest = c(t.accentSubtle);
                 hovered = pressed = c(t.accentSelected);
                 border = c(t.accent);
+            } else if (secondary) {
+                rest = Qt::transparent;
+                border = c(t.borderStrong);
             } else if (isFlat) {
                 rest = Qt::transparent;
                 border = Qt::transparent;
@@ -685,6 +689,7 @@ namespace Qafl::Painter
             const bool flat = (option->state & QStyle::State_AutoRaise)
                               || (widget && qobject_cast<const QToolBar*>(widget->parentWidget()));
             const bool reveal = widget && widget->objectName() == QLatin1String("togglePasswordButton");
+            const bool ghostToggle = widget && widget->property("qaflGhostToggle").toBool();
             const bool favorite = widget && widget->objectName() == QLatin1String("qaflFavoriteButton");
             const bool hover = enabled && (option->state & QStyle::State_MouseOver);
             const bool down = enabled && (option->state & QStyle::State_Sunken);
@@ -695,6 +700,8 @@ namespace Qafl::Painter
             QColor rest = c(t.bgControl), hovered = c(t.bgControlHover), pressed = c(t.borderSubtle);
             if (reveal) {
                 rest = on ? hovered : QColor(Qt::transparent);
+            } else if (ghostToggle || favorite) {
+                rest = Qt::transparent;
             } else if (on) {
                 rest = c(t.accentSubtle);
                 hovered = pressed = c(t.accentSelected);
@@ -706,7 +713,8 @@ namespace Qafl::Painter
                 fill = pressed;
             }
             if (!enabled) {
-                fill = (flat && !on) ? Qt::transparent : (reveal ? rest : c(t.bgControl));
+                fill = ((flat || ghostToggle || favorite) && !on) ? Qt::transparent
+                                                                   : ((reveal || ghostToggle || favorite) ? rest : c(t.bgControl));
             }
 
             p->save();
@@ -723,8 +731,8 @@ namespace Qafl::Painter
 
             // The upstream code paints the label (icon, text, menu arrow); its panel is skipped.
             QStyleOptionToolButton label = *button;
-            if (enabled && (on || reveal) && !favorite) {
-                label.icon = tintedToolButtonIcon(button, p, c(reveal ? t.textSecondary : t.accentSubtleText));
+            if (enabled && (on || reveal || ghostToggle) && !favorite) {
+                label.icon = tintedToolButtonIcon(button, p, c((reveal || ghostToggle) ? t.textSecondary : t.accentSubtleText));
             }
             g_toolButtonPanelDone = true;
             style->drawComplexControl(QStyle::CC_ToolButton, &label, p, widget);

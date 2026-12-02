@@ -1062,39 +1062,59 @@ private slots:
         QCoreApplication::processEvents();
 
         auto* autoTypeAction = window.findChild<QAction*>("actionEntryAutoType");
+        auto* editAction = window.findChild<QAction*>("actionEntryEdit");
         auto* fillButton = dbWidget->findChild<QPushButton*>("qaflFillButton");
+        auto* editButton = dbWidget->findChild<QPushButton*>("qaflEditButton");
         auto* favoriteButton = dbWidget->findChild<QToolButton*>("qaflFavoriteButton");
-        auto* closeButton = dbWidget->findChild<QToolButton*>("entryCloseButton");
+        auto* moreButton = dbWidget->findChild<QToolButton*>("qaflItemMoreButton");
+        auto* breadcrumb = dbWidget->findChild<QLabel*>("qaflEntryGroupPath");
         auto* newItemButton = window.findChild<QToolButton*>("qaflNewItem");
-        QVERIFY(autoTypeAction && fillButton && favoriteButton && closeButton && newItemButton);
+        QVERIFY(autoTypeAction && editAction && fillButton && editButton && favoriteButton && moreButton && breadcrumb
+                && newItemButton);
 
-        // Style and placement: primary button in details header before star and close.
+        // Style and placement: breadcrumb | star, Fill (secondary), Edit (primary), ⋯.
         QVERIFY(autoTypeAction->isEnabled());
         QVERIFY(fillButton->isVisible());
         QVERIFY(fillButton->isEnabled());
         QCOMPARE(fillButton->height(), 32);
-        QCOMPARE(fillButton->iconSize(), QSize(16, 16));
+        QCOMPARE(fillButton->iconSize(), QSize(15, 15));
         QVERIFY(!fillButton->icon().isNull());
-        QVERIFY(fillButton->font().weight() >= QFont::DemiBold);
         QCOMPARE(fillButton->text(), QStringLiteral("Fill"));
         QCOMPARE(fillButton->accessibleName(), QStringLiteral("Fill"));
         QCOMPARE(fillButton->toolTip(), QStringLiteral("Fill into the previous window (Ctrl+Shift+V)"));
-        QVERIFY(fillButton->property("qaflPrimaryButton").toBool());
-        QVERIFY(!fillButton->property("qaflSoftButton").toBool());
+        QVERIFY(!fillButton->property("qaflPrimaryButton").toBool());
+        QVERIFY(fillButton->property("qaflSecondaryButton").toBool());
 
-        const int fillX = fillButton->mapTo(&window, QPoint(0, 0)).x();
+        QVERIFY(editAction->isEnabled());
+        QVERIFY(editButton->isVisible());
+        QVERIFY(editButton->isEnabled());
+        QCOMPARE(editButton->height(), 32);
+        QCOMPARE(editButton->iconSize(), QSize(15, 15));
+        QVERIFY(!editButton->icon().isNull());
+        QVERIFY(editButton->font().weight() >= QFont::DemiBold);
+        QCOMPARE(editButton->text(), QStringLiteral("Edit"));
+        QCOMPARE(editButton->accessibleName(), QStringLiteral("Edit"));
+        QVERIFY(editButton->property("qaflPrimaryButton").toBool());
+
+        const int crumbX = breadcrumb->mapTo(&window, QPoint(0, 0)).x();
         const int starX = favoriteButton->mapTo(&window, QPoint(0, 0)).x();
-        const int closeX = closeButton->mapTo(&window, QPoint(0, 0)).x();
-        QVERIFY(fillX < starX);
-        QVERIFY(starX < closeX);
+        const int fillX = fillButton->mapTo(&window, QPoint(0, 0)).x();
+        const int editX = editButton->mapTo(&window, QPoint(0, 0)).x();
+        const int moreX = moreButton->mapTo(&window, QPoint(0, 0)).x();
+        QVERIFY(crumbX < starX);
+        QVERIFY(starX < fillX);
+        QVERIFY(fillX < editX);
+        QVERIFY(editX < moreX);
 
-        // "+ New item" is a primary accent button in the top bar.
+        // "Edit" and "+ New item" are primary accent buttons; "Fill" is secondary (not accent-filled).
         QVERIFY(newItemButton->property("qaflPrimaryButton").toBool());
         QVERIFY(!newItemButton->property("qaflSoftButton").toBool());
         const QImage fillImg = fillButton->grab().toImage();
+        const QImage editImg = editButton->grab().toImage();
         const QImage newItemImg = newItemButton->grab().toImage();
         const auto tokens = Qafl::current();
-        QCOMPARE(fillImg.pixelColor(4, fillImg.height() / 2), QColor(tokens.accent));
+        QVERIFY(fillImg.pixelColor(4, fillImg.height() / 2) != QColor(tokens.accent));
+        QCOMPARE(editImg.pixelColor(4, editImg.height() / 2), QColor(tokens.accent));
         QCOMPARE(newItemImg.pixelColor(4, newItemImg.height() / 2), QColor(tokens.accent));
 
         // Disconnect real Auto-Type execution and spy on actionEntryAutoType::triggered.
@@ -1140,9 +1160,11 @@ private slots:
             QCOMPARE(fillButton->text(), QStringLiteral("املأ"));
             QCOMPARE(fillButton->accessibleName(), QStringLiteral("املأ"));
             QCOMPARE(fillButton->toolTip(), QStringLiteral("املأ في النافذة السابقة (Ctrl+Shift+V)"));
+            QCOMPARE(editButton->text(), QStringLiteral("تعديل"));
+            QCOMPARE(editButton->accessibleName(), QStringLiteral("تعديل"));
         }
 
-        // Classic theme has no Fill button.
+        // Classic theme has no Fill or Edit button.
         config()->set(Config::GUI_ApplicationTheme, "classic");
         kpxcApp->applyTheme();
         auto& classicWindow = createWindow();
@@ -1155,6 +1177,8 @@ private slots:
         classicDbWidget->entryView()->setCurrentEntry(classicSelected);
         QCoreApplication::processEvents();
         QVERIFY(!classicDbWidget->findChild<QWidget*>("qaflFillButton"));
+        QVERIFY(!classicDbWidget->findChild<QWidget*>("qaflEditButton"));
+        QVERIFY(!classicDbWidget->findChild<QWidget*>("qaflItemMoreButton"));
     }
 
     void testLockCountdown()

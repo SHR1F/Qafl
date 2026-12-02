@@ -4518,6 +4518,34 @@ Would you like to overwrite the existing attachment?</source>
         <translation>املأ في النافذة السابقة</translation>
     </message>
     <message>
+        <source>Edit</source>
+        <translation>تعديل</translation>
+    </message>
+    <message>
+        <source>More actions</source>
+        <translation>المزيد من الإجراءات</translation>
+    </message>
+    <message>
+        <source>One-time code</source>
+        <translation>رمز لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>Website</source>
+        <translation>الموقع</translation>
+    </message>
+    <message>
+        <source>Last edited %1</source>
+        <translation>آخر تعديل: %1</translation>
+    </message>
+    <message>
+        <source>Created</source>
+        <translation>تاريخ الإنشاء</translation>
+    </message>
+    <message>
+        <source>Last modified</source>
+        <translation>آخر تعديل</translation>
+    </message>
+    <message>
         <source>Display current TOTP value</source>
         <translation>اظهر قيمة TOTP الحالية</translation>
     </message>

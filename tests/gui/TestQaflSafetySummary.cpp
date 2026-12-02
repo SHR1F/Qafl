@@ -395,21 +395,28 @@ private slots:
         auto preview = widget.findChild<EntryPreviewWidget*>();
         preview->setEntry(entry);
         const auto badge = preview->findChild<QLabel*>("qaflStrengthBadge");
+        const auto ring = preview->findChild<QWidget*>("qaflStrengthRing");
         QTRY_VERIFY(badge && badge->isVisible());
+        QVERIFY(ring && ring->isVisible());
         QCOMPARE(badge->text(), label);
-        QCOMPARE(badge->height(), 20);
-        QCOMPARE(badge->contentsMargins(), QMargins(8, 0, 8, 0));
-        QCOMPARE(badge->font().weight(), QFont::DemiBold);
+        QCOMPARE(ring->size(), QSize(12, 12));
         const auto colors = Qafl::current();
         const bool weak = tone == int(Tone::Bad);
-        const auto text = weak ? colors.danger : colors.successText;
-        const auto tint = weak ? colors.bannerDanger : colors.bannerSuccess;
-        QCOMPARE(badge->palette().color(QPalette::WindowText), QColor(text));
+        const auto ringColor = weak ? colors.danger : colors.accent;
+        QCOMPARE(badge->palette().color(QPalette::WindowText), QColor(colors.textSecondary));
         QVERIFY(badge->styleSheet().isEmpty());
-        const auto paintedBadge = badge->grab();
-        QCOMPARE(paintedBadge.toImage().pixelColor(qRound(4 * paintedBadge.devicePixelRatio()),
-                                                   paintedBadge.height() / 2),
-                 QColor(tint));
+        const auto paintedRing = ring->grab().toImage();
+        QVERIFY(paintedRing.pixelColor(paintedRing.width() / 2, paintedRing.height() / 2) != QColor(ringColor));
+        bool foundRingStroke = false;
+        for (int x = 0; x < paintedRing.width() && !foundRingStroke; ++x) {
+            for (int y = 0; y < paintedRing.height(); ++y) {
+                if (paintedRing.pixelColor(x, y) == QColor(ringColor)) {
+                    foundRingStroke = true;
+                    break;
+                }
+            }
+        }
+        QVERIFY(foundRingStroke);
         int instances = 0;
         for (auto item : preview->findChildren<QLabel*>()) {
             instances += item->text() == label ? 1 : 0;
@@ -420,7 +427,7 @@ private slots:
             QVERIFY(chipTexts(preview).isEmpty());
         }
         const auto eye = preview->findChild<QToolButton*>("togglePasswordButton");
-        QVERIFY(badge->mapToGlobal(badge->rect().topRight()).x() < eye->mapToGlobal(QPoint()).x());
+        QVERIFY(ring->mapToGlobal(ring->rect().topRight()).x() < eye->mapToGlobal(QPoint()).x());
     }
 
     void testReuseCountsLikeWatchtower()
@@ -871,10 +878,11 @@ private slots:
         preview->setEntry(entry);
         QTRY_VERIFY(section->isVisible());
         QVERIFY(section->rowCount() >= 1);
-        // After the main fields and before the notes.
+        // Below website, notes, and tags, and above the collapsed "Last edited" line.
         const auto top = [&](QWidget* w) { return w->mapTo(preview, QPoint(0, 0)).y(); };
-        QVERIFY(top(section) > top(preview->findChild<QLabel*>("entryExpirationLabel")));
-        QVERIFY(top(section) < top(preview->findChild<QWidget*>("entryNotesTextEdit")));
+        QVERIFY(top(section) > top(preview->findChild<QWidget*>("entryUrlLabel")));
+        QVERIFY(top(section) > top(preview->findChild<QWidget*>("entryNotesTextEdit")));
+        QVERIFY(top(section) < top(preview->findChild<QWidget*>("qaflLastEditedToggle")));
         // The title matches the other field titles.
         const auto title = section->findChild<QLabel*>("qaflSafetyTitle");
         QCOMPARE(title->text(), QString("Account safety"));

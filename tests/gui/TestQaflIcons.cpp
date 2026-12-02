@@ -444,11 +444,17 @@ private slots:
                     const auto image = letterTile("Gi", hue, 100, 1).toImage();
                     QCOMPARE(image.pixelColor(50, 10), QColor(bg));
                     QVERIFY(hasPixelNear(image, QColor(fg)));
-                    // The corner starts 24px from the vertex and antialiases along the diagonal.
-                    QCOMPARE(image.pixelColor(6, 15).alpha(), 0);
-                    const auto diagonal = image.pixelColor(11, 12).alpha();
-                    QVERIFY(diagonal > 0 && diagonal < 255);
+                    // Rounded corner: transparent at the outer corner, solid tile color inside the radius.
+                    QCOMPARE(image.pixelColor(2, 2).alpha(), 0);
                     QCOMPARE(image.pixelColor(12, 12), QColor(bg));
+                    const auto listTile = letterTile("Gi", hue, ListRowTileSize, 1).toImage();
+                    QCOMPARE(listTile.size(), QSize(32, 32));
+                    QCOMPARE(listTile.pixelColor(0, 0).alpha(), 0);
+                    QCOMPARE(listTile.pixelColor(16, 4), QColor(bg));
+                    const auto detailTile = letterTile("Gi", hue, DetailTileSize, 1).toImage();
+                    QCOMPARE(detailTile.size(), QSize(60, 60));
+                    QCOMPARE(detailTile.pixelColor(1, 1).alpha(), 0);
+                    QCOMPARE(detailTile.pixelColor(30, 8), QColor(bg));
                 }
             }
         }

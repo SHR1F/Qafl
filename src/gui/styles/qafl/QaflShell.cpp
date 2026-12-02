@@ -992,7 +992,7 @@ namespace Qafl::Shell
         auto* search = toolbar->findChild<SearchWidget*>();
         toolbar->setFixedHeight(TopBarHeight);
         toolbar->setIconSize({TopBarIconSize, TopBarIconSize});
-        toolbar->setContentsMargins(14, 0, 14, 0);
+        toolbar->setContentsMargins(14, 1, 14, 1);
         if (auto* toolbarLayout = toolbar->layout()) {
             toolbarLayout->setSpacing(12);
         }

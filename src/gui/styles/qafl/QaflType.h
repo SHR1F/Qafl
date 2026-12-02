@@ -33,6 +33,18 @@ namespace Qafl::Type
     QFont display();
     QFont mono();
 
+    QFont listTitle();
+    QFont listTitleSelected();
+    QFont listSecondary();
+    QFont listSection();
+    QFont controlLabel();
+    QFont controlLabelRegular();
+    QFont detailTitle();
+    QFont fieldLabel();
+    QFont fieldValue();
+    QFont fieldValueMono();
+    QFont metaText();
+
     using Style = QFont (*)();
     void apply(QWidget* widget, Style style);
     void applyMono(QWidget* widget);
