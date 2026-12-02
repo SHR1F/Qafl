@@ -39,6 +39,31 @@
 
 namespace Qafl::Painter
 {
+    void drawPopoverCard(QPainter& painter, const QRectF& cardRect)
+    {
+        constexpr qreal radius = 12.0;
+        constexpr int layers = 6;
+        const auto colors = current();
+        const bool dark = isDark();
+        QColor shadow = dark ? QColor(0, 0, 0) : QColor(20, 30, 30);
+
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        for (int i = layers; i >= 1; --i) {
+            const qreal spread = i * 2.0;
+            const qreal yOffset = i * 1.5;
+            shadow.setAlpha(qRound((layers - i + 1) * (dark ? 7.0 : 4.5)));
+            painter.setBrush(shadow);
+            const auto bounds = cardRect.adjusted(-spread, -spread * 0.25 + yOffset, spread, spread * 0.75 + yOffset);
+            painter.drawRoundedRect(bounds, radius + spread * 0.5, radius + spread * 0.5);
+        }
+        painter.setBrush(QColor(colors.bgElevated));
+        painter.setPen(QPen(QColor(colors.borderStrong), 1.0));
+        painter.drawRoundedRect(cardRect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+        painter.restore();
+    }
+
     namespace
     {
         // DESIGN.md section 4.

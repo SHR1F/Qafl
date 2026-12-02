@@ -11980,4 +11980,71 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>ادعم KeePassXC (المشروع الأصلي)</translation>
     </message>
 </context>
+<context>
+    <name>Qafl::NewItem</name>
+    <message>
+        <source>What would you like to add?</source>
+        <translation>ماذا تريد أن تضيف؟</translation>
+    </message>
+    <message>
+        <source>Search for a website or a type</source>
+        <translation>ابحث عن موقع ويب أو نوع عنصر</translation>
+    </message>
+    <message>
+        <source>Login</source>
+        <translation>تسجيل دخول</translation>
+    </message>
+    <message>
+        <source>Secure note</source>
+        <translation>ملاحظة آمنة</translation>
+    </message>
+    <message>
+        <source>Card</source>
+        <translation>بطاقة</translation>
+    </message>
+    <message>
+        <source>Identity</source>
+        <translation>هوية</translation>
+    </message>
+    <message>
+        <source>API key</source>
+        <translation>مفتاح API</translation>
+    </message>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>واي فاي</translation>
+    </message>
+    <message>
+        <source>More types</source>
+        <translation>المزيد من الأنواع</translation>
+    </message>
+    <message>
+        <source>Bank account</source>
+        <translation>حساب مصرفي</translation>
+    </message>
+    <message>
+        <source>Passport</source>
+        <translation>جواز سفر</translation>
+    </message>
+    <message>
+        <source>Server</source>
+        <translation>خادم</translation>
+    </message>
+    <message>
+        <source>Software licence</source>
+        <translation>ترخيص برنامج</translation>
+    </message>
+    <message>
+        <source>Import from 1Password, Bitwarden, Chrome or a CSV file</source>
+        <translation>استيراد من 1Password أو Bitwarden أو Chrome أو ملف CSV</translation>
+    </message>
+    <message>
+        <source>Login for %1</source>
+        <translation>تسجيل دخول إلى %1</translation>
+    </message>
+    <message>
+        <source>No matching types</source>
+        <translation>لا توجد أنواع مطابقة</translation>
+    </message>
+</context>
 </TS>

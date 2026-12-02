@@ -29,6 +29,10 @@ class QWidget;
 
 namespace Qafl::Painter
 {
+    // Insets around the visible card reserve space for its painted shadow.
+    inline const QMargins popoverShadowMargins{14, 4, 14, 20};
+    void drawPopoverCard(QPainter& painter, const QRectF& cardRect);
+
     // Called first in BaseStyle::drawPrimitive (QAFL-HOOK). Returns true when Qafl drew the
     // element, so the upstream code is skipped. Shapes follow DESIGN.md sections 4 and 5.
     bool drawPrimitive(QStyle::PrimitiveElement element,

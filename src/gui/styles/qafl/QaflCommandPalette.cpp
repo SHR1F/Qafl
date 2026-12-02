@@ -12,6 +12,7 @@
 #include "QaflIcons.h"
 #include "QaflLayout.h"
 #include "QaflMotion.h"
+#include "QaflPainter.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
 #include "QaflType.h"
@@ -56,11 +57,6 @@ namespace
     constexpr int MaximumQueryItems = 6;
     constexpr int MaximumVisibleRows = 10;
     constexpr int MaximumRecent = 8;
-    constexpr int ShadowLeft = 14;
-    constexpr int ShadowRight = 14;
-    constexpr int ShadowTop = 4;
-    constexpr int ShadowBottom = 20;
-    constexpr qreal CardRadius = 12.0;
 
     enum class RowKind { Heading, Entry, Action, FooterAction };
     enum class Command { None, SwitchStyle, Unlock, NewItemNamed, ShowAll };
@@ -935,29 +931,7 @@ namespace Qafl
     void QaflCommandPalette::paintEvent(QPaintEvent*)
     {
         QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
-        const QRectF cardRect = m_card->geometry();
-        const auto colors = current();
-        const bool dark = isDark();
-
-        // Soft shadow painted directly by Qafl (no QGraphicsDropShadowEffect).
-        painter.setPen(Qt::NoPen);
-        const QColor shadowBase = dark ? QColor(0, 0, 0) : QColor(20, 30, 30);
-        constexpr int Layers = 6;
-        for (int i = Layers; i >= 1; --i) {
-            const qreal spread = i * 2.0;
-            const qreal yOffset = i * 1.5;
-            const int alpha = dark ? qRound((Layers - i + 1) * 7.0) : qRound((Layers - i + 1) * 4.5);
-            QColor layerColor = shadowBase;
-            layerColor.setAlpha(alpha);
-            painter.setBrush(layerColor);
-            const QRectF r = cardRect.adjusted(-spread, -spread * 0.25 + yOffset, spread, spread * 0.75 + yOffset);
-            painter.drawRoundedRect(r, CardRadius + spread * 0.5, CardRadius + spread * 0.5);
-        }
-
-        painter.setBrush(QColor(colors.bgElevated));
-        painter.setPen(QPen(QColor(colors.borderStrong), 1.0));
-        painter.drawRoundedRect(cardRect.adjusted(0.5, 0.5, -0.5, -0.5), CardRadius, CardRadius);
+        Painter::drawPopoverCard(painter, m_card->geometry());
     }
 
     void QaflCommandPalette::updateGeometryForWindow()
@@ -990,12 +964,10 @@ namespace Qafl
         const int resultsHeight = qMin(bodyHeight, qMax(0, maxCardHeight - chrome));
         m_results->setFixedHeight(resultsHeight);
 
-        const QSize cardSize(cardWidth, chrome + resultsHeight);
-        const QSize windowSize(cardSize.width() + ShadowLeft + ShadowRight,
-                               cardSize.height() + ShadowTop + ShadowBottom);
-        const QPoint windowOrigin(fieldBottomLeft.x() - ShadowLeft, fieldBottomLeft.y() - ShadowTop);
-        m_card->setGeometry(QRect(QPoint(ShadowLeft, ShadowTop), cardSize));
-        setGeometry(QRect(windowOrigin, windowSize));
+        const QRect cardRect(fieldBottomLeft, QSize(cardWidth, chrome + resultsHeight));
+        const auto windowRect = cardRect.marginsAdded(Painter::popoverShadowMargins);
+        m_card->setGeometry(cardRect.translated(-windowRect.topLeft()));
+        setGeometry(windowRect);
         update();
     }
 
