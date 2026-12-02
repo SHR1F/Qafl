@@ -258,6 +258,8 @@ namespace Qafl::Settings
     {
         return ApplicationSettingsWidget::tr(
             "When you save an item with a website, Qafl asks that website for its logo once. Nothing else is sent.");
+    }
+
     OpenTo openTo()
     {
         return store().value(QLatin1String(OpenToKey)).toString() == QLatin1String("all")
