@@ -34,7 +34,10 @@
 #include "gui/EntryPreviewWidget.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
+#include "gui/MessageBox.h"
 #include "gui/MessageWidget.h"
+#include "gui/PasswordGeneratorWidget.h"
+#include "gui/TotpSetupDialog.h"
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupView.h"
 #include "gui/styles/qafl/QaflCards.h"
@@ -54,7 +57,9 @@
 #include <QAction>
 #include <QClipboard>
 #include <QComboBox>
+#include <QDialogButtonBox>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QDir>
 #include <QElapsedTimer>
@@ -65,6 +70,7 @@
 #include <QListView>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
 #include <QScopeGuard>
@@ -78,8 +84,10 @@
 #include <QStyledItemDelegate>
 #include <QTabWidget>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <QTest>
 #include <QTextEdit>
+#include <QTimer>
 #include <QToolButton>
 #include <QTranslator>
 #include <QTreeView>
@@ -112,7 +120,7 @@ namespace
             return qScopeGuard([] { resetInstance(); });
         }
 
-    private:
+ private:
         QDateTime currentDateTimeImpl() const override
         {
             return datetime(2026, 6, 18, 12, 0, 0);
@@ -1302,12 +1310,12 @@ private slots:
         QCOMPARE(chips->tags(), originalTags);
 
         widget->switchToEntryEdit();
-        auto edit = widget->findChild<QWidget*>("editEntryWidget");
-        QVERIFY(edit);
-        auto tagEdit = edit->findChild<TagsEdit*>("tagsList");
+        auto edit = widget->findChild<QWidget*>("qaflEditCard");
+        QVERIFY(edit && edit->isVisible());
+        auto tagEdit = edit->findChild<TagsEdit*>("qaflEditTags");
         QVERIFY(tagEdit && tagEdit->tags().contains(QStringLiteral("Favorite")));
-        QTest::keyClick(edit, Qt::Key_Escape);
-        QTRY_VERIFY(widget->isEntryViewActive());
+        QTest::keyClick(edit->findChild<QLineEdit*>("qaflEditTitle"), Qt::Key_Escape);
+        QTRY_VERIFY(!widget->isEntryEditActive());
 
         const auto showFavorites = [sidebar, &widget] {
             if (auto* favoritesButton = widget->findChild<QToolButton*>("qaflFavorites")) {
@@ -2535,7 +2543,537 @@ private slots:
         }
     }
 
+    void testEditInPlaceEntryPoints()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        auto* widget = fixture.widget.get();
+        auto* edit = widget->findChild<QPushButton*>("qaflEditButton");
+        auto* upstream = widget->findChild<QWidget*>("editEntryWidget");
+        QVERIFY(edit && upstream);
+        QTRY_VERIFY(edit->isVisible());
+        const auto detailsGeometry = widget->findChild<EntryPreviewWidget*>()->geometry();
+        QElapsedTimer timer;
+        timer.start();
+        edit->click();
+        QTRY_VERIFY(fixture.card() && fixture.card()->isVisible());
+        qInfo("Qafl enter edit: %.2f ms", timer.nsecsElapsed() / 1e6);
+        QVERIFY(widget->isEntryEditActive());
+        QVERIFY(!upstream->isVisible());
+        QCOMPARE(widget->findChild<EntryPreviewWidget*>()->geometry(), detailsGeometry);
+        fixture.cancel();
+
+        widget->entryView()->setFocus();
+        QTest::keyClick(widget->entryView(), Qt::Key_E, Qt::ControlModifier);
+        QTRY_VERIFY(fixture.card());
+        QVERIFY(!upstream->isVisible());
+        fixture.cancel();
+
+        auto* view = widget->entryView();
+        const auto row = view->visualRect(view->indexFromEntry(fixture.entry)).center();
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, row);
+        QTest::mouseDClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, row);
+        QTRY_VERIFY(fixture.card());
+        QVERIFY(!upstream->isVisible());
+        fixture.cancel();
+
+        widget->createEntry();
+        QVERIFY(upstream->isVisible());
+        QVERIFY(!fixture.card());
+        QVERIFY(QMetaObject::invokeMethod(upstream, "cancel"));
+
+        const auto restore = qScopeGuard([] {
+            config()->set(Config::GUI_ApplicationTheme, "light");
+            kpxcApp->applyTheme();
+        });
+        config()->set(Config::GUI_ApplicationTheme, "classic");
+        kpxcApp->applyTheme();
+        widget->entryView()->setCurrentEntry(fixture.entry);
+        widget->switchToEntryEdit();
+        QVERIFY(upstream->isVisible());
+        QVERIFY(!fixture.card());
+    }
+
+    void testEditInPlaceSaveAndCancel()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        auto* widget = fixture.widget.get();
+        auto* entry = fixture.entry;
+        const auto oldDate = Clock::currentDateTime().addDays(-2);
+        setEntryDates(entry, oldDate, oldDate);
+        const auto oldHistoryCount = entry->historyItems().size();
+        const auto oldPassword = entry->password();
+        fixture.db->markAsClean();
+        widget->switchToEntryEdit();
+        QVERIFY(fixture.card());
+        const auto line = [&fixture](const char* name) { return fixture.card()->findChild<QLineEdit*>(name); };
+        auto* title = line("qaflEditTitle");
+        auto* user = line("qaflEditUsername");
+        auto* password = line("qaflEditPassword");
+        QVERIFY(title && user && password);
+        QTest::keyClick(title, Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), user);
+        title->setFocus();
+        QTest::keyClick(title, Qt::Key_Return);
+        QCOMPARE(QApplication::focusWidget(), user);
+        title->setText("Revised portal");
+        user->setText("new@example.test");
+        const QString newPassword = QStringLiteral("Qafl-test-edited-4M2");
+        password->setText(newPassword);
+        line("qaflEditWebsite")->setText("https://example.test/new");
+        fixture.card()->findChild<QTextEdit*>("qaflEditNotes")->setPlainText("Line one\nLine two");
+        fixture.card()->findChild<TagsEdit*>("qaflEditTags")->tags({"Revised", "Work"});
+        line("qaflEditAttributeValue")->setText("Protected fixture replacement");
+        QVERIFY(widget->isEditWidgetModified());
+        QTest::keyClick(user, Qt::Key_S, Qt::ControlModifier);
+        QTRY_VERIFY(!fixture.card());
+        QCOMPARE(widget->currentSelectedEntry(), entry);
+        QCOMPARE(entry->title(), QString("Revised portal"));
+        QCOMPARE(entry->username(), QString("new@example.test"));
+        QVERIFY(entry->password() == newPassword);
+        QCOMPARE(entry->url(), QString("https://example.test/new"));
+        QCOMPARE(entry->notes(), QString("Line one\nLine two"));
+        QCOMPARE(entry->tagList(), QStringList({"Revised", "Work"}));
+        QVERIFY(entry->attributes()->value("Recovery ID") == QString("Protected fixture replacement"));
+        QVERIFY(entry->attributes()->isProtected("Recovery ID"));
+        QCOMPARE(entry->historyItems().size(), oldHistoryCount + 1);
+        QVERIFY(entry->historyItems().constLast()->password() == oldPassword);
+        QVERIFY(entry->timeInfo().lastModificationTime() > oldDate);
+        QVERIFY(fixture.db->isModified());
+
+        fixture.db->markAsClean();
+        widget->switchToEntryEdit();
+        QVERIFY(fixture.card());
+        line("qaflEditTitle")->setText("Discard this with the button");
+        fixture.cancel();
+        QCOMPARE(entry->title(), QString("Revised portal"));
+        QCOMPARE(entry->historyItems().size(), oldHistoryCount + 1);
+        QVERIFY(!fixture.db->isModified());
+
+        widget->switchToEntryEdit();
+        QTest::keyClick(line("qaflEditTitle"), Qt::Key_Escape);
+        QVERIFY(!fixture.card());
+        widget->switchToEntryEdit();
+        line("qaflEditTitle")->setText("Discard this with Escape");
+        answerEditPrompt(QMessageBox::Discard);
+        QTest::keyClick(line("qaflEditTitle"), Qt::Key_Escape);
+        QVERIFY(!fixture.card());
+        QCOMPARE(entry->title(), QString("Revised portal"));
+        QCOMPARE(entry->historyItems().size(), oldHistoryCount + 1);
+        QVERIFY(!fixture.db->isModified());
+    }
+
+    void testEditInPlaceFieldsAndAttachments()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        auto* entry = fixture.entry;
+        fixture.widget->switchToEntryEdit();
+        QVERIFY(fixture.card());
+        auto* existingRemove = fixture.card()->findChild<QPushButton*>("qaflEditRemoveAttribute");
+        QVERIFY(existingRemove);
+        existingRemove->click();
+        QVERIFY(entry->attributes()->contains("Recovery ID"));
+        fixture.cancel();
+        QVERIFY(entry->attributes()->contains("Recovery ID"));
+
+        fixture.widget->switchToEntryEdit();
+        fixture.card()->findChild<QPushButton*>("qaflEditRemoveAttribute")->click();
+        for (const auto& type : {"Text", "Hidden text", "Password", "Text"}) {
+            auto* item = fixture.fieldAction(QString::fromLatin1(type));
+            QVERIFY(item);
+            item->trigger();
+            auto* name = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+            QVERIFY(name && name->objectName() == QString("qaflEditAttributeName"));
+            auto* value = name->parentWidget()->findChild<QLineEdit*>("qaflEditAttributeValue");
+            QVERIFY(value);
+            const bool protectedValue = QString::fromLatin1(type) != QString("Text");
+            QCOMPARE(value->echoMode(), protectedValue ? QLineEdit::Password : QLineEdit::Normal);
+            value->setText("Fixture attribute");
+        }
+        QVERIFY(!entry->attributes()->contains("Text"));
+        QTemporaryFile attachment(QDir::temp().filePath("qafl-edit-attachment-XXXXXX.txt"));
+        QVERIFY2(attachment.open(), qPrintable(attachment.errorString()));
+        const auto path = attachment.fileName();
+        const auto filename = QFileInfo(path).fileName();
+        QVERIFY(attachment.write("Fixture attachment") > 0);
+        attachment.close();
+        auto* attach = fixture.fieldAction("Attach a file");
+        QVERIFY(attach);
+        const auto nativeDialogs = qApp->testAttribute(Qt::AA_DontUseNativeDialogs);
+        qApp->setAttribute(Qt::AA_DontUseNativeDialogs);
+        const auto restoreDialogs = qScopeGuard([nativeDialogs] {
+            qApp->setAttribute(Qt::AA_DontUseNativeDialogs, nativeDialogs);
+        });
+        QTimer::singleShot(0, this, [path] {
+            auto* picker = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+            QVERIFY(picker);
+            picker->selectFile(path);
+            QMetaObject::invokeMethod(picker, "accept", Qt::QueuedConnection);
+        });
+        attach->trigger();
+        QVERIFY(!entry->attachments()->hasKey(filename));
+
+        auto* totp = fixture.fieldAction("One-time code (2FA)");
+        QVERIFY(totp);
+        totp->trigger();
+        auto* setup = fixture.card()->findChild<TotpSetupDialog*>();
+        QVERIFY(setup);
+        auto* seed = setup->findChild<QLineEdit*>("seedEdit");
+        QVERIFY(seed);
+        QCOMPARE(seed->echoMode(), QLineEdit::Password);
+        seed->setText("JBSWY3DPEHPK3PXP");
+        setup->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+        QVERIFY(!entry->hasTotp());
+        QVERIFY(entry->attributes()->contains("Recovery ID"));
+        const auto history = entry->historyItems().size();
+        fixture.card()->findChild<QPushButton*>("qaflEditSave")->click();
+        QVERIFY(!fixture.card());
+        QCOMPARE(entry->historyItems().size(), history + 1);
+        QVERIFY(entry->hasTotp());
+        QVERIFY(!entry->attributes()->contains("Recovery ID"));
+        QVERIFY(entry->attributes()->contains("Text"));
+        QVERIFY(!entry->attributes()->isProtected("Text"));
+        QVERIFY(entry->attributes()->contains("Text 2"));
+        QVERIFY(entry->attributes()->isProtected("Hidden text"));
+        QVERIFY(entry->attributes()->isProtected("Password 2"));
+        QCOMPARE(entry->attachments()->value(filename), QByteArray("Fixture attachment"));
+    }
+
+    void testEditInPlaceNavigation()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        auto* widget = fixture.widget.get();
+        auto* view = widget->entryView();
+        auto* other = fixture.db->rootGroup()->entries().at(1);
+        for (const auto answer : {QMessageBox::Cancel, QMessageBox::Discard, QMessageBox::Save}) {
+            widget->switchToEntryEdit();
+            QVERIFY(fixture.card());
+            fixture.card()->findChild<QLineEdit*>("qaflEditTitle")->setText("Pending title");
+            answerEditPrompt(answer);
+            view->setCurrentEntry(other);
+            if (answer == QMessageBox::Cancel) {
+                QCOMPARE(widget->currentSelectedEntry(), fixture.entry);
+                QVERIFY(fixture.card()->isVisible());
+            } else {
+                QCOMPARE(widget->currentSelectedEntry(), other);
+                QVERIFY(!fixture.card());
+                view->setCurrentEntry(fixture.entry);
+            }
+            QCOMPARE(fixture.entry->title(), answer == QMessageBox::Save ? QString("Pending title")
+                                                                        : QString("Cedar Health Portal"));
+        }
+
+        widget->switchToEntryEdit();
+        QVERIFY(fixture.card());
+        fixture.card()->findChild<QLineEdit*>("qaflEditTitle")->setText("Keep editing");
+        answerEditPrompt(QMessageBox::Cancel);
+        widget->groupView()->setCurrentGroup(fixture.db->rootGroup()->children().first());
+        QCOMPARE(widget->currentGroup(), fixture.db->rootGroup());
+        QCOMPARE(widget->currentSelectedEntry(), fixture.entry);
+
+        answerEditPrompt(QMessageBox::Cancel);
+        auto* search = m_mainWindow->findChild<QLineEdit*>("searchEdit");
+        search->setFocus();
+        search->setText("Cloudberry");
+        QVERIFY(search->text().isEmpty());
+        QVERIFY(!widget->isSearchActive());
+        QCOMPARE(widget->currentSelectedEntry(), fixture.entry);
+
+        answerEditPrompt(QMessageBox::Cancel);
+        auto* settings = m_mainWindow->findChild<QAction*>("actionSettings");
+        QVERIFY(settings && settings->isEnabled());
+        settings->trigger();
+        QVERIFY(!settings->isChecked());
+        QVERIFY(fixture.card()->isVisible());
+
+        answerEditPrompt(QMessageBox::Cancel);
+        QVERIFY(!widget->close());
+        QVERIFY(fixture.card()->isVisible());
+
+        answerEditPrompt(QMessageBox::Discard);
+        auto* more = fixture.card()->findChild<QLabel*>("qaflEditMore");
+        QVERIFY(more);
+        emit more->linkActivated(QStringLiteral("editor"));
+        QVERIFY(!fixture.card());
+        QVERIFY(widget->findChild<QWidget*>("editEntryWidget")->isVisible());
+    }
+
+    void testEditInPlaceKeepsSearchSelection()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        fixture.db->markAsClean();
+        auto* widget = fixture.widget.get();
+        widget->search("Cedar");
+        QVERIFY(widget->isSearchActive());
+        QCOMPARE(widget->currentSelectedEntry(), fixture.entry);
+        widget->switchToEntryEdit();
+        QVERIFY(fixture.card());
+        fixture.card()->findChild<QLineEdit*>("qaflEditTitle")->setText("Renamed portal");
+        QSignalSpy modified(fixture.db.get(), &Database::modified);
+        fixture.card()->findChild<QPushButton*>("qaflEditSave")->click();
+        QTRY_COMPARE(modified.size(), 1);
+        QCOMPARE(widget->currentSelectedEntry(), fixture.entry);
+        QVERIFY(widget->isSearchActive());
+    }
+
+    void testEditInPlaceMaskingAndLock()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        auto* widget = fixture.widget.get();
+        const QString passwordToken = QStringLiteral("Qafl-fixture-password-cd23");
+        const QString attributeToken = QStringLiteral("Qafl-fixture-private-a82f");
+        fixture.entry->setPassword(passwordToken);
+        fixture.entry->attributes()->set("Recovery ID", attributeToken, true);
+        fixture.db->markAsClean();
+        auto* previewReveal = widget->findChild<QToolButton*>("togglePasswordButton");
+        QVERIFY(previewReveal && previewReveal->isVisible());
+        previewReveal->click();
+        widget->switchToEntryEdit();
+        QVERIFY(fixture.card());
+        auto* password = fixture.card()->findChild<QLineEdit*>("qaflEditPassword");
+        auto* attribute = fixture.card()->findChild<QLineEdit*>("qaflEditAttributeValue");
+        QVERIFY(password && attribute);
+        for (auto* field : {password, attribute}) {
+            QCOMPARE(field->echoMode(), QLineEdit::Password);
+            auto* accessible = QAccessible::queryAccessibleInterface(field);
+            QVERIFY(accessible && accessible->state().passwordEdit);
+            QVERIFY(!accessible->text(QAccessible::Value).contains(field->text()));
+        }
+        const auto containsToken = [&passwordToken, &attributeToken](const QString& text) {
+            return text.contains(passwordToken) || text.contains(attributeToken);
+        };
+        for (auto* child : widget->findChildren<QWidget*>()) {
+            QVERIFY(!containsToken(child->toolTip()));
+            QVERIFY(!containsToken(child->accessibleName()));
+            QVERIFY(!containsToken(child->accessibleDescription()));
+            if (auto* label = qobject_cast<QLabel*>(child)) {
+                QVERIFY(!containsToken(label->text()));
+            }
+        }
+
+        fixture.card()->findChild<QPushButton*>("qaflEditGenerate")->click();
+        auto* generator = fixture.card()->findChild<PasswordGeneratorWidget*>();
+        QVERIFY(generator && !generator->isPasswordVisible());
+        auto* apply = generator->findChild<QPushButton*>("buttonApply");
+        QVERIFY(apply && apply->isEnabled());
+        apply->click();
+        QVERIFY(!password->text().isEmpty() && password->text() != passwordToken);
+        QCOMPARE(password->echoMode(), QLineEdit::Password);
+        password->setText(passwordToken);
+        fixture.card()->findChild<QLineEdit*>("qaflEditTitle")->setText("Pending");
+        MessageBox::setNextAnswer(MessageBox::Cancel);
+        QVERIFY(!widget->lock());
+        QVERIFY(fixture.card()->isVisible());
+        for (auto* button : fixture.card()->findChildren<QPushButton*>()) {
+            if (button->isCheckable() && button->text() == QString("Show")) {
+                button->click();
+            }
+        }
+        MessageBox::setNextAnswer(MessageBox::Discard);
+        QVERIFY(widget->lock());
+        QVERIFY(widget->isLocked());
+        QVERIFY(!widget->isEntryEditActive());
+        for (auto* edit : widget->findChildren<QLineEdit*>()) {
+            QVERIFY(!containsToken(edit->text()));
+        }
+        for (auto* label : widget->findChildren<QLabel*>()) {
+            QVERIFY(!containsToken(label->text()));
+        }
+        for (auto* edit : widget->findChildren<QTextEdit*>()) {
+            QVERIFY(!containsToken(edit->toPlainText()));
+        }
+    }
+
+    void testEditInPlaceRtlAndScreenshots()
+    {
+        const auto shots = qEnvironmentVariable("QAFL_SHOT_DIR");
+        if (!shots.isEmpty()) {
+            QVERIFY(QDir().mkpath(shots));
+        }
+        const auto restore = qScopeGuard([] {
+            config()->set(Config::GUI_ApplicationTheme, "light");
+            kpxcApp->applyTheme();
+        });
+        for (const auto& theme : {QString("light"), QString("dark"), QString("ar")}) {
+            const bool rtl = theme == "ar";
+            const auto language = installTestLanguage(rtl ? "ar" : "en");
+            EditArabicTranslation pending;
+            if (rtl) {
+                QVERIFY(pending.loadStrings(QFINDTESTDATA("../../docs/design/pending-ar-edit.txt")));
+                qApp->installTranslator(&pending);
+            }
+            QGuiApplication::setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
+            config()->set(Config::GUI_ApplicationTheme, theme == "dark" ? "dark" : "light");
+            kpxcApp->applyTheme();
+            EditFixture fixture(m_mainWindow.get(), theme == "dark" ? QStringLiteral("dark") : QStringLiteral("light"));
+            if (rtl) {
+                fixture.entry->setTitle(QStringLiteral("بوابة سيدار الصحية"));
+                fixture.entry->setNotes(QStringLiteral("استخدم بوابة الأعضاء لعرض مواعيدك."));
+            }
+            fixture.widget->switchToEntryEdit();
+            auto* card = fixture.card();
+            QVERIFY(card);
+            auto* save = card->findChild<QPushButton*>("qaflEditSave");
+            auto* cancel = card->findChild<QPushButton*>("qaflEditCancel");
+            QVERIFY(save && cancel);
+            QCoreApplication::processEvents();
+            QCOMPARE(save->x() < cancel->x(), rtl);
+            for (const auto name : {"qaflEditUsername", "qaflEditPassword", "qaflEditWebsite"}) {
+                auto* field = card->findChild<QLineEdit*>(name);
+                QVERIFY(field);
+                QCOMPARE(field->layoutDirection(), Qt::LeftToRight);
+            }
+            auto* password = card->findChild<QLineEdit*>("qaflEditPassword");
+            auto* generate = card->findChild<QPushButton*>("qaflEditGenerate");
+            QCOMPARE(generate->x() < password->x(), rtl);
+            if (!shots.isEmpty()) {
+                const QDir directory(shots);
+                QVERIFY(m_mainWindow->grab().save(directory.filePath(QString("edit-in-place-%1.png").arg(theme))));
+                if (theme == "light") {
+                    auto* add = card->findChild<QPushButton*>("qaflEditAddField");
+                    auto* menu = card->findChild<QMenu*>("qaflEditFieldMenu");
+                    QVERIFY(add && menu);
+                    auto* scroll = card->findChild<QScrollArea*>();
+                    scroll->ensureWidgetVisible(add);
+                    add->click();
+                    QTRY_VERIFY(menu->isVisible());
+                    const auto anchor = add->mapTo(m_mainWindow.get(), QPoint(0, -menu->height()));
+                    QVERIFY(saveEditPopup(menu, directory.filePath("edit-add-field-menu-light.png"), anchor));
+                    menu->hide();
+                    card->findChild<QLineEdit*>("qaflEditTitle")->setText("A draft title");
+                    answerEditPrompt(QMessageBox::Cancel, directory.filePath("edit-unsaved-prompt-light.png"));
+                    QTest::keyClick(card->findChild<QLineEdit*>("qaflEditTitle"), Qt::Key_Escape);
+                    QVERIFY(fixture.card());
+                }
+            }
+            if (rtl) {
+                qApp->removeTranslator(&pending);
+            }
+        }
+    }
+
 private:
+    struct EditFixture
+    {
+        explicit EditFixture(MainWindow* window, const QString& theme = QStringLiteral("light"))
+            : window(window)
+            , tabs(window->findChild<DatabaseTabWidget*>())
+            , previousTheme(config()->get(Config::GUI_ApplicationTheme))
+        {
+            config()->set(Config::GUI_ApplicationTheme, theme);
+            kpxcApp->applyTheme();
+            setListStyle(ListStyle::Cards);
+            db = makeCardsDatabase(entry);
+            entry->attributes()->set("Recovery ID", "Protected fixture value", true);
+            widget = std::make_unique<DatabaseWidget>(db);
+            tabs->addDatabaseTab(widget.get());
+            window->resize(1280, 850);
+            window->show();
+            window->activateWindow();
+            QApplication::setActiveWindow(window);
+            widget->entryView()->setCurrentEntry(entry);
+            widget->entryView()->setFocus();
+            QCoreApplication::processEvents();
+        }
+
+        ~EditFixture()
+        {
+            tabs->removeTab(tabs->indexOf(widget.get()));
+            window->hide();
+            widget.reset();
+            config()->set(Config::GUI_ApplicationTheme, previousTheme);
+            kpxcApp->applyTheme();
+        }
+
+        QWidget* card() const
+        {
+            for (auto* editor : widget->findChildren<QWidget*>("qaflEditCard")) {
+                if (!editor->isHidden()) {
+                    return editor;
+                }
+            }
+            return nullptr;
+        }
+
+        void cancel() const
+        {
+            card()->findChild<QPushButton*>("qaflEditCancel")->click();
+        }
+
+        QAction* fieldAction(const QString& text) const
+        {
+            const auto actions = card()->findChild<QMenu*>("qaflEditFieldMenu")->actions();
+            for (auto* action : actions) {
+                if (action->text() == text) {
+                    return action;
+                }
+            }
+            return nullptr;
+        }
+
+        MainWindow* const window;
+        DatabaseTabWidget* const tabs;
+        const QVariant previousTheme;
+        QSharedPointer<Database> db;
+        Entry* entry = nullptr;
+        std::unique_ptr<DatabaseWidget> widget;
+    };
+
+    class EditArabicTranslation : public QTranslator
+    {
+    public:
+        bool loadStrings(const QString& path)
+        {
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly)) {
+                return false;
+            }
+            while (!file.atEnd()) {
+                const auto parts = QString::fromUtf8(file.readLine()).trimmed().split(u'\t');
+                if (parts.size() == 3 && parts[0] == QString("Qafl::Edit::Card")) {
+                    m_strings.insert(parts[1], parts[2]);
+                }
+            }
+            return !m_strings.isEmpty();
+        }
+
+        bool isEmpty() const override
+        {
+            return m_strings.isEmpty();
+        }
+
+        QString translate(const char* context, const char* source, const char*, int) const override
+        {
+            return qstrcmp(context, "Qafl::Edit::Card") == 0 ? m_strings.value(QString::fromUtf8(source)) : QString();
+        }
+
+    private:
+        QHash<QString, QString> m_strings;
+    };
+
+    bool saveEditPopup(QWidget* popup, const QString& path, const QPoint& anchor = {-1, -1}) const
+    {
+        auto image = m_mainWindow->grab();
+        QPainter painter(&image);
+        auto point = anchor.x() >= 0 ? anchor : m_mainWindow->mapFromGlobal(popup->mapToGlobal(QPoint()));
+        point.setX(qBound(0, point.x(), qMax(0, m_mainWindow->width() - popup->width())));
+        point.setY(qBound(0, point.y(), qMax(0, m_mainWindow->height() - popup->height())));
+        painter.drawPixmap(point, popup->grab());
+        painter.end();
+        return image.save(path);
+    }
+
+    void answerEditPrompt(QMessageBox::StandardButton answer, const QString& shot = {})
+    {
+        QTimer::singleShot(0, this, [this, answer, shot] {
+            auto* prompt = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            QVERIFY(prompt);
+            QCOMPARE(prompt->objectName(), QString("qaflEditUnsaved"));
+            const bool saved = shot.isEmpty() || saveEditPopup(prompt, shot);
+            prompt->button(answer)->click();
+            QVERIFY(saved);
+        });
+    }
+
     static void verifyPreviewControls(EntryPreviewWidget* preview, Qt::LayoutDirection direction)
     {
         const auto tabWidget = preview->findChild<QTabWidget*>("entryTabWidget");

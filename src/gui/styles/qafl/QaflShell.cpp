@@ -9,6 +9,7 @@
 #include "QaflIcons.h"
 #include "QaflLayout.h"
 #include "QaflNewItem.h"
+#include "QaflEdit.h"
 #include "QaflPalette.h"
 #include "QaflType.h"
 #include "core/Config.h"
@@ -526,13 +527,14 @@ namespace Qafl::Shell
                 connect(m_favorites, &QToolButton::clicked, this, [this] { activateSearch(BuiltInSearch::Favorites); });
                 bindButton(m_safety, safetyCheck, m_safety->text());
                 connect(m_recycle, &QToolButton::clicked, this, [this] {
-                    if (auto* bin = recycleBin()) {
+                    if (auto* bin = recycleBin(); bin && Edit::allowLeaving(m_database)) {
                         m_database->endSearch();
                         m_groups->setCurrentGroup(bin);
                     }
                 });
-                connect(m_groups, &QAbstractItemView::clicked, this, [this](const QModelIndex&) {
-                    if (m_database->isSearchActive() && !config()->get(Config::SearchLimitGroup).toBool()) {
+                connect(m_groups, &QAbstractItemView::clicked, this, [this](const QModelIndex& clicked) {
+                    if (clicked == m_groups->currentIndex() && m_database->isSearchActive()
+                        && !config()->get(Config::SearchLimitGroup).toBool()) {
                         m_database->endSearch();
                     }
                 });

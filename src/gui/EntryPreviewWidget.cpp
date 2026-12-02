@@ -26,6 +26,7 @@
 #include "gui/Font.h"
 #include "gui/Icons.h"
 #include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate cleanup on the Qafl theme
 #include "keeshare/KeeShare.h"
 #include "keeshare/KeeShareSettings.h"
 
@@ -124,6 +125,7 @@ bool EntryPreviewWidget::eventFilter(QObject* object, QEvent* event)
 
 void EntryPreviewWidget::clear()
 {
+    if (Qafl::isActive()) Qafl::Layout::clearEntryPreviewSecrets(this, m_ui.data()); // QAFL-HOOK: clear values retained by the hidden details pane on lock
     hide();
     m_currentEntry = nullptr;
     m_currentGroup = nullptr;

@@ -14,6 +14,7 @@
 #include "QaflMotion.h"
 #include "QaflPainter.h"
 #include "QaflPalette.h"
+#include "QaflEdit.h"
 #include "QaflSettings.h"
 #include "QaflType.h"
 #include "core/Entry.h"
@@ -791,6 +792,13 @@ namespace Qafl
         if (!isActive() || m_suppressInput || !m_search || !m_tabs) {
             return;
         }
+        if (auto* database = m_tabs->currentDatabaseWidget(); database && Edit::isEditing(database)) {
+            if (!Edit::allowLeaving(database)) {
+                const QSignalBlocker blocker(m_search);
+                m_search->setText(database->getCurrentSearch());
+                return;
+            }
+        }
         if (m_search->text().isEmpty()) {
             if (auto* database = m_tabs->currentDatabaseWidget(); database && database->isSearchActive()) {
                 const QScopedValueRollback suppress(m_suppressInput, true);
@@ -853,6 +861,9 @@ namespace Qafl
             return;
         }
         m_database = m_tabs->currentDatabaseWidget();
+        if (!Edit::allowLeaving(m_database)) {
+            return;
+        }
         if (m_database) {
             auto* database = m_database.data();
             m_databaseConnections = {

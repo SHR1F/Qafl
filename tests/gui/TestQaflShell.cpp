@@ -43,6 +43,7 @@
 #include "gui/group/GroupView.h"
 #include "gui/reports/ReportsDialog.h"
 #include "gui/tag/TagView.h"
+#include "gui/styles/qafl/QaflEdit.h"
 #include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflSettings.h"
@@ -666,11 +667,16 @@ private slots:
         QCoreApplication::processEvents();
         QTest::keyClick(dbWidget->entryView(), Qt::Key_E, Qt::ControlModifier);
         QCoreApplication::processEvents();
-        QCOMPARE(dbWidget->currentMode(), DatabaseWidget::Mode::EditEntryMode);
-        titleEdit->setText(QStringLiteral("Shell Edited Item"));
-        buttonBox->button(QDialogButtonBox::Ok)->click();
-        QCoreApplication::processEvents();
+        // Qafl edits existing items in place in the details card (Q2-EDIT), so the mode stays ViewMode.
+        QTRY_VERIFY(Qafl::Edit::isEditing(dbWidget));
         QCOMPARE(dbWidget->currentMode(), DatabaseWidget::Mode::ViewMode);
+        auto* inlineTitle = dbWidget->findChild<QLineEdit*>("qaflEditTitle");
+        auto* inlineSave = dbWidget->findChild<QPushButton*>("qaflEditSave");
+        QVERIFY(inlineTitle && inlineSave);
+        inlineTitle->setText(QStringLiteral("Shell Edited Item"));
+        inlineSave->click();
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(!Qafl::Edit::isEditing(dbWidget));
         QCOMPARE(created->title(), QStringLiteral("Shell Edited Item"));
 
         // 3. Copy the password via Ctrl+C with the toolbar button hidden; verify value + clear timer started.

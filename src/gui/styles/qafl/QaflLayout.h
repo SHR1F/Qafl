@@ -21,6 +21,7 @@
 #include "core/Config.h"
 
 class ElidedLabel;
+class DatabaseWidget;
 class Entry;
 class EntryPreviewWidget;
 class EntrySearcher;
@@ -84,6 +85,9 @@ namespace Qafl::Layout
     QRect previewTagRect(const QWidget* tags, const QRect& bounds, const QRect& logical);
     QStringList previewTags(const Entry* entry);
     void refreshEntryDetails(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui, const Entry* entry);
+    QWidget* entryEditorHost(DatabaseWidget* database, Entry* entry);
+    void showEntryEditor(DatabaseWidget* database, QWidget* editor);
+    void clearEntryPreviewSecrets(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui);
     void setEntryPreviewIcon(QLabel* label, const Entry* entry);
     void setEntryPreviewTitle(EntryPreviewWidget* preview,
                               ElidedLabel* label,
