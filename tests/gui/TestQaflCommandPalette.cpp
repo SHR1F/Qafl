@@ -140,18 +140,18 @@ private slots:
         widget->groupView()->setFocus();
         QCOMPARE(QApplication::focusWidget(), widget->groupView());
         QVERIFY(openPalette());
-        QCOMPARE(QApplication::focusWidget(), search());
+        QTRY_COMPARE(QApplication::focusWidget(), search());
         QVERIFY(!search()->accessibleName().isEmpty());
         QVERIFY(!results()->accessibleName().isEmpty());
         QTest::keyClick(search(), Qt::Key_Escape);
         QVERIFY(!palette()->isVisible());
-        QCOMPARE(QApplication::focusWidget(), widget->groupView());
+        QTRY_COMPARE(QApplication::focusWidget(), widget->groupView());
         QCOMPARE(results()->model()->rowCount(), 0);
 
         QVERIFY(openPalette());
         QTest::mouseClick(m_window.get(), Qt::LeftButton, Qt::NoModifier, QPoint(4, 60));
         QVERIFY(!palette()->isVisible());
-        QCOMPARE(QApplication::focusWidget(), widget->groupView());
+        QTRY_COMPARE(QApplication::focusWidget(), widget->groupView());
         QVERIFY(openPalette());
         QTest::keyClick(search(), Qt::Key_K, Qt::ControlModifier);
         QVERIFY(!palette()->isVisible());

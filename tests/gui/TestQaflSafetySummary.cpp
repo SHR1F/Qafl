@@ -405,7 +405,11 @@ private slots:
         const auto text = weak ? colors.danger : colors.successText;
         const auto tint = weak ? colors.bannerDanger : colors.bannerSuccess;
         QCOMPARE(badge->palette().color(QPalette::WindowText), QColor(text));
-        QVERIFY(badge->styleSheet().contains(QColor(tint).name()));
+        QVERIFY(badge->styleSheet().isEmpty());
+        const auto paintedBadge = badge->grab();
+        QCOMPARE(paintedBadge.toImage().pixelColor(qRound(4 * paintedBadge.devicePixelRatio()),
+                                                   paintedBadge.height() / 2),
+                 QColor(tint));
         int instances = 0;
         for (auto item : preview->findChildren<QLabel*>()) {
             instances += item->text() == label ? 1 : 0;

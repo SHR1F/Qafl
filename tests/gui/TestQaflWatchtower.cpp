@@ -863,6 +863,7 @@ private slots:
         QVERIFY(listed.contains("Safety check"));
         QVERIFY(!listed.contains("Watchtower"));
         auto search = palette->findChild<QLineEdit*>("qaflCommandSearch");
+        QTRY_COMPARE(QApplication::focusWidget(), search);
         search->setText("safety check");
         QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QString("Safety check"));
         search->setText("watchtower");
@@ -913,6 +914,7 @@ private slots:
             QCOMPARE(arabicAction->text(), QString("فحص الأمان"));
             QCOMPARE(arabicAction->toolTip(), QString("فحص الأمان"));
 
+            QTRY_VERIFY(m_window->isActiveWindow());
             focus = QApplication::focusWidget();
             QTest::keyClick(focus ? focus : m_window.get(), Qt::Key_K, Qt::ControlModifier);
             QVERIFY(palette->isVisible());
