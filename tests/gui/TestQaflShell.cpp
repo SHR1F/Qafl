@@ -437,30 +437,132 @@ private slots:
         auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
         QVERIFY(moreMenu);
 
-        // Order: Database, Entries, Groups, Tools, View, Help, separator, Settings.
+        // Curated 4-group layout separated by dividers:
+        // Group 1: New item ▸, New vault…, Open vault…
+        // Group 2: Import ▸, Export ▸
+        // Group 3: Settings…, Hide/Show sidebar, Help ▸, More ▸
+        // Group 4: Lock Qafl, Close vault, Quit
         const auto topActions = moreMenu->actions();
-        QCOMPARE(topActions.size(), 8);
-        const char* expectedMenus[] = {"menuFile", "menuEntries", "menuGroups", "menuTools", "menuView", "menuHelp"};
-        for (int i = 0; i < 6; ++i) {
-            auto* sub = topActions.at(i)->menu();
-            QVERIFY2(sub, expectedMenus[i]);
-            QCOMPARE(sub->objectName(), QLatin1String(expectedMenus[i]));
-            QVERIFY2(!sub->icon().isNull(), expectedMenus[i]);
+        QCOMPARE(topActions.size(), 15);
+        QList<QAction*> nonSeparators;
+        QList<int> separatorIndexes;
+        for (int i = 0; i < topActions.size(); ++i) {
+            if (topActions.at(i)->isSeparator()) {
+                separatorIndexes.append(i);
+            } else {
+                nonSeparators.append(topActions.at(i));
+            }
         }
-        QVERIFY(topActions.at(6)->isSeparator());
-        QCOMPARE(topActions.at(7)->objectName(), QString("actionSettings"));
+        QCOMPARE(nonSeparators.size(), 12);
+        QCOMPARE(separatorIndexes, (QList<int>{3, 6, 11}));
 
-        // Walk both trees and verify every menubar action is reachable from More.
+        const auto itemId = [](const QAction* action) {
+            return action->menu() ? action->menu()->objectName() : action->objectName();
+        };
+        const QStringList expectedOrder{
+            QStringLiteral("qaflMoreNewItemMenu"),
+            QStringLiteral("actionDatabaseNew"),
+            QStringLiteral("actionDatabaseOpen"),
+            QStringLiteral("qaflMoreImportMenu"),
+            QStringLiteral("menuExport"),
+            QStringLiteral("actionSettings"),
+            QStringLiteral("actionShowGroupPanel"),
+            QStringLiteral("menuHelp"),
+            QStringLiteral("qaflMoreOverflowMenu"),
+            QStringLiteral("actionLockAllDatabases"),
+            QStringLiteral("actionDatabaseClose"),
+            QStringLiteral("actionQuit"),
+        };
+        QStringList actualOrder;
+        for (const QAction* action : nonSeparators) {
+            actualOrder.append(itemId(action));
+        }
+        QCOMPARE(actualOrder, expectedOrder);
+
+        // Group 1: New item ▸ submenu contains actionEntryNew and actionGroupNew.
+        auto* newItemMenu = nonSeparators.at(0)->menu();
+        QVERIFY(newItemMenu && !newItemMenu->icon().isNull());
+        QVERIFY(newItemMenu->actions().contains(window.findChild<QAction*>("actionEntryNew")));
+        QVERIFY(newItemMenu->actions().contains(window.findChild<QAction*>("actionGroupNew")));
+
+        // Group 2: Import ▸ and Export ▸ submenus.
+        auto* importMenu = nonSeparators.at(3)->menu();
+        auto* exportMenu = nonSeparators.at(4)->menu();
+        QVERIFY(importMenu && !importMenu->icon().isNull());
+        QVERIFY(importMenu->actions().contains(window.findChild<QAction*>("actionImport")));
+        QVERIFY(exportMenu && !exportMenu->icon().isNull());
+
+        // Group 3: Help ▸ and More ▸ (containing Watchtower, Password generator, Emergency sheet, Vault ▸, etc.).
+        auto* helpMenu = nonSeparators.at(7)->menu();
+        auto* overflowMenu = nonSeparators.at(8)->menu();
+        QVERIFY(helpMenu && !helpMenu->icon().isNull());
+        QVERIFY(overflowMenu && !overflowMenu->icon().isNull());
+        QSet<const QAction*> overflowActions;
+        collectActions(overflowMenu, overflowActions);
+        auto* watchtower = window.findChild<QAction*>("actionWatchtower");
+        auto* generator = window.findChild<QAction*>("actionPasswordGenerator");
+        auto* emergencySheet = window.findChild<QAction*>("actionEmergencySheet");
+        QVERIFY(watchtower && generator && emergencySheet);
+        QVERIFY(overflowActions.contains(watchtower));
+        QVERIFY(overflowActions.contains(generator));
+        QVERIFY(overflowActions.contains(emergencySheet));
+
+        // Walk both trees and verify every menubar action is reachable from More, while classic menubar stays intact.
+        QStringList menubarNames;
         QSet<const QAction*> menubarActions;
         for (const QAction* top : window.menuBar()->actions()) {
-            collectActions(top->menu(), menubarActions);
+            if (top->menu()) {
+                menubarNames.append(top->menu()->objectName());
+                collectActions(top->menu(), menubarActions);
+            }
         }
+        QCOMPARE(menubarNames,
+                 (QStringList{"menuFile", "menuEntries", "menuGroups", "menuTools", "menuView", "menuHelp"}));
+
         QSet<const QAction*> moreActions;
         collectActions(moreMenu, moreActions);
-
         QVERIFY(!menubarActions.isEmpty());
         for (const QAction* action : menubarActions) {
             QVERIFY2(moreActions.contains(action), qPrintable(action->objectName() + " / " + action->text()));
+        }
+
+        // Arabic RTL mirroring and localized submenu labels.
+        {
+            const auto translators = installTestLanguage("ar");
+            kpxcApp->applyTheme();
+            auto& arWindow = createWindow();
+            auto* arMore = arWindow.findChild<QMenu*>("qaflMoreMenu");
+            QVERIFY(arMore);
+            QCOMPARE(arMore->layoutDirection(), Qt::RightToLeft);
+            auto* arNewItem = arWindow.findChild<QMenu*>("qaflMoreNewItemMenu");
+            auto* arImport = arWindow.findChild<QMenu*>("qaflMoreImportMenu");
+            auto* arOverflow = arWindow.findChild<QMenu*>("qaflMoreOverflowMenu");
+            auto* arVault = arWindow.findChild<QMenu*>("qaflMoreVaultMenu");
+            QVERIFY(arNewItem && arImport && arOverflow && arVault);
+            QCOMPARE(arNewItem->title(), QStringLiteral("عنصر جديد"));
+            QCOMPARE(arImport->title(), QStringLiteral("استيراد"));
+            QCOMPARE(arOverflow->title(), QStringLiteral("المزيد"));
+            QCOMPARE(arVault->title(), QStringLiteral("الخزنة"));
+        }
+
+        // Classic theme has no Qafl More menu and keeps identical action shortcuts.
+        QTest::qWait(20);
+        const auto qaflShortcuts = collectShortcuts(&window);
+        config()->set(Config::GUI_ApplicationTheme, "classic");
+        kpxcApp->applyTheme();
+        auto& classicWindow = createWindow();
+        QTest::qWait(20);
+        QVERIFY(!classicWindow.findChild<QMenu*>("qaflMoreMenu"));
+        for (const char* name : {"actionEntryNew",
+                                 "actionDatabaseNew",
+                                 "actionDatabaseOpen",
+                                 "actionSettings",
+                                 "actionLockAllDatabases",
+                                 "actionDatabaseClose",
+                                 "actionQuit"}) {
+            auto* classicAction = classicWindow.findChild<QAction*>(QLatin1String(name));
+            QVERIFY2(classicAction, name);
+            QCOMPARE(qaflShortcuts.value(QLatin1String(name)), classicAction->shortcut());
         }
     }
 
@@ -571,9 +673,17 @@ private slots:
         clipboard()->clearCopiedText();
         QApplication::clipboard()->clear();
 
-        // 4. Delete the entry via the More menu (Entries > Delete).
-        QMenu* entriesSubmenu = nullptr;
+        // 4. Delete the entry via the More menu (More > Entries > Delete).
+        QMenu* overflowSubmenu = nullptr;
         for (QAction* act : moreMenu->actions()) {
+            if (act->menu() && act->menu()->objectName() == QStringLiteral("qaflMoreOverflowMenu")) {
+                overflowSubmenu = act->menu();
+                break;
+            }
+        }
+        QVERIFY(overflowSubmenu);
+        QMenu* entriesSubmenu = nullptr;
+        for (QAction* act : overflowSubmenu->actions()) {
             if (act->menu() && act->menu()->objectName() == QStringLiteral("menuEntries")) {
                 entriesSubmenu = act->menu();
                 break;
@@ -588,16 +698,16 @@ private slots:
         QVERIFY(created->isRecycled());
         QCOMPARE(db->rootGroup()->entries().size(), beforeCount);
 
-        // 5. Save via the More menu (Database > Save) after changes.
-        QMenu* fileSubmenu = nullptr;
-        for (QAction* act : moreMenu->actions()) {
-            if (act->menu() && act->menu()->objectName() == QStringLiteral("menuFile")) {
-                fileSubmenu = act->menu();
+        // 5. Save via the More menu (More > Vault > Save) after changes.
+        QMenu* vaultSubmenu = nullptr;
+        for (QAction* act : overflowSubmenu->actions()) {
+            if (act->menu() && act->menu()->objectName() == QStringLiteral("qaflMoreVaultMenu")) {
+                vaultSubmenu = act->menu();
                 break;
             }
         }
-        QVERIFY(fileSubmenu);
-        QVERIFY(fileSubmenu->actions().contains(saveAction));
+        QVERIFY(vaultSubmenu);
+        QVERIFY(vaultSubmenu->actions().contains(saveAction));
         QVERIFY(db->isModified());
         QVERIFY(saveAction->isEnabled());
         saveAction->trigger();
@@ -1329,6 +1439,17 @@ private slots:
             QVERIFY(fill && fill->isVisible());
 
             saveCompositeShot(window, nullptr, dir.filePath("main-night-dark.png"));
+
+            // More menu open (dark)
+            auto* more = window.findChild<QToolButton*>("qaflMore");
+            auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
+            QVERIFY(more && moreMenu);
+            moreMenu->popup(more->mapToGlobal(QPoint(0, more->height())));
+            QCoreApplication::processEvents();
+            const QPoint moreOffset =
+                more->mapTo(&window, QPoint(more->width() - moreMenu->width(), more->height() + 2));
+            saveCompositeShot(window, moreMenu, dir.filePath("more-menu-dark.png"), moreOffset);
+            moreMenu->hide();
         }
 
         // 3. Arabic warm light
@@ -1352,6 +1473,16 @@ private slots:
             QVERIFY(fill && fill->isVisible());
 
             saveCompositeShot(window, nullptr, dir.filePath("main-arabic-warm-light.png"));
+
+            // More menu open (Arabic RTL)
+            auto* more = window.findChild<QToolButton*>("qaflMore");
+            auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
+            QVERIFY(more && moreMenu);
+            moreMenu->popup(more->mapToGlobal(QPoint(0, more->height())));
+            QCoreApplication::processEvents();
+            const QPoint moreOffset = more->mapTo(&window, QPoint(0, more->height() + 2));
+            saveCompositeShot(window, moreMenu, dir.filePath("more-menu-ar.png"), moreOffset);
+            moreMenu->hide();
         }
     }
 

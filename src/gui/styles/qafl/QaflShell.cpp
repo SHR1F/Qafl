@@ -42,12 +42,16 @@
 #include <QPainterPath>
 #include <QPersistentModelIndex>
 #include <QPointer>
+#include <QSet>
 #include <QSettings>
 #include <QSplitter>
 #include <QStyledItemDelegate>
 #include <QTabBar>
 #include <QToolBar>
 #include <QToolButton>
+
+#include <algorithm>
+#include <functional>
 
 namespace Qafl::Shell
 {
@@ -958,30 +962,266 @@ namespace Qafl::Shell
             layout->addStretch(1);
         }
 
+        class MoreMenuSync final : public QObject
+        {
+        public:
+            MoreMenuSync(QMenu* menu, std::function<void()> refreshText, std::function<void()> refreshIcons)
+                : QObject(menu)
+                , m_refreshText(std::move(refreshText))
+                , m_refreshIcons(std::move(refreshIcons))
+            {
+                menu->installEventFilter(this);
+            }
+
+        protected:
+            bool eventFilter(QObject*, QEvent* event) override
+            {
+                if (event->type() == QEvent::LanguageChange) {
+                    m_refreshText();
+                } else if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange) {
+                    m_refreshIcons();
+                }
+                return false;
+            }
+
+        private:
+            std::function<void()> m_refreshText;
+            std::function<void()> m_refreshIcons;
+        };
+
         void installMore(MainWindow* window, QToolButton* button)
         {
             auto* menu = new QMenu(button);
             menu->setObjectName(QStringLiteral("qaflMoreMenu"));
             button->setMenu(menu);
             button->setPopupMode(QToolButton::InstantPopup);
-            const std::pair<const char*, const char*> sections[]{
-                {"menuFile", "database-settings"},
-                {"menuEntries", "entry-edit"},
-                {"menuGroups", "group-edit"},
-                {"menuTools", "configure"},
-                {"menuView", "list"},
-                {"menuHelp", "system-help"},
+
+            const auto findMenu = [window](const char* name) {
+                return window->findChild<QMenu*>(QLatin1String(name));
             };
-            for (const auto& section : sections) {
-                if (auto* upstream = window->findChild<QMenu*>(QLatin1String(section.first))) {
-                    upstream->setIcon(icons()->icon(QLatin1String(section.second)));
-                    menu->addMenu(upstream);
+            const auto addIfPresent = [](QMenu* target, QAction* action) {
+                if (action) {
+                    target->addAction(action);
+                }
+            };
+            const auto addMenuIfPresent = [](QMenu* target, QMenu* submenu, const char* iconName) {
+                if (submenu) {
+                    if (iconName) {
+                        submenu->setIcon(icons()->icon(QLatin1String(iconName)));
+                    }
+                    target->addMenu(submenu);
+                }
+            };
+
+            QSet<const QAction*> placed;
+            const auto recordAction = [&placed](QAction* action) {
+                if (action) {
+                    placed.insert(action);
+                }
+                return action;
+            };
+            const auto recordMenu = [&placed](QMenu* submenu) {
+                if (submenu) {
+                    placed.insert(submenu->menuAction());
+                }
+                return submenu;
+            };
+
+            // Group 1: New item ▸, New vault…, Open vault…
+            auto* newItemMenu = new QMenu(Text::tr("New item"), menu);
+            newItemMenu->setObjectName(QStringLiteral("qaflMoreNewItemMenu"));
+            newItemMenu->setIcon(icons()->icon(QStringLiteral("entry-new")));
+            addIfPresent(newItemMenu, recordAction(command(window, "actionEntryNew")));
+            addIfPresent(newItemMenu, recordAction(command(window, "actionGroupNew")));
+            menu->addMenu(newItemMenu);
+            addIfPresent(menu, recordAction(command(window, "actionDatabaseNew")));
+            addIfPresent(menu, recordAction(command(window, "actionDatabaseOpen")));
+
+            menu->addSeparator();
+
+            // Group 2: Import ▸, Export ▸
+            auto* importMenu = new QMenu(Text::tr("Import"), menu);
+            importMenu->setObjectName(QStringLiteral("qaflMoreImportMenu"));
+            importMenu->setIcon(icons()->icon(QStringLiteral("document-import")));
+            addIfPresent(importMenu, recordAction(command(window, "actionImport")));
+            addIfPresent(importMenu, recordAction(command(window, "actionImportPasskey")));
+            menu->addMenu(importMenu);
+            auto* exportMenu = recordMenu(findMenu("menuExport"));
+            addMenuIfPresent(menu, exportMenu, "document-export");
+
+            menu->addSeparator();
+
+            // Group 3: Settings…, Hide/Show sidebar, Help ▸, More ▸
+            // (MainWindow has no zoom actions, so Zoom is intentionally omitted.)
+            addIfPresent(menu, recordAction(command(window, "actionSettings")));
+            addIfPresent(menu, recordAction(command(window, "actionShowGroupPanel")));
+            auto* helpMenu = recordMenu(findMenu("menuHelp"));
+            addMenuIfPresent(menu, helpMenu, "system-help");
+
+            auto* overflowMenu = new QMenu(Text::tr("More"), menu);
+            overflowMenu->setObjectName(QStringLiteral("qaflMoreOverflowMenu"));
+            overflowMenu->setIcon(QIcon(new EllipsisIconEngine()));
+
+            auto* vaultMenu = new QMenu(Text::tr("Vault"), overflowMenu);
+            vaultMenu->setObjectName(QStringLiteral("qaflMoreVaultMenu"));
+            vaultMenu->setIcon(icons()->icon(QStringLiteral("database-settings")));
+            auto* recentMenu = recordMenu(findMenu("menuRecentDatabases"));
+            addMenuIfPresent(vaultMenu, recentMenu, "document-open-recent");
+            vaultMenu->addSeparator();
+            addIfPresent(vaultMenu, recordAction(command(window, "actionDatabaseSave")));
+            addIfPresent(vaultMenu, recordAction(command(window, "actionDatabaseSaveAs")));
+            addIfPresent(vaultMenu, recordAction(command(window, "actionDatabaseSaveBackup")));
+            vaultMenu->addSeparator();
+            addIfPresent(vaultMenu, recordAction(command(window, "actionDatabaseMerge")));
+            auto* remoteSyncMenu = recordMenu(findMenu("menuRemoteSync"));
+            addMenuIfPresent(vaultMenu, remoteSyncMenu, "remote-sync");
+            vaultMenu->addSeparator();
+            addIfPresent(vaultMenu, recordAction(command(window, "actionDatabaseSettings")));
+            addIfPresent(vaultMenu, recordAction(command(window, "actionDatabaseSecurity")));
+            addIfPresent(vaultMenu, recordAction(command(window, "actionReports")));
+            addIfPresent(vaultMenu, recordAction(command(window, "actionEmergencySheet")));
+            vaultMenu->addSeparator();
+            addIfPresent(vaultMenu, recordAction(command(window, "actionLockDatabase")));
+            addIfPresent(vaultMenu, recordAction(command(window, "actionDatabaseClose")));
+            overflowMenu->addMenu(vaultMenu);
+
+            addIfPresent(overflowMenu, recordAction(command(window, "actionWatchtower")));
+            addIfPresent(overflowMenu, recordAction(command(window, "actionPasskeys")));
+            addIfPresent(overflowMenu, recordAction(command(window, "actionPasswordGenerator")));
+
+            QMenu* sshMenu = nullptr;
+            QList<QAction*> sshActions;
+            for (const char* name : {"actionEntryAddToAgent", "actionEntryRemoveFromAgent", "actionClearSSHAgent"}) {
+                if (auto* action = recordAction(command(window, name))) {
+                    sshActions.append(action);
                 }
             }
-            menu->addSeparator();
-            if (auto* settings = command(window, "actionSettings")) {
-                menu->addAction(settings);
+            if (!sshActions.isEmpty()) {
+                sshMenu = new QMenu(Text::tr("SSH agent"), overflowMenu);
+                sshMenu->setObjectName(QStringLiteral("qaflMoreSshAgentMenu"));
+                sshMenu->setIcon(icons()->icon(QStringLiteral("utilities-terminal")));
+                for (auto* action : sshActions) {
+                    sshMenu->addAction(action);
+                }
+                overflowMenu->addMenu(sshMenu);
+                const auto syncSshVisibility = [sshMenu, sshActions] {
+                    const bool anyVisible = std::any_of(sshActions.cbegin(), sshActions.cend(), [](const QAction* a) {
+                        return a && a->isVisible();
+                    });
+                    sshMenu->menuAction()->setVisible(anyVisible);
+                };
+                for (auto* action : sshActions) {
+                    QObject::connect(action, &QAction::changed, sshMenu, syncSshVisibility);
+                }
+                syncSshVisibility();
             }
+
+            overflowMenu->addSeparator();
+            auto* viewMenu = recordMenu(findMenu("menuView"));
+            auto* entriesMenu = recordMenu(findMenu("menuEntries"));
+            auto* groupsMenu = recordMenu(findMenu("menuGroups"));
+            addMenuIfPresent(overflowMenu, viewMenu, "list");
+            addMenuIfPresent(overflowMenu, entriesMenu, "entry-edit");
+            addMenuIfPresent(overflowMenu, groupsMenu, "group-edit");
+
+            // Group 4 actions (recorded before scanning leftovers so they are not duplicated into Vault).
+            auto* lockAll = recordAction(command(window, "actionLockAllDatabases"));
+            auto* closeVault = recordAction(command(window, "actionDatabaseClose"));
+            auto* quit = recordAction(command(window, "actionQuit"));
+
+            if (auto* menuFile = findMenu("menuFile")) {
+                for (auto* action : menuFile->actions()) {
+                    if (!action->isSeparator() && !placed.contains(action)) {
+                        vaultMenu->addAction(action);
+                        placed.insert(action);
+                    }
+                }
+            }
+            QMenu* toolsMenu = nullptr;
+            if (auto* upstreamTools = findMenu("menuTools")) {
+                for (auto* action : upstreamTools->actions()) {
+                    if (!action->isSeparator() && !placed.contains(action)) {
+                        if (!toolsMenu) {
+                            toolsMenu = new QMenu(Text::tr("Tools"), overflowMenu);
+                            toolsMenu->setObjectName(QStringLiteral("qaflMoreToolsMenu"));
+                            toolsMenu->setIcon(icons()->icon(QStringLiteral("hammer-wrench")));
+                            overflowMenu->addMenu(toolsMenu);
+                        }
+                        toolsMenu->addAction(action);
+                        placed.insert(action);
+                    }
+                }
+            }
+
+            menu->addMenu(overflowMenu);
+
+            menu->addSeparator();
+
+            // Group 4: Lock Qafl, Close vault, Quit
+            addIfPresent(menu, lockAll);
+            addIfPresent(menu, closeVault);
+            addIfPresent(menu, quit);
+
+            new MoreMenuSync(
+                menu,
+                [newItemMenu = QPointer<QMenu>(newItemMenu), importMenu = QPointer<QMenu>(importMenu), overflowMenu = QPointer<QMenu>(overflowMenu), vaultMenu = QPointer<QMenu>(vaultMenu), sshMenu = QPointer<QMenu>(sshMenu), toolsMenu = QPointer<QMenu>(toolsMenu)] {
+                    if (newItemMenu) {
+                        newItemMenu->setTitle(Text::tr("New item"));
+                    }
+                    if (importMenu) {
+                        importMenu->setTitle(Text::tr("Import"));
+                    }
+                    if (overflowMenu) {
+                        overflowMenu->setTitle(Text::tr("More"));
+                    }
+                    if (vaultMenu) {
+                        vaultMenu->setTitle(Text::tr("Vault"));
+                    }
+                    if (sshMenu) {
+                        sshMenu->setTitle(Text::tr("SSH agent"));
+                    }
+                    if (toolsMenu) {
+                        toolsMenu->setTitle(Text::tr("Tools"));
+                    }
+                },
+                [newItemMenu = QPointer<QMenu>(newItemMenu), importMenu = QPointer<QMenu>(importMenu), exportMenu = QPointer<QMenu>(exportMenu), helpMenu = QPointer<QMenu>(helpMenu), vaultMenu = QPointer<QMenu>(vaultMenu), recentMenu = QPointer<QMenu>(recentMenu), remoteSyncMenu = QPointer<QMenu>(remoteSyncMenu), sshMenu = QPointer<QMenu>(sshMenu), viewMenu = QPointer<QMenu>(viewMenu), entriesMenu = QPointer<QMenu>(entriesMenu), groupsMenu = QPointer<QMenu>(groupsMenu), toolsMenu = QPointer<QMenu>(toolsMenu)] {
+                    if (newItemMenu) {
+                        newItemMenu->setIcon(icons()->icon(QStringLiteral("entry-new")));
+                    }
+                    if (importMenu) {
+                        importMenu->setIcon(icons()->icon(QStringLiteral("document-import")));
+                    }
+                    if (exportMenu) {
+                        exportMenu->setIcon(icons()->icon(QStringLiteral("document-export")));
+                    }
+                    if (helpMenu) {
+                        helpMenu->setIcon(icons()->icon(QStringLiteral("system-help")));
+                    }
+                    if (vaultMenu) {
+                        vaultMenu->setIcon(icons()->icon(QStringLiteral("database-settings")));
+                    }
+                    if (recentMenu) {
+                        recentMenu->setIcon(icons()->icon(QStringLiteral("document-open-recent")));
+                    }
+                    if (remoteSyncMenu) {
+                        remoteSyncMenu->setIcon(icons()->icon(QStringLiteral("remote-sync")));
+                    }
+                    if (sshMenu) {
+                        sshMenu->setIcon(icons()->icon(QStringLiteral("utilities-terminal")));
+                    }
+                    if (viewMenu) {
+                        viewMenu->setIcon(icons()->icon(QStringLiteral("list")));
+                    }
+                    if (entriesMenu) {
+                        entriesMenu->setIcon(icons()->icon(QStringLiteral("entry-edit")));
+                    }
+                    if (groupsMenu) {
+                        groupsMenu->setIcon(icons()->icon(QStringLiteral("group-edit")));
+                    }
+                    if (toolsMenu) {
+                        toolsMenu->setIcon(icons()->icon(QStringLiteral("hammer-wrench")));
+                    }
+                });
         }
     } // namespace
 

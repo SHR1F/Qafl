@@ -155,10 +155,36 @@ namespace Qafl::Menus
             qsizetype mnemonic = -1;
         };
 
-        MenuLabel menuLabel(const QAction* action, QStringView text)
+        MenuLabel menuLabel(const QAction* action, QStringView text, const QMenu* menu = nullptr)
         {
-            if (action && actionName(action) == QLatin1String("menuEntryCopyAttribute")) {
-                return {Text::tr("More to copy")};
+            if (action) {
+                const auto name = actionName(action);
+                if (name == QLatin1String("menuEntryCopyAttribute")) {
+                    return {Text::tr("More to copy")};
+                }
+                if (menu && menu->objectName() == QLatin1String("qaflMoreMenu")) {
+                    if (name == QLatin1String("actionDatabaseNew")) {
+                        return {Text::tr("New vault…")};
+                    }
+                    if (name == QLatin1String("actionDatabaseOpen")) {
+                        return {Text::tr("Open vault…")};
+                    }
+                    if (name == QLatin1String("actionSettings")) {
+                        return {Text::tr("Settings…")};
+                    }
+                    if (name == QLatin1String("actionShowGroupPanel")) {
+                        return {action->isChecked() ? Text::tr("Hide sidebar") : Text::tr("Show sidebar")};
+                    }
+                    if (name == QLatin1String("actionLockAllDatabases")) {
+                        return {Text::tr("Lock Qafl")};
+                    }
+                    if (name == QLatin1String("actionDatabaseClose")) {
+                        return {Text::tr("Close vault")};
+                    }
+                    if (name == QLatin1String("actionQuit")) {
+                        return {Text::tr("Quit")};
+                    }
+                }
             }
             MenuLabel label;
             for (qsizetype i = 0; i < text.size(); ++i) {
@@ -839,7 +865,7 @@ namespace Qafl::Menus
                     const bool command = !action->isSeparator() && !qobject_cast<QWidgetAction*>(action);
                     if (command && action->isVisible()) {
                         ++total;
-                        const auto text = menuLabel(action, withoutShortcut(action->text())).text;
+                        const auto text = menuLabel(action, withoutShortcut(action->text()), m_menu).text;
                         if (!fold(text).contains(m_query)) {
                             m_menu->removeAction(action);
                             continue;
@@ -1044,16 +1070,16 @@ namespace Qafl::Menus
                                                SectionHeight);
                         }
                         const QAction* action = nullptr;
-                        if (const auto* menu = qobject_cast<const QMenu*>(widget)) {
+                        const auto* menu = qobject_cast<const QMenu*>(widget);
+                        if (menu) {
                             for (const auto* candidate : menu->actions()) {
-                                if (actionName(candidate) == QLatin1String("menuEntryCopyAttribute")
-                                    && withoutShortcut(candidate->text()) == withoutShortcut(item->text)) {
+                                if (withoutShortcut(candidate->text()) == withoutShortcut(item->text)) {
                                     action = candidate;
                                     break;
                                 }
                             }
                         }
-                        const auto label = menuLabel(action, withoutShortcut(item->text));
+                        const auto label = menuLabel(action, withoutShortcut(item->text), menu);
                         const int textWidth = QFontMetrics(item->font).horizontalAdvance(label.text);
                         const int shortcutWidth = item->text.contains(u'\t')
                             ? QFontMetrics(Type::caption()).horizontalAdvance(item->text.section(u'\t', 1))
@@ -1157,7 +1183,10 @@ namespace Qafl::Menus
 
                 const QRect iconRect = visual(QRect(rect.x() + 12,
                                                    rect.y() + (rect.height() - IconSize) / 2, IconSize, IconSize));
-                if (item->checkType != QStyleOptionMenuItem::NotCheckable) {
+                const bool hideCheck = menu && menu->objectName() == QLatin1String("qaflMoreMenu") && action
+                                       && (action->objectName() == QLatin1String("actionShowGroupPanel")
+                                           || action->objectName() == QLatin1String("actionSettings"));
+                if (!hideCheck && item->checkType != QStyleOptionMenuItem::NotCheckable) {
                     if (item->checked) {
                         drawGlyph(painter, iconRect, textColor, true, rtl);
                     }
@@ -1196,7 +1225,7 @@ namespace Qafl::Menus
                                       shortcut);
                 }
                 const auto labelStart = rect.x() + 10 + IconColumn;
-                auto label = menuLabel(action, withoutShortcut(item->text));
+                auto label = menuLabel(action, withoutShortcut(item->text), menu);
                 if (!styleHint(SH_UnderlineShortcut, item, menu, nullptr)) {
                     label.mnemonic = -1;
                 }

@@ -11708,6 +11708,22 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>More</source>
         <translation>المزيد</translation>
     </message>
+    <message>
+        <source>Import</source>
+        <translation>استيراد</translation>
+    </message>
+    <message>
+        <source>Vault</source>
+        <translation>الخزنة</translation>
+    </message>
+    <message>
+        <source>SSH agent</source>
+        <translation>وكيل SSH</translation>
+    </message>
+    <message>
+        <source>Tools</source>
+        <translation>أدوات</translation>
+    </message>
 </context>
 <context>
     <name>QaflMenus</name>
@@ -11880,6 +11896,38 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Filter menu</source>
         <translation>تصفية القائمة</translation>
+    </message>
+    <message>
+        <source>New vault…</source>
+        <translation>خزنة جديدة…</translation>
+    </message>
+    <message>
+        <source>Open vault…</source>
+        <translation>فتح خزنة…</translation>
+    </message>
+    <message>
+        <source>Settings…</source>
+        <translation>الإعدادات…</translation>
+    </message>
+    <message>
+        <source>Hide sidebar</source>
+        <translation>إخفاء الشريط الجانبي</translation>
+    </message>
+    <message>
+        <source>Show sidebar</source>
+        <translation>إظهار الشريط الجانبي</translation>
+    </message>
+    <message>
+        <source>Lock Qafl</source>
+        <translation>قفل تطبيق قفل</translation>
+    </message>
+    <message>
+        <source>Close vault</source>
+        <translation>إغلاق الخزنة</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>خروج</translation>
     </message>
     <message numerus="yes">
         <source>%n of %1</source>
