@@ -670,6 +670,28 @@ namespace Qafl
         });
     }
 
+    void QaflCommandPalette::openFor(MainWindow* window)
+    {
+        if (!window || !isActive() || QApplication::activeModalWidget()) {
+            return;
+        }
+        if (auto* palette = window->findChild<QaflCommandPalette*>(QStringLiteral("qaflCommandPalette"))) {
+            if (!palette->isVisible()) {
+                palette->toggleFromShortcut();
+            }
+        }
+    }
+
+    void QaflCommandPalette::dismissFor(MainWindow* window)
+    {
+        if (!window) {
+            return;
+        }
+        if (auto* palette = window->findChild<QaflCommandPalette*>(QStringLiteral("qaflCommandPalette"))) {
+            palette->dismiss();
+        }
+    }
+
     QaflCommandPalette::QaflCommandPalette(MainWindow* window,
                                            DatabaseTabWidget* tabs,
                                            SearchWidget* searchWidget,
@@ -1097,6 +1119,8 @@ namespace Qafl
         addAction(tr("Safety check"), "actionWatchtower", {QStringLiteral("watchtower")}, "shield-alert");
         addAction(tr("Emergency sheet…"), "actionEmergencySheet", {}, "document-export");
         addAction(tr("Open database"), "actionDatabaseOpen");
+        addAction(tr("Keyboard shortcuts"), "actionKeyboardShortcuts", {QStringLiteral("shortcuts")},
+                  "keyboard-shortcuts");
         Row style;
         style.kind = RowKind::Action;
         style.title = Settings::listStyle() == Settings::ListStyle::Cards

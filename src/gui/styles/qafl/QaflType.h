@@ -44,6 +44,8 @@ namespace Qafl::Type
     QFont fieldValue();
     QFont fieldValueMono();
     QFont metaText();
+    QFont keycap();
+    QFont keycapMono();
 
     using Style = QFont (*)();
     void apply(QWidget* widget, Style style);

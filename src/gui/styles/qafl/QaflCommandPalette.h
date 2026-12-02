@@ -35,6 +35,8 @@ namespace Qafl
 
     public:
         static void install(MainWindow* window, DatabaseTabWidget* tabs);
+        static void openFor(MainWindow* window);
+        static void dismissFor(MainWindow* window);
         ~QaflCommandPalette() override;
 
     protected:

@@ -112,6 +112,25 @@ QLabel#qaflCommandFooter {
     padding: 7px 14px 4px 14px;
 }
 
+QFrame#qaflShortcutsCard {
+    background: transparent;
+    border: none;
+}
+QListView#qaflShortcutsList {
+    background: transparent;
+    border: none;
+    outline: 0;
+}
+QLabel#qaflShortcutsEmpty {
+    color: ${text.secondary};
+    padding: 16px 14px;
+}
+QLabel#qaflShortcutsFooter {
+    color: ${text.secondary};
+    border-top: 1px solid ${border.subtle};
+    padding: 7px 14px 4px 14px;
+}
+
 /* Welcome and unlock surfaces. QPushButton selectors are filtered out (QaflPalette.cpp), so the
  * choice cards and link buttons use attribute-only selectors. */
 #qaflWelcomeBody {

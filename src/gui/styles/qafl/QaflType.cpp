@@ -219,6 +219,19 @@ namespace Qafl::Type
         return scaledPxFont(13.0, QFont::Normal);
     }
 
+    QFont keycap()
+    {
+        return scaledPxFont(12.0, QFont::Medium);
+    }
+
+    QFont keycapMono()
+    {
+        auto font = mono();
+        font.setPointSizeF(qMax<qreal>(8.0, 12.0 * baseSize(QApplication::font()) / 12.0));
+        font.setWeight(QFont::Medium);
+        return font;
+    }
+
     void apply(QWidget* widget, Style style)
     {
         for (auto* child : widget->children()) {

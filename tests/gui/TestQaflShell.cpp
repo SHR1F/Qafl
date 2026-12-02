@@ -49,26 +49,33 @@
 #include "gui/styles/qafl/QaflHome.h"
 #include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflLayout.h"
+#include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflSettings.h"
 #include "gui/styles/qafl/QaflShell.h"
+#include "gui/styles/qafl/QaflShortcuts.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/styles/qafl/QaflWatchtower.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
+#include <QAbstractAnimation>
 #include <QAbstractButton>
 #include <QAbstractItemView>
 #include <QAccessible>
 #include <QAction>
 #include <QClipboard>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QFile>
+#include <QGraphicsEffect>
 #include <QHash>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListView>
 #include <QMenu>
 #include <QMenuBar>
 #include <QPainter>
@@ -76,6 +83,7 @@
 #include <QScopeGuard>
 #include <QSet>
 #include <QSettings>
+#include <QShortcut>
 #include <QSignalSpy>
 #include <QSplitter>
 #include <QStackedWidget>
@@ -88,6 +96,7 @@
 #include <QToolBar>
 #include <QToolButton>
 #include <QTranslator>
+#include <QUrl>
 
 #include <memory>
 #include <vector>
@@ -534,10 +543,10 @@ private slots:
         // Curated 4-group layout separated by dividers:
         // Group 1: New item ▸, New vault…, Open vault…
         // Group 2: Import ▸, Export ▸
-        // Group 3: Settings…, Hide/Show sidebar, Help ▸, More ▸
+        // Group 3: Settings…, Hide/Show sidebar, Keyboard shortcuts, Help ▸, More ▸
         // Group 4: Lock Qafl, Close vault, Quit
         const auto topActions = moreMenu->actions();
-        QCOMPARE(topActions.size(), 15);
+        QCOMPARE(topActions.size(), 16);
         QList<QAction*> nonSeparators;
         QList<int> separatorIndexes;
         for (int i = 0; i < topActions.size(); ++i) {
@@ -547,8 +556,8 @@ private slots:
                 nonSeparators.append(topActions.at(i));
             }
         }
-        QCOMPARE(nonSeparators.size(), 12);
-        QCOMPARE(separatorIndexes, (QList<int>{3, 6, 11}));
+        QCOMPARE(nonSeparators.size(), 13);
+        QCOMPARE(separatorIndexes, (QList<int>{3, 6, 12}));
 
         const auto itemId = [](const QAction* action) {
             return action->menu() ? action->menu()->objectName() : action->objectName();
@@ -561,6 +570,7 @@ private slots:
             QStringLiteral("menuExport"),
             QStringLiteral("actionSettings"),
             QStringLiteral("actionShowGroupPanel"),
+            QStringLiteral("actionKeyboardShortcuts"),
             QStringLiteral("menuHelp"),
             QStringLiteral("qaflMoreOverflowMenu"),
             QStringLiteral("actionLockAllDatabases"),
@@ -586,9 +596,9 @@ private slots:
         QVERIFY(importMenu->actions().contains(window.findChild<QAction*>("actionImport")));
         QVERIFY(exportMenu && !exportMenu->icon().isNull());
 
-        // Group 3: Help ▸ and More ▸ (containing Watchtower, Password generator, Emergency sheet, Vault ▸, etc.).
-        auto* helpMenu = nonSeparators.at(7)->menu();
-        auto* overflowMenu = nonSeparators.at(8)->menu();
+        // Group 3: Keyboard shortcuts, Help ▸, and More ▸ (containing Watchtower, Password generator, Emergency sheet, Vault ▸, etc.).
+        auto* helpMenu = nonSeparators.at(8)->menu();
+        auto* overflowMenu = nonSeparators.at(9)->menu();
         QVERIFY(helpMenu && !helpMenu->icon().isNull());
         QVERIFY(overflowMenu && !overflowMenu->icon().isNull());
         QSet<const QAction*> overflowActions;
@@ -2398,6 +2408,336 @@ private slots:
         QVERIFY(!classicWidget->findChild<QWidget*>("qaflContentStack"));
     }
 
+    void testKeyboardShortcutsOverlay()
+    {
+        // Pure token splitting checks (including macOS NativeText symbols and literal '+' keys).
+        QCOMPARE(Qafl::Shortcuts::keycapTokensFromNativeText(QStringLiteral("Ctrl+Shift+U")),
+                 (QStringList{QStringLiteral("Ctrl"), QStringLiteral("Shift"), QStringLiteral("U")}));
+        QCOMPARE(Qafl::Shortcuts::keycapTokensFromNativeText(QStringLiteral("Ctrl+/")),
+                 (QStringList{QStringLiteral("Ctrl"), QStringLiteral("/")}));
+        QCOMPARE(Qafl::Shortcuts::keycapTokensFromNativeText(QStringLiteral("Ctrl+,")),
+                 (QStringList{QStringLiteral("Ctrl"), QStringLiteral(",")}));
+        QCOMPARE(Qafl::Shortcuts::keycapTokensFromNativeText(QStringLiteral("Ctrl++")),
+                 (QStringList{QStringLiteral("Ctrl"), QStringLiteral("+")}));
+        QCOMPARE(Qafl::Shortcuts::keycapTokensFromNativeText(QStringLiteral("Del")),
+                 (QStringList{QStringLiteral("Del")}));
+        QCOMPARE(Qafl::Shortcuts::keycapTokensFromNativeText(QStringLiteral("\u21e7\u2318U")),
+                 (QStringList{QStringLiteral("\u21e7"), QStringLiteral("\u2318"), QStringLiteral("U")}));
+        QCOMPARE(Qafl::Shortcuts::keycapTokensFromNativeText(QStringLiteral("\u2318/")),
+                 (QStringList{QStringLiteral("\u2318"), QStringLiteral("/")}));
+        QCOMPARE(Qafl::Shortcuts::keycapTokensFromNativeText(QStringLiteral("\u2318+")),
+                 (QStringList{QStringLiteral("\u2318"), QStringLiteral("+")}));
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1280, 800);
+        Entry* selected = nullptr;
+        auto db = makeDemoVault("ShortcutsVault", selected);
+        selected->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        window.raise();
+        window.activateWindow();
+        if (!window.isActiveWindow() && !QTest::qWaitForWindowActive(&window, 1000)) {
+            QApplication::setActiveWindow(&window);
+        }
+        // Leave Home so entryView can receive focus and selection.
+        dbWidget->findChild<QToolButton*>("qaflAllItems")->click();
+        QCoreApplication::processEvents();
+        dbWidget->entryView()->setCurrentEntry(selected);
+        dbWidget->entryView()->setFocus();
+        QCoreApplication::processEvents();
+
+        auto* overlay = window.findChild<QWidget*>("qaflShortcutsOverlay");
+        QVERIFY(overlay);
+        QVERIFY(!overlay->isVisible());
+        auto* card = overlay->findChild<QWidget*>("qaflShortcutsCard");
+        auto* title = overlay->findChild<QLabel*>("qaflShortcutsTitle");
+        auto* search = overlay->findChild<QLineEdit*>("qaflShortcutsSearch");
+        auto* list = overlay->findChild<QListView*>("qaflShortcutsList");
+        auto* empty = overlay->findChild<QLabel*>("qaflShortcutsEmpty");
+        QVERIFY(card && title && search && list && empty);
+        QVERIFY(!overlay->graphicsEffect());
+        QVERIFY(!card->graphicsEffect());
+
+        auto findRowById = [list](const QString& id) {
+            const auto* model = list->model();
+            for (int r = 0; r < model->rowCount(); ++r) {
+                const auto idx = model->index(r, 0);
+                if (idx.data(Qafl::Shortcuts::ActionIdRole).toString() == id) {
+                    return idx;
+                }
+            }
+            return QModelIndex();
+        };
+
+        auto rowLabels = [list] {
+            QStringList labels;
+            const auto* model = list->model();
+            for (int r = 0; r < model->rowCount(); ++r) {
+                labels.append(model->index(r, 0).data(Qt::DisplayRole).toString());
+            }
+            return labels;
+        };
+
+        // 1. Opens with Ctrl+/, centered 640 px over main window, and Esc closes and returns focus.
+        QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(dbWidget->entryView()));
+        QTest::keyClick(dbWidget->entryView(), Qt::Key_Slash, Qt::ControlModifier);
+        QCoreApplication::processEvents();
+        QVERIFY(overlay->isVisible());
+        QCOMPARE(title->text(), QStringLiteral("Keyboard shortcuts"));
+        QCOMPARE(card->width(), 640);
+        const QPoint cardCenter = card->mapToGlobal(card->rect().center());
+        const QPoint windowCenter = window.mapToGlobal(window.rect().center());
+        QVERIFY2(qAbs(cardCenter.x() - windowCenter.x()) <= 2,
+                 qPrintable(QStringLiteral("cardCenter.x=%1 windowCenter.x=%2").arg(cardCenter.x()).arg(windowCenter.x())));
+        QVERIFY2(qAbs(cardCenter.y() - windowCenter.y()) <= 2,
+                 qPrintable(QStringLiteral("cardCenter.y=%1 windowCenter.y=%2").arg(cardCenter.y()).arg(windowCenter.y())));
+        QVERIFY(search->hasFocus());
+        QVERIFY(!overlay->findChild<QAbstractAnimation*>("qaflWindowFade"));
+        QCOMPARE(overlay->windowOpacity(), 1.0);
+
+        // Groups and rows present; Password generator (no default shortcut) is hidden.
+        const auto labels = rowLabels();
+        for (const QString& expected : {QStringLiteral("Items"),
+                                        QStringLiteral("New item"),
+                                        QStringLiteral("Edit"),
+                                        QStringLiteral("Delete"),
+                                        QStringLiteral("Copy username"),
+                                        QStringLiteral("Copy password"),
+                                        QStringLiteral("Copy one-time code"),
+                                        QStringLiteral("Open URL"),
+                                        QStringLiteral("Auto-Type"),
+                                        QStringLiteral("Vault"),
+                                        QStringLiteral("Lock"),
+                                        QStringLiteral("Search"),
+                                        QStringLiteral("Command palette"),
+                                        QStringLiteral("Save"),
+                                        QStringLiteral("App"),
+                                        QStringLiteral("Settings"),
+                                        QStringLiteral("Keyboard shortcuts")}) {
+            QVERIFY2(labels.contains(expected), qPrintable(expected));
+        }
+        QVERIFY(!labels.contains(QStringLiteral("Password generator")));
+
+        // Esc closes and returns focus to entryView.
+        QTest::keyClick(search, Qt::Key_Escape);
+        QCoreApplication::processEvents();
+        QVERIFY(!overlay->isVisible());
+        QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(dbWidget->entryView()));
+
+        // Motion policy v2: respects animations on (90 ms fade) and off (instant).
+        {
+            Qafl::Motion::setEnabledOverride(true);
+            const auto restoreMotion = qScopeGuard([] { Qafl::Motion::setEnabledOverride(std::nullopt); });
+            QTest::keyClick(dbWidget->entryView(), Qt::Key_Slash, Qt::ControlModifier);
+            QVERIFY(overlay->isVisible());
+            auto* fade = overlay->findChild<QAbstractAnimation*>("qaflWindowFade");
+            QVERIFY(fade);
+            QCOMPARE(fade->duration(), 90);
+            QTest::keyClick(search, Qt::Key_Escape);
+            QVERIFY(!overlay->isVisible());
+            QVERIFY(!overlay->findChild<QAbstractAnimation*>("qaflWindowFade"));
+        }
+
+        // 2. Opens from top-bar ⋯ menu.
+        auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
+        auto* shortcutsAction = window.findChild<QAction*>("actionKeyboardShortcuts");
+        QVERIFY(moreMenu && shortcutsAction);
+        QVERIFY(moreMenu->actions().contains(shortcutsAction));
+        shortcutsAction->trigger();
+        QCoreApplication::processEvents();
+        QVERIFY(overlay->isVisible());
+
+        // Clicking outside closes.
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, QPoint(8, 80));
+        QCoreApplication::processEvents();
+        QVERIFY(!overlay->isVisible());
+
+        // 3. Opens from Ctrl+K command palette.
+        window.raise();
+        window.activateWindow();
+        if (!window.isActiveWindow()) {
+            QApplication::setActiveWindow(&window);
+        }
+        dbWidget->entryView()->setFocus();
+        QCoreApplication::processEvents();
+        auto* topSearch = window.findChild<QLineEdit*>("searchEdit");
+        QVERIFY(topSearch);
+        QTest::keyClick(dbWidget->entryView(), Qt::Key_K, Qt::ControlModifier);
+        QCoreApplication::processEvents();
+        auto* palette = window.findChild<QWidget*>("qaflCommandPalette");
+        QVERIFY(palette && palette->isVisible());
+        topSearch->setText(QStringLiteral("Keyboard shortcuts"));
+        QCoreApplication::processEvents();
+        auto* paletteResults = palette->findChild<QListView*>("qaflCommandResults");
+        QVERIFY(paletteResults);
+        QCOMPARE(paletteResults->currentIndex().data().toString(), QStringLiteral("Keyboard shortcuts"));
+        QTest::keyClick(topSearch, Qt::Key_Return);
+        QCoreApplication::processEvents();
+        QVERIFY(!palette->isVisible());
+        QVERIFY(overlay->isVisible());
+
+        // 4. Live custom shortcuts: changing an action's shortcut updates the list; clearing hides it.
+        auto* generatorAction = window.findChild<QAction*>("actionPasswordGenerator");
+        auto* editAction = window.findChild<QAction*>("actionEntryEdit");
+        QVERIFY(generatorAction && editAction);
+        const auto origGenShortcut = generatorAction->shortcuts();
+        const auto origEditShortcut = editAction->shortcuts();
+        const auto restoreShortcuts = qScopeGuard([&] {
+            generatorAction->setShortcuts(origGenShortcut);
+            editAction->setShortcuts(origEditShortcut);
+        });
+
+        generatorAction->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_G));
+        editAction->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_E));
+        QCoreApplication::processEvents();
+        const auto genIdx = findRowById(QStringLiteral("actionPasswordGenerator"));
+        const auto editIdx = findRowById(QStringLiteral("actionEntryEdit"));
+        QVERIFY(genIdx.isValid());
+        QCOMPARE(genIdx.data(Qt::DisplayRole).toString(), QStringLiteral("Password generator"));
+        QCOMPARE(genIdx.data(Qafl::Shortcuts::ShortcutTextRole).toString(),
+                 QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_G).toString(QKeySequence::NativeText));
+        QVERIFY(editIdx.isValid());
+        QCOMPARE(editIdx.data(Qafl::Shortcuts::ShortcutTextRole).toString(),
+                 QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_E).toString(QKeySequence::NativeText));
+
+        // Clearing shortcut hides the row.
+        generatorAction->setShortcut(QKeySequence());
+        QCoreApplication::processEvents();
+        QVERIFY(!findRowById(QStringLiteral("actionPasswordGenerator")).isValid());
+
+        // 5. Search filter works, hides empty groups, and shows empty state when nothing matches.
+        search->setText(QStringLiteral("Copy"));
+        QCoreApplication::processEvents();
+        const auto filtered = rowLabels();
+        QCOMPARE(filtered, (QStringList{QStringLiteral("Items"),
+                                        QStringLiteral("Copy username"),
+                                        QStringLiteral("Copy password"),
+                                        QStringLiteral("Copy one-time code")}));
+        QVERIFY(!empty->isVisible());
+
+        // Arrow keys move selection across filtered rows.
+        QCOMPARE(list->currentIndex().data(Qt::DisplayRole).toString(), QStringLiteral("Copy username"));
+        QTest::keyClick(search, Qt::Key_Down);
+        QCOMPARE(list->currentIndex().data(Qt::DisplayRole).toString(), QStringLiteral("Copy password"));
+        QTest::keyClick(search, Qt::Key_Up);
+        QCOMPARE(list->currentIndex().data(Qt::DisplayRole).toString(), QStringLiteral("Copy username"));
+
+        search->setText(QStringLiteral("zzzz-no-match"));
+        QCoreApplication::processEvents();
+        QCOMPARE(list->model()->rowCount(), 0);
+        QVERIFY(empty->isVisible());
+
+        // 6. Enter triggers an enabled action and closes.
+        auto* settingsAction = window.findChild<QAction*>("actionSettings");
+        QVERIFY(settingsAction && settingsAction->isEnabled() && !settingsAction->isChecked());
+        search->setText(QStringLiteral("Settings"));
+        QCoreApplication::processEvents();
+        QCOMPARE(list->currentIndex().data(Qafl::Shortcuts::ActionIdRole).toString(), QStringLiteral("actionSettings"));
+        QTest::keyClick(search, Qt::Key_Return);
+        QCoreApplication::processEvents();
+        QVERIFY(!overlay->isVisible());
+        QVERIFY(settingsAction->isChecked());
+        settingsAction->trigger();
+        QCoreApplication::processEvents();
+        QVERIFY(!settingsAction->isChecked());
+
+        // 7. Disabled actions are shown when they have a shortcut, and pressing Enter does NOT run them.
+        auto* saveAction = window.findChild<QAction*>("actionDatabaseSave");
+        QVERIFY(saveAction);
+        db->markAsClean();
+        saveAction->setEnabled(false);
+        QSignalSpy saveSpy(saveAction, &QAction::triggered);
+
+        dbWidget->entryView()->setFocus();
+        QCoreApplication::processEvents();
+        QTest::keyClick(dbWidget->entryView(), Qt::Key_Slash, Qt::ControlModifier);
+        QCoreApplication::processEvents();
+        QVERIFY(overlay->isVisible());
+        search->setText(QStringLiteral("Save"));
+        QCoreApplication::processEvents();
+        const auto saveIdx = list->currentIndex();
+        QVERIFY(saveIdx.isValid());
+        QCOMPARE(saveIdx.data(Qafl::Shortcuts::ActionIdRole).toString(), QStringLiteral("actionDatabaseSave"));
+        QCOMPARE(saveIdx.data(Qafl::Shortcuts::ActionEnabledRole).toBool(), false);
+        QTest::keyClick(search, Qt::Key_Return);
+        QCoreApplication::processEvents();
+        QCOMPARE(saveSpy.size(), 0);
+        QVERIFY(overlay->isVisible());
+        QTest::keyClick(search, Qt::Key_Escape);
+        QCoreApplication::processEvents();
+        QVERIFY(!overlay->isVisible());
+
+        // 8. RTL mirroring (label on leading/right side, keycaps on trailing/left side, keycaps stay LTR inside).
+        const QRect sampleRow(0, 0, 620, 34);
+        const QStringList multiTokens{QStringLiteral("Ctrl"), QStringLiteral("Shift"), QStringLiteral("U")};
+        const auto ltrGeom = Qafl::Shortcuts::computeRowGeometry(sampleRow, Qt::LeftToRight, multiTokens);
+        const auto rtlGeom = Qafl::Shortcuts::computeRowGeometry(sampleRow, Qt::RightToLeft, multiTokens);
+        QVERIFY(ltrGeom.labelRect.left() < ltrGeom.keycapsGroupRect.left());
+        QVERIFY(rtlGeom.labelRect.left() > rtlGeom.keycapsGroupRect.left());
+        QCOMPARE(ltrGeom.keycapRects.size(), 3);
+        QCOMPARE(rtlGeom.keycapRects.size(), 3);
+        QVERIFY(ltrGeom.keycapRects.at(0).left() < ltrGeom.keycapRects.at(1).left());
+        QVERIFY(ltrGeom.keycapRects.at(1).left() < ltrGeom.keycapRects.at(2).left());
+        // Inside the trailing keycap cluster, order stays strictly LTR even in RTL!
+        QVERIFY(rtlGeom.keycapRects.at(0).left() < rtlGeom.keycapRects.at(1).left());
+        QVERIFY(rtlGeom.keycapRects.at(1).left() < rtlGeom.keycapRects.at(2).left());
+
+        {
+            const auto pendingTranslator = installPendingKeysArabic();
+            const auto translators = installTestLanguage("ar");
+            kpxcApp->applyTheme();
+            auto& arWindow = createWindow();
+            const auto hideAr = qScopeGuard([&] { arWindow.hide(); });
+            arWindow.resize(1280, 800);
+            Entry* arSelected = nullptr;
+            auto arDb = makeDemoVault(QStringLiteral("الخزنة الشخصية"), arSelected, true);
+            addOpenVault(arWindow, arDb);
+            arWindow.show();
+            arWindow.activateWindow();
+            if (!arWindow.isActiveWindow()) {
+                QApplication::setActiveWindow(&arWindow);
+            }
+            QCoreApplication::processEvents();
+
+            auto* arAction = arWindow.findChild<QAction*>("actionKeyboardShortcuts");
+            auto* arOverlay = arWindow.findChild<QWidget*>("qaflShortcutsOverlay");
+            QVERIFY(arAction && arOverlay);
+            arAction->trigger();
+            QCoreApplication::processEvents();
+            QVERIFY(arOverlay->isVisible());
+            QCOMPARE(arOverlay->layoutDirection(), Qt::RightToLeft);
+            auto* arTitle = arOverlay->findChild<QLabel*>("qaflShortcutsTitle");
+            auto* arList = arOverlay->findChild<QListView*>("qaflShortcutsList");
+            QVERIFY(arTitle && arList);
+            QCOMPARE(arList->layoutDirection(), Qt::RightToLeft);
+            QCOMPARE(arTitle->text(), QStringLiteral("اختصارات لوحة المفاتيح"));
+            QTest::keyClick(arOverlay->findChild<QLineEdit*>("qaflShortcutsSearch"), Qt::Key_Escape);
+            QCoreApplication::processEvents();
+            QVERIFY(!arOverlay->isVisible());
+        }
+
+        // 9. Classic theme unchanged: no overlay installed and Ctrl+/ does nothing new.
+        config()->set(Config::GUI_ApplicationTheme, "classic");
+        kpxcApp->applyTheme();
+        auto& classicWindow = createWindow();
+        const auto hideClassic = qScopeGuard([&] { classicWindow.hide(); });
+        classicWindow.resize(1200, 760);
+        classicWindow.show();
+        classicWindow.activateWindow();
+        if (!classicWindow.isActiveWindow()) {
+            QApplication::setActiveWindow(&classicWindow);
+        }
+        QCoreApplication::processEvents();
+        QVERIFY(!classicWindow.findChild<QWidget*>("qaflShortcutsOverlay"));
+        QDesktopServices::setUrlHandler(QStringLiteral("file"), this, "ignoreClassicUrl");
+        const auto unsetHandler = qScopeGuard([] { QDesktopServices::unsetUrlHandler(QStringLiteral("file")); });
+        QTest::keyClick(&classicWindow, Qt::Key_Slash, Qt::ControlModifier);
+        QCoreApplication::processEvents();
+        QVERIFY(!classicWindow.findChild<QWidget*>("qaflShortcutsOverlay"));
+    }
+
     void testCaptureScreenshots()
     {
         const auto shotDir = qEnvironmentVariable("QAFL_SHOT_DIR");
@@ -2633,9 +2973,108 @@ private slots:
                 saveCompositeShot(window, nullptr, dir.filePath("home-ar.png"));
             }
         }
+
+        // 5. Keyboard shortcuts overlay screenshots: shortcuts-light.png, shortcuts-dark.png, shortcuts-ar.png
+        {
+            const QStringList variants{QStringLiteral("light"), QStringLiteral("dark"), QStringLiteral("ar")};
+            for (const auto& variant : variants) {
+                const bool arabic = variant == QStringLiteral("ar");
+                std::unique_ptr<QTranslator> pendingAr;
+                if (arabic) {
+                    pendingAr = installPendingKeysArabic();
+                }
+                const auto translators = installTestLanguage(arabic ? "ar" : "en");
+                config()->set(Config::GUI_ApplicationTheme, arabic ? "light" : variant);
+                Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
+                kpxcApp->applyTheme();
+
+                auto& window = createWindow();
+                const auto hideWindow = qScopeGuard([&] { window.hide(); });
+                window.findChild<QAction*>("actionAllowScreenCapture")->setChecked(true);
+                window.resize(1280, 800);
+                Entry* selected = nullptr;
+                auto db = makeDemoVault(arabic ? QStringLiteral("الخزنة الشخصية") : QStringLiteral("Personal"),
+                                        selected,
+                                        arabic);
+                selected->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
+                auto* dbWidget = addOpenVault(window, db);
+                window.show();
+                window.activateWindow();
+                if (!window.isActiveWindow()) {
+                    QApplication::setActiveWindow(&window);
+                }
+                showPreview(dbWidget, selected);
+                dbWidget->findChild<QToolButton*>("qaflAllItems")->click();
+                QCoreApplication::processEvents();
+                dbWidget->entryView()->setCurrentEntry(selected);
+                QCoreApplication::processEvents();
+
+                auto* shortcutsAction = window.findChild<QAction*>("actionKeyboardShortcuts");
+                auto* overlay = window.findChild<QWidget*>("qaflShortcutsOverlay");
+                QVERIFY(shortcutsAction && overlay);
+                shortcutsAction->trigger();
+                QCoreApplication::processEvents();
+                QVERIFY(overlay->isVisible());
+                QCOMPARE(overlay->windowOpacity(), 1.0);
+                saveCompositeShot(window, overlay, dir.filePath(QStringLiteral("shortcuts-%1.png").arg(variant)));
+                QTest::keyClick(overlay->findChild<QLineEdit*>("qaflShortcutsSearch"), Qt::Key_Escape);
+                QCoreApplication::processEvents();
+            }
+        }
     }
 
 private:
+    Q_INVOKABLE void ignoreClassicUrl(const QUrl&)
+    {
+    }
+
+    static std::unique_ptr<QTranslator> installPendingKeysArabic()
+    {
+        class PendingKeysTranslator final : public QTranslator
+        {
+        public:
+            explicit PendingKeysTranslator(const QString& path)
+            {
+                QFile file(path);
+                if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                    return;
+                }
+                while (!file.atEnd()) {
+                    const QString line = QString::fromUtf8(file.readLine()).trimmed();
+                    if (line == QLatin1String("DESIGN NOTES")) {
+                        break;
+                    }
+                    const auto parts = line.split(QLatin1Char('\t'));
+                    if (parts.size() == 3) {
+                        m_entries.insert(parts.at(0) + QLatin1Char('\x1f') + parts.at(1), parts.at(2));
+                    }
+                }
+            }
+
+            bool isEmpty() const override
+            {
+                return m_entries.isEmpty();
+            }
+
+            QString translate(const char* context, const char* sourceText, const char*, int) const override
+            {
+                if (!context || !sourceText) {
+                    return {};
+                }
+                return m_entries.value(QString::fromUtf8(context) + QLatin1Char('\x1f') + QString::fromUtf8(sourceText));
+            }
+
+        private:
+            QHash<QString, QString> m_entries;
+        };
+
+        auto translator = std::make_unique<PendingKeysTranslator>(
+            QFINDTESTDATA("../../docs/design/pending-ar-keys.txt"));
+        if (!translator->isEmpty()) {
+            QCoreApplication::installTranslator(translator.get());
+        }
+        return translator;
+    }
     MainWindow& createWindow()
     {
         m_windows.push_back(std::make_unique<MainWindow>());
