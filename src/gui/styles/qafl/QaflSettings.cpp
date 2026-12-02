@@ -41,6 +41,7 @@ namespace Qafl::Settings
         constexpr auto LetterTilesKey = "MainWindow/LetterTiles";
         constexpr auto CardWidthKey = "MainWindow/CardWidth";
         constexpr auto TagsExpandedKey = "MainWindow/TagsExpanded";
+        constexpr auto FetchSiteLogosKey = "MainWindow/FetchSiteLogos";
         constexpr auto NeutralsKey = "Appearance/Neutrals";
         constexpr auto ListStyleControl = "qaflListStyle";
         constexpr auto IconStyleControl = "qaflIconStyle";
@@ -219,6 +220,30 @@ namespace Qafl::Settings
             store().setValue(QLatin1String(TagsExpandedKey), expanded);
             emit changes().tagsExpandedChanged(expanded);
         }
+    }
+
+    bool fetchSiteLogos()
+    {
+        return store().value(QLatin1String(FetchSiteLogosKey), true).toBool();
+    }
+
+    void setFetchSiteLogos(bool enabled)
+    {
+        if (fetchSiteLogos() != enabled) {
+            store().setValue(QLatin1String(FetchSiteLogosKey), enabled);
+            emit changes().fetchSiteLogosChanged(enabled);
+        }
+    }
+
+    QString fetchSiteLogosTitle()
+    {
+        return ApplicationSettingsWidget::tr("Fetch site logos");
+    }
+
+    QString fetchSiteLogosDescription()
+    {
+        return ApplicationSettingsWidget::tr(
+            "When you save an item with a website, Qafl asks that website for its logo once. Nothing else is sent.");
     }
 
     void addAppearanceControls(QGridLayout* interfaceLayout)

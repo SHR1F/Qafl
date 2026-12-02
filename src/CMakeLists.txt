@@ -337,7 +337,8 @@ if(KPXC_FEATURE_NETWORK)
             networking/UpdateChecker.cpp
             gui/UpdateCheckDialog.cpp
             gui/IconDownloader.cpp
-            gui/IconDownloaderDialog.cpp)
+            gui/IconDownloaderDialog.cpp
+            gui/styles/qafl/QaflSiteLogos.cpp) # QAFL-HOOK: Qafl automatic site logos
 endif()
 
 add_subdirectory(cli)

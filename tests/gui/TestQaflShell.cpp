@@ -267,6 +267,7 @@ private slots:
         QVERIFY(Crypto::init());
         QVERIFY(m_configDir.isValid());
         Config::createConfigFromFile(m_configDir.filePath("settings.ini"), m_configDir.filePath("local.ini"));
+        Qafl::Settings::setFetchSiteLogos(false); // The shell fixtures use synthetic site URLs.
         config()->set(Config::GUI_ApplicationTheme, "light");
         config()->set(Config::AutoSaveAfterEveryChange, false);
         config()->set(Config::UpdateCheckMessageShown, true);

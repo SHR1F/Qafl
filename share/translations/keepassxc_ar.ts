@@ -327,6 +327,14 @@
         <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
         <translation type="unfinished"/>
     </message>
+    <message>
+        <source>Fetch site logos</source>
+        <translation>جلب شعارات المواقع</translation>
+    </message>
+    <message>
+        <source>When you save an item with a website, Qafl asks that website for its logo once. Nothing else is sent.</source>
+        <translation>عند حفظ عنصر يحتوي على موقع ويب، يطلب قفل شعاره من ذلك الموقع مرة واحدة فقط. لا يُرسل أي شيء آخر.</translation>
+    </message>
 </context>
 <context>
     <name>ApplicationSettingsWidgetGeneral</name>

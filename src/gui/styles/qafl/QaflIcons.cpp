@@ -21,7 +21,9 @@
 
 #include "QaflPalette.h"
 #include "QaflSettings.h"
+#include "core/Database.h"
 #include "core/Entry.h"
+#include "core/Metadata.h"
 #include "gui/DatabaseIcons.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
@@ -61,6 +63,56 @@ namespace
     {
         static QCache<QString, QPixmap> cache(2 * 1024 * 1024);
         return cache;
+    }
+
+    QCache<QString, QPixmap>& customIconTiles()
+    {
+        static QCache<QString, QPixmap> cache(4 * 1024 * 1024);
+        return cache;
+    }
+
+    QPixmap customEntryIcon(const Entry* entry, int tileSize, qreal scale)
+    {
+        const auto db = entry ? entry->database() : nullptr;
+        const auto uuid = entry ? entry->iconUuid() : QUuid();
+        if (!db || uuid.isNull() || !db->metadata()->hasCustomIcon(uuid) || tileSize <= 0) {
+            return {};
+        }
+
+        const QByteArray& bytes = db->metadata()->customIcon(uuid).data;
+        if (bytes.isEmpty()) {
+            return {};
+        }
+
+        const int side = qMax(1, qRound(tileSize * scale));
+        const auto key = QStringLiteral("%1/%2/%3/%4/%5")
+                             .arg(uuid.toString(QUuid::WithoutBraces))
+                             .arg(bytes.size())
+                             .arg(qHash(bytes))
+                             .arg(side)
+                             .arg(scale, 0, 'g', 17);
+        auto& cache = customIconTiles();
+        if (const auto cached = cache.object(key)) {
+            return *cached;
+        }
+
+        const QImage source = QImage::fromData(bytes);
+        if (source.isNull()) {
+            return {};
+        }
+
+        const QImage scaled = source.scaled(side, side, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        QImage canvas(side, side, QImage::Format_ARGB32_Premultiplied);
+        canvas.fill(Qt::transparent);
+        QPainter painter(&canvas);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        painter.drawImage((side - scaled.width()) / 2, (side - scaled.height()) / 2, scaled);
+        painter.end();
+
+        QPixmap pixmap = QPixmap::fromImage(canvas, Qt::NoFormatConversion);
+        pixmap.setDevicePixelRatio(scale);
+        cache.insert(key, new QPixmap(pixmap), qsizetype(side) * side * 4);
+        return pixmap;
     }
 
     class BadgeIconEngine : public QIconEngine
@@ -387,7 +439,23 @@ namespace Qafl::IconTheme
 
         EntryIcon resolveEntryIcon(const Entry* entry, IconSize size, const QWidget* widget, int tileSize)
         {
-            if (!isActive() || !entry->iconUuid().isNull()) {
+            if (!entry) {
+                return {};
+            }
+            if (!isActive()) {
+                return {Icons::entryIconPixmap(entry, size)};
+            }
+            if (!entry->iconUuid().isNull()) {
+                if (tileSize >= ListRowTileSize) {
+                    const auto scale = widget ? widget->devicePixelRatioF() : qGuiApp->devicePixelRatio();
+                    auto pixmap = customEntryIcon(entry, tileSize, scale);
+                    if (!pixmap.isNull()) {
+                        if (entry->isExpired()) {
+                            pixmap = databaseIcons()->applyBadge(pixmap, DatabaseIcons::Badges::Expired);
+                        }
+                        return {pixmap, false};
+                    }
+                }
                 return {Icons::entryIconPixmap(entry, size)};
             }
             const auto mode = Settings::letterTiles();
