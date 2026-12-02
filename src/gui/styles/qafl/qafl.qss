@@ -171,8 +171,9 @@ QWidget[qaflUnlockCard="true"] {
 *[qaflUnlockLink="true"]:disabled {
     color: ${text.disabled};
 }
-/* New-vault wizard: 40 px inputs, and a calm information note under the master password. */
-NewDatabaseWizardPage QLineEdit {
+/* New-vault and import wizards: 40 px inputs, and calm info/warning notes. */
+NewDatabaseWizardPage QLineEdit,
+ImportWizardPageSelect QLineEdit {
     min-height: 30px; /* about 41 px with the native frame */
 }
 QFrame[qaflNote="info"] {
@@ -180,9 +181,21 @@ QFrame[qaflNote="info"] {
     border: 1px solid ${border.subtle};
     border-radius: 8px;
 }
-QFrame[qaflNote="info"] QLabel {
+QFrame[qaflNote="warning"] {
+    background: ${banner.warning};
+    border: 1px solid ${border.subtle};
+    border-radius: 8px;
+}
+QFrame[qaflNote="info"] QLabel,
+QFrame[qaflNote="warning"] QLabel {
     background: transparent;
     color: ${text.primary};
+}
+QGroupBox[qaflFlatGroup="true"] {
+    background: transparent;
+    border: none;
+    margin: 0;
+    padding: 0;
 }
 DatabaseOpenWidget #centralStack {
     background: transparent;

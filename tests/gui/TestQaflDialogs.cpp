@@ -16,6 +16,9 @@
  */
 
 #include "core/Config.h"
+#include "core/Database.h"
+#include "core/Entry.h"
+#include "core/Group.h"
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
 #include "QaflScreenshotFont.h"
@@ -27,21 +30,28 @@
 #include "gui/ShortcutSettingsPage.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflType.h"
+#include "gui/wizard/ImportWizard.h"
 
 #include <QAbstractAnimation>
+#include <QAbstractButton>
+#include <QAbstractItemView>
 #include <QAccessible>
 #include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QFile>
 #include <QGroupBox>
+#include <QHeaderView>
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QRegularExpression>
 #include <QScopeGuard>
 #include <QScrollArea>
@@ -51,6 +61,9 @@
 #include <QStackedWidget>
 #include <QStyleOptionGroupBox>
 #include <QTabWidget>
+#include <QTableView>
+#include <QTableWidget>
+#include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QTest>
 #include <QTranslator>
@@ -183,6 +196,130 @@ namespace
         QCoreApplication::processEvents();
         return (directory.exists() || QDir().mkpath(directory.absolutePath()))
             && dialog.grab().save(directory.filePath(name));
+    }
+
+    QString writeCsvFixture(const QTemporaryDir& dir, const QString& secretToken)
+    {
+        const QString path = dir.filePath(QStringLiteral("import-fixture.csv"));
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
+            return {};
+        }
+        const QString csv = QStringLiteral(
+            "Group,Title,Username,Password,URL,Notes\n"
+            "Work,Acme Portal,alice@acme.example,%1-pass-1,https://acme.example,Recovery %1-note-1\n"
+            "Personal,Cedar Bank,bob.smith,%1-pass-2,https://cedarbank.example,Pin %1-note-2\n"
+            "Social,Forum Login,carol,%1-pass-3,https://forum.example,Memo %1-note-3\n")
+                                .arg(secretToken);
+        file.write(csv.toUtf8());
+        file.close();
+        return path;
+    }
+
+    QStringList describeImportedEntries(const QSharedPointer<Database>& db)
+    {
+        QStringList rows;
+        if (!db || !db->rootGroup()) {
+            return rows;
+        }
+        for (const auto* entry : db->rootGroup()->entriesRecursive()) {
+            rows << QStringLiteral("%1|%2|%3|%4|%5|%6|%7")
+                        .arg(entry->group() ? entry->group()->name() : QString{},
+                             entry->title(),
+                             entry->username(),
+                             entry->password(),
+                             entry->url(),
+                             entry->notes(),
+                             entry->tags());
+        }
+        rows.sort();
+        return rows;
+    }
+
+    void verifyTokenAbsentFromWizard(QWidget& root, const QString& token)
+    {
+        QList<QObject*> objects = root.findChildren<QObject*>();
+        objects.append(&root);
+        for (QObject* object : objects) {
+            for (const auto& name : object->dynamicPropertyNames()) {
+                QVERIFY2(!object->property(name.constData()).toString().contains(token), name.constData());
+            }
+            if (object->isWidgetType()) {
+                for (const char* prop : {"objectName", "text", "toolTip", "statusTip", "whatsThis", "accessibleName",
+                                         "accessibleDescription", "windowTitle", "placeholderText", "plainText"}) {
+                    const auto context = QByteArray(object->metaObject()->className()) + "::" + prop;
+                    QVERIFY2(!object->property(prop).toString().contains(token), context.constData());
+                }
+                auto* widget = qobject_cast<QWidget*>(object);
+                if (auto* info = QAccessible::queryAccessibleInterface(widget)) {
+                    for (auto role : {QAccessible::Name, QAccessible::Description, QAccessible::Help, QAccessible::Value}) {
+                        QVERIFY2(!info->text(role).contains(token), widget->objectName().toUtf8().constData());
+                    }
+                    if (auto* table = info->tableInterface()) {
+                        for (int r = 0; r < table->rowCount(); ++r) {
+                            for (int c = 0; c < table->columnCount(); ++c) {
+                                if (auto* cell = table->cellAt(r, c)) {
+                                    for (auto role : {QAccessible::Name, QAccessible::Description, QAccessible::Help,
+                                                      QAccessible::Value}) {
+                                        QVERIFY2(!cell->text(role).contains(token),
+                                                 qPrintable(QStringLiteral("accessible cell (%1,%2)").arg(r).arg(c)));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (auto* combo = qobject_cast<QComboBox*>(widget)) {
+                    for (int i = 0; i < combo->count(); ++i) {
+                        QVERIFY2(!combo->itemText(i).contains(token), combo->objectName().toUtf8().constData());
+                    }
+                }
+                if (auto* view = qobject_cast<QAbstractItemView*>(widget); view && view->model()) {
+                    const auto* model = view->model();
+                    for (int r = 0; r < model->rowCount(); ++r) {
+                        for (int c = 0; c < model->columnCount(); ++c) {
+                            const QModelIndex idx = model->index(r, c);
+                            for (int role : {Qt::DisplayRole, Qt::ToolTipRole, Qt::StatusTipRole, Qt::WhatsThisRole,
+                                             Qt::AccessibleTextRole, Qt::AccessibleDescriptionRole}) {
+                                QVERIFY2(!idx.data(role).toString().contains(token),
+                                         qPrintable(QStringLiteral("model cell (%1,%2) role %3").arg(r).arg(c).arg(role)));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    void verifyVisibleControlsAccessible(QWidget& page)
+    {
+        for (auto* widget : page.findChildren<QWidget*>()) {
+            if (!widget->isVisibleTo(&page) || !widget->isEnabled()
+                || widget->objectName().startsWith(QLatin1String("qt_"))
+                || qobject_cast<QHeaderView*>(widget)) {
+                continue;
+            }
+            const bool interactive = qobject_cast<QAbstractButton*>(widget) || qobject_cast<QLineEdit*>(widget)
+                || qobject_cast<QComboBox*>(widget) || qobject_cast<QAbstractItemView*>(widget)
+                || qobject_cast<QSpinBox*>(widget) || qobject_cast<QPlainTextEdit*>(widget);
+            if (!interactive) {
+                continue;
+            }
+            QString name = widget->accessibleName();
+            if (name.isEmpty()) {
+                if (auto* info = QAccessible::queryAccessibleInterface(widget)) {
+                    name = info->text(QAccessible::Name);
+                }
+            }
+            if (name.isEmpty()) {
+                if (auto* btn = qobject_cast<QAbstractButton*>(widget)) {
+                    name = btn->text();
+                }
+            }
+            QVERIFY2(!name.trimmed().isEmpty(),
+                     qPrintable(QStringLiteral("Missing accessible name on %1 (%2)")
+                                    .arg(QLatin1String(widget->metaObject()->className()), widget->objectName())));
+        }
     }
 } // namespace
 
@@ -490,6 +627,292 @@ private slots:
         QVERIFY(!stack->graphicsEffect());
     }
 
+    void importSourceTilesAndKeyboard()
+    {
+        applyTheme("light");
+        ImportWizard wizard;
+        wizard.show();
+        QCoreApplication::processEvents();
+
+        QCOMPARE(wizard.pageIds(), (QList<int>{0, 1, 2}));
+        QCOMPARE(wizard.currentId(), 0);
+        QCOMPARE(wizard.currentPage()->findChild<QLabel*>("qaflStepLabel")->text(), QStringLiteral("Step 1 of 3"));
+        QCOMPARE(wizard.currentPage()->findChild<QLabel*>("qaflStepTitle")->text(),
+                 QStringLiteral("Where are your passwords now?"));
+        verifyVisibleControlsAccessible(*wizard.currentPage());
+
+        auto* typeList = wizard.page(1)->findChild<QListWidget*>("importTypeList");
+        QVERIFY(typeList);
+        QVERIFY(typeList->isHidden());
+
+        const QList<std::pair<QString, ImportWizard::ImportType>> expected{
+            {QStringLiteral("qaflImportTile_1pux"), ImportWizard::IMPORT_OPUX},
+            {QStringLiteral("qaflImportTile_opvault"), ImportWizard::IMPORT_OPVAULT},
+            {QStringLiteral("qaflImportTile_bitwarden"), ImportWizard::IMPORT_BITWARDEN},
+            {QStringLiteral("qaflImportTile_protonpass"), ImportWizard::IMPORT_PROTONPASS},
+            {QStringLiteral("qaflImportTile_chrome"), ImportWizard::IMPORT_CSV},
+            {QStringLiteral("qaflImportTile_edge"), ImportWizard::IMPORT_CSV},
+            {QStringLiteral("qaflImportTile_firefox"), ImportWizard::IMPORT_CSV},
+            {QStringLiteral("qaflImportTile_safari"), ImportWizard::IMPORT_CSV},
+            {QStringLiteral("qaflImportTile_keepass1"), ImportWizard::IMPORT_KEEPASS1},
+            {QStringLiteral("qaflImportTile_remote"), ImportWizard::IMPORT_REMOTE},
+            {QStringLiteral("qaflImportTile_other"), ImportWizard::IMPORT_CSV},
+        };
+
+        for (const auto& entry : expected) {
+            auto* tile = wizard.currentPage()->findChild<QAbstractButton*>(entry.first);
+            QVERIFY2(tile, qPrintable(entry.first));
+            QCOMPARE(tile->height(), 64);
+            QVERIFY(!tile->accessibleName().isEmpty());
+            tile->click();
+            QCoreApplication::processEvents();
+            QVERIFY(tile->isChecked());
+            QVERIFY(typeList->currentItem());
+            QCOMPARE(typeList->currentItem()->data(Qt::UserRole).toInt(), static_cast<int>(entry.second));
+            QCOMPARE(wizard.field("ImportType").toInt(), static_cast<int>(entry.second));
+        }
+
+        // Arrow navigation moves between tiles and Enter continues to Step 2.
+        auto* firstTile = wizard.currentPage()->findChild<QAbstractButton*>("qaflImportTile_1pux");
+        auto* secondTile = wizard.currentPage()->findChild<QAbstractButton*>("qaflImportTile_opvault");
+        auto* thirdTile = wizard.currentPage()->findChild<QAbstractButton*>("qaflImportTile_bitwarden");
+        auto* fourthTile = wizard.currentPage()->findChild<QAbstractButton*>("qaflImportTile_protonpass");
+        firstTile->click();
+        firstTile->setFocus();
+        QTest::keyClick(firstTile, Qt::Key_Right);
+        QVERIFY(secondTile->isChecked());
+        QTest::keyClick(secondTile, Qt::Key_Down);
+        QVERIFY(fourthTile->isChecked());
+        QTest::keyClick(fourthTile, Qt::Key_Left);
+        QVERIFY(thirdTile->isChecked());
+        QTest::keyClick(thirdTile, Qt::Key_Up);
+        QVERIFY(firstTile->isChecked());
+        QTest::keyClick(firstTile, Qt::Key_Return);
+        QCoreApplication::processEvents();
+        QCOMPARE(wizard.currentId(), 1);
+        QCOMPARE(wizard.currentPage()->findChild<QLabel*>("qaflStepLabel")->text(), QStringLiteral("Step 2 of 3"));
+        QCOMPARE(wizard.currentPage()->findChild<QLabel*>("qaflStepTitle")->text(),
+                 QStringLiteral("Export from 1Password"));
+
+        // Double-click on a tile selects its format and continues.
+        wizard.back();
+        QCoreApplication::processEvents();
+        QCOMPARE(wizard.currentId(), 0);
+        auto* firefoxTile = wizard.currentPage()->findChild<QAbstractButton*>("qaflImportTile_firefox");
+        QTest::mouseDClick(firefoxTile, Qt::LeftButton);
+        QCoreApplication::processEvents();
+        QCOMPARE(wizard.currentId(), 1);
+        QCOMPARE(wizard.field("ImportType").toInt(), static_cast<int>(ImportWizard::IMPORT_CSV));
+        QCOMPARE(wizard.currentPage()->findChild<QLabel*>("qaflStepTitle")->text(), QStringLiteral("Export from Firefox"));
+        wizard.reject();
+    }
+
+    void importContinueRequiresFileAndEscCancels()
+    {
+        applyTheme("light");
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString csvPath = writeCsvFixture(dir, QStringLiteral("QAFL-ESC-TOKEN-4411"));
+        QVERIFY(!csvPath.isEmpty());
+
+        // Step 1 Esc cancels without changes (even when a tile has focus).
+        {
+            ImportWizard wizard;
+            wizard.show();
+            QCoreApplication::processEvents();
+            auto* firstTile = wizard.currentPage()->findChild<QAbstractButton*>("qaflImportTile_1pux");
+            QVERIFY(firstTile);
+            firstTile->setFocus();
+            QTest::keyClick(firstTile, Qt::Key_Escape);
+            QCoreApplication::processEvents();
+            QCOMPARE(wizard.result(), static_cast<int>(QDialog::Rejected));
+            QVERIFY(wizard.database().isNull());
+        }
+
+        // Step 2 Continue stays disabled until a file is chosen; Esc cancels.
+        {
+            ImportWizard wizard;
+            wizard.show();
+            QCoreApplication::processEvents();
+            wizard.currentPage()->findChild<QAbstractButton*>("qaflImportTile_chrome")->click();
+            wizard.next();
+            QCoreApplication::processEvents();
+            QCOMPARE(wizard.currentId(), 1);
+            verifyVisibleControlsAccessible(*wizard.currentPage());
+
+            auto* warning = wizard.currentPage()->findChild<QLabel*>("qaflImportWarningText");
+            QVERIFY(warning && warning->isVisible());
+            QCOMPARE(warning->text(),
+                     QStringLiteral("Export files are not encrypted. Delete the file after importing."));
+
+            auto* nextBtn = wizard.button(QWizard::NextButton);
+            QCOMPARE(nextBtn->text(), QStringLiteral("Continue"));
+            QVERIFY(!nextBtn->isEnabled());
+
+            auto* fileEdit = wizard.currentPage()->findChild<QLineEdit*>("importFileEdit");
+            QVERIFY(fileEdit);
+            QVERIFY(fileEdit->height() >= 40);
+            fileEdit->setText(csvPath);
+            QCoreApplication::processEvents();
+            QVERIFY(nextBtn->isEnabled());
+
+            // Advance to Step 3 and cancel with Esc without producing a database.
+            wizard.next();
+            QCoreApplication::processEvents();
+            QCOMPARE(wizard.currentId(), 2);
+            QTest::keyClick(&wizard, Qt::Key_Escape);
+            QCoreApplication::processEvents();
+            QCOMPARE(wizard.result(), static_cast<int>(QDialog::Rejected));
+            QVERIFY(wizard.database().isNull());
+        }
+
+        // Remote vault requires a download command before Continue is enabled.
+        {
+            ImportWizard wizard;
+            wizard.show();
+            QCoreApplication::processEvents();
+            wizard.currentPage()->findChild<QAbstractButton*>("qaflImportTile_remote")->click();
+            wizard.next();
+            QCoreApplication::processEvents();
+            QCOMPARE(wizard.currentId(), 1);
+            QVERIFY(!wizard.button(QWizard::NextButton)->isEnabled());
+            wizard.currentPage()->findChild<QLineEdit*>("downloadCommand")->setText(QStringLiteral("scp host:db.kdbx {TEMP_DATABASE}"));
+            QCoreApplication::processEvents();
+            QVERIFY(wizard.button(QWizard::NextButton)->isEnabled());
+            wizard.reject();
+        }
+    }
+
+    void importCsvParityAndSecretSafety()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString plantedToken = QStringLiteral("QAFL-SECRET-TOKEN-918273");
+        const QString csvPath = writeCsvFixture(dir, plantedToken);
+        QVERIFY(!csvPath.isEmpty());
+
+        // Classic theme: upstream 2-page wizard unchanged.
+        QStringList classicEntries;
+        {
+            applyTheme("classic");
+            ImportWizard classic;
+            classic.show();
+            QCoreApplication::processEvents();
+            QCOMPARE(classic.pageIds(), (QList<int>{0, 1}));
+            QVERIFY(!classic.findChild<QLabel*>("qaflStepLabel"));
+            QVERIFY(!classic.findChild<QAbstractButton*>("qaflImportTile_chrome"));
+            auto* typeList = classic.currentPage()->findChild<QListWidget*>("importTypeList");
+            QVERIFY(typeList && typeList->isVisible());
+            classic.currentPage()->findChild<QLineEdit*>("importFileEdit")->setText(csvPath);
+            QCoreApplication::processEvents();
+            classic.next();
+            QCoreApplication::processEvents();
+            QCOMPARE(classic.currentId(), 1);
+            classic.accept();
+            QCOMPARE(classic.result(), static_cast<int>(QDialog::Accepted));
+            QVERIFY(classic.database());
+            classicEntries = describeImportedEntries(classic.database());
+            QCOMPARE(classicEntries.size(), 3);
+        }
+
+        // Qafl Light theme: 3 steps, identical imported entries, and planted secret token never leaks.
+        {
+            applyTheme("light");
+            ImportWizard wizard;
+            wizard.show();
+            QCoreApplication::processEvents();
+            QCOMPARE(wizard.pageIds(), (QList<int>{0, 1, 2}));
+            verifyTokenAbsentFromWizard(wizard, plantedToken);
+
+            wizard.currentPage()->findChild<QAbstractButton*>("qaflImportTile_other")->click();
+            wizard.next();
+            QCoreApplication::processEvents();
+            QCOMPARE(wizard.currentId(), 1);
+            wizard.currentPage()->findChild<QLineEdit*>("importFileEdit")->setText(csvPath);
+            QCoreApplication::processEvents();
+            verifyTokenAbsentFromWizard(wizard, plantedToken);
+
+            wizard.next();
+            QCoreApplication::processEvents();
+            QCOMPARE(wizard.currentId(), 2);
+            QCOMPARE(wizard.currentPage()->findChild<QLabel*>("qaflStepLabel")->text(), QStringLiteral("Step 3 of 3"));
+            QCOMPARE(wizard.currentPage()->findChild<QLabel*>("qaflStepTitle")->text(), QStringLiteral("Review"));
+            QCOMPARE(wizard.button(QWizard::FinishButton)->text(), QStringLiteral("Import"));
+            QVERIFY(wizard.currentPage()->findChild<QLabel*>("qaflImportCountLabel")->text().contains(QStringLiteral("3")));
+            verifyVisibleControlsAccessible(*wizard.currentPage());
+
+            auto* table = wizard.currentPage()->findChild<QTableView*>("tableViewFields");
+            QVERIFY(table && table->isVisible());
+            QCOMPARE(table->model()->rowCount(), 3);
+            QCOMPARE(table->verticalHeader()->defaultSectionSize(), 40);
+            QCOMPARE(table->rowHeight(0), 40);
+            QVERIFY(!table->showGrid());
+
+            // Planted token must never appear in any visible text, tooltip, model cell, or accessible text.
+            verifyTokenAbsentFromWizard(wizard, plantedToken);
+
+            // Expanding CSV options must still never expose the planted token.
+            auto* csvToggle = wizard.currentPage()->findChild<QPushButton*>("qaflCsvOptionsToggle");
+            QVERIFY(csvToggle && csvToggle->isVisible());
+            csvToggle->click();
+            QCoreApplication::processEvents();
+            verifyTokenAbsentFromWizard(wizard, plantedToken);
+            verifyNoRunningAnimations();
+
+            // Finish and compare imported database entries with classic import.
+            wizard.accept();
+            QCOMPARE(wizard.result(), static_cast<int>(QDialog::Accepted));
+            auto db = wizard.database();
+            QVERIFY(db);
+            QCOMPARE(wizard.importIntoType(), ImportWizard::NEW_DATABASE);
+            const QStringList qaflEntries = describeImportedEntries(db);
+            QCOMPARE(qaflEntries.size(), 3);
+            QCOMPARE(qaflEntries, classicEntries);
+            QVERIFY(qaflEntries.first().contains(plantedToken));
+        }
+    }
+
+    void importRtlMirroring()
+    {
+        applyTheme("light");
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString csvPath = writeCsvFixture(dir, QStringLiteral("QAFL-RTL-TOKEN-7788"));
+        QVERIFY(!csvPath.isEmpty());
+
+        ImportWizard wizard;
+        wizard.setLayoutDirection(Qt::RightToLeft);
+        wizard.show();
+        QCoreApplication::processEvents();
+
+        auto* tile0 = wizard.currentPage()->findChild<QAbstractButton*>("qaflImportTile_1pux");
+        auto* tile1 = wizard.currentPage()->findChild<QAbstractButton*>("qaflImportTile_opvault");
+        QVERIFY(tile0 && tile1);
+        QVERIFY(tile0->mapTo(&wizard, QPoint()).x() > tile1->mapTo(&wizard, QPoint()).x());
+
+        // In RTL, Left arrow moves from column 0 (right) to column 1 (left).
+        tile0->click();
+        tile0->setFocus();
+        QTest::keyClick(tile0, Qt::Key_Left);
+        QVERIFY(tile1->isChecked());
+
+        wizard.currentPage()->findChild<QAbstractButton*>("qaflImportTile_chrome")->click();
+        wizard.next();
+        QCoreApplication::processEvents();
+        auto* fileEdit = wizard.currentPage()->findChild<QLineEdit*>("importFileEdit");
+        QVERIFY(fileEdit);
+        QCOMPARE(fileEdit->layoutDirection(), Qt::LeftToRight);
+        fileEdit->setText(csvPath);
+        QCoreApplication::processEvents();
+
+        wizard.next();
+        QCoreApplication::processEvents();
+        auto* table = wizard.currentPage()->findChild<QTableView*>("tableViewFields");
+        QVERIFY(table);
+        QCOMPARE(table->layoutDirection(), Qt::RightToLeft);
+        wizard.reject();
+    }
+
     void screenshots()
     {
         if (!qEnvironmentVariableIsSet("QAFL_SHOT_DIR")) {
@@ -522,14 +945,40 @@ private slots:
             QVERIFY(takeShot(settings, name));
         };
 
+        QTemporaryDir importDir;
+        QVERIFY(importDir.isValid());
+        const QString csvPath = writeCsvFixture(importDir, QStringLiteral("QAFL-SHOT-SECRET-5599"));
+        QVERIFY(!csvPath.isEmpty());
+
         applyTheme("light");
         generatorShot("generator-light.png", false, false, Qt::LeftToRight);
         generatorShot("generator-passphrase-light.png", true, true, Qt::LeftToRight);
         settingsShot("settings-general-light.png", 0, Qt::LeftToRight);
         settingsShot("settings-security-light.png", 1, Qt::LeftToRight);
+        {
+            ImportWizard wizard;
+            wizard.show();
+            QVERIFY(takeShot(wizard, "import-sources-light.png"));
+            wizard.currentPage()->findChild<QAbstractButton*>("qaflImportTile_chrome")->click();
+            wizard.next();
+            QCoreApplication::processEvents();
+            QVERIFY(takeShot(wizard, "import-file-light.png"));
+            wizard.currentPage()->findChild<QLineEdit*>("importFileEdit")->setText(csvPath);
+            QCoreApplication::processEvents();
+            wizard.next();
+            QCoreApplication::processEvents();
+            QVERIFY(takeShot(wizard, "import-review-light.png"));
+            wizard.reject();
+        }
         applyTheme("dark");
         generatorShot("generator-dark.png", false, false, Qt::LeftToRight);
         settingsShot("settings-dark.png", 0, Qt::LeftToRight);
+        {
+            ImportWizard wizard;
+            wizard.show();
+            QVERIFY(takeShot(wizard, "import-sources-dark.png"));
+            wizard.reject();
+        }
 
         applyTheme("light");
         const auto previous = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
@@ -544,6 +993,13 @@ private slots:
         QVERIFY(QCoreApplication::translate("PasswordGeneratorWidget", "Password") != QLatin1String("Password"));
         generatorShot("generator-rtl.png", false, false, Qt::RightToLeft);
         settingsShot("settings-rtl.png", 0, Qt::RightToLeft);
+        {
+            ImportWizard wizard;
+            wizard.setLayoutDirection(Qt::RightToLeft);
+            wizard.show();
+            QVERIFY(takeShot(wizard, "import-sources-ar.png"));
+            wizard.reject();
+        }
     }
 
 private:

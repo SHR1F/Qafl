@@ -185,6 +185,10 @@ Favorites appear once in the empty-query view. Recent shows up to eight other en
 | `src/gui/MainWindow.cpp` | `openBugReportUrl` | Open the Qafl issue tracker in every theme. |
 | `src/gui/AboutDialog.cpp` | `QaflDialogs.h` include | Declare the Qafl About tab helper. |
 | `src/gui/AboutDialog.cpp` | `Qafl::Dialogs::polishAbout` | Present the Qafl About tab under the Qafl theme. |
+| `src/CMakeLists.txt` | `gui/styles/qafl/QaflImport.cpp # QAFL-HOOK: Qafl calm import wizard` | build the Qafl three-step import wizard |
+| `src/gui/wizard/ImportWizard.cpp` | `QaflImport.h` and `QaflPalette.h` includes; `if (Qafl::isActive()) Qafl::Import::install(this); // QAFL-HOOK: present the import wizard as three calm steps` | restyle the existing import wizard into three calm steps (source tiles, export instructions + file picker, secret-safe review) without altering any importer or database logic; classic theme stays upstream |
+| `src/gui/styles/qafl/QaflPalette.cpp`, `qafl.qss` | `banner.warning` token, `ImportWizardPageSelect QLineEdit`, `QFrame[qaflNote="warning"]`, `QGroupBox[qaflFlatGroup="true"]` | 40 px import inputs, calm warning banner, and flat review container |
+| `tests/gui/TestQaflDialogs.cpp` | `importSourceTilesAndKeyboard`, `importContinueRequiresFileAndEscCancels`, `importCsvParityAndSecretSafety`, `importRtlMirroring`, and import screenshots | verify tile→format mapping, completion guard, CSV parity with classic, secret confinement, Esc cancel, RTL mirroring, and screenshots |
 
 The English catalog maps the Help and A14 wording using the original source keys. Apply
 `dk-arabic-strings.tsv` after merging the Arabic catalog work. Decode literal `\n` as line
