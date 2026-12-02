@@ -12967,4 +12967,243 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>ضع نجمة على عنصر للاحتفاظ به هنا.</translation>
     </message>
 </context>
+<context>
+    <name>Qafl::VaultSettings</name>
+    <message>
+        <source>General</source>
+        <translation>عام</translation>
+    </message>
+    <message>
+        <source>Security</source>
+        <translation>الأمان</translation>
+    </message>
+    <message>
+        <source>Encryption</source>
+        <translation>التشفير</translation>
+    </message>
+    <message>
+        <source>Browser integration</source>
+        <translation>تكامل المتصفح</translation>
+    </message>
+    <message>
+        <source>Maintenance</source>
+        <translation>الصيانة</translation>
+    </message>
+    <message>
+        <source>Vault details</source>
+        <translation>تفاصيل الخزنة</translation>
+    </message>
+    <message>
+        <source>Name shown in the vault switcher and window title.</source>
+        <translation>الاسم الذي يظهر في مبدّل الخزنات وعنوان النافذة.</translation>
+    </message>
+    <message>
+        <source>Optional notes about what this vault is used for.</source>
+        <translation>ملاحظات اختيارية حول الغرض من هذه الخزنة.</translation>
+    </message>
+    <message>
+        <source>Pre-filled as the username when you create a new item.</source>
+        <translation>يُعبّأ تلقائيًا كاسم مستخدم عند إنشاء عنصر جديد.</translation>
+    </message>
+    <message>
+        <source>Unlock screen display</source>
+        <translation>العرض على شاشة الفتح</translation>
+    </message>
+    <message>
+        <source>Visible before you unlock the vault, such as on the unlock screen.</source>
+        <translation>يظهر قبل فتح الخزنة، مثل شاشة الفتح.</translation>
+    </message>
+    <message>
+        <source>Accent color shown for this vault before it is unlocked.</source>
+        <translation>لون التمييز الذي يظهر لهذه الخزنة قبل فتحها.</translation>
+    </message>
+    <message>
+        <source>Database public display icon chooser</source>
+        <translation>منتقي أيقونة العرض العامة للخزنة</translation>
+    </message>
+    <message>
+        <source>Icon shown for this vault before it is unlocked.</source>
+        <translation>الأيقونة التي تظهر لهذه الخزنة قبل فتحها.</translation>
+    </message>
+    <message>
+        <source>Recycle bin and history</source>
+        <translation>سلة المحذوفات والسجل</translation>
+    </message>
+    <message>
+        <source>Move deleted items to the recycle bin instead of removing them right away.</source>
+        <translation>نقل العناصر المحذوفة إلى سلة المحذوفات بدلًا من حذفها فورًا.</translation>
+    </message>
+    <message>
+        <source>Keep up to this many previous versions of each item when you edit it.</source>
+        <translation>الاحتفاظ بهذا العدد الأقصى من النسخ السابقة لكل عنصر عند تعديله.</translation>
+    </message>
+    <message>
+        <source>Remove the oldest item history when an item's history exceeds this size.</source>
+        <translation>إزالة أقدم سجل للعنصر عندما يتجاوز حجم سجله هذا الحد.</translation>
+    </message>
+    <message>
+        <source>Saving and storage</source>
+        <translation>الحفظ والتخزين</translation>
+    </message>
+    <message>
+        <source>Compress vault data with GZip to keep the file smaller.</source>
+        <translation>ضغط بيانات الخزنة باستخدام GZip لإبقاء حجم الملف أصغر.</translation>
+    </message>
+    <message>
+        <source>Wait this many minutes after a change before saving automatically.</source>
+        <translation>الانتظار هذا العدد من الدقائق بعد أي تغيير قبل الحفظ التلقائي.</translation>
+    </message>
+    <message>
+        <source>Database credentials</source>
+        <translation>بيانات اعتماد الخزنة</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Primary way to unlock this vault.</source>
+        <translation>الطريقة الأساسية لفتح هذه الخزنة.</translation>
+    </message>
+    <message>
+        <source>Key file</source>
+        <translation>ملف المفتاح</translation>
+    </message>
+    <message>
+        <source>An extra file required alongside your password to unlock this vault.</source>
+        <translation>ملف إضافي مطلوب إلى جانب كلمة المرور لفتح هذه الخزنة.</translation>
+    </message>
+    <message>
+        <source>Hardware key</source>
+        <translation>مفتاح العتاد</translation>
+    </message>
+    <message>
+        <source>A YubiKey or OnlyKey programmed for challenge-response.</source>
+        <translation>مفتاح YubiKey أو OnlyKey مبرمج للاستجابة للتحدي.</translation>
+    </message>
+    <message>
+        <source>Set</source>
+        <translation>مُعيّن</translation>
+    </message>
+    <message>
+        <source>Not set</source>
+        <translation>غير مُعيّن</translation>
+    </message>
+    <message>
+        <source>Remove this credential from the vault key.</source>
+        <translation>إزالة بيانات الاعتماد هذه من مفتاح الخزنة.</translation>
+    </message>
+    <message>
+        <source>Discard changes to this credential.</source>
+        <translation>تجاهل التغييرات على بيانات الاعتماد هذه.</translation>
+    </message>
+    <message>
+        <source>Key file path</source>
+        <translation>مسار ملف المفتاح</translation>
+    </message>
+    <message>
+        <source>Database format</source>
+        <translation>تنسيق الخزنة</translation>
+    </message>
+    <message>
+        <source>Use KDBX 4 unless you need to open this vault in an older app.</source>
+        <translation>استخدم KDBX 4 ما لم تحتج إلى فتح هذه الخزنة في تطبيق أقدم.</translation>
+    </message>
+    <message>
+        <source>Encryption settings</source>
+        <translation>إعدادات التشفير</translation>
+    </message>
+    <message>
+        <source>Changing these can make your vault slower to open or unreadable by other apps.</source>
+        <translation>قد يؤدي تغيير هذه الإعدادات إلى إبطاء فتح خزنتك أو تعذّر قراءتها في تطبيقات أخرى.</translation>
+    </message>
+    <message>
+        <source>Target time spent deriving your vault key each time you unlock.</source>
+        <translation>الوقت المستهدف لاشتقاق مفتاح خزنتك في كل مرة تفتحها.</translation>
+    </message>
+    <message>
+        <source>Browser actions</source>
+        <translation>إجراءات المتصفح</translation>
+    </message>
+    <message>
+        <source>Disconnect all paired browsers so they must pair with this vault again.</source>
+        <translation>فصل جميع المتصفحات المقترنة بحيث يلزم إقرانها بهذه الخزنة مجددًا.</translation>
+    </message>
+    <message>
+        <source>Clear saved site-specific browser permissions from every item in this vault.</source>
+        <translation>مسح أذونات المتصفح المحفوظة الخاصة بالمواقع من كل عنصر في هذه الخزنة.</translation>
+    </message>
+    <message>
+        <source>Generate a new root group ID if this vault is a copy and the browser extension cannot connect.</source>
+        <translation>إنشاء معرّف جديد للمجموعة الجذرية إذا كانت هذه الخزنة نسخة وتعذّر اتصال إضافة المتصفح.</translation>
+    </message>
+    <message>
+        <source>Stored browser keys</source>
+        <translation>مفاتيح المتصفح المحفوظة</translation>
+    </message>
+    <message>
+        <source>Encryption keys shared with connected browser extensions.</source>
+        <translation>مفاتيح التشفير المشتركة مع إضافات المتصفح المتصلة.</translation>
+    </message>
+    <message>
+        <source>Remove the selected browser encryption key from this vault.</source>
+        <translation>إزالة مفتاح تشفير المتصفح المحدد من هذه الخزنة.</translation>
+    </message>
+    <message>
+        <source>Custom icons</source>
+        <translation>الأيقونات المخصصة</translation>
+    </message>
+    <message>
+        <source>Manage custom icons stored inside this vault.</source>
+        <translation>إدارة الأيقونات المخصصة المخزّنة داخل هذه الخزنة.</translation>
+    </message>
+    <message>
+        <source>Delete the selected custom icons from this vault.</source>
+        <translation>حذف الأيقونات المخصصة المحددة من هذه الخزنة.</translation>
+    </message>
+    <message>
+        <source>Remove all custom icons not currently used by any item or folder.</source>
+        <translation>إزالة جميع الأيقونات المخصصة غير المستخدمة حاليًا في أي عنصر أو مجلد.</translation>
+    </message>
+    <message>
+        <source>Remote sync</source>
+        <translation>المزامنة عن بُعد</translation>
+    </message>
+    <message>
+        <source>Configure commands to download and upload this vault to a remote server.</source>
+        <translation>إعداد أوامر تنزيل هذه الخزنة ورفعها إلى خادم بعيد.</translation>
+    </message>
+    <message>
+        <source>Sync command name</source>
+        <translation>اسم أمر المزامنة</translation>
+    </message>
+    <message>
+        <source>Download timeout</source>
+        <translation>مهلة التنزيل</translation>
+    </message>
+    <message>
+        <source>Upload timeout</source>
+        <translation>مهلة الرفع</translation>
+    </message>
+    <message>
+        <source>KeeShare</source>
+        <translation>KeeShare</translation>
+    </message>
+    <message>
+        <source>Groups in this vault that are configured for KeeShare sharing.</source>
+        <translation>المجموعات في هذه الخزنة المُعدّة للمشاركة عبر KeeShare.</translation>
+    </message>
+    <message>
+        <source>Shared groups</source>
+        <translation>المجموعات المشتركة</translation>
+    </message>
+    <message>
+        <source>Secret Service integration</source>
+        <translation>تكامل خدمة الأسرار</translation>
+    </message>
+    <message>
+        <source>Choose whether this vault exposes a group through the desktop Secret Service.</source>
+        <translation>اختر ما إذا كانت هذه الخزنة تتيح مجموعة عبر خدمة الأسرار في سطح المكتب.</translation>
+    </message>
+</context>
 </TS>

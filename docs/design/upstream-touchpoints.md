@@ -190,6 +190,10 @@ Favorites appear once in the empty-query view. Recent shows up to eight other en
 | `src/gui/AboutDialog.cpp` | `QaflDialogs.h` include | Declare the Qafl About tab helper. |
 | `src/gui/AboutDialog.cpp` | `Qafl::Dialogs::polishAbout` | Present the Qafl About tab under the Qafl theme. |
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflSettingsPages.cpp # QAFL-HOOK: Qafl 7-page application settings` | build the Qafl 7-page Application Settings adapter |
+| `src/CMakeLists.txt` | `gui/styles/qafl/QaflVaultSettings.cpp` | build the Qafl Vault Settings adapter |
+| `src/gui/dbsettings/DatabaseSettingsDialog.cpp` | `QaflDialogs.h` include, `installVaultSettings`, `showVaultSecurityPage`, and `showVaultRemoteSection` | arrange existing settings and route security and remote sync actions to the corresponding Qafl pages |
+| `src/gui/dbsettings/DatabaseSettingsWidgetBrowser.cpp` | `QaflPalette.h` and `QaflVaultSettings.h` includes, `storedBrowserKeyItem` in `updateModel`, and `Qt::EditRole` in `editIndex` and `editFinished` | mask stored key values in the Qafl table and keep the existing edit and save paths |
+| `share/translations/keepassxc_ar.ts` | `Qafl::VaultSettings` context | localize the Vault Settings pages and help text |
 | `share/translations/keepassxc_ar.ts` | `Qafl::SettingsPages` context | localize the 7-page settings titles, section headings, option captions, Advanced intro, and About page |
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflSiteLogos.cpp # QAFL-HOOK: Qafl automatic site logos` inside `if(KPXC_FEATURE_NETWORK)` | build the Qafl automatic site-logo fetcher (installed per `DatabaseWidget` through the existing `Qafl::Layout::polishDatabaseWidget` hook; no new upstream C++ hook) |
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflImport.cpp # QAFL-HOOK: Qafl calm import wizard` | build the Qafl three-step import wizard |

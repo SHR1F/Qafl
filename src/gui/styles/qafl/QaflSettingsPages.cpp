@@ -30,6 +30,7 @@
 #include "gui/AboutDialog.h"
 #include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
+#include "gui/EditWidget.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
 
@@ -88,58 +89,6 @@ namespace Qafl::SettingsPages
             PageCount = 7
         };
 
-        constexpr int ColumnMaxWidth = 640;
-        constexpr int HorizontalPadding = 24;
-        constexpr int SectionSpacing = 24;
-        constexpr int OptionSpacing = 14;
-        constexpr int SubOptionIndent = 24;
-        constexpr int CheckboxTextIndent = 24;
-        constexpr int ComboMinWidth = 180;
-
-        QString ltrIsolate(const QString& text)
-        {
-            return QChar(0x2066) + text + QChar(0x2069);
-        }
-
-        template <typename T>
-        T* findWidget(QWidget* primary, const char* name, QWidget* fallback = nullptr)
-        {
-            const auto key = QLatin1String(name);
-            if (primary) {
-                if (auto* found = primary->findChild<T*>(key)) {
-                    return found;
-                }
-            }
-            return fallback ? fallback->findChild<T*>(key) : nullptr;
-        }
-
-        void repolish(QWidget* widget)
-        {
-            widget->style()->unpolish(widget);
-            widget->style()->polish(widget);
-            widget->update();
-        }
-
-        void styleProperty(QWidget* widget, const char* name, const QVariant& value)
-        {
-            widget->setProperty(name, value);
-            repolish(widget);
-        }
-
-        QLabel* makeCaption(QWidget* parent, const QString& text)
-        {
-            auto* label = new QLabel(text, parent);
-            label->setTextFormat(Qt::PlainText);
-            label->setWordWrap(true);
-            label->setAlignment(Qt::AlignLeading | Qt::AlignTop);
-            label->setProperty("qaflSecondary", true);
-            Type::apply(label, Type::caption);
-            auto policy = label->sizePolicy();
-            policy.setVerticalPolicy(QSizePolicy::Minimum);
-            label->setSizePolicy(policy);
-            return label;
-        }
-
         bool layoutContainsWidget(QLayout* layout)
         {
             if (!layout) {
@@ -155,68 +104,6 @@ namespace Qafl::SettingsPages
                 }
             }
             return false;
-        }
-
-        void pruneEmptySubLayouts(QLayout* layout)
-        {
-            if (!layout) {
-                return;
-            }
-            for (int i = layout->count() - 1; i >= 0; --i) {
-                QLayoutItem* item = layout->itemAt(i);
-                if (QLayout* child = item->layout()) {
-                    pruneEmptySubLayouts(child);
-                    if (!layoutContainsWidget(child)) {
-                        QLayoutItem* removed = layout->takeAt(i);
-                        while (QLayoutItem* sub = child->takeAt(0)) {
-                            delete sub;
-                        }
-                        delete removed;
-                    }
-                }
-            }
-        }
-
-        void updateGroupBoxLayoutMargin(QGroupBox* group)
-        {
-            if (auto* layout = group->layout()) {
-                const int titleHeight = group->title().isEmpty() ? 0 : group->fontMetrics().height();
-                const int indicatorHeight = group->isCheckable()
-                    ? group->style()->pixelMetric(QStyle::PM_IndicatorHeight, nullptr, group)
-                    : 0;
-                const int headingHeight = qMax(titleHeight, indicatorHeight);
-                layout->setContentsMargins(0, headingHeight > 0 ? headingHeight + 8 : 0, 0, 0);
-            }
-        }
-
-        void polishUpstreamWidgets(QWidget* root)
-        {
-            if (!root) {
-                return;
-            }
-            for (auto* tabs : root->findChildren<QTabWidget*>()) {
-                styleProperty(tabs, "qaflSettingsTabs", true);
-                for (int i = 0; i < tabs->count(); ++i) {
-                    if (auto* layout = tabs->widget(i)->layout()) {
-                        const auto margins = layout->contentsMargins();
-                        layout->setContentsMargins(0, margins.top(), 0, margins.bottom());
-                    }
-                }
-            }
-            for (auto* group : root->findChildren<QGroupBox*>()) {
-                group->setAlignment(Qt::AlignLeading);
-                styleProperty(group, "qaflSettingsSection", true);
-                Type::apply(group, Type::subtitle);
-                updateGroupBoxLayoutMargin(group);
-            }
-            for (auto* label : root->findChildren<QLabel*>()) {
-                if (label->wordWrap() && !label->buddy() && !label->property("qaflSecondary").isValid()) {
-                    styleProperty(label, "qaflSecondary", true);
-                }
-            }
-            for (auto* spin : root->findChildren<QSpinBox*>()) {
-                spin->setLayoutDirection(Qt::LeftToRight);
-            }
         }
 
         class CategoryRows final : public QStyledItemDelegate
@@ -276,213 +163,6 @@ namespace Qafl::SettingsPages
             QListWidget* const m_list;
         };
 
-        struct CalmPage
-        {
-            QScrollArea* scroll = nullptr;
-            QWidget* host = nullptr;
-            QWidget* column = nullptr;
-            QVBoxLayout* layout = nullptr;
-            QVector<QWidget*> tabOrder;
-        };
-
-        struct Section
-        {
-            QWidget* widget = nullptr;
-            QVBoxLayout* optionsLayout = nullptr;
-            int visibleOptions = 0;
-        };
-
-        CalmPage createScrollPage(QStackedWidget* stack, const char* scrollName, const char* columnName)
-        {
-            CalmPage page;
-            page.scroll = new QScrollArea(stack);
-            page.scroll->setObjectName(QLatin1String(scrollName));
-            page.scroll->setProperty("qaflSettingsPage", true);
-            page.scroll->setFrameShape(QFrame::NoFrame);
-            page.scroll->setFrameShadow(QFrame::Plain);
-            page.scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-            page.scroll->setSizeAdjustPolicy(QScrollArea::AdjustToContents);
-            page.scroll->setWidgetResizable(true);
-            page.scroll->setAlignment(Qt::AlignLeading | Qt::AlignTop);
-
-            page.host = new QWidget(page.scroll);
-            page.host->setMaximumWidth(ColumnMaxWidth + HorizontalPadding * 2);
-            auto* hostLayout = new QVBoxLayout(page.host);
-            hostLayout->setContentsMargins(HorizontalPadding, 8, HorizontalPadding, HorizontalPadding);
-            hostLayout->setSpacing(0);
-
-            page.column = new QWidget(page.host);
-            page.column->setObjectName(QLatin1String(columnName));
-            page.column->setMaximumWidth(ColumnMaxWidth);
-            page.column->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-            page.layout = new QVBoxLayout(page.column);
-            page.layout->setContentsMargins(0, 0, 0, 0);
-            page.layout->setSpacing(SectionSpacing);
-
-            hostLayout->addWidget(page.column);
-            hostLayout->addStretch(1);
-            page.scroll->setWidget(page.host);
-            return page;
-        }
-
-        Section addSection(CalmPage& page, const QString& title, const char* objectName = nullptr)
-        {
-            Section section;
-            section.widget = new QWidget(page.column);
-            if (objectName) {
-                section.widget->setObjectName(QLatin1String(objectName));
-            }
-            auto* outer = new QVBoxLayout(section.widget);
-            outer->setContentsMargins(0, 0, 0, 0);
-            outer->setSpacing(8);
-
-            auto* heading = new QLabel(title, section.widget);
-            heading->setTextFormat(Qt::PlainText);
-            heading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-            heading->setWordWrap(true);
-            Type::apply(heading, Type::subtitle);
-            outer->addWidget(heading);
-
-            section.optionsLayout = new QVBoxLayout();
-            section.optionsLayout->setContentsMargins(0, 0, 0, 0);
-            section.optionsLayout->setSpacing(OptionSpacing);
-            outer->addLayout(section.optionsLayout);
-
-            page.layout->addWidget(section.widget);
-            return section;
-        }
-
-        void finalizeSection(Section& section)
-        {
-            if (section.visibleOptions == 0) {
-                section.widget->hide();
-            }
-        }
-
-        void addCheckOption(CalmPage& page,
-                            Section& section,
-                            QAbstractButton* control,
-                            const QString& description,
-                            bool indented = false)
-        {
-            if (!control) {
-                return;
-            }
-            const bool hidden = control->isHidden();
-            auto* row = new QWidget(section.widget);
-            auto* rowLayout = new QVBoxLayout(row);
-            rowLayout->setContentsMargins(indented ? SubOptionIndent : 0, 0, 0, 0);
-            rowLayout->setSpacing(4);
-
-            control->setAccessibleDescription(description);
-            rowLayout->addWidget(control);
-
-            auto* captionRow = new QHBoxLayout();
-            captionRow->setContentsMargins(CheckboxTextIndent, 0, 0, 0);
-            captionRow->setSpacing(0);
-            captionRow->addWidget(makeCaption(row, description));
-            rowLayout->addLayout(captionRow);
-
-            section.optionsLayout->addWidget(row);
-            if (hidden) {
-                row->hide();
-            } else {
-                ++section.visibleOptions;
-            }
-            page.tabOrder.append(control);
-        }
-
-        void addCheckSpinOption(CalmPage& page,
-                                Section& section,
-                                QCheckBox* check,
-                                QSpinBox* spin,
-                                const QString& description,
-                                bool indented = false)
-        {
-            if (!check || !spin) {
-                return;
-            }
-            const bool hidden = check->isHidden() && spin->isHidden();
-            auto* row = new QWidget(section.widget);
-            auto* rowLayout = new QVBoxLayout(row);
-            rowLayout->setContentsMargins(indented ? SubOptionIndent : 0, 0, 0, 0);
-            rowLayout->setSpacing(4);
-
-            auto* top = new QHBoxLayout();
-            top->setContentsMargins(0, 0, 0, 0);
-            top->setSpacing(8);
-            spin->setLayoutDirection(Qt::LeftToRight);
-            if (spin->accessibleName().isEmpty()) {
-                spin->setAccessibleName(check->text());
-            }
-            check->setAccessibleDescription(description);
-            spin->setAccessibleDescription(description);
-            top->addWidget(check);
-            top->addWidget(spin);
-            top->addStretch(1);
-            rowLayout->addLayout(top);
-
-            auto* captionRow = new QHBoxLayout();
-            captionRow->setContentsMargins(CheckboxTextIndent, 0, 0, 0);
-            captionRow->setSpacing(0);
-            captionRow->addWidget(makeCaption(row, description));
-            rowLayout->addLayout(captionRow);
-
-            section.optionsLayout->addWidget(row);
-            if (hidden) {
-                row->hide();
-            } else {
-                ++section.visibleOptions;
-            }
-            page.tabOrder.append(check);
-            page.tabOrder.append(spin);
-        }
-
-        void addLabeledOption(CalmPage& page,
-                              Section& section,
-                              QLabel* label,
-                              QWidget* control,
-                              const QString& description,
-                              bool forceLtr = false,
-                              bool indented = false)
-        {
-            if (!control) {
-                return;
-            }
-            const bool hidden = control->isHidden();
-            auto* row = new QWidget(section.widget);
-            auto* rowLayout = new QVBoxLayout(row);
-            rowLayout->setContentsMargins(indented ? SubOptionIndent : 0, 0, 0, 0);
-            rowLayout->setSpacing(4);
-
-            auto* top = new QHBoxLayout();
-            top->setContentsMargins(0, 0, 0, 0);
-            top->setSpacing(12);
-            if (label) {
-                label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-                label->setBuddy(control);
-                top->addWidget(label, 1);
-            }
-            if (auto* combo = qobject_cast<QComboBox*>(control)) {
-                combo->setMinimumWidth(qMax(combo->minimumWidth(), ComboMinWidth));
-            }
-            if (forceLtr) {
-                control->setLayoutDirection(Qt::LeftToRight);
-            }
-            control->setAccessibleDescription(description);
-            top->addWidget(control, 0);
-            rowLayout->addLayout(top);
-            rowLayout->addWidget(makeCaption(row, description));
-
-            section.optionsLayout->addWidget(row);
-            if (hidden) {
-                row->hide();
-            } else {
-                ++section.visibleOptions;
-            }
-            page.tabOrder.append(control);
-        }
-
         void addBackupPathOption(CalmPage& page,
                                  Section& section,
                                  QLabel* label,
@@ -520,20 +200,6 @@ namespace Qafl::SettingsPages
             page.tabOrder.append(browseButton);
         }
 
-        void applyTabOrder(const QVector<QWidget*>& order)
-        {
-            QWidget* previous = nullptr;
-            for (QWidget* widget : order) {
-                if (!widget || widget->isHidden()) {
-                    continue;
-                }
-                if (previous) {
-                    QWidget::setTabOrder(previous, widget);
-                }
-                previous = widget;
-            }
-        }
-
         class SettingsController final : public QObject
         {
         public:
@@ -546,16 +212,10 @@ namespace Qafl::SettingsPages
                 m_dialog->installEventFilter(this);
                 m_stack->installEventFilter(this);
 
-                m_categories->setProperty("qaflSettingsCategories", true);
-                m_categories->setViewMode(QListView::ListMode);
-                m_categories->setWordWrap(false);
-                m_categories->setVerticalScrollMode(QAbstractItemView::ScrollPerItem);
-                // CategoryListWidget reinstalls its default delegate on resize. The column
-                // delegate takes precedence while the list's selection and scroll paths stay native.
-                m_categories->setItemDelegateForColumn(0, new CategoryRows(m_categories));
+                configureCategoryList(m_categories);
 
                 buildPages();
-                updateSidebarWidth();
+                updateSidebarWidth(m_categories);
                 refreshRichText();
             }
 
@@ -585,7 +245,7 @@ namespace Qafl::SettingsPages
                         }
                         break;
                     case QEvent::FontChange:
-                        updateSidebarWidth();
+                        updateSidebarWidth(m_categories);
                         refreshGroupBoxMargins();
                         break;
                     case QEvent::PaletteChange:
@@ -1502,17 +1162,6 @@ namespace Qafl::SettingsPages
                 m_absorbing = false;
             }
 
-            void updateSidebarWidth()
-            {
-                int sidebarWidth = 172;
-                const QFontMetrics fm = m_categories->fontMetrics();
-                for (int i = 0; i < m_categories->count(); ++i) {
-                    sidebarWidth = qMax(sidebarWidth, fm.horizontalAdvance(m_categories->item(i)->text()) + 56);
-                }
-                m_categories->parentWidget()->setFixedWidth(qMin(sidebarWidth, 220));
-                m_categories->viewport()->update();
-            }
-
             void refreshGroupBoxMargins()
             {
                 if (m_browserWidget) {
@@ -1590,16 +1239,357 @@ namespace Qafl::SettingsPages
         };
     } // namespace
 
+    QString ltrIsolate(const QString& text)
+    {
+        return QChar(0x2066) + text + QChar(0x2069);
+    }
+
+    void repolish(QWidget* widget)
+    {
+        widget->style()->unpolish(widget);
+        widget->style()->polish(widget);
+        widget->update();
+    }
+
+    void styleProperty(QWidget* widget, const char* name, const QVariant& value)
+    {
+        widget->setProperty(name, value);
+        repolish(widget);
+    }
+
+    QLabel* makeCaption(QWidget* parent, const QString& text)
+    {
+        auto* label = new QLabel(text, parent);
+        label->setTextFormat(Qt::PlainText);
+        label->setWordWrap(true);
+        label->setAlignment(Qt::AlignLeading | Qt::AlignTop);
+        label->setProperty("qaflSecondary", true);
+        Type::apply(label, Type::caption);
+        auto policy = label->sizePolicy();
+        policy.setVerticalPolicy(QSizePolicy::Minimum);
+        label->setSizePolicy(policy);
+        return label;
+    }
+
+    void pruneEmptySubLayouts(QLayout* layout)
+    {
+        if (!layout) {
+            return;
+        }
+        for (int i = layout->count() - 1; i >= 0; --i) {
+            QLayoutItem* item = layout->itemAt(i);
+            if (QLayout* child = item->layout()) {
+                pruneEmptySubLayouts(child);
+                if (!layoutContainsWidget(child)) {
+                    QLayoutItem* removed = layout->takeAt(i);
+                    while (QLayoutItem* sub = child->takeAt(0)) {
+                        delete sub;
+                    }
+                    delete removed;
+                }
+            }
+        }
+    }
+
+    void updateGroupBoxLayoutMargin(QGroupBox* group)
+    {
+        if (auto* layout = group->layout()) {
+            const int titleHeight = group->title().isEmpty() ? 0 : group->fontMetrics().height();
+            const int indicatorHeight = group->isCheckable()
+                ? group->style()->pixelMetric(QStyle::PM_IndicatorHeight, nullptr, group)
+                : 0;
+            const int headingHeight = qMax(titleHeight, indicatorHeight);
+            layout->setContentsMargins(0, headingHeight > 0 ? headingHeight + 8 : 0, 0, 0);
+        }
+    }
+
+    void polishUpstreamWidgets(QWidget* root)
+    {
+        if (!root) {
+            return;
+        }
+        for (auto* tabs : root->findChildren<QTabWidget*>()) {
+            styleProperty(tabs, "qaflSettingsTabs", true);
+            for (int i = 0; i < tabs->count(); ++i) {
+                if (auto* layout = tabs->widget(i)->layout()) {
+                    const auto margins = layout->contentsMargins();
+                    layout->setContentsMargins(0, margins.top(), 0, margins.bottom());
+                }
+            }
+        }
+        for (auto* group : root->findChildren<QGroupBox*>()) {
+            group->setAlignment(Qt::AlignLeading);
+            styleProperty(group, "qaflSettingsSection", true);
+            Type::apply(group, Type::subtitle);
+            updateGroupBoxLayoutMargin(group);
+        }
+        for (auto* label : root->findChildren<QLabel*>()) {
+            if (label->wordWrap() && !label->buddy() && !label->property("qaflSecondary").isValid()) {
+                styleProperty(label, "qaflSecondary", true);
+            }
+        }
+        for (auto* spin : root->findChildren<QSpinBox*>()) {
+            spin->setLayoutDirection(Qt::LeftToRight);
+        }
+    }
+
+    void configureDialogChrome(EditWidget* dialog)
+    {
+        if (!dialog) {
+            return;
+        }
+        if (auto* layout = dialog->layout()) {
+            layout->setContentsMargins(24, 16, 24, 16);
+            layout->setSpacing(12);
+        }
+        if (auto* columns = dialog->findChild<QHBoxLayout*>("horizontalLayout")) {
+            columns->setSpacing(16);
+            columns->setStretch(1, 1);
+        }
+        Type::apply(dialog->headlineLabel(), Type::title);
+        if (auto* buttons = dialog->findChild<QDialogButtonBox*>("buttonBox")) {
+            if (auto* ok = buttons->button(QDialogButtonBox::Ok)) {
+                styleProperty(ok, "qaflDialogAction", "primary");
+            }
+        }
+    }
+
+    void configureCategoryList(QListWidget* list)
+    {
+        if (!list) {
+            return;
+        }
+        list->setProperty("qaflSettingsCategories", true);
+        list->setViewMode(QListView::ListMode);
+        list->setWordWrap(false);
+        list->setVerticalScrollMode(QAbstractItemView::ScrollPerItem);
+        // CategoryListWidget reinstalls its default delegate on resize. The column
+        // delegate takes precedence while the list's selection and scroll paths stay native.
+        list->setItemDelegateForColumn(0, new CategoryRows(list));
+    }
+
+    void updateSidebarWidth(QListWidget* list)
+    {
+        if (!list || !list->parentWidget()) {
+            return;
+        }
+        int sidebarWidth = 172;
+        const QFontMetrics fm = list->fontMetrics();
+        for (int i = 0; i < list->count(); ++i) {
+            sidebarWidth = qMax(sidebarWidth, fm.horizontalAdvance(list->item(i)->text()) + 56);
+        }
+        list->parentWidget()->setFixedWidth(qMin(sidebarWidth, 220));
+        list->viewport()->update();
+    }
+
+    CalmPage createScrollPage(QStackedWidget* stack, const char* scrollName, const char* columnName)
+    {
+        CalmPage page;
+        page.scroll = new QScrollArea(stack);
+        page.scroll->setObjectName(QLatin1String(scrollName));
+        page.scroll->setProperty("qaflSettingsPage", true);
+        page.scroll->setFrameShape(QFrame::NoFrame);
+        page.scroll->setFrameShadow(QFrame::Plain);
+        page.scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        page.scroll->setSizeAdjustPolicy(QScrollArea::AdjustToContents);
+        page.scroll->setWidgetResizable(true);
+        page.scroll->setAlignment(Qt::AlignLeading | Qt::AlignTop);
+
+        page.host = new QWidget(page.scroll);
+        page.host->setMaximumWidth(ColumnMaxWidth + HorizontalPadding * 2);
+        auto* hostLayout = new QVBoxLayout(page.host);
+        hostLayout->setContentsMargins(HorizontalPadding, 8, HorizontalPadding, HorizontalPadding);
+        hostLayout->setSpacing(0);
+
+        page.column = new QWidget(page.host);
+        page.column->setObjectName(QLatin1String(columnName));
+        page.column->setMaximumWidth(ColumnMaxWidth);
+        page.column->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        page.layout = new QVBoxLayout(page.column);
+        page.layout->setContentsMargins(0, 0, 0, 0);
+        page.layout->setSpacing(SectionSpacing);
+
+        hostLayout->addWidget(page.column);
+        hostLayout->addStretch(1);
+        page.scroll->setWidget(page.host);
+        return page;
+    }
+
+    Section addSection(CalmPage& page, const QString& title, const char* objectName)
+    {
+        Section section;
+        section.widget = new QWidget(page.column);
+        if (objectName) {
+            section.widget->setObjectName(QLatin1String(objectName));
+        }
+        auto* outer = new QVBoxLayout(section.widget);
+        outer->setContentsMargins(0, 0, 0, 0);
+        outer->setSpacing(8);
+
+        auto* heading = new QLabel(title, section.widget);
+        heading->setTextFormat(Qt::PlainText);
+        heading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        heading->setWordWrap(true);
+        Type::apply(heading, Type::subtitle);
+        outer->addWidget(heading);
+
+        section.optionsLayout = new QVBoxLayout();
+        section.optionsLayout->setContentsMargins(0, 0, 0, 0);
+        section.optionsLayout->setSpacing(OptionSpacing);
+        outer->addLayout(section.optionsLayout);
+
+        page.layout->addWidget(section.widget);
+        return section;
+    }
+
+    void finalizeSection(Section& section)
+    {
+        if (section.visibleOptions == 0) {
+            section.widget->hide();
+        }
+    }
+
+    void addCheckOption(CalmPage& page,
+                        Section& section,
+                        QAbstractButton* control,
+                        const QString& description,
+                        bool indented)
+    {
+        if (!control) {
+            return;
+        }
+        const bool hidden = control->isHidden();
+        auto* row = new QWidget(section.widget);
+        auto* rowLayout = new QVBoxLayout(row);
+        rowLayout->setContentsMargins(indented ? SubOptionIndent : 0, 0, 0, 0);
+        rowLayout->setSpacing(4);
+
+        control->setAccessibleDescription(description);
+        rowLayout->addWidget(control);
+
+        auto* captionRow = new QHBoxLayout();
+        captionRow->setContentsMargins(CheckboxTextIndent, 0, 0, 0);
+        captionRow->setSpacing(0);
+        captionRow->addWidget(makeCaption(row, description));
+        rowLayout->addLayout(captionRow);
+
+        section.optionsLayout->addWidget(row);
+        if (hidden) {
+            row->hide();
+        } else {
+            ++section.visibleOptions;
+        }
+        page.tabOrder.append(control);
+    }
+
+    void addCheckSpinOption(CalmPage& page,
+                            Section& section,
+                            QCheckBox* check,
+                            QSpinBox* spin,
+                            const QString& description,
+                            bool indented)
+    {
+        if (!check || !spin) {
+            return;
+        }
+        const bool hidden = check->isHidden() && spin->isHidden();
+        auto* row = new QWidget(section.widget);
+        auto* rowLayout = new QVBoxLayout(row);
+        rowLayout->setContentsMargins(indented ? SubOptionIndent : 0, 0, 0, 0);
+        rowLayout->setSpacing(4);
+
+        auto* top = new QHBoxLayout();
+        top->setContentsMargins(0, 0, 0, 0);
+        top->setSpacing(8);
+        spin->setLayoutDirection(Qt::LeftToRight);
+        if (spin->accessibleName().isEmpty()) {
+            spin->setAccessibleName(check->text());
+        }
+        check->setAccessibleDescription(description);
+        spin->setAccessibleDescription(description);
+        top->addWidget(check);
+        top->addWidget(spin);
+        top->addStretch(1);
+        rowLayout->addLayout(top);
+
+        auto* captionRow = new QHBoxLayout();
+        captionRow->setContentsMargins(CheckboxTextIndent, 0, 0, 0);
+        captionRow->setSpacing(0);
+        captionRow->addWidget(makeCaption(row, description));
+        rowLayout->addLayout(captionRow);
+
+        section.optionsLayout->addWidget(row);
+        if (hidden) {
+            row->hide();
+        } else {
+            ++section.visibleOptions;
+        }
+        page.tabOrder.append(check);
+        page.tabOrder.append(spin);
+    }
+
+    void addLabeledOption(CalmPage& page,
+                          Section& section,
+                          QLabel* label,
+                          QWidget* control,
+                          const QString& description,
+                          bool forceLtr,
+                          bool indented)
+    {
+        if (!control) {
+            return;
+        }
+        const bool hidden = control->isHidden();
+        auto* row = new QWidget(section.widget);
+        auto* rowLayout = new QVBoxLayout(row);
+        rowLayout->setContentsMargins(indented ? SubOptionIndent : 0, 0, 0, 0);
+        rowLayout->setSpacing(4);
+
+        auto* top = new QHBoxLayout();
+        top->setContentsMargins(0, 0, 0, 0);
+        top->setSpacing(12);
+        if (label) {
+            label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+            label->setBuddy(control);
+            top->addWidget(label, 1);
+        }
+        if (auto* combo = qobject_cast<QComboBox*>(control)) {
+            combo->setMinimumWidth(qMax(combo->minimumWidth(), ComboMinWidth));
+        }
+        if (forceLtr) {
+            control->setLayoutDirection(Qt::LeftToRight);
+        }
+        control->setAccessibleDescription(description);
+        top->addWidget(control, 0);
+        rowLayout->addLayout(top);
+        rowLayout->addWidget(makeCaption(row, description));
+
+        section.optionsLayout->addWidget(row);
+        if (hidden) {
+            row->hide();
+        } else {
+            ++section.visibleOptions;
+        }
+        page.tabOrder.append(control);
+    }
+
+    void applyTabOrder(const QVector<QWidget*>& order, bool includeHidden)
+    {
+        QWidget* previous = nullptr;
+        for (QWidget* widget : order) {
+            if (!widget || (!includeHidden && widget->isHidden())) {
+                continue;
+            }
+            if (previous) {
+                QWidget::setTabOrder(previous, widget);
+            }
+            previous = widget;
+        }
+    }
+
     void install(ApplicationSettingsWidget* settings)
     {
-        settings->layout()->setContentsMargins(24, 16, 24, 16);
-        settings->layout()->setSpacing(12);
-        auto* columns = settings->findChild<QHBoxLayout*>("horizontalLayout");
-        columns->setSpacing(16);
-        columns->setStretch(1, 1);
-        Type::apply(settings->headlineLabel(), Type::title);
-        auto* buttons = settings->findChild<QDialogButtonBox*>("buttonBox");
-        styleProperty(buttons->button(QDialogButtonBox::Ok), "qaflDialogAction", "primary");
+        configureDialogChrome(settings);
         new SettingsController(settings);
     }
 } // namespace Qafl::SettingsPages
