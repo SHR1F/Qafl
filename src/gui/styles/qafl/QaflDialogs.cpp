@@ -18,40 +18,31 @@
 #include "QaflDialogs.h"
 
 #include "QaflLinks.h"
+#include "QaflSettingsPages.h"
 #include "QaflType.h"
-#include "QaflPainter.h"
-#include "QaflSettings.h"
 
 #include "config-keepassx.h"
-#include "core/Config.h"
 #include "gui/AboutDialog.h"
-#include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
 #include "gui/Icons.h"
-#include "gui/MainWindow.h"
 #include "gui/PasswordGeneratorWidget.h"
 #include "gui/PasswordWidget.h"
 
 #include <QAction>
-#include <QComboBox>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QEvent>
 #include <QGridLayout>
 #include <QGroupBox>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QListWidget>
-#include <QMenu>
 #include <QPainter>
 #include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
-#include <QSignalBlocker>
 #include <QSlider>
-#include <QStackedWidget>
-#include <QStyledItemDelegate>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QVBoxLayout>
@@ -318,232 +309,12 @@ namespace Qafl::Dialogs
 
             QSlider* const m_slider;
         };
-
-        class CategoryRows : public QStyledItemDelegate
-        {
-        public:
-            explicit CategoryRows(QListWidget* list)
-                : QStyledItemDelegate(list)
-                , m_list(list)
-            {
-            }
-
-            QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override
-            {
-                return {m_list->viewport()->width(), 40};
-            }
-
-            void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
-            {
-                QStyleOptionViewItem item(option);
-                initStyleOption(&item, index);
-                Painter::drawPrimitive(QStyle::PE_PanelItemViewItem, &item, painter, m_list);
-
-                const auto t = current();
-                const bool enabled = item.state & QStyle::State_Enabled;
-                const auto iconRect = QStyle::visualRect(
-                    item.direction, item.rect, QRect(item.rect.left() + 16, item.rect.center().y() - 7, 16, 16));
-                const auto textRect = QStyle::visualRect(
-                    item.direction, item.rect, item.rect.adjusted(42, 0, -12, 0));
-                painter->save();
-                painter->setFont(item.font);
-                painter->setPen(QColor(enabled ? t.textPrimary : t.textDisabled));
-                const auto mode = enabled ? QIcon::Normal : QIcon::Disabled;
-                if (item.icon.isMask()) {
-                    auto icon = item.icon.pixmap(iconRect.size(), painter->device()->devicePixelRatioF(), mode);
-                    QPainter tint(&icon);
-                    tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
-                    tint.fillRect(icon.rect(), QColor(enabled ? t.textSecondary : t.iconDisabled));
-                    tint.end();
-                    painter->drawPixmap(iconRect, icon);
-                } else {
-                    item.icon.paint(painter, iconRect, Qt::AlignCenter, mode);
-                }
-                painter->drawText(textRect,
-                                  QStyle::visualAlignment(item.direction, Qt::AlignLeading | Qt::AlignVCenter),
-                                  item.fontMetrics.elidedText(item.text, Qt::ElideRight, textRect.width()));
-
-                if (item.state & QStyle::State_HasFocus && item.state & QStyle::State_KeyboardFocusChange) {
-                    painter->setRenderHint(QPainter::Antialiasing);
-                    painter->setPen(QColor(t.accent));
-                    painter->setBrush(Qt::NoBrush);
-                    painter->drawRoundedRect(item.rect.adjusted(4, 1, -5, -2), 6, 6);
-                }
-                painter->restore();
-            }
-
-        private:
-            QListWidget* const m_list;
-        };
-
-        class SettingsPages : public QObject
-        {
-        public:
-            explicit SettingsPages(ApplicationSettingsWidget* dialog)
-                : QObject(dialog)
-                , m_categories(dialog->findChild<QListWidget*>("categoryList"))
-                , m_stack(dialog->findChild<QStackedWidget*>("stackedWidget"))
-            {
-                dialog->installEventFilter(this);
-                m_stack->installEventFilter(this);
-                m_categories->setProperty("qaflSettingsCategories", true);
-                m_categories->setViewMode(QListView::ListMode);
-                m_categories->setWordWrap(false);
-                m_categories->setVerticalScrollMode(QAbstractItemView::ScrollPerItem);
-                // CategoryListWidget reinstalls its default delegate on resize. The column
-                // delegate takes precedence while the list's selection and scroll paths stay native.
-                m_categories->setItemDelegateForColumn(0, new CategoryRows(m_categories));
-                installAppearanceChoices(dialog);
-                polishPages();
-            }
-
-        protected:
-            bool eventFilter(QObject* watched, QEvent* event) override
-            {
-                if (watched == m_stack) {
-                    if (event->type() == QEvent::ChildAdded && !m_polishQueued) {
-                        m_polishQueued = true;
-                        QMetaObject::invokeMethod(this, [this] {
-                            m_polishQueued = false;
-                            polishPages();
-                        }, Qt::QueuedConnection);
-                    }
-                    return false;
-                }
-                if (event->type() == QEvent::Show) {
-                    const QSignalBlocker blocker(m_neutrals);
-                    m_neutrals->setCurrentIndex(m_neutrals->findData(int(Settings::neutrals())));
-                }
-                if (event->type() == QEvent::Show || event->type() == QEvent::FontChange
-                    || event->type() == QEvent::PaletteChange) {
-                    polishPages();
-                }
-                return QObject::eventFilter(watched, event);
-            }
-
-        private:
-            void installAppearanceChoices(ApplicationSettingsWidget* dialog)
-            {
-                auto grid = dialog->findChild<QGridLayout*>("gridLayout_3");
-                auto addChoice = [grid](const char* name, const QString& title) {
-                    auto combo = new QComboBox(grid->parentWidget());
-                    combo->setObjectName(QLatin1String(name));
-                    auto label = new QLabel(title, combo->parentWidget());
-                    label->setObjectName(combo->objectName() + QStringLiteral("Label"));
-                    label->setBuddy(combo);
-                    label->setAlignment(Qt::AlignTrailing | Qt::AlignVCenter);
-                    const int row = grid->rowCount();
-                    grid->addWidget(label, row, 0);
-                    grid->addWidget(combo, row, 1);
-                    return combo;
-                };
-                auto theme = addChoice("qaflTheme", ApplicationSettingsWidget::tr("Theme:"));
-                theme->addItem(MainWindow::tr("Automatic"), QStringLiteral("auto"));
-                theme->addItem(MainWindow::tr("Light"), QStringLiteral("light"));
-                theme->addItem(MainWindow::tr("Dark"), QStringLiteral("dark"));
-                if (qobject_cast<MainWindow*>(dialog->window())) {
-                    theme->addItem(MainWindow::tr("Classic (Platform-native)"), QStringLiteral("classic"));
-                }
-                auto loadTheme = [theme] {
-                    theme->setCurrentIndex(theme->findData(config()->get(Config::GUI_ApplicationTheme)));
-                };
-                loadTheme();
-                connect(config(), &Config::changed, theme, [loadTheme](Config::ConfigKey key) {
-                    if (key == Config::GUI_ApplicationTheme) {
-                        loadTheme();
-                    }
-                });
-                connect(theme, &QComboBox::activated, this, [dialog, theme](int index) {
-                    const auto value = theme->itemData(index);
-                    if (auto menu = dialog->window()->findChild<QMenu*>("menuTheme")) {
-                        for (auto action : menu->actions()) {
-                            if (action->data() == value) {
-                                // Share the View menu's live switching and Classic restart behavior.
-                                action->trigger();
-                                return;
-                            }
-                        }
-                    }
-                    if (value != QStringLiteral("classic") && kpxcApp) {
-                        config()->set(Config::GUI_ApplicationTheme, value);
-                        kpxcApp->applyTheme();
-                    }
-                });
-
-                m_neutrals = addChoice("qaflNeutrals", ApplicationSettingsWidget::tr("Neutrals:"));
-                m_neutrals->addItem(ApplicationSettingsWidget::tr("Warm sand / Night teal"), int(Settings::Neutrals::Warm));
-                m_neutrals->addItem(ApplicationSettingsWidget::tr("Cool grey / Charcoal"), int(Settings::Neutrals::Cool));
-                m_neutrals->setCurrentIndex(m_neutrals->findData(int(Settings::neutrals())));
-                connect(m_neutrals, &QComboBox::currentIndexChanged, this, [this](int index) {
-                    Settings::setNeutrals(static_cast<Settings::Neutrals>(m_neutrals->itemData(index).toInt()));
-                });
-            }
-
-            void polishPages()
-            {
-                int sidebarWidth = 156;
-                for (int i = 0; i < m_categories->count(); ++i) {
-                    sidebarWidth = qMax(sidebarWidth,
-                                        m_categories->fontMetrics().horizontalAdvance(m_categories->item(i)->text())
-                                            + 56);
-                }
-                m_categories->parentWidget()->setFixedWidth(qMin(sidebarWidth, 220));
-                m_categories->viewport()->update();
-
-                // MainWindow supplies feature-specific pages after construction, before Show.
-                for (int i = 0; i < m_stack->count(); ++i) {
-                    auto scroll = qobject_cast<QScrollArea*>(m_stack->widget(i));
-                    if (!scroll || !scroll->widget() || scroll->property("qaflSettingsPage").toBool()) {
-                        continue;
-                    }
-                    scroll->setProperty("qaflSettingsPage", true);
-                    scroll->setAlignment(Qt::AlignLeading | Qt::AlignTop);
-                    auto page = scroll->widget();
-                    page->setMaximumWidth(688);
-                    if (auto layout = page->layout()) {
-                        layout->setContentsMargins(24, 0, 24, 16);
-                        layout->setSpacing(24);
-                    }
-                    for (auto tabs : page->findChildren<QTabWidget*>()) {
-                        styleProperty(tabs, "qaflSettingsTabs", true);
-                        for (int index = 0; index < tabs->count(); ++index) {
-                            if (auto layout = tabs->widget(index)->layout()) {
-                                const auto margins = layout->contentsMargins();
-                                layout->setContentsMargins(0, margins.top(), 0, margins.bottom());
-                            }
-                        }
-                    }
-                    if (auto contents = page->findChild<QWidget*>("scrollAreaWidgetContents"); contents && contents->layout()) {
-                        contents->layout()->setContentsMargins(0, 0, 0, 16);
-                        contents->layout()->setSpacing(24);
-                    }
-                    for (auto group : page->findChildren<QGroupBox*>()) {
-                        group->setAlignment(Qt::AlignLeading);
-                        styleProperty(group, "qaflSettingsSection", true);
-                        Type::apply(group, Type::subtitle);
-                        if (auto layout = group->layout()) {
-                            const int titleHeight = group->title().isEmpty() ? 0 : group->fontMetrics().height();
-                            const int indicatorHeight = group->isCheckable()
-                                ? group->style()->pixelMetric(QStyle::PM_IndicatorHeight, nullptr, group)
-                                : 0;
-                            const int headingHeight = qMax(titleHeight, indicatorHeight);
-                            layout->setContentsMargins(0, headingHeight > 0 ? headingHeight + 8 : 0, 0, 0);
-                        }
-                    }
-                    for (auto label : page->findChildren<QLabel*>()) {
-                        if (label->wordWrap() && !label->buddy()) {
-                            styleProperty(label, "qaflSecondary", true);
-                        }
-                    }
-                }
-            }
-
-            QListWidget* const m_categories;
-            QStackedWidget* const m_stack;
-            QComboBox* m_neutrals = nullptr;
-            bool m_polishQueued = false;
-        };
     } // namespace
+
+    QWidget* createAboutCrest(QWidget* parent)
+    {
+        return new AboutCrest(parent);
+    }
 
     void polishAbout(AboutDialog* about)
     {
@@ -799,15 +570,7 @@ namespace Qafl::Dialogs
 
     void installSettings(ApplicationSettingsWidget* settings)
     {
-        settings->layout()->setContentsMargins(24, 16, 24, 16);
-        settings->layout()->setSpacing(12);
-        auto columns = settings->findChild<QHBoxLayout*>("horizontalLayout");
-        columns->setSpacing(16);
-        columns->setStretch(1, 1);
-        Type::apply(settings->headlineLabel(), Type::title);
-        auto buttons = settings->findChild<QDialogButtonBox*>("buttonBox");
-        styleProperty(buttons->button(QDialogButtonBox::Ok), "qaflDialogAction", "primary");
-        new SettingsPages(settings);
+        Qafl::SettingsPages::install(settings);
     }
 } // namespace Qafl::Dialogs
 

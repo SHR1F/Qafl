@@ -339,3 +339,9 @@ QGroupBox[qaflSettingsSection="true"]::title {
     margin: 0;
     padding: 0;
 }
+QFrame[qaflSettingsDivider="true"] {
+    background-color: ${border.subtle};
+    border: none;
+    min-height: 1px;
+    max-height: 1px;
+}

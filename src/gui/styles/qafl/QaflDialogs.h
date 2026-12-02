@@ -25,9 +25,11 @@ class AboutDialog;
 class ApplicationSettingsWidget;
 class PasswordGeneratorWidget;
 class QProgressBar;
+class QWidget;
 
 namespace Qafl::Dialogs
 {
+    QWidget* createAboutCrest(QWidget* parent);
     void polishAbout(AboutDialog* about);
     void installGenerator(PasswordGeneratorWidget* generator);
     void updateGeneratorStrength(QProgressBar* meter, PasswordHealth::Quality quality);

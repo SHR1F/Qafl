@@ -371,6 +371,7 @@ private slots:
         settingsAction->trigger();
         auto settings = window.findChild<ApplicationSettingsWidget*>("settingsWidget");
         QVERIFY(settings);
+        settings->setCurrentPage(1);
         auto choice = settings->findChild<QComboBox*>("qaflNeutrals");
         auto theme = settings->findChild<QComboBox*>("qaflTheme");
         QVERIFY(choice && theme);
@@ -439,7 +440,8 @@ private slots:
         QVERIFY(combo);
         QCOMPARE(combo->currentText(), QString("Cards"));
         QCOMPARE(combo->itemText(1), QString("Columns"));
-        QCOMPARE(combo->parentWidget()->objectName(), QString("generalGroup"));
+        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
+        QVERIFY(appearance && appearance->isAncestorOf(combo));
         QVERIFY(!combo->isHidden());
         QVERIFY(combo->isEnabled());
 
@@ -463,14 +465,10 @@ private slots:
         QVERIFY(combo && listStyle);
         QCOMPARE(combo->currentText(), QString("Outline"));
         QCOMPARE(combo->itemText(1), QString("Classic"));
-        QCOMPARE(combo->parentWidget(), listStyle->parentWidget());
-        const auto grid = combo->parentWidget()->findChild<QGridLayout*>("gridLayout_3");
+        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
+        QVERIFY(appearance && appearance->isAncestorOf(combo) && appearance->isAncestorOf(listStyle));
+        const auto grid = settings.findChild<QGridLayout*>("gridLayout_3");
         QVERIFY(grid);
-        int row, column, rowSpan, columnSpan;
-        grid->getItemPosition(grid->indexOf(combo), &row, &column, &rowSpan, &columnSpan);
-        QCOMPARE(column, 1);
-        QVERIFY(row > 0 && grid->itemAtPosition(row - 1, column));
-        QCOMPARE(grid->itemAtPosition(row - 1, column)->widget(), listStyle);
         QVERIFY(!combo->isHidden());
         combo->setCurrentIndex(1);
         Qafl::Settings::saveAppearanceControls(grid);
@@ -1120,7 +1118,8 @@ private slots:
         const auto choice = settings.findChild<QComboBox*>("qaflLetterTiles");
         const auto iconStyle = settings.findChild<QComboBox*>("qaflIconStyle");
         QVERIFY(choice && iconStyle);
-        QCOMPARE(choice->parentWidget(), iconStyle->parentWidget());
+        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
+        QVERIFY(appearance && appearance->isAncestorOf(choice) && appearance->isAncestorOf(iconStyle));
         QVERIFY(!choice->isHidden());
         QCOMPARE(choice->count(), 3);
         QCOMPARE(choice->currentIndex(), 0);
@@ -1139,7 +1138,7 @@ private slots:
             QCOMPARE(neutrals->itemText(0), QStringLiteral("رملي دافئ / أزرق ليلي"));
             QCOMPARE(neutrals->itemText(1), QStringLiteral("رمادي بارد / فحمي"));
         }
-        const auto grid = choice->parentWidget()->findChild<QGridLayout*>("gridLayout_3");
+        const auto grid = settings.findChild<QGridLayout*>("gridLayout_3");
         QVERIFY(grid);
         choice->setCurrentIndex(1);
         Qafl::Settings::saveAppearanceControls(grid);

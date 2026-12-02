@@ -12047,4 +12047,355 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>لا توجد أنواع مطابقة</translation>
     </message>
 </context>
+<context>
+    <name>Qafl::SettingsPages</name>
+    <message>
+        <source>General</source>
+        <translation>عام</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>المظهر</translation>
+    </message>
+    <message>
+        <source>Security</source>
+        <translation>الأمان</translation>
+    </message>
+    <message>
+        <source>Browser</source>
+        <translation>المتصفح</translation>
+    </message>
+    <message>
+        <source>Auto-Type</source>
+        <translation>الكتابة التلقائية</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>متقدم</translation>
+    </message>
+    <message>
+        <source>About</source>
+        <translation>حول</translation>
+    </message>
+    <message>
+        <source>Startup and tray</source>
+        <translation>بدء التشغيل وصينية النظام</translation>
+    </message>
+    <message>
+        <source>Keep Qafl in the notification area so you can open or lock your vault quickly.</source>
+        <translation>أبقِ قفل في منطقة الإشعارات لتتمكن من فتح خزنتك أو قفلها بسرعة.</translation>
+    </message>
+    <message>
+        <source>Hide the window to the notification area instead of the taskbar when minimized.</source>
+        <translation>أخفِ النافذة في منطقة الإشعارات بدلًا من شريط المهام عند تصغيرها.</translation>
+    </message>
+    <message>
+        <source>Keep Qafl running in the background when you close the main window.</source>
+        <translation>أبقِ قفل يعمل في الخلفية عند إغلاق النافذة الرئيسية.</translation>
+    </message>
+    <message>
+        <source>Open Qafl automatically when you sign in to your computer.</source>
+        <translation>افتح قفل تلقائيًا عند تسجيل الدخول إلى جهازك.</translation>
+    </message>
+    <message>
+        <source>Start Qafl minimized in the background.</source>
+        <translation>ابدأ تشغيل قفل مصغّرًا في الخلفية.</translation>
+    </message>
+    <message>
+        <source>Vaults and saving</source>
+        <translation>الخزائن والحفظ</translation>
+    </message>
+    <message>
+        <source>Keep a list of recently opened vaults on the welcome screen and in the menu.</source>
+        <translation>احتفظ بقائمة الخزائن المفتوحة مؤخرًا في شاشة الترحيب وفي القائمة.</translation>
+    </message>
+    <message>
+        <source>Reopen the vaults that were open the last time you closed Qafl.</source>
+        <translation>أعِد فتح الخزائن التي كانت مفتوحة في آخر مرة أغلقت فيها قفل.</translation>
+    </message>
+    <message>
+        <source>Pre-fill the last key file or hardware key used to unlock each vault.</source>
+        <translation>املأ مسبقًا آخر ملف مفتاح أو مفتاح عتادي استُخدم لفتح كل خزنة.</translation>
+    </message>
+    <message>
+        <source>Write changes to your vault file right away so edits are never lost.</source>
+        <translation>احفظ التغييرات في ملف خزنتك فورًا حتى لا تضيع تعديلاتك أبدًا.</translation>
+    </message>
+    <message>
+        <source>Save pending changes before locking or closing a vault.</source>
+        <translation>احفظ التغييرات المعلّقة قبل قفل الخزنة أو إغلاقها.</translation>
+    </message>
+    <message>
+        <source>Create a backup copy of your vault file before every save.</source>
+        <translation>أنشئ نسخة احتياطية من ملف خزنتك قبل كل عملية حفظ.</translation>
+    </message>
+    <message>
+        <source>Folder and filename pattern for automatic backups. Use {DB_FILENAME} for the vault name.</source>
+        <translation>مجلد ونمط اسم الملف للنسخ الاحتياطية التلقائية. استخدم {DB_FILENAME} لاسم الخزنة.</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>اللغة</translation>
+    </message>
+    <message>
+        <source>Choose the display language for Qafl. Restart Qafl to apply a language change.</source>
+        <translation>اختر لغة العرض في قفل. أعِد تشغيل قفل لتطبيق تغيير اللغة.</translation>
+    </message>
+    <message>
+        <source>Keyboard shortcuts</source>
+        <translation>اختصارات لوحة المفاتيح</translation>
+    </message>
+    <message>
+        <source>Fill in the last window from anywhere on your computer using global Auto-Type.</source>
+        <translation>املأ البيانات في آخر نافذة من أي مكان على جهازك باستخدام الكتابة التلقائية العامة.</translation>
+    </message>
+    <message>
+        <source>Theme and palette</source>
+        <translation>السِمة والألوان</translation>
+    </message>
+    <message>
+        <source>Match your system appearance or choose Light, Dark, or Classic.</source>
+        <translation>طابق مظهر النظام أو اختر السِمة الفاتحة أو الداكنة أو الكلاسيكية.</translation>
+    </message>
+    <message>
+        <source>Switch between warm sand and night teal or cool grey and charcoal surfaces.</source>
+        <translation>بدّل بين الأسطح الرملية الدافئة والزرقاء الليلية أو الرمادية الباردة والفحمية.</translation>
+    </message>
+    <message>
+        <source>Adjust the size of text across Qafl.</source>
+        <translation>اضبط حجم النص في جميع أنحاء قفل.</translation>
+    </message>
+    <message>
+        <source>Vault list and icons</source>
+        <translation>قائمة الخزنة والأيقونات</translation>
+    </message>
+    <message>
+        <source>Display items as two-line cards with a side details panel, or as classic columns.</source>
+        <translation>اعرض العناصر كبطاقات من سطرين مع لوحة تفاصيل جانبية، أو كأعمدة كلاسيكية.</translation>
+    </message>
+    <message>
+        <source>Use Qafl's monochrome outline icons or KeePassXC's classic colored icons.</source>
+        <translation>استخدم أيقونات قفل الخطية أحادية اللون أو أيقونات KeePassXC الكلاسيكية الملوّنة.</translation>
+    </message>
+    <message>
+        <source>Show colored monogram tiles for items that do not have a custom icon.</source>
+        <translation>اعرض بطاقات حروف ملوّنة للعناصر التي ليس لها أيقونة مخصّصة.</translation>
+    </message>
+    <message>
+        <source>Window and display</source>
+        <translation>النافذة والعرض</translation>
+    </message>
+    <message>
+        <source>Choose how the notification area icon adapts to your taskbar.</source>
+        <translation>اختر كيفية تكيّف أيقونة منطقة الإشعارات مع شريط المهام.</translation>
+    </message>
+    <message>
+        <source>Choose whether toolbar buttons show icons, text, or both in classic mode.</source>
+        <translation>اختر ما إذا كانت أزرار شريط الأدوات تعرض الأيقونات أو النص أو كليهما في الوضع الكلاسيكي.</translation>
+    </message>
+    <message>
+        <source>Show the main toolbar at the top of the window.</source>
+        <translation>اعرض شريط الأدوات الرئيسي أعلى النافذة.</translation>
+    </message>
+    <message>
+        <source>Allow dragging the classic toolbar to a different edge of the window.</source>
+        <translation>اسمح بسحب شريط الأدوات الكلاسيكي إلى حافة أخرى من النافذة.</translation>
+    </message>
+    <message>
+        <source>Keep the classic menu bar visible instead of revealing it with Alt.</source>
+        <translation>أبقِ شريط القوائم الكلاسيكي ظاهرًا بدلًا من إظهاره بمفتاح Alt.</translation>
+    </message>
+    <message>
+        <source>Highlight letters, digits, and symbols in different colors so passwords are easier to read.</source>
+        <translation>ميّز الحروف والأرقام والرموز بألوان مختلفة لتسهيل قراءة كلمات المرور.</translation>
+    </message>
+    <message>
+        <source>Display item notes in a fixed-width font for aligned text and recovery codes.</source>
+        <translation>اعرض ملاحظات العناصر بخط ثابت العرض لمحاذاة النصوص ورموز الاسترداد.</translation>
+    </message>
+    <message>
+        <source>Clipboard and locking</source>
+        <translation>الحافظة والقفل</translation>
+    </message>
+    <message>
+        <source>Erase copied usernames and passwords from the clipboard after this many seconds.</source>
+        <translation>امسح أسماء المستخدمين وكلمات المرور المنسوخة من الحافظة بعد هذا العدد من الثواني.</translation>
+    </message>
+    <message>
+        <source>Lock all open vaults after you stop using your computer for this long.</source>
+        <translation>اقفل جميع الخزائن المفتوحة بعد توقّفك عن استخدام جهازك لهذه المدة.</translation>
+    </message>
+    <message>
+        <source>Lock your vaults immediately when your computer locks, sleeps, or you close the lid.</source>
+        <translation>اقفل خزائنك فورًا عند قفل جهازك أو دخوله وضع السكون أو إغلاق الغطاء.</translation>
+    </message>
+    <message>
+        <source>Lock your vaults when switching to another user account.</source>
+        <translation>اقفل خزائنك عند التبديل إلى حساب مستخدم آخر.</translation>
+    </message>
+    <message>
+        <source>Lock open vaults whenever you minimize Qafl.</source>
+        <translation>اقفل الخزائن المفتوحة كلما صغّرت نافذة قفل.</translation>
+    </message>
+    <message>
+        <source>Unlock an already-opened vault with Windows Hello or Touch ID instead of retyping your master password.</source>
+        <translation>افتح خزنة مفتوحة مسبقًا باستخدام Windows Hello أو Touch ID بدلًا من إعادة كتابة كلمة المرور الرئيسية.</translation>
+    </message>
+    <message>
+        <source>Privacy and confirmations</source>
+        <translation>الخصوصية والتأكيدات</translation>
+    </message>
+    <message>
+        <source>Keep passwords masked by default while creating or editing an item.</source>
+        <translation>أبقِ كلمات المرور مخفية افتراضيًا أثناء إنشاء عنصر أو تعديله.</translation>
+    </message>
+    <message>
+        <source>Hide passwords in the details card until you reveal them.</source>
+        <translation>أخفِ كلمات المرور في بطاقة التفاصيل حتى تكشفها.</translation>
+    </message>
+    <message>
+        <source>Hide one-time verification codes in the details card until you reveal them.</source>
+        <translation>أخفِ رموز التحقق لمرة واحدة في بطاقة التفاصيل حتى تكشفها.</translation>
+    </message>
+    <message>
+        <source>Hide item notes in the details card until you choose to view them.</source>
+        <translation>أخفِ ملاحظات العنصر في بطاقة التفاصيل حتى تختار عرضها.</translation>
+    </message>
+    <message>
+        <source>Ask before moving an item to the recycle bin.</source>
+        <translation>اطلب التأكيد قبل نقل عنصر إلى سلة المحذوفات.</translation>
+    </message>
+    <message>
+        <source>Browser integration is not included in this build.</source>
+        <translation>تكامل المتصفح غير مضمّن في هذا الإصدار.</translation>
+    </message>
+    <message>
+        <source>Switch to General, Keyboard shortcuts to change the global Auto-Type shortcut.</source>
+        <translation>انتقل إلى عام، اختصارات لوحة المفاتيح لتغيير اختصار الكتابة التلقائية العام.</translation>
+    </message>
+    <message>
+        <source>Global Auto-Type shortcut: %1</source>
+        <translation>اختصار الكتابة التلقائية العام: %1</translation>
+    </message>
+    <message>
+        <source>Change in General › Keyboard shortcuts</source>
+        <translation>غيّره في عام › اختصارات لوحة المفاتيح</translation>
+    </message>
+    <message>
+        <source>Auto-Type is not available on this platform.</source>
+        <translation>الكتابة التلقائية غير متاحة على هذا النظام.</translation>
+    </message>
+    <message>
+        <source>Confirmation and matching</source>
+        <translation>التأكيد والمطابقة</translation>
+    </message>
+    <message>
+        <source>Show a confirmation dialog before typing credentials into another window.</source>
+        <translation>اعرض مربع حوار للتأكيد قبل كتابة بيانات الدخول في نافذة أخرى.</translation>
+    </message>
+    <message>
+        <source>Type right away when you trigger Auto-Type directly from the Qafl window.</source>
+        <translation>اكتب مباشرة عند تشغيل الكتابة التلقائية من نافذة قفل.</translation>
+    </message>
+    <message>
+        <source>Match items whose title appears in the target window's title bar.</source>
+        <translation>طابق العناصر التي يظهر عنوانها في شريط عنوان النافذة المستهدفة.</translation>
+    </message>
+    <message>
+        <source>Match items whose website address appears in the target window's title.</source>
+        <translation>طابق العناصر التي يظهر عنوان موقعها في عنوان النافذة المستهدفة.</translation>
+    </message>
+    <message>
+        <source>Exclude expired items when picking a match for Auto-Type.</source>
+        <translation>استبعد العناصر منتهية الصلاحية عند اختيار تطابق للكتابة التلقائية.</translation>
+    </message>
+    <message>
+        <source>Lock the vault again automatically if it was unlocked only to complete Auto-Type.</source>
+        <translation>أعِد قفل الخزنة تلقائيًا إذا كانت قد فُتحت فقط لإتمام الكتابة التلقائية.</translation>
+    </message>
+    <message>
+        <source>Timing</source>
+        <translation>التوقيت</translation>
+    </message>
+    <message>
+        <source>Wait this many milliseconds after switching windows before typing begins.</source>
+        <translation>انتظر هذا العدد من أجزاء الثانية بعد التبديل بين النوافذ قبل بدء الكتابة.</translation>
+    </message>
+    <message>
+        <source>Pause this many milliseconds between each typed keystroke.</source>
+        <translation>انتظر هذا العدد من أجزاء الثانية بين كل ضغطة مفتاح.</translation>
+    </message>
+    <message>
+        <source>Allow repeating the last Auto-Type item within this many seconds.</source>
+        <translation>اسمح بتكرار آخر عنصر للكتابة التلقائية خلال هذا العدد من الثواني.</translation>
+    </message>
+    <message>
+        <source>Desktop portals</source>
+        <translation>بوابات سطح المكتب</translation>
+    </message>
+    <message>
+        <source>Use the Wayland desktop portal backend instead of X11 for Auto-Type.</source>
+        <translation>استخدم بوابة سطح المكتب Wayland بدلًا من X11 للكتابة التلقائية.</translation>
+    </message>
+    <message>
+        <source>Keep the remote desktop portal session open after Auto-Type finishes.</source>
+        <translation>أبقِ جلسة بوابة سطح المكتب البعيد مفتوحة بعد انتهاء الكتابة التلقائية.</translation>
+    </message>
+    <message>
+        <source>Use the remote desktop portal when accessing the clipboard during Auto-Type.</source>
+        <translation>استخدم بوابة سطح المكتب البعيد للوصول إلى الحافظة أثناء الكتابة التلقائية.</translation>
+    </message>
+    <message>
+        <source>Choose how long the desktop remembers your remote desktop permission.</source>
+        <translation>اختر المدة التي يتذكر فيها سطح المكتب إذن سطح المكتب البعيد.</translation>
+    </message>
+    <message>
+        <source>Power settings from KeePassXC. Most people never need these.</source>
+        <translation>إعدادات متقدمة من KeePassXC. لا يحتاج إليها معظم المستخدمين.</translation>
+    </message>
+    <message>
+        <source>Extra</source>
+        <translation>إضافي</translation>
+    </message>
+    <message>
+        <source>Qafl · قفل</source>
+        <translation>قفل · Qafl</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>الإصدار %1</translation>
+    </message>
+    <message>
+        <source>Based on KeePassXC %1</source>
+        <translation>مبني على KeePassXC %1</translation>
+    </message>
+    <message>
+        <source>Qafl is a calm, private password manager. Your vault stays on your device, works offline, and stays fully compatible with KeePassXC.</source>
+        <translation>قفل مدير كلمات مرور هادئ يحافظ على خصوصيتك. تبقى خزنتك على جهازك وتعمل دون إنترنت وبالتوافق الكامل مع KeePassXC.</translation>
+    </message>
+    <message>
+        <source>Links</source>
+        <translation>روابط</translation>
+    </message>
+    <message>
+        <source>Qafl on GitHub</source>
+        <translation>قفل على GitHub</translation>
+    </message>
+    <message>
+        <source>Report a problem</source>
+        <translation>الإبلاغ عن مشكلة</translation>
+    </message>
+    <message>
+        <source>Support KeePassXC (upstream)</source>
+        <translation>دعم KeePassXC (المشروع الأصلي)</translation>
+    </message>
+    <message>
+        <source>Credits and license…</source>
+        <translation>المساهمون والترخيص…</translation>
+    </message>
+    <message>
+        <source>Open the full About dialog with contributors, license, and debug information.</source>
+        <translation>افتح مربع حوار «حول» الكامل لعرض المساهمين والترخيص ومعلومات التشخيص.</translation>
+    </message>
+</context>
 </TS>
