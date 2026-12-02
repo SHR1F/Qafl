@@ -23,6 +23,7 @@
 #include "QaflPalette.h"
 #include "QaflSafetySummary.h"
 #include "QaflSettings.h"
+#include "QaflSiteLogos.h"
 #include "QaflType.h"
 #include "core/Database.h"
 #include "core/Entry.h"
@@ -2101,6 +2102,9 @@ namespace Qafl::Layout
         QObject::connect(&Settings::changes(), &Settings::Changes::letterTilesChanged, entryView, [entryView] {
             entryView->viewport()->update();
         });
+#ifdef KPXC_FEATURE_NETWORK
+        SiteLogos::install(databaseWidget(groupSplitter));
+#endif
         if (!isActive()) {
             return;
         }

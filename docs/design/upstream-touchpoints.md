@@ -191,6 +191,7 @@ Favorites appear once in the empty-query view. Recent shows up to eight other en
 | `src/gui/AboutDialog.cpp` | `Qafl::Dialogs::polishAbout` | Present the Qafl About tab under the Qafl theme. |
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflSettingsPages.cpp # QAFL-HOOK: Qafl 7-page application settings` | build the Qafl 7-page Application Settings adapter |
 | `share/translations/keepassxc_ar.ts` | `Qafl::SettingsPages` context | localize the 7-page settings titles, section headings, option captions, Advanced intro, and About page |
+| `src/CMakeLists.txt` | `gui/styles/qafl/QaflSiteLogos.cpp # QAFL-HOOK: Qafl automatic site logos` inside `if(KPXC_FEATURE_NETWORK)` | build the Qafl automatic site-logo fetcher (installed per `DatabaseWidget` through the existing `Qafl::Layout::polishDatabaseWidget` hook; no new upstream C++ hook) |
 
 The English catalog maps the Help and A14 wording using the original source keys. Apply
 `dk-arabic-strings.tsv` after merging the Arabic catalog work. Decode literal `\n` as line

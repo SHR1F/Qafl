@@ -72,11 +72,15 @@ namespace Qafl
     void setTheme(bool active, bool dark)
     {
         const auto neutrals = active ? Settings::neutrals() : g_neutrals;
-        const bool changed = active != g_active || (active && (dark != g_dark || neutrals != g_neutrals));
+        const bool activeChanged = active != g_active;
+        const bool changed = activeChanged || (active && (dark != g_dark || neutrals != g_neutrals));
         g_active = active;
         g_dark = dark;
         g_neutrals = neutrals;
         Menus::setActive(active);
+        if (activeChanged) {
+            emit Settings::changes().themeActiveChanged(active);
+        }
         if (changed) {
             IconTheme::clearLetterTiles();
             if (Settings::iconStyle() == Settings::IconStyle::Outline) {

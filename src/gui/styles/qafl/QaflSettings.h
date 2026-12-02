@@ -20,6 +20,7 @@
 
 #include <QLocale>
 #include <QObject>
+#include <QString>
 
 class QGridLayout;
 
@@ -41,6 +42,8 @@ namespace Qafl::Settings
         void databaseIconsChanged();
         void letterTilesChanged();
         void tagsExpandedChanged(bool expanded);
+        void fetchSiteLogosChanged(bool enabled);
+        void themeActiveChanged(bool active);
     };
 
     ListStyle listStyle();
@@ -62,6 +65,11 @@ namespace Qafl::Settings
 
     bool tagsExpanded();
     void setTagsExpanded(bool expanded);
+
+    bool fetchSiteLogos();
+    void setFetchSiteLogos(bool enabled);
+    QString fetchSiteLogosTitle();
+    QString fetchSiteLogosDescription();
 
     void addAppearanceControls(QGridLayout* interfaceLayout);
     void loadAppearanceControls(QGridLayout* interfaceLayout);

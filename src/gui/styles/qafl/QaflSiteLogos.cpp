@@ -1,0 +1,978 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "config-keepassx.h"
+
+#ifdef KPXC_FEATURE_NETWORK
+
+#include "QaflSiteLogos.h"
+
+#include "QaflPalette.h"
+#include "QaflSettings.h"
+#include "core/Database.h"
+#include "core/Entry.h"
+#include "core/EntryAttributes.h"
+#include "core/Group.h"
+#include "core/Metadata.h"
+#include "gui/DatabaseWidget.h"
+#include "gui/Icons.h"
+#include "gui/UrlTools.h"
+#include "networking/NetworkManager.h"
+
+#include <QBuffer>
+#include <QByteArray>
+#include <QCoreApplication>
+#include <QHash>
+#include <QImage>
+#include <QImageReader>
+#include <QList>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QObject>
+#include <QPainter>
+#include <QPointer>
+#include <QQueue>
+#include <QSet>
+#include <QString>
+#include <QStringList>
+#include <QSvgRenderer>
+#include <QTimer>
+#include <QUrl>
+#include <QUuid>
+
+#include <algorithm>
+#include <memory>
+#include <utility>
+
+namespace Qafl::SiteLogos
+{
+    namespace
+    {
+        constexpr int DebounceMs = 1500;
+        constexpr int HostTimeoutMs = 8000;
+        constexpr int MaxRedirects = 3;
+        constexpr qsizetype MaxHtmlBytes = 256 * 1024;
+        constexpr qsizetype MaxIconBytes = 2 * 1024 * 1024;
+        constexpr int MinRasterSize = 48;
+        constexpr int MinHtmlRasterSize = 64;
+        constexpr int OutputIconSize = 128;
+        constexpr int MaxRasterDecodeDim = 4096;
+        constexpr int MaxHtmlCandidates = 4;
+        constexpr auto ServiceObjectName = "qaflSiteLogoService";
+
+        int effectivePort(const QUrl& url)
+        {
+            if (url.port() != -1) {
+                return url.port();
+            }
+            const QString scheme = url.scheme().toLower();
+            if (scheme == QLatin1String("https")) {
+                return 443;
+            }
+            if (scheme == QLatin1String("http")) {
+                return 80;
+            }
+            return -1;
+        }
+
+        QUrl normalizedOrigin(const Entry* entry)
+        {
+            if (!entry || !entry->database() || !entry->database()->metadata()) {
+                return {};
+            }
+            if (entry->database()->metadata()->protectUrl()
+                || entry->attributes()->isProtected(EntryAttributes::URLKey)) {
+                return {};
+            }
+
+            const QString raw = entry->url().trimmed();
+            if (raw.isEmpty() || raw.contains(QLatin1Char('{')) || raw.contains(QLatin1Char('}'))) {
+                return {};
+            }
+
+            const QUrl parsed(raw);
+            const QString scheme = parsed.scheme().toLower();
+            if (!parsed.isValid() || parsed.host().isEmpty()
+                || (scheme != QLatin1String("http") && scheme != QLatin1String("https"))) {
+                return {};
+            }
+
+            // Keep only scheme, host, and non-default port; strip userInfo, path, query, and fragment.
+            QUrl origin;
+            origin.setScheme(scheme);
+            origin.setHost(parsed.host().toLower());
+            const int port = parsed.port();
+            if (port != -1) {
+                const bool isDefault = (scheme == QLatin1String("http") && port == 80)
+                                       || (scheme == QLatin1String("https") && port == 443);
+                if (!isDefault) {
+                    origin.setPort(port);
+                }
+            }
+            origin.setPath(QStringLiteral("/"));
+            return origin;
+        }
+
+        bool isSameOrigin(const QUrl& origin, const QUrl& candidate)
+        {
+            return candidate.isValid() && candidate.scheme() == origin.scheme()
+                   && candidate.host().compare(origin.host(), Qt::CaseInsensitive) == 0
+                   && effectivePort(candidate) == effectivePort(origin);
+        }
+
+        bool isIcoPath(const QUrl& url)
+        {
+            return url.path().endsWith(QLatin1String(".ico"), Qt::CaseInsensitive);
+        }
+
+        int parseLargestSize(const QString& sizesAttr)
+        {
+            int best = 0;
+            const qsizetype len = sizesAttr.size();
+            qsizetype i = 0;
+            while (i < len) {
+                while (i < len && sizesAttr.at(i).isSpace()) {
+                    ++i;
+                }
+                const qsizetype start = i;
+                while (i < len && !sizesAttr.at(i).isSpace()) {
+                    ++i;
+                }
+                if (i == start) {
+                    continue;
+                }
+                const QStringView token = QStringView(sizesAttr).sliced(start, i - start);
+                qsizetype sep = token.indexOf(QLatin1Char('x'));
+                if (sep < 0) {
+                    sep = token.indexOf(QLatin1Char('X'));
+                }
+                if (sep <= 0 || sep + 1 >= token.size()) {
+                    continue;
+                }
+                bool okW = false;
+                bool okH = false;
+                const int w = token.left(sep).toInt(&okW);
+                const int h = token.sliced(sep + 1).toInt(&okH);
+                if (okW && okH && w > 0 && h > 0) {
+                    best = qMax(best, qMin(w, h));
+                }
+            }
+            return best;
+        }
+
+        QString decodeBasicHtmlEntities(QString value)
+        {
+            value.replace(QLatin1String("&amp;"), QLatin1String("&"), Qt::CaseInsensitive);
+            return value;
+        }
+
+        struct IconCandidate
+        {
+            QUrl url;
+            bool isSvg = false;
+            int sizeScore = 0;
+        };
+
+        QList<QUrl> parseHtmlIconCandidates(const QByteArray& htmlBytes, const QUrl& pageUrl)
+        {
+            const QString html = QString::fromUtf8(htmlBytes);
+            const qsizetype len = html.size();
+            QList<IconCandidate> candidates;
+
+            qsizetype i = 0;
+            while (i < len) {
+                const qsizetype lt = html.indexOf(QLatin1Char('<'), i);
+                if (lt < 0 || lt + 5 >= len) {
+                    break;
+                }
+                i = lt + 1;
+
+                // Skip HTML comments.
+                if (i + 2 < len && html.at(i) == QLatin1Char('!') && html.at(i + 1) == QLatin1Char('-')
+                    && html.at(i + 2) == QLatin1Char('-')) {
+                    const qsizetype commentEnd = html.indexOf(QLatin1String("-->"), i + 3);
+                    if (commentEnd < 0) {
+                        break;
+                    }
+                    i = commentEnd + 3;
+                    continue;
+                }
+
+                // Match "<link" followed by whitespace.
+                if (lt + 5 >= len || QStringView(html).sliced(i, 4).compare(QLatin1String("link"), Qt::CaseInsensitive) != 0
+                    || !html.at(i + 4).isSpace()) {
+                    continue;
+                }
+                i += 5;
+
+                QString rel;
+                QString href;
+                QString type;
+                QString sizes;
+
+                while (i < len) {
+                    while (i < len && html.at(i).isSpace()) {
+                        ++i;
+                    }
+                    if (i >= len || html.at(i) == QLatin1Char('>')) {
+                        if (i < len) {
+                            ++i;
+                        }
+                        break;
+                    }
+                    if (html.at(i) == QLatin1Char('/')) {
+                        ++i;
+                        continue;
+                    }
+
+                    const qsizetype nameStart = i;
+                    while (i < len && !html.at(i).isSpace() && html.at(i) != QLatin1Char('=')
+                           && html.at(i) != QLatin1Char('>') && html.at(i) != QLatin1Char('/')) {
+                        ++i;
+                    }
+                    const QString attrName = html.mid(nameStart, i - nameStart).toLower();
+
+                    while (i < len && html.at(i).isSpace()) {
+                        ++i;
+                    }
+
+                    QString attrValue;
+                    if (i < len && html.at(i) == QLatin1Char('=')) {
+                        ++i;
+                        while (i < len && html.at(i).isSpace()) {
+                            ++i;
+                        }
+                        if (i < len && (html.at(i) == QLatin1Char('"') || html.at(i) == QLatin1Char('\''))) {
+                            const QChar quote = html.at(i++);
+                            const qsizetype valStart = i;
+                            const qsizetype valEnd = html.indexOf(quote, i);
+                            if (valEnd < 0) {
+                                i = len;
+                                break;
+                            }
+                            attrValue = html.mid(valStart, valEnd - valStart);
+                            i = valEnd + 1;
+                        } else {
+                            const qsizetype valStart = i;
+                            while (i < len && !html.at(i).isSpace() && html.at(i) != QLatin1Char('>')) {
+                                ++i;
+                            }
+                            attrValue = html.mid(valStart, i - valStart);
+                        }
+                    }
+
+                    if (attrName == QLatin1String("rel")) {
+                        rel = attrValue;
+                    } else if (attrName == QLatin1String("href")) {
+                        href = attrValue;
+                    } else if (attrName == QLatin1String("type")) {
+                        type = attrValue;
+                    } else if (attrName == QLatin1String("sizes")) {
+                        sizes = attrValue;
+                    }
+                }
+
+                if (rel.isEmpty() || href.trimmed().isEmpty()) {
+                    continue;
+                }
+
+                bool isAppleTouch = false;
+                bool isIcon = false;
+                QString normalizedRel = rel.toLower();
+                for (QChar& ch : normalizedRel) {
+                    if (ch.isSpace()) {
+                        ch = QLatin1Char(' ');
+                    }
+                }
+                const QStringList relTokens = normalizedRel.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+                for (const QString& token : relTokens) {
+                    if (token == QLatin1String("apple-touch-icon")
+                        || token == QLatin1String("apple-touch-icon-precomposed")) {
+                        isAppleTouch = true;
+                    } else if (token == QLatin1String("icon")) {
+                        isIcon = true;
+                    }
+                }
+                if (!isAppleTouch && !isIcon) {
+                    continue;
+                }
+
+                QString mimeType = type.toLower();
+                const qsizetype semi = mimeType.indexOf(QLatin1Char(';'));
+                if (semi >= 0) {
+                    mimeType.truncate(semi);
+                }
+                mimeType = mimeType.trimmed();
+                if (mimeType == QLatin1String("image/x-icon")
+                    || mimeType == QLatin1String("image/vnd.microsoft.icon")) {
+                    continue;
+                }
+
+                QUrl resolved = pageUrl.resolved(QUrl(decodeBasicHtmlEntities(href.trimmed())));
+                resolved.setFragment(QString());
+                resolved.setUserInfo(QString());
+                if (!isSameOrigin(pageUrl, resolved) || isIcoPath(resolved)) {
+                    continue;
+                }
+
+                const bool isSvg = (mimeType == QLatin1String("image/svg+xml"))
+                                   || (isIcon && !isAppleTouch && mimeType.isEmpty()
+                                       && resolved.path().endsWith(QLatin1String(".svg"), Qt::CaseInsensitive));
+                if (isSvg) {
+                    candidates.append({resolved, true, 10000});
+                } else if (isAppleTouch) {
+                    const int parsedSize = parseLargestSize(sizes);
+                    if (parsedSize >= MinHtmlRasterSize) {
+                        candidates.append({resolved, false, parsedSize});
+                    } else if (parsedSize == 0 && sizes.trimmed().isEmpty()) {
+                        // Standard apple-touch-icon links omit sizes and serve high-res icons (typically 180 px).
+                        candidates.append({resolved, false, 180});
+                    }
+                } else if (isIcon) {
+                    const int parsedSize = parseLargestSize(sizes);
+                    if (parsedSize >= MinHtmlRasterSize) {
+                        candidates.append({resolved, false, parsedSize});
+                    }
+                }
+            }
+
+            std::stable_sort(candidates.begin(), candidates.end(), [](const IconCandidate& a, const IconCandidate& b) {
+                if (a.isSvg != b.isSvg) {
+                    return a.isSvg;
+                }
+                return a.sizeScore > b.sizeScore;
+            });
+
+            QList<QUrl> urls;
+            QSet<QString> seen;
+            for (const IconCandidate& candidate : std::as_const(candidates)) {
+                const QString key = candidate.url.toString();
+                if (seen.contains(key)) {
+                    continue;
+                }
+                seen.insert(key);
+                urls.append(candidate.url);
+                if (urls.size() >= MaxHtmlCandidates) {
+                    break;
+                }
+            }
+            return urls;
+        }
+
+        bool looksLikeSvg(const QByteArray& data, const QString& contentType, const QUrl& url)
+        {
+            if (contentType.trimmed().toLower().startsWith(QLatin1String("image/svg+xml"))) {
+                return true;
+            }
+            if (url.path().endsWith(QLatin1String(".svg"), Qt::CaseInsensitive)) {
+                return true;
+            }
+            const QByteArray head = data.left(512).trimmed().toLower();
+            return head.startsWith("<svg") || (head.startsWith("<?xml") && head.contains("<svg"));
+        }
+
+        QImage decodeAndNormalizeIcon(const QByteArray& data, const QString& contentType, const QUrl& url)
+        {
+            if (data.isEmpty()) {
+                return {};
+            }
+
+            if (looksLikeSvg(data, contentType, url)) {
+                QSvgRenderer renderer(data);
+                if (!renderer.isValid()) {
+                    return {};
+                }
+                QSizeF sourceSize = renderer.defaultSize();
+                if (sourceSize.isEmpty()) {
+                    sourceSize = renderer.viewBoxF().size();
+                }
+                if (sourceSize.isEmpty()) {
+                    sourceSize = QSizeF(OutputIconSize, OutputIconSize);
+                }
+                const QSizeF target = sourceSize.scaled(QSizeF(OutputIconSize, OutputIconSize), Qt::KeepAspectRatio);
+                QImage out(OutputIconSize, OutputIconSize, QImage::Format_ARGB32_Premultiplied);
+                out.fill(Qt::transparent);
+                QPainter painter(&out);
+                painter.setRenderHint(QPainter::Antialiasing, true);
+                painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+                renderer.render(&painter,
+                                QRectF((OutputIconSize - target.width()) / 2.0,
+                                       (OutputIconSize - target.height()) / 2.0,
+                                       target.width(),
+                                       target.height()));
+                painter.end();
+                return out.convertToFormat(QImage::Format_ARGB32);
+            }
+
+            QBuffer buffer;
+            buffer.setData(data);
+            if (!buffer.open(QIODevice::ReadOnly)) {
+                return {};
+            }
+            QImageReader reader(&buffer);
+            const QByteArray fmt = reader.format().toLower();
+            if (fmt == "ico" || fmt == "cur" || fmt == "svg" || fmt == "svgz") {
+                return {};
+            }
+            const QSize declaredSize = reader.size();
+            if (declaredSize.isValid()
+                && (declaredSize.width() > MaxRasterDecodeDim || declaredSize.height() > MaxRasterDecodeDim)) {
+                return {};
+            }
+            const QImage image = reader.read();
+            if (image.isNull() || image.width() < MinRasterSize || image.height() < MinRasterSize) {
+                return {};
+            }
+
+            const QImage scaled =
+                image.scaled(OutputIconSize, OutputIconSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            QImage out(OutputIconSize, OutputIconSize, QImage::Format_ARGB32);
+            out.fill(Qt::transparent);
+            QPainter painter(&out);
+            painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+            painter.drawImage((OutputIconSize - scaled.width()) / 2, (OutputIconSize - scaled.height()) / 2, scaled);
+            painter.end();
+            return out;
+        }
+
+        class SiteLogoService final : public QObject
+        {
+        public:
+            explicit SiteLogoService(DatabaseWidget* databaseWidget)
+                : QObject(databaseWidget)
+                , m_dbWidget(databaseWidget)
+            {
+                setObjectName(QLatin1String(ServiceObjectName));
+
+                m_debounceTimer.setSingleShot(true);
+                m_debounceTimer.setTimerType(Qt::PreciseTimer);
+                connect(&m_debounceTimer, &QTimer::timeout, this, &SiteLogoService::flushDebouncedEntries);
+
+                m_hostTimeout.setSingleShot(true);
+                connect(&m_hostTimeout, &QTimer::timeout, this, &SiteLogoService::onHostTimeout);
+
+                connect(m_dbWidget, &DatabaseWidget::databaseLockRequested, this, &SiteLogoService::abortAll);
+                connect(m_dbWidget, &DatabaseWidget::databaseLocked, this, &SiteLogoService::abortAll);
+                connect(m_dbWidget, &DatabaseWidget::currentModeChanged, this, [this](DatabaseWidget::Mode mode) {
+                    if (mode == DatabaseWidget::Mode::LockedMode) {
+                        abortAll();
+                    }
+                });
+                connect(m_dbWidget,
+                        &DatabaseWidget::databaseReplaced,
+                        this,
+                        [this](const QSharedPointer<Database>&, const QSharedPointer<Database>& newDb) {
+                            abortAll();
+                            bindDatabase(newDb);
+                        });
+                const auto abortWhenDisabled = [this](bool enabled) {
+                    if (!enabled) {
+                        abortAll();
+                    }
+                };
+                connect(&Settings::changes(), &Settings::Changes::fetchSiteLogosChanged, this, abortWhenDisabled);
+                connect(&Settings::changes(), &Settings::Changes::themeActiveChanged, this, abortWhenDisabled);
+
+                bindDatabase(m_dbWidget->database());
+            }
+
+            ~SiteLogoService() override
+            {
+                abortAll();
+            }
+
+        private:
+            struct Session
+            {
+                QPointer<SiteLogoService> active;
+                QQueue<QPointer<SiteLogoService>> waiting;
+                // An empty result records an attempted origin with no usable logo yet.
+                QHash<QString, QByteArray> results;
+                bool dispatchScheduled = false;
+            };
+
+            static Session& session()
+            {
+                static Session state;
+                return state;
+            }
+
+            void scheduleNextHost()
+            {
+                auto& state = session();
+                if (!m_queue.isEmpty() && !state.waiting.contains(this)) {
+                    state.waiting.enqueue(this);
+                }
+                if (state.active || state.waiting.isEmpty() || state.dispatchScheduled) {
+                    return;
+                }
+                state.dispatchScheduled = true;
+                QTimer::singleShot(0, QCoreApplication::instance(), [] {
+                    auto& state = session();
+                    while (!state.active && !state.waiting.isEmpty()) {
+                        if (const auto next = state.waiting.dequeue()) {
+                            next->processNextHost();
+                        }
+                    }
+                    state.dispatchScheduled = false;
+                });
+            }
+
+            enum class Step
+            {
+                Idle,
+                HtmlRoot,
+                IconCandidate
+            };
+
+            bool canFetch() const
+            {
+                return Qafl::isActive() && Settings::fetchSiteLogos() && m_dbWidget && !m_dbWidget->isLocked() && m_db
+                       && m_db->isInitialized() && m_db == m_dbWidget->database();
+            }
+
+            void bindDatabase(const QSharedPointer<Database>& db)
+            {
+                m_dbSignals.reset();
+                m_groupSignals.reset();
+                m_db = db;
+                if (!m_db) {
+                    return;
+                }
+
+                m_dbSignals = std::make_unique<QObject>();
+                const auto rebindGroups = [this] { rebuildGroupConnections(); };
+                connect(m_db.data(), &Database::groupAdded, m_dbSignals.get(), rebindGroups);
+                connect(m_db.data(), &Database::groupRemoved, m_dbSignals.get(), rebindGroups);
+                connect(m_db.data(), &Database::groupMoved, m_dbSignals.get(), rebindGroups);
+                connect(m_db.data(), &Database::databaseDiscarded, m_dbSignals.get(), [this] { abortAll(); });
+                rebuildGroupConnections();
+            }
+
+            void rebuildGroupConnections()
+            {
+                m_groupSignals.reset();
+                if (!m_db || !m_db->rootGroup()) {
+                    return;
+                }
+                m_groupSignals = std::make_unique<QObject>();
+                const auto handleEntry = [this](Entry* entry) { onEntryChanged(entry); };
+                for (Group* group : m_db->rootGroup()->groupsRecursive(true)) {
+                    connect(group, &Group::entryAdded, m_groupSignals.get(), handleEntry);
+                    connect(group, &Group::entryDataChanged, m_groupSignals.get(), handleEntry);
+                }
+            }
+
+            void onEntryChanged(Entry* entry)
+            {
+                if (!canFetch() || !entry || entry->database() != m_db.data() || !entry->iconUuid().isNull()
+                    || entry->isRecycled()) {
+                    return;
+                }
+
+                const QUrl origin = normalizedOrigin(entry);
+                if (!origin.isValid()) {
+                    return;
+                }
+
+                const QPointer<Entry> pointer(entry);
+                if (!m_debouncedEntries.contains(pointer)) {
+                    m_debouncedEntries.append(pointer);
+                }
+                m_debounceTimer.start(DebounceMs);
+            }
+
+            void flushDebouncedEntries()
+            {
+                const auto entries = std::move(m_debouncedEntries);
+                m_debouncedEntries.clear();
+                if (!canFetch()) {
+                    return;
+                }
+
+                for (const QPointer<Entry>& pointer : entries) {
+                    Entry* entry = pointer.data();
+                    if (!entry || entry->database() != m_db.data() || entry->isRecycled()
+                        || !entry->iconUuid().isNull()) {
+                        continue;
+                    }
+                    const QUrl origin = normalizedOrigin(entry);
+                    if (!origin.isValid()) {
+                        continue;
+                    }
+
+                    const QString key = origin.toString();
+                    auto& waiting = m_pendingEntries[key];
+                    if (!waiting.contains(pointer)) {
+                        waiting.append(pointer);
+                    }
+                    if (m_activeOrigin != key && !m_queuedSet.contains(key)) {
+                        m_queuedSet.insert(key);
+                        m_queue.enqueue(key);
+                    }
+                }
+
+                scheduleNextHost();
+            }
+
+            QList<QPointer<Entry>> eligibleEntriesFor(const QString& originKey) const
+            {
+                QList<QPointer<Entry>> result;
+                const auto waiting = m_pendingEntries.value(originKey);
+                for (const QPointer<Entry>& pointer : waiting) {
+                    Entry* entry = pointer.data();
+                    if (!entry || entry->database() != m_db.data() || entry->isRecycled()
+                        || !entry->iconUuid().isNull()) {
+                        continue;
+                    }
+                    if (normalizedOrigin(entry).toString() != originKey) {
+                        continue;
+                    }
+                    result.append(pointer);
+                }
+                return result;
+            }
+
+            void processNextHost()
+            {
+                if (!canFetch()) {
+                    abortAll();
+                    return;
+                }
+
+                auto& state = session();
+                while (!m_queue.isEmpty()) {
+                    const QString key = m_queue.dequeue();
+                    m_queuedSet.remove(key);
+
+                    if (const auto result = state.results.constFind(key); result != state.results.cend()) {
+                        applyFetchedIcon(key, result.value());
+                        m_pendingEntries.remove(key);
+                        continue;
+                    }
+
+                    const auto eligible = eligibleEntriesFor(key);
+                    if (eligible.isEmpty()) {
+                        m_pendingEntries.remove(key);
+                        continue;
+                    }
+                    m_pendingEntries[key] = eligible;
+
+                    state.results.insert(key, {});
+                    state.active = this;
+                    m_activeOrigin = key;
+                    m_activeOriginUrl = QUrl(key);
+                    m_htmlBaseUrl = m_activeOriginUrl;
+                    m_step = Step::HtmlRoot;
+                    m_redirects = 0;
+                    m_candidateQueue.clear();
+                    m_triedUrlsForHost.clear();
+
+                    m_hostTimeout.start(HostTimeoutMs);
+                    startRequest(m_activeOriginUrl, true);
+                    return;
+                }
+            }
+
+            void startRequest(const QUrl& url, bool isHtml)
+            {
+                if (!canFetch()) {
+                    abortAll();
+                    return;
+                }
+
+                clearActiveReply();
+                m_currentRequestUrl = url;
+                m_currentIsHtml = isHtml;
+                m_bytesReceived.clear();
+                m_truncatedHtml = false;
+                m_exceededIconLimit = false;
+                m_triedUrlsForHost.insert(url.toString());
+
+                QNetworkRequest request(url);
+                request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+                request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+                request.setAttribute(QNetworkRequest::AuthenticationReuseAttribute, QNetworkRequest::Manual);
+                request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+
+                m_reply = getNetMgr()->get(request);
+                connect(m_reply, &QIODevice::readyRead, this, &SiteLogoService::onReadyRead);
+                connect(m_reply, &QNetworkReply::finished, this, &SiteLogoService::onReplyFinished);
+            }
+
+            void onReadyRead()
+            {
+                if (!m_reply) {
+                    return;
+                }
+                if (!canFetch()) {
+                    abortAll();
+                    return;
+                }
+
+                if (m_currentIsHtml) {
+                    const qsizetype remaining = MaxHtmlBytes - m_bytesReceived.size();
+                    if (remaining > 0) {
+                        m_bytesReceived.append(m_reply->read(remaining));
+                    }
+                    if (m_bytesReceived.size() >= MaxHtmlBytes) {
+                        m_truncatedHtml = true;
+                        m_reply->abort();
+                    }
+                } else {
+                    const qsizetype remaining = MaxIconBytes - m_bytesReceived.size();
+                    if (remaining > 0) {
+                        m_bytesReceived.append(m_reply->read(remaining + 1));
+                    }
+                    if (m_bytesReceived.size() > MaxIconBytes) {
+                        m_exceededIconLimit = true;
+                        m_reply->abort();
+                    }
+                }
+            }
+
+            void onReplyFinished()
+            {
+                QNetworkReply* reply = m_reply;
+                if (!reply) {
+                    return;
+                }
+                m_reply = nullptr;
+                reply->disconnect(this);
+                reply->deleteLater();
+
+                if (!canFetch() || m_activeOrigin.isEmpty()) {
+                    abortAll();
+                    return;
+                }
+
+                if (!m_truncatedHtml && !m_exceededIconLimit) {
+                    if (m_currentIsHtml) {
+                        const qsizetype remaining = MaxHtmlBytes - m_bytesReceived.size();
+                        if (remaining > 0) {
+                            m_bytesReceived.append(reply->read(remaining));
+                        }
+                    } else {
+                        const qsizetype remaining = MaxIconBytes - m_bytesReceived.size();
+                        if (remaining > 0) {
+                            m_bytesReceived.append(reply->read(remaining + 1));
+                        }
+                        if (m_bytesReceived.size() > MaxIconBytes) {
+                            m_exceededIconLimit = true;
+                        }
+                    }
+                }
+
+                if (!m_exceededIconLimit && reply->error() == QNetworkReply::NoError) {
+                    QUrl redirectTarget = UrlTools::getRedirectTarget(reply);
+                    if (redirectTarget.isValid()) {
+                        if (redirectTarget.isRelative()) {
+                            redirectTarget = m_currentRequestUrl.resolved(redirectTarget);
+                        }
+                        redirectTarget.setFragment(QString());
+                        redirectTarget.setUserInfo(QString());
+                        if (m_redirects < MaxRedirects && isSameOrigin(m_activeOriginUrl, redirectTarget)
+                            && !isIcoPath(redirectTarget)) {
+                            ++m_redirects;
+                            if (m_step == Step::HtmlRoot) {
+                                m_htmlBaseUrl = redirectTarget;
+                            }
+                            startRequest(redirectTarget, m_currentIsHtml);
+                            return;
+                        }
+                    }
+                }
+
+                const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                const bool statusOk = (status == 0) || (status >= 200 && status < 300);
+                const bool ok =
+                    !m_exceededIconLimit && statusOk && (reply->error() == QNetworkReply::NoError || m_truncatedHtml);
+                const QString contentType = reply->header(QNetworkRequest::ContentTypeHeader).toString();
+
+                if (m_step == Step::HtmlRoot) {
+                    if (ok && !m_bytesReceived.isEmpty()) {
+                        m_candidateQueue = parseHtmlIconCandidates(m_bytesReceived, m_htmlBaseUrl);
+                    }
+                    QUrl appleTouch = m_activeOriginUrl;
+                    appleTouch.setPath(QStringLiteral("/apple-touch-icon.png"));
+                    if (!m_candidateQueue.contains(appleTouch)) {
+                        m_candidateQueue.append(appleTouch);
+                    }
+                    QUrl faviconSvg = m_activeOriginUrl;
+                    faviconSvg.setPath(QStringLiteral("/favicon.svg"));
+                    if (!m_candidateQueue.contains(faviconSvg)) {
+                        m_candidateQueue.append(faviconSvg);
+                    }
+                    m_step = Step::IconCandidate;
+                    tryNextCandidate();
+                    return;
+                }
+
+                if (m_step == Step::IconCandidate) {
+                    if (ok && !m_bytesReceived.isEmpty()) {
+                        const QImage icon = decodeAndNormalizeIcon(m_bytesReceived, contentType, m_currentRequestUrl);
+                        if (!icon.isNull()) {
+                            const QByteArray serialized = Icons::saveToBytes(icon);
+                            session().results[m_activeOrigin] = serialized;
+                            applyFetchedIcon(m_activeOrigin, serialized);
+                            finishCurrentHost();
+                            return;
+                        }
+                    }
+                    tryNextCandidate();
+                }
+            }
+
+            void tryNextCandidate()
+            {
+                while (!m_candidateQueue.isEmpty()) {
+                    const QUrl next = m_candidateQueue.takeFirst();
+                    if (!next.isValid() || m_triedUrlsForHost.contains(next.toString())) {
+                        continue;
+                    }
+                    m_redirects = 0;
+                    startRequest(next, false);
+                    return;
+                }
+                finishCurrentHost();
+            }
+
+            void applyFetchedIcon(const QString& originKey, const QByteArray& serialized)
+            {
+                if (serialized.isEmpty() || !canFetch()) {
+                    return;
+                }
+                const auto eligible = eligibleEntriesFor(originKey);
+                if (eligible.isEmpty()) {
+                    return;
+                }
+
+                QUuid uuid = m_db->metadata()->findCustomIcon(serialized);
+                if (uuid.isNull()) {
+                    uuid = QUuid::createUuid();
+                    m_db->metadata()->addCustomIcon(uuid, serialized);
+                }
+
+                for (const QPointer<Entry>& pointer : eligible) {
+                    if (pointer && pointer->database() == m_db.data() && !pointer->isRecycled()
+                        && pointer->iconUuid().isNull()) {
+                        pointer->setIcon(uuid);
+                    }
+                }
+            }
+
+            void onHostTimeout()
+            {
+                finishCurrentHost();
+            }
+
+            void finishCurrentHost()
+            {
+                m_hostTimeout.stop();
+                clearActiveReply();
+                m_pendingEntries.remove(m_activeOrigin);
+                m_activeOrigin.clear();
+                m_activeOriginUrl.clear();
+                m_htmlBaseUrl.clear();
+                m_step = Step::Idle;
+                m_redirects = 0;
+                m_candidateQueue.clear();
+                m_triedUrlsForHost.clear();
+                m_bytesReceived.clear();
+                if (session().active == this) {
+                    session().active.clear();
+                }
+                scheduleNextHost();
+            }
+
+            void clearActiveReply()
+            {
+                if (m_reply) {
+                    QNetworkReply* reply = m_reply;
+                    m_reply = nullptr;
+                    reply->disconnect(this);
+                    reply->abort();
+                    reply->deleteLater();
+                }
+            }
+
+            void abortAll()
+            {
+                m_debounceTimer.stop();
+                m_hostTimeout.stop();
+                clearActiveReply();
+                m_debouncedEntries.clear();
+                m_queue.clear();
+                m_queuedSet.clear();
+                m_pendingEntries.clear();
+                m_activeOrigin.clear();
+                m_activeOriginUrl.clear();
+                m_htmlBaseUrl.clear();
+                m_step = Step::Idle;
+                m_redirects = 0;
+                m_candidateQueue.clear();
+                m_triedUrlsForHost.clear();
+                m_bytesReceived.clear();
+                auto& state = session();
+                state.waiting.removeAll(this);
+                if (state.active == this) {
+                    state.active.clear();
+                    scheduleNextHost();
+                }
+            }
+
+            QPointer<DatabaseWidget> m_dbWidget;
+            QSharedPointer<Database> m_db;
+            std::unique_ptr<QObject> m_dbSignals;
+            std::unique_ptr<QObject> m_groupSignals;
+            QTimer m_debounceTimer;
+            QTimer m_hostTimeout;
+            QList<QPointer<Entry>> m_debouncedEntries;
+            QQueue<QString> m_queue;
+            QSet<QString> m_queuedSet;
+            QHash<QString, QList<QPointer<Entry>>> m_pendingEntries;
+
+            QString m_activeOrigin;
+            QUrl m_activeOriginUrl;
+            QUrl m_htmlBaseUrl;
+            QUrl m_currentRequestUrl;
+            Step m_step = Step::Idle;
+            bool m_currentIsHtml = false;
+            bool m_truncatedHtml = false;
+            bool m_exceededIconLimit = false;
+            int m_redirects = 0;
+            QList<QUrl> m_candidateQueue;
+            QSet<QString> m_triedUrlsForHost;
+            QByteArray m_bytesReceived;
+            QPointer<QNetworkReply> m_reply;
+        };
+    } // namespace
+
+    void install(DatabaseWidget* databaseWidget)
+    {
+        if (!databaseWidget) {
+            return;
+        }
+        if (databaseWidget->findChild<QObject*>(QLatin1String(ServiceObjectName), Qt::FindDirectChildrenOnly)) {
+            return;
+        }
+        new SiteLogoService(databaseWidget);
+    }
+} // namespace Qafl::SiteLogos
+
+#endif // KPXC_FEATURE_NETWORK
