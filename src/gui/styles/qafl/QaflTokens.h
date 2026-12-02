@@ -45,7 +45,7 @@ namespace Qafl
         QRgb successText;
         QRgb healthCritical, healthBad, healthWeak, healthOk, healthExcellent;
         QRgb iconDisabled;
-        QRgb favoriteStar;
+        QRgb favoriteStar, brass;
         // FNV-1a index order: lagoon, blue, indigo, violet, pink, red, orange, green.
         std::array<LetterTileColors, 8> letterTiles;
     };
@@ -62,7 +62,7 @@ namespace Qafl
         0x0A5C4E,                                                             // success text on its tint
         0xC23434, 0xD9822B, 0xD8B000, 0x4C9F70, 0x0B7F63,                     // password health
         0x9AA1A7, // disabled icons: darker than text.disabled so they look disabled, not missing
-        0x0B7F63, // favorite
+        0x0B7F63, 0x8A6A28, // favorite and crest
         {{{0xCBE6EE, 0x0F5566},
           {0xD8E8F9, 0x194D7F},
           {0xE0E5FB, 0x393E88},
@@ -85,7 +85,7 @@ namespace Qafl
         0x3FBF94, // success text on its tint
         0xE56B6B, 0xE8A15A, 0xE8C833, 0x70B88F, 0x3FBF94, // health, ~20% lighter for dark
         0x4F565B, // disabled icons: same as text.disabled (already ~2.4:1 on bg.window)
-        0x3FBF94, // favorite
+        0x3FBF94, 0xCDB27A, // favorite and crest
         {{{0x1D4A5A, 0xB9E6F5},
           {0x22384C, 0xB2D9FD},
           {0x2B3153, 0xC6CEFF},
@@ -113,7 +113,7 @@ namespace Qafl
         t.textPlaceholder = 0x6B6357;
         t.accentSubtle = 0xDDF1E9;
         t.warningIcon = 0xA86C00;
-        t.favoriteStar = 0x8A6A28;
+        t.favoriteStar = t.brass;
         return t;
     }();
 
@@ -132,7 +132,7 @@ namespace Qafl
         t.textSecondary = 0x9DB1AD;
         t.textSelectedSecondary = 0xB4C7C3;
         t.textPlaceholder = 0x8FA39F;
-        t.favoriteStar = 0xCDB27A;
+        t.favoriteStar = t.brass;
         t.letterTiles[1] = {0x1F3B55, 0xB2D9FD};
         t.letterTiles[3] = {0x382D52, 0xDCC8FF};
         t.letterTiles[5] = {0x4A2A2A, 0xF6B8B2};

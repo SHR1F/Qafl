@@ -437,7 +437,7 @@ private slots:
         QVERIFY(!message->text().isEmpty());
         QVERIFY(edit->property("qaflUnlockError").toBool());
         verifyPasswordIsOnlyInExistingControls(open, edit, wrong);
-        QVERIFY(!card->graphicsEffect()->isEnabled());
+        QVERIFY(!card->graphicsEffect());
         for (auto animation : open->findChildren<QAbstractAnimation*>()) {
             QCOMPARE(animation->state(), QAbstractAnimation::Stopped);
         }
@@ -591,18 +591,16 @@ private slots:
         tabs->addDatabaseTab(m_fixture);
         auto open = tabs->currentDatabaseWidget()->findChild<DatabaseOpenWidget*>();
         auto card = open->findChild<QWidget*>("formContainer");
-        auto effect = card->graphicsEffect();
-        QVERIFY(effect->isEnabled());
-        auto animation = effect->findChild<QAbstractAnimation*>();
-        QCOMPARE(animation->duration(), 220);
-        QTRY_VERIFY(!effect->isEnabled());
+        QVERIFY(!card->graphicsEffect());
         passwordEdit(open)->setText("wrong");
         card->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
-        QVERIFY(effect->isEnabled());
-        QCOMPARE(animation->duration(), 300);
+        auto effect = card->graphicsEffect();
+        QVERIFY(effect && effect->isEnabled());
+        auto animation = effect->findChild<QAbstractAnimation*>();
+        QVERIFY(animation);
+        QCOMPARE(animation->duration(), 200);
         open->hide();
-        QVERIFY(!effect->isEnabled());
-        QCOMPARE(animation->state(), QAbstractAnimation::Stopped);
+        QTRY_VERIFY(!card->graphicsEffect());
         QVERIFY(tabs->closeDatabaseTab(0));
     }
 

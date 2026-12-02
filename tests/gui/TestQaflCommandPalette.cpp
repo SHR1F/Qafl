@@ -35,6 +35,7 @@
 #include <QElapsedTimer>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPainter>
 #include <QListView>
 #include <QScopeGuard>
 #include <QShortcut>
@@ -139,18 +140,18 @@ private slots:
         widget->groupView()->setFocus();
         QCOMPARE(QApplication::focusWidget(), widget->groupView());
         QVERIFY(openPalette());
-        QCOMPARE(QApplication::focusWidget(), search());
+        QTRY_COMPARE(QApplication::focusWidget(), search());
         QVERIFY(!search()->accessibleName().isEmpty());
         QVERIFY(!results()->accessibleName().isEmpty());
         QTest::keyClick(search(), Qt::Key_Escape);
         QVERIFY(!palette()->isVisible());
-        QCOMPARE(QApplication::focusWidget(), widget->groupView());
+        QTRY_COMPARE(QApplication::focusWidget(), widget->groupView());
         QCOMPARE(results()->model()->rowCount(), 0);
 
         QVERIFY(openPalette());
-        QTest::mouseClick(palette(), Qt::LeftButton, Qt::NoModifier, QPoint(4, 60));
+        QTest::mouseClick(m_window.get(), Qt::LeftButton, Qt::NoModifier, QPoint(4, 60));
         QVERIFY(!palette()->isVisible());
-        QCOMPARE(QApplication::focusWidget(), widget->groupView());
+        QTRY_COMPARE(QApplication::focusWidget(), widget->groupView());
         QVERIFY(openPalette());
         QTest::keyClick(search(), Qt::Key_K, Qt::ControlModifier);
         QVERIFY(!palette()->isVisible());
@@ -347,7 +348,9 @@ private slots:
             QCOMPARE(widget->currentSelectedEntry(), entry);
             QVERIFY(countdown.size() > previous);
             QCOMPARE(clipboard()->secondsToClear(), 10);
-            QCOMPARE(m_window->statusBar()->currentMessage(), QString("Copied to clipboard"));
+            const auto toast = m_window->findChild<QLabel*>("qaflToast");
+            QVERIFY(toast && toast->isVisible());
+            QCOMPARE(toast->text(), QString("Copied to clipboard"));
             if (QGuiApplication::platformName() == "offscreen") {
                 // Windows native clipboard content can be inaccessible to test processes in the sandbox.
                 QVERIFY(QApplication::clipboard()->text() == expected);
@@ -600,7 +603,11 @@ private:
         if (!palette() || !palette()->isVisible()) {
             return false;
         }
-        const auto screenshot = m_window->grab();
+        auto screenshot = m_window->grab();
+        {
+            QPainter painter(&screenshot);
+            painter.drawPixmap(m_window->mapFromGlobal(palette()->pos()), palette()->grab());
+        }
         return palette()->isVisible() && screenshot.save(directory.filePath(filename));
     }
 

@@ -89,7 +89,7 @@
 
             <!-- Desktop shortcut (optional) -->
             <Directory Id="DesktopFolder" Name="Desktop">
-                <Component Id="DesktopShortcut" Guid="F8AFBA1C-296C-41AA-B968-60323A206665">
+                <Component Id="DesktopShortcut" Guid="2AD09762-F239-4BE8-9126-CC58E8E64923"><!-- QAFL-HOOK: give the Qafl desktop shortcut its own component GUID -->
                     <Condition>INSTALLDESKTOPSHORTCUT</Condition>
                     <Shortcut Id="ApplicationDesktopShortcut"
                         Directory="DesktopFolder"

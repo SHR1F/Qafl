@@ -21,12 +21,14 @@
 #include "QaflPalette.h"
 #include "core/PasswordHealth.h"
 
+class AboutDialog;
 class ApplicationSettingsWidget;
 class PasswordGeneratorWidget;
 class QProgressBar;
 
 namespace Qafl::Dialogs
 {
+    void polishAbout(AboutDialog* about);
     void installGenerator(PasswordGeneratorWidget* generator);
     void updateGeneratorStrength(QProgressBar* meter, PasswordHealth::Quality quality);
     void installSettings(ApplicationSettingsWidget* settings);

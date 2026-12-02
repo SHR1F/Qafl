@@ -1,21 +1,19 @@
-"""Qafl logo, chosen direction (2026-11-27): concept B (the letter ق) for the app icon and wordmark,
-concept A's padlock for the monochrome tray icon (B's unlocked state was too faint at 16px).
+"""Qafl app icon masters (the letter ق).
+
+Wordmark, tray, .kdbx and installer art come from docs/design/qafl-logo/tools/build_brand_assets.py.
 
 Writes docs/design/qafl-logo/*.svg:
   qafl-app.svg              main app icon (used at 32px and up)
   qafl-app-small.svg        hand-tuned on the 16px pixel grid (used at 16-24px)
-  qafl-tray-<light|dark>-<locked|unlocked>.svg
-  qafl-wordmark-<light|dark>.svg
 All shapes are original geometry (no fonts). Usage: python -I docs/design/make_logo_final.py
 """
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from make_logo_sheet import TEAL, TILE_RX, WHITE, concept_a, concept_b, tray_icon, wordmark_svg  # noqa: E402
+from make_logo_sheet import TEAL, TILE_RX, WHITE, concept_b  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "qafl-logo")
-TRAY_FG = {"light": "#1A1D1F", "dark": "#FFFFFF"}   # glyph color on a light / dark taskbar
 
 
 def app_main():
@@ -45,12 +43,7 @@ def main():
     files = {
         "qafl-app.svg": app_main(),
         "qafl-app-small.svg": app_small(),
-        "qafl-wordmark-light.svg": wordmark_svg(concept_b, TEAL),
-        "qafl-wordmark-dark.svg": wordmark_svg(concept_b, WHITE),
     }
-    for bar, fg in TRAY_FG.items():
-        for state in ("locked", "unlocked"):
-            files[f"qafl-tray-{bar}-{state}.svg"] = tray_icon(concept_a, fg, state)
     for name, svg in files.items():
         with open(os.path.join(OUT, name), "w", encoding="utf8", newline="\n") as f:
             f.write(svg)

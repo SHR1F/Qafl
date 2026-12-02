@@ -1,0 +1,44 @@
+context	source	arabic	numerus
+Qafl::Dialogs	Qafl · قفل	قفل · Qafl	no
+Qafl::Dialogs	beta	تجريبي	no
+Qafl::Dialogs	Qafl %1 · based on KeePassXC %2	قفل ⁦%1⁩ · مبني على ⁦KeePassXC %2⁩	no
+Qafl::Dialogs	Qafl means "lock" in Arabic. A calm, private password manager: your vault stays on your device, no account, works offline, at home in Arabic and English.	مدير كلمات مرور هادئ وخاص: خزنتك تبقى على جهازك، بلا حساب، تعمل دون إنترنت، وتتحدث العربية والإنجليزية بطلاقة.	no
+Qafl::Dialogs	<b>Built on KeePassXC.</b> Qafl is an unofficial fork of <a href="https://keepassxc.org">KeePassXC</a>, made by the KeePassXC Team and contributors, which builds on KeePassX by debfx. Vault files (.kdbx) stay fully compatible.	<b>مبني على KeePassXC.</b> قفل نسخة غير رسمية من <a href="https://keepassxc.org">KeePassXC</a> الذي طوّره فريق KeePassXC والمساهمون، وهو مبني على KeePassX من debfx. ملفات الخزنة (.kdbx) متوافقة تمامًا.	no
+Qafl::Dialogs	Copyright © KeePassXC Team and Qafl contributors. Free software under the <a href="https://www.gnu.org/licenses/">GNU GPL v2 or v3</a>.	حقوق النشر © فريق KeePassXC ومساهمو قفل. برنامج حر وفق رخصة <a href="https://www.gnu.org/licenses/">GNU GPL الإصدار 2 أو 3</a>.	no
+Qafl::Dialogs	Qafl on GitHub	قفل على GitHub	no
+Qafl::Dialogs	Report a problem	الإبلاغ عن مشكلة	no
+Qafl::Dialogs	Support KeePassXC (upstream)	ادعم KeePassXC (المشروع الأصلي)	no
+MainWindow	&Donate	ادعم KeePassXC (المشروع الأصلي)	no
+MainWindow	&Getting Started	دليل البدء (KeePassXC)	no
+MainWindow	&User Guide	دليل المستخدم (KeePassXC)	no
+MainWindow	&Keyboard Shortcuts	اختصارات لوحة المفاتيح (KeePassXC)	no
+MainWindow	&Online Help	وثائق KeePassXC (المشروع الأصلي)	no
+AutoType	KeePassXC requires the Accessibility permission in order to perform entry level Auto-Type. If you already granted permission, you may have to restart KeePassXC.	يحتاج قفل إلى إذن تسهيلات الاستخدام لإجراء الكتابة التلقائية لإدخال. إذا منحت الإذن بالفعل، فقد تحتاج إلى إعادة تشغيل قفل.	no
+AutoType	KeePassXC requires the Accessibility and Screen Recorder permission in order to perform global Auto-Type. Screen Recording is necessary to use the window title to find entries. If you already granted permission, you may have to restart KeePassXC.	يحتاج قفل إلى إذني تسهيلات الاستخدام وتسجيل الشاشة لإجراء الكتابة التلقائية العامة. يتيح إذن تسجيل الشاشة استخدام عنوان النافذة للعثور على الإدخالات. إذا منحت الإذنين بالفعل، فقد تحتاج إلى إعادة تشغيل قفل.	no
+BrowserService	KeePassXC - Create a new group	قفل - إنشاء مجموعة جديدة	no
+BrowserService	KeePassXC - New key association request	قفل - طلب ربط مفتاح جديد	no
+BrowserService	KeePassXC - Overwrite existing key?	قفل - هل تريد استبدال المفتاح الحالي؟	no
+BrowserService	KeePassXC - Passkey credentials	قفل - بيانات اعتماد مفتاح المرور	no
+BrowserService	KeePassXC - Update passkey	قفل - تحديث مفتاح المرور	no
+BrowserService	KeePassXC - Update Entry	قفل - تحديث الإدخال	no
+BrowserService	KeePassXC - Delete entry	قفل - حذف الإدخال	no
+QObject	KeePassXC association failed, try again	فشل الربط مع قفل، حاول مجددًا	no
+BrowserSettingsWidget	This is required for accessing your databases with KeePassXC-Browser	هذا الخيار مطلوب للوصول إلى قواعد بياناتك باستخدام KeePassXC-Browser	no
+BrowserSettingsWidget	KeePassXC-Browser is needed for the browser integration to work. <br />Download it for %1 and %2 and %3.	يتطلب تكامل المتصفح إضافة KeePassXC-Browser. <br />نزّلها لـ %1 و%2 و%3.	no
+BrowserSettingsWidget	Updates KeePassXC or keepassxc-proxy binary path automatically to native messaging scripts on startup.	يحدّث تلقائيًا مسار ملف قفل أو keepassxc-proxy التنفيذي في برامج المراسلة الأصلية عند بدء التشغيل.	no
+Application	Import settings from KeePassXC?	هل تريد استيراد الإعدادات من KeePassXC؟	no
+DatabaseOpenWidget	KeePassXC database file selected	تم تحديد ملف قاعدة بيانات بتنسيق KeePassXC	no
+UpdateCheckDialog	<strong>A new version is available.</strong><br/>KeePassXC %1 can be <a href="https://keepassxc.org/download/">downloaded here</a>.	<strong>يتوفر إصدار جديد.</strong><br/>يمكن <a href="https://keepassxc.org/download/">تنزيل KeePassXC %1 من هنا</a>.	no
+UpdateCheckDialog	You have the latest version of KeePassXC	لديك أحدث إصدار من KeePassXC	no
+EditGroupWidgetKeeShare	Your KeePassXC version does not support sharing this container type.\nSupported extensions are: %1.	لا يدعم إصدار قفل هذا مشاركة هذا النوع من الحاويات.\nالامتدادات المدعومة: %1.	no
+QObject	Failed to init KeePassXC crypto.	تعذّرت تهيئة التشفير في قفل.	no
+QObject	WARNING: You are using an old key file format which KeePassXC may\nstop supporting in the future.\n\nPlease consider generating a new key file.	تحذير: تستخدم تنسيقًا قديمًا لملف المفتاح قد يتوقف قفل\nعن دعمه مستقبلًا.\n\nيُستحسن إنشاء ملف مفتاح جديد.	no
+AutoTypeSelectDialog	Auto-Type - KeePassXC	الكتابة التلقائية - قفل	no
+PickcharsDialog	KeePassXC - Pick Characters	قفل - اختيار الأحرف	no
+BrowserAccessControlDialog	KeePassXC - Browser Access Request	قفل - طلب وصول من المتصفح	no
+BrowserEntrySaveDialog	KeePassXC - Select Database	قفل - اختيار قاعدة بيانات	no
+BrowserPasskeysConfirmationDialog	KeePassXC - Passkey credentials	قفل - بيانات اعتماد مفتاح المرور	no
+AccessControlDialog	KeePassXC -  Access Request	قفل - طلب وصول	no
+AccessControlDialog	Your decision will be remembered for the duration while both the requesting client AND KeePassXC are running.	سيُحفظ قرارك ما دام كلٌّ من العميل الذي طلب الوصول وقفل قيد التشغيل.	no
+DatabaseSettingsWidgetBrowser	KeePassXC-Browser settings	إعدادات KeePassXC-Browser	no
+DatabaseSettingsWidgetBrowser	Convert legacy KeePassHTTP attributes to KeePassXC-Browser compatible custom data	تحويل خصائص KeePassHTTP القديمة إلى بيانات مخصصة متوافقة مع KeePassXC-Browser	no

@@ -48,6 +48,7 @@ THEMES = {
         "banner.success": "#E3F3EE",
         "success.text": "#0A5C4E",
         "favorite.star": "#0B7F63",
+        "brass": "#8A6A28",
     },
     "cool dark": {
         "bg.window": "#151719",
@@ -83,6 +84,7 @@ THEMES = {
         "banner.success": "#173A31",
         "success.text": "#3FBF94",
         "favorite.star": "#3FBF94",
+        "brass": "#CDB27A",
     },
 }
 
@@ -179,6 +181,7 @@ for bg in BGS_MAIN:
     for s in ["danger", "warning", "info"]:
         PAIRS.append((s, bg, TEXT, f"{s} text"))
 PAIRS += [
+    ("brass", "bg.window", UI, "About crest border"),
     ("accent.on", "accent.default", TEXT, "primary button label"),
     ("accent.on", "accent.hover", TEXT, "primary button label (hover)"),
     ("accent.subtle-text", "accent.subtle", TEXT, "selected row text"),

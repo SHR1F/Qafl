@@ -16,6 +16,8 @@
  */
 
 #include "QaflScreenshotFont.h"
+#include "autotype/AutoType.h"
+#include "autotype/test/AutoTypeTest.h"
 #include "config-keepassx.h"
 #include "core/Config.h"
 #include "core/Database.h"
@@ -68,6 +70,7 @@
 #include <QTabBar>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QMessageBox>
 #include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
@@ -269,6 +272,7 @@ private slots:
         config()->set(Config::UpdateCheckMessageShown, true);
         config()->set(Config::GUI_CheckForUpdates, false);
         config()->set(Config::Messages_HidePreReleaseWarning, KEEPASSXC_VERSION);
+        AutoType::createTestInstance();
         Application::bootstrap("en");
         Qafl::applyUiLayoutDirection();
         Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
@@ -939,6 +943,72 @@ private slots:
         QVERIFY2(switcherX > moreX, qPrintable(QStringLiteral("switcherX=%1 moreX=%2").arg(switcherX).arg(moreX)));
     }
 
+    void testFillHonorsAutoTypeConfirmation()
+    {
+        const auto askBeforeTest = config()->get(Config::Security_AutoTypeAsk);
+        const auto skipBeforeTest = config()->get(Config::Security_AutoTypeSkipMainWindowConfirmation);
+        const auto delayBeforeTest = config()->get(Config::AutoTypeStartDelay);
+        const auto restore = qScopeGuard([&] {
+            config()->set(Config::Security_AutoTypeAsk, askBeforeTest);
+            config()->set(Config::Security_AutoTypeSkipMainWindowConfirmation, skipBeforeTest);
+            config()->set(Config::AutoTypeStartDelay, delayBeforeTest);
+            MessageBox::setNextAnswer(MessageBox::NoButton);
+        });
+        config()->set(Config::Security_AutoTypeSkipMainWindowConfirmation, false);
+        config()->set(Config::AutoTypeStartDelay, 100);
+
+        auto* platform = dynamic_cast<AutoTypePlatformTest*>(autoType()->platform());
+        QVERIFY(platform);
+        platform->clearActions();
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1280, 800);
+        Entry* entry = nullptr;
+        const auto db = makeDemoVault("Confirmation", entry);
+        entry->setDefaultAutoTypeSequence(QStringLiteral("fixture"));
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        auto* preview = dbWidget->findChild<QWidget*>("previewWidget");
+        QVERIFY(preview);
+        preview->show();
+        dbWidget->entryView()->setCurrentEntry(entry);
+        auto* fill = dbWidget->findChild<QPushButton*>("qaflFillButton");
+        QVERIFY(fill);
+        QTRY_VERIFY(fill->isVisible() && fill->isEnabled());
+
+        // If the Fill confirmation consumed the injected answer, this probe opens a real dialog.
+        // Dismiss it inside the nested event loop so the test can distinguish the two cases.
+        const auto probeAnswer = [&] {
+            QTimer dismiss;
+            dismiss.setSingleShot(true);
+            bool shown = false;
+            connect(&dismiss, &QTimer::timeout, &window, [&] {
+                if (auto* prompt = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+                    shown = true;
+                    prompt->reject();
+                }
+            });
+            dismiss.start(0);
+            const auto answer = MessageBox::question(&window, "Test probe", "Was the test answer consumed?");
+            return std::make_pair(shown, answer);
+        };
+
+        config()->set(Config::Security_AutoTypeAsk, true);
+        MessageBox::setNextAnswer(MessageBox::No);
+        fill->click();
+        QCOMPARE(platform->actionCount(), 0);
+        QVERIFY(probeAnswer().first);
+
+        config()->set(Config::Security_AutoTypeAsk, false);
+        MessageBox::setNextAnswer(MessageBox::No);
+        fill->click();
+        QVERIFY(platform->actionCount() > 0);
+        const auto unusedAnswer = probeAnswer();
+        QVERIFY(!unusedAnswer.first);
+        QCOMPARE(unusedAnswer.second, MessageBox::No);
+    }
+
     void testFillButtonInDetailsHeader()
     {
         auto& window = createWindow();
@@ -998,9 +1068,6 @@ private slots:
 
         // Disconnect real Auto-Type execution and spy on actionEntryAutoType::triggered.
         QObject::disconnect(autoTypeAction, &QAction::triggered, nullptr, nullptr);
-        config()->set(Config::Security_AutoTypeAsk, true);
-        config()->set(Config::Security_AutoTypeSkipMainWindowConfirmation, false);
-        MessageBox::setNextAnswer(MessageBox::No);
         QSignalSpy triggered(autoTypeAction, &QAction::triggered);
 
         fillButton->click();

@@ -592,7 +592,6 @@ namespace Qafl::Menus
                         m_canFilter = visibleCommands(m_menu->actions()) >= FilterThreshold;
                     }
                     roundNativeMenu(m_menu);
-                    Motion::fadeInMenu(m_menu, QColor(current().bgElevated));
                     break;
                 case QEvent::KeyPress:
                     if (keyPress(static_cast<QKeyEvent*>(event))) {
@@ -761,7 +760,6 @@ namespace Qafl::Menus
                 if (m_info) {
                     m_info->stop();
                 }
-                Motion::stopMenuFade(m_menu);
             }
 
             void setKeyboard(bool keyboard)

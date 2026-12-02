@@ -457,16 +457,13 @@ private slots:
 
         Qafl::Motion::setEnabledOverride(true);
         const auto restoreMotion = qScopeGuard([] { Qafl::Motion::setEnabledOverride(false); });
-        QMenu animated;
-        animated.addAction("One");
-        animated.popup(QPoint(30, 30));
-        QVERIFY(animated.graphicsEffect() && animated.graphicsEffect()->isEnabled());
-        QTRY_VERIFY_WITH_TIMEOUT(!animated.graphicsEffect()->isEnabled(), 1000);
-        animated.hide();
-        animated.popup(QPoint(30, 30));
-        QVERIFY(animated.graphicsEffect()->isEnabled());
-        animated.hide();
-        QVERIFY(!animated.graphicsEffect()->isEnabled());
+        // Motion policy v2: menus open instantly, even with animations on, and never carry a
+        // graphics effect (it would render the whole menu through an offscreen pixmap).
+        QMenu instant;
+        instant.addAction("One");
+        instant.popup(QPoint(30, 30));
+        QVERIFY(!instant.graphicsEffect());
+        instant.hide();
     }
 
     void mirroredGraphics()

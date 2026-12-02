@@ -629,7 +629,6 @@ namespace Qafl
                 }
 
                 installMainPage(ui, openAnother);
-                Motion::watchUnlockCard(page, card);
             }
 
             static void setTitle(Ui::DatabaseOpenWidget& ui, const QString& path, const QString& publicName)

@@ -96,18 +96,21 @@ namespace Qafl::SafetySummary
     private:
         class StatusLine;
         class Attention;
+        class Badge;
 
-        void rebuild();
+        void rebuild(bool allowDeferred = true);
         void applyColors();
 
         QPointer<const Entry> m_entry;
         QHBoxLayout* const m_passwordRow;
         Attention* m_attention;
-        QLabel* m_badge;
+        Badge* m_badge;
         QLabel* m_title;
         std::array<StatusLine*, 3> m_lines;
         Summary m_summary;
         bool m_available = false;
+        bool m_reusePending = false;
+        bool m_reuseQueued = false;
     };
 } // namespace Qafl::SafetySummary
 

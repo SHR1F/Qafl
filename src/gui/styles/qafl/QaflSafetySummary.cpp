@@ -42,11 +42,14 @@
 #include <QPixmapCache>
 #include <QRandomGenerator>
 #include <QStyle>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <botan/hash.h>
 
+#include <limits>
 #include <memory>
+#include <optional>
 
 namespace Qafl::SafetySummary
 {
@@ -115,6 +118,15 @@ namespace Qafl::SafetySummary
             int builds() const
             {
                 return m_builds;
+            }
+
+            bool needsRebuild(const Entry* entry, const QString& password) const
+            {
+                if (m_dirty) {
+                    return true;
+                }
+                const auto hash = Botan::HashFunction::create_or_throw("SHA-256");
+                return m_digests.value(entry) != digest(*hash, password);
             }
 
         private:
@@ -189,6 +201,25 @@ namespace Qafl::SafetySummary
             return index->otherUsers(entry, password);
         }
 
+        int pendingReuseCount(const Entry* entry, const QString& password)
+        {
+            const auto database = entry->database();
+            if (!database || !Watchtower::countsForReuse(entry, password)) {
+                return 0;
+            }
+            const auto index = ReuseIndex::find(database);
+            if (index && !index->needsRebuild(entry, password)) {
+                return 0;
+            }
+            // A cold index starts to exceed the 2 ms budget above this size on the test machine.
+            constexpr qsizetype MaxInlineEntries = 1000;
+            qsizetype count = 0;
+            for (const auto group : database->rootGroup()->groupsRecursive(true)) {
+                count += group->entries().size();
+            }
+            return count > MaxInlineEntries ? static_cast<int>(qMin<qsizetype>(count, std::numeric_limits<int>::max())) : 0;
+        }
+
         QString strengthText(Watchtower::Strength strength)
         {
             switch (strength) {
@@ -260,7 +291,7 @@ namespace Qafl::SafetySummary
         return otherUsers(entry, entry->password());
     }
 
-    Summary summarize(const Entry* entry, const QDateTime& now)
+    static Summary summarizeEntry(const Entry* entry, const QDateTime& now, std::optional<int> otherCount)
     {
         Summary result;
         if (!entry) {
@@ -292,7 +323,8 @@ namespace Qafl::SafetySummary
                                         QStringLiteral("entry-expire")});
             }
             if (Watchtower::countsForReuse(entry, password)) {
-                if (const int others = otherUsers(entry, password); others > 0) {
+                const int others = otherCount ? *otherCount : otherUsers(entry, password);
+                if (others > 0) {
                     result.problems.append({Tone::Bad,
                                             Watchtower::reuseText(others + 1),
                                             Text::tr("Use a different password for each item."),
@@ -335,6 +367,11 @@ namespace Qafl::SafetySummary
             result.rows.append({Tone::Good, Text::tr("Changed %1").arg(shortDate(changed))});
         }
         return result;
+    }
+
+    Summary summarize(const Entry* entry, const QDateTime& now)
+    {
+        return summarizeEntry(entry, now, std::nullopt);
     }
 
     QList<QByteArray> cachedDigests(const Database* database)
@@ -427,22 +464,47 @@ namespace Qafl::SafetySummary
             QList<QLayoutItem*> m_items;
         };
 
-        void setStatusSurface(QWidget* widget, StatusColors colors, int radius, bool border = false)
+        template <typename Widget> class StatusSurface : public Widget
         {
-            const auto outline = QColor(colors.text);
-            const auto borderRule = border ? QStringLiteral("border: 1px solid rgba(%1,%2,%3,89);")
-                                                  .arg(outline.red()).arg(outline.green()).arg(outline.blue())
-                                           : QString();
-            const auto textRule = qobject_cast<QLabel*>(widget) ? QStringLiteral("color: %1;").arg(outline.name())
-                                                               : QString();
-            const auto stylesheet = QStringLiteral("#%1 { background: %2; border-radius: %3px; %4 %5 }")
-                                       .arg(widget->objectName(), QColor(colors.tint).name())
-                                       .arg(radius)
-                                       .arg(borderRule, textRule);
-            if (widget->styleSheet() != stylesheet) {
-                widget->setStyleSheet(stylesheet);
+        public:
+            StatusSurface(QWidget* parent, int radius, bool border = false)
+                : Widget(parent)
+                , m_radius(radius)
+                , m_border(border)
+            {
             }
-        }
+
+            void setColors(StatusColors colors)
+            {
+                if (m_colors.text != colors.text || m_colors.tint != colors.tint) {
+                    m_colors = colors;
+                    this->update();
+                }
+            }
+
+        protected:
+            void paintEvent(QPaintEvent* event) override
+            {
+                {
+                    QPainter painter(this);
+                    painter.setRenderHint(QPainter::Antialiasing);
+                    auto outline = QColor(m_colors.text);
+                    outline.setAlpha(89);
+                    painter.setPen(m_border ? QPen(outline) : QPen(Qt::NoPen));
+                    painter.setBrush(QColor(m_colors.tint));
+                    const qreal inset = m_border ? 0.5 : 0;
+                    painter.drawRoundedRect(QRectF(this->rect()).adjusted(inset, inset, -inset, -inset),
+                                            m_radius,
+                                            m_radius);
+                }
+                Widget::paintEvent(event);
+            }
+
+        private:
+            const int m_radius;
+            const bool m_border;
+            StatusColors m_colors{};
+        };
 
         void setProblemIcon(QLabel* label, const Problem& problem, QRgb color)
         {
@@ -466,7 +528,7 @@ namespace Qafl::SafetySummary
     public:
         explicit Attention(QWidget* parent)
             : QWidget(parent)
-            , m_banner(new QFrame(this))
+            , m_banner(new StatusSurface<QFrame>(this, 10, true))
             , m_icon(new QLabel(m_banner))
             , m_title(new QLabel(m_banner))
             , m_explanation(new QLabel(m_banner))
@@ -499,7 +561,7 @@ namespace Qafl::SafetySummary
             m_chipHost->setObjectName(QStringLiteral("qaflAttentionChips"));
             auto flow = new ChipLayout(m_chipHost);
             for (auto& chip : m_chips) {
-                chip.frame = new QFrame(m_chipHost);
+                chip.frame = new StatusSurface<QFrame>(m_chipHost, 12);
                 chip.frame->setObjectName(QStringLiteral("qaflAttentionChip"));
                 chip.frame->setFixedHeight(24);
                 auto row = new QHBoxLayout(chip.frame);
@@ -518,7 +580,7 @@ namespace Qafl::SafetySummary
             hide();
         }
 
-        void showProblems(const QList<Problem>& problems, const Tokens& colors)
+        void showProblems(const QList<Problem>& problems, const Tokens& colors, bool measuring = false)
         {
             QStringList description;
             if (problems.isEmpty()) {
@@ -527,7 +589,7 @@ namespace Qafl::SafetySummary
             } else {
                 const auto& first = problems.first();
                 const auto status = statusColors(first.tone, colors);
-                setStatusSurface(m_banner, status, 10, true);
+                m_banner->setColors(status);
                 setProblemIcon(m_icon, first, status.text);
                 m_title->setText(first.title);
                 m_explanation->setText(first.explanation);
@@ -542,7 +604,7 @@ namespace Qafl::SafetySummary
                 if (show) {
                     const auto& problem = problems.at(i + 1);
                     const auto status = statusColors(problem.tone, colors);
-                    setStatusSurface(chip.frame, status, 12);
+                    chip.frame->setColors(status);
                     setProblemIcon(chip.icon, problem, status.text);
                     chip.label->setText(problem.title);
                     setTextColor(chip.label, status.text);
@@ -553,19 +615,31 @@ namespace Qafl::SafetySummary
                 chip.frame->setVisible(show);
             }
             m_chipHost->setVisible(problems.size() > 1);
-            setAccessibleName(problems.isEmpty() ? QString() : Text::tr("Needs attention"));
-            setAccessibleDescription(description.join(QLatin1String("\n")));
-            setVisible(!problems.isEmpty());
+            if (!measuring) {
+                setAccessibleName(problems.isEmpty() ? QString() : Text::tr("Needs attention"));
+                setAccessibleDescription(description.join(QLatin1String("\n")));
+            }
+            setVisible(!problems.isEmpty() || minimumHeight() > 0);
+        }
+
+        int heightForProblems(const QList<Problem>& problems, const Tokens& colors)
+        {
+            if (problems.isEmpty()) {
+                return 0;
+            }
+            showProblems(problems, colors, true);
+            const int width = qMax(1, parentWidget()->contentsRect().width() - 32);
+            return layout()->hasHeightForWidth() ? layout()->totalHeightForWidth(width) : sizeHint().height();
         }
 
     private:
         struct Chip
         {
-            QFrame* frame;
+            StatusSurface<QFrame>* frame;
             QLabel* icon;
             QLabel* label;
         };
-        QFrame* const m_banner;
+        StatusSurface<QFrame>* const m_banner;
         QLabel* const m_icon;
         QLabel* const m_title;
         QLabel* const m_explanation;
@@ -647,11 +721,20 @@ namespace Qafl::SafetySummary
         QLabel* const m_label;
     };
 
+    class Section::Badge final : public StatusSurface<QLabel>
+    {
+    public:
+        explicit Badge(QWidget* parent)
+            : StatusSurface(parent, 10)
+        {
+        }
+    };
+
     Section::Section(QWidget* parent, QHBoxLayout* passwordRow)
         : QWidget(parent)
         , m_passwordRow(passwordRow)
         , m_attention(new Attention(parent))
-        , m_badge(new QLabel(parent))
+        , m_badge(new Badge(parent))
         , m_title(new QLabel(Text::tr("Account safety"), this))
     {
         m_badge->setObjectName(QStringLiteral("qaflStrengthBadge"));
@@ -700,6 +783,9 @@ namespace Qafl::SafetySummary
 
     void Section::setEntry(const Entry* entry)
     {
+        if (m_entry != entry) {
+            m_attention->setMinimumHeight(0);
+        }
         m_entry = entry;
         rebuild();
     }
@@ -720,9 +806,35 @@ namespace Qafl::SafetySummary
         }
     }
 
-    void Section::rebuild()
+    void Section::rebuild(bool allowDeferred)
     {
-        m_summary = m_available && m_entry ? summarize(m_entry) : Summary();
+        const auto entry = m_available ? m_entry.data() : nullptr;
+        const int potentialReuse = allowDeferred && entry ? pendingReuseCount(entry, entry->password()) : 0;
+        m_reusePending = potentialReuse > 0;
+        if (m_reusePending) {
+            const auto now = QDateTime::currentDateTime();
+            const auto possible = summarizeEntry(entry, now, potentialReuse - 1);
+            m_summary = summarizeEntry(entry, now, 0);
+            const auto colors = current();
+            const int height = qMax(m_attention->heightForProblems(possible.problems, colors),
+                                    m_attention->heightForProblems(m_summary.problems, colors));
+            // Hold the space through the deferred update, until the user selects another entry.
+            m_attention->setMinimumHeight(height);
+            if (!m_reuseQueued) {
+                m_reuseQueued = true;
+                QTimer::singleShot(0, this, [this] {
+                    m_reuseQueued = false;
+                    if (m_reusePending) {
+                        rebuild(false);
+                    }
+                });
+            }
+        } else {
+            m_summary = entry ? summarize(entry) : Summary();
+            if (!entry) {
+                m_attention->setMinimumHeight(0);
+            }
+        }
         applyColors();
         setVisible(!m_summary.rows.isEmpty());
     }
@@ -732,7 +844,8 @@ namespace Qafl::SafetySummary
         const auto colors = current();
         const auto status = statusColors(m_summary.strength.tone, colors);
         m_badge->setText(m_summary.strength.text);
-        setStatusSurface(m_badge, status, 10);
+        m_badge->setColors(status);
+        setTextColor(m_badge, status.text);
         m_badge->setVisible(!m_summary.strength.text.isEmpty());
         m_attention->showProblems(m_summary.problems, colors);
         setTextColor(m_title, colors.textSecondary);

@@ -1,0 +1,446 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+
+#include "config-keepassx.h"
+#include "core/Config.h"
+#include "core/Database.h"
+#include "core/Entry.h"
+#include "core/EntryAttachments.h"
+#include "core/Group.h"
+#include "core/Metadata.h"
+#include "core/Totp.h"
+#include "core/Translator.h"
+#include "crypto/Crypto.h"
+#include "gui/Application.h"
+#include "gui/ApplicationSettingsWidget.h"
+#include "gui/DatabaseTabWidget.h"
+#include "gui/DatabaseWidget.h"
+#include "gui/EntryPreviewWidget.h"
+#include "gui/MainWindow.h"
+#include "gui/entry/EntryModel.h"
+#include "gui/entry/EntryView.h"
+#include "gui/group/GroupView.h"
+#include "gui/styles/qafl/QaflLanguage.h"
+#include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflSettings.h"
+#include "gui/widgets/ElidedLabel.h"
+#include "keys/CompositeKey.h"
+#include "keys/PasswordKey.h"
+
+#include <QAbstractEventDispatcher>
+#include <QAction>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QScopeGuard>
+#include <QStackedWidget>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QTextStream>
+#include <QWindow>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+namespace
+{
+    enum Scenario
+    {
+        Select,
+        Arrow,
+        GroupSwitch,
+        Search,
+        Palette,
+        PaletteClose,
+        Hover,
+        SettingsOpen,
+        SettingsPage,
+        ScenarioCount
+    };
+
+    constexpr std::array<const char*, ScenarioCount> Names{
+        "Select entry", "Arrow down", "Switch group", "Search keystroke",
+        "Palette open", "Palette close", "Hover row", "Open Settings", "Settings page"
+    };
+
+    constexpr std::array<int, ScenarioCount> Targets{16, 16, 40, 30, 40, 0, 8, 0, 30};
+
+    using Samples = std::array<QList<double>, ScenarioCount>;
+
+    QSharedPointer<Database> makeVault()
+    {
+        auto database = QSharedPointer<Database>::create();
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create("perf-test-fixture"));
+        database->setKey(key, false, false, false);
+        database->metadata()->setName("Performance vault");
+        auto root = database->rootGroup();
+        root->setName("Performance vault");
+
+        int number = 0;
+        for (int index = 0; index < 20; ++index) {
+            auto group = new Group;
+            group->setName(QStringLiteral("Folder %1").arg(index + 1, 2, 10, QLatin1Char('0')));
+            group->setParent(root);
+            const int count = index == 0 ? 63 : 23;
+            for (int row = 0; row < count; ++row) {
+                auto entry = new Entry;
+                entry->setUuid(QUuid::createUuid());
+                entry->setTitle(QStringLiteral("Sample account %1").arg(++number, 3, 10, QLatin1Char('0')));
+                entry->setUsername(QStringLiteral("demo%1@example.invalid").arg(number));
+                entry->setPassword(QStringLiteral("fixture-%1-Zk4!qP9").arg(number % 331));
+                entry->setUrl(QStringLiteral("https://example.invalid/accounts/%1").arg(number));
+                entry->setNotes("Sample notes for the performance vault.\nSecond line of fixture text.");
+                if (number % 7 == 0) {
+                    entry->setTotp(Totp::createSettings("JBSWY3DPEHPK3PXP"));
+                }
+                if (number % 11 == 0) {
+                    entry->attachments()->set("fixture.txt", "Sample attachment");
+                }
+                entry->setGroup(group);
+            }
+        }
+        database->markAsClean();
+        return database;
+    }
+
+    void drainEvents()
+    {
+        const auto dispatcher = QAbstractEventDispatcher::instance();
+        do {
+            QCoreApplication::processEvents();
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        } while (dispatcher->processEvents(QEventLoop::AllEvents));
+    }
+
+    template <typename Action> void measure(QWidget& window, QList<double>& samples, Action action)
+    {
+        QElapsedTimer timer;
+        timer.start();
+        action();
+        drainEvents();
+        window.repaint();
+        samples.append(timer.nsecsElapsed() / 1000000.0);
+    }
+
+    double p95(const QList<double>& sorted)
+    {
+        return sorted.at(std::ceil(sorted.size() * 0.95) - 1);
+    }
+
+    QPoint rowPoint(QAbstractItemView* view, const QModelIndex& index, int offset = 0)
+    {
+        view->scrollTo(index);
+        drainEvents();
+        const auto visible = view->visualRect(index).intersected(view->viewport()->rect());
+        return visible.isEmpty() ? QPoint(-1, -1) : visible.center() + QPoint(offset, 0);
+    }
+} // namespace
+
+class TestQaflPerf : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase()
+    {
+        QVERIFY(Crypto::init());
+        QVERIFY(m_configDir.isValid());
+        Config::createConfigFromFile(m_configDir.filePath("settings.ini"), m_configDir.filePath("local.ini"));
+        config()->set(Config::GUI_CheckForUpdates, false);
+        config()->set(Config::UpdateCheckMessageShown, true);
+        config()->set(Config::Messages_HidePreReleaseWarning, KEEPASSXC_VERSION);
+        config()->set(Config::AutoSaveAfterEveryChange, false);
+        Application::bootstrap("en_US");
+        Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
+    }
+
+    void interactions()
+    {
+        Samples qafl;
+        Samples classic;
+        runTheme("light", qafl);
+        runTheme("classic", classic);
+        if (QTest::currentTestFailed()) {
+            return;
+        }
+
+        QString table;
+        QTextStream out(&table);
+        out << "Platform: " << QGuiApplication::platformName() << '\n'
+            << "Motion: " << (Qafl::Motion::enabled() ? "on" : "off") << '\n'
+            << "Scenario               Qafl n   Median      p95 Classic n   Median      p95\n";
+        const auto writeStats = [&out](QList<double> values) {
+            if (values.isEmpty()) {
+                out << QStringLiteral("        --       --       --");
+                return;
+            }
+            std::sort(values.begin(), values.end());
+            const auto middle = values.size() / 2;
+            const auto median = values.size() % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
+            out << QString::number(values.size()).rightJustified(9)
+                << QString::number(median, 'f', 2).rightJustified(9)
+                << QString::number(p95(values), 'f', 2).rightJustified(9);
+        };
+        for (int i = 0; i < ScenarioCount; ++i) {
+            out << QString::fromLatin1(Names[i]).leftJustified(20);
+            writeStats(qafl[i]);
+            writeStats(classic[i]);
+            out << '\n';
+        }
+        out << "Times in ms. Classic has no command palette. Search measures immediate key feedback;\n"
+            << "the existing 500 ms debounce runs separately.\n";
+        out.flush();
+        qInfo().noquote() << table;
+
+        QDir directory(QDir::temp().filePath("qafl-perf"));
+        QVERIFY(QDir().mkpath(directory.absolutePath()));
+        const auto filename = QGuiApplication::platformName() == "offscreen" ? "after-offscreen.txt"
+            : (Qafl::Motion::enabled() ? "after.txt" : "after-no-motion.txt");
+        QFile file(directory.filePath(filename));
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Text));
+        const auto bytes = table.toUtf8();
+        QCOMPARE(file.write(bytes), bytes.size());
+
+        QStringList regressions;
+        for (int i = 0; i < ScenarioCount; ++i) {
+            if (Targets[i] == 0) {
+                continue;
+            }
+            auto values = qafl[i];
+            QVERIFY(!values.isEmpty());
+            std::sort(values.begin(), values.end());
+            const double limit = 2 * Targets[i];
+            if (p95(values) > limit) {
+                regressions << QStringLiteral("%1 p95 %2 ms exceeds %3 ms")
+                                   .arg(QString::fromLatin1(Names[i]))
+                                   .arg(p95(values), 0, 'f', 2)
+                                   .arg(limit);
+            }
+        }
+        QVERIFY2(regressions.isEmpty(), qPrintable(regressions.join('\n')));
+    }
+
+    void screenshots()
+    {
+        if (!qEnvironmentVariableIsSet("QAFL_PERF_SCREENSHOTS")) {
+            QSKIP("Set QAFL_PERF_SCREENSHOTS to capture the six performance review images.");
+        }
+        QDir directory(QDir::temp().filePath("qafl-perf"));
+        QVERIFY(QDir().mkpath(directory.absolutePath()));
+        for (const auto& variant : {QStringLiteral("light"), QStringLiteral("dark"), QStringLiteral("arabic")}) {
+            config()->set(Config::GUI_ApplicationTheme, variant == "dark" ? "dark" : "light");
+            kpxcApp->applyTheme();
+            if (variant == "arabic") {
+                Translator::installTranslators("ar");
+                Qafl::applyUiLayoutDirection();
+                QCOMPARE(QGuiApplication::layoutDirection(), Qt::RightToLeft);
+            }
+            auto window = new MainWindow;
+            window->setAllowScreenCapture(true);
+            auto tabs = window->findChild<DatabaseTabWidget*>("tabWidget");
+            auto database = makeVault();
+            auto group = database->rootGroup()->children().first();
+            auto entry = group->entries().at(1);
+            if (variant == "arabic") {
+                entry->setTitle(QStringLiteral("بوابة الخدمات"));
+                entry->setNotes(QStringLiteral("حساب تجريبي لمراجعة العرض."));
+                group->setName(QStringLiteral("الخدمات"));
+            }
+            auto vault = new DatabaseWidget(database, tabs);
+            tabs->addDatabaseTab(vault);
+            window->resize(1280, 900);
+            window->show();
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            vault->groupView()->setCurrentGroup(group);
+            auto entries = vault->entryView();
+            const auto index = entries->indexFromEntry(entry);
+            QPoint point;
+            QTRY_VERIFY((point = rowPoint(entries, index), entries->indexAt(point) == index));
+            QTest::mouseClick(entries->viewport(), Qt::LeftButton, Qt::NoModifier, point);
+            drainEvents();
+            const auto title = window->findChild<ElidedLabel*>("entryTitleLabel");
+            QVERIFY(title && title->isVisible() && title->rawText() == entry->title());
+            QVERIFY(window->grab().save(directory.filePath("main-" + variant + ".png")));
+
+            auto settings = window->findChild<QAction*>("actionSettings");
+            QVERIFY(settings);
+            settings->trigger();
+            drainEvents();
+            QVERIFY(window->grab().save(directory.filePath("settings-" + variant + ".png")));
+            settings->trigger();
+            database->markAsClean();
+            QVERIFY(tabs->closeDatabaseTab(0));
+            window->hide();
+        }
+    }
+
+private:
+    void runTheme(const QString& theme, Samples& samples)
+    {
+        config()->set(Config::GUI_ApplicationTheme, theme);
+        kpxcApp->applyTheme();
+        auto window = new MainWindow;
+        // The application-level action collection outlives the windows in the test process.
+        auto tabs = window->findChild<DatabaseTabWidget*>("tabWidget");
+        auto database = makeVault();
+        QCOMPARE(database->rootGroup()->entriesRecursive().size(), 500);
+        auto vault = new DatabaseWidget(database, tabs);
+        tabs->addDatabaseTab(vault);
+        const auto cleanup = qScopeGuard([&] {
+            window->hide();
+            database->markAsClean();
+            tabs->closeDatabaseTab(0);
+            drainEvents();
+        });
+        window->setAllowScreenCapture(true);
+        window->resize(1160, 800);
+        window->show();
+        window->activateWindow();
+        QApplication::setActiveWindow(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        auto entries = vault->entryView();
+        auto groups = vault->groupView();
+        auto preview = vault->findChild<EntryPreviewWidget*>();
+        QVERIFY(preview);
+        auto title = preview->findChild<ElidedLabel*>("entryTitleLabel");
+        QVERIFY(title);
+        const auto firstGroup = groups->model()->index(0, 0, groups->model()->index(0, 0));
+        groups->setCurrentGroup(database->rootGroup()->children().first());
+        drainEvents();
+        const auto entryIndex = [entries](int ordinal) {
+            int count = 0;
+            for (int row = 0; row < entries->model()->rowCount(); ++row) {
+                const auto index = entries->model()->index(row, EntryModel::Title);
+                if (entries->entryFromIndex(index) && count++ == ordinal) {
+                    return index;
+                }
+            }
+            return QModelIndex{};
+        };
+
+        for (int i = 0; i < 50; ++i) {
+            auto index = entryIndex(i);
+            auto entry = entries->entryFromIndex(index);
+            QVERIFY(entry);
+            QPoint point;
+            QTRY_VERIFY((point = rowPoint(entries, index), entries->indexAt(point) == index));
+            measure(*window, samples[Select], [&] {
+                QTest::mouseClick(entries->viewport(), Qt::LeftButton, Qt::NoModifier, point, 0);
+            });
+            QVERIFY(entries->selectedEntries() == QList<Entry*>{entry});
+            QVERIFY(title->isVisible() && title->rawText().contains(entry->title()));
+        }
+
+        entries->setCurrentIndex(entryIndex(0));
+        entries->setFocus();
+        drainEvents();
+        for (int i = 1; i <= 50; ++i) {
+            measure(*window, samples[Arrow], [&] { QTest::keyClick(entries, Qt::Key_Down, Qt::NoModifier, 0); });
+            auto entry = entries->entryFromIndex(entryIndex(i));
+            QVERIFY(entry && entries->selectedEntries() == QList<Entry*>{entry});
+            QVERIFY(title->isVisible() && title->rawText().contains(entry->title()));
+        }
+
+        QVERIFY(firstGroup.isValid());
+        for (int i = 1; i <= 20; ++i) {
+            const auto index = firstGroup.siblingAtRow(i % 20);
+            QVERIFY(index.isValid());
+            QPoint point;
+            QTRY_VERIFY((point = rowPoint(groups, index), groups->indexAt(point) == index));
+            measure(*window, samples[GroupSwitch], [&] {
+                QTest::mouseClick(groups->viewport(), Qt::LeftButton, Qt::NoModifier, point, 0);
+            });
+            QCOMPARE(groups->currentIndex(), index);
+        }
+
+        auto search = window->findChild<QLineEdit*>("searchEdit");
+        QVERIFY(search && search->isVisible());
+        search->setFocus();
+        drainEvents();
+        for (const auto key : {Qt::Key_S, Qt::Key_A, Qt::Key_M, Qt::Key_P, Qt::Key_L, Qt::Key_E}) {
+            measure(*window, samples[Search], [&] { QTest::keyClick(search, key, Qt::NoModifier, 0); });
+        }
+        QVERIFY(search->text() == "sample");
+        search->clear();
+        entries->setFocus();
+        drainEvents();
+
+        if (theme == "light") {
+            const auto open = [&] { QTest::keyClick(entries, Qt::Key_K, Qt::ControlModifier, 0); };
+            for (int i = 0; i < 20; ++i) {
+                measure(*window, samples[Palette], open);
+                auto palette = window->findChild<QWidget*>("qaflCommandPalette");
+                QVERIFY(palette && palette->isVisible());
+                QVERIFY(QApplication::focusWidget());
+                measure(*window, samples[PaletteClose], [&] {
+                    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape, Qt::NoModifier, 0);
+                });
+                QVERIFY(!palette->isVisible());
+            }
+        }
+
+        for (int i = 0; i < 30; ++i) {
+            const auto index = entryIndex(i);
+            QVERIFY(index.isValid());
+            QPoint point;
+            const int offset = i % 2 ? 2 : -2;
+            QTRY_VERIFY((point = rowPoint(entries, index, offset), entries->indexAt(point) == index));
+            measure(*window, samples[Hover], [&] {
+                QTest::mouseMove(window->windowHandle(), entries->viewport()->mapTo(window, point), 0);
+            });
+        }
+
+        const auto settingsAction = window->findChild<QAction*>("actionSettings");
+        QVERIFY(settingsAction);
+        measure(*window, samples[SettingsOpen], [&] { settingsAction->trigger(); });
+        auto settings = window->findChild<ApplicationSettingsWidget*>();
+        QVERIFY(settings && settings->isVisible());
+        auto categories = settings->findChild<QListWidget*>("categoryList");
+        auto stack = settings->findChild<QStackedWidget*>("stackedWidget");
+        QVERIFY(categories && stack);
+        QCOMPARE(categories->count(), stack->count());
+        for (int i = 1; i <= categories->count(); ++i) {
+            const auto row = i % categories->count();
+            const auto point = categories->visualItemRect(categories->item(row)).center();
+            measure(*window, samples[SettingsPage], [&] {
+                QTest::mouseClick(categories->viewport(), Qt::LeftButton, Qt::NoModifier, point, 0);
+            });
+            QCOMPARE(stack->currentIndex(), row);
+        }
+
+        settingsAction->trigger();
+    }
+
+    QTemporaryDir m_configDir;
+};
+
+int main(int argc, char** argv)
+{
+    Application app(argc, argv);
+    app.setQuitOnLastWindowClosed(false);
+    TestQaflPerf test;
+    QTEST_SET_MAIN_SOURCE_PATH
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "TestQaflPerf.moc"
