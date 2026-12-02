@@ -74,13 +74,24 @@ namespace Qafl::Settings
             layout->addWidget(combo, row, 1);
         }
 
+        QWidget* settingsRoot(QGridLayout* layout)
+        {
+            QWidget* root = layout ? layout->parentWidget() : nullptr;
+            while (root && !qobject_cast<ApplicationSettingsWidget*>(root) && root->parentWidget()) {
+                root = root->parentWidget();
+            }
+            return root;
+        }
+
         void loadChoice(QWidget* parent, const char* name, int value)
         {
             if (auto combo = parent->findChild<QComboBox*>(QLatin1String(name))) {
                 combo->setCurrentIndex(combo->findData(value));
                 combo->setVisible(isActive());
                 combo->setEnabled(isActive());
-                parent->findChild<QLabel*>(combo->objectName() + QStringLiteral("Label"))->setVisible(isActive());
+                if (auto label = parent->findChild<QLabel*>(combo->objectName() + QStringLiteral("Label"))) {
+                    label->setVisible(isActive());
+                }
             }
         }
     } // namespace
@@ -245,10 +256,13 @@ namespace Qafl::Settings
 
     void loadAppearanceControls(QGridLayout* interfaceLayout)
     {
-        auto parent = interfaceLayout->parentWidget();
-        loadChoice(parent, ListStyleControl, int(listStyle()));
-        loadChoice(parent, IconStyleControl, int(iconStyle()));
-        loadChoice(parent, LetterTilesControl, int(letterTiles()));
+        auto root = settingsRoot(interfaceLayout);
+        if (!root) {
+            return;
+        }
+        loadChoice(root, ListStyleControl, int(listStyle()));
+        loadChoice(root, IconStyleControl, int(iconStyle()));
+        loadChoice(root, LetterTilesControl, int(letterTiles()));
     }
 
     void saveAppearanceControls(QGridLayout* interfaceLayout)
@@ -257,14 +271,17 @@ namespace Qafl::Settings
             return;
         }
 
-        auto parent = interfaceLayout->parentWidget();
-        if (auto combo = parent->findChild<QComboBox*>(QLatin1String(ListStyleControl))) {
+        auto root = settingsRoot(interfaceLayout);
+        if (!root) {
+            return;
+        }
+        if (auto combo = root->findChild<QComboBox*>(QLatin1String(ListStyleControl))) {
             setListStyle(static_cast<ListStyle>(combo->currentData().toInt()));
         }
-        if (auto combo = parent->findChild<QComboBox*>(QLatin1String(IconStyleControl))) {
+        if (auto combo = root->findChild<QComboBox*>(QLatin1String(IconStyleControl))) {
             setIconStyle(static_cast<IconStyle>(combo->currentData().toInt()));
         }
-        if (auto combo = parent->findChild<QComboBox*>(QLatin1String(LetterTilesControl))) {
+        if (auto combo = root->findChild<QComboBox*>(QLatin1String(LetterTilesControl))) {
             setLetterTiles(static_cast<LetterTiles>(combo->currentData().toInt()));
         }
     }
