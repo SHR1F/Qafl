@@ -9,77 +9,101 @@
 
 #include "QaflCommandPalette.h"
 
-#include "QaflType.h"
-
 #include "QaflIcons.h"
 #include "QaflLayout.h"
 #include "QaflMotion.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
+#include "QaflType.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
 #include "gui/PasswordWidget.h"
+#include "gui/SearchWidget.h"
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupView.h"
 
 #include <QAbstractListModel>
 #include <QAction>
 #include <QApplication>
+#include <QImage>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
 #include <QPainter>
+#include <QPainterPath>
+#include <QScopedValueRollback>
 #include <QSet>
 #include <QShortcut>
+#include <QSignalBlocker>
 #include <QStyledItemDelegate>
 #include <QTextLayout>
+#include <QToolBar>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QWindow>
 
 #include <algorithm>
+#include <cstddef>
 #include <vector>
 
 namespace
 {
-    int rowHeight(bool heading)
-    {
-        if (heading) {
-            return qMax(24, QFontMetrics(Qafl::Type::subtitle()).height() + 4);
-        }
-        return qMax(44, QFontMetrics(Qafl::Type::bodyStrong()).height()
-                            + QFontMetrics(Qafl::Type::caption()).height() + 8);
-    }
-    constexpr int MaximumVisibleRows = 8;
+    constexpr int PopoverTileSize = 22;
+    constexpr int MaximumQueryItems = 6;
+    constexpr int MaximumVisibleRows = 10;
     constexpr int MaximumRecent = 8;
+    constexpr int ShadowLeft = 14;
+    constexpr int ShadowRight = 14;
+    constexpr int ShadowTop = 4;
+    constexpr int ShadowBottom = 20;
+    constexpr qreal CardRadius = 12.0;
 
-    enum class Command { None, SwitchStyle, Unlock };
+    enum class RowKind { Heading, Entry, Action, FooterAction };
+    enum class Command { None, SwitchStyle, Unlock, NewItemNamed, ShowAll };
+
+    int rowHeight(RowKind kind)
+    {
+        switch (kind) {
+        case RowKind::Heading:
+            return qMax(26, QFontMetrics(Qafl::Type::caption()).height() + 10);
+        case RowKind::Entry:
+            return qMax(40, QFontMetrics(Qafl::Type::bodyStrong()).height() + 16);
+        case RowKind::Action:
+            return qMax(36, QFontMetrics(Qafl::Type::body()).height() + 14);
+        case RowKind::FooterAction:
+            return qMax(40, QFontMetrics(Qafl::Type::caption()).height() + 22);
+        }
+        return 40;
+    }
 
     struct Row
     {
+        RowKind kind = RowKind::Entry;
         QString title;
         QString username;
-        QString group;
+        QString host;
+        QString hint;
+        QString prefillTitle;
         QStringList keywords;
         QList<int> highlights;
         QPointer<Entry> entry;
         QPointer<QAction> action;
         QIcon icon;
         Command command = Command::None;
-        bool heading = false;
     };
 
-    enum Role { UsernameRole = Qt::UserRole, GroupRole, HighlightsRole, ShortcutRole, HeadingRole };
+    enum Role { UsernameRole = Qt::UserRole, HostRole, HighlightsRole, ShortcutRole, KindRole, HintRole };
 
     struct SearchItem
     {
         QPointer<Entry> entry;
         QString title;
         QString username;
-        QString group;
+        QString host;
         QString titleKey;
         QList<int> titleOffsets;
         QString usernameKey;
@@ -186,16 +210,15 @@ namespace
         if (group == metadata->recycleBin()) {
             return;
         }
-        const auto path = group->hierarchy().join(QStringLiteral(" / "));
         for (auto entry : group->entries()) {
             SearchItem item;
             item.entry = entry;
             item.title = publicAttribute(entry, EntryAttributes::TitleKey, metadata->protectTitle());
             item.username = publicAttribute(entry, EntryAttributes::UserNameKey, metadata->protectUsername());
-            item.group = path;
+            item.host = urlHost(publicAttribute(entry, EntryAttributes::URLKey, metadata->protectUrl()));
             item.titleKey = normalized(item.title, &item.titleOffsets);
             item.usernameKey = normalized(item.username);
-            item.hostKey = normalized(urlHost(publicAttribute(entry, EntryAttributes::URLKey, metadata->protectUrl())));
+            item.hostKey = normalized(item.host);
             item.modified = entry->timeInfo().lastModificationTime().toMSecsSinceEpoch();
             item.favorite = false;
             for (const auto& tag : entry->tagList()) {
@@ -212,6 +235,54 @@ namespace
         }
     }
 
+    void drawTintedIcon(QPainter* painter, const QIcon& icon, const QRect& rect, const QColor& color)
+    {
+        const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+        QPixmap pm = icon.pixmap(rect.size(), dpr, QIcon::Normal);
+        if (pm.isNull()) {
+            return;
+        }
+        QImage tinted = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        {
+            QPainter tp(&tinted);
+            tp.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            tp.fillRect(tinted.rect(), color);
+        }
+        QPixmap colored = QPixmap::fromImage(tinted);
+        colored.setDevicePixelRatio(pm.devicePixelRatio());
+        painter->drawPixmap(rect, colored);
+    }
+
+    bool isPopoverShortcut(const QKeyEvent* event)
+    {
+        const auto key = event->key();
+        const auto modifiers = event->modifiers() & ~Qt::KeypadModifier;
+        if (modifiers == Qt::ControlModifier) {
+            return key == Qt::Key_K || key == Qt::Key_B || key == Qt::Key_C
+                || key == Qt::Key_U || key == Qt::Key_T;
+        }
+        if (modifiers == Qt::ShiftModifier) {
+            return key == Qt::Key_Return || key == Qt::Key_Enter;
+        }
+        if (modifiers == Qt::NoModifier) {
+            switch (key) {
+            case Qt::Key_Escape:
+            case Qt::Key_Up:
+            case Qt::Key_Down:
+            case Qt::Key_PageUp:
+            case Qt::Key_PageDown:
+            case Qt::Key_Home:
+            case Qt::Key_End:
+            case Qt::Key_Return:
+            case Qt::Key_Enter:
+                return true;
+            default:
+                return false;
+            }
+        }
+        return false;
+    }
+
     class PaletteDelegate final : public QStyledItemDelegate
     {
     public:
@@ -219,7 +290,8 @@ namespace
 
         QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex& index) const override
         {
-            return {0, rowHeight(index.data(HeadingRole).toBool())};
+            const auto kind = static_cast<RowKind>(index.data(KindRole).toInt());
+            return {0, rowHeight(kind)};
         }
 
         void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
@@ -228,40 +300,114 @@ namespace
             painter->setClipRect(option.rect);
             painter->setRenderHint(QPainter::Antialiasing);
             const auto colors = Qafl::current();
-            const auto rect = option.rect.adjusted(4, 1, -4, -1);
-            const auto visual = [&option, &rect](const QRect& logical) {
-                return QStyle::visualRect(option.direction, rect, logical);
-            };
+            const auto kind = static_cast<RowKind>(index.data(KindRole).toInt());
             const auto title = index.data().toString();
-            if (index.data(HeadingRole).toBool()) {
-                drawText(painter, visual(rect.adjusted(10, 0, -10, 0)), title, Qafl::Type::subtitle(),
-                         QColor(colors.textSecondary), option.direction);
+
+            if (kind == RowKind::Heading) {
+                const QRect rect = option.rect.adjusted(16, 2, -16, 0);
+                drawText(painter, QStyle::visualRect(option.direction, option.rect, rect), title,
+                         Qafl::Type::caption(), QColor(colors.textSecondary), option.direction);
                 painter->restore();
                 return;
             }
 
             const bool selected = option.state.testFlag(QStyle::State_Selected);
-            const QColor secondary(selected ? colors.textSelectedSecondary : colors.textSecondary);
-            if (selected || option.state.testFlag(QStyle::State_MouseOver)) {
+            const bool hovered = !selected && option.state.testFlag(QStyle::State_MouseOver);
+
+            if (kind == RowKind::FooterAction) {
                 painter->setPen(Qt::NoPen);
-                painter->setBrush(QColor(selected ? colors.accentSelected : colors.bgControlHover));
+                painter->setBrush(QColor(colors.borderSubtle));
+                painter->drawRect(QRect(option.rect.left() + 1, option.rect.top() + 2, option.rect.width() - 2, 1));
+
+                const QRect rect = option.rect.adjusted(6, 5, -6, -1);
+                const auto visual = [&option, &rect](const QRect& logical) {
+                    return QStyle::visualRect(option.direction, rect, logical);
+                };
+                if (selected || hovered) {
+                    painter->setPen(Qt::NoPen);
+                    painter->setBrush(QColor(selected ? colors.accent : colors.bgControlHover));
+                    painter->drawRoundedRect(rect, 7, 7);
+                }
+                const QColor fg(selected ? colors.accentOn : colors.textSecondary);
+                const QRect iconRect = visual(QRect(rect.left() + 10, rect.center().y() - 7, 14, 14));
+                drawTintedIcon(painter, index.data(Qt::DecorationRole).value<QIcon>(), iconRect, fg);
+
+                const auto font = Qafl::Type::caption();
+                const auto hint = index.data(HintRole).toString();
+                QRect labelRect = rect.adjusted(32, 0, -10, 0);
+                if (!hint.isEmpty()) {
+                    const int labelNeed = QFontMetrics(font).horizontalAdvance(title) + 12;
+                    const int availableForHint = labelRect.width() - labelNeed;
+                    if (availableForHint >= 80) {
+                        const int hintW = qMin(availableForHint, QFontMetrics(font).horizontalAdvance(hint) + 4);
+                        const QRect hintLogical(labelRect.right() - hintW + 1, labelRect.top(), hintW, labelRect.height());
+                        drawText(painter, visual(hintLogical), hint, font, fg, option.direction);
+                        labelRect.adjust(0, 0, -hintW - 10, 0);
+                    }
+                }
+                drawText(painter, visual(labelRect), title, font, fg, option.direction);
+                painter->restore();
+                return;
+            }
+
+            const QRect rect = option.rect.adjusted(6, 1, -6, -1);
+            const auto visual = [&option, &rect](const QRect& logical) {
+                return QStyle::visualRect(option.direction, rect, logical);
+            };
+            if (selected || hovered) {
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(QColor(selected ? colors.accent : colors.bgControlHover));
                 painter->drawRoundedRect(rect, 7, 7);
             }
 
-            constexpr int iconSize = Qafl::IconTheme::CardTileSize;
-            const QRect iconRect(rect.left() + 10, rect.center().y() - iconSize / 2, iconSize, iconSize);
+            const QColor primary(selected ? colors.accentOn : colors.textPrimary);
+            const QColor secondary(selected ? colors.accentOn : colors.textSecondary);
+
+            const QRect iconSlot(rect.left() + 10, rect.center().y() - PopoverTileSize / 2,
+                                 PopoverTileSize, PopoverTileSize);
             const auto decoration = index.data(Qt::DecorationRole);
             if (decoration.metaType().id() == QMetaType::QPixmap) {
                 const auto pixmap = decoration.value<QPixmap>();
-                const auto area = visual(iconRect);
+                const auto area = visual(iconSlot);
                 const auto size = pixmap.deviceIndependentSize();
-                painter->drawPixmap(QPointF(area.center()) - QPointF(size.width(), size.height()) / 2, pixmap);
+                if (size.width() <= PopoverTileSize && size.height() <= PopoverTileSize) {
+                    painter->drawPixmap(QPointF(area.center()) - QPointF(size.width(), size.height()) / 2.0, pixmap);
+                } else {
+                    painter->drawPixmap(area, pixmap);
+                }
             } else {
-                const auto area = visual(iconRect).adjusted(3, 3, -3, -3);
-                decoration.value<QIcon>().paint(painter, area);
+                const auto area = visual(iconSlot).adjusted(3, 3, -3, -3);
+                const auto icon = decoration.value<QIcon>();
+                if (selected) {
+                    drawTintedIcon(painter, icon, area, QColor(colors.accentOn));
+                } else {
+                    icon.paint(painter, area);
+                }
             }
 
-            auto textRect = rect.adjusted(44, 0, -10, 0);
+            QRect textRect = rect.adjusted(42, 0, -10, 0);
+            if (selected && kind == RowKind::Entry) {
+                const QRect arrowRect = visual(QRect(rect.right() - 24, rect.center().y() - 7, 14, 14));
+                const bool rtl = option.direction == Qt::RightToLeft;
+                auto pt = [&arrowRect, rtl](qreal x, qreal y) {
+                    const qreal rx = rtl ? (16.0 - x) : x;
+                    return QPointF(arrowRect.left() + rx * arrowRect.width() / 16.0,
+                                   arrowRect.top() + y * arrowRect.height() / 16.0);
+                };
+                QPainterPath arrow;
+                arrow.moveTo(pt(13.0, 3.5));
+                arrow.lineTo(pt(13.0, 8.0));
+                arrow.quadTo(pt(13.0, 10.0), pt(11.0, 10.0));
+                arrow.lineTo(pt(3.5, 10.0));
+                arrow.moveTo(pt(6.0, 7.5));
+                arrow.lineTo(pt(3.5, 10.0));
+                arrow.lineTo(pt(6.0, 12.5));
+                painter->setPen(QPen(QColor(colors.accentOn), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                painter->setBrush(Qt::NoBrush);
+                painter->drawPath(arrow);
+                textRect.adjust(0, 0, -24, 0);
+            }
+
             const auto shortcut = index.data(ShortcutRole).toString();
             if (!shortcut.isEmpty()) {
                 const auto shortcutFont = Qafl::Type::caption();
@@ -271,25 +417,40 @@ namespace
                 textRect.adjust(0, 0, -width - 12, 0);
             }
 
-            const auto titleFont = Qafl::Type::bodyStrong();
-            const auto username = index.data(UsernameRole).toString();
-            const auto group = index.data(GroupRole).toString();
-            if (!group.isEmpty()) {
-                const auto subtitleFont = Qafl::Type::caption();
-                auto subtitle = group;
-                if (!username.isEmpty()) {
-                    // Keep mixed-direction usernames and group paths in their own bidi runs.
-                    subtitle = QStringLiteral("\u2068%1\u2069 · \u2068%2\u2069").arg(username, group);
+            const auto highlights = index.data(HighlightsRole).value<QList<int>>();
+            if (kind == RowKind::Entry) {
+                const auto titleFont = Qafl::Type::bodyStrong();
+                const auto username = index.data(UsernameRole).toString();
+                const auto host = index.data(HostRole).toString();
+                QString metadata;
+                if (!username.isEmpty() && !host.isEmpty()) {
+                    // Keep emails/usernames and domains left-to-right inside RTL text.
+                    metadata = QStringLiteral(" — \u2068%1\u2069 · \u2066%2\u2069").arg(username, host);
+                } else if (!username.isEmpty()) {
+                    metadata = QStringLiteral(" — \u2068%1\u2069").arg(username);
+                } else if (!host.isEmpty()) {
+                    metadata = QStringLiteral(" — \u2066%1\u2069").arg(host);
                 }
-                const int titleHeight = QFontMetrics(titleFont).height();
-                const int captionHeight = QFontMetrics(subtitleFont).height();
-                textRect.setTop(textRect.top() + (textRect.height() - titleHeight - captionHeight) / 2);
-                textRect.setHeight(titleHeight);
-                const QRect subtitleRect(textRect.left(), textRect.bottom() + 1, textRect.width(), captionHeight);
-                drawText(painter, visual(subtitleRect), subtitle, subtitleFont, secondary, option.direction);
+                if (metadata.isEmpty()) {
+                    drawText(painter, visual(textRect), title, titleFont, primary, option.direction,
+                             highlights, selected);
+                } else {
+                    const auto metaFont = Qafl::Type::caption();
+                    const int fullTitleW = QFontMetrics(titleFont).horizontalAdvance(title) + 2;
+                    const int metaW = QFontMetrics(metaFont).horizontalAdvance(metadata) + 4;
+                    const int maxTitleW = qMax(textRect.width() * 3 / 5, textRect.width() - metaW);
+                    const int titleW = qMin(textRect.width(), qMin(fullTitleW, maxTitleW));
+                    const QRect titleLogical(textRect.left(), textRect.top(), titleW, textRect.height());
+                    const QRect metaLogical(textRect.left() + titleW, textRect.top(),
+                                            qMax(0, textRect.width() - titleW), textRect.height());
+                    drawText(painter, visual(titleLogical), title, titleFont, primary, option.direction,
+                             highlights, selected);
+                    drawText(painter, visual(metaLogical), metadata, metaFont, secondary, option.direction);
+                }
+            } else {
+                drawText(painter, visual(textRect), title, Qafl::Type::body(), primary, option.direction,
+                         highlights, selected);
             }
-            drawText(painter, visual(textRect), title, titleFont, QColor(colors.textPrimary), option.direction,
-                     index.data(HighlightsRole).value<QList<int>>());
             painter->restore();
         }
 
@@ -300,9 +461,10 @@ namespace
                              const QFont& font,
                              const QColor& color,
                              Qt::LayoutDirection direction,
-                             const QList<int>& highlights = {})
+                             const QList<int>& highlights = {},
+                             bool selected = false)
         {
-            if (rect.width() <= 0) {
+            if (rect.width() <= 0 || text.isEmpty()) {
                 return;
             }
             const auto visibleText = QFontMetrics(font).elidedText(text, Qt::ElideRight, rect.width());
@@ -319,7 +481,11 @@ namespace
                 }
                 const int length = text.at(position).isHighSurrogate() ? 2 : 1;
                 QTextCharFormat format;
-                format.setForeground(QColor(Qafl::current().accentSubtleText));
+                if (selected) {
+                    format.setFontUnderline(true);
+                } else {
+                    format.setForeground(QColor(Qafl::current().accentSubtleText));
+                }
                 formats.append({position, length, format});
             }
             layout.setFormats(formats);
@@ -328,7 +494,7 @@ namespace
             if (line.isValid()) {
                 line.setLineWidth(rect.width());
                 painter->setPen(color);
-                line.draw(painter, QPointF(rect.left(), rect.top() + (rect.height() - line.height()) / 2));
+                line.draw(painter, QPointF(rect.left(), rect.top() + (rect.height() - line.height()) / 2.0));
             }
             layout.endLayout();
         }
@@ -361,7 +527,7 @@ namespace Qafl
             if (!index.isValid()) {
                 return Qt::NoItemFlags;
             }
-            return row(index).heading ? Qt::ItemIsEnabled : Qt::ItemIsEnabled | Qt::ItemIsSelectable;
+            return row(index).kind == RowKind::Heading ? Qt::ItemIsEnabled : Qt::ItemIsEnabled | Qt::ItemIsSelectable;
         }
 
         QVariant data(const QModelIndex& index, int role) const override
@@ -373,8 +539,18 @@ namespace Qafl
             switch (role) {
             case Qt::DisplayRole: return item.title;
             case Qt::AccessibleTextRole:
-                return item.entry ? QaflCommandPalette::tr("%1, %2, %3").arg(item.title, item.username, item.group)
-                                  : item.title;
+                if (item.entry) {
+                    if (!item.username.isEmpty() && !item.host.isEmpty()) {
+                        return QaflCommandPalette::tr("%1, %2, %3").arg(item.title, item.username, item.host);
+                    }
+                    if (!item.username.isEmpty()) {
+                        return QaflCommandPalette::tr("%1, %2").arg(item.title, item.username);
+                    }
+                    if (!item.host.isEmpty()) {
+                        return QaflCommandPalette::tr("%1, %2").arg(item.title, item.host);
+                    }
+                }
+                return item.title;
             case Qt::DecorationRole:
                 if (item.entry) {
                     const auto database = item.entry->database();
@@ -383,15 +559,16 @@ namespace Qafl
                         // The regular resolver reads the title for its letter tile.
                         return Icons::entryIconPixmap(item.entry, IconSize::Medium);
                     }
-                    return IconTheme::entryIconPixmap(item.entry, IconSize::Medium, m_palette, IconTheme::CardTileSize);
+                    return IconTheme::entryIconPixmap(item.entry, IconSize::Medium, m_palette, PopoverTileSize);
                 }
-                return item.action ? item.action->icon() : item.icon;
+                return (item.action && !item.action->icon().isNull()) ? item.action->icon() : item.icon;
             case UsernameRole: return item.username;
-            case GroupRole: return item.group;
+            case HostRole: return item.host;
             case HighlightsRole: return QVariant::fromValue(item.highlights);
             case ShortcutRole:
                 return item.action ? item.action->shortcut().toString(QKeySequence::NativeText) : QString{};
-            case HeadingRole: return item.heading;
+            case KindRole: return static_cast<int>(item.kind);
+            case HintRole: return item.hint;
             default: return {};
             }
         }
@@ -413,10 +590,51 @@ namespace Qafl
         QList<Row> m_rows;
     };
 
+    class QaflCommandPalette::ReturnFilter final : public QObject
+    {
+    public:
+        ReturnFilter(QaflCommandPalette* palette, QLineEdit* search)
+            : QObject(palette)
+            , m_palette(palette)
+            , m_search(search)
+        {
+            m_search->installEventFilter(this);
+        }
+
+    protected:
+        bool eventFilter(QObject* watched, QEvent* event) override
+        {
+            if (!m_palette || !m_search || watched != m_search || !isActive() || m_palette->isVisible()
+                || event->type() != QEvent::KeyPress) {
+                return false;
+            }
+            const auto* keyEvent = static_cast<QKeyEvent*>(event);
+            const auto modifiers = keyEvent->modifiers() & ~Qt::KeypadModifier;
+            if (modifiers == Qt::NoModifier && (keyEvent->key() == Qt::Key_Return || keyEvent->key() == Qt::Key_Enter)) {
+                const QString query = m_search->text().trimmed();
+                if (!query.isEmpty()) {
+                    return m_palette->applyListSearchIfNeeded(query);
+                }
+            }
+            return false;
+        }
+
+    private:
+        QPointer<QaflCommandPalette> m_palette;
+        QPointer<QLineEdit> m_search;
+    };
+
     void QaflCommandPalette::install(MainWindow* window, DatabaseTabWidget* tabs)
     {
+        auto* searchWidget = window->findChild<SearchWidget*>();
+        auto* searchEdit = searchWidget ? searchWidget->findChild<QLineEdit*>(QStringLiteral("searchEdit")) : nullptr;
+        if (!searchWidget || !searchEdit) {
+            return;
+        }
+        auto* palette = new QaflCommandPalette(window, tabs, searchWidget, searchEdit);
+
         const auto key = QKeySequence(Qt::CTRL | Qt::Key_K);
-        auto shortcut = new QShortcut(key, window);
+        auto* shortcut = new QShortcut(key, window);
         shortcut->setObjectName(QStringLiteral("qaflCommandPaletteShortcut"));
         shortcut->setContext(Qt::ApplicationShortcut);
         shortcut->setAutoRepeat(false);
@@ -445,25 +663,25 @@ namespace Qafl
             updateShortcut();
         }
 
-        connect(shortcut, &QShortcut::activated, window, [window, tabs] {
+        connect(shortcut, &QShortcut::activated, window, [window, palette] {
             if (!isActive() || !window->isActiveWindow() || QApplication::activePopupWidget()
                 || QApplication::activeModalWidget()) {
                 return;
             }
-            auto palette = window->findChild<QaflCommandPalette*>(QString{}, Qt::FindDirectChildrenOnly);
-            if (!palette) {
-                palette = new QaflCommandPalette(window, tabs);
-            }
-            palette->open();
+            palette->toggleFromShortcut();
         });
     }
 
-    QaflCommandPalette::QaflCommandPalette(MainWindow* window, DatabaseTabWidget* tabs)
-        : QWidget(window, Qt::Tool | Qt::FramelessWindowHint)
+    QaflCommandPalette::QaflCommandPalette(MainWindow* window,
+                                           DatabaseTabWidget* tabs,
+                                           SearchWidget* searchWidget,
+                                           QLineEdit* searchEdit)
+        : QWidget(window, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus)
         , m_window(window)
         , m_tabs(tabs)
+        , m_searchWidget(searchWidget)
+        , m_search(searchEdit)
         , m_card(new QFrame(this))
-        , m_search(new QLineEdit(m_card))
         , m_hint(new QLabel(m_card))
         , m_results(new QListView(m_card))
         , m_footer(new QLabel(m_card))
@@ -471,65 +689,176 @@ namespace Qafl
         , m_snapshot(std::make_unique<Snapshot>())
     {
         setObjectName(QStringLiteral("qaflCommandPalette"));
+        setAttribute(Qt::WA_ShowWithoutActivating);
         setAttribute(Qt::WA_TranslucentBackground);
+        setFocusPolicy(Qt::NoFocus);
+
         m_card->setObjectName(QStringLiteral("qaflCommandCard"));
-        m_search->setObjectName(QStringLiteral("qaflCommandSearch"));
         m_results->setObjectName(QStringLiteral("qaflCommandResults"));
         m_hint->setObjectName(QStringLiteral("qaflCommandHint"));
         m_footer->setObjectName(QStringLiteral("qaflCommandFooter"));
+        Type::apply(m_hint, Type::caption);
         Type::apply(m_footer, Type::caption);
-        setFocusPolicy(Qt::NoFocus);
         m_hint->setWordWrap(true);
         m_footer->setWordWrap(true);
-        m_search->setMinimumHeight(40);
-        m_search->setFrame(false);
-        m_search->addAction(icons()->icon(QStringLiteral("system-search")), QLineEdit::LeadingPosition);
+        m_results->setFocusPolicy(Qt::NoFocus);
         m_results->setFrameShape(QFrame::NoFrame);
         m_results->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         m_results->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
         m_results->setMouseTracking(true);
+        m_results->viewport()->setAutoFillBackground(false);
         m_results->setModel(m_model);
         m_results->setItemDelegate(new PaletteDelegate(m_results));
 
-        auto layout = new QVBoxLayout(m_card);
-        layout->setContentsMargins(8, 5, 8, 8);
-        layout->setSpacing(4);
-        layout->addWidget(m_search);
+        auto* layout = new QVBoxLayout(m_card);
+        layout->setContentsMargins(1, 7, 1, 7);
+        layout->setSpacing(2);
         layout->addWidget(m_hint);
         layout->addWidget(m_results);
         layout->addWidget(m_footer);
 
         hide();
 
-        connect(m_search, &QLineEdit::textChanged, this, &QaflCommandPalette::updateResults);
-        connect(m_results, &QListView::doubleClicked, this, [this](const QModelIndex& index) {
+        connect(m_search, &QLineEdit::textChanged, this, &QaflCommandPalette::handleSearchInput);
+        connect(m_search, &QLineEdit::textEdited, this, [this] {
+            if (isActive() && !m_suppressInput && !isVisible() && !m_search->text().isEmpty()) {
+                open();
+            }
+        });
+        connect(m_results, &QListView::clicked, this, [this](const QModelIndex& index) {
             activateResult(index, Operation::Select);
         });
         connect(m_tabs, &DatabaseTabWidget::currentChanged, this, &QaflCommandPalette::dismiss);
+        connect(m_tabs, &DatabaseTabWidget::activeDatabaseChanged, this, &QaflCommandPalette::dismiss);
         connect(qApp, &QApplication::focusChanged, this, [this](QWidget*, QWidget* focused) {
-            if (isVisible() && focused && focused->window() != this && focused->window() != m_window) {
-                dismiss();
+            if (!isVisible() || !m_search) {
+                return;
+            }
+            if (focused && focused != m_search && !m_search->isAncestorOf(focused)
+                && focused != this && !isAncestorOf(focused)) {
+                dismissWith(DismissReason::KeepWindowActive);
             }
         });
+        connect(qApp, &QGuiApplication::focusWindowChanged, this, [this](QWindow* focused) {
+            if (!isVisible() || !m_window || !m_search) {
+                return;
+            }
+            if (focused && focused == windowHandle()) {
+                m_window->activateWindow();
+                m_search->setFocus(Qt::OtherFocusReason);
+            }
+        });
+        new ReturnFilter(this, m_search);
     }
 
-    QaflCommandPalette::~QaflCommandPalette() = default;
+    QaflCommandPalette::~QaflCommandPalette()
+    {
+        if (qApp) {
+            qApp->removeEventFilter(this);
+        }
+        for (const auto& connection : m_databaseConnections) {
+            disconnect(connection);
+        }
+    }
 
     QAction* QaflCommandPalette::action(const char* name) const
     {
-        return m_window->findChild<QAction*>(QLatin1String(name));
+        return m_window ? m_window->findChild<QAction*>(QLatin1String(name)) : nullptr;
+    }
+
+    void QaflCommandPalette::toggleFromShortcut()
+    {
+        if (!m_window || !m_search) {
+            return;
+        }
+        if (isVisible()) {
+            dismissWith(DismissReason::RestoreSearchFocus);
+            return;
+        }
+        if (auto* toolbar = m_window->findChild<QToolBar*>(QStringLiteral("toolBar"))) {
+            toolbar->setVisible(true);
+        }
+        if (!m_window->isActiveWindow()) {
+            m_window->activateWindow();
+        }
+        m_search->setFocus(Qt::ShortcutFocusReason);
+        m_search->selectAll();
+        open();
+        if (!m_search->hasFocus()) {
+            m_search->setFocus(Qt::ShortcutFocusReason);
+            m_search->selectAll();
+        }
+    }
+
+    void QaflCommandPalette::handleSearchInput()
+    {
+        if (!isActive() || m_suppressInput || !m_search || !m_tabs) {
+            return;
+        }
+        if (m_search->text().isEmpty()) {
+            if (auto* database = m_tabs->currentDatabaseWidget(); database && database->isSearchActive()) {
+                const QScopedValueRollback suppress(m_suppressInput, true);
+                database->endSearch();
+            }
+        }
+        if (isVisible()) {
+            updateResults();
+            return;
+        }
+        if (!m_search->text().isEmpty() && m_search->hasFocus()) {
+            open();
+        }
+    }
+
+    void QaflCommandPalette::applyListSearch(const QString& query)
+    {
+        const QString trimmed = query.trimmed();
+        if (trimmed.isEmpty() || !m_tabs || !m_searchWidget) {
+            return;
+        }
+        dismiss();
+        showDatabasePage();
+        auto* database = m_tabs->currentDatabaseWidget();
+        if (database && !database->isLocked()) {
+            if (!database->isEntryViewActive()) {
+                database->switchToMainView();
+            }
+            const QScopedValueRollback suppress(m_suppressInput, true);
+            QMetaObject::invokeMethod(m_searchWidget,
+                                      "performRequestedSearch",
+                                      Qt::DirectConnection,
+                                      Q_ARG(QString, trimmed));
+        }
+    }
+
+    bool QaflCommandPalette::applyListSearchIfNeeded(const QString& query)
+    {
+        if (!m_tabs) {
+            return false;
+        }
+        auto* database = m_tabs->currentDatabaseWidget();
+        if (!database || database->isLocked()) {
+            return false;
+        }
+        if (database->isSearchActive() && database->getCurrentSearch() == query) {
+            return false;
+        }
+        applyListSearch(query);
+        return true;
     }
 
     void QaflCommandPalette::open()
     {
-        if (isVisible()) {
-            dismiss();
+        if (!isActive() || !m_window || !m_tabs || !m_search) {
             return;
         }
-        m_previousFocus = QApplication::focusWidget();
+        if (isVisible()) {
+            updateResults();
+            return;
+        }
         m_database = m_tabs->currentDatabaseWidget();
         if (m_database) {
-            auto database = m_database.data();
+            auto* database = m_database.data();
             m_databaseConnections = {
                 connect(database, &DatabaseWidget::databaseLockRequested, this, &QaflCommandPalette::dismiss),
                 connect(database, &DatabaseWidget::databaseLocked, this, &QaflCommandPalette::dismiss),
@@ -545,28 +874,37 @@ namespace Qafl
             }
         }
 
-        m_search->setAccessibleName(tr("Quick search"));
-        m_search->setPlaceholderText(tr("Search items and actions"));
         m_results->setAccessibleName(tr("Quick search results"));
+        auto viewportPalette = m_results->viewport()->palette();
+        viewportPalette.setColor(QPalette::Base, QColor(current().bgElevated));
+        m_results->viewport()->setPalette(viewportPalette);
         setLayoutDirection(m_window->layoutDirection());
         updateResults();
         qApp->installEventFilter(this);
-        Motion::showPalette(this);
-        activateWindow();
-        m_search->setFocus(Qt::ShortcutFocusReason);
+        show();
+        if (QGuiApplication::focusWindow() == windowHandle()) {
+            m_window->activateWindow();
+            m_search->setFocus(Qt::OtherFocusReason);
+        }
     }
 
     void QaflCommandPalette::dismiss()
     {
+        dismissWith(DismissReason::KeepWindowActive);
+    }
+
+    void QaflCommandPalette::dismissWith(DismissReason reason)
+    {
         if (isHidden()) {
             return;
         }
-        qApp->removeEventFilter(this);
-        const bool restoreActivation = isActiveWindow() && m_window->isVisible();
-        hide();
-        if (restoreActivation) {
-            m_window->activateWindow();
+        const bool hadWindowFocus = m_window
+            && (m_window->isActiveWindow() || QApplication::activeWindow() == this
+                || QGuiApplication::focusWindow() == windowHandle());
+        if (qApp) {
+            qApp->removeEventFilter(this);
         }
+        hide();
         for (const auto& connection : m_databaseConnections) {
             disconnect(connection);
         }
@@ -574,41 +912,91 @@ namespace Qafl
         m_database.clear();
         m_snapshot->entries.clear();
         m_model->replace({});
-        const QSignalBlocker blocker(m_search);
-        m_search->clear();
-        if (m_previousFocus && m_previousFocus->isVisible()) {
-            m_previousFocus->setFocus(Qt::ShortcutFocusReason);
+
+        if (reason != DismissReason::External && hadWindowFocus && m_window && m_window->isVisible()
+            && !QApplication::activeModalWidget()) {
+            m_window->activateWindow();
+            if (reason == DismissReason::RestoreSearchFocus && m_search && m_search->isVisible()
+                && m_search->isEnabled()) {
+                m_search->setFocus(Qt::OtherFocusReason);
+            }
         }
-        m_previousFocus.clear();
+    }
+
+    void QaflCommandPalette::clearSearchSilently()
+    {
+        if (!m_search) {
+            return;
+        }
+        const QScopedValueRollback suppress(m_suppressInput, true);
+        m_search->clear();
+    }
+
+    void QaflCommandPalette::paintEvent(QPaintEvent*)
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const QRectF cardRect = m_card->geometry();
+        const auto colors = current();
+        const bool dark = isDark();
+
+        // Soft shadow painted directly by Qafl (no QGraphicsDropShadowEffect).
+        painter.setPen(Qt::NoPen);
+        const QColor shadowBase = dark ? QColor(0, 0, 0) : QColor(20, 30, 30);
+        constexpr int Layers = 6;
+        for (int i = Layers; i >= 1; --i) {
+            const qreal spread = i * 2.0;
+            const qreal yOffset = i * 1.5;
+            const int alpha = dark ? qRound((Layers - i + 1) * 7.0) : qRound((Layers - i + 1) * 4.5);
+            QColor layerColor = shadowBase;
+            layerColor.setAlpha(alpha);
+            painter.setBrush(layerColor);
+            const QRectF r = cardRect.adjusted(-spread, -spread * 0.25 + yOffset, spread, spread * 0.75 + yOffset);
+            painter.drawRoundedRect(r, CardRadius + spread * 0.5, CardRadius + spread * 0.5);
+        }
+
+        painter.setBrush(QColor(colors.bgElevated));
+        painter.setPen(QPen(QColor(colors.borderStrong), 1.0));
+        painter.drawRoundedRect(cardRect.adjusted(0.5, 0.5, -0.5, -0.5), CardRadius, CardRadius);
     }
 
     void QaflCommandPalette::updateGeometryForWindow()
     {
-        const int cardWidth = qMin(560, m_window->width() * 4 / 5);
-        const int cardTop = m_window->height() * 15 / 100;
+        if (!m_window || !m_search) {
+            return;
+        }
+        const int cardWidth = qMax(240, m_search->width());
         m_card->resize(cardWidth, m_card->height());
 
         int bodyHeight = 0;
         int items = 0;
         for (int row = 0; row < m_model->rowCount() && items < MaximumVisibleRows; ++row) {
-            if (m_model->row(m_model->index(row)).heading) {
-                bodyHeight += rowHeight(true);
-            } else {
-                bodyHeight += rowHeight(false);
+            const auto kind = m_model->row(m_model->index(row)).kind;
+            bodyHeight += rowHeight(kind);
+            if (kind != RowKind::Heading) {
                 ++items;
             }
         }
-        const int contentWidth = qMax(0, cardWidth - 16);
-        auto layout = m_card->layout();
-        const int footerHeight = m_footer->heightForWidth(contentWidth);
+        const auto* layout = m_card->layout();
+        const auto margins = layout->contentsMargins();
+        const int contentWidth = qMax(0, cardWidth - margins.left() - margins.right());
         const int hintHeight = m_hint->isHidden() ? 0 : m_hint->heightForWidth(contentWidth) + layout->spacing();
-        const int chrome = layout->contentsMargins().top() + layout->contentsMargins().bottom()
-            + m_search->height() + footerHeight + hintHeight + 2 * layout->spacing();
-        m_results->setFixedHeight(qMin(bodyHeight, qMax(0, m_window->height() - cardTop - chrome - 12)));
-        const QSize size(cardWidth, chrome + m_results->height());
-        const auto origin = m_window->mapToGlobal(QPoint((m_window->width() - cardWidth) / 2, cardTop));
-        m_card->setGeometry(QRect(QPoint(), size));
-        setGeometry(QRect(origin, size));
+        const int footerHeight = m_footer->isHidden() ? 0 : m_footer->heightForWidth(contentWidth) + layout->spacing();
+        const int chrome = margins.top() + margins.bottom() + hintHeight + footerHeight;
+
+        const QPoint fieldBottomLeft = m_search->mapToGlobal(QPoint(0, m_search->height() + 4));
+        const int windowBottom = m_window->mapToGlobal(QPoint(0, m_window->height())).y();
+        const int maxCardHeight = qMax(120, windowBottom - fieldBottomLeft.y() - 12);
+        const int resultsHeight = qMin(bodyHeight, qMax(0, maxCardHeight - chrome));
+        m_results->setFixedHeight(resultsHeight);
+
+        const QSize cardSize(cardWidth, chrome + resultsHeight);
+        const QSize windowSize(cardSize.width() + ShadowLeft + ShadowRight,
+                               cardSize.height() + ShadowTop + ShadowBottom);
+        const QPoint windowOrigin(fieldBottomLeft.x() - ShadowLeft, fieldBottomLeft.y() - ShadowTop);
+        m_card->setGeometry(QRect(QPoint(ShadowLeft, ShadowTop), cardSize));
+        setGeometry(QRect(windowOrigin, windowSize));
+        update();
     }
 
     void QaflCommandPalette::updateResults()
@@ -617,20 +1005,23 @@ namespace Qafl
         {
             const SearchItem* item;
             int score;
+            size_t order;
         };
-        const auto query = normalized(m_search->text().trimmed());
+        const QString rawQuery = m_search->text().trimmed();
+        const QString query = normalized(rawQuery);
         QList<Row> rows;
         const auto addHeading = [&rows](const QString& name) {
             Row row;
+            row.kind = RowKind::Heading;
             row.title = name;
-            row.heading = true;
             rows.append(std::move(row));
         };
         const auto addItem = [&](const SearchItem& item) {
             Row row;
+            row.kind = RowKind::Entry;
             row.title = item.title.isEmpty() ? tr("(Untitled)") : item.title;
             row.username = item.username;
-            row.group = item.group;
+            row.host = item.host;
             row.entry = item.entry;
             if (!query.isEmpty()) {
                 QList<int> positions;
@@ -646,6 +1037,7 @@ namespace Qafl
         };
 
         const auto& entries = m_snapshot->entries;
+        int totalMatches = 0;
         if (query.isEmpty()) {
             for (const auto& item : entries) {
                 if (item.favorite) {
@@ -670,34 +1062,46 @@ namespace Qafl
         } else {
             std::vector<Match> matches;
             matches.reserve(entries.size());
-            for (const auto& item : entries) {
+            for (size_t i = 0; i < entries.size(); ++i) {
+                const auto& item = entries[i];
                 const int title = fuzzyScore(item.titleKey, query);
                 int other = qMax(fuzzyScore(item.usernameKey, query), fuzzyScore(item.hostKey, query));
                 for (const auto& tag : item.tagKeys) {
                     other = qMax(other, fuzzyScore(tag, query));
                 }
                 if (title != NoMatch || other != NoMatch) {
-                    matches.push_back({&item, qMax(title == NoMatch ? NoMatch : title + 12, other)});
+                    matches.push_back({&item, qMax(title == NoMatch ? NoMatch : title + 12, other), i});
                 }
             }
-            std::stable_sort(matches.begin(), matches.end(),
-                             [](const Match& a, const Match& b) { return a.score > b.score; });
-            if (!matches.empty()) {
+            totalMatches = static_cast<int>(matches.size());
+            const size_t shown = std::min<size_t>(matches.size(), MaximumQueryItems);
+            std::partial_sort(matches.begin(), matches.begin() + static_cast<std::ptrdiff_t>(shown), matches.end(),
+                              [](const Match& a, const Match& b) {
+                                  return a.score != b.score ? a.score > b.score : a.order < b.order;
+                              });
+            if (shown > 0) {
                 addHeading(tr("Items"));
-                for (const auto& match : matches) {
-                    addItem(*match.item);
+                for (size_t i = 0; i < shown; ++i) {
+                    addItem(*matches[i].item);
                 }
             }
         }
 
         QList<Row> commands;
-        const auto addAction = [&](const QString& name, const char* actionName, const QStringList& keywords = {}) {
-            auto existing = action(actionName);
+        const auto addAction = [&](const QString& name,
+                                   const char* actionName,
+                                   const QStringList& keywords = {},
+                                   const char* fallbackIcon = nullptr) {
+            auto* existing = action(actionName);
             if (existing && existing->isEnabled()) {
                 Row row;
+                row.kind = RowKind::Action;
                 row.title = name;
                 row.keywords = keywords;
                 row.action = existing;
+                if (existing->icon().isNull() && fallbackIcon) {
+                    row.icon = icons()->icon(QLatin1String(fallbackIcon));
+                }
                 commands.append(std::move(row));
             }
         };
@@ -705,10 +1109,11 @@ namespace Qafl
         addAction(tr("Lock database"), "actionLockDatabase");
         addAction(tr("Password generator"), "actionPasswordGenerator");
         addAction(tr("Settings"), "actionSettings");
-        addAction(tr("Safety check"), "actionWatchtower", {QStringLiteral("watchtower")});
-        addAction(tr("Emergency sheet…"), "actionEmergencySheet");
+        addAction(tr("Safety check"), "actionWatchtower", {QStringLiteral("watchtower")}, "shield-alert");
+        addAction(tr("Emergency sheet…"), "actionEmergencySheet", {}, "document-export");
         addAction(tr("Open database"), "actionDatabaseOpen");
         Row style;
+        style.kind = RowKind::Action;
         style.title = Settings::listStyle() == Settings::ListStyle::Cards
             ? tr("Switch list style to Columns")
             : tr("Switch list style to Cards");
@@ -719,6 +1124,7 @@ namespace Qafl
         const bool locked = m_database && m_database->isLocked();
         if (locked) {
             Row unlock;
+            unlock.kind = RowKind::Action;
             unlock.title = tr("Unlock database");
             unlock.command = Command::Unlock;
             unlock.icon = icons()->icon(QStringLiteral("lock-open"));
@@ -735,11 +1141,39 @@ namespace Qafl
             commands.removeIf([&score](const Row& row) { return score(row) == NoMatch; });
             std::stable_sort(commands.begin(), commands.end(),
                              [&score](const Row& a, const Row& b) { return score(a) > score(b); });
+            if (auto* entryNew = action("actionEntryNew"); entryNew && entryNew->isEnabled()) {
+                Row createNamed;
+                createNamed.kind = RowKind::Action;
+                createNamed.title = tr("New item named “%1”").arg(rawQuery);
+                createNamed.prefillTitle = rawQuery;
+                createNamed.command = Command::NewItemNamed;
+                createNamed.icon = entryNew->icon();
+                commands.append(std::move(createNamed));
+            }
         }
         if (!commands.isEmpty()) {
             addHeading(tr("Actions"));
             rows.append(std::move(commands));
         }
+
+        const QString navHint = m_database && !locked
+            ? tr("↑↓ to move · Enter to open · Ctrl C to copy password")
+            : tr("↑↓ to move · Enter to open");
+        const bool showAllRow = !rawQuery.isEmpty() && totalMatches > 0;
+        if (showAllRow) {
+            Row footerRow;
+            footerRow.kind = RowKind::FooterAction;
+            footerRow.title = tr("Show all %n matching items", nullptr, totalMatches);
+            footerRow.hint = navHint;
+            footerRow.command = Command::ShowAll;
+            footerRow.icon = icons()->icon(QStringLiteral("system-search"));
+            rows.append(std::move(footerRow));
+            m_footer->hide();
+        } else {
+            m_footer->setText(navHint);
+            m_footer->show();
+        }
+
         QString hint;
         if (locked) {
             hint = tr("Unlock this database to search its items.");
@@ -751,12 +1185,6 @@ namespace Qafl
         m_hint->setText(hint);
         m_hint->setVisible(!hint.isEmpty());
 
-        QString footer = tr("↑/↓ Move   Enter Select   Esc Close");
-        if (m_database && !locked) {
-            footer += QLatin1Char('\n');
-            footer += tr("Ctrl+B Username   Ctrl+C Password   Ctrl+U URL   Ctrl+T TOTP   Shift+Enter Open URL");
-        }
-        m_footer->setText(footer);
         m_model->replace(std::move(rows));
         updateGeometryForWindow();
         moveSelection(1);
@@ -770,7 +1198,8 @@ namespace Qafl
         for (int remaining = qAbs(offset); remaining > 0; --remaining) {
             do {
                 position += step;
-            } while (position >= 0 && position < m_model->rowCount() && m_model->row(m_model->index(position)).heading);
+            } while (position >= 0 && position < m_model->rowCount()
+                     && m_model->row(m_model->index(position)).kind == RowKind::Heading);
             if (position < 0 || position >= m_model->rowCount()) {
                 break;
             }
@@ -784,6 +1213,9 @@ namespace Qafl
 
     bool QaflCommandPalette::eventFilter(QObject* object, QEvent* event)
     {
+        if (!isVisible() || !m_window || !m_search) {
+            return false;
+        }
         const auto type = event->type();
         if (object == m_window) {
             switch (type) {
@@ -793,37 +1225,68 @@ namespace Qafl
                 return false;
             case QEvent::Hide:
             case QEvent::StyleChange:
-                dismiss();
+                dismissWith(DismissReason::External);
+                return false;
+            case QEvent::WindowDeactivate:
+                if (QGuiApplication::focusWindow() == windowHandle() || QApplication::activeWindow() == this) {
+                    m_window->activateWindow();
+                    m_search->setFocus(Qt::OtherFocusReason);
+                } else {
+                    dismissWith(DismissReason::External);
+                }
                 return false;
             default: break;
             }
         }
-        if (object == this && type == QEvent::Close) {
-            dismiss();
-            return false;
-        }
-        if (object == this && type == QEvent::WindowDeactivate) {
-            QMetaObject::invokeMethod(this, [this] {
-                auto active = QApplication::activeWindow();
-                if (active != this && active != m_window) {
-                    dismiss();
+        if (object == m_search) {
+            switch (type) {
+            case QEvent::Move:
+            case QEvent::Resize:
+                updateGeometryForWindow();
+                return false;
+            case QEvent::ShortcutOverride: {
+                auto* keyEvent = static_cast<QKeyEvent*>(event);
+                if (isPopoverShortcut(keyEvent)) {
+                    event->accept();
+                    return true;
                 }
-            }, Qt::QueuedConnection);
-            return false;
+                return false;
+            }
+            case QEvent::KeyPress:
+                return handleKey(static_cast<QKeyEvent*>(event));
+            default: break;
+            }
+        }
+        if (object == this) {
+            if (type == QEvent::Close) {
+                dismissWith(DismissReason::External);
+                return false;
+            }
+            if (type == QEvent::WindowActivate || type == QEvent::FocusIn) {
+                m_window->activateWindow();
+                m_search->setFocus(Qt::OtherFocusReason);
+                return false;
+            }
         }
         if (type != QEvent::ShortcutOverride && type != QEvent::KeyPress && type != QEvent::MouseButtonPress) {
             return false;
         }
-        if (const auto widget = qobject_cast<QWidget*>(object)) {
+        if (const auto* widget = qobject_cast<QWidget*>(object)) {
             if (widget == this || isAncestorOf(widget)) {
                 if (type == QEvent::ShortcutOverride) {
-                    event->accept();
-                    return true;
+                    auto* keyEvent = static_cast<QKeyEvent*>(event);
+                    if (isPopoverShortcut(keyEvent)) {
+                        event->accept();
+                        return true;
+                    }
+                    return false;
                 }
                 return type == QEvent::KeyPress && handleKey(static_cast<QKeyEvent*>(event));
-            } else if (type == QEvent::MouseButtonPress && widget->window() == m_window) {
-                dismiss();
-                return true;
+            }
+            if (type == QEvent::MouseButtonPress && widget != m_search && !m_search->isAncestorOf(widget)
+                && widget->window() == m_window) {
+                dismissWith(DismissReason::KeepWindowActive);
+                return false;
             }
         }
         return false;
@@ -835,7 +1298,7 @@ namespace Qafl
         const auto modifiers = event->modifiers() & ~Qt::KeypadModifier;
         if (modifiers == Qt::ControlModifier) {
             if (key == Qt::Key_K) {
-                dismiss();
+                dismissWith(DismissReason::RestoreSearchFocus);
                 return true;
             }
             const auto copy = [this, event](Operation operation) {
@@ -857,20 +1320,19 @@ namespace Qafl
             return true;
         }
         if (key == Qt::Key_Tab || key == Qt::Key_Backtab) {
-            (m_search->hasFocus() && m_results->currentIndex().isValid()
-                 ? static_cast<QWidget*>(m_results) : static_cast<QWidget*>(m_search))->setFocus(Qt::TabFocusReason);
-            return true;
+            dismissWith(DismissReason::KeepWindowActive);
+            return false;
         }
         if (modifiers != Qt::NoModifier) {
             return false;
         }
         switch (key) {
-        case Qt::Key_Escape: dismiss(); return true;
+        case Qt::Key_Escape: dismissWith(DismissReason::RestoreSearchFocus); return true;
         case Qt::Key_Up: moveSelection(-1); return true;
         case Qt::Key_Down: moveSelection(1); return true;
         case Qt::Key_PageUp:
         case Qt::Key_PageDown: {
-            const int page = qBound(1, m_results->viewport()->height() / rowHeight(false), MaximumVisibleRows);
+            const int page = qBound(1, m_results->viewport()->height() / rowHeight(RowKind::Entry), MaximumVisibleRows);
             moveSelection(key == Qt::Key_PageUp ? -page : page);
             return true;
         }
@@ -878,6 +1340,13 @@ namespace Qafl
         case Qt::Key_End: moveSelection(m_model->rowCount() + 1); return true;
         case Qt::Key_Return:
         case Qt::Key_Enter:
+            if (!m_results->currentIndex().isValid()) {
+                if (!m_search->text().trimmed().isEmpty()) {
+                    applyListSearch(m_search->text());
+                    return true;
+                }
+                return false;
+            }
             activateResult(m_results->currentIndex(), Operation::Select);
             return true;
         default: return false;
@@ -886,8 +1355,8 @@ namespace Qafl
 
     void QaflCommandPalette::showDatabasePage()
     {
-        for (const auto name : {"actionSettings", "actionPasswordGenerator"}) {
-            if (auto existing = action(name); existing && existing->isChecked()) {
+        for (const auto* name : {"actionSettings", "actionPasswordGenerator"}) {
+            if (auto* existing = action(name); existing && existing->isChecked()) {
                 existing->trigger();
                 break;
             }
@@ -900,7 +1369,7 @@ namespace Qafl
             return;
         }
         const auto row = m_model->row(index);
-        if (row.heading) {
+        if (row.kind == RowKind::Heading) {
             return;
         }
         const auto database = m_database;
@@ -908,8 +1377,26 @@ namespace Qafl
             if (operation != Operation::Select) {
                 return;
             }
+            if (row.command == Command::ShowAll) {
+                applyListSearch(m_search->text());
+                return;
+            }
             dismiss();
-            if (row.action && row.action->isEnabled()) {
+            clearSearchSilently();
+            if (row.command == Command::NewItemNamed) {
+                const QString title = row.prefillTitle;
+                showDatabasePage();
+                if (auto* entryNew = action("actionEntryNew"); entryNew && entryNew->isEnabled()) {
+                    entryNew->trigger();
+                    if (database && database->isEntryEditActive()) {
+                        if (auto* titleEdit = database->currentWidget()->findChild<QLineEdit*>(QStringLiteral("titleEdit"))) {
+                            const QSignalBlocker blocker(titleEdit);
+                            titleEdit->setText(title);
+                            titleEdit->setCursorPosition(title.size());
+                        }
+                    }
+                }
+            } else if (row.action && row.action->isEnabled()) {
                 row.action->trigger();
             } else if (row.command == Command::SwitchStyle) {
                 using Settings::ListStyle;
@@ -917,11 +1404,11 @@ namespace Qafl
                                                                                  : ListStyle::Cards);
             } else if (row.command == Command::Unlock && database && database->isLocked()) {
                 showDatabasePage();
-                auto page = database->currentWidget();
-                auto field = page->findChild<PasswordWidget*>(QStringLiteral("editPassword"));
+                auto* page = database->currentWidget();
+                auto* field = page->findChild<PasswordWidget*>(QStringLiteral("editPassword"));
                 if (field && field->isVisible()) {
                     field->setFocus(Qt::ShortcutFocusReason);
-                } else if (auto quickUnlock = page->findChild<QWidget*>(QStringLiteral("quickUnlockButton"))) {
+                } else if (auto* quickUnlock = page->findChild<QWidget*>(QStringLiteral("quickUnlockButton"))) {
                     quickUnlock->setFocus(Qt::ShortcutFocusReason);
                 }
             }
@@ -934,6 +1421,7 @@ namespace Qafl
             return;
         }
         dismiss();
+        clearSearchSilently();
         showDatabasePage();
         if (!database || database->isLocked() || !row.entry) {
             return;
@@ -948,9 +1436,12 @@ namespace Qafl
         if (!database->isEntryViewActive()) {
             database->switchToMainView();
         }
-        database->endSearch();
+        {
+            const QScopedValueRollback suppress(m_suppressInput, true);
+            database->endSearch();
+        }
         database->groupView()->setCurrentGroup(row.entry->group());
-        auto view = database->entryView();
+        auto* view = database->entryView();
         view->setCurrentEntry(row.entry);
         if (database->currentSelectedEntry() != row.entry) {
             return;
@@ -964,7 +1455,7 @@ namespace Qafl
         case Operation::CopyUrl: database->copyURL(); break;
         case Operation::CopyTotp: database->copyTotp(); break;
         case Operation::OpenUrl:
-            if (auto existing = action("actionEntryOpenUrl"); existing && existing->isEnabled()) {
+            if (auto* existing = action("actionEntryOpenUrl"); existing && existing->isEnabled()) {
                 existing->trigger();
             }
             return;

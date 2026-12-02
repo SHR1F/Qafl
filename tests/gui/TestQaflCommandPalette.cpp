@@ -33,10 +33,12 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QFrame>
+#include <QGraphicsEffect>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPainter>
 #include <QListView>
+#include <QPainter>
 #include <QScopeGuard>
 #include <QShortcut>
 #include <QSignalSpy>
@@ -125,8 +127,15 @@ private slots:
         if (palette() && palette()->isVisible()) {
             QTest::keyClick(search(), Qt::Key_Escape);
         }
+        if (search() && !search()->text().isEmpty()) {
+            QTest::keyClick(search(), Qt::Key_Escape);
+            search()->clear();
+        }
         while (m_tabs->count() > 0) {
             auto database = qobject_cast<DatabaseWidget*>(m_tabs->widget(0));
+            if (database->isEntryEditActive() || database->isGroupEditActive()) {
+                QMetaObject::invokeMethod(database->currentWidget(), "cancel", Qt::DirectConnection);
+            }
             database->database()->markAsClean();
             QVERIFY(m_tabs->closeDatabaseTab(0));
         }
@@ -137,21 +146,50 @@ private slots:
     void shortcutAndFocus()
     {
         auto widget = addTab(makeDatabase());
+        addEntry(widget->database()->rootGroup(), "Cedar Health Portal", "alex.morgan");
         widget->groupView()->setFocus();
         QCOMPARE(QApplication::focusWidget(), widget->groupView());
-        QVERIFY(openPalette());
+
+        // Ctrl+F focuses the top-bar search field without popping open while empty.
+        QTest::keyClick(widget->groupView(), Qt::Key_F, Qt::ControlModifier);
         QTRY_COMPARE(QApplication::focusWidget(), search());
+        QVERIFY(palette());
+        QVERIFY(!palette()->isVisible());
+
+        // Typing opens the popover directly under the search field, same width, no QGraphicsDropShadowEffect.
+        QTest::keyClicks(search(), "ced");
+        QVERIFY(palette()->isVisible());
+        QVERIFY(!palette()->graphicsEffect());
+        QVERIFY(card() && !card()->graphicsEffect());
+        QCOMPARE(card()->width(), search()->width());
+        QCOMPARE(card()->mapToGlobal(QPoint(0, 0)).x(), search()->mapToGlobal(QPoint(0, 0)).x());
+        QVERIFY(card()->mapToGlobal(QPoint(0, 0)).y() >= search()->mapToGlobal(QPoint(0, search()->height())).y());
         QVERIFY(!search()->accessibleName().isEmpty());
         QVERIFY(!results()->accessibleName().isEmpty());
+
+        // First Esc closes the popover while keeping the query and focus in the field.
         QTest::keyClick(search(), Qt::Key_Escape);
         QVERIFY(!palette()->isVisible());
-        QTRY_COMPARE(QApplication::focusWidget(), widget->groupView());
+        QCOMPARE(search()->text(), QString("ced"));
+        QCOMPARE(QApplication::focusWidget(), search());
         QCOMPARE(results()->model()->rowCount(), 0);
 
+        // Second Esc clears the field.
+        QTest::keyClick(search(), Qt::Key_Escape);
+        QVERIFY(!palette()->isVisible());
+        QVERIFY(search()->text().isEmpty());
+
+        // Ctrl+K focuses the top-bar field and opens the popover with Favorites/Recent when empty.
+        widget->groupView()->setFocus();
         QVERIFY(openPalette());
+        QTRY_COMPARE(QApplication::focusWidget(), search());
+        QCOMPARE(card()->width(), search()->width());
+
+        // Clicking outside dismisses the popover.
         QTest::mouseClick(m_window.get(), Qt::LeftButton, Qt::NoModifier, QPoint(4, 60));
         QVERIFY(!palette()->isVisible());
-        QTRY_COMPARE(QApplication::focusWidget(), widget->groupView());
+
+        // Second Ctrl+K toggles the popover closed.
         QVERIFY(openPalette());
         QTest::keyClick(search(), Qt::Key_K, Qt::ControlModifier);
         QVERIFY(!palette()->isVisible());
@@ -187,7 +225,8 @@ private slots:
         const auto database = makeDatabase();
         auto group = addGroup(database->rootGroup(), "Work");
         addEntry(group, "Graph Hub");
-        addEntry(group, "GitHub", "developer");
+        auto github = addEntry(group, "GitHub", "developer");
+        github->setUrl("https://github.com/qafl/repo");
         addEntry(group, QStringLiteral("Caf\u00e9"));
         const auto arabic = QStringLiteral("\u0623\u064e\u062d\u0652\u0645\u064e\u062f");
         addEntry(group, arabic);
@@ -222,10 +261,20 @@ private slots:
         QVERIFY(openPalette());
 
         search()->setText("GH");
-        QCOMPARE(titles(), QStringList({"GitHub", "Graph Hub", "Emergency sheet…"}));
+        QCOMPARE(itemTitles(), QStringList({"GitHub", "Graph Hub"}));
+        QCOMPARE(titles(), QStringList({"GitHub", "Graph Hub", "Emergency sheet…",
+                                        QStringLiteral("New item named “GH”"), "Show all 2 matching items"}));
         auto model = results()->model();
+        for (int row = 0; row < model->rowCount(); ++row) {
+            const auto index = model->index(row, 0);
+            if (index.flags().testFlag(Qt::ItemIsSelectable)) {
+                const auto decoration = index.data(Qt::DecorationRole);
+                QVERIFY2(!decoration.value<QIcon>().isNull() || !decoration.value<QPixmap>().isNull(),
+                         qPrintable(index.data().toString()));
+            }
+        }
         const auto firstResult = results()->currentIndex();
-        QCOMPARE(firstResult.data(Qt::AccessibleTextRole).toString(), QString("GitHub, developer, Personal / Work"));
+        QCOMPARE(firstResult.data(Qt::AccessibleTextRole).toString(), QString("GitHub, developer, github.com"));
         auto accessible = QAccessible::queryAccessibleInterface(results());
         QVERIFY(accessible);
         QCOMPARE(accessible->role(), QAccessible::List);
@@ -235,45 +284,138 @@ private slots:
         QCOMPARE(resultAccessible->role(), QAccessible::ListItem);
         QCOMPARE(resultAccessible->text(QAccessible::Name), firstResult.data(Qt::AccessibleTextRole).toString());
         QVERIFY(!model->flags(model->index(0, 0)).testFlag(Qt::ItemIsSelectable));
+
         search()->setText("cafe");
-        QCOMPARE(titles(), QStringList({QStringLiteral("Caf\u00e9")}));
+        QCOMPARE(itemTitles(), QStringList({QStringLiteral("Caf\u00e9")}));
         search()->setText(QStringLiteral("\u0627\u062d\u0645\u062f"));
-        QCOMPARE(titles(), QStringList({arabic}));
+        QCOMPARE(itemTitles(), QStringList({arabic}));
         search()->setText(QStringLiteral("\u0627\u0644\u064a\u0647 \u0627\u0633\u0645"));
-        QCOMPARE(titles(), QStringList({variant}));
+        QCOMPARE(itemTitles(), QStringList({variant}));
         for (const auto& query : {"granite", "operations", "developer"}) {
             search()->setText(query);
-            QCOMPARE(titles(), QStringList({query == QByteArrayLiteral("developer") ? "GitHub" : "Portal"}));
+            QCOMPARE(itemTitles(), QStringList({query == QByteArrayLiteral("developer") ? "GitHub" : "Portal"}));
         }
+
+        const QStringList secrets{privateToken, protectedDefault, totpSeed, totpCode};
+        const auto assertNoSecretsInPopover = [&] {
+            for (int row = 0; row < model->rowCount(); ++row) {
+                const auto index = model->index(row, 0);
+                for (int role = Qt::DisplayRole; role <= Qt::UserRole + 255; ++role) {
+                    const auto value = index.data(role).toString();
+                    for (const auto& secret : secrets) {
+                        QVERIFY2(!value.contains(secret), qPrintable(value));
+                    }
+                }
+            }
+            for (const QWidget* widget : palette()->findChildren<QWidget*>()) {
+                for (const auto& secret : secrets) {
+                    QVERIFY(!widget->toolTip().contains(secret));
+                    QVERIFY(!widget->accessibleName().contains(secret));
+                    if (const auto* label = qobject_cast<const QLabel*>(widget)) {
+                        QVERIFY(!label->text().contains(secret));
+                    }
+                }
+            }
+        };
+
+        // Matching the entry that owns every planted secret must never leak any secret.
+        search()->setText("Portal");
+        QCOMPARE(itemTitles(), QStringList({"Portal"}));
+        assertNoSecretsInPopover();
+
+        // None of the forbidden tokens may match any item.
         for (const auto& forbidden : {privateToken, protectedDefault, totpSeed, totpCode, QString("pathonly"),
-                                     QString("userinfo"), QString("queryonly"), QString("recycled-pony"),
-                                     QString("other-tab-only"), QString("Personal / Work")}) {
+                                      QString("userinfo"), QString("queryonly"), QString("recycled-pony"),
+                                      QString("other-tab-only"), QString("Personal / Work")}) {
             search()->setText(forbidden);
-            QCOMPARE(model->rowCount(), 0);
+            QVERIFY2(itemTitles().isEmpty(), qPrintable(forbidden));
         }
+
         search()->clear();
+        assertNoSecretsInPopover();
         for (int row = 0; row < model->rowCount(); ++row) {
             const auto index = model->index(row, 0);
-            for (int role = Qt::DisplayRole; role <= Qt::UserRole + 255; ++role) {
-                const auto value = index.data(role).toString();
-                QVERIFY(!value.contains(privateToken));
-                QVERIFY(!value.contains(protectedDefault));
-                QVERIFY(!value.contains(totpSeed));
-                QVERIFY(!value.contains(totpCode));
+            if (index.flags().testFlag(Qt::ItemIsSelectable)) {
+                const auto decoration = index.data(Qt::DecorationRole);
+                QVERIFY2(!decoration.value<QIcon>().isNull() || !decoration.value<QPixmap>().isNull(),
+                         qPrintable(index.data().toString()));
             }
         }
+
         m_tabs->setCurrentIndex(0);
         QVERIFY(!palette()->isVisible());
         QCOMPARE(model->rowCount(), 0);
         QVERIFY(openPalette());
         search()->setText("other-tab-only");
-        QCOMPARE(titles(), QStringList({"other-tab-only"}));
+        QCOMPARE(itemTitles(), QStringList({"other-tab-only"}));
 
         QTest::keyClick(search(), Qt::Key_Escape);
         other->metadata()->setProtectTitle(true);
         QVERIFY(openPalette());
         search()->setText("other-tab-only");
-        QCOMPARE(model->rowCount(), 0);
+        QVERIFY(itemTitles().isEmpty());
+    }
+
+    void newItemNamedAndShowAll()
+    {
+        auto database = makeDatabase();
+        auto group = addGroup(database->rootGroup(), "Accounts");
+        for (int i = 1; i <= 8; ++i) {
+            auto entry = addEntry(group, QString("Cedar Service %1").arg(i), QString("user%1").arg(i));
+            entry->setUrl(QString("https://cedar%1.example").arg(i));
+            setModified(entry, i);
+        }
+        auto widget = addTab(database);
+        QTest::keyClick(widget->groupView(), Qt::Key_F, Qt::ControlModifier);
+        QTRY_COMPARE(QApplication::focusWidget(), search());
+
+        QTest::keyClicks(search(), "Cedar");
+        QVERIFY(palette()->isVisible());
+        // Up to 6 rows in "Items", plus "New item named ..." in "Actions" and "Show all 8 matching items".
+        QCOMPARE(itemTitles().size(), 6);
+        QVERIFY(titles().contains(QStringLiteral("New item named “Cedar”")));
+        QVERIFY(titles().contains(QStringLiteral("Show all 8 matching items")));
+
+        // Pressing Enter on "Show all 8 matching items" applies the normal list search.
+        QTest::keyClick(search(), Qt::Key_End);
+        QCOMPARE(results()->currentIndex().data().toString(), QStringLiteral("Show all 8 matching items"));
+        QTest::keyClick(search(), Qt::Key_Return);
+        QVERIFY(!palette()->isVisible());
+        QVERIFY(widget->isSearchActive());
+        QCOMPARE(widget->getCurrentSearch(), QString("Cedar"));
+        QCOMPARE(widget->entryView()->model()->rowCount(), 8);
+
+        // Esc clears the applied list search.
+        QTest::keyClick(search(), Qt::Key_Escape);
+        QVERIFY(!widget->isSearchActive());
+        QVERIFY(search()->text().isEmpty());
+
+        // Pressing Return when the popover is closed applies the normal list search.
+        QTest::keyClicks(search(), "title:Cedar");
+        QVERIFY(palette()->isVisible());
+        QTest::keyClick(search(), Qt::Key_Escape);
+        QVERIFY(!palette()->isVisible());
+        QTest::keyClick(search(), Qt::Key_Return);
+        QVERIFY(widget->isSearchActive());
+        QCOMPARE(widget->getCurrentSearch(), QString("title:Cedar"));
+        QCOMPARE(widget->entryView()->model()->rowCount(), 8);
+        QTest::keyClick(search(), Qt::Key_Escape);
+        QVERIFY(!widget->isSearchActive());
+        QVERIFY(search()->text().isEmpty());
+
+        // "New item named “<query>”" opens the existing new-entry flow with the title prefilled.
+        QTest::keyClicks(search(), "Brand New Login");
+        QVERIFY(palette()->isVisible());
+        QVERIFY(itemTitles().isEmpty());
+        QCOMPARE(results()->currentIndex().data().toString(), QStringLiteral("New item named “Brand New Login”"));
+        QTest::keyClick(search(), Qt::Key_Return);
+        QVERIFY(!palette()->isVisible());
+        QCOMPARE(widget->currentMode(), DatabaseWidget::Mode::EditEntryMode);
+        auto* titleEdit = widget->currentWidget()->findChild<QLineEdit*>("titleEdit");
+        QVERIFY(titleEdit);
+        QCOMPARE(titleEdit->text(), QStringLiteral("Brand New Login"));
+        QMetaObject::invokeMethod(widget->currentWidget(), "cancel", Qt::DirectConnection);
+        QCOMPARE(widget->currentMode(), DatabaseWidget::Mode::ViewMode);
     }
 
     void recentAndKeyboard()
@@ -290,21 +432,17 @@ private slots:
         auto widget = addTab(database);
         widget->search("Credential");
         QVERIFY(widget->isSearchActive());
+        search()->clear();
         QVERIFY(openPalette());
         QCOMPARE(titles().mid(0, 9), QStringList({"Pinned credential", "Credential 12", "Credential 11",
-                                                 "Credential 10", "Credential 09", "Credential 08",
-                                                 "Credential 07", "Credential 06", "Credential 05"}));
+                                                  "Credential 10", "Credential 09", "Credential 08",
+                                                  "Credential 07", "Credential 06", "Credential 05"}));
         QVERIFY(!titles().contains("Credential 04"));
-        QCOMPARE(results()->viewport()->height(), 8 * 44 + 2 * 24);
         auto current = [this] { return results()->currentIndex().data().toString(); };
         QCOMPARE(current(), QString("Pinned credential"));
         QTest::keyClick(search(), Qt::Key_Down);
         QCOMPARE(current(), QString("Credential 12"));
         QTest::keyClick(search(), Qt::Key_Up);
-        QCOMPARE(current(), QString("Pinned credential"));
-        QTest::keyClick(search(), Qt::Key_PageDown);
-        QCOMPARE(current(), QString("Credential 05"));
-        QTest::keyClick(search(), Qt::Key_PageUp);
         QCOMPARE(current(), QString("Pinned credential"));
         QTest::keyClick(search(), Qt::Key_End);
         QCOMPARE(current(), QString("Switch list style to Columns"));
@@ -439,7 +577,8 @@ private slots:
                     samples.append(duration);
                 }
                 if (query == "c") {
-                    QVERIFY(results()->model()->rowCount() >= 5001);
+                    QCOMPARE(itemTitles().size(), 6);
+                    QVERIFY(titles().contains(QStringLiteral("Show all 5000 matching items")));
                 }
             }
         }
@@ -452,6 +591,44 @@ private slots:
         QVERIFY(medianMs < 16.0);
     }
 
+    void rtlPopoverMirroring()
+    {
+        const auto previous = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
+        Translator::installTranslators("ar");
+        m_window->setLayoutDirection(Qt::RightToLeft);
+        const auto restoreLocale = qScopeGuard([&] {
+            for (auto translator : qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly)) {
+                if (!previous.contains(translator)) {
+                    delete translator;
+                }
+            }
+            m_window->setLayoutDirection(Qt::LeftToRight);
+        });
+
+        const auto database = makeDatabase();
+        auto arabicGroup = addGroup(database->rootGroup(), QStringLiteral("\u0627\u0644\u062d\u0633\u0627\u0628\u0627\u062a"));
+        const auto arabicTitle = QStringLiteral("\u0623\u062d\u0645\u062f \u0627\u0644\u0634\u062e\u0635\u064a");
+        auto* entry = addEntry(arabicGroup, arabicTitle, "ahmad");
+        entry->setUrl("https://ahmad.example");
+        addTab(database)->groupView()->setCurrentGroup(arabicGroup);
+        QCoreApplication::processEvents();
+
+        activateMainWindow();
+        search()->setFocus();
+        QTRY_COMPARE(QApplication::focusWidget(), search());
+        search()->setText(QStringLiteral("\u0627\u062d\u0645\u062f"));
+        QVERIFY(palette()->isVisible());
+        QCOMPARE(palette()->layoutDirection(), Qt::RightToLeft);
+        QCOMPARE(results()->layoutDirection(), Qt::RightToLeft);
+        QCOMPARE(card()->width(), search()->width());
+        QCOMPARE(card()->mapToGlobal(QPoint(0, 0)).x(), search()->mapToGlobal(QPoint(0, 0)).x());
+        QVERIFY(card()->mapToGlobal(QPoint(0, 0)).y() >= search()->mapToGlobal(QPoint(0, search()->height())).y());
+        QCOMPARE(itemTitles(), QStringList({arabicTitle}));
+        QCOMPARE(results()->model()->index(0, 0).data().toString(), QStringLiteral("العناصر"));
+        QVERIFY(titles().contains(QStringLiteral("عنصر جديد باسم «\u2068احمد\u2069»")));
+        QVERIFY(titles().contains(QStringLiteral("عرض العنصر المطابق")));
+    }
+
     void screenshots()
     {
         if (!qEnvironmentVariableIsSet("QAFL_SHOT_DIR")) {
@@ -460,6 +637,7 @@ private slots:
         const auto database = makeDatabase();
         auto group = addGroup(database->rootGroup(), "Work");
         auto cedar = addEntry(group, "Cedar Health Portal", "alex.morgan");
+        cedar->setUrl("https://cedar.example");
         cedar->setTags("Favorite");
         addEntry(group, "GitHub", "alex-dev")->setTags("Favorite");
         addEntry(group, "Acme Workspace", "alex@acme.example");
@@ -480,8 +658,9 @@ private slots:
         });
         QVERIFY(openPalette());
         QTest::keyClicks(search(), "ce");
-        QVERIFY(titles().contains("Cedar Health Portal"));
+        QVERIFY(itemTitles().contains("Cedar Health Portal"));
         QVERIFY(takeShot("palette-dark.png"));
+        QTest::keyClick(search(), Qt::Key_Escape);
         QTest::keyClick(search(), Qt::Key_Escape);
 
         const auto previous = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
@@ -498,10 +677,11 @@ private slots:
         QVERIFY(openPalette());
         search()->setText(QStringLiteral("\u0627\u062d\u0645\u062f"));
         QCOMPARE(results()->layoutDirection(), Qt::RightToLeft);
-        QCOMPARE(titles(), QStringList({arabicTitle}));
+        QCOMPARE(itemTitles(), QStringList({arabicTitle}));
         QCOMPARE(results()->model()->index(0, 0).data().toString(),
                  QStringLiteral("\u0627\u0644\u0639\u0646\u0627\u0635\u0631"));
         QVERIFY(takeShot("palette-rtl.png"));
+        QTest::keyClick(search(), Qt::Key_Escape);
         QTest::keyClick(search(), Qt::Key_Escape);
     }
 
@@ -522,12 +702,15 @@ private slots:
 
     void cleanupTestCase()
     {
-        // The filters use the most recently created MainWindow, including during child destruction.
+        // Hide visible windows first so SearchWidget::lostFocus does not fire after MainWindow::m_ui is destroyed,
+        // and remove MainWindowEventFilter before child destruction.
         for (auto* window : {m_window.get(), m_classic.get()}) {
             if (window) {
+                window->hide();
                 delete window->findChild<MainWindowEventFilter*>(QString(), Qt::FindDirectChildrenOnly);
             }
         }
+        QCoreApplication::processEvents();
         m_window.reset();
         m_classic.reset();
     }
@@ -571,9 +754,14 @@ private:
         return m_window->findChild<Qafl::QaflCommandPalette*>();
     }
 
+    QFrame* card() const
+    {
+        return palette() ? palette()->findChild<QFrame*>("qaflCommandCard") : nullptr;
+    }
+
     QLineEdit* search() const
     {
-        return palette()->findChild<QLineEdit*>("qaflCommandSearch");
+        return m_window->findChild<QLineEdit*>("searchEdit");
     }
 
     QListView* results() const
@@ -592,6 +780,23 @@ private:
             }
         }
         return titles;
+    }
+
+    QStringList itemTitles() const
+    {
+        QStringList items;
+        const auto model = results()->model();
+        bool inItems = false;
+        for (int row = 0; row < model->rowCount(); ++row) {
+            const auto index = model->index(row, 0);
+            if (!index.flags().testFlag(Qt::ItemIsSelectable)) {
+                const auto heading = index.data().toString();
+                inItems = (heading == QStringLiteral("Items") || heading == QStringLiteral("العناصر"));
+            } else if (inItems) {
+                items.append(index.data().toString());
+            }
+        }
+        return items;
     }
 
     bool takeShot(const QString& filename) const

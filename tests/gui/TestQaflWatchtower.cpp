@@ -850,11 +850,14 @@ private slots:
         QVERIFY(!widget->isLocked());
         QTRY_VERIFY(action->isEnabled());
 
-        // Ctrl+K lists it among the actions.
+        // Ctrl+K focuses the top-bar search field and lists Safety check among the actions.
+        auto search = m_window->findChild<QLineEdit*>("searchEdit");
+        QVERIFY(search);
         auto focus = QApplication::focusWidget();
         QTest::keyClick(focus ? focus : m_window.get(), Qt::Key_K, Qt::ControlModifier);
         auto palette = m_window->findChild<Qafl::QaflCommandPalette*>();
         QVERIFY(palette && palette->isVisible());
+        QTRY_COMPARE(QApplication::focusWidget(), search);
         auto results = palette->findChild<QListView*>("qaflCommandResults");
         QStringList listed;
         for (int row = 0; row < results->model()->rowCount(); ++row) {
@@ -862,8 +865,6 @@ private slots:
         }
         QVERIFY(listed.contains("Safety check"));
         QVERIFY(!listed.contains("Watchtower"));
-        auto search = palette->findChild<QLineEdit*>("qaflCommandSearch");
-        QTRY_COMPARE(QApplication::focusWidget(), search);
         search->setText("safety check");
         QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QString("Safety check"));
         search->setText("watchtower");
@@ -918,10 +919,12 @@ private slots:
             focus = QApplication::focusWidget();
             QTest::keyClick(focus ? focus : m_window.get(), Qt::Key_K, Qt::ControlModifier);
             QVERIFY(palette->isVisible());
+            QTRY_COMPARE(QApplication::focusWidget(), search);
             search->setText(QString("فحص الأمان"));
             QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QString("فحص الأمان"));
             search->setText("watchtower");
             QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QString("فحص الأمان"));
+            QTest::keyClick(search, Qt::Key_Escape);
             QTest::keyClick(search, Qt::Key_Escape);
         }
 

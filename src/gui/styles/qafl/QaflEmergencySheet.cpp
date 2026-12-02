@@ -457,7 +457,7 @@ namespace Qafl::EmergencySheet
 
     void install(MainWindow* window, DatabaseTabWidget* tabs)
     {
-        auto action = new QAction(Text::tr("Emergency sheet…"), window);
+        auto action = new QAction(icons()->icon(QStringLiteral("document-export")), Text::tr("Emergency sheet…"), window);
         action->setObjectName(QStringLiteral("actionEmergencySheet"));
         action->setEnabled(false);
         if (auto menu = window->findChild<QMenu*>(QStringLiteral("menuFile"))) {

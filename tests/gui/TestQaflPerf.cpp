@@ -48,6 +48,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QLineEdit>
+#include <QListView>
 #include <QListWidget>
 #include <QScopeGuard>
 #include <QStackedWidget>
@@ -206,8 +207,8 @@ private slots:
             writeStats(classic[i]);
             out << '\n';
         }
-        out << "Times in ms. Classic has no command palette. Search measures immediate key feedback;\n"
-            << "the existing 500 ms debounce runs separately.\n";
+        out << "Times in ms. Classic has no command palette. Search measures live popover update per\n"
+            << "keystroke in Qafl (and immediate key feedback in Classic).\n";
         out.flush();
         qInfo().noquote() << table;
 
@@ -375,25 +376,48 @@ private:
 
         auto search = window->findChild<QLineEdit*>("searchEdit");
         QVERIFY(search && search->isVisible());
+        auto palette = window->findChild<QWidget*>("qaflCommandPalette");
         search->setFocus();
         drainEvents();
         for (const auto key : {Qt::Key_S, Qt::Key_A, Qt::Key_M, Qt::Key_P, Qt::Key_L, Qt::Key_E}) {
-            measure(*window, samples[Search], [&] { QTest::keyClick(search, key, Qt::NoModifier, 0); });
+            measure(*window, samples[Search], [&] {
+                QTest::keyClick(search, key, Qt::NoModifier, 0);
+                if (palette && palette->isVisible()) {
+                    palette->repaint();
+                }
+            });
+            if (theme == "light") {
+                QVERIFY(palette && palette->isVisible());
+            }
         }
         QVERIFY(search->text() == "sample");
+        if (theme == "light") {
+            QVERIFY(palette && palette->isVisible());
+            auto results = palette->findChild<QListView*>("qaflCommandResults");
+            QVERIFY(results && results->model() && results->model()->rowCount() > 0);
+            QTest::keyClick(search, Qt::Key_Escape, Qt::NoModifier, 0);
+            QVERIFY(!palette->isVisible());
+        }
         search->clear();
         entries->setFocus();
         drainEvents();
 
         if (theme == "light") {
-            const auto open = [&] { QTest::keyClick(entries, Qt::Key_K, Qt::ControlModifier, 0); };
+            QVERIFY(palette);
+            const auto open = [&] {
+                QTest::keyClick(entries, Qt::Key_K, Qt::ControlModifier, 0);
+                if (palette->isVisible()) {
+                    palette->repaint();
+                }
+            };
             for (int i = 0; i < 20; ++i) {
+                entries->setFocus();
+                drainEvents();
                 measure(*window, samples[Palette], open);
-                auto palette = window->findChild<QWidget*>("qaflCommandPalette");
-                QVERIFY(palette && palette->isVisible());
-                QVERIFY(QApplication::focusWidget());
+                QVERIFY(palette->isVisible());
+                QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(search));
                 measure(*window, samples[PaletteClose], [&] {
-                    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape, Qt::NoModifier, 0);
+                    QTest::keyClick(search, Qt::Key_Escape, Qt::NoModifier, 0);
                 });
                 QVERIFY(!palette->isVisible());
             }

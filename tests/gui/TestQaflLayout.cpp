@@ -218,6 +218,33 @@ namespace
         }
         return result;
     }
+
+    void applyListSearch(MainWindow* window, const QString& query)
+    {
+        auto* searchEdit = window->findChild<QLineEdit*>("searchEdit");
+        QVERIFY(searchEdit);
+        window->raise();
+        window->activateWindow();
+        if (!window->isActiveWindow()) {
+            QApplication::setActiveWindow(window);
+        }
+        searchEdit->setFocus();
+        searchEdit->setText(query);
+        QCoreApplication::processEvents();
+        if (auto* palette = window->findChild<QWidget*>("qaflCommandPalette"); palette && palette->isVisible()) {
+            auto* footer = palette->findChild<QLabel*>("qaflCommandFooter");
+            if (footer && footer->isHidden()) {
+                QTest::keyClick(searchEdit, Qt::Key_End);
+                QTest::keyClick(searchEdit, Qt::Key_Return);
+            } else {
+                QTest::keyClick(searchEdit, Qt::Key_Escape);
+                QTest::keyClick(searchEdit, Qt::Key_Return);
+            }
+        } else {
+            QTest::keyClick(searchEdit, Qt::Key_Return);
+        }
+        QCoreApplication::processEvents();
+    }
 } // namespace
 
 class TestQaflLayout : public QObject
@@ -771,9 +798,7 @@ private slots:
         QCoreApplication::processEvents();
 
         if (search) {
-            const auto searchEdit = m_mainWindow->findChild<QLineEdit*>("searchEdit");
-            QVERIFY(searchEdit);
-            searchEdit->setText("title:Portal");
+            applyListSearch(m_mainWindow.get(), QStringLiteral("title:Portal"));
             QTRY_VERIFY(widget->isSearchActive());
         }
         auto view = widget->entryView();
@@ -910,7 +935,7 @@ private slots:
             searchEdit->clear();
             QCoreApplication::processEvents();
         });
-        searchEdit->setText("title:Portal");
+        applyListSearch(m_mainWindow.get(), QStringLiteral("title:Portal"));
         QTRY_VERIFY(widget->isSearchActive());
         setIconStyle(IconStyle::Outline);
         const auto index = view->indexFromEntry(sample);
@@ -1120,7 +1145,7 @@ private slots:
         choice->setCurrentIndex(0);
         Qafl::Settings::saveAppearanceControls(grid);
         QCOMPARE(ini.value("MainWindow/LetterTiles").toString(), QString("default"));
-        searchEdit->setText(QStringLiteral("title:\"%1\"").arg(sample->title()));
+        applyListSearch(&window, QStringLiteral("title:\"%1\"").arg(sample->title()));
         QTRY_COMPARE(view->model()->rowCount(), 1);
         view->setCurrentEntry(sample);
         QCOMPARE(listIcon(sample).toImage(), expectedTile(sample, view, ColumnTileSize).toImage());

@@ -20,10 +20,12 @@ class DatabaseTabWidget;
 class DatabaseWidget;
 class MainWindow;
 class QFrame;
+class QKeyEvent;
 class QLabel;
 class QLineEdit;
 class QListView;
-class QKeyEvent;
+class QPaintEvent;
+class SearchWidget;
 
 namespace Qafl
 {
@@ -37,15 +39,27 @@ namespace Qafl
 
     protected:
         bool eventFilter(QObject* object, QEvent* event) override;
+        void paintEvent(QPaintEvent* event) override;
 
     private:
         class Model;
+        class ReturnFilter;
         struct Snapshot;
         enum class Operation { Select, CopyUsername, CopyPassword, CopyUrl, CopyTotp, OpenUrl };
+        enum class DismissReason { KeepWindowActive, RestoreSearchFocus, External };
 
-        QaflCommandPalette(MainWindow* window, DatabaseTabWidget* tabs);
+        QaflCommandPalette(MainWindow* window,
+                           DatabaseTabWidget* tabs,
+                           SearchWidget* searchWidget,
+                           QLineEdit* searchEdit);
+        void toggleFromShortcut();
         void open();
         void dismiss();
+        void dismissWith(DismissReason reason);
+        void clearSearchSilently();
+        void handleSearchInput();
+        void applyListSearch(const QString& query);
+        bool applyListSearchIfNeeded(const QString& query);
         void updateGeometryForWindow();
         void updateResults();
         void moveSelection(int offset);
@@ -54,18 +68,19 @@ namespace Qafl
         QAction* action(const char* name) const;
         void showDatabasePage();
 
-        MainWindow* const m_window;
-        DatabaseTabWidget* const m_tabs;
+        QPointer<MainWindow> m_window;
+        QPointer<DatabaseTabWidget> m_tabs;
+        QPointer<SearchWidget> m_searchWidget;
+        QPointer<QLineEdit> m_search;
         QFrame* m_card;
-        QLineEdit* m_search;
         QLabel* m_hint;
         QListView* m_results;
         QLabel* m_footer;
         Model* m_model;
-        QPointer<QWidget> m_previousFocus;
         QPointer<DatabaseWidget> m_database;
         std::unique_ptr<Snapshot> m_snapshot;
         QList<QMetaObject::Connection> m_databaseConnections;
+        bool m_suppressInput = false;
     };
 } // namespace Qafl
 

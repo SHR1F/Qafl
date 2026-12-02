@@ -1077,7 +1077,7 @@ namespace Qafl::Watchtower
 
     void installAction(MainWindow* window, DatabaseTabWidget* tabs)
     {
-        auto action = new QAction(Text::tr("Safety check"), window);
+        auto action = new QAction(icons()->icon(QStringLiteral("shield-alert")), Text::tr("Safety check"), window);
         action->setObjectName(QStringLiteral("actionWatchtower"));
         action->setEnabled(false);
         if (auto menu = window->findChild<QMenu*>(QStringLiteral("menuFile"))) {

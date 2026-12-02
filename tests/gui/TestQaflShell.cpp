@@ -319,64 +319,82 @@ private slots:
 
         auto* toolbar = qaflWindow.findChild<QToolBar*>("toolBar");
         QVERIFY(toolbar);
+        QCOMPARE(toolbar->height(), 52);
 
         const auto cleanWidgets = visibleToolbarWidgets(toolbar);
-        QCOMPARE(cleanWidgets.size(), 6);
+        QCOMPARE(cleanWidgets.size(), 5);
         QCOMPARE(cleanWidgets.at(0)->objectName(), QString("qaflVaultSwitcher"));
         QCOMPARE(cleanWidgets.at(1)->objectName(), QString("SearchWidget"));
         QCOMPARE(cleanWidgets.at(2)->objectName(), QString("qaflNewItem"));
-        QCOMPARE(cleanWidgets.at(3)->objectName(), QString("qaflLockCountdown"));
-        QCOMPARE(cleanWidgets.at(4)->objectName(), QString("qaflLock"));
-        QCOMPARE(cleanWidgets.at(5)->objectName(), QString("qaflMore"));
+        QCOMPARE(cleanWidgets.at(3)->objectName(), QString("qaflLock"));
+        QCOMPARE(cleanWidgets.at(4)->objectName(), QString("qaflMore"));
+
+        QVERIFY(!qaflWindow.findChild<QWidget*>("qaflCommandChip"));
+        QVERIFY(!qaflWindow.findChild<QWidget*>("qaflSave"));
+        QVERIFY(!qaflWindow.findChild<QWidget*>("qaflLockCountdown"));
 
         auto* switcher = qaflWindow.findChild<QToolButton*>("qaflVaultSwitcher");
         auto* searchField = qaflWindow.findChild<QWidget*>("qaflSearchField");
         auto* searchEdit = qaflWindow.findChild<QLineEdit*>("searchEdit");
-        auto* chip = qaflWindow.findChild<QToolButton*>("qaflCommandChip");
+        auto* searchHint = searchEdit ? searchEdit->findChild<QWidget*>("qaflSearchHint") : nullptr;
         auto* add = qaflWindow.findChild<QToolButton*>("qaflNewItem");
-        auto* save = qaflWindow.findChild<QToolButton*>("qaflSave");
-        QVERIFY(switcher && searchField && searchEdit && chip && add && save);
+        auto* lock = qaflWindow.findChild<QToolButton*>("qaflLock");
+        auto* more = qaflWindow.findChild<QToolButton*>("qaflMore");
+        QVERIFY(switcher && searchField && searchEdit && searchHint && add && lock && more);
 
         QCOMPARE(switcher->width(), 220);
         QCOMPARE(switcher->height(), 36);
-        QCOMPARE(searchField->maximumWidth(), 480);
-        QCOMPARE(searchEdit->placeholderText(), QString("Search or type a command"));
-        QCOMPARE(add->height(), 36);
-        QVERIFY(add->property("qaflSoftButton").toBool());
-        QVERIFY(!add->property("qaflPrimaryButton").toBool());
-        QVERIFY(add->property("qaflDialogAction").toString() != QStringLiteral("primary"));
-        QCOMPARE(save->height(), 36);
-        QVERIFY(save->property("qaflSoftButton").toBool());
-        QVERIFY(!save->isVisible());
+        QCOMPARE(searchField->maximumWidth(), 620);
+        QCOMPARE(searchEdit->height(), 34);
+        QCOMPARE(searchEdit->placeholderText(), QString("Search in Personal"));
+        QVERIFY(searchHint->isVisible());
+        QCOMPARE(searchHint->layoutDirection(), Qt::LeftToRight);
+        QVERIFY(searchHint->x() > searchEdit->width() / 2);
+        QCOMPARE(add->height(), 32);
+        QCOMPARE(add->text(), QString("New item"));
+        QVERIFY(!add->icon().isNull());
+        QCOMPARE(add->iconSize(), QSize(14, 14));
+        QCOMPARE(add->toolButtonStyle(), Qt::ToolButtonTextBesideIcon);
+        QVERIFY(add->property("qaflPrimaryButton").toBool());
+        QVERIFY(!add->property("qaflSoftButton").toBool());
+        QCOMPARE(lock->size(), QSize(32, 32));
+        QCOMPARE(lock->iconSize(), QSize(18, 18));
+        QCOMPARE(lock->toolButtonStyle(), Qt::ToolButtonIconOnly);
+        QCOMPARE(more->size(), QSize(32, 32));
+        QCOMPARE(more->iconSize(), QSize(18, 18));
+        QCOMPARE(more->toolButtonStyle(), Qt::ToolButtonIconOnly);
+        QVERIFY(!more->icon().isNull());
+        QCOMPARE(more->accessibleName(), QString("More"));
 
-        // Clicking Ctrl K chip opens the existing command palette.
-        chip->click();
-        QCoreApplication::processEvents();
-        auto* palette = qaflWindow.findChild<QWidget*>("qaflCommandPalette");
-        QVERIFY(palette && palette->isVisible());
-        QTest::keyClick(palette, Qt::Key_Escape);
-        QCoreApplication::processEvents();
-        QVERIFY(!palette->isVisible());
-
-        // Ctrl+F still focuses search.
+        // Ctrl+F focuses the search field.
+        qaflWindow.raise();
+        qaflWindow.activateWindow();
+        if (!qaflWindow.isActiveWindow() && !QTest::qWaitForWindowActive(&qaflWindow, 1000)) {
+            QApplication::setActiveWindow(&qaflWindow);
+        }
         QTest::keyClick(&qaflWindow, Qt::Key_F, Qt::ControlModifier);
         QCoreApplication::processEvents();
         QVERIFY(searchEdit->hasFocus());
 
-        // Unsaved changes reveal the Save button in position 4 (before Countdown, Lock and More).
-        db->markAsModified();
-        QTRY_COMPARE(visibleToolbarWidgets(toolbar).size(), 7);
-        const auto dirtyWidgets = visibleToolbarWidgets(toolbar);
-        QCOMPARE(dirtyWidgets.at(0)->objectName(), QString("qaflVaultSwitcher"));
-        QCOMPARE(dirtyWidgets.at(1)->objectName(), QString("SearchWidget"));
-        QCOMPARE(dirtyWidgets.at(2)->objectName(), QString("qaflNewItem"));
-        QCOMPARE(dirtyWidgets.at(3)->objectName(), QString("qaflSave"));
-        QCOMPARE(dirtyWidgets.at(4)->objectName(), QString("qaflLockCountdown"));
-        QCOMPARE(dirtyWidgets.at(5)->objectName(), QString("qaflLock"));
-        QCOMPARE(dirtyWidgets.at(6)->objectName(), QString("qaflMore"));
+        // Ctrl+K focuses the search field and opens the live results popover.
+        switcher->setFocus();
+        QCoreApplication::processEvents();
+        QTest::keyClick(switcher, Qt::Key_K, Qt::ControlModifier);
+        QCoreApplication::processEvents();
+        QVERIFY(searchEdit->hasFocus());
+        auto* palette = qaflWindow.findChild<QWidget*>("qaflCommandPalette");
+        QVERIFY(palette && palette->isVisible());
+        QTest::keyClick(searchEdit, Qt::Key_Escape);
+        QCoreApplication::processEvents();
+        QVERIFY(!palette->isVisible());
 
+        // Unsaved changes keep the top bar at the exact 5 controls (Save stays in the More menu).
+        db->markAsModified();
+        QCoreApplication::processEvents();
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 5);
         db->markAsClean();
-        QTRY_COMPARE(visibleToolbarWidgets(toolbar).size(), 6);
+        QCoreApplication::processEvents();
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 5);
 
         // Classic theme toolbar stays unchanged (upstream actions visible, no Qafl shell buttons).
         config()->set(Config::GUI_ApplicationTheme, "classic");
@@ -488,17 +506,17 @@ private slots:
 
         auto* toolbar = window.findChild<QToolBar*>("toolBar");
         auto* newItemButton = window.findChild<QToolButton*>("qaflNewItem");
-        auto* saveButton = window.findChild<QToolButton*>("qaflSave");
         auto* lockButton = window.findChild<QToolButton*>("qaflLock");
         auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
+        auto* saveAction = window.findChild<QAction*>("actionDatabaseSave");
         auto* copyPassword = window.findChild<QAction*>("actionEntryCopyPassword");
         auto* editEntry = window.findChild<QAction*>("actionEntryEdit");
         auto* deleteEntry = window.findChild<QAction*>("actionEntryDelete");
-        QVERIFY(toolbar && newItemButton && saveButton && lockButton && moreMenu && copyPassword && editEntry && deleteEntry);
+        QVERIFY(toolbar && newItemButton && lockButton && moreMenu && saveAction && copyPassword && editEntry && deleteEntry);
+        QVERIFY(!toolbar->actions().contains(saveAction));
         QVERIFY(!toolbar->actions().contains(copyPassword));
         QVERIFY(!toolbar->actions().contains(editEntry));
         QVERIFY(!toolbar->actions().contains(deleteEntry));
-        QVERIFY(!saveButton->isVisible());
 
         // 1. Create an entry via the "+ New item" button.
         const int beforeCount = db->rootGroup()->entries().size();
@@ -570,12 +588,20 @@ private slots:
         QVERIFY(created->isRecycled());
         QCOMPARE(db->rootGroup()->entries().size(), beforeCount);
 
-        // 5. Save via the Save button after changes.
-        QTRY_VERIFY(saveButton->isVisible());
+        // 5. Save via the More menu (Database > Save) after changes.
+        QMenu* fileSubmenu = nullptr;
+        for (QAction* act : moreMenu->actions()) {
+            if (act->menu() && act->menu()->objectName() == QStringLiteral("menuFile")) {
+                fileSubmenu = act->menu();
+                break;
+            }
+        }
+        QVERIFY(fileSubmenu);
+        QVERIFY(fileSubmenu->actions().contains(saveAction));
         QVERIFY(db->isModified());
-        saveButton->click();
+        QVERIFY(saveAction->isEnabled());
+        saveAction->trigger();
         QTRY_VERIFY(!db->isModified());
-        QTRY_VERIFY(!saveButton->isVisible());
 
         // 6. Lock via the Lock icon button.
         QVERIFY(lockButton->isEnabled());
@@ -850,7 +876,7 @@ private slots:
         QCoreApplication::processEvents();
 
         // Every toolbar button has accessible name & tooltip; shortcutted buttons include their shortcut.
-        for (const auto* name : {"qaflVaultSwitcher", "qaflCommandChip", "qaflNewItem", "qaflSave", "qaflLock", "qaflMore"}) {
+        for (const auto* name : {"qaflVaultSwitcher", "qaflNewItem", "qaflLock", "qaflMore"}) {
             auto* button = window.findChild<QToolButton*>(QLatin1String(name));
             QVERIFY2(button, name);
             QVERIFY2(!button->accessibleName().isEmpty(), name);
@@ -926,17 +952,23 @@ private slots:
         QCoreApplication::processEvents();
 
         auto* switcher = window.findChild<QToolButton*>("qaflVaultSwitcher");
+        auto* add = window.findChild<QToolButton*>("qaflNewItem");
         auto* more = window.findChild<QToolButton*>("qaflMore");
         auto* searchEdit = window.findChild<QLineEdit*>("searchEdit");
-        auto* chip = window.findChild<QToolButton*>("qaflCommandChip");
+        auto* searchHint = searchEdit ? searchEdit->findChild<QWidget*>("qaflSearchHint") : nullptr;
         auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
         auto* tagsHeader = dbWidget->findChild<QAbstractButton*>("qaflTagsHeader");
-        QVERIFY(switcher && more && searchEdit && chip && safety && tagsHeader);
+        QVERIFY(switcher && add && more && searchEdit && searchHint && safety && tagsHeader);
 
-        QCOMPARE(searchEdit->placeholderText(), QStringLiteral("ابحث أو اكتب أمرًا"));
+        QCOMPARE(add->text(), QStringLiteral("عنصر جديد"));
+        QVERIFY(!add->icon().isNull());
+        QCOMPARE(add->iconSize(), QSize(14, 14));
+        QCOMPARE(searchEdit->placeholderText(), QStringLiteral("ابحث في الخزنة الشخصية"));
         QCOMPARE(safety->text(), QStringLiteral("فحص الأمان"));
         QCOMPARE(tagsHeader->text(), QStringLiteral("الوسوم وعمليات البحث"));
-        QCOMPARE(chip->layoutDirection(), Qt::LeftToRight);
+        QCOMPARE(searchHint->layoutDirection(), Qt::LeftToRight);
+        QVERIFY(searchHint->isVisible());
+        QVERIFY(searchHint->x() < searchEdit->width() / 2);
 
         const int switcherX = switcher->mapTo(&window, QPoint(0, 0)).x();
         const int moreX = more->mapTo(&window, QPoint(0, 0)).x();
@@ -1056,15 +1088,14 @@ private slots:
         QVERIFY(fillX < starX);
         QVERIFY(starX < closeX);
 
-        // "+ New item" stays soft (tinted), not primary.
-        QVERIFY(newItemButton->property("qaflSoftButton").toBool());
-        QVERIFY(!newItemButton->property("qaflPrimaryButton").toBool());
-        QVERIFY(newItemButton->property("qaflDialogAction").toString() != QStringLiteral("primary"));
+        // "+ New item" is a primary accent button in the top bar.
+        QVERIFY(newItemButton->property("qaflPrimaryButton").toBool());
+        QVERIFY(!newItemButton->property("qaflSoftButton").toBool());
         const QImage fillImg = fillButton->grab().toImage();
         const QImage newItemImg = newItemButton->grab().toImage();
         const auto tokens = Qafl::current();
         QCOMPARE(fillImg.pixelColor(4, fillImg.height() / 2), QColor(tokens.accent));
-        QCOMPARE(newItemImg.pixelColor(4, newItemImg.height() / 2), QColor(tokens.accentSubtle));
+        QCOMPARE(newItemImg.pixelColor(4, newItemImg.height() / 2), QColor(tokens.accent));
 
         // Disconnect real Auto-Type execution and spy on actionEntryAutoType::triggered.
         QObject::disconnect(autoTypeAction, &QAction::triggered, nullptr, nullptr);
@@ -1143,8 +1174,8 @@ private slots:
             QCOMPARE(Qafl::Shell::formatLockCountdown(900000), QStringLiteral("يُقفل خلال 15 دقيقة"));
         }
 
-        // Hidden when auto-lock is off.
-        config()->set(Config::Security_LockDatabaseIdle, false);
+        // Top bar has no countdown label even when auto-lock is active, and auto-lock timer runs unchanged.
+        config()->set(Config::Security_LockDatabaseIdle, true);
         config()->set(Config::Security_LockDatabaseIdleSeconds, 240);
 
         auto& window = createWindow();
@@ -1153,14 +1184,17 @@ private slots:
         Entry* selected = nullptr;
         auto db = makeDemoVault("Personal", selected);
         QVERIFY(db->saveAs(m_configDir.filePath("countdown-vault.kdbx")));
-        auto* dbWidget = addOpenVault(window, db);
+        addOpenVault(window, db);
         window.show();
         QCoreApplication::processEvents();
 
-        auto* countdown = window.findChild<QLabel*>("qaflLockCountdown");
-        auto* lockButton = window.findChild<QToolButton*>("qaflLock");
+        auto* toolbar = window.findChild<QToolBar*>("toolBar");
+        QVERIFY(toolbar);
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 5);
+        QVERIFY(!window.findChild<QWidget*>("qaflLockCountdown"));
+
         auto* inactivity = window.findChild<InactivityTimer*>(QString(), Qt::FindDirectChildrenOnly);
-        QVERIFY(countdown && lockButton && inactivity);
+        QVERIFY(inactivity);
         QTimer* inactivityTimer = nullptr;
         for (auto* timer : inactivity->findChildren<QTimer*>(QString(), Qt::FindDirectChildrenOnly)) {
             if (!timer->isSingleShot()) {
@@ -1169,72 +1203,8 @@ private slots:
             }
         }
         QVERIFY(inactivityTimer);
-        QVERIFY(!inactivityTimer->isActive());
-        QVERIFY(!countdown->isVisible());
-
-        // Countdown refreshes while disabled never start or alter the inactivity timer.
-        const int disabledInterval = inactivityTimer->interval();
-        for (int i = 0; i < 20; ++i) {
-            QEvent langEvent(QEvent::LanguageChange);
-            QCoreApplication::sendEvent(countdown, &langEvent);
-        }
-        QVERIFY(!inactivityTimer->isActive());
-        QCOMPARE(inactivityTimer->interval(), disabledInterval);
-
-        // Enable auto-lock for 4 min -> visible next to lock button with caption + secondary style.
-        config()->set(Config::Security_LockDatabaseIdle, true);
-        config()->set(Config::Security_LockDatabaseIdleSeconds, 240);
-        QVERIFY(QMetaObject::invokeMethod(&window, "applySettingsChanges", Qt::DirectConnection));
-        QCoreApplication::processEvents();
-
         QVERIFY(inactivityTimer->isActive());
         QCOMPARE(inactivityTimer->interval(), 240000);
-        QTRY_VERIFY(countdown->isVisible());
-        QCOMPARE(countdown->text(), QStringLiteral("Locks in 4 min"));
-        QVERIFY(countdown->property("qaflSecondary").toBool());
-        QCOMPARE(countdown->font().pointSizeF(), Qafl::Type::caption().pointSizeF());
-        const int countdownX = countdown->mapTo(&window, QPoint(0, 0)).x();
-        const int lockX = lockButton->mapTo(&window, QPoint(0, 0)).x();
-        QVERIFY(countdownX < lockX);
-
-        // Many refreshes never start, stop, reset, or alter the inactivity timer.
-        const bool activeBefore = inactivityTimer->isActive();
-        const int intervalBefore = inactivityTimer->interval();
-        const int remainingBefore = inactivityTimer->remainingTime();
-        QTest::qWait(30);
-        for (int i = 0; i < 25; ++i) {
-            QEvent langEvent(QEvent::LanguageChange);
-            QCoreApplication::sendEvent(countdown, &langEvent);
-        }
-        QCOMPARE(inactivityTimer->isActive(), activeBefore);
-        QCOMPARE(inactivityTimer->interval(), intervalBefore);
-        QVERIFY(inactivityTimer->remainingTime() <= remainingBefore);
-
-        // Under 1 minute text.
-        config()->set(Config::Security_LockDatabaseIdleSeconds, 45);
-        QVERIFY(QMetaObject::invokeMethod(&window, "applySettingsChanges", Qt::DirectConnection));
-        QTRY_COMPARE(countdown->text(), QStringLiteral("Locks in under a minute"));
-
-        // Arabic text live on the widget.
-        config()->set(Config::Security_LockDatabaseIdleSeconds, 240);
-        QVERIFY(QMetaObject::invokeMethod(&window, "applySettingsChanges", Qt::DirectConnection));
-        QTRY_COMPARE(countdown->text(), QStringLiteral("Locks in 4 min"));
-        {
-            const auto translators = installTestLanguage("ar");
-            QTRY_COMPARE(countdown->text(), QStringLiteral("يُقفل خلال 4 دقائق"));
-        }
-
-        // Hidden when vault is locked.
-        lockButton->click();
-        QTRY_VERIFY(dbWidget->isLocked());
-        QTRY_VERIFY(!countdown->isVisible());
-
-        // Classic theme has no countdown label.
-        config()->set(Config::GUI_ApplicationTheme, "classic");
-        kpxcApp->applyTheme();
-        auto& classicWindow = createWindow();
-        const auto hideClassic = qScopeGuard([&] { classicWindow.hide(); });
-        QVERIFY(!classicWindow.findChild<QWidget*>("qaflLockCountdown"));
     }
 
     void testCaptureScreenshots()
@@ -1277,10 +1247,7 @@ private slots:
             window.show();
             showPreview(dbWidget, selected);
             auto* fill = dbWidget->findChild<QPushButton*>("qaflFillButton");
-            auto* countdown = window.findChild<QLabel*>("qaflLockCountdown");
             QVERIFY(fill && fill->isVisible());
-            QVERIFY(countdown && countdown->isVisible());
-            QCOMPARE(countdown->text(), QStringLiteral("Locks in 4 min"));
 
             saveCompositeShot(window, nullptr, dir.filePath("main-warm-light.png"));
 
@@ -1294,15 +1261,6 @@ private slots:
                 more->mapTo(&window, QPoint(more->width() - moreMenu->width(), more->height() + 2));
             saveCompositeShot(window, moreMenu, dir.filePath("more-menu-light.png"), moreOffset);
             moreMenu->hide();
-
-            // 6. Unsaved state with Save button (light)
-            auto* saveButton = window.findChild<QToolButton*>("qaflSave");
-            QVERIFY(saveButton);
-            db->markAsModified();
-            QTRY_VERIFY(saveButton->isVisible());
-            saveCompositeShot(window, nullptr, dir.filePath("unsaved-save-button-light.png"));
-            db->markAsClean();
-            QTRY_VERIFY(!saveButton->isVisible());
 
             // 5. Vault switcher open with two vaults (light)
             Entry* workEntry = nullptr;
@@ -1340,10 +1298,7 @@ private slots:
             window.show();
             showPreview(dbWidget, selected);
             auto* fill = dbWidget->findChild<QPushButton*>("qaflFillButton");
-            auto* countdown = window.findChild<QLabel*>("qaflLockCountdown");
             QVERIFY(fill && fill->isVisible());
-            QVERIFY(countdown && countdown->isVisible());
-            QCOMPARE(countdown->text(), QStringLiteral("Locks in 4 min"));
 
             saveCompositeShot(window, nullptr, dir.filePath("main-night-dark.png"));
         }
@@ -1366,10 +1321,7 @@ private slots:
             window.show();
             showPreview(dbWidget, selected);
             auto* fill = dbWidget->findChild<QPushButton*>("qaflFillButton");
-            auto* countdown = window.findChild<QLabel*>("qaflLockCountdown");
             QVERIFY(fill && fill->isVisible());
-            QVERIFY(countdown && countdown->isVisible());
-            QCOMPARE(countdown->text(), QStringLiteral("يُقفل خلال 4 دقائق"));
 
             saveCompositeShot(window, nullptr, dir.filePath("main-arabic-warm-light.png"));
         }

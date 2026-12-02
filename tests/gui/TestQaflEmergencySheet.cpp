@@ -471,18 +471,20 @@ private slots:
         QVERIFY(!widget->isLocked());
         QTRY_VERIFY(action->isEnabled());
 
-        // Ctrl+K lists it among the actions.
+        // Ctrl+K focuses the top-bar search field and lists Emergency sheet among the actions.
+        auto search = m_window->findChild<QLineEdit*>("searchEdit");
+        QVERIFY(search);
         auto focus = QApplication::focusWidget();
         QTest::keyClick(focus ? focus : m_window.get(), Qt::Key_K, Qt::ControlModifier);
         auto palette = m_window->findChild<Qafl::QaflCommandPalette*>();
         QVERIFY(palette && palette->isVisible());
+        QTRY_COMPARE(QApplication::focusWidget(), search);
         auto results = palette->findChild<QListView*>("qaflCommandResults");
         QStringList titles;
         for (int row = 0; row < results->model()->rowCount(); ++row) {
             titles.append(results->model()->index(row, 0).data().toString());
         }
         QVERIFY(titles.contains("Emergency sheet…"));
-        auto search = palette->findChild<QLineEdit*>("qaflCommandSearch");
         search->setText("emerg");
         QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QString("Emergency sheet…"));
         QTest::keyClick(search, Qt::Key_Return);

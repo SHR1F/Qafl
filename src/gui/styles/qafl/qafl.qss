@@ -38,7 +38,7 @@ QToolButton[qaflShellButton="true"] {
     background: transparent;
     color: ${text.primary};
     border: 1px solid transparent;
-    border-radius: 9px;
+    border-radius: 8px;
     padding: 0 12px;
 }
 QToolButton[qaflShellButton="true"]:hover {
@@ -54,6 +54,21 @@ QToolButton[qaflShellButton="true"][qaflSoftButton="true"] {
 QToolButton[qaflShellButton="true"][qaflSoftButton="true"]:hover {
     background: ${accent.selected};
 }
+QToolButton[qaflShellButton="true"][qaflPrimaryButton="true"] {
+    background: ${accent.default};
+    color: ${accent.on};
+    border: 1px solid ${accent.default};
+    border-radius: 8px;
+    padding: 0 12px;
+}
+QToolButton[qaflShellButton="true"][qaflPrimaryButton="true"]:hover,
+QToolButton[qaflShellButton="true"][qaflPrimaryButton="true"]:pressed {
+    background: ${accent.hover};
+    border-color: ${accent.hover};
+}
+QToolButton[qaflShellButton="true"][qaflPrimaryButton="true"]:focus {
+    border: 2px solid ${accent.on};
+}
 QToolButton[qaflShellButton="true"]:disabled {
     color: ${text.disabled};
 }
@@ -61,50 +76,40 @@ QToolButton[qaflShellButton="true"][qaflSoftButton="true"]:disabled {
     background: ${bg.control};
     color: ${text.disabled};
 }
-QToolButton#qaflLock {
-    padding: 0;
+QToolButton[qaflShellButton="true"][qaflPrimaryButton="true"]:disabled {
+    background: ${bg.control};
+    border-color: ${border.subtle};
+    color: ${text.disabled};
 }
+QToolButton#qaflNewItem {
+    qproperty-iconSize: 14px 14px;
+}
+QToolButton#qaflLock,
 QToolButton#qaflMore {
-    padding: 0 10px;
+    qproperty-iconSize: 18px 18px;
+    padding: 0;
 }
 QToolButton#qaflMore::menu-indicator {
     image: none;
 }
-QToolButton#qaflCommandChip {
-    background: ${bg.control};
-    border: 1px solid ${border.strong};
-    border-radius: 5px;
-    color: ${text.secondary};
-    padding: 0 6px;
-}
-QToolButton#qaflCommandChip:hover {
-    background: ${bg.control-hover};
-}
-QToolButton#qaflCommandChip:focus {
-    border-color: ${accent.default};
-}
-QToolButton#qaflCommandChip:disabled {
-    color: ${text.disabled};
-}
 
 QFrame#qaflCommandCard {
-    background: ${bg.elevated};
-    border: 1px solid ${border.subtle};
-    border-radius: 12px;
-}
-QLineEdit#qaflCommandSearch {
     background: transparent;
     border: none;
-    padding: 0 10px;
 }
 QListView#qaflCommandResults {
-    background: ${bg.elevated};
+    background: transparent;
     border: none;
     outline: 0;
 }
-QLabel#qaflCommandHint, QLabel#qaflCommandFooter {
+QLabel#qaflCommandHint {
     color: ${text.secondary};
-    padding: 3px 10px;
+    padding: 6px 14px;
+}
+QLabel#qaflCommandFooter {
+    color: ${text.secondary};
+    border-top: 1px solid ${border.subtle};
+    padding: 7px 14px 4px 14px;
 }
 
 /* Welcome and unlock surfaces. QPushButton selectors are filtered out (QaflPalette.cpp), so the

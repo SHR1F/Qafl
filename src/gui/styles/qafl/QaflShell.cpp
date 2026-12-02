@@ -12,10 +12,8 @@
 #include "QaflType.h"
 #include "core/Config.h"
 #include "core/Database.h"
-#include "core/InactivityTimer.h"
 #include "core/Metadata.h"
 #include "core/Tools.h"
-#include "gui/ApplicationSettingsWidget.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/Icons.h"
@@ -26,12 +24,14 @@
 #include "gui/tag/TagModel.h"
 #include "gui/tag/TagView.h"
 
+#include <QAction>
 #include <QActionGroup>
 #include <QCoreApplication>
-#include <QElapsedTimer>
 #include <QEvent>
+#include <QFileInfo>
 #include <QFocusEvent>
 #include <QHBoxLayout>
+#include <QIconEngine>
 #include <QImage>
 #include <QKeyEvent>
 #include <QLabel>
@@ -43,11 +43,9 @@
 #include <QPersistentModelIndex>
 #include <QPointer>
 #include <QSettings>
-#include <QShortcut>
 #include <QSplitter>
 #include <QStyledItemDelegate>
 #include <QTabBar>
-#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 
@@ -57,7 +55,14 @@ namespace Qafl::Shell
     {
         constexpr int SidebarWidth = 220;
         constexpr int RowHeight = 36;
-        constexpr int SearchWidth = 480;
+        constexpr int TopBarHeight = 52;
+        constexpr int SearchHeight = 34;
+        constexpr int SearchWidth = 620;
+        constexpr int ButtonHeight = 32;
+        constexpr int TopBarIconSize = 18;
+        constexpr int NewItemIconSize = 14;
+        constexpr int NewItemIconGap = 6;
+        constexpr int NewItemHorizontalPadding = 12;
 
         struct Text
         {
@@ -74,6 +79,175 @@ namespace Qafl::Shell
             return QStringLiteral("%1 (%2)").arg(label, shortcut.toString(QKeySequence::NativeText));
         }
 
+        class EllipsisIconEngine final : public QIconEngine
+        {
+        public:
+            void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode, QIcon::State) override
+            {
+                const auto colors = current();
+                const QColor color(mode == QIcon::Disabled ? colors.iconDisabled : colors.textPrimary);
+                painter->save();
+                painter->setRenderHint(QPainter::Antialiasing);
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(color);
+                const qreal cy = rect.center().y() + 0.5;
+                const qreal cx = rect.center().x() + 0.5;
+                const qreal r = qMax<qreal>(1.25, rect.width() * 0.085);
+                const qreal step = rect.width() * 0.28;
+                for (const qreal dx : {-step, 0.0, step}) {
+                    painter->drawEllipse(QPointF(cx + dx, cy), r, r);
+                }
+                painter->restore();
+            }
+
+            QPixmap pixmap(const QSize& size, QIcon::Mode mode, QIcon::State state) override
+            {
+                QPixmap pm(size);
+                pm.fill(Qt::transparent);
+                QPainter painter(&pm);
+                paint(&painter, QRect(QPoint(0, 0), size), mode, state);
+                return pm;
+            }
+
+            QIconEngine* clone() const override
+            {
+                return new EllipsisIconEngine();
+            }
+        };
+
+        class NewItemButton final : public QToolButton
+        {
+        public:
+            explicit NewItemButton(QWidget* parent)
+                : QToolButton(parent)
+            {
+                setObjectName(QStringLiteral("qaflNewItem"));
+                setFocusPolicy(Qt::StrongFocus);
+                setFixedHeight(ButtonHeight);
+                setIconSize({NewItemIconSize, NewItemIconSize});
+                setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+                setProperty("qaflShellButton", true);
+                setProperty("qaflPrimaryButton", true);
+                Type::apply(this, Type::bodyStrong);
+                refreshText();
+                refreshIcon();
+            }
+
+            void bind(QAction* command)
+            {
+                m_command = command;
+                if (!command) {
+                    return;
+                }
+                connect(command, &QAction::changed, this, &NewItemButton::refreshCommand);
+                connect(this, &QToolButton::clicked, command, &QAction::trigger);
+                refreshCommand();
+            }
+
+            QSize sizeHint() const override
+            {
+                const int textWidth = QFontMetrics(Type::bodyStrong()).horizontalAdvance(text());
+                return {NewItemHorizontalPadding * 2 + NewItemIconSize + NewItemIconGap + textWidth, ButtonHeight};
+            }
+
+            QSize minimumSizeHint() const override
+            {
+                return sizeHint();
+            }
+
+        protected:
+            void changeEvent(QEvent* event) override
+            {
+                QToolButton::changeEvent(event);
+                switch (event->type()) {
+                case QEvent::StyleChange:
+                case QEvent::ThemeChange:
+                case QEvent::EnabledChange:
+                    setIconSize({NewItemIconSize, NewItemIconSize});
+                    refreshIcon();
+                    updateGeometry();
+                    update();
+                    break;
+                case QEvent::LanguageChange:
+                    refreshText();
+                    refreshCommand();
+                    updateGeometry();
+                    update();
+                    break;
+                default:
+                    break;
+                }
+            }
+
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto colors = current();
+                const auto visual = [this](const QRect& bounds) {
+                    return QStyle::visualRect(layoutDirection(), rect(), bounds);
+                };
+
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+
+                const QColor bg = !isEnabled()
+                    ? QColor(colors.bgControl)
+                    : (isDown() || underMouse() ? QColor(colors.accentHover) : QColor(colors.accent));
+                painter.setBrush(bg);
+                if (hasFocus()) {
+                    painter.setPen(QPen(QColor(colors.accentOn), 2.0));
+                } else if (!isEnabled()) {
+                    painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
+                } else {
+                    painter.setPen(Qt::NoPen);
+                }
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8.0, 8.0);
+
+                const QRect iconRect = visual(QRect(NewItemHorizontalPadding,
+                                                    (height() - NewItemIconSize) / 2,
+                                                    NewItemIconSize,
+                                                    NewItemIconSize));
+                icon().paint(&painter, iconRect, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
+
+                const int textStart = NewItemHorizontalPadding + NewItemIconSize + NewItemIconGap;
+                const QRect textRect = visual(QRect(textStart, 0, qMax(0, width() - textStart - NewItemHorizontalPadding), height()));
+                painter.setFont(Type::bodyStrong());
+                painter.setPen(QColor(isEnabled() ? colors.accentOn : colors.textDisabled));
+                painter.drawText(textRect,
+                                 QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
+                                 text());
+            }
+
+        private:
+            void refreshText()
+            {
+                const QString label = Text::tr("New item");
+                setText(label);
+                setAccessibleName(label);
+            }
+
+            void refreshIcon()
+            {
+                const auto colors = current();
+                setIcon(icons()->icon(QStringLiteral("entry-new"),
+                                      true,
+                                      QColor(isEnabled() ? colors.accentOn : colors.iconDisabled)));
+            }
+
+            void refreshCommand()
+            {
+                const QString label = text();
+                if (m_command) {
+                    setEnabled(m_command->isEnabled());
+                    setToolTip(tooltip(label, m_command->shortcut()));
+                } else {
+                    setToolTip(label);
+                }
+                refreshIcon();
+            }
+
+            QPointer<QAction> m_command;
+        };
+
         QToolButton* toolbarButton(QWidget* parent, const char* name, const QString& label)
         {
             auto* button = new QToolButton(parent);
@@ -82,7 +256,7 @@ namespace Qafl::Shell
             button->setAccessibleName(label);
             button->setToolTip(label);
             button->setFocusPolicy(Qt::StrongFocus);
-            button->setFixedHeight(RowHeight);
+            button->setFixedHeight(ButtonHeight);
             button->setIconSize({18, 18});
             button->setToolButtonStyle(Qt::ToolButtonTextOnly);
             button->setProperty("qaflShellButton", true);
@@ -618,14 +792,150 @@ namespace Qafl::Shell
             });
         }
 
-        void installSearch(MainWindow* window, SearchWidget* search)
+        QString vaultName(const DatabaseWidget* current)
+        {
+            if (!current || !current->database()) {
+                return {};
+            }
+            const auto db = current->database();
+            if (db->metadata()) {
+                const QString name = db->metadata()->name().trimmed();
+                if (!name.isEmpty()) {
+                    return name;
+                }
+            }
+            if (!db->filePath().isEmpty()) {
+                const QString base = QFileInfo(db->filePath()).completeBaseName().trimmed();
+                if (!base.isEmpty()) {
+                    return base;
+                }
+            }
+            return {};
+        }
+
+        class SearchHintOverlay final : public QWidget
+        {
+        public:
+            SearchHintOverlay(QLineEdit* edit, DatabaseTabWidget* tabs)
+                : QWidget(edit)
+                , m_edit(edit)
+                , m_tabs(tabs)
+            {
+                setObjectName(QStringLiteral("qaflSearchHint"));
+                setAttribute(Qt::WA_TransparentForMouseEvents, true);
+                setFocusPolicy(Qt::NoFocus);
+                setLayoutDirection(Qt::LeftToRight);
+                m_edit->installEventFilter(this);
+                connect(m_edit, &QLineEdit::textChanged, this, &SearchHintOverlay::sync);
+                connect(m_tabs, &DatabaseTabWidget::tabNameChanged, this, &SearchHintOverlay::refreshPlaceholder);
+                connect(m_tabs, &DatabaseTabWidget::activeDatabaseChanged, this, &SearchHintOverlay::refreshPlaceholder);
+                refreshPlaceholder();
+                sync();
+            }
+
+            void refreshPlaceholder()
+            {
+                const auto* current = m_tabs ? m_tabs->currentDatabaseWidget() : nullptr;
+                const QString name = vaultName(current);
+                const QString placeholder = name.isEmpty()
+                    ? Text::tr("Search")
+                    : Text::tr("Search in %1").arg(name);
+                m_edit->setPlaceholderText(placeholder);
+                m_edit->setAccessibleName(placeholder);
+                m_edit->setToolTip(tooltip(Text::tr("Search"), QKeySequence::Find));
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (watched == m_edit) {
+                    switch (event->type()) {
+                    case QEvent::LanguageChange:
+                        refreshPlaceholder();
+                        sync();
+                        break;
+                    case QEvent::Resize:
+                    case QEvent::Show:
+                    case QEvent::LayoutDirectionChange:
+                    case QEvent::FontChange:
+                    case QEvent::StyleChange:
+                    case QEvent::ThemeChange:
+                        sync();
+                        break;
+                    default:
+                        break;
+                    }
+                }
+                return false;
+            }
+
+            void changeEvent(QEvent* event) override
+            {
+                QWidget::changeEvent(event);
+                if (event->type() == QEvent::LanguageChange) {
+                    refreshPlaceholder();
+                    sync();
+                } else if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange) {
+                    update();
+                }
+            }
+
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto colors = current();
+                const QString label = Text::tr("Ctrl F");
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setFont(Type::caption());
+                painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
+                painter.setBrush(Qt::NoBrush);
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 4.0, 4.0);
+                painter.setPen(QColor(colors.textPlaceholder));
+                painter.drawText(rect(), Qt::AlignCenter, label);
+            }
+
+        private:
+            void sync()
+            {
+                const QString label = Text::tr("Ctrl F");
+                const QFontMetrics fm(Type::caption());
+                const int w = fm.horizontalAdvance(label) + 12;
+                const int h = qBound(18, fm.height() + 4, qMax(18, m_edit->height() - 10));
+                const bool empty = m_edit->text().isEmpty();
+                setVisible(empty);
+                if (empty) {
+                    const QRect logical(m_edit->width() - w - 8, (m_edit->height() - h) / 2, w, h);
+                    setGeometry(QStyle::visualRect(m_edit->layoutDirection(), m_edit->rect(), logical));
+                    const int reserve = w + 12;
+                    if (m_edit->layoutDirection() == Qt::RightToLeft) {
+                        m_edit->setTextMargins(reserve, 0, 0, 0);
+                    } else {
+                        m_edit->setTextMargins(0, 0, reserve, 0);
+                    }
+                } else {
+                    m_edit->setTextMargins(0, 0, 0, 0);
+                }
+                update();
+            }
+
+            QLineEdit* const m_edit;
+            QPointer<DatabaseTabWidget> m_tabs;
+        };
+
+        void installSearch(DatabaseTabWidget* tabs, SearchWidget* search)
         {
             auto* edit = search->findChild<QLineEdit*>(QStringLiteral("searchEdit"));
-            edit->setPlaceholderText(Text::tr("Search or type a command"));
-            edit->setAccessibleName(Text::tr("Search or type a command"));
-            edit->setToolTip(tooltip(Text::tr("Search"), QKeySequence::Find));
-            edit->setFixedHeight(RowHeight);
+            edit->setFixedHeight(SearchHeight);
             search->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+
+            if (auto* helpAction = search->findChild<QAction*>(QStringLiteral("helpIcon"))) {
+                helpAction->setVisible(false);
+                for (auto* button : edit->findChildren<QToolButton*>()) {
+                    if (button->defaultAction() == helpAction) {
+                        button->hide();
+                    }
+                }
+            }
 
             auto* layout = qobject_cast<QHBoxLayout*>(search->layout());
             layout->removeWidget(edit);
@@ -635,166 +945,18 @@ namespace Qafl::Shell
             field->setMaximumWidth(SearchWidth);
             auto* fieldLayout = new QHBoxLayout(field);
             fieldLayout->setContentsMargins(0, 0, 0, 0);
-            fieldLayout->setSpacing(6);
+            fieldLayout->setSpacing(0);
             fieldLayout->addWidget(edit, 1);
             // Reparenting searchEdit into qaflSearchField clears SearchWidget's focus proxy; restore it
             // so MainWindow::focusNextPrevChild recognizes focus in search and advances to the sidebar.
             search->setFocusProxy(edit);
 
-            auto* shortcut = window->findChild<QShortcut*>(QStringLiteral("qaflCommandPaletteShortcut"));
-            auto* chip = toolbarButton(field, "qaflCommandChip", Text::tr("Ctrl K"));
-            chip->setLayoutDirection(Qt::LeftToRight);
-            chip->setAccessibleName(Text::tr("Open command palette"));
-            chip->setToolTip(tooltip(chip->accessibleName(), shortcut ? shortcut->key() : QKeySequence(Qt::CTRL | Qt::Key_K)));
-            chip->setFixedHeight(26);
-            Type::apply(chip, Type::caption);
-            if (shortcut) {
-                QObject::connect(chip, &QToolButton::clicked, shortcut, &QShortcut::activated);
-            }
-            fieldLayout->addWidget(chip);
+            new SearchHintOverlay(edit, tabs);
+
             layout->addStretch(1);
             layout->addWidget(field, 100);
             layout->addStretch(1);
         }
-
-        class LockCountdown final : public QLabel
-        {
-        public:
-            LockCountdown(MainWindow* window, DatabaseTabWidget* tabs, QToolBar* toolbar)
-                : QLabel(toolbar)
-                , m_tabs(tabs)
-            {
-                setObjectName(QStringLiteral("qaflLockCountdown"));
-                setProperty("qaflSecondary", true);
-                setTextFormat(Qt::PlainText);
-                setFocusPolicy(Qt::NoFocus);
-                setAlignment(Qt::AlignVCenter | Qt::AlignLeading);
-                setContentsMargins(6, 0, 6, 0);
-                Type::apply(this, Type::caption);
-
-                if (auto* inactivity = window->findChild<InactivityTimer*>(QString{}, Qt::FindDirectChildrenOnly)) {
-                    for (auto* child : inactivity->findChildren<QTimer*>(QString{}, Qt::FindDirectChildrenOnly)) {
-                        if (!child->isSingleShot()) {
-                            m_inactivityTimer = child;
-                            break;
-                        }
-                    }
-                    connect(inactivity, &InactivityTimer::inactivityDetected, this, &LockCountdown::scheduleRefresh);
-                }
-
-                m_action = toolbar->addWidget(this);
-
-                m_refreshTimer.setSingleShot(false);
-                m_refreshTimer.setInterval(15000);
-                connect(&m_refreshTimer, &QTimer::timeout, this, &LockCountdown::refresh);
-                m_activityRefresh.setSingleShot(true);
-                connect(&m_activityRefresh, &QTimer::timeout, this, [this] {
-                    m_lastActivityRefresh.start();
-                    refresh();
-                });
-
-                connect(tabs, &DatabaseTabWidget::databaseOpened, this, &LockCountdown::scheduleRefresh);
-                connect(tabs, &DatabaseTabWidget::databaseClosed, this, &LockCountdown::refresh);
-                connect(tabs, &DatabaseTabWidget::databaseUnlocked, this, &LockCountdown::refresh);
-                connect(tabs, &DatabaseTabWidget::databaseLocked, this, &LockCountdown::refresh);
-                connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, this, &LockCountdown::refresh);
-                connect(config(), &Config::changed, this, [this](Config::ConfigKey key) {
-                    if (key == Config::Security_LockDatabaseIdle || key == Config::Security_LockDatabaseIdleSeconds) {
-                        scheduleRefresh();
-                    }
-                });
-                if (auto* settings = window->findChild<ApplicationSettingsWidget*>(QStringLiteral("settingsWidget"))) {
-                    connect(settings, &ApplicationSettingsWidget::accepted, this, &LockCountdown::scheduleRefresh);
-                    connect(settings, &ApplicationSettingsWidget::settingsReset, this, &LockCountdown::scheduleRefresh);
-                }
-                refresh();
-            }
-
-            ~LockCountdown() override
-            {
-                m_refreshTimer.stop();
-                if (m_filterInstalled && qApp) {
-                    qApp->removeEventFilter(this);
-                }
-            }
-
-            void refresh()
-            {
-                m_refreshQueued = false;
-                const bool autoLock = config()->get(Config::Security_LockDatabaseIdle).toBool();
-                const bool unlocked = m_tabs && m_tabs->hasLockableDatabases();
-                const int remainingMs = (autoLock && unlocked && m_inactivityTimer && m_inactivityTimer->isActive())
-                    ? m_inactivityTimer->remainingTime()
-                    : -1;
-                const bool show = remainingMs >= 0;
-                if (show) {
-                    const QString label = formatLockCountdown(remainingMs);
-                    if (text() != label) {
-                        setText(label);
-                    }
-                    if (!m_refreshTimer.isActive()) {
-                        m_refreshTimer.start();
-                    }
-                    if (!m_filterInstalled && qApp) {
-                        qApp->installEventFilter(this);
-                        m_filterInstalled = true;
-                    }
-                } else {
-                    m_activityRefresh.stop();
-                    if (m_refreshTimer.isActive()) {
-                        m_refreshTimer.stop();
-                    }
-                    if (m_filterInstalled && qApp) {
-                        qApp->removeEventFilter(this);
-                        m_filterInstalled = false;
-                    }
-                }
-                if (m_action) {
-                    m_action->setVisible(show);
-                }
-            }
-
-        protected:
-            bool eventFilter(QObject*, QEvent* event) override
-            {
-                const auto type = event->type();
-                if ((type == QEvent::MouseButtonPress || type == QEvent::KeyPress || type == QEvent::Wheel)
-                    && !m_activityRefresh.isActive()) {
-                    // Read after the inactivity filter has handled the input, at most once a second.
-                    const auto delay = m_lastActivityRefresh.isValid()
-                        ? qMax<qint64>(0, 1000 - m_lastActivityRefresh.elapsed()) : 0;
-                    m_activityRefresh.start(static_cast<int>(delay));
-                }
-                return false;
-            }
-
-            void changeEvent(QEvent* event) override
-            {
-                QLabel::changeEvent(event);
-                if (event->type() == QEvent::LanguageChange) {
-                    refresh();
-                }
-            }
-
-        private:
-            void scheduleRefresh()
-            {
-                if (m_refreshQueued) {
-                    return;
-                }
-                m_refreshQueued = true;
-                QMetaObject::invokeMethod(this, &LockCountdown::refresh, Qt::QueuedConnection);
-            }
-
-            QPointer<DatabaseTabWidget> m_tabs;
-            QPointer<const QTimer> m_inactivityTimer;
-            QPointer<QAction> m_action;
-            QTimer m_refreshTimer;
-            QTimer m_activityRefresh;
-            QElapsedTimer m_lastActivityRefresh;
-            bool m_filterInstalled = false;
-            bool m_refreshQueued = false;
-        };
 
         void installMore(MainWindow* window, QToolButton* button)
         {
@@ -828,9 +990,11 @@ namespace Qafl::Shell
         Menus::install(window, tabs);
         auto* toolbar = window->findChild<QToolBar*>(QStringLiteral("toolBar"));
         auto* search = toolbar->findChild<SearchWidget*>();
-        toolbar->setContentsMargins(4, 4, 4, 4);
+        toolbar->setFixedHeight(TopBarHeight);
+        toolbar->setIconSize({TopBarIconSize, TopBarIconSize});
+        toolbar->setContentsMargins(14, 0, 14, 0);
         if (auto* toolbarLayout = toolbar->layout()) {
-            toolbarLayout->setSpacing(6);
+            toolbarLayout->setSpacing(12);
         }
 
         QAction* searchItem = nullptr;
@@ -849,41 +1013,29 @@ namespace Qafl::Shell
         auto* switcher = new VaultSwitcherButton(toolbar);
         installVaultSwitcher(window, tabs, switcher);
         toolbar->insertWidget(searchItem, switcher);
-        installSearch(window, search);
+        installSearch(tabs, search);
 
-        auto* add = toolbarButton(toolbar, "qaflNewItem", Text::tr("+ New item"));
-        add->setProperty("qaflSoftButton", true);
-        bindButton(add, command(window, "actionEntryNew"), add->text());
+        auto* add = new NewItemButton(toolbar);
+        add->bind(command(window, "actionEntryNew"));
         toolbar->addWidget(add);
-
-        auto* save = toolbarButton(toolbar, "qaflSave", Text::tr("Save"));
-        save->setProperty("qaflSoftButton", true);
-        auto* saveCommand = command(window, "actionDatabaseSave");
-        bindButton(save, saveCommand, save->text());
-        auto* saveItem = toolbar->addWidget(save);
-        const auto updateSave = [saveItem, saveCommand, tabs] {
-            saveItem->setVisible(saveCommand && saveCommand->isEnabled() && tabs->currentWidget() && tabs->isModified());
-        };
-        if (saveCommand) {
-            QObject::connect(saveCommand, &QAction::changed, saveItem, updateSave);
-        }
-        QObject::connect(tabs, &DatabaseTabWidget::tabNameChanged, saveItem, updateSave);
-        QObject::connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, saveItem, updateSave);
-        updateSave();
-
-        new LockCountdown(window, tabs, toolbar);
+        add->setIconSize({NewItemIconSize, NewItemIconSize});
 
         auto* lock = toolbarButton(toolbar, "qaflLock", Text::tr("Lock vault"));
         lock->setToolButtonStyle(Qt::ToolButtonIconOnly);
-        lock->setFixedWidth(RowHeight);
+        lock->setFixedSize(ButtonHeight, ButtonHeight);
         bindButton(lock, command(window, "actionLockDatabase"), lock->text(), true);
         toolbar->addWidget(lock);
+        lock->setIconSize({TopBarIconSize, TopBarIconSize});
 
-        auto* more = toolbarButton(toolbar, "qaflMore", Text::tr("⋯ More"));
+        auto* more = toolbarButton(toolbar, "qaflMore", Text::tr("More"));
+        more->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        more->setFixedSize(ButtonHeight, ButtonHeight);
+        more->setIcon(QIcon(new EllipsisIconEngine()));
         more->setAccessibleName(Text::tr("More"));
         more->setToolTip(Text::tr("More"));
         installMore(window, more);
         toolbar->addWidget(more);
+        more->setIconSize({TopBarIconSize, TopBarIconSize});
 
         auto* tabBar = tabs->findChild<QTabBar*>(QString{}, Qt::FindDirectChildrenOnly);
         auto* separator = window->findChild<QWidget*>(QStringLiteral("toolbarSeparator"));

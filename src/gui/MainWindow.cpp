@@ -1018,7 +1018,7 @@ void MainWindow::updateMenuActionState()
     m_ui->actionImportPasskey->setEnabled(inDatabase);
 #endif
 
-    m_searchWidgetAction->setEnabled(inDatabase);
+    m_searchWidgetAction->setEnabled(inDatabase || Qafl::isActive()); // QAFL-HOOK: keep top-bar search enabled for commands when locked or on welcome screen
 }
 
 void MainWindow::updateToolbarSeparatorVisibility()

@@ -6279,7 +6279,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
-        <translation><numerusform>%1 إدخال</numerusform><numerusform>إدخال</numerusform><numerusform>إدخالين</numerusform><numerusform>%1 إدخالات</numerusform><numerusform>%1 إدخال</numerusform><numerusform>%1 إدخال</numerusform></translation>
+        <translation><numerusform>%1 إدخال</numerusform><numerusform>%1 إدخال</numerusform><numerusform>%1 إدخالان</numerusform><numerusform>%1 إدخالات</numerusform><numerusform>%1 إدخال</numerusform><numerusform>%1 إدخال</numerusform></translation>
     </message>
     <message>
         <source>Please present or touch your YubiKey to continue…</source>
@@ -10901,6 +10901,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>%1، %2، %3</translation>
     </message>
     <message>
+        <source>%1, %2</source>
+        <translation>%1، %2</translation>
+    </message>
+    <message>
         <source>Quick search</source>
         <translation>البحث السريع</translation>
     </message>
@@ -10995,6 +10999,22 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Safety check</source>
         <translation>فحص الأمان</translation>
+    </message>
+    <message>
+        <source>New item named “%1”</source>
+        <translation>عنصر جديد باسم «&#x2068;%1&#x2069;»</translation>
+    </message>
+    <message numerus="yes">
+        <source>Show all %n matching items</source>
+        <translation><numerusform>عرض جميع العناصر المطابقة (%n)</numerusform><numerusform>عرض العنصر المطابق</numerusform><numerusform>عرض العنصرين المطابقين</numerusform><numerusform>عرض جميع العناصر المطابقة (%n)</numerusform><numerusform>عرض جميع العناصر المطابقة (%n)</numerusform><numerusform>عرض جميع العناصر المطابقة (%n)</numerusform></translation>
+    </message>
+    <message>
+        <source>↑↓ to move · Enter to open · Ctrl C to copy password</source>
+        <translation>&#x2066;↑↓&#x2069; للتنقّل · &#x2066;Enter&#x2069; للفتح · &#x2066;Ctrl C&#x2069; لنسخ كلمة المرور</translation>
+    </message>
+    <message>
+        <source>↑↓ to move · Enter to open</source>
+        <translation>&#x2066;↑↓&#x2069; للتنقّل · &#x2066;Enter&#x2069; للفتح</translation>
     </message>
 </context>
 <context>
@@ -11605,6 +11625,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>إغلاق الخزنة</translation>
     </message>
     <message>
+        <source>Search in %1</source>
+        <translation>ابحث في %1</translation>
+    </message>
+    <message>
         <source>Search or type a command</source>
         <translation>ابحث أو اكتب أمرًا</translation>
     </message>
@@ -11613,12 +11637,20 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>بحث</translation>
     </message>
     <message>
+        <source>Ctrl F</source>
+        <translation>Ctrl F</translation>
+    </message>
+    <message>
         <source>Ctrl K</source>
         <translation>Ctrl K</translation>
     </message>
     <message>
         <source>Open command palette</source>
         <translation>فتح لوحة الأوامر</translation>
+    </message>
+    <message>
+        <source>New item</source>
+        <translation>عنصر جديد</translation>
     </message>
     <message>
         <source>+ New item</source>

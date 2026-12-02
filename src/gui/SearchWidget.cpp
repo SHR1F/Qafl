@@ -27,6 +27,7 @@
 
 #include "core/SignalMultiplexer.h"
 #include "gui/Icons.h"
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme guard
 #include "gui/widgets/PopupHelpWidget.h"
 
 SearchWidget::SearchWidget(QWidget* parent)
@@ -179,6 +180,7 @@ void SearchWidget::databaseChanged(DatabaseWidget* dbWidget)
 
 void SearchWidget::startSearchTimer()
 {
+    if (Qafl::isActive()) return; // QAFL-HOOK: live search popover handles typing
     if (m_actionWaitForEnter->isChecked()) {
         m_searchTimer->stop();
     } else {
