@@ -8,6 +8,7 @@
 
 #include "QaflIcons.h"
 #include "QaflLayout.h"
+#include "QaflNewItem.h"
 #include "QaflPalette.h"
 #include "QaflType.h"
 #include "core/Config.h"
@@ -144,7 +145,6 @@ namespace Qafl::Shell
                     return;
                 }
                 connect(command, &QAction::changed, this, &NewItemButton::refreshCommand);
-                connect(this, &QToolButton::clicked, command, &QAction::trigger);
                 refreshCommand();
             }
 
@@ -1256,9 +1256,11 @@ namespace Qafl::Shell
         installSearch(tabs, search);
 
         auto* add = new NewItemButton(toolbar);
-        add->bind(command(window, "actionEntryNew"));
+        auto* newEntry = command(window, "actionEntryNew");
+        add->bind(newEntry);
         toolbar->addWidget(add);
         add->setIconSize({NewItemIconSize, NewItemIconSize});
+        NewItem::install(add, newEntry, command(window, "actionImport"));
 
         auto* lock = toolbarButton(toolbar, "qaflLock", Text::tr("Lock vault"));
         lock->setToolButtonStyle(Qt::ToolButtonIconOnly);

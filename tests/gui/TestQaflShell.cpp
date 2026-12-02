@@ -22,6 +22,7 @@
 #include "core/Config.h"
 #include "core/Database.h"
 #include "core/Entry.h"
+#include "core/EntryAttributes.h"
 #include "core/Group.h"
 #include "core/InactivityTimer.h"
 #include "core/Metadata.h"
@@ -50,6 +51,8 @@
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
+#include <QAbstractButton>
+#include <QAbstractItemView>
 #include <QAction>
 #include <QClipboard>
 #include <QDialogButtonBox>
@@ -241,7 +244,13 @@ namespace
         return widget;
     }
 
-    void saveCompositeShot(MainWindow& window, QMenu* popup, const QString& path, const QPoint& overrideOffset = {-1, -1})
+    void cancelEntryEditor(EditEntryWidget* editor)
+    {
+        auto* buttons = editor->findChild<QDialogButtonBox*>("buttonBox");
+        buttons->button(QDialogButtonBox::Cancel)->click();
+    }
+
+    void saveCompositeShot(MainWindow& window, QWidget* popup, const QString& path, const QPoint& overrideOffset = {-1, -1})
     {
         QCoreApplication::processEvents();
         QPixmap canvas = window.grab();
@@ -623,8 +632,10 @@ private slots:
         // 1. Create an entry via the "+ New item" button.
         const int beforeCount = db->rootGroup()->entries().size();
         newItemButton->click();
-        QCoreApplication::processEvents();
-        QCOMPARE(dbWidget->currentMode(), DatabaseWidget::Mode::EditEntryMode);
+        auto* pickerSearch = newItemButton->findChild<QLineEdit*>("qaflNewItemSearch");
+        QVERIFY(pickerSearch && pickerSearch->isVisible());
+        QTest::keyClick(pickerSearch, Qt::Key_Return);
+        QTRY_COMPARE(dbWidget->currentMode(), DatabaseWidget::Mode::EditEntryMode);
         auto* editWidget = dbWidget->findChild<EditEntryWidget*>("editEntryWidget");
         QVERIFY(editWidget);
         auto* titleEdit = editWidget->findChild<QLineEdit*>("titleEdit");
@@ -1343,6 +1354,302 @@ private slots:
         QVERIFY(inactivityTimer);
         QVERIFY(inactivityTimer->isActive());
         QCOMPARE(inactivityTimer->interval(), 240000);
+    }
+
+    void testNewItemPickerPlacement_data()
+    {
+        QTest::addColumn<QString>("language");
+        QTest::newRow("LTR") << QStringLiteral("en");
+        QTest::newRow("RTL") << QStringLiteral("ar");
+    }
+
+    void testNewItemPickerPlacement()
+    {
+        QFETCH(QString, language);
+        const auto translators = installTestLanguage(language);
+        const bool rtl = language == QStringLiteral("ar");
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        auto db = makeVault("New items");
+        auto* database = addOpenVault(window, db);
+        window.show();
+        window.activateWindow();
+        QTRY_VERIFY(window.isActiveWindow());
+
+        auto* button = window.findChild<QToolButton*>("qaflNewItem");
+        auto* picker = button->findChild<QWidget*>("qaflNewItemPicker");
+        auto* search = picker->findChild<QLineEdit*>("qaflNewItemSearch");
+        auto* card = picker->findChild<QWidget*>("qaflNewItemCard");
+        auto* login = picker->findChild<QAbstractButton*>("login");
+        auto* note = picker->findChild<QAbstractButton*>("secure-note");
+        QVERIFY(button && picker && search && card && login && note);
+        QTest::mouseClick(button, Qt::LeftButton);
+        QTRY_VERIFY(search->hasFocus());
+        QVERIFY(picker->isVisible());
+        QCOMPARE(card->width(), 420);
+        QCOMPARE(card->layoutDirection(), rtl ? Qt::RightToLeft : Qt::LeftToRight);
+        const int cardEdge = rtl ? 0 : card->width();
+        const int buttonEdge = rtl ? 0 : button->width();
+        QCOMPARE(card->mapToGlobal(QPoint(cardEdge, 0)),
+                 button->mapToGlobal(QPoint(buttonEdge, button->height() + 4)));
+        QCOMPARE(login->geometry().left() > note->geometry().left(), rtl);
+
+        QTest::keyClick(search, Qt::Key_Escape);
+        QTRY_VERIFY(button->hasFocus());
+        QVERIFY(!picker->isVisible());
+
+        button->click();
+        QTest::keyClick(search, rtl ? Qt::Key_Left : Qt::Key_Right);
+        QTest::keyClick(search, Qt::Key_Return);
+        QTRY_VERIFY(database->isEntryEditActive());
+        auto* editor = database->findChild<EditEntryWidget*>("editEntryWidget");
+        QVERIFY(editor);
+        QCOMPARE(editor->currentEntry()->attributes()->value("Qafl type"), QStringLiteral("secure-note"));
+        cancelEntryEditor(editor);
+
+        button->click();
+        QTest::keyClick(search, Qt::Key_Down);
+        QTest::keyClick(search, Qt::Key_Return);
+        QTRY_VERIFY(database->isEntryEditActive());
+        QCOMPARE(editor->currentEntry()->attributes()->value("Qafl type"), QStringLiteral("identity"));
+        cancelEntryEditor(editor);
+
+        if (rtl) {
+            button->click();
+            search->setText(QStringLiteral("بطاقة"));
+            QVERIFY(!login->isVisible());
+            QCOMPARE(picker->findChild<QAbstractButton*>("card")->text(), QStringLiteral("بطاقة"));
+            QTest::keyClick(search, Qt::Key_Return);
+            QTRY_VERIFY(database->isEntryEditActive());
+            QCOMPARE(editor->currentEntry()->attributes()->value("Qafl type"), QStringLiteral("card"));
+            cancelEntryEditor(editor);
+
+            button->click();
+            search->setText(QStringLiteral("https://x.y"));
+            auto* website = picker->findChild<QAbstractButton*>("qaflNewItemWebsite");
+            QVERIFY(website->isVisible());
+            QCOMPARE(website->text(), QStringLiteral("تسجيل دخول إلى \u2066x.y\u2069"));
+            QCOMPARE(search->layoutDirection(), Qt::LeftToRight);
+            QTest::keyClick(search, Qt::Key_Escape);
+        }
+    }
+
+    void testNewItemTemplates()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        auto db = makeVault("New items");
+        db->metadata()->setDefaultUserName("default-user");
+        auto* database = addOpenVault(window, db);
+        window.resize(1200, 760);
+        window.show();
+        window.activateWindow();
+        QTRY_VERIFY(window.isActiveWindow());
+
+        auto* button = window.findChild<QToolButton*>("qaflNewItem");
+        auto* picker = button->findChild<QWidget*>("qaflNewItemPicker");
+        auto* search = picker->findChild<QLineEdit*>("qaflNewItemSearch");
+        auto* more = picker->findChild<QAbstractButton*>("qaflNewItemMore");
+        auto* editor = database->findChild<EditEntryWidget*>("editEntryWidget");
+        QVERIFY(button && picker && search && more && editor);
+        const auto count = db->rootGroup()->entries().size();
+
+        struct TypeCase
+        {
+            const char* id;
+            bool additional;
+            QStringList fields;
+            QStringList protectedFields;
+        };
+        const TypeCase types[] = {
+            {"login", false, {}, {}},
+            {"secure-note", false, {}, {}},
+            {"card", false, {"Cardholder name", "Expiry date"}, {"Card number", "Security code", "PIN"}},
+            {"identity", false, {"First name", "Last name", "Email", "Phone", "Address", "Date of birth"}, {}},
+            {"api-key", false, {"Key ID"}, {}},
+            {"wifi", false, {"Network name", "Security type"}, {}},
+            {"bank-account", true, {"Account holder", "IBAN", "SWIFT/BIC"}, {"Account number", "PIN"}},
+            {"passport", true, {"Full name", "Country", "Issue date", "Expiry date"}, {"Passport number"}},
+            {"server", true, {"Hostname", "Port"}, {}},
+            {"software-licence", true, {"Licensed to", "Version"}, {"Licence key"}},
+        };
+        for (const auto& type : types) {
+            button->click();
+            auto* choice = picker->findChild<QAbstractButton*>(QString::fromLatin1(type.id));
+            QVERIFY2(choice, type.id);
+            if (type.additional) {
+                QVERIFY(!choice->isVisible());
+                QTest::mouseClick(more, Qt::LeftButton);
+            }
+            QVERIFY2(choice->isVisible(), type.id);
+            QTest::mouseClick(choice, Qt::LeftButton);
+            QTRY_VERIFY(database->isEntryEditActive());
+            QVERIFY(!picker->isVisible());
+            const auto* entry = editor->currentEntry();
+            QCOMPARE(entry->username(), QStringLiteral("default-user"));
+            auto* attributes = entry->attributes();
+            const bool tagged = QByteArray(type.id) != "login";
+            QCOMPARE(attributes->customKeys().size(), type.fields.size() + type.protectedFields.size() + int(tagged));
+            if (tagged) {
+                QCOMPARE(attributes->value("Qafl type"), QString::fromLatin1(type.id));
+                QVERIFY(!attributes->isProtected("Qafl type"));
+            }
+            for (const auto& field : type.fields + type.protectedFields) {
+                QVERIFY(attributes->customKeys().contains(field));
+                QVERIFY(attributes->value(field).isEmpty());
+                QCOMPARE(attributes->isProtected(field), type.protectedFields.contains(field));
+            }
+            if (QByteArray(type.id) == "card") {
+                QVERIFY(editor->switchToPage(EditEntryWidget::Page::Advanced));
+                auto* list = editor->findChild<QAbstractItemView*>("attributesView");
+                QVERIFY(list && list->isVisible());
+                QCOMPARE(list->model()->rowCount(), 6);
+            }
+            cancelEntryEditor(editor);
+            QTRY_VERIFY(!database->isEntryEditActive());
+            QCOMPARE(db->rootGroup()->entries().size(), count);
+        }
+
+        button->click();
+        QTest::keyClicks(search, "pAsSpOrT");
+        QVERIFY(picker->findChild<QAbstractButton*>("passport")->isVisible());
+        QVERIFY(!picker->findChild<QAbstractButton*>("software-licence")->isVisible());
+        QTest::keyClick(search, Qt::Key_Return);
+        QTRY_VERIFY(database->isEntryEditActive());
+        QCOMPARE(editor->currentEntry()->attributes()->value("Qafl type"), QStringLiteral("passport"));
+        cancelEntryEditor(editor);
+
+        button->click();
+        QTest::keyClicks(search, "cedar.example");
+        auto* website = picker->findChild<QAbstractButton*>("qaflNewItemWebsite");
+        QVERIFY(website && website->isVisible());
+        QCOMPARE(website->text(), QStringLiteral("Login for \u2066cedar.example\u2069"));
+        QTest::keyClick(search, Qt::Key_Return);
+        QTRY_VERIFY(database->isEntryEditActive());
+        QCOMPARE(editor->findChild<QLineEdit*>("titleEdit")->text(), QStringLiteral("Cedar"));
+        QCOMPARE(editor->currentEntry()->url(), QStringLiteral("https://cedar.example"));
+        QVERIFY(editor->currentEntry()->attributes()->customKeys().isEmpty());
+        cancelEntryEditor(editor);
+
+        button->click();
+        QVERIFY(search->text().isEmpty());
+        QTest::keyClick(search, Qt::Key_Return);
+        QTRY_VERIFY(database->isEntryEditActive());
+        QVERIFY(editor->currentEntry()->attributes()->customKeys().isEmpty());
+        QVERIFY(editor->currentEntry()->url().isEmpty());
+        cancelEntryEditor(editor);
+
+        auto* import = window.findChild<QAction*>("actionImport");
+        auto* tabs = window.findChild<DatabaseTabWidget*>("tabWidget");
+        QVERIFY(import && tabs);
+        QVERIFY(disconnect(import, SIGNAL(triggered()), tabs, SLOT(importFile())));
+        QSignalSpy importSpy(import, &QAction::triggered);
+        button->click();
+        auto* importRow = picker->findChild<QAbstractButton*>("qaflNewItemImport");
+        QVERIFY(importRow && importRow->isVisible());
+        QTest::mouseClick(importRow, Qt::LeftButton);
+        QCOMPARE(importSpy.count(), 1);
+        QVERIFY(!picker->isVisible());
+        QVERIFY(!database->isEntryEditActive());
+        QCOMPARE(db->rootGroup()->entries().size(), count);
+    }
+
+    void testNewItemDirectCreation_data()
+    {
+        QTest::addColumn<QString>("theme");
+        QTest::newRow("Qafl Shortcut") << QStringLiteral("light");
+        QTest::newRow("Classic Toolbar") << QStringLiteral("classic");
+    }
+
+    void testNewItemDirectCreation()
+    {
+        QFETCH(QString, theme);
+        config()->set(Config::GUI_ApplicationTheme, theme);
+        kpxcApp->applyTheme();
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        auto db = makeVault("New items");
+        auto* database = addOpenVault(window, db);
+        window.resize(1200, 760);
+        window.show();
+        window.activateWindow();
+        QTRY_VERIFY(window.isActiveWindow());
+
+        auto* picker = window.findChild<QWidget*>("qaflNewItemPicker");
+        if (theme == QStringLiteral("classic")) {
+            QVERIFY(!picker);
+            QVERIFY(!window.findChild<QToolButton*>("qaflNewItem"));
+            auto* toolbar = window.findChild<QToolBar*>("toolBar");
+            auto* action = window.findChild<QAction*>("actionEntryNew");
+            auto* button = toolbar->widgetForAction(action);
+            QVERIFY(button && button->isVisible());
+            QTest::mouseClick(button, Qt::LeftButton);
+        } else {
+            QVERIFY(picker && !picker->isVisible());
+            database->entryView()->setFocus();
+            QTest::keyClick(database->entryView(), Qt::Key_N, Qt::ControlModifier);
+            QVERIFY(!picker->isVisible());
+        }
+        QTRY_VERIFY(database->isEntryEditActive());
+        auto* editor = database->findChild<EditEntryWidget*>("editEntryWidget");
+        QVERIFY(editor && editor->currentEntry()->attributes()->customKeys().isEmpty());
+        cancelEntryEditor(editor);
+        QVERIFY(db->rootGroup()->entries().isEmpty());
+    }
+
+    void testNewItemScreenshots()
+    {
+        const auto shotDir = qEnvironmentVariable("QAFL_SHOT_DIR");
+        if (shotDir.isEmpty()) {
+            return;
+        }
+        QVERIFY(QDir().mkpath(shotDir));
+        const QDir dir(shotDir);
+        const QStringList variants{"light", "dark", "ar"};
+        for (const auto& variant : variants) {
+            const bool arabic = variant == QStringLiteral("ar");
+            const auto translators = installTestLanguage(arabic ? "ar" : "en");
+            config()->set(Config::GUI_ApplicationTheme, arabic ? "light" : variant);
+            kpxcApp->applyTheme();
+
+            auto& window = createWindow();
+            const auto hideWindow = qScopeGuard([&] { window.hide(); });
+            window.findChild<QAction*>("actionAllowScreenCapture")->setChecked(true);
+            window.resize(1280, 800);
+            Entry* selected = nullptr;
+            auto db = makeDemoVault(arabic ? QStringLiteral("الخزنة الشخصية") : QStringLiteral("Personal"),
+                                    selected,
+                                    arabic);
+            auto* database = addOpenVault(window, db);
+            window.show();
+            window.activateWindow();
+            QTRY_VERIFY(window.isActiveWindow());
+            database->entryView()->setCurrentEntry(selected);
+
+            auto* button = window.findChild<QToolButton*>("qaflNewItem");
+            auto* picker = button->findChild<QWidget*>("qaflNewItemPicker");
+            auto* search = picker->findChild<QLineEdit*>("qaflNewItemSearch");
+            QVERIFY(button && picker && search);
+            button->click();
+            QTRY_VERIFY(search->hasFocus());
+            if (variant == QStringLiteral("dark")) {
+                picker->findChild<QAbstractButton*>("qaflNewItemMore")->click();
+            }
+            saveCompositeShot(window, picker, dir.filePath(QStringLiteral("new-item-picker-%1.png").arg(variant)));
+
+            if (variant == QStringLiteral("light")) {
+                picker->findChild<QAbstractButton*>("card")->click();
+                QTRY_VERIFY(database->isEntryEditActive());
+                auto* editor = database->findChild<EditEntryWidget*>("editEntryWidget");
+                QVERIFY(editor);
+                QVERIFY(editor->switchToPage(EditEntryWidget::Page::Advanced));
+                saveCompositeShot(window, nullptr, dir.filePath("new-item-card-editor-light.png"));
+                cancelEntryEditor(editor);
+            } else {
+                QTest::keyClick(search, Qt::Key_Escape);
+            }
+        }
     }
 
     void testCaptureScreenshots()

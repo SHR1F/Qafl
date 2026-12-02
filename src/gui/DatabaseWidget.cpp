@@ -55,6 +55,7 @@
 #include "gui/group/GroupView.h"
 #include "gui/reports/ReportsDialog.h"
 #include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout
+#include "gui/styles/qafl/QaflNewItem.h" // QAFL-HOOK: New item template
 #include "gui/styles/qafl/QaflOnboarding.h" // QAFL-HOOK: card list empty state
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate the empty state on the Qafl theme
 #include "gui/tag/TagView.h"
@@ -474,6 +475,7 @@ void DatabaseWidget::createEntry()
     m_newEntry->setUsername(m_db->metadata()->defaultUserName());
     m_newParent = m_groupView->currentGroup();
     m_newParent->applyGroupIconOnCreateTo(m_newEntry.data());
+    Qafl::NewItem::applyPending(m_newEntry.data()); // QAFL-HOOK: apply New item template
     switchToEntryEdit(m_newEntry.data(), true);
 }
 
