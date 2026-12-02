@@ -358,6 +358,27 @@ private slots:
 
         applyTheme("light");
         shoot("safety-check-light.png", fixture.database);
+        shoot("safety-score-light.png", fixture.database);
+
+        applyTheme("dark");
+        shoot("safety-score-dark.png", fixture.database);
+
+        applyTheme("light");
+        {
+            const auto previous = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
+            const auto previousDirection = qApp->layoutDirection();
+            Translator::installTranslators("ar");
+            qApp->setLayoutDirection(Qt::RightToLeft);
+            const auto restore = qScopeGuard([&] {
+                for (auto translator : qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly)) {
+                    if (!previous.contains(translator)) {
+                        delete translator;
+                    }
+                }
+                qApp->setLayoutDirection(previousDirection);
+            });
+            shoot("safety-score-ar.png", fixture.database);
+        }
     }
 
     void arabicReportTitle()
@@ -580,7 +601,13 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(&page));
         page.reload();
         auto list = page.findChild<QListView*>("qaflWatchtowerList");
-        QVERIFY(list);
+        auto scoreRing = page.findChild<QWidget*>("qaflWatchtowerScoreRing");
+        auto scoreWord = page.findChild<QLabel*>("qaflWatchtowerScoreLabel");
+        QVERIFY(list && scoreRing && scoreWord);
+        QVERIFY(!scoreRing->accessibleName().isEmpty());
+        QVERIFY(!scoreWord->text().isEmpty());
+        leaks({scoreRing->accessibleName(), scoreRing->toolTip(), scoreWord->text(), scoreWord->accessibleName()},
+              "score");
         for (int i = 0; i < W::CategoryCount; ++i) {
             page.selectCategory(static_cast<Category>(i));
             QVERIFY(list->model()->rowCount() > 0);
@@ -728,6 +755,183 @@ private slots:
         QCOMPARE(list->model()->index(0, 0).data().toString(), QString("Netflix"));
     }
 
+    void safetyScoreFormulaAndTiers()
+    {
+        // Known 10-eligible-item fixture:
+        //   2 weak (one also missing 2FA -> max penalty 1.0 each), 1 reused-only pair (2 items x 0.8),
+        //   1 old-only (0.3), 5 healthy (0.0). Non-eligible items (no password, excluded, recycled) are ignored.
+        //   sum(penalties) = 1.0 + 1.0 + 0.8 + 0.8 + 0.3 = 3.9
+        //   score = round(100 * (1 - 3.9 / 10)) = round(61.0) = 61 -> "Fair".
+        auto database = makeDatabase();
+        const auto group = addGroup(database->rootGroup(), "Personal");
+        addEntry(group, "Weak with site", "sam", "password", "https://weak.example");
+        addEntry(group, "Weak plain", "sam", "qwerty123");
+        addEntry(group, "Pair A", "sam", strong("reused-pair"));
+        addEntry(group, "Pair B", "sam", strong("reused-pair"));
+        auto aged = addEntry(group, "Aged", "sam", strong("aged"));
+        setTimes(aged, Now.addDays(-400), Now.addDays(-400));
+        for (int i = 1; i <= 5; ++i) {
+            addEntry(group, QStringLiteral("Healthy %1").arg(i), "sam", strong(QStringLiteral("ok-%1").arg(i)));
+        }
+        // Non-eligible: passwordless expiring, excluded, recycled.
+        setExpiry(addEntry(group, "Domain", "sam", QString()), Now.addDays(5));
+        addEntry(group, "Excluded weak", "sam", "letmein1")->setExcludeFromReports(true);
+        auto bin = addGroup(database->rootGroup(), "Trash");
+        addEntry(bin, "Recycled weak", "sam", "abc12345");
+        database->recycleGroup(bin);
+
+        const auto report = W::analyze(database, Now);
+        QCOMPARE(report.eligible, 10);
+        QCOMPARE(report.score, 61);
+        QCOMPARE(W::scoreLabel(report.score), QString("Fair"));
+
+        W::Widget page;
+        page.resize(960, 700);
+        page.load(database);
+        page.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&page));
+        page.reload();
+        auto ring = page.findChild<QWidget*>("qaflWatchtowerScoreRing");
+        auto word = page.findChild<QLabel*>("qaflWatchtowerScoreLabel");
+        auto summary = page.findChild<QLabel*>("qaflWatchtowerSummary");
+        QVERIFY(ring && word && summary);
+        QCOMPARE(word->text(), QString("Fair"));
+        QCOMPARE(ring->accessibleName(), QString("Safety score 61 out of 100, Fair"));
+        QCOMPARE(summary->text(), QString("6 items need attention"));
+
+        // Expired (0.6) vs expiring soon (0.2) + missing 2FA (0.2) across 5 eligible items:
+        //   sum = 1.0 -> round(100 * (1 - 1.0 / 5)) = 80 -> "Good".
+        auto goodDb = makeDatabase();
+        const auto goodGroup = addGroup(goodDb->rootGroup(), "Personal");
+        setExpiry(addEntry(goodGroup, "Expired", "sam", strong("exp1")), Now.addDays(-5));
+        setExpiry(addEntry(goodGroup, "Soon", "sam", strong("exp2")), Now.addDays(10));
+        addEntry(goodGroup, "No 2FA", "sam", strong("no2fa"), "https://site.example");
+        addEntry(goodGroup, "Good 1", "sam", strong("good1"));
+        addEntry(goodGroup, "Good 2", "sam", strong("good2"));
+        const auto goodReport = W::analyze(goodDb, Now);
+        QCOMPARE(goodReport.eligible, 5);
+        QCOMPARE(goodReport.score, 80);
+        QCOMPARE(W::scoreLabel(goodReport.score), QString("Good"));
+        page.load(goodDb);
+        page.reload();
+        QCOMPARE(word->text(), QString("Good"));
+        QCOMPARE(ring->accessibleName(), QString("Safety score 80 out of 100, Good"));
+
+        // Needs work: 2 eligible items, 1 weak (1.0) + 1 old (0.3) -> round(100 * (1 - 1.3 / 2)) = 35.
+        auto lowDb = makeDatabase();
+        const auto lowGroup = addGroup(lowDb->rootGroup(), "Personal");
+        addEntry(lowGroup, "Weak", "sam", "password");
+        auto lowOld = addEntry(lowGroup, "Old", "sam", strong("low-old"));
+        setTimes(lowOld, Now.addDays(-500), Now.addDays(-500));
+        const auto lowReport = W::analyze(lowDb, Now);
+        QCOMPARE(lowReport.eligible, 2);
+        QCOMPARE(lowReport.score, 35);
+        QCOMPARE(W::scoreLabel(lowReport.score), QString("Needs work"));
+        page.load(lowDb);
+        page.reload();
+        QCOMPARE(word->text(), QString("Needs work"));
+        QCOMPARE(ring->accessibleName(), QString("Safety score 35 out of 100, Needs work"));
+
+        // Empty and all-good vaults score 100 ("Excellent").
+        const auto emptyReport = W::analyze(makeDatabase(), Now);
+        QCOMPARE(emptyReport.eligible, 0);
+        QCOMPARE(emptyReport.score, 100);
+        QCOMPARE(W::analyze(nullptr, Now).score, 100);
+        const auto healthyReport = W::analyze(makeHealthyDatabase(), Now);
+        QCOMPARE(healthyReport.eligible, 3);
+        QCOMPARE(healthyReport.score, 100);
+
+        // Tier boundaries.
+        QCOMPARE(W::scoreLabel(100), QString("Excellent"));
+        QCOMPARE(W::scoreLabel(90), QString("Excellent"));
+        QCOMPARE(W::scoreLabel(89), QString("Good"));
+        QCOMPARE(W::scoreLabel(70), QString("Good"));
+        QCOMPARE(W::scoreLabel(69), QString("Fair"));
+        QCOMPARE(W::scoreLabel(50), QString("Fair"));
+        QCOMPARE(W::scoreLabel(49), QString("Needs work"));
+        QCOMPARE(W::scoreLabel(0), QString("Needs work"));
+    }
+
+    void tileLinksAndRtlArrow()
+    {
+        // Partial vault: Weak=1, Reused=2, Old=0, Expiring=0, Missing 2FA=1.
+        auto database = makeDatabase();
+        const auto group = addGroup(database->rootGroup(), "Personal");
+        addEntry(group, "Weak item", "sam", "password");
+        addEntry(group, "Reuse A", "sam", strong("reuse-only"));
+        addEntry(group, "Reuse B", "sam", strong("reuse-only"));
+        addEntry(group, "Site item", "sam", strong("site-only"), "https://site.example");
+
+        W::Widget page;
+        page.resize(960, 700);
+        page.load(database);
+        page.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&page));
+        page.reload();
+        QCoreApplication::processEvents();
+
+        auto list = page.findChild<QListView*>("qaflWatchtowerList");
+        QVERIFY(list);
+
+        const int expected[] = {1, 2, 0, 0, 1};
+        for (int i = 0; i < W::CategoryCount; ++i) {
+            auto tile = page.findChild<QAbstractButton*>(QString("qaflWatchtowerTile%1").arg(i));
+            auto link = page.findChild<QAbstractButton*>(QString("qaflWatchtowerTileLink%1").arg(i));
+            QVERIFY(tile && link);
+            QCOMPARE(page.report().count(static_cast<Category>(i)), expected[i]);
+            QCOMPARE(link->isVisible(), expected[i] > 0);
+            if (expected[i] > 0) {
+                QVERIFY(link->text().contains(QStringLiteral("Show items")));
+                QVERIFY(link->text().contains(QChar(0x2192)));
+                QVERIFY(!link->text().contains(QChar(0x2190)));
+                QVERIFY(link->focusPolicy() & Qt::TabFocus);
+                QCOMPARE(tile->nextInFocusChain(), static_cast<QWidget*>(link));
+            }
+        }
+
+        // Clicking a "Show items" link opens the same category list as clicking the tile.
+        auto tile0 = page.findChild<QAbstractButton*>("qaflWatchtowerTile0");
+        auto link0 = page.findChild<QAbstractButton*>("qaflWatchtowerTileLink0");
+        auto tile1 = page.findChild<QAbstractButton*>("qaflWatchtowerTile1");
+        auto link1 = page.findChild<QAbstractButton*>("qaflWatchtowerTileLink1");
+        auto tile4 = page.findChild<QAbstractButton*>("qaflWatchtowerTile4");
+        auto link4 = page.findChild<QAbstractButton*>("qaflWatchtowerTileLink4");
+        QVERIFY(tile0 && link0 && tile1 && link1 && tile4 && link4);
+
+        QTest::mouseClick(link1, Qt::LeftButton);
+        QCOMPARE(page.currentCategory(), Category::Reused);
+        QVERIFY(tile1->isChecked());
+        QCOMPARE(list->model()->rowCount(), 2);
+        QCOMPARE(list->model()->index(0, 0).data().toString(), QString("Reuse A"));
+
+        // Enter and Space activate the link too.
+        QTest::keyClick(link4, Qt::Key_Return);
+        QCOMPARE(page.currentCategory(), Category::MissingTotp);
+        QVERIFY(tile4->isChecked());
+        QCOMPARE(list->model()->rowCount(), 1);
+        QCOMPARE(list->model()->index(0, 0).data().toString(), QString("Site item"));
+
+        QTest::keyClick(link0, Qt::Key_Space);
+        QCOMPARE(page.currentCategory(), Category::Weak);
+        QVERIFY(tile0->isChecked());
+        QCOMPARE(list->model()->rowCount(), 1);
+        QCOMPARE(list->model()->index(0, 0).data().toString(), QString("Weak item"));
+
+        // RTL mirrors the arrow and moves the link to the right (leading) side of the tile.
+        QVERIFY(link0->geometry().left() < tile0->width() / 2);
+        page.setLayoutDirection(Qt::RightToLeft);
+        QCoreApplication::processEvents();
+        QCOMPARE(link0->layoutDirection(), Qt::RightToLeft);
+        QVERIFY(link0->text().contains(QChar(0x2190)));
+        QVERIFY(!link0->text().contains(QChar(0x2192)));
+        QVERIFY(link0->geometry().right() > tile0->width() / 2);
+
+        page.setLayoutDirection(Qt::LeftToRight);
+        QCoreApplication::processEvents();
+        QVERIFY(link0->text().contains(QChar(0x2192)));
+        QVERIFY(!link0->text().contains(QChar(0x2190)));
+    }
+
     void allGoodIsCalm()
     {
         W::Widget page;
@@ -737,18 +941,26 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(&page));
         page.reload();
         QCOMPARE(page.report().attention, 0);
+        QCOMPARE(page.report().score, 100);
+        QCOMPARE(page.findChild<QLabel*>("qaflWatchtowerScoreLabel")->text(), QString("Excellent"));
+        QCOMPARE(page.findChild<QWidget*>("qaflWatchtowerScoreRing")->accessibleName(),
+                 QString("Safety score 100 out of 100, Excellent"));
         QCOMPARE(page.findChild<QLabel*>("qaflWatchtowerSummary")->text(), QString("Everything looks good"));
         QVERIFY(!page.findChild<QWidget*>("qaflWatchtowerListSection")->isVisible());
         for (int i = 0; i < W::CategoryCount; ++i) {
             QVERIFY(page.findChild<QAbstractButton*>(QString("qaflWatchtowerTile%1").arg(i))
                         ->accessibleName()
                         .endsWith(": 0"));
+            QVERIFY(!page.findChild<QAbstractButton*>(QString("qaflWatchtowerTileLink%1").arg(i))->isVisible());
         }
         // No database at all is just as calm.
         W::Widget empty;
         empty.show();
         empty.reload();
         QCOMPARE(empty.report().attention, 0);
+        QCOMPARE(empty.report().score, 100);
+        QCOMPARE(empty.findChild<QWidget*>("qaflWatchtowerScoreRing")->accessibleName(),
+                 QString("Safety score 100 out of 100, Excellent"));
     }
 
     void breachCardOpensExistingPage()
@@ -799,6 +1011,8 @@ private slots:
         dialog.show();
         QVERIFY(QTest::qWaitForWindowExposed(&dialog));
         QVERIFY(!dialog.findChild<W::Widget*>());
+        QVERIFY(!dialog.findChild<QWidget*>("qaflWatchtowerScoreRing"));
+        QVERIFY(!dialog.findChild<QAbstractButton*>("qaflWatchtowerTileLink0"));
         auto categories = categoryItems(dialog);
         QStringList names;
         for (int i = 0; i < categories->count(); ++i) {
