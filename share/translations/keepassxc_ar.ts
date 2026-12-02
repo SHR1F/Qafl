@@ -12430,4 +12430,255 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>افتح مربع حوار «حول» الكامل لعرض المساهمين والترخيص ومعلومات التشخيص.</translation>
     </message>
 </context>
+<context>
+    <name>Qafl::Import</name>
+    <message>
+        <source>Import passwords</source>
+        <translation>استيراد كلمات المرور</translation>
+    </message>
+    <message>
+        <source>Step %1 of %2</source>
+        <translation>الخطوة %1 من %2</translation>
+    </message>
+    <message>
+        <source>Where are your passwords now?</source>
+        <translation>أين تحفظ كلمات مرورك الآن؟</translation>
+    </message>
+    <message>
+        <source>Choose the app or browser you are moving from.</source>
+        <translation>اختر التطبيق أو المتصفح الذي تنتقل منه.</translation>
+    </message>
+    <message>
+        <source>Source app</source>
+        <translation>التطبيق المصدر</translation>
+    </message>
+    <message>
+        <source>Export from %1</source>
+        <translation>التصدير من ⁦%1⁩</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>المراجعة</translation>
+    </message>
+    <message>
+        <source>Check what will be imported before adding it to your vault.</source>
+        <translation>راجع ما سيُستورد قبل إضافته إلى خزنتك.</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>متابعة</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>استيراد</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>رجوع</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>1PUX export (.1pux)</source>
+        <translation>تصدير ⁦1PUX (.1pux)⁩</translation>
+    </message>
+    <message>
+        <source>OPVault folder (.opvault)</source>
+        <translation>مجلد ⁦OPVault (.opvault)⁩</translation>
+    </message>
+    <message>
+        <source>JSON export (.json)</source>
+        <translation>تصدير ⁦JSON (.json)⁩</translation>
+    </message>
+    <message>
+        <source>CSV export (.csv)</source>
+        <translation>تصدير ⁦CSV (.csv)⁩</translation>
+    </message>
+    <message>
+        <source>KeePass 1 database (.kdb)</source>
+        <translation>قاعدة بيانات ⁦KeePass 1 (.kdb)⁩</translation>
+    </message>
+    <message>
+        <source>Remote vault</source>
+        <translation>خزنة بعيدة</translation>
+    </message>
+    <message>
+        <source>Remote database (.kdbx)</source>
+        <translation>قاعدة بيانات بعيدة ⁦(.kdbx)⁩</translation>
+    </message>
+    <message>
+        <source>Other app</source>
+        <translation>تطبيق آخر</translation>
+    </message>
+    <message>
+        <source>1Password (1PUX)</source>
+        <translation>⁦1Password (1PUX)⁩</translation>
+    </message>
+    <message>
+        <source>1Password (OPVault)</source>
+        <translation>⁦1Password (OPVault)⁩</translation>
+    </message>
+    <message>
+        <source>Bitwarden (JSON)</source>
+        <translation>⁦Bitwarden (JSON)⁩</translation>
+    </message>
+    <message>
+        <source>Proton Pass (JSON)</source>
+        <translation>⁦Proton Pass (JSON)⁩</translation>
+    </message>
+    <message>
+        <source>Chrome (CSV)</source>
+        <translation>⁦Chrome (CSV)⁩</translation>
+    </message>
+    <message>
+        <source>Edge (CSV)</source>
+        <translation>⁦Edge (CSV)⁩</translation>
+    </message>
+    <message>
+        <source>Firefox (CSV)</source>
+        <translation>⁦Firefox (CSV)⁩</translation>
+    </message>
+    <message>
+        <source>Safari (CSV)</source>
+        <translation>⁦Safari (CSV)⁩</translation>
+    </message>
+    <message>
+        <source>KeePass 1 (.kdb)</source>
+        <translation>⁦KeePass 1 (.kdb)⁩</translation>
+    </message>
+    <message>
+        <source>Remote vault (.kdbx)</source>
+        <translation>خزنة بعيدة ⁦(.kdbx)⁩</translation>
+    </message>
+    <message>
+        <source>Other app (CSV)</source>
+        <translation>تطبيق آخر ⁦(CSV)⁩</translation>
+    </message>
+    <message>
+        <source>In 1Password, choose File › Export and pick 1PUX.</source>
+        <translation>في ⁦1Password⁩، اختر ⁦File › Export⁩ ثم ⁦1PUX⁩.</translation>
+    </message>
+    <message>
+        <source>Locate your 1Password .opvault folder, then enter the vault password below.</source>
+        <translation>حدّد مجلد ⁦.opvault⁩ الخاص بـ ⁦1Password⁩، ثم أدخل كلمة مرور الخزنة أدناه.</translation>
+    </message>
+    <message>
+        <source>In Bitwarden, open Tools › Export vault and choose .json (not encrypted).</source>
+        <translation>في ⁦Bitwarden⁩، افتح ⁦Tools › Export vault⁩ واختر ⁦.json⁩ (غير مشفّر).</translation>
+    </message>
+    <message>
+        <source>In Proton Pass, open Settings › Export and choose JSON (unencrypted).</source>
+        <translation>في ⁦Proton Pass⁩، افتح ⁦Settings › Export⁩ واختر ⁦JSON⁩ (غير مشفّر).</translation>
+    </message>
+    <message>
+        <source>Open Passwords in your browser settings and choose Export passwords.</source>
+        <translation>افتح «كلمات المرور» في إعدادات المتصفح واختر «تصدير كلمات المرور».</translation>
+    </message>
+    <message>
+        <source>Open about:logins, click ⋯ and choose Export logins.</source>
+        <translation>افتح ⁦about:logins⁩، واضغط على ⋯ ثم اختر «تصدير بيانات الدخول».</translation>
+    </message>
+    <message>
+        <source>In Safari, choose File › Export › Passwords.</source>
+        <translation>في ⁦Safari⁩، اختر ⁦File › Export › Passwords⁩.</translation>
+    </message>
+    <message>
+        <source>Choose your KeePass 1 (.kdb) file and enter its master password or key file. To open a .kdbx vault directly, use Open vault instead.</source>
+        <translation>اختر ملف ⁦KeePass 1 (.kdb)⁩ وأدخل كلمة مروره الرئيسية أو ملف المفتاح. لفتح خزنة ⁦.kdbx⁩ مباشرةً، استخدم «فتح خزنة» بدلًا من ذلك.</translation>
+    </message>
+    <message>
+        <source>Enter the command that downloads your remote .kdbx vault, along with its password or key file.</source>
+        <translation>أدخل الأمر الذي يُنزّل خزنة ⁦.kdbx⁩ البعيدة، مع كلمة مرورها أو ملف المفتاح.</translation>
+    </message>
+    <message>
+        <source>Export your passwords as a .csv file from your current app, then choose the file below.</source>
+        <translation>صدّر كلمات مرورك كملف ⁦.csv⁩ من تطبيقك الحالي، ثم اختر الملف أدناه.</translation>
+    </message>
+    <message>
+        <source>Export files are not encrypted. Delete the file after importing.</source>
+        <translation>ملفات التصدير غير مشفّرة. احذف الملف بعد الاستيراد.</translation>
+    </message>
+    <message>
+        <source>Leave blank for unencrypted exports</source>
+        <translation>اتركه فارغًا لملفات التصدير غير المشفّرة</translation>
+    </message>
+    <message>
+        <source>Import file</source>
+        <translation>ملف الاستيراد</translation>
+    </message>
+    <message>
+        <source>Browse for import file</source>
+        <translation>استعراض لاختيار ملف الاستيراد</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Key file</source>
+        <translation>ملف المفتاح</translation>
+    </message>
+    <message>
+        <source>Browse for key file</source>
+        <translation>استعراض لاختيار ملف المفتاح</translation>
+    </message>
+    <message>
+        <source>Download command</source>
+        <translation>أمر التنزيل</translation>
+    </message>
+    <message>
+        <source>Remote database help</source>
+        <translation>مساعدة قاعدة البيانات البعيدة</translation>
+    </message>
+    <message>
+        <source>Command input</source>
+        <translation>إدخال الأمر</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) will be imported</source>
+        <translation><numerusform>لن يُستورد أي عنصر</numerusform><numerusform>سيُستورد عنصر واحد</numerusform><numerusform>سيُستورد عنصران</numerusform><numerusform>سيُستورد %n عناصر</numerusform><numerusform>سيُستورد %n عنصرًا</numerusform><numerusform>سيُستورد %n عنصر</numerusform></translation>
+    </message>
+    <message>
+        <source>Items to import</source>
+        <translation>العناصر التي ستُستورد</translation>
+    </message>
+    <message>
+        <source>CSV options…</source>
+        <translation>خيارات ⁦CSV⁩…</translation>
+    </message>
+    <message>
+        <source>CSV options</source>
+        <translation>خيارات ⁦CSV⁩</translation>
+    </message>
+    <message>
+        <source>Import into</source>
+        <translation>الاستيراد إلى</translation>
+    </message>
+    <message>
+        <source>New vault</source>
+        <translation>خزنة جديدة</translation>
+    </message>
+    <message>
+        <source>Current vault:</source>
+        <translation>الخزنة الحالية:</translation>
+    </message>
+    <message>
+        <source>Current vault</source>
+        <translation>الخزنة الحالية</translation>
+    </message>
+    <message>
+        <source>Destination vault and folder</source>
+        <translation>الخزنة والمجلد الهدف</translation>
+    </message>
+    <message>
+        <source>Temporary vault</source>
+        <translation>خزنة مؤقتة</translation>
+    </message>
+    <message>
+        <source>No unlocked vaults available</source>
+        <translation>لا توجد خزنات مفتوحة حاليًا</translation>
+    </message>
+</context>
 </TS>

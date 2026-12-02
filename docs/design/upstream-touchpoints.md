@@ -192,6 +192,10 @@ Favorites appear once in the empty-query view. Recent shows up to eight other en
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflSettingsPages.cpp # QAFL-HOOK: Qafl 7-page application settings` | build the Qafl 7-page Application Settings adapter |
 | `share/translations/keepassxc_ar.ts` | `Qafl::SettingsPages` context | localize the 7-page settings titles, section headings, option captions, Advanced intro, and About page |
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflSiteLogos.cpp # QAFL-HOOK: Qafl automatic site logos` inside `if(KPXC_FEATURE_NETWORK)` | build the Qafl automatic site-logo fetcher (installed per `DatabaseWidget` through the existing `Qafl::Layout::polishDatabaseWidget` hook; no new upstream C++ hook) |
+| `src/CMakeLists.txt` | `gui/styles/qafl/QaflImport.cpp # QAFL-HOOK: Qafl calm import wizard` | build the Qafl three-step import wizard |
+| `src/gui/wizard/ImportWizard.cpp` | `QaflImport.h` and `QaflPalette.h` includes; `if (Qafl::isActive()) Qafl::Import::install(this); // QAFL-HOOK: present the import wizard as three calm steps` | restyle the existing import wizard into three calm steps (source tiles, export instructions + file picker, secret-safe review) without altering any importer or database logic; classic theme stays upstream |
+| `src/gui/styles/qafl/QaflPalette.cpp`, `qafl.qss` | `banner.warning` token, `ImportWizardPageSelect QLineEdit`, `QFrame[qaflNote="warning"]`, `QGroupBox[qaflFlatGroup="true"]` | 40 px import inputs, calm warning banner, and flat review container |
+| `tests/gui/TestQaflDialogs.cpp` | `importSourceTilesAndKeyboard`, `importContinueRequiresFileAndEscCancels`, `importCsvParityAndSecretSafety`, `importRtlMirroring`, and import screenshots | verify tile→format mapping, completion guard, CSV parity with classic, secret confinement, Esc cancel, RTL mirroring, and screenshots |
 
 The English catalog maps the Help and A14 wording using the original source keys. Apply
 `dk-arabic-strings.tsv` after merging the Arabic catalog work. Decode literal `\n` as line
