@@ -69,6 +69,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QMenu>
 #include <QMenuBar>
 #include <QPainter>
@@ -2056,16 +2057,26 @@ private slots:
         QCoreApplication::processEvents();
 
         auto* homePage = dbWidget->findChild<QWidget*>("qaflHomePage");
+        auto* safetyRing = homePage->findChild<QWidget*>("qaflHomeSafetyRing");
+        auto* safetyHeading = homePage->findChild<QLabel*>("qaflHomeSafetyHeading");
         auto* safetySummary = homePage->findChild<QLabel*>("qaflHomeSafetySummary");
         auto* openSafety = homePage->findChild<QPushButton*>("qaflHomeOpenSafety");
         auto* backupChip = homePage->findChild<QAbstractButton*>("qaflHomeChipBackup");
         auto* totpChip = homePage->findChild<QAbstractButton*>("qaflHomeChipTotp");
         auto* autoLockChip = homePage->findChild<QAbstractButton*>("qaflHomeChipAutoLock");
-        QVERIFY(homePage && safetySummary && openSafety && backupChip && totpChip && autoLockChip);
+        QVERIFY(homePage && safetyRing && safetyHeading && safetySummary && openSafety && backupChip && totpChip
+                && autoLockChip);
 
-        // Safety card summary matches Watchtower::analyze and opens Safety check.
+        // Safety card score ring and summary match Watchtower::analyze and open Safety check.
         const auto report = Qafl::Watchtower::analyze(db);
         QVERIFY(report.attention > 0);
+        QTRY_COMPARE(safetyRing->property("qaflScore").toInt(), report.score);
+        QCOMPARE(safetyHeading->text(),
+                 QStringLiteral("Safety score: %1").arg(Qafl::Watchtower::scoreLabel(report.score)));
+        QCOMPARE(safetyRing->accessibleName(),
+                 QStringLiteral("Safety score %1 of 100, %2")
+                     .arg(report.score)
+                     .arg(Qafl::Watchtower::scoreLabel(report.score)));
         QCOMPARE(safetySummary->text(),
                  QCoreApplication::translate("Qafl::Home", "%n item(s) need attention", nullptr, report.attention));
         openSafety->click();
@@ -2177,6 +2188,11 @@ private slots:
         healthyHomeBtn->click();
         QCoreApplication::processEvents();
         auto* healthyPage = healthyWidget->findChild<QWidget*>("qaflHomePage");
+        auto* healthyRing = healthyPage->findChild<QWidget*>("qaflHomeSafetyRing");
+        QVERIFY(healthyRing);
+        QTRY_COMPARE(healthyRing->property("qaflScore").toInt(), 100);
+        QCOMPARE(healthyPage->findChild<QLabel*>("qaflHomeSafetyHeading")->text(),
+                 QStringLiteral("Safety score: Excellent"));
         QCOMPARE(healthyPage->findChild<QLabel*>("qaflHomeSafetySummary")->text(),
                  QStringLiteral("Everything looks good"));
         QCOMPARE(healthyPage->findChild<QAbstractButton*>("qaflHomeChipTotp")->text(),
@@ -2267,7 +2283,9 @@ private slots:
         auto* homePage = dbWidget->findChild<QWidget*>("qaflHomePage");
         QVERIFY(homeBtn && allBtn && homePage);
         homeBtn->click();
-        QCoreApplication::processEvents();
+        auto* safetyRing = homePage->findChild<QWidget*>("qaflHomeSafetyRing");
+        QVERIFY(safetyRing);
+        QTRY_VERIFY(safetyRing->property("qaflScore").toInt() >= 0);
 
         const QStringList forbidden{pwToken,
                                     notesToken,
@@ -2360,12 +2378,18 @@ private slots:
             auto* arHomePage = arWidget->findChild<QWidget*>("qaflHomePage");
             QVERIFY(arHomeBtn && arHomePage);
             arHomeBtn->click();
-            QCoreApplication::processEvents();
+            auto* arRing = arHomePage->findChild<QWidget*>("qaflHomeSafetyRing");
+            auto* arHeading = arHomePage->findChild<QLabel*>("qaflHomeSafetyHeading");
+            auto* arOpenSafety = arHomePage->findChild<QPushButton*>("qaflHomeOpenSafety");
+            QVERIFY(arRing && arHeading && arOpenSafety);
+            QTRY_VERIFY(arRing->property("qaflScore").toInt() >= 0);
 
             QCOMPARE(arHomePage->layoutDirection(), Qt::RightToLeft);
             const int sidebarX = arHomeBtn->mapTo(&arWindow, QPoint(0, 0)).x();
             const int pageX = arHomePage->mapTo(&arWindow, QPoint(0, 0)).x();
             QVERIFY2(sidebarX > pageX, qPrintable(QStringLiteral("sidebarX=%1 pageX=%2").arg(sidebarX).arg(pageX)));
+            QVERIFY(arOpenSafety->mapTo(&arWindow, QPoint(0, 0)).x() < arHeading->mapTo(&arWindow, QPoint(0, 0)).x());
+            QVERIFY(arHeading->mapTo(&arWindow, QPoint(0, 0)).x() < arRing->mapTo(&arWindow, QPoint(0, 0)).x());
 
             auto* arBackup = arHomePage->findChild<QAbstractButton*>("qaflHomeChipBackup");
             auto* arTotp = arHomePage->findChild<QAbstractButton*>("qaflHomeChipTotp");
@@ -2396,6 +2420,172 @@ private slots:
         QVERIFY(!classicWidget->findChild<QWidget*>("qaflHome"));
         QVERIFY(!classicWidget->findChild<QWidget*>("qaflHomePage"));
         QVERIFY(!classicWidget->findChild<QWidget*>("qaflContentStack"));
+    }
+
+    void testHomeSafetyScoreRing()
+    {
+        const auto clock = FixedClock::install(Clock::datetime(2026, 6, 18, 10, 0, 0));
+
+        const QString reusedSecret = QStringLiteral("TKNringReusedPw71#Zq9!mK4$");
+        const QString strongSecret = QStringLiteral("TKNringStrongPw93#vR2!xW8$");
+        const QString notesSecret = QStringLiteral("TKNringNotesSecret82");
+
+        // Build a vault with known weak + reused passwords and planted secret tokens.
+        auto seedDb = makeVault("HomeRingVault", true);
+        auto* root = seedDb->rootGroup();
+        auto* weakEntrySeed = addEntry(root, QStringLiteral("Weak Portal"), QStringLiteral("sam"), QStringLiteral("password"));
+        weakEntrySeed->setNotes(notesSecret);
+        auto* reusedA = addEntry(root, QStringLiteral("Shared Bank"), QStringLiteral("sam"), reusedSecret);
+        reusedA->setNotes(notesSecret);
+        addEntry(root, QStringLiteral("Shared Backup"), QStringLiteral("sam"), reusedSecret);
+        addEntry(root, QStringLiteral("Strong Cloud"), QStringLiteral("sam"), strongSecret);
+        addEntry(root, QStringLiteral("Strong Mail"), QStringLiteral("sam"), QStringLiteral("TKNringMailPw47#hJ5!nC9$"));
+
+        const QString vaultPath = m_configDir.filePath("home-ring-unlock.kdbx");
+        QVERIFY(seedDb->saveAs(vaultPath));
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1280, 800);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* tabs = window.findChild<DatabaseTabWidget*>("tabWidget");
+        QVERIFY(tabs);
+        auto* dbWidget = new DatabaseWidget(vaultPath, tabs);
+        tabs->addDatabaseTab(dbWidget);
+        QCoreApplication::processEvents();
+        QVERIFY(dbWidget->isLocked());
+
+        // Unlock must NOT call Watchtower::analyze synchronously: right after unlock returns,
+        // Home is visible and the ring still shows the empty em-dash state before the deferred timer fires.
+        dbWidget->performUnlockDatabase(QStringLiteral("shell-test"));
+        QVERIFY(!dbWidget->isLocked());
+        QVERIFY(Qafl::Home::isVisibleFor(dbWidget));
+
+        auto* homePage = dbWidget->findChild<QWidget*>("qaflHomePage");
+        auto* ring = homePage ? homePage->findChild<QWidget*>("qaflHomeSafetyRing") : nullptr;
+        auto* heading = homePage ? homePage->findChild<QLabel*>("qaflHomeSafetyHeading") : nullptr;
+        auto* summary = homePage ? homePage->findChild<QLabel*>("qaflHomeSafetySummary") : nullptr;
+        auto* openSafety = homePage ? homePage->findChild<QPushButton*>("qaflHomeOpenSafety") : nullptr;
+        auto* homeBtn = dbWidget->findChild<QToolButton*>("qaflHome");
+        auto* allBtn = dbWidget->findChild<QToolButton*>("qaflAllItems");
+        QVERIFY(homePage && ring && heading && summary && openSafety && homeBtn && allBtn);
+
+        QCOMPARE(ring->sizeHint(), QSize(44, 44));
+        QCOMPARE(ring->property("qaflScoreText").toString(), QStringLiteral("\u2014"));
+        QCOMPARE(ring->property("qaflScore").toInt(), -1);
+        QVERIFY(!ring->accessibleName().contains(QStringLiteral("of 100")));
+
+        // Compare the deferred result directly against Watchtower::analyze.
+        const auto expected = Qafl::Watchtower::analyze(dbWidget->database());
+        QVERIFY(expected.count(Qafl::Watchtower::Category::Weak) >= 1);
+        QVERIFY(expected.count(Qafl::Watchtower::Category::Reused) >= 2);
+        QVERIFY(expected.score > 0 && expected.score < 100);
+
+        QTRY_COMPARE(ring->property("qaflScore").toInt(), expected.score);
+        QCOMPARE(ring->size(), QSize(44, 44));
+        QCOMPARE(ring->property("qaflScoreText").toString(), QLocale().toString(expected.score));
+        QCOMPARE(heading->text(),
+                 QStringLiteral("Safety score: %1").arg(Qafl::Watchtower::scoreLabel(expected.score)));
+        QCOMPARE(ring->accessibleName(),
+                 QStringLiteral("Safety score %1 of 100, %2")
+                     .arg(expected.score)
+                     .arg(Qafl::Watchtower::scoreLabel(expected.score)));
+        QCOMPARE(summary->text(),
+                 QCoreApplication::translate("Qafl::Home", "%n item(s) need attention", nullptr, expected.attention));
+        QVERIFY(!ring->grab().isNull());
+
+        // LTR layout order: ring -> heading -> Open Safety check.
+        QVERIFY(ring->mapTo(&window, QPoint(0, 0)).x() < heading->mapTo(&window, QPoint(0, 0)).x());
+        QVERIFY(heading->mapTo(&window, QPoint(0, 0)).x() < openSafety->mapTo(&window, QPoint(0, 0)).x());
+
+        // Navigating away and back while unmodified reuses the cached result immediately (no em dash reset).
+        allBtn->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!Qafl::Home::isVisibleFor(dbWidget));
+        homeBtn->click();
+        QCOMPARE(ring->property("qaflScore").toInt(), expected.score);
+        QCOMPARE(ring->property("qaflScoreText").toString(), QLocale().toString(expected.score));
+
+        // Opening Safety check reuses the shared report cache for the unmodified database.
+        openSafety->click();
+        QCoreApplication::processEvents();
+        auto* watchtower = dbWidget->findChild<Qafl::Watchtower::Widget*>("qaflWatchtower");
+        QVERIFY(watchtower && watchtower->isVisible());
+        QTRY_VERIFY(watchtower->isLoaded());
+        QCOMPARE(watchtower->report().score, expected.score);
+        QCOMPARE(watchtower->report().attention, expected.attention);
+        homeBtn->click();
+        QCoreApplication::processEvents();
+
+        // Secret safety: no planted password or note token may appear in any Home text, tooltip, or accessible text.
+        const QStringList homeTexts = collectWidgetTexts(homePage);
+        QVERIFY(!homeTexts.isEmpty());
+        for (const QString& text : homeTexts) {
+            for (const QString& secret : {reusedSecret, strongSecret, notesSecret, QStringLiteral("password")}) {
+                QVERIFY2(!text.contains(secret, Qt::CaseInsensitive),
+                         qPrintable(QStringLiteral("Home ring leaked %1 in %2").arg(secret, text)));
+            }
+        }
+
+        // Updating a password recomputes the score after the 500 ms debounce.
+        Entry* weakEntry = nullptr;
+        for (Entry* entry : dbWidget->database()->rootGroup()->entriesRecursive()) {
+            if (entry->title() == QStringLiteral("Weak Portal")) {
+                weakEntry = entry;
+                break;
+            }
+        }
+        QVERIFY(weakEntry);
+        weakEntry->beginUpdate();
+        weakEntry->setPassword(QStringLiteral("TKNringFixedPw58#tY6!qB3$"));
+        weakEntry->endUpdate();
+
+        const auto updated = Qafl::Watchtower::analyze(dbWidget->database());
+        QVERIFY2(updated.score > expected.score, qPrintable(QStringLiteral("%1 -> %2, eligible %3, attention %4 -> %5").arg(expected.score).arg(updated.score).arg(updated.eligible).arg(expected.attention).arg(updated.attention)));
+
+        QTRY_COMPARE(ring->property("qaflScore").toInt(), updated.score);
+        QCOMPARE(ring->property("qaflScoreText").toString(), QLocale().toString(updated.score));
+        QCOMPARE(heading->text(),
+                 QStringLiteral("Safety score: %1").arg(Qafl::Watchtower::scoreLabel(updated.score)));
+        QCOMPARE(ring->accessibleName(),
+                 QStringLiteral("Safety score %1 of 100, %2")
+                     .arg(updated.score)
+                     .arg(Qafl::Watchtower::scoreLabel(updated.score)));
+        dbWidget->database()->markAsClean();
+
+        // RTL mirroring in Arabic.
+        {
+            const auto translators = installTestLanguage("ar");
+            kpxcApp->applyTheme();
+
+            auto& arWindow = createWindow();
+            const auto hideAr = qScopeGuard([&] { arWindow.hide(); });
+            arWindow.resize(1280, 800);
+            Entry* arSelected = nullptr;
+            auto arDb = makeDemoVault(QStringLiteral("الخزنة الشخصية"), arSelected, true);
+            auto* arWidget = addOpenVault(arWindow, arDb);
+            arWindow.show();
+            QCoreApplication::processEvents();
+
+            auto* arHomeBtn = arWidget->findChild<QToolButton*>("qaflHome");
+            auto* arHomePage = arWidget->findChild<QWidget*>("qaflHomePage");
+            QVERIFY(arHomeBtn && arHomePage);
+            arHomeBtn->click();
+
+            auto* arRing = arHomePage->findChild<QWidget*>("qaflHomeSafetyRing");
+            auto* arHeading = arHomePage->findChild<QLabel*>("qaflHomeSafetyHeading");
+            auto* arOpenSafety = arHomePage->findChild<QPushButton*>("qaflHomeOpenSafety");
+            QVERIFY(arRing && arHeading && arOpenSafety);
+
+            const auto arExpected = Qafl::Watchtower::analyze(arDb);
+            QTRY_COMPARE(arRing->property("qaflScore").toInt(), arExpected.score);
+            QCOMPARE(arRing->size(), QSize(44, 44));
+            QCOMPARE(arRing->layoutDirection(), Qt::RightToLeft);
+            QVERIFY(arOpenSafety->mapTo(&arWindow, QPoint(0, 0)).x() < arHeading->mapTo(&arWindow, QPoint(0, 0)).x());
+            QVERIFY(arHeading->mapTo(&arWindow, QPoint(0, 0)).x() < arRing->mapTo(&arWindow, QPoint(0, 0)).x());
+        }
     }
 
     void testCaptureScreenshots()
@@ -2574,9 +2764,13 @@ private slots:
                 auto* dbWidget = addOpenVault(window, db);
                 window.show();
                 dbWidget->findChild<QToolButton*>("qaflHome")->click();
+                auto* lightRing = dbWidget->findChild<QWidget*>("qaflHomeSafetyRing");
+                QVERIFY(lightRing);
+                QTRY_VERIFY(lightRing->property("qaflScore").toInt() >= 0);
                 QCoreApplication::processEvents();
                 QTest::qWait(20);
                 saveCompositeShot(window, nullptr, dir.filePath("home-light.png"));
+                saveCompositeShot(window, nullptr, dir.filePath("home-ring-light.png"));
 
                 Qafl::Settings::setHomeUserName({});
                 Qafl::Settings::setHomeNameAsked(false);
@@ -2585,7 +2779,7 @@ private slots:
                 saveCompositeShot(window, nullptr, dir.filePath("home-name-prompt-light.png"));
             }
 
-            // home-dark.png
+            // home-dark.png + home-ring-dark.png
             {
                 const auto translators = installTestLanguage("en");
                 config()->set(Config::GUI_ApplicationTheme, "dark");
@@ -2604,12 +2798,16 @@ private slots:
                 auto* dbWidget = addOpenVault(window, db);
                 window.show();
                 dbWidget->findChild<QToolButton*>("qaflHome")->click();
+                auto* darkRing = dbWidget->findChild<QWidget*>("qaflHomeSafetyRing");
+                QVERIFY(darkRing);
+                QTRY_VERIFY(darkRing->property("qaflScore").toInt() >= 0);
                 QCoreApplication::processEvents();
                 QTest::qWait(20);
                 saveCompositeShot(window, nullptr, dir.filePath("home-dark.png"));
+                saveCompositeShot(window, nullptr, dir.filePath("home-ring-dark.png"));
             }
 
-            // home-ar.png
+            // home-ar.png + home-ring-ar.png
             {
                 const auto translators = installTestLanguage("ar");
                 config()->set(Config::GUI_ApplicationTheme, "light");
@@ -2628,9 +2826,13 @@ private slots:
                 auto* dbWidget = addOpenVault(window, db);
                 window.show();
                 dbWidget->findChild<QToolButton*>("qaflHome")->click();
+                auto* arRing = dbWidget->findChild<QWidget*>("qaflHomeSafetyRing");
+                QVERIFY(arRing);
+                QTRY_VERIFY(arRing->property("qaflScore").toInt() >= 0);
                 QCoreApplication::processEvents();
                 QTest::qWait(20);
                 saveCompositeShot(window, nullptr, dir.filePath("home-ar.png"));
+                saveCompositeShot(window, nullptr, dir.filePath("home-ring-ar.png"));
             }
         }
     }

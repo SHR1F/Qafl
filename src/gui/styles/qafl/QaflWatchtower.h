@@ -27,6 +27,7 @@
 #include <QWidget>
 
 #include <array>
+#include <optional>
 
 class Database;
 class DatabaseTabWidget;
@@ -35,7 +36,9 @@ class MainWindow;
 class PasswordHealth;
 class QLabel;
 class QListView;
+class QPainter;
 class QPushButton;
+class QRect;
 class QStandardItemModel;
 class ReportsDialog;
 
@@ -91,10 +94,20 @@ namespace Qafl::Watchtower
     // Rating word for a 0-100 safety score (90-100 Excellent, 70-89 Good, 50-69 Fair, 0-49 Needs work).
     QString scoreLabel(int score);
 
+    // Paints the Watchtower safety-score ring inside `rect` (track, status-colored arc, centered number).
+    // Pass std::nullopt while computing to paint the empty track with an em dash.
+    void paintScoreRing(QPainter* painter, const QRect& rect, std::optional<int> score, qreal strokeWidth = 6.0);
+
     // Reads the database (read-only) and sorts its entries into the categories. Recycle Bin entries and entries
     // excluded from reports are skipped, as on the Health Check page. Passwords are read only to hand them to
     // PasswordHealth and to compare them in memory; none is stored.
     Report analyze(const QSharedPointer<Database>& database, const QDateTime& now = QDateTime::currentDateTime());
+
+    // Returns the cached report for an unmodified database if one was already computed today.
+    std::optional<Report> cachedReport(const QSharedPointer<Database>& database);
+
+    // Stores `report` in the database's in-memory cache (owned by rootGroup; cleared on any change or lock/close).
+    void cacheReport(const QSharedPointer<Database>& database, const Report& report);
 
     // Strength tiers from the unadjusted PasswordHealth quality. Watchtower reports Bad and Poor as "very weak"
     // and uses the remaining KeePassXC quality levels directly.
@@ -154,6 +167,7 @@ namespace Qafl::Watchtower
         class Tile;
         class Card;
 
+        void loadFromCacheOrReload();
         void populate();
         void relayoutTiles();
         void refreshIcons();

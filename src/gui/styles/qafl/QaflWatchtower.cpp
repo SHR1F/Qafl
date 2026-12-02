@@ -40,6 +40,7 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QCoreApplication>
+#include <QDate>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -59,6 +60,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <memory>
 
 namespace Qafl::Watchtower
 {
@@ -76,6 +78,83 @@ namespace Qafl::Watchtower
         constexpr int TileHeight = 116;
         constexpr int ScoreRingSize = 72;
         constexpr qreal ScoreRingStroke = 6.0;
+
+        // Shared per-database report cache attached to the vault root so Home and Safety check do not analyze twice
+        // while the database is unmodified. Destroying or discarding the vault destroys the cache immediately.
+        class ReportCache final : public QObject
+        {
+        public:
+            explicit ReportCache(Database* database)
+                : QObject(database->rootGroup())
+                , m_root(database->rootGroup())
+            {
+                setObjectName(QStringLiteral("qaflWatchtowerReportCache"));
+                connect(database, &ModifiableObject::modified, this, &ReportCache::invalidate);
+                connect(database, &Database::databaseDiscarded, this, &ReportCache::invalidate);
+                connect(database, &Database::groupAdded, this, &ReportCache::invalidate);
+                connect(database, &Database::groupRemoved, this, &ReportCache::invalidate);
+                connect(database, &Database::groupMoved, this, &ReportCache::invalidate);
+                connect(database, &Database::groupDataChanged, this, &ReportCache::invalidate);
+                if (auto* metadata = database->metadata()) {
+                    connect(metadata, &ModifiableObject::modified, this, &ReportCache::invalidate);
+                }
+            }
+
+            static ReportCache* find(const Database* database)
+            {
+                if (!database || !database->rootGroup()) {
+                    return nullptr;
+                }
+                return static_cast<ReportCache*>(database->rootGroup()->findChild<QObject*>(
+                    QStringLiteral("qaflWatchtowerReportCache"), Qt::FindDirectChildrenOnly));
+            }
+
+            static ReportCache* ensure(Database* database)
+            {
+                if (!database || !database->rootGroup()) {
+                    return nullptr;
+                }
+                if (auto* existing = find(database)) {
+                    return existing;
+                }
+                return new ReportCache(database);
+            }
+
+            std::optional<Report> get(const QDate& today) const
+            {
+                if (!m_report || m_date != today) {
+                    return std::nullopt;
+                }
+                return m_report;
+            }
+
+            void set(const Report& report, const QDate& today)
+            {
+                m_report = report;
+                m_date = today;
+                // Database::modified is debounced by 150 ms; group signals invalidate immediately on entry edits.
+                m_groupSignals = std::make_unique<QObject>();
+                const auto onChange = [this] { invalidate(); };
+                for (const auto* group : std::as_const(*m_root).groupsRecursive(true)) {
+                    connect(group, &Group::entryDataChanged, m_groupSignals.get(), onChange);
+                    connect(group, &Group::entryAdded, m_groupSignals.get(), onChange);
+                    connect(group, &Group::entryRemoved, m_groupSignals.get(), onChange);
+                }
+            }
+
+            void invalidate()
+            {
+                m_report.reset();
+                m_date = {};
+                m_groupSignals.reset();
+            }
+
+        private:
+            Group* const m_root;
+            std::unique_ptr<QObject> m_groupSignals;
+            std::optional<Report> m_report;
+            QDate m_date;
+        };
 
         enum Role
         {
@@ -298,6 +377,83 @@ namespace Qafl::Watchtower
         return Text::tr("Needs work");
     }
 
+    void paintScoreRing(QPainter* painter, const QRect& rect, std::optional<int> score, qreal strokeWidth)
+    {
+        if (!painter || rect.isEmpty()) {
+            return;
+        }
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->setRenderHint(QPainter::TextAntialiasing);
+        const auto colors = Qafl::current();
+
+        const qreal inset = strokeWidth / 2.0 + 0.5;
+        const QRectF ringRect = QRectF(rect).adjusted(inset, inset, -inset, -inset);
+
+        // Track in border.subtle.
+        painter->setPen(QPen(QColor(colors.borderSubtle), strokeWidth, Qt::SolidLine, Qt::FlatCap));
+        painter->setBrush(Qt::NoBrush);
+        painter->drawEllipse(ringRect);
+
+        // Arc in a status token (success for Excellent/Good, warning for Fair, danger for Needs work).
+        QString centerText;
+        QColor textColor(colors.textPrimary);
+        if (score.has_value()) {
+            const int clamped = qBound(0, *score, 100);
+            if (clamped > 0) {
+                const QRgb arcRgb = clamped >= 70 ? colors.success : (clamped >= 50 ? colors.warning : colors.danger);
+                painter->setPen(QPen(QColor(arcRgb), strokeWidth, Qt::SolidLine, Qt::RoundCap));
+                if (clamped >= 100) {
+                    painter->drawEllipse(ringRect);
+                } else {
+                    constexpr int startAngle = 90 * 16; // 12 o'clock
+                    const int spanAngle = -qRound(360.0 * 16.0 * clamped / 100.0);
+                    painter->drawArc(ringRect, startAngle, spanAngle);
+                }
+            }
+            centerText = QLocale().toString(clamped);
+        } else {
+            centerText = QStringLiteral("\u2014");
+            textColor = QColor(colors.textSecondary);
+        }
+
+        // Number uses text.primary (not the arc color) so contrast stays at text level on every theme.
+        const int innerDiameter = qRound(qMin(ringRect.width(), ringRect.height()) - strokeWidth);
+        const int innerWidth = innerDiameter - 6;
+        const int maxHeight = innerDiameter - 14;
+        const auto fits = [&](const QFont& candidate) {
+            const QFontMetrics metrics(candidate);
+            return metrics.horizontalAdvance(centerText) <= innerWidth && metrics.height() <= maxHeight;
+        };
+        QFont font = Type::title();
+        if (!fits(font)) {
+            font = Type::subtitle();
+        }
+        if (!fits(font)) {
+            font = Type::bodyStrong();
+        }
+        if (!fits(font)) {
+            font = Type::captionStrong();
+        }
+        painter->setFont(font);
+        painter->setPen(textColor);
+        painter->drawText(rect, Qt::AlignCenter, centerText);
+        painter->restore();
+    }
+
+    std::optional<Report> cachedReport(const QSharedPointer<Database>& database)
+    {
+        const auto* cache = ReportCache::find(database.data());
+        return cache ? cache->get(QDate::currentDate()) : std::nullopt;
+    }
+
+    void cacheReport(const QSharedPointer<Database>& database, const Report& report)
+    {
+        if (auto* cache = ReportCache::ensure(database.data())) {
+            cache->set(report, QDate::currentDate());
+        }
+    }
+
     QDateTime passwordChangedAt(const Entry* entry)
     {
         const auto current = entry->password();
@@ -514,44 +670,7 @@ namespace Qafl::Watchtower
         void paintEvent(QPaintEvent*) override
         {
             QPainter painter(this);
-            painter.setRenderHint(QPainter::Antialiasing);
-            painter.setRenderHint(QPainter::TextAntialiasing);
-            const auto colors = Qafl::current();
-
-            const qreal inset = ScoreRingStroke / 2.0 + 0.5;
-            const QRectF ringRect = QRectF(rect()).adjusted(inset, inset, -inset, -inset);
-
-            // Track in border.subtle.
-            painter.setPen(QPen(QColor(colors.borderSubtle), ScoreRingStroke, Qt::SolidLine, Qt::FlatCap));
-            painter.setBrush(Qt::NoBrush);
-            painter.drawEllipse(ringRect);
-
-            // Arc in a status token (success for Excellent/Good, warning for Fair, danger for Needs work).
-            if (m_score > 0) {
-                const QRgb arcRgb = m_score >= 70 ? colors.success : (m_score >= 50 ? colors.warning : colors.danger);
-                painter.setPen(QPen(QColor(arcRgb), ScoreRingStroke, Qt::SolidLine, Qt::RoundCap));
-                if (m_score >= 100) {
-                    painter.drawEllipse(ringRect);
-                } else {
-                    constexpr int startAngle = 90 * 16; // 12 o'clock
-                    const int spanAngle = -qRound(360.0 * 16.0 * m_score / 100.0);
-                    painter.drawArc(ringRect, startAngle, spanAngle);
-                }
-            }
-
-            // Number uses text.primary (not the arc color) so contrast stays at text level on every theme.
-            const QString number = QLocale().toString(m_score);
-            QFont font = Type::title();
-            const int innerWidth = qRound(ringRect.width() - ScoreRingStroke) - 6;
-            if (QFontMetrics(font).horizontalAdvance(number) > innerWidth) {
-                font = Type::subtitle();
-            }
-            if (QFontMetrics(font).horizontalAdvance(number) > innerWidth) {
-                font = Type::bodyStrong();
-            }
-            painter.setFont(font);
-            painter.setPen(QColor(colors.textPrimary));
-            painter.drawText(rect(), Qt::AlignCenter, number);
+            paintScoreRing(&painter, rect(), m_score, ScoreRingStroke);
         }
 
     private:
@@ -1020,10 +1139,22 @@ namespace Qafl::Watchtower
             QTimer::singleShot(0, this, [this] {
                 m_queued = false;
                 if (!m_loaded && isVisible()) {
-                    reload();
+                    loadFromCacheOrReload();
                 }
             });
         }
+    }
+
+    void Widget::loadFromCacheOrReload()
+    {
+        const auto database = m_database.toStrongRef();
+        if (const auto cached = cachedReport(database)) {
+            m_report = *cached;
+            m_loaded = true;
+            populate();
+            return;
+        }
+        reload();
     }
 
     void Widget::reload()
@@ -1041,6 +1172,9 @@ namespace Qafl::Watchtower
                 return;
             }
             m_loading = false;
+            if (database->rootGroup() && database == m_database.toStrongRef()) {
+                cacheReport(database, report);
+            }
         }
         m_report = std::move(report);
         m_loaded = true;
@@ -1220,7 +1354,7 @@ namespace Qafl::Watchtower
             QTimer::singleShot(0, this, [this] {
                 m_queued = false;
                 if (!m_loaded && isVisible()) {
-                    reload();
+                    loadFromCacheOrReload();
                 }
             });
         }
