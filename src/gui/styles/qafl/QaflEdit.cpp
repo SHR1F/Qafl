@@ -5,14 +5,17 @@
 
 #include "QaflEdit.h"
 
+#include "QaflIcons.h"
 #include "QaflLayout.h"
 #include "QaflPalette.h"
 #include "QaflType.h"
+#include "QaflWatchtower.h"
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/PasswordHealth.h"
 #include "core/Totp.h"
 #include "gui/DatabaseWidget.h"
+#include "gui/Icons.h"
 #include "gui/MainWindow.h"
 #include "gui/PasswordGeneratorWidget.h"
 #include "gui/PasswordWidget.h"
@@ -23,6 +26,7 @@
 #include "gui/tag/TagsEdit.h"
 
 #include <QAction>
+#include <QAbstractItemView>
 #include <QApplication>
 #include <QCoreApplication>
 #include <QKeyEvent>
@@ -30,6 +34,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPainter>
 #include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
@@ -37,6 +42,7 @@
 #include <QScreen>
 #include <QScopedValueRollback>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalBlocker>
 #include <QStyle>
 #include <QTextDocument>
@@ -53,6 +59,7 @@ namespace Qafl::Edit
     namespace
     {
         constexpr auto CardProperty = "qaflEntryEditor";
+        constexpr auto InlineButtonsProperty = "qaflInlineButtons";
         constexpr auto PreserveSearchProperty = "qaflPreserveSearchAfterEdit";
         DatabaseWidget* forwardingToFullEditor = nullptr;
 
@@ -62,6 +69,349 @@ namespace Qafl::Edit
                    || key == Totp::KP2_TOTP_SECRET || key == Totp::KP2_TOTP_ALGORITHM || key == Totp::KP2_TOTP_LENGTH
                    || key == Totp::KP2_TOTP_PERIOD;
         }
+
+        void applySecondaryColor(QLabel* label)
+        {
+            auto palette = label->palette();
+            palette.setColor(QPalette::All, QPalette::WindowText, QColor(current().textSecondary));
+            label->setPalette(palette);
+        }
+
+        QString textEditStyle()
+        {
+            const auto colors = current();
+            return QStringLiteral("QTextEdit { border: 1px solid %1; border-radius: 6px;"
+                                  " background: %2; padding: 3px; }"
+                                  "QTextEdit:focus { border: 2px solid %3; padding: 2px; }")
+                .arg(QColor(colors.borderInput).name(),
+                     QColor(colors.bgSurface).name(),
+                     QColor(colors.accent).name());
+        }
+
+        class GhostButton final : public QToolButton
+        {
+        public:
+            GhostButton(QWidget* parent, std::function<QIcon()> iconFactory)
+                : QToolButton(parent)
+                , m_iconFactory(std::move(iconFactory))
+            {
+                setAutoRaise(true);
+                setFixedSize(32, 32);
+                setIconSize({16, 16});
+                setFocusPolicy(Qt::TabFocus);
+                setToolButtonStyle(Qt::ToolButtonIconOnly);
+                setProperty("qaflGhostToggle", true);
+                refreshIcon();
+            }
+
+            void refreshIcon()
+            {
+                if (m_iconFactory) {
+                    setIcon(m_iconFactory());
+                }
+            }
+
+        protected:
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
+                    click();
+                    event->accept();
+                    return;
+                }
+                QToolButton::keyPressEvent(event);
+            }
+
+            void changeEvent(QEvent* event) override
+            {
+                QToolButton::changeEvent(event);
+                if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange) {
+                    refreshIcon();
+                }
+            }
+
+        private:
+            std::function<QIcon()> m_iconFactory;
+        };
+
+        class InlineButtons final : public QObject
+        {
+        public:
+            static InlineButtons* of(QLineEdit* edit)
+            {
+                if (auto* existing = static_cast<InlineButtons*>(
+                        edit->property(InlineButtonsProperty).value<QObject*>())) {
+                    return existing;
+                }
+                auto* buttons = new InlineButtons(edit);
+                edit->setProperty(InlineButtonsProperty, QVariant::fromValue(static_cast<QObject*>(buttons)));
+                return buttons;
+            }
+
+            void add(QToolButton* button)
+            {
+                button->setParent(m_edit);
+                button->setCursor(Qt::ArrowCursor);
+                button->show();
+                m_buttons.append(button);
+                sync();
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (watched == m_edit && event->type() == QEvent::ParentChange) {
+                    watchParent();
+                    sync();
+                    return false;
+                }
+                switch (event->type()) {
+                case QEvent::Resize:
+                case QEvent::Show:
+                case QEvent::LayoutDirectionChange:
+                case QEvent::StyleChange:
+                case QEvent::ThemeChange:
+                    if (watched == m_edit || event->type() == QEvent::LayoutDirectionChange) {
+                        sync();
+                    }
+                    break;
+                default:
+                    break;
+                }
+                return false;
+            }
+
+        private:
+            explicit InlineButtons(QLineEdit* edit)
+                : QObject(edit)
+                , m_edit(edit)
+            {
+                m_edit->installEventFilter(this);
+                watchParent();
+            }
+
+            void watchParent()
+            {
+                auto* parent = m_edit->parentWidget();
+                if (m_parent == parent) {
+                    return;
+                }
+                if (m_parent) {
+                    m_parent->removeEventFilter(this);
+                }
+                m_parent = parent;
+                if (m_parent) {
+                    m_parent->installEventFilter(this);
+                }
+            }
+
+            void sync()
+            {
+                if (m_buttons.isEmpty()) {
+                    return;
+                }
+                constexpr int ButtonSize = 32;
+                constexpr int Gap = 2;
+                constexpr int Inset = 2;
+                const int count = static_cast<int>(m_buttons.size());
+                const auto direction =
+                    m_edit->parentWidget() ? m_edit->parentWidget()->layoutDirection() : m_edit->layoutDirection();
+                const QRect bounds = m_edit->rect();
+                for (int i = 0; i < count; ++i) {
+                    const int x = bounds.width() - Inset - (count - i) * ButtonSize - (count - 1 - i) * Gap;
+                    const QRect logical(x, (bounds.height() - ButtonSize) / 2, ButtonSize, ButtonSize);
+                    m_buttons[i]->setGeometry(QStyle::visualRect(direction, bounds, logical));
+                }
+                const int reserve = Inset + count * ButtonSize + (count - 1) * Gap + 4;
+                if (direction == Qt::RightToLeft) {
+                    m_edit->setTextMargins(reserve, 0, 0, 0);
+                } else {
+                    m_edit->setTextMargins(0, 0, reserve, 0);
+                }
+            }
+
+            QLineEdit* const m_edit;
+            QPointer<QWidget> m_parent;
+            QList<QToolButton*> m_buttons;
+        };
+
+        class StrengthBar final : public QProgressBar
+        {
+        public:
+            explicit StrengthBar(QWidget* parent)
+                : QProgressBar(parent)
+            {
+                setObjectName(QStringLiteral("qaflEditStrength"));
+                setRange(0, 4);
+                setTextVisible(false);
+                setFixedHeight(4);
+                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+            }
+
+            void setColor(QRgb color)
+            {
+                if (m_color != color) {
+                    m_color = color;
+                    update();
+                }
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto colors = current();
+                const int range = qMax(1, maximum() - minimum());
+                const qreal fraction = qBound(0.0, qreal(value() - minimum()) / range, 1.0);
+                const QRectF track(rect());
+                const qreal radius = track.height() / 2.0;
+
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(QColor(colors.bgControl));
+                painter.drawRoundedRect(track, radius, radius);
+                if (fraction > 0.0) {
+                    QRectF chunk = track;
+                    chunk.setWidth(qMax(track.height(), track.width() * fraction));
+                    if (isRightToLeft()) {
+                        chunk.moveRight(track.right());
+                    }
+                    painter.setBrush(QColor(m_color));
+                    painter.drawRoundedRect(chunk, radius, radius);
+                }
+            }
+
+        private:
+            QRgb m_color = 0;
+        };
+
+        class EditTags final : public TagsEdit
+        {
+        public:
+            explicit EditTags(QWidget* parent)
+                : TagsEdit(parent)
+            {
+                setObjectName(QStringLiteral("qaflEditTags"));
+                setMinimumHeight(36);
+                setMaximumHeight(74);
+                applyFrameStyle();
+            }
+
+            void setPlaceholderText(const QString& text)
+            {
+                m_placeholder = text;
+                setAccessibleDescription(text);
+                viewport()->update();
+            }
+
+            QString placeholderText() const
+            {
+                return m_placeholder;
+            }
+
+        protected:
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if (event->text() == QStringLiteral("\u060C")) {
+                    QKeyEvent comma(QEvent::KeyPress, Qt::Key_Comma, Qt::NoModifier, QStringLiteral(","));
+                    TagsEdit::keyPressEvent(&comma);
+                    event->setAccepted(comma.isAccepted());
+                    return;
+                }
+                TagsEdit::keyPressEvent(event);
+            }
+
+            void changeEvent(QEvent* event) override
+            {
+                TagsEdit::changeEvent(event);
+                if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange) {
+                    applyFrameStyle();
+                } else if (event->type() == QEvent::LayoutDirectionChange) {
+                    setProperty("qaflCardTags", isRightToLeft());
+                }
+            }
+
+            void paintEvent(QPaintEvent* event) override
+            {
+                TagsEdit::paintEvent(event);
+                if (m_placeholder.isEmpty()) {
+                    return;
+                }
+                const auto existing = tags();
+                if (!existing.isEmpty() && hasFocus()) {
+                    return;
+                }
+                const QRect bounds = viewport()->contentsRect();
+                QRect logical = placeholderLogicalRect(bounds, existing);
+                logical.translate(-horizontalScrollBar()->value(), -verticalScrollBar()->value());
+                if (!logical.isValid() || logical.bottom() > bounds.bottom() + 2 || logical.top() < bounds.top() - 2) {
+                    return;
+                }
+                const auto direction = isRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight;
+                const QRect drawRect = QStyle::visualRect(direction, bounds, logical);
+                QPainter painter(viewport());
+                painter.setClipRect(bounds);
+                painter.setFont(font());
+                painter.setPen(QColor(current().textPlaceholder));
+                painter.drawText(drawRect,
+                                 QStyle::visualAlignment(direction, Qt::AlignLeading | Qt::AlignVCenter),
+                                 fontMetrics().elidedText(m_placeholder, Qt::ElideRight, drawRect.width()));
+            }
+
+        private:
+            void applyFrameStyle()
+            {
+                const auto colors = current();
+                const auto sheet = QStringLiteral("TagsEdit#qaflEditTags { border: 1px solid %1; border-radius: 6px;"
+                                             " background: %2; padding: 2px; }"
+                                             "TagsEdit#qaflEditTags:focus { border: 2px solid %3; padding: 1px; }")
+                                  .arg(QColor(colors.borderInput).name(),
+                                       QColor(colors.bgSurface).name(),
+                                       QColor(colors.accent).name());
+                // setStyleSheet() sends StyleChange back to changeEvent(); only apply a changed sheet.
+                if (styleSheet() != sheet) {
+                    setStyleSheet(sheet);
+                }
+            }
+
+            QRect placeholderLogicalRect(const QRect& bounds, const QStringList& existing) const
+            {
+                // Matches TagsEdit's pill geometry so the placeholder sits neatly after the last pill.
+                constexpr int TagVSpacing = 2;
+                constexpr int TagHSpacing = 3;
+                constexpr QMargins TagInner(5, 3, 4, 3);
+                constexpr int TagCrossWidth = 5;
+                constexpr int TagCrossPadding = 5;
+
+                const QFontMetrics fm = fontMetrics();
+                const int rowHeight = fm.height() + fm.leading() + TagInner.top() + TagInner.bottom();
+                QPoint cursor = bounds.topLeft();
+                const int pillChrome = TagInner.left() + TagInner.right() + TagCrossPadding * 2 + TagCrossWidth;
+                for (const auto& tag : existing) {
+                    QRect pill(cursor, QSize(fm.horizontalAdvance(tag) + pillChrome, rowHeight));
+                    if (bounds.right() < pill.right() && pill.left() != bounds.left()) {
+                        pill.moveTo(bounds.left(), pill.bottom() + TagVSpacing);
+                        cursor = pill.topLeft();
+                    }
+                    cursor.setX(pill.right() + TagHSpacing);
+                }
+                const int leadingPad = existing.isEmpty() ? TagInner.left() : TagHSpacing;
+                const int textWidth = fm.horizontalAdvance(m_placeholder);
+                if (!existing.isEmpty() && cursor.x() + leadingPad + textWidth > bounds.right()) {
+                    cursor = QPoint(bounds.left(), cursor.y() + rowHeight + TagVSpacing);
+                } else {
+                    cursor.setX(cursor.x() + leadingPad);
+                }
+                const int availableWidth = bounds.right() - cursor.x() + 1;
+                if (availableWidth <= 0) {
+                    return {};
+                }
+                const int y = existing.isEmpty() ? bounds.top() + qMax(0, (bounds.height() - rowHeight) / 2) : cursor.y();
+                return QRect(cursor.x(), y, availableWidth, rowHeight);
+            }
+
+            QString m_placeholder;
+        };
 
         class Card : public QWidget
         {
@@ -84,27 +434,21 @@ namespace Qafl::Edit
                 layout->setContentsMargins(0, 0, 0, 0);
                 layout->setSpacing(0);
 
-                auto* bar = new QWidget(this);
-                bar->setObjectName("qaflEditingBar");
-                auto* barLayout = new QHBoxLayout(bar);
+                m_bar = new QWidget(this);
+                m_bar->setObjectName("qaflEditingBar");
+                auto* barLayout = new QHBoxLayout(m_bar);
                 barLayout->setContentsMargins(16, 8, 16, 8);
                 barLayout->setSpacing(6);
-                auto* heading = new QLabel(tr("Editing"), bar);
-                Type::apply(heading, Type::bodyStrong);
-                const auto colors = current();
-                heading->setStyleSheet(QStringLiteral("color: %1").arg(QColor(colors.accentSubtleText).name()));
-                auto barPalette = bar->palette();
-                barPalette.setColor(QPalette::Window, QColor(colors.accentSubtle));
-                barPalette.setColor(QPalette::WindowText, QColor(colors.accentSubtleText));
-                bar->setPalette(barPalette);
-                bar->setAutoFillBackground(true);
-                barLayout->addWidget(heading, 1);
-                auto* cancel = button(tr("Cancel"), "qaflEditCancel", bar);
-                auto* save = button(tr("Save"), "qaflEditSave", bar);
+                m_heading = new QLabel(tr("Editing"), m_bar);
+                Type::apply(m_heading, Type::bodyStrong);
+                m_bar->setAutoFillBackground(true);
+                barLayout->addWidget(m_heading, 1);
+                auto* cancel = button(tr("Cancel"), "qaflEditCancel", m_bar);
+                auto* save = button(tr("Save"), "qaflEditSave", m_bar);
                 save->setProperty("qaflPrimaryButton", true);
                 barLayout->addWidget(cancel);
                 barLayout->addWidget(save);
-                layout->addWidget(bar);
+                layout->addWidget(m_bar);
                 connect(cancel, &QPushButton::clicked, this, &Card::retire);
                 connect(save, &QPushButton::clicked, this, [this] { saveAndClose(); });
 
@@ -116,37 +460,51 @@ namespace Qafl::Edit
                 m_scroll->viewport()->setAutoFillBackground(false);
                 layout->addWidget(m_scroll, 1);
 
-                auto* body = new QWidget(m_scroll);
-                auto bodyPalette = body->palette();
-                bodyPalette.setColor(QPalette::Window, QColor(colors.bgSurface));
-                body->setPalette(bodyPalette);
-                body->setAutoFillBackground(true);
-                m_scroll->setWidget(body);
-                m_body = new QVBoxLayout(body);
-                m_body->setContentsMargins(24, 12, 24, 14);
-                m_body->setSpacing(8);
+                m_bodyWidget = new QWidget(m_scroll);
+                m_bodyWidget->setAutoFillBackground(true);
+                m_scroll->setWidget(m_bodyWidget);
+                m_body = new QVBoxLayout(m_bodyWidget);
+                m_body->setContentsMargins(24, 16, 24, 16);
+                m_body->setSpacing(16);
 
                 m_title = standardField(tr("Title"), "qaflEditTitle", EntryAttributes::TitleKey);
                 Type::apply(m_title, Type::detailTitle);
                 m_title->setMinimumHeight(48);
 
                 m_username = standardField(tr("Username"), "qaflEditUsername", EntryAttributes::UserNameKey, true);
-                auto* passwordRow = new QHBoxLayout;
+                auto* passwordGroup = new QVBoxLayout;
+                passwordGroup->setContentsMargins(0, 0, 0, 0);
+                passwordGroup->setSpacing(6);
                 m_password = line(tr("Password"), "qaflEditPassword", entry->password(), true);
                 Type::apply(m_password, Type::fieldValueMono);
-                passwordRow->addWidget(m_password, 1);
-                addReveal(passwordRow, m_password);
-                auto* generate = button(tr("Generate"), "qaflEditGenerate", body);
-                passwordRow->addWidget(generate);
-                m_body->addLayout(field(tr("Password"), m_password, passwordRow));
-                connect(generate, &QPushButton::clicked, this, &Card::openGenerator);
-                m_strength = new QProgressBar(body);
-                m_strength->setObjectName("qaflEditStrength");
+                addInlineReveal(
+                    m_password,
+                    "qaflEditPasswordReveal",
+                    [] { return tr("Show password"); },
+                    [] { return tr("Hide password"); });
+                auto* generate = new GhostButton(m_password, [] {
+                    return icons()->icon(QStringLiteral("password-generator"), true, QColor(current().textSecondary));
+                });
+                generate->setObjectName(QStringLiteral("qaflEditGenerate"));
+                generate->setAccessibleName(tr("Generate password"));
+                generate->setToolTip(tr("Generate password"));
+                InlineButtons::of(m_password)->add(generate);
+                connect(generate, &QToolButton::clicked, this, &Card::openGenerator);
+                passwordGroup->addWidget(m_password);
+
+                auto* strengthRow = new QHBoxLayout;
+                strengthRow->setContentsMargins(0, 0, 0, 0);
+                strengthRow->setSpacing(8);
+                m_strength = new StrengthBar(m_bodyWidget);
                 m_strength->setAccessibleName(tr("Password strength"));
-                m_strength->setRange(0, 5);
-                m_strength->setTextVisible(false);
-                m_strength->setFixedHeight(5);
-                m_body->addWidget(m_strength);
+                m_strengthLabel = new QLabel(m_bodyWidget);
+                m_strengthLabel->setObjectName(QStringLiteral("qaflEditStrengthLabel"));
+                m_strengthLabel->setTextFormat(Qt::PlainText);
+                Type::apply(m_strengthLabel, Type::listSecondary);
+                strengthRow->addWidget(m_strength, 1, Qt::AlignVCenter);
+                strengthRow->addWidget(m_strengthLabel, 0, Qt::AlignVCenter);
+                passwordGroup->addLayout(strengthRow);
+                m_body->addLayout(field(tr("Password"), m_password, passwordGroup));
                 connect(m_password, &QLineEdit::textChanged, this, &Card::updateStrength);
                 updateStrength();
 
@@ -154,26 +512,22 @@ namespace Qafl::Edit
                 addNotes();
 
                 auto* tagsRow = new QHBoxLayout;
-                m_tags = new TagsEdit(body);
-                m_tags->setObjectName("qaflEditTags");
+                tagsRow->setContentsMargins(0, 0, 0, 0);
+                m_tags = new EditTags(m_bodyWidget);
                 m_tags->setAccessibleName(tr("Tags"));
-                m_tags->setMinimumHeight(32);
-                m_tags->setMaximumHeight(74);
+                m_tags->setPlaceholderText(tr("Add tag"));
                 m_tags->setProperty("qaflCardTags", isRightToLeft());
                 m_tags->tags(m_originalTags);
                 m_tags->completion(database->database()->tagList());
-                auto* addTag = button(tr("+ Add tag"), "qaflEditAddTag", body);
                 tagsRow->addWidget(m_tags, 1);
-                tagsRow->addWidget(addTag);
                 m_body->addLayout(field(tr("Tags"), m_tags, tagsRow));
-                connect(addTag, &QPushButton::clicked, this, [this] {
-                    m_tags->setFocus(Qt::OtherFocusReason);
-                    m_tags->tags(m_tags->tags());
-                });
 
-                m_attributes = new QVBoxLayout;
-                m_attributes->setSpacing(8);
-                m_body->addLayout(m_attributes);
+                m_attributesHost = new QWidget(m_bodyWidget);
+                m_attributes = new QVBoxLayout(m_attributesHost);
+                m_attributes->setContentsMargins(0, 0, 0, 0);
+                m_attributes->setSpacing(16);
+                m_attributesHost->hide();
+                m_body->addWidget(m_attributesHost);
                 for (const auto& key : m_originalAttributes.customKeys()) {
                     // TOTP seed and configuration belong to the dedicated setup dialog.
                     if (!isTotpKey(key)) {
@@ -181,26 +535,43 @@ namespace Qafl::Edit
                     }
                 }
 
-                m_pendingAttachments = new QLabel(body);
+                m_pendingAttachments = new QLabel(m_bodyWidget);
                 m_pendingAttachments->setTextFormat(Qt::PlainText);
                 m_pendingAttachments->setWordWrap(true);
                 m_pendingAttachments->hide();
                 m_body->addWidget(m_pendingAttachments);
 
-                auto* add = button(tr("Add a field"), "qaflEditAddField", body);
+                auto* add = button(tr("Add a field"), "qaflEditAddField", m_bodyWidget);
                 auto* menu = new QMenu(add);
                 menu->setObjectName("qaflEditFieldMenu");
-                for (const auto& item : {qMakePair(tr("Text"), false),
-                                         qMakePair(tr("Hidden text"), true),
-                                         qMakePair(tr("URL"), false),
-                                         qMakePair(tr("Email"), false),
-                                         qMakePair(tr("Phone"), false),
-                                         qMakePair(tr("Date"), false)}) {
-                    menu->addAction(item.first, this, [this, item] { addNewAttribute(item.first, item.second); });
+                struct FieldChoice
+                {
+                    QString label;
+                    QIcon icon;
+                    bool protect;
+                };
+                const QList<FieldChoice> choices{
+                    {tr("Text"), IconTheme::outlineIcon(QStringLiteral("notepad-text")), false},
+                    {tr("Hidden text"), icons()->icon(QStringLiteral("password-show-off")), true},
+                    {tr("URL"), icons()->icon(QStringLiteral("web")), false},
+                    {tr("Email"), IconTheme::outlineIcon(QStringLiteral("mail-open")), false},
+                    {tr("Phone"), IconTheme::outlineIcon(QStringLiteral("tablet-smartphone")), false},
+                    {tr("Date"), icons()->icon(QStringLiteral("entry-expire")), false},
+                };
+                for (const auto& item : choices) {
+                    menu->addAction(item.icon, item.label, this, [this, label = item.label, protect = item.protect] {
+                        addNewAttribute(label, protect);
+                    });
                 }
-                menu->addAction(tr("One-time code (2FA)"), this, &Card::openTotp);
-                menu->addAction(tr("Password"), this, [this] { addNewAttribute(tr("Password"), true); });
-                menu->addAction(tr("Attach a file"), this, &Card::addAttachment);
+                menu->addAction(icons()->icon(QStringLiteral("totp")), tr("One-time code (2FA)"), this, &Card::openTotp);
+                menu->addAction(icons()->icon(QStringLiteral("database-change-key")),
+                                tr("Password"),
+                                this,
+                                [this] { addNewAttribute(tr("Password"), true); });
+                menu->addAction(icons()->icon(QStringLiteral("paperclip")),
+                                tr("Attach a file"),
+                                this,
+                                &Card::addAttachment);
                 connect(add, &QPushButton::clicked, this, [add, menu] {
                     menu->ensurePolished();
                     const int offset = add->isRightToLeft() ? add->width() - menu->sizeHint().width() : 0;
@@ -213,7 +584,8 @@ namespace Qafl::Edit
                 m_body->addWidget(add, 0, Qt::AlignLeading);
 
                 const auto moreText = tr("More: Auto-Type, attachments, history, expiry");
-                auto* more = new QLabel(QStringLiteral("<a href=\"editor\">%1</a>").arg(moreText.toHtmlEscaped()), body);
+                auto* more = new QLabel(QStringLiteral("<a href=\"editor\">%1</a>").arg(moreText.toHtmlEscaped()),
+                                        m_bodyWidget);
                 more->setObjectName("qaflEditMore");
                 more->setAccessibleName(moreText);
                 more->setTextInteractionFlags(Qt::LinksAccessibleByKeyboard | Qt::LinksAccessibleByMouse);
@@ -222,6 +594,7 @@ namespace Qafl::Edit
                 more->setMinimumHeight(28);
                 m_body->addWidget(more);
                 m_body->addStretch(1);
+                applyColors();
                 connect(more, &QLabel::linkActivated, this, [this] {
                     auto open = m_openFullEditor;
                     const auto database = m_database;
@@ -362,6 +735,15 @@ namespace Qafl::Edit
             }
 
         protected:
+            void changeEvent(QEvent* event) override
+            {
+                QWidget::changeEvent(event);
+                if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange) {
+                    applyColors();
+                    updateStrength();
+                }
+            }
+
             bool eventFilter(QObject* watched, QEvent* event) override
             {
                 if (m_retired || !isVisible() || m_prompt) {
@@ -377,12 +759,20 @@ namespace Qafl::Edit
                 if (event->type() != QEvent::ShortcutOverride && event->type() != QEvent::KeyPress) {
                     return false;
                 }
-                if (!widget || widget->window() != window() || QApplication::activeModalWidget()
-                    || QApplication::activePopupWidget()) {
+                if (!widget || widget->window() != window() || QApplication::activeModalWidget()) {
                     return false;
                 }
                 const auto* key = static_cast<QKeyEvent*>(event);
                 const bool save = key->matches(QKeySequence::Save);
+                if (auto* popup = QApplication::activePopupWidget()) {
+                    // Ctrl+S still saves while the tag suggestions are open; every other key belongs to the popup.
+                    if (!save || !qobject_cast<QAbstractItemView*>(popup)) {
+                        return false;
+                    }
+                    if (event->type() == QEvent::KeyPress) {
+                        popup->hide();
+                    }
+                }
                 const bool cancel = key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier;
                 const bool next = (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter)
                                   && isAncestorOf(widget) && qobject_cast<QLineEdit*>(widget);
@@ -439,13 +829,40 @@ namespace Qafl::Edit
                 return control;
             }
 
-            QLineEdit* line(const QString& label, const char* name, const QString& text, bool ltr = false)
+            void applyColors()
             {
-                auto* edit = new QLineEdit(m_body->parentWidget());
+                const auto colors = current();
+                m_heading->setStyleSheet(QStringLiteral("color: %1").arg(QColor(colors.accentSubtleText).name()));
+                auto barPalette = m_bar->palette();
+                barPalette.setColor(QPalette::Window, QColor(colors.accentSubtle));
+                barPalette.setColor(QPalette::WindowText, QColor(colors.accentSubtleText));
+                m_bar->setPalette(barPalette);
+                auto bodyPalette = m_bodyWidget->palette();
+                bodyPalette.setColor(QPalette::Window, QColor(colors.bgSurface));
+                m_bodyWidget->setPalette(bodyPalette);
+                for (auto* label : m_bodyWidget->findChildren<QLabel*>()) {
+                    if (label->property("qaflEditFieldLabel").toBool()) {
+                        applySecondaryColor(label);
+                    }
+                }
+                const auto editStyle = textEditStyle();
+                for (auto* edit : m_bodyWidget->findChildren<QTextEdit*>()) {
+                    edit->setStyleSheet(editStyle);
+                }
+            }
+
+            QLineEdit* line(const QString& label,
+                            const char* name,
+                            const QString& text,
+                            bool ltr = false,
+                            QWidget* parent = nullptr)
+            {
+                auto* edit = new QLineEdit(parent ? parent : m_bodyWidget);
                 edit->setObjectName(QString::fromLatin1(name));
                 edit->setAccessibleName(label);
                 edit->setText(text);
-                edit->setMinimumHeight(30);
+                edit->setCursorPosition(0);
+                edit->setMinimumHeight(36);
                 if (ltr) {
                     edit->setLayoutDirection(Qt::LeftToRight);
                     edit->setAlignment(Qt::AlignLeft);
@@ -456,13 +873,16 @@ namespace Qafl::Edit
             static QVBoxLayout* field(const QString& text, QWidget* value, QLayout* row)
             {
                 auto* layout = new QVBoxLayout;
-                layout->setSpacing(3);
+                layout->setContentsMargins(0, 0, 0, 0);
+                layout->setSpacing(4);
                 auto* label = new QLabel(text, value->parentWidget());
+                label->setProperty("qaflEditFieldLabel", true);
                 label->setTextFormat(Qt::PlainText);
                 label->setAlignment(Qt::AlignVCenter | Qt::AlignAbsolute
                                     | (label->isRightToLeft() ? Qt::AlignRight : Qt::AlignLeft));
                 label->setBuddy(value);
-                Type::apply(label, Type::fieldLabel);
+                Type::apply(label, Type::listSecondary);
+                applySecondaryColor(label);
                 layout->addWidget(label);
                 layout->addLayout(row);
                 return layout;
@@ -472,49 +892,68 @@ namespace Qafl::Edit
             {
                 auto* edit = line(label, name, original(key), ltr);
                 auto* row = new QHBoxLayout;
+                row->setContentsMargins(0, 0, 0, 0);
                 row->addWidget(edit, 1);
                 if (m_originalAttributes.isProtected(key)) {
-                    addReveal(row, edit);
+                    addInlineReveal(
+                        edit,
+                        nullptr,
+                        [label] { return tr("Show %1").arg(label); },
+                        [label] { return tr("Hide %1").arg(label); });
                 }
                 m_body->addLayout(field(label, edit, row));
                 return edit;
             }
 
-            static void addReveal(QHBoxLayout* row, QLineEdit* edit)
+            static GhostButton* addInlineReveal(QLineEdit* edit,
+                                                const char* objectName,
+                                                std::function<QString()> showLabel,
+                                                std::function<QString()> hideLabel)
             {
                 edit->setEchoMode(QLineEdit::Password);
-                auto* show = button(tr("Show"), nullptr, edit->parentWidget());
-                show->setCheckable(true);
-                show->setAccessibleName(tr("Show %1").arg(edit->accessibleName()));
-                row->addWidget(show);
-                connect(show, &QPushButton::toggled, edit, [show, edit](bool visible) {
-                    edit->setEchoMode(visible ? QLineEdit::Normal : QLineEdit::Password);
-                    show->setText(visible ? tr("Hide") : tr("Show"));
-                    show->setAccessibleName((visible ? tr("Hide %1") : tr("Show %1")).arg(edit->accessibleName()));
+                auto* reveal = new GhostButton(edit, [edit] {
+                    const bool visible = edit->echoMode() == QLineEdit::Normal;
+                    return icons()->icon(visible ? QStringLiteral("password-show-on")
+                                                 : QStringLiteral("password-show-off"),
+                                         true,
+                                         QColor(current().textSecondary));
                 });
+                if (objectName) {
+                    reveal->setObjectName(QString::fromLatin1(objectName));
+                }
+                reveal->setCheckable(true);
+                const auto updateLabels = [reveal, showLabel = std::move(showLabel), hideLabel = std::move(hideLabel)](bool visible) {
+                    const QString text = visible ? hideLabel() : showLabel();
+                    reveal->setAccessibleName(text);
+                    reveal->setToolTip(text);
+                };
+                updateLabels(false);
+                InlineButtons::of(edit)->add(reveal);
+                connect(reveal, &QToolButton::toggled, edit, [reveal, edit, updateLabels](bool visible) {
+                    edit->setEchoMode(visible ? QLineEdit::Normal : QLineEdit::Password);
+                    reveal->refreshIcon();
+                    updateLabels(visible);
+                });
+                return reveal;
             }
 
-            QTextEdit* textEdit(const QString& label, const char* name, const QString& text)
+            QTextEdit* textEdit(const QString& label, const char* name, const QString& text, QWidget* parent = nullptr)
             {
-                auto* edit = new QTextEdit(m_body->parentWidget());
+                auto* edit = new QTextEdit(parent ? parent : m_bodyWidget);
                 edit->setObjectName(QString::fromLatin1(name));
                 edit->setAccessibleName(label);
                 edit->setAcceptRichText(false);
                 edit->setTabChangesFocus(true);
                 edit->setPlainText(text);
-                const auto colors = current();
-                edit->setStyleSheet(QStringLiteral("QTextEdit { border: 1px solid %1; border-radius: 5px;"
-                                                  " background: %2; padding: 3px; }"
-                                                  "QTextEdit:focus { border: 2px solid %3; padding: 2px; }")
-                                        .arg(QColor(colors.borderInput).name(),
-                                             QColor(colors.bgSurface).name(),
-                                             QColor(colors.accent).name()));
+                edit->setStyleSheet(textEditStyle());
                 return edit;
             }
 
             void addNotes()
             {
                 auto* row = new QHBoxLayout;
+                row->setContentsMargins(0, 0, 0, 0);
+                row->setSpacing(4);
                 const bool protectedNotes = m_originalAttributes.isProtected(EntryAttributes::NotesKey);
                 m_notes = textEdit(tr("Notes"), "qaflEditNotes", protectedNotes ? QString() : originalNotes());
                 row->addWidget(m_notes, 1);
@@ -525,13 +964,22 @@ namespace Qafl::Edit
                 connect(m_notes, &QTextEdit::textChanged, this, resizeNotes);
                 resizeNotes();
                 if (protectedNotes) {
-                    auto* show = button(tr("Show"), nullptr, m_notes->parentWidget());
-                    show->setAccessibleName(tr("Show %1").arg(tr("Notes")));
+                    auto* show = new GhostButton(m_notes->parentWidget(), [this] {
+                        const bool visible = !m_notes->isReadOnly();
+                        return icons()->icon(visible ? QStringLiteral("password-show-on")
+                                                     : QStringLiteral("password-show-off"),
+                                             true,
+                                             QColor(current().textSecondary));
+                    });
                     show->setCheckable(true);
+                    const auto initialLabel = tr("Show %1").arg(tr("Notes"));
+                    show->setAccessibleName(initialLabel);
+                    show->setToolTip(initialLabel);
                     row->addWidget(show, 0, Qt::AlignTop);
                     m_notes->setPlaceholderText(QStringLiteral("••••••"));
                     m_notes->setReadOnly(true);
-                    connect(show, &QPushButton::toggled, this, [this, show](bool visible) {
+                    show->refreshIcon();
+                    connect(show, &QToolButton::toggled, this, [this, show](bool visible) {
                         if (visible) {
                             m_notes->setPlainText(m_hiddenNotes ? *m_hiddenNotes : originalNotes());
                         } else {
@@ -539,8 +987,10 @@ namespace Qafl::Edit
                             m_notes->setPlainText({});
                         }
                         m_notes->setReadOnly(!visible);
-                        show->setText(visible ? tr("Hide") : tr("Show"));
-                        show->setAccessibleName((visible ? tr("Hide %1") : tr("Show %1")).arg(tr("Notes")));
+                        show->refreshIcon();
+                        const auto label = (visible ? tr("Hide %1") : tr("Show %1")).arg(tr("Notes"));
+                        show->setAccessibleName(label);
+                        show->setToolTip(label);
                     });
                 }
                 m_body->addLayout(field(tr("Notes"), m_notes, row));
@@ -560,47 +1010,77 @@ namespace Qafl::Edit
 
             void addAttribute(const QString& key, const QString& value, bool protect, bool newField)
             {
-                auto* widget = new QWidget(m_body->parentWidget());
-                auto* row = new QHBoxLayout(widget);
-                row->setContentsMargins(0, 0, 0, 0);
-                auto* fields = new QVBoxLayout;
-                fields->setSpacing(3);
+                auto* widget = new QWidget(m_attributesHost);
+                auto* fields = new QVBoxLayout(widget);
+                fields->setContentsMargins(0, 0, 0, 0);
+                fields->setSpacing(4);
                 auto* valueRow = new QHBoxLayout;
+                valueRow->setContentsMargins(0, 0, 0, 0);
+                valueRow->setSpacing(4);
                 QLineEdit* name = nullptr;
                 if (newField) {
-                    name = line(tr("Field name"), "qaflEditAttributeName", key);
+                    name = line(tr("Field name"), "qaflEditAttributeName", key, false, widget);
                     fields->addWidget(name);
                 }
+                const auto fieldName = [name, key] { return name ? name->text().trimmed() : key; };
                 QLineEdit* lineValue = nullptr;
                 QTextEdit* textValue = nullptr;
                 QWidget* valueWidget = nullptr;
+                GhostButton* reveal = nullptr;
                 if (protect || !value.contains(u'\n')) {
-                    lineValue = line(tr("Field value"), "qaflEditAttributeValue", value);
+                    lineValue = line(tr("Field value"), "qaflEditAttributeValue", value, false, widget);
                     valueWidget = lineValue;
                     valueRow->addWidget(lineValue, 1);
                     if (protect) {
                         Type::apply(lineValue, Type::fieldValueMono);
-                        addReveal(valueRow, lineValue);
+                        reveal = addInlineReveal(
+                            lineValue,
+                            "qaflEditAttributeReveal",
+                            [fieldName] {
+                                const auto currentName = fieldName();
+                                return tr("Show %1").arg(currentName.isEmpty() ? tr("Field value") : currentName);
+                            },
+                            [fieldName] {
+                                const auto currentName = fieldName();
+                                return tr("Hide %1").arg(currentName.isEmpty() ? tr("Field value") : currentName);
+                            });
                     }
                 } else {
-                    textValue = textEdit(tr("Field value"), "qaflEditAttributeValue", value);
+                    textValue = textEdit(tr("Field value"), "qaflEditAttributeValue", value, widget);
                     textValue->setFixedHeight(54);
                     valueWidget = textValue;
                     valueRow->addWidget(textValue, 1);
                 }
+                auto* remove = new GhostButton(widget, [] {
+                    return icons()->icon(QStringLiteral("trash"), true, QColor(current().textSecondary));
+                });
+                remove->setObjectName(QStringLiteral("qaflEditRemoveAttribute"));
+                const auto updateActionNames = [remove, reveal, fieldName] {
+                    const auto currentName = fieldName();
+                    const auto removeLabel = currentName.isEmpty() ? tr("Remove field") : tr("Remove %1").arg(currentName);
+                    remove->setAccessibleName(removeLabel);
+                    remove->setToolTip(removeLabel);
+                    if (reveal) {
+                        const auto target = currentName.isEmpty() ? tr("Field value") : currentName;
+                        const auto revealLabel = (reveal->isChecked() ? tr("Hide %1") : tr("Show %1")).arg(target);
+                        reveal->setAccessibleName(revealLabel);
+                        reveal->setToolTip(revealLabel);
+                    }
+                };
+                updateActionNames();
+                if (name) {
+                    connect(name, &QLineEdit::textChanged, remove, updateActionNames);
+                }
+                valueRow->addWidget(remove, 0, textValue ? Qt::AlignTop : Qt::AlignVCenter);
                 if (newField) {
                     fields->addLayout(valueRow);
                 } else {
                     fields->addLayout(field(key, valueWidget, valueRow));
                 }
-                auto* remove = button(QStringLiteral("✕"), "qaflEditRemoveAttribute", widget);
-                remove->setAccessibleName(tr("Remove field"));
-                remove->setToolTip(tr("Remove field"));
-                row->addLayout(fields, 1);
-                row->addWidget(remove, 0, Qt::AlignBottom);
                 m_attributes->addWidget(widget);
                 m_rows.append({widget, key, name, lineValue, textValue, protect});
-                connect(remove, &QPushButton::clicked, this, [this, widget, lineValue, textValue] {
+                m_attributesHost->show();
+                connect(remove, &QToolButton::clicked, this, [this, widget, lineValue, textValue] {
                     m_rows.removeIf([widget](const AttributeRow& row) { return row.widget == widget; });
                     widget->hide();
                     if (lineValue) {
@@ -609,6 +1089,7 @@ namespace Qafl::Edit
                     if (textValue) {
                         textValue->setPlainText({});
                     }
+                    m_attributesHost->setVisible(!m_rows.isEmpty());
                     widget->deleteLater();
                     rebuildTabOrder();
                 });
@@ -742,16 +1223,47 @@ namespace Qafl::Edit
             void updateStrength()
             {
                 const auto value = m_password->text();
-                const auto quality = PasswordHealth(value).quality();
                 const auto colors = current();
-                const auto strengthColor = quality >= PasswordHealth::Quality::Good
-                                               ? colors.success
-                                               : (quality == PasswordHealth::Quality::Weak ? colors.warning : colors.danger);
-                m_strength->setValue(value.isEmpty() ? 0 : static_cast<int>(quality) + 1);
-                m_strength->setStyleSheet(
-                    QStringLiteral("QProgressBar { border: 0; border-radius: 2px; background: %1; }"
-                                   "QProgressBar::chunk { border-radius: 2px; background: %2; }")
-                        .arg(QColor(colors.bgControl).name(), QColor(strengthColor).name()));
+                if (value.isEmpty()) {
+                    m_strength->setValue(0);
+                    m_strength->setColor(colors.danger);
+                    m_strengthLabel->clear();
+                    m_strengthLabel->hide();
+                    return;
+                }
+                const auto strength = Watchtower::strengthOf(PasswordHealth(value));
+                int level = 1;
+                QString word;
+                QRgb color = colors.danger;
+                switch (strength) {
+                case Watchtower::Strength::VeryWeak:
+                    level = 1;
+                    word = tr("Very weak");
+                    color = colors.danger;
+                    break;
+                case Watchtower::Strength::Weak:
+                    level = 2;
+                    word = tr("Weak");
+                    color = colors.danger;
+                    break;
+                case Watchtower::Strength::Good:
+                    level = 3;
+                    word = tr("Good");
+                    color = colors.accent;
+                    break;
+                case Watchtower::Strength::Excellent:
+                    level = 4;
+                    word = tr("Excellent");
+                    color = colors.accent;
+                    break;
+                }
+                m_strength->setValue(level);
+                m_strength->setColor(color);
+                m_strengthLabel->setText(word);
+                auto palette = m_strengthLabel->palette();
+                palette.setColor(QPalette::All, QPalette::WindowText, QColor(color));
+                m_strengthLabel->setPalette(palette);
+                m_strengthLabel->show();
             }
 
             void openGenerator()
@@ -762,6 +1274,7 @@ namespace Qafl::Edit
                 generator->setPasswordLength(m_password->text().size());
                 connect(generator, &PasswordGeneratorWidget::appliedPassword, this, [this](const QString& password) {
                     m_password->setText(password);
+                    m_password->setCursorPosition(0);
                 });
                 connect(generator, &PasswordGeneratorWidget::closed, this, [this, generator] {
                     if (auto* field = generator->findChild<PasswordWidget*>(QStringLiteral("editNewPassword"))) {
@@ -850,6 +1363,14 @@ namespace Qafl::Edit
                             collectTabWidgets(m_body, order);
                         } else if (widget->focusPolicy() & Qt::TabFocus) {
                             order.append(widget);
+                            if (qobject_cast<QLineEdit*>(widget)) {
+                                for (auto* child : widget->findChildren<QToolButton*>(QString(),
+                                                                                       Qt::FindDirectChildrenOnly)) {
+                                    if (child->focusPolicy() & Qt::TabFocus) {
+                                        order.append(child);
+                                    }
+                                }
+                            }
                         } else if (widget->layout()) {
                             collectTabWidgets(widget->layout(), order);
                         }
@@ -886,16 +1407,21 @@ namespace Qafl::Edit
             QPointer<TotpSetupDialog> m_totpDialog;
             QPointer<QWidget> m_lastEditorFocus;
             QList<AttributeRow> m_rows;
+            QWidget* m_bar = nullptr;
+            QLabel* m_heading = nullptr;
             QScrollArea* m_scroll = nullptr;
+            QWidget* m_bodyWidget = nullptr;
             QVBoxLayout* m_body = nullptr;
+            QWidget* m_attributesHost = nullptr;
             QVBoxLayout* m_attributes = nullptr;
             QLineEdit* m_title = nullptr;
             QLineEdit* m_username = nullptr;
             QLineEdit* m_password = nullptr;
             QLineEdit* m_url = nullptr;
             QTextEdit* m_notes = nullptr;
-            TagsEdit* m_tags = nullptr;
-            QProgressBar* m_strength = nullptr;
+            EditTags* m_tags = nullptr;
+            StrengthBar* m_strength = nullptr;
+            QLabel* m_strengthLabel = nullptr;
             QLabel* m_pendingAttachments = nullptr;
             bool m_prompt = false;
             bool m_retired = false;

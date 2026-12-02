@@ -12847,6 +12847,42 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Attachments will be saved with this item.</source>
         <translation>ستُحفظ المرفقات عند حفظ هذا العنصر.</translation>
     </message>
+    <message>
+        <source>Show password</source>
+        <translation>إظهار كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Hide password</source>
+        <translation>إخفاء كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Generate password</source>
+        <translation>توليد كلمة مرور</translation>
+    </message>
+    <message>
+        <source>Very weak</source>
+        <translation>ضعيفة جدًا</translation>
+    </message>
+    <message>
+        <source>Weak</source>
+        <translation>ضعيفة</translation>
+    </message>
+    <message>
+        <source>Good</source>
+        <translation>جيدة</translation>
+    </message>
+    <message>
+        <source>Excellent</source>
+        <translation>ممتازة</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>إزالة %1</translation>
+    </message>
+    <message>
+        <source>Add tag</source>
+        <translation>إضافة وسم</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Home</name>
