@@ -421,10 +421,6 @@ private slots:
             QVERIFY2(label->height() >= label->heightForWidth(label->width()), qPrintable(label->objectName()));
         }
 
-        if (arabic && QCoreApplication::translate("Qafl::Dialogs", "Qafl · قفل") == QStringLiteral("Qafl · قفل")) {
-            QSKIP("Arabic catalog for batch DK is applied after merge");
-        }
-
         if (arabic) {
             QVERIFY(title->text().contains(QStringLiteral("قفل <span")));
             QCOMPARE(caption->text(),
@@ -490,9 +486,6 @@ private slots:
         for (const auto& label : labels) {
             auto* action = window.findChild<QAction*>(label.action);
             QVERIFY(action && help->actions().contains(action));
-            if (arabic && (action->text() == QString::fromUtf8(label.source) || !action->text().contains("KeePassXC"))) {
-                QSKIP("Arabic catalog for batch DK is applied after merge");
-            }
             QCOMPARE(action->text(), QString::fromUtf8(arabic ? label.arabic : label.english));
             // Include the manuals in the review shot even on builds configured without generated docs.
             action->setVisible(true);

@@ -54,7 +54,7 @@
     <name>AccessControlDialog</name>
     <message>
         <source>KeePassXC -  Access Request</source>
-        <translation>KeePassXC - طلب الوصول</translation>
+        <translation>قفل - طلب وصول</translation>
     </message>
     <message>
         <source>Non-existing/inaccessible executable path. Please double-check the client is legit.</source>
@@ -86,7 +86,7 @@
     </message>
     <message>
         <source>Your decision will be remembered for the duration while both the requesting client AND KeePassXC are running.</source>
-        <translation>سيتم تذكر قرارك طوال المدة أثناء تشغيل كِلا من العميل الطالب وKeePassXC.</translation>
+        <translation>سيُحفظ قرارك ما دام كلٌّ من العميل الذي طلب الوصول وقفل قيد التشغيل.</translation>
     </message>
     <message>
         <source>Remember</source>
@@ -818,12 +818,11 @@
     </message>
     <message>
         <source>KeePassXC requires the Accessibility permission in order to perform entry level Auto-Type. If you already granted permission, you may have to restart KeePassXC.</source>
-        <translation> KeePassXC يطلب إذن السماح بالدخول لإنجاز التغييرات المبدئية وفق الكتابة التلقائية . إذا كنت قد أعطيت الإذن بالسماح 
- فقد يستوجب منك ذلك إعادة تشغيل  KeePassXC   </translation>
+        <translation>يحتاج قفل إلى إذن تسهيلات الاستخدام لإجراء الكتابة التلقائية لإدخال. إذا منحت الإذن بالفعل، فقد تحتاج إلى إعادة تشغيل قفل.</translation>
     </message>
     <message>
         <source>KeePassXC requires the Accessibility and Screen Recorder permission in order to perform global Auto-Type. Screen Recording is necessary to use the window title to find entries. If you already granted permission, you may have to restart KeePassXC.</source>
-        <translation>KeePassXC يتطلب إذن إمكانية الوصول ومسجل الشاشة من أجل إجراء الكتابة التلقائية العالمية. تسجيل الشاشة ضروري لاستخدام عنوان النافذة للعثور على الإدخالات. إذا كنت قد منحت الإذن بالفعل، فقد تضطر إلى إعادة تشغيل KeePassXC.</translation>
+        <translation>يحتاج قفل إلى إذني تسهيلات الاستخدام وتسجيل الشاشة لإجراء الكتابة التلقائية العامة. يتيح إذن تسجيل الشاشة استخدام عنوان النافذة للعثور على الإدخالات. إذا منحت الإذنين بالفعل، فقد تحتاج إلى إعادة تشغيل قفل.</translation>
     </message>
     <message>
         <source>Invalid entry provided</source>
@@ -930,7 +929,7 @@
     <name>AutoTypeSelectDialog</name>
     <message>
         <source>Auto-Type - KeePassXC</source>
-        <translation>الكتابة التلقائية  - KeePassXC</translation>
+        <translation>الكتابة التلقائية - قفل</translation>
     </message>
     <message>
         <source>Double click a row to perform Auto-Type or find an entry using the search:</source>
@@ -1023,7 +1022,7 @@ Ctrl+Shift+4 - Copy URL&lt;br/&gt;
     <name>BrowserAccessControlDialog</name>
     <message>
         <source>KeePassXC - Browser Access Request</source>
-        <translation>KEEPASSXC - طلب الوصول إلى المتصفح</translation>
+        <translation>قفل - طلب وصول من المتصفح</translation>
     </message>
     <message>
         <source>%1 is requesting access to the following entries:</source>
@@ -1076,7 +1075,7 @@ Please select the correct database for saving credentials.</source>
     </message>
     <message>
         <source>KeePassXC - Select Database</source>
-        <translation>KeePassXC - حدّد قاعدة البيانات</translation>
+        <translation>قفل - اختيار قاعدة بيانات</translation>
     </message>
 </context>
 <context>
@@ -1115,7 +1114,7 @@ Please select the correct database for saving credentials.</source>
     </message>
     <message>
         <source>KeePassXC - Passkey credentials</source>
-        <translation>KeePassXC - بيانات اعتماد مفتاح المرور</translation>
+        <translation>قفل - بيانات اعتماد مفتاح المرور</translation>
     </message>
     <message>
         <source>Add to existing entry</source>
@@ -1188,7 +1187,7 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Create a new group</source>
-        <translation>KeePassXC - أنشِئ مجموعة جديدة</translation>
+        <translation>قفل - إنشاء مجموعة جديدة</translation>
     </message>
     <message>
         <source>Disable</source>
@@ -1196,19 +1195,19 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Overwrite existing key?</source>
-        <translation type="unfinished"/>
+        <translation>قفل - هل تريد استبدال المفتاح الحالي؟</translation>
     </message>
     <message>
         <source>KeePassXC - Update Entry</source>
-        <translation>KeePassXC - حدّث الإدخال</translation>
+        <translation>قفل - تحديث الإدخال</translation>
     </message>
     <message>
         <source>KeePassXC - Delete entry</source>
-        <translation>KeePassXC - احذف المُدخل</translation>
+        <translation>قفل - حذف الإدخال</translation>
     </message>
     <message>
         <source>KeePassXC - New key association request</source>
-        <translation type="unfinished"/>
+        <translation>قفل - طلب ربط مفتاح جديد</translation>
     </message>
     <message>
         <source>Passkey</source>
@@ -1216,7 +1215,7 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Passkey credentials</source>
-        <translation>KeePassXC - بيانات اعتماد مفتاح المرور</translation>
+        <translation>قفل - بيانات اعتماد مفتاح المرور</translation>
     </message>
     <message>
         <source>Register a new passkey to this entry:</source>
@@ -1224,7 +1223,7 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Update passkey</source>
-        <translation type="unfinished"/>
+        <translation>قفل - تحديث مفتاح المرور</translation>
     </message>
     <message>
         <source>Entry already has a passkey.
@@ -1244,7 +1243,7 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>This is required for accessing your databases with KeePassXC-Browser</source>
-        <translation>هذا مطلوب للوصول إلى قواعد بياناتك مع KeePassXC-Browser</translation>
+        <translation>هذا الخيار مطلوب للوصول إلى قواعد بياناتك باستخدام KeePassXC-Browser</translation>
     </message>
     <message>
         <source>Enable browser integration</source>
@@ -1365,7 +1364,7 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>Updates KeePassXC or keepassxc-proxy binary path automatically to native messaging scripts on startup.</source>
-        <translation>تحديثات مسارات KeePassXC أو keepassxc-proxy تلقائيًا لبرامج المراسلات الأصلية عند بدء التشغيل.</translation>
+        <translation>يحدّث تلقائيًا مسار ملف قفل أو keepassxc-proxy التنفيذي في برامج المراسلة الأصلية عند بدء التشغيل.</translation>
     </message>
     <message>
         <source>Update native messaging manifest files at startup</source>
@@ -1475,7 +1474,7 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>KeePassXC-Browser is needed for the browser integration to work. &lt;br /&gt;Download it for %1 and %2 and %3.</source>
-        <translation>يلزم وجود KeePassXC-Browser لكي يعمل تكامل المتصفح. &lt;br /&gt;نزله لـ %1 و %2 و %3.</translation>
+        <translation>يتطلب تكامل المتصفح إضافة KeePassXC-Browser. &lt;br /&gt;نزّلها لـ %1 و%2 و%3.</translation>
     </message>
     <message>
         <source>Browsers installed using Snap or Flatpak are not supported with exception to Firefox installed using Snap.</source>
@@ -1872,7 +1871,7 @@ If you don&apos;t have a key file or don&apos;t know what that is, you don&apos;
     </message>
     <message>
         <source>KeePassXC database file selected</source>
-        <translation>حدّدت ملف قاعدة بيانات KeePassXC</translation>
+        <translation>تم تحديد ملف قاعدة بيانات بتنسيق KeePassXC</translation>
     </message>
     <message>
         <source>The file you selected looks like a database file.
@@ -1964,7 +1963,7 @@ Are you sure you want to continue with this file?.</source>
     <name>DatabaseSettingsWidgetBrowser</name>
     <message>
         <source>KeePassXC-Browser settings</source>
-        <translation>إعدادات متصفح KEEPASSXC</translation>
+        <translation>إعدادات KeePassXC-Browser</translation>
     </message>
     <message>
         <source>Disconnect all browsers</source>
@@ -2068,7 +2067,7 @@ This is only necessary if your database is a copy of another and the browser ext
     </message>
     <message>
         <source>Convert legacy KeePassHTTP attributes to KeePassXC-Browser compatible custom data</source>
-        <translation>تحويل صفات KeePassHTTP القديمة إلى بيانات مخصّصة متوافقة مع KeePassXC-Browser</translation>
+        <translation>تحويل خصائص KeePassHTTP القديمة إلى بيانات مخصصة متوافقة مع KeePassXC-Browser</translation>
     </message>
     <message>
         <source>No keys found</source>
@@ -3805,8 +3804,8 @@ Would you like to correct it?</source>
     <message>
         <source>Your KeePassXC version does not support sharing this container type.
 Supported extensions are: %1.</source>
-        <translation>إصدار KeePassXC الخاص بك لا يدعم مشاركة هذا النوع من الحاوية.
-الامتداد المدعومة هي: %1.</translation>
+        <translation>لا يدعم إصدار قفل هذا مشاركة هذا النوع من الحاويات.
+الامتدادات المدعومة: %1.</translation>
     </message>
     <message>
         <source>%1 is already being exported by this database.</source>
@@ -6140,7 +6139,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Donate</source>
-        <translation>&amp;تبرَّع</translation>
+        <translation>ادعم KeePassXC (المشروع الأصلي)</translation>
     </message>
     <message>
         <source>Report a &amp;Bug</source>
@@ -6148,7 +6147,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Getting Started</source>
-        <translation>&amp;ابدء</translation>
+        <translation>دليل البدء (KeePassXC)</translation>
     </message>
     <message>
         <source>Open Getting Started Guide</source>
@@ -6156,11 +6155,11 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Online Help</source>
-        <translation>&amp;مساعدة عبر الإنترنت</translation>
+        <translation>وثائق KeePassXC (المشروع الأصلي)</translation>
     </message>
     <message>
         <source>&amp;User Guide</source>
-        <translation>&amp;دليل المستخدم</translation>
+        <translation>دليل المستخدم (KeePassXC)</translation>
     </message>
     <message>
         <source>Open User Guide</source>
@@ -6168,7 +6167,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Keyboard Shortcuts</source>
-        <translation>&amp;إختصارات لوحة المفاتيح</translation>
+        <translation>اختصارات لوحة المفاتيح (KeePassXC)</translation>
     </message>
     <message>
         <source>Save Database Backup…</source>
@@ -7608,7 +7607,7 @@ Do you want to overwrite it?</source>
     <name>PickcharsDialog</name>
     <message>
         <source>KeePassXC - Pick Characters</source>
-        <translation>KeePassXC - اختر الحروف</translation>
+        <translation>قفل - اختيار الأحرف</translation>
     </message>
     <message>
         <source>Select characters to type, navigate with arrow keys, Ctrl + S submits.</source>
@@ -7705,7 +7704,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>KeePassXC association failed, try again</source>
-        <translation>تعذر إرتباط KeePassXC، حاول مرة أخرى</translation>
+        <translation>فشل الربط مع قفل، حاول مجددًا</translation>
     </message>
     <message>
         <source>Encryption key is not recognized</source>
@@ -8797,10 +8796,10 @@ Available commands:
 stop supporting in the future.
 
 Please consider generating a new key file.</source>
-        <translation>تحذير: أنت تستخدم تنسيق ملف مفتاح قديم قد يتوقف KeePassXC
-عن دعمة في المستقبل.
+        <translation>تحذير: تستخدم تنسيقًا قديمًا لملف المفتاح قد يتوقف قفل
+عن دعمه مستقبلًا.
 
-يُرجى النظر في إنشاء ملف مفتاح جديد.</translation>
+يُستحسن إنشاء ملف مفتاح جديد.</translation>
     </message>
     <message>
         <source>Invalid YubiKey slot %1</source>
@@ -9342,7 +9341,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Failed to init KeePassXC crypto.</source>
-        <translation type="unfinished"/>
+        <translation>تعذّرت تهيئة التشفير في قفل.</translation>
     </message>
     <message>
         <source>Failed to encrypt key data.</source>
@@ -10698,7 +10697,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>&lt;strong&gt;A new version is available.&lt;/strong&gt;&lt;br/&gt;KeePassXC %1 can be &lt;a href=&quot;https://keepassxc.org/download/&quot;&gt;downloaded here&lt;/a&gt;.</source>
-        <translation>&lt;strong&gt;تتوفر نسخة جديدة.&lt;/strong&gt;&lt;br/&gt;KeePassXC %1 يمكن &lt;a href=&quot;https://keepassxc.org/download/&quot;&gt;تنزيلها هنا&lt;/a&gt;.</translation>
+        <translation>&lt;strong&gt;يتوفر إصدار جديد.&lt;/strong&gt;&lt;br/&gt;يمكن &lt;a href=&quot;https://keepassxc.org/download/&quot;&gt;تنزيل KeePassXC %1 من هنا&lt;/a&gt;.</translation>
     </message>
     <message>
         <source>You have the latest version of KeePassXC</source>
@@ -11832,6 +11831,45 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>%Ln من %1</numerusform>
             <numerusform>%Ln من %1</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Dialogs</name>
+    <message>
+        <source>Qafl · قفل</source>
+        <translation>قفل · Qafl</translation>
+    </message>
+    <message>
+        <source>beta</source>
+        <translation>تجريبي</translation>
+    </message>
+    <message>
+        <source>Qafl %1 · based on KeePassXC %2</source>
+        <translation>قفل ⁦%1⁩ · مبني على ⁦KeePassXC %2⁩</translation>
+    </message>
+    <message>
+        <source>Qafl means &quot;lock&quot; in Arabic. A calm, private password manager: your vault stays on your device, no account, works offline, at home in Arabic and English.</source>
+        <translation>مدير كلمات مرور هادئ وخاص: خزنتك تبقى على جهازك، بلا حساب، تعمل دون إنترنت، وتتحدث العربية والإنجليزية بطلاقة.</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Built on KeePassXC.&lt;/b&gt; Qafl is an unofficial fork of &lt;a href=&quot;https://keepassxc.org&quot;&gt;KeePassXC&lt;/a&gt;, made by the KeePassXC Team and contributors, which builds on KeePassX by debfx. Vault files (.kdbx) stay fully compatible.</source>
+        <translation>&lt;b&gt;مبني على KeePassXC.&lt;/b&gt; قفل نسخة غير رسمية من &lt;a href=&quot;https://keepassxc.org&quot;&gt;KeePassXC&lt;/a&gt; الذي طوّره فريق KeePassXC والمساهمون، وهو مبني على KeePassX من debfx. ملفات الخزنة (.kdbx) متوافقة تمامًا.</translation>
+    </message>
+    <message>
+        <source>Copyright © KeePassXC Team and Qafl contributors. Free software under the &lt;a href=&quot;https://www.gnu.org/licenses/&quot;&gt;GNU GPL v2 or v3&lt;/a&gt;.</source>
+        <translation>حقوق النشر © فريق KeePassXC ومساهمو قفل. برنامج حر وفق رخصة &lt;a href=&quot;https://www.gnu.org/licenses/&quot;&gt;GNU GPL الإصدار 2 أو 3&lt;/a&gt;.</translation>
+    </message>
+    <message>
+        <source>Qafl on GitHub</source>
+        <translation>قفل على GitHub</translation>
+    </message>
+    <message>
+        <source>Report a problem</source>
+        <translation>الإبلاغ عن مشكلة</translation>
+    </message>
+    <message>
+        <source>Support KeePassXC (upstream)</source>
+        <translation>ادعم KeePassXC (المشروع الأصلي)</translation>
     </message>
 </context>
 </TS>
