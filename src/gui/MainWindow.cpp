@@ -55,6 +55,7 @@
 #include "gui/styles/qafl/QaflWatchtower.h" // QAFL-HOOK: Watchtower action
 #include "gui/styles/qafl/QaflOnboarding.h" // QAFL-HOOK: welcome cards
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme guard
+#include "gui/styles/qafl/QaflEdit.h" // QAFL-HOOK: declare the in-place edit navigation guard
 #include "gui/osutils/OSUtils.h"
 #include "gui/remote/RemoteSettings.h"
 #include "keeshare/KeeShare.h"
@@ -1185,6 +1186,7 @@ void MainWindow::switchToDatabases()
 
 void MainWindow::switchToSettings(bool enabled)
 {
+    if (enabled && Qafl::isActive() && !Qafl::Edit::allowSettings(m_ui->tabWidget->currentDatabaseWidget(), this)) return; // QAFL-HOOK: resolve the current draft before opening Settings
     if (enabled) {
         m_ui->settingsWidget->loadSettings();
         m_ui->stackedWidget->setCurrentIndex(SettingsScreen);

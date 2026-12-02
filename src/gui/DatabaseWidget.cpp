@@ -55,6 +55,7 @@
 #include "gui/group/GroupView.h"
 #include "gui/reports/ReportsDialog.h"
 #include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout
+#include "gui/styles/qafl/QaflEdit.h" // QAFL-HOOK: declare the in-place editor
 #include "gui/styles/qafl/QaflOnboarding.h" // QAFL-HOOK: card list empty state
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate the empty state on the Qafl theme
 #include "gui/tag/TagView.h"
@@ -213,7 +214,7 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
     connect(m_previewView, SIGNAL(copyTextRequested(const QString&)), SLOT(setClipboardTextAndMinimize(const QString&)));
     connect(m_entryView, SIGNAL(viewStateChanged()), SIGNAL(entryViewStateChanged()));
     connect(m_groupView, SIGNAL(groupSelectionChanged()), SLOT(onGroupChanged()));
-    connect(m_groupView, &GroupView::groupFocused, this, [this] { m_previewView->setGroup(currentGroup()); });
+    connect(m_groupView, &GroupView::groupFocused, this, [this] { if (!Qafl::isActive() || !Qafl::Edit::isEditing(this)) m_previewView->setGroup(currentGroup()); }); // QAFL-HOOK: preserve the editor when the folder tree receives focus
     connect(m_entryView, SIGNAL(entryActivated(Entry*,EntryModel::ModelColumn)),
         SLOT(entryActivationSignalReceived(Entry*,EntryModel::ModelColumn)));
     connect(m_entryView, SIGNAL(entrySelectionChanged(Entry*)), SLOT(onEntryChanged(Entry*)));
@@ -323,6 +324,7 @@ bool DatabaseWidget::isEntryViewActive() const
 
 bool DatabaseWidget::isEntryEditActive() const
 {
+    if (Qafl::isActive() && Qafl::Edit::isEditing(this)) return true; // QAFL-HOOK: report the in-place editor
     return currentWidget() == m_editEntryWidget;
 }
 
@@ -333,6 +335,7 @@ bool DatabaseWidget::isGroupEditActive() const
 
 bool DatabaseWidget::isEditWidgetModified() const
 {
+    if (Qafl::isActive() && Qafl::Edit::isEditing(this)) return Qafl::Edit::isModified(this); // QAFL-HOOK: include in-place edits in the upstream lock prompt
     if (currentWidget() == m_editEntryWidget) {
         return m_editEntryWidget->isModified();
     } else if (currentWidget() == m_editGroupWidget) {
@@ -463,6 +466,7 @@ void DatabaseWidget::emitCurrentModeChanged()
 
 void DatabaseWidget::createEntry()
 {
+    if (Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before creating an item
     Q_ASSERT(m_groupView->currentGroup());
     if (!m_groupView->currentGroup()) {
         return;
@@ -1082,6 +1086,7 @@ Entry* DatabaseWidget::currentSelectedEntry() const
 
 void DatabaseWidget::createGroup()
 {
+    if (Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before creating a folder
     Q_ASSERT(m_groupView->currentGroup());
     if (!m_groupView->currentGroup()) {
         return;
@@ -1095,6 +1100,7 @@ void DatabaseWidget::createGroup()
 
 void DatabaseWidget::cloneGroup()
 {
+    if (Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before duplicating a folder
     Group* currentGroup = m_groupView->currentGroup();
     Q_ASSERT(currentGroup && canCloneCurrentGroup());
     if (!currentGroup || !canCloneCurrentGroup()) {
@@ -1286,6 +1292,7 @@ void DatabaseWidget::switchToEntryEdit(Entry* entry)
 
 void DatabaseWidget::switchToEntryEdit(Entry* entry, bool create)
 {
+    if (!create && Qafl::isActive() && Qafl::Edit::beginInPlace(this, entry, [this, entry] { switchToEntryEdit(entry, false); })) return; // QAFL-HOOK: edit in place
     // If creating an entry, it will be in `currentGroup()` so it's
     // okay to use but when editing, the entry may not be in
     // `currentGroup()` so we get the entry's group.
@@ -1307,6 +1314,7 @@ void DatabaseWidget::switchToEntryEdit(Entry* entry, bool create)
 
 void DatabaseWidget::switchToGroupEdit(Group* group, bool create)
 {
+    if (!create && Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before editing a folder
     m_editGroupWidget->loadGroup(group, create, m_db);
     setCurrentWidget(m_editGroupWidget);
 }
@@ -1603,6 +1611,7 @@ void DatabaseWidget::entryActivationSignalReceived(Entry* entry, EntryModel::Mod
 
 void DatabaseWidget::switchToDatabaseReports()
 {
+    if (Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before opening reports
     if (currentMode() != Mode::ReportsMode) {
         m_reportsDialog->load(m_db);
         setCurrentWidget(m_reportsDialog);
@@ -1611,6 +1620,7 @@ void DatabaseWidget::switchToDatabaseReports()
 
 void DatabaseWidget::switchToDatabaseSettings()
 {
+    if (Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before opening vault settings
     if (currentMode() != Mode::DatabaseSettingsMode) {
         m_databaseSettingDialog->load(m_db);
         setCurrentWidget(m_databaseSettingDialog);
@@ -1732,6 +1742,7 @@ void DatabaseWidget::performUnlockDatabase(const QString& password, const QStrin
 
 void DatabaseWidget::refreshSearch()
 {
+    if (Qafl::isActive() && Qafl::Edit::deferSearchRefresh(this)) return; // QAFL-HOOK: keep automatic search refresh from changing the edit selection
     if (isSearchActive()) {
         auto selectedEntry = m_entryView->currentEntry();
         search(m_lastSearchText);
@@ -1742,6 +1753,7 @@ void DatabaseWidget::refreshSearch()
 
 void DatabaseWidget::search(const QString& searchtext)
 {
+    if (Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before changing search results
     if (searchtext.isEmpty()) {
         endSearch();
         return;
@@ -1828,6 +1840,7 @@ void DatabaseWidget::setSearchLimitGroup(bool state)
 
 void DatabaseWidget::onGroupChanged()
 {
+    if (Qafl::isActive() && !Qafl::Edit::allowGroupSelection(this)) return; // QAFL-HOOK: preserve the folder selection on Cancel
     auto group = m_groupView->currentGroup();
 
     // Intercept group changes if in search mode
@@ -1907,6 +1920,7 @@ QString DatabaseWidget::getCurrentSearch()
 
 void DatabaseWidget::endSearch()
 {
+    if (Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before leaving search results
     if (isSearchActive()) {
         // Show the normal entry view of the current group
         emit listModeAboutToActivate();
@@ -1942,6 +1956,7 @@ void DatabaseWidget::emitEntryContextMenuRequested(const QPoint& pos)
 
 void DatabaseWidget::onEntryChanged(Entry* entry)
 {
+    if (Qafl::isActive() && !Qafl::Edit::allowEntrySelection(this, entry)) return; // QAFL-HOOK: preserve the item selection on Cancel
     if (entry) {
         m_previewView->setEntry(entry);
     } else {
@@ -1969,6 +1984,7 @@ Group* DatabaseWidget::currentGroup() const
 
 void DatabaseWidget::closeEvent(QCloseEvent* event)
 {
+    if (Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) { event->ignore(); return; } // QAFL-HOOK: resolve the current draft before closing the vault
     if (!lock() || m_databaseOpenWidget->unlockingDatabase()) {
         event->ignore();
         return;
@@ -1989,6 +2005,7 @@ void DatabaseWidget::showEvent(QShowEvent* event)
 
 bool DatabaseWidget::focusNextPrevChild(bool next)
 {
+    if (Qafl::isActive() && Qafl::Edit::moveFocus(this, next)) return true; // QAFL-HOOK: follow visual keyboard order inside the edit card
     // [parent] <-> GroupView <-> TagView <-> EntryView <-> EntryPreview <-> [parent]
     QList<QWidget*> sequence = {m_groupView, m_tagView, m_entryView, m_previewView};
     Qafl::Layout::insertTagsHeaderInFocusOrder(sequence, m_tagView); // QAFL-HOOK: include the sidebar header in keyboard navigation
@@ -2138,6 +2155,7 @@ bool DatabaseWidget::lock()
     sshAgent()->databaseLocked(m_db);
 #endif
 
+    if (Qafl::isActive()) Qafl::Edit::clear(this); // QAFL-HOOK: clear the edit card after lock is confirmed
     endSearch();
     clearAllWidgets();
     switchToOpenDatabase(m_db->filePath());

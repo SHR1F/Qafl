@@ -11980,4 +11980,151 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>ادعم KeePassXC (المشروع الأصلي)</translation>
     </message>
 </context>
+<context>
+    <name>Qafl::Edit::Card</name>
+    <message>
+        <source>Edit item</source>
+        <translation>تحرير العنصر</translation>
+    </message>
+    <message>
+        <source>Editing</source>
+        <translation>جارٍ التحرير</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>حفظ</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>العنوان</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>اسم المستخدم</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Generate</source>
+        <translation>توليد</translation>
+    </message>
+    <message>
+        <source>Password strength</source>
+        <translation>قوة كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Website</source>
+        <translation>الموقع الإلكتروني</translation>
+    </message>
+    <message>
+        <source>Tags</source>
+        <translation>الوسوم</translation>
+    </message>
+    <message>
+        <source>+ Add tag</source>
+        <translation>+ إضافة وسم</translation>
+    </message>
+    <message>
+        <source>Add a field</source>
+        <translation>إضافة حقل</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>نص</translation>
+    </message>
+    <message>
+        <source>Hidden text</source>
+        <translation>نص مخفي</translation>
+    </message>
+    <message>
+        <source>URL</source>
+        <translation>رابط</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>بريد إلكتروني</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>هاتف</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>تاريخ</translation>
+    </message>
+    <message>
+        <source>One-time code (2FA)</source>
+        <translation>رمز لمرة واحدة (مصادقة ثنائية)</translation>
+    </message>
+    <message>
+        <source>Attach a file</source>
+        <translation>إرفاق ملف</translation>
+    </message>
+    <message>
+        <source>More: Auto-Type, attachments, history, expiry</source>
+        <translation>المزيد: الكتابة التلقائية والمرفقات والسجل وانتهاء الصلاحية</translation>
+    </message>
+    <message>
+        <source>Unsaved changes</source>
+        <translation>تغييرات غير محفوظة</translation>
+    </message>
+    <message>
+        <source>Save changes to this item?</source>
+        <translation>هل تريد حفظ تغييرات هذا العنصر؟</translation>
+    </message>
+    <message>
+        <source>Save changes to %1?</source>
+        <translation>هل تريد حفظ تغييرات «%1»؟</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>إظهار</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>إخفاء</translation>
+    </message>
+    <message>
+        <source>Show %1</source>
+        <translation>إظهار %1</translation>
+    </message>
+    <message>
+        <source>Hide %1</source>
+        <translation>إخفاء %1</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>الملاحظات</translation>
+    </message>
+    <message>
+        <source>Field name</source>
+        <translation>اسم الحقل</translation>
+    </message>
+    <message>
+        <source>Field value</source>
+        <translation>قيمة الحقل</translation>
+    </message>
+    <message>
+        <source>Remove field</source>
+        <translation>إزالة الحقل</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>Enter a unique field name.</source>
+        <translation>أدخل اسمًا غير مستخدم لحقل آخر.</translation>
+    </message>
+    <message>
+        <source>Attachments will be saved with this item.</source>
+        <translation>ستُحفظ المرفقات عند حفظ هذا العنصر.</translation>
+    </message>
+</context>
 </TS>

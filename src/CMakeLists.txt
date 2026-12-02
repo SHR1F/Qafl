@@ -110,6 +110,7 @@ set(gui_SOURCES
         gui/styles/qafl/QaflMotion.cpp # QAFL-HOOK: Qafl motion
         gui/styles/qafl/QaflIcons.cpp # QAFL-HOOK: Qafl icon theme
         gui/styles/qafl/QaflLayout.cpp # QAFL-HOOK: Qafl layout
+        gui/styles/qafl/QaflEdit.cpp # QAFL-HOOK: Qafl in-place editor
         gui/styles/qafl/QaflShell.cpp # QAFL-HOOK: Qafl main window shell
         gui/styles/qafl/QaflMenus.cpp # QAFL-HOOK: Qafl menus
         gui/styles/qafl/QaflSettings.cpp # QAFL-HOOK: Qafl appearance settings

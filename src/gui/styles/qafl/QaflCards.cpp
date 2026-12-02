@@ -953,7 +953,7 @@ namespace Qafl::Cards
 
     void TotpPreview::setEntry(const Entry* entry)
     {
-        const bool hasTotp = entry->hasTotp();
+        const bool hasTotp = entry && entry->hasTotp();
         const bool reset = hasTotp && (m_entry != entry || !m_hadTotp);
         m_entry = entry;
         m_hadTotp = hasTotp;

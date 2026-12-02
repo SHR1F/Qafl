@@ -1500,8 +1500,47 @@ namespace Qafl::Layout
                 refreshStaticIcons();
             }
 
+            QWidget* editorHost() const
+            {
+                return m_ui->pageEntry;
+            }
+
+            void showEditor(QWidget* editor)
+            {
+                if (editor) {
+                    m_previewWasHidden = m_preview->isHidden();
+                    m_ui->verticalLayout_3->addWidget(editor, 1);
+                    m_preview->show();
+                } else {
+                    if (m_editor) {
+                        m_ui->verticalLayout_3->removeWidget(m_editor);
+                    }
+                    m_preview->setVisible(!m_previewWasHidden);
+                }
+                m_editor = editor;
+                m_topBar->setVisible(!editor && m_active);
+                m_ui->entryTabWidget->setVisible(!editor);
+                if (editor) {
+                    maskPassword();
+                    editor->show();
+                }
+            }
+
+            void clearSecrets()
+            {
+                m_totp->setEntry(nullptr);
+                m_title.clear();
+                m_fullTitle.clear();
+                m_path.clear();
+                m_groupPath->setRawText({});
+                m_ui->entryTitleLabel->setRawText({});
+            }
+
             void setEntry(const Entry* entry)
             {
+                if (m_editor) {
+                    maskPassword();
+                }
                 m_fill->sync();
                 m_edit->sync();
                 refreshFavoriteButton(m_preview, m_favorite, entry);
@@ -1569,7 +1608,7 @@ namespace Qafl::Layout
                     m_topBarActions->addWidget(m_edit, 0, Qt::AlignVCenter);
                     m_topBarActions->addWidget(m_more, 0, Qt::AlignVCenter);
                     m_more->show();
-                    m_topBar->show();
+                    m_topBar->setVisible(!m_editor);
 
                     m_ui->horizontalLayout->removeWidget(m_ui->entryIcon);
                     m_ui->horizontalLayout->removeWidget(m_ui->entryTitleLabel);
@@ -1774,6 +1813,14 @@ namespace Qafl::Layout
             }
 
         private:
+            void maskPassword()
+            {
+                if (m_entry) {
+                    m_ui->togglePasswordButton->setChecked(false);
+                    QMetaObject::invokeMethod(m_preview, "setPasswordVisible", Q_ARG(bool, false));
+                }
+            }
+
             void applyTypography(bool cards)
             {
                 Type::apply(m_ui->entryTitleLabel, cards ? Type::detailTitle : Type::title);
@@ -2005,6 +2052,8 @@ namespace Qafl::Layout
             QScrollArea* m_entryScroll = nullptr;
             QScrollArea* m_groupScroll = nullptr;
             QWidget* m_topBar = nullptr;
+            QPointer<QWidget> m_editor;
+            bool m_previewWasHidden = false;
             QHBoxLayout* m_topBarLayout = nullptr;
             QHBoxLayout* m_topBarActions = nullptr;
             QLabel* m_folderIcon = nullptr;
@@ -2419,6 +2468,39 @@ namespace Qafl::Layout
             tags.removeIf([](const QString& tag) { return isFavoriteTag(tag); });
         }
         return tags;
+    }
+
+    QWidget* entryEditorHost(DatabaseWidget* database, Entry* entry)
+    {
+        auto* preview = database->findChild<EntryPreviewWidget*>();
+        auto* card = preview ? previewCard(preview) : nullptr;
+        if (card) {
+            preview->setEntry(entry);
+        }
+        return card ? card->editorHost() : nullptr;
+    }
+
+    void showEntryEditor(DatabaseWidget* database, QWidget* editor)
+    {
+        if (auto* preview = database->findChild<EntryPreviewWidget*>()) {
+            if (auto* card = previewCard(preview)) {
+                card->showEditor(editor);
+            }
+        }
+    }
+
+    void clearEntryPreviewSecrets(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui)
+    {
+        if (auto* card = previewCard(preview)) {
+            card->clearSecrets();
+        }
+        ui->entryPasswordLabel->clear();
+        ui->entryTotpLabel->clear();
+        ui->entryUsernameLabel->setText({});
+        ui->entryNotesTextEdit->setPlainText({});
+        ui->entryUrlLabel->setRawText({});
+        ui->entryUrlLabel->setUrl({});
+        ui->entryAttributesTable->clearContents();
     }
 
     void refreshEntryDetails(EntryPreviewWidget* preview, Ui::EntryPreviewWidget*, const Entry* entry)

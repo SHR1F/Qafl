@@ -185,6 +185,14 @@ Favorites appear once in the empty-query view. Recent shows up to eight other en
 | `src/gui/MainWindow.cpp` | `openBugReportUrl` | Open the Qafl issue tracker in every theme. |
 | `src/gui/AboutDialog.cpp` | `QaflDialogs.h` include | Declare the Qafl About tab helper. |
 | `src/gui/AboutDialog.cpp` | `Qafl::Dialogs::polishAbout` | Present the Qafl About tab under the Qafl theme. |
+| `src/CMakeLists.txt` | Build `QaflEdit.cpp` beside the existing Qafl preview module. |
+| `src/gui/DatabaseWidget.cpp` | Declare the edit helper. Route existing-item edits through `beginInPlace`. Use `isEditing` and `isModified` in the existing editor state queries. |
+| `src/gui/DatabaseWidget.cpp` | Preserve the form when the folder tree receives focus. Guard item and group selection, search and search exit, item and folder creation, folder duplication and editing, reports, vault settings, and vault close. Preserve the edited row through the automatic search refresh. |
+| `src/gui/DatabaseWidget.cpp` | Let Tab and Shift+Tab follow the edit card's visual order. |
+| `src/gui/DatabaseWidget.cpp` | Run `Edit::clear` after the upstream lock prompts succeed and before the vault model or page changes. |
+| `src/gui/EntryPreviewWidget.cpp` | Clear retained preview values when the hidden preview is cleared on lock. |
+| `src/gui/MainWindow.cpp` | Ask the active vault to resolve its edit draft before opening application Settings. |
+| `tests/gui/TestQaflLayout.cpp` | Exercise the edit actions, transactions, draft navigation, masking and lock, and RTL in the existing GUI suite. The Arabic fixture reads the pending strings above until they are merged into the catalog. |
 
 The English catalog maps the Help and A14 wording using the original source keys. Apply
 `dk-arabic-strings.tsv` after merging the Arabic catalog work. Decode literal `\n` as line
