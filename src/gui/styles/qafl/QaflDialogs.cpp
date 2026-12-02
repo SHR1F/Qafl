@@ -90,12 +90,9 @@ namespace Qafl::Dialogs
             }
         };
 
-        void setAboutFont(QLabel* label, qreal pixels, QRgb color, QFont::Weight weight = QFont::Normal)
+        void setAboutFont(QLabel* label, Qafl::Type::Style style, QRgb color)
         {
-            auto font = label->font();
-            font.setPointSizeF(pixels * 72 / label->logicalDpiY());
-            font.setWeight(weight);
-            label->setFont(font);
+            Qafl::Type::apply(label, style);
             auto palette = label->palette();
             palette.setColor(QPalette::WindowText, QColor(color));
             label->setPalette(palette);
@@ -604,7 +601,7 @@ namespace Qafl::Dialogs
         const auto leading = (rtl ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignAbsolute;
         const auto direction = rtl ? "rtl" : "ltr";
         const auto accent = QColor(t.accent).name();
-        const auto addLabel = [&](const char* name, const QString& text, qreal pixels, QRgb color) {
+        const auto addLabel = [&](const char* name, const QString& text, Type::Style style, QRgb color) {
             auto* label = new QLabel(text, column);
             label->setObjectName(name);
             label->setTextFormat(Qt::PlainText);
@@ -612,7 +609,7 @@ namespace Qafl::Dialogs
             auto sizePolicy = label->sizePolicy();
             sizePolicy.setVerticalPolicy(QSizePolicy::Minimum);
             label->setSizePolicy(sizePolicy);
-            setAboutFont(label, pixels, color);
+            setAboutFont(label, style, color);
             content->addWidget(label);
             return label;
         };
@@ -626,8 +623,8 @@ namespace Qafl::Dialogs
             label->setOpenExternalLinks(true);
         };
 
-        auto* title = addLabel("qaflAboutTitle", {}, 24, t.textPrimary);
-        setAboutFont(title, 24, t.textPrimary, QFont::DemiBold);
+        auto* title = addLabel("qaflAboutTitle", {}, Type::title, t.textPrimary);
+        setAboutFont(title, Qafl::Type::title, t.textPrimary);
         auto titleText = AboutText::tr("Qafl · قفل").toHtmlEscaped();
         titleText.replace(QStringLiteral("·"),
                           QStringLiteral("<span style=\"color:%1\">·</span>").arg(QColor(t.textSecondary).name()));
@@ -640,7 +637,7 @@ namespace Qafl::Dialogs
         }
         auto* caption = addLabel("qaflAboutCaption",
                                  AboutText::tr("Qafl %1 · based on KeePassXC %2").arg(version, KEEPASSXC_VERSION),
-                                 12,
+                                 Type::caption,
                                  t.textSecondary);
         caption->setAlignment(Qt::AlignCenter);
 
@@ -648,7 +645,7 @@ namespace Qafl::Dialogs
             "qaflAboutStory",
             AboutText::tr("Qafl means \"lock\" in Arabic. A calm, private password manager: your vault stays on "
                           "your device, no account, works offline, at home in Arabic and English."),
-            13.5,
+            Type::body,
             t.textPrimary);
         story->setAlignment(Qt::AlignCenter);
         story->setMaximumWidth(420);
@@ -666,7 +663,7 @@ namespace Qafl::Dialogs
         content->addWidget(divider);
         content->addSpacing(4);
 
-        auto* credit = addLabel("qaflAboutCredit", {}, 12.5, t.textPrimary);
+        auto* credit = addLabel("qaflAboutCredit", {}, Type::caption, t.textPrimary);
         const auto attribution =
             AboutText::tr("<b>Built on KeePassXC.</b> Qafl is an unofficial fork of "
                           "<a href=\"https://keepassxc.org\">KeePassXC</a>, made by the KeePassXC Team and contributors, "
@@ -678,7 +675,7 @@ namespace Qafl::Dialogs
         credit->setAlignment(leading | Qt::AlignVCenter);
         enableLinks(credit);
 
-        auto* links = addLabel("qaflAboutLinks", {}, 12.5, t.accent);
+        auto* links = addLabel("qaflAboutLinks", {}, Type::caption, t.accent);
         const auto link = [](const char* url, const QString& label) {
             return QStringLiteral("<a href=\"%1\">%2</a>").arg(QString::fromLatin1(url), label.toHtmlEscaped());
         };
@@ -697,7 +694,7 @@ namespace Qafl::Dialogs
             label->setParent(column);
             label->setWordWrap(true);
             label->setAlignment(leading | Qt::AlignVCenter);
-            setAboutFont(label, 12.5, t.textSecondary);
+            setAboutFont(label, Type::caption, t.textSecondary);
             content->addWidget(label);
             label->show();
         }
