@@ -1,0 +1,1543 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "QaflHome.h"
+
+#include "QaflIcons.h"
+#include "QaflLayout.h"
+#include "QaflOnboarding.h"
+#include "QaflPalette.h"
+#include "QaflSettings.h"
+#include "QaflShell.h"
+#include "QaflType.h"
+#include "QaflWatchtower.h"
+#include "core/Clock.h"
+#include "core/Config.h"
+#include "core/Database.h"
+#include "core/Entry.h"
+#include "core/EntryAttributes.h"
+#include "core/Group.h"
+#include "core/Metadata.h"
+#include "gui/DatabaseWidget.h"
+#include "gui/Icons.h"
+
+#include <QAbstractButton>
+#include <QAction>
+#include <QCoreApplication>
+#include <QEvent>
+#include <QFrame>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPushButton>
+#include <QRadialGradient>
+#include <QRegion>
+#include <QScrollArea>
+#include <QStyle>
+#include <QTextLayout>
+#include <QVBoxLayout>
+
+#include <algorithm>
+
+namespace Qafl::Home
+{
+    namespace
+    {
+        struct Text
+        {
+            Q_DECLARE_TR_FUNCTIONS(Qafl::Home)
+        };
+
+        constexpr int MaxColumnWidth = 880;
+        constexpr int RecentRowHeight = 56;
+        constexpr int TileIconSize = IconTheme::ListRowTileSize;
+        constexpr int FavoriteTileHeight = 64;
+        constexpr int FavoriteMinWidth = 186;
+        constexpr int FavoriteGap = 10;
+        constexpr int RefreshDebounceMs = 150;
+
+        bool hasRtl(QStringView text)
+        {
+            for (const QChar ch : text) {
+                const auto dir = ch.direction();
+                if (dir == QChar::DirR || dir == QChar::DirAL) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Never resolves placeholders and never reads protected values.
+        QString publicAttribute(const Entry* entry, const QString& key, bool vaultProtected)
+        {
+            if (!entry) {
+                return {};
+            }
+            const auto* attributes = entry->attributes();
+            return vaultProtected || attributes->isProtected(key) ? QString{} : attributes->value(key);
+        }
+
+        struct SafeEntryDisplay
+        {
+            QString title;
+            QString username;
+            QString accessibleUsername;
+            QPixmap icon;
+            bool hasCustomIcon = false;
+            bool autoTypeAllowed = false;
+        };
+
+        SafeEntryDisplay readSafeDisplay(const Entry* entry, const QWidget* widget)
+        {
+            SafeEntryDisplay info;
+            if (!entry) {
+                return info;
+            }
+            const auto* database = entry->database();
+            const auto* metadata = database ? database->metadata() : nullptr;
+            const bool protectTitle = !metadata || metadata->protectTitle()
+                                      || entry->attributes()->isProtected(EntryAttributes::TitleKey);
+            const bool protectUsername = !metadata || metadata->protectUsername()
+                                         || entry->attributes()->isProtected(EntryAttributes::UserNameKey);
+
+            info.title = protectTitle ? QString{} : publicAttribute(entry, EntryAttributes::TitleKey, false);
+            if (info.title.isEmpty()) {
+                info.title = Text::tr("Untitled");
+            }
+
+            const QString rawUsername =
+                protectUsername ? QString{} : publicAttribute(entry, EntryAttributes::UserNameKey, false);
+            const bool hideUsernames = config()->get(Config::GUI_HideUsernames).toBool();
+            if (!rawUsername.isEmpty()) {
+                if (hideUsernames) {
+                    info.username = QString(QChar(0x25cf)).repeated(6);
+                } else {
+                    info.username = rawUsername;
+                    info.accessibleUsername = rawUsername;
+                }
+            }
+
+            info.hasCustomIcon = !entry->iconUuid().isNull();
+            info.icon = protectTitle
+                            ? Icons::entryIconPixmap(entry, IconSize::Default)
+                            : IconTheme::entryIconPixmap(entry, IconSize::Default, widget, TileIconSize);
+            info.autoTypeAllowed = entry->autoTypeEnabled() && entry->groupAutoTypeEnabled();
+            return info;
+        }
+
+        void drawSingleLine(QPainter* painter,
+                            const QRect& rect,
+                            const QString& text,
+                            const QFont& font,
+                            const QColor& color,
+                            Qt::LayoutDirection uiDirection,
+                            Qt::LayoutDirection textDirection)
+        {
+            if (rect.width() <= 0 || text.isEmpty()) {
+                return;
+            }
+            const QString visible = QFontMetrics(font).elidedText(text, Qt::ElideRight, rect.width());
+            QTextLayout layout(visible, font);
+            QTextOption option;
+            option.setTextDirection(textDirection);
+            option.setAlignment(Qt::AlignAbsolute
+                                | (uiDirection == Qt::RightToLeft ? Qt::AlignRight : Qt::AlignLeft));
+            layout.setTextOption(option);
+            layout.beginLayout();
+            auto line = layout.createLine();
+            if (line.isValid()) {
+                line.setLineWidth(rect.width());
+                painter->setPen(color);
+                line.draw(painter, QPointF(rect.left(), rect.top() + (rect.height() - line.height()) / 2.0));
+            }
+            layout.endLayout();
+        }
+
+        class HomePushButton final : public QPushButton
+        {
+        public:
+            using QPushButton::QPushButton;
+
+        protected:
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
+                    click();
+                    event->accept();
+                    return;
+                }
+                QPushButton::keyPressEvent(event);
+            }
+        };
+
+        void applyBgWindow(QWidget* widget)
+        {
+            auto palette = widget->palette();
+            const QColor bg(current().bgWindow);
+            palette.setColor(QPalette::All, QPalette::Window, bg);
+            palette.setColor(QPalette::All, QPalette::Base, bg);
+            if (widget->palette() != palette) {
+                widget->setPalette(palette);
+            }
+        }
+
+        DatabaseWidget* findDatabaseWidget(QWidget* widget)
+        {
+            for (auto* parent = widget; parent; parent = parent->parentWidget()) {
+                if (auto* database = qobject_cast<DatabaseWidget*>(parent)) {
+                    return database;
+                }
+            }
+            return nullptr;
+        }
+    } // namespace
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Pure helpers
+
+    QString greetingText(const QTime& time, const QString& name)
+    {
+        const QString trimmed = name.trimmed();
+        const int hour = time.isValid() ? time.hour() : 18;
+        if (hour >= 5 && hour < 12) {
+            return trimmed.isEmpty() ? Text::tr("Good morning") : Text::tr("Good morning, %1").arg(trimmed);
+        }
+        if (hour >= 12 && hour < 18) {
+            return trimmed.isEmpty() ? Text::tr("Good afternoon") : Text::tr("Good afternoon, %1").arg(trimmed);
+        }
+        return trimmed.isEmpty() ? Text::tr("Good evening") : Text::tr("Good evening, %1").arg(trimmed);
+    }
+
+    QList<Entry*> recentEntries(const QSharedPointer<Database>& database, int limit)
+    {
+        if (!database || !database->rootGroup() || limit <= 0) {
+            return {};
+        }
+        const auto* metadata = database->metadata();
+        const bool protectTitle = !metadata || metadata->protectTitle();
+        QList<Entry*> entries;
+        for (auto* entry : database->rootGroup()->entriesRecursive()) {
+            if (!entry || entry->isRecycled()) {
+                continue;
+            }
+            entries.append(entry);
+        }
+        std::stable_sort(entries.begin(), entries.end(), [protectTitle](const Entry* a, const Entry* b) {
+            const auto aAccess = a->timeInfo().lastAccessTime();
+            const auto bAccess = b->timeInfo().lastAccessTime();
+            if (aAccess.isValid() != bAccess.isValid()) {
+                return aAccess.isValid();
+            }
+            if (aAccess != bAccess) {
+                return aAccess > bAccess;
+            }
+            const auto aMod = a->timeInfo().lastModificationTime();
+            const auto bMod = b->timeInfo().lastModificationTime();
+            if (aMod != bMod) {
+                return aMod > bMod;
+            }
+            const QString aTitle = publicAttribute(a, EntryAttributes::TitleKey, protectTitle);
+            const QString bTitle = publicAttribute(b, EntryAttributes::TitleKey, protectTitle);
+            return QString::localeAwareCompare(aTitle, bTitle) < 0;
+        });
+        if (entries.size() > limit) {
+            entries = entries.mid(0, limit);
+        }
+        return entries;
+    }
+
+    QList<Entry*> favoriteEntries(const QSharedPointer<Database>& database, int limit)
+    {
+        if (!database || !database->rootGroup() || limit <= 0) {
+            return {};
+        }
+        const auto* metadata = database->metadata();
+        const bool protectTitle = !metadata || metadata->protectTitle();
+        QList<Entry*> entries;
+        for (auto* entry : database->rootGroup()->entriesRecursive()) {
+            if (!entry || entry->isRecycled() || !Layout::isFavorite(entry)) {
+                continue;
+            }
+            entries.append(entry);
+        }
+        std::stable_sort(entries.begin(), entries.end(), [protectTitle](const Entry* a, const Entry* b) {
+            const QString aTitle = publicAttribute(a, EntryAttributes::TitleKey, protectTitle);
+            const QString bTitle = publicAttribute(b, EntryAttributes::TitleKey, protectTitle);
+            return QString::localeAwareCompare(aTitle, bTitle) < 0;
+        });
+        if (entries.size() > limit) {
+            entries = entries.mid(0, limit);
+        }
+        return entries;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Local presentation widgets
+
+    class Widget::CardFrame final : public QFrame
+    {
+    public:
+        explicit CardFrame(QWidget* parent)
+            : QFrame(parent)
+        {
+            setFrameShape(QFrame::NoFrame);
+        }
+
+    protected:
+        void paintEvent(QPaintEvent*) override
+        {
+            QPainter painter(this);
+            painter.setRenderHint(QPainter::Antialiasing);
+            const auto colors = current();
+            painter.setBrush(QColor(colors.bgSurface));
+            painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
+            painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10.0, 10.0);
+        }
+    };
+
+    class Widget::GreetingHeader final : public QWidget
+    {
+    public:
+        explicit GreetingHeader(QWidget* parent)
+            : QWidget(parent)
+        {
+            setObjectName(QStringLiteral("qaflHomeGreetingHeader"));
+            setMinimumHeight(72);
+            setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+
+            auto* layout = new QHBoxLayout(this);
+            layout->setContentsMargins(0, 12, 0, 8);
+            layout->setSpacing(0);
+
+            m_label = new QLabel(this);
+            m_label->setObjectName(QStringLiteral("qaflHomeGreeting"));
+            m_label->setTextFormat(Qt::PlainText);
+            m_label->setWordWrap(true);
+            m_label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+            m_label->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
+            Type::apply(m_label, Type::display);
+            layout->addWidget(m_label, 0, Qt::AlignLeading | Qt::AlignVCenter);
+            layout->addStretch(1);
+        }
+
+        void setGreeting(const QString& text)
+        {
+            m_label->setText(text);
+            m_label->setAccessibleName(text);
+            update();
+        }
+
+        QLabel* label() const
+        {
+            return m_label;
+        }
+
+    protected:
+        void paintEvent(QPaintEvent*) override
+        {
+            if (!isActive()) {
+                return;
+            }
+            const QRect bounds = rect();
+            if (bounds.width() < 280 || bounds.height() < 32) {
+                return;
+            }
+
+            // Mashrabiya lattice L1 in the trailing greeting corner only, faded toward the content,
+            // never behind text (DESIGN.md section 18: 14% light / 20% dark of accent).
+            const int cornerWidth = qMin(260, bounds.width() / 2);
+            const QRect cornerRect = QStyle::visualRect(
+                layoutDirection(), bounds, QRect(bounds.width() - cornerWidth, 0, cornerWidth, bounds.height()));
+            const QRect textExclusion = m_label->geometry().adjusted(-24, -12, 24, 12);
+            const QRegion clip = QRegion(cornerRect).subtracted(textExclusion);
+            if (clip.isEmpty()) {
+                return;
+            }
+
+            if (m_latticeSize != cornerRect.size()) {
+                m_latticeSize = cornerRect.size();
+                m_strokes = Onboarding::latticeStrokes(m_latticeSize);
+            }
+
+            const auto colors = current();
+            const qreal opacity = isDark() ? 0.20 : 0.14;
+            const bool rtl = layoutDirection() == Qt::RightToLeft;
+            const QPointF origin = rtl ? QPointF(0.0, 0.0) : QPointF(cornerRect.width(), 0.0);
+            const qreal radius = qMax<qreal>(cornerRect.width(), cornerRect.height() * 1.4);
+
+            QColor accent(colors.accent);
+            QRadialGradient fade(origin, radius);
+            accent.setAlphaF(opacity);
+            fade.setColorAt(0.0, accent);
+            accent.setAlphaF(opacity * 0.45);
+            fade.setColorAt(0.55, accent);
+            accent.setAlphaF(0.0);
+            fade.setColorAt(1.0, accent);
+
+            QPainter painter(this);
+            painter.setClipRegion(clip);
+            painter.translate(cornerRect.topLeft());
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.fillPath(m_strokes, fade);
+        }
+
+    private:
+        QLabel* m_label = nullptr;
+        QSize m_latticeSize;
+        QPainterPath m_strokes;
+    };
+
+    class Widget::StatusChip final : public QAbstractButton
+    {
+    public:
+        enum class Tone
+        {
+            Ok,
+            Warning,
+            Info,
+            Neutral,
+        };
+
+        StatusChip(const char* name, QWidget* parent)
+            : QAbstractButton(parent)
+        {
+            setObjectName(QLatin1String(name));
+            setCursor(Qt::PointingHandCursor);
+            setFocusPolicy(Qt::StrongFocus);
+            setAttribute(Qt::WA_Hover);
+            setFixedHeight(38);
+            setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+            Type::apply(this, Type::controlLabelRegular);
+        }
+
+        void setState(const QString& label, const QString& iconName, Tone tone)
+        {
+            m_iconName = iconName;
+            m_tone = tone;
+            setText(label);
+            setAccessibleName(label);
+            setToolTip(label);
+            updateGeometry();
+            update();
+        }
+
+        QSize sizeHint() const override
+        {
+            const int textW = QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(text());
+            return {12 + 16 + 8 + textW + 12, 38};
+        }
+
+        QSize minimumSizeHint() const override
+        {
+            return {110, 38};
+        }
+
+    protected:
+        void keyPressEvent(QKeyEvent* event) override
+        {
+            if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
+                click();
+                event->accept();
+                return;
+            }
+            QAbstractButton::keyPressEvent(event);
+        }
+
+        void focusInEvent(QFocusEvent* event) override
+        {
+            QAbstractButton::focusInEvent(event);
+            update();
+        }
+
+        void focusOutEvent(QFocusEvent* event) override
+        {
+            QAbstractButton::focusOutEvent(event);
+            update();
+        }
+
+        void paintEvent(QPaintEvent*) override
+        {
+            QPainter painter(this);
+            painter.setRenderHint(QPainter::Antialiasing);
+            const auto colors = current();
+            const QColor bg = isDown() ? QColor(colors.accentSubtle)
+                                       : (underMouse() ? QColor(colors.bgControlHover) : QColor(colors.bgSurface));
+            const bool focused = hasFocus();
+            const QColor border = focused ? QColor(colors.accent)
+                                          : (underMouse() ? QColor(colors.borderStrong) : QColor(colors.borderSubtle));
+            const qreal inset = focused ? 1.0 : 0.5;
+            painter.setBrush(bg);
+            painter.setPen(QPen(border, focused ? 2.0 : 1.0));
+            painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 8.0, 8.0);
+
+            const auto visual = [this](const QRect& logical) {
+                return QStyle::visualRect(layoutDirection(), rect(), logical);
+            };
+            constexpr int Pad = 12;
+            constexpr int IconSide = 16;
+            constexpr int Gap = 8;
+
+            QColor iconColor(colors.textSecondary);
+            switch (m_tone) {
+            case Tone::Ok: iconColor = QColor(colors.healthOk); break;
+            case Tone::Warning: iconColor = QColor(colors.warningIcon); break;
+            case Tone::Info: iconColor = QColor(colors.info); break;
+            case Tone::Neutral: iconColor = QColor(colors.textSecondary); break;
+            }
+            if (!m_iconName.isEmpty()) {
+                const QRect iconRect = visual(QRect(Pad, (height() - IconSide) / 2, IconSide, IconSide));
+                const auto pm =
+                    icons()->icon(m_iconName, true, iconColor).pixmap(QSize(IconSide, IconSide), devicePixelRatioF());
+                painter.drawPixmap(iconRect, pm);
+            }
+
+            const QRect textRect = visual(QRect(Pad + IconSide + Gap, 0, qMax(0, width() - Pad * 2 - IconSide - Gap), height()));
+            drawSingleLine(&painter,
+                           textRect,
+                           text(),
+                           Type::controlLabelRegular(),
+                           QColor(colors.textPrimary),
+                           layoutDirection(),
+                           layoutDirection());
+        }
+
+    private:
+        QString m_iconName;
+        Tone m_tone = Tone::Neutral;
+    };
+
+    class Widget::RecentRow final : public QWidget
+    {
+    public:
+        class ItemButton final : public QAbstractButton
+        {
+        public:
+            explicit ItemButton(QWidget* parent)
+                : QAbstractButton(parent)
+            {
+                setObjectName(QStringLiteral("qaflHomeRecentItem"));
+                setCursor(Qt::PointingHandCursor);
+                setFocusPolicy(Qt::StrongFocus);
+                setAttribute(Qt::WA_Hover);
+                setFixedHeight(RecentRowHeight);
+                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+            }
+
+            void setDisplay(const SafeEntryDisplay& info)
+            {
+                m_title = info.title;
+                m_username = info.username;
+                m_icon = info.icon;
+                m_hasCustomIcon = info.hasCustomIcon;
+                setText(m_title);
+                setToolTip(m_title);
+                setAccessibleName(info.accessibleUsername.isEmpty()
+                                      ? m_title
+                                      : QStringLiteral("%1, %2").arg(m_title, info.accessibleUsername));
+                update();
+            }
+
+            QString displayTitle() const
+            {
+                return m_title;
+            }
+
+            QString displayUsername() const
+            {
+                return m_username;
+            }
+
+        protected:
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
+                    click();
+                    event->accept();
+                    return;
+                }
+                QAbstractButton::keyPressEvent(event);
+            }
+
+            void focusInEvent(QFocusEvent* event) override
+            {
+                QAbstractButton::focusInEvent(event);
+                update();
+            }
+
+            void focusOutEvent(QFocusEvent* event) override
+            {
+                QAbstractButton::focusOutEvent(event);
+                update();
+            }
+
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                const auto colors = current();
+                const QRectF pill = QRectF(rect()).adjusted(2.0, 2.0, -2.0, -2.0);
+                if (isDown() || underMouse()) {
+                    painter.setPen(Qt::NoPen);
+                    painter.setBrush(QColor(isDown() ? colors.accentSubtle : colors.bgControlHover));
+                    painter.drawRoundedRect(pill, 8.0, 8.0);
+                }
+                if (hasFocus()) {
+                    painter.setPen(QPen(QColor(colors.accent), 1.5));
+                    painter.setBrush(Qt::NoBrush);
+                    painter.drawRoundedRect(pill.adjusted(0.75, 0.75, -0.75, -0.75), 8.0, 8.0);
+                }
+
+                const auto visual = [this](const QRect& logical) {
+                    return QStyle::visualRect(layoutDirection(), rect(), logical);
+                };
+                constexpr int LeadingPad = 12;
+                constexpr int TextGap = 12;
+                constexpr int TrailingPad = 8;
+
+                if (!m_icon.isNull()) {
+                    const QRect iconRect = visual(QRect(LeadingPad, (height() - TileIconSize) / 2, TileIconSize, TileIconSize));
+                    painter.save();
+                    painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+                    if (m_hasCustomIcon) {
+                        QPainterPath clip;
+                        clip.addRoundedRect(QRectF(iconRect), 8.0, 8.0);
+                        painter.setClipPath(clip, Qt::IntersectClip);
+                    }
+                    painter.drawPixmap(iconRect, m_icon);
+                    painter.restore();
+                }
+
+                const int textLeading = LeadingPad + TileIconSize + TextGap;
+                const int textWidth = qMax(0, width() - textLeading - TrailingPad);
+                const QFont titleFont = Type::listTitle();
+                const QFont userFont = Type::listSecondary();
+                const int titleH = QFontMetrics(titleFont).height();
+                const int userH = m_username.isEmpty() ? 0 : QFontMetrics(userFont).height();
+                const int top = (height() - titleH - userH) / 2;
+
+                drawSingleLine(&painter,
+                               visual(QRect(textLeading, top, textWidth, titleH)),
+                               m_title,
+                               titleFont,
+                               QColor(colors.textPrimary),
+                               layoutDirection(),
+                               hasRtl(m_title) ? Qt::RightToLeft : Qt::LeftToRight);
+                if (!m_username.isEmpty()) {
+                    // Usernames always stay LTR even in RTL layouts.
+                    drawSingleLine(&painter,
+                                   visual(QRect(textLeading, top + titleH, textWidth, userH)),
+                                   m_username,
+                                   userFont,
+                                   QColor(colors.textSecondary),
+                                   layoutDirection(),
+                                   Qt::LeftToRight);
+                }
+            }
+
+        private:
+            QString m_title;
+            QString m_username;
+            QPixmap m_icon;
+            bool m_hasCustomIcon = false;
+        };
+
+        RecentRow(Entry* entry, bool autoTypeVisible, QWidget* parent)
+            : QWidget(parent)
+            , m_entry(entry)
+            , m_item(new ItemButton(this))
+            , m_fill(new HomePushButton(this))
+        {
+            setObjectName(QStringLiteral("qaflHomeRecentRow"));
+            setFixedHeight(RecentRowHeight);
+
+            auto* layout = new QHBoxLayout(this);
+            layout->setContentsMargins(0, 0, 10, 0);
+            layout->setSpacing(8);
+            layout->addWidget(m_item, 1);
+
+            m_fill->setObjectName(QStringLiteral("qaflHomeRecentFill"));
+            m_fill->setProperty("qaflSecondaryButton", true);
+            m_fill->setAutoDefault(false);
+            m_fill->setDefault(false);
+            m_fill->setFocusPolicy(Qt::StrongFocus);
+            m_fill->setFixedHeight(32);
+            m_fill->setIconSize({15, 15});
+            m_fill->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+            Type::apply(m_fill, Type::controlLabelRegular);
+            layout->addWidget(m_fill, 0, Qt::AlignVCenter);
+
+            refresh(autoTypeVisible);
+        }
+
+        void refresh(bool autoTypeVisible)
+        {
+            const auto info = readSafeDisplay(m_entry.data(), this);
+            m_item->setDisplay(info);
+            const QString fillLabel = Text::tr("Fill");
+            m_fill->setText(fillLabel);
+            m_fill->setAccessibleName(Text::tr("Fill %1").arg(info.title));
+            m_fill->setToolTip(fillLabel);
+            m_fill->setIcon(icons()->icon(QStringLiteral("auto-type"), true, QColor(current().textPrimary)));
+            const int minWidth = QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(fillLabel) + 40;
+            m_fill->setMinimumWidth(qMax(68, minWidth));
+            m_fill->setVisible(autoTypeVisible);
+            m_fill->setEnabled(autoTypeVisible && info.autoTypeAllowed);
+        }
+
+        Entry* entry() const
+        {
+            return m_entry.data();
+        }
+
+        ItemButton* itemButton() const
+        {
+            return m_item;
+        }
+
+        QPushButton* fillButton() const
+        {
+            return m_fill;
+        }
+
+    private:
+        QPointer<Entry> m_entry;
+        ItemButton* m_item;
+        HomePushButton* m_fill;
+    };
+
+    class Widget::FavoriteTile final : public QAbstractButton
+    {
+    public:
+        FavoriteTile(Entry* entry, QWidget* parent)
+            : QAbstractButton(parent)
+            , m_entry(entry)
+        {
+            setObjectName(QStringLiteral("qaflHomeFavoriteTile"));
+            setCursor(Qt::PointingHandCursor);
+            setFocusPolicy(Qt::StrongFocus);
+            setAttribute(Qt::WA_Hover);
+            setMinimumWidth(FavoriteMinWidth);
+            setFixedHeight(FavoriteTileHeight);
+            setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+            refresh();
+        }
+
+        void refresh()
+        {
+            const auto info = readSafeDisplay(m_entry.data(), this);
+            m_title = info.title;
+            m_username = info.username;
+            m_icon = info.icon;
+            m_hasCustomIcon = info.hasCustomIcon;
+            setText(m_title);
+            setToolTip(m_title);
+            setAccessibleName(info.accessibleUsername.isEmpty()
+                                  ? m_title
+                                  : QStringLiteral("%1, %2").arg(m_title, info.accessibleUsername));
+            update();
+        }
+
+        Entry* entry() const
+        {
+            return m_entry.data();
+        }
+
+        QSize sizeHint() const override
+        {
+            return {200, FavoriteTileHeight};
+        }
+
+    protected:
+        void keyPressEvent(QKeyEvent* event) override
+        {
+            if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
+                click();
+                event->accept();
+                return;
+            }
+            QAbstractButton::keyPressEvent(event);
+        }
+
+        void focusInEvent(QFocusEvent* event) override
+        {
+            QAbstractButton::focusInEvent(event);
+            update();
+        }
+
+        void focusOutEvent(QFocusEvent* event) override
+        {
+            QAbstractButton::focusOutEvent(event);
+            update();
+        }
+
+        void paintEvent(QPaintEvent*) override
+        {
+            QPainter painter(this);
+            painter.setRenderHint(QPainter::Antialiasing);
+            const auto colors = current();
+            const QColor bg = isDown() ? QColor(colors.accentSubtle)
+                                       : (underMouse() ? QColor(colors.bgControlHover) : QColor(colors.bgSurface));
+            const bool focused = hasFocus();
+            const QColor border = focused ? QColor(colors.accent)
+                                          : (underMouse() ? QColor(colors.borderStrong) : QColor(colors.borderSubtle));
+            const qreal inset = focused ? 1.0 : 0.5;
+            painter.setBrush(bg);
+            painter.setPen(QPen(border, focused ? 2.0 : 1.0));
+            painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 10.0, 10.0);
+
+            const auto visual = [this](const QRect& logical) {
+                return QStyle::visualRect(layoutDirection(), rect(), logical);
+            };
+            constexpr int Pad = 12;
+            constexpr int Gap = 10;
+            constexpr int StarSide = 12;
+
+            if (!m_icon.isNull()) {
+                const QRect iconRect = visual(QRect(Pad, (height() - TileIconSize) / 2, TileIconSize, TileIconSize));
+                painter.save();
+                painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+                if (m_hasCustomIcon) {
+                    QPainterPath clip;
+                    clip.addRoundedRect(QRectF(iconRect), 8.0, 8.0);
+                    painter.setClipPath(clip, Qt::IntersectClip);
+                }
+                painter.drawPixmap(iconRect, m_icon);
+                painter.restore();
+            }
+
+            const QRect starRect = visual(QRect(width() - Pad - StarSide, 12, StarSide, StarSide));
+            IconTheme::favoriteStar(true).paint(&painter, starRect);
+
+            const int textLeading = Pad + TileIconSize + Gap;
+            const int textWidth = qMax(0, width() - textLeading - Pad - StarSide - 6);
+            const QFont titleFont = Type::listTitle();
+            const QFont userFont = Type::listSecondary();
+            const int titleH = QFontMetrics(titleFont).height();
+            const int userH = m_username.isEmpty() ? 0 : QFontMetrics(userFont).height();
+            const int top = (height() - titleH - userH) / 2;
+
+            drawSingleLine(&painter,
+                           visual(QRect(textLeading, top, textWidth, titleH)),
+                           m_title,
+                           titleFont,
+                           QColor(colors.textPrimary),
+                           layoutDirection(),
+                           hasRtl(m_title) ? Qt::RightToLeft : Qt::LeftToRight);
+            if (!m_username.isEmpty()) {
+                drawSingleLine(&painter,
+                               visual(QRect(textLeading, top + titleH, textWidth, userH)),
+                               m_username,
+                               userFont,
+                               QColor(colors.textSecondary),
+                               layoutDirection(),
+                               Qt::LeftToRight);
+            }
+        }
+
+    private:
+        QPointer<Entry> m_entry;
+        QString m_title;
+        QString m_username;
+        QPixmap m_icon;
+        bool m_hasCustomIcon = false;
+    };
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Home Widget
+
+    Widget::Widget(DatabaseWidget* database, QWidget* parent)
+        : QWidget(parent)
+        , m_database(database)
+    {
+        setObjectName(QStringLiteral("qaflHomePage"));
+        setAccessibleName(Text::tr("Home"));
+        setAutoFillBackground(true);
+
+        auto* rootLayout = new QVBoxLayout(this);
+        rootLayout->setContentsMargins(0, 0, 0, 0);
+        rootLayout->setSpacing(0);
+
+        m_scroll = new QScrollArea(this);
+        m_scroll->setObjectName(QStringLiteral("qaflHomeScroll"));
+        m_scroll->setFrameShape(QFrame::NoFrame);
+        m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        m_scroll->setWidgetResizable(true);
+        m_scroll->setFocusPolicy(Qt::NoFocus);
+
+        m_body = new QWidget(m_scroll);
+        m_body->setObjectName(QStringLiteral("qaflHomeBody"));
+        m_body->setAutoFillBackground(true);
+        m_scroll->setWidget(m_body);
+        rootLayout->addWidget(m_scroll);
+
+        auto* bodyLayout = new QHBoxLayout(m_body);
+        bodyLayout->setContentsMargins(28, 20, 28, 28);
+        bodyLayout->setSpacing(0);
+        bodyLayout->addStretch(1);
+
+        m_column = new QWidget(m_body);
+        m_column->setObjectName(QStringLiteral("qaflHomeColumn"));
+        m_column->setMaximumWidth(MaxColumnWidth);
+        m_column->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        bodyLayout->addWidget(m_column, 100);
+        bodyLayout->addStretch(1);
+
+        auto* col = new QVBoxLayout(m_column);
+        col->setContentsMargins(0, 0, 0, 0);
+        col->setSpacing(16);
+
+        // 1. Greeting header with trailing-corner mashrabiya lattice L1.
+        m_greetingHeader = new GreetingHeader(m_column);
+        col->addWidget(m_greetingHeader);
+
+        // 2. One-time name prompt card (stored only in QaflSettings, never in the vault).
+        m_nameCard = new CardFrame(m_column);
+        m_nameCard->setObjectName(QStringLiteral("qaflHomeNameCard"));
+        auto* nameLayout = new QVBoxLayout(m_nameCard);
+        nameLayout->setContentsMargins(20, 16, 20, 16);
+        nameLayout->setSpacing(10);
+
+        auto* nameTextCol = new QVBoxLayout;
+        nameTextCol->setContentsMargins(0, 0, 0, 0);
+        nameTextCol->setSpacing(2);
+        m_namePrompt = new QLabel(m_nameCard);
+        m_namePrompt->setObjectName(QStringLiteral("qaflHomeNamePrompt"));
+        m_namePrompt->setTextFormat(Qt::PlainText);
+        m_namePrompt->setWordWrap(true);
+        m_namePrompt->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        Type::apply(m_namePrompt, Type::subtitle);
+        m_nameHint = new QLabel(m_nameCard);
+        m_nameHint->setObjectName(QStringLiteral("qaflHomeNameHint"));
+        m_nameHint->setTextFormat(Qt::PlainText);
+        m_nameHint->setWordWrap(true);
+        m_nameHint->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        m_nameHint->setProperty("qaflSecondary", true);
+        Type::apply(m_nameHint, Type::caption);
+        nameTextCol->addWidget(m_namePrompt);
+        nameTextCol->addWidget(m_nameHint);
+        nameLayout->addLayout(nameTextCol);
+
+        auto* nameInputRow = new QHBoxLayout;
+        nameInputRow->setContentsMargins(0, 0, 0, 0);
+        nameInputRow->setSpacing(8);
+        m_nameEdit = new QLineEdit(m_nameCard);
+        m_nameEdit->setObjectName(QStringLiteral("qaflHomeNameEdit"));
+        m_nameEdit->setFixedHeight(34);
+        m_nameEdit->setMaxLength(64);
+        m_namePrompt->setBuddy(m_nameEdit);
+
+        m_nameSave = new HomePushButton(m_nameCard);
+        m_nameSave->setObjectName(QStringLiteral("qaflHomeNameSave"));
+        m_nameSave->setProperty("qaflPrimaryButton", true);
+        m_nameSave->setAutoDefault(false);
+        m_nameSave->setDefault(false);
+        m_nameSave->setFocusPolicy(Qt::StrongFocus);
+        m_nameSave->setFixedHeight(34);
+        m_nameSave->setEnabled(false);
+        Type::apply(m_nameSave, Type::controlLabel);
+
+        m_nameDismiss = new HomePushButton(m_nameCard);
+        m_nameDismiss->setObjectName(QStringLiteral("qaflHomeNameDismiss"));
+        m_nameDismiss->setProperty("qaflSecondaryButton", true);
+        m_nameDismiss->setAutoDefault(false);
+        m_nameDismiss->setDefault(false);
+        m_nameDismiss->setFocusPolicy(Qt::StrongFocus);
+        m_nameDismiss->setFixedHeight(34);
+        Type::apply(m_nameDismiss, Type::controlLabelRegular);
+
+        nameInputRow->addWidget(m_nameEdit, 1);
+        nameInputRow->addWidget(m_nameSave, 0);
+        nameInputRow->addWidget(m_nameDismiss, 0);
+        nameLayout->addLayout(nameInputRow);
+        col->addWidget(m_nameCard);
+
+        connect(m_nameEdit, &QLineEdit::textChanged, this, [this](const QString& value) {
+            m_nameSave->setEnabled(!value.trimmed().isEmpty());
+        });
+        connect(m_nameEdit, &QLineEdit::returnPressed, this, [this] {
+            if (m_nameSave->isEnabled()) {
+                saveName();
+            }
+        });
+        connect(m_nameSave, &QPushButton::clicked, this, &Widget::saveName);
+        connect(m_nameDismiss, &QPushButton::clicked, this, &Widget::dismissName);
+
+        // 3. Safety card.
+        // TODO(qafl-watchtower): render the Safety check score ring here once the score helper lands.
+        m_safetyCard = new CardFrame(m_column);
+        m_safetyCard->setObjectName(QStringLiteral("qaflHomeSafetyCard"));
+        auto* safetyLayout = new QHBoxLayout(m_safetyCard);
+        safetyLayout->setContentsMargins(20, 16, 20, 16);
+        safetyLayout->setSpacing(14);
+
+        m_safetyIcon = new QLabel(m_safetyCard);
+        m_safetyIcon->setObjectName(QStringLiteral("qaflHomeSafetyIcon"));
+        m_safetyIcon->setFixedSize(24, 24);
+        safetyLayout->addWidget(m_safetyIcon, 0, Qt::AlignVCenter);
+
+        auto* safetyTextCol = new QVBoxLayout;
+        safetyTextCol->setContentsMargins(0, 0, 0, 0);
+        safetyTextCol->setSpacing(2);
+        m_safetyHeading = new QLabel(m_safetyCard);
+        m_safetyHeading->setObjectName(QStringLiteral("qaflHomeSafetyHeading"));
+        m_safetyHeading->setTextFormat(Qt::PlainText);
+        m_safetyHeading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        Type::apply(m_safetyHeading, Type::subtitle);
+        m_safetySummary = new QLabel(m_safetyCard);
+        m_safetySummary->setObjectName(QStringLiteral("qaflHomeSafetySummary"));
+        m_safetySummary->setTextFormat(Qt::PlainText);
+        m_safetySummary->setWordWrap(true);
+        m_safetySummary->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        m_safetySummary->setProperty("qaflSecondary", true);
+        Type::apply(m_safetySummary, Type::body);
+        safetyTextCol->addWidget(m_safetyHeading);
+        safetyTextCol->addWidget(m_safetySummary);
+        safetyLayout->addLayout(safetyTextCol, 1);
+
+        m_openSafetyButton = new HomePushButton(m_safetyCard);
+        m_openSafetyButton->setObjectName(QStringLiteral("qaflHomeOpenSafety"));
+        m_openSafetyButton->setProperty("qaflSecondaryButton", true);
+        m_openSafetyButton->setAutoDefault(false);
+        m_openSafetyButton->setDefault(false);
+        m_openSafetyButton->setFocusPolicy(Qt::StrongFocus);
+        m_openSafetyButton->setFixedHeight(34);
+        Type::apply(m_openSafetyButton, Type::controlLabelRegular);
+        safetyLayout->addWidget(m_openSafetyButton, 0, Qt::AlignVCenter);
+        col->addWidget(m_safetyCard);
+        connect(m_openSafetyButton, &QPushButton::clicked, this, &Widget::safetyCheckRequested);
+
+        // 4. Status row of three chips.
+        auto* statusRow = new QHBoxLayout;
+        statusRow->setContentsMargins(0, 0, 0, 0);
+        statusRow->setSpacing(10);
+        m_backupChip = new StatusChip("qaflHomeChipBackup", m_column);
+        m_totpChip = new StatusChip("qaflHomeChipTotp", m_column);
+        m_autoLockChip = new StatusChip("qaflHomeChipAutoLock", m_column);
+        for (auto* chip : {m_backupChip, m_totpChip, m_autoLockChip}) {
+            statusRow->addWidget(chip, 1);
+            connect(chip, &QAbstractButton::clicked, this, &Widget::settingsRequested);
+            chip->installEventFilter(this);
+        }
+        col->addLayout(statusRow);
+
+        // 5. Recently used section (up to 6 rows, 56 px each).
+        auto* recentSection = new QWidget(m_column);
+        recentSection->setObjectName(QStringLiteral("qaflHomeRecentSection"));
+        auto* recentSectionLayout = new QVBoxLayout(recentSection);
+        recentSectionLayout->setContentsMargins(0, 4, 0, 0);
+        recentSectionLayout->setSpacing(8);
+
+        m_recentHeading = new QLabel(recentSection);
+        m_recentHeading->setObjectName(QStringLiteral("qaflHomeRecentHeading"));
+        m_recentHeading->setTextFormat(Qt::PlainText);
+        m_recentHeading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        Type::apply(m_recentHeading, Type::subtitle);
+        recentSectionLayout->addWidget(m_recentHeading);
+
+        m_recentCard = new CardFrame(recentSection);
+        m_recentCard->setObjectName(QStringLiteral("qaflHomeRecentCard"));
+        m_recentLayout = new QVBoxLayout(m_recentCard);
+        m_recentLayout->setContentsMargins(6, 6, 6, 6);
+        m_recentLayout->setSpacing(2);
+
+        m_recentEmpty = new QLabel(m_recentCard);
+        m_recentEmpty->setObjectName(QStringLiteral("qaflHomeRecentEmpty"));
+        m_recentEmpty->setTextFormat(Qt::PlainText);
+        m_recentEmpty->setWordWrap(true);
+        m_recentEmpty->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        m_recentEmpty->setContentsMargins(12, 10, 12, 10);
+        m_recentEmpty->setProperty("qaflSecondary", true);
+        Type::apply(m_recentEmpty, Type::body);
+        m_recentLayout->addWidget(m_recentEmpty);
+        recentSectionLayout->addWidget(m_recentCard);
+        col->addWidget(recentSection);
+
+        // 6. Favorites section (up to 8 compact tiles in a grid).
+        auto* favoritesSection = new QWidget(m_column);
+        favoritesSection->setObjectName(QStringLiteral("qaflHomeFavoritesSection"));
+        auto* favoritesSectionLayout = new QVBoxLayout(favoritesSection);
+        favoritesSectionLayout->setContentsMargins(0, 4, 0, 0);
+        favoritesSectionLayout->setSpacing(8);
+
+        m_favoritesHeading = new QLabel(favoritesSection);
+        m_favoritesHeading->setObjectName(QStringLiteral("qaflHomeFavoritesHeading"));
+        m_favoritesHeading->setTextFormat(Qt::PlainText);
+        m_favoritesHeading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        Type::apply(m_favoritesHeading, Type::subtitle);
+        favoritesSectionLayout->addWidget(m_favoritesHeading);
+
+        m_favoritesGridHost = new QWidget(favoritesSection);
+        m_favoritesGridHost->setObjectName(QStringLiteral("qaflHomeFavoritesGrid"));
+        m_favoritesGrid = new QGridLayout(m_favoritesGridHost);
+        m_favoritesGrid->setContentsMargins(0, 0, 0, 0);
+        m_favoritesGrid->setSpacing(FavoriteGap);
+        favoritesSectionLayout->addWidget(m_favoritesGridHost);
+
+        m_favoritesEmpty = new QLabel(favoritesSection);
+        m_favoritesEmpty->setObjectName(QStringLiteral("qaflHomeFavoritesEmpty"));
+        m_favoritesEmpty->setTextFormat(Qt::PlainText);
+        m_favoritesEmpty->setWordWrap(true);
+        m_favoritesEmpty->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        m_favoritesEmpty->setProperty("qaflSecondary", true);
+        Type::apply(m_favoritesEmpty, Type::body);
+        favoritesSectionLayout->addWidget(m_favoritesEmpty);
+        col->addWidget(favoritesSection);
+        col->addStretch(1);
+
+        for (QWidget* w : {static_cast<QWidget*>(m_nameEdit),
+                           static_cast<QWidget*>(m_nameSave),
+                           static_cast<QWidget*>(m_nameDismiss),
+                           static_cast<QWidget*>(m_openSafetyButton)}) {
+            w->installEventFilter(this);
+        }
+
+        // Debounced refresh on database modifications (only while Home is visible).
+        m_refreshTimer.setSingleShot(true);
+        m_refreshTimer.setInterval(RefreshDebounceMs);
+        connect(&m_refreshTimer, &QTimer::timeout, this, &Widget::refresh);
+
+        if (m_database) {
+            connect(m_database, &DatabaseWidget::databaseModified, this, &Widget::scheduleRefresh);
+            connect(m_database, &DatabaseWidget::databaseReplaced, this, &Widget::scheduleRefresh);
+            connect(m_database, &DatabaseWidget::databaseLocked, this, &Widget::clear);
+        }
+        connect(&Settings::changes(), &Settings::Changes::homeNameChanged, this, &Widget::refreshGreetingAndPrompt);
+        connect(&Settings::changes(), &Settings::Changes::letterTilesChanged, this, &Widget::scheduleRefresh);
+        connect(&Settings::changes(), &Settings::Changes::databaseIconsChanged, this, &Widget::scheduleRefresh);
+        connect(config(), &Config::changed, this, [this](Config::ConfigKey key) {
+            if (key == Config::BackupBeforeSave || key == Config::Security_LockDatabaseIdle
+                || key == Config::Security_LockDatabaseIdleSeconds) {
+                refreshConfigChips();
+            } else if (key == Config::GUI_HideUsernames) {
+                scheduleRefresh();
+            }
+        });
+
+        refreshStaticText();
+        refreshGreetingAndPrompt();
+        refreshConfigChips();
+        refreshTheme();
+    }
+
+    Widget::~Widget() = default;
+
+    void Widget::refresh()
+    {
+        m_refreshTimer.stop();
+        m_dirty = false;
+        refreshGreetingAndPrompt();
+        refreshConfigChips();
+        refreshSafetyAndAnalysis();
+        rebuildRecentRows();
+        rebuildFavoriteTiles();
+    }
+
+    void Widget::clear()
+    {
+        m_refreshTimer.stop();
+        m_dirty = true;
+        m_attention = 0;
+        m_missingTotp = 0;
+
+        for (auto* row : m_recentRows) {
+            m_recentLayout->removeWidget(row);
+            delete row;
+        }
+        m_recentRows.clear();
+        m_recentEmpty->show();
+
+        for (auto* tile : m_favoriteTiles) {
+            m_favoritesGrid->removeWidget(tile);
+            delete tile;
+        }
+        m_favoriteTiles.clear();
+        m_favoritesGridHost->hide();
+        m_favoritesEmpty->show();
+    }
+
+    void Widget::collectFocusOrder(QList<QWidget*>& sequence) const
+    {
+        const auto addIfFocusable = [&sequence](QWidget* widget) {
+            if (widget && !widget->isHidden() && widget->isEnabled()) {
+                sequence.append(widget);
+            }
+        };
+        if (!m_nameCard->isHidden()) {
+            addIfFocusable(m_nameEdit);
+            addIfFocusable(m_nameSave);
+            addIfFocusable(m_nameDismiss);
+        }
+        addIfFocusable(m_openSafetyButton);
+        addIfFocusable(m_backupChip);
+        addIfFocusable(m_totpChip);
+        addIfFocusable(m_autoLockChip);
+        for (const auto* row : m_recentRows) {
+            addIfFocusable(row->itemButton());
+            addIfFocusable(row->fillButton());
+        }
+        for (auto* tile : m_favoriteTiles) {
+            addIfFocusable(tile);
+        }
+    }
+
+    void Widget::showEvent(QShowEvent* event)
+    {
+        QWidget::showEvent(event);
+        refreshGreetingAndPrompt();
+        refreshConfigChips();
+        if (m_dirty) {
+            refresh();
+        } else {
+            relayoutFavorites();
+        }
+    }
+
+    void Widget::hideEvent(QHideEvent* event)
+    {
+        QWidget::hideEvent(event);
+        m_refreshTimer.stop();
+    }
+
+    void Widget::resizeEvent(QResizeEvent* event)
+    {
+        QWidget::resizeEvent(event);
+        relayoutFavorites();
+    }
+
+    void Widget::changeEvent(QEvent* event)
+    {
+        QWidget::changeEvent(event);
+        switch (event->type()) {
+        case QEvent::StyleChange:
+        case QEvent::ThemeChange:
+            refreshTheme();
+            break;
+        case QEvent::LanguageChange:
+            refreshStaticText();
+            refreshGreetingAndPrompt();
+            refreshConfigChips();
+            refreshSafetyAndAnalysis();
+            if (!m_dirty) {
+                const auto* top = window();
+                const auto* autoTypeAction =
+                    top ? top->findChild<QAction*>(QStringLiteral("actionEntryAutoType")) : nullptr;
+                const bool autoTypeVisible = !autoTypeAction || autoTypeAction->isVisible();
+                for (auto* row : m_recentRows) {
+                    row->refresh(autoTypeVisible);
+                }
+                for (auto* tile : m_favoriteTiles) {
+                    tile->refresh();
+                }
+            }
+            break;
+        case QEvent::LayoutDirectionChange:
+            update();
+            break;
+        default:
+            break;
+        }
+    }
+
+    bool Widget::eventFilter(QObject* watched, QEvent* event)
+    {
+        if (event->type() == QEvent::FocusIn && m_scroll) {
+            if (auto* child = qobject_cast<QWidget*>(watched)) {
+                m_scroll->ensureWidgetVisible(child, 16, 24);
+            }
+        }
+        return QWidget::eventFilter(watched, event);
+    }
+
+    void Widget::scheduleRefresh()
+    {
+        m_dirty = true;
+        if (isVisible()) {
+            m_refreshTimer.start();
+        }
+    }
+
+    void Widget::refreshGreetingAndPrompt()
+    {
+        const QString name = Settings::homeUserName();
+        m_greetingHeader->setGreeting(greetingText(Clock::currentDateTime().time(), name));
+
+        const bool showPrompt = !Settings::homeNameAsked();
+        m_nameCard->setVisible(showPrompt);
+        if (showPrompt && m_nameEdit->text().isEmpty() && !name.isEmpty()) {
+            m_nameEdit->setText(name);
+        }
+    }
+
+    void Widget::refreshStaticText()
+    {
+        setAccessibleName(Text::tr("Home"));
+        const QString prompt = Text::tr("What should Qafl call you?");
+        m_namePrompt->setText(prompt);
+        m_nameHint->setText(Text::tr("Stored only on this computer, never in your vault."));
+        m_nameEdit->setPlaceholderText(Text::tr("Your name"));
+        m_nameEdit->setAccessibleName(prompt);
+
+        const QString saveLabel = Text::tr("Save");
+        m_nameSave->setText(saveLabel);
+        m_nameSave->setAccessibleName(saveLabel);
+        m_nameSave->setMinimumWidth(qMax(76, QFontMetrics(Type::controlLabel()).horizontalAdvance(saveLabel) + 32));
+
+        const QString dismissLabel = Text::tr("Not now");
+        m_nameDismiss->setText(dismissLabel);
+        m_nameDismiss->setAccessibleName(dismissLabel);
+        m_nameDismiss->setMinimumWidth(
+            qMax(84, QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(dismissLabel) + 32));
+
+        m_safetyHeading->setText(Text::tr("Safety check"));
+        const QString openSafety = Text::tr("Open Safety check");
+        m_openSafetyButton->setText(openSafety);
+        m_openSafetyButton->setAccessibleName(openSafety);
+        m_openSafetyButton->setMinimumWidth(
+            qMax(136, QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(openSafety) + 32));
+
+        m_recentHeading->setText(Text::tr("Recently used"));
+        m_recentEmpty->setText(Text::tr("Items you use will appear here."));
+        m_favoritesHeading->setText(Text::tr("Favorites"));
+        m_favoritesEmpty->setText(Text::tr("Star an item to keep it here."));
+    }
+
+    void Widget::refreshConfigChips()
+    {
+        const bool backupsOn = config()->get(Config::BackupBeforeSave).toBool();
+        m_backupChip->setState(backupsOn ? Text::tr("Backups on") : Text::tr("Backups off"),
+                               backupsOn ? QStringLiteral("dialog-ok") : QStringLiteral("dialog-warning"),
+                               backupsOn ? StatusChip::Tone::Ok : StatusChip::Tone::Warning);
+
+        const bool lockIdle = config()->get(Config::Security_LockDatabaseIdle).toBool();
+        const int idleSeconds = config()->get(Config::Security_LockDatabaseIdleSeconds).toInt();
+        if (lockIdle && idleSeconds > 0) {
+            const int minutes = qMax(1, (idleSeconds + 30) / 60);
+            m_autoLockChip->setState(Text::tr("Locks after %n minute(s)", nullptr, minutes),
+                                     QStringLiteral("database-lock"),
+                                     StatusChip::Tone::Ok);
+        } else {
+            m_autoLockChip->setState(Text::tr("Auto-lock off"),
+                                     QStringLiteral("lock-open-alert"),
+                                     StatusChip::Tone::Warning);
+        }
+    }
+
+    void Widget::refreshSafetyAndAnalysis()
+    {
+        const auto database = (m_database && !m_database->isLocked()) ? m_database->database() : QSharedPointer<Database>();
+        if (database && database->rootGroup()) {
+            const auto report = Watchtower::analyze(database);
+            m_attention = report.attention;
+            m_missingTotp = report.count(Watchtower::Category::MissingTotp);
+        } else {
+            m_attention = 0;
+            m_missingTotp = 0;
+        }
+
+        const bool good = m_attention == 0;
+        m_safetySummary->setText(good ? Text::tr("Everything looks good")
+                                      : Text::tr("%n item(s) need attention", nullptr, m_attention));
+
+        const auto colors = current();
+        const auto statusIcon = icons()->icon(good ? QStringLiteral("dialog-ok") : QStringLiteral("shield-alert"),
+                                              true,
+                                              QColor(good ? colors.healthOk : colors.warningIcon));
+        m_safetyIcon->setPixmap(statusIcon.pixmap(QSize(24, 24), devicePixelRatioF()));
+
+        if (m_missingTotp == 0) {
+            m_totpChip->setState(Text::tr("2FA saved everywhere"),
+                                 QStringLiteral("dialog-ok"),
+                                 StatusChip::Tone::Ok);
+        } else {
+            m_totpChip->setState(Text::tr("%n login(s) without 2FA", nullptr, m_missingTotp),
+                                 QStringLiteral("fingerprint"),
+                                 StatusChip::Tone::Info);
+        }
+    }
+
+    void Widget::rebuildRecentRows()
+    {
+        for (auto* row : m_recentRows) {
+            m_recentLayout->removeWidget(row);
+            delete row;
+        }
+        m_recentRows.clear();
+
+        const auto database = (m_database && !m_database->isLocked()) ? m_database->database() : QSharedPointer<Database>();
+        const auto entries = recentEntries(database, MaxRecentItems);
+        const auto* top = window();
+        const auto* autoTypeAction =
+            top ? top->findChild<QAction*>(QStringLiteral("actionEntryAutoType")) : nullptr;
+        const bool autoTypeVisible = !autoTypeAction || autoTypeAction->isVisible();
+
+        for (auto* entry : entries) {
+            auto* row = new RecentRow(entry, autoTypeVisible, m_recentCard);
+            row->itemButton()->installEventFilter(this);
+            row->fillButton()->installEventFilter(this);
+            connect(row->itemButton(), &QAbstractButton::clicked, this, [this, ptr = QPointer<Entry>(entry)] {
+                if (ptr) {
+                    emit entryOpenRequested(ptr.data());
+                }
+            });
+            connect(row->fillButton(), &QPushButton::clicked, this, [this, ptr = QPointer<Entry>(entry)] {
+                if (ptr) {
+                    emit entryFillRequested(ptr.data());
+                }
+            });
+            m_recentLayout->addWidget(row);
+            m_recentRows.append(row);
+        }
+        m_recentEmpty->setVisible(m_recentRows.isEmpty());
+    }
+
+    void Widget::rebuildFavoriteTiles()
+    {
+        for (auto* tile : m_favoriteTiles) {
+            m_favoritesGrid->removeWidget(tile);
+            delete tile;
+        }
+        m_favoriteTiles.clear();
+        m_favoriteColumns = 0;
+
+        const auto database = (m_database && !m_database->isLocked()) ? m_database->database() : QSharedPointer<Database>();
+        const auto entries = favoriteEntries(database, MaxFavoriteItems);
+        for (auto* entry : entries) {
+            auto* tile = new FavoriteTile(entry, m_favoritesGridHost);
+            tile->installEventFilter(this);
+            connect(tile, &QAbstractButton::clicked, this, [this, ptr = QPointer<Entry>(entry)] {
+                if (ptr) {
+                    emit entryOpenRequested(ptr.data());
+                }
+            });
+            m_favoriteTiles.append(tile);
+        }
+
+        const bool hasFavorites = !m_favoriteTiles.isEmpty();
+        m_favoritesGridHost->setVisible(hasFavorites);
+        m_favoritesEmpty->setVisible(!hasFavorites);
+        if (hasFavorites) {
+            relayoutFavorites();
+        }
+    }
+
+    void Widget::relayoutFavorites()
+    {
+        if (m_favoriteTiles.isEmpty()) {
+            return;
+        }
+        const int available = qMax(FavoriteMinWidth, qMin(MaxColumnWidth, width() - 56));
+        const int columns = qBound(2, (available + FavoriteGap) / (FavoriteMinWidth + FavoriteGap), 4);
+        if (columns == m_favoriteColumns) {
+            return;
+        }
+        m_favoriteColumns = columns;
+        for (auto* tile : m_favoriteTiles) {
+            m_favoritesGrid->removeWidget(tile);
+        }
+        for (int col = 0; col < 4; ++col) {
+            m_favoritesGrid->setColumnStretch(col, col < columns ? 1 : 0);
+        }
+        for (int i = 0; i < m_favoriteTiles.size(); ++i) {
+            m_favoritesGrid->addWidget(m_favoriteTiles.at(i), i / columns, i % columns);
+        }
+    }
+
+    void Widget::refreshTheme()
+    {
+        applyBgWindow(this);
+        applyBgWindow(m_scroll);
+        applyBgWindow(m_scroll->viewport());
+        applyBgWindow(m_body);
+
+        const auto colors = current();
+        const bool good = m_attention == 0;
+        const auto statusIcon = icons()->icon(good ? QStringLiteral("dialog-ok") : QStringLiteral("shield-alert"),
+                                              true,
+                                              QColor(good ? colors.healthOk : colors.warningIcon));
+        m_safetyIcon->setPixmap(statusIcon.pixmap(QSize(24, 24), devicePixelRatioF()));
+
+        const auto* top = window();
+        const auto* autoTypeAction =
+            top ? top->findChild<QAction*>(QStringLiteral("actionEntryAutoType")) : nullptr;
+        const bool autoTypeVisible = !autoTypeAction || autoTypeAction->isVisible();
+        for (auto* row : m_recentRows) {
+            row->refresh(autoTypeVisible);
+        }
+        for (auto* tile : m_favoriteTiles) {
+            tile->refresh();
+        }
+        m_greetingHeader->update();
+        m_backupChip->update();
+        m_totpChip->update();
+        m_autoLockChip->update();
+        update();
+    }
+
+    void Widget::saveName()
+    {
+        const QString trimmed = m_nameEdit->text().trimmed();
+        if (trimmed.isEmpty()) {
+            return;
+        }
+        Settings::setHomeUserName(trimmed);
+        Settings::setHomeNameAsked(true);
+    }
+
+    void Widget::dismissName()
+    {
+        Settings::setHomeNameAsked(true);
+    }
+
+    bool isVisibleFor(const DatabaseWidget* database)
+    {
+        return Shell::isHomeVisible(database);
+    }
+
+    void hideFor(DatabaseWidget* database)
+    {
+        Shell::hideHome(database);
+    }
+
+    void insertInFocusOrder(QList<QWidget*>& sequence, QWidget* entryView)
+    {
+        if (!isActive() || !entryView) {
+            return;
+        }
+        auto* database = findDatabaseWidget(entryView);
+        if (!database || !isVisibleFor(database)) {
+            return;
+        }
+        auto* home = database->findChild<Widget*>(QStringLiteral("qaflHomePage"));
+        if (!home || !home->isVisible()) {
+            return;
+        }
+        const int insertAt = sequence.indexOf(entryView);
+        if (insertAt < 0) {
+            return;
+        }
+        QList<QWidget*> homeControls;
+        home->collectFocusOrder(homeControls);
+        int pos = insertAt;
+        for (QWidget* control : homeControls) {
+            sequence.insert(pos++, control);
+        }
+    }
+} // namespace Qafl::Home

@@ -185,6 +185,7 @@ Favorites appear once in the empty-query view. Recent shows up to eight other en
 | `src/gui/MainWindow.cpp` | `openBugReportUrl` | Open the Qafl issue tracker in every theme. |
 | `src/gui/AboutDialog.cpp` | `QaflDialogs.h` include | Declare the Qafl About tab helper. |
 | `src/gui/AboutDialog.cpp` | `Qafl::Dialogs::polishAbout` | Present the Qafl About tab under the Qafl theme. |
+| `src/CMakeLists.txt` | `gui/styles/qafl/QaflHome.cpp # QAFL-HOOK: Qafl Home view` | build the Qafl Home view page |
 
 The English catalog maps the Help and A14 wording using the original source keys. Apply
 `dk-arabic-strings.tsv` after merging the Arabic catalog work. Decode literal `\n` as line

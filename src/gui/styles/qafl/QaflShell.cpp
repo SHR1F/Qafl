@@ -4,21 +4,26 @@
  */
 
 #include "QaflShell.h"
+#include "QaflHome.h"
 #include "QaflMenus.h"
 
 #include "QaflIcons.h"
 #include "QaflLayout.h"
 #include "QaflPalette.h"
+#include "QaflSettings.h"
 #include "QaflType.h"
 #include "core/Config.h"
 #include "core/Database.h"
+#include "core/Entry.h"
 #include "core/Metadata.h"
 #include "core/Tools.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
+#include "gui/EntryPreviewWidget.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
 #include "gui/SearchWidget.h"
+#include "gui/entry/EntryView.h"
 #include "gui/group/GroupModel.h"
 #include "gui/group/GroupView.h"
 #include "gui/tag/TagModel.h"
@@ -42,9 +47,11 @@
 #include <QPainterPath>
 #include <QPersistentModelIndex>
 #include <QPointer>
+#include <QScopedValueRollback>
 #include <QSet>
 #include <QSettings>
 #include <QSplitter>
+#include <QStackedWidget>
 #include <QStyledItemDelegate>
 #include <QTabBar>
 #include <QToolBar>
@@ -384,6 +391,11 @@ namespace Qafl::Shell
                 Type::apply(this, Type::body);
             }
 
+            void setArrowHandler(std::function<void(int)> handler)
+            {
+                m_onArrow = std::move(handler);
+            }
+
         protected:
             void nextCheckState() override
             {
@@ -394,6 +406,11 @@ namespace Qafl::Shell
             {
                 if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
                     click();
+                    event->accept();
+                    return;
+                }
+                if (m_onArrow && (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down)) {
+                    m_onArrow(event->key() == Qt::Key_Up ? -1 : 1);
                     event->accept();
                     return;
                 }
@@ -445,6 +462,9 @@ namespace Qafl::Shell
                                  QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
                                  painter.fontMetrics().elidedText(text(), Qt::ElideRight, label.width()));
             }
+
+        private:
+            std::function<void(int)> m_onArrow;
         };
 
         class FolderDelegate final : public QStyledItemDelegate
@@ -480,20 +500,41 @@ namespace Qafl::Shell
         class Sidebar final : public QWidget
         {
         public:
-            Sidebar(DatabaseWidget* database, QAction* safetyCheck)
+            Sidebar(DatabaseWidget* database,
+                    DatabaseTabWidget* tabs,
+                    QAction* safetyCheck,
+                    QAction* settingsAction,
+                    QAction* autoTypeAction,
+                    QLineEdit* searchEdit)
                 : m_database(database)
                 , m_groups(database->groupView())
                 , m_tags(database->findChild<TagView*>(QStringLiteral("tagView")))
                 , m_tagsHeader(database->findChild<QAbstractButton*>(QStringLiteral("qaflTagsHeader")))
+                , m_home(new SidebarButton("qaflHome", Text::tr("Home"), IconTheme::homeIcon(), this))
                 , m_all(new SidebarButton("qaflAllItems", Text::tr("All items"), icons()->icon("list"), this))
                 , m_favorites(new SidebarButton("qaflFavorites", Text::tr("Favorites"), IconTheme::favoriteStar(false), this))
                 , m_safety(new SidebarButton("qaflSafetyCheck", Text::tr("Safety check"), icons()->icon("shield-alert"), this))
                 , m_recycle(new SidebarButton("qaflRecycleBin", Text::tr("Recycle bin"), icons()->icon("trash"), this))
             {
                 auto* splitter = qobject_cast<QSplitter*>(m_groups->parentWidget());
+                auto* mainSplitter = splitter ? qobject_cast<QSplitter*>(splitter->parentWidget()) : nullptr;
                 splitter->replaceWidget(0, this);
                 splitter->setFixedWidth(SidebarWidth);
                 splitter->setCollapsible(0, false);
+
+                if (mainSplitter && mainSplitter->count() >= 2) {
+                    m_listPane = mainSplitter->widget(1);
+                    m_contentStack = new QStackedWidget(mainSplitter);
+                    m_contentStack->setObjectName(QStringLiteral("qaflContentStack"));
+                    m_homePage = new Home::Widget(database, m_contentStack);
+                    mainSplitter->replaceWidget(1, m_contentStack);
+                    m_contentStack->addWidget(m_listPane);
+                    m_contentStack->addWidget(m_homePage);
+                    m_listPane->show();
+                    m_contentStack->setCurrentWidget(m_listPane);
+                    mainSplitter->setStretchFactor(1, 100);
+                    mainSplitter->setCollapsible(1, false);
+                }
 
                 auto* folders = new QLabel(Text::tr("Folders"), this);
                 folders->setObjectName(QStringLiteral("qaflFoldersHeader"));
@@ -505,6 +546,7 @@ namespace Qafl::Shell
                 m_groups->setProperty("qaflShellFolders", true);
                 m_groups->setIndentation(24);
                 m_groups->setItemDelegate(new FolderDelegate(m_groups));
+                m_groups->installEventFilter(this);
                 if (m_tagsHeader) {
                     const QString tagsTitle = Text::tr("Tags and searches");
                     m_tagsHeader->setText(tagsTitle);
@@ -514,6 +556,7 @@ namespace Qafl::Shell
                 auto* layout = new QVBoxLayout(this);
                 layout->setContentsMargins(0, 4, 0, 0);
                 layout->setSpacing(0);
+                layout->addWidget(m_home);
                 layout->addWidget(m_all);
                 layout->addWidget(m_favorites);
                 layout->addWidget(m_safety);
@@ -522,28 +565,188 @@ namespace Qafl::Shell
                 layout->addWidget(m_recycle);
                 m_groups->show();
 
-                connect(m_all, &QToolButton::clicked, this, [this] { activateSearch(BuiltInSearch::AllItems); });
-                connect(m_favorites, &QToolButton::clicked, this, [this] { activateSearch(BuiltInSearch::Favorites); });
+                const auto wireArrow = [](SidebarButton* button, QWidget* up, QWidget* down) {
+                    button->setArrowHandler([up, down](int delta) {
+                        QWidget* target = delta < 0 ? up : down;
+                        if (target && target->isVisible() && target->isEnabled()) {
+                            target->setFocus(Qt::OtherFocusReason);
+                        }
+                    });
+                };
+                wireArrow(m_home, nullptr, m_all);
+                wireArrow(m_all, m_home, m_favorites);
+                wireArrow(m_favorites, m_all, m_safety);
+                wireArrow(m_safety, m_favorites, m_groups);
+                wireArrow(m_recycle, m_groups, nullptr);
+
+                connect(m_home, &QToolButton::clicked, this, [this] {
+                    if (!m_database->isEntryViewActive()) {
+                        m_database->switchToMainView();
+                    }
+                    showHome();
+                });
+                connect(m_all, &QToolButton::clicked, this, [this] {
+                    if (!m_database->isEntryViewActive()) {
+                        m_database->switchToMainView();
+                    }
+                    hideHome();
+                    activateSearch(BuiltInSearch::AllItems);
+                });
+                connect(m_favorites, &QToolButton::clicked, this, [this] {
+                    if (!m_database->isEntryViewActive()) {
+                        m_database->switchToMainView();
+                    }
+                    hideHome();
+                    activateSearch(BuiltInSearch::Favorites);
+                });
                 bindButton(m_safety, safetyCheck, m_safety->text());
                 connect(m_recycle, &QToolButton::clicked, this, [this] {
                     if (auto* bin = recycleBin()) {
+                        if (!m_database->isEntryViewActive()) {
+                            m_database->switchToMainView();
+                        }
+                        hideHome();
                         m_database->endSearch();
                         m_groups->setCurrentGroup(bin);
                     }
                 });
                 connect(m_groups, &QAbstractItemView::clicked, this, [this](const QModelIndex&) {
+                    if (!m_suppressLeaveHome) {
+                        hideHome();
+                    }
                     if (m_database->isSearchActive() && !config()->get(Config::SearchLimitGroup).toBool()) {
                         m_database->endSearch();
                     }
                 });
+                connect(m_groups, &QAbstractItemView::activated, this, [this](const QModelIndex&) {
+                    if (!m_suppressLeaveHome) {
+                        hideHome();
+                    }
+                });
+                if (m_tags) {
+                    connect(m_tags, &QAbstractItemView::clicked, this, [this](const QModelIndex&) {
+                        if (!m_suppressLeaveHome) {
+                            hideHome();
+                        }
+                    });
+                    connect(m_tags, &QAbstractItemView::activated, this, [this](const QModelIndex&) {
+                        if (!m_suppressLeaveHome) {
+                            hideHome();
+                        }
+                    });
+                }
+                if (searchEdit) {
+                    connect(searchEdit, &QLineEdit::textEdited, this, [this, tabs](const QString& text) {
+                        if (!text.isEmpty() && tabs && tabs->currentDatabaseWidget() == m_database && m_homeVisible) {
+                            hideHome();
+                        }
+                    });
+                }
+                if (m_homePage) {
+                    connect(m_homePage, &Home::Widget::entryOpenRequested, this, [this, searchEdit](Entry* entry) {
+                        if (!entry || !entry->group() || entry->isRecycled() || !m_database || m_database->isLocked()) {
+                            return;
+                        }
+                        hideHome();
+                        if (searchEdit && searchEdit->hasFocus()) {
+                            m_database->entryView()->setFocus();
+                        }
+                        if (config()->get(Config::SearchLimitGroup).toBool() && m_database->database()) {
+                            m_groups->setCurrentGroup(m_database->database()->rootGroup());
+                        }
+                        activateSearch(BuiltInSearch::AllItems);
+                        if (m_database->getCurrentSearch() != u"*") {
+                            m_database->search(QStringLiteral("*"));
+                        }
+                        auto* view = m_database->entryView();
+                        if (!view->indexFromEntry(entry).isValid()) {
+                            m_database->endSearch();
+                            m_groups->setCurrentGroup(entry->group());
+                        }
+                        view->setCurrentEntry(entry);
+                        const auto idx = view->indexFromEntry(entry);
+                        if (idx.isValid()) {
+                            view->scrollTo(idx);
+                        }
+                        if (auto* preview = m_database->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget"))) {
+                            if (!config()->get(Config::GUI_HidePreviewPanel).toBool()) {
+                                preview->show();
+                            }
+                        }
+                        view->setFocus();
+                    });
+                    connect(m_homePage, &Home::Widget::entryFillRequested, this, [this, autoTypeAction](Entry* entry) {
+                        if (!entry || !entry->group() || entry->isRecycled() || !m_database || m_database->isLocked()) {
+                            return;
+                        }
+                        {
+                            const QScopedValueRollback suppress(m_suppressLeaveHome, true);
+                            if (m_database->isSearchActive()) {
+                                m_database->endSearch();
+                            }
+                            m_groups->setCurrentGroup(entry->group());
+                            auto* view = m_database->entryView();
+                            view->clearSelection();
+                            view->setCurrentEntry(entry);
+                        }
+                        if (m_database->currentSelectedEntry() != entry) {
+                            return;
+                        }
+                        if (autoTypeAction && autoTypeAction->isEnabled()) {
+                            autoTypeAction->trigger();
+                        }
+                    });
+                    connect(m_homePage, &Home::Widget::safetyCheckRequested, this, [safetyCheck] {
+                        if (safetyCheck && safetyCheck->isEnabled()) {
+                            safetyCheck->trigger();
+                        }
+                    });
+                    connect(m_homePage, &Home::Widget::settingsRequested, this, [settingsAction] {
+                        if (settingsAction && settingsAction->isEnabled() && !settingsAction->isChecked()) {
+                            settingsAction->trigger();
+                        }
+                    });
+                }
 
-                connect(database, &DatabaseWidget::searchModeActivated, this, &Sidebar::refresh);
+                connect(database, &DatabaseWidget::searchModeActivated, this, [this] {
+                    if (!m_suppressLeaveHome) {
+                        hideHome();
+                    }
+                    refresh();
+                });
                 // listModeActivated is emitted before the current search text is cleared.
                 connect(database, &DatabaseWidget::listModeActivated, this, &Sidebar::refresh, Qt::QueuedConnection);
-                connect(database, &DatabaseWidget::groupChanged, this, &Sidebar::refresh);
+                connect(database, &DatabaseWidget::groupChanged, this, [this] {
+                    if (!m_suppressLeaveHome) {
+                        hideHome();
+                    }
+                    refresh();
+                });
                 connect(database, &DatabaseWidget::databaseModified, this, &Sidebar::refresh);
                 connect(database, &DatabaseWidget::databaseReplaced, this, &Sidebar::refresh);
-                connect(database, &DatabaseWidget::databaseUnlocked, this, &Sidebar::refresh);
+                connect(database, &DatabaseWidget::databaseUnlocked, this, [this, searchEdit] {
+                    if (!m_database->isLocked() && !m_database->isSearchActive()) {
+                        if (Settings::openTo() == Settings::OpenTo::Home) {
+                            showHome();
+                        } else {
+                            hideHome();
+                            if (searchEdit && searchEdit->hasFocus()) {
+                                m_database->entryView()->setFocus();
+                            }
+                            activateSearch(BuiltInSearch::AllItems);
+                            if (m_database->getCurrentSearch() != u"*") {
+                                m_database->search(QStringLiteral("*"));
+                            }
+                        }
+                    }
+                    refresh();
+                });
+                connect(database, &DatabaseWidget::databaseLocked, this, [this] {
+                    if (m_homePage) {
+                        m_homePage->clear();
+                    }
+                    hideHome();
+                });
                 connect(database, &DatabaseWidget::currentModeChanged, this, &Sidebar::refresh);
                 connect(m_groups->model(), &QAbstractItemModel::rowsInserted, this, &Sidebar::syncRecycleBinRow);
                 connect(m_groups->model(), &QAbstractItemModel::rowsRemoved, this, &Sidebar::syncRecycleBinRow);
@@ -563,24 +766,82 @@ namespace Qafl::Shell
                 refresh();
             }
 
+            bool isHomeVisible() const
+            {
+                return m_homeVisible;
+            }
+
+            void showHome()
+            {
+                if (!m_contentStack || !m_homePage || !m_database || m_database->isLocked()) {
+                    return;
+                }
+                {
+                    const QScopedValueRollback suppress(m_suppressLeaveHome, true);
+                    if (m_database->isSearchActive()) {
+                        m_database->endSearch();
+                    }
+                    if (m_database->isRecycleBinSelected() && m_database->database()) {
+                        m_groups->setCurrentGroup(m_database->database()->rootGroup());
+                    }
+                }
+                m_homeVisible = true;
+                m_contentStack->setCurrentWidget(m_homePage);
+                refresh();
+            }
+
+            void hideHome()
+            {
+                if (!m_homeVisible || !m_contentStack || !m_listPane) {
+                    return;
+                }
+                m_homeVisible = false;
+                m_contentStack->setCurrentWidget(m_listPane);
+                refresh();
+            }
+
             void insertFocusOrder(QList<QWidget*>& sequence)
             {
                 const int groupIndex = sequence.indexOf(m_groups);
                 if (groupIndex < 0) {
                     return;
                 }
-                sequence.insert(groupIndex, m_all);
-                sequence.insert(groupIndex + 1, m_favorites);
-                sequence.insert(groupIndex + 2, m_safety);
-                sequence.insert(groupIndex + 4, m_recycle);
+                sequence.insert(groupIndex, m_home);
+                sequence.insert(groupIndex + 1, m_all);
+                sequence.insert(groupIndex + 2, m_favorites);
+                sequence.insert(groupIndex + 3, m_safety);
+                sequence.insert(groupIndex + 5, m_recycle);
             }
 
         protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (watched == m_groups && event->type() == QEvent::KeyPress) {
+                    const auto* keyEvent = static_cast<QKeyEvent*>(event);
+                    if (keyEvent->key() == Qt::Key_Up && keyEvent->modifiers() == Qt::NoModifier) {
+                        const auto current = m_groups->currentIndex();
+                        if (!current.isValid() || !m_groups->indexAbove(current).isValid()) {
+                            QWidget* target = m_safety->isEnabled() ? static_cast<QWidget*>(m_safety)
+                                                                    : static_cast<QWidget*>(m_favorites);
+                            target->setFocus(Qt::OtherFocusReason);
+                            return true;
+                        }
+                    }
+                }
+                return QWidget::eventFilter(watched, event);
+            }
+
             void changeEvent(QEvent* event) override
             {
                 QWidget::changeEvent(event);
                 if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange) {
+                    m_home->setIcon(IconTheme::homeIcon());
                     m_favorites->setIcon(IconTheme::favoriteStar(false));
+                } else if (event->type() == QEvent::LanguageChange) {
+                    const QString homeLabel = Text::tr("Home");
+                    m_home->setText(homeLabel);
+                    m_home->setAccessibleName(homeLabel);
+                    m_home->setToolTip(homeLabel);
                 }
             }
 
@@ -660,15 +921,18 @@ namespace Qafl::Shell
                 syncHiddenTagRows();
                 const auto search = m_database->getCurrentSearch();
                 const bool inReports = m_database->currentMode() == DatabaseWidget::Mode::ReportsMode;
-                m_all->setChecked(!inReports && search == u"*");
-                m_favorites->setChecked(!inReports && Layout::isFavoritesQuery(search));
+                const bool home = m_homeVisible && !inReports;
+                m_home->setChecked(home);
+                m_all->setChecked(!home && !inReports && search == u"*");
+                m_favorites->setChecked(!home && !inReports && Layout::isFavoritesQuery(search));
                 m_safety->setChecked(inReports);
                 const auto* bin = recycleBin();
                 m_recycle->setVisible(bin != nullptr);
-                m_recycle->setChecked(!inReports && bin && search.isEmpty() && m_database->currentGroup() == bin);
+                m_recycle->setChecked(!home && !inReports && bin && search.isEmpty() && m_database->currentGroup() == bin);
 
-                const bool suppressGroupSelection =
-                    m_all->isChecked() || m_favorites->isChecked() || m_safety->isChecked() || m_recycle->isChecked();
+                const bool suppressGroupSelection = m_home->isChecked() || m_all->isChecked()
+                                                    || m_favorites->isChecked() || m_safety->isChecked()
+                                                    || m_recycle->isChecked();
                 if (m_groups->property("qaflShellSuppressSelection").toBool() != suppressGroupSelection) {
                     m_groups->setProperty("qaflShellSuppressSelection", suppressGroupSelection);
                     m_groups->viewport()->update();
@@ -679,12 +943,27 @@ namespace Qafl::Shell
             GroupView* const m_groups;
             TagView* const m_tags;
             QAbstractButton* const m_tagsHeader;
+            SidebarButton* const m_home;
             SidebarButton* const m_all;
             SidebarButton* const m_favorites;
             SidebarButton* const m_safety;
             SidebarButton* const m_recycle;
+            QStackedWidget* m_contentStack = nullptr;
+            QWidget* m_listPane = nullptr;
+            Home::Widget* m_homePage = nullptr;
+            bool m_homeVisible = false;
+            bool m_suppressLeaveHome = false;
             QPersistentModelIndex m_hiddenRecycleIndex;
         };
+
+        Sidebar* sidebarFor(const DatabaseWidget* database)
+        {
+            if (!database) {
+                return nullptr;
+            }
+            auto* groups = database->findChild<GroupView*>(QStringLiteral("groupView"));
+            return groups ? dynamic_cast<Sidebar*>(groups->parentWidget()) : nullptr;
+        }
 
         class TabFocus final : public QObject
         {
@@ -1297,8 +1576,11 @@ namespace Qafl::Shell
         new TabFocus(tabs, search);
 
         auto* safety = command(window, "actionWatchtower");
-        const auto addSidebar = [safety](DatabaseWidget* database) {
-            new Sidebar(database, safety);
+        auto* settingsAction = command(window, "actionSettings");
+        auto* autoTypeAction = command(window, "actionEntryAutoType");
+        auto* searchEdit = search ? search->findChild<QLineEdit*>(QStringLiteral("searchEdit")) : nullptr;
+        const auto addSidebar = [tabs, safety, settingsAction, autoTypeAction, searchEdit](DatabaseWidget* database) {
+            new Sidebar(database, tabs, safety, settingsAction, autoTypeAction, searchEdit);
         };
         QObject::connect(tabs, &DatabaseTabWidget::databaseOpened, tabs, addSidebar);
         for (int index = 0; index < tabs->count(); ++index) {
@@ -1323,6 +1605,19 @@ namespace Qafl::Shell
         // Sidebar is a local QWidget subclass with no Qt meta-object of its own.
         if (auto* sidebar = dynamic_cast<Sidebar*>(groupView->parentWidget())) {
             sidebar->insertFocusOrder(sequence);
+        }
+    }
+
+    bool isHomeVisible(const DatabaseWidget* database)
+    {
+        const auto* sidebar = sidebarFor(database);
+        return sidebar && sidebar->isHomeVisible();
+    }
+
+    void hideHome(DatabaseWidget* database)
+    {
+        if (auto* sidebar = sidebarFor(database)) {
+            sidebar->hideHome();
         }
     }
 

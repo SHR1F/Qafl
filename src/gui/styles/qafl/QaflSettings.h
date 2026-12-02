@@ -30,6 +30,7 @@ namespace Qafl::Settings
     enum class IconStyle { Outline, Classic };
     enum class LetterTiles { Default, Always, Never };
     enum class Neutrals { Warm, Cool };
+    enum class OpenTo { Home, AllItems };
 
     class Changes : public QObject
     {
@@ -41,6 +42,8 @@ namespace Qafl::Settings
         void databaseIconsChanged();
         void letterTilesChanged();
         void tagsExpandedChanged(bool expanded);
+        void openToChanged();
+        void homeNameChanged();
     };
 
     ListStyle listStyle();
@@ -62,6 +65,13 @@ namespace Qafl::Settings
 
     bool tagsExpanded();
     void setTagsExpanded(bool expanded);
+
+    OpenTo openTo();
+    void setOpenTo(OpenTo value);
+    QString homeUserName();
+    void setHomeUserName(const QString& name);
+    bool homeNameAsked();
+    void setHomeNameAsked(bool asked);
 
     void addAppearanceControls(QGridLayout* interfaceLayout);
     void loadAppearanceControls(QGridLayout* interfaceLayout);

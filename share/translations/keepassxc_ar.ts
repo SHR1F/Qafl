@@ -11724,6 +11724,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Tools</source>
         <translation>أدوات</translation>
     </message>
+    <message>
+        <source>Home</source>
+        <translation>الرئيسية</translation>
+    </message>
 </context>
 <context>
     <name>QaflMenus</name>
@@ -11978,6 +11982,125 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Support KeePassXC (upstream)</source>
         <translation>ادعم KeePassXC (المشروع الأصلي)</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Home</name>
+    <message>
+        <source>Home</source>
+        <translation>الرئيسية</translation>
+    </message>
+    <message>
+        <source>Untitled</source>
+        <translation>بلا عنوان</translation>
+    </message>
+    <message>
+        <source>Good morning</source>
+        <translation>صباح الخير</translation>
+    </message>
+    <message>
+        <source>Good morning, %1</source>
+        <translation>صباح الخير، %1</translation>
+    </message>
+    <message>
+        <source>Good afternoon</source>
+        <translation>مساء الخير</translation>
+    </message>
+    <message>
+        <source>Good afternoon, %1</source>
+        <translation>مساء الخير، %1</translation>
+    </message>
+    <message>
+        <source>Good evening</source>
+        <translation>مساء الخير</translation>
+    </message>
+    <message>
+        <source>Good evening, %1</source>
+        <translation>مساء الخير، %1</translation>
+    </message>
+    <message>
+        <source>What should Qafl call you?</source>
+        <translation>بماذا يناديك قفل؟</translation>
+    </message>
+    <message>
+        <source>Stored only on this computer, never in your vault.</source>
+        <translation>يُحفظ على هذا الجهاز فقط، ولا يُحفظ أبدًا في خزنتك.</translation>
+    </message>
+    <message>
+        <source>Your name</source>
+        <translation>اسمك</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>حفظ</translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation>ليس الآن</translation>
+    </message>
+    <message>
+        <source>Safety check</source>
+        <translation>فحص الأمان</translation>
+    </message>
+    <message>
+        <source>Open Safety check</source>
+        <translation>فتح فحص الأمان</translation>
+    </message>
+    <message>
+        <source>Everything looks good</source>
+        <translation>كل شيء يبدو جيدًا</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) need attention</source>
+        <translation><numerusform>لا توجد عناصر تحتاج إلى انتباه</numerusform><numerusform>عنصر واحد يحتاج إلى انتباه</numerusform><numerusform>عنصران يحتاجان إلى انتباه</numerusform><numerusform>%n عناصر تحتاج إلى انتباه</numerusform><numerusform>%n عنصرًا يحتاج إلى انتباه</numerusform><numerusform>%n عنصر يحتاج إلى انتباه</numerusform></translation>
+    </message>
+    <message>
+        <source>Backups on</source>
+        <translation>النسخ الاحتياطي مفعّل</translation>
+    </message>
+    <message>
+        <source>Backups off</source>
+        <translation>النسخ الاحتياطي متوقف</translation>
+    </message>
+    <message>
+        <source>2FA saved everywhere</source>
+        <translation>المصادقة الثنائية محفوظة للجميع</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n login(s) without 2FA</source>
+        <translation><numerusform>لا توجد حسابات بدون مصادقة ثنائية</numerusform><numerusform>حساب واحد بدون مصادقة ثنائية</numerusform><numerusform>حسابان بدون مصادقة ثنائية</numerusform><numerusform>%n حسابات بدون مصادقة ثنائية</numerusform><numerusform>%n حسابًا بدون مصادقة ثنائية</numerusform><numerusform>%n حساب بدون مصادقة ثنائية</numerusform></translation>
+    </message>
+    <message numerus="yes">
+        <source>Locks after %n minute(s)</source>
+        <translation><numerusform>يُقفل بعد %n دقيقة</numerusform><numerusform>يُقفل بعد دقيقة واحدة</numerusform><numerusform>يُقفل بعد دقيقتين</numerusform><numerusform>يُقفل بعد %n دقائق</numerusform><numerusform>يُقفل بعد %n دقيقة</numerusform><numerusform>يُقفل بعد %n دقيقة</numerusform></translation>
+    </message>
+    <message>
+        <source>Auto-lock off</source>
+        <translation>القفل التلقائي متوقف</translation>
+    </message>
+    <message>
+        <source>Recently used</source>
+        <translation>المستخدمة مؤخرًا</translation>
+    </message>
+    <message>
+        <source>Items you use will appear here.</source>
+        <translation>ستظهر هنا العناصر التي تستخدمها.</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>املأ</translation>
+    </message>
+    <message>
+        <source>Fill %1</source>
+        <translation>املأ %1</translation>
+    </message>
+    <message>
+        <source>Favorites</source>
+        <translation>المفضلة</translation>
+    </message>
+    <message>
+        <source>Star an item to keep it here.</source>
+        <translation>ضع نجمة على عنصر للاحتفاظ به هنا.</translation>
     </message>
 </context>
 </TS>
