@@ -182,7 +182,7 @@ namespace Qafl::Layout
                 setCheckable(true);
                 setChecked(false);
                 setAutoRaise(true);
-                setFocusPolicy(Qt::StrongFocus);
+                setFocusPolicy(Qt::TabFocus);
                 setMinimumHeight(28);
                 setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
                 Type::apply(this, Type::metaText);
@@ -607,7 +607,7 @@ namespace Qafl::Layout
                 setProperty("qaflPrimaryButton", true);
                 setAutoDefault(false);
                 setDefault(false);
-                setFocusPolicy(Qt::StrongFocus);
+                setFocusPolicy(Qt::TabFocus);
                 setFixedHeight(32);
                 setIconSize({16, 16});
                 setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -648,8 +648,8 @@ namespace Qafl::Layout
 
             QSize sizeHint() const override
             {
-                constexpr int HorizontalPadding = 12;
-                constexpr int IconGap = 6;
+                constexpr int HorizontalPadding = 10;
+                constexpr int IconGap = 5;
                 const int textWidth = fontMetrics().horizontalAdvance(text());
                 const int iconWidth = icon().isNull() ? 0 : iconSize().width() + IconGap;
                 return {HorizontalPadding * 2 + iconWidth + textWidth, 32};
@@ -771,7 +771,7 @@ namespace Qafl::Layout
                 setProperty("qaflPrimaryButton", true);
                 setAutoDefault(false);
                 setDefault(false);
-                setFocusPolicy(Qt::StrongFocus);
+                setFocusPolicy(Qt::TabFocus);
                 setFixedHeight(32);
                 setIconSize({15, 15});
                 setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -803,8 +803,8 @@ namespace Qafl::Layout
 
             QSize sizeHint() const override
             {
-                constexpr int HorizontalPadding = 12;
-                constexpr int IconGap = 6;
+                constexpr int HorizontalPadding = 10;
+                constexpr int IconGap = 5;
                 const int textWidth = fontMetrics().horizontalAdvance(text());
                 const int iconWidth = icon().isNull() ? 0 : iconSize().width() + IconGap;
                 return {HorizontalPadding * 2 + iconWidth + textWidth, 32};
@@ -1208,8 +1208,8 @@ namespace Qafl::Layout
                 m_topBar = new QWidget(ui->pageEntry);
                 m_topBar->setObjectName(QStringLiteral("qaflDetailsTopBar"));
                 m_topBarLayout = new QHBoxLayout(m_topBar);
-                m_topBarLayout->setContentsMargins(24, 12, 24, 0);
-                m_topBarLayout->setSpacing(8);
+                m_topBarLayout->setContentsMargins(16, 12, 16, 0);
+                m_topBarLayout->setSpacing(6);
                 m_folderIcon = new QLabel(m_topBar);
                 m_folderIcon->setObjectName(QStringLiteral("qaflBreadcrumbIcon"));
                 m_folderIcon->setFixedSize(14, 14);
@@ -1221,18 +1221,27 @@ namespace Qafl::Layout
                 m_groupPath->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
                 Type::apply(m_groupPath, Type::metaText);
                 setColor(m_groupPath, &Tokens::textSecondary, {QPalette::WindowText});
+                new WidgetObserver(m_groupPath, [path = m_groupPath](QEvent::Type event) {
+                    if (event == QEvent::FontChange || event == QEvent::Show) {
+                        QMetaObject::invokeMethod(path, "updateElidedText");
+                    }
+                });
+                m_topBarActions = new QHBoxLayout;
+                m_topBarActions->setContentsMargins(0, 0, 0, 0);
+                m_topBarActions->setSpacing(4);
                 m_topBarLayout->addWidget(m_folderIcon, 0, Qt::AlignVCenter);
                 m_topBarLayout->addWidget(m_groupPath, 1);
+                m_topBarLayout->addLayout(m_topBarActions, 0);
                 m_topBar->hide();
                 ui->verticalLayout_3->insertWidget(0, m_topBar);
 
                 m_more->setObjectName(QStringLiteral("qaflItemMoreButton"));
                 m_more->setAutoRaise(true);
                 m_more->setToolButtonStyle(Qt::ToolButtonIconOnly);
-                m_more->setFixedSize(32, 32);
+                m_more->setFixedSize(28, 28);
                 m_more->setIconSize({18, 18});
                 m_more->setIcon(QIcon(new ItemMoreIconEngine()));
-                m_more->setFocusPolicy(Qt::StrongFocus);
+                m_more->setFocusPolicy(Qt::TabFocus);
                 m_more->hide();
                 connect(m_more, &QToolButton::clicked, this, [this] {
                     if (!isActive()) {
@@ -1530,9 +1539,9 @@ namespace Qafl::Layout
 
                 m_fill->setCardsMode(cards);
                 m_edit->setCardsMode(cards);
-                m_favorite->setFocusPolicy(Qt::StrongFocus);
-                m_favorite->setFixedSize(cards ? 32 : 24, cards ? 32 : 24);
-                m_favorite->setIconSize(cards ? QSize(18, 18) : QSize(16, 16));
+                m_favorite->setFocusPolicy(Qt::TabFocus);
+                m_favorite->setFixedSize(cards ? 28 : 24, cards ? 28 : 24);
+                m_favorite->setIconSize(cards ? QSize(17, 17) : QSize(16, 16));
 
                 for (auto* button : {m_copyUsername,
                                      m_copyPassword,
@@ -1541,24 +1550,24 @@ namespace Qafl::Layout
                                      m_ui->toggleUsernameButton,
                                      m_ui->toggleEntryNotesButton}) {
                     button->setAutoRaise(true);
-                    button->setFocusPolicy(Qt::StrongFocus);
+                    button->setFocusPolicy(Qt::TabFocus);
                     button->setFixedSize(cards ? 28 : 24, cards ? 28 : 24);
                     button->setIconSize({16, 16});
                     if (button == m_ui->toggleUsernameButton || button == m_ui->toggleEntryNotesButton) {
                         button->setProperty("qaflGhostToggle", cards);
                     }
                 }
-                m_ui->entryTotpButton->setFocusPolicy(Qt::StrongFocus);
+                m_ui->entryTotpButton->setFocusPolicy(Qt::TabFocus);
 
                 if (cards) {
                     // Move header widgets into top bar and title block.
                     m_ui->entryHorizontalLayout->removeWidget(m_fill);
                     m_ui->entryHorizontalLayout->removeWidget(m_favorite);
                     m_ui->entryCloseButton->hide();
-                    m_topBarLayout->addWidget(m_favorite, 0, Qt::AlignVCenter);
-                    m_topBarLayout->addWidget(m_fill, 0, Qt::AlignVCenter);
-                    m_topBarLayout->addWidget(m_edit, 0, Qt::AlignVCenter);
-                    m_topBarLayout->addWidget(m_more, 0, Qt::AlignVCenter);
+                    m_topBarActions->addWidget(m_favorite, 0, Qt::AlignVCenter);
+                    m_topBarActions->addWidget(m_fill, 0, Qt::AlignVCenter);
+                    m_topBarActions->addWidget(m_edit, 0, Qt::AlignVCenter);
+                    m_topBarActions->addWidget(m_more, 0, Qt::AlignVCenter);
                     m_more->show();
                     m_topBar->show();
 
@@ -1679,10 +1688,10 @@ namespace Qafl::Layout
                     m_topBar->hide();
                     m_groupPath->hide();
                     m_folderIcon->hide();
-                    m_topBarLayout->removeWidget(m_favorite);
-                    m_topBarLayout->removeWidget(m_fill);
-                    m_topBarLayout->removeWidget(m_edit);
-                    m_topBarLayout->removeWidget(m_more);
+                    m_topBarActions->removeWidget(m_favorite);
+                    m_topBarActions->removeWidget(m_fill);
+                    m_topBarActions->removeWidget(m_edit);
+                    m_topBarActions->removeWidget(m_more);
                     m_more->hide();
                     m_titleLayout->removeWidget(m_ui->entryIcon);
                     m_titleLayout->removeWidget(m_ui->entryTitleLabel);
@@ -1942,6 +1951,7 @@ namespace Qafl::Layout
                         scroll->setFrameShape(QFrame::NoFrame);
                         scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
                         scroll->setWidgetResizable(true);
+                        scroll->setFocusPolicy(Qt::NoFocus); // Clicks in the details card keep focus in the item list.
                         scroll->viewport()->setAutoFillBackground(false);
                         setColor(scroll, &Tokens::bgSurface, {QPalette::Window, QPalette::Base});
                         scroll->setStyleSheet(QStringLiteral("*[blendIn=\"true\"] { background-color: transparent; }"));
@@ -1969,7 +1979,7 @@ namespace Qafl::Layout
                     m_groupPath->setRawText(m_path);
                     const bool hasPath = !m_groupPath->rawText().isEmpty();
                     m_folderIcon->setVisible(hasPath);
-                    m_groupPath->setVisible(hasPath);
+                    m_groupPath->setVisible(true);
                 } else {
                     m_folderIcon->hide();
                     m_groupPath->hide();
@@ -1996,6 +2006,7 @@ namespace Qafl::Layout
             QScrollArea* m_groupScroll = nullptr;
             QWidget* m_topBar = nullptr;
             QHBoxLayout* m_topBarLayout = nullptr;
+            QHBoxLayout* m_topBarActions = nullptr;
             QLabel* m_folderIcon = nullptr;
             ElidedLabel* m_groupPath = nullptr;
             QWidget* m_cardsContainer = nullptr;

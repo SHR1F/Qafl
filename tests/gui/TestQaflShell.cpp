@@ -924,6 +924,7 @@ private slots:
             QVERIFY(wrappedToSearch);
         };
 
+        dbWidget->entryView()->clearSelection();
         dbWidget->entryView()->setCurrentEntry(selected);
         QCoreApplication::processEvents();
         verifyCycle();
@@ -1058,6 +1059,7 @@ private slots:
         if (auto* preview = dbWidget->findChild<QWidget*>("previewWidget")) {
             preview->show();
         }
+        dbWidget->entryView()->clearSelection();
         dbWidget->entryView()->setCurrentEntry(selected);
         QCoreApplication::processEvents();
 
@@ -1096,6 +1098,7 @@ private slots:
         QCOMPARE(editButton->accessibleName(), QStringLiteral("Edit"));
         QVERIFY(editButton->property("qaflPrimaryButton").toBool());
 
+        QTRY_VERIFY(breadcrumb->isVisible() && breadcrumb->width() > 0);
         const int crumbX = breadcrumb->mapTo(&window, QPoint(0, 0)).x();
         const int starX = favoriteButton->mapTo(&window, QPoint(0, 0)).x();
         const int fillX = fillButton->mapTo(&window, QPoint(0, 0)).x();
@@ -1143,6 +1146,7 @@ private slots:
         QVERIFY(!autoTypeAction->isEnabled());
         QVERIFY(!fillButton->isVisible());
 
+        dbWidget->entryView()->clearSelection();
         dbWidget->entryView()->setCurrentEntry(selected);
         QCoreApplication::processEvents();
         QVERIFY(autoTypeAction->isEnabled());

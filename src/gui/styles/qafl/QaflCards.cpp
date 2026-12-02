@@ -859,7 +859,7 @@ namespace Qafl::Cards
         Type::applyMono(m_value);
         m_copy->setObjectName(QStringLiteral("qaflCopyTotp"));
         m_copy->setAutoRaise(true);
-        m_copy->setFocusPolicy(Qt::StrongFocus);
+        m_copy->setFocusPolicy(Qt::TabFocus);
         m_copy->setFixedSize(28, 28);
         m_copy->setIconSize({16, 16});
 
@@ -1004,10 +1004,12 @@ namespace Qafl::Cards
 
     void TotpPreview::updateCode()
     {
-        // When m_preview receives QEvent::Show synchronously, child show events may still be queued.
-        const bool visible = m_value->isVisible()
-                             || (m_preview->isVisible() && !m_value->isHidden()
-                                 && (!m_controls.cardsRow || !m_controls.cardsRow->isHidden()));
+        // During synchronous preview->show(), WA_WState_Visible / child Show events may not have propagated yet.
+        const auto* topWindow = m_preview->window();
+        const bool shownInWindow = topWindow && !topWindow->isHidden() && !m_preview->isHidden()
+                                   && m_preview->isVisibleTo(topWindow)
+                                   && m_value->isVisibleTo(m_preview);
+        const bool visible = m_value->isVisible() || shownInWindow;
         if (!m_active || !visible || m_locked || !m_entry || !m_entry->hasTotp()) {
             m_value->clear();
             return;
@@ -1030,19 +1032,20 @@ namespace Qafl::Cards
             return false;
         }
         if (watched == m_preview) {
-            if (event->type() == QEvent::Hide) {
+            if (event->type() == QEvent::Hide || event->type() == QEvent::HideToParent) {
                 m_value->clear();
                 if (m_locked) {
                     sync();
                 }
             } else if (event->type() == QEvent::LanguageChange || event->type() == QEvent::StyleChange
-                       || event->type() == QEvent::LayoutDirectionChange || event->type() == QEvent::Show) {
+                       || event->type() == QEvent::LayoutDirectionChange || event->type() == QEvent::Show
+                       || event->type() == QEvent::ShowToParent) {
                 sync();
             }
         } else if (watched == m_value) {
-            if (event->type() == QEvent::Hide) {
+            if (event->type() == QEvent::Hide || event->type() == QEvent::HideToParent) {
                 m_value->clear();
-            } else if (event->type() == QEvent::Show) {
+            } else if (event->type() == QEvent::Show || event->type() == QEvent::ShowToParent) {
                 updateCode();
             } else if (event->type() == QEvent::MouseButtonDblClick && m_controls.eye->isChecked()) {
                 m_copy->click();

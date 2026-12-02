@@ -1281,7 +1281,7 @@ private slots:
         QTRY_VERIFY(star->isVisible());
         QVERIFY(star->isEnabled());
         QVERIFY(star->autoRaise());
-        QCOMPARE(star->size(), QSize(32, 32));
+        QCOMPARE(star->size(), QSize(28, 28));
         QVERIFY(!star->isChecked());
         QCOMPARE(star->accessibleName(), QStringLiteral("Add to Favorites"));
         QCOMPARE(star->accessibleName(), star->toolTip());
@@ -2484,6 +2484,7 @@ private slots:
             widget->groupView()->setCurrentGroup(db->rootGroup());
             view->clearSelection();
             view->setCurrentEntry(withTotp);
+            QCoreApplication::processEvents();
             if (auto* previewSplitter = qobject_cast<QSplitter*>(preview->parentWidget())) {
                 previewSplitter->setSizes({previewSplitter->width() - 560, 560});
             }
