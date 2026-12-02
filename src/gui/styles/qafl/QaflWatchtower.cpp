@@ -73,7 +73,9 @@ namespace Qafl::Watchtower
         constexpr int PageMargin = 28;
         constexpr int TileGap = 10;
         constexpr int MinimumTileWidth = 116;
-        constexpr int TileHeight = 90;
+        constexpr int TileHeight = 116;
+        constexpr int ScoreRingSize = 72;
+        constexpr qreal ScoreRingStroke = 6.0;
 
         enum Role
         {
@@ -282,6 +284,20 @@ namespace Qafl::Watchtower
         return Text::tr("Used in %n item(s)", nullptr, count);
     }
 
+    QString scoreLabel(int score)
+    {
+        if (score >= 90) {
+            return Text::tr("Excellent");
+        }
+        if (score >= 70) {
+            return Text::tr("Good");
+        }
+        if (score >= 50) {
+            return Text::tr("Fair");
+        }
+        return Text::tr("Needs work");
+    }
+
     QDateTime passwordChangedAt(const Entry* entry)
     {
         const auto current = entry->password();
@@ -340,6 +356,21 @@ namespace Qafl::Watchtower
             flagged.insert(entry);
         };
 
+        // Safety score formula (computed from the same report pass, no extra secret reads, nothing stored):
+        //   eligible = non-recycled entries not excluded from reports that have a non-empty password.
+        //   Each eligible item gets the largest penalty of the categories it falls into:
+        //     Weak 1.0, Reused 0.8, Expired 0.6 (already expired; "expiring soon" 0.2), Old 0.3, Missing 2FA 0.2.
+        //   score = round(100 * (1 - sum(penalties) / eligible)); 100 when eligible == 0.
+        // Penalties are accumulated in integer tenths (10, 8, 6, 3, 2) to avoid floating-point rounding drift.
+        constexpr int PenaltyWeak = 10;
+        constexpr int PenaltyReused = 8;
+        constexpr int PenaltyExpired = 6;
+        constexpr int PenaltyOld = 3;
+        constexpr int PenaltyExpiringSoon = 2;
+        constexpr int PenaltyMissingTotp = 2;
+        int eligible = 0;
+        qint64 penaltyTenths = 0;
+
         for (const auto group : root->groupsRecursive(true)) {
             if (group->isRecycled()) {
                 continue;
@@ -359,15 +390,19 @@ namespace Qafl::Watchtower
                 base.username = publicValue(entry, EntryAttributes::UserNameKey, protectUsername);
                 base.group = path;
 
+                int itemPenalty = 0;
+
                 // Expiry does not need a password.
                 const auto& time = entry->timeInfo();
                 if (time.expires() && time.expiryTime() <= now.addDays(ExpiringWithinDays)) {
                     const auto expiry = time.expiryTime();
+                    const bool expired = expiry <= now;
+                    itemPenalty = qMax(itemPenalty, expired ? PenaltyExpired : PenaltyExpiringSoon);
                     add(Category::Expiring,
                         entry,
                         base,
-                        expiry <= now ? Text::tr("Expired %1").arg(shortDate(expiry))
-                                      : Text::tr("Expires on %1").arg(shortDate(expiry)),
+                        expired ? Text::tr("Expired %1").arg(shortDate(expiry))
+                                : Text::tr("Expires on %1").arg(shortDate(expiry)),
                         expiry.toMSecsSinceEpoch());
                 }
 
@@ -375,11 +410,13 @@ namespace Qafl::Watchtower
                 if (password.isEmpty()) {
                     continue;
                 }
+                ++eligible;
 
                 // Weak: the same test and threshold as the Health Check page (quality below "good").
                 const PasswordHealth health(password);
                 const auto strength = strengthOf(health);
                 if (strength <= Strength::Weak) {
+                    itemPenalty = qMax(itemPenalty, PenaltyWeak);
                     add(Category::Weak,
                         entry,
                         base,
@@ -390,6 +427,7 @@ namespace Qafl::Watchtower
                 if (!entry->isAttributeReference(EntryAttributes::PasswordKey)) {
                     const int count = uses.value(password);
                     if (count > 1) {
+                        itemPenalty = qMax(itemPenalty, PenaltyReused);
                         if (!clusters.contains(password)) {
                             clusters.insert(password, static_cast<int>(clusters.size()));
                         }
@@ -399,6 +437,7 @@ namespace Qafl::Watchtower
 
                     const auto changed = passwordChangedAt(entry);
                     if (changed.isValid() && changed.addDays(OldAfterDays) < now) {
+                        itemPenalty = qMax(itemPenalty, PenaltyOld);
                         add(Category::Old,
                             entry,
                             base,
@@ -408,8 +447,11 @@ namespace Qafl::Watchtower
                 }
 
                 if (!entry->hasTotp() && !entry->attributes()->value(EntryAttributes::URLKey).trimmed().isEmpty()) {
+                    itemPenalty = qMax(itemPenalty, PenaltyMissingTotp);
                     add(Category::MissingTotp, entry, base, Text::tr("Site may support 2FA"), 0);
                 }
+
+                penaltyTenths += itemPenalty;
             }
         }
 
@@ -429,11 +471,92 @@ namespace Qafl::Watchtower
             }
         }
         report.attention = static_cast<int>(flagged.size());
+        report.eligible = eligible;
+        if (eligible > 0) {
+            const qint64 numerator = 10LL * (10LL * eligible - penaltyTenths);
+            const qint64 rounded = (2LL * numerator + eligible) / (2LL * eligible);
+            report.score = qBound(0, static_cast<int>(rounded), 100);
+        } else {
+            report.score = 100;
+        }
         return report;
     }
 
     // ---------------------------------------------------------------------------------------------------------------
     // Widgets
+
+    class Widget::ScoreRing : public QWidget
+    {
+    public:
+        explicit ScoreRing(QWidget* parent)
+            : QWidget(parent)
+        {
+            setObjectName(QStringLiteral("qaflWatchtowerScoreRing"));
+            setFixedSize(ScoreRingSize, ScoreRingSize);
+            setFocusPolicy(Qt::NoFocus);
+            setScore(100);
+        }
+
+        int score() const
+        {
+            return m_score;
+        }
+
+        void setScore(int score)
+        {
+            m_score = qBound(0, score, 100);
+            setAccessibleName(
+                Text::tr("Safety score %1 out of 100, %2").arg(m_score).arg(scoreLabel(m_score)));
+            update();
+        }
+
+    protected:
+        void paintEvent(QPaintEvent*) override
+        {
+            QPainter painter(this);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setRenderHint(QPainter::TextAntialiasing);
+            const auto colors = Qafl::current();
+
+            const qreal inset = ScoreRingStroke / 2.0 + 0.5;
+            const QRectF ringRect = QRectF(rect()).adjusted(inset, inset, -inset, -inset);
+
+            // Track in border.subtle.
+            painter.setPen(QPen(QColor(colors.borderSubtle), ScoreRingStroke, Qt::SolidLine, Qt::FlatCap));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawEllipse(ringRect);
+
+            // Arc in a status token (success for Excellent/Good, warning for Fair, danger for Needs work).
+            if (m_score > 0) {
+                const QRgb arcRgb = m_score >= 70 ? colors.success : (m_score >= 50 ? colors.warning : colors.danger);
+                painter.setPen(QPen(QColor(arcRgb), ScoreRingStroke, Qt::SolidLine, Qt::RoundCap));
+                if (m_score >= 100) {
+                    painter.drawEllipse(ringRect);
+                } else {
+                    constexpr int startAngle = 90 * 16; // 12 o'clock
+                    const int spanAngle = -qRound(360.0 * 16.0 * m_score / 100.0);
+                    painter.drawArc(ringRect, startAngle, spanAngle);
+                }
+            }
+
+            // Number uses text.primary (not the arc color) so contrast stays at text level on every theme.
+            const QString number = QLocale().toString(m_score);
+            QFont font = Type::title();
+            const int innerWidth = qRound(ringRect.width() - ScoreRingStroke) - 6;
+            if (QFontMetrics(font).horizontalAdvance(number) > innerWidth) {
+                font = Type::subtitle();
+            }
+            if (QFontMetrics(font).horizontalAdvance(number) > innerWidth) {
+                font = Type::bodyStrong();
+            }
+            painter.setFont(font);
+            painter.setPen(QColor(colors.textPrimary));
+            painter.drawText(rect(), Qt::AlignCenter, number);
+        }
+
+    private:
+        int m_score = 100;
+    };
 
     class Widget::Card : public QFrame
     {
@@ -468,10 +591,102 @@ namespace Qafl::Watchtower
 
     class Widget::Tile : public QAbstractButton
     {
+    private:
+        class Link final : public QAbstractButton
+        {
+        public:
+            Link(Category category, QWidget* parent)
+                : QAbstractButton(parent)
+                , m_category(category)
+            {
+                setObjectName(QStringLiteral("qaflWatchtowerTileLink%1").arg(static_cast<int>(category)));
+                setCursor(Qt::PointingHandCursor);
+                setFocusPolicy(Qt::StrongFocus);
+                setAttribute(Qt::WA_Hover);
+                setVisible(false);
+                refreshText(layoutDirection());
+            }
+
+            void refreshText(Qt::LayoutDirection direction)
+            {
+                const bool rtl = direction == Qt::RightToLeft;
+                const QString label = Text::tr("Show items");
+                const QString arrow = rtl ? QStringLiteral("\u2190") : QStringLiteral("\u2192");
+                setText(QStringLiteral("%1 %2").arg(label, arrow));
+                setAccessibleName(QStringLiteral("%1: %2").arg(label, categoryLabel(m_category)));
+                updateGeometry();
+                update();
+            }
+
+            QSize sizeHint() const override
+            {
+                const QFontMetrics metrics(Type::captionStrong());
+                return {metrics.horizontalAdvance(text()) + 10, qMax(22, metrics.height() + 6)};
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setRenderHint(QPainter::TextAntialiasing);
+                const auto colors = Qafl::current();
+
+                if (hasFocus()) {
+                    painter.setPen(QPen(QColor(colors.accent), 2));
+                    painter.setBrush(Qt::NoBrush);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(1.0, 1.0, -1.0, -1.0), 5, 5);
+                }
+
+                auto font = Type::captionStrong();
+                font.setUnderline(underMouse() || isDown() || hasFocus());
+                const QColor color(underMouse() || isDown() ? colors.accentHover : colors.accent);
+                drawText(&painter, rect().adjusted(4, 0, -4, 0), text(), font, color, layoutDirection());
+            }
+
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+                    click();
+                    event->accept();
+                    return;
+                }
+                QAbstractButton::keyPressEvent(event);
+            }
+
+            void focusInEvent(QFocusEvent* event) override
+            {
+                QAbstractButton::focusInEvent(event);
+                update();
+            }
+
+            void focusOutEvent(QFocusEvent* event) override
+            {
+                QAbstractButton::focusOutEvent(event);
+                update();
+            }
+
+            void changeEvent(QEvent* event) override
+            {
+                QAbstractButton::changeEvent(event);
+                if (event->type() == QEvent::LayoutDirectionChange) {
+                    refreshText(layoutDirection());
+                } else if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange
+                           || event->type() == QEvent::PaletteChange) {
+                    updateGeometry();
+                    update();
+                }
+            }
+
+        private:
+            Category m_category;
+        };
+
     public:
         Tile(Category category, QWidget* parent)
             : QAbstractButton(parent)
             , m_category(category)
+            , m_link(new Link(category, this))
         {
             setCheckable(true);
             setAutoExclusive(true);
@@ -482,6 +697,11 @@ namespace Qafl::Watchtower
             setAttribute(Qt::WA_Hover);
             setObjectName(QStringLiteral("qaflWatchtowerTile%1").arg(static_cast<int>(category)));
             setCount(0);
+        }
+
+        QAbstractButton* linkButton() const
+        {
+            return m_link;
         }
 
         int countRowHeight() const
@@ -506,12 +726,16 @@ namespace Qafl::Watchtower
             setAccessibleName(QStringLiteral("%1: %2").arg(label).arg(count));
             setAccessibleDescription(categoryDescription(m_category));
             setToolTip(categoryDescription(m_category));
+            m_link->setVisible(count > 0);
+            layoutLink();
             update();
         }
 
         QSize sizeHint() const override
         {
-            return {150, qMax(TileHeight, 28 + countRowHeight() + 2 * fontMetrics().height())};
+            const int linkHeight = m_link ? m_link->sizeHint().height() : 22;
+            return {150,
+                    qMax(TileHeight, 28 + countRowHeight() + 2 * QFontMetrics(Type::body()).height() + linkHeight + 6)};
         }
 
     protected:
@@ -569,8 +793,9 @@ namespace Qafl::Watchtower
                      direction,
                      true);
 
-            // Label: up to two lines under the icon.
-            const QRect labelRect = visual(inner.adjusted(0, countHeight - 2, 0, 0));
+            // Label: up to two lines under the icon, leaving room for the bottom link when count > 0.
+            const int linkReserve = m_count > 0 ? qMax(0, inner.bottom() - m_link->geometry().top() + 3) : 0;
+            const QRect labelRect = visual(inner.adjusted(0, countHeight - 2, 0, -linkReserve));
             painter.setPen(QColor(colors.textPrimary));
             painter.setFont(Type::body());
             QTextOption option(Qt::AlignAbsolute | (direction == Qt::RightToLeft ? Qt::AlignRight : Qt::AlignLeft));
@@ -580,10 +805,28 @@ namespace Qafl::Watchtower
             painter.drawText(QRectF(labelRect), categoryLabel(m_category), option);
         }
 
+        void resizeEvent(QResizeEvent* event) override
+        {
+            QAbstractButton::resizeEvent(event);
+            layoutLink();
+        }
+
+        void changeEvent(QEvent* event) override
+        {
+            QAbstractButton::changeEvent(event);
+            if (event->type() == QEvent::LayoutDirectionChange || event->type() == QEvent::FontChange
+                || event->type() == QEvent::StyleChange) {
+                layoutLink();
+                updateGeometry();
+                update();
+            }
+        }
+
         void keyPressEvent(QKeyEvent* event) override
         {
             if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
                 click();
+                event->accept();
                 return;
             }
             QAbstractButton::keyPressEvent(event);
@@ -602,7 +845,19 @@ namespace Qafl::Watchtower
         }
 
     private:
+        void layoutLink()
+        {
+            m_link->refreshText(layoutDirection());
+            const auto area = rect().adjusted(10, 12, -10, -8);
+            const auto hint = m_link->sizeHint();
+            const int width = qMax(0, qMin(area.width(), hint.width()));
+            const int height = qMax(0, qMin(area.height(), hint.height()));
+            const QRect logical(area.left(), area.bottom() - height + 1, width, height);
+            m_link->setGeometry(QStyle::visualRect(layoutDirection(), area, logical));
+        }
+
         Category m_category;
+        Link* m_link;
         int m_count = 0;
     };
 
@@ -623,18 +878,28 @@ namespace Qafl::Watchtower
         Type::apply(m_heading, Type::title);
         layout->addWidget(m_heading);
 
-        auto summaryRow = new QHBoxLayout;
-        summaryRow->setSpacing(8);
-        m_statusIcon = new QLabel(this);
-        m_statusIcon->setObjectName(QStringLiteral("qaflWatchtowerStatusIcon"));
-        m_statusIcon->setFixedSize(20, 20);
+        auto scoreRow = new QHBoxLayout;
+        scoreRow->setSpacing(16);
+        m_scoreRing = new ScoreRing(this);
+        auto scoreText = new QVBoxLayout;
+        scoreText->setContentsMargins(0, 0, 0, 0);
+        scoreText->setSpacing(4);
+        m_scoreLabel = new QLabel(this);
+        m_scoreLabel->setObjectName(QStringLiteral("qaflWatchtowerScoreLabel"));
+        m_scoreLabel->setTextFormat(Qt::PlainText);
+        Type::apply(m_scoreLabel, Type::subtitle);
         m_summary = new QLabel(this);
         m_summary->setObjectName(QStringLiteral("qaflWatchtowerSummary"));
         m_summary->setTextFormat(Qt::PlainText);
         m_summary->setWordWrap(true);
-        summaryRow->addWidget(m_statusIcon);
-        summaryRow->addWidget(m_summary, 1);
-        layout->addLayout(summaryRow);
+        m_summary->setProperty("qaflSecondary", true);
+        scoreText->addStretch();
+        scoreText->addWidget(m_scoreLabel);
+        scoreText->addWidget(m_summary);
+        scoreText->addStretch();
+        scoreRow->addWidget(m_scoreRing, 0, Qt::AlignVCenter);
+        scoreRow->addLayout(scoreText, 1);
+        layout->addLayout(scoreRow);
 
         m_tileHost = new QWidget(this);
         m_tileHost->setObjectName(QStringLiteral("qaflWatchtowerTiles"));
@@ -646,6 +911,7 @@ namespace Qafl::Watchtower
             auto tile = new Tile(category, m_tileHost);
             m_tiles[static_cast<size_t>(i)] = tile;
             connect(tile, &QAbstractButton::clicked, this, [this, category] { selectCategory(category); });
+            connect(tile->linkButton(), &QAbstractButton::clicked, this, [this, category] { selectCategory(category); });
         }
         layout->addWidget(m_tileHost);
 
@@ -826,6 +1092,8 @@ namespace Qafl::Watchtower
             tile->setAutoExclusive(true);
         }
 
+        m_scoreRing->setScore(m_report.score);
+        m_scoreLabel->setText(scoreLabel(m_report.score));
         m_summary->setText(good ? Text::tr("Everything looks good")
                                 : Text::tr("%n item(s) need attention", "", m_report.attention));
 
@@ -869,11 +1137,7 @@ namespace Qafl::Watchtower
     void Widget::refreshIcons()
     {
         const auto colors = Qafl::current();
-        const bool good = m_report.attention == 0;
-        const auto status = icons()->icon(good ? QStringLiteral("dialog-ok") : QStringLiteral("shield-alert"),
-                                          true,
-                                          QColor(good ? colors.healthOk : colors.warningIcon));
-        m_statusIcon->setPixmap(status.pixmap(QSize(20, 20), devicePixelRatioF()));
+        m_scoreRing->update();
         m_breachIcon->setPixmap(
             icons()->icon(QStringLiteral("hibp"), true, QColor(colors.info)).pixmap(QSize(24, 24), devicePixelRatioF()));
     }

@@ -11510,6 +11510,30 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>%n item(s) need attention</source>
         <translation><numerusform>لا توجد عناصر تحتاج إلى انتباه</numerusform><numerusform>عنصر واحد يحتاج إلى انتباه</numerusform><numerusform>عنصران يحتاجان إلى انتباه</numerusform><numerusform>%n عناصر تحتاج إلى انتباه</numerusform><numerusform>%n عنصرًا يحتاج إلى انتباه</numerusform><numerusform>%n عنصر يحتاج إلى انتباه</numerusform></translation>
     </message>
+    <message>
+        <source>Excellent</source>
+        <translation>ممتاز</translation>
+    </message>
+    <message>
+        <source>Good</source>
+        <translation>جيد</translation>
+    </message>
+    <message>
+        <source>Fair</source>
+        <translation>مقبول</translation>
+    </message>
+    <message>
+        <source>Needs work</source>
+        <translation>يحتاج إلى تحسين</translation>
+    </message>
+    <message>
+        <source>Safety score %1 out of 100, %2</source>
+        <translation>تقييم الأمان %1 من 100، %2</translation>
+    </message>
+    <message>
+        <source>Show items</source>
+        <translation>عرض العناصر</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::SafetySummary</name>

@@ -75,6 +75,8 @@ namespace Qafl::Watchtower
     {
         std::array<QList<Item>, CategoryCount> items;
         int attention = 0; // distinct entries in at least one category
+        int eligible = 0;  // non-recycled, non-excluded entries with a password
+        int score = 100;   // 0-100 overall safety score (100 when eligible == 0)
 
         const QList<Item>& of(Category category) const
         {
@@ -85,6 +87,9 @@ namespace Qafl::Watchtower
             return static_cast<int>(of(category).size());
         }
     };
+
+    // Rating word for a 0-100 safety score (90-100 Excellent, 70-89 Good, 50-69 Fair, 0-49 Needs work).
+    QString scoreLabel(int score);
 
     // Reads the database (read-only) and sorts its entries into the categories. Recycle Bin entries and entries
     // excluded from reports are skipped, as on the Health Check page. Passwords are read only to hand them to
@@ -145,6 +150,7 @@ namespace Qafl::Watchtower
         void showContextMenu(const QPoint& position);
 
     private:
+        class ScoreRing;
         class Tile;
         class Card;
 
@@ -162,7 +168,8 @@ namespace Qafl::Watchtower
         bool m_queued = false;
 
         QLabel* m_heading;
-        QLabel* m_statusIcon;
+        ScoreRing* m_scoreRing;
+        QLabel* m_scoreLabel;
         QLabel* m_summary;
         QWidget* m_tileHost;
         std::array<Tile*, CategoryCount> m_tiles{};
