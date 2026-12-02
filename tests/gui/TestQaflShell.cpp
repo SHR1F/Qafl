@@ -1685,7 +1685,17 @@ private slots:
             QTest::mouseClick(button, Qt::LeftButton);
         } else {
             QVERIFY(picker && !picker->isVisible());
+            // Home is the default view after unlock; open All items so the list can take focus.
+            if (Qafl::Home::isVisibleFor(database)) {
+                auto* all = database->findChild<QToolButton*>("qaflAllItems");
+                QVERIFY(all);
+                all->click();
+                QTRY_VERIFY(!Qafl::Home::isVisibleFor(database));
+            }
+            QTRY_VERIFY(database->entryView()->isVisible());
             database->entryView()->setFocus();
+            QTRY_VERIFY(database->entryView()->hasFocus());
+            QVERIFY(QTest::qWaitForWindowActive(&window));
             QTest::keyClick(database->entryView(), Qt::Key_N, Qt::ControlModifier);
             QVERIFY(!picker->isVisible());
         }
