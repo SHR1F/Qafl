@@ -2896,11 +2896,6 @@ private slots:
         for (const auto& theme : {QString("light"), QString("dark"), QString("ar")}) {
             const bool rtl = theme == "ar";
             const auto language = installTestLanguage(rtl ? "ar" : "en");
-            EditArabicTranslation pending;
-            if (rtl) {
-                QVERIFY(pending.loadStrings(QFINDTESTDATA("../../docs/design/pending-ar-edit.txt")));
-                qApp->installTranslator(&pending);
-            }
             QGuiApplication::setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
             config()->set(Config::GUI_ApplicationTheme, theme == "dark" ? "dark" : "light");
             kpxcApp->applyTheme();
@@ -2944,9 +2939,6 @@ private slots:
                     QTest::keyClick(card->findChild<QLineEdit*>("qaflEditTitle"), Qt::Key_Escape);
                     QVERIFY(fixture.card());
                 }
-            }
-            if (rtl) {
-                qApp->removeTranslator(&pending);
             }
         }
     }

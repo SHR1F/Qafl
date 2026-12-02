@@ -98,18 +98,6 @@ namespace Qafl::Import
         constexpr int CsvColNotes = 6;
         constexpr int CsvColTotp = 7;
 
-        QFont stepHeadingFont()
-        {
-            auto font = QApplication::font();
-            const qreal base = font.pointSizeF() > 0
-                ? font.pointSizeF()
-                : font.pixelSize() * 72.0 / QGuiApplication::primaryScreen()->logicalDotsPerInchY();
-            font.setPointSizeF(qMax<qreal>(8.0, 20.0 * base / 12.0));
-            font.setStyleName({});
-            font.setWeight(QFont::DemiBold);
-            return font;
-        }
-
         QLabel* plainLabel(const QString& text, bool secondary = false)
         {
             auto* label = new QLabel(text);
@@ -524,7 +512,7 @@ namespace Qafl::Import
 
             h.title = plainLabel(title);
             h.title->setObjectName(QStringLiteral("qaflStepTitle"));
-            Type::apply(h.title, stepHeadingFont);
+            Type::apply(h.title, Type::title);
             layout->addWidget(h.title);
 
             h.subtitle = plainLabel(subtitle, true);
