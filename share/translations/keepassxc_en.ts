@@ -2888,10 +2888,6 @@ Disable safe saves and try again?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Remote sync &apos;%1&apos; failed: %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Syncing...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2986,6 +2982,11 @@ Disable safe saves and try again?</source>
     <message>
         <source>Merge canceled, no changes were made.</source>
         <translation>Merge cancelled, no changes were made.</translation>
+    </message>
+    <message>
+        <source>Remote sync &apos;%1&apos; failed:
+%2</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -9639,6 +9640,11 @@ This option is deprecated, use --set-key-file instead.</source>
         <source>Failed to upload merged database. Command `%1` exited with status code: %2</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ReportsWidgetBrowserStatistics</name>
@@ -9928,6 +9934,10 @@ This option is deprecated, use --set-key-file instead.</source>
             <numerusform>Expire Entry…</numerusform>
             <numerusform>Expire Entries…</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Hide expired entries</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -10434,6 +10444,10 @@ This option is deprecated, use --set-key-file instead.</source>
 </context>
 <context>
     <name>ShareExport</name>
+    <message>
+        <source>Unable to calculate database key</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Could not write export container.</source>
         <translation type="unfinished"></translation>
