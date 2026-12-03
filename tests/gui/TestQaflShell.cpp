@@ -3428,8 +3428,13 @@ private slots:
 
         // 1. Opens with Ctrl+/, centered 640 px over main window, and Esc closes and returns focus.
         QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(dbWidget->entryView()));
+        auto* keyboardAction = window.findChild<QAction*>("actionKeyboardShortcuts");
+        QVERIFY(keyboardAction && keyboardAction->isEnabled());
+        QCOMPARE(keyboardAction->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_Slash));
+        QSignalSpy keyboardTriggered(keyboardAction, &QAction::triggered);
         QTest::keyClick(dbWidget->entryView(), Qt::Key_Slash, Qt::ControlModifier);
         QCoreApplication::processEvents();
+        QCOMPARE(keyboardTriggered.count(), 1);
         QVERIFY(overlay->isVisible());
         QCOMPARE(title->text(), QStringLiteral("Keyboard shortcuts"));
         QCOMPARE(card->width(), 640);

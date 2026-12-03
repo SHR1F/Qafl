@@ -47,6 +47,7 @@
 #include <QStyle>
 #include <QStyledItemDelegate>
 #include <QTextLayout>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -627,6 +628,17 @@ namespace Qafl::Shortcuts
                 }
                 const auto type = event->type();
 
+                if (object == qApp && type == QEvent::ApplicationStateChange && !m_opening
+                    && QGuiApplication::applicationState() != Qt::ApplicationActive) {
+                    QTimer::singleShot(0, this, [this] {
+                        if (isVisible() && !QApplication::activeWindow()
+                            && QGuiApplication::applicationState() != Qt::ApplicationActive) {
+                            dismiss(false);
+                        }
+                    });
+                    return false;
+                }
+
                 if (object == m_window) {
                     switch (type) {
                     case QEvent::Move:
@@ -657,7 +669,8 @@ namespace Qafl::Shortcuts
                     }
                     if (type == QEvent::WindowDeactivate && !m_opening) {
                         auto* active = QApplication::activeWindow();
-                        if (active != this && active != m_window) {
+                        // Windows can briefly report no active window while the overlay takes focus.
+                        if (active && active != this && active != m_window) {
                             dismiss(false);
                         }
                         return false;
