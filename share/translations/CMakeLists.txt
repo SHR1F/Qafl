@@ -15,12 +15,18 @@
 #  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 file(GLOB TRANSLATION_FILES *.ts)
-get_filename_component(TRANSLATION_EN_ABS keepassxc_en.ts ABSOLUTE)
-list(REMOVE_ITEM TRANSLATION_FILES keepassxc_en.ts)
-list(REMOVE_ITEM TRANSLATION_FILES ${TRANSLATION_EN_ABS})
 message(STATUS "Including translations...\n")
 
 qt6_add_translation(QM_FILES ${TRANSLATION_FILES})
+
+# QAFL-HOOK: use one source catalog for English and the en_US fallback.
+set(english_qm "${CMAKE_CURRENT_BINARY_DIR}/keepassxc_en.qm")
+set(english_us_qm "${CMAKE_CURRENT_BINARY_DIR}/keepassxc_en_US.qm")
+add_custom_command(OUTPUT "${english_us_qm}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${english_qm}" "${english_us_qm}"
+    DEPENDS "${english_qm}"
+    VERBATIM)
+list(APPEND QM_FILES "${english_us_qm}")
 
 if(WIN32)
     file(GLOB QTBASE_TRANSLATIONS ${Qt6_PREFIX}/translations/qtbase_*.qm)
@@ -33,9 +39,6 @@ endif()
 set(QM_FILES ${QM_FILES} ${QTBASE_TRANSLATIONS})
 
 install(FILES ${QM_FILES} DESTINATION ${DATA_INSTALL_DIR}/translations)
-
-# Add keepassx_en.qm as a fallback for uncommon english locales
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/keepassxc_en_US.qm DESTINATION ${DATA_INSTALL_DIR}/translations RENAME keepassxc_en.qm)
 
 add_custom_target(translations DEPENDS ${QM_FILES})
 add_dependencies(${PROGNAME} translations)

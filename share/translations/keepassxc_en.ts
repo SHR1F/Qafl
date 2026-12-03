@@ -52,7 +52,7 @@
     <name>AccessControlDialog</name>
     <message>
         <source>KeePassXC -  Access Request</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl -  Access Request</translation>
     </message>
     <message>
         <source>Non-existing/inaccessible executable path. Please double-check the client is legit.</source>
@@ -84,7 +84,7 @@
     </message>
     <message>
         <source>Your decision will be remembered for the duration while both the requesting client AND KeePassXC are running.</source>
-        <translation type="unfinished"></translation>
+        <translation>Your decision will be remembered for the duration while both the requesting client AND Qafl are running.</translation>
     </message>
     <message>
         <source>Remember</source>
@@ -165,7 +165,7 @@
     </message>
     <message>
         <source>Minimize</source>
-        <translation type="unfinished"></translation>
+        <translation>Minimise</translation>
     </message>
     <message>
         <source>Zoom</source>
@@ -785,11 +785,11 @@
     </message>
     <message>
         <source>KeePassXC requires the Accessibility permission in order to perform entry level Auto-Type. If you already granted permission, you may have to restart KeePassXC.</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl requires the Accessibility permission in order to perform entry level Auto-Type. If you already granted permission, you may have to restart Qafl.</translation>
     </message>
     <message>
         <source>KeePassXC requires the Accessibility and Screen Recorder permission in order to perform global Auto-Type. Screen Recording is necessary to use the window title to find entries. If you already granted permission, you may have to restart KeePassXC.</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl requires the Accessibility and Screen Recorder permission in order to perform global Auto-Type. Screen Recording is necessary to use the window title to find entries. If you already granted permission, you may have to restart Qafl.</translation>
     </message>
     <message>
         <source>Invalid entry provided</source>
@@ -896,7 +896,7 @@
     <name>AutoTypeSelectDialog</name>
     <message>
         <source>Auto-Type - KeePassXC</source>
-        <translation type="unfinished"></translation>
+        <translation>Auto-Type - Qafl</translation>
     </message>
     <message>
         <source>Double click a row to perform Auto-Type or find an entry using the search:</source>
@@ -989,7 +989,7 @@ Ctrl+Shift+4 - Copy URL&lt;br/&gt;
     <name>BrowserAccessControlDialog</name>
     <message>
         <source>KeePassXC - Browser Access Request</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl - Browser Access Request</translation>
     </message>
     <message>
         <source>%1 is requesting access to the following entries:</source>
@@ -1041,7 +1041,7 @@ Please select the correct database for saving credentials.</source>
     </message>
     <message>
         <source>KeePassXC - Select Database</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl - Select Database</translation>
     </message>
 </context>
 <context>
@@ -1068,9 +1068,9 @@ Please select the correct database for saving credentials.</source>
     </message>
     <message numerus="yes">
         <source>Timeout in &lt;b&gt;%n&lt;/b&gt; seconds...</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Timeout in &lt;b&gt;%n&lt;/b&gt; second...</numerusform>
+            <numerusform>Timeout in &lt;b&gt;%n&lt;/b&gt; seconds...</numerusform>
         </translation>
     </message>
     <message>
@@ -1083,7 +1083,7 @@ Please select the correct database for saving credentials.</source>
     </message>
     <message>
         <source>KeePassXC - Passkey credentials</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl - Passkey credentials</translation>
     </message>
     <message>
         <source>Add to existing entry</source>
@@ -1148,7 +1148,7 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Create a new group</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl - Create a new group</translation>
     </message>
     <message>
         <source>Disable</source>
@@ -1156,19 +1156,19 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Overwrite existing key?</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl - Overwrite existing key?</translation>
     </message>
     <message>
         <source>KeePassXC - Update Entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl - Update Entry</translation>
     </message>
     <message>
         <source>KeePassXC - Delete entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl - Delete entry</translation>
     </message>
     <message>
         <source>KeePassXC - New key association request</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl - New key association request</translation>
     </message>
     <message>
         <source>Passkey</source>
@@ -1176,7 +1176,7 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Passkey credentials</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl - Passkey credentials</translation>
     </message>
     <message>
         <source>Register a new passkey to this entry:</source>
@@ -1184,7 +1184,7 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Update passkey</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl - Update passkey</translation>
     </message>
     <message>
         <source>Entry already has a passkey.
@@ -1325,7 +1325,7 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>Updates KeePassXC or keepassxc-proxy binary path automatically to native messaging scripts on startup.</source>
-        <translation type="unfinished"></translation>
+        <translation>Updates Qafl or keepassxc-proxy binary path automatically to native messaging scripts on startup.</translation>
     </message>
     <message>
         <source>Update native messaging manifest files at startup</source>
@@ -1573,9 +1573,9 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message numerus="yes">
         <source>[%n more message(s) skipped]</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>[%n more message skipped]</numerusform>
+            <numerusform>[%n more messages skipped]</numerusform>
         </translation>
     </message>
     <message>
@@ -1605,17 +1605,17 @@ Are you sure you want to import?</source>
     <message numerus="yes">
         <source>%n row(s)</source>
         <comment>CSV row count</comment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n row</numerusform>
+            <numerusform>%n rows</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n column(s)</source>
         <comment>CSV column count</comment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n column</numerusform>
+            <numerusform>%n columns</numerusform>
         </translation>
     </message>
 </context>
@@ -1983,9 +1983,9 @@ This may prevent connection to the browser plugin.</source>
     </message>
     <message numerus="yes">
         <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Successfully removed %n encryption key from Qafl settings.</numerusform>
+            <numerusform>Successfully removed %n encryption keys from Qafl settings.</numerusform>
         </translation>
     </message>
     <message>
@@ -2003,9 +2003,9 @@ Permissions to access entries will be revoked.</source>
     </message>
     <message numerus="yes">
         <source>Successfully removed permissions from %n entry(s).</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Successfully removed permissions from %n entry.</numerusform>
+            <numerusform>Successfully removed permissions from %n entries.</numerusform>
         </translation>
     </message>
     <message>
@@ -2218,17 +2218,17 @@ If you keep this number, your database will not be protected from brute force at
     <message numerus="yes">
         <source> MiB</source>
         <comment>Abbreviation for Mebibytes (KDF settings)</comment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform> MiB</numerusform>
+            <numerusform> MiB</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source> thread(s)</source>
         <comment>Threads for parallel execution (KDF settings)</comment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform> thread</numerusform>
+            <numerusform> threads</numerusform>
         </translation>
     </message>
     <message>
@@ -2421,11 +2421,11 @@ removed from the database.</source>
     </message>
     <message>
         <source>Publicly visible display name used on the unlock dialog</source>
-        <translation type="unfinished"></translation>
+        <translation>Publicly visible display name used on the unlock dialogue</translation>
     </message>
     <message>
         <source>Publicly visible color used on the unlock dialog</source>
-        <translation type="unfinished"></translation>
+        <translation>Publicly visible colour used on the unlock dialogue</translation>
     </message>
 </context>
 <context>
@@ -2500,9 +2500,9 @@ removed from the database.</source>
     </message>
     <message numerus="yes">
         <source>Purged %n icon(s) from the database.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Purged %n icon from the database.</numerusform>
+            <numerusform>Purged %n icons from the database.</numerusform>
         </translation>
     </message>
 </context>
@@ -2770,9 +2770,9 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message numerus="yes">
         <source>Entries expiring within %1 day(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Entries expiring within %1 day</numerusform>
+            <numerusform>Entries expiring within %1 days</numerusform>
         </translation>
     </message>
     <message>
@@ -2985,7 +2985,7 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>Merge canceled, no changes were made.</source>
-        <translation type="unfinished"></translation>
+        <translation>Merge cancelled, no changes were made.</translation>
     </message>
 </context>
 <context>
@@ -3128,30 +3128,30 @@ Would you like to correct it?</source>
     </message>
     <message numerus="yes">
         <source>%n hour(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n hour</numerusform>
+            <numerusform>%n hours</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n week(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n week</numerusform>
+            <numerusform>%n weeks</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n month(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n month</numerusform>
+            <numerusform>%n months</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n year(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n year</numerusform>
+            <numerusform>%n years</numerusform>
         </translation>
     </message>
     <message>
@@ -3689,6 +3689,10 @@ Would you like to correct it?</source>
         <source>Restrict matching to given browser key toggle for this and sub groups</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>These settings affect to the group's behaviour with the browser extension.</source>
+        <translation>These settings affect to the group's behaviour with the browser extension.</translation>
+    </message>
 </context>
 <context>
     <name>EditGroupWidgetKeeShare</name>
@@ -3751,7 +3755,8 @@ Would you like to correct it?</source>
     <message>
         <source>Your KeePassXC version does not support sharing this container type.
 Supported extensions are: %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>Your Qafl version does not support sharing this container type.
+Supported extensions are: %1.</translation>
     </message>
     <message>
         <source>%1 is already being exported by this database.</source>
@@ -3946,9 +3951,9 @@ Supported extensions are: %1.</source>
     </message>
     <message numerus="yes">
         <source>Successfully loaded %1 of %n icon(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Successfully loaded %1 of %n icon</numerusform>
+            <numerusform>Successfully loaded %1 of %n icons</numerusform>
         </translation>
     </message>
     <message>
@@ -3957,16 +3962,16 @@ Supported extensions are: %1.</source>
     </message>
     <message numerus="yes">
         <source>%n icon(s) already exist in the database</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n icon already exist in the database</numerusform>
+            <numerusform>%n icons already exist in the database</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>The following icon(s) failed:</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>The following icon failed:</numerusform>
+            <numerusform>The following icons failed:</numerusform>
         </translation>
     </message>
     <message>
@@ -4087,7 +4092,7 @@ This may cause the affected plugins to malfunction.</source>
     </message>
     <message>
         <source>Color</source>
-        <translation type="unfinished"></translation>
+        <translation>Colour</translation>
     </message>
     <message>
         <source>Expiration</source>
@@ -4176,9 +4181,9 @@ This may cause the affected plugins to malfunction.</source>
     </message>
     <message numerus="yes">
         <source>Are you sure you want to remove %n attachment(s)?</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Are you sure you want to remove %n attachment?</numerusform>
+            <numerusform>Are you sure you want to remove %n attachments?</numerusform>
         </translation>
     </message>
     <message>
@@ -4216,9 +4221,11 @@ This may cause the affected plugins to malfunction.</source>
     <message numerus="yes">
         <source>Unable to open file(s):
 %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Unable to open file:
+%1</numerusform>
+            <numerusform>Unable to open files:
+%1</numerusform>
         </translation>
     </message>
     <message>
@@ -4428,6 +4435,13 @@ Would you like to overwrite the existing attachment?</source>
 </context>
 <context>
     <name>EntryPreviewWidget</name>
+    <message numerus="yes">
+        <source>%n items selected</source>
+        <translation>
+            <numerusform>%n item selected</numerusform>
+            <numerusform>%n items selected</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Display current TOTP value</source>
         <translation type="unfinished"></translation>
@@ -4560,9 +4574,9 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message numerus="yes">
         <source>+ %1 entry(s)...</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>+ %1 entry...</numerusform>
+            <numerusform>+ %1 entries...</numerusform>
         </translation>
     </message>
 </context>
@@ -4673,9 +4687,9 @@ This will leave your passwords and sensitive information vulnerable!
     <message numerus="yes">
         <source>%n Entry(s) was used by %1</source>
         <comment>%1 is the name of an application</comment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n entry was used by %1</numerusform>
+            <numerusform>%n entries were used by %1</numerusform>
         </translation>
     </message>
 </context>
@@ -6013,7 +6027,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Donate</source>
-        <translation type="unfinished"></translation>
+        <translation>Support KeePassXC (upstream)</translation>
     </message>
     <message>
         <source>Report a &amp;Bug</source>
@@ -6021,7 +6035,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Getting Started</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Getting Started (KeePassXC)</translation>
     </message>
     <message>
         <source>Open Getting Started Guide</source>
@@ -6029,11 +6043,11 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Online Help</source>
-        <translation type="unfinished"></translation>
+        <translation>KeePassXC documentation (upstream)</translation>
     </message>
     <message>
         <source>&amp;User Guide</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;User Guide (KeePassXC)</translation>
     </message>
     <message>
         <source>Open User Guide</source>
@@ -6041,7 +6055,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Keyboard Shortcuts</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Keyboard Shortcuts (KeePassXC)</translation>
     </message>
     <message>
         <source>Save Database Backup…</source>
@@ -6125,9 +6139,9 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message numerus="yes">
         <source>Restore Entry(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Restore Entry</numerusform>
+            <numerusform>Restore Entries</numerusform>
         </translation>
     </message>
     <message>
@@ -6156,9 +6170,9 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%1 Entry</numerusform>
+            <numerusform>%1 Entries</numerusform>
         </translation>
     </message>
     <message>
@@ -6207,7 +6221,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Open About Dialog</source>
-        <translation type="unfinished"></translation>
+        <translation>Open About Dialogue</translation>
     </message>
     <message>
         <source>Open Database</source>
@@ -6501,16 +6515,16 @@ This version is not meant for production use.</source>
     </message>
     <message numerus="yes">
         <source>Move selected entry(s) to the recycle bin</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Move selected entry(s) to the recycle bin</numerusform>
+            <numerusform>Move selected entry(s) to the recycle bin</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Permanently delete the selected entry(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Permanently delete the selected entry(s)</numerusform>
+            <numerusform>Permanently delete the selected entry(s)</numerusform>
         </translation>
     </message>
 </context>
@@ -6774,6 +6788,18 @@ This version is not meant for production use.</source>
     <message>
         <source>Invalid OpData01 ciphertext length</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unable to read all IV bytes, wanted 16 but got %1</source>
+        <translation>Unable to read all IV bytes, wanted 16 but got %1</translation>
+    </message>
+    <message>
+        <source>Unable to read all HMAC signature bytes</source>
+        <translation>Unable to read all HMAC signature bytes</translation>
+    </message>
+    <message>
+        <source>Expected %1 bytes of clear-text, found %2</source>
+        <translation>Expected %1 bytes of clear-text, found %2</translation>
     </message>
 </context>
 <context>
@@ -7492,7 +7518,7 @@ Do you want to overwrite it?</source>
     <name>PickcharsDialog</name>
     <message>
         <source>KeePassXC - Pick Characters</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl - Pick Characters</translation>
     </message>
     <message>
         <source>Select characters to type, navigate with arrow keys, Ctrl + S submits.</source>
@@ -7589,7 +7615,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>KeePassXC association failed, try again</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl association failed, try again</translation>
     </message>
     <message>
         <source>Encryption key is not recognized</source>
@@ -7761,9 +7787,9 @@ Do you want to overwrite it?</source>
     </message>
     <message numerus="yes">
         <source>Password for &apos;%1&apos; has been leaked %2 time(s)!</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Password for '%1' has been leaked %2 time!</numerusform>
+            <numerusform>Password for '%1' has been leaked %2 times!</numerusform>
         </translation>
     </message>
     <message>
@@ -7914,9 +7940,9 @@ Do you want to overwrite it?</source>
     </message>
     <message numerus="yes">
         <source>Clearing the clipboard in %1 second(s)...</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Clearing the clipboard in %1 second...</numerusform>
+            <numerusform>Clearing the clipboard in %1 seconds...</numerusform>
         </translation>
     </message>
     <message>
@@ -8682,7 +8708,10 @@ Available commands:
 stop supporting in the future.
 
 Please consider generating a new key file.</source>
-        <translation type="unfinished"></translation>
+        <translation>WARNING: You are using an old key file format which Qafl may
+stop supporting in the future.
+
+Please consider generating a new key file.</translation>
     </message>
     <message>
         <source>Invalid YubiKey slot %1</source>
@@ -8767,9 +8796,9 @@ Please consider generating a new key file.</source>
     </message>
     <message numerus="yes">
         <source>Password is used %1 time(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Password is used %1 time</numerusform>
+            <numerusform>Password is used %1 times</numerusform>
         </translation>
     </message>
     <message>
@@ -8790,9 +8819,9 @@ Please consider generating a new key file.</source>
     </message>
     <message numerus="yes">
         <source>Password expires in %1 day(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Password expires in %1 day</numerusform>
+            <numerusform>Password expires in %1 days</numerusform>
         </translation>
     </message>
     <message>
@@ -8855,44 +8884,44 @@ Kernel: %3 %4</source>
     </message>
     <message numerus="yes">
         <source>over %1 year(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>over %1 year</numerusform>
+            <numerusform>over %1 years</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>about %1 month(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>about %1 month</numerusform>
+            <numerusform>about %1 months</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%1 week(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%1 week</numerusform>
+            <numerusform>%1 weeks</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%1 day(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%1 day</numerusform>
+            <numerusform>%1 days</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%1 hour(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%1 hour</numerusform>
+            <numerusform>%1 hours</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%1 minute(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%1 minute</numerusform>
+            <numerusform>%1 minutes</numerusform>
         </translation>
     </message>
     <message>
@@ -8985,9 +9014,9 @@ Kernel: %3 %4</source>
     </message>
     <message numerus="yes">
         <source>Clearing the clipboard in %1 second(s)…</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Clearing the clipboard in %1 second…</numerusform>
+            <numerusform>Clearing the clipboard in %1 seconds…</numerusform>
         </translation>
     </message>
     <message>
@@ -9029,17 +9058,17 @@ Kernel: %3 %4</source>
     <message numerus="yes">
         <source>%1 ms</source>
         <comment>milliseconds</comment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%1 ms</numerusform>
+            <numerusform>%1 ms</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%1 s</source>
         <comment>seconds</comment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%1 s</numerusform>
+            <numerusform>%1 s</numerusform>
         </translation>
     </message>
     <message>
@@ -9048,16 +9077,16 @@ Kernel: %3 %4</source>
     </message>
     <message numerus="yes">
         <source>Do you really want to move %n entry(s) to the recycle bin?</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Do you really want to move %n entry to the recycle bin?</numerusform>
+            <numerusform>Do you really want to move %n entries to the recycle bin?</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Entry &quot;%1&quot; has %2 reference(s). Do you want to overwrite references with values, skip this entry, or delete anyway?</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Entry "%1" has %2 reference. Do you want to overwrite references with values, skip this entry, or delete anyway?</numerusform>
+            <numerusform>Entry "%1" has %2 references. Do you want to overwrite references with values, skip this entry, or delete anyway?</numerusform>
         </translation>
     </message>
     <message>
@@ -9221,7 +9250,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>AES initialization failed</source>
-        <translation type="unfinished"></translation>
+        <translation>AES initialisation failed</translation>
     </message>
     <message>
         <source>AES encrypt failed</source>
@@ -9253,7 +9282,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Polkit authorization failed</source>
-        <translation type="unfinished"></translation>
+        <translation>Polkit authorisation failed</translation>
     </message>
     <message>
         <source>No Quick Unlock provider is available</source>
@@ -9261,7 +9290,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Failed to init KeePassXC crypto.</source>
-        <translation type="unfinished"></translation>
+        <translation>Failed to init Qafl crypto.</translation>
     </message>
     <message>
         <source>Failed to encrypt key data.</source>
@@ -9477,9 +9506,9 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>%1 character(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%1 character(s)</numerusform>
+            <numerusform>%1 character(s)</numerusform>
         </translation>
     </message>
     <message>
@@ -9488,23 +9517,23 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Do you really want to permanently delete %n entry(s)?</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Do you really want to permanently delete %n entry(s)?</numerusform>
+            <numerusform>Do you really want to permanently delete %n entry(s)?</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Confirm Delete Entry(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Confirm Delete Entry(s)</numerusform>
+            <numerusform>Confirm Delete Entry(s)</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Confirm Recycle Entry(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Confirm Recycle Entry(s)</numerusform>
+            <numerusform>Confirm Recycle Entry(s)</numerusform>
         </translation>
     </message>
     <message>
@@ -9513,9 +9542,9 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Delete plugin data from the selected entry(s)?</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Delete plugin data from the selected entry(s)?</numerusform>
+            <numerusform>Delete plugin data from the selected entry(s)?</numerusform>
         </translation>
     </message>
     <message>
@@ -9671,9 +9700,9 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Delete Entry(s)…</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Delete Entry…</numerusform>
+            <numerusform>Delete Entries…</numerusform>
         </translation>
     </message>
     <message>
@@ -9682,9 +9711,9 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Expire Entry(s)…</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Expire Entry…</numerusform>
+            <numerusform>Expire Entries…</numerusform>
         </translation>
     </message>
     <message>
@@ -9705,9 +9734,9 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Delete plugin data from Entry(s)…</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Delete plugin data from entry…</numerusform>
+            <numerusform>Delete plugin data from entries…</numerusform>
         </translation>
     </message>
 </context>
@@ -9775,9 +9804,9 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Delete Entry(s)…</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Delete Entry…</numerusform>
+            <numerusform>Delete Entries…</numerusform>
         </translation>
     </message>
     <message>
@@ -9786,9 +9815,9 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Expire Entry(s)…</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Expire Entry…</numerusform>
+            <numerusform>Expire Entries…</numerusform>
         </translation>
     </message>
     <message>
@@ -9884,9 +9913,9 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Delete Entry(s)…</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Delete Entry…</numerusform>
+            <numerusform>Delete Entries…</numerusform>
         </translation>
     </message>
     <message>
@@ -9895,9 +9924,9 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Expire Entry(s)…</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Expire Entry…</numerusform>
+            <numerusform>Expire Entries…</numerusform>
         </translation>
     </message>
 </context>
@@ -9937,9 +9966,9 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Delete Entry(s)…</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Delete Entry…</numerusform>
+            <numerusform>Delete Entries…</numerusform>
         </translation>
     </message>
     <message>
@@ -10103,9 +10132,9 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>%1 character(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%1 character(s)</numerusform>
+            <numerusform>%1 character(s)</numerusform>
         </translation>
     </message>
 </context>
@@ -10376,7 +10405,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Own certificate</source>
-        <translation type="unfinished"></translation>
+        <translation>Personal certificate</translation>
     </message>
     <message>
         <source>Signer:</source>
@@ -10524,9 +10553,9 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Expires in &lt;b&gt;%n&lt;/b&gt; second(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Expires in &lt;b&gt;%n&lt;/b&gt; second</numerusform>
+            <numerusform>Expires in &lt;b&gt;%n&lt;/b&gt; seconds</numerusform>
         </translation>
     </message>
 </context>
@@ -10804,7 +10833,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>The YubiKey PC/SC interface has not been initialized.</source>
-        <translation type="unfinished"></translation>
+        <translation>The YubiKey PC/SC interface has not been initialised.</translation>
     </message>
     <message>
         <source>Failed to complete a challenge-response, the PC/SC error code was: %1</source>
@@ -10857,6 +10886,146 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Unknown</source>
         <comment>Unknown hardware key name</comment>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Watchtower</name>
+    <message numerus="yes">
+        <source>Used in %n item(s)</source>
+        <translation>
+            <numerusform>Used in %n item</numerusform>
+            <numerusform>Used in %n items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) need attention</source>
+        <translation>
+            <numerusform>%n item needs attention</numerusform>
+            <numerusform>%n items need attention</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::SafetySummary</name>
+    <message numerus="yes">
+        <source>Reused in %n other item(s)</source>
+        <translation>
+            <numerusform>Reused in %n other item</numerusform>
+            <numerusform>Reused in %n other items</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>QaflMenus</name>
+    <message numerus="yes">
+        <source>%n year(s) ago</source>
+        <translation>
+            <numerusform>%Ln year ago</numerusform>
+            <numerusform>%Ln years ago</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n month(s) ago</source>
+        <translation>
+            <numerusform>%Ln month ago</numerusform>
+            <numerusform>%Ln months ago</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n day(s) ago</source>
+        <translation>
+            <numerusform>%Ln day ago</numerusform>
+            <numerusform>%Ln days ago</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n hour(s) ago</source>
+        <translation>
+            <numerusform>%Ln hour ago</numerusform>
+            <numerusform>%Ln hours ago</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n minute(s) ago</source>
+        <translation>
+            <numerusform>%Ln minute ago</numerusform>
+            <numerusform>%Ln minutes ago</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Code renews in %n s</source>
+        <translation>
+            <numerusform>Code renews in %Ln s</numerusform>
+            <numerusform>Code renews in %Ln s</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n of %1</source>
+        <translation>
+            <numerusform>%Ln of %1</numerusform>
+            <numerusform>%Ln of %1</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Home</name>
+    <message numerus="yes">
+        <source>Locks after %n minute(s)</source>
+        <translation>
+            <numerusform>Locks after %n minute</numerusform>
+            <numerusform>Locks after %n minutes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) need attention</source>
+        <translation>
+            <numerusform>%n item needs attention</numerusform>
+            <numerusform>%n items need attention</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n login(s) without 2FA</source>
+        <translation>
+            <numerusform>%n login without 2FA</numerusform>
+            <numerusform>%n logins without 2FA</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Import</name>
+    <message numerus="yes">
+        <source>%n item(s) will be imported</source>
+        <translation>
+            <numerusform>%n item will be imported</numerusform>
+            <numerusform>%n items will be imported</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::QaflCommandPalette</name>
+    <message numerus="yes">
+        <source>Show all %n matching items</source>
+        <translation>
+            <numerusform>Show %n matching item</numerusform>
+            <numerusform>Show all %n matching items</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Shell</name>
+    <message numerus="yes">
+        <source>%1, %n item(s)</source>
+        <translation>
+            <numerusform>%1, %n item</numerusform>
+            <numerusform>%1, %n items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Locks in %n min</source>
+        <translation>
+            <numerusform>Locks in %n min</numerusform>
+            <numerusform>Locks in %n min</numerusform>
+        </translation>
     </message>
 </context>
 </TS>
