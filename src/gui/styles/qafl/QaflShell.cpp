@@ -7,10 +7,12 @@
 #include "QaflHome.h"
 #include "QaflMenus.h"
 
+#include "QaflCards.h"
 #include "QaflIcons.h"
 #include "QaflLayout.h"
 #include "QaflNewItem.h"
 #include "QaflEdit.h"
+#include "QaflPainter.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
 #include "QaflType.h"
@@ -54,12 +56,15 @@
 #include <QSettings>
 #include <QSplitter>
 #include <QStackedWidget>
+#include <QStyleOption>
 #include <QStyledItemDelegate>
 #include <QTabBar>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 
 #include <algorithm>
+#include <array>
 #include <functional>
 
 namespace Qafl::Shell
@@ -76,6 +81,7 @@ namespace Qafl::Shell
         constexpr int NewItemIconSize = 14;
         constexpr int NewItemIconGap = 6;
         constexpr int NewItemHorizontalPadding = 12;
+        constexpr int CategoriesDebounceMs = 120;
 
         struct Text
         {
@@ -397,6 +403,19 @@ namespace Qafl::Shell
                 m_onArrow = std::move(handler);
             }
 
+            void setCount(int count)
+            {
+                if (m_count != count) {
+                    m_count = count;
+                    update();
+                }
+            }
+
+            int count() const
+            {
+                return m_count;
+            }
+
         protected:
             void nextCheckState() override
             {
@@ -455,13 +474,102 @@ namespace Qafl::Shell
                     icon().paint(&painter, iconRect, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
                 }
 
+                int trailingReserve = 12;
+                if (m_count >= 0) {
+                    const QString countText = QString::number(m_count);
+                    const QFont countFont = Type::caption();
+                    const int countWidth = QFontMetrics(countFont).horizontalAdvance(countText);
+                    const QRect countRect = visual(QRect(width() - 12 - countWidth, 0, countWidth, height()));
+                    painter.setFont(countFont);
+                    painter.setPen(QColor(!isEnabled() ? colors.textDisabled : colors.textSecondary));
+                    painter.drawText(countRect, Qt::AlignCenter | Qt::TextSingleLine, countText);
+                    trailingReserve = 12 + countWidth + 8;
+                }
+
                 painter.setFont(isChecked() ? Type::bodyStrong() : Type::body());
                 painter.setPen(QColor(!isEnabled() ? colors.textDisabled
                                                    : isChecked() ? colors.accentSubtleText : colors.textPrimary));
-                const auto label = visual(rect().adjusted(40, 0, -12, 0));
+                const auto label = visual(rect().adjusted(40, 0, -trailingReserve, 0));
                 painter.drawText(label,
                                  QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
                                  painter.fontMetrics().elidedText(text(), Qt::ElideRight, label.width()));
+            }
+
+        private:
+            std::function<void(int)> m_onArrow;
+            int m_count = -1;
+        };
+
+        class CategoriesHeader final : public QToolButton
+        {
+        public:
+            explicit CategoriesHeader(const QString& title, QWidget* parent)
+                : QToolButton(parent)
+            {
+                setObjectName(QStringLiteral("qaflCategoriesHeader"));
+                setText(title);
+                setAccessibleName(title);
+                setCheckable(true);
+                setFocusPolicy(Qt::StrongFocus);
+                setMinimumHeight(28);
+                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                Type::apply(this, Type::subtitle);
+            }
+
+            void setArrowHandler(std::function<void(int)> handler)
+            {
+                m_onArrow = std::move(handler);
+            }
+
+            QSize sizeHint() const override
+            {
+                auto size = QToolButton::sizeHint();
+                size.setHeight(qMax(minimumHeight(), fontMetrics().height() + 8));
+                return size;
+            }
+
+        protected:
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
+                    click();
+                    event->accept();
+                    return;
+                }
+                if (m_onArrow && (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down)) {
+                    m_onArrow(event->key() == Qt::Key_Up ? -1 : 1);
+                    event->accept();
+                    return;
+                }
+                QToolButton::keyPressEvent(event);
+            }
+
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                const auto colors = current();
+                const auto pill = rect().adjusted(4, 1, -4, -1);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(isEnabled() && underMouse() ? QColor(colors.bgControlHover) : Qt::transparent);
+                if (hasFocus()) {
+                    painter.setPen(QPen(QColor(colors.accent), 1.5));
+                }
+                painter.drawRoundedRect(pill, 6, 6);
+
+                QStyleOption branch;
+                branch.initFrom(this);
+                branch.state |= QStyle::State_Children;
+                branch.state.setFlag(QStyle::State_Open, isChecked());
+                branch.rect = QStyle::visualRect(layoutDirection(), rect(), QRect(8, 0, 16, height()));
+                Painter::drawPrimitive(QStyle::PE_IndicatorBranch, &branch, &painter, this);
+
+                painter.setPen(QColor(isEnabled() ? colors.textSecondary : colors.textDisabled));
+                const auto labelRect = rect().adjusted(28, 0, -8, 0);
+                const auto label = painter.fontMetrics().elidedText(text(), Qt::ElideRight, labelRect.width());
+                painter.drawText(QStyle::visualRect(layoutDirection(), rect(), labelRect),
+                                 QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
+                                 label);
             }
 
         private:
@@ -515,6 +623,9 @@ namespace Qafl::Shell
                 , m_all(new SidebarButton("qaflAllItems", Text::tr("All items"), icons()->icon("list"), this))
                 , m_favorites(new SidebarButton("qaflFavorites", Text::tr("Favorites"), IconTheme::favoriteStar(false), this))
                 , m_safety(new SidebarButton("qaflSafetyCheck", Text::tr("Safety check"), icons()->icon("shield-alert"), this))
+                , m_categoriesHeader(new CategoriesHeader(Text::tr("Categories"), this))
+                , m_categoriesContainer(new QWidget(this))
+                , m_foldersHeader(new QLabel(Text::tr("Folders"), this))
                 , m_recycle(new SidebarButton("qaflRecycleBin", Text::tr("Recycle bin"), icons()->icon("trash"), this))
             {
                 auto* splitter = qobject_cast<QSplitter*>(m_groups->parentWidget());
@@ -537,13 +648,51 @@ namespace Qafl::Shell
                     mainSplitter->setCollapsible(1, false);
                 }
 
-                auto* folders = new QLabel(Text::tr("Folders"), this);
-                folders->setObjectName(QStringLiteral("qaflFoldersHeader"));
-                folders->setProperty("qaflSecondary", true);
-                folders->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-                folders->setContentsMargins(12, 8, 12, 0);
-                folders->setFixedHeight(RowHeight);
-                Type::apply(folders, Type::subtitle);
+                m_categoriesHeader->setChecked(Settings::categoriesExpanded());
+                m_categoriesHeader->hide();
+                m_categoriesContainer->setObjectName(QStringLiteral("qaflCategoriesList"));
+                auto* categoriesLayout = new QVBoxLayout(m_categoriesContainer);
+                categoriesLayout->setContentsMargins(0, 0, 0, 0);
+                categoriesLayout->setSpacing(0);
+                m_categoriesContainer->hide();
+
+                const auto& types = NewItem::itemTypes();
+                for (int i = 0; i < NewItem::TypeCount; ++i) {
+                    const auto& type = types[i];
+                    const QByteArray objName = QByteArrayLiteral("qaflCategory_") + type.id;
+                    auto* btn = new SidebarButton(objName.constData(),
+                                                  NewItem::typeName(type),
+                                                  icons()->icon(QLatin1String(type.icon)),
+                                                  m_categoriesContainer);
+                    btn->setProperty("qaflCategoryType", QString::fromLatin1(type.id));
+                    btn->hide();
+                    categoriesLayout->addWidget(btn);
+                    m_categoryButtons[i] = btn;
+                    btn->setArrowHandler([this, btn](int delta) { moveSidebarFocus(btn, delta); });
+                    connect(btn, &QToolButton::clicked, this, [this, id = type.id] {
+                        if (!m_database->isEntryViewActive()) {
+                            m_database->switchToMainView();
+                        }
+                        hideHome();
+                        Cards::resetTypeFilter(m_database->entryView());
+                        activateTypeSearch(id);
+                    });
+                }
+
+                connect(m_categoriesHeader, &QAbstractButton::clicked, this, [this](bool expanded) {
+                    Settings::setCategoriesExpanded(expanded);
+                });
+                connect(&Settings::changes(),
+                        &Settings::Changes::categoriesExpandedChanged,
+                        this,
+                        &Sidebar::applyCategoriesExpanded);
+
+                m_foldersHeader->setObjectName(QStringLiteral("qaflFoldersHeader"));
+                m_foldersHeader->setProperty("qaflSecondary", true);
+                m_foldersHeader->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+                m_foldersHeader->setContentsMargins(12, 8, 12, 0);
+                m_foldersHeader->setFixedHeight(RowHeight);
+                Type::apply(m_foldersHeader, Type::subtitle);
                 m_groups->setProperty("qaflShellFolders", true);
                 m_groups->setIndentation(24);
                 m_groups->setItemDelegate(new FolderDelegate(m_groups));
@@ -561,29 +710,28 @@ namespace Qafl::Shell
                 layout->addWidget(m_all);
                 layout->addWidget(m_favorites);
                 layout->addWidget(m_safety);
-                layout->addWidget(folders);
+                layout->addWidget(m_categoriesHeader);
+                layout->addWidget(m_categoriesContainer);
+                layout->addWidget(m_foldersHeader);
                 layout->addWidget(m_groups, 1);
                 layout->addWidget(m_recycle);
                 m_groups->show();
 
-                const auto wireArrow = [](SidebarButton* button, QWidget* up, QWidget* down) {
-                    button->setArrowHandler([up, down](int delta) {
-                        QWidget* target = delta < 0 ? up : down;
-                        if (target && target->isVisible() && target->isEnabled()) {
-                            target->setFocus(Qt::OtherFocusReason);
-                        }
-                    });
+                const auto wireDynamicArrow = [this](auto* button) {
+                    button->setArrowHandler([this, button](int delta) { moveSidebarFocus(button, delta); });
                 };
-                wireArrow(m_home, nullptr, m_all);
-                wireArrow(m_all, m_home, m_favorites);
-                wireArrow(m_favorites, m_all, m_safety);
-                wireArrow(m_safety, m_favorites, m_groups);
-                wireArrow(m_recycle, m_groups, nullptr);
+                wireDynamicArrow(m_home);
+                wireDynamicArrow(m_all);
+                wireDynamicArrow(m_favorites);
+                wireDynamicArrow(m_safety);
+                wireDynamicArrow(m_categoriesHeader);
+                wireDynamicArrow(m_recycle);
 
                 connect(m_home, &QToolButton::clicked, this, [this] {
                     if (!m_database->isEntryViewActive()) {
                         m_database->switchToMainView();
                     }
+                    Cards::resetTypeFilter(m_database->entryView());
                     showHome();
                 });
                 connect(m_all, &QToolButton::clicked, this, [this] {
@@ -591,6 +739,7 @@ namespace Qafl::Shell
                         m_database->switchToMainView();
                     }
                     hideHome();
+                    Cards::resetTypeFilter(m_database->entryView());
                     activateSearch(BuiltInSearch::AllItems);
                 });
                 connect(m_favorites, &QToolButton::clicked, this, [this] {
@@ -598,6 +747,7 @@ namespace Qafl::Shell
                         m_database->switchToMainView();
                     }
                     hideHome();
+                    Cards::resetTypeFilter(m_database->entryView());
                     activateSearch(BuiltInSearch::Favorites);
                 });
                 bindButton(m_safety, safetyCheck, m_safety->text());
@@ -607,6 +757,7 @@ namespace Qafl::Shell
                             m_database->switchToMainView();
                         }
                         hideHome();
+                        Cards::resetTypeFilter(m_database->entryView());
                         m_database->endSearch();
                         m_groups->setCurrentGroup(bin);
                     }
@@ -615,6 +766,7 @@ namespace Qafl::Shell
                     if (!m_suppressLeaveHome) {
                         hideHome();
                     }
+                    Cards::resetTypeFilter(m_database->entryView());
                     if (clicked == m_groups->currentIndex() && m_database->isSearchActive()
                         && !config()->get(Config::SearchLimitGroup).toBool()) {
                         m_database->endSearch();
@@ -624,17 +776,20 @@ namespace Qafl::Shell
                     if (!m_suppressLeaveHome) {
                         hideHome();
                     }
+                    Cards::resetTypeFilter(m_database->entryView());
                 });
                 if (m_tags) {
                     connect(m_tags, &QAbstractItemView::clicked, this, [this](const QModelIndex&) {
                         if (!m_suppressLeaveHome) {
                             hideHome();
                         }
+                        Cards::resetTypeFilter(m_database->entryView());
                     });
                     connect(m_tags, &QAbstractItemView::activated, this, [this](const QModelIndex&) {
                         if (!m_suppressLeaveHome) {
                             hideHome();
                         }
+                        Cards::resetTypeFilter(m_database->entryView());
                     });
                 }
                 if (searchEdit) {
@@ -724,8 +879,14 @@ namespace Qafl::Shell
                     }
                     refresh();
                 });
+                m_categoriesTimer.setSingleShot(true);
+                m_categoriesTimer.setInterval(CategoriesDebounceMs);
+                connect(&m_categoriesTimer, &QTimer::timeout, this, &Sidebar::refreshCategoriesNow);
+
                 connect(database, &DatabaseWidget::databaseModified, this, &Sidebar::refresh);
+                connect(database, &DatabaseWidget::databaseModified, this, &Sidebar::scheduleCategoriesRefresh);
                 connect(database, &DatabaseWidget::databaseReplaced, this, &Sidebar::refresh);
+                connect(database, &DatabaseWidget::databaseReplaced, this, &Sidebar::refreshCategoriesNow);
                 connect(database, &DatabaseWidget::databaseUnlocked, this, [this, searchEdit] {
                     if (!m_database->isLocked() && !m_database->isSearchActive()) {
                         if (Settings::openTo() == Settings::OpenTo::Home) {
@@ -741,6 +902,7 @@ namespace Qafl::Shell
                             }
                         }
                     }
+                    refreshCategoriesNow();
                     refresh();
                 });
                 connect(database, &DatabaseWidget::databaseLocked, this, [this] {
@@ -748,6 +910,7 @@ namespace Qafl::Shell
                         m_homePage->clear();
                     }
                     hideHome();
+                    refreshCategoriesNow();
                 });
                 connect(database, &DatabaseWidget::currentModeChanged, this, &Sidebar::refresh);
                 connect(m_groups->model(), &QAbstractItemModel::rowsInserted, this, &Sidebar::syncRecycleBinRow);
@@ -765,7 +928,31 @@ namespace Qafl::Shell
                     connect(m_tags->model(), &QAbstractItemModel::rowsInserted, this, &Sidebar::syncHiddenTagRows);
                     connect(m_tags->model(), &QAbstractItemModel::rowsRemoved, this, &Sidebar::syncHiddenTagRows);
                 }
+                refreshCategoriesNow();
                 refresh();
+            }
+
+            void refreshCategoriesNow()
+            {
+                m_categoriesTimer.stop();
+                NewItem::TypeCounts counts{};
+                if (m_database && !m_database->isLocked() && m_database->database()) {
+                    counts = NewItem::countByType(m_database->database().data());
+                }
+                bool anyVisible = false;
+                for (int i = 0; i < NewItem::TypeCount; ++i) {
+                    if (counts[i] > 0) {
+                        anyVisible = true;
+                    }
+                    if (!m_categoriesInitialized || m_categoryCounts[i] != counts[i]) {
+                        m_categoryCounts[i] = counts[i];
+                        updateCategoryButton(i);
+                    }
+                }
+                m_hasAnyCategory = anyVisible;
+                m_categoriesInitialized = true;
+                m_categoriesHeader->setVisible(anyVisible);
+                m_categoriesContainer->setVisible(anyVisible && m_categoriesHeader->isChecked());
             }
 
             bool isHomeVisible() const
@@ -808,11 +995,22 @@ namespace Qafl::Shell
                 if (groupIndex < 0) {
                     return;
                 }
-                sequence.insert(groupIndex, m_home);
-                sequence.insert(groupIndex + 1, m_all);
-                sequence.insert(groupIndex + 2, m_favorites);
-                sequence.insert(groupIndex + 3, m_safety);
-                sequence.insert(groupIndex + 5, m_recycle);
+                int pos = groupIndex;
+                sequence.insert(pos++, m_home);
+                sequence.insert(pos++, m_all);
+                sequence.insert(pos++, m_favorites);
+                sequence.insert(pos++, m_safety);
+                if (!m_categoriesHeader->isHidden()) {
+                    sequence.insert(pos++, m_categoriesHeader);
+                    if (!m_categoriesContainer->isHidden()) {
+                        for (auto* btn : m_categoryButtons) {
+                            if (!btn->isHidden()) {
+                                sequence.insert(pos++, btn);
+                            }
+                        }
+                    }
+                }
+                sequence.insert(pos + 1, m_recycle);
             }
 
         protected:
@@ -823,9 +1021,7 @@ namespace Qafl::Shell
                     if (keyEvent->key() == Qt::Key_Up && keyEvent->modifiers() == Qt::NoModifier) {
                         const auto current = m_groups->currentIndex();
                         if (!current.isValid() || !m_groups->indexAbove(current).isValid()) {
-                            QWidget* target = m_safety->isEnabled() ? static_cast<QWidget*>(m_safety)
-                                                                    : static_cast<QWidget*>(m_favorites);
-                            target->setFocus(Qt::OtherFocusReason);
+                            moveSidebarFocus(m_groups, -1);
                             return true;
                         }
                     }
@@ -839,15 +1035,109 @@ namespace Qafl::Shell
                 if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange) {
                     m_home->setIcon(IconTheme::homeIcon());
                     m_favorites->setIcon(IconTheme::favoriteStar(false));
+                    const auto& types = NewItem::itemTypes();
+                    for (int i = 0; i < NewItem::TypeCount; ++i) {
+                        if (m_categoryButtons[i]) { // StyleChange can arrive before the rows are built
+                            m_categoryButtons[i]->setIcon(icons()->icon(QLatin1String(types[i].icon)));
+                        }
+                    }
                 } else if (event->type() == QEvent::LanguageChange) {
                     const QString homeLabel = Text::tr("Home");
                     m_home->setText(homeLabel);
                     m_home->setAccessibleName(homeLabel);
                     m_home->setToolTip(homeLabel);
+                    const QString catTitle = Text::tr("Categories");
+                    if (m_categoriesHeader) {
+                        m_categoriesHeader->setText(catTitle);
+                        m_categoriesHeader->setAccessibleName(catTitle);
+                    }
+                    m_foldersHeader->setText(Text::tr("Folders"));
+                    for (int i = 0; i < NewItem::TypeCount; ++i) {
+                        updateCategoryButton(i);
+                    }
                 }
             }
 
         private:
+            QList<QWidget*> sidebarNavList() const
+            {
+                QList<QWidget*> list;
+                list.append(m_home);
+                list.append(m_all);
+                list.append(m_favorites);
+                list.append(m_safety);
+                if (!m_categoriesHeader->isHidden()) {
+                    list.append(m_categoriesHeader);
+                    if (!m_categoriesContainer->isHidden()) {
+                        for (auto* btn : m_categoryButtons) {
+                            if (!btn->isHidden()) {
+                                list.append(btn);
+                            }
+                        }
+                    }
+                }
+                list.append(m_groups);
+                if (!m_recycle->isHidden()) {
+                    list.append(m_recycle);
+                }
+                return list;
+            }
+
+            void moveSidebarFocus(QWidget* from, int delta)
+            {
+                const auto list = sidebarNavList();
+                const int start = list.indexOf(from);
+                if (start < 0) {
+                    return;
+                }
+                for (int idx = start + delta; idx >= 0 && idx < list.size(); idx += delta) {
+                    QWidget* target = list.at(idx);
+                    if (target && target->isVisible() && target->isEnabled()) {
+                        target->setFocus(Qt::OtherFocusReason);
+                        return;
+                    }
+                }
+            }
+
+            void scheduleCategoriesRefresh()
+            {
+                m_categoriesTimer.start();
+            }
+
+            void applyCategoriesExpanded(bool expanded)
+            {
+                m_categoriesHeader->setChecked(expanded);
+                m_categoriesContainer->setVisible(m_hasAnyCategory && expanded);
+            }
+
+            void updateCategoryButton(int index)
+            {
+                const auto& type = NewItem::itemTypes()[index];
+                auto* button = m_categoryButtons[index];
+                if (!button) {
+                    return;
+                }
+                const int count = m_categoryCounts[index];
+                const QString name = NewItem::typeName(type);
+                button->setText(name);
+                button->setCount(count);
+                const QString accessible = Text::tr("%1, %n item(s)", nullptr, count).arg(name);
+                button->setAccessibleName(accessible);
+                button->setToolTip(accessible);
+                button->setVisible(count > 0);
+            }
+
+            void activateTypeSearch(const char* typeId)
+            {
+                if (m_tags && m_tags->selectionModel()) {
+                    m_tags->selectionModel()->clearSelection();
+                }
+                const QString query = Layout::typeQuery(typeId);
+                emit m_database->requestSearch(query);
+                if (m_database->getCurrentSearch() != query) {
+                    m_database->search(query);
+                }
+            }
             void activateSearch(BuiltInSearch search)
             {
                 if (!m_tags || !m_tags->model()) {
@@ -928,13 +1218,18 @@ namespace Qafl::Shell
                 m_all->setChecked(!home && !inReports && search == u"*");
                 m_favorites->setChecked(!home && !inReports && Layout::isFavoritesQuery(search));
                 m_safety->setChecked(inReports);
+                const auto* activeType = (!home && !inReports) ? Layout::typeFromQuery(search) : nullptr;
+                const auto& types = NewItem::itemTypes();
+                for (int i = 0; i < NewItem::TypeCount; ++i) {
+                    m_categoryButtons[i]->setChecked(activeType == &types[i]);
+                }
                 const auto* bin = recycleBin();
                 m_recycle->setVisible(bin != nullptr);
                 m_recycle->setChecked(!home && !inReports && bin && search.isEmpty() && m_database->currentGroup() == bin);
 
                 const bool suppressGroupSelection = m_home->isChecked() || m_all->isChecked()
                                                     || m_favorites->isChecked() || m_safety->isChecked()
-                                                    || m_recycle->isChecked();
+                                                    || activeType != nullptr || m_recycle->isChecked();
                 if (m_groups->property("qaflShellSuppressSelection").toBool() != suppressGroupSelection) {
                     m_groups->setProperty("qaflShellSuppressSelection", suppressGroupSelection);
                     m_groups->viewport()->update();
@@ -949,7 +1244,15 @@ namespace Qafl::Shell
             SidebarButton* const m_all;
             SidebarButton* const m_favorites;
             SidebarButton* const m_safety;
+            CategoriesHeader* const m_categoriesHeader;
+            QWidget* const m_categoriesContainer;
+            QLabel* const m_foldersHeader;
             SidebarButton* const m_recycle;
+            std::array<SidebarButton*, NewItem::TypeCount> m_categoryButtons{};
+            NewItem::TypeCounts m_categoryCounts{};
+            QTimer m_categoriesTimer;
+            bool m_categoriesInitialized = false;
+            bool m_hasAnyCategory = false;
             QStackedWidget* m_contentStack = nullptr;
             QWidget* m_listPane = nullptr;
             Home::Widget* m_homePage = nullptr;
@@ -1622,6 +1925,13 @@ namespace Qafl::Shell
     {
         if (auto* sidebar = sidebarFor(database)) {
             sidebar->hideHome();
+        }
+    }
+
+    void refreshCategoriesNow(DatabaseWidget* database)
+    {
+        if (auto* sidebar = sidebarFor(database)) {
+            sidebar->refreshCategoriesNow();
         }
     }
 

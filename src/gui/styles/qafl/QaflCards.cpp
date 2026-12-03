@@ -21,10 +21,13 @@
 
 #include "QaflIcons.h"
 #include "QaflLayout.h"
+#include "QaflNewItem.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
 #include "core/Clock.h"
 #include "core/Config.h"
+#include "core/Group.h"
+#include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
 #include "gui/Icons.h"
 #include "gui/SortFilterHideProxyModel.h"
@@ -35,6 +38,7 @@
 #include <QEvent>
 #include <QHeaderView>
 #include <QIconEngine>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
 #include <QPainter>
@@ -179,12 +183,78 @@ namespace Qafl::Cards
             QList<QPersistentModelIndex> rows;
         };
 
+        class HeaderMenuButton final : public QToolButton
+        {
+        public:
+            using QToolButton::QToolButton;
+
+        protected:
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
+                    click();
+                    event->accept();
+                    return;
+                }
+                QToolButton::keyPressEvent(event);
+            }
+        };
+
+        DatabaseWidget* findDatabaseWidget(QWidget* widget)
+        {
+            for (auto* parent = widget ? widget->parentWidget() : nullptr; parent; parent = parent->parentWidget()) {
+                if (auto* database = qobject_cast<DatabaseWidget*>(parent)) {
+                    return database;
+                }
+            }
+            return nullptr;
+        }
+
+        class TypeFilterProxy final : public SortFilterHideProxyModel
+        {
+        public:
+            TypeFilterProxy(EntryModel* entries, QObject* parent)
+                : SortFilterHideProxyModel(parent)
+                , m_entries(entries)
+            {
+                setSourceModel(entries);
+                setDynamicSortFilter(true);
+                setSortLocaleAware(true);
+                setSortCaseSensitivity(Qt::CaseInsensitive);
+                setSortRole(Qt::UserRole);
+                sort(EntryModel::Title, Qt::AscendingOrder);
+            }
+
+            void setTypeFilter(const NewItem::TypeInfo* type)
+            {
+                if (m_type != type) {
+                    m_type = type;
+                    invalidateFilter();
+                }
+            }
+
+        protected:
+            bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override
+            {
+                if (!m_type || sourceParent.isValid()) {
+                    return true;
+                }
+                const auto* entry = m_entries->entryFromIndex(m_entries->index(sourceRow, 0));
+                return entry && &NewItem::detectType(entry) == m_type;
+            }
+
+        private:
+            EntryModel* const m_entries;
+            const NewItem::TypeInfo* m_type = nullptr;
+        };
+
         class DateSections : public QAbstractProxyModel
         {
         public:
             DateSections(EntryView* view, EntryModel* entries)
                 : QAbstractProxyModel(view)
                 , m_view(view)
+                , m_entries(entries)
             {
                 setSourceModel(entries);
                 const auto beforeRows = [this] {
@@ -242,6 +312,21 @@ namespace Qafl::Cards
                 m_calendarTimer.start();
             }
 
+            void setTypeFilter(const NewItem::TypeInfo* type)
+            {
+                if (m_typeFilter != type) {
+                    m_typeFilter = type;
+                    if (active()) {
+                        resetDates();
+                    }
+                }
+            }
+
+            int entryCount() const
+            {
+                return m_entryCount;
+            }
+
             void park()
             {
                 m_calendarTimer.stop();
@@ -249,6 +334,7 @@ namespace Qafl::Cards
                 m_rows.clear();
                 m_rowForSource.clear();
                 m_times.clear();
+                m_entryCount = 0;
                 endResetModel();
             }
 
@@ -295,7 +381,8 @@ namespace Qafl::Cards
                 if (!index.isValid() || index.model() != sourceModel() || index.row() >= m_rowForSource.size()) {
                     return {};
                 }
-                return this->index(m_rowForSource.at(index.row()), index.column());
+                const int mapped = m_rowForSource.at(index.row());
+                return mapped >= 0 ? this->index(mapped, index.column()) : QModelIndex();
             }
 
             QVariant data(const QModelIndex& index, int role) const override
@@ -343,6 +430,15 @@ namespace Qafl::Cards
                 return sourceModel()->index(row, m_dateColumn).data(Qt::UserRole).toDateTime();
             }
 
+            bool matchesType(int row) const
+            {
+                if (!m_typeFilter) {
+                    return true;
+                }
+                const auto* entry = m_entries->entryFromIndex(m_entries->index(row, 0));
+                return entry && &NewItem::detectType(entry) == m_typeFilter;
+            }
+
             void rebuild()
             {
                 m_today = Clock::currentDateTime().date();
@@ -351,8 +447,12 @@ namespace Qafl::Cards
                 QList<int> ordered;
                 ordered.reserve(count);
                 m_times.resize(count);
-                m_rowForSource.resize(count);
+                m_rowForSource.fill(-1, count);
                 for (int row = 0; row < count; ++row) {
+                    if (!matchesType(row)) {
+                        m_times[row] = {};
+                        continue;
+                    }
                     m_times[row] = timestamp(row);
                     ordered.append(row);
                 }
@@ -360,8 +460,9 @@ namespace Qafl::Cards
                     return m_times.at(left) > m_times.at(right);
                 });
 
+                m_entryCount = ordered.size();
                 m_rows.clear();
-                m_rows.reserve(count + 16);
+                m_rows.reserve(ordered.size() + 16);
                 QDate previousDate;
                 QString previousLabel;
                 for (const int row : std::as_const(ordered)) {
@@ -384,27 +485,40 @@ namespace Qafl::Cards
                 if (!active() || !first.isValid() || !last.isValid()) {
                     return;
                 }
-                if (first.column() <= m_dateColumn && last.column() >= m_dateColumn) {
-                    for (int row = first.row(); row <= last.row(); ++row) {
-                        if (m_times.at(row) != timestamp(row)) {
-                            resetDates();
-                            return;
-                        }
+                const bool checkDate = first.column() <= m_dateColumn && last.column() >= m_dateColumn;
+                for (int row = first.row(); row <= last.row(); ++row) {
+                    if (row >= m_rowForSource.size()) {
+                        resetDates();
+                        return;
+                    }
+                    const bool wasShown = m_rowForSource.at(row) >= 0;
+                    if (m_typeFilter && matchesType(row) != wasShown) {
+                        resetDates();
+                        return;
+                    }
+                    if (wasShown && checkDate && m_times.at(row) != timestamp(row)) {
+                        resetDates();
+                        return;
                     }
                 }
                 for (int row = first.row(); row <= last.row(); ++row) {
                     const int visibleRow = m_rowForSource.at(row);
-                    emit dataChanged(index(visibleRow, first.column()), index(visibleRow, last.column()), roles);
+                    if (visibleRow >= 0) {
+                        emit dataChanged(index(visibleRow, first.column()), index(visibleRow, last.column()), roles);
+                    }
                 }
             }
 
             EntryView* const m_view;
+            EntryModel* const m_entries;
             QList<Row> m_rows;
             QList<int> m_rowForSource;
             QList<QDateTime> m_times;
             std::optional<EntrySelection> m_selection;
             QDate m_today;
             QTimer m_calendarTimer;
+            const NewItem::TypeInfo* m_typeFilter = nullptr;
+            int m_entryCount = 0;
             int m_dateColumn = EntryModel::Modified;
         };
 
@@ -569,8 +683,10 @@ namespace Qafl::Cards
             CardList(EntryView* view, EntryModel* entries, std::function<void(bool)> finishRestore)
                 : QObject(view)
                 , m_view(view)
+                , m_entries(entries)
                 , m_delegate(new CardDelegate(view))
                 , m_columns(qobject_cast<SortFilterHideProxyModel*>(view->model()))
+                , m_typeProxy(new TypeFilterProxy(entries, view))
                 , m_dates(new DateSections(view, entries))
                 , m_finishRestore(std::move(finishRestore))
             {
@@ -589,14 +705,54 @@ namespace Qafl::Cards
                 return m_dates->active();
             }
 
+            int datesEntryCount() const
+            {
+                return m_dates->entryCount();
+            }
+
+            const NewItem::TypeInfo* typeFilter() const
+            {
+                return m_typeFilter;
+            }
+
+            void setTypeFilter(const NewItem::TypeInfo* type)
+            {
+                if (m_typeFilter == type) {
+                    return;
+                }
+                m_typeFilter = type;
+                m_typeProxy->setTypeFilter(type);
+                m_dates->setTypeFilter(type);
+                updateTypeFilterButton();
+                if (m_active && isActive()) {
+                    applySort();
+                    if (entryCount(m_view) == 0) {
+                        m_view->clearSelection();
+                        emit m_view->entrySelectionChanged(nullptr);
+                    } else if (!m_view->currentEntry()) {
+                        m_view->setFirstEntryActive();
+                    } else {
+                        emit m_view->entrySelectionChanged(m_view->currentEntry());
+                    }
+                }
+            }
+
             void addSortControl(QVBoxLayout* layout, QWidget* before)
             {
+                m_database = findDatabaseWidget(m_view);
                 m_sortBar = new QWidget(layout->parentWidget());
                 m_sortBar->setObjectName(QStringLiteral("qaflCardSortBar"));
                 m_sortBar->setFixedHeight(SortBarHeight);
                 auto row = new QHBoxLayout(m_sortBar);
                 row->setContentsMargins(12, 0, 12, 0);
                 row->setSpacing(6);
+
+                m_headerTitle = new QLabel(m_sortBar);
+                m_headerTitle->setObjectName(QStringLiteral("qaflListHeaderTitle"));
+                m_headerTitle->setTextFormat(Qt::PlainText);
+                m_headerTitle->setFocusPolicy(Qt::NoFocus);
+                Type::apply(m_headerTitle, Type::subtitle);
+                m_headerTitle->hide();
 
                 auto button = new QToolButton(m_sortBar);
                 button->setObjectName(QStringLiteral("qaflCardSort"));
@@ -606,6 +762,33 @@ namespace Qafl::Cards
                 button->setFixedHeight(28);
                 button->setFocusPolicy(Qt::StrongFocus);
                 Type::apply(button, Type::controlLabel);
+
+                m_typeFilterButton = new HeaderMenuButton(m_sortBar);
+                m_typeFilterButton->setObjectName(QStringLiteral("qaflTypeFilter"));
+                m_typeFilterButton->setAutoRaise(true);
+                m_typeFilterButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+                m_typeFilterButton->setIconSize({15, 15});
+                m_typeFilterButton->setFixedHeight(28);
+                m_typeFilterButton->setFocusPolicy(Qt::StrongFocus);
+                Type::apply(m_typeFilterButton, Type::controlLabel);
+
+                m_typeFilterMenu = new QMenu(m_typeFilterButton);
+                m_typeFilterMenu->setObjectName(QStringLiteral("qaflTypeFilterMenu"));
+                m_typeFilterGroup = new QActionGroup(m_typeFilterMenu);
+                m_typeFilterGroup->setExclusive(true);
+                connect(m_typeFilterMenu, &QMenu::aboutToShow, this, &CardList::rebuildTypeFilterMenu);
+                connect(m_typeFilterGroup, &QActionGroup::triggered, this, [this](QAction* action) {
+                    const QString id = action->data().toString();
+                    setTypeFilter(id.isEmpty() ? nullptr : NewItem::findType(id));
+                });
+                connect(m_typeFilterButton, &QToolButton::clicked, this, [this] {
+                    rebuildTypeFilterMenu();
+                    auto anchor = m_typeFilterButton->rect().bottomLeft();
+                    if (m_typeFilterButton->isRightToLeft()) {
+                        anchor = m_typeFilterButton->rect().bottomRight() - QPoint(m_typeFilterMenu->sizeHint().width(), 0);
+                    }
+                    m_typeFilterMenu->popup(m_typeFilterButton->mapToGlobal(anchor));
+                });
 
                 auto sortIconButton = new QToolButton(m_sortBar);
                 sortIconButton->setObjectName(QStringLiteral("qaflCardSortIcon"));
@@ -635,8 +818,9 @@ namespace Qafl::Cards
                           CardSort::Modified);
                 addChoice(EntryView::tr("Date created"),
                           CardSort::Created);
-                const auto refreshIcons = [button] {
+                const auto refreshIcons = [button, this] {
                     button->setIcon(icons()->icon(QStringLiteral("list"), true, QColor(current().accent)));
+                    updateTypeFilterButton();
                 };
                 refreshIcons();
                 const auto updateButton = [button, sortIconButton, actions] {
@@ -671,11 +855,45 @@ namespace Qafl::Cards
                 connect(sortIconButton, &QToolButton::clicked, sortIconButton, [sortIconButton, openMenu] {
                     openMenu(sortIconButton);
                 });
+                row->addWidget(m_headerTitle);
                 row->addWidget(button);
+                row->addWidget(m_typeFilterButton);
                 row->addStretch();
                 row->addWidget(sortIconButton);
                 layout->insertWidget(layout->indexOf(before), m_sortBar);
                 m_sortBar->setVisible(m_active);
+
+                if (m_database) {
+                    connect(m_database, &DatabaseWidget::groupChanged, this, [this] {
+                        if (m_lastWasSearch || m_database->currentGroup() != m_lastGroup.data()) {
+                            setTypeFilter(nullptr);
+                        }
+                        syncHeader();
+                    });
+                    connect(m_database, &DatabaseWidget::listModeActivated, this, [this] {
+                        if (m_lastWasSearch) {
+                            setTypeFilter(nullptr);
+                        }
+                        syncHeader();
+                    });
+                    connect(m_database, &DatabaseWidget::searchModeActivated, this, [this] {
+                        const QString query = m_database->getCurrentSearch();
+                        if (!m_lastWasSearch || query != m_lastSearch) {
+                            setTypeFilter(nullptr);
+                        }
+                        syncHeader();
+                    });
+                    connect(m_database, &DatabaseWidget::databaseLocked, this, [this] {
+                        setTypeFilter(nullptr);
+                        syncHeader();
+                    });
+                    connect(m_database, &DatabaseWidget::databaseReplaced, this, [this] {
+                        setTypeFilter(nullptr);
+                        syncHeader();
+                    });
+                    connect(m_database, &DatabaseWidget::currentModeChanged, this, &CardList::syncHeader);
+                }
+                syncHeader();
             }
 
             QByteArray columnState() const
@@ -720,10 +938,16 @@ namespace Qafl::Cards
                     const auto state = columnState();
                     const EntrySelection selection(m_view);
                     // Keep the card-mode guard during restore so sort changes won't resize the saved columns.
+                    m_typeFilter = nullptr;
+                    m_typeProxy->setTypeFilter(nullptr);
+                    m_dates->setTypeFilter(nullptr);
                     if (datesActive()) {
                         switchModel(m_columns);
                         m_dates->park();
+                    } else if (m_view->model() != m_columns) {
+                        switchModel(m_columns);
                     }
+                    updateTypeFilterButton();
                     header->setSortIndicator(-1, Qt::AscendingOrder);
                     header->restoreState(state.isEmpty() ? m_defaultState : state);
                     m_columns->sort(header->sortIndicatorSection(), header->sortIndicatorOrder());
@@ -748,17 +972,133 @@ namespace Qafl::Cards
         protected:
             bool eventFilter(QObject* watched, QEvent* event) override
             {
+                if (watched == m_view && event->type() == QEvent::KeyPress && m_active && m_typeFilter && !datesActive()) {
+                    const auto* keyEvent = static_cast<QKeyEvent*>(event);
+                    const int count = m_view->model()->rowCount();
+                    if (count > 0 && keyEvent->modifiers() == Qt::NoModifier) {
+                        if (keyEvent->key() == Qt::Key_Up && m_view->currentIndex().row() == 0) {
+                            const auto lastIdx = m_view->model()->index(count - 1, EntryModel::Title);
+                            m_view->setCurrentEntry(m_view->entryFromIndex(lastIdx));
+                            return true;
+                        }
+                        if (keyEvent->key() == Qt::Key_Down && m_view->currentIndex().row() == count - 1) {
+                            const auto firstIdx = m_view->model()->index(0, EntryModel::Title);
+                            m_view->setCurrentEntry(m_view->entryFromIndex(firstIdx));
+                            return true;
+                        }
+                    }
+                }
                 if (isActive() && (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange)) {
                     if (watched == m_view) {
                         applyBackground();
                     } else if (watched == m_sortBar && m_refreshSortIcons) {
                         m_refreshSortIcons();
                     }
+                } else if (isActive() && watched == m_sortBar && event->type() == QEvent::LanguageChange) {
+                    syncHeader();
                 }
                 return QObject::eventFilter(watched, event);
             }
 
         private:
+            void syncHeader()
+            {
+                if (!m_sortBar || !m_database) {
+                    return;
+                }
+                const bool inSearch = m_database->isSearchActive();
+                const QString query = inSearch ? m_database->getCurrentSearch() : QString();
+                auto* group = m_database->currentGroup();
+                m_lastWasSearch = inSearch;
+                m_lastSearch = query;
+                m_lastGroup = group;
+
+                const auto* categoryType = inSearch ? Layout::typeFromQuery(query) : nullptr;
+                if (m_headerTitle) {
+                    const QString titleText = categoryType ? NewItem::typeName(*categoryType) : QString();
+                    m_headerTitle->setText(titleText);
+                    m_headerTitle->setAccessibleName(titleText);
+                    m_headerTitle->setVisible(categoryType != nullptr);
+                }
+
+                const bool isAllItems = inSearch && query == u"*";
+                const bool isNormalFolder = !inSearch && group && !group->isRecycled();
+                const bool showTypeFilter = isAllItems || isNormalFolder;
+                if (!showTypeFilter && m_typeFilter) {
+                    setTypeFilter(nullptr);
+                }
+                if (m_typeFilterButton) {
+                    m_typeFilterButton->setVisible(showTypeFilter);
+                    updateTypeFilterButton();
+                }
+            }
+
+            void updateTypeFilterButton()
+            {
+                if (!m_typeFilterButton) {
+                    return;
+                }
+                const QString label = m_typeFilter ? NewItem::typeName(*m_typeFilter) : EntryView::tr("All types");
+                m_typeFilterButton->setText(label + QStringLiteral(" ▾"));
+                if (m_typeFilter) {
+                    m_typeFilterButton->setIcon(
+                        icons()->icon(QLatin1String(m_typeFilter->icon), true, QColor(current().accent)));
+                    m_typeFilterButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+                } else {
+                    m_typeFilterButton->setIcon(QIcon());
+                    m_typeFilterButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+                }
+                const QString accessible = EntryView::tr("Filter by type: %1").arg(label);
+                m_typeFilterButton->setAccessibleName(accessible);
+                m_typeFilterButton->setToolTip(accessible);
+            }
+
+            void rebuildTypeFilterMenu()
+            {
+                if (!m_typeFilterMenu || !m_typeFilterGroup) {
+                    return;
+                }
+                m_typeFilterMenu->clear();
+                if (m_typeFilterButton) {
+                    m_typeFilterMenu->setLayoutDirection(m_typeFilterButton->layoutDirection());
+                }
+
+                auto* allAction = m_typeFilterMenu->addAction(EntryView::tr("All types"));
+                allAction->setObjectName(QStringLiteral("qaflTypeFilterAction_all"));
+                allAction->setCheckable(true);
+                allAction->setChecked(m_typeFilter == nullptr);
+                allAction->setData(QString());
+                m_typeFilterGroup->addAction(allAction);
+
+                NewItem::TypeCounts counts{};
+                const int rowCount = m_entries ? m_entries->rowCount() : 0;
+                for (int row = 0; row < rowCount; ++row) {
+                    if (const auto* entry = m_entries->entryFromIndex(m_entries->index(row, 0))) {
+                        ++counts[NewItem::detectTypeIndex(entry)];
+                    }
+                }
+
+                const auto& types = NewItem::itemTypes();
+                bool addedSeparator = false;
+                for (int i = 0; i < NewItem::TypeCount; ++i) {
+                    const int count = counts[i];
+                    if (count <= 0 && m_typeFilter != &types[i]) {
+                        continue;
+                    }
+                    if (!addedSeparator) {
+                        m_typeFilterMenu->addSeparator();
+                        addedSeparator = true;
+                    }
+                    const QString label = NewItem::typeName(types[i]) + QLatin1Char('\t') + QString::number(count);
+                    auto* action = m_typeFilterMenu->addAction(icons()->icon(QLatin1String(types[i].icon)), label);
+                    action->setObjectName(QStringLiteral("qaflTypeFilterAction_") + QLatin1String(types[i].id));
+                    action->setCheckable(true);
+                    action->setChecked(m_typeFilter == &types[i]);
+                    action->setData(QString::fromLatin1(types[i].id));
+                    m_typeFilterGroup->addAction(action);
+                }
+            }
+
             void applyBackground()
             {
                 if (!isActive()) {
@@ -778,12 +1118,18 @@ namespace Qafl::Cards
                 const auto sort = Settings::cardSort();
                 const EntrySelection selection(m_view);
                 if (sort == CardSort::Title) {
-                    if (datesActive()) {
-                        switchModel(m_columns);
+                    const bool wasDates = datesActive();
+                    QAbstractProxyModel* target = m_typeFilter ? static_cast<QAbstractProxyModel*>(m_typeProxy)
+                                                               : static_cast<QAbstractProxyModel*>(m_columns);
+                    if (m_view->model() != target) {
+                        switchModel(target);
+                    }
+                    if (wasDates) {
                         m_dates->park();
                     }
-                    m_columns->sort(EntryModel::Title, Qt::AscendingOrder);
+                    target->sort(EntryModel::Title, Qt::AscendingOrder);
                 } else {
+                    m_dates->setTypeFilter(m_typeFilter);
                     m_dates->setDateColumn(sort == CardSort::Created ? EntryModel::Created : EntryModel::Modified);
                     if (!datesActive()) {
                         switchModel(m_dates);
@@ -816,12 +1162,23 @@ namespace Qafl::Cards
             }
 
             EntryView* const m_view;
+            EntryModel* const m_entries;
             CardDelegate* const m_delegate;
             SortFilterHideProxyModel* const m_columns;
+            TypeFilterProxy* const m_typeProxy;
             DateSections* const m_dates;
             const std::function<void(bool)> m_finishRestore;
             std::function<void()> m_refreshSortIcons;
+            QPointer<DatabaseWidget> m_database;
             QWidget* m_sortBar = nullptr;
+            QLabel* m_headerTitle = nullptr;
+            QToolButton* m_typeFilterButton = nullptr;
+            QMenu* m_typeFilterMenu = nullptr;
+            QActionGroup* m_typeFilterGroup = nullptr;
+            const NewItem::TypeInfo* m_typeFilter = nullptr;
+            QPointer<Group> m_lastGroup;
+            QString m_lastSearch;
+            bool m_lastWasSearch = false;
             QAbstractItemDelegate* m_originalDelegate = nullptr;
             QByteArray m_defaultState;
             QByteArray m_listState;
@@ -1106,7 +1463,8 @@ namespace Qafl::Cards
 
     QModelIndex firstEntryIndex(const EntryView* view)
     {
-        return view->model()->index(hasDateSections(view) ? 1 : 0, EntryModel::Title);
+        const int row = hasDateSections(view) ? 1 : 0;
+        return view->model()->rowCount() > row ? view->model()->index(row, EntryModel::Title) : QModelIndex();
     }
 
     QModelIndex sourceIndex(const QModelIndex& index)
@@ -1122,9 +1480,24 @@ namespace Qafl::Cards
 
     int entryCount(const EntryView* view)
     {
-        const auto model = view->model();
-        return hasDateSections(view) ? static_cast<const QAbstractProxyModel*>(model)->sourceModel()->rowCount()
-                                     : model->rowCount();
+        const auto cards = controller(view);
+        if (cards && cards->datesActive()) {
+            return cards->datesEntryCount();
+        }
+        return view->model()->rowCount();
+    }
+
+    void resetTypeFilter(EntryView* view)
+    {
+        if (auto* cards = view ? controller(view) : nullptr) {
+            cards->setTypeFilter(nullptr);
+        }
+    }
+
+    const NewItem::TypeInfo* activeTypeFilter(const EntryView* view)
+    {
+        const auto* cards = view ? controller(view) : nullptr;
+        return cards ? cards->typeFilter() : nullptr;
     }
 
     QByteArray entryListState(const EntryView* view)

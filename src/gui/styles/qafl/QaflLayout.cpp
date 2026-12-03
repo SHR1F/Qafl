@@ -20,6 +20,7 @@
 #include "QaflCards.h"
 #include "QaflHome.h"
 #include "QaflIcons.h"
+#include "QaflNewItem.h"
 #include "QaflPainter.h"
 #include "QaflPalette.h"
 #include "QaflSafetySummary.h"
@@ -30,6 +31,7 @@
 #include "core/Entry.h"
 #include "core/EntrySearcher.h"
 #include "core/Group.h"
+#include "core/Metadata.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
 #include "gui/Icons.h"
@@ -82,6 +84,25 @@ namespace Qafl::Layout
         constexpr auto TagsHeaderName = "qaflTagsHeader";
         const auto FavoriteTag = QStringLiteral("Favorite");
         const auto FavoritesQuery = QStringLiteral("tag:\"Favorite\"");
+        constexpr QLatin1String TypeQueryPrefix{"qafl-type:"};
+
+        void collectByType(const Group* group,
+                           const Group* recycleBin,
+                           const NewItem::TypeInfo* type,
+                           QList<Entry*>& out)
+        {
+            if (!group || group == recycleBin) {
+                return;
+            }
+            for (Entry* entry : group->entries()) {
+                if (entry && &NewItem::detectType(entry) == type) {
+                    out.append(entry);
+                }
+            }
+            for (const Group* child : group->children()) {
+                collectByType(child, recycleBin, type, out);
+            }
+        }
 
         bool hasRtl(QStringView text)
         {
@@ -2260,7 +2281,13 @@ namespace Qafl::Layout
             Home::insertInFocusOrder(sequence, entryView);
             auto pane = entryView->parentWidget()->parentWidget();
             if (auto sort = pane->findChild<QToolButton*>(QStringLiteral("qaflCardSort"))) {
-                sequence.insert(sequence.indexOf(entryView), sort);
+                const int idx = sequence.indexOf(entryView);
+                if (idx >= 0) {
+                    sequence.insert(idx, sort);
+                    if (auto typeFilter = pane->findChild<QToolButton*>(QStringLiteral("qaflTypeFilter"))) {
+                        sequence.insert(idx + 1, typeFilter);
+                    }
+                }
             }
             for (int i = 0; i < sequence.size(); ++i) {
                 if (auto* preview = qobject_cast<EntryPreviewWidget*>(sequence.at(i))) {
@@ -2324,6 +2351,19 @@ namespace Qafl::Layout
         return isActive() && query == FavoritesQuery;
     }
 
+    QString typeQuery(const char* typeId)
+    {
+        return QString(TypeQueryPrefix) + QLatin1String(typeId);
+    }
+
+    const NewItem::TypeInfo* typeFromQuery(const QString& query)
+    {
+        if (!isActive() || !query.startsWith(TypeQueryPrefix)) {
+            return nullptr;
+        }
+        return NewItem::findType(QStringView(query).mid(TypeQueryPrefix.size()));
+    }
+
     void prependFavoritesSearch(QList<QPair<QString, QString>>& searches)
     {
         if (isActive()) {
@@ -2339,20 +2379,36 @@ namespace Qafl::Layout
 
     QList<Entry*> searchEntries(EntrySearcher* searcher, const QString& query, Group* searchGroup, Group* root)
     {
-        if (!isFavoritesQuery(query)) {
-            return searcher->search(query, searchGroup);
+        if (isFavoritesQuery(query)) {
+            auto entries = root->entriesRecursive();
+            entries.removeIf([](const Entry* entry) { return entry->isRecycled() || !isFavorite(entry); });
+            return entries;
         }
-        auto entries = root->entriesRecursive();
-        entries.removeIf([](const Entry* entry) { return entry->isRecycled() || !isFavorite(entry); });
-        return entries;
+        if (const auto* type = typeFromQuery(query)) {
+            QList<Entry*> entries;
+            const auto* db = root ? root->database() : nullptr;
+            const auto* metadata = db ? db->metadata() : nullptr;
+            const Group* bin = (metadata && metadata->recycleBinEnabled()) ? metadata->recycleBin() : nullptr;
+            collectByType(root, bin, type, entries);
+            return entries;
+        }
+        auto results = searcher->search(query, searchGroup);
+        if (Qafl::isActive() && query.trimmed() == u"*") {
+            // All items, like 1Password, leaves out the Recycle Bin; the Recycle Bin row shows those.
+            results.removeIf([](const Entry* entry) { return entry->isRecycled(); });
+        }
+        return results;
     }
 
     QString emptySearchText(const QString& query, const QString& defaultText)
     {
-        if (!isFavoritesQuery(query)) {
-            return defaultText;
+        if (isFavoritesQuery(query)) {
+            return DatabaseWidget::tr("No favorites yet. Use the star in an item's details to add one.");
         }
-        return DatabaseWidget::tr("No favorites yet. Use the star in an item's details to add one.");
+        if (typeFromQuery(query)) {
+            return DatabaseWidget::tr("No items in this category.");
+        }
+        return defaultText;
     }
 
     void polishEntryPreview(EntryPreviewWidget* preview,

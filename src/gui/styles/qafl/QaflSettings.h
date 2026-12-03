@@ -43,6 +43,7 @@ namespace Qafl::Settings
         void databaseIconsChanged();
         void letterTilesChanged();
         void tagsExpandedChanged(bool expanded);
+        void categoriesExpandedChanged(bool expanded);
         void fetchSiteLogosChanged(bool enabled);
         void themeActiveChanged(bool active);
         void openToChanged();
@@ -68,6 +69,9 @@ namespace Qafl::Settings
 
     bool tagsExpanded();
     void setTagsExpanded(bool expanded);
+
+    bool categoriesExpanded();
+    void setCategoriesExpanded(bool expanded);
 
     bool fetchSiteLogos();
     void setFetchSiteLogos(bool enabled);

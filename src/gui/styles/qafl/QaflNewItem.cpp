@@ -8,8 +8,11 @@
 #include "QaflPainter.h"
 #include "QaflPalette.h"
 #include "QaflType.h"
+#include "core/Database.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"
+#include "core/Group.h"
+#include "core/Metadata.h"
 #include "gui/Icons.h"
 
 #include <QAbstractButton>
@@ -27,6 +30,7 @@
 
 #include <algorithm>
 #include <initializer_list>
+#include <iterator>
 #include <utility>
 
 namespace Qafl::NewItem
@@ -45,11 +49,7 @@ namespace Qafl::NewItem
 
         struct ItemType
         {
-            const char* id;
-            const char* name;
-            const char* icon;
-            int hue;
-            bool additional;
+            TypeInfo info;
             std::initializer_list<Field> fields;
         };
 
@@ -59,52 +59,40 @@ namespace Qafl::NewItem
         };
 
         const ItemType types[] = {
-            {"login", QT_TRANSLATE_NOOP("Qafl::NewItem", "Login"), "lock", 0, false, {}},
-            {"secure-note", QT_TRANSLATE_NOOP("Qafl::NewItem", "Secure note"), "clipboard-text", 3, false, {}},
-            {"card",
-             QT_TRANSLATE_NOOP("Qafl::NewItem", "Card"),
-             "entry-clone",
-             1,
-             false,
+            {{"login", QT_TRANSLATE_NOOP("Qafl::NewItem", "Login"), "lock", 0, false}, {}},
+            {{"secure-note", QT_TRANSLATE_NOOP("Qafl::NewItem", "Secure note"), "clipboard-text", 3, false}, {}},
+            {{"card", QT_TRANSLATE_NOOP("Qafl::NewItem", "Card"), "entry-clone", 1, false},
              {{"Cardholder name"}, {"Card number", true}, {"Expiry date"}, {"Security code", true}, {"PIN", true}}},
-            {"identity",
-             QT_TRANSLATE_NOOP("Qafl::NewItem", "Identity"),
-             "username-copy",
-             6,
-             false,
+            {{"identity", QT_TRANSLATE_NOOP("Qafl::NewItem", "Identity"), "username-copy", 6, false},
              {{"First name"}, {"Last name"}, {"Email"}, {"Phone"}, {"Address"}, {"Date of birth"}}},
-            {"api-key", QT_TRANSLATE_NOOP("Qafl::NewItem", "API key"), "database-change-key", 4, false, {{"Key ID"}}},
-            {"wifi",
-             QT_TRANSLATE_NOOP("Qafl::NewItem", "Wi-Fi"),
-             "preferences-system-network-sharing",
-             7,
-             false,
+            {{"api-key", QT_TRANSLATE_NOOP("Qafl::NewItem", "API key"), "database-change-key", 4, false}, {{"Key ID"}}},
+            {{"wifi", QT_TRANSLATE_NOOP("Qafl::NewItem", "Wi-Fi"), "preferences-system-network-sharing", 7, false},
              {{"Network name"}, {"Security type"}}},
-            {"bank-account",
-             QT_TRANSLATE_NOOP("Qafl::NewItem", "Bank account"),
-             "csv",
-             1,
-             true,
+            {{"bank-account", QT_TRANSLATE_NOOP("Qafl::NewItem", "Bank account"), "csv", 1, true},
              {{"Account holder"}, {"Account number", true}, {"IBAN"}, {"SWIFT/BIC"}, {"PIN", true}}},
-            {"passport",
-             QT_TRANSLATE_NOOP("Qafl::NewItem", "Passport"),
-             "user-guide",
-             6,
-             true,
+            {{"passport", QT_TRANSLATE_NOOP("Qafl::NewItem", "Passport"), "user-guide", 6, true},
              {{"Full name"}, {"Passport number", true}, {"Country"}, {"Issue date"}, {"Expiry date"}}},
-            {"server",
-             QT_TRANSLATE_NOOP("Qafl::NewItem", "Server"),
-             "utilities-terminal",
-             3,
-             true,
+            {{"server", QT_TRANSLATE_NOOP("Qafl::NewItem", "Server"), "utilities-terminal", 3, true},
              {{"Hostname"}, {"Port"}}},
-            {"software-licence",
-             QT_TRANSLATE_NOOP("Qafl::NewItem", "Software licence"),
-             "passkey",
-             7,
-             true,
+            {{"software-licence", QT_TRANSLATE_NOOP("Qafl::NewItem", "Software licence"), "passkey", 7, true},
              {{"Licensed to"}, {"Licence key", true}, {"Version"}}},
         };
+        static_assert(std::size(types) == TypeCount);
+
+        void accumulateGroup(const Group* group, const Group* recycleBin, TypeCounts& counts)
+        {
+            if (!group || group == recycleBin) {
+                return;
+            }
+            for (const auto* entry : group->entries()) {
+                if (entry) {
+                    ++counts[detectTypeIndex(entry)];
+                }
+            }
+            for (const auto* child : group->children()) {
+                accumulateGroup(child, recycleBin, counts);
+            }
+        }
 
         struct PendingTemplate
         {
@@ -246,9 +234,9 @@ namespace Qafl::NewItem
                     m_grid->setColumnStretch(col, 1);
                 }
                 for (const auto& type : types) {
-                    auto* choice = new Choice(type.id, type.icon, type.hue, !type.additional, m_card);
+                    auto* choice = new Choice(type.info.id, type.info.icon, type.info.hue, !type.info.additional, m_card);
                     m_choices.append(choice);
-                    if (type.additional) {
+                    if (type.info.additional) {
                         layout->addWidget(choice);
                     }
                     connect(choice, &Choice::clicked, this, [this, type = &type] { create({type, {}, {}}); });
@@ -371,7 +359,7 @@ namespace Qafl::NewItem
                 m_empty->setText(Text::tr("No matching types"));
                 m_importRow->setText(Text::tr("Import from 1Password, Bitwarden, Chrome or a CSV file"));
                 for (int i = 0; i < m_choices.size(); ++i) {
-                    m_choices[i]->setText(Text::tr(types[i].name));
+                    m_choices[i]->setText(Text::tr(types[i].info.name));
                 }
                 refreshChoices();
             }
@@ -413,13 +401,13 @@ namespace Qafl::NewItem
                     auto* choice = m_choices[i];
                     const auto& type = types[i];
                     const bool matches = searchKey(choice->text()).contains(key)
-                        || searchKey(QString::fromLatin1(type.name)).contains(key);
-                    const bool visible = type.additional
+                        || searchKey(QString::fromLatin1(type.info.name)).contains(key);
+                    const bool visible = type.info.additional
                         ? (m_more->isChecked() && moreMatches) || (!key.isEmpty() && matches)
                         : matches;
                     choice->setVisible(visible);
                     if (visible) {
-                        (type.additional ? additional : tiles).append(choice);
+                        (type.info.additional ? additional : tiles).append(choice);
                     }
                 }
                 m_more->setVisible(moreMatches);
@@ -580,7 +568,7 @@ namespace Qafl::NewItem
         const auto item = std::exchange(pending, {});
         if (item.type != &types[0]) {
             auto* attributes = entry->attributes();
-            attributes->set(QStringLiteral("Qafl type"), QString::fromLatin1(item.type->id));
+            attributes->set(QStringLiteral("Qafl type"), QString::fromLatin1(item.type->info.id));
             for (const auto& field : item.type->fields) {
                 attributes->set(QString::fromLatin1(field.name), QString(), field.protect);
             }
@@ -589,5 +577,96 @@ namespace Qafl::NewItem
             entry->setTitle(item.title);
             entry->setUrl(item.url);
         }
+    }
+
+    const std::array<TypeInfo, TypeCount>& itemTypes()
+    {
+        static const std::array<TypeInfo, TypeCount> infos = [] {
+            std::array<TypeInfo, TypeCount> out{};
+            for (int i = 0; i < TypeCount; ++i) {
+                out[i] = types[i].info;
+            }
+            return out;
+        }();
+        return infos;
+    }
+
+    QString typeName(const TypeInfo& type)
+    {
+        return Text::tr(type.name);
+    }
+
+    int typeIndex(QStringView id)
+    {
+        const auto trimmed = id.trimmed();
+        if (trimmed.isEmpty()) {
+            return -1;
+        }
+        for (int i = 0; i < TypeCount; ++i) {
+            if (trimmed.compare(QLatin1String(types[i].info.id), Qt::CaseInsensitive) == 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    const TypeInfo* findType(QStringView id)
+    {
+        const int index = typeIndex(id);
+        return index >= 0 ? &itemTypes()[index] : nullptr;
+    }
+
+    int detectTypeIndex(const Entry* entry)
+    {
+        constexpr int LoginIndex = 0;
+        constexpr int SecureNoteIndex = 1;
+        if (!entry) {
+            return LoginIndex;
+        }
+        const auto* attributes = entry->attributes();
+        if (!attributes) {
+            return LoginIndex;
+        }
+        static const QString TypeAttribute = QStringLiteral("Qafl type");
+        if (attributes->contains(TypeAttribute) && !attributes->isProtected(TypeAttribute)) {
+            const int index = typeIndex(attributes->value(TypeAttribute));
+            if (index >= 0) {
+                return index;
+            }
+        }
+        if (entry->hasTotp() || !attributes->value(EntryAttributes::URLKey).isEmpty()) {
+            return LoginIndex;
+        }
+        const bool hasUsername = !attributes->value(EntryAttributes::UserNameKey).isEmpty();
+        const bool hasPassword = !attributes->value(EntryAttributes::PasswordKey).isEmpty();
+        if (hasUsername && hasPassword) {
+            return LoginIndex;
+        }
+        if (!hasUsername && !hasPassword && !attributes->value(EntryAttributes::NotesKey).isEmpty()) {
+            return SecureNoteIndex;
+        }
+        return LoginIndex;
+    }
+
+    const TypeInfo& detectType(const Entry* entry)
+    {
+        return itemTypes()[detectTypeIndex(entry)];
+    }
+
+    TypeCounts countGroupByType(const Group* group, const Group* recycleBin)
+    {
+        TypeCounts counts{};
+        accumulateGroup(group, recycleBin, counts);
+        return counts;
+    }
+
+    TypeCounts countByType(const Database* database)
+    {
+        if (!database || !database->rootGroup()) {
+            return {};
+        }
+        const auto* metadata = database->metadata();
+        const Group* bin = (metadata && metadata->recycleBinEnabled()) ? metadata->recycleBin() : nullptr;
+        return countGroupByType(database->rootGroup(), bin);
     }
 } // namespace Qafl::NewItem

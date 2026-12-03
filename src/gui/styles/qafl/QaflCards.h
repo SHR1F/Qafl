@@ -41,6 +41,11 @@ class QVariant;
 class QVBoxLayout;
 class QWidget;
 
+namespace Qafl::NewItem
+{
+    struct TypeInfo;
+}
+
 namespace Qafl::Cards
 {
     struct TotpControls
@@ -101,6 +106,8 @@ namespace Qafl::Cards
     QModelIndex sourceIndex(const QModelIndex& index);
     QModelIndex viewIndex(const EntryView* view, const QModelIndex& source);
     int entryCount(const EntryView* view);
+    void resetTypeFilter(EntryView* view);
+    const NewItem::TypeInfo* activeTypeFilter(const EntryView* view);
 } // namespace Qafl::Cards
 
 #endif // QAFL_CARDS_H

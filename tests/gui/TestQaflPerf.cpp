@@ -21,6 +21,7 @@
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/EntryAttachments.h"
+#include "core/EntryAttributes.h"
 #include "core/Group.h"
 #include "core/Metadata.h"
 #include "core/Totp.h"
@@ -37,7 +38,9 @@
 #include "gui/group/GroupView.h"
 #include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflNewItem.h"
 #include "gui/styles/qafl/QaflSettings.h"
+#include "gui/styles/qafl/QaflShell.h"
 #include "gui/widgets/ElidedLabel.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
@@ -55,6 +58,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextStream>
+#include <QToolButton>
 #include <QWindow>
 
 #include <algorithm>
@@ -238,6 +242,114 @@ private slots:
             }
         }
         QVERIFY2(regressions.isEmpty(), qPrintable(regressions.join('\n')));
+    }
+
+    void categoriesRefresh5000()
+    {
+        config()->set(Config::GUI_ApplicationTheme, "light");
+        Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
+        Qafl::Settings::setCategoriesExpanded(true);
+        kpxcApp->applyTheme();
+
+        auto database = QSharedPointer<Database>::create();
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create("perf-types-fixture"));
+        database->setKey(key, false, false, false);
+        database->metadata()->setName("Categories 5000");
+        auto* root = database->rootGroup();
+        root->setName("Categories 5000");
+
+        database->metadata()->setRecycleBinEnabled(true);
+        auto* bin = new Group;
+        bin->setName("Recycle Bin");
+        bin->setParent(root);
+        database->metadata()->setRecycleBin(bin);
+
+        const auto& types = Qafl::NewItem::itemTypes();
+        int activeCount = 0;
+        for (int g = 0; g < 25; ++g) {
+            auto* folder = new Group;
+            folder->setName(QStringLiteral("Folder %1").arg(g + 1, 2, 10, QLatin1Char('0')));
+            folder->setParent(root);
+            for (int row = 0; row < 200; ++row) {
+                ++activeCount;
+                auto* entry = new Entry;
+                entry->setUuid(QUuid::createUuid());
+                entry->setTitle(QStringLiteral("Item %1").arg(activeCount, 4, 10, QLatin1Char('0')));
+                const int bucket = activeCount % 10;
+                if (bucket < 6) {
+                    // Tagged items across 6 types.
+                    entry->attributes()->set(QStringLiteral("Qafl type"), QString::fromLatin1(types[bucket].id));
+                    if (bucket == 0) {
+                        entry->setUsername(QStringLiteral("user%1@example.invalid").arg(activeCount));
+                        entry->setPassword(QStringLiteral("Pass#%1!").arg(activeCount));
+                    }
+                } else if (bucket == 6 || bucket == 7) {
+                    // Untagged legacy login (username + password + URL).
+                    entry->setUsername(QStringLiteral("legacy%1@example.invalid").arg(activeCount));
+                    entry->setPassword(QStringLiteral("Legacy#%1!").arg(activeCount));
+                    entry->setUrl(QStringLiteral("https://example.invalid/%1").arg(activeCount));
+                } else if (bucket == 8) {
+                    // Untagged notes-only entry -> secure-note.
+                    entry->setNotes(QStringLiteral("Note body %1").arg(activeCount));
+                } else {
+                    // Untagged TOTP entry -> login.
+                    entry->setTotp(Totp::createSettings("JBSWY3DPEHPK3PXP"));
+                }
+                entry->setGroup(folder);
+            }
+        }
+        for (int r = 0; r < 50; ++r) {
+            auto* trashed = new Entry;
+            trashed->setUuid(QUuid::createUuid());
+            trashed->setTitle(QStringLiteral("Trashed %1").arg(r));
+            trashed->attributes()->set(QStringLiteral("Qafl type"), QStringLiteral("passport"));
+            trashed->setGroup(bin);
+        }
+        QCOMPARE(activeCount, 5000);
+        database->markAsClean();
+
+        auto* window = new MainWindow;
+        auto* tabs = window->findChild<DatabaseTabWidget*>("tabWidget");
+        auto* vault = new DatabaseWidget(database, tabs);
+        tabs->addDatabaseTab(vault);
+        const auto cleanup = qScopeGuard([&] {
+            window->hide();
+            database->markAsClean();
+            tabs->closeDatabaseTab(0);
+            drainEvents();
+        });
+        window->resize(1160, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        drainEvents();
+
+        auto* loginCat = vault->findChild<QToolButton*>("qaflCategory_login");
+        auto* noteCat = vault->findChild<QToolButton*>("qaflCategory_secure-note");
+        auto* passportCat = vault->findChild<QToolButton*>("qaflCategory_passport");
+        QVERIFY(loginCat && noteCat && passportCat);
+        QVERIFY(loginCat->isVisible());
+        QVERIFY(noteCat->isVisible());
+        QVERIFY(passportCat->isHidden());
+
+        // Warm up, then measure 20 full 5,000-entry sidebar category refreshes.
+        Qafl::Shell::refreshCategoriesNow(vault);
+        QList<double> samples;
+        samples.reserve(20);
+        for (int i = 0; i < 20; ++i) {
+            QElapsedTimer timer;
+            timer.start();
+            Qafl::Shell::refreshCategoriesNow(vault);
+            samples.append(timer.nsecsElapsed() / 1000000.0);
+        }
+        std::sort(samples.begin(), samples.end());
+        const double median = (samples[9] + samples[10]) / 2.0;
+        const double p95Ms = p95(samples);
+        qInfo().noquote() << QStringLiteral("Categories refresh (5,000 items): median %1 ms, p95 %2 ms, max %3 ms")
+                                 .arg(median, 0, 'f', 2)
+                                 .arg(p95Ms, 0, 'f', 2)
+                                 .arg(samples.constLast(), 0, 'f', 2);
+        QVERIFY2(p95Ms < 15.0, qPrintable(QStringLiteral("Categories refresh p95 %1 ms exceeds 15 ms").arg(p95Ms, 0, 'f', 2)));
     }
 
     void screenshots()

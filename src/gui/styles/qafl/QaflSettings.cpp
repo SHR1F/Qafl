@@ -43,6 +43,7 @@ namespace Qafl::Settings
         constexpr auto LetterTilesKey = "MainWindow/LetterTiles";
         constexpr auto CardWidthKey = "MainWindow/CardWidth";
         constexpr auto TagsExpandedKey = "MainWindow/TagsExpanded";
+        constexpr auto CategoriesExpandedKey = "MainWindow/CategoriesExpanded";
         constexpr auto FetchSiteLogosKey = "MainWindow/FetchSiteLogos";
         constexpr auto NeutralsKey = "Appearance/Neutrals";
         constexpr auto OpenToKey = "Home/OpenTo";
@@ -237,6 +238,19 @@ namespace Qafl::Settings
         if (tagsExpanded() != expanded) {
             store().setValue(QLatin1String(TagsExpandedKey), expanded);
             emit changes().tagsExpandedChanged(expanded);
+        }
+    }
+
+    bool categoriesExpanded()
+    {
+        return store().value(QLatin1String(CategoriesExpandedKey), true).toBool();
+    }
+
+    void setCategoriesExpanded(bool expanded)
+    {
+        if (categoriesExpanded() != expanded) {
+            store().setValue(QLatin1String(CategoriesExpandedKey), expanded);
+            emit changes().categoriesExpandedChanged(expanded);
         }
     }
 

@@ -20,6 +20,7 @@ namespace Qafl::Shell
     void insertSidebarInFocusOrder(QList<QWidget*>& sequence, QWidget* groupView);
     bool isHomeVisible(const DatabaseWidget* database);
     void hideHome(DatabaseWidget* database);
+    void refreshCategoriesNow(DatabaseWidget* database);
     QString formatLockCountdown(int remainingMs);
 }
 
