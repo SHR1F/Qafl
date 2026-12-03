@@ -1678,6 +1678,7 @@ void BaseStyle::drawPrimitive(PrimitiveElement elem,
             return;
         QRect r = header->rect;
         QPoint offset = QPoint(Phantom::HeaderSortIndicator_HOffset, Phantom::HeaderSortIndicator_VOffset);
+        if (Qafl::isActive() && header->orientation == Qt::Horizontal && header->direction == Qt::RightToLeft) offset.setX(-offset.x()); // QAFL-HOOK: keep the RTL sort arrow clear of the header text
         qreal lightness = Phantom::DeriveColors::hack_isLightPalette(widget->palette()) ? 0.03 : 0.0;
         if (header->sortIndicator & QStyleOptionHeader::SortUp) {
             Ph::drawArrow(painter, r.translated(offset), Qt::DownArrow, swatch, true, lightness);

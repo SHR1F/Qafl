@@ -130,7 +130,7 @@ jobs:
           if (-not $qwin) { throw "qwindows.dll (Qt platform plugin) not found" }
           $env:QT_PLUGIN_PATH = $qwin.Directory.Parent.FullName
           Write-Host "QT_PLUGIN_PATH=$env:QT_PLUGIN_PATH"
-          ctest --test-dir build --output-on-failure --timeout 600
+          ctest --test-dir build --output-on-failure --output-log build/Testing/qafl-ctest.txt --timeout 600
           $code = $LASTEXITCODE
           if ($code -ne 0) {
             # ctest did not keep the QtTest output, so rerun each failed test once and save its full
@@ -146,7 +146,11 @@ jobs:
               Write-Host "Rerunning $name for its QtTest report"
               $p = Start-Process $exe.FullName -ArgumentList '-o', "`"$out/$name.txt`",txt" `
                      -WorkingDirectory $exe.DirectoryName -NoNewWindow -PassThru
-              if (-not $p.WaitForExit(600000)) { $p.Kill(); Write-Host "$name rerun timed out" }
+              if (-not $p.WaitForExit(600000)) {
+                $p.Kill($true)
+                $p.WaitForExit()
+                Write-Host "$name rerun timed out"
+              }
               if (Test-Path "$out/$name.txt") {
                 Get-Content "$out/$name.txt" | Where-Object { $_ -match '^(FAIL!|XPASS|Totals:)|^\s+Loc:' }
               }

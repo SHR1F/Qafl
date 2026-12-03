@@ -971,7 +971,8 @@ private slots:
         QTest::newRow("cool") << QString("en") << QString("light") << true << true << QString("main-cool-light.png");
         QTest::newRow("rtl") << QString("ar") << QString("light") << true << false << QString("main-arabic-warm-light.png");
         QTest::newRow("columns") << QString("en") << QString("light") << false << false << QString();
-        QTest::newRow("rtl columns") << QString("ar") << QString("light") << false << false << QString();
+        QTest::newRow("rtl columns") << QString("ar") << QString("light") << false << false
+                                     << QString("main-arabic-columns.png");
     }
 
     void testLetterTilesInMainWindow()
@@ -1076,6 +1077,24 @@ private slots:
 
         const auto row = view->visualRect(view->indexFromEntry(sample));
         QVERIFY(view->viewport()->rect().contains(QPoint(row.center().x(), row.top())));
+        if (rtl) {
+            const auto* hint = searchEdit->findChild<QWidget*>("qaflSearchHint");
+            QVERIFY(hint && hint->isVisible());
+            searchEdit->setText(QStringLiteral("GitHub"));
+            const auto* saveAction = window.findChild<QAction*>("saveIcon");
+            const QToolButton* clearButton = nullptr;
+            for (const auto* button : searchEdit->findChildren<QToolButton*>()) {
+                if (button->isVisible() && button->defaultAction() != saveAction
+                    && button->geometry().center().x() < searchEdit->width() / 2) {
+                    clearButton = button;
+                    break;
+                }
+            }
+            QVERIFY(clearButton);
+            searchEdit->clear();
+            QVERIFY(hint->isVisible());
+            QVERIFY(!clearButton->isVisible() || !hint->geometry().intersects(clearButton->geometry()));
+        }
         const auto viewport = view->viewport()->grab();
         const auto image = viewport.toImage();
         const auto scale = viewport.devicePixelRatio();

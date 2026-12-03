@@ -3356,6 +3356,9 @@ private slots:
 
     void testKeyboardShortcutsOverlay()
     {
+        // Synthetic Qt keystrokes do not reset the Windows runner's idle
+        // clock. This test exercises shortcuts, not locking on OS inactivity.
+        config()->set(Config::Security_LockDatabaseIdle, false);
         // Pure token splitting checks (including macOS NativeText symbols and literal '+' keys).
         QCOMPARE(Qafl::Shortcuts::keycapTokensFromNativeText(QStringLiteral("Ctrl+Shift+U")),
                  (QStringList{QStringLiteral("Ctrl"), QStringLiteral("Shift"), QStringLiteral("U")}));
@@ -3380,6 +3383,7 @@ private slots:
         Entry* selected = nullptr;
         auto db = makeDemoVault("ShortcutsVault", selected);
         selected->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
+        db->markAsClean();
         auto* dbWidget = addOpenVault(window, db);
         window.show();
         window.raise();

@@ -69,6 +69,7 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/Application.cpp` | `Qafl::setTheme(...)` in `applyTheme` and `Qafl::SettingsImport::importFromKeePassXC(...)` in `offerLegacySettingsImport` | select the active theme and dispatch the Windows first-run settings import while retaining the existing prompt |
 | `src/gui/styles/light/LightStyle.cpp`, `dark/DarkStyle.cpp` | `Qafl::fillPalette`, `Qafl::styleSheet`, `Qafl::polishWidget` | Qafl color tokens, extra stylesheet, hover tracking |
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::drawPrimitive` at the top of `drawPrimitive` | rounded controls, focus rings, row highlights, and tree chevrons |
+| `src/gui/styles/base/BaseStyle.cpp` | `Qafl::isActive()` guard in `PE_IndicatorHeaderArrow` | mirror the horizontal sort arrow's offset in RTL so it clears the header text |
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::drawControl` + `adjustControlOption` at the top of `drawControl` | tab, splitter, and menu bar painting and control label colors |
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::drawComplexControl` at the top of `drawComplexControl` | slim scrollbars |
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::adjustAppStyleSheet` in `polish(QApplication*)` | skip upstream `QPushButton` QSS rules so Qafl can paint (and later animate) buttons |

@@ -639,10 +639,12 @@ namespace Qafl::Shell
 
                 if (mainSplitter && mainSplitter->count() >= 2) {
                     m_listPane = mainSplitter->widget(1);
-                    m_contentStack = new QStackedWidget(mainSplitter);
+                    // A child of the splitter is inserted automatically. The replacement
+                    // must not already be a sibling of the pane it replaces.
+                    m_contentStack = new QStackedWidget;
                     m_contentStack->setObjectName(QStringLiteral("qaflContentStack"));
-                    m_homePage = new Home::Widget(database, m_contentStack);
                     mainSplitter->replaceWidget(1, m_contentStack);
+                    m_homePage = new Home::Widget(database, m_contentStack);
                     m_contentStack->addWidget(m_listPane);
                     m_contentStack->addWidget(m_homePage);
                     m_listPane->show();
@@ -1500,9 +1502,15 @@ namespace Qafl::Shell
                 const bool empty = m_edit->text().isEmpty();
                 setVisible(empty);
                 if (empty) {
-                    const QRect logical(m_edit->width() - w - 8, (m_edit->height() - h) / 2, w, h);
+                    // Qt can still be fading out the clear button when the shortcut hint reappears.
+                    const auto* style = m_edit->style();
+                    const int trailingInset = 8 + (m_edit->isClearButtonEnabled()
+                        ? style->pixelMetric(QStyle::PM_LineEditIconSize, nullptr, m_edit)
+                            + 2 * style->pixelMetric(QStyle::PM_LineEditIconMargin, nullptr, m_edit)
+                        : 0);
+                    const QRect logical(m_edit->width() - w - trailingInset, (m_edit->height() - h) / 2, w, h);
                     setGeometry(QStyle::visualRect(m_edit->layoutDirection(), m_edit->rect(), logical));
-                    const int reserve = w + 12;
+                    const int reserve = w + trailingInset + 4;
                     if (m_edit->layoutDirection() == Qt::RightToLeft) {
                         m_edit->setTextMargins(reserve, 0, 0, 0);
                     } else {

@@ -325,7 +325,7 @@
     </message>
     <message>
         <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
-        <translation type="unfinished"/>
+        <translation>أعد تشغيل قفل لتطبيق إعداد بوابات سطح المكتب للكتابة التلقائية.</translation>
     </message>
     <message>
         <source>Fetch site logos</source>
@@ -346,6 +346,46 @@
     <message>
         <source>All items</source>
         <translation>كل العناصر</translation>
+    </message>
+    <message>
+        <source>Always</source>
+        <translation>دائمًا</translation>
+    </message>
+    <message>
+        <source>Cards</source>
+        <translation>بطاقات</translation>
+    </message>
+    <message>
+        <source>Classic</source>
+        <translation>تقليدية</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>أعمدة</translation>
+    </message>
+    <message>
+        <source>Default-icon entries</source>
+        <translation>للأيقونات الافتراضية</translation>
+    </message>
+    <message>
+        <source>Entry icons:</source>
+        <translation>أيقونات العناصر:</translation>
+    </message>
+    <message>
+        <source>Letter tiles:</source>
+        <translation>أيقونات الأحرف:</translation>
+    </message>
+    <message>
+        <source>List style:</source>
+        <translation>نمط القائمة:</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>أبدًا</translation>
+    </message>
+    <message>
+        <source>Outline</source>
+        <translation>خطّية</translation>
     </message>
 </context>
 <context>
@@ -1926,7 +1966,7 @@ Are you sure you want to continue with this file?.</source>
     </message>
     <message>
         <source>I have a key file</source>
-        <translation type="unfinished"/>
+        <translation>لديّ ملف مفتاح</translation>
     </message>
 </context>
 <context>
@@ -2051,7 +2091,14 @@ This may prevent connection to the browser plugin.</source>
     </message>
     <message numerus="yes">
         <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
-        <translation><numerusform>تمت إزالة مفتاح (مفاتيح) التشفير ٪n بنجاح من إعدادات قفل.</numerusform><numerusform>تمت إزالة مفتاح (مفاتيح) التشفير ٪n بنجاح من إعدادات قفل.</numerusform><numerusform>تمت إزالة مفتاح (مفاتيح) التشفير ٪n بنجاح من إعدادات قفل.</numerusform><numerusform>تمت إزالة مفتاح (مفاتيح) التشفير ٪n بنجاح من إعدادات قفل.</numerusform><numerusform>تمت إزالة مفتاح (مفاتيح) التشفير ٪n بنجاح من إعدادات قفل.</numerusform><numerusform>تمت إزالة مفتاح (مفاتيح) التعمية %n بنجاح من إعدادات قفل.</numerusform></translation>
+        <translation>
+            <numerusform>لم تُزَل أي مفاتيح تشفير من إعدادات قفل.</numerusform>
+            <numerusform>أُزيل مفتاح تشفير واحد من إعدادات قفل.</numerusform>
+            <numerusform>أُزيل مفتاحا تشفير من إعدادات قفل.</numerusform>
+            <numerusform>أُزيلت %Ln مفاتيح تشفير من إعدادات قفل.</numerusform>
+            <numerusform>أُزيل %Ln مفتاحًا للتشفير من إعدادات قفل.</numerusform>
+            <numerusform>أُزيل %Ln مفتاح تشفير من إعدادات قفل.</numerusform>
+        </translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
@@ -2810,7 +2857,7 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message>
         <source>Searches and Tags</source>
-        <translation>البحوث و الوسوم</translation>
+        <translation>البحوث والوسوم</translation>
     </message>
     <message>
         <source>Searching…</source>
@@ -4420,7 +4467,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Username</source>
-        <translation>اسم المستخدم</translation>
+        <translation>المستخدم</translation>
     </message>
     <message>
         <source>Password</source>
@@ -4634,7 +4681,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Expiration</source>
-        <translation>إنتهاء الصلاحية</translation>
+        <translation>انتهاء الصلاحية</translation>
     </message>
     <message>
         <source>Tags</source>
@@ -4666,7 +4713,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Autotype</source>
-        <translation>Auto-Type</translation>
+        <translation>الكتابة التلقائية</translation>
     </message>
     <message>
         <source>Default Sequence</source>
@@ -4715,6 +4762,18 @@ Would you like to overwrite the existing attachment?</source>
     <message>
         <source>Double click to copy to clipboard</source>
         <translation>انقر نقرتان للنسخ إلى الحافظة</translation>
+    </message>
+    <message>
+        <source>Copy URL</source>
+        <translation>نسخ الرابط</translation>
+    </message>
+    <message>
+        <source>Copy password</source>
+        <translation>نسخ كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Copy username</source>
+        <translation>نسخ اسم المستخدم</translation>
     </message>
 </context>
 <context>
@@ -4785,6 +4844,10 @@ Would you like to overwrite the existing attachment?</source>
     <message>
         <source>Filter by type: %1</source>
         <translation>تصفية حسب النوع: %1</translation>
+    </message>
+    <message>
+        <source>Unknown date</source>
+        <translation>تاريخ غير معروف</translation>
     </message>
 </context>
 <context>
@@ -4938,7 +5001,7 @@ This will leave your passwords and sensitive information vulnerable!
     <name>GlobalShortcutsPortal</name>
     <message>
         <source>Qafl - Global Shortcuts</source>
-        <translation type="unfinished"/>
+        <translation>قفل – الاختصارات العامة</translation>
     </message>
     <message>
         <source>The XDG Desktop Portal for global shortcuts is not available on this system.</source>
@@ -6382,7 +6445,14 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
-        <translation><numerusform>%1 إدخال</numerusform><numerusform>%1 إدخال</numerusform><numerusform>%1 إدخالان</numerusform><numerusform>%1 إدخالات</numerusform><numerusform>%1 إدخال</numerusform><numerusform>%1 إدخال</numerusform></translation>
+        <translation>
+            <numerusform>عدد الإدخالات: %L1</numerusform>
+            <numerusform>عدد الإدخالات: %L1</numerusform>
+            <numerusform>عدد الإدخالات: %L1</numerusform>
+            <numerusform>عدد الإدخالات: %L1</numerusform>
+            <numerusform>عدد الإدخالات: %L1</numerusform>
+            <numerusform>عدد الإدخالات: %L1</numerusform>
+        </translation>
     </message>
     <message>
         <source>Please present or touch your YubiKey to continue…</source>
@@ -6418,7 +6488,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Import Passkey</source>
-        <translation>استورِد Passkey</translation>
+        <translation>استورد مفتاح مرور</translation>
     </message>
     <message>
         <source>Remote S&amp;ync…</source>
@@ -6688,15 +6758,17 @@ Are you sure you want to continue with this file?</source>
         <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
-        <translation type="unfinished"/>
+        <translation>تحذير: تستخدم إصدارًا تطويريًا من قفل.
+احتفظ بنسخة احتياطية من قواعد بياناتك تحسّبًا لأخطاء غير معروفة.
+هذا الإصدار غير مخصص للاستخدام الفعلي.</translation>
     </message>
     <message>
         <source>Clear SSH Agent</source>
-        <translation type="unfinished"/>
+        <translation>امسح هويات وكيل SSH</translation>
     </message>
     <message>
         <source>Clear all identities in ssh-agent</source>
-        <translation type="unfinished"/>
+        <translation>امسح جميع الهويات من وكيل SSH</translation>
     </message>
     <message>
         <source>New Entry</source>
@@ -6724,11 +6796,25 @@ This version is not meant for production use.</source>
     </message>
     <message numerus="yes">
         <source>Move selected entry(s) to the recycle bin</source>
-        <translation type="unfinished"><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform></translation>
+        <translation>
+            <numerusform>لم تُحدَّد إدخالات لنقلها إلى سلة المهملات</numerusform>
+            <numerusform>انقل الإدخال المحدد إلى سلة المهملات</numerusform>
+            <numerusform>انقل الإدخالين المحددين إلى سلة المهملات</numerusform>
+            <numerusform>انقل الإدخالات المحددة إلى سلة المهملات</numerusform>
+            <numerusform>انقل الإدخالات المحددة إلى سلة المهملات</numerusform>
+            <numerusform>انقل الإدخالات المحددة إلى سلة المهملات</numerusform>
+        </translation>
     </message>
     <message numerus="yes">
         <source>Permanently delete the selected entry(s)</source>
-        <translation type="unfinished"><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform></translation>
+        <translation>
+            <numerusform>لم تُحدَّد إدخالات لحذفها نهائيًا</numerusform>
+            <numerusform>احذف الإدخال المحدد نهائيًا</numerusform>
+            <numerusform>احذف الإدخالين المحددين نهائيًا</numerusform>
+            <numerusform>احذف الإدخالات المحددة نهائيًا</numerusform>
+            <numerusform>احذف الإدخالات المحددة نهائيًا</numerusform>
+            <numerusform>احذف الإدخالات المحددة نهائيًا</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -7166,7 +7252,7 @@ This version is not meant for production use.</source>
     <name>PasskeyExportDialog</name>
     <message>
         <source>Qafl - Passkey Export</source>
-        <translation>قفل - تصدير Passkey</translation>
+        <translation>قفل – تصدير مفتاح مرور</translation>
     </message>
     <message>
         <source>Filenames will be generated with title and .passkey file extension.</source>
@@ -7222,7 +7308,7 @@ Do you want to overwrite it?
     <name>PasskeyImportDialog</name>
     <message>
         <source>Qafl - Passkey Import</source>
-        <translation type="unfinished"/>
+        <translation>قفل – استيراد مفتاح مرور</translation>
     </message>
     <message>
         <source>Username: %1</source>
@@ -7238,7 +7324,7 @@ Do you want to overwrite it?
     </message>
     <message>
         <source>Import Passkey</source>
-        <translation>استورِد Passkey</translation>
+        <translation>استورد مفتاح مرور</translation>
     </message>
     <message>
         <source>Import</source>
@@ -10389,7 +10475,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Press Enter to search</source>
-        <translation type="unfinished"/>
+        <translation>اضغط Enter للبحث</translation>
     </message>
 </context>
 <context>
@@ -10597,7 +10683,7 @@ This option is deprecated, use --set-key-file instead.</source>
     <name>TagModel</name>
     <message>
         <source>Clear Search</source>
-        <translation>إمسح البحث</translation>
+        <translation>امسح البحث</translation>
     </message>
     <message>
         <source>All Entries</source>
@@ -11933,7 +12019,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message numerus="yes">
         <source>%n year(s) ago</source>
         <translation>
-            <numerusform>قبل لا سنوات</numerusform>
+            <numerusform>الآن</numerusform>
             <numerusform>قبل سنة واحدة</numerusform>
             <numerusform>قبل سنتين</numerusform>
             <numerusform>قبل %Ln سنوات</numerusform>
@@ -11944,7 +12030,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message numerus="yes">
         <source>%n month(s) ago</source>
         <translation>
-            <numerusform>قبل لا أشهر</numerusform>
+            <numerusform>الآن</numerusform>
             <numerusform>قبل شهر واحد</numerusform>
             <numerusform>قبل شهرين</numerusform>
             <numerusform>قبل %Ln أشهر</numerusform>
@@ -11955,7 +12041,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message numerus="yes">
         <source>%n day(s) ago</source>
         <translation>
-            <numerusform>قبل لا أيام</numerusform>
+            <numerusform>الآن</numerusform>
             <numerusform>قبل يوم واحد</numerusform>
             <numerusform>قبل يومين</numerusform>
             <numerusform>قبل %Ln أيام</numerusform>
@@ -11966,7 +12052,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message numerus="yes">
         <source>%n hour(s) ago</source>
         <translation>
-            <numerusform>قبل لا ساعات</numerusform>
+            <numerusform>الآن</numerusform>
             <numerusform>قبل ساعة واحدة</numerusform>
             <numerusform>قبل ساعتين</numerusform>
             <numerusform>قبل %Ln ساعات</numerusform>
@@ -11977,7 +12063,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message numerus="yes">
         <source>%n minute(s) ago</source>
         <translation>
-            <numerusform>قبل لا دقائق</numerusform>
+            <numerusform>الآن</numerusform>
             <numerusform>قبل دقيقة واحدة</numerusform>
             <numerusform>قبل دقيقتين</numerusform>
             <numerusform>قبل %Ln دقائق</numerusform>
@@ -12008,7 +12094,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message numerus="yes">
         <source>Code renews in %n s</source>
         <translation>
-            <numerusform>يتجدد الرمز خلال لا ثوانٍ</numerusform>
+            <numerusform>يتجدد الرمز الآن</numerusform>
             <numerusform>يتجدد الرمز خلال ثانية واحدة</numerusform>
             <numerusform>يتجدد الرمز خلال ثانيتين</numerusform>
             <numerusform>يتجدد الرمز خلال %Ln ثوانٍ</numerusform>
