@@ -24,6 +24,7 @@
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"
+#include "core/EntrySearcher.h"
 #include "core/Group.h"
 #include "core/InactivityTimer.h"
 #include "core/Metadata.h"
@@ -2976,6 +2977,30 @@ private slots:
         QVERIFY(emptyCatHeader && emptyCatList);
         QVERIFY(emptyCatHeader->isHidden());
         QVERIFY(emptyCatList->isHidden());
+    }
+
+    void testAllItemsWildcardRespectsScope()
+    {
+        Entry* selected = nullptr;
+        const auto database = makeDemoVault("WildcardScope", selected);
+        auto* root = database->rootGroup();
+        auto* work = root->children().at(0);
+        auto* finance = root->children().at(1);
+        work->setSearchingEnabled(Group::Disable);
+        auto* unavailable = work->entries().constFirst();
+        auto* recycled = finance->entries().constFirst();
+        database->recycleEntry(recycled);
+
+        EntrySearcher legacy;
+        for (auto* scope : {root, work, finance}) {
+            auto expected = legacy.search("*", scope);
+            expected.removeIf([](const Entry* entry) { return entry->isRecycled(); });
+            const auto actual = Qafl::Layout::searchEntries(&legacy, "  *  ", scope, root);
+            QCOMPARE(actual, expected);
+            QVERIFY(!actual.contains(unavailable));
+            QVERIFY(!actual.contains(recycled));
+        }
+        QVERIFY(Qafl::Layout::searchEntries(&legacy, "*", root, root).contains(selected));
     }
 
     void testTypesKeyboardRtlSecretsClassic()

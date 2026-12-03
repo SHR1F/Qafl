@@ -316,6 +316,7 @@ QSlider[qaflGeneratorSlider="true"]::handle:horizontal:hover {
     background: ${accent.subtle};
 }
 QSlider[qaflGeneratorSlider="true"]::handle:horizontal:focus {
+    background: ${accent.subtle};
     border: ${focus.border-width}px solid ${accent.default};
 }
 *[qaflDialogAction="ghost"] {

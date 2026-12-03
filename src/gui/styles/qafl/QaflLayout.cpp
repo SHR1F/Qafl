@@ -2916,12 +2916,23 @@ namespace Qafl::Layout
             collectByType(root, bin, type, entries);
             return entries;
         }
-        auto results = searcher->search(query, searchGroup);
         if (Qafl::isActive() && query.trimmed() == u"*") {
-            // All items, like 1Password, leaves out the Recycle Bin; the Recycle Bin row shows those.
-            results.removeIf([](const Entry* entry) { return entry->isRecycled(); });
+            // A bare wildcard has no terms. Preserve the selected scope and each
+            // group's search setting without loading every entry's custom fields.
+            QList<Entry*> results;
+            for (const auto* group : searchGroup->groupsRecursive(true)) {
+                if (!group->resolveSearchingEnabled()) {
+                    continue;
+                }
+                for (auto* entry : group->entries()) {
+                    if (!entry->isRecycled()) {
+                        results.append(entry);
+                    }
+                }
+            }
+            return results;
         }
-        return results;
+        return searcher->search(query, searchGroup);
     }
 
     QString emptySearchText(const QString& query, const QString& defaultText)
