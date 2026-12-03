@@ -394,11 +394,10 @@ Most styling is C++, so we keep our code **out of upstream's files** wherever po
 
 ## 13. Brand (logo chosen 2026-11-27)
 
-- **App icon: the letter ق** (concept B), white on the teal tile (`#0B7F63`, radius 58/256). Two masters:
-  `docs/design/qafl-logo/qafl-app.svg` (32px and up) and `qafl-app-small.svg`, hand-tuned on the 16px
-  pixel grid (16–24px: separate 2px dots, 1px hole in the head loop, 2px strokes).
-- **Windows icon:** `qafl-logo/qafl.ico`, frames 16/20/24 (small master) + 32/40/48/64/128/256 (main master),
-  built and verified by `build_logo_ico.py` (every frame read back and decoded by Windows WIC = source pixels).
+- **App icon: the letter ق** (concept B), white on the teal tile (`#0B7F63`, radius 58/256). A single master,
+  `docs/design/qafl-logo/qafl-app.svg`, preserves the same letterform at every size.
+- **Windows icon:** `qafl-logo/qafl.ico`, 16/20/24/32/40/48/64/128/256px, all rasterized from
+  the original SVG and checked frame by frame by `build_logo_ico.py`.
 - **Tray icon: concept A's padlock** (body = bowl of ق, keyhole = its two dots, stacked), monochrome,
   locked/unlocked, dark glyph on light taskbars and white on dark. B's unlocked state was too faint at 16px.
 - **Wordmark:** hand-drawn "Qafl" + "قفل" (no font, so no font license). Arabic checked by a native reader 2026-11-27: reads correctly. **Logo approved.**

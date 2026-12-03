@@ -384,11 +384,13 @@ private slots:
         QVERIFY(window.windowTitle().contains(QStringLiteral("Qafl")));
         QVERIFY(!window.windowTitle().contains(QStringLiteral("KeePassXC")));
         const auto icon = window.windowIcon();
-        for (const int size : {16, 24, 32, 48}) {
-            const auto asset = size <= 24 ? ":/qafl-brand/qafl-app-small.svg" : ":/qafl-brand/qafl-app.svg";
-            const auto rendered = icon.pixmap(size).toImage();
-            QVERIFY(!rendered.isNull());
-            QCOMPARE(rendered, QIcon(QString::fromLatin1(asset)).pixmap(size).toImage());
+        const QIcon master(QStringLiteral(":/qafl-brand/qafl-app.svg"));
+        for (const int size : {16, 20, 24, 32, 48}) {
+            for (const qreal dpr : {1.0, 1.25, 1.5, 2.0}) {
+                const auto rendered = icon.pixmap(QSize(size, size), dpr).toImage();
+                QVERIFY(!rendered.isNull());
+                QCOMPARE(rendered, master.pixmap(QSize(size, size), dpr).toImage());
+            }
         }
         QVERIFY(icons()->trayIcon(false).pixmap(16).toImage() != icons()->trayIcon(true).pixmap(16).toImage());
         DatabaseOpenDialog unlock(&window);

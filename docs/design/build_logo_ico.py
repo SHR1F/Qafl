@@ -1,52 +1,51 @@
-"""Build docs/design/qafl-logo/qafl.ico from the two app-icon masters and verify every frame.
+"""Render every Windows app icon size from the one approved Qafl SVG.
 
-16-24px frames come from qafl-app-small.svg (hand-tuned on the pixel grid); 32px and up come
-from qafl-app.svg. Each frame is rasterized by Edge at its exact size (render_svg_sizes.py),
-packed into one .ico, then read back and compared pixel-for-pixel with its source.
-
+Requires rsvg-convert and Pillow; set RSVG_CONVERT if it is not on PATH.
 Usage: python -I docs/design/build_logo_ico.py <scratch_dir>
 """
 import os
+from pathlib import Path
+import shutil
+import subprocess
 import sys
 
-from PIL import Image, ImageChops
+from PIL import Image
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-from render_svg_sizes import render  # noqa: E402
-
-LOGO = os.path.join(HERE, "qafl-logo")
-SMALL = [16, 20, 24]
-LARGE = [32, 40, 48, 64, 128, 256]
+LOGO = Path(__file__).resolve().parent / "qafl-logo"
+SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 
 
 def main(scratch):
-    render(scratch, SMALL, [os.path.join(LOGO, "qafl-app-small.svg")])
-    render(scratch, LARGE, [os.path.join(LOGO, "qafl-app.svg")])
-    frames = {s: Image.open(os.path.join(scratch, f"qafl-app-small-{s}.png")).convert("RGBA") for s in SMALL}
-    frames.update({s: Image.open(os.path.join(scratch, f"qafl-app-{s}.png")).convert("RGBA") for s in LARGE})
+    renderer = os.environ.get("RSVG_CONVERT") or shutil.which("rsvg-convert")
+    if not renderer:
+        raise SystemExit("rsvg-convert is required to build the Qafl ICO.")
+    scratch = Path(scratch).resolve()
+    scratch.mkdir(parents=True, exist_ok=True)
+    frames = {}
+    for size in SIZES:
+        frame = scratch / f"qafl-app-{size}.png"
+        subprocess.run(
+            [renderer, "-w", str(size), "-h", str(size), "-o", str(frame), str(LOGO / "qafl-app.svg")],
+            check=True,
+        )
+        with Image.open(frame) as rendered:
+            frames[size] = rendered.convert("RGBA")
 
-    sizes = sorted(frames)
-    ico = os.path.join(LOGO, "qafl.ico")
-    big = frames[sizes[-1]]
-    big.save(ico, format="ICO", sizes=[(s, s) for s in sizes],
-             append_images=[frames[s] for s in sizes[:-1]])
-
-    # Read back and verify every frame is present and identical to its source rendering.
-    check = Image.open(ico)
-    found = sorted(w for w, h in check.info["sizes"])
-    ok = found == sizes
-    for s in sizes:
-        check.size = (s, s)
-        check.load()
-        diff = ImageChops.difference(check.convert("RGBA"), frames[s]).getbbox()
-        status = "identical" if diff is None else f"DIFFERENT {diff}"
-        ok = ok and diff is None
-        src = "small master" if s in SMALL else "main master"
-        print(f"  {s:>3}px  {src:<12}  {status}")
-    print(f"qafl.ico: {os.path.getsize(ico)} bytes, frames {found} -> {'OK' if ok else 'FAILED'}")
-    return 0 if ok else 1
+    ico = LOGO / "qafl.ico"
+    frames[SIZES[-1]].save(
+        ico,
+        format="ICO",
+        sizes=[(s, s) for s in SIZES],
+        append_images=[frames[s] for s in SIZES[:-1]],
+    )
+    with Image.open(ico) as check:
+        assert check.info["sizes"] == {(s, s) for s in SIZES}
+        for size, expected in frames.items():
+            check.size = (size, size)
+            check.load()
+            assert check.convert("RGBA").tobytes() == expected.tobytes(), f"mismatched {size}px frame"
+    print(f"Verified {len(SIZES)} ICO frames against the approved Qafl SVG.")
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    main(sys.argv[1])

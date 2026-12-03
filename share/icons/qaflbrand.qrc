@@ -2,7 +2,6 @@
 <RCC version="1.0">
     <qresource prefix="/qafl-brand">
         <file alias="qafl-app.svg">../../docs/design/qafl-logo/qafl-app.svg</file>
-        <file alias="qafl-app-small.svg">../../docs/design/qafl-logo/qafl-app-small.svg</file>
         <file alias="qafl-tray-dark-locked.svg">../../docs/design/qafl-logo/qafl-tray-dark-locked.svg</file>
         <file alias="qafl-tray-dark-unlocked.svg">../../docs/design/qafl-logo/qafl-tray-dark-unlocked.svg</file>
         <file alias="qafl-tray-light-locked.svg">../../docs/design/qafl-logo/qafl-tray-light-locked.svg</file>
