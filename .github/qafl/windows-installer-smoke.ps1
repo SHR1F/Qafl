@@ -11,17 +11,6 @@ $registries = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
                 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*')
 $shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Qafl\Qafl.lnk'
 
-# Windows Installer registers its primary icon separately from the Uninstall key.
-Add-Type @'
-using System.Runtime.InteropServices;
-using System.Text;
-public static class QaflInstalledProduct {
-    [DllImport("msi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    public static extern uint MsiGetProductInfoW(
-        string product, string property, StringBuilder value, ref uint length);
-}
-'@
-
 function Get-QaflUninstallEntry {
     Get-ItemProperty $registries -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'Qafl'
 }
@@ -47,17 +36,17 @@ try {
     if ($link.TargetPath -ne $exe) { throw "Unexpected shortcut target: $($link.TargetPath)" }
     Write-Host "Start menu shortcut points to $exe."
 
-    [uint32]$length = 32768
-    $icon = [Text.StringBuilder]::new($length)
-    $status = [QaflInstalledProduct]::MsiGetProductInfoW($productCode, 'ProductIcon', $icon, [ref]$length)
-    $iconPath = $icon.ToString()
-    if ($status -ne 0 -or [IO.Path]::GetFileName($iconPath) -ne 'ProductIcon.ico') {
-        throw "Windows Installer did not register ProductIcon.ico for $productCode (code $status, value '$iconPath')."
+    # Per-machine products store registered icons under Windows\Installer\{ProductCode}.
+    # Verify both the MSI property used during installation and the cached artwork.
+    if (!(Select-String -LiteralPath (Join-Path $log 'install.log') -SimpleMatch 'Property(S): ARPPRODUCTICON = ProductIcon.ico' -Quiet)) {
+        throw 'Windows Installer did not identify ProductIcon.ico as the Add/Remove Programs icon.'
     }
-    if (![IO.Path]::IsPathRooted($iconPath)) {
-        $iconPath = Join-Path $env:WINDIR "Installer\$productCode\$iconPath"
-    }
+    $iconPath = Join-Path $env:WINDIR "Installer\$productCode\ProductIcon.ico"
     if (!(Test-Path -LiteralPath $iconPath -PathType Leaf)) { throw "Registered MSI icon is missing at $iconPath." }
+    $expectedIcon = Join-Path $PSScriptRoot '../../docs/design/qafl-logo/qafl.ico'
+    if ((Get-FileHash -LiteralPath $iconPath -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $expectedIcon -Algorithm SHA256).Hash) {
+        throw "The registered MSI icon at $iconPath does not match the approved Qafl logo."
+    }
     Write-Host "Windows Installer registered the Add/Remove Programs icon at $iconPath."
 
     $env:QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES = '1'
@@ -76,6 +65,7 @@ try {
     if ($app.ExitCode -ne 0 -or $text -notmatch '(?m)^Qafl - cross-platform password manager') {
         throw 'First-run Qafl help probe failed.'
     }
+    Write-Host 'Installed Qafl produced its help output.'
 
     $probe = [Diagnostics.ProcessStartInfo]::new($exe)
     $probe.WorkingDirectory = $target
@@ -92,6 +82,7 @@ try {
             $app.Refresh()
         }
         if ($app.HasExited -or $app.MainWindowHandle -eq [IntPtr]::Zero) { throw 'Installed Qafl did not open its main window.' }
+        Write-Host "Installed Qafl opened its main window '$($app.MainWindowTitle)'."
         if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) {
             throw 'Installed Qafl did not close cleanly after first launch.'
         }

@@ -120,8 +120,45 @@ jobs:
         shell: pwsh
         run: cmake --build build --parallel
 
+      - name: Smoke test Qafl Windows installer
+        id: installer
+        if: always() && inputs.publish-app && steps.build.outcome == 'success'
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "qafl-wix-3.14.1"
+          New-Item -ItemType Directory -Force $root | Out-Null
+          $zip = Join-Path $root "wix314-binaries.zip"
+          Invoke-WebRequest -Uri "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip" -OutFile $zip
+          $expected = "6AC824E1642D6F7277D0ED7EA09411A508F6116BA6FAE0AA5F2C7DAA2FF43D31"
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw "Unexpected WiX tool archive hash." }
+          $bin = Join-Path $root "bin"
+          Expand-Archive -LiteralPath $zip -DestinationPath $bin
+          $env:WIX = $bin
+          $env:PATH = "$bin;$env:PATH"
+          cpack --config build/CPackConfig.cmake -G WIX -C Release -B build/qafl-msi -D "CPACK_WIX_ROOT=$bin"
+          if ($LASTEXITCODE -ne 0) { throw "Qafl MSI packaging failed." }
+          $msi = @(Get-ChildItem build/qafl-msi -File -Filter "Qafl-*.msi")
+          if ($msi.Count -ne 1) { throw "Expected one Qafl MSI." }
+          ./.github/qafl/windows-installer-smoke.ps1 -Msi $msi[0].FullName
+          $sha = '${{ github.sha }}'.Substring(0, 7)
+          $msiName = "Qafl-UNSIGNED-TEST-x64-$sha.msi"
+          $verifiedMsi = Rename-Item -LiteralPath $msi[0].FullName -NewName $msiName -PassThru
+          $hash = (Get-FileHash -LiteralPath $verifiedMsi.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $msiName" | Set-Content -Encoding ascii build/qafl-msi/SHA256SUMS.txt
+          '${{ github.sha }}' | Set-Content -Encoding ascii build/qafl-msi/COMMIT.txt
+
+      - name: Upload installer checks
+        if: always() && steps.installer.outcome != 'skipped' && steps.installer.outcome != 'cancelled' && inputs.publish-app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qafl-installer-checks-${{ github.run_id }}
+          if-no-files-found: warn
+          retention-days: ${{ env.ARTIFACT_DAYS }}
+          path: ci-logs/installer
+
       - name: Test (core + GUI)
         id: tests
+        if: always() && steps.build.outcome == 'success'
         shell: pwsh
         run: |
           # Tests that open a real window (QApplication) need Qt's Windows platform plugin. The test
@@ -165,34 +202,6 @@ jobs:
             }
           }
           exit $code
-
-      - name: Smoke test Qafl Windows installer
-        id: installer
-        # Collect independent installer diagnostics even when a GUI test has failed.
-        if: always() && inputs.publish-app && steps.build.outcome == 'success'
-        shell: pwsh
-        run: |
-          $root = Join-Path $env:RUNNER_TEMP "qafl-wix-3.14.1"
-          New-Item -ItemType Directory -Force $root | Out-Null
-          $zip = Join-Path $root "wix314-binaries.zip"
-          Invoke-WebRequest -Uri "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip" -OutFile $zip
-          $expected = "6AC824E1642D6F7277D0ED7EA09411A508F6116BA6FAE0AA5F2C7DAA2FF43D31"
-          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw "Unexpected WiX tool archive hash." }
-          $bin = Join-Path $root "bin"
-          Expand-Archive -LiteralPath $zip -DestinationPath $bin
-          $env:WIX = $bin
-          $env:PATH = "$bin;$env:PATH"
-          cpack --config build/CPackConfig.cmake -G WIX -C Release -B build/qafl-msi -D "CPACK_WIX_ROOT=$bin"
-          if ($LASTEXITCODE -ne 0) { throw "Qafl MSI packaging failed." }
-          $msi = @(Get-ChildItem build/qafl-msi -File -Filter "Qafl-*.msi")
-          if ($msi.Count -ne 1) { throw "Expected one Qafl MSI." }
-          ./.github/qafl/windows-installer-smoke.ps1 -Msi $msi[0].FullName
-          $sha = '${{ github.sha }}'.Substring(0, 7)
-          $msiName = "Qafl-UNSIGNED-TEST-x64-$sha.msi"
-          $verifiedMsi = Rename-Item -LiteralPath $msi[0].FullName -NewName $msiName -PassThru
-          $hash = (Get-FileHash -LiteralPath $verifiedMsi.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $msiName" | Set-Content -Encoding ascii build/qafl-msi/SHA256SUMS.txt
-          '${{ github.sha }}' | Set-Content -Encoding ascii build/qafl-msi/COMMIT.txt
 
       - name: Stage app (install + Qt runtime)
         id: stage
