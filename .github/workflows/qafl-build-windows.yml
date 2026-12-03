@@ -241,7 +241,11 @@ jobs:
             $test = Get-ChildItem build/tests -Recurse -Filter "$($case.Key).exe" | Select-Object -First 1
             if (-not $test) { throw "Screenshot fixture $($case.Key) is missing." }
             $report = "$env:QAFL_SHOT_DIR/$($case.Key).txt,txt"
-            $p = Start-Process $test.FullName -WindowStyle Hidden -ArgumentList "$($case.Value) -o `"$report`"" -PassThru
+            $start = [Diagnostics.ProcessStartInfo]::new($test.FullName)
+            $start.UseShellExecute = $false
+            $start.CreateNoWindow = $true
+            foreach ($argument in @($case.Value, '-o', $report)) { $start.ArgumentList.Add($argument) }
+            $p = [Diagnostics.Process]::Start($start)
             if (!$p.WaitForExit(300000)) { $p.Kill(); throw "$($case.Key) screenshot fixture timed out." }
             if ($p.ExitCode -ne 0) { Get-Content "$env:QAFL_SHOT_DIR/$($case.Key).txt"; throw "$($case.Key) screenshot fixture failed." }
           }
@@ -256,7 +260,8 @@ jobs:
           path: qafl-screenshots
 
       - name: Package verified portable test build
-        if: inputs.publish-app && steps.installer.outcome == 'success' && steps.stage.outcome == 'success' && steps.tests.outcome == 'success'
+        id: portable
+        if: always() && inputs.publish-app && steps.installer.outcome == 'success' && steps.stage.outcome == 'success' && steps.tests.outcome == 'success'
         shell: pwsh
         run: |
           $installedHash = (Get-Content ci-logs/installer/installed-app-sha256.txt -Raw).Trim()
@@ -285,7 +290,7 @@ jobs:
           '${{ github.sha }}' | Set-Content -Encoding ascii (Join-Path $out.FullName 'COMMIT.txt')
 
       - name: Upload portable test build (NOT for real passwords)
-        if: inputs.publish-app && steps.installer.outcome == 'success' && steps.stage.outcome == 'success' && steps.tests.outcome == 'success'
+        if: always() && steps.portable.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Qafl-TEST-BUILD-not-for-real-passwords-${{ env.QAFL_SHA7 }}
@@ -294,7 +299,7 @@ jobs:
           path: build/qafl-portable
 
       - name: Upload verified Windows test installer (NOT for real passwords)
-        if: inputs.publish-app && steps.installer.outcome == 'success' && steps.tests.outcome == 'success'
+        if: always() && inputs.publish-app && steps.installer.outcome == 'success' && steps.tests.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Qafl-TEST-MSI-not-for-real-passwords-${{ env.QAFL_SHA7 }}
