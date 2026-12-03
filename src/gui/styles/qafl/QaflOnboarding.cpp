@@ -33,6 +33,7 @@
 #include "gui/DatabaseOpenWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/Icons.h"
+#include "gui/SearchWidget.h"
 #include "gui/WelcomeWidget.h"
 #include "gui/entry/EntryView.h"
 
@@ -871,6 +872,17 @@ namespace Qafl
                 m_import = addAction(layout, tr("Import from another app"), "qaflEmptyImport", "actionImport");
                 m_import->setProperty("qaflLinkButton", true);
                 QWidget::setTabOrder(m_create, m_import);
+                m_clear = new PageButton(QCoreApplication::translate("TagModel", "Clear Search"), this);
+                m_clear->setObjectName("qaflEmptyClearSearch");
+                m_clear->setMinimumHeight(34);
+                layout->addWidget(m_clear, 0, Qt::AlignHCenter);
+                connect(m_clear, &QPushButton::clicked, this, [this] {
+                    if (auto search = window()->findChild<SearchWidget*>()) {
+                        search->clearSearch();
+                        m_database->search({});
+                        search->focusSearch();
+                    }
+                });
                 layout->addStretch();
 
                 m_refresh.setSingleShot(true);
@@ -945,6 +957,7 @@ namespace Qafl
 
                 const bool typeFiltered = Cards::activeTypeFilter(m_view) != nullptr;
                 const bool search = m_database->isSearchActive();
+                const bool noMatches = search && !sidebarSearch && !typeFiltered;
                 const auto sidebarMessage = Layout::emptySearchText(query, {});
                 const auto group = m_database->currentGroup();
                 const bool firstRun = !typeFiltered && (!search || query == u"*") && group && !group->isRecycled()
@@ -953,6 +966,7 @@ namespace Qafl
                 m_title->setVisible(firstRun);
                 m_create->setVisible(firstRun);
                 m_import->setVisible(firstRun);
+                m_clear->setVisible(noMatches);
                 if (typeFiltered) {
                     m_searchBanner->hide();
                     m_message->setText(tr("No items of this type"));
@@ -978,6 +992,7 @@ namespace Qafl
             QLabel* m_message;
             PageButton* m_create;
             PageButton* m_import;
+            PageButton* m_clear;
             QPointer<Database> m_observed;
             QMetaObject::Connection m_databaseChanged;
             QTimer m_refresh;

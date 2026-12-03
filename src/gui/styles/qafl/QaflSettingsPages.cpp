@@ -1461,7 +1461,11 @@ namespace Qafl::SettingsPages
         Type::apply(dialog->headlineLabel(), Type::title);
         if (auto* buttons = dialog->findChild<QDialogButtonBox*>("buttonBox")) {
             if (auto* ok = buttons->button(QDialogButtonBox::Ok)) {
+                ok->setText(QCoreApplication::translate("Qafl::Edit::Card", "Save"));
                 styleProperty(ok, "qaflDialogAction", "primary");
+            }
+            if (auto* cancel = buttons->button(QDialogButtonBox::Cancel)) {
+                cancel->setText(QCoreApplication::translate("Qafl::Edit::Card", "Cancel"));
             }
         }
     }

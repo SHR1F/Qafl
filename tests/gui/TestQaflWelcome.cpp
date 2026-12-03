@@ -695,6 +695,7 @@ private slots:
         auto state = widget->findChild<QWidget*>("qaflEmptyState");
         auto create = state->findChild<QPushButton*>("qaflEmptyCreate");
         auto import = state->findChild<QPushButton*>("qaflEmptyImport");
+        auto clear = state->findChild<QPushButton*>("qaflEmptyClearSearch");
         auto message = state->findChild<QLabel*>("qaflEmptyMessage");
         QTRY_VERIFY(state->isVisible());
         QVERIFY(create->isVisible() && import->isVisible());
@@ -729,6 +730,10 @@ private slots:
         QCOMPARE(message->text(), QStringLiteral("No matches for “unknown <b> account”"));
         QCOMPARE(message->textFormat(), Qt::PlainText);
         QVERIFY(!create->isVisible() && !import->isVisible());
+        QVERIFY(clear && clear->isVisible());
+        QTest::keyClick(clear, Qt::Key_Space);
+        QTRY_VERIFY(!state->isVisible());
+        QVERIFY(!widget->isSearchActive());
         widget->search("Example");
         QTRY_VERIFY(!state->isVisible());
         widget->endSearch();

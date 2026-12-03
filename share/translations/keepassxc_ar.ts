@@ -3036,7 +3036,7 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>The database file &quot;%1&quot; was modified externally</source>
-        <translation>عُدّل ملف قاعدة البيانات &quot;1%&quot; خارجيًا</translation>
+        <translation>عُدّل ملف قاعدة البيانات &quot;%1&quot; خارجيًا</translation>
     </message>
     <message>
         <source>Do you want to load the changes?</source>
@@ -3060,11 +3060,11 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>The database file &quot;%1&quot; was modified externally.&lt;br&gt;How would you like to proceed?&lt;br&gt;&lt;br&gt;Merge all changes&lt;br&gt;Ignore the changes on disk until save&lt;br&gt;Discard unsaved changes</source>
-        <translation>عُدّل ملف قاعدة البيانات &quot;1%&quot; خارجيًا.&lt;br&gt;كيف تود المتابعة؟&lt;br&gt;&lt;br&gt;دمج كل التغييرات&lt;br&gt;تجاهل التغييرات على القرص حتى الحفظ&lt;br&gt;أهمِل التغييرات غير المحفوظة</translation>
+        <translation>عُدّل ملف قاعدة البيانات &quot;%1&quot; خارجيًا.&lt;br&gt;كيف تود المتابعة؟&lt;br&gt;&lt;br&gt;دمج كل التغييرات&lt;br&gt;تجاهل التغييرات على القرص حتى الحفظ&lt;br&gt;أهمِل التغييرات غير المحفوظة</translation>
     </message>
     <message>
         <source>The database file &quot;%1&quot; was modified externally.&lt;br&gt;How would you like to proceed?&lt;br&gt;&lt;br&gt;Merge all changes then save&lt;br&gt;Overwrite the changes on disk&lt;br&gt;Discard unsaved changes</source>
-        <translation>عُدّل ملف قاعدة البيانات &quot;1%&quot; خارجيًا.&lt;br&gt;كيف تود المتابعة؟&lt;br&gt;&lt;br&gt;دمج كل التغييرات ثم الحفظ&lt;br&gt;الكتابة فوق التغييرات على القرص&lt;br&gt;أهمِل التغييرات غير المحفوظة</translation>
+        <translation>عُدّل ملف قاعدة البيانات &quot;%1&quot; خارجيًا.&lt;br&gt;كيف تود المتابعة؟&lt;br&gt;&lt;br&gt;دمج كل التغييرات ثم الحفظ&lt;br&gt;الكتابة فوق التغييرات على القرص&lt;br&gt;أهمِل التغييرات غير المحفوظة</translation>
     </message>
     <message>
         <source>Reload database</source>

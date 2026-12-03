@@ -38,7 +38,6 @@
 #include <QBoxLayout>
 #include <QEvent>
 #include <QHeaderView>
-#include <QIconEngine>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
@@ -78,52 +77,6 @@ namespace Qafl::Cards
         {
             return text.isEmpty() ? text : QStringLiteral("\u2068%1\u2069").arg(text);
         }
-
-        class SortIconEngine final : public QIconEngine
-        {
-        public:
-            void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode, QIcon::State) override
-            {
-                const auto colors = current();
-                const QColor color(mode == QIcon::Disabled ? colors.iconDisabled : colors.textSecondary);
-                painter->save();
-                painter->setRenderHint(QPainter::Antialiasing);
-                const qreal s = qMin(rect.width(), rect.height()) / 16.0;
-                painter->translate(rect.left() + (rect.width() - 16.0 * s) / 2.0,
-                                   rect.top() + (rect.height() - 16.0 * s) / 2.0);
-                painter->scale(s, s);
-                painter->setPen(QPen(color, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-                painter->setBrush(Qt::NoBrush);
-                // Up/down arrows matching the Qafl 2 board sort icon.
-                painter->drawLine(QPointF(5.0, 3.0), QPointF(5.0, 13.0));
-                QPainterPath down;
-                down.moveTo(2.5, 10.5);
-                down.lineTo(5.0, 13.0);
-                down.lineTo(7.5, 10.5);
-                painter->drawPath(down);
-                painter->drawLine(QPointF(11.0, 13.0), QPointF(11.0, 3.0));
-                QPainterPath up;
-                up.moveTo(8.5, 5.5);
-                up.lineTo(11.0, 3.0);
-                up.lineTo(13.5, 5.5);
-                painter->drawPath(up);
-                painter->restore();
-            }
-
-            QPixmap pixmap(const QSize& size, QIcon::Mode mode, QIcon::State state) override
-            {
-                QPixmap pm(size);
-                pm.fill(Qt::transparent);
-                QPainter painter(&pm);
-                paint(&painter, QRect(QPoint(0, 0), size), mode, state);
-                return pm;
-            }
-
-            QIconEngine* clone() const override
-            {
-                return new SortIconEngine();
-            }
-        };
 
         QLocale dateLocale()
         {
@@ -792,18 +745,6 @@ namespace Qafl::Cards
                     m_typeFilterMenu->popup(m_typeFilterButton->mapToGlobal(anchor));
                 });
 
-                auto sortIconButton = new QToolButton(m_sortBar);
-                sortIconButton->setObjectName(QStringLiteral("qaflCardSortIcon"));
-                sortIconButton->setAutoRaise(true);
-                sortIconButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
-                sortIconButton->setFixedSize(32, 32);
-                sortIconButton->setIconSize({16, 16});
-                sortIconButton->setIcon(QIcon(new SortIconEngine()));
-                sortIconButton->setFocusPolicy(Qt::StrongFocus);
-                const auto sortLabel = EntryView::tr("Sort");
-                sortIconButton->setToolTip(sortLabel);
-                sortIconButton->setAccessibleName(sortLabel);
-
                 // The button shows the current sort with a small inline chevron ("Title (A–Z) ▾").
                 // The menu is opened by hand so Qt's own menu indicator (drawn under the text) never appears.
                 auto menu = new QMenu(button);
@@ -825,7 +766,7 @@ namespace Qafl::Cards
                     updateTypeFilterButton();
                 };
                 refreshIcons();
-                const auto updateButton = [button, sortIconButton, actions] {
+                const auto updateButton = [button, actions] {
                     const int sort = int(Settings::cardSort());
                     for (auto action : actions->actions()) {
                         action->setChecked(action->data().toInt() == sort);
@@ -833,8 +774,7 @@ namespace Qafl::Cards
                             button->setText(action->text() + QStringLiteral(" ▾"));
                             const auto accessible = EntryView::tr("Sort") + QStringLiteral(": ") + action->text();
                             button->setAccessibleName(accessible);
-                            sortIconButton->setToolTip(accessible);
-                            sortIconButton->setAccessibleName(accessible);
+                            button->setToolTip(accessible);
                         }
                     }
                 };
@@ -845,23 +785,18 @@ namespace Qafl::Cards
                     Settings::setCardSort(CardSort(action->data().toInt()));
                 });
                 connect(&Settings::changes(), &Settings::Changes::cardSortChanged, button, updateButton);
-                const auto openMenu = [menu, updateButton](QToolButton* anchorButton) {
+                connect(button, &QToolButton::clicked, button, [menu, updateButton, button] {
                     updateButton();
-                    auto anchor = anchorButton->rect().bottomLeft();
-                    if (anchorButton->isRightToLeft()) {
-                        anchor = anchorButton->rect().bottomRight() - QPoint(menu->sizeHint().width(), 0);
+                    auto anchor = button->rect().bottomLeft();
+                    if (button->isRightToLeft()) {
+                        anchor = button->rect().bottomRight() - QPoint(menu->sizeHint().width(), 0);
                     }
-                    menu->popup(anchorButton->mapToGlobal(anchor));
-                };
-                connect(button, &QToolButton::clicked, button, [button, openMenu] { openMenu(button); });
-                connect(sortIconButton, &QToolButton::clicked, sortIconButton, [sortIconButton, openMenu] {
-                    openMenu(sortIconButton);
+                    menu->popup(button->mapToGlobal(anchor));
                 });
                 row->addWidget(m_headerTitle);
                 row->addWidget(button);
                 row->addWidget(m_typeFilterButton);
                 row->addStretch();
-                row->addWidget(sortIconButton);
                 layout->insertWidget(layout->indexOf(before), m_sortBar);
                 m_sortBar->setVisible(m_active);
 

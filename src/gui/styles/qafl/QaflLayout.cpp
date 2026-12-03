@@ -50,6 +50,7 @@
 #include <QEvent>
 #include <QFileInfo>
 #include <QFrame>
+#include <QGridLayout>
 #include <QHash>
 #include <QHeaderView>
 #include <QIconEngine>
@@ -390,7 +391,9 @@ namespace Qafl::Layout
             // In a wide vault, give readable titles and credentials room instead of
             // filling the window with a wide entry list. Keep manually dragged widths.
             const int defaultWidth = qBound(Settings::MinimumCardWidth, qRound(available * 0.48), 620);
-            const int extent = horizontal ? Settings::cardWidth(defaultWidth)
+            constexpr int MinimumReadableListWidth = 240;
+            const int maxCardWidth = qMax(Settings::MinimumCardWidth, available - MinimumReadableListWidth);
+            const int extent = horizontal ? qMin(Settings::cardWidth(defaultWidth), maxCardWidth)
                                           : (rememberedHeight > 0 ? rememberedHeight : PreviewHeight);
             return {qMax(1, available - extent), extent};
         }
@@ -422,6 +425,11 @@ namespace Qafl::Layout
                             splitter->setSizes(sizesForPreview(splitter, splitter->orientation()));
                         }
                     }, Qt::QueuedConnection);
+                }
+            });
+            new WidgetObserver(splitter, [preview, splitter](QEvent::Type event) {
+                if (event == QEvent::Resize && preview->isVisible() && splitter->orientation() == Qt::Horizontal) {
+                    splitter->setSizes(sizesForPreview(splitter, Qt::Horizontal));
                 }
             });
         }
@@ -1261,9 +1269,11 @@ namespace Qafl::Layout
                 // Top bar (Cards mode): folder breadcrumb | star, Fill, Edit, ⋯
                 m_topBar = new QWidget(ui->pageEntry);
                 m_topBar->setObjectName(QStringLiteral("qaflDetailsTopBar"));
-                m_topBarLayout = new QHBoxLayout(m_topBar);
+                m_topBarLayout = new QGridLayout(m_topBar);
                 m_topBarLayout->setContentsMargins(16, 12, 16, 0);
-                m_topBarLayout->setSpacing(6);
+                m_topBarLayout->setHorizontalSpacing(6);
+                m_topBarLayout->setVerticalSpacing(4);
+                m_topBarLayout->setColumnStretch(1, 1);
                 m_folderIcon = new QLabel(m_topBar);
                 m_folderIcon->setObjectName(QStringLiteral("qaflBreadcrumbIcon"));
                 m_folderIcon->setFixedSize(14, 14);
@@ -1280,12 +1290,18 @@ namespace Qafl::Layout
                         QMetaObject::invokeMethod(path, "updateElidedText");
                     }
                 });
-                m_topBarActions = new QHBoxLayout;
+                m_topBarActionsHost = new QWidget(m_topBar);
+                m_topBarActions = new QHBoxLayout(m_topBarActionsHost);
                 m_topBarActions->setContentsMargins(0, 0, 0, 0);
                 m_topBarActions->setSpacing(4);
-                m_topBarLayout->addWidget(m_folderIcon, 0, Qt::AlignVCenter);
-                m_topBarLayout->addWidget(m_groupPath, 1);
-                m_topBarLayout->addLayout(m_topBarActions, 0);
+                m_topBarLayout->addWidget(m_folderIcon, 0, 0, Qt::AlignVCenter);
+                m_topBarLayout->addWidget(m_groupPath, 0, 1, Qt::AlignVCenter);
+                m_topBarLayout->addWidget(m_topBarActionsHost, 0, 2);
+                new WidgetObserver(m_topBar, [this](QEvent::Type event) {
+                    if (event == QEvent::Resize || event == QEvent::Show || event == QEvent::LayoutRequest) {
+                        arrangeHeaderActions();
+                    }
+                });
                 m_topBar->hide();
                 ui->verticalLayout_3->insertWidget(0, m_topBar);
 
@@ -2081,9 +2097,30 @@ namespace Qafl::Layout
                     const bool hasPath = !m_groupPath->rawText().isEmpty();
                     m_folderIcon->setVisible(hasPath);
                     m_groupPath->setVisible(true);
+                    arrangeHeaderActions();
                 } else {
                     m_folderIcon->hide();
                     m_groupPath->hide();
+                }
+            }
+
+            void arrangeHeaderActions()
+            {
+                const auto margins = m_topBarLayout->contentsMargins();
+                const int usableWidth = m_topBar->width() - margins.left() - margins.right();
+                const int pathWidth = qMin(112, m_groupPath->fontMetrics().horizontalAdvance(m_path));
+                const int inlineWidth = m_topBarActions->sizeHint().width() + m_folderIcon->width()
+                                        + 2 * m_topBarLayout->horizontalSpacing() + pathWidth;
+                const bool stack = !m_path.isEmpty() && usableWidth < inlineWidth;
+                if (stack == m_headerActionsStacked) {
+                    return;
+                }
+                m_headerActionsStacked = stack;
+                m_topBarLayout->removeWidget(m_topBarActionsHost);
+                if (stack) {
+                    m_topBarLayout->addWidget(m_topBarActionsHost, 1, 0, 1, 3, Qt::AlignTrailing);
+                } else {
+                    m_topBarLayout->addWidget(m_topBarActionsHost, 0, 2);
                 }
             }
 
@@ -2108,8 +2145,10 @@ namespace Qafl::Layout
             QWidget* m_topBar = nullptr;
             QPointer<QWidget> m_editor;
             bool m_previewWasHidden = false;
-            QHBoxLayout* m_topBarLayout = nullptr;
+            QGridLayout* m_topBarLayout = nullptr;
+            QWidget* m_topBarActionsHost = nullptr;
             QHBoxLayout* m_topBarActions = nullptr;
+            bool m_headerActionsStacked = false;
             QLabel* m_folderIcon = nullptr;
             ElidedLabel* m_groupPath = nullptr;
             QWidget* m_cardsContainer = nullptr;
@@ -2755,12 +2794,18 @@ namespace Qafl::Layout
         if (isActive()) {
             Home::insertInFocusOrder(sequence, entryView);
             auto pane = entryView->parentWidget()->parentWidget();
-            for (const auto* name : {"qaflCardSort", "qaflTypeFilter", "qaflCardSortIcon"}) {
+            for (const auto* name : {"qaflCardSort", "qaflTypeFilter"}) {
                 const auto index = sequence.indexOf(entryView);
                 if (index >= 0) {
                     if (auto* control = pane->findChild<QToolButton*>(QLatin1String(name))) {
                         sequence.insert(index, control);
                     }
+                }
+            }
+            const auto listIndex = sequence.indexOf(entryView);
+            if (auto* clearSearch = entryView->findChild<QPushButton*>("qaflEmptyClearSearch")) {
+                if (listIndex >= 0 && clearSearch->isVisible()) {
+                    sequence.insert(listIndex + 1, clearSearch);
                 }
             }
             for (int i = 0; i < sequence.size(); ++i) {

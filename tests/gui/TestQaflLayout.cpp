@@ -70,6 +70,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
+#include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -729,6 +730,13 @@ private slots:
         reveal->click();
         QCOMPARE(password->text(), mask);
         QTRY_VERIFY(!passwordArea->horizontalScrollBar()->isVisible());
+
+        Qafl::Settings::setCardWidth(530);
+        widget.resize(820, 750);
+        QTRY_VERIFY(splitter->sizes().at(0) >= 240);
+        QCOMPARE(ini.value("MainWindow/CardWidth").toInt(), 530);
+        widget.resize(1280, 750);
+        QTRY_COMPARE(preview->width(), 530);
         ini.remove("MainWindow/CardWidth");
     }
 
@@ -1325,27 +1333,29 @@ private slots:
         QVERIFY(!styled->state.testFlag(QStyle::State_Selected));
     }
 
-    void testBothSortControlsInTabOrder()
+    void testSortAndTypeFilterInTabOrder()
     {
         EditFixture fixture(m_mainWindow.get());
         auto* sort = fixture.widget->findChild<QToolButton*>("qaflCardSort");
-        auto* sortIcon = fixture.widget->findChild<QToolButton*>("qaflCardSortIcon");
         auto* view = fixture.widget->entryView();
-        QVERIFY(sort && sortIcon);
-        QTRY_VERIFY(sort->isVisible() && sortIcon->isVisible());
+        auto* typeFilter = fixture.widget->findChild<QToolButton*>("qaflTypeFilter");
+        QVERIFY(sort && typeFilter);
+        QTRY_VERIFY(sort->isVisible() && typeFilter->isVisible());
         sort->setFocus(Qt::TabFocusReason);
         QTRY_VERIFY(sort->hasFocus());
+        QTest::keyClick(sort, Qt::Key_Space);
+        auto* menu = sort->findChild<QMenu*>();
+        QTRY_VERIFY(menu && menu->isVisible());
+        QCOMPARE(menu->actions().size(), 3);
+        QTest::keyClick(menu, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->isVisible());
+        sort->setFocus(Qt::TabFocusReason);
         QTest::keyClick(sort, Qt::Key_Tab);
-        auto* typeFilter = fixture.widget->findChild<QToolButton*>("qaflTypeFilter");
-        if (typeFilter && typeFilter->isVisible()) {
-            QCOMPARE(QApplication::focusWidget(), typeFilter);
-            QTest::keyClick(typeFilter, Qt::Key_Tab);
-        }
-        QCOMPARE(QApplication::focusWidget(), sortIcon);
-        QTest::keyClick(sortIcon, Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), typeFilter);
+        QTest::keyClick(typeFilter, Qt::Key_Tab);
         QCOMPARE(QApplication::focusWidget(), view);
         QTest::keyClick(view, Qt::Key_Tab, Qt::ShiftModifier);
-        QCOMPARE(QApplication::focusWidget(), sortIcon);
+        QCOMPARE(QApplication::focusWidget(), typeFilter);
     }
 
     void testFavorites_data()
@@ -2938,6 +2948,15 @@ private slots:
         widget->createEntry();
         QVERIFY(upstream->isVisible());
         QVERIFY(!fixture.card());
+        auto* categories = upstream->findChild<QListWidget*>("categoryList");
+        auto* actions = upstream->findChild<QDialogButtonBox*>("buttonBox");
+        QVERIFY(categories && categories->property("qaflSettingsCategories").toBool());
+        QVERIFY(actions && actions->button(QDialogButtonBox::Ok));
+        QCOMPARE(actions->button(QDialogButtonBox::Ok)->text(), QStringLiteral("Save"));
+        QCOMPARE(upstream->findChild<QLineEdit*>("urlEdit")->layoutDirection(), Qt::LeftToRight);
+        categories->setCurrentRow(1);
+        QTRY_VERIFY(upstream->findChild<QListView*>("attributesView")->isVisible());
+        QVERIFY(actions->button(QDialogButtonBox::Ok)->isVisible());
         QVERIFY(QMetaObject::invokeMethod(upstream, "cancel"));
 
         const auto restore = qScopeGuard([] {
@@ -3409,7 +3428,25 @@ private slots:
                     answerEditPrompt(QMessageBox::Cancel, directory.filePath("edit-unsaved-prompt-light.png"));
                     QTest::keyClick(card->findChild<QLineEdit*>("qaflEditTitle"), Qt::Key_Escape);
                     QVERIFY(fixture.card());
+                    card->findChild<QLineEdit*>("qaflEditTitle")->setText(fixture.entry->title());
                 }
+
+                auto* more = card->findChild<QLabel*>("qaflEditMore");
+                QVERIFY(more);
+                emit more->linkActivated(QStringLiteral("editor"));
+                auto* editor = fixture.widget->findChild<QWidget*>("editEntryWidget");
+                QVERIFY(editor && editor->isVisible());
+                auto* categories = editor->findChild<QListWidget*>("categoryList");
+                QVERIFY(categories && categories->property("qaflSettingsCategories").toBool());
+                const auto savePage = [&](const QString& name) {
+                    QCoreApplication::processEvents();
+                    return m_mainWindow->grab().save(directory.filePath(name.arg(theme)));
+                };
+                QVERIFY(savePage(QStringLiteral("editor-full-%1.png")));
+                categories->setCurrentRow(1);
+                QTRY_VERIFY(editor->findChild<QListView*>("attributesView")->isVisible());
+                QVERIFY(savePage(QStringLiteral("editor-advanced-%1.png")));
+                QVERIFY(QMetaObject::invokeMethod(editor, "cancel"));
             }
         }
     }

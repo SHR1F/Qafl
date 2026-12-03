@@ -9,6 +9,7 @@
 #include "QaflLayout.h"
 #include "QaflNewItem.h"
 #include "QaflPalette.h"
+#include "QaflSettingsPages.h"
 #include "QaflType.h"
 #include "QaflWatchtower.h"
 #include "core/Database.h"
@@ -16,6 +17,7 @@
 #include "core/PasswordHealth.h"
 #include "core/Totp.h"
 #include "gui/DatabaseWidget.h"
+#include "gui/EditWidget.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
 #include "gui/PasswordGeneratorWidget.h"
@@ -33,6 +35,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
@@ -1419,6 +1422,27 @@ namespace Qafl::Edit
         {
             return database ? static_cast<Card*>(database->property(CardProperty).value<QObject*>()) : nullptr;
         }
+    }
+
+    void styleFullEditor(EditWidget* editor)
+    {
+        if (!isActive()) {
+            return;
+        }
+
+        if (!editor->property("qaflFullEditor").toBool()) {
+            editor->setProperty("qaflFullEditor", true);
+            const auto categories = editor->findChild<QListWidget*>("categoryList");
+            SettingsPages::configureCategoryList(categories);
+            SettingsPages::updateSidebarWidth(categories);
+            SettingsPages::polishUpstreamWidgets(editor);
+            auto headline = editor->headlineLabel();
+            headline->setWordWrap(true);
+            headline->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        }
+
+        // The standard buttons are recreated when the editor switches to or from history.
+        SettingsPages::configureDialogChrome(editor);
     }
 
     bool beginInPlace(DatabaseWidget* database, Entry* entry, std::function<void()> openFullEditor)

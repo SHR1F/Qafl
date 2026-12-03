@@ -66,6 +66,7 @@
 #include "gui/entry/AutoTypeAssociationsModel.h"
 #include "gui/entry/EntryAttributesModel.h"
 #include "gui/entry/EntryHistoryModel.h"
+#include "gui/styles/qafl/QaflEdit.h" // QAFL-HOOK: shared full-editor styling
 #include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: omit item type metadata from Advanced fields
 #include "gui/styles/qafl/QaflNewItem.h" // QAFL-HOOK: declare the reserved type attribute
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: guard Qafl-only presentation
@@ -1031,6 +1032,10 @@ void EditEntryWidget::loadEntry(Entry* entry,
 
     // Force the user to Save/Discard new entries
     showApplyButton(!m_create);
+    Qafl::Edit::styleFullEditor(this); // QAFL-HOOK: style every entry editor page and its actions
+    if (Qafl::isActive()) { // QAFL-HOOK: keep URLs readable inside the mirrored editor
+        m_mainUi->urlEdit->setLayoutDirection(Qt::LeftToRight);
+    }
 
     // Set an initial password for new entries if the option is enabled
     if (create && config()->get(Config::AutoGeneratePasswordForNewEntries).toBool()) {

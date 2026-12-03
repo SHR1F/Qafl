@@ -10,11 +10,13 @@
 
 class DatabaseWidget;
 class Entry;
+class EditWidget;
 class MainWindow;
 class QWidget;
 
 namespace Qafl::Edit
 {
+    void styleFullEditor(EditWidget* editor);
     bool beginInPlace(DatabaseWidget* database, Entry* entry, std::function<void()> openFullEditor);
     bool isEditing(const DatabaseWidget* database);
     bool isModified(const DatabaseWidget* database);
