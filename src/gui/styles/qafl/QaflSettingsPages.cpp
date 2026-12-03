@@ -1458,7 +1458,10 @@ namespace Qafl::SettingsPages
             columns->setSpacing(16);
             columns->setStretch(1, 1);
         }
-        Type::apply(dialog->headlineLabel(), Type::title);
+        auto* headline = dialog->headlineLabel();
+        Type::apply(headline, Type::title);
+        headline->setWordWrap(true);
+        headline->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
         if (auto* buttons = dialog->findChild<QDialogButtonBox*>("buttonBox")) {
             if (auto* ok = buttons->button(QDialogButtonBox::Ok)) {
                 ok->setText(QCoreApplication::translate("Qafl::Edit::Card", "Save"));

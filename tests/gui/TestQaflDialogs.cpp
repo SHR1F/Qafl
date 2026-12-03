@@ -1673,6 +1673,13 @@ private slots:
         dialog.show();
         QCoreApplication::processEvents();
 
+        const auto headline = dialog.headlineLabel()->text();
+        const auto minimumWidth = dialog.minimumSizeHint().width();
+        dialog.setHeadline(headline + '/' + QString(220, QLatin1Char('w')) + ".kdbx");
+        QCoreApplication::processEvents();
+        QCOMPARE(dialog.minimumSizeHint().width(), minimumWidth);
+        dialog.setHeadline(headline);
+
         auto* stack = dialog.findChild<QStackedWidget*>("stackedWidget");
         auto* categories = dialog.findChild<QListWidget*>("categoryList");
         QVERIFY(stack && categories);
