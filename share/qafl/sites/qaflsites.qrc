@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/qafl/sites">
+        <file>2fa-passkeys.json</file>
+        <file>LICENSE.2fa-directory.md</file>
+    </qresource>
+</RCC>

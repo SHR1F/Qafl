@@ -1090,7 +1090,8 @@ namespace Qafl::Home
         m_autoLockChip = new StatusChip("qaflHomeChipAutoLock", m_column);
         for (auto* chip : {m_backupChip, m_totpChip, m_autoLockChip}) {
             statusRow->addWidget(chip, 1);
-            connect(chip, &QAbstractButton::clicked, this, &Widget::settingsRequested);
+            connect(chip, &QAbstractButton::clicked, this,
+                    chip == m_backupChip ? &Widget::backupSettingsRequested : &Widget::settingsRequested);
             chip->installEventFilter(this);
         }
         col->addLayout(statusRow);
@@ -1221,7 +1222,7 @@ namespace Qafl::Home
         m_analyzedDatabase.clear();
         m_safetyScore = 100;
         m_attention = 0;
-        m_missingTotp = 0;
+        m_upgradeSuggestions = 0;
         refreshSafetyDisplay();
 
         for (auto* row : m_recentRows) {
@@ -1384,11 +1385,6 @@ namespace Qafl::Home
         if (m_hasSafetyResult && !m_safetyDirty && m_analyzedDatabase.toStrongRef() == database) {
             return;
         }
-        if (const auto cached = Watchtower::cachedReport(database)) {
-            m_safetyTimer.stop();
-            applySafetyResult(cached->score, cached->attention, cached->count(Watchtower::Category::MissingTotp), database);
-            return;
-        }
         m_hasSafetyResult = false;
         refreshSafetyDisplay();
         if (!m_safetyTimer.isActive()) {
@@ -1411,20 +1407,15 @@ namespace Qafl::Home
             refreshSafetyDisplay();
             return;
         }
-        if (const auto cached = Watchtower::cachedReport(database)) {
-            applySafetyResult(cached->score, cached->attention, cached->count(Watchtower::Category::MissingTotp), database);
-            return;
-        }
         const auto report = Watchtower::analyze(database);
-        Watchtower::cacheReport(database, report);
-        applySafetyResult(report.score, report.attention, report.count(Watchtower::Category::MissingTotp), database);
+        applySafetyResult(report.score, report.attention, report.count(Watchtower::Category::Upgrades), database);
     }
 
-    void Widget::applySafetyResult(int score, int attention, int missingTotp, const QSharedPointer<Database>& database)
+    void Widget::applySafetyResult(int score, int attention, int upgradeSuggestions, const QSharedPointer<Database>& database)
     {
         m_safetyScore = qBound(0, score, 100);
         m_attention = attention;
-        m_missingTotp = missingTotp;
+        m_upgradeSuggestions = upgradeSuggestions;
         m_analyzedDatabase = database;
         m_hasSafetyResult = true;
         m_safetyDirty = false;
@@ -1478,7 +1469,7 @@ namespace Qafl::Home
     void Widget::refreshConfigChips()
     {
         const bool backupsOn = config()->get(Config::BackupBeforeSave).toBool();
-        m_backupChip->setState(backupsOn ? Text::tr("Backups on") : Text::tr("Backups off"),
+        m_backupChip->setState(backupsOn ? Text::tr("Backups on") : Text::tr("Backups off · Turn on"),
                                backupsOn ? QStringLiteral("dialog-ok") : QStringLiteral("dialog-warning"),
                                backupsOn ? StatusChip::Tone::Ok : StatusChip::Tone::Warning);
 
@@ -1515,12 +1506,12 @@ namespace Qafl::Home
         m_safetySummary->setText(good ? Text::tr("Everything looks good")
                                       : Text::tr("%n item(s) need attention", nullptr, m_attention));
 
-        if (m_missingTotp == 0) {
-            m_totpChip->setState(Text::tr("2FA saved everywhere"),
+        if (m_upgradeSuggestions == 0) {
+            m_totpChip->setState(Text::tr("No sign-in upgrades found"),
                                  QStringLiteral("dialog-ok"),
                                  StatusChip::Tone::Ok);
         } else {
-            m_totpChip->setState(Text::tr("%n login(s) without 2FA", nullptr, m_missingTotp),
+            m_totpChip->setState(Text::tr("%n sign-in upgrade(s) available", nullptr, m_upgradeSuggestions),
                                  QStringLiteral("fingerprint"),
                                  StatusChip::Tone::Info);
         }

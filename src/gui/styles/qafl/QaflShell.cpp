@@ -9,6 +9,7 @@
 #include "QaflShortcuts.h"
 
 #include "QaflCards.h"
+#include "QaflEmergencySheet.h"
 #include "QaflIcons.h"
 #include "QaflLayout.h"
 #include "QaflNewItem.h"
@@ -16,12 +17,17 @@
 #include "QaflPainter.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
+#include "QaflSettingsPages.h"
+#include "QaflWatchtower.h"
 #include "QaflType.h"
 #include "core/Config.h"
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/Metadata.h"
+#include "core/PasswordGenerator.h"
 #include "core/Tools.h"
+#include "gui/ApplicationSettingsWidget.h"
+#include "gui/Clipboard.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
@@ -38,8 +44,10 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QCoreApplication>
+#include <QDesktopServices>
 #include <QEvent>
 #include <QFileInfo>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QIconEngine>
 #include <QImage>
@@ -51,6 +59,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPersistentModelIndex>
+#include <QPushButton>
 #include <QPointer>
 #include <QScopedValueRollback>
 #include <QSet>
@@ -63,6 +72,7 @@
 #include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
+#include <QVBoxLayout>
 
 #include <algorithm>
 #include <array>
@@ -607,6 +617,91 @@ namespace Qafl::Shell
             }
         };
 
+        // The site change happens outside Qafl. Keep the replacement in memory until the user confirms it
+        // worked, then use the editor's normal validation, history and save path.
+        class GuidedRotation final : public QWidget
+        {
+        public:
+            GuidedRotation(QWidget* editor, Entry* entry, QLineEdit* field, QPushButton* save)
+                : QWidget(editor)
+            {
+                setObjectName(QStringLiteral("qaflGuidedRotation"));
+                auto* layout = new QVBoxLayout(this);
+                layout->setContentsMargins(16, 8, 16, 8);
+                auto* heading = new QLabel(Text::tr("Guided Rotation"), this);
+                Type::apply(heading, Type::bodyStrong);
+                layout->addWidget(heading);
+                auto* instructions = new QLabel(
+                    Text::tr("Open account security. Copy the replacement to the site. Save here once it works."), this);
+                instructions->setWordWrap(true);
+                Type::apply(instructions, Type::caption);
+                layout->addWidget(instructions);
+                auto* controls = new QGridLayout;
+                layout->addLayout(controls);
+                auto makeButton = [&](const QString& text, const char* name, int row, int column) {
+                    auto* button = new QPushButton(text, this);
+                    button->setObjectName(QLatin1String(name));
+                    button->setAutoDefault(false);
+                    Type::apply(button, Type::controlLabelRegular);
+                    controls->addWidget(button, row, column);
+                    return button;
+                };
+                const auto storedUrl = entry->url();
+                const auto directory = Watchtower::siteForWebsite(storedUrl);
+                auto url = directory.changePassword.isValid() ? directory.changePassword : directory.security;
+                if (!url.isValid()) {
+                    url = Watchtower::websiteUrl(storedUrl);
+                }
+                auto* site = makeButton(Text::tr("Open account security"), "qaflRotateWebsite", 0, 0);
+                site->setEnabled(url.isValid());
+                connect(site, &QPushButton::clicked, this, [url] { QDesktopServices::openUrl(url); });
+                auto* old = makeButton(Text::tr("Copy current password"), "qaflRotateCopyCurrent", 0, 1);
+                connect(old, &QPushButton::clicked, this, [entry = QPointer<Entry>(entry)] {
+                    if (entry) {
+                        clipboard()->setText(entry->password());
+                    }
+                });
+                auto* stage = makeButton(Text::tr("Copy new password"), "qaflRotateCopyNew", 1, 0);
+                m_save = makeButton(Text::tr("Site accepted · Save"), "qaflRotateSave", 1, 1);
+                m_save->setEnabled(false);
+                connect(stage, &QPushButton::clicked, this, [this] {
+                    if (m_staged.isEmpty()) {
+                        PasswordGenerator generator;
+                        generator.setLength(24);
+                        generator.setCharClasses(PasswordGenerator::DefaultCharset);
+                        generator.setFlags(PasswordGenerator::DefaultFlags);
+                        m_staged = generator.generatePassword();
+                    }
+                    if (!m_staged.isEmpty()) {
+                        clipboard()->setText(m_staged);
+                        m_save->setEnabled(true);
+                    }
+                });
+                connect(m_save, &QPushButton::clicked, this, [this, field, save] {
+                    if (!m_staged.isEmpty()) {
+                        field->setEchoMode(QLineEdit::Password);
+                        field->setText(m_staged);
+                        save->click();
+                    }
+                });
+                static_cast<QVBoxLayout*>(editor->layout())->insertWidget(1, this);
+                stage->setFocus();
+            }
+
+        protected:
+            void hideEvent(QHideEvent* event) override
+            {
+                m_staged.fill(QChar());
+                m_staged.clear();
+                m_save->setEnabled(false);
+                QWidget::hideEvent(event);
+            }
+
+        private:
+            QString m_staged;
+            QPushButton* m_save;
+        };
+
         class Sidebar final : public QWidget
         {
         public:
@@ -645,8 +740,20 @@ namespace Qafl::Shell
                     m_contentStack->setObjectName(QStringLiteral("qaflContentStack"));
                     mainSplitter->replaceWidget(1, m_contentStack);
                     m_homePage = new Home::Widget(database, m_contentStack);
+                    m_safetyPage = new Watchtower::Widget(m_contentStack);
                     m_contentStack->addWidget(m_listPane);
                     m_contentStack->addWidget(m_homePage);
+                    m_contentStack->addWidget(m_safetyPage);
+                    connect(m_safetyPage, &Watchtower::Widget::entryActivated, this, &Sidebar::openSafetyEntry);
+                    connect(m_safetyPage, &Watchtower::Widget::advancedReportsRequested,
+                            database, &DatabaseWidget::switchToDatabaseReports);
+                    connect(m_safetyPage, &Watchtower::Widget::backupSettingsRequested,
+                            this, [this, settingsAction] { openBackupSettings(settingsAction); });
+                    connect(m_safetyPage, &Watchtower::Widget::emergencySheetRequested, this, [this] {
+                        if (!m_database->isLocked()) {
+                            EmergencySheet::showDialog(window(), EmergencySheet::readFacts(m_database->database().data()));
+                        }
+                    });
                     m_listPane->show();
                     m_contentStack->setCurrentWidget(m_listPane);
                     mainSplitter->setStretchFactor(1, 100);
@@ -803,7 +910,7 @@ namespace Qafl::Shell
                 }
                 if (searchEdit) {
                     connect(searchEdit, &QLineEdit::textEdited, this, [this, tabs](const QString& text) {
-                        if (!text.isEmpty() && tabs && tabs->currentDatabaseWidget() == m_database && m_homeVisible) {
+                        if (!text.isEmpty() && tabs && tabs->currentDatabaseWidget() == m_database && (isHomeVisible() || isSafetyVisible())) {
                             hideHome();
                         }
                     });
@@ -859,11 +966,9 @@ namespace Qafl::Shell
                             autoTypeAction->trigger();
                         }
                     });
-                    connect(m_homePage, &Home::Widget::safetyCheckRequested, this, [safetyCheck] {
-                        if (safetyCheck && safetyCheck->isEnabled()) {
-                            safetyCheck->trigger();
-                        }
-                    });
+                    connect(m_homePage, &Home::Widget::safetyCheckRequested, this, &Sidebar::showSafety);
+                    connect(m_homePage, &Home::Widget::backupSettingsRequested,
+                            this, [this, settingsAction] { openBackupSettings(settingsAction); });
                     connect(m_homePage, &Home::Widget::settingsRequested, this, [settingsAction] {
                         if (settingsAction && settingsAction->isEnabled() && !settingsAction->isChecked()) {
                             settingsAction->trigger();
@@ -894,6 +999,7 @@ namespace Qafl::Shell
                 connect(database, &DatabaseWidget::databaseModified, this, &Sidebar::refresh);
                 connect(database, &DatabaseWidget::databaseModified, this, &Sidebar::scheduleCategoriesRefresh);
                 connect(database, &DatabaseWidget::databaseReplaced, this, [this] {
+                    clearSafety();
                     m_sidebarQuery.clear();
                     refresh();
                 });
@@ -914,12 +1020,18 @@ namespace Qafl::Shell
                     refresh();
                 });
                 connect(database, &DatabaseWidget::databaseLocked, this, [this] {
+                    clearSafety();
                     m_sidebarQuery.clear();
                     if (m_homePage) {
                         m_homePage->clear();
                     }
                     hideHome();
                     refreshCategoriesNow();
+                });
+                connect(tabs, &DatabaseTabWidget::databaseClosed, this, [this] {
+                    if (m_tabs->indexOf(m_database) < 0) {
+                        clearSafety();
+                    }
                 });
                 connect(database, &DatabaseWidget::currentModeChanged, this, &Sidebar::refresh);
                 connect(m_groups->model(), &QAbstractItemModel::rowsInserted, this, &Sidebar::syncRecycleBinRow);
@@ -977,7 +1089,82 @@ namespace Qafl::Shell
 
             bool isHomeVisible() const
             {
-                return m_homeVisible;
+                return m_contentStack && m_contentStack->currentWidget() == m_homePage;
+            }
+
+            bool isSafetyVisible() const
+            {
+                return m_contentStack && m_contentStack->currentWidget() == m_safetyPage;
+            }
+
+            void showSafety()
+            {
+                if (!m_safetyPage || m_database->isLocked() || !m_database->database()->isInitialized()
+                    || !Edit::allowLeaving(m_database) || m_database->isLocked()) {
+                    refresh();
+                    return;
+                }
+                if (!m_database->isEntryViewActive()) {
+                    m_database->switchToMainView();
+                }
+                m_safetyPage->load(m_database->database());
+                m_contentStack->setCurrentWidget(m_safetyPage);
+                m_safetyPage->categoryFocus()->setFocus();
+                refresh();
+            }
+
+            void clearSafety()
+            {
+                if (m_safetyPage) {
+                    m_safetyPage->clear();
+                    if (isSafetyVisible()) {
+                        hideHome();
+                    }
+                }
+            }
+
+            void openSafetyEntry(Entry* entry, bool rotate)
+            {
+                if (!entry || !entry->group() || m_database->isLocked() || !isSafetyVisible()) {
+                    return;
+                }
+                hideHome();
+                Cards::resetTypeFilter(m_database->entryView());
+                m_database->endSearch();
+                m_groups->setCurrentGroup(entry->group());
+                auto* view = m_database->entryView();
+                view->setCurrentEntry(entry);
+                const auto index = view->indexFromEntry(entry);
+                if (!index.isValid()) {
+                    return;
+                }
+                view->scrollTo(index);
+                view->setFocus();
+                if (rotate && m_database->currentSelectedEntry() == entry) {
+                    m_database->switchToEntryEdit();
+                    auto* editor = m_database->findChild<QWidget*>(QStringLiteral("qaflEditCard"));
+                    if (editor && editor->isVisible() && !editor->findChild<QWidget*>(QStringLiteral("qaflGuidedRotation"))) {
+                        auto* field = editor->findChild<QLineEdit*>(QStringLiteral("qaflEditPassword"));
+                        auto* save = editor->findChild<QPushButton*>(QStringLiteral("qaflEditSave"));
+                        if (field && save) {
+                            new GuidedRotation(editor, entry, field, save);
+                        }
+                    }
+                }
+            }
+
+            void openBackupSettings(QAction* settingsAction)
+            {
+                auto* settings = window()->findChild<ApplicationSettingsWidget*>(QStringLiteral("settingsWidget"));
+                if (!settings || !settingsAction || !settingsAction->isEnabled()) {
+                    return;
+                }
+                if (!settings->isVisible()) {
+                    settingsAction->trigger();
+                }
+                if (settings->isVisible()) {
+                    SettingsPages::openGeneralBackups(settings);
+                }
             }
 
             void showHome()
@@ -994,17 +1181,15 @@ namespace Qafl::Shell
                         m_groups->setCurrentGroup(m_database->database()->rootGroup());
                     }
                 }
-                m_homeVisible = true;
                 m_contentStack->setCurrentWidget(m_homePage);
                 refresh();
             }
 
             void hideHome()
             {
-                if (!m_homeVisible || !m_contentStack || !m_listPane) {
+                if (!m_contentStack || m_contentStack->currentWidget() == m_listPane) {
                     return;
                 }
-                m_homeVisible = false;
                 m_contentStack->setCurrentWidget(m_listPane);
                 refresh();
             }
@@ -1220,19 +1405,21 @@ namespace Qafl::Shell
                 syncHiddenTagRows();
                 const auto search = m_database->getCurrentSearch();
                 const bool inReports = m_database->currentMode() == DatabaseWidget::Mode::ReportsMode;
-                const bool home = m_homeVisible && !inReports;
+                const bool home = isHomeVisible() && !inReports;
+                const bool safety = isSafetyVisible() && !inReports;
+                const bool entries = !home && !safety && !inReports;
                 m_home->setChecked(home);
-                m_all->setChecked(!home && !inReports && search == u"*");
-                m_favorites->setChecked(!home && !inReports && Layout::isFavoritesQuery(search));
-                m_safety->setChecked(inReports);
-                const auto* activeType = (!home && !inReports) ? Layout::typeFromQuery(search) : nullptr;
+                m_all->setChecked(entries && search == u"*");
+                m_favorites->setChecked(entries && Layout::isFavoritesQuery(search));
+                m_safety->setChecked(safety);
+                const auto* activeType = entries ? Layout::typeFromQuery(search) : nullptr;
                 const auto& types = NewItem::itemTypes();
                 for (int i = 0; i < NewItem::TypeCount; ++i) {
                     m_categoryButtons[i]->setChecked(activeType == &types[i]);
                 }
                 const auto* bin = recycleBin();
                 m_recycle->setVisible(bin != nullptr);
-                m_recycle->setChecked(!home && !inReports && bin && search.isEmpty() && m_database->currentGroup() == bin);
+                m_recycle->setChecked(entries && bin && search.isEmpty() && m_database->currentGroup() == bin);
 
                 const bool suppressGroupSelection = m_home->isChecked() || m_all->isChecked()
                                                     || m_favorites->isChecked() || m_safety->isChecked()
@@ -1265,7 +1452,7 @@ namespace Qafl::Shell
             QStackedWidget* m_contentStack = nullptr;
             QWidget* m_listPane = nullptr;
             Home::Widget* m_homePage = nullptr;
-            bool m_homeVisible = false;
+            Watchtower::Widget* m_safetyPage = nullptr;
             bool m_suppressLeaveHome = false;
             QString m_sidebarQuery;
             QPersistentModelIndex m_hiddenRecycleIndex;
@@ -1943,6 +2130,15 @@ namespace Qafl::Shell
     {
         if (auto* sidebar = sidebarFor(database)) {
             sidebar->hideHome();
+        }
+    }
+
+    void showSafety(DatabaseWidget* database)
+    {
+        if (isActive()) {
+            if (auto* sidebar = sidebarFor(database)) {
+                sidebar->showSafety();
+            }
         }
     }
 

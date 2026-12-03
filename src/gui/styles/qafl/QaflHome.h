@@ -69,6 +69,7 @@ namespace Qafl::Home
         void entryFillRequested(Entry* entry);
         void safetyCheckRequested();
         void settingsRequested();
+        void backupSettingsRequested();
 
     protected:
         void showEvent(QShowEvent* event) override;
@@ -90,7 +91,7 @@ namespace Qafl::Home
         void onDatabaseReplaced();
         void ensureSafetyAnalysis();
         void runSafetyAnalysis();
-        void applySafetyResult(int score, int attention, int missingTotp, const QSharedPointer<Database>& database);
+        void applySafetyResult(int score, int attention, int upgradeSuggestions, const QSharedPointer<Database>& database);
         void refreshGreetingAndPrompt();
         void refreshStaticText();
         void refreshConfigChips();
@@ -111,7 +112,7 @@ namespace Qafl::Home
         bool m_hasSafetyResult = false;
         int m_safetyScore = 100;
         int m_attention = 0;
-        int m_missingTotp = 0;
+        int m_upgradeSuggestions = 0;
         int m_favoriteColumns = 0;
 
         QScrollArea* m_scroll = nullptr;
