@@ -23,6 +23,7 @@
 class ElidedLabel;
 class DatabaseWidget;
 class Entry;
+class EntryAttributes;
 class EntryPreviewWidget;
 class EntrySearcher;
 class Group;
@@ -30,6 +31,8 @@ class QAbstractItemView;
 class QHBoxLayout;
 class QIcon;
 class QLabel;
+class QListView;
+class QModelIndex;
 class QPoint;
 class QRect;
 class QSplitter;
@@ -76,13 +79,18 @@ namespace Qafl::Layout
     bool isEntrySectionHeader(const QAbstractItemView* view, const QPoint& pos);
     bool isFavoriteTag(QStringView tag);
     bool isFavorite(const Entry* entry);
+    const QString& favoritesQuery();
     bool isFavoritesQuery(const QString& query);
+    bool isSidebarQuery(const QString& query);
     QString typeQuery(const char* typeId);
     const NewItem::TypeInfo* typeFromQuery(const QString& query);
     void prependFavoritesSearch(QList<QPair<QString, QString>>& searches);
     QIcon sidebarSearchIcon(bool firstRow, const QString& query);
     QList<Entry*> searchEntries(EntrySearcher* searcher, const QString& query, Group* searchGroup, Group* root);
     QString emptySearchText(const QString& query, const QString& defaultText);
+    QStringList visibleCustomAttributes(const EntryAttributes* attributes);
+    void hideTypeAttribute(QListView* view);
+    QModelIndex firstVisibleAttribute(const QListView* view);
 
     void polishEntryPreview(EntryPreviewWidget* preview,
                             Ui::EntryPreviewWidget* ui,

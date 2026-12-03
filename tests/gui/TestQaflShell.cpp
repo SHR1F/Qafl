@@ -77,8 +77,9 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
-#include <QLocale>
 #include <QListView>
+#include <QLocale>
+#include <QTableWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QPainter>
@@ -93,7 +94,6 @@
 #include <QTabBar>
 #include <QTemporaryDir>
 #include <QTest>
-#include <QTextStream>
 #include <QTime>
 #include <QMessageBox>
 #include <QTimer>
@@ -322,77 +322,6 @@ namespace
         ti.setLastAccessTime(accessTime.toUTC());
         entry->setTimeInfo(ti);
     }
-
-    class PendingArTypesTranslator final : public QTranslator
-    {
-    public:
-        PendingArTypesTranslator()
-        {
-            QFile file(QFINDTESTDATA("../../docs/design/pending-ar-types.txt"));
-            if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-                return;
-            }
-            QTextStream in(&file);
-            while (!in.atEnd()) {
-                const QString line = in.readLine();
-                if (line.trimmed() == QLatin1String("DESIGN NOTES")) {
-                    break;
-                }
-                const QStringList parts = line.split(QLatin1Char('\t'));
-                if (parts.size() != 3) {
-                    continue;
-                }
-                m_entries.insert(parts[0] + QLatin1Char('\n') + parts[1], parts[2]);
-            }
-        }
-
-        bool isEmpty() const override
-        {
-            return m_entries.isEmpty();
-        }
-
-        QString translate(const char* context,
-                          const char* sourceText,
-                          const char* = nullptr,
-                          int n = -1) const override
-        {
-            if (!context || !sourceText) {
-                return {};
-            }
-            const auto it = m_entries.constFind(QString::fromUtf8(context) + QLatin1Char('\n')
-                                                + QString::fromUtf8(sourceText));
-            if (it == m_entries.constEnd()) {
-                return {};
-            }
-            const QString& value = it.value();
-            if (n < 0 || !value.contains(QStringLiteral(" | "))) {
-                return value;
-            }
-            const QStringList forms = value.split(QStringLiteral(" | "));
-            if (forms.size() < 6) {
-                return value;
-            }
-            int form = 5;
-            if (n == 0) {
-                form = 0;
-            } else if (n == 1) {
-                form = 1;
-            } else if (n == 2) {
-                form = 2;
-            } else {
-                const int mod100 = n % 100;
-                if (mod100 >= 3 && mod100 <= 10) {
-                    form = 3;
-                } else if (mod100 >= 11 && mod100 <= 99) {
-                    form = 4;
-                }
-            }
-            return forms.at(form);
-        }
-
-    private:
-        QHash<QString, QString> m_entries;
-    };
 
     void setEntryTimes(Entry* entry, const QDateTime& created, const QDateTime& modified)
     {
@@ -2773,6 +2702,75 @@ private slots:
         QCOMPARE(counts[5], 2);  // 1 tagged wifi + 1 trimmed wifi
     }
 
+    void testSidebarSearchPresentation()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        Entry* entry = nullptr;
+        Group* work = nullptr;
+        Group* finance = nullptr;
+        auto* database = addOpenVault(window, makeTypedVault("Sidebar Search", entry, work, finance));
+        window.resize(1280, 800);
+        window.show();
+        window.activateWindow();
+        QApplication::setActiveWindow(&window);
+
+        auto* search = window.findChild<QLineEdit*>("searchEdit");
+        auto* palette = window.findChild<QWidget*>("qaflCommandPalette");
+        auto* banner = database->findChild<QLabel*>("SearchBanner");
+        auto* title = database->findChild<QLabel*>("qaflListHeaderTitle");
+        QVERIFY(search && palette && banner && title);
+
+        const struct {
+            const char* button;
+            const char* title;
+            int count;
+        } views[] = {
+            {"qaflAllItems", "All items", 9},
+            {"qaflFavorites", "Favorites", 1},
+            {"qaflCategory_card", "Card", 2},
+        };
+        for (const auto& view : views) {
+            auto* button = database->findChild<QToolButton*>(view.button);
+            QVERIFY(button);
+            button->click();
+            QTRY_COMPARE(title->text(), QString::fromLatin1(view.title));
+            QCOMPARE(Qafl::Cards::entryCount(database->entryView()), view.count);
+            QVERIFY(search->text().isEmpty());
+            QVERIFY(!search->placeholderText().isEmpty());
+            QVERIFY(banner->isHidden());
+
+            search->setFocus();
+            QTest::keyClicks(search, "cedar");
+            QTRY_VERIFY(palette->isVisible());
+            QTest::keyClick(search, Qt::Key_Escape);
+            QTest::keyClick(search, Qt::Key_Return);
+            QTRY_COMPARE(database->getCurrentSearch(), QStringLiteral("cedar"));
+            QCOMPARE(search->text(), QStringLiteral("cedar"));
+            QCOMPARE(Qafl::Cards::entryCount(database->entryView()), 2);
+            QVERIFY(banner->isVisible());
+
+            QTest::keyClick(search, Qt::Key_A, Qt::ControlModifier);
+            QTest::keyClick(search, Qt::Key_Backspace);
+            QTRY_VERIFY(button->isChecked());
+            QCOMPARE(title->text(), QString::fromLatin1(view.title));
+            QCOMPARE(Qafl::Cards::entryCount(database->entryView()), view.count);
+            QVERIFY(search->text().isEmpty());
+            QVERIFY(banner->isHidden());
+        }
+
+        auto* tabs = window.findChild<DatabaseTabWidget*>("tabWidget");
+        auto* second = addOpenVault(window, makeVault("Second Search Vault"));
+        tabs->setCurrentIndex(tabs->indexOf(second));
+        emit second->requestSearch(QStringLiteral("cedar"));
+        QCOMPARE(search->text(), QStringLiteral("cedar"));
+        tabs->setCurrentIndex(tabs->indexOf(database));
+        QTRY_VERIFY(search->text().isEmpty());
+        QCOMPARE(database->getCurrentSearch(), Qafl::Layout::typeQuery("card"));
+        QCOMPARE(Qafl::Cards::entryCount(database->entryView()), 2);
+        QVERIFY(banner->isHidden());
+    }
+
     void testSidebarCategoriesAndHeaderFilter()
     {
         auto& window = createWindow();
@@ -3110,10 +3108,6 @@ private slots:
         // 2. Arabic RTL mirroring and all 6 Arabic plural forms.
         {
             const auto translators = installTestLanguage("ar");
-            PendingArTypesTranslator pendingAr;
-            QVERIFY(!pendingAr.isEmpty());
-            QCoreApplication::installTranslator(&pendingAr);
-            const auto removePending = qScopeGuard([&] { QCoreApplication::removeTranslator(&pendingAr); });
             kpxcApp->applyTheme();
             QCOMPARE(QApplication::layoutDirection(), Qt::RightToLeft);
 
@@ -3688,6 +3682,79 @@ private slots:
         QVERIFY(!classicWindow.findChild<QWidget*>("qaflShortcutsOverlay"));
     }
 
+    void testTypeMetadataHiddenInQafl()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        Entry* entry = nullptr;
+        Group* work = nullptr;
+        Group* finance = nullptr;
+        auto* database = addOpenVault(window, makeTypedVault("Item Type Metadata", entry, work, finance));
+        window.resize(1280, 800);
+        window.show();
+        auto* all = database->findChild<QToolButton*>("qaflAllItems");
+        QVERIFY(all);
+        all->click();
+        database->entryView()->setCurrentEntry(entry);
+        QTRY_COMPARE(database->currentSelectedEntry(), entry);
+
+        const auto key = QStringLiteral("Qafl type");
+        const auto value = entry->attributes()->value(key);
+        QVERIFY(value == QStringLiteral("login"));
+        auto* attributes = database->findChild<QWidget*>("qaflAttributesBlock");
+        auto* table = database->findChild<QTableWidget*>("entryAttributesTable");
+        auto* copy = window.findChild<QMenu*>("menuEntryCopyAttribute");
+        QVERIFY(attributes && table && copy);
+        QVERIFY(attributes->isHidden());
+        QCOMPARE(table->rowCount(), 0);
+        QVERIFY(QMetaObject::invokeMethod(copy, "aboutToShow"));
+        for (auto* action : copy->actions()) {
+            QVERIFY(action->text() != key);
+        }
+
+        database->switchToEntryEdit();
+        auto* card = database->findChild<QWidget*>("qaflEditCard");
+        QVERIFY(card && card->isVisible());
+        QVERIFY(card->findChildren<QWidget*>("qaflEditAttributeValue").isEmpty());
+        auto* more = card->findChild<QLabel*>("qaflEditMore");
+        QVERIFY(more);
+        emit more->linkActivated(QStringLiteral("editor"));
+        auto* editor = database->findChild<EditEntryWidget*>("editEntryWidget");
+        QVERIFY(editor && editor->isVisible());
+        auto* fields = editor->findChild<QListView*>("attributesView");
+        QVERIFY(fields && fields->model()->rowCount() == 1);
+        QVERIFY(fields->isRowHidden(0));
+        QVERIFY(!fields->currentIndex().isValid());
+        cancelEntryEditor(editor);
+        QVERIFY(entry->attributes()->contains(key));
+        QVERIFY(entry->attributes()->value(key) == value);
+
+        config()->set(Config::GUI_ApplicationTheme, "classic");
+        kpxcApp->applyTheme();
+        auto& classicWindow = createWindow();
+        const auto hideClassic = qScopeGuard([&] { classicWindow.hide(); });
+        Entry* classicEntry = nullptr;
+        auto* classic = addOpenVault(classicWindow, makeTypedVault("Classic Item Type", classicEntry, work, finance));
+        classicWindow.show();
+        emit classic->requestSearch(QStringLiteral("*"));
+        auto* classicSearch = classicWindow.findChild<QLineEdit*>("searchEdit");
+        auto* classicBanner = classic->findChild<QLabel*>("SearchBanner");
+        QVERIFY(classicSearch && classicBanner);
+        QCOMPARE(classicSearch->text(), QStringLiteral("*"));
+        QVERIFY(classicBanner->isVisible());
+        QVERIFY(classicBanner->text().startsWith(QStringLiteral("Search Results (")));
+
+        classic->entryView()->setCurrentEntry(classicEntry);
+        classic->switchToEntryEdit();
+        auto* classicEditor = classic->findChild<EditEntryWidget*>("editEntryWidget");
+        QVERIFY(classicEditor && classicEditor->isVisible());
+        auto* classicFields = classicEditor->findChild<QListView*>("attributesView");
+        QVERIFY(classicFields && classicFields->model()->rowCount() == 1);
+        QVERIFY(!classicFields->isRowHidden(0));
+        QCOMPARE(classicFields->model()->index(0, 0).data().toString(), key);
+        cancelEntryEditor(classicEditor);
+    }
+
     void testCaptureScreenshots()
     {
         const auto shotDir = qEnvironmentVariable("QAFL_SHOT_DIR");
@@ -4000,10 +4067,6 @@ private slots:
             // types-sidebar-ar.png
             {
                 const auto translators = installTestLanguage("ar");
-                PendingArTypesTranslator pendingAr;
-                QVERIFY(!pendingAr.isEmpty());
-                QCoreApplication::installTranslator(&pendingAr);
-                const auto removePending = qScopeGuard([&] { QCoreApplication::removeTranslator(&pendingAr); });
                 config()->set(Config::GUI_ApplicationTheme, "light");
                 Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
                 Qafl::Settings::setCategoriesExpanded(true);

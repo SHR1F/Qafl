@@ -17,6 +17,7 @@
 #include "QaflPalette.h"
 #include "QaflEdit.h"
 #include "QaflSettings.h"
+#include "QaflShell.h"
 #include "QaflType.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"
@@ -818,14 +819,17 @@ namespace Qafl
         if (auto* database = m_tabs->currentDatabaseWidget(); database && Edit::isEditing(database)) {
             if (!Edit::allowLeaving(database)) {
                 const QSignalBlocker blocker(m_search);
-                m_search->setText(database->getCurrentSearch());
+                const auto query = database->getCurrentSearch();
+                m_search->setText(Layout::isSidebarQuery(query) ? QString() : query);
                 return;
             }
         }
         if (m_search->text().isEmpty()) {
             if (auto* database = m_tabs->currentDatabaseWidget(); database && database->isSearchActive()) {
                 const QScopedValueRollback suppress(m_suppressInput, true);
-                database->endSearch();
+                if (!Shell::restoreSidebarSearch(database)) {
+                    database->endSearch();
+                }
             }
         }
         if (isVisible()) {

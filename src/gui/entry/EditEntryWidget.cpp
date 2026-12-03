@@ -66,6 +66,9 @@
 #include "gui/entry/AutoTypeAssociationsModel.h"
 #include "gui/entry/EntryAttributesModel.h"
 #include "gui/entry/EntryHistoryModel.h"
+#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: omit item type metadata from Advanced fields
+#include "gui/styles/qafl/QaflNewItem.h" // QAFL-HOOK: declare the reserved type attribute
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: guard Qafl-only presentation
 
 namespace
 {
@@ -292,12 +295,14 @@ void EditEntryWidget::setupAdvanced()
 
     m_attributesModel->setEntryAttributes(m_entryAttributes);
     m_advancedUi->attributesView->setModel(m_attributesModel);
+    if (Qafl::isActive()) Qafl::Layout::hideTypeAttribute(m_advancedUi->attributesView); // QAFL-HOOK: hide the item type row in the full editor
 
     auto getAttributeKeySuggestions = [this]() -> QStringList {
         if (!m_db) {
             return {};
         }
         QStringList suggestions = m_db->customAttributeKeys(); // List of all attribute keys in the db
+        if (Qafl::isActive()) suggestions.removeAll(Qafl::NewItem::TypeAttribute); // QAFL-HOOK: hide the item type key from attribute suggestions
         // Remove keys already present in current entry
         for (const QString& key : m_entryAttributes->keys()) {
             if (!EntryAttributes::isDefaultAttribute(key)) {
@@ -1118,8 +1123,8 @@ void EditEntryWidget::setForms(Entry* entry, bool restore)
     m_advancedUi->attachmentsWidget->linkAttachments(m_attachments.data());
     m_entryAttributes->copyCustomKeysFrom(entry->attributes());
 
-    if (m_attributesModel->rowCount() != 0) {
-        m_advancedUi->attributesView->setCurrentIndex(m_attributesModel->index(0, 0));
+    if (const auto firstAttribute = Qafl::isActive() ? Qafl::Layout::firstVisibleAttribute(m_advancedUi->attributesView) : m_attributesModel->index(0, 0); firstAttribute.isValid()) { // QAFL-HOOK: find the first visible attribute
+        m_advancedUi->attributesView->setCurrentIndex(firstAttribute); // QAFL-HOOK: select that row in the existing editor
     } else {
         m_advancedUi->attributesEdit->setPlainText("");
         m_advancedUi->attributesEdit->setEnabled(false);

@@ -1914,7 +1914,7 @@ namespace Qafl::Layout
                 m_notesBlock->setVisible(!entry->notes().isEmpty());
                 m_tagsBlock->setVisible(!previewTags(entry).isEmpty());
 
-                const bool hasAttributes = !entry->attributes()->customKeys().isEmpty();
+                const bool hasAttributes = !visibleCustomAttributes(entry->attributes()).isEmpty();
                 const bool hasAttachments = !entry->attachments()->isEmpty();
                 const bool hasAutoType = !entry->defaultAutoTypeSequence().isEmpty()
                                          || !entry->autoTypeAssociations()->getAll().isEmpty();
@@ -2346,6 +2346,11 @@ namespace Qafl::Layout
         return std::any_of(tags.cbegin(), tags.cend(), [](const QString& tag) { return isFavoriteTag(tag); });
     }
 
+    const QString& favoritesQuery()
+    {
+        return FavoritesQuery;
+    }
+
     bool isFavoritesQuery(const QString& query)
     {
         return isActive() && query == FavoritesQuery;
@@ -2362,6 +2367,11 @@ namespace Qafl::Layout
             return nullptr;
         }
         return NewItem::findType(QStringView(query).mid(TypeQueryPrefix.size()));
+    }
+
+    bool isSidebarQuery(const QString& query)
+    {
+        return isActive() && (query == u"*" || isFavoritesQuery(query) || typeFromQuery(query));
     }
 
     void prependFavoritesSearch(QList<QPair<QString, QString>>& searches)
@@ -2409,6 +2419,40 @@ namespace Qafl::Layout
             return DatabaseWidget::tr("No items in this category.");
         }
         return defaultText;
+    }
+
+    QStringList visibleCustomAttributes(const EntryAttributes* attributes)
+    {
+        auto keys = attributes->customKeys();
+        keys.removeAll(NewItem::TypeAttribute);
+        return keys;
+    }
+
+    void hideTypeAttribute(QListView* view)
+    {
+        const auto* model = view->model();
+        const auto updateRows = [view, model] {
+            for (int row = 0; row < model->rowCount(); ++row) {
+                view->setRowHidden(row, isActive() && model->index(row, 0).data().toString() == NewItem::TypeAttribute);
+            }
+        };
+        QObject::connect(model, &QAbstractItemModel::modelReset, view, updateRows);
+        QObject::connect(model, &QAbstractItemModel::rowsInserted, view, updateRows);
+        QObject::connect(model, &QAbstractItemModel::rowsRemoved, view, updateRows);
+        QObject::connect(model, &QAbstractItemModel::rowsMoved, view, updateRows);
+        QObject::connect(model, &QAbstractItemModel::dataChanged, view, updateRows);
+        updateRows();
+    }
+
+    QModelIndex firstVisibleAttribute(const QListView* view)
+    {
+        const auto* model = view->model();
+        for (int row = 0; row < model->rowCount(); ++row) {
+            if (!view->isRowHidden(row)) {
+                return model->index(row, 0);
+            }
+        }
+        return {};
     }
 
     void polishEntryPreview(EntryPreviewWidget* preview,
