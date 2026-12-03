@@ -37,6 +37,7 @@
 #include "gui/MainWindow.h"
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupView.h"
+#include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflSafetySummary.h"
 #include "gui/styles/qafl/QaflSettings.h"
@@ -508,8 +509,7 @@ private slots:
         setHistoryTime(recent, Now.addDays(-900));
 
         const auto last = [](const QList<S::Row>& rows) { return rows.last(); };
-        const auto freshDate = Qafl::Settings::uiLocale().toString(Now.addDays(-30).toLocalTime().date(),
-                                                                   QLocale::ShortFormat);
+        const auto freshDate = Qafl::formatDate(Now.addDays(-30));
         QVERIFY(last(S::summarize(fresh, Now).rows).text.contains(freshDate));
         QCOMPARE(last(S::summarize(fresh, Now).rows).tone, Tone::Good);
         QCOMPARE(S::summarize(old, Now).problems.first().title, QString("Not changed for over a year"));

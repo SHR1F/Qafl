@@ -25,6 +25,7 @@
 #include "core/Totp.h"
 #include "gui/Font.h"
 #include "gui/Icons.h"
+#include "gui/styles/qafl/QaflLanguage.h" // QAFL-HOOK: isolated Latin-digit dates
 #include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate cleanup on the Qafl theme
 #include "keeshare/KeeShare.h"
@@ -401,7 +402,10 @@ void EntryPreviewWidget::updateEntryGeneralTab()
     }
 
     const TimeInfo entryTime = m_currentEntry->timeInfo();
-    const QString expires = entryTime.expires() ? Clock::toString(entryTime.expiryTime().toLocalTime()) : tr("Never");
+    const QString expires = entryTime.expires()
+                                ? (Qafl::isActive() ? Qafl::formatDateTime(entryTime.expiryTime())
+                                                    : Clock::toString(entryTime.expiryTime().toLocalTime()))
+                                : tr("Never"); // QAFL-HOOK: isolated Latin-digit expiration date
     m_ui->entryExpirationLabel->setText(expires);
     m_ui->entryTagsList->tags(Qafl::Layout::previewTags(m_currentEntry)); // QAFL-HOOK: omit the reserved tag from preview chips
     m_ui->entryTagsList->setReadOnly(true);
@@ -513,8 +517,10 @@ void EntryPreviewWidget::updateGroupGeneralTab()
     m_ui->groupAutotypeLabel->setText(autotypeText);
 
     const TimeInfo groupTime = m_currentGroup->timeInfo();
-    const QString expiresText =
-        groupTime.expires() ? Clock::toString(groupTime.expiryTime().toLocalTime()) : tr("Never");
+    const QString expiresText = groupTime.expires()
+                                    ? (Qafl::isActive() ? Qafl::formatDateTime(groupTime.expiryTime())
+                                                        : Clock::toString(groupTime.expiryTime().toLocalTime()))
+                                    : tr("Never"); // QAFL-HOOK: isolated Latin-digit expiration date
     m_ui->groupExpirationLabel->setText(expiresText);
 
     if (config()->get(Config::Security_HideNotes).toBool()) {

@@ -1517,6 +1517,9 @@ namespace Qafl::SettingsPages
             if (auto* cancel = buttons->button(QDialogButtonBox::Cancel)) {
                 cancel->setText(QCoreApplication::translate("Qafl::Edit::Card", "Cancel"));
             }
+            if (auto* close = buttons->button(QDialogButtonBox::Close)) {
+                close->setText(QCoreApplication::translate("Qafl::Dialogs", "Close"));
+            }
         }
     }
 

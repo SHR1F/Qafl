@@ -473,6 +473,11 @@ namespace Qafl::Dialogs
             content->addWidget(label);
             label->show();
         }
+        if (auto* buttons = about->findChild<QDialogButtonBox*>("buttonBox")) {
+            if (auto* close = buttons->button(QDialogButtonBox::Close)) {
+                close->setText(QCoreApplication::translate("Qafl::Dialogs", "Close"));
+            }
+        }
         about->resize(552, 660);
     }
 

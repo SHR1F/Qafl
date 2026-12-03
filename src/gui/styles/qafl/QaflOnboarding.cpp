@@ -36,11 +36,18 @@
 #include "gui/SearchWidget.h"
 #include "gui/WelcomeWidget.h"
 #include "gui/entry/EntryView.h"
+#ifndef Q_OS_WIN
+#include "gui/osutils/OSUtils.h"
+#endif
 
+#include <QAbstractNativeEventFilter>
 #include <QAction>
 #include <QDir>
 #include <QFileInfo>
+#include <QGuiApplication>
+#include <QInputMethod>
 #include <QKeyEvent>
+#include <QLocale>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
@@ -48,9 +55,13 @@
 #include <QStyledItemDelegate>
 #include <QTimer>
 #include <QToolButton>
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace Qafl
 {
@@ -476,6 +487,12 @@ namespace Qafl
                 if (m_unlock->text() != m_caption) {
                     m_unlock->setText(m_caption);
                 }
+                if (auto* close = m_box->button(QDialogButtonBox::Close)) {
+                    const QString closeText = QCoreApplication::translate("Qafl::Dialogs", "Close");
+                    if (close->text() != closeText) {
+                        close->setText(closeText);
+                    }
+                }
                 auto row = qobject_cast<QBoxLayout*>(m_box->layout());
                 if (!row) {
                     return;
@@ -522,6 +539,239 @@ namespace Qafl
         private:
             QLabel* const m_status;
         };
+
+        class UnlockStatusPill : public QLabel
+        {
+        public:
+            UnlockStatusPill(const char* objectName, bool warningTone, QWidget* parent)
+                : QLabel(parent)
+                , m_warningTone(warningTone)
+            {
+                setObjectName(QLatin1String(objectName));
+                setTextFormat(Qt::PlainText);
+                setAlignment(Qt::AlignCenter);
+                setContentsMargins(7, 1, 7, 1);
+                Type::apply(this, Type::captionStrong);
+                applyColors();
+            }
+
+        protected:
+            void changeEvent(QEvent* event) override
+            {
+                QLabel::changeEvent(event);
+                if (event->type() == QEvent::PaletteChange || event->type() == QEvent::StyleChange) {
+                    applyColors();
+                    update();
+                }
+            }
+
+            void paintEvent(QPaintEvent* event) override
+            {
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                const auto colors = current();
+                const QColor bg(m_warningTone ? colors.bannerWarning : colors.bgControl);
+                QColor border(m_warningTone ? colors.warning : colors.borderSubtle);
+                if (m_warningTone && !isHighContrast()) {
+                    border.setAlpha(110);
+                }
+                const QRectF bounds = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+                const qreal radius = bounds.height() / 2.0;
+                painter.setBrush(bg);
+                painter.setPen(QPen(border, 1.0));
+                painter.drawRoundedRect(bounds, radius, radius);
+                painter.end();
+                QLabel::paintEvent(event);
+            }
+
+        private:
+            void applyColors()
+            {
+                const auto colors = current();
+                auto pal = palette();
+                pal.setColor(QPalette::All,
+                             QPalette::WindowText,
+                             QColor(m_warningTone ? colors.warning : colors.textSecondary));
+                setPalette(pal);
+            }
+
+            const bool m_warningTone;
+        };
+
+#ifdef Q_OS_WIN
+        QString activeKeyboardLanguageCode(HKL hklOverride = nullptr)
+        {
+            const HKL hkl = hklOverride ? hklOverride : GetKeyboardLayout(0);
+            const LANGID langId = LOWORD(reinterpret_cast<quintptr>(hkl));
+            const WORD primary = PRIMARYLANGID(langId);
+            if (primary == LANG_ARABIC) {
+                return QStringLiteral("\u0639");
+            }
+            if (primary == LANG_ENGLISH) {
+                return QStringLiteral("EN");
+            }
+            wchar_t iso[16] = {};
+            const LCID lcid = MAKELCID(langId, SORT_DEFAULT);
+            if (GetLocaleInfoW(lcid, LOCALE_SISO639LANGNAME, iso, static_cast<int>(std::size(iso))) > 0) {
+                return QString::fromWCharArray(iso).toUpper();
+            }
+            return {};
+        }
+
+        bool isCapsLockToggled()
+        {
+            return (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
+        }
+#else
+        QString activeKeyboardLanguageCode()
+        {
+            const auto locale = QGuiApplication::inputMethod() ? QGuiApplication::inputMethod()->locale() : QLocale();
+            if (locale.language() == QLocale::Arabic) {
+                return QStringLiteral("\u0639");
+            }
+            if (locale.language() == QLocale::English) {
+                return QStringLiteral("EN");
+            }
+            const auto code = QLocale::languageToCode(locale.language()).toUpper();
+            return code;
+        }
+
+        bool isCapsLockToggled()
+        {
+            return osUtils && osUtils->isCapslockEnabled();
+        }
+#endif
+
+        class UnlockInputStatusWatcher : public QObject
+#ifdef Q_OS_WIN
+            , public QAbstractNativeEventFilter
+#endif
+        {
+        public:
+            UnlockInputStatusWatcher(DatabaseOpenWidget* page,
+                                     PasswordWidget* passwordWidget,
+                                     QLineEdit* edit,
+                                     UnlockStatusPill* langBadge,
+                                     UnlockStatusPill* capsBadge)
+                : QObject(page)
+                , m_langBadge(langBadge)
+                , m_capsBadge(capsBadge)
+            {
+                page->installEventFilter(this);
+                passwordWidget->installEventFilter(this);
+                edit->installEventFilter(this);
+#ifdef Q_OS_WIN
+                if (qApp) {
+                    qApp->installNativeEventFilter(this);
+                }
+#endif
+                refresh();
+            }
+
+            ~UnlockInputStatusWatcher() override
+            {
+#ifdef Q_OS_WIN
+                if (qApp) {
+                    qApp->removeNativeEventFilter(this);
+                }
+#endif
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                switch (event->type()) {
+                case QEvent::FocusIn:
+                case QEvent::KeyPress:
+                case QEvent::KeyRelease:
+                case QEvent::WindowActivate:
+                case QEvent::ActivationChange:
+                case QEvent::Show:
+                case QEvent::InputMethodQuery:
+                case QEvent::LanguageChange:
+                    refresh();
+                    break;
+                default:
+                    break;
+                }
+                return QObject::eventFilter(watched, event);
+            }
+
+#ifdef Q_OS_WIN
+            bool nativeEventFilter(const QByteArray& eventType, void* message, qintptr*) override
+            {
+                if (!eventType.startsWith("windows")) {
+                    return false;
+                }
+                const auto& msg = *static_cast<MSG*>(message);
+                if (msg.message == WM_INPUTLANGCHANGE) {
+                    const auto hkl = reinterpret_cast<HKL>(msg.lParam);
+                    QMetaObject::invokeMethod(this, [this, hkl]() { refresh(hkl); }, Qt::QueuedConnection);
+                }
+                return false;
+            }
+#endif
+
+        private:
+            void refresh(
+#ifdef Q_OS_WIN
+                HKL hklOverride = nullptr
+#endif
+            )
+            {
+                if (!m_langBadge || !m_capsBadge) {
+                    return;
+                }
+#ifdef Q_OS_WIN
+                const QString langCode = activeKeyboardLanguageCode(hklOverride);
+#else
+                const QString langCode = activeKeyboardLanguageCode();
+#endif
+                m_langBadge->setText(langCode);
+                m_langBadge->setVisible(!langCode.isEmpty());
+                const QString langTip = QCoreApplication::translate("Qafl::UnlockCard", "Keyboard language");
+                m_langBadge->setToolTip(langTip);
+                m_langBadge->setAccessibleName(
+                    QCoreApplication::translate("Qafl::UnlockCard", "Keyboard language: %1").arg(langCode));
+
+                const bool capsOn = isCapsLockToggled();
+                const QString capsLabel = QCoreApplication::translate("Qafl::UnlockCard", "Caps Lock");
+                const QString capsDesc = QCoreApplication::translate("Qafl::UnlockCard", "Caps Lock is on");
+                m_capsBadge->setText(capsLabel);
+                m_capsBadge->setToolTip(capsDesc);
+                m_capsBadge->setAccessibleName(capsDesc);
+                m_capsBadge->setVisible(capsOn);
+            }
+
+            QPointer<UnlockStatusPill> m_langBadge;
+            QPointer<UnlockStatusPill> m_capsBadge;
+        };
+
+        bool isCredentialError(const QString& error)
+        {
+            if (error.isEmpty()) {
+                return false;
+            }
+            if (error.contains(QLatin1String("Invalid credentials"), Qt::CaseInsensitive)
+                || error.contains(QLatin1String("HMAC mismatch"), Qt::CaseInsensitive)
+                || error.contains(QLatin1String("may be corrupt"), Qt::CaseInsensitive)) {
+                return true;
+            }
+            const QString translatedHmac = QCoreApplication::translate("Kdbx4Reader", "(HMAC mismatch)");
+            if (!translatedHmac.isEmpty() && error.contains(translatedHmac, Qt::CaseInsensitive)) {
+                return true;
+            }
+            for (const char* ctx : {"Kdbx4Reader", "Kdbx3Reader", "KeePass1Reader"}) {
+                const QString translatedInvalid = QCoreApplication::translate(
+                    ctx,
+                    "Invalid credentials were provided, please try again.\n"
+                    "If this reoccurs, then your database file may be corrupt.");
+                if (!translatedInvalid.isEmpty() && error.contains(translatedInvalid, Qt::CaseInsensitive)) {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         class UnlockCard
         {
@@ -602,18 +852,20 @@ namespace Qafl
                     openAnother->hide();
                 }
 
-                installMainPage(ui, openAnother);
+                installMainPage(page, ui, openAnother);
             }
 
             static void setTitle(Ui::DatabaseOpenWidget& ui, const QString& path, const QString& publicName)
             {
                 const auto name = publicName.isEmpty() ? QFileInfo(path).completeBaseName() : publicName;
+                const auto nativePath = QDir::toNativeSeparators(path);
+                const auto fileName = QFileInfo(path).fileName();
+                const auto displayFile = fileName.isEmpty() ? nativePath : fileName;
                 ui.labelHeadline->setText(name);
-                ui.labelHeadline->setToolTip(name);
-                if (path.isRightToLeft()) {
-                    ui.fileNameLabel->setRawText(QStringLiteral("\u200E") + path);
-                }
-                ui.fileNameLabel->setToolTip(path);
+                ui.labelHeadline->setToolTip(nativePath);
+                ui.fileNameLabel->setRawText(displayFile.isRightToLeft() ? QStringLiteral("\u200E") + displayFile
+                                                                         : displayFile);
+                ui.fileNameLabel->setToolTip(nativePath);
                 const auto more = ui.mainPage->findChild<QPushButton*>("qaflUnlockMore");
                 const bool remembered = config()->get(Config::RememberLastKeyFiles).toBool()
                     && (!config()->get(Config::LastKeyFiles).toHash().value(path).toString().isEmpty()
@@ -738,7 +990,7 @@ namespace Qafl
                 layout->addWidget(ui.noHardwareKeysFoundLabel);
             }
 
-            static void installMainPage(Ui::DatabaseOpenWidget& ui, QPushButton* openAnother)
+            static void installMainPage(DatabaseOpenWidget* page, Ui::DatabaseOpenWidget& ui, QPushButton* openAnother)
             {
                 delete ui.mainPage->layout();
                 auto content = new QVBoxLayout(ui.mainPage);
@@ -749,11 +1001,25 @@ namespace Qafl
                 ui.passwordLabel->setText(tr("Main password"));
                 ui.passwordLabel->setProperty("qaflSecondary", true);
                 Type::apply(ui.passwordLabel, Type::caption);
+                ui.enterPasswordComponentLayout->removeWidget(ui.passwordLabel);
+                auto* passwordHeader = new QHBoxLayout;
+                passwordHeader->setContentsMargins(0, 0, 0, 0);
+                passwordHeader->setSpacing(6);
+                passwordHeader->addWidget(ui.passwordLabel);
+                passwordHeader->addStretch(1);
+                auto* capsBadge = new UnlockStatusPill("qaflUnlockCapsBadge", true, ui.enterPasswordComponent);
+                auto* langBadge = new UnlockStatusPill("qaflUnlockLangBadge", false, ui.enterPasswordComponent);
+                passwordHeader->addWidget(capsBadge, 0, Qt::AlignVCenter);
+                passwordHeader->addWidget(langBadge, 0, Qt::AlignVCenter);
+                ui.enterPasswordComponentLayout->insertLayout(0, passwordHeader);
+
+                ui.editPassword->setProperty("qaflSuppressCapsWarning", true);
                 auto edit = ui.editPassword->findChild<QLineEdit*>("passwordEdit");
                 ui.passwordLabel->setBuddy(edit);
                 edit->setFixedHeight(44);
                 edit->setProperty("qaflUnlockPassword", true);
                 setLtrText(edit);
+                new UnlockInputStatusWatcher(page, ui.editPassword, edit, langBadge, capsBadge);
                 QObject::connect(edit, &QLineEdit::textEdited, edit, [edit] {
                     edit->setProperty("qaflUnlockError", false);
                     edit->update();
@@ -773,7 +1039,10 @@ namespace Qafl
 
                 auto unlock = ui.buttonBox->button(QDialogButtonBox::Ok);
                 auto close = ui.buttonBox->button(QDialogButtonBox::Close);
-                close->setVisible(openAnother->isHidden());
+                if (close) {
+                    close->setText(QCoreApplication::translate("Qafl::Dialogs", "Close"));
+                    close->setVisible(openAnother->isHidden());
+                }
                 unlock->setFixedHeight(44);
                 unlock->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
                 unlock->setProperty("qaflUnlockPrimary", true);
@@ -1022,8 +1291,24 @@ namespace Qafl
             edit->update();
         }
 
-        void showUnlockFailure(Ui::DatabaseOpenWidget& ui)
+        void showUnlockFailure(Ui::DatabaseOpenWidget& ui, const QString& error)
         {
+            QString displayError = error;
+            if (isCredentialError(error)) {
+                QString vaultDisplayName = ui.labelHeadline->text().trimmed();
+                if (vaultDisplayName.isEmpty()) {
+                    vaultDisplayName = QCoreApplication::translate("Qafl::UnlockCard", "this vault");
+                }
+                const QString nameArg = ui.messageWidget->isRightToLeft() ? isolateBidi(vaultDisplayName)
+                                                                          : vaultDisplayName;
+                displayError = QCoreApplication::translate(
+                                   "Qafl::UnlockCard",
+                                   "That password didn't unlock %1. Check Caps Lock and keyboard language (EN/ع).")
+                                   .arg(nameArg);
+            }
+            if (!displayError.isEmpty()) {
+                ui.messageWidget->showMessage(displayError, MessageWidget::MessageType::Error);
+            }
             if (ui.centralStack->currentWidget() == ui.mainPage) {
                 auto edit = ui.editPassword->findChild<QLineEdit*>("passwordEdit");
                 edit->setProperty("qaflUnlockError", true);

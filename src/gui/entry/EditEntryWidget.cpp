@@ -67,6 +67,7 @@
 #include "gui/entry/EntryAttributesModel.h"
 #include "gui/entry/EntryHistoryModel.h"
 #include "gui/styles/qafl/QaflEdit.h" // QAFL-HOOK: shared full-editor styling
+#include "gui/styles/qafl/QaflLanguage.h" // QAFL-HOOK: bidi title formatting
 #include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: omit item type metadata from Advanced fields
 #include "gui/styles/qafl/QaflNewItem.h" // QAFL-HOOK: declare the reserved type attribute
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: guard Qafl-only presentation
@@ -1009,16 +1010,14 @@ void EditEntryWidget::loadEntry(Entry* entry,
     m_create = create;
     m_history = history;
 
-    if (history) {
-        setHeadline(QString("%1 \u2022 %2").arg(parentName, tr("Entry history")));
-    } else {
-        if (create) {
-            setHeadline(QString("%1 \u2022 %2").arg(parentName, tr("Add entry")));
-        } else {
-            setHeadline(QString("%1 \u2022 %2 \u2022 %3").arg(parentName, entry->title(), tr("Edit entry")));
-            // Reload entry details if changed outside of the edit dialog
-            connect(m_entry, &Entry::modified, this, [this] { m_entryModifiedTimer.start(); });
-        }
+    const QStringList headlineParts = history ? QStringList{parentName, tr("Entry history")}
+                                              : (create ? QStringList{parentName, tr("Add entry")}
+                                                        : QStringList{parentName, entry->title(), tr("Edit entry")});
+    setHeadline(Qafl::isActive() ? Qafl::formatTitleParts(headlineParts, isRightToLeft())
+                                 : headlineParts.join(QStringLiteral(" \u2022 "))); // QAFL-HOOK: isolate bidi segments in editor headline
+    if (!history && !create) {
+        // Reload entry details if changed outside of the edit dialog
+        connect(m_entry, &Entry::modified, this, [this] { m_entryModifiedTimer.start(); });
     }
 
     setForms(entry);

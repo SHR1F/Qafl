@@ -447,6 +447,7 @@ namespace Qafl::Edit
                 barLayout->setSpacing(6);
                 m_heading = new QLabel(tr("Editing"), m_bar);
                 Type::apply(m_heading, Type::bodyStrong);
+                m_heading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
                 m_bar->setAutoFillBackground(true);
                 barLayout->addWidget(m_heading, 1);
                 auto* cancel = button(tr("Cancel"), "qaflEditCancel", m_bar);
@@ -871,8 +872,7 @@ namespace Qafl::Edit
                 auto* label = new QLabel(text, value->parentWidget());
                 label->setProperty("qaflEditFieldLabel", true);
                 label->setTextFormat(Qt::PlainText);
-                label->setAlignment(Qt::AlignVCenter | Qt::AlignAbsolute
-                                    | (label->isRightToLeft() ? Qt::AlignRight : Qt::AlignLeft));
+                label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
                 label->setBuddy(value);
                 Type::apply(label, Type::listSecondary);
                 applySecondaryColor(label);

@@ -19,6 +19,7 @@
 
 #include "QaflType.h"
 
+#include "QaflLanguage.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
 #include "QaflWatchtower.h"
@@ -63,11 +64,6 @@ namespace Qafl::SafetySummary
         constexpr int DotSize = 8;
         constexpr int DotCell = 16;
         constexpr int RowGap = 6;
-
-        QString isolated(const QString& text)
-        {
-            return text.isEmpty() ? text : QStringLiteral("⁨%1⁩").arg(text);
-        }
 
         // The vault root owns the index. Releasing the vault on lock or close destroys the root and its index.
         class ReuseIndex final : public QObject
@@ -282,7 +278,7 @@ namespace Qafl::SafetySummary
 
         QString shortDate(const QDateTime& date)
         {
-            return isolated(Settings::uiLocale().toString(date.toLocalTime().date(), QLocale::ShortFormat));
+            return formatDate(date);
         }
     } // namespace
 

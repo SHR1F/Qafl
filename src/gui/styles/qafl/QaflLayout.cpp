@@ -21,6 +21,7 @@
 #include "QaflEdit.h"
 #include "QaflHome.h"
 #include "QaflIcons.h"
+#include "QaflLanguage.h"
 #include "QaflNewItem.h"
 #include "QaflPainter.h"
 #include "QaflPalette.h"
@@ -130,11 +131,6 @@ namespace Qafl::Layout
                 }
             }
             return false;
-        }
-
-        QString isolated(const QString& text)
-        {
-            return text.isEmpty() ? text : QStringLiteral("\u2068%1\u2069").arg(text);
         }
 
         class ItemMoreIconEngine final : public QIconEngine
@@ -1717,6 +1713,7 @@ namespace Qafl::Layout
                 m_title.clear();
                 m_fullTitle.clear();
                 m_path.clear();
+                m_pathParts.clear();
                 m_groupPath->setRawText({});
                 m_ui->entryTitleLabel->setRawText({});
             }
@@ -1957,22 +1954,14 @@ namespace Qafl::Layout
             {
                 m_title = title.isEmpty() ? fullTitle : title;
                 m_fullTitle = fullTitle;
-                if (group && !title.isEmpty()) {
-                    const auto parts = group->hierarchy();
-                    if (parts.size() > 1) {
-                        QStringList isolatedParts;
-                        isolatedParts.reserve(parts.size());
-                        for (const auto& part : parts) {
-                            isolatedParts.append(isolated(part));
-                        }
-                        m_path = isolatedParts.join(QStringLiteral(" › "));
-                    } else {
-                        m_path = parts.value(0);
-                    }
-                } else {
-                    m_path.clear();
-                }
+                m_pathParts = (group && !title.isEmpty()) ? group->hierarchy() : QStringList{};
+                refreshBreadcrumb();
                 updateHeading();
+            }
+
+            void refreshBreadcrumb()
+            {
+                m_path = formatBreadcrumb(m_pathParts, m_preview->isRightToLeft());
             }
 
         protected:
@@ -1981,6 +1970,8 @@ namespace Qafl::Layout
                 switch (event->type()) {
                 case QEvent::LayoutDirectionChange:
                     if (m_active) {
+                        refreshBreadcrumb();
+                        updateHeading();
                         alignText();
                         m_lastEditedToggle->update();
                     }
@@ -2115,6 +2106,7 @@ namespace Qafl::Layout
                 // Keep LTR values left-to-right inside RTL locales (equivalent to <bdi>).
                 m_ui->entryUsernameLabel->setLayoutDirection(
                     hasRtl(m_ui->entryUsernameLabel->text()) ? Qt::RightToLeft : Qt::LeftToRight);
+                m_ui->entryPasswordLabel->setLayoutDirection(Qt::LeftToRight);
                 m_ui->entryUrlLabel->setLayoutDirection(Qt::LeftToRight);
                 m_ui->entryTitleLabel->setLayoutDirection(hasRtl(m_title) ? Qt::RightToLeft : Qt::LeftToRight);
 
@@ -2129,18 +2121,16 @@ namespace Qafl::Layout
                     m_modifiedValueLabel->clear();
                     return;
                 }
-                const auto locale = Settings::uiLocale();
                 const auto& time = m_entry->timeInfo();
-                const auto format = [&locale](const QDateTime& dt) {
-                    return dt.isValid() ? isolated(locale.toString(dt.toLocalTime(), QLocale::ShortFormat))
-                                        : QString();
-                };
-                const auto modifiedText = format(time.lastModificationTime());
+                const auto modifiedText = formatDateTime(time.lastModificationTime());
                 const auto toggleText = EntryPreviewWidget::tr("Last edited %1").arg(modifiedText);
                 m_lastEditedToggle->setText(toggleText);
                 m_lastEditedToggle->setAccessibleName(toggleText);
+                if (time.expires()) {
+                    m_ui->entryExpirationLabel->setText(formatDateTime(time.expiryTime()));
+                }
                 if (m_lastEditedToggle->isChecked()) {
-                    m_createdValueLabel->setText(format(time.creationTime()));
+                    m_createdValueLabel->setText(formatDateTime(time.creationTime()));
                     m_modifiedValueLabel->setText(modifiedText);
                 } else {
                     m_createdValueLabel->clear();
@@ -2179,10 +2169,15 @@ namespace Qafl::Layout
                     m_createdValueLabel->setAlignment(Qt::AlignVCenter | leading);
                     m_modifiedTitleLabel->setAlignment(Qt::AlignVCenter | leading);
                     m_modifiedValueLabel->setAlignment(Qt::AlignVCenter | leading);
+                    m_ui->entryPasswordLabel->setLayoutDirection(Qt::LeftToRight);
                     m_ui->entryUrlLabel->setLayoutDirection(Qt::LeftToRight);
                     m_ui->entryTitleLabel->setLayoutDirection(hasRtl(m_title) ? Qt::RightToLeft : Qt::LeftToRight);
+                    if (auto* totpValue = m_totpRow->findChild<QLabel*>(QStringLiteral("qaflTotpValue"))) {
+                        totpValue->setAlignment(Qt::AlignVCenter | leading);
+                    }
                 } else {
                     m_ui->entryUsernameLabel->unsetLayoutDirection();
+                    m_ui->entryPasswordLabel->unsetLayoutDirection();
                     m_ui->entryUrlLabel->unsetLayoutDirection();
                     m_ui->entryTitleLabel->unsetLayoutDirection();
                 }
@@ -2340,6 +2335,7 @@ namespace Qafl::Layout
             QHash<QLabel*, Qt::Alignment> m_labelAlignments;
             QString m_title;
             QString m_fullTitle;
+            QStringList m_pathParts;
             QString m_path;
             bool m_active = false;
         };
@@ -2629,7 +2625,7 @@ namespace Qafl::Layout
                 }
                 const int extra = entries.size() - m_tiles.size();
                 m_overflow->setVisible(extra > 0);
-                m_overflow->setText(extra > 0 ? EntryPreviewWidget::tr("+%1").arg(QLocale().toString(extra)) : QString());
+                m_overflow->setText(extra > 0 ? EntryPreviewWidget::tr("+%1").arg(formatNumber(extra)) : QString());
                 positionTiles();
                 m_favorite->setText(allFavorites(entries) ? EntryPreviewWidget::tr("Remove from favorites")
                                                         : EntryPreviewWidget::tr("Add to favorites"));
