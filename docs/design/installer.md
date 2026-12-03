@@ -7,11 +7,11 @@ WiX 3's `candle.exe` and `light.exe` on `PATH`, or set `WIX` to the WiX installa
 ## Build and package
 
 From PowerShell, set `$env:MSYSTEM = 'UCRT64'` and open `C:/msys64/usr/bin/bash.exe -l`.
-Run the following in that shell. The explicit CA bundle uses the local MSYS2 package and avoids
+Set QAFL_SOURCE to the absolute path of the Qafl checkout (in MSYS2 path form). Run the following in that shell. The explicit CA bundle uses the local MSYS2 package and avoids
 a configure-time download. If the prefix differs, point `SSL_CA_BUNDLE` at its local CA bundle.
 
 ```bash
-cd /c/Users/sheri/Desktop/KeePassXC
+cd "$(dirname "$QAFL_SOURCE")"
 mkdir -p build-installer
 cd build-installer
 cmake -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -21,7 +21,7 @@ cmake -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DKPXC_FEATURE_BROWSER=ON -DKPXC_FEATURE_DOCS=OFF \
   -DKPXC_FEATURE_FDOSECRETS=ON -DKPXC_FEATURE_NETWORK=ON \
   -DKPXC_FEATURE_SSHAGENT=ON -DKPXC_FEATURE_UPDATES=OFF \
-  -DWITH_GUI_TESTS=ON -DWITH_TESTS=ON -DWITH_X11=ON ../Qafl-dot-installer
+  -DWITH_GUI_TESTS=ON -DWITH_TESTS=ON -DWITH_X11=ON "$QAFL_SOURCE"
 ninja
 
 cpack -G WIX
