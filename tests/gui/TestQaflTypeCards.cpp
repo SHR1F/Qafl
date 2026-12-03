@@ -27,6 +27,7 @@
 #include "gui/Clipboard.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
+#include "gui/MainWindow.h"
 #include "gui/SquareSvgWidget.h"
 #include "gui/styles/qafl/QaflNewItem.h"
 #include "gui/styles/qafl/QaflPalette.h"
@@ -95,6 +96,7 @@ private slots:
         Application::bootstrap("en");
         kpxcApp->applyTheme();
         Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
+        m_window = std::make_unique<MainWindow>();
     }
 
     void init()
@@ -133,12 +135,12 @@ private slots:
                  QStringLiteral("AMEX"));
 
         // Wi-Fi QR payload escaping (\, ;, ,, :, ")
-        QCOMPARE(TypeCards::escapeWifiField(QStringLiteral(R"(Cafe\Guest;5G,a:b"c)")),
-                 QStringLiteral(R"(Cafe\\Guest\;5G\,a\:b\"c)"));
-        QCOMPARE(TypeCards::buildWifiQrPayload(QStringLiteral("Home;5G"), QStringLiteral(R"(p\a:s,s"!)"), QStringLiteral("WPA3")),
-                 QStringLiteral(R"(WIFI:T:WPA;S:Home\;5G;P:p\\a\:s\,s\"!;;)"));
-        QCOMPARE(TypeCards::buildWifiQrPayload(QStringLiteral("Guest:Net"), QStringLiteral(R"(Pass;1,2"3\4)"), QStringLiteral("WPA2")),
-                 QStringLiteral(R"(WIFI:T:WPA;S:Guest\:Net;P:Pass\;1\,2\"3\\4;;)"));
+        QCOMPARE(TypeCards::escapeWifiField(QStringLiteral("Cafe\\Guest;5G,a:b\"c")),
+                 QStringLiteral("Cafe\\\\Guest\\;5G\\,a\\:b\\\"c"));
+        QCOMPARE(TypeCards::buildWifiQrPayload(QStringLiteral("Home;5G"), QStringLiteral("p\\a:s,s\"!"), QStringLiteral("WPA3")),
+                 QStringLiteral("WIFI:T:WPA;S:Home\\;5G;P:p\\\\a\\:s\\,s\\\"!;;"));
+        QCOMPARE(TypeCards::buildWifiQrPayload(QStringLiteral("Guest:Net"), QStringLiteral("Pass;1,2\"3\\4"), QStringLiteral("WPA2")),
+                 QStringLiteral("WIFI:T:WPA;S:Guest\\:Net;P:Pass\\;1\\,2\\\"3\\\\4;;"));
         QCOMPARE(TypeCards::buildWifiQrPayload(QStringLiteral("Coffee"), QString(), QStringLiteral("Open")),
                  QStringLiteral("WIFI:T:nopass;S:Coffee;P:;;"));
         QCOMPARE(TypeCards::buildWifiQrPayload(QStringLiteral("Legacy"), QStringLiteral("12345"), QStringLiteral("WEP")),
@@ -159,7 +161,7 @@ private slots:
         QVERIFY(maskedEnv.startsWith(QStringLiteral("QAFL_STAGING_TOKEN=\"")));
         QVERIFY(!maskedEnv.contains(QStringLiteral("sk_live_secret")));
         QCOMPARE(TypeCards::buildEnvSnippet(QStringLiteral("Qafl Staging Token"), QStringLiteral("sk_live_\"secret\""), false),
-                 QStringLiteral(R"(QAFL_STAGING_TOKEN="sk_live_\"secret\"")"));
+                 QStringLiteral("QAFL_STAGING_TOKEN=\"sk_live_\\\"secret\\\"\""));
 
         // Syntax-colored password HTML preserves characters and has no local font overrides
         const QString html = TypeCards::formatSyntaxPasswordHtml(QStringLiteral("Ab9#"));
@@ -283,7 +285,7 @@ private slots:
         auto* wifi = makeEntry(db->rootGroup(), QStringLiteral("Studio Guest"), "wifi");
         wifi->attributes()->set(QStringLiteral("Network name"), QStringLiteral("Home;Net:5G"), false);
         wifi->attributes()->set(QStringLiteral("Security type"), QStringLiteral("WPA3"), false);
-        wifi->setPassword(QStringLiteral(R"(Pass\w;ord"9!)"));
+        wifi->setPassword(QStringLiteral("Pass\\w;ord\"9!"));
 
         DatabaseWidget widget(db);
         widget.resize(1100, 720);
@@ -311,7 +313,7 @@ private slots:
         auto* revealBtn = host->findChild<QToolButton*>(QStringLiteral("qaflWifiRevealButton"));
         auto* copyBtn = host->findChild<QToolButton*>(QStringLiteral("qaflWifiCopyButton"));
         auto* qrToggle = host->findChild<QToolButton*>(QStringLiteral("qaflWifiQrToggleButton"));
-        auto* qrWidget = host->findChild<SquareSvgWidget*>(QStringLiteral("qaflWifiQrWidget"));
+        auto* qrWidget = host->findChild<QSvgWidget*>(QStringLiteral("qaflWifiQrWidget"));
         QVERIFY(ssidValue && secBadge && passValue && revealBtn && copyBtn && qrToggle && qrWidget);
 
         QCOMPARE(ssidValue->text(), QStringLiteral("Home;Net:5G"));
@@ -335,9 +337,9 @@ private slots:
         QCOMPARE(passValue->textFormat(), Qt::RichText);
         QTextDocument doc;
         doc.setHtml(passValue->text());
-        QCOMPARE(doc.toPlainText(), QStringLiteral(R"(Pass\w;ord"9!)"));
+        QCOMPARE(doc.toPlainText(), QStringLiteral("Pass\\w;ord\"9!"));
         copyBtn->click();
-        QCOMPARE(QApplication::clipboard()->text(), QStringLiteral(R"(Pass\w;ord"9!)"));
+        QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("Pass\\w;ord\"9!"));
 
         // Lock clears SVG and secrets immediately
         preview->clear();
@@ -460,8 +462,14 @@ private slots:
         QVERIFY(!fieldsCard->isHidden());
     }
 
+    void cleanupTestCase()
+    {
+        m_window.release();
+    }
+
 private:
     QTemporaryDir m_configDir;
+    std::unique_ptr<MainWindow> m_window;
 };
 
 int main(int argc, char* argv[])

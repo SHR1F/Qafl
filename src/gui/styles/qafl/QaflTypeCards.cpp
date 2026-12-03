@@ -1548,8 +1548,10 @@ namespace Qafl::TypeCards
     {
         // Close any open Large Type dialog immediately on lock/switch.
         if (m_largeTypeDialog) {
-            for (auto* tile : m_largeTypeDialog->findChildren<LargeTypeTile*>()) {
-                tile->clearChar();
+            for (auto* child : m_largeTypeDialog->findChildren<QWidget*>()) {
+                if (auto* tile = dynamic_cast<LargeTypeTile*>(child)) {
+                    tile->clearChar();
+                }
             }
             m_largeTypeDialog->close();
             m_largeTypeDialog->deleteLater();
@@ -1841,8 +1843,10 @@ namespace Qafl::TypeCards
         layout->addWidget(buttons);
 
         connect(dialog, &QDialog::finished, dialog, [dialog] {
-            for (auto* tile : dialog->findChildren<LargeTypeTile*>()) {
-                tile->clearChar();
+            for (auto* child : dialog->findChildren<QWidget*>()) {
+                if (auto* tile = dynamic_cast<LargeTypeTile*>(child)) {
+                    tile->clearChar();
+                }
             }
         });
 
