@@ -45,7 +45,7 @@ QToolButton[qaflShellButton="true"]:hover {
     background: ${bg.control-hover};
 }
 QToolButton[qaflShellButton="true"]:focus {
-    border-color: ${accent.default};
+    border: ${focus.border-width}px solid ${accent.default};
 }
 QToolButton[qaflShellButton="true"][qaflSoftButton="true"] {
     background: ${accent.subtle};
@@ -67,7 +67,7 @@ QToolButton[qaflShellButton="true"][qaflPrimaryButton="true"]:pressed {
     border-color: ${accent.hover};
 }
 QToolButton[qaflShellButton="true"][qaflPrimaryButton="true"]:focus {
-    border: 2px solid ${accent.on};
+    border: ${focus.width}px solid ${accent.on};
 }
 QToolButton[qaflShellButton="true"]:disabled {
     color: ${text.disabled};
@@ -151,7 +151,7 @@ QLabel[qaflSecondary="true"] {
     background: ${accent.selected};
 }
 *[qaflWelcomeChoice="true"]:focus {
-    border: 2px solid ${accent.default};
+    border: ${focus.width}px solid ${accent.default};
 }
 WelcomeWidget QListWidget#recentListWidget {
     background: ${bg.elevated};
@@ -170,7 +170,7 @@ WelcomeWidget QListWidget#recentListWidget {
     background: ${accent.subtle};
 }
 *[qaflLinkButton="true"]:focus {
-    border-color: ${accent.default};
+    border: ${focus.width}px solid ${accent.default};
 }
 QWidget[qaflUnlockCard="true"] {
     background: ${bg.window};
@@ -246,7 +246,7 @@ QLineEdit[qaflGeneratorText="true"] {
     padding: 0 12px;
 }
 QLineEdit[qaflGeneratorText="true"]:focus {
-    border-color: ${accent.default};
+    border: ${focus.border-width}px solid ${accent.default};
 }
 QLabel[qaflGeneratorStat="true"] {
     color: ${text.secondary};
@@ -282,7 +282,7 @@ QGroupBox[qaflGeneratorClasses="true"] {
     background: ${accent.selected};
 }
 *[qaflGeneratorPill="true"]:focus {
-    border-color: ${accent.default};
+    border: ${focus.border-width}px solid ${accent.default};
 }
 QSlider[qaflGeneratorSlider="true"]::groove:horizontal {
     height: 6px;
@@ -305,6 +305,9 @@ QSlider[qaflGeneratorSlider="true"]::handle:horizontal:focus,
 QSlider[qaflGeneratorSlider="true"]::handle:horizontal:hover {
     background: ${accent.subtle};
 }
+QSlider[qaflGeneratorSlider="true"]::handle:horizontal:focus {
+    border: ${focus.border-width}px solid ${accent.default};
+}
 *[qaflDialogAction="ghost"] {
     background: transparent;
     color: ${text.secondary};
@@ -322,7 +325,7 @@ QSlider[qaflGeneratorSlider="true"]::handle:horizontal:hover {
     color: ${text.selected-secondary};
 }
 *[qaflDialogAction="ghost"]:focus {
-    border-color: ${accent.default};
+    border: ${focus.border-width}px solid ${accent.default};
 }
 *[qaflDialogAction="primary"] {
     background: ${accent.default};
@@ -337,7 +340,7 @@ QSlider[qaflGeneratorSlider="true"]::handle:horizontal:hover {
     background: ${accent.hover};
 }
 *[qaflDialogAction="primary"]:focus {
-    border-color: ${accent.on};
+    border: ${focus.border-width}px solid ${accent.on};
 }
 *[qaflDialogAction="primary"]:disabled,
 *[qaflDialogAction="ghost"]:disabled {

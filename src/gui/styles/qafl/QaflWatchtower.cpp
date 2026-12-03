@@ -752,9 +752,11 @@ namespace Qafl::Watchtower
                 const auto colors = Qafl::current();
 
                 if (hasFocus()) {
-                    painter.setPen(QPen(QColor(colors.accent), 2));
+                    const qreal width = focusRingWidth();
+                    const qreal inset = width / 2.0;
+                    painter.setPen(QPen(QColor(colors.accent), width));
                     painter.setBrush(Qt::NoBrush);
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(1.0, 1.0, -1.0, -1.0), 5, 5);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 5, 5);
                 }
 
                 auto font = Type::captionStrong();
@@ -888,8 +890,9 @@ namespace Qafl::Watchtower
             const bool emphasized = isChecked() || hasFocus();
             const QColor border(emphasized ? colors.accent : (underMouse() ? colors.borderStrong : colors.borderSubtle));
             painter.setBrush(background);
-            painter.setPen(QPen(border, emphasized ? 2 : 1));
-            const qreal inset = emphasized ? 1.0 : 0.5;
+            const qreal borderWidth = hasFocus() ? focusRingWidth() : (isChecked() ? 2 : 1);
+            painter.setPen(QPen(border, borderWidth));
+            const qreal inset = borderWidth / 2.0;
             painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 10, 10);
 
             const auto inner = rect().adjusted(14, 12, -14, -12);

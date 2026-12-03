@@ -489,7 +489,9 @@ namespace Qafl::SafetySummary
                     QPainter painter(this);
                     painter.setRenderHint(QPainter::Antialiasing);
                     auto outline = QColor(m_colors.text);
-                    outline.setAlpha(89);
+                    if (!isHighContrast()) {
+                        outline.setAlpha(89);
+                    }
                     painter.setPen(m_border ? QPen(outline) : QPen(Qt::NoPen));
                     painter.setBrush(QColor(m_colors.tint));
                     const qreal inset = m_border ? 0.5 : 0;

@@ -25,6 +25,8 @@
 #include <QPalette>
 #include <QString>
 
+#include <optional>
+
 class QFrame;
 class QPixmap;
 class QToolButton;
@@ -36,11 +38,16 @@ namespace Qafl
     // Token set for the current theme.
     Tokens tokens(bool dark);
 
-    // Which theme is in use. Set by Application::applyTheme (QAFL-HOOK). Qafl painting and
-    // hooks only act when active (light/dark); the "classic" theme stays exactly upstream.
-    void setTheme(bool active, bool dark);
+    // Resolve Qafl's theme before Application installs its base LightStyle or DarkStyle.
+    void resolveTheme(QString& baseTheme);
+    void setTheme(bool active, bool dark, bool highContrast = false);
     bool isActive();
     bool isDark();
+    bool isHighContrast();
+    int focusRingWidth();
+    qreal focusRingWidth(qreal standardWidth);
+    // Only effective with QStandardPaths test mode enabled.
+    void setSystemHighContrastForTesting(std::optional<bool> enabled, std::optional<bool> dark = std::nullopt);
     inline Tokens current()
     {
         return tokens(isDark());

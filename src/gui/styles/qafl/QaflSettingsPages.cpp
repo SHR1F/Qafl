@@ -153,9 +153,10 @@ namespace Qafl::SettingsPages
 
                 if (item.state & QStyle::State_HasFocus && item.state & QStyle::State_KeyboardFocusChange) {
                     painter->setRenderHint(QPainter::Antialiasing);
-                    painter->setPen(QColor(t.accent));
+                    painter->setPen(QPen(QColor(t.accent), focusRingWidth(1.0)));
                     painter->setBrush(Qt::NoBrush);
-                    painter->drawRoundedRect(item.rect.adjusted(4, 1, -5, -2), 6, 6);
+                    const int extraInset = isHighContrast() ? 1 : 0;
+                    painter->drawRoundedRect(item.rect.adjusted(4, 1 + extraInset, -5, -2 - extraInset), 6, 6);
                 }
                 painter->restore();
             }
@@ -562,17 +563,33 @@ namespace Qafl::SettingsPages
                 themeCombo->setObjectName(QStringLiteral("qaflTheme"));
                 auto* themeLabel = new QLabel(ApplicationSettingsWidget::tr("Theme:"), themeSection.widget);
                 themeLabel->setObjectName(QStringLiteral("qaflThemeLabel"));
-                themeCombo->addItem(MainWindow::tr("Automatic"), QStringLiteral("auto"));
+                themeCombo->addItem(Text::tr("System"), QStringLiteral("auto"));
                 themeCombo->addItem(MainWindow::tr("Light"), QStringLiteral("light"));
                 themeCombo->addItem(MainWindow::tr("Dark"), QStringLiteral("dark"));
+                themeCombo->addItem(Text::tr("High contrast light"), QStringLiteral("high-contrast-light"));
+                themeCombo->addItem(Text::tr("High contrast dark"), QStringLiteral("high-contrast-dark"));
                 if (qobject_cast<MainWindow*>(m_dialog->window())) {
                     themeCombo->addItem(MainWindow::tr("Classic (Platform-native)"), QStringLiteral("classic"));
                 }
                 auto loadTheme = [themeCombo] {
                     const QSignalBlocker blocker(themeCombo);
-                    themeCombo->setCurrentIndex(themeCombo->findData(config()->get(Config::GUI_ApplicationTheme)));
+                    auto value = config()->get(Config::GUI_ApplicationTheme).toString();
+                    if (value != QLatin1String("classic")) {
+                        switch (Settings::themeOverride()) {
+                        case Settings::ThemeOverride::HighContrastLight:
+                            value = QStringLiteral("high-contrast-light");
+                            break;
+                        case Settings::ThemeOverride::HighContrastDark:
+                            value = QStringLiteral("high-contrast-dark");
+                            break;
+                        case Settings::ThemeOverride::None:
+                            break;
+                        }
+                    }
+                    themeCombo->setCurrentIndex(themeCombo->findData(value));
                 };
                 loadTheme();
+                connect(&Settings::changes(), &Settings::Changes::themeOverrideChanged, themeCombo, loadTheme);
                 connect(config(), &Config::changed, themeCombo, [loadTheme](Config::ConfigKey key) {
                     if (key == Config::GUI_ApplicationTheme) {
                         loadTheme();
@@ -580,6 +597,16 @@ namespace Qafl::SettingsPages
                 });
                 connect(themeCombo, &QComboBox::activated, this, [this, themeCombo](int index) {
                     const auto value = themeCombo->itemData(index);
+                    if (value == QStringLiteral("high-contrast-light") || value == QStringLiteral("high-contrast-dark")) {
+                        Settings::setThemeOverride(value == QStringLiteral("high-contrast-light")
+                                                       ? Settings::ThemeOverride::HighContrastLight
+                                                       : Settings::ThemeOverride::HighContrastDark);
+                        if (auto* app = kpxcApp) {
+                            app->applyTheme();
+                        }
+                        return;
+                    }
+                    Settings::setThemeOverride(Settings::ThemeOverride::None);
                     if (auto* menu = m_dialog->window()->findChild<QMenu*>("menuTheme")) {
                         for (auto* action : menu->actions()) {
                             if (action->data() == value) {
@@ -599,7 +626,7 @@ namespace Qafl::SettingsPages
                     themeSection,
                     themeLabel,
                     themeCombo,
-                    Text::tr("Match your system appearance or choose Light, Dark, or Classic."));
+                    Text::tr("Follow your system appearance, including high contrast, or choose a theme."));
 
                 m_neutrals = new QComboBox(themeSection.widget);
                 m_neutrals->setObjectName(QStringLiteral("qaflNeutrals"));

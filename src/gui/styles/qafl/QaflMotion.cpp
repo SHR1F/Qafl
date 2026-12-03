@@ -226,6 +226,9 @@ namespace Qafl::Motion
 
     bool enabled()
     {
+        if (isHighContrast()) {
+            return false;
+        }
         if (g_override.has_value()) {
             return *g_override;
         }

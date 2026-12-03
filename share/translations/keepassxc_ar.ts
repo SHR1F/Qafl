@@ -12238,8 +12238,20 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>السِمة والألوان</translation>
     </message>
     <message>
-        <source>Match your system appearance or choose Light, Dark, or Classic.</source>
-        <translation>طابق مظهر النظام أو اختر السِمة الفاتحة أو الداكنة أو الكلاسيكية.</translation>
+        <source>System</source>
+        <translation>النظام</translation>
+    </message>
+    <message>
+        <source>High contrast light</source>
+        <translation>فاتحة عالية التباين</translation>
+    </message>
+    <message>
+        <source>High contrast dark</source>
+        <translation>داكنة عالية التباين</translation>
+    </message>
+    <message>
+        <source>Follow your system appearance, including high contrast, or choose a theme.</source>
+        <translation>اتبع مظهر النظام، بما في ذلك التباين العالي، أو اختر سِمة.</translation>
     </message>
     <message>
         <source>Switch between warm sand and night teal or cool grey and charcoal surfaces.</source>

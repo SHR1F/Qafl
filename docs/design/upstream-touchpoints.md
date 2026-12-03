@@ -14,6 +14,7 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflSettings.cpp # QAFL-HOOK: Qafl appearance settings` | build the Qafl INI store and settings control |
 | `src/CMakeLists.txt` | `QaflLanguage.cpp` and `QaflSettingsImport.cpp` sources | build the GUI layout-direction helper and first-run settings import |
 | `src/main.cpp` | `Qafl::applyUiLayoutDirection(); // QAFL-HOOK: layout direction from the UI language` immediately after `Application::bootstrap(...)` | set direction from the UI language selected at startup for all themes |
+| `src/gui/Application.cpp` | `Qafl::resolveTheme(appTheme)` in the existing theme-state hook | resolve Qafl light, dark, and high contrast before creating the base style. The helper updates theme state and applies an appearance override only when Qafl is active. |
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflCards.cpp # QAFL-HOOK: Qafl card list` | build the entry card delegate and column-state controller |
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflCommandPalette.cpp # QAFL-HOOK: Qafl quick search` | build the command palette |
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflShortcuts.cpp # QAFL-HOOK: Qafl keyboard shortcuts overlay` | build the keyboard shortcuts overlay |

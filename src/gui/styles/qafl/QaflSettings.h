@@ -31,6 +31,7 @@ namespace Qafl::Settings
     enum class IconStyle { Outline, Classic };
     enum class LetterTiles { Default, Always, Never };
     enum class Neutrals { Warm, Cool };
+    enum class ThemeOverride { None, HighContrastLight, HighContrastDark };
     enum class OpenTo { Home, AllItems };
 
     class Changes : public QObject
@@ -46,6 +47,7 @@ namespace Qafl::Settings
         void categoriesExpandedChanged(bool expanded);
         void fetchSiteLogosChanged(bool enabled);
         void themeActiveChanged(bool active);
+        void themeOverrideChanged();
         void openToChanged();
         void homeNameChanged();
     };
@@ -60,6 +62,8 @@ namespace Qafl::Settings
     void setLetterTiles(LetterTiles mode);
     Neutrals neutrals();
     void setNeutrals(Neutrals value);
+    ThemeOverride themeOverride();
+    void setThemeOverride(ThemeOverride value);
     Changes& changes();
     QLocale uiLocale();
 

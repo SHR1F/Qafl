@@ -154,9 +154,11 @@ namespace Qafl::NewItem
                 painter.setLayoutDirection(layoutDirection());
                 const bool selected = m_selected || hasFocus();
                 if (selected || underMouse() || isDown() || isChecked()) {
-                    painter.setPen(selected ? QPen(QColor(colors.accent), 1) : QPen(Qt::NoPen));
+                    const qreal width = hasFocus() ? focusRingWidth(1.0) : 1.0;
+                    const qreal inset = width / 2.0;
+                    painter.setPen(selected ? QPen(QColor(colors.accent), width) : QPen(Qt::NoPen));
                     painter.setBrush(QColor(selected ? colors.accentSubtle : colors.bgControl));
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 8, 8);
                 }
 
                 QRect textRect;

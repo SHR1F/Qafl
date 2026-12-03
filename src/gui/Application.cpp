@@ -222,7 +222,7 @@ void Application::applyTheme()
         }
 #endif
     }
-    Qafl::setTheme(appTheme == "light" || appTheme == "dark", appTheme == "dark"); // QAFL-HOOK: theme state
+    Qafl::resolveTheme(appTheme); // QAFL-HOOK: resolve the active Qafl theme before installing its base style
     QPixmapCache::clear();
     if (appTheme == "light") {
         auto* s = new LightStyle;

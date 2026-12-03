@@ -663,12 +663,14 @@ namespace Qafl::Cards
                 }
 
                 if ((item.state & QStyle::State_HasFocus) && (item.state & QStyle::State_KeyboardFocusChange)
-                    && !selected) {
+                    && (!selected || isHighContrast())) {
                     painter->save();
                     painter->setRenderHint(QPainter::Antialiasing);
-                    painter->setPen(QPen(QColor(tokens.accent), 1.5));
+                    const qreal width = focusRingWidth(1.5);
+                    const qreal inset = width / 2.0;
+                    painter->setPen(QPen(QColor(tokens.accent), width));
                     painter->setBrush(Qt::NoBrush);
-                    painter->drawRoundedRect(pill.adjusted(0.75, 0.75, -0.75, -0.75), RowRadius, RowRadius);
+                    painter->drawRoundedRect(pill.adjusted(inset, inset, -inset, -inset), RowRadius, RowRadius);
                     painter->restore();
                 }
                 painter->restore();

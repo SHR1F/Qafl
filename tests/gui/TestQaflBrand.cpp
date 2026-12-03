@@ -6,15 +6,19 @@
 #include "gui/AboutDialog.h"
 #include "QaflScreenshotFont.h"
 #include "gui/Application.h"
+#include "gui/ApplicationSettingsWidget.h"
 #include "gui/DatabaseOpenDialog.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
 #include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflLinks.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflSettings.h"
 #include "gui/styles/qafl/QaflSettingsImport.h"
 
 #include <QAbstractButton>
 #include <QAction>
+#include <QComboBox>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
@@ -22,14 +26,17 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScopeGuard>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QStyleOptionTitleBar>
+#include <QStyleOptionFrame>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTest>
@@ -40,6 +47,7 @@
 #include <QXmlStreamReader>
 
 #include <memory>
+#include <cmath>
 #include <vector>
 
 #ifdef KPXC_FEATURE_UPDATES
@@ -48,6 +56,42 @@
 
 namespace
 {
+    double luminance(QRgb rgb)
+    {
+        const auto linear = [](int channel) {
+            const double srgb = channel / 255.0;
+            return srgb <= 0.04045 ? srgb / 12.92 : std::pow((srgb + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * linear(qRed(rgb)) + 0.7152 * linear(qGreen(rgb)) + 0.0722 * linear(qBlue(rgb));
+    }
+
+    void verifyContrast(QRgb foreground, QRgb background, double minimum)
+    {
+        const double fg = luminance(foreground);
+        const double bg = luminance(background);
+        const double ratio = (qMax(fg, bg) + 0.05) / (qMin(fg, bg) + 0.05);
+        QVERIFY2(ratio >= minimum,
+                 qPrintable(QStringLiteral("%1 on %2 gives %3:1 (minimum %4:1)")
+                                .arg(QColor(foreground).name(), QColor(background).name())
+                                .arg(ratio)
+                                .arg(minimum)));
+    }
+
+    class PalettePaintProbe : public QWidget
+    {
+    public:
+        int paints = 0;
+        QColor painted;
+
+    protected:
+        void paintEvent(QPaintEvent*) override
+        {
+            painted = palette().color(QPalette::Window);
+            ++paints;
+            QPainter(this).fillRect(rect(), painted);
+        }
+    };
+
     bool writeFile(const QString& path, const QByteArray& data)
     {
         QFile file(path);
@@ -342,6 +386,187 @@ private slots:
         if (theme != "classic") {
             QVERIFY(saveShot(window, language == "ar" ? "main-rtl.png" : QString("main-%1.png").arg(theme)));
         }
+    }
+
+    void highContrastRatios_data()
+    {
+        QTest::addColumn<bool>("dark");
+        QTest::newRow("light") << false;
+        QTest::newRow("dark") << true;
+    }
+
+    void highContrastRatios()
+    {
+        QFETCH(bool, dark);
+        const auto& t = dark ? Qafl::HighContrastDarkTokens : Qafl::HighContrastLightTokens;
+        for (const auto bg : {t.bgWindow, t.bgSurface, t.bgSurfaceAlt, t.bgElevated, t.bgControl, t.bgControlHover,
+                              t.bgTooltip, t.accentSelected, t.accentSubtle, t.chipBg, t.bannerDanger, t.bannerWarning,
+                              t.bannerInfo, t.bannerSuccess}) {
+            for (const auto fg : {t.textPrimary, t.textSecondary, t.textSelectedSecondary, t.textPlaceholder,
+                                  t.textDisabled, t.accent, t.accentHover, t.accentSubtleText, t.danger, t.warning,
+                                  t.info, t.success, t.successText}) {
+                verifyContrast(fg, bg, 7.0);
+            }
+            for (const auto fg : {t.borderSubtle, t.borderStrong, t.borderInput, t.accent, t.warningIcon,
+                                  t.iconDisabled, t.favoriteStar, t.brass, t.healthCritical, t.healthBad, t.healthWeak,
+                                  t.healthOk, t.healthExcellent}) {
+                verifyContrast(fg, bg, 4.5);
+            }
+        }
+        verifyContrast(t.accentOn, t.accent, 7.0);
+        verifyContrast(t.accentOn, t.accentHover, 7.0);
+        for (const auto& tile : t.letterTiles) {
+            verifyContrast(tile.foreground, tile.background, 7.0);
+        }
+    }
+
+    void highContrastAppearance()
+    {
+        using namespace Qafl::Settings;
+        const auto restore = qScopeGuard([] {
+            setThemeOverride(ThemeOverride::None);
+            Qafl::setSystemHighContrastForTesting(std::nullopt);
+            config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+            kpxcApp->applyTheme();
+            setLanguage(QStringLiteral("en"));
+        });
+        setLanguage(QStringLiteral("en"));
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+        if (!m_window) {
+            m_window = std::make_unique<MainWindow>();
+        }
+        auto& window = *m_window;
+        window.setAllowScreenCapture(true);
+        window.resize(1080, 800);
+        window.show();
+
+        PalettePaintProbe probe;
+        probe.resize(20, 20);
+        probe.show();
+        QTRY_VERIFY(probe.paints > 0);
+        const auto regularWindowColor = probe.painted;
+
+        auto* settingsAction = window.findChild<QAction*>("actionSettings");
+        auto* settings = window.findChild<ApplicationSettingsWidget*>("settingsWidget");
+        QVERIFY(settingsAction && settings);
+        const auto closeSettings = qScopeGuard([settingsAction] { settingsAction->setChecked(false); });
+        settingsAction->trigger();
+        settings->setCurrentPage(1);
+        auto* combo = settings->findChild<QComboBox*>("qaflTheme");
+        QVERIFY(combo);
+        QTRY_VERIFY(combo->isVisible());
+        QCOMPARE(combo->itemText(combo->findData(QStringLiteral("auto"))), QStringLiteral("System"));
+        QCOMPARE(combo->currentData().toString(), QStringLiteral("light"));
+        const auto select = [combo](const QString& choice) {
+            const int index = combo->findData(choice);
+            QVERIFY(index >= 0);
+            combo->setCurrentIndex(index);
+            emit combo->activated(index);
+            QCOMPARE(combo->currentData().toString(), choice);
+        };
+
+        int previousPaints = probe.paints;
+        select(QStringLiteral("high-contrast-light"));
+        const auto light = Qafl::HighContrastLightTokens;
+        QVERIFY(Qafl::isHighContrast());
+        QCOMPARE(Qafl::current().accent, light.accent);
+        QCOMPARE(settings->palette().color(QPalette::Window), QColor(light.bgWindow));
+        QTRY_VERIFY(probe.paints > previousPaints);
+        QCOMPARE(probe.painted, QColor(light.bgWindow));
+        QVERIFY(probe.painted != regularWindowColor);
+        QCOMPARE(config()->get(Config::GUI_ApplicationTheme).toString(), QStringLiteral("light"));
+
+        QLineEdit edit;
+        QImage frame(100, 32, QImage::Format_RGB32);
+        frame.fill(QColor(light.bgSurface));
+        QStyleOptionFrame option;
+        option.initFrom(&edit);
+        option.rect = frame.rect();
+        option.lineWidth = 1;
+        option.state |= QStyle::State_HasFocus;
+        {
+            QPainter painter(&frame);
+            edit.style()->drawPrimitive(QStyle::PE_FrameLineEdit, &option, &painter, &edit);
+        }
+        for (int y = 0; y < 4; ++y) {
+            QCOMPARE(frame.pixelColor(frame.width() / 2, y), QColor(y < 3 ? light.accent : light.bgSurface));
+        }
+
+        settingsAction->setChecked(false);
+        QApplication::processEvents();
+        QVERIFY(saveShot(window, QStringLiteral("hc-light-main.png")));
+        settingsAction->trigger();
+        settings->setCurrentPage(1);
+        previousPaints = probe.paints;
+        select(QStringLiteral("high-contrast-dark"));
+        const auto dark = Qafl::HighContrastDarkTokens;
+        QVERIFY(Qafl::isHighContrast() && Qafl::isDark());
+        QCOMPARE(Qafl::current().accent, dark.accent);
+        QTRY_VERIFY(probe.paints > previousPaints);
+        QCOMPARE(probe.painted, QColor(dark.bgWindow));
+        QCOMPARE(settings->palette().color(QPalette::Window), QColor(dark.bgWindow));
+        QCOMPARE(config()->get(Config::GUI_ApplicationTheme).toString(), QStringLiteral("light"));
+        QApplication::processEvents();
+        QVERIFY(saveShot(window, QStringLiteral("hc-dark-settings.png")));
+
+        QSettings ini(QFileInfo(config()->getFileName()).absoluteDir().filePath("qafl.ini"), QSettings::IniFormat);
+        ini.sync();
+        QCOMPARE(ini.value("Appearance/ThemeOverride").toString(), QStringLiteral("high-contrast-dark"));
+        QCOMPARE(themeOverride(), ThemeOverride::HighContrastDark);
+        ApplicationSettingsWidget reopened;
+        reopened.loadSettings();
+        const auto* savedTheme = reopened.findChild<QComboBox*>("qaflTheme");
+        QVERIFY(savedTheme);
+        QCOMPARE(savedTheme->currentData().toString(), QStringLiteral("high-contrast-dark"));
+
+        settingsAction->setChecked(false);
+        QApplication::processEvents();
+        QVERIFY(saveShot(window, QStringLiteral("hc-dark-main.png")));
+        const auto lightAction = window.findChild<QAction*>("actionThemeLight");
+        QVERIFY(lightAction);
+        lightAction->trigger();
+        QCOMPARE(themeOverride(), ThemeOverride::None);
+        QVERIFY(!Qafl::isHighContrast());
+
+        setThemeOverride(ThemeOverride::HighContrastLight);
+        kpxcApp->applyTheme();
+        setLanguage(QStringLiteral("ar"));
+        QTRY_COMPARE(window.layoutDirection(), Qt::RightToLeft);
+        ApplicationSettingsWidget arabic;
+        arabic.loadSettings();
+        const auto* arabicTheme = arabic.findChild<QComboBox*>("qaflTheme");
+        QVERIFY(arabicTheme);
+        QCOMPARE(arabicTheme->currentText(), QString::fromUtf8("فاتحة عالية التباين"));
+        QVERIFY(saveShot(window, QStringLiteral("hc-light-ar.png")));
+    }
+
+    void highContrastSystem()
+    {
+        const auto restore = qScopeGuard([] {
+            Qafl::setSystemHighContrastForTesting(std::nullopt);
+            config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+            kpxcApp->applyTheme();
+        });
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("auto"));
+        kpxcApp->applyTheme();
+        Qafl::setSystemHighContrastForTesting(true, false);
+        QVERIFY(Qafl::isHighContrast() && !Qafl::isDark());
+        QCOMPARE(qApp->palette().color(QPalette::Window), QColor(Qafl::HighContrastLightTokens.bgWindow));
+        Qafl::setSystemHighContrastForTesting(true, true);
+        QVERIFY(Qafl::isHighContrast() && Qafl::isDark());
+        QCOMPARE(qApp->palette().color(QPalette::Window), QColor(Qafl::HighContrastDarkTokens.bgWindow));
+        Qafl::setSystemHighContrastForTesting(false);
+        QVERIFY(!Qafl::isHighContrast());
+        QCOMPARE(config()->get(Config::GUI_ApplicationTheme).toString(), QStringLiteral("auto"));
+
+        Qafl::setSystemHighContrastForTesting(true, true);
+        for (const auto* choice : {"light", "dark", "classic"}) {
+            config()->set(Config::GUI_ApplicationTheme, QString::fromLatin1(choice));
+            kpxcApp->applyTheme();
+            QVERIFY(!Qafl::isHighContrast());
+        }
+        QVERIFY(!Qafl::isActive());
     }
 
     void aboutDialog_data()

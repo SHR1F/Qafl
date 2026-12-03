@@ -416,6 +416,9 @@ namespace Qafl::Home
 
             // Mashrabiya lattice L1 in the trailing greeting corner only, faded toward the content,
             // never behind text (DESIGN.md section 18: 14% light / 20% dark of accent).
+            if (isHighContrast()) {
+                return;
+            }
             const int cornerWidth = qMin(260, bounds.width() / 2);
             const QRect cornerRect = QStyle::visualRect(
                 layoutDirection(), bounds, QRect(bounds.width() - cornerWidth, 0, cornerWidth, bounds.height()));
@@ -536,9 +539,10 @@ namespace Qafl::Home
             const bool focused = hasFocus();
             const QColor border = focused ? QColor(colors.accent)
                                           : (underMouse() ? QColor(colors.borderStrong) : QColor(colors.borderSubtle));
-            const qreal inset = focused ? 1.0 : 0.5;
+            const qreal borderWidth = focused ? focusRingWidth() : 1;
+            const qreal inset = borderWidth / 2.0;
             painter.setBrush(bg);
-            painter.setPen(QPen(border, focused ? 2.0 : 1.0));
+            painter.setPen(QPen(border, borderWidth));
             painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 8.0, 8.0);
 
             const auto visual = [this](const QRect& logical) {
@@ -653,9 +657,11 @@ namespace Qafl::Home
                     painter.drawRoundedRect(pill, 8.0, 8.0);
                 }
                 if (hasFocus()) {
-                    painter.setPen(QPen(QColor(colors.accent), 1.5));
+                    const qreal width = focusRingWidth(1.5);
+                    const qreal inset = width / 2.0;
+                    painter.setPen(QPen(QColor(colors.accent), width));
                     painter.setBrush(Qt::NoBrush);
-                    painter.drawRoundedRect(pill.adjusted(0.75, 0.75, -0.75, -0.75), 8.0, 8.0);
+                    painter.drawRoundedRect(pill.adjusted(inset, inset, -inset, -inset), 8.0, 8.0);
                 }
 
                 const auto visual = [this](const QRect& logical) {
@@ -851,9 +857,10 @@ namespace Qafl::Home
             const bool focused = hasFocus();
             const QColor border = focused ? QColor(colors.accent)
                                           : (underMouse() ? QColor(colors.borderStrong) : QColor(colors.borderSubtle));
-            const qreal inset = focused ? 1.0 : 0.5;
+            const qreal borderWidth = focused ? focusRingWidth() : 1;
+            const qreal inset = borderWidth / 2.0;
             painter.setBrush(bg);
-            painter.setPen(QPen(border, focused ? 2.0 : 1.0));
+            painter.setPen(QPen(border, borderWidth));
             painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 10.0, 10.0);
 
             const auto visual = [this](const QRect& logical) {

@@ -46,6 +46,7 @@ namespace Qafl::Settings
         constexpr auto CategoriesExpandedKey = "MainWindow/CategoriesExpanded";
         constexpr auto FetchSiteLogosKey = "MainWindow/FetchSiteLogos";
         constexpr auto NeutralsKey = "Appearance/Neutrals";
+        constexpr auto ThemeOverrideKey = "Appearance/ThemeOverride";
         constexpr auto OpenToKey = "Home/OpenTo";
         constexpr auto HomeUserNameKey = "Home/UserName";
         constexpr auto HomeNameAskedKey = "Home/NameAsked";
@@ -202,6 +203,33 @@ namespace Qafl::Settings
                 setTheme(true, isDark());
             }
         }
+    }
+
+    ThemeOverride themeOverride()
+    {
+        const auto value = store().value(QLatin1String(ThemeOverrideKey)).toString();
+        if (value == QLatin1String("high-contrast-light")) {
+            return ThemeOverride::HighContrastLight;
+        }
+        if (value == QLatin1String("high-contrast-dark")) {
+            return ThemeOverride::HighContrastDark;
+        }
+        return ThemeOverride::None;
+    }
+
+    void setThemeOverride(ThemeOverride value)
+    {
+        if (themeOverride() == value) {
+            return;
+        }
+        if (value == ThemeOverride::None) {
+            store().remove(QLatin1String(ThemeOverrideKey));
+        } else {
+            store().setValue(QLatin1String(ThemeOverrideKey),
+                             value == ThemeOverride::HighContrastLight ? QStringLiteral("high-contrast-light")
+                                                                       : QStringLiteral("high-contrast-dark"));
+        }
+        emit changes().themeOverrideChanged();
     }
 
     Changes& changes()
