@@ -642,6 +642,8 @@ private slots:
         auto page = dialog.findChild<W::Widget*>("qaflWatchtower");
         QVERIFY(stack && page);
         auto categories = categoryItems(dialog);
+        QVERIFY(categories->property("qaflSettingsCategories").toBool());
+        QCOMPARE(categories->viewMode(), QListView::ListMode);
         QCOMPARE(categories->item(0)->text(), QString("Safety check"));
         QCOMPARE(page->findChild<QLabel*>("qaflWatchtowerHeading")->text(), QString("Safety check"));
         QCOMPARE(page->accessibleName(), QString("Safety check"));

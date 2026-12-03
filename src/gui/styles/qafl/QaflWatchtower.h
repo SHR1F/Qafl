@@ -203,6 +203,7 @@ namespace Qafl::Watchtower
     // QAFL-HOOK target (ReportsDialog constructor): inserts the Watchtower page first and wires it to the
     // dialog's existing entry-edit flow. Returns the page widget.
     Widget* install(ReportsDialog* dialog);
+    void styleNavigation(ReportsDialog* dialog);
 
     // Selects the Watchtower page inside an opened Reports dialog.
     void showPage(ReportsDialog* dialog);

@@ -16,6 +16,7 @@
  */
 
 #include "QaflWatchtower.h"
+#include "QaflSettingsPages.h"
 
 #include "QaflType.h"
 
@@ -47,6 +48,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QListView>
+#include <QListWidget>
 #include <QLocale>
 #include <QMenu>
 #include <QPainter>
@@ -1475,6 +1477,14 @@ namespace Qafl::Watchtower
             selectPage(dialog, dialog->findChild<ReportsWidgetHibp*>());
         });
         return widget;
+    }
+
+    void styleNavigation(ReportsDialog* dialog)
+    {
+        const auto categories = dialog->findChild<CategoryListWidget*>("categoryList");
+        const auto list = categories ? categories->findChild<QListWidget*>("categoryList") : nullptr;
+        SettingsPages::configureCategoryList(list);
+        SettingsPages::updateSidebarWidth(list);
     }
 
     void showPage(ReportsDialog* dialog)

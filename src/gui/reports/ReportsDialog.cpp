@@ -80,6 +80,7 @@ ReportsDialog::ReportsDialog(QWidget* parent)
     addPage(m_browserStatPage);
 #endif
     addPage(m_hibpPage);
+    if (Qafl::isActive()) Qafl::Watchtower::styleNavigation(this); // QAFL-HOOK: use the compact Qafl navigation
 
     m_ui->stackedWidget->setCurrentIndex(0);
 
