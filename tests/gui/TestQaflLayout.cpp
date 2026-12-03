@@ -75,6 +75,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPainter>
+#include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QStyleOptionViewItem>
 #include <QPushButton>
@@ -2955,6 +2956,9 @@ private slots:
         QVERIFY(actions && actions->button(QDialogButtonBox::Ok));
         QCOMPARE(actions->button(QDialogButtonBox::Ok)->text(), QStringLiteral("Save"));
         QCOMPARE(upstream->findChild<QLineEdit*>("urlEdit")->layoutDirection(), Qt::LeftToRight);
+        auto* notes = upstream->findChild<QPlainTextEdit*>("notesEdit");
+        QVERIFY(notes && notes->property("qaflEditorField").toBool());
+        QCOMPARE(notes->maximumHeight(), 224);
         categories->setCurrentRow(1);
         QTRY_VERIFY(upstream->findChild<QListView*>("attributesView")->isVisible());
         QVERIFY(actions->button(QDialogButtonBox::Ok)->isVisible());

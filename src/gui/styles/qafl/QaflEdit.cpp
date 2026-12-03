@@ -40,6 +40,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
+#include <QPlainTextEdit>
 #include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
@@ -1440,13 +1441,14 @@ namespace Qafl::Edit
             auto headline = editor->headlineLabel();
             headline->setWordWrap(true);
             headline->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-            headline->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+            headline->setAlignment(QStyle::visualAlignment(editor->layoutDirection(), Qt::AlignLeading)
+                                   | Qt::AlignVCenter);
 
             if (const auto main = editor->findChild<QScrollArea*>("EditEntryWidgetMain")) {
                 main->widget()->setMaximumWidth(820);
                 main->setAlignment(Qt::AlignLeading | Qt::AlignTop);
             }
-            if (const auto notes = editor->findChild<QTextEdit*>("notesEdit")) {
+            if (const auto notes = editor->findChild<QPlainTextEdit*>("notesEdit")) {
                 notes->setMaximumHeight(224);
                 if (const auto form = qobject_cast<QGridLayout*>(notes->parentWidget()->layout())) {
                     form->setRowStretch(form->rowCount(), 1);
