@@ -26,6 +26,8 @@
 #include "core/Group.h"
 #include "core/Metadata.h"
 #include "gui/MessageBox.h"
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: detect active Qafl theme
+#include "gui/styles/qafl/QaflVaultSettings.h" // QAFL-HOOK: mask stored browser keys
 
 DatabaseSettingsWidgetBrowser::DatabaseSettingsWidgetBrowser(QWidget* parent)
     : DatabaseSettingsWidget(parent)
@@ -130,7 +132,7 @@ void DatabaseSettingsWidgetBrowser::updateModel()
             createdItem->setEditable(false);
             m_customDataModel->appendRow(QList<QStandardItem*>()
                                          << new QStandardItem(strippedKey)
-                                         << new QStandardItem(customData()->value(key)) << createdItem);
+                                         << (Qafl::isActive() ? Qafl::VaultSettings::storedBrowserKeyItem(customData()->value(key)) : new QStandardItem(customData()->value(key))) << createdItem); // QAFL-HOOK: mask stored browser key values
         }
     }
 
@@ -258,7 +260,7 @@ void DatabaseSettingsWidgetBrowser::editIndex(const QModelIndex& index)
         return;
     }
 
-    m_valueInEdit = index.data().toString();
+    m_valueInEdit = index.data(Qafl::isActive() ? Qt::EditRole : Qt::DisplayRole).toString(); // QAFL-HOOK: read the actual key value when editing
     m_ui->customDataTable->edit(index);
 }
 
@@ -269,7 +271,7 @@ void DatabaseSettingsWidgetBrowser::editFinished(QStandardItem* item)
     if (itemSelectionModel) {
         auto indexList = itemSelectionModel->selectedRows(item->column());
         if (!indexList.isEmpty()) {
-            auto newValue = item->index().data().toString();
+            auto newValue = item->index().data(Qafl::isActive() ? Qt::EditRole : Qt::DisplayRole).toString(); // QAFL-HOOK: save the actual key value after editing
 
             // The key is edited
             if (item->column() == 0) {

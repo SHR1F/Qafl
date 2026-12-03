@@ -33,6 +33,7 @@
 #include "core/Database.h"
 #include "core/Global.h"
 #include "gui/Icons.h"
+#include "gui/styles/qafl/QaflDialogs.h" // QAFL-HOOK: calm vault settings
 
 #include <QScrollArea>
 
@@ -87,6 +88,7 @@ DatabaseSettingsDialog::DatabaseSettingsDialog(QWidget* parent)
     addPage(tr("Maintenance"), icons()->icon("hammer-wrench"), m_maintenanceWidget);
 
     setCurrentPage(0);
+    if (Qafl::isActive()) Qafl::Dialogs::installVaultSettings(this); // QAFL-HOOK: calm vault settings pages
 }
 
 DatabaseSettingsDialog::~DatabaseSettingsDialog() = default;
@@ -118,12 +120,14 @@ void DatabaseSettingsDialog::load(const QSharedPointer<Database>& db)
  */
 void DatabaseSettingsDialog::showDatabaseKeySettings(int index)
 {
+    if (Qafl::isActive()) { Qafl::Dialogs::showVaultSecurityPage(this, index); return; } // QAFL-HOOK: open Security or Encryption page
     setCurrentPage(1);
     m_securityTabWidget->setCurrentIndex(index);
 }
 
 void DatabaseSettingsDialog::showRemoteSettings()
 {
+    if (Qafl::isActive()) { Qafl::Dialogs::showVaultRemoteSection(this); return; } // QAFL-HOOK: open Remote sync section
     setCurrentPage(2);
 }
 

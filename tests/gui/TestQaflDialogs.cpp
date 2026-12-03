@@ -18,11 +18,15 @@
 #include "config-keepassx.h"
 #include "autotype/AutoType.h"
 #include "core/Config.h"
+#include "core/CustomData.h"
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/Group.h"
+#include "core/Metadata.h"
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
+#include "crypto/kdf/Kdf.h"
+#include "format/KeePass2.h"
 #include "QaflScreenshotFont.h"
 #include "gui/AboutDialog.h"
 #include "gui/Application.h"
@@ -31,12 +35,16 @@
 #include "gui/PasswordGeneratorWidget.h"
 #include "gui/PasswordWidget.h"
 #include "gui/ShortcutSettingsPage.h"
+#include "gui/dbsettings/DatabaseSettingsDialog.h"
 #include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflLinks.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/styles/qafl/QaflSettings.h"
 #include "gui/wizard/ImportWizard.h"
+#include "keys/CompositeKey.h"
+#include "keys/FileKey.h"
+#include "keys/PasswordKey.h"
 
 #include <QAbstractAnimation>
 #include <QAbstractButton>
@@ -201,6 +209,117 @@ namespace
             }
         }
         return controls;
+    }
+
+    QMap<QString, bool> collectVaultControls(QWidget* root)
+    {
+        QMap<QString, bool> controls;
+        for (auto* widget : root->findChildren<QWidget*>()) {
+            const bool relevant = isInteractiveControl(widget) || qobject_cast<const QSlider*>(widget)
+                || qobject_cast<const QPlainTextEdit*>(widget) || qobject_cast<const QAbstractItemView*>(widget);
+            if (!relevant || qobject_cast<QTabBar*>(widget->parentWidget())) {
+                continue;
+            }
+            const auto name = widget->objectName();
+            if (!name.isEmpty() && !name.startsWith("qt_") && !name.startsWith("qafl")) {
+                controls.insert(name, widget->isEnabled());
+            }
+        }
+        return controls;
+    }
+
+    struct VaultFixture
+    {
+        QSharedPointer<Database> db;
+        QString keyFilePath;
+    };
+
+    VaultFixture makeVaultFixture(const QTemporaryDir& dir,
+                                  const QString& passwordToken,
+                                  const QString& keyFileToken,
+                                  bool withKeyFile)
+    {
+        VaultFixture fixture;
+        fixture.db = QSharedPointer<Database>::create();
+
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create(passwordToken));
+        if (withKeyFile) {
+            const QString keyDir = dir.filePath(keyFileToken);
+            QDir().mkpath(keyDir);
+            fixture.keyFilePath = QDir(keyDir).filePath(keyFileToken + QStringLiteral(".keyx"));
+            QString error;
+            if (!FileKey::create(fixture.keyFilePath, &error)) {
+                qWarning("Failed to create key file: %s", qPrintable(error));
+            }
+            auto fileKey = QSharedPointer<FileKey>::create();
+            if (!fileKey->load(fixture.keyFilePath, &error)) {
+                qWarning("Failed to load key file: %s", qPrintable(error));
+            }
+            key->addKey(fileKey);
+        }
+        fixture.db->setKey(key, false, false, false);
+
+        auto kdf = KeePass2::uuidToKdf(KeePass2::KDF_ARGON2D);
+        kdf->setRounds(4);
+        fixture.db->setKdf(kdf);
+        fixture.db->setCipher(KeePass2::CIPHER_AES256);
+
+        fixture.db->metadata()->setName(QStringLiteral("Personal Vault"));
+        fixture.db->metadata()->setDescription(QStringLiteral("Everyday logins and notes"));
+        fixture.db->metadata()->setRecycleBinEnabled(true);
+        fixture.db->metadata()->customData()->set(QStringLiteral("KPXC_DECRYPTION_TIME_PREFERENCE"),
+                                                  QStringLiteral("1000"));
+
+        const QString vaultPath = dir.filePath(QStringLiteral("Personal.kdbx"));
+        QFile touch(vaultPath);
+        if (touch.open(QIODevice::WriteOnly)) {
+            touch.close();
+        }
+        fixture.db->setFilePath(vaultPath);
+        return fixture;
+    }
+
+    void verifyVisualTabOrder(QWidget* page, const QString& label)
+    {
+        QList<QWidget*> orderedControls;
+        for (auto* widget : page->findChildren<QWidget*>()) {
+            const bool relevant = isInteractiveControl(widget) || qobject_cast<QSlider*>(widget)
+                || qobject_cast<QAbstractItemView*>(widget);
+            if (!relevant || !widget->isVisible() || !widget->isEnabled() || widget->objectName().startsWith("qt_")
+                || qobject_cast<QTabBar*>(widget->parentWidget())) {
+                continue;
+            }
+            if (widget->focusPolicy() != Qt::NoFocus) {
+                orderedControls.append(widget);
+            }
+        }
+        std::sort(orderedControls.begin(), orderedControls.end(), [page](QWidget* a, QWidget* b) {
+            const QPoint ca = a->mapTo(page, a->rect().center());
+            const QPoint cb = b->mapTo(page, b->rect().center());
+            return qAbs(ca.y() - cb.y()) > 8 ? ca.y() < cb.y() : ca.x() < cb.x();
+        });
+        QVERIFY2(orderedControls.size() >= 2, qPrintable(QStringLiteral("Too few controls on %1").arg(label)));
+        for (int i = 0; i + 1 < orderedControls.size(); ++i) {
+            QWidget* cur = orderedControls.at(i);
+            QWidget* target = orderedControls.at(i + 1);
+            QWidget* start = cur->focusProxy() ? cur->focusProxy() : cur;
+            QWidget* targetFocus = target->focusProxy() ? target->focusProxy() : target;
+            bool reached = false;
+            QWidget* probe = start->nextInFocusChain();
+            for (; probe && probe != start; probe = probe->nextInFocusChain()) {
+                if (probe == target || probe == targetFocus) {
+                    reached = true;
+                    break;
+                }
+                if (orderedControls.contains(probe) && probe != cur) {
+                    break;
+                }
+            }
+            QVERIFY2(reached,
+                     qPrintable(QStringLiteral("Tab order mismatch on %1: %2 -> %3")
+                                    .arg(label, cur->objectName(), target->objectName())));
+        }
     }
 
     bool takeShot(QWidget& dialog, const QString& name)
@@ -1229,6 +1348,303 @@ private slots:
         wizard.reject();
     }
 
+    void vaultSettingsParityAndSave()
+    {
+        QMap<QString, bool> classicControls;
+        QString classicSavedName;
+        bool classicSavedRecycleBin = true;
+        Database::CompressionAlgorithm classicSavedCompression = Database::CompressionNone;
+
+        for (const QString& theme : {QStringLiteral("classic"), QStringLiteral("light")}) {
+            applyTheme(theme);
+            QTemporaryDir dir;
+            QVERIFY(dir.isValid());
+            auto fixture = makeVaultFixture(dir,
+                                            QStringLiteral("VaultPass-Parity-1"),
+                                            QStringLiteral("KeyDir-Parity-1"),
+                                            false);
+
+            DatabaseSettingsDialog dialog;
+            dialog.load(fixture.db);
+            dialog.resize(900, 720);
+            dialog.show();
+            QCoreApplication::processEvents();
+
+            auto* stack = dialog.findChild<QStackedWidget*>("stackedWidget");
+            auto* categories = dialog.findChild<QListWidget*>("categoryList");
+            QVERIFY(stack && categories);
+            QCOMPARE(categories->count(), stack->count());
+
+            const bool themed = (theme == QLatin1String("light"));
+            if (!themed) {
+                QCOMPARE(categories->sizeHintForRow(0), 96);
+                QVERIFY(!dialog.findChild<QWidget*>("qaflVaultGeneralPage"));
+                QVERIFY(!dialog.findChild<QLabel*>("qaflEncryptionWarning"));
+                dialog.setCurrentPage(1);
+                QCoreApplication::processEvents();
+                auto* secTabs = dialog.findChild<QTabWidget*>("securityTabWidget");
+                QVERIFY(secTabs && secTabs->isVisible());
+                QCOMPARE(secTabs->count(), 2);
+                classicControls = collectVaultControls(stack);
+                QVERIFY(!classicControls.isEmpty());
+            } else {
+                QStringList expectedPages{QStringLiteral("General"),
+                                          QStringLiteral("Security"),
+                                          QStringLiteral("Encryption")};
+#ifdef KPXC_FEATURE_BROWSER
+                expectedPages << QStringLiteral("Browser integration");
+#endif
+                expectedPages << QStringLiteral("Maintenance");
+
+                QCOMPARE(categories->count(), expectedPages.size());
+                QCOMPARE(categories->sizeHintForRow(0), 40);
+                for (int i = 0; i < expectedPages.size(); ++i) {
+                    QCOMPARE(categories->item(i)->text(), expectedPages.at(i));
+                    auto* scroll = qobject_cast<QScrollArea*>(stack->widget(i));
+                    QVERIFY(scroll && scroll->property("qaflSettingsPage").toBool());
+                }
+
+                // Every column is capped at 640 px like Q2-SETTINGS.
+                for (const auto* colName : {"qaflVaultGeneralPage",
+                                            "qaflVaultSecurityPage",
+                                            "qaflVaultEncryptionPage",
+                                            "qaflVaultMaintenancePage"}) {
+                    auto* col = dialog.findChild<QWidget*>(QLatin1String(colName));
+                    QVERIFY2(col, colName);
+                    QCOMPARE(col->maximumWidth(), 640);
+                }
+
+                // Every upstream control still exists inside the stacked pages with identical enabled state.
+                const auto qaflControls = collectVaultControls(stack);
+                for (auto it = classicControls.cbegin(); it != classicControls.cend(); ++it) {
+                    QVERIFY2(qaflControls.contains(it.key()), qPrintable("Missing vault control: " + it.key()));
+                    QVERIFY2(qaflControls.value(it.key()) == it.value(),
+                             qPrintable("Enabled state differs on vault control: " + it.key()));
+                }
+
+                // Navigation helpers route to the right Qafl pages.
+                dialog.showDatabaseKeySettings(0);
+                QCOMPARE(stack->currentIndex(), 1);
+                dialog.showDatabaseKeySettings(1);
+                QCOMPARE(stack->currentIndex(), 2);
+                dialog.showRemoteSettings();
+                QCOMPARE(stack->currentIndex(), expectedPages.size() - 1);
+            }
+
+            // Clicking every page in the left list switches immediately.
+            for (int i = 0; i < categories->count(); ++i) {
+                const auto row = categories->visualItemRect(categories->item(i));
+                QTest::mouseClick(categories->viewport(), Qt::LeftButton, Qt::NoModifier, row.center());
+                QCOMPARE(stack->currentIndex(), i);
+            }
+
+            // Up/Down in the page list switches pages immediately.
+            categories->setCurrentRow(0);
+            categories->setFocus();
+            QTest::keyClick(categories, Qt::Key_Down);
+            QCOMPARE(stack->currentIndex(), 1);
+            QTest::keyClick(categories, Qt::Key_Down);
+            QCOMPARE(stack->currentIndex(), 2);
+            QTest::keyClick(categories, Qt::Key_Up);
+            QCOMPARE(stack->currentIndex(), 1);
+
+            // Change database name and recycle bin option and save through the upstream OK flow.
+            dialog.setCurrentPage(0);
+            QCoreApplication::processEvents();
+            auto* nameEdit = dialog.findChild<QLineEdit*>("dbNameEdit");
+            auto* recycleCheck = dialog.findChild<QCheckBox*>("recycleBinEnabledCheckBox");
+            QVERIFY(nameEdit && recycleCheck);
+            QCOMPARE(nameEdit->text(), QStringLiteral("Personal Vault"));
+            QVERIFY(recycleCheck->isChecked());
+            nameEdit->setText(QStringLiteral("Renamed Family Vault"));
+            recycleCheck->click();
+            QVERIFY(!recycleCheck->isChecked());
+
+            auto* buttons = dialog.findChild<QDialogButtonBox*>("buttonBox");
+            QVERIFY(buttons);
+            QSignalSpy finished(&dialog, &DatabaseSettingsDialog::editFinished);
+            buttons->button(QDialogButtonBox::Ok)->click();
+            QCOMPARE(finished.count(), 1);
+            QVERIFY(finished.first().first().toBool());
+
+            if (!themed) {
+                classicSavedName = fixture.db->metadata()->name();
+                classicSavedRecycleBin = fixture.db->metadata()->recycleBinEnabled();
+                classicSavedCompression = fixture.db->compressionAlgorithm();
+                QCOMPARE(classicSavedName, QStringLiteral("Renamed Family Vault"));
+                QVERIFY(!classicSavedRecycleBin);
+            } else {
+                QCOMPARE(fixture.db->metadata()->name(), classicSavedName);
+                QCOMPARE(fixture.db->metadata()->recycleBinEnabled(), classicSavedRecycleBin);
+                QCOMPARE(fixture.db->compressionAlgorithm(), classicSavedCompression);
+            }
+            verifyNoRunningAnimations();
+        }
+    }
+
+    void vaultSettingsSecurityEncryptionTabOrderRtlAndSecrets()
+    {
+        applyTheme("light");
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString passwordToken = QStringLiteral("QAFL-VAULT-PASS-8472");
+        const QString keyFileToken = QStringLiteral("QAFL-VAULT-KEYFILE-9513");
+        auto fixture = makeVaultFixture(dir, passwordToken, keyFileToken, true);
+
+#ifdef KPXC_FEATURE_BROWSER
+        const auto browserEnabled = config()->get(Config::Browser_Enabled);
+        const auto restoreBrowserSetting = qScopeGuard([browserEnabled] {
+            config()->set(Config::Browser_Enabled, browserEnabled);
+        });
+        config()->set(Config::Browser_Enabled, true);
+        const QString browserKey = QStringLiteral("synthetic-browser-key-value");
+        fixture.db->metadata()->customData()->set(
+            CustomData::getKeyWithPrefix(CustomData::BrowserKeyPrefix, QStringLiteral("test-browser")), browserKey);
+#endif
+
+        DatabaseSettingsDialog dialog;
+        dialog.load(fixture.db);
+        dialog.resize(900, 720);
+        dialog.show();
+        QCoreApplication::processEvents();
+
+        auto* stack = dialog.findChild<QStackedWidget*>("stackedWidget");
+        auto* categories = dialog.findChild<QListWidget*>("categoryList");
+        QVERIFY(stack && categories);
+
+        // No password or key-file path content may appear anywhere in any page.
+        for (int i = 0; i < stack->count(); ++i) {
+            dialog.setCurrentPage(i);
+            QCoreApplication::processEvents();
+            verifyTokenAbsentFromWizard(dialog, passwordToken);
+            verifyTokenAbsentFromWizard(dialog, keyFileToken);
+        }
+
+        // Security page: three credential rows with short Set / Not set status and upstream actions.
+        dialog.setCurrentPage(1);
+        QCoreApplication::processEvents();
+        auto* pwStatus = dialog.findChild<QLabel*>("qaflCredentialStatus_password");
+        auto* kfStatus = dialog.findChild<QLabel*>("qaflCredentialStatus_keyfile");
+        auto* hwStatus = dialog.findChild<QLabel*>("qaflCredentialStatus_hardware");
+        QVERIFY(pwStatus && kfStatus && hwStatus);
+        QCOMPARE(pwStatus->text(), QStringLiteral("Set"));
+        QCOMPARE(kfStatus->text(), QStringLiteral("Set"));
+        QCOMPARE(hwStatus->text(), QStringLiteral("Not set"));
+
+        auto* pwRow = dialog.findChild<QWidget*>("qaflCredentialRow_password");
+        auto* kfRow = dialog.findChild<QWidget*>("qaflCredentialRow_keyfile");
+        auto* hwRow = dialog.findChild<QWidget*>("qaflCredentialRow_hardware");
+        QVERIFY(pwRow && kfRow && hwRow);
+
+        auto* pwChange = pwRow->findChild<QPushButton*>("changeButton");
+        auto* kfChange = kfRow->findChild<QPushButton*>("changeButton");
+        auto* hwAdd = hwRow->findChild<QPushButton*>("addButton");
+        QVERIFY(pwChange && pwChange->isVisible());
+        QVERIFY(kfChange && kfChange->isVisible());
+        QVERIFY(hwAdd && hwAdd->isVisible());
+        QVERIFY(!pwRow->findChild<QPushButton*>("addButton")->isVisible());
+        QVERIFY(!kfRow->findChild<QPushButton*>("addButton")->isVisible());
+        QVERIFY(!hwRow->findChild<QPushButton*>("changeButton")->isVisible());
+
+        // Clicking Change Password opens the upstream password edit widget; Cancel returns cleanly.
+        pwChange->click();
+        QCoreApplication::processEvents();
+        auto* enterPw = stack->widget(1)->findChild<PasswordWidget*>("enterPasswordEdit");
+        QVERIFY(enterPw && enterPw->isVisible());
+        verifyTokenAbsentFromWizard(dialog, passwordToken);
+        verifyTokenAbsentFromWizard(dialog, keyFileToken);
+        for (auto* cancelBtn : stack->widget(1)->findChildren<QPushButton*>("cancelButton")) {
+            if (cancelBtn->isVisible()) {
+                cancelBtn->click();
+                break;
+            }
+        }
+        QCoreApplication::processEvents();
+        QVERIFY(pwChange->isVisible());
+        QCOMPARE(pwStatus->text(), QStringLiteral("Set"));
+
+        // Encryption page: plain warning above upstream Basic / Advanced toggle.
+        dialog.setCurrentPage(2);
+        QCoreApplication::processEvents();
+        auto* encPage = stack->widget(2);
+        auto* warning = encPage->findChild<QLabel*>("qaflEncryptionWarning");
+        auto* encTabs = encPage->findChild<QTabWidget*>("encryptionSettingsTabWidget");
+        QVERIFY(warning && warning->isVisible());
+        QVERIFY(encTabs && encTabs->isVisible());
+        QCOMPARE(warning->text(),
+                 QStringLiteral("Changing these can make your vault slower to open or unreadable by other apps."));
+        QVERIFY(warning->mapTo(encPage, QPoint()).y() < encTabs->mapTo(encPage, QPoint()).y());
+        QCOMPARE(encTabs->count(), 2);
+        QCOMPARE(encTabs->currentIndex(), 0);
+
+        // Keyboard Tab order follows visual order across pages.
+        dialog.setCurrentPage(0);
+        QCoreApplication::processEvents();
+        verifyVisualTabOrder(stack->widget(0), QStringLiteral("Vault General"));
+
+        dialog.setCurrentPage(1);
+        QCoreApplication::processEvents();
+        verifyVisualTabOrder(stack->widget(1), QStringLiteral("Vault Security"));
+
+        dialog.setCurrentPage(2);
+        encTabs->setCurrentIndex(0);
+        QCoreApplication::processEvents();
+        verifyVisualTabOrder(stack->widget(2), QStringLiteral("Vault Encryption Basic"));
+
+        encTabs->setCurrentIndex(1);
+        QCoreApplication::processEvents();
+        verifyVisualTabOrder(stack->widget(2), QStringLiteral("Vault Encryption Advanced"));
+
+#ifdef KPXC_FEATURE_BROWSER
+        dialog.setCurrentPage(3);
+        QCoreApplication::processEvents();
+        auto* browserTable = dialog.findChild<QTableView*>("customDataTable");
+        QVERIFY(browserTable && browserTable->isVisible());
+        browserTable->selectRow(0);
+        const auto keyValue = browserTable->model()->index(0, 1);
+        QVERIFY(keyValue.isValid());
+        QCOMPARE(keyValue.data(Qt::EditRole).toString(), browserKey);
+        QVERIFY(!keyValue.data(Qt::DisplayRole).toString().contains(browserKey));
+        QVERIFY(!keyValue.data(Qt::ToolTipRole).toString().contains(browserKey));
+        auto* accessible = QAccessible::queryAccessibleInterface(browserTable);
+        QVERIFY(accessible && accessible->tableInterface());
+        const auto* keyCell = accessible->tableInterface()->cellAt(0, 1);
+        QVERIFY(keyCell);
+        for (const auto role : {QAccessible::Name, QAccessible::Description, QAccessible::Value}) {
+            QVERIFY(!keyCell->text(role).contains(browserKey));
+        }
+        verifyVisualTabOrder(stack->widget(3), QStringLiteral("Vault Browser"));
+#endif
+
+        const int maintenanceIndex = stack->count() - 1;
+        dialog.setCurrentPage(maintenanceIndex);
+        QCoreApplication::processEvents();
+        verifyVisualTabOrder(stack->widget(maintenanceIndex), QStringLiteral("Vault Maintenance"));
+
+        // RTL mirroring: sidebar moves to the right while numeric/command controls stay LTR.
+        dialog.setCurrentPage(0);
+        dialog.setLayoutDirection(Qt::LeftToRight);
+        QCoreApplication::processEvents();
+        QVERIFY(categories->mapTo(&dialog, QPoint()).x() < stack->mapTo(&dialog, QPoint()).x());
+
+        dialog.setLayoutDirection(Qt::RightToLeft);
+        QCoreApplication::processEvents();
+        QVERIFY(categories->mapTo(&dialog, QPoint()).x() > stack->mapTo(&dialog, QPoint()).x());
+        QCOMPARE(dialog.findChild<QWidget*>("qaflVaultGeneralPage")->layoutDirection(), Qt::RightToLeft);
+        QCOMPARE(dialog.findChild<QSpinBox*>("historyMaxItemsSpinBox")->layoutDirection(), Qt::LeftToRight);
+        QCOMPARE(dialog.findChild<QSpinBox*>("historyMaxSizeSpinBox")->layoutDirection(), Qt::LeftToRight);
+        QCOMPARE(dialog.findChild<QSpinBox*>("autosaveDelaySpinBox")->layoutDirection(), Qt::LeftToRight);
+        QCOMPARE(dialog.findChild<QSpinBox*>("transformRoundsSpinBox")->layoutDirection(), Qt::LeftToRight);
+        QCOMPARE(dialog.findChild<QSpinBox*>("memorySpinBox")->layoutDirection(), Qt::LeftToRight);
+        QCOMPARE(dialog.findChild<QSpinBox*>("parallelismSpinBox")->layoutDirection(), Qt::LeftToRight);
+        QCOMPARE(dialog.findChild<QLineEdit*>("downloadCommand")->layoutDirection(), Qt::LeftToRight);
+        QCOMPARE(dialog.findChild<QLineEdit*>("uploadCommand")->layoutDirection(), Qt::LeftToRight);
+        QCOMPARE(dialog.findChild<QSpinBox*>("downloadTimeoutSec")->layoutDirection(), Qt::LeftToRight);
+        QCOMPARE(dialog.findChild<QSpinBox*>("uploadTimeoutSec")->layoutDirection(), Qt::LeftToRight);
+
+        verifyNoRunningAnimations();
+    }
+
     void screenshots()
     {
         if (!qEnvironmentVariableIsSet("QAFL_SHOT_DIR")) {
@@ -1260,6 +1676,21 @@ private slots:
             settings.show();
             QVERIFY(takeShot(settings, name));
         };
+        QTemporaryDir vaultDir;
+        QVERIFY(vaultDir.isValid());
+        auto vaultSettingsShot = [&vaultDir](const QString& name, int page, Qt::LayoutDirection direction) {
+            auto fixture = makeVaultFixture(vaultDir,
+                                            QStringLiteral("ShotVaultPass-01"),
+                                            QStringLiteral("ShotKeyFile-01"),
+                                            false);
+            DatabaseSettingsDialog dialog;
+            dialog.load(fixture.db);
+            dialog.setLayoutDirection(direction);
+            dialog.setCurrentPage(page);
+            dialog.resize(884, 734);
+            dialog.show();
+            QVERIFY(takeShot(dialog, name));
+        };
 
         QTemporaryDir importDir;
         QVERIFY(importDir.isValid());
@@ -1271,6 +1702,7 @@ private slots:
         generatorShot("generator-passphrase-light.png", true, true, Qt::LeftToRight);
         settingsShot("settings-general-light.png", 0, Qt::LeftToRight);
         settingsShot("settings-advanced-light.png", 5, Qt::LeftToRight);
+        vaultSettingsShot("vaultsettings-general-light.png", 0, Qt::LeftToRight);
         {
             ImportWizard wizard;
             wizard.show();
@@ -1289,6 +1721,7 @@ private slots:
         applyTheme("dark");
         generatorShot("generator-dark.png", false, false, Qt::LeftToRight);
         settingsShot("settings-security-dark.png", 2, Qt::LeftToRight);
+        vaultSettingsShot("vaultsettings-security-dark.png", 1, Qt::LeftToRight);
         {
             ImportWizard wizard;
             wizard.show();
@@ -1312,6 +1745,7 @@ private slots:
         QVERIFY(QCoreApplication::translate("PasswordGeneratorWidget", "Password") != QLatin1String("Password"));
         generatorShot("generator-rtl.png", false, false, Qt::RightToLeft);
         settingsShot("settings-general-ar.png", 0, Qt::RightToLeft);
+        vaultSettingsShot("vaultsettings-encryption-ar.png", 2, Qt::RightToLeft);
         {
             ImportWizard wizard;
             wizard.setLayoutDirection(Qt::RightToLeft);

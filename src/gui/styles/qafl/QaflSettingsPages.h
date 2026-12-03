@@ -18,10 +18,96 @@
 #ifndef QAFL_SETTINGSPAGES_H
 #define QAFL_SETTINGSPAGES_H
 
+#include <QString>
+#include <QVariant>
+#include <QVector>
+#include <QWidget>
+
 class ApplicationSettingsWidget;
+class EditWidget;
+class QAbstractButton;
+class QCheckBox;
+class QGroupBox;
+class QLabel;
+class QLayout;
+class QListWidget;
+class QScrollArea;
+class QSpinBox;
+class QStackedWidget;
+class QVBoxLayout;
 
 namespace Qafl::SettingsPages
 {
+    constexpr int ColumnMaxWidth = 640;
+    constexpr int HorizontalPadding = 24;
+    constexpr int SectionSpacing = 24;
+    constexpr int OptionSpacing = 14;
+    constexpr int SubOptionIndent = 24;
+    constexpr int CheckboxTextIndent = 24;
+    constexpr int ComboMinWidth = 180;
+
+    struct CalmPage
+    {
+        QScrollArea* scroll = nullptr;
+        QWidget* host = nullptr;
+        QWidget* column = nullptr;
+        QVBoxLayout* layout = nullptr;
+        QVector<QWidget*> tabOrder;
+    };
+
+    struct Section
+    {
+        QWidget* widget = nullptr;
+        QVBoxLayout* optionsLayout = nullptr;
+        int visibleOptions = 0;
+    };
+
+    template <typename T>
+    T* findWidget(QWidget* primary, const char* name, QWidget* fallback = nullptr)
+    {
+        const auto key = QLatin1String(name);
+        if (primary) {
+            if (auto* found = primary->findChild<T*>(key)) {
+                return found;
+            }
+        }
+        return fallback ? fallback->findChild<T*>(key) : nullptr;
+    }
+
+    QString ltrIsolate(const QString& text);
+    void repolish(QWidget* widget);
+    void styleProperty(QWidget* widget, const char* name, const QVariant& value);
+    QLabel* makeCaption(QWidget* parent, const QString& text);
+    void pruneEmptySubLayouts(QLayout* layout);
+    void updateGroupBoxLayoutMargin(QGroupBox* group);
+    void polishUpstreamWidgets(QWidget* root);
+    void configureDialogChrome(EditWidget* dialog);
+    void configureCategoryList(QListWidget* list);
+    void updateSidebarWidth(QListWidget* list);
+
+    CalmPage createScrollPage(QStackedWidget* stack, const char* scrollName, const char* columnName);
+    Section addSection(CalmPage& page, const QString& title, const char* objectName = nullptr);
+    void finalizeSection(Section& section);
+    void addCheckOption(CalmPage& page,
+                        Section& section,
+                        QAbstractButton* control,
+                        const QString& description,
+                        bool indented = false);
+    void addCheckSpinOption(CalmPage& page,
+                            Section& section,
+                            QCheckBox* check,
+                            QSpinBox* spin,
+                            const QString& description,
+                            bool indented = false);
+    void addLabeledOption(CalmPage& page,
+                          Section& section,
+                          QLabel* label,
+                          QWidget* control,
+                          const QString& description,
+                          bool forceLtr = false,
+                          bool indented = false);
+    void applyTabOrder(const QVector<QWidget*>& order, bool includeHidden = false);
+
     void install(ApplicationSettingsWidget* settings);
 } // namespace Qafl::SettingsPages
 

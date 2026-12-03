@@ -23,6 +23,7 @@
 
 class AboutDialog;
 class ApplicationSettingsWidget;
+class DatabaseSettingsDialog;
 class PasswordGeneratorWidget;
 class QProgressBar;
 class QWidget;
@@ -34,6 +35,9 @@ namespace Qafl::Dialogs
     void installGenerator(PasswordGeneratorWidget* generator);
     void updateGeneratorStrength(QProgressBar* meter, PasswordHealth::Quality quality);
     void installSettings(ApplicationSettingsWidget* settings);
+    void installVaultSettings(DatabaseSettingsDialog* dialog);
+    void showVaultSecurityPage(DatabaseSettingsDialog* dialog, int index);
+    void showVaultRemoteSection(DatabaseSettingsDialog* dialog);
 } // namespace Qafl::Dialogs
 
 #endif // QAFL_DIALOGS_H

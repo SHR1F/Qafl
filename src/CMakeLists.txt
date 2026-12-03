@@ -128,6 +128,7 @@ set(gui_SOURCES
         gui/styles/qafl/QaflSafetySummary.cpp # QAFL-HOOK: Qafl account safety summary
         gui/styles/qafl/QaflDialogs.cpp # QAFL-HOOK: Qafl generator and application settings
         gui/styles/qafl/QaflSettingsPages.cpp # QAFL-HOOK: Qafl 7-page application settings
+        gui/styles/qafl/QaflVaultSettings.cpp # QAFL-HOOK: Qafl calm vault settings
         gui/styles/qafl/QaflImport.cpp # QAFL-HOOK: Qafl calm import wizard
         gui/AboutDialog.cpp
         gui/ActionCollection.cpp

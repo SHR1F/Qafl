@@ -20,6 +20,7 @@
 #include "QaflLinks.h"
 #include "QaflSettingsPages.h"
 #include "QaflType.h"
+#include "QaflVaultSettings.h"
 
 #include "config-keepassx.h"
 #include "gui/AboutDialog.h"
@@ -571,6 +572,21 @@ namespace Qafl::Dialogs
     void installSettings(ApplicationSettingsWidget* settings)
     {
         Qafl::SettingsPages::install(settings);
+    }
+
+    void installVaultSettings(DatabaseSettingsDialog* dialog)
+    {
+        Qafl::VaultSettings::install(dialog);
+    }
+
+    void showVaultSecurityPage(DatabaseSettingsDialog* dialog, int index)
+    {
+        Qafl::VaultSettings::showSecurityPage(dialog, index);
+    }
+
+    void showVaultRemoteSection(DatabaseSettingsDialog* dialog)
+    {
+        Qafl::VaultSettings::showRemoteSection(dialog);
     }
 } // namespace Qafl::Dialogs
 
