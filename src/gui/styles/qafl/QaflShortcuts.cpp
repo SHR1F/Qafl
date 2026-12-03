@@ -37,6 +37,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
+#include <QMenu>
 #include <QMetaObject>
 #include <QPainter>
 #include <QPointer>
@@ -1228,6 +1229,19 @@ namespace Qafl::Shortcuts
         if (!action) {
             return;
         }
+
+        if (auto* help = window->findChild<QMenu*>(QStringLiteral("menuHelp")); help && help->actions().contains(action)) {
+            auto* guide = new QAction(action->icon(), action->text(), help);
+            guide->setObjectName(QStringLiteral("actionKeyboardShortcutsGuide"));
+            guide->setToolTip(action->toolTip());
+            guide->setVisible(action->isVisible());
+            help->insertAction(action, guide);
+            help->removeAction(action);
+            QObject::connect(guide, SIGNAL(triggered()), window, SLOT(openKeyboardShortcuts()));
+        }
+
+        action->setText(Text::tr("Keyboard shortcuts"));
+        action->setToolTip(action->text());
         action->setVisible(true);
         action->setEnabled(true);
         if (!window->actions().contains(action)) {

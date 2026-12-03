@@ -722,7 +722,7 @@ private slots:
         } labels[] = {
             {"actionGettingStarted", "&Getting Started", "&Getting Started (KeePassXC)", "دليل البدء (KeePassXC)"},
             {"actionUserGuide", "&User Guide", "&User Guide (KeePassXC)", "دليل المستخدم (KeePassXC)"},
-            {"actionKeyboardShortcuts", "&Keyboard Shortcuts", "&Keyboard Shortcuts (KeePassXC)",
+            {"actionKeyboardShortcutsGuide", "&Keyboard Shortcuts", "&Keyboard Shortcuts (KeePassXC)",
              "اختصارات لوحة المفاتيح (KeePassXC)"},
             {"actionOnlineHelp", "&Online Help", "KeePassXC documentation (upstream)", "وثائق KeePassXC (المشروع الأصلي)"},
             {"actionDonate", "&Donate", "Support KeePassXC (upstream)", "ادعم KeePassXC (المشروع الأصلي)"},
@@ -756,13 +756,13 @@ private slots:
                 {"actionOnlineHelp", QUrl("https://keepassxc.org/docs/")},
                 {"actionGettingStarted", QUrl("file:///" + resources()->dataPath("docs/KeePassXC_GettingStarted.html"))},
                 {"actionUserGuide", QUrl("file:///" + resources()->dataPath("docs/KeePassXC_UserGuide.html"))},
-                {"actionKeyboardShortcuts",
+                {"actionKeyboardShortcutsGuide",
                  QUrl("file:///" + resources()->dataPath("docs/KeePassXC_KeyboardShortcuts.html"))},
             };
             for (const auto& [name, expected] : routes) {
                 m_openedUrl.clear();
                 auto* action = window.findChild<QAction*>(name);
-                QVERIFY(action);
+                QVERIFY(action && action->isEnabled());
                 action->trigger();
                 QCOMPARE(m_openedUrl, expected);
             }

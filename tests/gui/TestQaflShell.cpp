@@ -2867,7 +2867,8 @@ private slots:
         allBtn->click();
         QCoreApplication::processEvents();
         QCOMPARE(Qafl::Cards::entryCount(view), 9);
-        QVERIFY(headerTitle->isHidden());
+        QVERIFY(headerTitle->isVisible());
+        QCOMPARE(headerTitle->text(), QStringLiteral("All items"));
         QVERIFY(typeFilterBtn->isVisible());
         QCOMPARE(typeFilterBtn->text(), QStringLiteral("All types ▾"));
         QCOMPARE(typeFilterBtn->accessibleName(), QStringLiteral("Filter by type: All types"));
@@ -4136,6 +4137,12 @@ private slots:
 private:
     Q_INVOKABLE void ignoreClassicUrl(const QUrl&)
     {
+    }
+
+    MainWindow& createWindow()
+    {
+        m_windows.push_back(std::make_unique<MainWindow>());
+        return *m_windows.back();
     }
 
     QTemporaryDir m_configDir;
