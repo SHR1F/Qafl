@@ -119,6 +119,7 @@ set(gui_SOURCES
         gui/styles/qafl/QaflLanguage.cpp # QAFL-HOOK: UI layout direction
         gui/styles/qafl/QaflSettingsImport.cpp # QAFL-HOOK: first-run settings import
         gui/styles/qafl/QaflCards.cpp # QAFL-HOOK: Qafl card list
+        gui/styles/qafl/QaflTypeCards.cpp # QAFL-HOOK: Qafl type-aware visual cards
         gui/styles/qafl/QaflCommandPalette.cpp # QAFL-HOOK: Qafl quick search
         gui/styles/qafl/QaflShortcuts.cpp # QAFL-HOOK: Qafl keyboard shortcuts overlay
         gui/styles/qafl/QaflNewItem.cpp # QAFL-HOOK: Qafl styling
