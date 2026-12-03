@@ -8215,7 +8215,7 @@ Do you want to overwrite it?</source>
     </message>
     <message numerus="yes">
         <source>Clearing the clipboard in %1 second(s)...</source>
-        <translation><numerusform>مسح الحافظة في ٪1 ثانية...</numerusform><numerusform>مسح الحافظة في ٪1 ثانية...</numerusform><numerusform>مسح الحافظة في ٪1 ثانيتين...</numerusform><numerusform>مسح الحافظة في ٪1 ثوان...</numerusform><numerusform>مسح الحافظة في ٪1 ثانية...</numerusform><numerusform>جارِ مسح الحافظة في %1 ثانية/ثواني...</numerusform></translation>
+        <translation><numerusform>مسح الحافظة خلال %1 ثانية...</numerusform><numerusform>مسح الحافظة خلال %1 ثانية...</numerusform><numerusform>مسح الحافظة خلال %1 ثانية...</numerusform><numerusform>مسح الحافظة خلال %1 ثوانٍ...</numerusform><numerusform>مسح الحافظة خلال %1 ثانية...</numerusform><numerusform>مسح الحافظة خلال %1 ثانية...</numerusform></translation>
     </message>
     <message>
         <source>Clipboard cleared!</source>
@@ -9269,7 +9269,7 @@ Kernel: %3 %4</source>
     </message>
     <message numerus="yes">
         <source>Clearing the clipboard in %1 second(s)…</source>
-        <translation><numerusform>مسح الحافظة في ٪1 ثانية…</numerusform><numerusform>مسح الحافظة في ٪1 ثانية…</numerusform><numerusform>مسح الحافظة في ٪1 ثانيتين…</numerusform><numerusform>مسح الحافظة في ٪1 ثوان…</numerusform><numerusform>مسح الحافظة في ٪1 ثانية…</numerusform><numerusform>مسح الحافظة في %1 ثانية/ثواني…</numerusform></translation>
+        <translation><numerusform>مسح الحافظة خلال %1 ثانية…</numerusform><numerusform>مسح الحافظة خلال %1 ثانية…</numerusform><numerusform>مسح الحافظة خلال %1 ثانية…</numerusform><numerusform>مسح الحافظة خلال %1 ثوانٍ…</numerusform><numerusform>مسح الحافظة خلال %1 ثانية…</numerusform><numerusform>مسح الحافظة خلال %1 ثانية…</numerusform></translation>
     </message>
     <message>
         <source>Group</source>
@@ -9305,7 +9305,7 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>Benchmark %1 delay</source>
-        <translation type="unfinished"/>
+        <translation>اختبار تأخير قدره %1</translation>
     </message>
     <message numerus="yes">
         <source>%1 ms</source>
@@ -9315,7 +9315,7 @@ Kernel: %3 %4</source>
     <message numerus="yes">
         <source>%1 s</source>
         <comment>seconds</comment>
-        <translation><numerusform>%1 ثانية</numerusform><numerusform>ثانية واحدة</numerusform><numerusform>ثانيتان</numerusform><numerusform>%1 ثواني</numerusform><numerusform>%1 ثانية</numerusform><numerusform>%1 ثانية</numerusform></translation>
+        <translation><numerusform>%1 ث</numerusform><numerusform>%1 ث</numerusform><numerusform>%1 ث</numerusform><numerusform>%1 ث</numerusform><numerusform>%1 ث</numerusform><numerusform>%1 ث</numerusform></translation>
     </message>
     <message>
         <source>Do you really want to move entry &quot;%1&quot; to the recycle bin?</source>

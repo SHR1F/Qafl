@@ -23,6 +23,7 @@
 #include "core/Entry.h"
 #include "core/Group.h"
 #include "core/Metadata.h"
+#include "core/Resources.h"
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
 #include "crypto/kdf/Kdf.h"
@@ -36,6 +37,7 @@
 #include "gui/PasswordWidget.h"
 #include "gui/ShortcutSettingsPage.h"
 #include "gui/dbsettings/DatabaseSettingsDialog.h"
+#include "gui/dbsettings/DatabaseSettingsWidgetEncryption.h"
 #include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflLinks.h"
 #include "gui/styles/qafl/QaflMotion.h"
@@ -637,6 +639,41 @@ private slots:
         QCOMPARE(countdown.count(), 1);
         QCOMPARE(countdown.first().first().toInt(), 100);
         QCOMPARE(clipboard()->secondsToClear(), 17);
+    }
+
+    void arabicTimingLabelsKeepNumericValues()
+    {
+        QTranslator translator;
+        QVERIFY(translator.load("keepassxc_ar", resources()->dataPath("translations")));
+        const auto previousDirection = QGuiApplication::layoutDirection();
+        QVERIFY(qApp->installTranslator(&translator));
+        const auto restoreTranslator = qScopeGuard([&] {
+            qApp->removeTranslator(&translator);
+            QGuiApplication::setLayoutDirection(previousDirection);
+        });
+
+        DatabaseSettingsWidgetEncryption encryption;
+        auto* slider = encryption.findChild<QSlider*>("decryptionTimeSlider");
+        auto* value = encryption.findChild<QLabel*>("decryptionTimeValueLabel");
+        QVERIFY(slider && value);
+        slider->setValue(15);
+        QCOMPARE(value->text(), QStringLiteral("1.5 ث"));
+        slider->setValue(25);
+        QCOMPARE(value->text(), QStringLiteral("2.5 ث"));
+
+        const auto oldClear = config()->get(Config::Security_ClearClipboard);
+        const auto oldTimeout = config()->get(Config::Security_ClearClipboardTimeout);
+        const auto restoreClipboard = qScopeGuard([&] {
+            clipboard()->clearCopiedText();
+            config()->set(Config::Security_ClearClipboard, oldClear);
+            config()->set(Config::Security_ClearClipboardTimeout, oldTimeout);
+        });
+        config()->set(Config::Security_ClearClipboard, true);
+        config()->set(Config::Security_ClearClipboardTimeout, 3);
+        QSignalSpy countdown(clipboard(), &Clipboard::updateCountdown);
+        clipboard()->setText(QStringLiteral("synthetic-clipboard-test"));
+        QCOMPARE(countdown.size(), 1);
+        QCOMPARE(countdown.first().at(1).toString(), QStringLiteral("مسح الحافظة خلال 3 ثوانٍ…"));
     }
 
     void settingsOpenToAndSiteLogos()
