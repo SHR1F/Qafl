@@ -12,6 +12,7 @@
 #include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflLinks.h"
 #include "gui/styles/qafl/QaflSettingsImport.h"
+#include "gui/styles/qafl/QaflWatchtower.h"
 
 #include <QAbstractButton>
 #include <QAction>
@@ -136,6 +137,24 @@ private slots:
     void cleanupTestCase()
     {
         m_window.reset();
+    }
+
+    void englishPlurals()
+    {
+        const auto restoreLanguage = qScopeGuard([] { setLanguage(QStringLiteral("en")); });
+        const auto previousLocale = QLocale();
+        const auto restoreLocale = qScopeGuard([previousLocale] { QLocale::setDefault(previousLocale); });
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+
+        for (const auto* language : {"system", "en", "en_US", "en_CA"}) {
+            setLanguage(QString::fromLatin1(language));
+            QCOMPARE(Qafl::Watchtower::reuseText(1), QStringLiteral("Used in 1 item"));
+            QCOMPARE(Qafl::Watchtower::reuseText(5), QStringLiteral("Used in 5 items"));
+            QCOMPARE(QCoreApplication::translate("Qafl::Home", "%n login(s) without 2FA", nullptr, 5),
+                     QStringLiteral("5 logins without 2FA"));
+            QCOMPARE(QCoreApplication::translate("Qafl::Home", "Locks after %n minute(s)", nullptr, 15),
+                     QStringLiteral("Locks after 15 minutes"));
+        }
     }
 
     void singleInstanceId()

@@ -6,7 +6,7 @@ line endings, plural forms, unfinished status and obsolete entries stay intact.
 
 The brand is "Qafl" in every <source> and in every language's <translation>, except
 Arabic (keepassxc_ar.ts) where it is written in Arabic script inside <translation>.
-Batch DK leaves the source keys intact and only writes keepassxc_en_US.ts.
+Batch DK leaves the source keys intact and only writes keepassxc_en.ts.
 The reviewer applies dk-arabic-strings.tsv separately.
 """
 
@@ -54,7 +54,7 @@ CONTEXT = re.compile(rb"<context>\s*<name>([^<]+)</name>.*?</context>", re.S)
 MESSAGE = re.compile(rb"<message\b[^>]*>.*?</message>", re.S)
 TEXT = re.compile(rb"(<(?:source|translation)\b[^>]*>)(.*?)(</(?:source|translation)>)", re.S)
 TRANSLATION = re.compile(rb"<translation(?:\s[^>]*)?(?:/>|>.*?</translation>)", re.S)
-ENGLISH_CATALOG = "keepassxc_en_US.ts"
+ENGLISH_CATALOG = "keepassxc_en.ts"
 
 DK_APP_CONTEXTS = {
     "AccessControlDialog",
