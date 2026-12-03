@@ -1088,6 +1088,7 @@ namespace Qafl::Cards
                     Type::apply(chip, Type::caption);
                     const int position = m_chipLayout->count();
                     m_chipLayout->addWidget(chip, position / 2, position % 2, Qt::AlignLeading);
+                    chip->show();
                     connect(chip, &QToolButton::clicked, this, [this, replacement] {
                         m_typeFilterButton->setFocus(Qt::OtherFocusReason);
                         setFilters(replacement);

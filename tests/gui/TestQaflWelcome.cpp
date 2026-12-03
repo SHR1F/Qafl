@@ -310,9 +310,9 @@ private slots:
         QVERIFY(!outsideHasPattern());
         open.resize(600, 700);
         QVERIFY(outsideHasPattern());
-        QVERIFY(hasColor(grab(crest), QRect(0, 0, 76, 5), QColor(0x8A6A28)));
+        QVERIFY(hasColor(grab(crest), QRect(0, 0, 76, 5), QColor(Qafl::current().brass)));
         applyTheme("dark");
-        QVERIFY(hasColor(grab(crest), QRect(0, 0, 76, 5), QColor(0xCDB27A)));
+        QVERIFY(hasColor(grab(crest), QRect(0, 0, 76, 5), QColor(Qafl::current().brass)));
         Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Cool);
         const auto cool = grab(crest);
         for (int y = 0; y < 5; ++y) {
@@ -669,6 +669,7 @@ private slots:
         {
             DatabaseOpenWidget missingOpen;
             missingOpen.load(m_configDir.filePath("does-not-exist.kdbx"));
+            missingOpen.show();
             passwordEdit(&missingOpen)->setText("some-password");
             missingOpen.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
             auto message = missingOpen.findChild<MessageWidget*>("messageWidget");

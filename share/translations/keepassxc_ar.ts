@@ -14445,4 +14445,344 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>جلب شعارات العناصر الحالية…</translation>
     </message>
 </context>
+<context>
+    <name>Qafl::Cockpit</name>
+    <message>
+        <source>Space</source>
+        <translation>مسافة</translation>
+    </message>
+    <message>
+        <source>Large Type</source>
+        <translation>عرض بخط كبير</translation>
+    </message>
+    <message>
+        <source>1 character</source>
+        <translation>حرف واحد</translation>
+    </message>
+    <message>
+        <source>%1 characters</source>
+        <translation>%1 حرف</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>Letters</source>
+        <translation>حروف</translation>
+    </message>
+    <message>
+        <source>Digits</source>
+        <translation>أرقام</translation>
+    </message>
+    <message>
+        <source>Symbols</source>
+        <translation>رموز</translation>
+    </message>
+    <message>
+        <source>Press Esc to close</source>
+        <translation>اضغط Esc للإغلاق</translation>
+    </message>
+    <message>
+        <source>Copied · %1s · Clear</source>
+        <translation>تم النسخ · %1 ث · مسح</translation>
+    </message>
+    <message>
+        <source>Click to clear the clipboard now</source>
+        <translation>انقر لمسح الحافظة الآن</translation>
+    </message>
+    <message>
+        <source>Guided Password Rotation</source>
+        <translation>تغيير كلمة المرور بخطوات إرشادية</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Open website &amp; copy your current password</source>
+        <translation>افتح الموقع وانسخ كلمة المرور الحالية</translation>
+    </message>
+    <message>
+        <source>Open website</source>
+        <translation>فتح الموقع</translation>
+    </message>
+    <message>
+        <source>Copy current password</source>
+        <translation>نسخ كلمة المرور الحالية</translation>
+    </message>
+    <message>
+        <source>Copy the staged new password (not saved yet)</source>
+        <translation>انسخ كلمة المرور الجديدة المقترحة (غير محفوظة بعد)</translation>
+    </message>
+    <message>
+        <source>Regenerate</source>
+        <translation>توليد جديد</translation>
+    </message>
+    <message>
+        <source>Copy new password</source>
+        <translation>نسخ كلمة المرور الجديدة</translation>
+    </message>
+    <message>
+        <source>Confirm after the website accepts the new password</source>
+        <translation>أكّد بعد قبول الموقع لكلمة المرور الجديدة</translation>
+    </message>
+    <message>
+        <source>Site accepted · Save</source>
+        <translation>تم القبول في الموقع · حفظ</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Dialogs</name>
+    <message>
+        <source>Use password</source>
+        <translation>استخدام كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Very weak</source>
+        <translation>ضعيفة جداً</translation>
+    </message>
+    <message>
+        <source>Weak</source>
+        <translation>ضعيفة</translation>
+    </message>
+    <message>
+        <source>Good</source>
+        <translation>جيدة</translation>
+    </message>
+    <message>
+        <source>Strong</source>
+        <translation>قوية</translation>
+    </message>
+    <message>
+        <source>1 character</source>
+        <translation>حرف واحد</translation>
+    </message>
+    <message>
+        <source>%1 characters</source>
+        <translation>%1 حرف</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Edit::Card</name>
+    <message>
+        <source>Choose whether to save your edits before leaving.</source>
+        <translation>اختر ما إذا كنت تريد حفظ تعديلاتك قبل المغادرة.</translation>
+    </message>
+    <message>
+        <source>Keep editing</source>
+        <translation>متابعة التعديل</translation>
+    </message>
+    <message>
+        <source>Don't save</source>
+        <translation>عدم الحفظ</translation>
+    </message>
+    <message>
+        <source>&amp;Website:</source>
+        <translation>&amp;الموقع الإلكتروني:</translation>
+    </message>
+    <message>
+        <source>Exclude from Safety check</source>
+        <translation>استبعاد من فحص الأمان</translation>
+    </message>
+    <message>
+        <source>Extra fields</source>
+        <translation>حقول إضافية</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::SafetySummary</name>
+    <message>
+        <source>Password changed %1</source>
+        <translation>تغيّرت كلمة المرور في %1</translation>
+    </message>
+    <message>
+        <source>Guided Rotate</source>
+        <translation>تغيير إرشادي</translation>
+    </message>
+    <message>
+        <source>Add 2FA code</source>
+        <translation>إضافة رمز 2FA</translation>
+    </message>
+    <message>
+        <source>History (%1)</source>
+        <translation>السجل (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::SettingsPages</name>
+    <message>
+        <source>Use the bundled IBM Plex font family or fall back to your system font.</source>
+        <translation>استخدم خط IBM Plex المدمج أو عُد إلى خط النظام.</translation>
+    </message>
+    <message>
+        <source>Download missing website logos for items in the current vault.</source>
+        <translation>تنزيل شعارات المواقع الناقصة للعناصر في الخزنة الحالية.</translation>
+    </message>
+    <message>
+        <source>Show built-in saved searches such as Expired and Weak in the sidebar.</source>
+        <translation>إظهار عمليات البحث المحفوظة المدمجة مثل منتهي الصلاحية وضعيف في الشريط الجانبي.</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::TypeCards</name>
+    <message>
+        <source>Payment card preview</source>
+        <translation>معاينة بطاقة الدفع</translation>
+    </message>
+    <message>
+        <source>CARDHOLDER</source>
+        <translation>حامل البطاقة</translation>
+    </message>
+    <message>
+        <source>EXPIRES</source>
+        <translation>تاريخ الانتهاء</translation>
+    </message>
+    <message>
+        <source>CVV</source>
+        <translation>CVV</translation>
+    </message>
+    <message>
+        <source>Show %1</source>
+        <translation>إظهار %1</translation>
+    </message>
+    <message>
+        <source>Hide %1</source>
+        <translation>إخفاء %1</translation>
+    </message>
+    <message>
+        <source>Copy %1</source>
+        <translation>نسخ %1</translation>
+    </message>
+    <message>
+        <source>Card number</source>
+        <translation>رقم البطاقة</translation>
+    </message>
+    <message>
+        <source>Expiry date</source>
+        <translation>تاريخ الانتهاء</translation>
+    </message>
+    <message>
+        <source>Security code (CVV)</source>
+        <translation>رمز الأمان (CVV)</translation>
+    </message>
+    <message>
+        <source>PIN</source>
+        <translation>الرمز السري (PIN)</translation>
+    </message>
+    <message>
+        <source>Cardholder name</source>
+        <translation>اسم حامل البطاقة</translation>
+    </message>
+    <message>
+        <source>Network name (SSID)</source>
+        <translation>اسم الشبكة (SSID)</translation>
+    </message>
+    <message>
+        <source>Copy network name</source>
+        <translation>نسخ اسم الشبكة</translation>
+    </message>
+    <message>
+        <source>Passphrase</source>
+        <translation>كلمة مرور الشبكة</translation>
+    </message>
+    <message>
+        <source>Show passphrase</source>
+        <translation>إظهار كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Hide passphrase</source>
+        <translation>إخفاء كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Copy passphrase</source>
+        <translation>نسخ كلمة مرور الشبكة</translation>
+    </message>
+    <message>
+        <source>Show QR code</source>
+        <translation>إظهار رمز QR</translation>
+    </message>
+    <message>
+        <source>Hide QR code</source>
+        <translation>إخفاء رمز QR</translation>
+    </message>
+    <message>
+        <source>Large type</source>
+        <translation>عرض بخط كبير</translation>
+    </message>
+    <message>
+        <source>Scan to join · offline</source>
+        <translation>امسح للاتصال · بدون إنترنت</translation>
+    </message>
+    <message>
+        <source>Key ID</source>
+        <translation>معرّف المفتاح</translation>
+    </message>
+    <message>
+        <source>Copy Key ID</source>
+        <translation>نسخ معرّف المفتاح</translation>
+    </message>
+    <message>
+        <source>API secret</source>
+        <translation>سر واجهة API</translation>
+    </message>
+    <message>
+        <source>.env snippet</source>
+        <translation>مقتطف .env</translation>
+    </message>
+    <message>
+        <source>Copy .env</source>
+        <translation>نسخ .env</translation>
+    </message>
+    <message>
+        <source>Copy .env snippet</source>
+        <translation>نسخ مقتطف .env</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>فتح</translation>
+    </message>
+    <message>
+        <source>Wi-Fi passphrase</source>
+        <translation>كلمة مرور Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Expired %1</source>
+        <translation>منتهية منذ %1</translation>
+    </message>
+    <message>
+        <source>Expires %1</source>
+        <translation>تنتهي في %1</translation>
+    </message>
+</context>
+<context>
+    <name>EntryPreviewWidget</name>
+    <message>
+        <source>Passkey</source>
+        <translation>مفتاح المرور</translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translation>نشط</translation>
+    </message>
+    <message>
+        <source>Show in large type</source>
+        <translation>عرض بخط كبير</translation>
+    </message>
+    <message>
+        <source>Saved on this device</source>
+        <translation>محفوظ على هذا الجهاز</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Cards</name>
+    <message>
+        <source>Next: %1</source>
+        <translation>التالي: %1</translation>
+    </message>
+</context>
 </TS>

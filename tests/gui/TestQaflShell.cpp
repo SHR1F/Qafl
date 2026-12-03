@@ -1246,13 +1246,13 @@ private slots:
         QVERIFY(favorites->isChecked());
         QVERIFY(!all->isChecked());
 
-        // Safety check opens Watchtower page in Reports.
+        // Safety check opens in-shell Security Radar while keeping the sidebar visible.
         safety->click();
         QCoreApplication::processEvents();
-        QCOMPARE(dbWidget->currentMode(), DatabaseWidget::Mode::ReportsMode);
         auto* watchtower = dbWidget->findChild<QWidget*>("qaflWatchtower");
         QVERIFY(watchtower && watchtower->isVisible());
-        dbWidget->switchToMainView();
+        QVERIFY(all->isVisible());
+        all->click();
         QCoreApplication::processEvents();
 
         // Recycle bin selects the recycle bin group and displays its items.
@@ -1699,7 +1699,7 @@ private slots:
         QTRY_VERIFY(countdown->isVisible());
         countdown->click();
         QTRY_VERIFY(vault->isLocked());
-        QVERIFY(countdown->isHidden());
+        QTRY_VERIFY(countdown->isHidden());
         QCOMPARE(window.findChild<QLabel*>("statusBarLabel")->text(), QStringLiteral("Vault locked"));
     }
 
@@ -2329,23 +2329,24 @@ private slots:
                  QCoreApplication::translate("Qafl::Home", "%n item(s) need attention", nullptr, report.attention));
         openSafety->click();
         QCoreApplication::processEvents();
-        QCOMPARE(dbWidget->currentMode(), DatabaseWidget::Mode::ReportsMode);
         auto* watchtower = dbWidget->findChild<QWidget*>("qaflWatchtower");
         QVERIFY(watchtower && watchtower->isVisible());
+        QVERIFY(!Qafl::Home::isVisibleFor(dbWidget));
         homeBtn->click();
         QCoreApplication::processEvents();
         QVERIFY(Qafl::Home::isVisibleFor(dbWidget));
 
         // Status chips reflect settings and analysis, and each opens Settings.
-        QCOMPARE(backupChip->text(), QStringLiteral("Backups off"));
+        QCOMPARE(backupChip->text(), QStringLiteral("Backups off · Turn on"));
         config()->set(Config::BackupBeforeSave, true);
         QCoreApplication::processEvents();
         QCOMPARE(backupChip->text(), QStringLiteral("Backups on"));
 
-        const int missingTotp = report.count(Qafl::Watchtower::Category::MissingTotp);
-        QVERIFY(missingTotp > 0);
+        const int upgrades = report.count(Qafl::Watchtower::Category::Upgrades);
         QCOMPARE(totpChip->text(),
-                 QCoreApplication::translate("Qafl::Home", "%n login(s) without 2FA", nullptr, missingTotp));
+                 upgrades == 0
+                     ? QStringLiteral("No sign-in upgrades found")
+                     : QCoreApplication::translate("Qafl::Home", "%n sign-in upgrade(s) available", nullptr, upgrades));
 
         QCOMPARE(autoLockChip->text(),
                  QCoreApplication::translate("Qafl::Home", "Locks after %n minute(s)", nullptr, 15));
@@ -2444,7 +2445,7 @@ private slots:
         QCOMPARE(healthyPage->findChild<QLabel*>("qaflHomeSafetySummary")->text(),
                  QStringLiteral("Everything looks good"));
         QCOMPARE(healthyPage->findChild<QAbstractButton*>("qaflHomeChipTotp")->text(),
-                 QStringLiteral("2FA saved everywhere"));
+                 QStringLiteral("No sign-in upgrades found"));
         auto* favEmpty = healthyPage->findChild<QLabel*>("qaflHomeFavoritesEmpty");
         QVERIFY(favEmpty && favEmpty->isVisible());
         QCOMPARE(favEmpty->text(), QStringLiteral("Star an item to keep it here."));

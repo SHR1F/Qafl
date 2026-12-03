@@ -1797,12 +1797,13 @@ namespace Qafl::Layout
                         m_ui->entryTabWidget->setCurrentIndex(0);
                     }
                 });
+                m_attributesTable = ui->entryAttributesTable;
                 if (auto* attrModel = ui->entryAttributesTable->model()) {
                     const auto syncRows = [this] { syncAttributesDeduplication(); };
-                    connect(attrModel, &QAbstractItemModel::modelReset, this, syncRows);
-                    connect(attrModel, &QAbstractItemModel::rowsInserted, this, syncRows);
-                    connect(attrModel, &QAbstractItemModel::rowsRemoved, this, syncRows);
-                    connect(attrModel, &QAbstractItemModel::dataChanged, this, syncRows);
+                    connect(attrModel, &QAbstractItemModel::modelReset, this, syncRows, Qt::QueuedConnection);
+                    connect(attrModel, &QAbstractItemModel::rowsInserted, this, syncRows, Qt::QueuedConnection);
+                    connect(attrModel, &QAbstractItemModel::rowsRemoved, this, syncRows, Qt::QueuedConnection);
+                    connect(attrModel, &QAbstractItemModel::dataChanged, this, syncRows, Qt::QueuedConnection);
                 }
                 preview->installEventFilter(this);
                 refreshStaticText();
@@ -2342,8 +2343,8 @@ namespace Qafl::Layout
 
             void syncAttributesDeduplication()
             {
-                auto* table = m_ui->entryAttributesTable;
-                if (!table) {
+                auto* table = m_attributesTable.data();
+                if (!table || !m_attributesBlock) {
                     return;
                 }
                 if (!m_active) {
@@ -2386,10 +2387,10 @@ namespace Qafl::Layout
                         pkUser = attrs->value(EntryAttributes::KPXC_PASSKEY_USERNAME).trimmed();
                     }
                     if (!rp.isEmpty()) {
-                        parts.append(isolated(rp));
+                        parts.append(isolateLtr(rp));
                     }
                     if (!pkUser.isEmpty()) {
-                        parts.append(isolated(pkUser));
+                        parts.append(isolateLtr(pkUser));
                     }
                     m_passkeyDetailLabel->setText(parts.isEmpty() ? EntryPreviewWidget::tr("Saved on this device")
                                                                   : parts.join(QStringLiteral(" · ")));
@@ -2619,6 +2620,7 @@ namespace Qafl::Layout
             QVBoxLayout* m_rotationLayout = nullptr;
             QPointer<Cockpit::GuidedRotationBar> m_rotationBar;
             TypeCards::VisualHost* m_typeCards = nullptr;
+            QPointer<QTableWidget> m_attributesTable;
             bool m_passkeyVisible = false;
             FieldsCard* m_fieldsCard = nullptr;
             QWidget* m_usernameRow = nullptr;
