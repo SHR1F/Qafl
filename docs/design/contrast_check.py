@@ -10,7 +10,10 @@ Thresholds (WCAG 2.1):
   text  = 4.5:1  (SC 1.4.3, normal-size text)
   ui    = 3.0:1  (SC 1.4.11, control boundaries, focus indicators, icons that carry meaning)
 Disabled text and purely decorative dividers are exempt (WCAG) and are reported as info only.
+High contrast themes require 7:1 for text (including disabled text) and 4.5:1 for UI.
 """
+from pathlib import Path
+import re
 import sys
 
 THEMES = {
@@ -211,6 +214,65 @@ PAIRS += [
 for hue in TILE_COLORS["warm light"]:
     PAIRS.append((f"tile.{hue}.fg", f"tile.{hue}.bg", TEXT, "letter tile"))
 
+# Keep this list in the order of the Tokens fields. Check the shipped high contrast
+# values directly so a palette edit cannot leave the CI check testing a stale copy.
+HIGH_CONTRAST_KEYS = """
+bg.window bg.surface bg.surface-alt bg.elevated bg.control bg.control-hover bg.tooltip
+border.subtle border.strong border.input
+text.primary text.secondary text.selected-secondary text.placeholder text.disabled
+accent.default accent.hover accent.on accent.subtle accent.subtle-text
+accent.selected chip.bg
+danger warning warning.icon info
+banner.danger banner.warning banner.info
+success banner.success
+success.text
+health.critical health.bad health.weak health.ok health.excellent
+icon.disabled
+favorite.star brass
+""".split()
+HIGH_CONTRAST_SURFACES = BGS_ALL + [
+    "bg.tooltip", "accent.subtle", "accent.selected", "chip.bg",
+    "banner.danger", "banner.warning", "banner.info", "banner.success",
+]
+HIGH_CONTRAST_TEXT = (
+    "text.primary", "text.secondary", "text.selected-secondary", "text.placeholder", "text.disabled",
+    "accent.default", "accent.hover", "accent.subtle-text", "danger", "warning", "info", "success", "success.text",
+)
+HIGH_CONTRAST_UI = (
+    "border.subtle", "border.strong", "border.input", "accent.default", "warning.icon", "icon.disabled",
+    "favorite.star", "brass", "health.critical", "health.bad", "health.weak", "health.ok", "health.excellent",
+)
+
+
+def load_high_contrast_themes():
+    header = Path(__file__).resolve().parents[2] / "src/gui/styles/qafl/QaflTokens.h"
+    source = header.read_text(encoding="utf-8")
+    for scheme in ("Light", "Dark"):
+        name = f"high contrast {scheme.lower()}"
+        match = re.search(rf"constexpr Tokens HighContrast{scheme}Tokens\{{(.*?)\n\s*\}};", source, re.S)
+        if not match:
+            raise ValueError(f"Missing {name} tokens")
+        block = re.sub(r"//[^\n]*", "", match[1])
+        colors = ["#" + value for value in re.findall(r"0x([\da-fA-F]{6})\b", block)]
+        hues = TILE_COLORS["warm light"]
+        keys = HIGH_CONTRAST_KEYS + [f"tile.{hue}.{role}" for hue in hues for role in ("bg", "fg")]
+        if len(keys) != len(colors):
+            raise ValueError(f"Unexpected token count in {name}")
+        THEMES[name] = dict(zip(keys, colors))
+        TILE_COLORS[name] = {hue: (THEMES[name][f"tile.{hue}.bg"], THEMES[name][f"tile.{hue}.fg"]) for hue in hues}
+
+
+def high_contrast_pairs():
+    # Cover the existing checks at the higher thresholds, plus the surfaces used by
+    # disabled controls, tooltips, badges, banners, checked controls and focus rings.
+    yield from ((fg, bg, 7.0 if need == TEXT or fg == "text.disabled" else 4.5, label)
+                for fg, bg, need, label in PAIRS)
+    for bg in HIGH_CONTRAST_SURFACES:
+        yield from ((fg, bg, 7.0, "high contrast text") for fg in HIGH_CONTRAST_TEXT)
+        yield from ((fg, bg, 4.5, "high contrast UI") for fg in HIGH_CONTRAST_UI)
+    for bg in ("accent.default", "accent.hover"):
+        yield "accent.on", bg, 4.5, "focus ring on filled control"
+
 
 def linear_rgb(hexc):
     h = hexc.lstrip("#")
@@ -252,7 +314,8 @@ def delta_e(a, b):
 def check(name, tokens):
     fails = 0
     print(f"\n=== {name} ===")
-    for fg, bg, need, label in PAIRS:
+    pairs = high_contrast_pairs() if name.startswith("high contrast ") else PAIRS
+    for fg, bg, need, label in pairs:
         r = ratio(tokens[fg], tokens[bg])
         if need == INFO:
             status = "info"
@@ -274,6 +337,7 @@ def check(name, tokens):
 
 
 def main():
+    load_high_contrast_themes()
     total = 0
     for name, toks in THEMES.items():
         total += check(name, toks)

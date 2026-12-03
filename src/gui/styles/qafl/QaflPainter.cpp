@@ -50,7 +50,7 @@ namespace Qafl::Painter
         painter.save();
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setPen(Qt::NoPen);
-        for (int i = layers; i >= 1; --i) {
+        for (int i = isHighContrast() ? 0 : layers; i >= 1; --i) {
             const qreal spread = i * 2.0;
             const qreal yOffset = i * 1.5;
             shadow.setAlpha(qRound((layers - i + 1) * (dark ? 7.0 : 4.5)));
@@ -135,7 +135,8 @@ namespace Qafl::Painter
             const bool focus = enabled && keyboardFocus(option);
 
             // Rest, hover and pressed fills.
-            QColor rest = c(t.bgControl), hovered = c(t.bgControlHover), pressed = c(t.borderSubtle);
+            QColor rest = c(t.bgControl), hovered = c(t.bgControlHover);
+            QColor pressed = c(isHighContrast() ? t.bgControlHover : t.borderSubtle);
             QColor border = c(t.borderSubtle);
             if (isDefault) {
                 rest = c(t.accent);
@@ -151,7 +152,7 @@ namespace Qafl::Painter
             } else if (isFlat) {
                 rest = Qt::transparent;
                 border = Qt::transparent;
-                if (!hover && !down) {
+                if (!hover && !down && !(isHighContrast() && focus)) {
                     return true; // flat, idle: nothing to draw
                 }
             }
@@ -168,9 +169,11 @@ namespace Qafl::Painter
             p->setRenderHint(QPainter::Antialiasing);
             QRect r = option->rect;
             if (focus) {
-                // 2px accent ring, 1px gap, then the button (DESIGN.md section 4 "Focus").
-                strokeRounded(p, r, radius, c(t.accent), 2.0);
-                r.adjust(3, 3, -3, -3);
+                // Leave a 1px surface gap between the focus ring and the button fill.
+                const int width = focusRingWidth();
+                strokeRounded(p, r, radius, c(t.accent), width);
+                const int inset = width + 1;
+                r.adjust(inset, inset, -inset, -inset);
                 fillRounded(p, QRectF(r), radius - 2, fill);
             } else {
                 fillRounded(p, QRectF(r), radius, fill);
@@ -190,7 +193,7 @@ namespace Qafl::Painter
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
             if (widget && widget->property("qaflUnlockError").toBool()) {
-                strokeRounded(p, option->rect, inputRadius(widget), c(t.danger), focus ? 2.0 : 1.0);
+                strokeRounded(p, option->rect, inputRadius(widget), c(t.danger), focus ? focusRingWidth() : 1);
                 p->restore();
                 return true;
             }
@@ -199,7 +202,7 @@ namespace Qafl::Painter
                 strokeRounded(p, option->rect, inputRadius(widget), hover ? c(t.textSecondary) : rest, 1.0);
             }
             if (focus) {
-                strokeRounded(p, option->rect, inputRadius(widget), c(t.accent), 2.0);
+                strokeRounded(p, option->rect, inputRadius(widget), c(t.accent), focusRingWidth());
             }
             p->restore();
             return true;
@@ -276,7 +279,9 @@ namespace Qafl::Painter
                 }
             }
             if (focus) {
-                strokeRounded(p, r.adjusted(-3, -3, 3, 3), RadiusSmall + 2, c(t.accent), 2.0);
+                const int width = focusRingWidth();
+                const int extent = width + 1;
+                strokeRounded(p, r.adjusted(-extent, -extent, extent, extent), RadiusSmall + width, c(t.accent), width);
             }
             p->restore();
             return true;
@@ -315,8 +320,10 @@ namespace Qafl::Painter
             }
             if (focus) {
                 p->setBrush(Qt::NoBrush);
-                p->setPen(QPen(c(t.accent), 2.0));
-                p->drawEllipse(r.adjusted(-2, -2, 2, 2));
+                const auto width = focusRingWidth();
+                const auto extent = width / 2.0 + 1.0;
+                p->setPen(QPen(c(t.accent), width));
+                p->drawEllipse(r.adjusted(-extent, -extent, extent, extent));
             }
             p->restore();
             return true;
@@ -722,7 +729,8 @@ namespace Qafl::Painter
 
             // Ghost / tool button (DESIGN.md section 5): transparent, hover bg.control-hover,
             // checked accent.subtle. Tool buttons outside toolbars look like secondary buttons.
-            QColor rest = c(t.bgControl), hovered = c(t.bgControlHover), pressed = c(t.borderSubtle);
+            QColor rest = c(t.bgControl), hovered = c(t.bgControlHover);
+            QColor pressed = c(isHighContrast() ? t.bgControlHover : t.borderSubtle);
             if (reveal) {
                 rest = on ? hovered : QColor(Qt::transparent);
             } else if (ghostToggle || favorite) {
@@ -746,8 +754,10 @@ namespace Qafl::Painter
             p->setRenderHint(QPainter::Antialiasing);
             QRect r = option->rect;
             if (focus) {
-                strokeRounded(p, r, RadiusControl, c(t.accent), 2.0);
-                r.adjust(3, 3, -3, -3);
+                const int width = focusRingWidth();
+                strokeRounded(p, r, RadiusControl, c(t.accent), width);
+                const int inset = width + 1;
+                r.adjust(inset, inset, -inset, -inset);
                 fillRounded(p, QRectF(r), RadiusControl - 2, fill);
             } else if (fill.alpha() > 0) {
                 fillRounded(p, QRectF(r), RadiusControl, fill);
@@ -790,11 +800,17 @@ namespace Qafl::Painter
 
         bool drawFocusRect(const QStyleOption* option, QPainter* p)
         {
+            if (isHighContrast()) {
+                p->save();
+                p->setRenderHint(QPainter::Antialiasing);
+                strokeRounded(p, option->rect, RadiusControl, c(current().accent), focusRingWidth());
+                p->restore();
+                return true;
+            }
             // Item views: the selected row already shows the accent bar; a second frame is noise.
             if ((option->state & QStyle::State_Item) && (option->state & QStyle::State_Selected)) {
                 return true;
             }
-            Q_UNUSED(p);
             return false;
         }
     } // namespace
@@ -902,7 +918,15 @@ namespace Qafl::Painter
             return option;
         }
         if (element == QStyle::CE_ItemViewItem) {
-            const auto item = qstyleoption_cast<const QStyleOptionViewItem*>(option);
+            auto item = qstyleoption_cast<const QStyleOptionViewItem*>(option);
+            if (item && isHighContrast() && (item->state & QStyle::State_Selected)) {
+                const auto t = current();
+                storage.item = *item;
+                storage.item.palette.setColor(QPalette::All, QPalette::Highlight, c(t.accentSelected));
+                storage.item.palette.setColor(QPalette::All, QPalette::HighlightedText, c(t.textPrimary));
+                storage.item.palette.setColor(QPalette::Disabled, QPalette::HighlightedText, c(t.textDisabled));
+                item = &storage.item;
+            }
             const auto view = item ? sidebarView(item->widget) : nullptr;
             const auto model = view ? qobject_cast<TagModel*>(view->model()) : nullptr;
             if (model && item->index.isValid() && model->itemType(item->index) == TagModel::DEFAULT_SEARCH) {
@@ -914,7 +938,9 @@ namespace Qafl::Painter
                                                                 {QStringLiteral("has:totp"), QStringLiteral("totp")}};
                 const auto icon = searchIcons.constFind(item->index.data(Qt::UserRole).toString());
                 if (icon != searchIcons.cend()) {
-                    storage.item = *item;
+                    if (item != &storage.item) {
+                        storage.item = *item;
+                    }
                     storage.item.icon = icons()->icon(*icon);
                     if (icon.key().isEmpty()) {
                         // TagView makes Clear Search current at startup. Keep it navigable while
@@ -924,7 +950,7 @@ namespace Qafl::Painter
                     return &storage.item;
                 }
             }
-            return option;
+            return item ? item : option;
         }
         if (element == QStyle::CE_TabBarTabLabel) {
             auto tab = qstyleoption_cast<const QStyleOptionTab*>(option);

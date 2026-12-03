@@ -20,6 +20,9 @@
 #include "QaflIcons.h"
 #include "QaflMenus.h"
 #include "QaflSettings.h"
+#include "core/Config.h"
+#include "gui/Application.h"
+#include "gui/osutils/OSUtils.h"
 #include "gui/styles/StateColorPalette.h"
 
 #include <QAbstractButton>
@@ -30,6 +33,8 @@
 #include <QLineEdit>
 #include <QRegularExpression>
 #include <QScrollBar>
+#include <QStandardPaths>
+#include <QStyleHints>
 #include <QTabBar>
 #include <QFile>
 #include <QFrame>
@@ -43,6 +48,15 @@
 
 #include <initializer_list>
 #include <utility>
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+#include <QAccessibilityHints>
+#endif
+#ifdef Q_OS_WIN
+#include <QAbstractNativeEventFilter>
+#include <QMetaObject>
+#include <qt_windows.h>
+#endif
 
 namespace Qafl
 {
@@ -58,24 +72,144 @@ namespace Qafl
     {
         bool g_active = false;
         bool g_dark = false;
+        bool g_highContrast = false;
+        std::optional<bool> g_testSystemHighContrast;
+        std::optional<bool> g_testSystemDark;
         auto g_neutrals = Settings::Neutrals::Warm;
+
+        bool systemHighContrast()
+        {
+            if (g_testSystemHighContrast.has_value()) {
+                return *g_testSystemHighContrast;
+            }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+            if (QGuiApplication::styleHints()->accessibility()->contrastPreference()
+                == Qt::ContrastPreference::HighContrast) {
+                return true;
+            }
+#endif
+#ifdef Q_OS_WIN
+            return winUtils()->isHighContrastMode();
+#else
+            return false;
+#endif
+        }
+
+        bool systemDark(bool fallback)
+        {
+            if (g_testSystemDark.has_value()) {
+                return *g_testSystemDark;
+            }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+            const auto scheme = QGuiApplication::styleHints()->colorScheme();
+            if (scheme != Qt::ColorScheme::Unknown) {
+                return scheme == Qt::ColorScheme::Dark;
+            }
+#endif
+            return fallback;
+        }
+
+        void refreshSystemTheme()
+        {
+            auto* app = kpxcApp;
+            if (!app || !isActive() || config()->get(Config::GUI_ApplicationTheme).toString() != QLatin1String("auto")
+                || Settings::themeOverride() != Settings::ThemeOverride::None) {
+                return;
+            }
+            const bool highContrast = systemHighContrast();
+            if (highContrast != isHighContrast() || (highContrast && systemDark(osUtils->isDarkMode()) != isDark())) {
+                app->applyTheme();
+            }
+        }
+
+#ifdef Q_OS_WIN
+        // Observe Windows contrast changes through Qt, including versions without an accessibility hint.
+        class ContrastWatcher : public QObject, public QAbstractNativeEventFilter
+        {
+        public:
+            explicit ContrastWatcher(QObject* parent)
+                : QObject(parent)
+            {
+                qApp->installNativeEventFilter(this);
+            }
+
+            bool nativeEventFilter(const QByteArray& eventType, void* message, qintptr*) override
+            {
+                if (!eventType.startsWith("windows")) {
+                    return false;
+                }
+                const auto& msg = *static_cast<MSG*>(message);
+                if (msg.message == WM_SYSCOLORCHANGE
+                    || (msg.message == WM_SETTINGCHANGE && msg.wParam == SPI_SETHIGHCONTRAST)) {
+                    QMetaObject::invokeMethod(this, refreshSystemTheme, Qt::QueuedConnection);
+                }
+                return false;
+            }
+        };
+#endif
+
+        void watchSystemTheme()
+        {
+            [[maybe_unused]] static const bool watching = [] {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+                const auto hints = QGuiApplication::styleHints();
+                QObject::connect(hints, &QStyleHints::colorSchemeChanged, qApp, refreshSystemTheme, Qt::QueuedConnection);
+#endif
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+                QObject::connect(hints->accessibility(),
+                                 &QAccessibilityHints::contrastPreferenceChanged,
+                                 qApp,
+                                 refreshSystemTheme,
+                                 Qt::QueuedConnection);
+#endif
+#ifdef Q_OS_WIN
+                new ContrastWatcher(qApp);
+#endif
+                return true;
+            }();
+        }
     } // namespace
 
     Tokens tokens(bool dark)
     {
+        if (isHighContrast()) {
+            return dark ? HighContrastDarkTokens : HighContrastLightTokens;
+        }
         if (g_neutrals == Settings::Neutrals::Cool) {
             return dark ? CoolDarkTokens : CoolLightTokens;
         }
         return dark ? NightDarkTokens : WarmLightTokens;
     }
 
-    void setTheme(bool active, bool dark)
+    void resolveTheme(QString& baseTheme)
+    {
+        const auto configured = config()->get(Config::GUI_ApplicationTheme).toString();
+        const bool automatic = configured == QLatin1String("auto");
+        const bool active = automatic || baseTheme == QLatin1String("light") || baseTheme == QLatin1String("dark");
+        const auto override = active ? Settings::themeOverride() : Settings::ThemeOverride::None;
+        const bool highContrast = override != Settings::ThemeOverride::None || (automatic && systemHighContrast());
+        bool dark = baseTheme == QLatin1String("dark");
+        if (override != Settings::ThemeOverride::None) {
+            dark = override == Settings::ThemeOverride::HighContrastDark;
+        } else if (automatic && highContrast) {
+            dark = systemDark(osUtils->isDarkMode());
+        }
+        setTheme(active, dark, highContrast);
+        if (isActive()) {
+            watchSystemTheme();
+            baseTheme = isDark() ? QStringLiteral("dark") : QStringLiteral("light");
+        }
+    }
+
+    void setTheme(bool active, bool dark, bool highContrast)
     {
         const auto neutrals = active ? Settings::neutrals() : g_neutrals;
         const bool activeChanged = active != g_active;
-        const bool changed = activeChanged || (active && (dark != g_dark || neutrals != g_neutrals));
+        const bool changed = activeChanged
+                             || (active && (dark != g_dark || highContrast != g_highContrast || neutrals != g_neutrals));
         g_active = active;
         g_dark = dark;
+        g_highContrast = highContrast;
         g_neutrals = neutrals;
         Menus::setActive(active);
         if (activeChanged) {
@@ -99,6 +233,30 @@ namespace Qafl
     bool isDark()
     {
         return g_dark;
+    }
+
+    bool isHighContrast()
+    {
+        return isActive() && g_highContrast;
+    }
+
+    int focusRingWidth()
+    {
+        return isHighContrast() ? 3 : 2;
+    }
+
+    qreal focusRingWidth(qreal standardWidth)
+    {
+        return isHighContrast() ? focusRingWidth() : standardWidth;
+    }
+
+    void setSystemHighContrastForTesting(std::optional<bool> enabled, std::optional<bool> dark)
+    {
+        if (QStandardPaths::isTestModeEnabled()) {
+            g_testSystemHighContrast = enabled;
+            g_testSystemDark = dark;
+            refreshSystemTheme();
+        }
     }
 
     QBrush chipBrush(const QBrush& upstream)
@@ -153,7 +311,7 @@ namespace Qafl
         all(QPalette::AlternateBase, t.bgSurfaceAlt);
         all(QPalette::Text, t.textPrimary);
         all(QPalette::PlaceholderText, t.textPlaceholder);
-        all(QPalette::BrightText, t.bgSurface);
+        all(QPalette::BrightText, isHighContrast() ? t.textPrimary : t.bgSurface);
         all(QPalette::Button, t.bgControl);
         all(QPalette::ButtonText, t.textPrimary);
         all(QPalette::ToolTipBase, t.bgTooltip);
@@ -182,7 +340,7 @@ namespace Qafl
         }
         p.setColor(QPalette::Disabled, QPalette::Base, QColor(t.bgWindow));
         p.setColor(QPalette::Disabled, QPalette::Button, QColor(t.bgWindow));
-        p.setColor(QPalette::Disabled, QPalette::Highlight, QColor(t.borderStrong));
+        p.setColor(QPalette::Disabled, QPalette::Highlight, QColor(isHighContrast() ? t.accentSelected : t.borderStrong));
         p.setColor(QPalette::Disabled, QPalette::HighlightedText, QColor(t.textDisabled));
     }
 
@@ -194,6 +352,28 @@ namespace Qafl
             return {};
         }
         QString qss = QString::fromUtf8(file.readAll());
+        if (isHighContrast()) {
+            qss += QStringLiteral(R"(
+QAbstractSpinBox {
+    background: ${bg.surface};
+    border: 1px solid ${border.input};
+    border-radius: 6px;
+}
+QAbstractSpinBox:focus, QSlider:focus {
+    border: ${focus.width}px solid ${accent.default};
+}
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {
+    background: ${bg.control};
+    border: 1px solid ${border.input};
+}
+QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {
+    background: ${bg.control-hover};
+}
+*[qaflGeneratorPill="true"]:checked {
+    border-color: ${accent.default};
+}
+)");
+        }
 
         const Tokens t = tokens(dark);
         const std::initializer_list<std::pair<const char*, QRgb>> vars = {
@@ -220,6 +400,8 @@ namespace Qafl
             {"banner.info", t.bannerInfo},
             {"banner.warning", t.bannerWarning},
         };
+        qss.replace(QStringLiteral("${focus.width}"), QString::number(focusRingWidth()));
+        qss.replace(QStringLiteral("${focus.border-width}"), QString::number(focusRingWidth(1.0)));
         for (const auto& v : vars) {
             qss.replace(QStringLiteral("${%1}").arg(QLatin1String(v.first)), hex(v.second));
         }
@@ -316,13 +498,20 @@ namespace Qafl
             p.fillRect(icon.rect(), text);
         }
         closeButton->setIcon(icon);
-        closeButton->setStyleSheet(QStringLiteral("QToolButton { background: transparent; border: none; border-radius: 4px; }"
-                                                  "QToolButton:hover, QToolButton:focus { background: %1; }")
-                                       .arg(mix(bg, status, 0.18).name()));
+        const bool highContrast = isHighContrast();
+        const auto hover = highContrast ? QColor(t.bgControlHover) : mix(bg, status, 0.18);
+        const auto border = highContrast ? status : mix(bg, status, 0.35);
+        auto closeStyle = QStringLiteral("QToolButton { background: transparent; border: none; border-radius: 4px; }"
+                                         "QToolButton:hover, QToolButton:focus { background: %1; }").arg(hover.name());
+        if (highContrast) {
+            closeStyle += QStringLiteral("QToolButton:focus { border: %1px solid %2; }")
+                              .arg(focusRingWidth()).arg(hex(t.accent));
+        }
+        closeButton->setStyleSheet(closeStyle);
         content->setStyleSheet(QStringLiteral(".QFrame { background-color: %1; border: 1px solid %2; border-radius: 8px;"
                                               " margin: %3px; padding: 5px; }"
                                               ".QLabel { color: %4; }")
-                                   .arg(bg.name(), mix(bg, status, 0.35).name())
+                                   .arg(bg.name(), border.name())
                                    .arg(margin)
                                    .arg(text.name()));
     }

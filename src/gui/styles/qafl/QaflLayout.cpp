@@ -221,11 +221,12 @@ namespace Qafl::Layout
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
                 const auto colors = current();
-                const auto pill = rect().adjusted(0, 1, 0, -1);
+                const qreal inset = isHighContrast() && hasFocus() ? focusRingWidth() / 2.0 : 0.0;
+                const auto pill = QRectF(rect()).adjusted(inset, 1 + inset, -inset, -1 - inset);
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(isEnabled() && underMouse() ? QColor(colors.bgControlHover) : Qt::transparent);
                 if (hasFocus()) {
-                    painter.setPen(QPen(QColor(colors.accent), 1.5));
+                    painter.setPen(QPen(QColor(colors.accent), focusRingWidth(1.5)));
                 }
                 painter.drawRoundedRect(pill, 6, 6);
 
@@ -446,11 +447,12 @@ namespace Qafl::Layout
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
                 const auto colors = current();
-                const auto pill = rect().adjusted(4, 1, -4, -1);
+                const qreal inset = isHighContrast() && hasFocus() ? 0.5 : 0.0;
+                const auto pill = QRectF(rect()).adjusted(4, 1 + inset, -4, -1 - inset);
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(isEnabled() && underMouse() ? QColor(colors.bgControlHover) : Qt::transparent);
                 if (hasFocus()) {
-                    painter.setPen(QPen(QColor(colors.accent), 1));
+                    painter.setPen(QPen(QColor(colors.accent), focusRingWidth(1.0)));
                 }
                 painter.drawRoundedRect(pill, 6, 6);
 

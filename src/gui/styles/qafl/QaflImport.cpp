@@ -387,7 +387,7 @@ namespace Qafl::Import
 
                 const QColor fill(selected ? t.accentSubtle : (hover ? t.bgControlHover : t.bgSurface));
                 const QColor border(selected || focus ? t.accent : (hover ? t.borderStrong : t.borderSubtle));
-                const qreal penWidth = (selected || focus) ? 2.0 : 1.0;
+                const qreal penWidth = focus ? focusRingWidth() : (selected ? 2 : 1);
                 const qreal half = penWidth / 2.0;
 
                 painter.setBrush(fill);

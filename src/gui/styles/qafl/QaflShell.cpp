@@ -206,13 +206,14 @@ namespace Qafl::Shell
                     : (isDown() || underMouse() ? QColor(colors.accentHover) : QColor(colors.accent));
                 painter.setBrush(bg);
                 if (hasFocus()) {
-                    painter.setPen(QPen(QColor(colors.accentOn), 2.0));
+                    painter.setPen(QPen(QColor(colors.accentOn), focusRingWidth()));
                 } else if (!isEnabled()) {
                     painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
                 } else {
                     painter.setPen(Qt::NoPen);
                 }
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8.0, 8.0);
+                const qreal inset = isHighContrast() && hasFocus() ? focusRingWidth() / 2.0 : 0.5;
+                painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 8.0, 8.0);
 
                 const QRect iconRect = visual(QRect(NewItemHorizontalPadding,
                                                     (height() - NewItemIconSize) / 2,
@@ -336,10 +337,11 @@ namespace Qafl::Shell
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
 
-                const QRectF frame = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+                const qreal inset = isHighContrast() && hasFocus() ? focusRingWidth() / 2.0 : 0.5;
+                const QRectF frame = QRectF(rect()).adjusted(inset, inset, -inset, -inset);
                 const bool active = isDown() || (menu() && menu()->isVisible());
                 painter.setBrush(active || underMouse() ? QColor(colors.bgControlHover) : Qt::transparent);
-                painter.setPen(hasFocus() ? QPen(QColor(colors.accent), 1.5) : QPen(Qt::NoPen));
+                painter.setPen(hasFocus() ? QPen(QColor(colors.accent), focusRingWidth(1.5)) : QPen(Qt::NoPen));
                 painter.drawRoundedRect(frame, 9, 9);
 
                 const QRect crestRect = visual(QRect(6, (height() - 28) / 2, 28, 28));
@@ -427,7 +429,7 @@ namespace Qafl::Shell
                 };
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
-                painter.setPen(hasFocus() ? QPen(QColor(colors.accent), 1.5) : QPen(Qt::NoPen));
+                painter.setPen(hasFocus() ? QPen(QColor(colors.accent), focusRingWidth(1.5)) : QPen(Qt::NoPen));
                 painter.setBrush(isChecked() ? QColor(colors.accentSubtle)
                                              : underMouse() ? QColor(colors.bgControlHover) : Qt::transparent);
                 painter.drawRoundedRect(pill, 8, 8);

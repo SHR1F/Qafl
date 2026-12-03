@@ -7,11 +7,14 @@
 
 #include "QaflMotion.h"
 #include "QaflPalette.h"
+#include "QaflSettings.h"
 #include "QaflType.h"
 #include "QaflWatchtower.h"
 #include "core/Clock.h"
+#include "core/Config.h"
 #include "core/Entry.h"
 #include "core/Totp.h"
+#include "gui/Application.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/MainWindow.h"
@@ -1334,6 +1337,19 @@ namespace Qafl::Menus
     {
         if (!isActive()) {
             return;
+        }
+        if (auto* themeMenu = window->findChild<QMenu*>(QStringLiteral("menuTheme"))) {
+            for (auto* action : themeMenu->actions()) {
+                QObject::connect(action, &QAction::triggered, window, [] {
+                    if (Settings::themeOverride() == Settings::ThemeOverride::None) {
+                        return;
+                    }
+                    Settings::setThemeOverride(Settings::ThemeOverride::None);
+                    if (auto* app = kpxcApp; app && config()->get(Config::GUI_ApplicationTheme) != QStringLiteral("classic")) {
+                        app->applyTheme();
+                    }
+                });
+            }
         }
         for (auto* menu : window->findChildren<QMenu*>()) {
             auto name = menu->objectName();

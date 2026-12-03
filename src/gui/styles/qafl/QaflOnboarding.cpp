@@ -386,7 +386,7 @@ namespace Qafl
                 QPainter painter(this);
                 painter.fillRect(rect(), QColor(theme.bgWindow));
                 const auto bounds = window()->rect();
-                if (bounds.width() < 600) {
+                if (isHighContrast() || bounds.width() < 600) {
                     return;
                 }
 
