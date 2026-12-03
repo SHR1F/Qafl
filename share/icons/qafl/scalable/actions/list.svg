@@ -1,9 +1,7 @@
-<!-- Lucide list (lucide-static 1.82.0, ISC), Qafl stroke width. See LICENSE. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M3 5h.01" />
-  <path d="M3 12h.01" />
-  <path d="M3 19h.01" />
-  <path d="M8 5h13" />
-  <path d="M8 12h13" />
-  <path d="M8 19h13" />
+<!-- Original Qafl redesign glyph. GPL-2.0-or-later, matching Qafl. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="4" y="4" width="6" height="6" rx="1.5"/>
+  <rect x="14" y="4" width="6" height="6" rx="1.5"/>
+  <rect x="4" y="14" width="6" height="6" rx="1.5"/>
+  <rect x="14" y="14" width="6" height="6" rx="1.5"/>
 </svg>

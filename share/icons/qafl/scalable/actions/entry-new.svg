@@ -1,5 +1,4 @@
-<!-- Lucide plus (lucide-static 1.82.0, ISC), Qafl stroke width. See LICENSE. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M5 12h14" />
-  <path d="M12 5v14" />
+<!-- Original Qafl redesign glyph. GPL-2.0-or-later, matching Qafl. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 5v14M5 12h14"/>
 </svg>
