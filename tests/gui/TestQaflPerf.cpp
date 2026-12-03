@@ -254,7 +254,7 @@ private slots:
         out.flush();
         qInfo().noquote() << table;
 
-        QDir directory(qEnvironmentVariable("QAFL_SHOT_DIR", QDir::temp().filePath("qafl-perf")));
+        QDir directory(QDir::temp().filePath("qafl-perf"));
         QVERIFY(QDir().mkpath(directory.absolutePath()));
         const auto filename = QGuiApplication::platformName() == "offscreen" ? "after-offscreen.txt"
             : (Qafl::Motion::enabled() ? "after.txt" : "after-no-motion.txt");
@@ -548,7 +548,7 @@ private slots:
         if (!qEnvironmentVariableIsSet("QAFL_PERF_SCREENSHOTS")) {
             QSKIP("Set QAFL_PERF_SCREENSHOTS to capture the six performance review images.");
         }
-        QDir directory(QDir::temp().filePath("qafl-perf"));
+        QDir directory(qEnvironmentVariable("QAFL_SHOT_DIR", QDir::temp().filePath("qafl-perf")));
         QVERIFY(QDir().mkpath(directory.absolutePath()));
         for (const auto& variant : {QStringLiteral("light"), QStringLiteral("dark"), QStringLiteral("arabic")}) {
             config()->set(Config::GUI_ApplicationTheme, variant == "dark" ? "dark" : "light");
