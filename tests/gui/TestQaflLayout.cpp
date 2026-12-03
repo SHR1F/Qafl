@@ -72,6 +72,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPainter>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QScrollArea>
@@ -2609,7 +2610,32 @@ private slots:
         auto* title = line("qaflEditTitle");
         auto* user = line("qaflEditUsername");
         auto* password = line("qaflEditPassword");
-        QVERIFY(title && user && password);
+        auto* strength = fixture.card()->findChild<QProgressBar*>("qaflEditStrength");
+        auto* strengthLabel = fixture.card()->findChild<QLabel*>("qaflEditStrengthLabel");
+        auto* tags = fixture.card()->findChild<TagsEdit*>("qaflEditTags");
+        QVERIFY(title && user && password && strength && strengthLabel && tags);
+        QVERIFY(!fixture.card()->findChild<QWidget*>("qaflEditAddTag"));
+        QCoreApplication::processEvents();
+        QCOMPARE(password->width(), user->width());
+        QCOMPARE(tags->width(), user->width());
+        QCOMPARE(tags->accessibleDescription(), QString("Add tag"));
+        QCOMPARE(strength->height(), 4);
+        QLabel* userLabel = nullptr;
+        for (auto* label : fixture.card()->findChildren<QLabel*>()) {
+            if (label->buddy() == user) {
+                userLabel = label;
+                break;
+            }
+        }
+        QVERIFY(userLabel);
+        QCOMPARE(userLabel->mapTo(fixture.card(), QPoint()).y()
+                     - (title->mapTo(fixture.card(), QPoint()).y() + title->height()),
+                 16);
+        QCOMPARE(userLabel->palette().color(QPalette::WindowText), QColor(Qafl::current().textSecondary));
+        password->setText("1234");
+        QVERIFY(strengthLabel->isVisible());
+        QVERIFY(strengthLabel->text() == QString("Very weak") || strengthLabel->text() == QString("Weak"));
+        QCOMPARE(strengthLabel->palette().color(QPalette::WindowText), QColor(Qafl::current().danger));
         QTest::keyClick(title, Qt::Key_Tab);
         QCOMPARE(QApplication::focusWidget(), user);
         title->setFocus();
@@ -2619,9 +2645,18 @@ private slots:
         user->setText("new@example.test");
         const QString newPassword = QStringLiteral("Qafl-test-edited-4M2");
         password->setText(newPassword);
+        QVERIFY(strengthLabel->text() == QString("Good") || strengthLabel->text() == QString("Excellent"));
+        QCOMPARE(strengthLabel->palette().color(QPalette::WindowText), QColor(Qafl::current().accent));
         line("qaflEditWebsite")->setText("https://example.test/new");
         fixture.card()->findChild<QTextEdit*>("qaflEditNotes")->setPlainText("Line one\nLine two");
-        fixture.card()->findChild<TagsEdit*>("qaflEditTags")->tags({"Revised", "Work"});
+        tags->tags({});
+        tags->setFocus();
+        QTest::keyClicks(tags, "Revised");
+        QTest::keyClick(tags, Qt::Key_Comma);
+        QTest::keyClicks(tags, "Work");
+        QTest::keyClick(tags, Qt::Key_Return);
+        QCOMPARE(tags->tags(), QStringList({"Revised", "Work"}));
+        user->setFocus();
         line("qaflEditAttributeValue")->setText("Protected fixture replacement");
         QVERIFY(widget->isEditWidgetModified());
         QTest::keyClick(user, Qt::Key_S, Qt::ControlModifier);
@@ -2668,15 +2703,36 @@ private slots:
         auto* entry = fixture.entry;
         fixture.widget->switchToEntryEdit();
         QVERIFY(fixture.card());
-        auto* existingRemove = fixture.card()->findChild<QPushButton*>("qaflEditRemoveAttribute");
-        QVERIFY(existingRemove);
+        auto* existingValue = fixture.card()->findChild<QLineEdit*>("qaflEditAttributeValue");
+        auto* existingReveal =
+            existingValue ? existingValue->findChild<QToolButton*>("qaflEditAttributeReveal", Qt::FindDirectChildrenOnly)
+                          : nullptr;
+        auto* existingRemove = fixture.card()->findChild<QToolButton*>("qaflEditRemoveAttribute");
+        QVERIFY(existingValue && existingReveal && existingRemove);
+        QCOMPARE(existingReveal->size(), QSize(32, 32));
+        QVERIFY(existingReveal->autoRaise());
+        QVERIFY(!existingReveal->icon().isNull());
+        QCOMPARE(existingReveal->accessibleName(), QString("Show Recovery ID"));
+        QCOMPARE(existingReveal->toolTip(), QString("Show Recovery ID"));
+        QCOMPARE(existingRemove->size(), QSize(32, 32));
+        QVERIFY(existingRemove->autoRaise());
+        QVERIFY(!existingRemove->icon().isNull());
+        QCOMPARE(existingRemove->accessibleName(), QString("Remove Recovery ID"));
+        QCOMPARE(existingRemove->toolTip(), QString("Remove Recovery ID"));
+        QVERIFY(!existingValue->isAncestorOf(existingRemove));
+        auto* fieldMenu = fixture.card()->findChild<QMenu*>("qaflEditFieldMenu");
+        QVERIFY(fieldMenu);
+        QCOMPARE(fieldMenu->actions().size(), 9);
+        for (auto* action : fieldMenu->actions()) {
+            QVERIFY2(!action->icon().isNull(), qPrintable(action->text()));
+        }
         existingRemove->click();
         QVERIFY(entry->attributes()->contains("Recovery ID"));
         fixture.cancel();
         QVERIFY(entry->attributes()->contains("Recovery ID"));
 
         fixture.widget->switchToEntryEdit();
-        fixture.card()->findChild<QPushButton*>("qaflEditRemoveAttribute")->click();
+        fixture.card()->findChild<QToolButton*>("qaflEditRemoveAttribute")->click();
         for (const auto& type : {"Text", "Hidden text", "Password", "Text"}) {
             auto* item = fixture.fieldAction(QString::fromLatin1(type));
             QVERIFY(item);
@@ -2687,6 +2743,8 @@ private slots:
             QVERIFY(value);
             const bool protectedValue = QString::fromLatin1(type) != QString("Text");
             QCOMPARE(value->echoMode(), protectedValue ? QLineEdit::Password : QLineEdit::Normal);
+            auto* reveal = value->findChild<QToolButton*>("qaflEditAttributeReveal", Qt::FindDirectChildrenOnly);
+            QCOMPARE(reveal != nullptr, protectedValue);
             value->setText("Fixture attribute");
         }
         QVERIFY(!entry->attributes()->contains("Text"));
@@ -2850,7 +2908,19 @@ private slots:
             }
         }
 
-        fixture.card()->findChild<QPushButton*>("qaflEditGenerate")->click();
+        auto* passwordReveal = password->findChild<QToolButton*>("qaflEditPasswordReveal", Qt::FindDirectChildrenOnly);
+        auto* generate = password->findChild<QToolButton*>("qaflEditGenerate", Qt::FindDirectChildrenOnly);
+        auto* attributeReveal = attribute->findChild<QToolButton*>("qaflEditAttributeReveal", Qt::FindDirectChildrenOnly);
+        QVERIFY(passwordReveal && generate && attributeReveal);
+        QCOMPARE(passwordReveal->size(), QSize(32, 32));
+        QCOMPARE(generate->size(), QSize(32, 32));
+        QVERIFY(passwordReveal->autoRaise() && generate->autoRaise());
+        QVERIFY(!passwordReveal->icon().isNull() && !generate->icon().isNull());
+        QCOMPARE(passwordReveal->accessibleName(), QString("Show password"));
+        QCOMPARE(passwordReveal->toolTip(), QString("Show password"));
+        QCOMPARE(generate->accessibleName(), QString("Generate password"));
+        QCOMPARE(generate->toolTip(), QString("Generate password"));
+        generate->click();
         auto* generator = fixture.card()->findChild<PasswordGeneratorWidget*>();
         QVERIFY(generator && !generator->isPasswordVisible());
         auto* apply = generator->findChild<QPushButton*>("buttonApply");
@@ -2863,11 +2933,14 @@ private slots:
         MessageBox::setNextAnswer(MessageBox::Cancel);
         QVERIFY(!widget->lock());
         QVERIFY(fixture.card()->isVisible());
-        for (auto* button : fixture.card()->findChildren<QPushButton*>()) {
-            if (button->isCheckable() && button->text() == QString("Show")) {
-                button->click();
-            }
-        }
+        passwordReveal->click();
+        attributeReveal->click();
+        QCOMPARE(password->echoMode(), QLineEdit::Normal);
+        QCOMPARE(passwordReveal->accessibleName(), QString("Hide password"));
+        QCOMPARE(passwordReveal->toolTip(), QString("Hide password"));
+        QCOMPARE(attribute->echoMode(), QLineEdit::Normal);
+        QCOMPARE(attributeReveal->accessibleName(), QString("Hide Recovery ID"));
+        QCOMPARE(attributeReveal->toolTip(), QString("Hide Recovery ID"));
         MessageBox::setNextAnswer(MessageBox::Discard);
         QVERIFY(widget->lock());
         QVERIFY(widget->isLocked());
@@ -2917,9 +2990,31 @@ private slots:
                 QVERIFY(field);
                 QCOMPARE(field->layoutDirection(), Qt::LeftToRight);
             }
+            auto* username = card->findChild<QLineEdit*>("qaflEditUsername");
             auto* password = card->findChild<QLineEdit*>("qaflEditPassword");
-            auto* generate = card->findChild<QPushButton*>("qaflEditGenerate");
-            QCOMPARE(generate->x() < password->x(), rtl);
+            auto* passwordReveal =
+                password->findChild<QToolButton*>("qaflEditPasswordReveal", Qt::FindDirectChildrenOnly);
+            auto* generate = password->findChild<QToolButton*>("qaflEditGenerate", Qt::FindDirectChildrenOnly);
+            auto* strength = card->findChild<QProgressBar*>("qaflEditStrength");
+            auto* strengthLabel = card->findChild<QLabel*>("qaflEditStrengthLabel");
+            auto* attrValue = card->findChild<QLineEdit*>("qaflEditAttributeValue");
+            auto* attrReveal =
+                attrValue ? attrValue->findChild<QToolButton*>("qaflEditAttributeReveal", Qt::FindDirectChildrenOnly)
+                          : nullptr;
+            auto* attrRemove = card->findChild<QToolButton*>("qaflEditRemoveAttribute");
+            QVERIFY(username && password && passwordReveal && generate && strength && strengthLabel && attrValue
+                    && attrReveal && attrRemove);
+            QCOMPARE(password->width(), username->width());
+            QVERIFY(password->rect().contains(passwordReveal->geometry()));
+            QVERIFY(password->rect().contains(generate->geometry()));
+            QCOMPARE(generate->x() < passwordReveal->x(), rtl);
+            QCOMPARE(passwordReveal->geometry().center().x() < password->width() / 2, rtl);
+            QVERIFY(strengthLabel->isVisible());
+            QCOMPARE(strength->height(), 4);
+            QCOMPARE(strengthLabel->x() < strength->x(), rtl);
+            QVERIFY(attrValue->rect().contains(attrReveal->geometry()));
+            QCOMPARE(attrReveal->geometry().center().x() < attrValue->width() / 2, rtl);
+            QCOMPARE(attrRemove->x() < attrValue->x(), rtl);
             if (!shots.isEmpty()) {
                 const QDir directory(shots);
                 QVERIFY(m_mainWindow->grab().save(directory.filePath(QString("edit-in-place-%1.png").arg(theme))));

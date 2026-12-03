@@ -59,6 +59,7 @@ namespace Qafl::IconTheme
     // on top of the recolored icon. Icons without a badge are returned unchanged.
     QIcon withBadge(const QIcon& icon, const QString& name);
     QIcon favoriteStar(bool filled);
+    QIcon outlineIcon(const QString& iconName);
     QIcon homeIcon();
 
     QStringList databaseIconNames();

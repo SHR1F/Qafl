@@ -299,7 +299,7 @@ namespace Qafl::IconTheme
         return icon;
     }
 
-    QIcon homeIcon()
+    QIcon outlineIcon(const QString& iconName)
     {
         name(); // Ensure qaflicons resources are registered.
         const auto colors = current();
@@ -307,16 +307,19 @@ namespace Qafl::IconTheme
         const auto scale = qGuiApp->devicePixelRatio();
         QIcon icon;
         for (const int size : {16, 18}) {
-            const auto key = QStringLiteral("qafl-home-%1-%2-%3").arg(size).arg(scale).arg(color.name());
+            const auto key =
+                QStringLiteral("qafl-outline-%1-%2-%3-%4").arg(iconName).arg(size).arg(scale).arg(color.name());
             QPixmap pixmap;
             if (!QPixmapCache::find(key, &pixmap)) {
-                QFile file(QStringLiteral(":/icons/qafl/database/house.svg"));
+                QFile file(QStringLiteral(":/icons/qafl/database/%1.svg").arg(iconName));
                 if (!file.open(QIODevice::ReadOnly)) {
                     return {};
                 }
                 auto svg = file.readAll();
                 svg.replace("currentColor", color.name().toLatin1());
+                svg.replace("#000000", color.name().toLatin1());
                 svg.replace("stroke-width=\"2\"", "stroke-width=\"1.75\"");
+                svg.replace("stroke-width=\"1.5\"", "stroke-width=\"1.75\"");
                 QSvgRenderer renderer(svg);
                 const int side = qRound(size * scale);
                 pixmap = QPixmap(side, side);
@@ -331,6 +334,11 @@ namespace Qafl::IconTheme
             icon.addPixmap(pixmap);
         }
         return icon;
+    }
+
+    QIcon homeIcon()
+    {
+        return outlineIcon(QStringLiteral("house"));
     }
 
     QString letters(QStringView title)
