@@ -27,6 +27,8 @@
 #include "core/Totp.h"
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
+#include "crypto/kdf/AesKdf.h"
+#include "format/KeePass2Writer.h"
 #include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
 #include "gui/DatabaseTabWidget.h"
@@ -56,6 +58,7 @@
 #include <QScopeGuard>
 #include <QStackedWidget>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <QTest>
 #include <QTextStream>
 #include <QToolButton>
@@ -91,30 +94,40 @@ namespace
 
     using Samples = std::array<QList<double>, ScenarioCount>;
 
-    QSharedPointer<Database> makeVault()
+    const auto FixtureKey = QStringLiteral("perf-test-fixture");
+
+    QSharedPointer<Database> makeVault(int entryCount = 500)
     {
         auto database = QSharedPointer<Database>::create();
         auto key = QSharedPointer<CompositeKey>::create();
-        key->addKey(QSharedPointer<PasswordKey>::create("perf-test-fixture"));
+        key->addKey(QSharedPointer<PasswordKey>::create(FixtureKey));
         database->setKey(key, false, false, false);
         database->metadata()->setName("Performance vault");
         auto root = database->rootGroup();
         root->setName("Performance vault");
 
+        constexpr int FolderCount = 20;
+        const bool smallFixture = entryCount == 500;
+        const int titleDigits = smallFixture ? 3 : 4;
         int number = 0;
-        for (int index = 0; index < 20; ++index) {
+        for (int index = 0; index < FolderCount; ++index) {
             auto group = new Group;
             group->setName(QStringLiteral("Folder %1").arg(index + 1, 2, 10, QLatin1Char('0')));
             group->setParent(root);
-            const int count = index == 0 ? 63 : 23;
+            // Keep the original 500-entry interaction and screenshot fixture.
+            const int count =
+                smallFixture ? (index == 0 ? 63 : 23) : entryCount / FolderCount + (index < entryCount % FolderCount);
             for (int row = 0; row < count; ++row) {
                 auto entry = new Entry;
                 entry->setUuid(QUuid::createUuid());
-                entry->setTitle(QStringLiteral("Sample account %1").arg(++number, 3, 10, QLatin1Char('0')));
+                entry->setTitle(QStringLiteral("Sample account %1").arg(++number, titleDigits, 10, QLatin1Char('0')));
                 entry->setUsername(QStringLiteral("demo%1@example.invalid").arg(number));
                 entry->setPassword(QStringLiteral("fixture-%1-Zk4!qP9").arg(number % 331));
                 entry->setUrl(QStringLiteral("https://example.invalid/accounts/%1").arg(number));
                 entry->setNotes("Sample notes for the performance vault.\nSecond line of fixture text.");
+                if (!smallFixture && number % 10 == 0) {
+                    entry->setTags(QStringLiteral("Favorite; Work"));
+                }
                 if (number % 7 == 0) {
                     entry->setTotp(Totp::createSettings("JBSWY3DPEHPK3PXP"));
                 }
@@ -159,6 +172,30 @@ namespace
         const auto visible = view->visualRect(index).intersected(view->viewport()->rect());
         return visible.isEmpty() ? QPoint(-1, -1) : visible.center() + QPoint(offset, 0);
     }
+
+    class FirstPaint : public QObject
+    {
+    public:
+        void start()
+        {
+            milliseconds = -1;
+            m_timer.start();
+        }
+
+        double milliseconds = -1;
+
+    protected:
+        bool eventFilter(QObject* watched, QEvent* event) override
+        {
+            if (event->type() == QEvent::Paint && m_timer.isValid() && milliseconds < 0) {
+                milliseconds = m_timer.nsecsElapsed() / 1000000.0;
+            }
+            return QObject::eventFilter(watched, event);
+        }
+
+    private:
+        QElapsedTimer m_timer;
+    };
 } // namespace
 
 class TestQaflPerf : public QObject
@@ -358,6 +395,152 @@ private slots:
                                  .arg(p95Ms, 0, 'f', 2)
                                  .arg(samples.constLast(), 0, 'f', 2);
         QVERIFY2(p95Ms < 15.0, qPrintable(QStringLiteral("Categories refresh p95 %1 ms exceeds 15 ms").arg(p95Ms, 0, 'f', 2)));
+    }
+
+    void largeVaultInteractions()
+    {
+        constexpr int EntryCount = 5000;
+        constexpr int Repetitions = 20;
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+        Qafl::Settings::setFetchSiteLogos(false);
+        Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title);
+        QTemporaryFile file(QDir::temp().filePath("large-perf-XXXXXX.kdbx"));
+        QVERIFY2(file.open(), qPrintable(file.errorString()));
+        {
+            const auto fixture = makeVault(EntryCount);
+            QCOMPARE(fixture->rootGroup()->entriesRecursive().size(), EntryCount);
+            // Match the shell test fixture KDF so key derivation does not dominate the GUI timings.
+            auto kdf = QSharedPointer<AesKdf>::create();
+            kdf->setRounds(1);
+            fixture->setKdf(kdf);
+            KeePass2Writer writer;
+            QVERIFY2(writer.writeDatabase(&file, fixture.data()), qPrintable(writer.errorString()));
+        }
+        file.close();
+
+        auto window = new MainWindow;
+        auto tabs = window->findChild<DatabaseTabWidget*>("tabWidget");
+        QVERIFY(tabs);
+        auto vault = new DatabaseWidget(file.fileName(), tabs);
+        tabs->addDatabaseTab(vault);
+        const auto cleanup = qScopeGuard([&] {
+            window->hide();
+            tabs->closeDatabaseTab(0);
+            drainEvents();
+        });
+        window->resize(1160, 800);
+        window->show();
+        window->activateWindow();
+        QApplication::setActiveWindow(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(vault->isLocked());
+
+        auto entries = vault->entryView();
+        auto homePage = vault->findChild<QWidget*>("qaflHomePage");
+        auto greeting = vault->findChild<QWidget*>("qaflHomeGreetingHeader");
+        auto home = vault->findChild<QToolButton*>("qaflHome");
+        auto all = vault->findChild<QToolButton*>("qaflAllItems");
+        auto favorites = vault->findChild<QToolButton*>("qaflFavorites");
+        auto search = window->findChild<QLineEdit*>("searchEdit");
+        auto palette = window->findChild<QWidget*>("qaflCommandPalette");
+        auto title = vault->findChild<ElidedLabel*>("entryTitleLabel");
+        QVERIFY(homePage && greeting && home && all && favorites && search && palette && title);
+        auto results = palette->findChild<QListView*>("qaflCommandResults");
+        QVERIFY(results && results->model());
+
+        QList<double> unlockHome, unlockAll, switchHome, switchAll, switchFavorites, firstKey, nextKeys, details;
+        for (const auto destination : {Qafl::Settings::OpenTo::Home, Qafl::Settings::OpenTo::AllItems}) {
+            Qafl::Settings::setOpenTo(destination);
+            QCOMPARE(Qafl::Settings::openTo(), destination);
+            const bool toHome = destination == Qafl::Settings::OpenTo::Home;
+            auto surface = toHome ? greeting : entries->viewport();
+            FirstPaint paint;
+            surface->installEventFilter(&paint);
+            for (int i = 0; i <= Repetitions; ++i) {
+                drainEvents();
+                paint.start();
+                vault->performUnlockDatabase(FixtureKey);
+                QVERIFY(!vault->isLocked());
+                QVERIFY(surface->isVisible());
+                QTRY_VERIFY(paint.milliseconds >= 0);
+                if (!toHome) {
+                    QCOMPARE(entries->model()->rowCount(), EntryCount);
+                }
+                if (i > 0) {
+                    (toHome ? unlockHome : unlockAll).append(paint.milliseconds);
+                }
+                if (i < Repetitions || toHome) {
+                    QVERIFY(vault->lock());
+                }
+            }
+        }
+        QCOMPARE(entries->model()->index(0, EntryModel::Title).data().toString(), QStringLiteral("Sample account 0001"));
+
+        auto switchView = [&](QToolButton* button, QList<double>& samples) {
+            measure(*window, samples, [&] { QTest::mouseClick(button, Qt::LeftButton, Qt::NoModifier, {}, 0); });
+            QVERIFY(button->isChecked());
+        };
+        for (int i = 0; i < Repetitions; ++i) {
+            switchView(favorites, switchFavorites);
+            QCOMPARE(entries->model()->rowCount(), EntryCount / 10);
+            switchView(home, switchHome);
+            QVERIFY(homePage->isVisible());
+            switchView(all, switchAll);
+            QCOMPARE(entries->model()->rowCount(), EntryCount);
+
+            const auto index = entries->model()->index(i, EntryModel::Title);
+            const auto entry = entries->entryFromIndex(index);
+            QVERIFY(entry);
+            const auto point = rowPoint(entries, index);
+            QCOMPARE(entries->indexAt(point), index);
+            measure(*window, details, [&] {
+                QTest::mouseClick(entries->viewport(), Qt::LeftButton, Qt::NoModifier, point, 0);
+            });
+            QVERIFY(entries->selectedEntries() == QList<Entry*>{entry});
+            QVERIFY(title->isVisible() && title->rawText() == entry->title());
+        }
+
+        search->clear();
+        for (int i = 0; i < Repetitions; ++i) {
+            search->setFocus();
+            drainEvents();
+            for (const auto key : {Qt::Key_S, Qt::Key_A, Qt::Key_M, Qt::Key_P, Qt::Key_L, Qt::Key_E}) {
+                measure(*window, key == Qt::Key_S ? firstKey : nextKeys, [&] {
+                    QTest::keyClick(search, key, Qt::NoModifier, 0);
+                });
+                QVERIFY(palette->isVisible() && results->model()->rowCount() > 0);
+            }
+            QVERIFY(search->text() == "sample");
+            QTest::keyClick(search, Qt::Key_Escape, Qt::NoModifier, 0);
+            QVERIFY(!palette->isVisible());
+            search->clear();
+            drainEvents();
+        }
+
+        QString table;
+        QTextStream out(&table);
+        out << "5,000 entries, Qafl Light Cards, " << QGuiApplication::platformName() << " (ms)\n"
+            << "Scenario                         n    Median       p95\n";
+        const auto stats = [&](const QString& name, QList<double>& samples) {
+            std::sort(samples.begin(), samples.end());
+            const auto middle = samples.size() / 2;
+            const auto median = (samples[middle - 1] + samples[middle]) / 2;
+            out << name.leftJustified(30) << QString::number(samples.size()).rightJustified(4)
+                << QString::number(median, 'f', 2).rightJustified(10)
+                << QString::number(p95(samples), 'f', 2).rightJustified(10) << '\n';
+        };
+        stats("Unlock to Home paint", unlockHome);
+        stats("Unlock to All items paint", unlockAll);
+        stats("Sidebar to Home", switchHome);
+        stats("Sidebar to All items", switchAll);
+        stats("Sidebar to Favorites", switchFavorites);
+        stats("Search first keystroke", firstKey);
+        stats("Search following keystrokes", nextKeys);
+        stats("Open details card", details);
+        out.flush();
+        qInfo().noquote() << table;
     }
 
     void screenshots()

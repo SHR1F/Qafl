@@ -104,7 +104,6 @@ namespace
         QString username;
         QString host;
         QString titleKey;
-        QList<int> titleOffsets;
         QString usernameKey;
         QString hostKey;
         QStringList tagKeys;
@@ -215,7 +214,7 @@ namespace
             item.title = publicAttribute(entry, EntryAttributes::TitleKey, metadata->protectTitle());
             item.username = publicAttribute(entry, EntryAttributes::UserNameKey, metadata->protectUsername());
             item.host = urlHost(publicAttribute(entry, EntryAttributes::URLKey, metadata->protectUrl()));
-            item.titleKey = normalized(item.title, &item.titleOffsets);
+            item.titleKey = normalized(item.title);
             item.usernameKey = normalized(item.username);
             item.hostKey = normalized(item.host);
             item.modified = entry->timeInfo().lastModificationTime().toMSecsSinceEpoch();
@@ -1037,8 +1036,12 @@ namespace Qafl
             if (!query.isEmpty()) {
                 QList<int> positions;
                 if (fuzzyScore(item.titleKey, query, &positions) != NoMatch) {
+                    // Only the displayed matches need a map back to the original title.
+                    QList<int> offsets;
+                    offsets.reserve(item.title.size());
+                    normalized(item.title, &offsets);
                     for (const int position : positions) {
-                        row.highlights.append(item.titleOffsets.at(position));
+                        row.highlights.append(offsets.at(position));
                     }
                     row.highlights.erase(std::unique(row.highlights.begin(), row.highlights.end()),
                                          row.highlights.end());
