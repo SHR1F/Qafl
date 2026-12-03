@@ -34,6 +34,7 @@
 #include "gui/WelcomeWidget.h"
 #include "gui/group/GroupView.h"
 #include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflOnboarding.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflSettings.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -157,6 +158,44 @@ private slots:
         config()->set(Config::RememberLastKeyFiles, true);
         config()->set(Config::LastKeyFiles, QVariantHash());
         config()->set(Config::LastChallengeResponse, QVariantHash());
+    }
+
+    void selectedRecentVaultUsesSelectedCaptionToken()
+    {
+        applyTheme("dark");
+        const auto restore = qScopeGuard([] { applyTheme("light"); });
+        // Render the isolated delegate before tests that retain hidden MainWindows.
+        WelcomeWidget welcome;
+        QAction create(&welcome), open(&welcome), import(&welcome);
+        Qafl::Onboarding::installWelcome(&welcome, &create, &open, &import);
+        auto* recent = welcome.findChild<QListWidget*>("recentListWidget");
+        QVERIFY(recent);
+        recent->clear();
+        recent->addItem(QStringLiteral("C:/WWWWWWWWWWWWWWWWWWWWWWWW/example.kdbx"));
+        QStyleOptionViewItem option;
+        option.initFrom(recent);
+        option.widget = recent;
+        option.rect = QRect(0, 0, 400, 56);
+        option.state = QStyle::State_Enabled | QStyle::State_Selected;
+        const auto colors = Qafl::current();
+        QImage image(option.rect.size(), QImage::Format_RGB32);
+        image.fill(QColor(colors.bgSurface));
+        QPainter painter(&image);
+        const auto index = recent->model()->index(0, 0);
+        recent->itemDelegateForIndex(index)->paint(&painter, option, index);
+        painter.end();
+
+        const int captionHeight = QFontMetrics(Qafl::Type::caption()).height();
+        const int titleHeight = QFontMetrics(Qafl::Type::bodyStrong()).height();
+        const int captionTop = (image.height() - captionHeight + titleHeight) / 2;
+        int maxCaptionRed = 0;
+        for (int y = captionTop; y < captionTop + captionHeight; ++y) {
+            for (int x = 12; x < image.width() - 12; ++x) {
+                maxCaptionRed = qMax(maxCaptionRed, image.pixelColor(x, y).red());
+            }
+        }
+        QVERIFY(maxCaptionRed > QColor(colors.textSecondary).red());
+        QVERIFY(maxCaptionRed <= QColor(colors.textSelectedSecondary).red());
     }
 
     void unlockScreenshots()
@@ -581,41 +620,6 @@ private slots:
         QCOMPARE(focused.pixelColor(focused.width() / 2, 0), QColor(Qafl::current().accent));
         QVERIFY(focused != idle);
         QVERIFY(tabs->closeDatabaseTab(0));
-    }
-
-    void selectedRecentVaultUsesSelectedCaptionToken()
-    {
-        applyTheme("dark");
-        const auto restore = qScopeGuard([] { applyTheme("light"); });
-        auto window = makeWindow();
-        auto* recent = window->findChild<QListWidget*>("recentListWidget");
-        QVERIFY(recent);
-        recent->clear();
-        recent->addItem(QStringLiteral("C:/WWWWWWWWWWWWWWWWWWWWWWWW/example.kdbx"));
-        QStyleOptionViewItem option;
-        option.initFrom(recent);
-        option.widget = recent;
-        option.rect = QRect(0, 0, 400, 56);
-        option.state = QStyle::State_Enabled | QStyle::State_Selected;
-        const auto colors = Qafl::current();
-        QImage image(option.rect.size(), QImage::Format_RGB32);
-        image.fill(QColor(colors.bgSurface));
-        QPainter painter(&image);
-        const auto index = recent->model()->index(0, 0);
-        recent->itemDelegateForIndex(index)->paint(&painter, option, index);
-        painter.end();
-
-        const int captionHeight = QFontMetrics(Qafl::Type::caption()).height();
-        const int titleHeight = QFontMetrics(Qafl::Type::bodyStrong()).height();
-        const int captionTop = (image.height() - captionHeight + titleHeight) / 2;
-        int maxCaptionRed = 0;
-        for (int y = captionTop; y < captionTop + captionHeight; ++y) {
-            for (int x = 12; x < image.width() - 12; ++x) {
-                maxCaptionRed = qMax(maxCaptionRed, image.pixelColor(x, y).red());
-            }
-        }
-        QVERIFY(maxCaptionRed > QColor(colors.textSecondary).red());
-        QVERIFY(maxCaptionRed <= QColor(colors.textSelectedSecondary).red());
     }
 
     void unlockKeyFileEditorHasNameAndLtrText()

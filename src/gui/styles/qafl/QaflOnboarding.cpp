@@ -674,9 +674,10 @@ namespace Qafl
                 nameButton->setMinimumHeight(name->sizeHint().height() + 8);
                 selectedLayout->addWidget(nameButton);
                 auto field = ui.keyFileLineEdit;
-                auto* pathEdit = qobject_cast<QLineEdit*>(field->focusProxy());
-                pathEdit->setAccessibleName(field->accessibleName());
-                setLtrText(pathEdit);
+                if (auto* pathEdit = qobject_cast<QLineEdit*>(field->focusProxy())) {
+                    pathEdit->setAccessibleName(field->accessibleName());
+                    setLtrText(pathEdit);
+                }
                 field->hide();
                 selectedLayout->addWidget(field);
                 QObject::connect(nameButton, &QPushButton::clicked, field, [field, nameButton] {
