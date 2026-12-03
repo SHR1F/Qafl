@@ -3471,15 +3471,14 @@ private slots:
         QVERIFY(!overlay->isVisible());
         QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(dbWidget->entryView()));
 
-        // Motion policy v2: respects animations on (90 ms fade) and off (instant).
+        // Opening the shortcuts overlay is immediate, even with animations enabled.
         {
             Qafl::Motion::setEnabledOverride(true);
             const auto restoreMotion = qScopeGuard([] { Qafl::Motion::setEnabledOverride(std::nullopt); });
             QTest::keyClick(dbWidget->entryView(), Qt::Key_Slash, Qt::ControlModifier);
             QVERIFY(overlay->isVisible());
-            auto* fade = overlay->findChild<QAbstractAnimation*>("qaflWindowFade");
-            QVERIFY(fade);
-            QCOMPARE(fade->duration(), 90);
+            QVERIFY(!overlay->findChild<QAbstractAnimation*>("qaflWindowFade"));
+            QCOMPARE(overlay->windowOpacity(), 1.0);
             QTest::keyClick(search, Qt::Key_Escape);
             QVERIFY(!overlay->isVisible());
             QVERIFY(!overlay->findChild<QAbstractAnimation*>("qaflWindowFade"));

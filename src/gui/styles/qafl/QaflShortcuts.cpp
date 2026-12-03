@@ -18,7 +18,6 @@
 #include "QaflShortcuts.h"
 
 #include "QaflCommandPalette.h"
-#include "QaflMotion.h"
 #include "QaflPainter.h"
 #include "QaflPalette.h"
 #include "QaflType.h"
@@ -41,7 +40,6 @@
 #include <QMetaObject>
 #include <QPainter>
 #include <QPointer>
-#include <QPropertyAnimation>
 #include <QScopedValueRollback>
 #include <QShortcut>
 #include <QSignalBlocker>
@@ -566,7 +564,7 @@ namespace Qafl::Shortcuts
 
                 const QScopedValueRollback opening(m_opening, true);
                 qApp->installEventFilter(this);
-                Motion::showPalette(this);
+                show();
                 raise();
                 activateWindow();
                 m_search->setFocus(Qt::PopupFocusReason);
@@ -581,7 +579,6 @@ namespace Qafl::Shortcuts
                     qApp->removeEventFilter(this);
                 }
                 disconnectWatchedActions();
-                delete findChild<QPropertyAnimation*>(QStringLiteral("qaflWindowFade"), Qt::FindDirectChildrenOnly);
                 hide();
 
                 const QPointer<QWidget> target = m_previousFocus;
