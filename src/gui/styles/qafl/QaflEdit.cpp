@@ -32,6 +32,7 @@
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QCoreApplication>
+#include <QGridLayout>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -1439,6 +1440,23 @@ namespace Qafl::Edit
             auto headline = editor->headlineLabel();
             headline->setWordWrap(true);
             headline->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+            headline->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+
+            if (const auto main = editor->findChild<QScrollArea*>("EditEntryWidgetMain")) {
+                main->widget()->setMaximumWidth(820);
+                main->setAlignment(Qt::AlignLeading | Qt::AlignTop);
+            }
+            if (const auto notes = editor->findChild<QTextEdit*>("notesEdit")) {
+                notes->setMaximumHeight(224);
+                if (const auto form = qobject_cast<QGridLayout*>(notes->parentWidget()->layout())) {
+                    form->setRowStretch(form->rowCount(), 1);
+                }
+            }
+            for (const auto* name : {"notesEdit", "attributesEdit"}) {
+                if (const auto field = editor->findChild<QAbstractScrollArea*>(QLatin1String(name))) {
+                    SettingsPages::styleProperty(field, "qaflEditorField", true);
+                }
+            }
         }
 
         // The standard buttons are recreated when the editor switches to or from history.

@@ -366,6 +366,15 @@ QListWidget[qaflSettingsCategories="true"] {
     background: ${bg.window};
     border: none;
 }
+QAbstractScrollArea[qaflEditorField="true"] {
+    background: ${bg.surface};
+    border: 1px solid ${border.input};
+    border-radius: 6px;
+    padding: 6px;
+}
+QAbstractScrollArea[qaflEditorField="true"]:focus {
+    border: ${focus.border-width}px solid ${accent.default};
+}
 QTabWidget[qaflSettingsTabs="true"]::pane {
     background: transparent;
     border: none;

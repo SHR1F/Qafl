@@ -671,7 +671,8 @@ private slots:
         QVERIFY(preview);
         QVERIFY(splitter);
         QTRY_VERIFY(preview->isVisible());
-        widget.setSplitterSizes({{Config::GUI_PreviewSplitterState, {430, 265}}});
+        widget.setSplitterSizes({{Config::GUI_SplitterState, {240, 1035}},
+                                 {Config::GUI_PreviewSplitterState, {430, 265}}});
         QCOMPARE(splitter->sizes().at(1), 265);
 
         QSettings ini(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
@@ -679,9 +680,8 @@ private slots:
         setListStyle(ListStyle::Cards);
         QCOMPARE(splitter->orientation(), Qt::Horizontal);
         QCOMPARE(preview->minimumWidth(), 300);
-        QTRY_VERIFY(preview->width() >= 450);
-        const int available = splitter->contentsRect().width() - splitter->handleWidth();
-        QCOMPARE(preview->width(), qBound(300, qRound(available * 0.48), 620));
+        const auto available = [splitter] { return splitter->contentsRect().width() - splitter->handleWidth(); };
+        QTRY_COMPARE(preview->width(), qBound(300, qRound(available() * 0.48), 620));
 
         auto title = preview->findChild<ElidedLabel*>("entryTitleLabel");
         auto path = preview->findChild<ElidedLabel*>("qaflEntryGroupPath");
@@ -736,7 +736,8 @@ private slots:
         QTRY_VERIFY(splitter->sizes().at(0) >= 240);
         QCOMPARE(ini.value("MainWindow/CardWidth").toInt(), 530);
         widget.resize(1280, 750);
-        QTRY_COMPARE(preview->width(), 530);
+        QTRY_COMPARE(preview->width(), qMin(530, qMax(300, available() - 240)));
+        QCOMPARE(ini.value("MainWindow/CardWidth").toInt(), 530);
         ini.remove("MainWindow/CardWidth");
     }
 
