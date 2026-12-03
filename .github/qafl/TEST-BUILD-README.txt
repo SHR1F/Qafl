@@ -14,9 +14,7 @@ How to try it:
   2. Run Qafl.exe.
   3. Open demo.kdbx from this folder (password: secret), or create a new test database.
 
-Note: Qafl uses its own settings folder (%APPDATA%\Qafl) and can run side by side with official
-KeePassXC. On first start it offers to copy your KeePassXC settings. To keep a test build completely
-separate, start it with its own settings file:
-  Qafl.exe --config "%TEMP%\qafl-test.ini" --localconfig "%TEMP%\qafl-test-local.ini"
+The portable build stores settings in the extracted folder. Keep the .portable marker next to Qafl.exe
+and choose a folder you can write to. Leave any existing KeePassXC settings and vaults out of the trial.
 
 Source and license (GPL-2/GPL-3): https://github.com/SHR1F/Qafl

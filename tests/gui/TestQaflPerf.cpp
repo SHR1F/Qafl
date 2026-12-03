@@ -254,7 +254,7 @@ private slots:
         out.flush();
         qInfo().noquote() << table;
 
-        QDir directory(QDir::temp().filePath("qafl-perf"));
+        QDir directory(qEnvironmentVariable("QAFL_SHOT_DIR", QDir::temp().filePath("qafl-perf")));
         QVERIFY(QDir().mkpath(directory.absolutePath()));
         const auto filename = QGuiApplication::platformName() == "offscreen" ? "after-offscreen.txt"
             : (Qafl::Motion::enabled() ? "after.txt" : "after-no-motion.txt");
