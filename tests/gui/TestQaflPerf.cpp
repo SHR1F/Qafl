@@ -86,7 +86,8 @@ namespace
         "Palette open", "Palette close", "Hover row", "Open Settings", "Settings page"
     };
 
-    constexpr std::array<int, ScenarioCount> Targets{16, 16, 40, 30, 40, 0, 8, 0, 30};
+    constexpr std::array<int, ScenarioCount> Targets{16, 16, 40, 30, 40, 0, 8, 0, 16};
+    constexpr int SettingsOpens = 25;
 
     using Samples = std::array<QList<double>, ScenarioCount>;
 
@@ -225,15 +226,22 @@ private slots:
         const auto bytes = table.toUtf8();
         QCOMPARE(file.write(bytes), bytes.size());
 
+        auto classicOpens = classic[SettingsOpen];
+        QCOMPARE(classicOpens.size(), SettingsOpens);
+        QCOMPARE(qafl[SettingsOpen].size(), SettingsOpens);
+        std::sort(classicOpens.begin(), classicOpens.end());
+        // The target is 1.25x Classic. Allow extra headroom for CI scheduling and fast Classic runs.
+        const double settingsOpenLimit = qMax(2.0 * Targets[SettingsPage], 1.5 * p95(classicOpens));
+
         QStringList regressions;
         for (int i = 0; i < ScenarioCount; ++i) {
-            if (Targets[i] == 0) {
+            if (Targets[i] == 0 && i != SettingsOpen) {
                 continue;
             }
             auto values = qafl[i];
             QVERIFY(!values.isEmpty());
             std::sort(values.begin(), values.end());
-            const double limit = 2 * Targets[i];
+            const double limit = i == SettingsOpen ? settingsOpenLimit : 2 * Targets[i];
             if (p95(values) > limit) {
                 regressions << QStringLiteral("%1 p95 %2 ms exceeds %3 ms")
                                    .arg(QString::fromLatin1(Names[i]))
@@ -548,23 +556,32 @@ private:
 
         const auto settingsAction = window->findChild<QAction*>("actionSettings");
         QVERIFY(settingsAction);
-        measure(*window, samples[SettingsOpen], [&] { settingsAction->trigger(); });
         auto settings = window->findChild<ApplicationSettingsWidget*>();
-        QVERIFY(settings && settings->isVisible());
+        QVERIFY(settings);
         auto categories = settings->findChild<QListWidget*>("categoryList");
         auto stack = settings->findChild<QStackedWidget*>("stackedWidget");
         QVERIFY(categories && stack);
-        QCOMPARE(categories->count(), stack->count());
-        for (int i = 1; i <= categories->count(); ++i) {
-            const auto row = i % categories->count();
-            const auto point = categories->visualItemRect(categories->item(row)).center();
-            measure(*window, samples[SettingsPage], [&] {
-                QTest::mouseClick(categories->viewport(), Qt::LeftButton, Qt::NoModifier, point, 0);
-            });
-            QCOMPARE(stack->currentIndex(), row);
-        }
 
-        settingsAction->trigger();
+        for (int open = 0; open < SettingsOpens; ++open) {
+            QVERIFY(!settings->isVisible());
+            measure(*window, samples[SettingsOpen], [&] { settingsAction->trigger(); });
+            QVERIFY(settings->isVisible());
+            QCOMPARE(categories->count(), stack->count());
+            QVERIFY(categories->count() > 1);
+            QCOMPARE(stack->currentIndex(), 0);
+
+            for (int i = 1; i <= categories->count(); ++i) {
+                const auto row = i % categories->count();
+                const auto point = categories->visualItemRect(categories->item(row)).center();
+                measure(*window, samples[SettingsPage], [&] {
+                    QTest::mouseClick(categories->viewport(), Qt::LeftButton, Qt::NoModifier, point, 0);
+                });
+                QCOMPARE(stack->currentIndex(), row);
+            }
+
+            settingsAction->trigger();
+            drainEvents();
+        }
     }
 
     QTemporaryDir m_configDir;

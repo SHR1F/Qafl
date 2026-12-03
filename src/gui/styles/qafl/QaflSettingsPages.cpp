@@ -43,6 +43,7 @@
 #include <QFrame>
 #include <QGridLayout>
 #include <QGroupBox>
+#include <QHash>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLayout>
@@ -276,6 +277,56 @@ namespace Qafl::SettingsPages
             QListWidget* const m_list;
         };
 
+        class PageColumnLayout final : public QVBoxLayout
+        {
+        public:
+            using QVBoxLayout::QVBoxLayout;
+
+            int heightForWidth(int width) const override
+            {
+                return heightsForWidth(width).preferred;
+            }
+
+            int minimumHeightForWidth(int width) const override
+            {
+                return heightsForWidth(width).minimum;
+            }
+
+            void invalidate() override
+            {
+                m_heights.clear();
+                QVBoxLayout::invalidate();
+            }
+
+        private:
+            struct Heights
+            {
+                int preferred;
+                int minimum;
+            };
+
+            Heights heightsForWidth(int width) const
+            {
+                const auto cached = m_heights.constFind(width);
+                if (cached != m_heights.cend()) {
+                    return *cached;
+                }
+
+                // Scroll areas try several widths while accounting for the scrollbar.
+                if (m_heights.size() == 8) {
+                    m_heights.clear();
+                }
+                const int preferred = QVBoxLayout::heightForWidth(width);
+                // Qt's minimum-height calculation calls heightForWidth() before reading its result.
+                // Seed our cache after computing the same width in the base layout.
+                auto heights = m_heights.insert(width, {preferred, -1});
+                heights->minimum = QVBoxLayout::minimumHeightForWidth(width);
+                return *heights;
+            }
+
+            mutable QHash<int, Heights> m_heights;
+        };
+
         struct CalmPage
         {
             QScrollArea* scroll = nullptr;
@@ -315,7 +366,7 @@ namespace Qafl::SettingsPages
             page.column->setObjectName(QLatin1String(columnName));
             page.column->setMaximumWidth(ColumnMaxWidth);
             page.column->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-            page.layout = new QVBoxLayout(page.column);
+            page.layout = new PageColumnLayout(page.column);
             page.layout->setContentsMargins(0, 0, 0, 0);
             page.layout->setSpacing(SectionSpacing);
 
