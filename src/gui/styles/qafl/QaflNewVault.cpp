@@ -17,10 +17,12 @@
 
 #include "QaflNewVault.h"
 
+#include "QaflLanguage.h"
 #include "QaflType.h"
 
 #include "core/Config.h"
 #include "gui/Icons.h"
+#include "gui/PasswordWidget.h"
 #include "gui/dbsettings/DatabaseSettingsWidget.h"
 #include "gui/wizard/NewDatabaseWizard.h"
 #include "gui/wizard/NewDatabaseWizardPage.h"
@@ -192,8 +194,12 @@ namespace Qafl
                 connect(m_wizard, &QWizard::currentIdChanged, password, [password](int id) {
                     if (id == PasswordPage) {
                         for (auto edit : password->findChildren<QLineEdit*>("passwordEdit")) {
+                            if (auto* field = qobject_cast<PasswordWidget*>(edit->parentWidget())) {
+                                edit->setAccessibleName(field->accessibleName());
+                            }
+                            setLtrText(edit);
                             if (!edit->property("qaflMono").toBool()) {
-                                Type::applyMono(edit);
+                                Type::apply(edit, Type::mono);
                                 edit->setProperty("qaflMono", true);
                             }
                         }
@@ -300,6 +306,9 @@ namespace Qafl
                         layout->setAlignment(toggle, Qt::AlignLeading);
                     }
                     layout->insertWidget(2, backups);
+                    if (auto toggle = widget->findChild<QPushButton*>("additionalKeyOptionsToggle")) {
+                        QWidget::setTabOrder(backups->findChild<QCheckBox*>("qaflBackupCheck"), toggle);
+                    }
                 }
                 return backups;
             }

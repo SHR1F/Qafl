@@ -76,6 +76,7 @@ namespace Qafl::Layout
     void insertTagsHeaderInFocusOrder(QList<QWidget*>& sequence, QWidget* tagView);
     void refreshTagsSection(QWidget* tagsHeader);
     void insertSortInFocusOrder(QList<QWidget*>& sequence, QWidget* entryView);
+    bool moveFocus(const QList<QWidget*>& sequence, bool next);
     bool isEntrySectionHeader(const QAbstractItemView* view, const QPoint& pos);
     bool isFavoriteTag(QStringView tag);
     bool isFavorite(const Entry* entry);

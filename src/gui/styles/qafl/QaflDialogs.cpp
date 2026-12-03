@@ -17,6 +17,7 @@
 
 #include "QaflDialogs.h"
 
+#include "QaflLanguage.h"
 #include "QaflLinks.h"
 #include "QaflSettingsPages.h"
 #include "QaflType.h"
@@ -30,6 +31,7 @@
 #include "gui/PasswordWidget.h"
 
 #include <QAction>
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QEvent>
@@ -44,6 +46,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSlider>
+#include <QSpinBox>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QVBoxLayout>
@@ -481,6 +484,8 @@ namespace Qafl::Dialogs
 
         auto field = generator->findChild<PasswordWidget*>("editNewPassword");
         auto line = field->findChild<QLineEdit*>("passwordEdit");
+        line->setAccessibleName(field->accessibleName());
+        setLtrText(line);
         auto meter = generator->findChild<QProgressBar*>("entropyProgressBar");
         auto fieldLayout = generator->findChild<QGridLayout*>("passwordFieldLayout");
         auto stats = generator->findChild<QHBoxLayout*>("passwordStrengthTextLayout");
@@ -510,11 +515,12 @@ namespace Qafl::Dialogs
         styleProperty(field, "qaflGeneratorField", true);
         line->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         styleProperty(line, "qaflGeneratorText", true);
-        Type::applyMono(line);
+        Type::apply(line, Type::mono);
         new StrengthPaint(meter);
 
         for (auto name : {"buttonGenerate", "buttonCopy", "buttonAddWordList", "buttonDeleteWordList"}) {
             auto button = generator->findChild<QPushButton*>(name);
+            button->setAccessibleName(button->accessibleDescription());
             styleProperty(button, "qaflDialogAction", "ghost");
             button->setFixedSize(36, 36);
         }
@@ -534,6 +540,14 @@ namespace Qafl::Dialogs
             tabs->widget(i)->layout()->setAlignment(Qt::AlignTop);
         }
         auto passphraseLayout = tabs->widget(PasswordGeneratorWidget::Diceware)->layout();
+        auto* words = generator->findChild<QSpinBox*>("spinBoxWordCount");
+        auto* wordCount = generator->findChild<QLabel*>("labelWordCount");
+        wordCount->setBuddy(words);
+        generator->findChild<QSlider*>("sliderWordCount")->setAccessibleName(wordCount->text());
+        generator->findChild<QLabel*>("labelWordList")->setBuddy(generator->findChild<QComboBox*>("comboBoxWordList"));
+        generator->findChild<QLabel*>("labelWordSeparator")
+            ->setBuddy(generator->findChild<QLineEdit*>("editWordSeparator"));
+        generator->findChild<QLabel*>("wordCaseLabel")->setBuddy(generator->findChild<QComboBox*>("wordCaseComboBox"));
         for (int i = 0; i < passphraseLayout->count(); ++i) {
             if (auto spacer = passphraseLayout->itemAt(i)->spacerItem()) {
                 spacer->changeSize(0, 0, QSizePolicy::Fixed, QSizePolicy::Fixed);

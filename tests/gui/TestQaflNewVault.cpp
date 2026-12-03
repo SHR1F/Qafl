@@ -297,6 +297,41 @@ private slots:
         wizard->reject();
     }
 
+    void passwordFieldsAreNamedAndLtr()
+    {
+        applyTheme("light");
+        auto wizard = showWizard(Qt::RightToLeft);
+        toPasswordPage(*wizard);
+        QCOMPARE(wizard->currentId(), 2);
+        auto* page = wizard->currentPage();
+        for (auto name : {"enterPasswordEdit", "repeatPasswordEdit"}) {
+            auto* field = page->findChild<PasswordWidget*>(name);
+            QVERIFY(field);
+            auto* line = passwordLine(page, name);
+            QVERIFY(line);
+            QVERIFY(!line->accessibleName().isEmpty());
+            QCOMPARE(line->accessibleName(), field->accessibleName());
+            QCOMPARE(line->layoutDirection(), Qt::RightToLeft);
+            QVERIFY(line->alignment() & Qt::AlignLeft);
+            QVERIFY(line->alignment() & Qt::AlignAbsolute);
+        }
+    }
+
+    void backupTogglePrecedesAdvancedInTabOrder()
+    {
+        applyTheme("light");
+        auto wizard = showWizard();
+        toPasswordPage(*wizard);
+        QCOMPARE(wizard->currentId(), 2);
+        auto* backups = wizard->currentPage()->findChild<QCheckBox*>("qaflBackupCheck");
+        auto* advanced = wizard->currentPage()->findChild<QPushButton*>("additionalKeyOptionsToggle");
+        QVERIFY(backups && advanced);
+        backups->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(backups->hasFocus());
+        QTest::keyClick(backups, Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), advanced);
+    }
+
     void backupCheckboxUsesExistingConfigKey()
     {
         applyTheme("light");

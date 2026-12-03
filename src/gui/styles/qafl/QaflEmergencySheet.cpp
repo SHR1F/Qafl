@@ -150,12 +150,14 @@ namespace Qafl::EmergencySheet
                 // The page stays black on white in every theme, as it will be printed.
                 m_preview = new QTextBrowser(this);
                 m_preview->setObjectName("qaflEmergencyPreview");
+                m_preview->setAccessibleName(heading->text());
                 m_preview->setOpenLinks(false);
                 m_preview->setFrameShape(QFrame::NoFrame);
-                const auto tokens = Qafl::current();
+                const auto paper = Qafl::tokens(false);
                 m_preview->setStyleSheet(QStringLiteral("QTextBrowser { background: #ffffff; color: #000000; "
-                                                        "border: 1px solid %1; border-radius: 8px; }")
-                                             .arg(QColor(tokens.borderStrong).name()));
+                                                        "border: 1px solid %1; padding: 1px; border-radius: 8px; }"
+                                                        "QTextBrowser:focus { border: 2px solid %2; padding: 0; }")
+                                             .arg(QColor(paper.borderInput).name(), QColor(paper.accent).name()));
                 auto document = buildDocument(m_facts, m_rtl);
                 document->setDocumentMargin(28);
                 document->setParent(m_preview);

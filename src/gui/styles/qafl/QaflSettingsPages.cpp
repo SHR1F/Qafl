@@ -265,6 +265,7 @@ namespace Qafl::SettingsPages
                 m_stack->installEventFilter(this);
 
                 configureCategoryList(m_categories);
+                m_categories->setAccessibleName(QCoreApplication::translate("MainWindow", "Settings"));
 
                 buildPages();
                 updateSidebarWidth(m_categories);

@@ -17,6 +17,7 @@
 
 #include "gui/styles/light/LightStyle.h"
 #include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
 
 #include <QAbstractAnimation>
@@ -24,8 +25,10 @@
 #include <QGraphicsEffect>
 #include <QLabel>
 #include <QListWidget>
+#include <QPainter>
 #include <QPushButton>
 #include <QStackedWidget>
+#include <QStyleOption>
 #include <QTest>
 #include <QVBoxLayout>
 
@@ -90,6 +93,35 @@ private slots:
         QCOMPARE(button->grab().toImage(), hovered);
         QCOMPARE(list->grab().toImage(), selected);
         QCOMPARE(pages->grab().toImage(), page);
+    }
+
+    void selectedItemHasIndependentFocusRing()
+    {
+        QImage image(100, 24, QImage::Format_RGB32);
+        const auto tokens = Qafl::current();
+        image.fill(QColor(tokens.accentSelected));
+        QPainter painter(&image);
+        QStyleOptionFocusRect item;
+        item.rect = image.rect();
+        item.state = QStyle::State_Item | QStyle::State_Selected | QStyle::State_Enabled
+                     | QStyle::State_HasFocus | QStyle::State_KeyboardFocusChange;
+        QVERIFY(Qafl::Painter::drawPrimitive(QStyle::PE_FrameFocusRect, &item, &painter, nullptr));
+        painter.end();
+        QCOMPARE(image.pixelColor(50, 0), QColor(tokens.accent));
+    }
+
+    void flatButtonShowsKeyboardFocus()
+    {
+        QImage image(100, 26, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        QStyleOptionButton button;
+        button.rect = image.rect();
+        button.features = QStyleOptionButton::Flat;
+        button.state = QStyle::State_Enabled | QStyle::State_HasFocus | QStyle::State_KeyboardFocusChange;
+        QVERIFY(Qafl::Painter::drawPrimitive(QStyle::PE_PanelButtonCommand, &button, &painter, nullptr));
+        painter.end();
+        QCOMPARE(image.pixelColor(50, 0), QColor(Qafl::current().accent));
     }
 
     void retainedMotion_data()

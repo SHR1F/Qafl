@@ -18,6 +18,7 @@
 #include "QaflLayout.h"
 
 #include "QaflCards.h"
+#include "QaflEdit.h"
 #include "QaflHome.h"
 #include "QaflIcons.h"
 #include "QaflNewItem.h"
@@ -45,6 +46,7 @@
 #include <QAction>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QApplication>
 #include <QEvent>
 #include <QFileInfo>
 #include <QFrame>
@@ -75,6 +77,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <vector>
 #include <utility>
@@ -2645,6 +2648,9 @@ namespace Qafl::Layout
 
         polishSidebarView(groupView);
         polishSidebarView(tagView);
+        groupView->setAccessibleName(QCoreApplication::translate("Qafl::Shell", "Folders"));
+        tagView->setAccessibleName(QCoreApplication::translate("MainWindow", "Tags"));
+        entryView->setAccessibleName(QCoreApplication::translate("Qafl::QaflCommandPalette", "Items"));
         groupView->header()->setSectionResizeMode(QHeaderView::Stretch);
         groupSplitter->setMinimumWidth(180);
         entryView->setFrameShape(QFrame::NoFrame);
@@ -2756,6 +2762,14 @@ namespace Qafl::Layout
             }
             for (int i = 0; i < sequence.size(); ++i) {
                 if (auto* preview = qobject_cast<EntryPreviewWidget*>(sequence.at(i))) {
+                    const auto editorFocus = Edit::focusOrder(databaseWidget(entryView));
+                    if (!editorFocus.isEmpty()) {
+                        sequence.removeAt(i);
+                        for (auto* control : editorFocus) {
+                            sequence.insert(i++, control);
+                        }
+                        break;
+                    }
                     auto* bulk = static_cast<BulkSelection*>(preview->findChild<QWidget*>(QStringLiteral("qaflBulkSelection")));
                     if (bulk && !bulk->isHidden()) {
                         sequence.removeAt(i);
@@ -2771,8 +2785,8 @@ namespace Qafl::Layout
                         sequence.removeAt(i);
                         int insertAt = i;
                         const char* const order[] = {
-                            "qaflFillButton",
                             "qaflFavoriteButton",
+                            "qaflFillButton",
                             "qaflEditButton",
                             "qaflItemMoreButton",
                             "toggleUsernameButton",
@@ -2798,6 +2812,34 @@ namespace Qafl::Layout
                 }
             }
         }
+    }
+
+    bool moveFocus(const QList<QWidget*>& sequence, bool next)
+    {
+        qsizetype index = -1;
+        for (auto* focused = QApplication::focusWidget(); focused && index < 0; focused = focused->parentWidget()) {
+            index = sequence.indexOf(focused);
+            if (index < 0) {
+                const auto it = std::find_if(sequence.cbegin(), sequence.cend(), [focused](const QWidget* widget) {
+                    return widget->focusProxy() == focused;
+                });
+                if (it != sequence.cend()) {
+                    index = std::distance(sequence.cbegin(), it);
+                }
+            }
+        }
+        const auto step = next ? 1 : -1;
+        auto i = index < 0 ? (next ? 0 : sequence.size() - 1) : index + step;
+        for (; i >= 0 && i < sequence.size(); i += step) {
+            auto* control = sequence[i];
+            if (control->isVisible() && control->isEnabled() && !control->size().isEmpty()) {
+                control->setFocus(next ? Qt::TabFocusReason : Qt::BacktabFocusReason);
+                if (control->hasFocus()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     bool isEntrySectionHeader(const QAbstractItemView* view, const QPoint& pos)

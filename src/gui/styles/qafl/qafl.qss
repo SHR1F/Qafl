@@ -195,6 +195,17 @@ NewDatabaseWizardPage QLineEdit,
 ImportWizardPageSelect QLineEdit {
     min-height: 30px; /* about 41 px with the native frame */
 }
+QPlainTextEdit#downloadCommandInput {
+    background: ${bg.surface};
+    color: ${text.primary};
+    border: 1px solid ${border.input};
+    border-radius: 5px;
+    padding: 3px;
+}
+QPlainTextEdit#downloadCommandInput:focus {
+    border: 2px solid ${accent.default};
+    padding: 2px;
+}
 QFrame[qaflNote="info"] {
     background: ${banner.info};
     border: 1px solid ${border.subtle};
@@ -301,7 +312,6 @@ QSlider[qaflGeneratorSlider="true"]::handle:horizontal {
     border: 1px solid ${accent.default};
     border-radius: 8px;
 }
-QSlider[qaflGeneratorSlider="true"]::handle:horizontal:focus,
 QSlider[qaflGeneratorSlider="true"]::handle:horizontal:hover {
     background: ${accent.subtle};
 }

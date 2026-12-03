@@ -6,10 +6,12 @@
 #pragma once
 
 #include <functional>
+#include <QList>
 
 class DatabaseWidget;
 class Entry;
 class MainWindow;
+class QWidget;
 
 namespace Qafl::Edit
 {
@@ -17,7 +19,7 @@ namespace Qafl::Edit
     bool isEditing(const DatabaseWidget* database);
     bool isModified(const DatabaseWidget* database);
     bool deferSearchRefresh(DatabaseWidget* database);
-    bool moveFocus(DatabaseWidget* database, bool next);
+    QList<QWidget*> focusOrder(const DatabaseWidget* database);
     bool allowLeaving(DatabaseWidget* database);
     bool allowEntrySelection(DatabaseWidget* database, Entry* entry);
     bool allowGroupSelection(DatabaseWidget* database);

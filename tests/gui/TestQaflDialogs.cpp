@@ -39,6 +39,7 @@
 #include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflLinks.h"
 #include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/styles/qafl/QaflSettings.h"
 #include "gui/wizard/ImportWizard.h"
@@ -554,6 +555,68 @@ private slots:
         verifyNoRunningAnimations();
     }
 
+    void generatorAccessibleNames()
+    {
+        applyTheme("light");
+        PasswordGeneratorWidget generator;
+        auto* tabs = generator.findChild<QTabWidget*>("tabWidget");
+        QVERIFY(tabs);
+        tabs->setCurrentIndex(PasswordGeneratorWidget::Diceware);
+        for (const auto* name : {"passwordEdit",
+                                 "buttonGenerate",
+                                 "buttonCopy",
+                                 "comboBoxWordList",
+                                 "buttonDeleteWordList",
+                                 "buttonAddWordList",
+                                 "sliderWordCount",
+                                 "spinBoxWordCount",
+                                 "editWordSeparator",
+                                 "wordCaseComboBox"}) {
+            auto* control = generator.findChild<QWidget*>(QLatin1String(name));
+            QVERIFY2(control, name);
+            auto* accessible = QAccessible::queryAccessibleInterface(control);
+            QVERIFY2(accessible && !accessible->text(QAccessible::Name).trimmed().isEmpty(), name);
+        }
+    }
+
+    void generatorPasswordUsesLtrTextInRtl()
+    {
+        applyTheme("light");
+        PasswordGeneratorWidget generator;
+        generator.setLayoutDirection(Qt::RightToLeft);
+        auto* edit = generator.findChild<QLineEdit*>("passwordEdit");
+        QVERIFY(edit);
+        QCOMPARE(edit->layoutDirection(), Qt::RightToLeft);
+        QVERIFY(edit->alignment() & Qt::AlignLeft);
+        QVERIFY(edit->alignment() & Qt::AlignAbsolute);
+    }
+
+    void generatorSliderShowsKeyboardFocus()
+    {
+        applyTheme("light");
+        PasswordGeneratorWidget generator;
+        generator.show();
+        QVERIFY(QTest::qWaitForWindowActive(&generator));
+        auto* slider = generator.findChild<QSlider*>("sliderLength");
+        auto* generate = generator.findChild<QPushButton*>("buttonGenerate");
+        QVERIFY(slider && generate);
+        generate->setFocus(Qt::TabFocusReason);
+        const auto idle = slider->grab().toImage();
+        slider->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(slider->hasFocus());
+        QVERIFY(slider->grab().toImage() != idle);
+    }
+
+    void settingsCategoryAccessibleName()
+    {
+        applyTheme("light");
+        ApplicationSettingsWidget settings;
+        auto* categories = settings.findChild<QListWidget*>("categoryList");
+        QVERIFY(categories);
+        auto* accessible = QAccessible::queryAccessibleInterface(categories);
+        QVERIFY(accessible && !accessible->text(QAccessible::Name).trimmed().isEmpty());
+    }
+
     void generatorCopyUsesExistingButton()
     {
         const auto oldClear = config()->get(Config::Security_ClearClipboard);
@@ -941,6 +1004,32 @@ private slots:
         }
     }
 
+    void settingsOptionIndentFollowsLayoutDirection()
+    {
+        applyTheme("light");
+        ApplicationSettingsWidget settings;
+        settings.loadSettings();
+        settings.resize(900, 720);
+        settings.show();
+        auto* path = settings.findChild<QLineEdit*>("backupFilePath");
+        auto* save = settings.findChild<QCheckBox*>("autoSaveAfterEveryChangeCheckBox");
+        QVERIFY(path && save);
+        auto* pathRow = path->parentWidget();
+        auto* section = pathRow->parentWidget();
+        auto* saveRow = save->parentWidget();
+        auto* caption = saveRow->findChild<QLabel*>(QString{}, Qt::FindDirectChildrenOnly);
+        QVERIFY(caption);
+
+        settings.setLayoutDirection(Qt::LeftToRight);
+        QTRY_VERIFY(pathRow->geometry().left() > section->rect().left());
+        QTRY_VERIFY(caption->geometry().left() > saveRow->rect().left());
+        const int pathIndent = pathRow->geometry().left() - section->rect().left();
+        const int captionIndent = caption->geometry().left() - saveRow->rect().left();
+        settings.setLayoutDirection(Qt::RightToLeft);
+        QTRY_COMPARE(section->rect().right() - pathRow->geometry().right(), pathIndent);
+        QTRY_COMPARE(saveRow->rect().right() - caption->geometry().right(), captionIndent);
+    }
+
     void settingsFlatSections()
     {
         for (const QString& theme : {QStringLiteral("light"), QStringLiteral("dark")}) {
@@ -1140,6 +1229,40 @@ private slots:
         QCOMPARE(wizard.field("ImportType").toInt(), static_cast<int>(ImportWizard::IMPORT_CSV));
         QCOMPARE(wizard.currentPage()->findChild<QLabel*>("qaflStepTitle")->text(), QStringLiteral("Export from Firefox"));
         wizard.reject();
+    }
+
+    void remoteImportCommandInputReleasesTab()
+    {
+        applyTheme("light");
+        ImportWizard wizard;
+        wizard.setLayoutDirection(Qt::RightToLeft);
+        wizard.show();
+        QVERIFY(QTest::qWaitForWindowActive(&wizard));
+        auto* remote = wizard.currentPage()->findChild<QAbstractButton*>("qaflImportTile_remote");
+        QVERIFY(remote);
+        remote->click();
+        wizard.next();
+        QCOMPARE(wizard.currentId(), 1);
+        auto* page = wizard.currentPage();
+        auto* input = page->findChild<QPlainTextEdit*>("downloadCommandInput");
+        QVERIFY(input && input->isVisible());
+        auto* password = page->findChild<PasswordWidget*>("passwordEdit");
+        QVERIFY(password);
+        auto* line = password->findChild<QLineEdit*>("passwordEdit");
+        QVERIFY(line && (line->alignment() & Qt::AlignAbsolute) && (line->alignment() & Qt::AlignLeft));
+        QCOMPARE(line->layoutDirection(), Qt::RightToLeft);
+        line->setFocus(Qt::TabFocusReason);
+        const auto idle = input->grab().toImage();
+        input->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(input->hasFocus());
+        const auto focused = input->grab().toImage();
+        QCOMPARE(focused.pixelColor(focused.width() / 2, 0), QColor(Qafl::current().accent));
+        QVERIFY(focused != idle);
+        QTest::keyClick(input, Qt::Key_Tab);
+        QVERIFY(!input->hasFocus());
+        QVERIFY(input->toPlainText().isEmpty());
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab, Qt::ShiftModifier);
+        QCOMPARE(QApplication::focusWidget(), input);
     }
 
     void importContinueRequiresFileAndEscCancels()

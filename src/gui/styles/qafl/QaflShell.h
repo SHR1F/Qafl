@@ -17,6 +17,7 @@ class QWidget;
 namespace Qafl::Shell
 {
     void install(MainWindow* window, DatabaseTabWidget* tabs);
+    bool moveFocus(MainWindow* window, DatabaseWidget* database, bool next);
     void insertSidebarInFocusOrder(QList<QWidget*>& sequence, QWidget* groupView);
     bool isHomeVisible(const DatabaseWidget* database);
     void hideHome(DatabaseWidget* database);

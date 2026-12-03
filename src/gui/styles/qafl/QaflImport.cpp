@@ -17,6 +17,7 @@
 
 #include "QaflImport.h"
 
+#include "QaflLanguage.h"
 #include "QaflIcons.h"
 #include "QaflPalette.h"
 #include "QaflType.h"
@@ -788,7 +789,8 @@ namespace Qafl::Import
                 if (auto* pw = m_selectPage->findChild<PasswordWidget*>(QStringLiteral("passwordEdit"))) {
                     if (auto* line = pw->findChild<QLineEdit*>(QStringLiteral("passwordEdit"))) {
                         line->setMinimumHeight(InputHeight);
-                        Type::applyMono(line);
+                        setLtrText(line);
+                        Type::apply(line, Type::mono);
                         line->setAccessibleName(Text::tr("Password"));
                     }
                 }
@@ -811,6 +813,7 @@ namespace Qafl::Import
                 }
                 if (auto* input = m_selectPage->findChild<QPlainTextEdit*>(QStringLiteral("downloadCommandInput"))) {
                     input->setLayoutDirection(Qt::LeftToRight);
+                    input->setTabChangesFocus(true);
                     input->setAccessibleName(Text::tr("Command input"));
                 }
 
@@ -927,6 +930,7 @@ namespace Qafl::Import
                 table->setAlternatingRowColors(false);
                 table->setSelectionMode(QAbstractItemView::NoSelection);
                 table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+                table->setTabKeyNavigation(false);
                 table->verticalHeader()->hide();
                 table->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
                 table->verticalHeader()->setDefaultSectionSize(ReviewRowHeight);

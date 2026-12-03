@@ -2009,11 +2009,12 @@ void DatabaseWidget::showEvent(QShowEvent* event)
 
 bool DatabaseWidget::focusNextPrevChild(bool next)
 {
-    if (Qafl::isActive() && Qafl::Edit::moveFocus(this, next)) return true; // QAFL-HOOK: follow visual keyboard order inside the edit card
+    if (Qafl::isActive() && !isEntryViewActive()) return QStackedWidget::focusNextPrevChild(next); // QAFL-HOOK: let vault dialogs and reports use their own tab chains
     // [parent] <-> GroupView <-> TagView <-> EntryView <-> EntryPreview <-> [parent]
     QList<QWidget*> sequence = {m_groupView, m_tagView, m_entryView, m_previewView};
     Qafl::Layout::insertTagsHeaderInFocusOrder(sequence, m_tagView); // QAFL-HOOK: include the sidebar header in keyboard navigation
     Qafl::Layout::insertSortInFocusOrder(sequence, m_entryView); // QAFL-HOOK: include card sorting in keyboard navigation
+    if (Qafl::isActive()) return Qafl::Layout::moveFocus(sequence, next) || QStackedWidget::focusNextPrevChild(next); // QAFL-HOOK: traverse Qafl controls with keyboard focus
     auto widget = qApp->focusWidget();
     if (!widget) {
         return QStackedWidget::focusNextPrevChild(next);

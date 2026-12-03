@@ -630,26 +630,11 @@ namespace Qafl::Edit
                 m_title->setFocus(Qt::OtherFocusReason);
             }
 
-            bool moveFocus(bool next)
+            QList<QWidget*> focusOrder() const
             {
-                auto* focused = QApplication::focusWidget();
-                if (!focused || !isAncestorOf(focused)) {
-                    return false;
-                }
                 QList<QWidget*> order;
                 collectTabWidgets(layout(), order);
-                const auto index = order.indexOf(focused);
-                if (index < 0) {
-                    return false;
-                }
-                for (auto pos = index + (next ? 1 : -1); pos >= 0 && pos < order.size(); pos += next ? 1 : -1) {
-                    auto* candidate = order[pos];
-                    if (candidate->isVisible() && candidate->isEnabled()) {
-                        candidate->setFocus(next ? Qt::TabFocusReason : Qt::BacktabFocusReason);
-                        return true;
-                    }
-                }
-                return false;
+                return order;
             }
 
             bool isModified() const
@@ -1347,8 +1332,7 @@ namespace Qafl::Edit
 
             void rebuildTabOrder()
             {
-                QList<QWidget*> order;
-                collectTabWidgets(layout(), order);
+                const auto order = focusOrder();
                 for (int index = 1; index < order.size(); ++index) {
                     QWidget::setTabOrder(order[index - 1], order[index]);
                 }
@@ -1485,10 +1469,10 @@ namespace Qafl::Edit
         return isEditing(database) || preserveSelection;
     }
 
-    bool moveFocus(DatabaseWidget* database, bool next)
+    QList<QWidget*> focusOrder(const DatabaseWidget* database)
     {
         auto* card = editor(database);
-        return card && card->moveFocus(next);
+        return card ? card->focusOrder() : QList<QWidget*>{};
     }
 
     bool allowLeaving(DatabaseWidget* database)

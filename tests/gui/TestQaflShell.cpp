@@ -1297,31 +1297,33 @@ private slots:
         auto* lockAction = window.findChild<QAction*>("actionLockDatabase");
         QVERIFY(lock->toolTip().contains(lockAction->shortcut().toString(QKeySequence::NativeText)));
 
-        // Verify Tab order with 1 vault AND with 2 vaults: search -> sidebar -> list -> details -> search.
         auto verifyCycle = [&] {
             auto* searchEdit = window.findChild<QLineEdit*>("searchEdit");
+            auto* switcher = window.findChild<QToolButton*>("qaflVaultSwitcher");
+            auto* add = window.findChild<QToolButton*>("qaflNewItem");
+            auto* more = window.findChild<QToolButton*>("qaflMore");
             auto* home = dbWidget->findChild<QToolButton*>("qaflHome");
             auto* all = dbWidget->findChild<QToolButton*>("qaflAllItems");
             auto* entryView = dbWidget->entryView();
             auto* preview = dbWidget->findChild<QWidget*>("previewWidget");
-            QVERIFY(searchEdit && home && all && entryView && preview);
+            QVERIFY(searchEdit && switcher && add && more && home && all && entryView && preview);
 
-            searchEdit->setFocus();
-            QCoreApplication::processEvents();
-            QVERIFY(searchEdit->hasFocus());
-
-            QTest::keyClick(searchEdit, Qt::Key_Tab);
-            QCoreApplication::processEvents();
-            QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(home));
-
-            QTest::keyClick(home, Qt::Key_Tab);
-            QCoreApplication::processEvents();
-            QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(all));
+            const QList<QWidget*> firstStops{switcher, searchEdit, add, lock, more, home, all};
+            switcher->setFocus();
+            QTRY_VERIFY(switcher->hasFocus());
+            for (qsizetype i = 1; i < firstStops.size(); ++i) {
+                QTest::keyClick(firstStops[i - 1], Qt::Key_Tab);
+                QCOMPARE(QApplication::focusWidget(), firstStops[i]);
+                QTest::keyClick(firstStops[i], Qt::Key_Tab, Qt::ShiftModifier);
+                QCOMPARE(QApplication::focusWidget(), firstStops[i - 1]);
+                QTest::keyClick(firstStops[i - 1], Qt::Key_Tab);
+                QCOMPARE(QApplication::focusWidget(), firstStops[i]);
+            }
 
             bool sawList = false;
             bool sawDetails = false;
-            bool wrappedToSearch = false;
-            for (int step = 0; step < 35; ++step) {
+            bool wrappedToToolbar = false;
+            for (int step = 0; step < 40; ++step) {
                 QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
                 QCoreApplication::processEvents();
                 QWidget* focused = QApplication::focusWidget();
@@ -1330,14 +1332,14 @@ private slots:
                 } else if (focused == preview || preview->isAncestorOf(focused)) {
                     QVERIFY(sawList);
                     sawDetails = true;
-                } else if (focused == searchEdit && sawDetails) {
-                    wrappedToSearch = true;
+                } else if (focused == switcher && sawDetails) {
+                    wrappedToToolbar = true;
                     break;
                 }
             }
             QVERIFY(sawList);
             QVERIFY(sawDetails);
-            QVERIFY(wrappedToSearch);
+            QVERIFY(wrappedToToolbar);
         };
 
         dbWidget->entryView()->clearSelection();
@@ -1543,13 +1545,17 @@ private slots:
         fillButton->click();
         QCOMPARE(triggered.size(), 1);
 
-        // Reachable by Tab from entry list; Enter and Space trigger the action.
+        // Follow the header's visual order from the item list through Favorite to Fill.
+        auto* favorite = dbWidget->findChild<QToolButton*>("qaflFavoriteButton");
+        QVERIFY(favorite && favorite->isVisible());
         dbWidget->entryView()->setFocus();
         QCoreApplication::processEvents();
         QVERIFY(dbWidget->entryView()->hasFocus());
         QTest::keyClick(dbWidget->entryView(), Qt::Key_Tab);
         QCoreApplication::processEvents();
-        QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(fillButton));
+        QCOMPARE(QApplication::focusWidget(), favorite);
+        QTest::keyClick(favorite, Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), fillButton);
 
         QTest::keyClick(fillButton, Qt::Key_Return);
         QCOMPARE(triggered.size(), 2);
@@ -2517,9 +2523,11 @@ private slots:
         }
         auto* searchEdit = window.findChild<QLineEdit*>("searchEdit");
         QVERIFY(searchEdit);
-        searchEdit->setFocus();
+        auto* more = window.findChild<QToolButton*>("qaflMore");
+        QVERIFY(more);
+        more->setFocus();
         QCoreApplication::processEvents();
-        QTest::keyClick(searchEdit, Qt::Key_Tab);
+        QTest::keyClick(more, Qt::Key_Tab);
         QCoreApplication::processEvents();
         QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(homeBtn));
 

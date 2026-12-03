@@ -40,6 +40,7 @@
 #include "gui/reports/ReportsWidgetHealthcheck.h"
 #include "gui/reports/ReportsWidgetHibp.h"
 #include "gui/styles/qafl/QaflCommandPalette.h"
+#include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflWatchtower.h"
 
 #include <QAbstractItemModel>
@@ -52,6 +53,7 @@
 #include <QListView>
 #include <QListWidget>
 #include <QMenu>
+#include <QPainter>
 #include <QPixmapCache>
 #include <QPointer>
 #include <QProgressBar>
@@ -59,6 +61,7 @@
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStackedWidget>
+#include <QStyleOptionViewItem>
 #include <QTableView>
 #include <QTemporaryDir>
 #include <QTest>
@@ -682,6 +685,38 @@ private slots:
         QTRY_COMPARE(stack->currentWidget(), static_cast<QWidget*>(edit));
         emit edit->editFinished(false);
         QTRY_COMPARE(stack->currentWidget(), static_cast<QWidget*>(page));
+    }
+
+    void selectedReportItemShowsKeyboardFocus()
+    {
+        const auto fixture = makeFixture();
+        W::Widget page;
+        page.load(fixture.database);
+        page.reload();
+        page.selectCategory(Category::Reused);
+        auto* list = page.findChild<QListView*>("qaflWatchtowerList");
+        QVERIFY(list);
+        const auto index = list->model()->index(0, 0);
+        QVERIFY(index.isValid());
+
+        QStyleOptionViewItem option;
+        option.initFrom(list);
+        option.widget = list;
+        option.rect = QRect(0, 0, 500, 56);
+        option.state = QStyle::State_Enabled | QStyle::State_Selected | QStyle::State_HasFocus;
+        const auto render = [&] {
+            QImage image(option.rect.size(), QImage::Format_RGB32);
+            image.fill(QColor(Qafl::current().bgSurface));
+            QPainter painter(&image);
+            list->itemDelegateForIndex(index)->paint(&painter, option, index);
+            painter.end();
+            return image;
+        };
+        const auto idle = render();
+        option.state |= QStyle::State_KeyboardFocusChange;
+        const auto focused = render();
+        QCOMPARE(focused.pixelColor(option.rect.center().x(), 1), QColor(Qafl::current().accent));
+        QVERIFY(focused != idle);
     }
 
     void tilesSelectCategories()

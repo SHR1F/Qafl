@@ -7,6 +7,8 @@
 
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QKeyEvent>
+#include <QLineEdit>
 #include <QLocale>
 #include <QTranslator>
 
@@ -27,5 +29,13 @@ namespace Qafl
             }
         }
         QGuiApplication::setLayoutDirection(direction);
+    }
+
+    void setLtrText(QLineEdit* edit)
+    {
+        // Keep side buttons mirrored while giving password and path text its own direction.
+        edit->setAlignment(Qt::AlignLeft | Qt::AlignAbsolute);
+        QKeyEvent event(QEvent::KeyPress, Qt::Key_Direction_L, Qt::NoModifier);
+        QCoreApplication::sendEvent(edit, &event);
     }
 }

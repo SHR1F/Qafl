@@ -36,6 +36,7 @@
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflSettings.h"
+#include "gui/styles/qafl/QaflType.h"
 #include "gui/widgets/ElidedLabel.h"
 #include "gui/wizard/ImportWizard.h"
 #include "gui/wizard/NewDatabaseWizard.h"
@@ -43,16 +44,20 @@
 #include "keys/PasswordKey.h"
 
 #include <QAbstractAnimation>
+#include <QAccessible>
 #include <QAction>
 #include <QDir>
 #include <QDialogButtonBox>
 #include <QFileInfo>
 #include <QGraphicsEffect>
+#include <QListWidget>
 #include <QMetaProperty>
+#include <QPainter>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QSignalSpy>
+#include <QStyleOptionViewItem>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
@@ -554,6 +559,81 @@ private slots:
         tabs->addDatabaseTab(dbPath);
         open = tabs->currentDatabaseWidget()->findChild<DatabaseOpenWidget*>();
         QVERIFY(open->findChild<QWidget*>("qaflUnlockMethods")->isVisible());
+        QVERIFY(tabs->closeDatabaseTab(0));
+    }
+
+    void unlockHardwareRefreshShowsFocus()
+    {
+        auto window = makeWindow();
+        auto* tabs = window->findChild<DatabaseTabWidget*>();
+        tabs->addDatabaseTab(m_fixture);
+        auto* open = tabs->currentDatabaseWidget()->findChild<DatabaseOpenWidget*>();
+        auto* more = open->findChild<QPushButton*>("qaflUnlockMore");
+        auto* refresh = open->findChild<QPushButton*>("refreshHardwareKeys");
+        QVERIFY(more && refresh);
+        more->setChecked(true);
+        QTRY_VERIFY(refresh->isVisible() && refresh->isEnabled());
+        more->setFocus(Qt::TabFocusReason);
+        const auto idle = refresh->grab().toImage();
+        refresh->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(refresh->hasFocus());
+        const auto focused = refresh->grab().toImage();
+        QCOMPARE(focused.pixelColor(focused.width() / 2, 0), QColor(Qafl::current().accent));
+        QVERIFY(focused != idle);
+        QVERIFY(tabs->closeDatabaseTab(0));
+    }
+
+    void selectedRecentVaultUsesSelectedCaptionToken()
+    {
+        applyTheme("dark");
+        const auto restore = qScopeGuard([] { applyTheme("light"); });
+        auto window = makeWindow();
+        auto* recent = window->findChild<QListWidget*>("recentListWidget");
+        QVERIFY(recent);
+        recent->clear();
+        recent->addItem(QStringLiteral("C:/WWWWWWWWWWWWWWWWWWWWWWWW/example.kdbx"));
+        QStyleOptionViewItem option;
+        option.initFrom(recent);
+        option.widget = recent;
+        option.rect = QRect(0, 0, 400, 56);
+        option.state = QStyle::State_Enabled | QStyle::State_Selected;
+        const auto colors = Qafl::current();
+        QImage image(option.rect.size(), QImage::Format_RGB32);
+        image.fill(QColor(colors.bgSurface));
+        QPainter painter(&image);
+        const auto index = recent->model()->index(0, 0);
+        recent->itemDelegateForIndex(index)->paint(&painter, option, index);
+        painter.end();
+
+        const int captionHeight = QFontMetrics(Qafl::Type::caption()).height();
+        const int titleHeight = QFontMetrics(Qafl::Type::bodyStrong()).height();
+        const int captionTop = (image.height() - captionHeight + titleHeight) / 2;
+        int maxCaptionRed = 0;
+        for (int y = captionTop; y < captionTop + captionHeight; ++y) {
+            for (int x = 12; x < image.width() - 12; ++x) {
+                maxCaptionRed = qMax(maxCaptionRed, image.pixelColor(x, y).red());
+            }
+        }
+        QVERIFY(maxCaptionRed > QColor(colors.textSecondary).red());
+        QVERIFY(maxCaptionRed <= QColor(colors.textSelectedSecondary).red());
+    }
+
+    void unlockKeyFileEditorHasNameAndLtrText()
+    {
+        auto window = makeWindow(Qt::RightToLeft);
+        auto* tabs = window->findChild<DatabaseTabWidget*>();
+        tabs->addDatabaseTab(m_fixture);
+        auto* open = tabs->currentDatabaseWidget()->findChild<DatabaseOpenWidget*>();
+        auto* field = open->findChild<PasswordWidget*>("keyFileLineEdit");
+        QVERIFY(field);
+        auto* edit = qobject_cast<QLineEdit*>(field->focusProxy());
+        QVERIFY(edit);
+        const auto* accessible = QAccessible::queryAccessibleInterface(edit);
+        QVERIFY(accessible);
+        QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
+        QCOMPARE(accessible->text(QAccessible::Name), field->accessibleName());
+        QCOMPARE(edit->layoutDirection(), Qt::RightToLeft);
+        QCOMPARE(edit->alignment(), Qt::AlignLeft | Qt::AlignAbsolute);
         QVERIFY(tabs->closeDatabaseTab(0));
     }
 

@@ -1442,6 +1442,7 @@ bool MainWindow::focusNextPrevChild(bool next)
     // Only navigate around the main window if the database widget is showing the entry view
     auto dbWidget = m_ui->tabWidget->currentDatabaseWidget();
     if (dbWidget && dbWidget->isVisible() && dbWidget->isEntryViewActive()) {
+        if (Qafl::isActive()) return Qafl::Shell::moveFocus(this, dbWidget, next) || QMainWindow::focusNextPrevChild(next); // QAFL-HOOK: include the Qafl toolbar in keyboard navigation
         // Search Widget <-> Tab Widget <-> DbWidget
         if (next) {
             if (m_searchWidget->hasFocus()) {

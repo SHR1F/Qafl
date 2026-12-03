@@ -36,10 +36,10 @@
 
 #include <QAction>
 #include <QActionGroup>
+#include <QApplication>
 #include <QCoreApplication>
 #include <QEvent>
 #include <QFileInfo>
-#include <QFocusEvent>
 #include <QHBoxLayout>
 #include <QIconEngine>
 #include <QImage>
@@ -1280,40 +1280,16 @@ namespace Qafl::Shell
             return groups ? dynamic_cast<Sidebar*>(groups->parentWidget()) : nullptr;
         }
 
-        class TabFocus final : public QObject
+        QList<QWidget*> toolbarFocusOrder(const MainWindow* window)
         {
-        public:
-            TabFocus(DatabaseTabWidget* tabs, SearchWidget* search)
-                : QObject(tabs)
-                , m_tabs(tabs)
-                , m_search(search)
-            {
-                tabs->installEventFilter(this);
-            }
-
-        protected:
-            bool eventFilter(QObject* watched, QEvent* event) override
-            {
-                // MainWindow routes keyboard focus via the tabs when there is more than one.
-                // Forward it past the hidden tab bar to the next visible region.
-                if (watched == m_tabs && event->type() == QEvent::FocusIn) {
-                    const auto reason = static_cast<QFocusEvent*>(event)->reason();
-                    auto* database = m_tabs->currentDatabaseWidget();
-                    if (database && database->isEntryViewActive()) {
-                        if (reason == Qt::BacktabFocusReason) {
-                            m_search->focusSearch();
-                        } else {
-                            database->setFocus(Qt::TabFocusReason);
-                        }
-                    }
+            QList<QWidget*> order;
+            for (const auto* name : {"qaflVaultSwitcher", "searchEdit", "qaflNewItem", "qaflLock", "qaflMore"}) {
+                if (auto* widget = window->findChild<QWidget*>(QLatin1String(name))) {
+                    order.append(widget);
                 }
-                return false;
             }
-
-        private:
-            DatabaseTabWidget* const m_tabs;
-            SearchWidget* const m_search;
-        };
+            return order;
+        }
 
         QAction* command(MainWindow* window, const char* name)
         {
@@ -1551,8 +1527,7 @@ namespace Qafl::Shell
             fieldLayout->setContentsMargins(0, 0, 0, 0);
             fieldLayout->setSpacing(0);
             fieldLayout->addWidget(edit, 1);
-            // Reparenting searchEdit into qaflSearchField clears SearchWidget's focus proxy; restore it
-            // so MainWindow::focusNextPrevChild recognizes focus in search and advances to the sidebar.
+            // Keep shortcuts and keyboard navigation directed at the reparented search input.
             search->setFocusProxy(edit);
 
             new SearchHintOverlay(edit, tabs);
@@ -1880,6 +1855,10 @@ namespace Qafl::Shell
         installMore(window, more);
         toolbar->addWidget(more);
         more->setIconSize({TopBarIconSize, TopBarIconSize});
+        const auto focusOrder = toolbarFocusOrder(window);
+        for (qsizetype i = 1; i < focusOrder.size(); ++i) {
+            QWidget::setTabOrder(focusOrder[i - 1], focusOrder[i]);
+        }
 
         auto* tabBar = tabs->findChild<QTabBar*>(QString{}, Qt::FindDirectChildrenOnly);
         auto* separator = window->findChild<QWidget*>(QStringLiteral("toolbarSeparator"));
@@ -1887,19 +1866,14 @@ namespace Qafl::Shell
             if (tabBar) {
                 tabBar->hide();
             }
-            // Clear QTabWidget's focus proxy (the hidden tabBar) and keep TabFocus when multiple
-            // vaults are open so MainWindow::focusNextPrevChild's handoff through tabWidget
-            // triggers TabFocus::eventFilter instead of being dropped by the hidden tabBar.
             tabs->setFocusProxy(nullptr);
-            tabs->setFocusPolicy(tabs->count() > 1 ? Qt::TabFocus : Qt::NoFocus);
+            tabs->setFocusPolicy(Qt::NoFocus);
             if (separator && tabs->count() > 0) {
                 separator->setVisible(true);
             }
         };
         QObject::connect(tabs, &DatabaseTabWidget::tabVisibilityChanged, tabs, hideTabBar);
         hideTabBar();
-        new TabFocus(tabs, search);
-
         auto* safety = command(window, "actionWatchtower");
         auto* settingsAction = command(window, "actionSettings");
         auto* autoTypeAction = command(window, "actionEntryAutoType");
@@ -1923,6 +1897,32 @@ namespace Qafl::Shell
             }
         }
 #endif
+    }
+
+    bool moveFocus(MainWindow* window, DatabaseWidget* database, bool next)
+    {
+        const auto order = toolbarFocusOrder(window);
+        auto* focused = QApplication::focusWidget();
+        const auto index = order.indexOf(focused);
+        if (index < 0 && (!focused || !database->isAncestorOf(focused))) {
+            return false;
+        }
+
+        const int step = next ? 1 : -1;
+        const auto reason = next ? Qt::TabFocusReason : Qt::BacktabFocusReason;
+        auto i = index >= 0 ? index + step : (next ? 0 : order.size() - 1);
+        for (; i >= 0 && i < order.size(); i += step) {
+            auto* control = order[i];
+            if (control->isVisible() && control->isEnabled()) {
+                control->setFocus(reason);
+                return true;
+            }
+        }
+        if (index >= 0) {
+            database->setFocus(reason);
+            return true;
+        }
+        return false;
     }
 
     void insertSidebarInFocusOrder(QList<QWidget*>& sequence, QWidget* groupView)

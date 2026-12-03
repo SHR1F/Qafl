@@ -152,7 +152,7 @@ namespace Qafl::Painter
             } else if (isFlat) {
                 rest = Qt::transparent;
                 border = Qt::transparent;
-                if (!hover && !down && !(isHighContrast() && focus)) {
+                if (!hover && !down && !focus) {
                     return true; // flat, idle: nothing to draw
                 }
             }
@@ -807,8 +807,13 @@ namespace Qafl::Painter
                 p->restore();
                 return true;
             }
-            // Item views: the selected row already shows the accent bar; a second frame is noise.
-            if ((option->state & QStyle::State_Item) && (option->state & QStyle::State_Selected)) {
+            if (option->state & QStyle::State_Item) {
+                if (keyboardFocus(option)) {
+                    p->save();
+                    p->setRenderHint(QPainter::Antialiasing);
+                    strokeRounded(p, option->rect, RadiusControl, c(current().accent), focusRingWidth(2.0));
+                    p->restore();
+                }
                 return true;
             }
             return false;
@@ -943,9 +948,9 @@ namespace Qafl::Painter
                     }
                     storage.item.icon = icons()->icon(*icon);
                     if (icon.key().isEmpty()) {
-                        // TagView makes Clear Search current at startup. Keep it navigable while
-                        // omitting selection and current-row styling, including the focus frame.
-                        storage.item.state &= ~(QStyle::State_Selected | QStyle::State_HasFocus);
+                        // Clear Search is current at startup. Suppress its selection tint and
+                        // keep the focus state so keyboard navigation still has an indicator.
+                        storage.item.state &= ~QStyle::State_Selected;
                     }
                     return &storage.item;
                 }

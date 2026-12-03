@@ -75,6 +75,7 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QProgressBar>
+#include <QStyleOptionViewItem>
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QScrollArea>
@@ -1252,6 +1253,90 @@ private slots:
         QCOMPARE(clipboard->text(), sample->password());
         QTest::keyClick(view, Qt::Key_Return);
         QVERIFY(widget->isEntryEditActive());
+    }
+
+    void testVaultViewsHaveAccessibleNames()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        for (const auto& item : {qMakePair(static_cast<QWidget*>(fixture.widget->entryView()), QStringLiteral("Items")),
+                                 qMakePair(fixture.widget->findChild<QWidget*>("groupView"), QStringLiteral("Folders")),
+                                 qMakePair(fixture.widget->findChild<QWidget*>("tagView"), QStringLiteral("Tags"))}) {
+            QVERIFY(item.first);
+            auto* accessible = QAccessible::queryAccessibleInterface(item.first);
+            QVERIFY(accessible);
+            QCOMPARE(accessible->text(QAccessible::Name), item.second);
+        }
+    }
+
+    void testSelectedCardShowsKeyboardFocus()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        auto* view = fixture.widget->entryView();
+        const auto index = view->indexFromEntry(fixture.entry);
+        QVERIFY(index.isValid());
+        QStyleOptionViewItem option;
+        option.initFrom(view);
+        option.widget = view;
+        option.rect = QRect(0, 0, 500, 56);
+        option.state = QStyle::State_Enabled | QStyle::State_Selected | QStyle::State_HasFocus;
+        const auto render = [&] {
+            QImage image(option.rect.size(), QImage::Format_RGB32);
+            image.fill(QColor(Qafl::current().bgWindow));
+            QPainter painter(&image);
+            view->itemDelegateForIndex(index)->paint(&painter, option, index);
+            painter.end();
+            return image;
+        };
+        const auto idle = render();
+        option.state |= QStyle::State_KeyboardFocusChange;
+        const auto focused = render();
+        QCOMPARE(focused.pixelColor(option.rect.center().x(), 1), QColor(Qafl::current().accent));
+        QVERIFY(focused != idle);
+    }
+
+    void testClearSearchKeepsKeyboardFocusIndicator()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        auto* tags = fixture.widget->findChild<QAbstractItemView*>("tagView");
+        QVERIFY(tags);
+        QModelIndex clearSearch;
+        for (int row = 0; row < tags->model()->rowCount(); ++row) {
+            const auto index = tags->model()->index(row, 0);
+            if (index.data().toString() == QCoreApplication::translate("TagModel", "Clear Search")) {
+                clearSearch = index;
+                break;
+            }
+        }
+        QVERIFY(clearSearch.isValid());
+
+        QStyleOptionViewItem option;
+        option.initFrom(tags);
+        option.index = clearSearch;
+        option.widget = tags;
+        option.state = QStyle::State_Enabled | QStyle::State_Selected | QStyle::State_HasFocus
+                       | QStyle::State_KeyboardFocusChange;
+        Qafl::Painter::OptionStorage storage;
+        const auto* styled = Qafl::Painter::adjustControlOption(QStyle::CE_ItemViewItem, &option, storage);
+        QVERIFY(styled->state.testFlag(QStyle::State_HasFocus));
+        QVERIFY(!styled->state.testFlag(QStyle::State_Selected));
+    }
+
+    void testBothSortControlsInTabOrder()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        auto* sort = fixture.widget->findChild<QToolButton*>("qaflCardSort");
+        auto* sortIcon = fixture.widget->findChild<QToolButton*>("qaflCardSortIcon");
+        auto* view = fixture.widget->entryView();
+        QVERIFY(sort && sortIcon);
+        QTRY_VERIFY(sort->isVisible() && sortIcon->isVisible());
+        sort->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(sort->hasFocus());
+        QTest::keyClick(sort, Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), sortIcon);
+        QTest::keyClick(sortIcon, Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), view);
+        QTest::keyClick(view, Qt::Key_Tab, Qt::ShiftModifier);
+        QCOMPARE(QApplication::focusWidget(), sortIcon);
     }
 
     void testFavorites_data()
@@ -2856,6 +2941,24 @@ private slots:
         widget->switchToEntryEdit();
         QVERIFY(upstream->isVisible());
         QVERIFY(!fixture.card());
+    }
+
+    void testTabEntersAndLeavesEditCard()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        auto* view = fixture.widget->entryView();
+        fixture.widget->switchToEntryEdit();
+        auto* card = fixture.card();
+        QVERIFY(card);
+        auto* cancel = card->findChild<QPushButton*>("qaflEditCancel");
+        QVERIFY(cancel);
+        view->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(view->hasFocus());
+        QTest::keyClick(view, Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), cancel);
+        QTest::keyClick(cancel, Qt::Key_Tab, Qt::ShiftModifier);
+        QCOMPARE(QApplication::focusWidget(), view);
+        QVERIFY(fixture.card());
     }
 
     void testEditInPlaceSaveAndCancel()

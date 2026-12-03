@@ -662,11 +662,10 @@ namespace Qafl::Cards
                                       subtitleMetrics.elidedText(subtitle, Qt::ElideRight, width));
                 }
 
-                if ((item.state & QStyle::State_HasFocus) && (item.state & QStyle::State_KeyboardFocusChange)
-                    && (!selected || isHighContrast())) {
+                if ((item.state & QStyle::State_HasFocus) && (item.state & QStyle::State_KeyboardFocusChange)) {
                     painter->save();
                     painter->setRenderHint(QPainter::Antialiasing);
-                    const qreal width = focusRingWidth(1.5);
+                    const qreal width = focusRingWidth(2.0);
                     const qreal inset = width / 2.0;
                     painter->setPen(QPen(QColor(tokens.accent), width));
                     painter->setBrush(Qt::NoBrush);

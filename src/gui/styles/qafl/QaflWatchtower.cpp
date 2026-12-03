@@ -331,6 +331,12 @@ namespace Qafl::Watchtower
                          QColor(colors.textPrimary), option.direction);
                 drawText(painter, visual(subtitleRect), index.data(SubtitleRole).toString(),
                          subtitleFont, secondary, option.direction);
+                if (option.state.testFlag(QStyle::State_HasFocus)
+                    && option.state.testFlag(QStyle::State_KeyboardFocusChange)) {
+                    painter->setPen(QPen(QColor(colors.accent), 2));
+                    painter->setBrush(Qt::NoBrush);
+                    painter->drawRoundedRect(rect.adjusted(1, 1, -1, -1), 7, 7);
+                }
                 painter->restore();
             }
         };

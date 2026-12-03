@@ -31,11 +31,13 @@
 #include "gui/MainWindow.h"
 #include "gui/styles/qafl/QaflCommandPalette.h"
 #include "gui/styles/qafl/QaflEmergencySheet.h"
+#include "gui/styles/qafl/QaflPalette.h"
 #include "keys/CompositeKey.h"
 #include "keys/FileKey.h"
 #include "keys/PasswordKey.h"
 
 #include <QAction>
+#include <QAccessible>
 #include <QDir>
 #include <QFile>
 #include <QLabel>
@@ -213,6 +215,28 @@ private slots:
         config()->set(Config::BackupBeforeSave, false);
         Application::bootstrap("en_US");
         kpxcApp->applyTheme();
+    }
+
+    void previewAccessibleNameAndFocusRing()
+    {
+        auto* dialog = Sheet::showDialog(nullptr, Sheet::Facts{});
+        const auto close = qScopeGuard([dialog] { dialog->close(); });
+        QVERIFY(QTest::qWaitForWindowActive(dialog));
+        auto* preview = dialog->findChild<QTextBrowser*>("qaflEmergencyPreview");
+        auto* save = dialog->findChild<QPushButton*>("qaflEmergencySave");
+        QVERIFY(preview && save);
+        auto* accessible = QAccessible::queryAccessibleInterface(preview);
+        QVERIFY(accessible);
+        QCOMPARE(accessible->text(QAccessible::Name), dialog->windowTitle());
+
+        save->setFocus(Qt::TabFocusReason);
+        const auto idle = preview->grab().toImage();
+        preview->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(preview->hasFocus());
+        const auto focused = preview->grab().toImage();
+        const auto paper = Qafl::tokens(false);
+        QCOMPARE(focused.pixelColor(focused.width() / 2, 0), QColor(paper.accent));
+        QVERIFY(focused != idle);
     }
 
     // Runs before any main window exists: a theme switch with stale hidden windows can crash Qt.

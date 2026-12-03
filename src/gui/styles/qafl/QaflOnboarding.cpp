@@ -17,6 +17,7 @@
 
 #include "QaflOnboarding.h"
 
+#include "QaflLanguage.h"
 #include "QaflCards.h"
 #include "QaflLayout.h"
 #include "QaflMotion.h"
@@ -138,7 +139,8 @@ namespace Qafl
                 const QRect folder(bounds.left(), title.bottom() + 1, bounds.width(), captionHeight);
                 painter->drawText(title, flags, name);
                 painter->setFont(captionFont);
-                painter->setPen(QColor::fromRgb(tokens.textSecondary));
+                painter->setPen(QColor::fromRgb((row.state & QStyle::State_Selected) ? tokens.textSelectedSecondary
+                                                                                  : tokens.textSecondary));
                 const auto path = QDir::toNativeSeparators(file.path());
                 painter->drawText(folder, flags, painter->fontMetrics().elidedText(path, Qt::ElideMiddle, bounds.width()));
                 painter->restore();
@@ -672,6 +674,9 @@ namespace Qafl
                 nameButton->setMinimumHeight(name->sizeHint().height() + 8);
                 selectedLayout->addWidget(nameButton);
                 auto field = ui.keyFileLineEdit;
+                auto* pathEdit = qobject_cast<QLineEdit*>(field->focusProxy());
+                pathEdit->setAccessibleName(field->accessibleName());
+                setLtrText(pathEdit);
                 field->hide();
                 selectedLayout->addWidget(field);
                 QObject::connect(nameButton, &QPushButton::clicked, field, [field, nameButton] {
@@ -722,6 +727,8 @@ namespace Qafl
                 row->addStretch();
                 row->addWidget(disconnected);
                 row->addWidget(ui.hardwareKeyComponent);
+                ui.refreshHardwareKeys->setStyleSheet({});
+                ui.refreshHardwareKeys->setProperty("qaflDialogAction", "ghost");
                 row->addWidget(ui.refreshHardwareKeys);
                 new HardwareAvailability(ui.hardwareKeyComponent, disconnected);
                 ui.noHardwareKeysFoundLabel->setWordWrap(true);
@@ -744,10 +751,7 @@ namespace Qafl
                 ui.passwordLabel->setBuddy(edit);
                 edit->setFixedHeight(44);
                 edit->setProperty("qaflUnlockPassword", true);
-                edit->setAlignment(Qt::AlignLeft | Qt::AlignAbsolute);
-                // Set the text direction independently of the mirrored line edit's side buttons.
-                QKeyEvent ltr(QEvent::KeyPress, Qt::Key_Direction_L, Qt::NoModifier);
-                QCoreApplication::sendEvent(edit, &ltr);
+                setLtrText(edit);
                 QObject::connect(edit, &QLineEdit::textEdited, edit, [edit] {
                     edit->setProperty("qaflUnlockError", false);
                     edit->update();
