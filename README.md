@@ -24,6 +24,12 @@ The beta installer and portable zip are **not code-signed yet** (signing comes w
 
 Report bugs in [Issues](../../issues) (Arabic or English; never paste passwords or vault files). Ideas and questions go to [Discussions](../../discussions).
 
+## How Qafl keeps you safe
+
+Qafl uses KeePassXC's encrypted KDBX format. It can open a local vault offline without a Qafl account. Keep a separate backup and try the beta with sample entries before trusting it with a real vault.
+
+Some features do go online. Fetch site logos can contact websites, and you can switch it off in General settings. Browser integration can share approved entries with the connected browser extension; leave it disabled if you don't need it.
+
 ## KeePassXC upstream reference
 
 [![OpenSSF Best Practices](https://bestpractices.coreinfrastructure.org/projects/6326/badge)](https://bestpractices.coreinfrastructure.org/projects/6326)

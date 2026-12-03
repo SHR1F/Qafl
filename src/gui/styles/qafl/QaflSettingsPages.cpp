@@ -1148,8 +1148,7 @@ namespace Qafl::SettingsPages
                 page.layout->addLayout(headerRow);
 
                 auto* summary = new QLabel(
-                    Text::tr("Qafl is a calm, private password manager. Your vault stays on your device, works "
-                             "offline, and stays fully compatible with KeePassXC."),
+                    Text::tr("Open your encrypted KeePassXC-compatible vault offline, without a Qafl account."),
                     page.column);
                 summary->setObjectName(QStringLiteral("qaflSettingsAboutSummary"));
                 summary->setTextFormat(Qt::PlainText);
@@ -1157,6 +1156,26 @@ namespace Qafl::SettingsPages
                 summary->setAlignment(Qt::AlignLeading | Qt::AlignTop);
                 Type::apply(summary, Type::body);
                 page.layout->addWidget(summary);
+
+                auto* safetyHeading = new QLabel(Text::tr("How Qafl keeps you safe"), page.column);
+                safetyHeading->setTextFormat(Qt::PlainText);
+                Type::apply(safetyHeading, Type::subtitle);
+                page.layout->addWidget(safetyHeading);
+                const auto addSafetyNote = [&page](const char* name, const QString& text) {
+                    auto* label = new QLabel(text, page.column);
+                    label->setObjectName(QString::fromLatin1(name));
+                    label->setTextFormat(Qt::PlainText);
+                    label->setWordWrap(true);
+                    label->setAlignment(Qt::AlignLeading | Qt::AlignTop);
+                    Type::apply(label, Type::body);
+                    page.layout->addWidget(label);
+                };
+                addSafetyNote("qaflAboutNetworkNote",
+                              Text::tr("Fetching site logos can contact websites. Turn off Fetch site logos in "
+                                       "General if you do not want those requests. Browser integration shares "
+                                       "approved entries with the connected extension."));
+                addSafetyNote("qaflAboutBetaNote",
+                              Text::tr("Windows beta: keep a separate backup of your vault. Start with sample entries."));
 
                 auto* divider = new QFrame(page.column);
                 divider->setProperty("qaflSettingsDivider", true);

@@ -177,6 +177,8 @@ jobs:
           $msi = @(Get-ChildItem build/qafl-msi -File -Filter "Qafl-*.msi")
           if ($msi.Count -ne 1) { throw "Expected one Qafl MSI." }
           ./.github/qafl/windows-installer-smoke.ps1 -Msi $msi[0].FullName
+          $hash = (Get-FileHash $msi[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($msi[0].Name)" | Set-Content -Encoding ascii build/qafl-msi/SHA256SUMS.txt
 
       - name: Stage app (install + Qt runtime)
         id: stage
@@ -222,6 +224,17 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ env.ARTIFACT_DAYS }}
           path: ${{ env.QAFL_STAGE }}
+
+      - name: Upload verified Windows test installer (NOT for real passwords)
+        if: inputs.publish-app && steps.tests.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Qafl-TEST-MSI-not-for-real-passwords-${{ env.QAFL_SHA7 }}
+          if-no-files-found: error
+          retention-days: ${{ env.ARTIFACT_DAYS }}
+          path: |
+            build/qafl-msi/Qafl-*.msi
+            build/qafl-msi/SHA256SUMS.txt
 
       - name: Collect logs on failure
         if: failure()

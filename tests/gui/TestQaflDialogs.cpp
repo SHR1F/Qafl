@@ -975,6 +975,11 @@ private slots:
         auto* linksLabel = stack->widget(6)->findChild<QLabel*>("qaflSettingsAboutLinks");
         auto* creditsButton = stack->widget(6)->findChild<QPushButton*>("qaflSettingsAboutDialogButton");
         QVERIFY(versionLabel && baseLabel && linksLabel && creditsButton);
+        const auto* networkNote = stack->widget(6)->findChild<QLabel*>("qaflAboutNetworkNote");
+        const auto* betaNote = stack->widget(6)->findChild<QLabel*>("qaflAboutBetaNote");
+        QVERIFY(networkNote && betaNote);
+        QVERIFY(networkNote->text().contains(QStringLiteral("Fetch site logos")));
+        QVERIFY(betaNote->text().contains(QStringLiteral("backup")));
         QVERIFY(versionLabel->text().contains(QStringLiteral(QAFL_VERSION_DISPLAY)));
         QVERIFY(baseLabel->text().contains(QStringLiteral(KEEPASSXC_VERSION)));
         QVERIFY(linksLabel->text().contains(QString::fromLatin1(Qafl::qaflRepo)));

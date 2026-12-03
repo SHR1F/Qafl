@@ -12595,8 +12595,20 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>مبني على KeePassXC %1</translation>
     </message>
     <message>
-        <source>Qafl is a calm, private password manager. Your vault stays on your device, works offline, and stays fully compatible with KeePassXC.</source>
-        <translation>قفل مدير كلمات مرور هادئ يحافظ على خصوصيتك. تبقى خزنتك على جهازك وتعمل دون إنترنت وبالتوافق الكامل مع KeePassXC.</translation>
+        <source>Open your encrypted KeePassXC-compatible vault offline, without a Qafl account.</source>
+        <translation>تقدر تفتح خزنتك المشفّرة المتوافقة مع KeePassXC من غير إنترنت أو حساب قفل.</translation>
+    </message>
+    <message>
+        <source>How Qafl keeps you safe</source>
+        <translation>إزاي قفل بيحافظ على بياناتك</translation>
+    </message>
+    <message>
+        <source>Fetching site logos can contact websites. Turn off Fetch site logos in General if you do not want those requests. Browser integration shares approved entries with the connected extension.</source>
+        <translation>جلب شعارات المواقع ممكن يتصل بالمواقع. اقفل خيار جلب شعارات المواقع في الإعدادات العامة لو مش عايز الاتصالات دي. ربط المتصفح بيشارك العناصر اللي وافقت عليها مع الإضافة المتصلة.</translation>
+    </message>
+    <message>
+        <source>Windows beta: keep a separate backup of your vault. Start with sample entries.</source>
+        <translation>نسخة ويندوز التجريبية: احتفظ بنسخة احتياطية منفصلة من خزنتك، وابدأ بعناصر تجريبية.</translation>
     </message>
     <message>
         <source>Links</source>
