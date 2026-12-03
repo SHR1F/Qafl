@@ -98,6 +98,22 @@ QToolButton#qaflMore {
     qproperty-iconSize: 18px 18px;
     padding: 0;
 }
+QToolButton#qaflLockCountdown,
+QToolButton[qaflFilterChip="true"] {
+    border: 1px solid ${border.subtle};
+    border-radius: 13px;
+    background: ${bg.control};
+    color: ${text.primary};
+    padding: 3px 9px;
+}
+QToolButton#qaflLockCountdown:hover,
+QToolButton[qaflFilterChip="true"]:hover {
+    background: ${bg.control-hover};
+}
+QToolButton#qaflLockCountdown:focus,
+QToolButton[qaflFilterChip="true"]:focus {
+    border: ${focus.border-width}px solid ${accent.default};
+}
 QToolButton#qaflMore::menu-indicator {
     image: none;
 }

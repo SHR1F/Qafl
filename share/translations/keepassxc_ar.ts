@@ -3118,6 +3118,14 @@ Disable safe saves and try again?</source>
         <source>No items in this category.</source>
         <translation>لا توجد عناصر في هذه الفئة.</translation>
     </message>
+    <message>
+        <source>Undo</source>
+        <translation>تراجع</translation>
+    </message>
+    <message>
+        <source>Moved '%1' to Recycle bin</source>
+        <translation>تم نقل «%1» إلى سلة المحذوفات</translation>
+    </message>
 </context>
 <context>
     <name>EditEntryAttachmentsDialog</name>
@@ -4775,6 +4783,14 @@ Would you like to overwrite the existing attachment?</source>
         <source>Copy username</source>
         <translation>نسخ اسم المستخدم</translation>
     </message>
+    <message>
+        <source>Restore</source>
+        <translation>استعادة</translation>
+    </message>
+    <message>
+        <source>Restore to %1</source>
+        <translation>استعادة إلى %1</translation>
+    </message>
 </context>
 <context>
     <name>EntryURLModel</name>
@@ -4848,6 +4864,34 @@ Would you like to overwrite the existing attachment?</source>
     <message>
         <source>Unknown date</source>
         <translation>تاريخ غير معروف</translation>
+    </message>
+    <message>
+        <source>Filter ▾</source>
+        <translation>تصفية ▾</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>تصفية</translation>
+    </message>
+    <message>
+        <source>Has 2FA code</source>
+        <translation>يحتوي على رمز تحقق ثنائي</translation>
+    </message>
+    <message>
+        <source>Weak password</source>
+        <translation>كلمة مرور ضعيفة</translation>
+    </message>
+    <message>
+        <source>Search results</source>
+        <translation>نتائج البحث</translation>
+    </message>
+    <message>
+        <source>All items</source>
+        <translation>كل العناصر</translation>
+    </message>
+    <message>
+        <source>Remove filter %1</source>
+        <translation>إزالة عامل التصفية %1</translation>
     </message>
 </context>
 <context>
@@ -6815,6 +6859,30 @@ This version is not meant for production use.</source>
             <numerusform>احذف الإدخالات المحددة نهائيًا</numerusform>
             <numerusform>احذف الإدخالات المحددة نهائيًا</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <translation>تم الحفظ</translation>
+    </message>
+    <message>
+        <source>Unsaved changes</source>
+        <translation>تغييرات غير محفوظة</translation>
+    </message>
+    <message>
+        <source>Vault locked</source>
+        <translation>الخزنة مقفلة</translation>
+    </message>
+    <message>
+        <source>Delete permanently</source>
+        <translation>حذف نهائي</translation>
+    </message>
+    <message>
+        <source>Delete item</source>
+        <translation>حذف العنصر</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>استعادة</translation>
     </message>
 </context>
 <context>
@@ -10720,6 +10788,30 @@ This option is deprecated, use --set-key-file instead.</source>
         <source>Remove tag &quot;%1&quot; from all entries in this database?</source>
         <translation type="unfinished"/>
     </message>
+    <message>
+        <source>Rename saved search…</source>
+        <translation>إعادة تسمية بحث محفوظ…</translation>
+    </message>
+    <message>
+        <source>Rename tag…</source>
+        <translation>إعادة تسمية الوسم…</translation>
+    </message>
+    <message>
+        <source>Remove saved search</source>
+        <translation>إزالة البحث المحفوظ</translation>
+    </message>
+    <message>
+        <source>Remove tag</source>
+        <translation>إزالة الوسم</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>الاسم</translation>
+    </message>
+    <message>
+        <source>Remove '%1' from every item in this vault?</source>
+        <translation>هل تريد إزالة «%1» من كل العناصر في هذه الخزنة؟</translation>
+    </message>
 </context>
 <context>
     <name>TextAttachmentsEditWidget</name>
@@ -11212,6 +11304,82 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Keyboard shortcuts</source>
         <translation>اختصارات لوحة المفاتيح</translation>
+    </message>
+    <message>
+        <source>Lock vault</source>
+        <translation>أقفل الخزنة</translation>
+    </message>
+    <message>
+        <source>Open vault</source>
+        <translation>افتح خزنة</translation>
+    </message>
+    <message>
+        <source>Unlock vault</source>
+        <translation>افتح قفل الخزنة</translation>
+    </message>
+    <message>
+        <source>Back up vault</source>
+        <translation>أنشئ نسخة احتياطية للخزنة</translation>
+    </message>
+    <message>
+        <source>Switch to light theme</source>
+        <translation>التبديل إلى المظهر الفاتح</translation>
+    </message>
+    <message>
+        <source>Switch to dark theme</source>
+        <translation>التبديل إلى المظهر الداكن</translation>
+    </message>
+    <message>
+        <source>Switch to English</source>
+        <translation>التبديل إلى الإنجليزية</translation>
+    </message>
+    <message>
+        <source>Switch to Arabic</source>
+        <translation>التبديل إلى العربية</translation>
+    </message>
+    <message>
+        <source>Restart Qafl to apply the new language?</source>
+        <translation>هل تريد إعادة تشغيل قفل لتطبيق اللغة الجديدة؟</translation>
+    </message>
+    <message>
+        <source>Copy Password</source>
+        <translation>نسخ كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Copy 2FA</source>
+        <translation>نسخ رمز التحقق الثنائي</translation>
+    </message>
+    <message>
+        <source>Attach 2FA code to an item…</source>
+        <translation>إرفاق رمز تحقق ثنائي بعنصر…</translation>
+    </message>
+    <message>
+        <source>Choose an item for the 2FA code.</source>
+        <translation>اختر عنصرًا لإرفاق رمز التحقق الثنائي.</translation>
+    </message>
+    <message>
+        <source>Create login for %1</source>
+        <translation>إنشاء تسجيل دخول لموقع %1</translation>
+    </message>
+    <message>
+        <source>2FA code attached</source>
+        <translation>تم إرفاق رمز التحقق الثنائي</translation>
+    </message>
+    <message>
+        <source>Replace 2FA code?</source>
+        <translation>هل تريد استبدال رمز التحقق الثنائي؟</translation>
+    </message>
+    <message>
+        <source>This item already has a 2FA code.</source>
+        <translation>يحتوي هذا العنصر بالفعل على رمز تحقق ثنائي.</translation>
+    </message>
+    <message>
+        <source>Unlock this vault to search its items.</source>
+        <translation>افتح قفل الخزنة للبحث في عناصرها.</translation>
+    </message>
+    <message>
+        <source>Open a vault to search its items.</source>
+        <translation>افتح خزنة للبحث في عناصرها.</translation>
     </message>
 </context>
 <context>
@@ -11933,6 +12101,46 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>%1, %n item(s)</source>
         <translation><numerusform>%1، لا توجد عناصر</numerusform><numerusform>%1، عنصر واحد</numerusform><numerusform>%1، عنصران</numerusform><numerusform>%1، %n عناصر</numerusform><numerusform>%1، %n عنصرًا</numerusform><numerusform>%1، %n عنصر</numerusform></translation>
     </message>
+    <message>
+        <source>Tags</source>
+        <translation>الوسوم</translation>
+    </message>
+    <message>
+        <source>Saved searches</source>
+        <translation>عمليات البحث المحفوظة</translation>
+    </message>
+    <message>
+        <source>Built-in searches</source>
+        <translation>عمليات البحث المدمجة</translation>
+    </message>
+    <message>
+        <source>Offline · KDBX 4</source>
+        <translation>دون اتصال · KDBX 4</translation>
+    </message>
+    <message>
+        <source>Untitled vault</source>
+        <translation>خزنة بلا اسم</translation>
+    </message>
+    <message>
+        <source>Lock vault now</source>
+        <translation>أقفل الخزنة الآن</translation>
+    </message>
+    <message>
+        <source>Clear search</source>
+        <translation>مسح البحث</translation>
+    </message>
+    <message>
+        <source>Has 2FA code</source>
+        <translation>يحتوي على رمز تحقق ثنائي</translation>
+    </message>
+    <message>
+        <source>Weak password</source>
+        <translation>كلمة مرور ضعيفة</translation>
+    </message>
+    <message>
+        <source>Offline · KDBX %1</source>
+        <translation>دون اتصال · KDBX %1</translation>
+    </message>
 </context>
 <context>
     <name>QaflMenus</name>
@@ -12152,6 +12360,158 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Keyboard shortcuts</source>
         <translation>اختصارات لوحة المفاتيح</translation>
+    </message>
+    <message>
+        <source>&amp;Vault</source>
+        <translation>ال&amp;خزنة</translation>
+    </message>
+    <message>
+        <source>Recent vaults</source>
+        <translation>الخزنات الأخيرة</translation>
+    </message>
+    <message>
+        <source>&amp;Item</source>
+        <translation>ال&amp;عنصر</translation>
+    </message>
+    <message>
+        <source>&amp;Folder</source>
+        <translation>الم&amp;جلد</translation>
+    </message>
+    <message>
+        <source>2FA code</source>
+        <translation>رمز التحقق الثنائي</translation>
+    </message>
+    <message>
+        <source>&amp;New vault…</source>
+        <translation>خزنة &amp;جديدة…</translation>
+    </message>
+    <message>
+        <source>&amp;Open vault…</source>
+        <translation>&amp;فتح خزنة…</translation>
+    </message>
+    <message>
+        <source>&amp;Close vault</source>
+        <translation>إ&amp;غلاق الخزنة</translation>
+    </message>
+    <message>
+        <source>&amp;Save vault</source>
+        <translation>&amp;حفظ الخزنة</translation>
+    </message>
+    <message>
+        <source>Save vault &amp;as…</source>
+        <translation>حفظ الخزنة &amp;باسم…</translation>
+    </message>
+    <message>
+        <source>Back up vault…</source>
+        <translation>نسخ الخزنة احتياطيًا…</translation>
+    </message>
+    <message>
+        <source>Merge from vault…</source>
+        <translation>دمج من خزنة…</translation>
+    </message>
+    <message>
+        <source>Vault settings…</source>
+        <translation>إعدادات الخزنة…</translation>
+    </message>
+    <message>
+        <source>Vault security…</source>
+        <translation>أمان الخزنة…</translation>
+    </message>
+    <message>
+        <source>Vault settings and safety</source>
+        <translation>إعدادات الخزنة وأمانها</translation>
+    </message>
+    <message>
+        <source>Advanced safety checks…</source>
+        <translation>فحوصات أمان متقدمة…</translation>
+    </message>
+    <message>
+        <source>&amp;Lock</source>
+        <translation>إ&amp;قفال</translation>
+    </message>
+    <message>
+        <source>Lock &amp;all vaults</source>
+        <translation>إقفال &amp;كل الخزنات</translation>
+    </message>
+    <message>
+        <source>&amp;New item…</source>
+        <translation>عنصر &amp;جديد…</translation>
+    </message>
+    <message>
+        <source>&amp;Edit item…</source>
+        <translation>&amp;تعديل العنصر…</translation>
+    </message>
+    <message>
+        <source>Duplicate item…</source>
+        <translation>تكرار العنصر…</translation>
+    </message>
+    <message>
+        <source>Expire item</source>
+        <translation>إنهاء صلاحية العنصر</translation>
+    </message>
+    <message>
+        <source>Open website</source>
+        <translation>فتح الموقع</translation>
+    </message>
+    <message>
+        <source>Copy website</source>
+        <translation>نسخ الموقع</translation>
+    </message>
+    <message>
+        <source>Copy 2FA code</source>
+        <translation>نسخ رمز التحقق الثنائي</translation>
+    </message>
+    <message>
+        <source>Copy password and 2FA code</source>
+        <translation>نسخ كلمة المرور ورمز التحقق الثنائي</translation>
+    </message>
+    <message>
+        <source>Show 2FA code</source>
+        <translation>إظهار رمز التحقق الثنائي</translation>
+    </message>
+    <message>
+        <source>Show 2FA QR code</source>
+        <translation>إظهار رمز QR للتحقق الثنائي</translation>
+    </message>
+    <message>
+        <source>Set up 2FA code…</source>
+        <translation>إعداد رمز التحقق الثنائي…</translation>
+    </message>
+    <message>
+        <source>Get logo</source>
+        <translation>جلب الشعار</translation>
+    </message>
+    <message>
+        <source>Remove passkey</source>
+        <translation>إزالة مفتاح المرور</translation>
+    </message>
+    <message>
+        <source>&amp;New folder…</source>
+        <translation>مجلد &amp;جديد…</translation>
+    </message>
+    <message>
+        <source>&amp;Edit folder…</source>
+        <translation>&amp;تعديل المجلد…</translation>
+    </message>
+    <message>
+        <source>Duplicate folder…</source>
+        <translation>تكرار المجلد…</translation>
+    </message>
+    <message>
+        <source>&amp;Delete folder…</source>
+        <translation>&amp;حذف المجلد…</translation>
+    </message>
+    <message>
+        <source>Get all logos…</source>
+        <translation>جلب كل الشعارات…</translation>
+    </message>
+    <message>
+        <source>Show item details</source>
+        <translation>إظهار تفاصيل العنصر</translation>
+    </message>
+    <message>
+        <source>Qafl help</source>
+        <translation>مساعدة قفل</translation>
     </message>
 </context>
 <context>
@@ -12637,6 +12997,14 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Choose what you see after you unlock a vault.</source>
         <translation>اختر ما تراه بعد فتح الخزنة.</translation>
+    </message>
+    <message>
+        <source>Sidebar shows</source>
+        <translation>العرض في الشريط الجانبي</translation>
+    </message>
+    <message>
+        <source>Built-in searches (classic)</source>
+        <translation>عمليات البحث المدمجة (كلاسيكي)</translation>
     </message>
 </context>
 <context>

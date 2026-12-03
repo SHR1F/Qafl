@@ -562,6 +562,14 @@ namespace Qafl::NewItem
         }
     }
 
+    void createLoginForWebsite(QAction* newEntry, const QString& title, const QString& url)
+    {
+        if (isActive() && newEntry && newEntry->isEnabled()) {
+            const QScopedValueRollback scoped(pending, PendingTemplate{&types[0], title, url});
+            newEntry->trigger();
+        }
+    }
+
     void applyPending(Entry* entry)
     {
         if (!isActive() || !pending.type) {

@@ -49,6 +49,7 @@
 #include "gui/ShortcutSettingsPage.h"
 #include "gui/entry/EntryView.h"
 #include "gui/styles/qafl/QaflCards.h" // QAFL-HOOK: count entries independently of date sections
+#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: recognize the reserved Favorites tag
 #include "gui/styles/qafl/QaflCommandPalette.h" // QAFL-HOOK: in-app quick search
 #include "gui/styles/qafl/QaflEmergencySheet.h" // QAFL-HOOK: emergency sheet action
 #include "gui/styles/qafl/QaflLinks.h" // QAFL-HOOK: declare the Qafl issue tracker URL
@@ -428,6 +429,7 @@ MainWindow::MainWindow()
     m_actionMultiplexer.connect(SIGNAL(groupChanged()), this, SLOT(updateEntryCountLabel()));
     m_actionMultiplexer.connect(SIGNAL(databaseUnlocked()), this, SLOT(updateEntryCountLabel()));
     m_actionMultiplexer.connect(SIGNAL(databaseModified()), this, SLOT(updateEntryCountLabel()));
+    if (Qafl::isActive()) m_actionMultiplexer.connect(SIGNAL(databaseSaved()), this, SLOT(updateEntryCountLabel())); // QAFL-HOOK: update save state after saving
     m_actionMultiplexer.connect(SIGNAL(searchModeActivated()), this, SLOT(updateEntryCountLabel()));
     m_actionMultiplexer.connect(SIGNAL(listModeActivated()), this, SLOT(updateEntryCountLabel()));
 
@@ -800,7 +802,10 @@ void MainWindow::updateSetTagsMenu()
         }
 
         // Remove missing tags
-        const auto tagList = dbWidget->database()->tagList();
+        auto tagList = dbWidget->database()->tagList();
+        if (Qafl::isActive()) {
+            tagList.removeIf([](const QString& tag) { return Qafl::Layout::isFavoriteTag(tag); }); // QAFL-HOOK: hide the reserved Favorites tag in item menus
+        }
         for (const auto action : m_ui->menuTags->actions()) {
             if (!tagList.contains(action->text()) || !action->isEnabled()) {
                 delete action;
@@ -907,6 +912,10 @@ void MainWindow::updateMenuActionState()
     m_ui->actionEntryEdit->setEnabled(singleEntrySelected);
     m_ui->actionEntryExpire->setEnabled(multiEntrySelected);
     m_ui->actionEntryDelete->setEnabled(multiEntrySelected);
+    if (Qafl::isActive()) { // QAFL-HOOK: label permanent item deletion in Qafl menus
+        const bool permanent = dbWidget && (inRecycleBin || !dbWidget->database()->metadata()->recycleBinEnabled());
+        m_ui->actionEntryDelete->setText(permanent ? tr("Delete permanently") : tr("Delete item"));
+    }
     if (dbWidget) {
         if (dbWidget->database()->metadata()->recycleBinEnabled() && !inRecycleBin) {
             m_ui->actionEntryDelete->setToolTip(
@@ -922,7 +931,7 @@ void MainWindow::updateMenuActionState()
     m_ui->actionEntryRestore->setVisible(multiEntrySelected && hasRecycledEntries);
     m_ui->actionEntryRestore->setEnabled(multiEntrySelected && hasRecycledEntries);
     if (dbWidget) {
-        m_ui->actionEntryRestore->setText(tr("Restore Entry(s)", "", dbWidget->numberOfSelectedEntries()));
+        m_ui->actionEntryRestore->setText(Qafl::isActive() ? tr("Restore") : tr("Restore Entry(s)", "", dbWidget->numberOfSelectedEntries())); // QAFL-HOOK: Qafl restore vocabulary
         m_ui->actionEntryRestore->setToolTip(tr("Restore Entry(s)", "", dbWidget->numberOfSelectedEntries()));
     }
     m_ui->actionEntryMoveUp->setVisible(inDatabase && !entryViewSorted);
@@ -1251,6 +1260,7 @@ void MainWindow::updateRemoteSyncMenuEntries()
 void MainWindow::databaseStatusChanged(DatabaseWidget* dbWidget)
 {
     Q_UNUSED(dbWidget);
+    if (Qafl::isActive()) updateEntryCountLabel(); // QAFL-HOOK: update vault lock state in the status bar
     updateTrayIcon();
 }
 
@@ -1424,6 +1434,13 @@ void MainWindow::keyPressEvent(QKeyEvent* event)
             } else if (event->key() == Qt::Key_F2) {
                 dbWidget->focusOnEntries(true);
                 return;
+            } else if (event->key() == Qt::Key_F6 && Qafl::isActive()) { // QAFL-HOOK: focus the Qafl sidebar
+                if (auto* sidebar = dbWidget->findChild<QWidget*>(QStringLiteral("qaflHome")); sidebar && sidebar->isVisible()) {
+                    sidebar->setFocus(Qt::ShortcutFocusReason);
+                    return;
+                }
+                focusSearchWidget();
+                return;
             } else if (event->key() == Qt::Key_F3 || event->key() == Qt::Key_F6) {
                 focusSearchWidget();
                 return;
@@ -1558,6 +1575,7 @@ void MainWindow::updateTrayIcon()
             menu->addAction(actionToggle);
             actionToggle->setIcon(icons()->applicationIcon());
 
+            if (Qafl::isActive()) menu->addAction(m_ui->actionLockDatabase); // QAFL-HOOK: keep single-vault Lock available in the tray
             menu->addAction(m_ui->actionLockAllDatabases);
 
 #ifdef Q_OS_MACOS
@@ -1615,6 +1633,16 @@ void MainWindow::updateProgressBar(int percentage, QString message)
 void MainWindow::updateEntryCountLabel()
 {
     auto dbWidget = m_ui->tabWidget->currentDatabaseWidget();
+    if (Qafl::isActive()) { // QAFL-HOOK: show vault save and lock state
+        QString state;
+        if (dbWidget) {
+            const auto db = dbWidget->database();
+            const bool unsaved = db->isModified() || db->filePath().isEmpty();
+            state = dbWidget->isLocked() ? tr("Vault locked") : (unsaved ? tr("Unsaved changes") : tr("Saved"));
+        }
+        m_statusBarLabel->setText(state);
+        return;
+    }
     if (dbWidget && dbWidget->currentMode() == DatabaseWidget::Mode::ViewMode) {
         int numEntries = Qafl::Cards::entryCount(dbWidget->entryView()); // QAFL-HOOK: count real entries only
         m_statusBarLabel->setText(tr("%1 Entry(s)", "", numEntries).arg(numEntries));
@@ -2176,9 +2204,22 @@ void MainWindow::initActionCollection()
     ac->setDefaultShortcut(m_ui->actionDatabaseOpen, QKeySequence::Open);
     ac->setDefaultShortcut(m_ui->actionDatabaseSave, QKeySequence::Save);
     ac->setDefaultShortcut(m_ui->actionDatabaseSaveAs, QKeySequence::SaveAs);
-    ac->setDefaultShortcut(m_ui->actionDatabaseClose, QKeySequence::Close);
-    ac->setDefaultShortcut(m_ui->actionSettings, QKeySequence::Preferences);
-    ac->setDefaultShortcut(m_ui->actionQuit, QKeySequence::Quit);
+    // QAFL-HOOK: explicit Qafl shortcuts, including Windows keys for Settings and Quit
+    if (Qafl::isActive()) {
+        ac->setDefaultShortcut(m_ui->actionDatabaseClose, QKeySequence(Qt::CTRL | Qt::Key_F4));
+    } else {
+        ac->setDefaultShortcut(m_ui->actionDatabaseClose, QKeySequence::Close);
+    }
+#ifdef Q_OS_WIN
+    if (Qafl::isActive()) {
+        ac->setDefaultShortcut(m_ui->actionSettings, QKeySequence(Qt::CTRL | Qt::Key_Comma));
+        ac->setDefaultShortcut(m_ui->actionQuit, QKeySequence(Qt::CTRL | Qt::Key_Q));
+    } else
+#endif
+    {
+        ac->setDefaultShortcut(m_ui->actionSettings, QKeySequence::Preferences);
+        ac->setDefaultShortcut(m_ui->actionQuit, QKeySequence::Quit);
+    }
     ac->setDefaultShortcut(m_ui->actionEntryNew, QKeySequence::New);
 
     // Prevent conflicts with global Mac shortcuts (force Control on all platforms)

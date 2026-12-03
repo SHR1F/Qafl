@@ -54,8 +54,8 @@ namespace
          {"[Copy]", "actionEntryCopyUsername", "actionEntryCopyPassword", "actionEntryCopyURL",
           "menuEntryCopyAttribute", "[Item]", "actionEntryAutoType", "actionEntryOpenUrl", "actionEntryEdit",
           "actionEntryClone", "actionEntryNew", "actionEntryExpire", "menuEntryTotp", "menuTags", "actionEntryMoveUp",
-          "actionEntryMoveDown", "actionEntryRestore", "[Passkeys and SSH]", "actionEntryImportPasskey",
-          "actionEntryRemovePasskey", "actionEntryAddToAgent", "actionEntryRemoveFromAgent", "actionEntryDownloadIcon",
+          "actionEntryMoveDown", "actionEntryRestore", "actionEntryDownloadIcon", "[Passkeys and SSH]", "actionEntryImportPasskey",
+          "actionEntryRemovePasskey", "actionEntryAddToAgent", "actionEntryRemoveFromAgent",
           "-", "actionEntryDelete"}},
         {"menuGroups",
          {"[Folder]", "actionGroupNew", "actionGroupEdit", "actionGroupClone", "actionGroupSortAsc",
@@ -63,7 +63,7 @@ namespace
         {"menuFile",
          {"[Vault]", "actionDatabaseNew", "actionDatabaseOpen", "menuRecentDatabases", "actionDatabaseClose",
           "[Save]", "actionDatabaseSave", "actionDatabaseSaveAs", "actionDatabaseSaveBackup", "[Lock]",
-          "actionLockDatabase", "actionLockAllDatabases", "[Settings and reports]", "actionDatabaseSettings",
+          "actionLockDatabase", "actionLockAllDatabases", "[Vault settings and safety]", "actionDatabaseSettings",
           "actionDatabaseSecurity", "actionWatchtower", "actionReports", "actionEmergencySheet", "[Passkeys]",
           "actionPasskeys", "actionImportPasskey", "[Import and export]", "actionDatabaseMerge", "menuRemoteSync",
           "actionImport", "menuExport", "-", "actionQuit"}},
@@ -72,7 +72,7 @@ namespace
           "actionShowPreviewPanel", "actionShowGroupPanel", "actionShowMenubar", "actionShowToolbar", "[Privacy]",
           "actionHideUsernames", "actionHidePasswords"}},
         {"menuHelp",
-         {"[Learn]", "actionGettingStarted", "actionUserGuide", "actionKeyboardShortcutsGuide", "actionOnlineHelp",
+         {"[Learn]", "actionQaflHelp", "actionWatchtower", "actionGettingStarted", "actionUserGuide", "actionKeyboardShortcutsGuide", "actionOnlineHelp",
           "[About]", "actionCheckForUpdates", "actionDonate", "actionBugReport", "actionAbout"}},
         {"menuTools", {"actionPasswordGenerator", "actionClearSSHAgent", "actionSettings"}}
     };
@@ -284,6 +284,29 @@ private slots:
         entries->hide();
     }
 
+    void vocabularyAndIcons()
+    {
+        auto& window = createWindow();
+        for (const auto* name : {"qaflMoreMenu", "menuView", "menuEntries"}) {
+            auto* menu = window.findChild<QMenu*>(name);
+            QVERIFY(menu);
+            for (const auto* action : menu->actions()) {
+                if (!action->isSeparator() && !qobject_cast<const QWidgetAction*>(action)
+                    && action->objectName() != u"qaflMenuSection" && action->isVisible()) {
+                    QVERIFY2(!action->icon().isNull(), qPrintable(action->objectName()));
+                }
+            }
+        }
+        const auto* website = window.findChild<QAction*>("actionEntryOpenUrl");
+        const auto* totp = window.findChild<QMenu*>("menuEntryTotp");
+        auto* help = window.findChild<QMenu*>("menuHelp");
+        QVERIFY(website && totp && help);
+        QCOMPARE(website->text(), QStringLiteral("Open website"));
+        QCOMPARE(totp->title(), QStringLiteral("2FA code"));
+        const auto helpOrder = orderOf(help);
+        QVERIFY(helpOrder.indexOf("actionQaflHelp") < helpOrder.indexOf("actionGettingStarted"));
+    }
+
     void originalActionsAndClassicOrder()
     {
         setTheme("classic");
@@ -315,13 +338,18 @@ private slots:
         for (auto* existing : menus) {
             auto actions = existing->actions();
             for (auto* action : existing->actions()) {
-                if (action->objectName().startsWith("qaflMenu")) {
+                if (action->objectName().startsWith("qaflMenu")
+                    || (existing->objectName() == u"menuHelp"
+                        && (action->objectName() == u"actionQaflHelp" || action->objectName() == u"actionWatchtower"))) {
                     actions.removeAll(action);
                 }
             }
             const auto before = original.value(existing);
             QCOMPARE(QSet<QAction*>(actions.begin(), actions.end()), QSet<QAction*>(before.begin(), before.end()));
         }
+        QCOMPARE(window.findChild<QMenu*>("menuEntries")->title(), QStringLiteral("&Item"));
+        QCOMPARE(window.findChild<QAction*>("actionEntryDownloadIcon")->text(), QStringLiteral("Get logo"));
+        setTheme("classic");
         for (auto it = snapshots.cbegin(); it != snapshots.cend(); ++it) {
             const auto* action = it.key();
             QCOMPARE(action->text(), it->text);
@@ -329,7 +357,6 @@ private slots:
             QCOMPARE(action->isEnabled(), it->enabled);
             QCOMPARE(action->isVisible(), it->visible);
         }
-        setTheme("classic");
         for (auto it = original.cbegin(); it != original.cend(); ++it) {
             QCOMPARE(it.key()->actions(), it.value());
         }

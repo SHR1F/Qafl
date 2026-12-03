@@ -44,6 +44,7 @@
 #include "gui/styles/qafl/QaflCards.h"
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/styles/qafl/QaflLanguage.h"
+#include "gui/styles/qafl/QaflLayout.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflSettings.h"
@@ -57,6 +58,7 @@
 #include <QAccessible>
 #include <QAction>
 #include <QClipboard>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -301,6 +303,7 @@ private slots:
         QSettings ini(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
         ini.remove("MainWindow/CardWidth");
         ini.remove("MainWindow/TagsExpanded");
+        ini.remove("MainWindow/ClassicSidebarSearches");
     }
 
     void testIdentityPalette()
@@ -504,6 +507,22 @@ private slots:
         QCOMPARE(combo->currentIndex(), 1);
     }
 
+    void testClassicSidebarSearchesSetting()
+    {
+        ApplicationSettingsWidget settings;
+        settings.loadSettings();
+        const auto* appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
+        auto* toggle = settings.findChild<QCheckBox*>("qaflClassicSidebarSearches");
+        QVERIFY(appearance && toggle && appearance->isAncestorOf(toggle));
+        QVERIFY(!toggle->isChecked());
+        toggle->setChecked(true);
+        QVERIFY(Qafl::Settings::classicSidebarSearches());
+        QSettings ini(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
+        QCOMPARE(ini.value("MainWindow/ClassicSidebarSearches").toBool(), true);
+        toggle->setChecked(false);
+        QVERIFY(!Qafl::Settings::classicSidebarSearches());
+    }
+
     void testClearSearchAppearance_data()
     {
         QTest::addColumn<QString>("language");
@@ -523,12 +542,12 @@ private slots:
         widget.resize(900, 650);
         widget.show();
 
-        const auto view = widget.findChild<QListView*>("tagView");
+        Qafl::Settings::setClassicSidebarSearches(true);
+        const auto view = widget.findChild<QListView*>("qaflClassicSearches");
         QVERIFY(view);
         QCOMPARE(view->layoutDirection(), direction);
         const auto clear = view->model()->index(1, 0);
-        const auto all = view->model()->index(2, 0);
-        QCOMPARE(view->currentIndex(), clear);
+        const auto expired = view->model()->index(3, 0);
         QTRY_VERIFY(view->visualRect(clear).isValid());
 
         const auto paint = [view](const QModelIndex& index, bool selected) {
@@ -551,7 +570,7 @@ private slots:
             return image;
         };
         QCOMPARE(paint(clear, true), paint(clear, false));
-        QVERIFY(paint(all, true) != paint(all, false));
+        QVERIFY(paint(expired, true) != paint(expired, false));
 
         // The real row remains selectable so existing click and keyboard handling can clear a search.
         QSignalSpy request(&widget, &DatabaseWidget::requestSearch);
@@ -1327,7 +1346,7 @@ private slots:
         QModelIndex clearSearch;
         for (int row = 0; row < tags->model()->rowCount(); ++row) {
             const auto index = tags->model()->index(row, 0);
-            if (index.data().toString() == QCoreApplication::translate("TagModel", "Clear Search")) {
+            if (index.data(Qt::UserRole).toString().isEmpty()) {
                 clearSearch = index;
                 break;
             }
@@ -1453,7 +1472,9 @@ private slots:
         auto edit = widget->findChild<QWidget*>("qaflEditCard");
         QVERIFY(edit && edit->isVisible());
         auto tagEdit = edit->findChild<TagsEdit*>("qaflEditTags");
-        QVERIFY(tagEdit && tagEdit->tags().contains(QStringLiteral("Favorite")));
+        QVERIFY(tagEdit);
+        QCOMPARE(tagEdit->tags(), originalTags);
+        QVERIFY(Qafl::Layout::isFavorite(sample));
         QTest::keyClick(edit->findChild<QLineEdit*>("qaflEditTitle"), Qt::Key_Escape);
         QTRY_VERIFY(!widget->isEntryEditActive());
 
@@ -1545,7 +1566,9 @@ private slots:
         widget.groupView()->setCurrentGroup(bin);
         view->clearSelection();
         view->setCurrentEntry(sample);
-        QTRY_VERIFY(star->isVisible());
+        auto* restore = widget.findChild<QPushButton*>("qaflRestoreButton");
+        QTRY_VERIFY(restore && restore->isVisible());
+        QVERIFY(star->isHidden());
         QVERIFY(!star->isEnabled());
         star->click();
         QCOMPARE(sample->tagList(), tags);
@@ -1638,7 +1661,7 @@ private slots:
         auto model = view->model();
         const auto status = m_mainWindow->findChild<QLabel*>("statusBarLabel");
         QVERIFY(status);
-        QCOMPARE(status->text(), MainWindow::tr("%1 Entry(s)", "", 7).arg(7));
+        QCOMPARE(status->text(), MainWindow::tr("Unsaved changes"));
         QCOMPARE(Qafl::Cards::entryCount(view), entries.size());
         QCOMPARE(model->rowCount(), entries.size() + 6);
         const auto year = locale.language() == QLocale::Arabic ? QStringLiteral("٢٠٢٥") : QStringLiteral("2025");
@@ -1859,6 +1882,73 @@ private slots:
         }
     }
 
+    void testRecycleUndoAndRestore()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        auto* database = fixture.widget.get();
+        auto* entry = fixture.entry;
+        auto* original = new Group;
+        original->setUuid(QUuid::createUuid());
+        original->setName(QStringLiteral("Personal"));
+        original->setParent(fixture.db->rootGroup());
+        entry->setGroup(original);
+        database->groupView()->setCurrentGroup(original);
+        database->entryView()->setCurrentEntry(entry);
+        database->entryView()->setFocus();
+
+        const auto currentToast = [&] {
+            for (auto* toast : fixture.window->findChildren<QWidget*>("qaflActionToast")) {
+                if (toast->isVisible()) {
+                    return toast;
+                }
+            }
+            return static_cast<QWidget*>(nullptr);
+        };
+        database->deleteEntries({entry}, false);
+        QVERIFY(entry->isRecycled());
+        QTRY_VERIFY(currentToast());
+        auto* undo = currentToast()->findChild<QPushButton*>("qaflToastUndo");
+        QVERIFY(undo);
+        QCOMPARE(undo->text(), QStringLiteral("Undo"));
+        undo->click();
+        QCOMPARE(entry->group(), original);
+        QVERIFY(!currentToast());
+
+        database->entryView()->setFocus();
+        database->deleteEntries({entry}, false);
+        QTRY_VERIFY(currentToast());
+        QTest::keyClick(database->entryView(), Qt::Key_Z, Qt::ControlModifier);
+        QTRY_COMPARE(entry->group(), original);
+
+        database->deleteEntries({entry}, false);
+        auto* recycle = database->findChild<QToolButton*>("qaflRecycleBin");
+        QVERIFY(recycle);
+        QTRY_VERIFY(recycle->isVisible());
+        recycle->click();
+        QCoreApplication::processEvents();
+        database->entryView()->clearSelection();
+        database->entryView()->setCurrentEntry(entry);
+        QCoreApplication::processEvents();
+        auto* restore = database->findChild<QPushButton*>("qaflRestoreButton");
+        QTRY_VERIFY(restore && restore->isVisible());
+        QCOMPARE(restore->text(), QStringLiteral("Restore to Personal"));
+        for (const auto* name : {"qaflFillButton", "qaflFavoriteButton", "qaflEditButton"}) {
+            QVERIFY(database->findChild<QWidget*>(name)->isHidden());
+        }
+        const auto* itemDelete = fixture.window->findChild<QAction*>("actionEntryDelete");
+        QCOMPARE(itemDelete->text(), QStringLiteral("Delete permanently"));
+        restore->click();
+        QCOMPARE(entry->group(), original);
+
+        database->deleteEntries({entry}, false);
+        entry->setPreviousParentGroupUuid(QUuid::createUuid());
+        database->entryView()->setCurrentEntry(entry);
+        QTRY_VERIFY(restore->isVisible());
+        QCOMPARE(restore->text(), QStringLiteral("Restore"));
+        restore->click();
+        QCOMPARE(entry->group(), fixture.db->rootGroup());
+    }
+
     void testTagsSidebar()
     {
         QCOMPARE(config()->get(Config::GUI_GroupSplitterState).toList(), ClassicGroupSizes);
@@ -1879,7 +1969,7 @@ private slots:
         QVERIFY(header);
         const auto accessibleHeader = QAccessible::queryAccessibleInterface(header);
         QVERIFY(accessibleHeader);
-        QCOMPARE(accessibleHeader->text(QAccessible::Name), QStringLiteral("Searches and Tags"));
+        QCOMPARE(accessibleHeader->text(QAccessible::Name), QStringLiteral("Tags"));
         QVERIFY(accessibleHeader->state().focusable);
         const auto section = tags->parentWidget();
         const auto splitter = qobject_cast<QSplitter*>(section->parentWidget());
@@ -1922,7 +2012,7 @@ private slots:
         QTest::keyClick(header, Qt::Key_Space);
         QVERIFY(!header->isChecked());
         QVERIFY(!tags->isVisible());
-        QTRY_COMPARE(section->height(), 28);
+        QTRY_COMPARE(section->height(), header->sizeHint().height() + 4);
         QVERIFY(!Qafl::Settings::tagsExpanded());
         QVERIFY(ini.contains("MainWindow/TagsExpanded"));
         QCOMPARE(ini.value("MainWindow/TagsExpanded").toBool(), false);
@@ -1937,7 +2027,7 @@ private slots:
         QTest::keyClick(header, Qt::Key_Return);
         QVERIFY(header->isChecked());
         QVERIFY(tags->isVisible());
-        QVERIFY(!reopenedTags->isHidden());
+        QVERIFY(reopenedTags->isHidden());
         QTRY_COMPARE(section->height(), expandedHeight);
         QVERIFY(Qafl::Settings::tagsExpanded());
         QCOMPARE(ini.value("MainWindow/TagsExpanded").toBool(), true);
@@ -1952,10 +2042,12 @@ private slots:
         }
         sample->setTags(manyTags.join(QLatin1Char(';')));
         QTRY_COMPARE(tags->model()->rowCount(), 46);
-        QTRY_COMPARE(tags->height(), splitter->contentsRect().height() * 2 / 5);
+        QTRY_VERIFY(tags->height() <= splitter->contentsRect().height() * 2 / 5);
+        QCOMPARE(tags->viewport()->height() % 34, 0);
         QTRY_VERIFY(tags->verticalScrollBar()->maximum() > 0);
         widget.resize(1000, 550);
-        QTRY_COMPARE(tags->height(), splitter->contentsRect().height() * 2 / 5);
+        QTRY_VERIFY(tags->height() <= splitter->contentsRect().height() * 2 / 5);
+        QCOMPARE(tags->viewport()->height() % 34, 0);
         sample->setTags("Health; Personal");
         QTRY_COMPARE(tags->model()->rowCount(), 8);
         QTRY_COMPARE(section->height(), expandedHeight);
@@ -1977,7 +2069,9 @@ private slots:
     {
         QFETCH(Qt::LayoutDirection, direction);
         Qafl::setTheme(true, false);
-        DatabaseWidget widget(makeDatabase());
+        const auto db = makeDatabase();
+        addEntry(db->rootGroup()->children().constFirst(), QStringLiteral("Tagged item"))->setTags(QStringLiteral("Work"));
+        DatabaseWidget widget(db);
         widget.setLayoutDirection(direction);
         widget.resize(1000, 700);
         widget.show();
@@ -2000,9 +2094,10 @@ private slots:
 
         const auto tagsHeader = widget.findChild<QAbstractButton*>("qaflTagsHeader");
         QVERIFY(tagsHeader);
+        QTRY_VERIFY(tagsHeader->isVisible());
         QCOMPARE(tagsHeader->font().weight(), QFont::DemiBold);
-        QCOMPARE(tagsHeader->height(), 28);
-        QCOMPARE(tagsHeader->accessibleName(), QStringLiteral("Searches and Tags"));
+        QTRY_COMPARE(tagsHeader->height(), qMax(28, tagsHeader->fontMetrics().height() + 8));
+        QCOMPARE(tagsHeader->accessibleName(), QStringLiteral("Tags"));
 
         const auto root = groupView->model()->index(0, 0);
         QVERIFY(root.isValid());

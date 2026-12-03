@@ -1063,8 +1063,12 @@ void EditEntryWidget::setForms(Entry* entry, bool restore)
     m_mainUi->usernameComboBox->lineEdit()->setReadOnly(m_history);
     m_mainUi->urlEdit->setReadOnly(m_history);
     m_mainUi->passwordEdit->setReadOnly(m_history);
-    m_mainUi->tagsList->tags(entry->tagList());
-    m_mainUi->tagsList->completion(m_db->tagList());
+    m_mainUi->tagsList->tags(Qafl::Layout::previewTags(entry)); // QAFL-HOOK: hide the reserved Favorites tag in Qafl editors
+    auto suggestions = m_db->tagList();
+    if (Qafl::isActive()) {
+        suggestions.removeIf([](const QString& tag) { return Qafl::Layout::isFavoriteTag(tag); });
+    }
+    m_mainUi->tagsList->completion(suggestions);
     m_mainUi->expireCheck->setEnabled(!m_history);
     m_mainUi->expireDatePicker->setReadOnly(m_history);
     m_mainUi->revealNotesButton->setIcon(icons()->onOffIcon("password-show", false));
@@ -1371,6 +1375,7 @@ void EditEntryWidget::updateEntryData(Entry* entry) const
     entry->setExpiryTime(m_mainUi->expireDatePicker->dateTime().toUTC());
 
     QStringList uniqueTags(m_mainUi->tagsList->tags());
+    if (Qafl::isActive()) Qafl::Layout::preserveFavoriteTag(entry, uniqueTags); // QAFL-HOOK: retain Favorites when editing tags
     uniqueTags.removeDuplicates();
     entry->setTags(uniqueTags.join(";"));
 

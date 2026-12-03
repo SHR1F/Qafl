@@ -55,6 +55,7 @@
 #include "gui/group/GroupView.h"
 #include "gui/reports/ReportsDialog.h"
 #include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout
+#include "gui/styles/qafl/QaflMotion.h" // QAFL-HOOK: recycle undo toast
 #include "gui/styles/qafl/QaflNewItem.h" // QAFL-HOOK: New item template
 #include "gui/styles/qafl/QaflEdit.h" // QAFL-HOOK: declare the in-place editor
 #include "gui/styles/qafl/QaflOnboarding.h" // QAFL-HOOK: card list empty state
@@ -631,7 +632,9 @@ void DatabaseWidget::restoreSelectedEntries()
     }
 
     for (auto* entry : selectedEntries) {
-        if (entry->previousParentGroup()) {
+        if (Qafl::isActive()) { // QAFL-HOOK: restore to the original folder or the vault root
+            Qafl::Layout::restoreRecycledEntry(this, entry);
+        } else if (entry->previousParentGroup()) {
             entry->setGroup(entry->previousParentGroup());
         }
     }
@@ -656,7 +659,36 @@ void DatabaseWidget::deleteEntries(QList<Entry*> selectedEntries, bool confirm)
         return;
     }
 
+    QList<QPointer<Entry>> undoEntries;
+    if (Qafl::isActive() && !permanent) { // QAFL-HOOK: retain guarded handles for recycle undo
+        for (auto* entry : selectedEntries) {
+            if (!entry->isRecycled()) {
+                undoEntries.append(QPointer<Entry>(entry));
+            }
+        }
+    }
     GuiTools::deleteEntriesResolveReferences(this, selectedEntries, permanent);
+
+    if (!undoEntries.isEmpty() && !isLocked()) { // QAFL-HOOK: offer Undo for entries moved to the recycle bin
+        undoEntries.removeIf([](const auto& entry) { return !entry || !entry->isRecycled(); });
+        if (!undoEntries.isEmpty()) {
+            const auto* first = undoEntries.first().data();
+            const bool showTitle = undoEntries.size() == 1 && !first->title().isEmpty()
+                                   && !m_db->metadata()->protectTitle()
+                                   && !first->attributes()->isProtected(EntryAttributes::TitleKey);
+            const auto message = showTitle
+                ? tr("Moved '%1' to Recycle bin").arg(first->title())
+                : tr("Moved %n item(s) to Recycle bin", nullptr, undoEntries.size());
+            if (auto* toast = Qafl::Motion::showActionToast(this, message, tr("Undo"), [this, undoEntries] {
+                    for (const auto& entry : undoEntries) {
+                        Qafl::Layout::restoreRecycledEntry(this, entry);
+                    }
+                })) {
+                connect(this, &DatabaseWidget::databaseLocked, toast, &QWidget::close);
+                connect(this, &DatabaseWidget::databaseReplaced, toast, &QWidget::close);
+            }
+        }
+    }
 
     // Select the row above the deleted entries
     if (index.isValid()) {

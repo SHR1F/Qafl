@@ -18,18 +18,24 @@
 #include "QaflMotion.h"
 
 #include "QaflPalette.h"
+#include "QaflType.h"
 
+#include <QAction>
+#include <QCloseEvent>
 #include <QElapsedTimer>
+#include <QHBoxLayout>
 #include <QEvent>
 #include <QGraphicsEffect>
 #include <QLabel>
 #include <QPainter>
 #include <QPropertyAnimation>
+#include <QPushButton>
 #include <QTimer>
 #include <QVariantAnimation>
 #include <QWidget>
 
 #include <cmath>
+#include <utility>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -159,6 +165,105 @@ namespace Qafl::Motion
             QTimer m_timeout;
         };
 
+        class ActionToast final : public QWidget
+        {
+        public:
+            ActionToast(QWidget* owner, const QString& message, const QString& actionText, std::function<void()> action)
+                : QWidget(owner->window())
+                , m_owner(owner)
+            {
+                setObjectName(QStringLiteral("qaflActionToast"));
+                auto* row = new QHBoxLayout(this);
+                row->setContentsMargins(14, 8, 8, 8);
+                auto* label = new QLabel(message, this);
+                label->setTextFormat(Qt::PlainText);
+                label->setWordWrap(true);
+                label->setMaximumWidth(320);
+                Type::apply(label, Type::body);
+                row->addWidget(label);
+
+                auto* button = new QPushButton(actionText, this);
+                button->setObjectName(QStringLiteral("qaflToastUndo"));
+                button->setAutoDefault(false);
+                Type::apply(button, Type::controlLabel);
+                row->addWidget(button);
+                auto* shortcut = new QAction(actionText, this);
+                shortcut->setObjectName(QStringLiteral("qaflToastUndoShortcut"));
+                shortcut->setShortcut(QKeySequence::Undo);
+                shortcut->setShortcutContext(Qt::WindowShortcut);
+                parentWidget()->addAction(shortcut);
+                const auto invoke = [this, action = std::move(action)] {
+                    if (isVisible() && m_owner->isVisible()) {
+                        dismiss();
+                        action();
+                    }
+                };
+                connect(button, &QPushButton::clicked, this, invoke);
+                connect(shortcut, &QAction::triggered, this, invoke);
+                connect(m_owner, &QObject::destroyed, this, &ActionToast::dismiss);
+                m_owner->installEventFilter(this);
+                parentWidget()->installEventFilter(this);
+                adjustSize();
+                position();
+                show();
+                raise();
+                if (enabled()) {
+                    auto* opacity = new QGraphicsOpacityEffect(this);
+                    setGraphicsEffect(opacity);
+                    auto* fade = new QPropertyAnimation(opacity, "opacity", this);
+                    fade->setStartValue(0.0);
+                    fade->setEndValue(1.0);
+                    fade->setDuration(Duration::Toast);
+                    fade->start(QAbstractAnimation::DeleteWhenStopped);
+                }
+                QTimer::singleShot(8000, this, &ActionToast::dismiss);
+            }
+
+            void dismiss()
+            {
+                hide();
+                findChild<QAction*>(QStringLiteral("qaflToastUndoShortcut"))->setEnabled(false);
+                deleteLater();
+            }
+
+        protected:
+            void closeEvent(QCloseEvent* event) override
+            {
+                dismiss();
+                event->accept();
+            }
+
+            bool eventFilter(QObject*, QEvent* event) override
+            {
+                if (event->type() == QEvent::Hide || event->type() == QEvent::Close) {
+                    dismiss();
+                } else if (event->type() == QEvent::Resize) {
+                    position();
+                }
+                return false;
+            }
+
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto colors = current();
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setPen(QColor(colors.borderSubtle));
+                painter.setBrush(QColor(colors.bgElevated));
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
+            }
+
+        private:
+            void position()
+            {
+                const auto* window = parentWidget();
+                move(window->isRightToLeft() ? 16 : qMax(0, window->width() - width() - 16),
+                     qMax(0, window->height() - height() - 32));
+            }
+
+            QWidget* const m_owner;
+        };
+
         class UnlockShake final : public QGraphicsEffect
         {
         public:
@@ -255,6 +360,21 @@ namespace Qafl::Motion
             toast = new Toast(parent);
         }
         toast->present(message);
+    }
+
+    QWidget* showActionToast(QWidget* owner,
+                             const QString& message,
+                             const QString& actionText,
+                             std::function<void()> action)
+    {
+        if (!owner || !owner->isVisible()) {
+            return nullptr;
+        }
+        for (auto* child : owner->window()->findChildren<QWidget*>(QStringLiteral("qaflActionToast"),
+                                                                   Qt::FindDirectChildrenOnly)) {
+            static_cast<ActionToast*>(child)->dismiss();
+        }
+        return new ActionToast(owner, message, actionText, std::move(action));
     }
 
     void shakeUnlockCard(QWidget* card)

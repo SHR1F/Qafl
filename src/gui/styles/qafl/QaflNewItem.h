@@ -35,6 +35,7 @@ namespace Qafl::NewItem
 
     void install(QToolButton* anchor, QAction* newEntry, QAction* import);
     void applyPending(Entry* entry);
+    void createLoginForWebsite(QAction* newEntry, const QString& title, const QString& url);
 
     const std::array<TypeInfo, TypeCount>& itemTypes();
     QString typeName(const TypeInfo& type);

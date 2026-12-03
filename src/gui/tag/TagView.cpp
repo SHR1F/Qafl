@@ -19,13 +19,18 @@
 
 #include "TagModel.h"
 #include "core/Database.h"
+#include "core/Entry.h"
+#include "core/Group.h"
 #include "core/Metadata.h"
 #include "gui/Application.h"
 #include "gui/Icons.h"
 #include "gui/MessageBox.h"
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate sidebar defaults
+#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: protect the reserved Favorites tag during rename
 
+#include <QInputDialog>
 #include <QMenu>
+#include <QRegularExpression>
 #include <QPainter>
 #include <QStyledItemDelegate>
 
@@ -68,7 +73,10 @@ void TagView::setDatabase(QSharedPointer<Database> db)
 {
     m_db = db;
     m_model->setDatabase(db);
-    setCurrentIndex(m_model->index(Qafl::isActive() ? 1 : 0)); // QAFL-HOOK: keep Clear Search current at startup
+    // Qafl splits this model across lists that hide different rows.
+    if (!Qafl::isActive()) {
+        setCurrentIndex(m_model->index(0));
+    }
 }
 
 void TagView::contextMenuRequested(const QPoint& pos)
@@ -79,6 +87,54 @@ void TagView::contextMenuRequested(const QPoint& pos)
     }
 
     auto type = m_model->itemType(index);
+    if (Qafl::isActive() && type != TagModel::DEFAULT_SEARCH) { // QAFL-HOOK: rename or remove Qafl tags and saved searches
+        const bool savedSearch = type == TagModel::SAVED_SEARCH;
+        const auto name = index.data().toString();
+        const auto database = m_db.toWeakRef();
+        QMenu menu;
+        auto* rename = menu.addAction(icons()->icon("entry-edit"), savedSearch ? tr("Rename saved search…") : tr("Rename tag…"));
+        auto* remove = menu.addAction(icons()->icon("trash"), savedSearch ? tr("Remove saved search") : tr("Remove tag"));
+        const auto* selected = menu.exec(viewport()->mapToGlobal(pos));
+        if (!selected || !m_db || m_db.toWeakRef() != database) {
+            return;
+        }
+        if (selected == rename) {
+            bool accepted = false;
+            const auto replacement = QInputDialog::getText(this, rename->text(), tr("Name"), QLineEdit::Normal,
+                                                           name, &accepted).trimmed();
+            if (!accepted || replacement.isEmpty() || replacement == name || m_db.toWeakRef() != database) {
+                return;
+            }
+            if (savedSearch) {
+                const auto saved = m_db->metadata()->savedSearches();
+                if (saved.contains(name) && !saved.contains(replacement)) {
+                    m_db->metadata()->addSavedSearch(replacement, saved.value(name).toString());
+                    m_db->metadata()->deleteSavedSearch(name);
+                }
+            } else {
+                static const QRegularExpression delimiter(QStringLiteral("[,;\\t\\r\\n]"));
+                if (Qafl::Layout::isFavoriteTag(replacement) || replacement.contains(delimiter)) {
+                    return;
+                }
+                for (auto* entry : m_db->rootGroup()->entriesRecursive()) {
+                    auto tags = entry->tagList();
+                    if (tags.removeAll(name)) {
+                        tags.append(replacement);
+                        entry->setTags(tags.join(u';'));
+                    }
+                }
+            }
+        } else if (selected == remove) {
+            if (savedSearch) {
+                m_db->metadata()->deleteSavedSearch(name);
+            } else if (MessageBox::question(this, tr("Remove tag"), tr("Remove '%1' from every item in this vault?").arg(name),
+                                            MessageBox::Remove | MessageBox::Cancel) == MessageBox::Remove
+                       && m_db.toWeakRef() == database) {
+                m_db->removeTag(name);
+            }
+        }
+        return;
+    }
     if (type == TagModel::SAVED_SEARCH) {
         // Allow deleting saved searches
         QMenu menu;

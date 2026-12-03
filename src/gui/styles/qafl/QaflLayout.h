@@ -74,12 +74,13 @@ namespace Qafl::Layout
                               QSplitter* previewSplitter);
     void restoreGroupSplitterSizes(QSplitter* splitter, const QList<int>& sizes);
     void insertTagsHeaderInFocusOrder(QList<QWidget*>& sequence, QWidget* tagView);
-    void refreshTagsSection(QWidget* tagsHeader);
     void insertSortInFocusOrder(QList<QWidget*>& sequence, QWidget* entryView);
     bool moveFocus(const QList<QWidget*>& sequence, bool next);
     bool isEntrySectionHeader(const QAbstractItemView* view, const QPoint& pos);
+    void restoreRecycledEntry(DatabaseWidget* database, Entry* entry);
     bool isFavoriteTag(QStringView tag);
     bool isFavorite(const Entry* entry);
+    void preserveFavoriteTag(const Entry* entry, QStringList& tags);
     const QString& favoritesQuery();
     bool isFavoritesQuery(const QString& query);
     bool isSidebarQuery(const QString& query);

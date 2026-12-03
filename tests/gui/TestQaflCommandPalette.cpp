@@ -261,10 +261,12 @@ private slots:
         QVERIFY(openPalette());
 
         search()->setText("GH");
+        auto* resultView = results();
+        QVERIFY(resultView);
         QCOMPARE(itemTitles(), QStringList({"GitHub", "Graph Hub"}));
         QCOMPARE(titles(), QStringList({"GitHub", "Graph Hub", "Emergency sheet…",
                                         QStringLiteral("New item named “GH”"), "Show all 2 matching items"}));
-        auto model = results()->model();
+        auto model = resultView->model();
         for (int row = 0; row < model->rowCount(); ++row) {
             const auto index = model->index(row, 0);
             if (index.flags().testFlag(Qt::ItemIsSelectable)) {
@@ -273,9 +275,9 @@ private slots:
                          qPrintable(index.data().toString()));
             }
         }
-        const auto firstResult = results()->currentIndex();
+        const auto firstResult = resultView->currentIndex();
         QCOMPARE(firstResult.data(Qt::AccessibleTextRole).toString(), QString("GitHub, developer, github.com"));
-        auto accessible = QAccessible::queryAccessibleInterface(results());
+        auto accessible = QAccessible::queryAccessibleInterface(resultView);
         QVERIFY(accessible);
         QCOMPARE(accessible->role(), QAccessible::List);
         QVERIFY(accessible->tableInterface());
@@ -510,10 +512,73 @@ private slots:
         QCOMPARE(m_openedUrl, QUrl(entry->url()));
     }
 
+    void inlineCopyActions()
+    {
+        const auto database = makeDatabase();
+        auto* entry = addEntry(database->rootGroup(), "Inline copy fixture");
+        entry->setPassword("fixture-inline-copy");
+        entry->setTotp(Totp::createSettings("JBSWY3DPEHPK3PXP"));
+        addTab(database);
+        config()->set(Config::Security_ClearClipboard, true);
+        config()->set(Config::Security_ClearClipboardTimeout, 10);
+
+        const auto verifyClick = [&](int trailingInset, const QString& text) {
+            QVERIFY(openPalette());
+            search()->setText(entry->title());
+            auto* view = results();
+            const auto item = view->currentIndex();
+            QCOMPARE(item.data().toString(), entry->title());
+            const auto row = view->visualRect(item);
+            const QPoint target(row.right() - trailingInset, row.center().y());
+            QVERIFY(view->viewport()->rect().contains(target));
+            QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, target);
+            QVERIFY(!palette()->isVisible());
+            QCOMPARE(clipboard()->secondsToClear(), 10);
+            if (QGuiApplication::platformName() == "offscreen") {
+                QCOMPARE(QApplication::clipboard()->text(), text);
+            }
+            clipboard()->clearCopiedText();
+        };
+        verifyClick(62, entry->password());
+        verifyClick(30, entry->totp());
+    }
+
+    void smartPasteAndCommandKeywords()
+    {
+        const auto database = makeDatabase();
+        auto* entry = addEntry(database->rootGroup(), "Paste target");
+        auto* widget = addTab(database);
+        QVERIFY(openPalette());
+        for (const auto* keyword : {"safety", "theme", "arabic", "backup", "lock", "gen"}) {
+            search()->setText(QLatin1String(keyword));
+            QVERIFY(results()->currentIndex().isValid());
+            QVERIFY(!results()->currentIndex().data().toString().startsWith("New item named"));
+        }
+
+        search()->setText("otpauth://totp/Fixture?secret=JBSWY3DPEHPK3PXP");
+        QVERIFY(search()->text().isEmpty());
+        QCOMPARE(results()->model()->index(0, 0).data().toString(), QStringLiteral("Attach 2FA code to an item…"));
+        QTest::keyClick(search(), Qt::Key_Return);
+        QCOMPARE(results()->currentIndex().data().toString(), entry->title());
+        QTest::keyClick(search(), Qt::Key_Return);
+        QVERIFY(entry->hasValidTotp());
+        QVERIFY(!palette()->isVisible());
+
+        QVERIFY(openPalette());
+        search()->setText("https://example.test/login");
+        QCOMPARE(results()->model()->index(0, 0).data().toString(), QStringLiteral("Create login for example.test"));
+        QTest::keyClick(search(), Qt::Key_Return);
+        QTRY_VERIFY(widget->isEntryEditActive());
+        auto* title = widget->currentWidget()->findChild<QLineEdit*>("titleEdit");
+        QVERIFY(title);
+        QCOMPARE(title->text(), QStringLiteral("example.test"));
+        QMetaObject::invokeMethod(widget->currentWidget(), "cancel", Qt::DirectConnection);
+    }
+
     void actionsAndLockedDatabase()
     {
         QVERIFY(openPalette());
-        QCOMPARE(titles(), QStringList({"Password generator", "Settings", "Open database", "Import…",
+        QCOMPARE(titles(), QStringList({"Password generator", "Settings", "Open vault", "Import…",
                                         "Keyboard shortcuts",
                                         "Switch list style to Columns"}));
         QVERIFY(!palette()->findChild<QLabel*>("qaflCommandHint")->isHidden());
@@ -527,10 +592,10 @@ private slots:
         QVERIFY(widget->isLocked());
         QCoreApplication::processEvents();
         QVERIFY(openPalette());
-        QCOMPARE(titles(), QStringList({"Unlock database", "Password generator", "Settings", "Open database",
+        QCOMPARE(titles(), QStringList({"Unlock vault", "Password generator", "Settings", "Open vault",
                                         "Import…", "Keyboard shortcuts", "Switch list style to Columns"}));
         const auto hint = palette()->findChild<QLabel*>("qaflCommandHint");
-        QCOMPARE(hint->text(), QString("Unlock this database to search its items."));
+        QCOMPARE(hint->text(), QString("Unlock this vault to search its items."));
         QCOMPARE(results()->model()->index(0, 0).data().toString(), QString("Actions"));
         if (qEnvironmentVariableIsSet("QAFL_SHOT_DIR")) {
             QVERIFY(takeShot("palette-locked-light.png"));
@@ -771,7 +836,8 @@ private:
         auto focus = QApplication::focusWidget();
         QWidget* target = (focus && focus->window() == m_window.get()) ? focus : m_window.get();
         QTest::keyClick(target, Qt::Key_K, Qt::ControlModifier);
-        return palette() && palette()->isVisible();
+        const auto* commandPalette = palette();
+        return commandPalette && commandPalette->isVisible() && results();
     }
 
     Qafl::QaflCommandPalette* palette() const
@@ -791,7 +857,8 @@ private:
 
     QListView* results() const
     {
-        return palette()->findChild<QListView*>("qaflCommandResults");
+        const auto* commandPalette = palette();
+        return commandPalette ? commandPalette->findChild<QListView*>("qaflCommandResults") : nullptr;
     }
 
     QStringList titles() const

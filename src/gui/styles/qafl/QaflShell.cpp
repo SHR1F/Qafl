@@ -20,6 +20,7 @@
 #include "core/Config.h"
 #include "core/Database.h"
 #include "core/Entry.h"
+#include "core/InactivityTimer.h"
 #include "core/Metadata.h"
 #include "core/Tools.h"
 #include "gui/DatabaseTabWidget.h"
@@ -31,7 +32,6 @@
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupModel.h"
 #include "gui/group/GroupView.h"
-#include "gui/tag/TagModel.h"
 #include "gui/tag/TagView.h"
 
 #include <QAction>
@@ -314,10 +314,12 @@ namespace Qafl::Shell
                 Type::apply(this, Type::bodyStrong);
             }
 
-            void setVaultLabel(const QString& name)
+            void setVaultLabel(const QString& name, const QString& subtitle)
             {
                 m_vaultLabel = name;
+                m_subtitle = subtitle;
                 setText(name);
+                setAccessibleDescription(m_subtitle);
                 update();
             }
 
@@ -360,14 +362,24 @@ namespace Qafl::Shell
                 painter.setFont(Type::bodyStrong());
                 const QString elided = painter.fontMetrics().elidedText(m_vaultLabel, Qt::ElideRight, maxTextWidth);
                 const int textWidth = qMin(maxTextWidth, painter.fontMetrics().horizontalAdvance(elided));
-                const QRect textRect = visual(QRect(TextStart, 0, maxTextWidth, height()));
+                const int titleHeight = painter.fontMetrics().height();
+                const int subtitleHeight = m_subtitle.isEmpty() ? 0 : QFontMetrics(Type::caption()).height();
+                const int top = (height() - titleHeight - subtitleHeight) / 2;
+                const QRect textRect = visual(QRect(TextStart, top, maxTextWidth, titleHeight));
                 painter.setPen(QColor(isEnabled() ? colors.textPrimary : colors.textDisabled));
                 painter.drawText(textRect,
                                  QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
                                  elided);
+                if (subtitleHeight) {
+                    painter.setFont(Type::caption());
+                    painter.setPen(QColor(colors.textSecondary));
+                    painter.drawText(visual(QRect(TextStart, top + titleHeight, maxTextWidth, subtitleHeight)),
+                                     QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
+                                     m_subtitle);
+                }
 
                 const QPointF chevronCenter =
-                    QRectF(visual(QRect(TextStart + textWidth + ChevronGap, 0, ChevronWidth, height()))).center();
+                    QRectF(visual(QRect(TextStart + textWidth + ChevronGap, top, ChevronWidth, titleHeight))).center();
                 QPainterPath chevron;
                 chevron.moveTo(chevronCenter + QPointF(-4.0, -2.0));
                 chevron.lineTo(chevronCenter + QPointF(0.0, 2.0));
@@ -379,6 +391,7 @@ namespace Qafl::Shell
 
         private:
             QString m_vaultLabel;
+            QString m_subtitle;
         };
 
         class SidebarButton final : public QToolButton
@@ -621,7 +634,6 @@ namespace Qafl::Shell
                 , m_searchEdit(searchEdit)
                 , m_groups(database->groupView())
                 , m_tags(database->findChild<TagView*>(QStringLiteral("tagView")))
-                , m_tagsHeader(database->findChild<QAbstractButton*>(QStringLiteral("qaflTagsHeader")))
                 , m_home(new SidebarButton("qaflHome", Text::tr("Home"), IconTheme::homeIcon(), this))
                 , m_all(new SidebarButton("qaflAllItems", Text::tr("All items"), icons()->icon("list"), this))
                 , m_favorites(new SidebarButton("qaflFavorites", Text::tr("Favorites"), IconTheme::favoriteStar(false), this))
@@ -702,11 +714,6 @@ namespace Qafl::Shell
                 m_groups->setIndentation(24);
                 m_groups->setItemDelegate(new FolderDelegate(m_groups));
                 m_groups->installEventFilter(this);
-                if (m_tagsHeader) {
-                    const QString tagsTitle = Text::tr("Tags and searches");
-                    m_tagsHeader->setText(tagsTitle);
-                    m_tagsHeader->setAccessibleName(tagsTitle);
-                }
 
                 auto* layout = new QVBoxLayout(this);
                 layout->setContentsMargins(0, 4, 0, 0);
@@ -785,21 +792,19 @@ namespace Qafl::Shell
                     }
                     Cards::resetTypeFilter(m_database->entryView());
                 });
-                if (m_tags) {
-                    connect(m_tags, &QAbstractItemView::clicked, this, [this](const QModelIndex&) {
-                        m_sidebarQuery.clear();
-                        if (!m_suppressLeaveHome) {
-                            hideHome();
-                        }
-                        Cards::resetTypeFilter(m_database->entryView());
-                    });
-                    connect(m_tags, &QAbstractItemView::activated, this, [this](const QModelIndex&) {
-                        m_sidebarQuery.clear();
-                        if (!m_suppressLeaveHome) {
-                            hideHome();
-                        }
-                        Cards::resetTypeFilter(m_database->entryView());
-                    });
+                for (auto* control : tagNavigation()) {
+                    control->installEventFilter(this);
+                    if (auto* view = qobject_cast<TagView*>(control)) {
+                        const auto enterList = [this](const QModelIndex&) {
+                            m_sidebarQuery.clear();
+                            if (!m_suppressLeaveHome) {
+                                hideHome();
+                            }
+                            Cards::resetTypeFilter(m_database->entryView());
+                        };
+                        connect(view, &QAbstractItemView::clicked, this, enterList);
+                        connect(view, &QAbstractItemView::activated, this, enterList);
+                    }
                 }
                 if (searchEdit) {
                     connect(searchEdit, &QLineEdit::textEdited, this, [this, tabs](const QString& text) {
@@ -932,11 +937,6 @@ namespace Qafl::Shell
                         Qt::QueuedConnection);
                 connect(m_groups->model(), &QAbstractItemModel::modelReset, this, &Sidebar::refresh,
                         Qt::QueuedConnection);
-                if (m_tags && m_tags->model()) {
-                    connect(m_tags->model(), &QAbstractItemModel::modelReset, this, &Sidebar::syncHiddenTagRows);
-                    connect(m_tags->model(), &QAbstractItemModel::rowsInserted, this, &Sidebar::syncHiddenTagRows);
-                    connect(m_tags->model(), &QAbstractItemModel::rowsRemoved, this, &Sidebar::syncHiddenTagRows);
-                }
                 refreshCategoriesNow();
                 refresh();
             }
@@ -1046,6 +1046,29 @@ namespace Qafl::Shell
                         }
                     }
                 }
+                if (event->type() == QEvent::KeyPress) {
+                    const auto* key = static_cast<QKeyEvent*>(event);
+                    const int delta = key->key() == Qt::Key_Down ? 1 : key->key() == Qt::Key_Up ? -1 : 0;
+                    if (delta && key->modifiers() == Qt::NoModifier) {
+                        if (auto* list = qobject_cast<TagView*>(watched)) {
+                            const auto current = list->currentIndex();
+                            if (current.isValid()) {
+                                int row = current.row() + delta;
+                                while (row >= 0 && row < list->model()->rowCount() && list->isRowHidden(row)) {
+                                    row += delta;
+                                }
+                                if (row < 0 || row >= list->model()->rowCount()) {
+                                    moveSidebarFocus(list, delta);
+                                    return true;
+                                }
+                            }
+                        } else if (auto* header = qobject_cast<QWidget*>(watched);
+                                   header && header->objectName() == u"qaflTagsHeader") {
+                            moveSidebarFocus(header, delta);
+                            return true;
+                        }
+                    }
+                }
                 return QWidget::eventFilter(watched, event);
             }
 
@@ -1079,6 +1102,17 @@ namespace Qafl::Shell
             }
 
         private:
+            QList<QWidget*> tagNavigation() const
+            {
+                QList<QWidget*> controls;
+                for (const auto* name : {"qaflTagsHeader", "tagView", "qaflSavedSearches", "qaflClassicSearches"}) {
+                    if (auto* control = m_database->findChild<QWidget*>(QLatin1String(name))) {
+                        controls.append(control);
+                    }
+                }
+                return controls;
+            }
+
             QList<QWidget*> sidebarNavList() const
             {
                 QList<QWidget*> list;
@@ -1100,6 +1134,7 @@ namespace Qafl::Shell
                 if (!m_recycle->isHidden()) {
                     list.append(m_recycle);
                 }
+                list.append(tagNavigation());
                 return list;
             }
 
@@ -1189,35 +1224,9 @@ namespace Qafl::Shell
                 }
             }
 
-            void syncHiddenTagRows()
-            {
-                if (!m_tags) {
-                    return;
-                }
-                auto* model = qobject_cast<TagModel*>(m_tags->model());
-                if (!model) {
-                    return;
-                }
-                bool changed = false;
-                for (int row = 0; row < model->rowCount(); ++row) {
-                    const auto index = model->index(row, 0);
-                    const auto query = index.data(Qt::UserRole).toString();
-                    const bool hide = model->itemType(index) == TagModel::DEFAULT_SEARCH
-                                      && (Layout::isFavoritesQuery(query) || query == u"*");
-                    if (m_tags->isRowHidden(row) != hide) {
-                        m_tags->setRowHidden(row, hide);
-                        changed = true;
-                    }
-                }
-                if (changed && m_tagsHeader) {
-                    Layout::refreshTagsSection(m_tagsHeader);
-                }
-            }
-
             void refresh()
             {
                 syncRecycleBinRow();
-                syncHiddenTagRows();
                 const auto search = m_database->getCurrentSearch();
                 const bool inReports = m_database->currentMode() == DatabaseWidget::Mode::ReportsMode;
                 const bool home = m_homeVisible && !inReports;
@@ -1248,7 +1257,6 @@ namespace Qafl::Shell
             const QPointer<QLineEdit> m_searchEdit;
             GroupView* const m_groups;
             TagView* const m_tags;
-            QAbstractButton* const m_tagsHeader;
             SidebarButton* const m_home;
             SidebarButton* const m_all;
             SidebarButton* const m_favorites;
@@ -1283,7 +1291,7 @@ namespace Qafl::Shell
         QList<QWidget*> toolbarFocusOrder(const MainWindow* window)
         {
             QList<QWidget*> order;
-            for (const auto* name : {"qaflVaultSwitcher", "searchEdit", "qaflNewItem", "qaflLock", "qaflMore"}) {
+            for (const auto* name : {"qaflVaultSwitcher", "searchEdit", "qaflNewItem", "qaflLock", "qaflLockCountdown", "qaflMore"}) {
                 if (auto* widget = window->findChild<QWidget*>(QLatin1String(name))) {
                     order.append(widget);
                 }
@@ -1321,6 +1329,8 @@ namespace Qafl::Shell
             update();
         }
 
+        QString vaultName(const DatabaseWidget* current);
+
         void installVaultSwitcher(MainWindow* window, DatabaseTabWidget* tabs, VaultSwitcherButton* button)
         {
             auto* menu = new QMenu(button);
@@ -1329,14 +1339,25 @@ namespace Qafl::Shell
 
             const auto refreshLabel = [tabs, button] {
                 const auto* current = tabs->currentDatabaseWidget();
-                const auto name = current ? current->displayName() : Text::tr("Vaults");
-                button->setVaultLabel(name);
+                auto name = vaultName(current);
+                if (name.isEmpty()) {
+                    name = current ? Text::tr("Untitled vault") : Text::tr("Vaults");
+                }
+                QString subtitle;
+                if (current && !current->isLocked()) {
+                    const auto formatMajor = current->database()->formatVersion() >> 16;
+                    subtitle = formatMajor && formatMajor != 4 ? Text::tr("Offline · KDBX %1").arg(formatMajor)
+                                                               : Text::tr("Offline · KDBX 4");
+                }
+                button->setVaultLabel(name, subtitle);
                 button->setAccessibleName(current ? Text::tr("Switch vault (%1)").arg(name) : name);
                 button->setToolTip(current ? Text::tr("Switch vault (%1, Ctrl+1–9)").arg(name)
                                            : Text::tr("Open or create a vault"));
             };
             QObject::connect(tabs, &DatabaseTabWidget::tabNameChanged, button, refreshLabel);
             QObject::connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, button, refreshLabel);
+            QObject::connect(tabs, &DatabaseTabWidget::databaseLocked, button, refreshLabel);
+            QObject::connect(tabs, &DatabaseTabWidget::databaseUnlocked, button, refreshLabel);
             refreshLabel();
 
             QObject::connect(menu, &QMenu::aboutToShow, menu, [window, tabs, menu] {
@@ -1346,7 +1367,9 @@ namespace Qafl::Shell
                 QObject::connect(menu, &QMenu::aboutToHide, group, &QObject::deleteLater);
                 for (int index = 0; index < tabs->count(); ++index) {
                     const QPointer<QWidget> page = tabs->widget(index);
-                    auto* item = menu->addAction(tabs->tabIcon(index), Tools::escapeAccelerators(tabs->tabName(index)));
+                    auto name = vaultName(tabs->databaseWidgetFromIndex(index));
+                    auto* item = menu->addAction(tabs->tabIcon(index),
+                                                 Tools::escapeAccelerators(name.isEmpty() ? Text::tr("Untitled vault") : name));
                     item->setCheckable(true);
                     item->setChecked(index == tabs->currentIndex());
                     group->addAction(item);
@@ -1362,7 +1385,6 @@ namespace Qafl::Shell
                 }
                 addVaultCommand(menu, command(window, "actionDatabaseOpen"), Text::tr("Open vault…"));
                 addVaultCommand(menu, command(window, "actionDatabaseNew"), Text::tr("New vault…"));
-                addVaultCommand(menu, command(window, "actionDatabaseClose"), Text::tr("Close vault"));
             });
         }
 
@@ -1656,12 +1678,8 @@ namespace Qafl::Shell
             addIfPresent(vaultMenu, recordAction(command(window, "actionDatabaseSecurity")));
             addIfPresent(vaultMenu, recordAction(command(window, "actionReports")));
             addIfPresent(vaultMenu, recordAction(command(window, "actionEmergencySheet")));
-            vaultMenu->addSeparator();
-            addIfPresent(vaultMenu, recordAction(command(window, "actionLockDatabase")));
-            addIfPresent(vaultMenu, recordAction(command(window, "actionDatabaseClose")));
             overflowMenu->addMenu(vaultMenu);
 
-            addIfPresent(overflowMenu, recordAction(command(window, "actionWatchtower")));
             addIfPresent(overflowMenu, recordAction(command(window, "actionPasskeys")));
             addIfPresent(overflowMenu, recordAction(command(window, "actionPasswordGenerator")));
 
@@ -1700,7 +1718,10 @@ namespace Qafl::Shell
             addMenuIfPresent(overflowMenu, entriesMenu, "entry-edit");
             addMenuIfPresent(overflowMenu, groupsMenu, "group-edit");
 
-            // Group 4 actions (recorded before scanning leftovers so they are not duplicated into Vault).
+            // Safety check is available in Help and the sidebar.
+            recordAction(command(window, "actionWatchtower"));
+            // Record the top-level actions before collecting unplaced Vault commands.
+            auto* lockCurrent = recordAction(command(window, "actionLockDatabase"));
             auto* lockAll = recordAction(command(window, "actionLockAllDatabases"));
             auto* closeVault = recordAction(command(window, "actionDatabaseClose"));
             auto* quit = recordAction(command(window, "actionQuit"));
@@ -1733,7 +1754,7 @@ namespace Qafl::Shell
 
             menu->addSeparator();
 
-            // Group 4: Lock Qafl, Close vault, Quit
+            addIfPresent(menu, lockCurrent);
             addIfPresent(menu, lockAll);
             addIfPresent(menu, closeVault);
             addIfPresent(menu, quit);
@@ -1845,6 +1866,39 @@ namespace Qafl::Shell
         bindButton(lock, command(window, "actionLockDatabase"), lock->text(), true);
         toolbar->addWidget(lock);
         lock->setIconSize({TopBarIconSize, TopBarIconSize});
+
+        auto* pill = toolbarButton(toolbar, "qaflLockCountdown", Text::tr("Lock vault"));
+        pill->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        pill->setToolTip(Text::tr("Lock vault now"));
+        pill->setFixedHeight(ButtonHeight);
+        auto* pillItem = toolbar->addWidget(pill);
+        auto* lockAction = command(window, "actionLockDatabase");
+        QObject::connect(pill, &QToolButton::clicked, lockAction, &QAction::trigger);
+        auto* inactivity = window->findChild<InactivityTimer*>();
+        const QPointer<QTimer> idleTimer = inactivity ? inactivity->findChild<QTimer*>() : nullptr;
+        const auto updateCountdown = [tabs, pill, pillItem, idleTimer, lockAction] {
+            const auto* vault = tabs->currentDatabaseWidget();
+            const int remaining = idleTimer ? idleTimer->remainingTime() : -1;
+            const bool show = isActive() && remaining >= 0 && config()->get(Config::Security_LockDatabaseIdle).toBool()
+                              && vault && !vault->isLocked();
+            if (show) {
+                const auto label = formatLockCountdown(remaining);
+                if (pill->text() != label) {
+                    pill->setText(label);
+                    pill->setAccessibleName(label);
+                }
+                pill->setEnabled(lockAction->isEnabled());
+            }
+            pillItem->setVisible(show);
+        };
+        auto* countdownUpdate = new QTimer(pill);
+        QObject::connect(countdownUpdate, &QTimer::timeout, pill, updateCountdown);
+        QObject::connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, pill, updateCountdown);
+        QObject::connect(tabs, &DatabaseTabWidget::databaseLocked, pill, updateCountdown);
+        QObject::connect(tabs, &DatabaseTabWidget::databaseUnlocked, pill, updateCountdown);
+        QObject::connect(lockAction, &QAction::changed, pill, updateCountdown);
+        countdownUpdate->start(250);
+        updateCountdown();
 
         auto* more = toolbarButton(toolbar, "qaflMore", Text::tr("More"));
         more->setToolButtonStyle(Qt::ToolButtonIconOnly);

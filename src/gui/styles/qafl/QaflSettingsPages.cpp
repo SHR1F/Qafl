@@ -698,6 +698,14 @@ namespace Qafl::SettingsPages
                     Text::tr("Show colored monogram tiles for items that do not have a custom icon."));
                 finalizeSection(listSection);
 
+                auto sidebar = addSection(page, Text::tr("Sidebar shows"), "qaflSectionSidebar");
+                auto* classicSearches = new QCheckBox(Text::tr("Built-in searches (classic)"), sidebar.widget);
+                classicSearches->setObjectName(QStringLiteral("qaflClassicSidebarSearches"));
+                classicSearches->setChecked(Settings::classicSidebarSearches());
+                addCheckOption(page, sidebar, classicSearches, QString());
+                connect(classicSearches, &QCheckBox::toggled, this, &Settings::setClassicSidebarSearches);
+                finalizeSection(sidebar);
+
                 // Section 3: Window & display
                 auto displaySection = addSection(page, Text::tr("Window and display"), "qaflSectionDisplay");
                 addLabeledOption(

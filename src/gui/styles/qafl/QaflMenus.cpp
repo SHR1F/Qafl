@@ -6,6 +6,7 @@
 #include "QaflMenus.h"
 
 #include "QaflMotion.h"
+#include "QaflLinks.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
 #include "QaflType.h"
@@ -16,12 +17,14 @@
 #include "core/Totp.h"
 #include "gui/Application.h"
 #include "gui/DatabaseTabWidget.h"
+#include "gui/Icons.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/MainWindow.h"
 #include "gui/entry/EntryView.h"
 
 #include <QApplication>
 #include <QCommonStyle>
+#include <QDesktopServices>
 #include <QFrame>
 #include <QHash>
 #include <QKeyEvent>
@@ -38,6 +41,7 @@
 #include <QTextBoundaryFinder>
 #include <QTextLayout>
 #include <QTimer>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <QWidgetAction>
 
@@ -107,10 +111,10 @@ namespace Qafl::Menus
                    {QT_TRANSLATE_NOOP("QaflMenus", "Item"),
                     {"actionEntryAutoType", "actionEntryOpenUrl", "actionEntryEdit", "actionEntryClone",
                      "actionEntryNew", "actionEntryExpire", "menuEntryTotp", "menuTags", "actionEntryMoveUp",
-                     "actionEntryMoveDown", "actionEntryRestore"}},
+                     "actionEntryMoveDown", "actionEntryRestore", "actionEntryDownloadIcon"}},
                    {QT_TRANSLATE_NOOP("QaflMenus", "Passkeys and SSH"),
                     {"actionEntryImportPasskey", "actionEntryRemovePasskey", "actionEntryAddToAgent",
-                     "actionEntryRemoveFromAgent", "actionEntryDownloadIcon"}}},
+                     "actionEntryRemoveFromAgent"}}},
                   {},
                   {"actionEntryDelete"}}},
                 {"menuGroups",
@@ -125,7 +129,7 @@ namespace Qafl::Menus
                    {QT_TRANSLATE_NOOP("QaflMenus", "Save"),
                     {"actionDatabaseSave", "actionDatabaseSaveAs", "actionDatabaseSaveBackup"}},
                    {QT_TRANSLATE_NOOP("QaflMenus", "Lock"), {"actionLockDatabase", "actionLockAllDatabases"}},
-                   {QT_TRANSLATE_NOOP("QaflMenus", "Settings and reports"),
+                   {QT_TRANSLATE_NOOP("QaflMenus", "Vault settings and safety"),
                     {"actionDatabaseSettings", "actionDatabaseSecurity", "actionWatchtower", "actionReports",
                      "actionEmergencySheet"}},
                    {QT_TRANSLATE_NOOP("QaflMenus", "Passkeys"), {"actionPasskeys", "actionImportPasskey"}},
@@ -143,7 +147,7 @@ namespace Qafl::Menus
                   {}}},
                 {"menuHelp",
                  {{{QT_TRANSLATE_NOOP("QaflMenus", "Learn"),
-                    {"actionGettingStarted",
+                    {"actionQaflHelp", "actionWatchtower", "actionGettingStarted",
                      "actionUserGuide",
                      "actionKeyboardShortcuts",
                      "actionKeyboardShortcutsGuide",
@@ -184,9 +188,6 @@ namespace Qafl::Menus
                     }
                     if (name == QLatin1String("actionKeyboardShortcuts")) {
                         return {Text::tr("Keyboard shortcuts")};
-                    }
-                    if (name == QLatin1String("actionLockAllDatabases")) {
-                        return {Text::tr("Lock Qafl")};
                     }
                     if (name == QLatin1String("actionDatabaseClose")) {
                         return {Text::tr("Close vault")};
@@ -1340,10 +1341,169 @@ namespace Qafl::Menus
         }
     }
 
+    namespace
+    {
+        struct CommandLabel
+        {
+            const char* name;
+            const char* label;
+            const char* icon = nullptr;
+        };
+
+        const CommandLabel labels[] = {
+            {"menuFile", QT_TRANSLATE_NOOP("QaflMenus", "&Vault")},
+            {"menuRecentDatabases", QT_TRANSLATE_NOOP("QaflMenus", "Recent vaults")},
+            {"menuEntries", QT_TRANSLATE_NOOP("QaflMenus", "&Item")},
+            {"menuGroups", QT_TRANSLATE_NOOP("QaflMenus", "&Folder")},
+            {"menuEntryTotp", QT_TRANSLATE_NOOP("QaflMenus", "2FA code")},
+            {"menuEntryCopyAttribute", QT_TRANSLATE_NOOP("QaflMenus", "More to copy")},
+            {"menuTheme", nullptr, "preferences-desktop-icons"},
+            {"actionDatabaseNew", QT_TRANSLATE_NOOP("QaflMenus", "&New vault…")},
+            {"actionDatabaseOpen", QT_TRANSLATE_NOOP("QaflMenus", "&Open vault…")},
+            {"actionDatabaseClose", QT_TRANSLATE_NOOP("QaflMenus", "&Close vault")},
+            {"actionDatabaseSave", QT_TRANSLATE_NOOP("QaflMenus", "&Save vault")},
+            {"actionDatabaseSaveAs", QT_TRANSLATE_NOOP("QaflMenus", "Save vault &as…")},
+            {"actionDatabaseSaveBackup", QT_TRANSLATE_NOOP("QaflMenus", "Back up vault…")},
+            {"actionDatabaseMerge", QT_TRANSLATE_NOOP("QaflMenus", "Merge from vault…")},
+            {"actionDatabaseSettings", QT_TRANSLATE_NOOP("QaflMenus", "Vault settings…")},
+            {"actionDatabaseSecurity", QT_TRANSLATE_NOOP("QaflMenus", "Vault security…")},
+            {"actionReports", QT_TRANSLATE_NOOP("QaflMenus", "Advanced safety checks…")},
+            {"actionLockDatabase", QT_TRANSLATE_NOOP("QaflMenus", "&Lock")},
+            {"actionLockAllDatabases", QT_TRANSLATE_NOOP("QaflMenus", "Lock &all vaults")},
+            {"actionEntryNew", QT_TRANSLATE_NOOP("QaflMenus", "&New item…")},
+            {"actionEntryEdit", QT_TRANSLATE_NOOP("QaflMenus", "&Edit item…")},
+            {"actionEntryClone", QT_TRANSLATE_NOOP("QaflMenus", "Duplicate item…")},
+            {"actionEntryExpire", QT_TRANSLATE_NOOP("QaflMenus", "Expire item")},
+            {"actionEntryOpenUrl", QT_TRANSLATE_NOOP("QaflMenus", "Open website")},
+            {"actionEntryCopyURL", QT_TRANSLATE_NOOP("QaflMenus", "Copy website")},
+            {"actionEntryCopyTotp", QT_TRANSLATE_NOOP("QaflMenus", "Copy 2FA code")},
+            {"actionEntryCopyPasswordTotp", QT_TRANSLATE_NOOP("QaflMenus", "Copy password and 2FA code")},
+            {"actionEntryTotp", QT_TRANSLATE_NOOP("QaflMenus", "Show 2FA code")},
+            {"actionEntryTotpQRCode", QT_TRANSLATE_NOOP("QaflMenus", "Show 2FA QR code")},
+            {"actionEntrySetupTotp", QT_TRANSLATE_NOOP("QaflMenus", "Set up 2FA code…")},
+            {"actionEntryDownloadIcon", QT_TRANSLATE_NOOP("QaflMenus", "Get logo")},
+            {"actionEntryRemovePasskey", QT_TRANSLATE_NOOP("QaflMenus", "Remove passkey"), "document-close"},
+            {"actionGroupNew", QT_TRANSLATE_NOOP("QaflMenus", "&New folder…")},
+            {"actionGroupEdit", QT_TRANSLATE_NOOP("QaflMenus", "&Edit folder…")},
+            {"actionGroupClone", QT_TRANSLATE_NOOP("QaflMenus", "Duplicate folder…")},
+            {"actionGroupDelete", QT_TRANSLATE_NOOP("QaflMenus", "&Delete folder…")},
+            {"actionGroupDownloadFavicons", QT_TRANSLATE_NOOP("QaflMenus", "Get all logos…")},
+            {"actionShowGroupPanel", QT_TRANSLATE_NOOP("QaflMenus", "Show sidebar"), "group-edit"},
+            {"actionShowPreviewPanel", QT_TRANSLATE_NOOP("QaflMenus", "Show item details"), "entry-edit"},
+            {"actionShowMenubar", nullptr, "list"},
+            {"actionShowToolbar", nullptr, "configure"},
+            {"actionCompactMode", nullptr, "list"},
+            {"actionAlwaysOnTop", nullptr, "move-up"},
+            {"actionAllowScreenCapture", nullptr, "favicon-download"},
+            {"actionHideUsernames", nullptr, "username-copy"},
+            {"actionHidePasswords", nullptr, "password-copy"},
+            {"actionThemeAuto", nullptr, "configure"},
+            {"actionThemeLight", nullptr, "password-generator"},
+            {"actionThemeDark", nullptr, "preferences-desktop-icons"},
+            {"actionThemeClassic", nullptr, "list"},
+            {"actionImportKeePass1", QT_TRANSLATE_NOOP("QaflMenus", "KeePass 1 vault…")},
+            {"actionEntryAutoTypeTOTP", QT_TRANSLATE_NOOP("QaflMenus", "Auto-Type 2FA code")},
+            {"actionEntryAutoTypeURL", QT_TRANSLATE_NOOP("QaflMenus", "Auto-Type website")},
+            {"actionEntryAutoTypeURLEnter", QT_TRANSLATE_NOOP("QaflMenus", "Auto-Type website and Enter")},
+        };
+
+        class CommandPresentation final : public QObject
+        {
+        public:
+            explicit CommandPresentation(MainWindow* window)
+                : QObject(window)
+            {
+                for (const auto& label : labels) {
+                    auto* action = window->findChild<QAction*>(QLatin1String(label.name));
+                    if (auto* menu = window->findChild<QMenu*>(QLatin1String(label.name))) {
+                        action = menu->menuAction();
+                    }
+                    if (action) {
+                        m_actions.append({action, &label, action->text(), action->icon()});
+                    }
+                }
+                connect(&Settings::changes(), &Settings::Changes::themeActiveChanged, this, &CommandPresentation::refresh);
+                window->installEventFilter(this);
+                refresh(true);
+            }
+
+        protected:
+            bool eventFilter(QObject*, QEvent* event) override
+            {
+                if (event->type() == QEvent::LanguageChange || event->type() == QEvent::StyleChange) {
+                    QTimer::singleShot(0, this, [this] {
+                        if (isActive()) {
+                            refresh(true);
+                        }
+                    });
+                }
+                return false;
+            }
+
+        private:
+            void refresh(bool active)
+            {
+                for (const auto& item : m_actions) {
+                    if (!item.action) {
+                        continue;
+                    }
+                    if (item.label->label) {
+                        item.action->setText(active ? Text::tr(item.label->label) : item.originalText);
+                    }
+                    if (item.label->icon) {
+                        item.action->setIcon(active ? icons()->icon(QLatin1String(item.label->icon)) : item.originalIcon);
+                    }
+                }
+            }
+
+            struct Item
+            {
+                QPointer<QAction> action;
+                const CommandLabel* label;
+                QString originalText;
+                QIcon originalIcon;
+            };
+            QList<Item> m_actions;
+        };
+    } // namespace
+
     void install(MainWindow* window, DatabaseTabWidget* tabs)
     {
         if (!isActive()) {
             return;
+        }
+        new CommandPresentation(window);
+        if (auto* help = window->findChild<QMenu*>(QStringLiteral("menuHelp"))) {
+            auto* qaflHelp = help->addAction(icons()->icon("system-help"), Text::tr("Qafl help"));
+            qaflHelp->setObjectName(QStringLiteral("actionQaflHelp"));
+            QObject::connect(qaflHelp, &QAction::triggered, help, [] {
+                QDesktopServices::openUrl(QUrl(QString::fromLatin1(qaflRepo)));
+            });
+            auto* safety = window->findChild<QAction*>(QStringLiteral("actionWatchtower"));
+            if (safety) {
+                help->addAction(safety);
+            }
+            QObject::connect(&Settings::changes(), &Settings::Changes::themeActiveChanged, help,
+                             [help, qaflHelp, safety](bool active) {
+                if (active) {
+                    help->addAction(qaflHelp);
+                    if (safety) {
+                        help->addAction(safety);
+                    }
+                } else {
+                    help->removeAction(qaflHelp);
+                    if (safety) {
+                        help->removeAction(safety);
+                    }
+                }
+            });
+        }
+        if (auto* lockAll = window->findChild<QAction*>(QStringLiteral("actionLockAllDatabases"))) {
+            const auto refreshLockAll = [tabs, lockAll] { lockAll->setVisible(!isActive() || tabs->count() >= 2); };
+            QObject::connect(tabs, &DatabaseTabWidget::tabNameChanged, lockAll, refreshLockAll);
+            QObject::connect(tabs, &DatabaseTabWidget::databaseClosed, lockAll, refreshLockAll);
+            QObject::connect(&Settings::changes(), &Settings::Changes::themeActiveChanged, lockAll, refreshLockAll);
+            refreshLockAll();
         }
         if (auto* themeMenu = window->findChild<QMenu*>(QStringLiteral("menuTheme"))) {
             for (auto* action : themeMenu->actions()) {

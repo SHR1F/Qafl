@@ -10,6 +10,7 @@
 #ifndef QAFL_COMMAND_PALETTE_H
 #define QAFL_COMMAND_PALETTE_H
 
+#include <QPersistentModelIndex>
 #include <QPointer>
 #include <QWidget>
 
@@ -80,6 +81,8 @@ namespace Qafl
         QLabel* m_footer;
         Model* m_model;
         QPointer<DatabaseWidget> m_database;
+        QPersistentModelIndex m_pressedQuickIndex;
+        int m_pressedQuickAction = 0;
         std::unique_ptr<Snapshot> m_snapshot;
         QList<QMetaObject::Connection> m_databaseConnections;
         bool m_suppressInput = false;

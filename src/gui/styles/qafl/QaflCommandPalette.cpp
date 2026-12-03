@@ -9,10 +9,12 @@
 
 #include "QaflCommandPalette.h"
 
+#include "QaflCards.h"
 #include "QaflHome.h"
 #include "QaflIcons.h"
 #include "QaflLayout.h"
 #include "QaflMotion.h"
+#include "QaflNewItem.h"
 #include "QaflPainter.h"
 #include "QaflPalette.h"
 #include "QaflEdit.h"
@@ -21,9 +23,12 @@
 #include "QaflType.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"
+#include "core/Totp.h"
+#include "gui/Application.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
+#include "gui/MessageBox.h"
 #include "gui/PasswordWidget.h"
 #include "gui/SearchWidget.h"
 #include "gui/entry/EntryView.h"
@@ -32,11 +37,14 @@
 #include <QAbstractListModel>
 #include <QAction>
 #include <QApplication>
+#include <QCursor>
+#include <QHelpEvent>
 #include <QImage>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QScopedValueRollback>
@@ -46,12 +54,14 @@
 #include <QStyledItemDelegate>
 #include <QTextLayout>
 #include <QToolBar>
+#include <QToolTip>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWindow>
 
 #include <algorithm>
 #include <cstddef>
+#include <utility>
 #include <vector>
 
 namespace
@@ -62,7 +72,7 @@ namespace
     constexpr int MaximumRecent = 8;
 
     enum class RowKind { Heading, Entry, Action, FooterAction };
-    enum class Command { None, SwitchStyle, Unlock, NewItemNamed, ShowAll };
+    enum class Command { None, SwitchStyle, Unlock, NewItemNamed, ShowAll, ToggleTheme, Language, Website, Choose2fa };
 
     int rowHeight(RowKind kind)
     {
@@ -95,7 +105,47 @@ namespace
         Command command = Command::None;
     };
 
-    enum Role { UsernameRole = Qt::UserRole, HostRole, HighlightsRole, ShortcutRole, KindRole, HintRole };
+    enum Role { UsernameRole = Qt::UserRole, HostRole, HighlightsRole, ShortcutRole, KindRole, HintRole, CopyCapabilitiesRole };
+
+    enum CopyCapability { PasswordCopy = 1, TotpCopy = 2 };
+
+    struct QuickAction
+    {
+        CopyCapability capability;
+        const char* label;
+        const char* icon;
+    };
+
+    constexpr QuickAction quickActions[] = {
+        {TotpCopy, QT_TRANSLATE_NOOP("Qafl::QaflCommandPalette", "Copy 2FA"), "totp-copy"},
+        {PasswordCopy, QT_TRANSLATE_NOOP("Qafl::QaflCommandPalette", "Copy Password"), "password-copy"},
+    };
+
+    QRect quickActionRect(QRect row, CopyCapability capability, int capabilities)
+    {
+        constexpr int ButtonWidth = 28;
+        constexpr int Gap = 4;
+        const int offset = capability == PasswordCopy && (capabilities & TotpCopy) ? ButtonWidth + Gap : 0;
+        return QRect(row.right() - 10 - ButtonWidth - offset, row.center().y() - ButtonWidth / 2,
+                     ButtonWidth, ButtonWidth);
+    }
+
+    const QuickAction* hitQuickAction(QListView* view, const QModelIndex& index, const QPoint& point)
+    {
+        if (!index.isValid()) {
+            return nullptr;
+        }
+        const auto rect = view->visualRect(index).adjusted(6, 1, -6, -1);
+        const int capabilities = index.data(CopyCapabilitiesRole).toInt();
+        for (const auto& action : quickActions) {
+            if ((capabilities & action.capability)
+                && QStyle::visualRect(view->layoutDirection(), rect,
+                                      quickActionRect(rect, action.capability, capabilities)).contains(point)) {
+                return &action;
+            }
+        }
+        return nullptr;
+    }
 
     struct SearchItem
     {
@@ -384,26 +434,22 @@ namespace
             }
 
             QRect textRect = rect.adjusted(42, 0, -10, 0);
-            if (selected && kind == RowKind::Entry) {
-                const QRect arrowRect = visual(QRect(rect.right() - 24, rect.center().y() - 7, 14, 14));
-                const bool rtl = option.direction == Qt::RightToLeft;
-                auto pt = [&arrowRect, rtl](qreal x, qreal y) {
-                    const qreal rx = rtl ? (16.0 - x) : x;
-                    return QPointF(arrowRect.left() + rx * arrowRect.width() / 16.0,
-                                   arrowRect.top() + y * arrowRect.height() / 16.0);
-                };
-                QPainterPath arrow;
-                arrow.moveTo(pt(13.0, 3.5));
-                arrow.lineTo(pt(13.0, 8.0));
-                arrow.quadTo(pt(13.0, 10.0), pt(11.0, 10.0));
-                arrow.lineTo(pt(3.5, 10.0));
-                arrow.moveTo(pt(6.0, 7.5));
-                arrow.lineTo(pt(3.5, 10.0));
-                arrow.lineTo(pt(6.0, 12.5));
-                painter->setPen(QPen(QColor(colors.accentOn), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-                painter->setBrush(Qt::NoBrush);
-                painter->drawPath(arrow);
-                textRect.adjust(0, 0, -24, 0);
+            if (kind == RowKind::Entry && (selected || hovered)) {
+                const int capabilities = index.data(CopyCapabilitiesRole).toInt();
+                const auto* view = static_cast<const QListView*>(parent());
+                const auto mouse = view->viewport()->mapFromGlobal(QCursor::pos());
+                for (const auto& action : quickActions) {
+                    if (!(capabilities & action.capability)) {
+                        continue;
+                    }
+                    const auto button = visual(quickActionRect(rect, action.capability, capabilities));
+                    painter->setPen(QPen(primary));
+                    painter->setBrush(button.contains(mouse) ? QColor(selected ? colors.accentHover : colors.bgSurface)
+                                                            : Qt::NoBrush);
+                    painter->drawRoundedRect(button.adjusted(0, 0, -1, -1), 6, 6);
+                    drawTintedIcon(painter, icons()->icon(QLatin1String(action.icon)), button.adjusted(6, 6, -6, -6), primary);
+                    textRect.adjust(0, 0, -32, 0);
+                }
             }
 
             const auto shortcut = index.data(ShortcutRole).toString();
@@ -504,6 +550,8 @@ namespace Qafl
     struct QaflCommandPalette::Snapshot
     {
         std::vector<SearchItem> entries;
+        QSharedPointer<Totp::Settings> pastedTotp;
+        bool choosingTotpTarget = false;
     };
 
     class QaflCommandPalette::Model final : public QAbstractListModel
@@ -567,6 +615,11 @@ namespace Qafl
                 return item.action ? item.action->shortcut().toString(QKeySequence::NativeText) : QString{};
             case KindRole: return static_cast<int>(item.kind);
             case HintRole: return item.hint;
+            case CopyCapabilitiesRole:
+                return item.entry && !m_palette->m_snapshot->choosingTotpTarget
+                           ? ((!item.entry->password().isEmpty() ? PasswordCopy : 0)
+                              | (item.entry->hasValidTotp() ? TotpCopy : 0))
+                           : 0;
             default: return {};
             }
         }
@@ -815,6 +868,31 @@ namespace Qafl
         if (!isActive() || m_suppressInput || !m_search || !m_tabs) {
             return;
         }
+        const auto input = m_search->text().trimmed();
+        if (input.startsWith(QLatin1String("otpauth:"), Qt::CaseInsensitive)) {
+            const QUrl uri(input, QUrl::StrictMode);
+            auto settings = uri.isValid() && uri.scheme() == u"otpauth" && uri.host() == u"totp" && uri.path().size() > 1
+                                ? Totp::parseSettings(input)
+                                : QSharedPointer<Totp::Settings>();
+            {
+                // Replace the pasted secret before the shared search box paints or can save it.
+                const QScopedValueRollback suppress(m_suppressInput, true);
+                m_search->setText(QString());
+            }
+            m_snapshot->pastedTotp.clear();
+            m_snapshot->choosingTotpTarget = false;
+            auto* database = m_tabs->currentDatabaseWidget();
+            if (database && !database->isLocked() && Totp::checkValidSettings(settings).isEmpty()) {
+                m_snapshot->pastedTotp = std::move(settings);
+                open();
+            } else if (isVisible()) {
+                updateResults();
+            }
+            return;
+        }
+        if (!m_snapshot->choosingTotpTarget) {
+            m_snapshot->pastedTotp.clear();
+        }
         if (auto* database = m_tabs->currentDatabaseWidget(); database && Edit::isEditing(database)) {
             if (!Edit::allowLeaving(database)) {
                 const QSignalBlocker blocker(m_search);
@@ -823,7 +901,7 @@ namespace Qafl
                 return;
             }
         }
-        if (m_search->text().isEmpty()) {
+        if (m_search->text().isEmpty() && !m_snapshot->choosingTotpTarget) {
             if (auto* database = m_tabs->currentDatabaseWidget(); database && database->isSearchActive()) {
                 const QScopedValueRollback suppress(m_suppressInput, true);
                 if (!Shell::restoreSidebarSearch(database)) {
@@ -889,6 +967,7 @@ namespace Qafl
         }
         m_database = m_tabs->currentDatabaseWidget();
         if (!Edit::allowLeaving(m_database)) {
+            m_snapshot->pastedTotp.clear();
             return;
         }
         if (m_database) {
@@ -945,6 +1024,10 @@ namespace Qafl
         m_databaseConnections.clear();
         m_database.clear();
         m_snapshot->entries.clear();
+        m_snapshot->pastedTotp.clear();
+        m_snapshot->choosingTotpTarget = false;
+        m_pressedQuickAction = 0;
+        m_pressedQuickIndex = QPersistentModelIndex();
         m_model->replace({});
 
         if (reason != DismissReason::External && hadWindowFocus && m_window && m_window->isVisible()
@@ -1051,6 +1134,45 @@ namespace Qafl
         };
 
         const auto& entries = m_snapshot->entries;
+        if (m_snapshot->pastedTotp) {
+            m_footer->hide();
+            if (m_snapshot->choosingTotpTarget) {
+                for (const auto& item : entries) {
+                    if (query.isEmpty() || fuzzyScore(item.titleKey, query) != NoMatch
+                        || fuzzyScore(item.usernameKey, query) != NoMatch || fuzzyScore(item.hostKey, query) != NoMatch) {
+                        addItem(item);
+                    }
+                }
+                m_hint->setText(rows.isEmpty() ? tr("No matching items.") : tr("Choose an item for the 2FA code."));
+            } else {
+                Row attach;
+                attach.kind = RowKind::Action;
+                attach.title = tr("Attach 2FA code to an item…");
+                attach.icon = icons()->icon("totp");
+                attach.command = Command::Choose2fa;
+                rows.append(std::move(attach));
+                m_hint->hide();
+            }
+            m_hint->setVisible(m_snapshot->choosingTotpTarget);
+            m_model->replace(std::move(rows));
+            updateGeometryForWindow();
+            moveSelection(1);
+            return;
+        }
+
+        const QUrl website(rawQuery, QUrl::StrictMode);
+        const bool websitePaste = website.isValid() && !website.host().isEmpty()
+                                  && (website.scheme() == u"https" || website.scheme() == u"http");
+        if (auto* create = action("actionEntryNew"); websitePaste && create && create->isEnabled()) {
+            Row login;
+            login.kind = RowKind::Action;
+            login.title = tr("Create login for %1").arg(website.host());
+            login.prefillTitle = website.host();
+            login.icon = icons()->icon("web");
+            login.command = Command::Website;
+            rows.append(std::move(login));
+        }
+
         int totalMatches = 0;
         if (query.isEmpty()) {
             for (const auto& item : entries) {
@@ -1120,15 +1242,35 @@ namespace Qafl
             }
         };
         addAction(tr("New item"), "actionEntryNew");
-        addAction(tr("Lock database"), "actionLockDatabase");
-        addAction(tr("Password generator"), "actionPasswordGenerator");
+        addAction(tr("Lock vault"), "actionLockDatabase", {QStringLiteral("lock")});
+        addAction(tr("Password generator"), "actionPasswordGenerator", {QStringLiteral("gen")});
         addAction(tr("Settings"), "actionSettings");
-        addAction(tr("Safety check"), "actionWatchtower", {QStringLiteral("watchtower")}, "shield-alert");
+        addAction(tr("Safety check"), "actionWatchtower", {QStringLiteral("safety"), QStringLiteral("watchtower")}, "shield-alert");
+        addAction(tr("Back up vault"), "actionDatabaseSaveBackup", {QStringLiteral("backup")});
         addAction(tr("Emergency sheet…"), "actionEmergencySheet", {}, "document-export");
-        addAction(tr("Open database"), "actionDatabaseOpen");
+        addAction(tr("Open vault"), "actionDatabaseOpen");
         addAction(tr("Import…"), "actionImport", {}, "document-import");
         addAction(tr("Keyboard shortcuts"), "actionKeyboardShortcuts", {QStringLiteral("shortcuts")},
                   "keyboard-shortcuts");
+        if (!query.isEmpty()) {
+            Row theme;
+            theme.kind = RowKind::Action;
+            theme.title = kpxcApp->isDarkTheme() ? tr("Switch to light theme") : tr("Switch to dark theme");
+            theme.keywords = {QStringLiteral("theme")};
+            theme.icon = icons()->icon("preferences-desktop-icons");
+            theme.command = Command::ToggleTheme;
+            commands.append(std::move(theme));
+
+            Row language;
+            language.kind = RowKind::Action;
+            const bool isArabic = Settings::uiLocale().language() == QLocale::Arabic;
+            language.title = isArabic ? tr("Switch to English") : tr("Switch to Arabic");
+            language.keywords = isArabic ? QStringList{QStringLiteral("english"), QStringLiteral("language")}
+                                         : QStringList{QStringLiteral("arabic"), QStringLiteral("language")};
+            language.icon = icons()->icon("configure");
+            language.command = Command::Language;
+            commands.append(std::move(language));
+        }
         Row style;
         style.kind = RowKind::Action;
         style.title = Settings::listStyle() == Settings::ListStyle::Cards
@@ -1142,7 +1284,7 @@ namespace Qafl
         if (locked) {
             Row unlock;
             unlock.kind = RowKind::Action;
-            unlock.title = tr("Unlock database");
+            unlock.title = tr("Unlock vault");
             unlock.command = Command::Unlock;
             unlock.icon = icons()->icon(QStringLiteral("lock-open"));
             commands.prepend(std::move(unlock));
@@ -1158,7 +1300,7 @@ namespace Qafl
             commands.removeIf([&score](const Row& row) { return score(row) == NoMatch; });
             std::stable_sort(commands.begin(), commands.end(),
                              [&score](const Row& a, const Row& b) { return score(a) > score(b); });
-            if (auto* entryNew = action("actionEntryNew"); entryNew && entryNew->isEnabled()) {
+            if (auto* entryNew = action("actionEntryNew"); !websitePaste && entryNew && entryNew->isEnabled()) {
                 Row createNamed;
                 createNamed.kind = RowKind::Action;
                 createNamed.title = tr("New item named “%1”").arg(rawQuery);
@@ -1193,9 +1335,9 @@ namespace Qafl
 
         QString hint;
         if (locked) {
-            hint = tr("Unlock this database to search its items.");
+            hint = tr("Unlock this vault to search its items.");
         } else if (!m_database) {
-            hint = tr("Open a database to search its items.");
+            hint = tr("Open a vault to search its items.");
         } else if (rows.isEmpty()) {
             hint = tr("No matching items or actions.");
         }
@@ -1234,6 +1376,38 @@ namespace Qafl
             return false;
         }
         const auto type = event->type();
+        if (object == m_results->viewport()) {
+            if (type == QEvent::MouseMove) {
+                m_results->viewport()->update();
+            } else if (type == QEvent::ToolTip) {
+                const auto* help = static_cast<QHelpEvent*>(event);
+                if (const auto* quick = hitQuickAction(m_results, m_results->indexAt(help->pos()), help->pos())) {
+                    QToolTip::showText(help->globalPos(), tr(quick->label), m_results);
+                    return true;
+                }
+            } else if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonRelease
+                       || type == QEvent::MouseButtonDblClick) {
+                const auto* mouse = static_cast<QMouseEvent*>(event);
+                if (mouse->button() == Qt::LeftButton) {
+                    const auto point = mouse->position().toPoint();
+                    const auto index = m_results->indexAt(point);
+                    const auto* quick = hitQuickAction(m_results, index, point);
+                    if (type != QEvent::MouseButtonRelease) {
+                        m_pressedQuickAction = quick ? int(quick->capability) : 0;
+                        m_pressedQuickIndex = quick ? index : QModelIndex();
+                        return quick != nullptr;
+                    }
+                    if (const int pressed = std::exchange(m_pressedQuickAction, 0)) {
+                        if (quick && std::exchange(m_pressedQuickIndex, QPersistentModelIndex()) == index
+                            && int(quick->capability) == pressed) {
+                            activateResult(index, quick->capability == PasswordCopy ? Operation::CopyPassword
+                                                                                  : Operation::CopyTotp);
+                        }
+                        return true;
+                    }
+                }
+            }
+        }
         if (object == m_window) {
             switch (type) {
             case QEvent::Move:
@@ -1398,9 +1572,26 @@ namespace Qafl
                 applyListSearch(m_search->text());
                 return;
             }
+            if (row.command == Command::Choose2fa) {
+                m_snapshot->choosingTotpTarget = true;
+                updateResults();
+                return;
+            }
+            const auto query = m_search->text().trimmed();
             dismiss();
             clearSearchSilently();
-            if (row.command == Command::NewItemNamed) {
+            if (row.command == Command::Website) {
+                showDatabasePage();
+                NewItem::createLoginForWebsite(action("actionEntryNew"), row.prefillTitle, query);
+            } else if (row.command == Command::ToggleTheme) {
+                if (auto* theme = action(kpxcApp->isDarkTheme() ? "actionThemeLight" : "actionThemeDark")) {
+                    theme->trigger();
+                }
+            } else if (row.command == Command::Language) {
+                const bool arabic = Settings::uiLocale().language() == QLocale::Arabic;
+                config()->set(Config::GUI_Language, arabic ? QStringLiteral("en_US") : QStringLiteral("ar"));
+                m_window->restartApp(tr("Restart Qafl to apply the new language?"));
+            } else if (row.command == Command::NewItemNamed) {
                 const QString title = row.prefillTitle;
                 showDatabasePage();
                 if (auto* entryNew = action("actionEntryNew"); entryNew && entryNew->isEnabled()) {
@@ -1434,7 +1625,27 @@ namespace Qafl
 
         if (!database || database != m_tabs->currentDatabaseWidget() || database->isLocked()
             || !row.entry->group() || row.entry->isRecycled()
+            || (operation == Operation::CopyPassword && row.entry->password().isEmpty())
             || (operation == Operation::CopyTotp && !row.entry->hasValidTotp())) {
+            return;
+        }
+        if (m_snapshot->choosingTotpTarget) {
+            if (operation != Operation::Select) {
+                return;
+            }
+            const auto settings = m_snapshot->pastedTotp;
+            dismiss();
+            clearSearchSilently();
+            if (row.entry->hasTotp()
+                && MessageBox::question(m_window, tr("Replace 2FA code?"), tr("This item already has a 2FA code."),
+                                        MessageBox::Yes | MessageBox::Cancel, MessageBox::Cancel) != MessageBox::Yes) {
+                return;
+            }
+            if (database && database == m_tabs->currentDatabaseWidget() && !database->isLocked()
+                && row.entry && !row.entry->isRecycled()) {
+                row.entry->setTotp(settings);
+                Motion::showToast(m_window, tr("2FA code attached"));
+            }
             return;
         }
         dismiss();
@@ -1460,6 +1671,7 @@ namespace Qafl
         }
         database->groupView()->setCurrentGroup(row.entry->group());
         auto* view = database->entryView();
+        Cards::resetTypeFilter(view);
         view->setCurrentEntry(row.entry);
         if (database->currentSelectedEntry() != row.entry) {
             return;

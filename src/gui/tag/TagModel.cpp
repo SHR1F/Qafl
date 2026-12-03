@@ -111,6 +111,18 @@ QVariant TagModel::data(const QModelIndex& index, int role) const
         }
         return icons()->icon("tag");
     case Qt::DisplayRole:
+        if (Qafl::isActive() && row < m_defaultSearches.size()) { // QAFL-HOOK: use Qafl labels for classic sidebar searches
+            const auto& query = m_tagList.at(row).second;
+            if (query.isEmpty()) {
+                return QCoreApplication::translate("Qafl::Shell", "Clear search");
+            }
+            if (query == u"has:totp") {
+                return QCoreApplication::translate("Qafl::Shell", "Has 2FA code");
+            }
+            if (query == u"is:weak") {
+                return QCoreApplication::translate("Qafl::Shell", "Weak password");
+            }
+        }
         return m_tagList.at(row).first;
     case Qt::UserRole:
         return m_tagList.at(row).second;

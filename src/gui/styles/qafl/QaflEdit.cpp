@@ -430,7 +430,7 @@ namespace Qafl::Edit
                 , m_entry(entry)
                 , m_group(database->currentGroup())
                 , m_openFullEditor(std::move(openFullEditor))
-                , m_originalTags(entry->tagList())
+                , m_originalTags(Layout::previewTags(entry))
             {
                 setObjectName("qaflEditCard");
                 setAccessibleName(tr("Edit item"));
@@ -524,7 +524,9 @@ namespace Qafl::Edit
                 m_tags->setPlaceholderText(tr("Add tag"));
                 m_tags->setProperty("qaflCardTags", isRightToLeft());
                 m_tags->tags(m_originalTags);
-                m_tags->completion(database->database()->tagList());
+                auto tags = database->database()->tagList();
+                tags.removeIf([](const QString& tag) { return Layout::isFavoriteTag(tag); });
+                m_tags->completion(tags);
                 tagsRow->addWidget(m_tags, 1);
                 m_body->addLayout(field(tr("Tags"), m_tags, tagsRow));
 
@@ -1191,8 +1193,9 @@ namespace Qafl::Edit
                 }
                 static const QRegularExpression newline(QStringLiteral("(?:\\r?\\n|\\r)"));
                 auto tags = m_tags->tags();
-                tags.removeDuplicates();
                 auto* entry = m_entry.data();
+                Layout::preserveFavoriteTag(entry, tags);
+                tags.removeDuplicates();
                 entry->beginUpdate();
                 entry->attributes()->copyCustomKeysFrom(&attributes);
                 if (m_attachments) {

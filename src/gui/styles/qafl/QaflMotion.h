@@ -18,6 +18,7 @@
 #ifndef QAFL_MOTION_H
 #define QAFL_MOTION_H
 
+#include <functional>
 #include <optional>
 
 class QString;
@@ -37,6 +38,10 @@ namespace Qafl::Motion
 
     void showPalette(QWidget* window);
     void showToast(QWidget* parent, const QString& message);
+    QWidget* showActionToast(QWidget* owner,
+                             const QString& message,
+                             const QString& actionText,
+                             std::function<void()> action);
     void shakeUnlockCard(QWidget* card);
 } // namespace Qafl::Motion
 

@@ -351,6 +351,8 @@ namespace Qafl::Painter
         {
             if (widget && (widget->objectName() == QLatin1String("groupView")
                            || widget->objectName() == QLatin1String("tagView")
+                           || widget->objectName() == QLatin1String("qaflSavedSearches")
+                           || widget->objectName() == QLatin1String("qaflClassicSearches")
                            || widget->property("qaflSettingsCategories").toBool())) {
                 return qobject_cast<const QAbstractItemView*>(widget);
             }
@@ -379,7 +381,8 @@ namespace Qafl::Painter
                              bool selected,
                              bool hover)
         {
-            const bool shellFolders = view->property("qaflShellFolders").toBool();
+            const bool shellFolders = view->property("qaflShellFolders").toBool()
+                                      || view->property("qaflSidebarSearches").toBool();
             if (shellFolders && view->property("qaflShellSuppressSelection").toBool()) {
                 selected = false;
             }

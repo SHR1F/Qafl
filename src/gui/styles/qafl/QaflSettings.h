@@ -46,6 +46,7 @@ namespace Qafl::Settings
         void letterTilesChanged();
         void fontModeChanged();
         void tagsExpandedChanged(bool expanded);
+        void classicSidebarSearchesChanged(bool enabled);
         void categoriesExpandedChanged(bool expanded);
         void fetchSiteLogosChanged(bool enabled);
         void themeActiveChanged(bool active);
@@ -77,6 +78,9 @@ namespace Qafl::Settings
 
     bool tagsExpanded();
     void setTagsExpanded(bool expanded);
+
+    bool classicSidebarSearches();
+    void setClassicSidebarSearches(bool enabled);
 
     bool categoriesExpanded();
     void setCategoriesExpanded(bool expanded);

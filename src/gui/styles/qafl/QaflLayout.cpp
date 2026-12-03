@@ -39,6 +39,8 @@
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupModel.h"
 #include "gui/group/GroupView.h"
+#include "gui/tag/TagModel.h"
+#include "gui/tag/TagView.h"
 #include "ui_EntryPreviewWidget.h"
 
 #include <QAbstractItemModel>
@@ -65,9 +67,11 @@
 #include <QRegularExpressionValidator>
 #include <QScreen>
 #include <QScopedValueRollback>
+#include <QTimer>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStyleOption>
+#include <QStyledItemDelegate>
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QTabWidget>
@@ -77,6 +81,7 @@
 #include <QTreeView>
 
 #include <algorithm>
+#include <array>
 #include <functional>
 #include <iterator>
 #include <memory>
@@ -476,18 +481,6 @@ namespace Qafl::Layout
                 Type::apply(this, Type::subtitle);
             }
 
-            void setRefreshHeight(std::function<void()> refresh)
-            {
-                m_refreshHeight = std::move(refresh);
-            }
-
-            void refreshHeight() const
-            {
-                if (m_refreshHeight) {
-                    m_refreshHeight();
-                }
-            }
-
             QSize sizeHint() const override
             {
                 auto size = QToolButton::sizeHint();
@@ -536,74 +529,167 @@ namespace Qafl::Layout
                                  QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
                                  label);
             }
+        };
 
-        private:
-            std::function<void()> m_refreshHeight;
+        class SidebarSearchDelegate final : public QStyledItemDelegate
+        {
+        public:
+            using QStyledItemDelegate::QStyledItemDelegate;
+            static constexpr int RowHeight = 34;
+
+            QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
+            {
+                auto size = QStyledItemDelegate::sizeHint(option, index);
+                size.setHeight(RowHeight);
+                return size;
+            }
         };
 
         void polishTagsSection(QSplitter* splitter, QAbstractItemView* view, QLabel* title)
         {
-            auto section = title->parentWidget();
-            auto header = new TagsHeader(title->text(), section);
+            auto* section = title->parentWidget();
+            auto* database = databaseWidget(splitter);
+            auto* tags = qobject_cast<TagView*>(view);
+            auto* header = new TagsHeader(QCoreApplication::translate("Qafl::Shell", "Tags"), section);
             delete section->layout()->replaceWidget(title, header);
             delete title;
+            section->layout()->setContentsMargins(0, 0, 0, 4);
             section->layout()->setSpacing(0);
-            view->setSizePolicy(view->sizePolicy().horizontalPolicy(), QSizePolicy::Ignored);
-            view->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
             splitter->setCollapsible(1, false);
             splitter->handle(1)->setEnabled(false);
 
-            const auto updateHeight = [splitter, section, header, view] {
+            const auto addSearches = [section, database, tags](const char* name, const char* label) {
+                auto* heading = new QLabel(QCoreApplication::translate("Qafl::Shell", label), section);
+                heading->setContentsMargins(12, 0, 12, 0);
+                heading->setFixedHeight(28);
+                Type::apply(heading, Type::subtitle);
+                auto* searches = new TagView(section);
+                searches->setObjectName(QLatin1String(name));
+                searches->setAccessibleName(heading->text());
+                searches->setSelectionMode(QAbstractItemView::SingleSelection);
+                searches->setDatabase(database->database());
+                section->layout()->addWidget(heading);
+                section->layout()->addWidget(searches);
+                QObject::connect(database, &DatabaseWidget::databaseReplaced, searches, [database, searches] {
+                    searches->setDatabase(database->database());
+                });
+                const auto search = [database, tags, searches](const QModelIndex& index) {
+                    if (index.isValid() && !searches->isRowHidden(index.row()) && !database->isLocked()) {
+                        tags->clearSelection();
+                        const auto query = index.data(Qt::UserRole).toString();
+                        if (query.isEmpty()) {
+                            database->endSearch();
+                        }
+                        emit database->requestSearch(query);
+                    }
+                };
+                QObject::connect(searches, &QAbstractItemView::clicked, searches, search);
+                QObject::connect(searches, &QAbstractItemView::activated, searches, search);
+                return qMakePair(heading, searches);
+            };
+
+            const auto saved = addSearches("qaflSavedSearches", QT_TRANSLATE_NOOP("Qafl::Shell", "Saved searches"));
+            const auto classic = addSearches("qaflClassicSearches", QT_TRANSLATE_NOOP("Qafl::Shell", "Built-in searches"));
+            const std::array<TagView*, 3> views{tags, saved.second, classic.second};
+            const std::array<QWidget*, 3> headings{header, saved.first, classic.first};
+            const std::array<TagModel::TagType, 3> kinds{TagModel::TAG, TagModel::SAVED_SEARCH, TagModel::DEFAULT_SEARCH};
+            const auto updateHeight = [splitter, section, header, views, headings, kinds] {
                 if (!isActive()) {
                     return;
                 }
-                const int headerHeight = header->height();
+                constexpr int RowHeight = SidebarSearchDelegate::RowHeight;
                 const int sidebarHeight = splitter->contentsRect().height();
-                const int maxRowsHeight = sidebarHeight * 2 / 5;
-                int rowsHeight = 0;
-                if (header->isChecked()) {
-                    const auto* listView = qobject_cast<QListView*>(view);
-                    for (int row = 0; row < view->model()->rowCount() && rowsHeight < maxRowsHeight; ++row) {
-                        if (listView && listView->isRowHidden(row)) {
-                            continue;
-                        }
-                        rowsHeight += qMax(0, view->sizeHintForRow(row));
+                int headingHeight = 0;
+                std::array<int, 3> counts{};
+                std::array<int, 3> visibleRows{};
+                const bool classicEnabled = Settings::classicSidebarSearches();
+                for (size_t i = 0; i < views.size(); ++i) {
+                    auto* list = views[i];
+                    auto* model = qobject_cast<TagModel*>(list->model());
+                    for (int row = 0; row < model->rowCount(); ++row) {
+                        const auto index = model->index(row, 0);
+                        const auto query = index.data(Qt::UserRole).toString();
+                        const bool show = model->itemType(index) == kinds[i]
+                                          && (i != 2 || (classicEnabled
+                                                         && query != u"*" && !isFavoritesQuery(query)));
+                        list->setRowHidden(row, !show);
+                        counts[i] += int(show);
+                    }
+                    headings[i]->setVisible(counts[i] > 0);
+                    if (counts[i]) {
+                        headingHeight += qMax(headings[i]->minimumHeight(), headings[i]->sizeHint().height());
+                    }
+                    if (i == 0 && !header->isChecked()) {
+                        counts[i] = 0;
                     }
                 }
-                const int height = headerHeight + qMin(rowsHeight, maxRowsHeight);
-                if (section->minimumHeight() != height) {
-                    section->setFixedHeight(height);
+
+                // Allocate scrolling lists in whole rows so the lower edge never bisects a row.
+                int available = qMax(0, (sidebarHeight * 2 / 5 - headingHeight - 4) / RowHeight);
+                for (size_t i = 0; i < views.size(); ++i) {
+                    if (counts[i]) {
+                        ++visibleRows[i];
+                        --available;
+                    }
                 }
-                const QList<int> sizes{qMax(1, sidebarHeight - splitter->handleWidth() - height), height};
-                if (splitter->sizes() != sizes) {
-                    splitter->setSizes(sizes);
+                while (available > 0) {
+                    bool grew = false;
+                    for (size_t i = 0; i < views.size() && available > 0; ++i) {
+                        if (visibleRows[i] < counts[i]) {
+                            ++visibleRows[i];
+                            --available;
+                            grew = true;
+                        }
+                    }
+                    if (!grew) {
+                        break;
+                    }
+                }
+                int height = headingHeight;
+                for (size_t i = 0; i < views.size(); ++i) {
+                    views[i]->setVisible(visibleRows[i] > 0);
+                    if (visibleRows[i]) {
+                        views[i]->setFixedHeight(visibleRows[i] * RowHeight);
+                        height += visibleRows[i] * RowHeight;
+                    }
+                }
+                section->setVisible(height > 0);
+                if (height > 0) {
+                    const int target = height + 4;
+                    section->setFixedHeight(target);
+                    if (sidebarHeight > 0 && splitter->count() >= 2) {
+                        splitter->setSizes({qMax(1, sidebarHeight - target), target});
+                    }
                 }
             };
-            header->setRefreshHeight(updateHeight);
-            const auto applyExpanded = [header, view, updateHeight](bool expanded) {
-                if (!isActive()) {
-                    return;
-                }
-                header->setChecked(expanded);
-                view->setVisible(expanded);
-                updateHeight();
-            };
+
+            for (auto* list : views) {
+                list->setProperty("qaflSidebarSearches", true);
+                list->setItemDelegate(new SidebarSearchDelegate(list));
+                list->setUniformItemSizes(true);
+                list->setContentsMargins(0, 0, 0, 0);
+                list->setIconSize({16, 16});
+                list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+                list->setVerticalScrollMode(QAbstractItemView::ScrollPerItem);
+                QObject::connect(list->model(), &QAbstractItemModel::modelReset, section, updateHeight);
+            }
             QObject::connect(header, &QAbstractButton::clicked, header, &Settings::setTagsExpanded);
-            QObject::connect(&Settings::changes(), &Settings::Changes::tagsExpandedChanged, header, applyExpanded);
-            QObject::connect(view->model(), &QAbstractItemModel::modelReset, header, updateHeight);
-            new WidgetObserver(splitter, [updateHeight](QEvent::Type event) {
-                if (event == QEvent::Resize || event == QEvent::Show) {
-                    updateHeight();
+            QObject::connect(&Settings::changes(), &Settings::Changes::tagsExpandedChanged, header, [header, updateHeight](bool expanded) {
+                header->setChecked(expanded);
+                updateHeight();
+            });
+            QObject::connect(&Settings::changes(), &Settings::Changes::classicSidebarSearchesChanged, section, updateHeight);
+            auto* resizeUpdate = new QTimer(section);
+            resizeUpdate->setSingleShot(true);
+            QObject::connect(resizeUpdate, &QTimer::timeout, section, updateHeight);
+            new WidgetObserver(splitter, [resizeUpdate = QPointer<QTimer>(resizeUpdate)](QEvent::Type event) {
+                // Let the splitter finish laying out its children before changing their visibility and size.
+                if (resizeUpdate && (event == QEvent::Resize || event == QEvent::Show)) {
+                    resizeUpdate->start(0);
                 }
             });
-            new WidgetObserver(view, [header, view, updateHeight](QEvent::Type event) {
-                if (event == QEvent::StyleChange || event == QEvent::FontChange) {
-                    updateHeight();
-                } else if (event == QEvent::EnabledChange) {
-                    header->setEnabled(view->isEnabled());
-                }
-            });
-            applyExpanded(Settings::tagsExpanded());
+            header->setChecked(Settings::tagsExpanded());
+            updateHeight();
         }
 
         void polishPreviewHeader(QLabel* title, QLabel* icon)
@@ -707,10 +793,17 @@ namespace Qafl::Layout
                 update();
             }
 
+            void setRecycled(bool recycled)
+            {
+                m_recycled = recycled;
+                sync();
+            }
+
             void sync()
             {
                 bindAction();
-                const bool available = isActive() && m_action && m_action->isVisible() && m_action->isEnabled();
+                const bool available = isActive() && m_action && m_action->isVisible() && m_action->isEnabled()
+                                       && !m_recycled;
                 setEnabled(available);
                 setVisible(available);
                 refreshTooltip();
@@ -829,6 +922,7 @@ namespace Qafl::Layout
             QPointer<QAction> m_sequenceAction;
             QPointer<QWidget> m_actionWindow;
             bool m_cardsMode = false;
+            bool m_recycled = false;
         };
 
         class EditButton final : public QPushButton
@@ -862,10 +956,17 @@ namespace Qafl::Layout
                 sync();
             }
 
+            void setRecycled(bool recycled)
+            {
+                m_recycled = recycled;
+                sync();
+            }
+
             void sync()
             {
                 bindAction();
-                const bool available = m_cardsMode && isActive() && m_action && m_action->isVisible() && m_action->isEnabled();
+                const bool available = m_cardsMode && isActive() && m_action && m_action->isVisible() && m_action->isEnabled()
+                                       && !m_recycled;
                 setEnabled(available);
                 setVisible(available);
                 refreshTooltip();
@@ -967,6 +1068,7 @@ namespace Qafl::Layout
             QPointer<QAction> m_action;
             QPointer<QWidget> m_actionWindow;
             bool m_cardsMode = false;
+            bool m_recycled = false;
         };
 
         FillButton* addFillButton(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui)
@@ -1294,6 +1396,20 @@ namespace Qafl::Layout
                 m_topBarActions = new QHBoxLayout(m_topBarActionsHost);
                 m_topBarActions->setContentsMargins(0, 0, 0, 0);
                 m_topBarActions->setSpacing(4);
+                m_restore = new QPushButton(m_topBarActionsHost);
+                m_restore->setObjectName(QStringLiteral("qaflRestoreButton"));
+                m_restore->setProperty("qaflPrimaryButton", true);
+                m_restore->setAutoDefault(false);
+                m_restore->setFixedHeight(32);
+                m_restore->setIcon(icons()->icon("entry-restore"));
+                Type::apply(m_restore, Type::bodyStrong);
+                m_topBarActions->addWidget(m_restore);
+                m_restore->hide();
+                connect(m_restore, &QPushButton::clicked, this, [this] {
+                    if (auto* database = databaseWidget(m_preview); database && Edit::allowLeaving(database)) {
+                        restoreRecycledEntry(database, m_entry);
+                    }
+                });
                 m_topBarLayout->addWidget(m_folderIcon, 0, 0, Qt::AlignVCenter);
                 m_topBarLayout->addWidget(m_groupPath, 0, 1, Qt::AlignVCenter);
                 m_topBarLayout->addWidget(m_topBarActionsHost, 0, 2);
@@ -1611,9 +1727,11 @@ namespace Qafl::Layout
                 if (m_editor) {
                     maskPassword();
                 }
-                m_fill->sync();
-                m_edit->sync();
+                const bool recycled = entry && entry->isRecycled();
+                m_fill->setRecycled(recycled);
+                m_edit->setRecycled(recycled);
                 refreshFavoriteButton(m_preview, m_favorite, entry);
+                syncRestoreAction(entry);
                 refreshCopyButton(m_copyUsername, m_ui->entryUsernameLabel, !entry->username().isEmpty());
                 refreshCopyButton(m_copyPassword, m_ui->entryPasswordLabel, !entry->password().isEmpty());
                 refreshCopyButton(m_copyUrl, m_ui->entryUrlLabel, !entry->url().isEmpty());
@@ -1822,6 +1940,7 @@ namespace Qafl::Layout
 
                 setScrollable(m_ui->verticalLayout_5, m_ui->entryGeneralWidget, m_entryScroll, cards);
                 setScrollable(m_ui->verticalLayout_8, m_ui->groupGeneralWidget, m_groupScroll, cards);
+                syncRestoreAction(m_entry);
                 applyTypography(cards);
                 applyColors();
                 refreshStaticText();
@@ -1883,6 +2002,30 @@ namespace Qafl::Layout
             }
 
         private:
+            void syncRestoreAction(const Entry* entry)
+            {
+                const bool recycled = entry && entry->isRecycled();
+                m_restore->setVisible(recycled);
+                if (recycled) {
+                    const auto* folder = entry->previousParentGroup();
+                    const auto label = folder && !folder->isRecycled() && !folder->name().isEmpty()
+                                           ? EntryPreviewWidget::tr("Restore to %1").arg(folder->name())
+                                           : EntryPreviewWidget::tr("Restore");
+                    m_restore->setText(m_restore->fontMetrics().elidedText(label, Qt::ElideRight, 205));
+                    m_restore->setAccessibleName(label);
+                    m_restore->setToolTip(label);
+                    m_fill->hide();
+                    m_favorite->hide();
+                    m_edit->hide();
+                    m_topBar->setVisible(!m_editor);
+                    m_topBarActions->addWidget(m_more, 0, Qt::AlignVCenter);
+                    m_more->show();
+                } else if (!m_active) {
+                    m_topBar->hide();
+                    m_more->hide();
+                }
+            }
+
             void maskPassword()
             {
                 if (m_entry) {
@@ -1920,6 +2063,7 @@ namespace Qafl::Layout
                 passwordPalette.setColor(QPalette::All, QPalette::Window, fieldBg);
                 passwordPalette.setColor(QPalette::All, QPalette::Base, fieldBg);
                 m_ui->passwordScrollArea->setPalette(passwordPalette);
+                m_ui->passwordScrollArea->viewport()->setPalette(passwordPalette);
 
                 auto togglePalette = m_lastEditedToggle->palette();
                 togglePalette.setColor(QPalette::All, QPalette::ButtonText, QColor(colors.textSecondary));
@@ -2132,6 +2276,7 @@ namespace Qafl::Layout
             EditButton* const m_edit;
             QToolButton* const m_favorite;
             QToolButton* const m_more;
+            QPushButton* m_restore = nullptr;
             QToolButton* const m_copyUsername;
             QToolButton* const m_copyPassword;
             QToolButton* const m_copyUrl;
@@ -2779,13 +2924,12 @@ namespace Qafl::Layout
                                                                          Qt::FindDirectChildrenOnly)) {
                 sequence.insert(sequence.indexOf(tagView), header);
             }
-        }
-    }
-
-    void refreshTagsSection(QWidget* tagsHeader)
-    {
-        if (auto* header = dynamic_cast<TagsHeader*>(tagsHeader)) {
-            header->refreshHeight();
+            qsizetype position = sequence.indexOf(tagView) + 1;
+            for (const auto* name : {"qaflSavedSearches", "qaflClassicSearches"}) {
+                if (auto* view = tagView->parentWidget()->findChild<QWidget*>(QLatin1String(name))) {
+                    sequence.insert(position++, view);
+                }
+            }
         }
     }
 
@@ -2799,6 +2943,13 @@ namespace Qafl::Layout
                 if (index >= 0) {
                     if (auto* control = pane->findChild<QToolButton*>(QLatin1String(name))) {
                         sequence.insert(index, control);
+                    }
+                }
+            }
+            if (auto* chips = pane->findChild<QWidget*>(QStringLiteral("qaflFilterChips"))) {
+                for (auto* chip : chips->findChildren<QToolButton*>(QString(), Qt::FindDirectChildrenOnly)) {
+                    if (!chip->isHidden() && sequence.contains(entryView)) {
+                        sequence.insert(sequence.indexOf(entryView), chip);
                     }
                 }
             }
@@ -2836,6 +2987,7 @@ namespace Qafl::Layout
                             "qaflFavoriteButton",
                             "qaflFillButton",
                             "qaflEditButton",
+                            "qaflRestoreButton",
                             "qaflItemMoreButton",
                             "toggleUsernameButton",
                             "qaflCopyUsername",
@@ -2895,9 +3047,29 @@ namespace Qafl::Layout
         return isActive() && Cards::isSectionHeader(view->indexAt(pos));
     }
 
+    void restoreRecycledEntry(DatabaseWidget* database, Entry* entry)
+    {
+        if (!isActive() || !database || database->isLocked() || !entry || !entry->isRecycled()
+            || entry->database() != database->database().data()) {
+            return;
+        }
+        auto* original = entry->previousParentGroup();
+        entry->setGroup(original && !original->isRecycled() ? original : database->database()->rootGroup());
+    }
+
     bool isFavoriteTag(QStringView tag)
     {
         return tag.compare(FavoriteTag, Qt::CaseInsensitive) == 0;
+    }
+
+    void preserveFavoriteTag(const Entry* entry, QStringList& tags)
+    {
+        tags.removeIf([](const QString& tag) { return isFavoriteTag(tag); });
+        for (const auto& tag : entry->tagList()) {
+            if (isFavoriteTag(tag)) {
+                tags.append(tag);
+            }
+        }
     }
 
     bool isFavorite(const Entry* entry)

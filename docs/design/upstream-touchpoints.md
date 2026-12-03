@@ -115,7 +115,7 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/reports/ReportsDialog.cpp` | `QaflPalette.h` and `QaflWatchtower.h` includes; `if (Qafl::isActive()) Qafl::Watchtower::install(this); // QAFL-HOOK: Watchtower overview page, first` before the first `addPage` | inserts the Qafl Watchtower overview as the first Reports page (so it is selected by default) through the dialog's public `addPage`, and connects it to the dialog's existing `entryActivationSignalReceived` slot. Classic theme: the dialog is exactly upstream. The page reads entries only through `PasswordHealth`, entry metadata (title/username when not protected, group path, expiry, history passwords for comparison in memory, TOTP presence, URL presence) and `Entry::excludeFromReports`; no password, TOTP secret/code, notes or protected attribute is shown, stored or logged, and there is no network code |
 | `src/gui/reports/ReportsDialog.cpp` | `Watchtower::styleNavigation` after the last `addPage` | use the compact Qafl category navigation from Settings |
 | `src/gui/MainWindow.cpp` | `QaflWatchtower.h` include; `if (Qafl::isActive()) Qafl::Watchtower::installAction(this, m_ui->tabWidget); // QAFL-HOOK: Database menu Watchtower action` | adds the "Watchtower" action (object name `actionWatchtower`) to the Database menu directly before Reports, enabled only while the current vault is unlocked; it calls `DatabaseWidget::switchToDatabaseReports()` and selects the Watchtower page |
-| `src/gui/MainWindow.cpp` | `if (Qafl::isActive()) Qafl::Shell::install(this, m_ui->tabWidget); // QAFL-HOOK: Qafl main window shell` | installs the Qafl 5-item 52 px top bar (vault switcher, centred search field with inline `Ctrl F` hint and live results popover, primary `+ New item`, Lock icon, `⋯` icon), hides the tab bar and defaults the menubar to hidden (Alt reveals), and installs the Qafl sidebar rows (All items, Favorites, Safety check, Folders, Recycle bin) while keeping all upstream QActions and shortcuts intact; Classic theme is untouched |
+| `src/gui/MainWindow.cpp` | `if (Qafl::isActive()) Qafl::Shell::install(this, m_ui->tabWidget); // QAFL-HOOK: Qafl main window shell` | installs the vault switcher, search and command bar, New item, Lock, idle countdown, and More menu. Reuses the existing inactivity timer and installs the Qafl sidebar. |
 | `src/gui/MainWindow.cpp` | `m_searchWidgetAction->setEnabled(inDatabase || Qafl::isActive()); // QAFL-HOOK: keep top-bar search enabled for commands when locked or on welcome screen` | keeps the top-bar search field enabled in Qafl so `Ctrl+F` / `Ctrl+K` commands work when the vault is locked or on the welcome screen; Classic theme is unchanged |
 | `src/gui/MainWindow.cpp` | `if (Qafl::isActive()) return Qafl::Shell::moveFocus(this, dbWidget, next) \|\| QMainWindow::focusNextPrevChild(next); // QAFL-HOOK: include the Qafl toolbar in keyboard navigation` | traverse the redesigned toolbar and vault in visual order in both directions and use Qt's focus chain for other controls |
 | `src/gui/SearchWidget.cpp` | `QaflPalette.h` include and `if (Qafl::isActive()) return;` in `startSearchTimer` | lets the Qafl live search popover handle keystrokes while "Show all" and saved searches still run the existing `SearchWidget` list search; Classic theme is unchanged |
@@ -229,3 +229,19 @@ Favorites appear once in the empty-query view. Recent shows up to eight other en
 The English catalog maps the Help and A14 wording using the original source keys. Apply
 `dk-arabic-strings.tsv` after merging the Arabic catalog work. Decode literal `\n` as line
 breaks in the multiline TS entries and preserve the bidi isolates in the About caption.
+
+### Qafl 2.0 Milestone 2
+
+| Upstream file | Hook | Purpose |
+| --- | --- | --- |
+| `src/gui/MainWindow.cpp` | `QaflLayout.h` include and `updateSetTagsMenu` | Omit the reserved Favorites tag from the item Tags submenu. |
+| `src/gui/MainWindow.cpp` | `updateMenuActionState` | Show Delete permanently when applicable and use Restore in Qafl item menus. |
+| `src/gui/MainWindow.cpp` | `databaseSaved` connection, `databaseStatusChanged`, and `updateEntryCountLabel` | Report the current vault's save or lock state in the Qafl status bar. |
+| `src/gui/MainWindow.cpp` | `updateTrayIcon` | Keep Lock available for a single open vault in the Qafl tray menu. |
+| `src/gui/MainWindow.cpp` | `keyPressEvent` | Focus the Qafl sidebar with F6 when visible. |
+| `src/gui/MainWindow.cpp` | `ActionCollection::setDefaultShortcut` | Give Close vault Ctrl+F4 and use Ctrl+, and Ctrl+Q for Qafl on Windows. |
+| `src/gui/DatabaseWidget.cpp` | `QaflMotion.h` include and `deleteEntries` | Offer eight-second Undo for entries successfully moved to the recycle bin. Invalidate the undo on vault lock, replacement or close. Permanent deletion still follows the upstream confirmation and reference handling path. |
+| `src/gui/DatabaseWidget.cpp` | `restoreSelectedEntries` | Route Qafl restores to the original surviving folder, with fallback to the vault root. |
+| `src/gui/entry/EditEntryWidget.cpp` | `loadEntry` and tag serialization | Hide Favorites in the Qafl tag editor and its suggestions. Preserve the saved tag on edit. |
+| `src/gui/tag/TagView.cpp` | `QaflLayout.h` include and `contextMenuRequested` | Rename or remove Qafl tags and saved searches. Keep Favorites reserved and check that the vault is still current before applying an edit. |
+| `src/gui/tag/TagModel.cpp` | `data`, display role | Use Qafl vocabulary for the optional classic searches in Qafl. |

@@ -583,6 +583,7 @@ private slots:
         Qafl::Settings::setHomeUserName({});
         Qafl::Settings::setHomeNameAsked(false);
         Qafl::Settings::setCategoriesExpanded(true);
+        Qafl::Settings::setClassicSidebarSearches(false);
         Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title);
         Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
         Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
@@ -613,16 +614,16 @@ private slots:
         QCOMPARE(toolbar->height(), 52);
 
         const auto cleanWidgets = visibleToolbarWidgets(toolbar);
-        QCOMPARE(cleanWidgets.size(), 5);
+        QCOMPARE(cleanWidgets.size(), 6);
         QCOMPARE(cleanWidgets.at(0)->objectName(), QString("qaflVaultSwitcher"));
         QCOMPARE(cleanWidgets.at(1)->objectName(), QString("SearchWidget"));
         QCOMPARE(cleanWidgets.at(2)->objectName(), QString("qaflNewItem"));
         QCOMPARE(cleanWidgets.at(3)->objectName(), QString("qaflLock"));
-        QCOMPARE(cleanWidgets.at(4)->objectName(), QString("qaflMore"));
+        QCOMPARE(cleanWidgets.at(4)->objectName(), QString("qaflLockCountdown"));
+        QCOMPARE(cleanWidgets.at(5)->objectName(), QString("qaflMore"));
 
         QVERIFY(!qaflWindow.findChild<QWidget*>("qaflCommandChip"));
         QVERIFY(!qaflWindow.findChild<QWidget*>("qaflSave"));
-        QVERIFY(!qaflWindow.findChild<QWidget*>("qaflLockCountdown"));
 
         auto* switcher = qaflWindow.findChild<QToolButton*>("qaflVaultSwitcher");
         auto* searchField = qaflWindow.findChild<QWidget*>("qaflSearchField");
@@ -633,6 +634,9 @@ private slots:
         auto* more = qaflWindow.findChild<QToolButton*>("qaflMore");
         QVERIFY(switcher && searchField && searchEdit && searchHint && add && lock && more);
 
+        QCOMPARE(switcher->text(), QStringLiteral("Personal"));
+        QCOMPARE(switcher->accessibleDescription(), QStringLiteral("Offline · KDBX 4"));
+        QVERIFY(!switcher->icon().isNull());
         QCOMPARE(switcher->width(), 220);
         QCOMPARE(switcher->height(), 36);
         QCOMPARE(searchField->maximumWidth(), 620);
@@ -679,12 +683,18 @@ private slots:
         QCoreApplication::processEvents();
         QVERIFY(!palette->isVisible());
 
-        // Unsaved changes keep the top bar at the exact 5 controls (Save stays in the More menu).
+        // Save stays in the More menu while the vault has unsaved changes.
         db->markAsModified();
         QCoreApplication::processEvents();
-        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 5);
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 6);
         db->markAsClean();
         QCoreApplication::processEvents();
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 6);
+
+        auto* countdown = cleanWidgets.at(4);
+        config()->set(Config::Security_LockDatabaseIdle, false);
+        const auto restoreIdleLock = qScopeGuard([] { config()->set(Config::Security_LockDatabaseIdle, true); });
+        QTRY_VERIFY(countdown->isHidden());
         QCOMPARE(visibleToolbarWidgets(toolbar).size(), 5);
 
         // Classic theme toolbar stays unchanged (upstream actions visible, no Qafl shell buttons).
@@ -732,9 +742,9 @@ private slots:
         // Group 1: New item ▸, New vault…, Open vault…
         // Group 2: Import ▸, Export ▸
         // Group 3: Settings…, Hide/Show sidebar, Keyboard shortcuts, Help ▸, More ▸
-        // Group 4: Lock Qafl, Close vault, Quit
+        // Group 4: Lock, optional Lock all vaults, Close vault, Quit
         const auto topActions = moreMenu->actions();
-        QCOMPARE(topActions.size(), 16);
+        QCOMPARE(topActions.size(), 17);
         QList<QAction*> nonSeparators;
         QList<int> separatorIndexes;
         for (int i = 0; i < topActions.size(); ++i) {
@@ -744,7 +754,7 @@ private slots:
                 nonSeparators.append(topActions.at(i));
             }
         }
-        QCOMPARE(nonSeparators.size(), 13);
+        QCOMPARE(nonSeparators.size(), 14);
         QCOMPARE(separatorIndexes, (QList<int>{3, 6, 12}));
 
         const auto itemId = [](const QAction* action) {
@@ -761,6 +771,7 @@ private slots:
             QStringLiteral("actionKeyboardShortcuts"),
             QStringLiteral("menuHelp"),
             QStringLiteral("qaflMoreOverflowMenu"),
+            QStringLiteral("actionLockDatabase"),
             QStringLiteral("actionLockAllDatabases"),
             QStringLiteral("actionDatabaseClose"),
             QStringLiteral("actionQuit"),
@@ -795,7 +806,20 @@ private slots:
         auto* generator = window.findChild<QAction*>("actionPasswordGenerator");
         auto* emergencySheet = window.findChild<QAction*>("actionEmergencySheet");
         QVERIFY(watchtower && generator && emergencySheet);
-        QVERIFY(overflowActions.contains(watchtower));
+        QVERIFY(!overflowActions.contains(watchtower));
+        QVERIFY(helpMenu->actions().contains(watchtower));
+        QVERIFY(!window.findChild<QAction*>("actionLockAllDatabases")->isVisible());
+        auto* vaultMenu = window.findChild<QMenu*>("qaflMoreVaultMenu");
+        QVERIFY(vaultMenu);
+        for (const auto* name : {"actionLockDatabase", "actionLockAllDatabases", "actionDatabaseClose"}) {
+            QVERIFY(!vaultMenu->actions().contains(window.findChild<QAction*>(name)));
+        }
+        QCOMPARE(window.findChild<QAction*>("actionLockDatabase")->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_L));
+        QCOMPARE(window.findChild<QAction*>("actionDatabaseClose")->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_F4));
+#ifdef Q_OS_WIN
+        QCOMPARE(window.findChild<QAction*>("actionSettings")->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_Comma));
+        QCOMPARE(window.findChild<QAction*>("actionQuit")->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_Q));
+#endif
         QVERIFY(overflowActions.contains(generator));
         QVERIFY(overflowActions.contains(emergencySheet));
 
@@ -848,10 +872,7 @@ private slots:
         for (const char* name : {"actionEntryNew",
                                  "actionDatabaseNew",
                                  "actionDatabaseOpen",
-                                 "actionSettings",
-                                 "actionLockAllDatabases",
-                                 "actionDatabaseClose",
-                                 "actionQuit"}) {
+                                 "actionLockAllDatabases"}) {
             auto* classicAction = classicWindow.findChild<QAction*>(QLatin1String(name));
             QVERIFY2(classicAction, name);
             QCOMPARE(qaflShortcuts.value(QLatin1String(name)), classicAction->shortcut());
@@ -873,6 +894,13 @@ private slots:
         QVERIFY(!classicShortcuts.isEmpty());
         for (auto it = classicShortcuts.cbegin(); it != classicShortcuts.cend(); ++it) {
             QVERIFY2(qaflShortcuts.contains(it.key()), qPrintable(it.key()));
+            if (it.key() == u"actionDatabaseClose"
+#ifdef Q_OS_WIN
+                || it.key() == u"actionSettings" || it.key() == u"actionQuit"
+#endif
+            ) {
+                continue;
+            }
             QCOMPARE(qaflShortcuts.value(it.key()), it.value());
         }
     }
@@ -1046,13 +1074,13 @@ private slots:
         vaultMenu->popup(switcher->mapToGlobal(QPoint(0, switcher->height())));
         QCoreApplication::processEvents();
         const auto actions = vaultMenu->actions();
-        QCOMPARE(actions.size(), 6);
+        QCOMPARE(actions.size(), 5);
+        QVERIFY(window.findChild<QAction*>("actionLockAllDatabases")->isVisible());
         QVERIFY(actions.at(0)->isCheckable() && !actions.at(0)->isChecked());
         QVERIFY(actions.at(1)->isCheckable() && actions.at(1)->isChecked());
         QVERIFY(actions.at(2)->isSeparator());
         QVERIFY(actions.at(3)->text().startsWith(QStringLiteral("Open vault")));
         QVERIFY(actions.at(4)->text().startsWith(QStringLiteral("New vault")));
-        QVERIFY(actions.at(5)->text().startsWith(QStringLiteral("Close vault")));
 
         actions.at(0)->trigger();
         vaultMenu->hide();
@@ -1152,8 +1180,8 @@ private slots:
         QCOMPARE(safety->height(), 36);
         QCOMPARE(recycle->height(), 36);
         QVERIFY(recycle->isVisible());
-        QCOMPARE(tagsHeader->text(), QStringLiteral("Tags and searches"));
-        QCOMPARE(tagsHeader->accessibleName(), QStringLiteral("Tags and searches"));
+        QCOMPARE(tagsHeader->text(), QStringLiteral("Tags"));
+        QCOMPARE(tagsHeader->accessibleName(), QStringLiteral("Tags"));
 
         // Recycle Bin row is hidden in the Folders tree view while still present in the model.
         auto* groupModel = qobject_cast<GroupModel*>(dbWidget->groupView()->model());
@@ -1171,28 +1199,28 @@ private slots:
         db->metadata()->addSavedSearch(QStringLiteral("Custom Search"), QStringLiteral("title:Cedar"));
         QCoreApplication::processEvents();
 
-        // Tags and searches section hides All Entries and Favorites, keeping all other rows visible.
-        QStringList visibleTagRows;
-        QStringList hiddenTagRows;
-        for (int row = 0; row < tagView->model()->rowCount(); ++row) {
-            const QString label = tagView->model()->index(row, 0).data(Qt::DisplayRole).toString();
-            if (tagView->isRowHidden(row)) {
-                hiddenTagRows.append(label);
-            } else {
-                visibleTagRows.append(label);
+        const auto visibleRows = [](TagView* view) {
+            QStringList result;
+            for (int row = 0; row < view->model()->rowCount(); ++row) {
+                if (!view->isRowHidden(row)) {
+                    result.append(view->model()->index(row, 0).data().toString());
+                }
             }
-        }
-        QVERIFY(hiddenTagRows.contains(QStringLiteral("Favorites")));
-        QVERIFY(hiddenTagRows.contains(QStringLiteral("All Entries")));
-        QCOMPARE(hiddenTagRows.size(), 2);
-        for (const QString& expected : {QStringLiteral("Clear Search"),
-                                        QStringLiteral("Expired"),
-                                        QStringLiteral("Weak Passwords"),
-                                        QStringLiteral("TOTP Entries"),
-                                        QStringLiteral("Custom Search"),
-                                        QStringLiteral("Health")}) {
-            QVERIFY2(visibleTagRows.contains(expected), qPrintable(expected));
-        }
+            return result;
+        };
+        auto* savedSearches = dbWidget->findChild<TagView*>("qaflSavedSearches");
+        auto* classicSearches = dbWidget->findChild<TagView*>("qaflClassicSearches");
+        QVERIFY(savedSearches && classicSearches);
+        QCOMPARE(visibleRows(tagView), QStringList{"Health"});
+        QCOMPARE(visibleRows(savedSearches), QStringList{"Custom Search"});
+        QVERIFY(classicSearches->isHidden());
+        QVERIFY(visibleRows(classicSearches).isEmpty());
+
+        Qafl::Settings::setClassicSidebarSearches(true);
+        QTRY_VERIFY(classicSearches->isVisible());
+        QCOMPARE(visibleRows(classicSearches), (QStringList{"Clear search", "Expired", "Weak password", "Has 2FA code"}));
+        Qafl::Settings::setClassicSidebarSearches(false);
+        QTRY_VERIFY(classicSearches->isHidden());
 
         // Vertical order top to bottom.
         const auto yOf = [&](QWidget* w) { return w->mapTo(&window, QPoint(0, 0)).y(); };
@@ -1288,7 +1316,7 @@ private slots:
         QCoreApplication::processEvents();
 
         // Every toolbar button has accessible name & tooltip; shortcutted buttons include their shortcut.
-        for (const auto* name : {"qaflVaultSwitcher", "qaflNewItem", "qaflLock", "qaflMore"}) {
+        for (const auto* name : {"qaflVaultSwitcher", "qaflNewItem", "qaflLock", "qaflLockCountdown", "qaflMore"}) {
             auto* button = window.findChild<QToolButton*>(QLatin1String(name));
             QVERIFY2(button, name);
             QVERIFY2(!button->accessibleName().isEmpty(), name);
@@ -1309,7 +1337,15 @@ private slots:
             auto* preview = dbWidget->findChild<QWidget*>("previewWidget");
             QVERIFY(searchEdit && switcher && add && more && home && all && entryView && preview);
 
-            const QList<QWidget*> firstStops{switcher, searchEdit, add, lock, more, home, all};
+            auto* countdown = window.findChild<QToolButton*>("qaflLockCountdown");
+            QVERIFY(countdown);
+            QTest::keyClick(&window, Qt::Key_F6);
+            QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(home));
+            QList<QWidget*> firstStops{switcher, searchEdit, add, lock};
+            if (countdown->isVisible()) {
+                firstStops.append(countdown);
+            }
+            firstStops.append(QList<QWidget*>{more, home, all});
             switcher->setFocus();
             QTRY_VERIFY(switcher->hasFocus());
             for (qsizetype i = 1; i < firstStops.size(); ++i) {
@@ -1385,7 +1421,7 @@ private slots:
         QCOMPARE(add->iconSize(), QSize(14, 14));
         QCOMPARE(searchEdit->placeholderText(), QStringLiteral("ابحث في الخزنة الشخصية"));
         QCOMPARE(safety->text(), QStringLiteral("فحص الأمان"));
-        QCOMPARE(tagsHeader->text(), QStringLiteral("الوسوم وعمليات البحث"));
+        QCOMPARE(tagsHeader->text(), QCoreApplication::translate("Qafl::Shell", "Tags"));
         QCOMPARE(searchHint->layoutDirection(), Qt::LeftToRight);
         QVERIFY(searchHint->isVisible());
         QVERIFY(searchHint->x() < searchEdit->width() / 2);
@@ -1625,7 +1661,7 @@ private slots:
             QCOMPARE(Qafl::Shell::formatLockCountdown(900000), QStringLiteral("يُقفل خلال 15 دقيقة"));
         }
 
-        // Top bar has no countdown label even when auto-lock is active, and auto-lock timer runs unchanged.
+        // The pill reads the real idle timer and invokes the existing lock action.
         config()->set(Config::Security_LockDatabaseIdle, true);
         config()->set(Config::Security_LockDatabaseIdleSeconds, 240);
 
@@ -1635,14 +1671,13 @@ private slots:
         Entry* selected = nullptr;
         auto db = makeDemoVault("Personal", selected);
         QVERIFY(db->saveAs(m_configDir.filePath("countdown-vault.kdbx")));
-        addOpenVault(window, db);
+        auto* vault = addOpenVault(window, db);
         window.show();
-        QCoreApplication::processEvents();
 
-        auto* toolbar = window.findChild<QToolBar*>("toolBar");
-        QVERIFY(toolbar);
-        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 5);
-        QVERIFY(!window.findChild<QWidget*>("qaflLockCountdown"));
+        auto* countdown = window.findChild<QToolButton*>("qaflLockCountdown");
+        QVERIFY(countdown);
+        QTRY_VERIFY(countdown->isVisible());
+        QCOMPARE(countdown->text(), QStringLiteral("Locks in 4 min"));
 
         auto* inactivity = window.findChild<InactivityTimer*>(QString(), Qt::FindDirectChildrenOnly);
         QVERIFY(inactivity);
@@ -1656,6 +1691,16 @@ private slots:
         QVERIFY(inactivityTimer);
         QVERIFY(inactivityTimer->isActive());
         QCOMPARE(inactivityTimer->interval(), 240000);
+        inactivityTimer->start(30000);
+        QTRY_COMPARE(countdown->text(), QStringLiteral("Locks in under a minute"));
+        config()->set(Config::Security_LockDatabaseIdle, false);
+        QTRY_VERIFY(countdown->isHidden());
+        config()->set(Config::Security_LockDatabaseIdle, true);
+        QTRY_VERIFY(countdown->isVisible());
+        countdown->click();
+        QTRY_VERIFY(vault->isLocked());
+        QVERIFY(countdown->isHidden());
+        QCOMPARE(window.findChild<QLabel*>("statusBarLabel")->text(), QStringLiteral("Vault locked"));
     }
 
     void testNewItemPickerPlacement_data()
@@ -2743,7 +2788,7 @@ private slots:
             auto* button = database->findChild<QToolButton*>(view.button);
             QVERIFY(button);
             button->click();
-            QTRY_COMPARE(title->text(), QString::fromLatin1(view.title));
+            QTRY_COMPARE(title->accessibleName(), QStringLiteral("%1 · %2").arg(QLatin1String(view.title)).arg(view.count));
             QCOMPARE(Qafl::Cards::entryCount(database->entryView()), view.count);
             QVERIFY(search->text().isEmpty());
             QVERIFY(!search->placeholderText().isEmpty());
@@ -2762,7 +2807,7 @@ private slots:
             QTest::keyClick(search, Qt::Key_A, Qt::ControlModifier);
             QTest::keyClick(search, Qt::Key_Backspace);
             QTRY_VERIFY(button->isChecked());
-            QCOMPARE(title->text(), QString::fromLatin1(view.title));
+            QCOMPARE(title->accessibleName(), QStringLiteral("%1 · %2").arg(QLatin1String(view.title)).arg(view.count));
             QCOMPARE(Qafl::Cards::entryCount(database->entryView()), view.count);
             QVERIFY(search->text().isEmpty());
             QVERIFY(banner->isHidden());
@@ -2864,23 +2909,23 @@ private slots:
         QVERIFY(!allBtn->isChecked());
         QCOMPARE(Qafl::Cards::entryCount(view), 2);
         QVERIFY(headerTitle->isVisible());
-        QCOMPARE(headerTitle->text(), QStringLiteral("Card"));
-        QVERIFY(typeFilterBtn->isHidden());
+        QCOMPARE(headerTitle->accessibleName(), QStringLiteral("Card · 2"));
+        QVERIFY(typeFilterBtn->isVisible());
 
         noteCat->click();
         QCoreApplication::processEvents();
         QCOMPARE(Qafl::Cards::entryCount(view), 2); // 1 tagged + 1 untagged legacy note
-        QCOMPARE(headerTitle->text(), QStringLiteral("Secure note"));
+        QCOMPARE(headerTitle->accessibleName(), QStringLiteral("Secure note · 2"));
 
         // 4. All items shows the header type filter menu with non-empty counts; filters under Title & date sorts.
         allBtn->click();
         QCoreApplication::processEvents();
         QCOMPARE(Qafl::Cards::entryCount(view), 9);
         QVERIFY(headerTitle->isVisible());
-        QCOMPARE(headerTitle->text(), QStringLiteral("All items"));
+        QCOMPARE(headerTitle->accessibleName(), QStringLiteral("All items · 9"));
         QVERIFY(typeFilterBtn->isVisible());
-        QCOMPARE(typeFilterBtn->text(), QStringLiteral("All types ▾"));
-        QCOMPARE(typeFilterBtn->accessibleName(), QStringLiteral("Filter by type: All types"));
+        QCOMPARE(typeFilterBtn->text(), QStringLiteral("Filter ▾"));
+        QCOMPARE(typeFilterBtn->accessibleName(), QStringLiteral("Filter"));
 
         typeFilterBtn->click();
         QCoreApplication::processEvents();
@@ -2897,8 +2942,8 @@ private slots:
         typeFilterMenu->hide();
         QCoreApplication::processEvents();
         QCOMPARE(Qafl::Cards::entryCount(view), 2);
-        QCOMPARE(typeFilterBtn->text(), QStringLiteral("Card ▾"));
-        QCOMPARE(typeFilterBtn->accessibleName(), QStringLiteral("Filter by type: Card"));
+        QCOMPARE(typeFilterBtn->text(), QStringLiteral("Filter ▾"));
+        QCOMPARE(typeFilterBtn->accessibleName(), QStringLiteral("Filter"));
         QVERIFY(Qafl::Cards::activeTypeFilter(view) != nullptr);
 
         // Date headers and sort keep working with the active type filter.
@@ -2919,15 +2964,48 @@ private slots:
         QVERIFY(!Qafl::Cards::hasDateSections(view));
         QCOMPARE(Qafl::Cards::entryCount(view), 2);
 
-        // 5. Picking another sidebar entry resets the header type filter; Favorites & Recycle Bin hide the button.
+        // Attribute filters intersect with the selected type and render removable chips.
+        auto* chips = dbWidget->findChild<QWidget*>("qaflFilterChips");
+        QVERIFY(chips && chips->isVisible());
+        typeFilterBtn->click();
+        auto* expired = typeFilterMenu->findChild<QAction*>("qaflAttributeFilter_expired");
+        QVERIFY(expired && expired->isCheckable());
+        expired->trigger();
+        typeFilterMenu->hide();
+        QCOMPARE(Qafl::Cards::entryCount(view), 0);
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Modified);
+        QCOMPARE(Qafl::Cards::entryCount(view), 0);
+        auto* expiredChip = chips->findChild<QToolButton*>("qaflFilterChip_expired");
+        QVERIFY(expiredChip && expiredChip->isVisible());
+        expiredChip->click();
+        QCOMPARE(Qafl::Cards::entryCount(view), 2);
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title);
+
+        primary->setTotp(Totp::createSettings("JBSWY3DPEHPK3PXP"));
+        primary->setPassword(QStringLiteral("123"));
+        chips->findChild<QToolButton*>("qaflFilterChip_type")->click();
+        typeFilterBtn->click();
+        auto* totp = typeFilterMenu->findChild<QAction*>("qaflAttributeFilter_totp");
+        auto* weak = typeFilterMenu->findChild<QAction*>("qaflAttributeFilter_weak");
+        QVERIFY(totp && weak && totp->isCheckable() && weak->isCheckable());
+        totp->trigger();
+        weak->trigger();
+        typeFilterMenu->hide();
+        QTRY_COMPARE(Qafl::Cards::entryCount(view), 1);
+        QCOMPARE(view->entryFromIndex(view->model()->index(0, 0)), primary);
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Created);
+        QCOMPARE(Qafl::Cards::entryCount(view), 1);
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title);
+
+        // 5. Picking another sidebar entry resets the filters.
         favBtn->click();
         QCoreApplication::processEvents();
         QVERIFY(Qafl::Cards::activeTypeFilter(view) == nullptr);
-        QVERIFY(typeFilterBtn->isHidden());
+        QVERIFY(typeFilterBtn->isVisible());
 
         allBtn->click();
         QCoreApplication::processEvents();
-        QCOMPARE(typeFilterBtn->text(), QStringLiteral("All types ▾"));
+        QCOMPARE(typeFilterBtn->text(), QStringLiteral("Filter ▾"));
         QCOMPARE(Qafl::Cards::entryCount(view), 9);
 
         // Folder filtering & reset when switching folders.
@@ -2951,13 +3029,13 @@ private slots:
         dbWidget->groupView()->setCurrentGroup(finance);
         QCoreApplication::processEvents();
         QVERIFY(Qafl::Cards::activeTypeFilter(view) == nullptr);
-        QCOMPARE(typeFilterBtn->text(), QStringLiteral("All types ▾"));
+        QCOMPARE(typeFilterBtn->text(), QStringLiteral("Filter ▾"));
         QCOMPARE(Qafl::Cards::entryCount(view), 1); // 1 card in Finance
 
-        // Recycle Bin hides the header type filter.
+        // Recycle Bin has its own list scope.
         recycleBtn->click();
         QCoreApplication::processEvents();
-        QVERIFY(typeFilterBtn->isHidden());
+        QVERIFY(typeFilterBtn->isVisible());
 
         // 6. Debounced refresh updates counts when entries are added or recycled.
         auto* addedPassport = addEntry(db->rootGroup(), QStringLiteral("New Passport"), {}, {}, {}, {});
@@ -3187,7 +3265,7 @@ private slots:
             arAllBtn->click();
             QCoreApplication::processEvents();
             QCOMPARE(arCatHeader->text(), QStringLiteral("الفئات"));
-            QCOMPARE(arTypeBtn->text(), QStringLiteral("كل الأنواع ▾"));
+            QCOMPARE(arTypeBtn->text(), EntryView::tr("Filter ▾"));
             QVERIFY(arLoginCat->accessibleName().contains(QStringLiteral("3 عناصر")));
 
             // RTL layout: sidebar on right of entry list; typeFilter button sits left of sort button in RTL header.
