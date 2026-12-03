@@ -1360,8 +1360,11 @@ private slots:
         QCOMPARE(legacy->tagList(), QStringList({"Work"}));
         QCOMPARE(legacy->historyItems().size(), 1);
         QTRY_COMPARE(Qafl::Cards::entryCount(view), 0);
-        QCOMPARE(banner->text(), QStringLiteral("No favorites yet. Use the star in an item's details to add one."));
-        QVERIFY(banner->isVisible());
+        QVERIFY(banner->isHidden());
+        auto* message = widget->findChild<QLabel*>("qaflEmptyMessage");
+        QVERIFY(message);
+        QTRY_VERIFY(message->isVisible());
+        QCOMPARE(message->text(), QStringLiteral("No favorites yet. Use the star in an item's details to add one."));
     }
 
     void testFavoriteDisabled()

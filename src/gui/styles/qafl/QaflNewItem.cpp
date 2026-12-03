@@ -568,7 +568,7 @@ namespace Qafl::NewItem
         const auto item = std::exchange(pending, {});
         if (item.type != &types[0]) {
             auto* attributes = entry->attributes();
-            attributes->set(QStringLiteral("Qafl type"), QString::fromLatin1(item.type->info.id));
+            attributes->set(TypeAttribute, QString::fromLatin1(item.type->info.id));
             for (const auto& field : item.type->fields) {
                 attributes->set(QString::fromLatin1(field.name), QString(), field.protect);
             }
@@ -627,7 +627,6 @@ namespace Qafl::NewItem
         if (!attributes) {
             return LoginIndex;
         }
-        static const QString TypeAttribute = QStringLiteral("Qafl type");
         if (attributes->contains(TypeAttribute) && !attributes->isProtected(TypeAttribute)) {
             const int index = typeIndex(attributes->value(TypeAttribute));
             if (index >= 0) {

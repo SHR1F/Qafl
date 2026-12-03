@@ -6,6 +6,7 @@
 #include "QaflEdit.h"
 
 #include "QaflLayout.h"
+#include "QaflNewItem.h"
 #include "QaflPalette.h"
 #include "QaflType.h"
 #include "core/Database.h"
@@ -174,7 +175,7 @@ namespace Qafl::Edit
                 m_attributes = new QVBoxLayout;
                 m_attributes->setSpacing(8);
                 m_body->addLayout(m_attributes);
-                for (const auto& key : m_originalAttributes.customKeys()) {
+                for (const auto& key : Layout::visibleCustomAttributes(&m_originalAttributes)) {
                     // TOTP seed and configuration belong to the dedicated setup dialog.
                     if (!isTotpKey(key)) {
                         addAttribute(key, m_originalAttributes.value(key), m_originalAttributes.isProtected(key), false);
@@ -640,7 +641,7 @@ namespace Qafl::Edit
             bool attributesChanged() const
             {
                 int originalCount = 0;
-                for (const auto& key : m_originalAttributes.customKeys()) {
+                for (const auto& key : Layout::visibleCustomAttributes(&m_originalAttributes)) {
                     if (isTotpKey(key)) {
                         if (m_totpDraft && (m_totpDraft->attributes()->contains(key) != m_originalAttributes.contains(key)
                                             || m_totpDraft->attributes()->value(key) != original(key))) {
@@ -670,7 +671,7 @@ namespace Qafl::Edit
             bool collectAttributes(EntryAttributes& attributes)
             {
                 attributes.copyDataFrom(&m_originalAttributes);
-                for (const auto& key : attributes.customKeys()) {
+                for (const auto& key : Layout::visibleCustomAttributes(&attributes)) {
                     if (!isTotpKey(key) || m_totpDraft) {
                         attributes.remove(key);
                     }
@@ -687,7 +688,8 @@ namespace Qafl::Edit
                     const auto key = row.nameValue();
                     if (row.name && (key.isEmpty() || attributes.contains(key)
                                      || EntryAttributes::isDefaultAttribute(key)
-                                     || EntryAttributes::isPasskeyAttribute(key) || isTotpKey(key))) {
+                                     || EntryAttributes::isPasskeyAttribute(key) || isTotpKey(key)
+                                     || key == NewItem::TypeAttribute)) {
                         row.name->setFocus(Qt::OtherFocusReason);
                         m_scroll->ensureWidgetVisible(row.name);
                         QMessageBox::warning(this, tr("Field name"), tr("Enter a unique field name."));

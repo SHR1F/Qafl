@@ -930,22 +930,19 @@ namespace Qafl
                         });
                     }
                 }
-                if (!database || !m_database->isEntryViewActive() || !Cards::isEntryListActive(m_view)
-                    || Cards::entryCount(m_view) != 0) {
+                const auto query = m_database->getCurrentSearch();
+                const bool sidebarSearch = Layout::isSidebarQuery(query);
+                if (!database || !m_database->isEntryViewActive() || Cards::entryCount(m_view) != 0
+                    || (!sidebarSearch && !Cards::isEntryListActive(m_view))) {
                     hide();
                     return;
                 }
 
                 const bool typeFiltered = Cards::activeTypeFilter(m_view) != nullptr;
                 const bool search = m_database->isSearchActive();
-                const auto query = m_database->getCurrentSearch();
-                // Favorites and sidebar categories have their own empty message in the search banner.
-                if (search && !typeFiltered && !Layout::emptySearchText(query, {}).isEmpty()) {
-                    hide();
-                    return;
-                }
+                const auto sidebarMessage = Layout::emptySearchText(query, {});
                 const auto group = m_database->currentGroup();
-                const bool firstRun = !typeFiltered && !search && group && !group->isRecycled()
+                const bool firstRun = !typeFiltered && (!search || query == u"*") && group && !group->isRecycled()
                     && !hasVaultEntries(database->rootGroup(), database->metadata()->recycleBin());
                 m_icon->setVisible(firstRun);
                 m_title->setVisible(firstRun);
@@ -954,7 +951,9 @@ namespace Qafl
                 if (typeFiltered) {
                     m_searchBanner->hide();
                     m_message->setText(tr("No items of this type"));
-                } else if (search) {
+                } else if (!sidebarMessage.isEmpty()) {
+                    m_message->setText(sidebarMessage);
+                } else if (search && !sidebarSearch) {
                     m_searchBanner->hide();
                     m_message->setText(tr("No matches for “%1”").arg(query));
                 } else if (firstRun) {

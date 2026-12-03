@@ -24,6 +24,7 @@
 #include "QaflNewItem.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
+#include "QaflShell.h"
 #include "core/Clock.h"
 #include "core/Config.h"
 #include "core/Group.h"
@@ -1013,12 +1014,11 @@ namespace Qafl::Cards
                 m_lastSearch = query;
                 m_lastGroup = group;
 
-                const auto* categoryType = inSearch ? Layout::typeFromQuery(query) : nullptr;
                 if (m_headerTitle) {
-                    const QString titleText = categoryType ? NewItem::typeName(*categoryType) : QString();
+                    const QString titleText = Shell::sidebarSearchTitle(query);
                     m_headerTitle->setText(titleText);
                     m_headerTitle->setAccessibleName(titleText);
-                    m_headerTitle->setVisible(categoryType != nullptr);
+                    m_headerTitle->setVisible(!titleText.isEmpty());
                 }
 
                 const bool isAllItems = inSearch && query == u"*";

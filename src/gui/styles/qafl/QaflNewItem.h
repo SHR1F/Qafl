@@ -20,6 +20,7 @@ class QToolButton;
 namespace Qafl::NewItem
 {
     inline constexpr int TypeCount = 10;
+    inline const auto TypeAttribute = QStringLiteral("Qafl type");
 
     struct TypeInfo
     {

@@ -27,6 +27,7 @@
 
 #include "core/SignalMultiplexer.h"
 #include "gui/Icons.h"
+#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: identify sidebar queries
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme guard
 #include "gui/widgets/PopupHelpWidget.h"
 
@@ -169,7 +170,7 @@ void SearchWidget::databaseChanged(DatabaseWidget* dbWidget)
 {
     if (dbWidget) {
         // Set current search text from this database
-        m_ui->searchEdit->setText(dbWidget->getCurrentSearch());
+        m_ui->searchEdit->setText(Qafl::isActive() && Qafl::Layout::isSidebarQuery(dbWidget->getCurrentSearch()) ? QString() : dbWidget->getCurrentSearch()); // QAFL-HOOK: restore the placeholder for sidebar views
         // Enforce search policy
         emit caseSensitiveChanged(m_actionCaseSensitive->isChecked());
         emit limitGroupChanged(m_actionLimitGroup->isChecked());

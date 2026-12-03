@@ -59,6 +59,7 @@
 #include "gui/styles/qafl/QaflEdit.h" // QAFL-HOOK: declare the in-place editor
 #include "gui/styles/qafl/QaflOnboarding.h" // QAFL-HOOK: card list empty state
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate the empty state on the Qafl theme
+#include "gui/styles/qafl/QaflShell.h" // QAFL-HOOK: restore the sidebar view when search is cleared
 #include "gui/tag/TagView.h"
 #include "gui/widgets/ElidedLabel.h"
 #include "keeshare/KeeShare.h"
@@ -1757,6 +1758,7 @@ void DatabaseWidget::search(const QString& searchtext)
 {
     if (Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before changing search results
     if (searchtext.isEmpty()) {
+        if (Qafl::isActive() && Qafl::Shell::restoreSidebarSearch(this)) return; // QAFL-HOOK: keep or restore the sidebar view on empty search
         endSearch();
         return;
     }
@@ -1788,7 +1790,7 @@ void DatabaseWidget::search(const QString& searchtext)
     m_entryView->displaySearch(results);
     m_lastSearchText = searchtext;
 
-    m_searchingLabel->setVisible(true);
+    m_searchingLabel->setVisible(!Qafl::isActive() || !Qafl::Layout::isSidebarQuery(searchtext)); // QAFL-HOOK: hide the search banner for sidebar views
     m_shareLabel->setVisible(false);
 
     emit searchModeActivated();
@@ -2379,6 +2381,7 @@ QStringList DatabaseWidget::customEntryAttributes() const
         return {};
     }
 
+    if (Qafl::isActive()) return Qafl::Layout::visibleCustomAttributes(entry->attributes()); // QAFL-HOOK: hide item type metadata from copy menus
     return entry->attributes()->customKeys();
 }
 

@@ -414,7 +414,7 @@ void EntryPreviewWidget::updateEntryAdvancedTab()
     m_ui->entryAttributesTable->clear();
 
     const EntryAttributes* attributes = m_currentEntry->attributes();
-    const QStringList customAttributes = attributes->customKeys();
+    const QStringList customAttributes = Qafl::isActive() ? Qafl::Layout::visibleCustomAttributes(attributes) : attributes->customKeys(); // QAFL-HOOK: omit item type metadata from the preview
     const bool hasAttributes = !customAttributes.isEmpty();
     const bool hasAttachments = !m_currentEntry->attachments()->isEmpty();
     m_ui->entryAttributesTable->setRowCount(customAttributes.size());

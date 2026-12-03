@@ -88,8 +88,6 @@ namespace Qafl::Shell
             Q_DECLARE_TR_FUNCTIONS(Qafl::Shell)
         };
 
-        enum class BuiltInSearch { AllItems, Favorites };
-
         QString tooltip(const QString& label, const QKeySequence& shortcut)
         {
             if (shortcut.isEmpty()) {
@@ -616,6 +614,8 @@ namespace Qafl::Shell
                     QAction* autoTypeAction,
                     QLineEdit* searchEdit)
                 : m_database(database)
+                , m_tabs(tabs)
+                , m_searchEdit(searchEdit)
                 , m_groups(database->groupView())
                 , m_tags(database->findChild<TagView*>(QStringLiteral("tagView")))
                 , m_tagsHeader(database->findChild<QAbstractButton*>(QStringLiteral("qaflTagsHeader")))
@@ -675,7 +675,7 @@ namespace Qafl::Shell
                         }
                         hideHome();
                         Cards::resetTypeFilter(m_database->entryView());
-                        activateTypeSearch(id);
+                        activateSearch(Layout::typeQuery(id));
                     });
                 }
 
@@ -740,7 +740,7 @@ namespace Qafl::Shell
                     }
                     hideHome();
                     Cards::resetTypeFilter(m_database->entryView());
-                    activateSearch(BuiltInSearch::AllItems);
+                    activateSearch(QStringLiteral("*"));
                 });
                 connect(m_favorites, &QToolButton::clicked, this, [this] {
                     if (!m_database->isEntryViewActive()) {
@@ -748,7 +748,7 @@ namespace Qafl::Shell
                     }
                     hideHome();
                     Cards::resetTypeFilter(m_database->entryView());
-                    activateSearch(BuiltInSearch::Favorites);
+                    activateSearch(Layout::favoritesQuery());
                 });
                 bindButton(m_safety, safetyCheck, m_safety->text());
                 connect(m_recycle, &QToolButton::clicked, this, [this] {
@@ -763,6 +763,7 @@ namespace Qafl::Shell
                     }
                 });
                 connect(m_groups, &QAbstractItemView::clicked, this, [this](const QModelIndex& clicked) {
+                    m_sidebarQuery.clear();
                     if (!m_suppressLeaveHome) {
                         hideHome();
                     }
@@ -773,6 +774,7 @@ namespace Qafl::Shell
                     }
                 });
                 connect(m_groups, &QAbstractItemView::activated, this, [this](const QModelIndex&) {
+                    m_sidebarQuery.clear();
                     if (!m_suppressLeaveHome) {
                         hideHome();
                     }
@@ -780,12 +782,14 @@ namespace Qafl::Shell
                 });
                 if (m_tags) {
                     connect(m_tags, &QAbstractItemView::clicked, this, [this](const QModelIndex&) {
+                        m_sidebarQuery.clear();
                         if (!m_suppressLeaveHome) {
                             hideHome();
                         }
                         Cards::resetTypeFilter(m_database->entryView());
                     });
                     connect(m_tags, &QAbstractItemView::activated, this, [this](const QModelIndex&) {
+                        m_sidebarQuery.clear();
                         if (!m_suppressLeaveHome) {
                             hideHome();
                         }
@@ -811,10 +815,7 @@ namespace Qafl::Shell
                         if (config()->get(Config::SearchLimitGroup).toBool() && m_database->database()) {
                             m_groups->setCurrentGroup(m_database->database()->rootGroup());
                         }
-                        activateSearch(BuiltInSearch::AllItems);
-                        if (m_database->getCurrentSearch() != u"*") {
-                            m_database->search(QStringLiteral("*"));
-                        }
+                        activateSearch(QStringLiteral("*"));
                         auto* view = m_database->entryView();
                         if (!view->indexFromEntry(entry).isValid()) {
                             m_database->endSearch();
@@ -872,8 +873,10 @@ namespace Qafl::Shell
                     refresh();
                 });
                 // listModeActivated is emitted before the current search text is cleared.
+                connect(database, &DatabaseWidget::listModeActivated, this, [this] { m_sidebarQuery.clear(); });
                 connect(database, &DatabaseWidget::listModeActivated, this, &Sidebar::refresh, Qt::QueuedConnection);
                 connect(database, &DatabaseWidget::groupChanged, this, [this] {
+                    m_sidebarQuery.clear();
                     if (!m_suppressLeaveHome) {
                         hideHome();
                     }
@@ -885,7 +888,10 @@ namespace Qafl::Shell
 
                 connect(database, &DatabaseWidget::databaseModified, this, &Sidebar::refresh);
                 connect(database, &DatabaseWidget::databaseModified, this, &Sidebar::scheduleCategoriesRefresh);
-                connect(database, &DatabaseWidget::databaseReplaced, this, &Sidebar::refresh);
+                connect(database, &DatabaseWidget::databaseReplaced, this, [this] {
+                    m_sidebarQuery.clear();
+                    refresh();
+                });
                 connect(database, &DatabaseWidget::databaseReplaced, this, &Sidebar::refreshCategoriesNow);
                 connect(database, &DatabaseWidget::databaseUnlocked, this, [this, searchEdit] {
                     if (!m_database->isLocked() && !m_database->isSearchActive()) {
@@ -896,16 +902,14 @@ namespace Qafl::Shell
                             if (searchEdit && searchEdit->hasFocus()) {
                                 m_database->entryView()->setFocus();
                             }
-                            activateSearch(BuiltInSearch::AllItems);
-                            if (m_database->getCurrentSearch() != u"*") {
-                                m_database->search(QStringLiteral("*"));
-                            }
+                            activateSearch(QStringLiteral("*"));
                         }
                     }
                     refreshCategoriesNow();
                     refresh();
                 });
                 connect(database, &DatabaseWidget::databaseLocked, this, [this] {
+                    m_sidebarQuery.clear();
                     if (m_homePage) {
                         m_homePage->clear();
                     }
@@ -930,6 +934,17 @@ namespace Qafl::Shell
                 }
                 refreshCategoriesNow();
                 refresh();
+            }
+
+            bool restoreSidebarSearch()
+            {
+                if (m_sidebarQuery.isEmpty() || !m_database->isEntryViewActive()) {
+                    return false;
+                }
+                if (m_database->getCurrentSearch() != m_sidebarQuery) {
+                    m_database->search(m_sidebarQuery);
+                }
+                return true;
             }
 
             void refreshCategoriesNow()
@@ -1127,31 +1142,18 @@ namespace Qafl::Shell
                 button->setVisible(count > 0);
             }
 
-            void activateTypeSearch(const char* typeId)
+            void activateSearch(const QString& query)
             {
+                m_database->search(query);
+                if (m_database->getCurrentSearch() != query) {
+                    return;
+                }
+                m_sidebarQuery = query;
                 if (m_tags && m_tags->selectionModel()) {
                     m_tags->selectionModel()->clearSelection();
                 }
-                const QString query = Layout::typeQuery(typeId);
-                emit m_database->requestSearch(query);
-                if (m_database->getCurrentSearch() != query) {
-                    m_database->search(query);
-                }
-            }
-            void activateSearch(BuiltInSearch search)
-            {
-                if (!m_tags || !m_tags->model()) {
-                    return;
-                }
-                const auto* model = m_tags->model();
-                for (int row = 0; row < model->rowCount(); ++row) {
-                    const auto index = model->index(row, 0);
-                    const auto query = index.data(Qt::UserRole).toString();
-                    if (search == BuiltInSearch::Favorites ? Layout::isFavoritesQuery(query) : query == u"*") {
-                        m_tags->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect);
-                        emit m_tags->activated(index);
-                        return;
-                    }
+                if (m_searchEdit && m_tabs->currentDatabaseWidget() == m_database) {
+                    m_searchEdit->clear();
                 }
             }
 
@@ -1237,6 +1239,8 @@ namespace Qafl::Shell
             }
 
             DatabaseWidget* const m_database;
+            DatabaseTabWidget* const m_tabs;
+            const QPointer<QLineEdit> m_searchEdit;
             GroupView* const m_groups;
             TagView* const m_tags;
             QAbstractButton* const m_tagsHeader;
@@ -1258,6 +1262,7 @@ namespace Qafl::Shell
             Home::Widget* m_homePage = nullptr;
             bool m_homeVisible = false;
             bool m_suppressLeaveHome = false;
+            QString m_sidebarQuery;
             QPersistentModelIndex m_hiddenRecycleIndex;
         };
 
@@ -1926,6 +1931,26 @@ namespace Qafl::Shell
         if (auto* sidebar = sidebarFor(database)) {
             sidebar->hideHome();
         }
+    }
+
+    bool restoreSidebarSearch(DatabaseWidget* database)
+    {
+        if (auto* sidebar = sidebarFor(database); sidebar && sidebar->restoreSidebarSearch()) {
+            return true;
+        }
+        return Layout::isSidebarQuery(database->getCurrentSearch());
+    }
+
+    QString sidebarSearchTitle(const QString& query)
+    {
+        if (query == u"*") {
+            return Text::tr("All items");
+        }
+        if (Layout::isFavoritesQuery(query)) {
+            return Text::tr("Favorites");
+        }
+        const auto* type = Layout::typeFromQuery(query);
+        return type ? NewItem::typeName(*type) : QString();
     }
 
     void refreshCategoriesNow(DatabaseWidget* database)
