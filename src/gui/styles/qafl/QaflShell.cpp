@@ -16,6 +16,7 @@
 #include "QaflPainter.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
+#include "QaflSiteLogos.h"
 #include "QaflType.h"
 #include "core/Config.h"
 #include "core/Database.h"
@@ -1586,7 +1587,7 @@ namespace Qafl::Shell
             std::function<void()> m_refreshIcons;
         };
 
-        void installMore(MainWindow* window, QToolButton* button)
+        void installMore(MainWindow* window, DatabaseTabWidget* tabs, QToolButton* button)
         {
             auto* menu = new QMenu(button);
             menu->setObjectName(QStringLiteral("qaflMoreMenu"));
@@ -1678,6 +1679,17 @@ namespace Qafl::Shell
             addIfPresent(vaultMenu, recordAction(command(window, "actionDatabaseSecurity")));
             addIfPresent(vaultMenu, recordAction(command(window, "actionReports")));
             addIfPresent(vaultMenu, recordAction(command(window, "actionEmergencySheet")));
+#ifdef KPXC_FEATURE_NETWORK
+            auto* getLogos = vaultMenu->addAction(SiteLogos::backfillTitle());
+            getLogos->setObjectName(QStringLiteral("qaflBackfillSiteLogos"));
+            QObject::connect(vaultMenu, &QMenu::aboutToShow, getLogos, [tabs, getLogos] {
+                getLogos->setText(SiteLogos::backfillTitle());
+                getLogos->setEnabled(SiteLogos::canFetchForVault(tabs->currentDatabaseWidget()));
+            });
+            QObject::connect(getLogos, &QAction::triggered, tabs, [tabs] {
+                SiteLogos::backfillVault(tabs->currentDatabaseWidget());
+            });
+#endif
             overflowMenu->addMenu(vaultMenu);
 
             addIfPresent(overflowMenu, recordAction(command(window, "actionPasskeys")));
@@ -1906,7 +1918,7 @@ namespace Qafl::Shell
         more->setIcon(QIcon(new EllipsisIconEngine()));
         more->setAccessibleName(Text::tr("More"));
         more->setToolTip(Text::tr("More"));
-        installMore(window, more);
+        installMore(window, tabs, more);
         toolbar->addWidget(more);
         more->setIconSize({TopBarIconSize, TopBarIconSize});
         const auto focusOrder = toolbarFocusOrder(window);

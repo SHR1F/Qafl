@@ -23,10 +23,19 @@
 #ifdef KPXC_FEATURE_NETWORK
 
 class DatabaseWidget;
+class Entry;
+class QString;
+class QUrl;
 
 namespace Qafl::SiteLogos
 {
     void install(DatabaseWidget* databaseWidget);
+    bool isSameOrigin(const QUrl& origin, const QUrl& candidate);
+    bool canFetchForVault(DatabaseWidget* databaseWidget);
+    bool canFetchForEntry(DatabaseWidget* databaseWidget, const Entry* entry);
+    void fetchForEntry(DatabaseWidget* databaseWidget, Entry* entry);
+    void backfillVault(DatabaseWidget* databaseWidget);
+    QString backfillTitle();
 } // namespace Qafl::SiteLogos
 
 #endif // KPXC_FEATURE_NETWORK

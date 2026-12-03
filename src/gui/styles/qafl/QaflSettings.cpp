@@ -323,7 +323,7 @@ namespace Qafl::Settings
 
     bool fetchSiteLogos()
     {
-        return store().value(QLatin1String(FetchSiteLogosKey), true).toBool();
+        return store().value(QLatin1String(FetchSiteLogosKey), false).toBool();
     }
 
     void setFetchSiteLogos(bool enabled)
@@ -342,7 +342,8 @@ namespace Qafl::Settings
     QString fetchSiteLogosDescription()
     {
         return ApplicationSettingsWidget::tr(
-            "When you save an item with a website, Qafl asks that website for its logo once. Nothing else is sent.");
+            "Off by default. When enabled, Qafl can ask the website for a logo after you save an item. "
+            "Built-in logos work offline. Requests omit vault credentials and the saved URL's path and query.");
     }
 
     OpenTo openTo()

@@ -62,7 +62,6 @@
 #include <QLocale>
 #include <QMimeData>
 #include <QPainter>
-#include <QPainterPath>
 #include <QPushButton>
 #include <QRegularExpressionValidator>
 #include <QScreen>
@@ -3375,24 +3374,7 @@ namespace Qafl::Layout
 
     void setEntryPreviewIcon(QLabel* label, const Entry* entry)
     {
-        auto pixmap = IconTheme::entryIconPixmap(entry, IconSize::Large, label, label->width());
-        if (isActive() && entry && !entry->iconUuid().isNull() && label->width() >= 56 && !pixmap.isNull()) {
-            const auto scale = label->devicePixelRatioF();
-            const int side = qRound(label->width() * scale);
-            QPixmap rounded(side, side);
-            rounded.setDevicePixelRatio(scale);
-            rounded.fill(Qt::transparent);
-            QPainter painter(&rounded);
-            painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-            QPainterPath clip;
-            const qreal radius = label->width() * (14.0 / 60.0);
-            clip.addRoundedRect(QRectF(0, 0, label->width(), label->width()), radius, radius);
-            painter.setClipPath(clip);
-            painter.drawPixmap(QRect(0, 0, label->width(), label->width()), pixmap);
-            painter.end();
-            pixmap = rounded;
-        }
-        label->setPixmap(pixmap);
+        label->setPixmap(IconTheme::entryIconPixmap(entry, IconSize::Large, label, label->width()));
     }
 
     void setEntryPreviewTitle(EntryPreviewWidget* preview,

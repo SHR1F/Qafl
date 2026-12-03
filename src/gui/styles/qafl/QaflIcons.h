@@ -24,6 +24,7 @@
 #include <QIcon>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 
 #include <functional>
 
@@ -73,6 +74,8 @@ namespace Qafl::IconTheme
     int letterTileHue(QStringView title);
     QPixmap letterTile(const QString& letters, int hue, int size, qreal scale);
     void clearLetterTiles();
+    QUrl normalizedOrigin(const Entry* entry);
+    bool hasBuiltInBrand(const QUrl& origin);
     QPixmap entryIconPixmap(const Entry* entry, IconSize size, const QWidget* widget, int tileSize);
     QVariant entryListIcon(const Entry* entry, const QObject* modelParent);
 
