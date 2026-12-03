@@ -54,8 +54,15 @@ namespace
          {"[Copy]", "actionEntryCopyUsername", "actionEntryCopyPassword", "actionEntryCopyURL",
           "menuEntryCopyAttribute", "[Item]", "actionEntryAutoType", "actionEntryOpenUrl", "actionEntryEdit",
           "actionEntryClone", "actionEntryNew", "actionEntryExpire", "menuEntryTotp", "menuTags", "actionEntryMoveUp",
-          "actionEntryMoveDown", "actionEntryRestore", "[Passkeys and SSH]", "actionEntryImportPasskey",
-          "actionEntryRemovePasskey", "actionEntryAddToAgent", "actionEntryRemoveFromAgent", "actionEntryDownloadIcon",
+          "actionEntryMoveDown", "actionEntryRestore",
+#ifdef KPXC_FEATURE_NETWORK
+          "qaflGetEntryLogo",
+#endif
+          "[Passkeys and SSH]", "actionEntryImportPasskey", "actionEntryRemovePasskey", "actionEntryAddToAgent",
+          "actionEntryRemoveFromAgent",
+#ifndef KPXC_FEATURE_NETWORK
+          "actionEntryDownloadIcon",
+#endif
           "-", "actionEntryDelete"}},
         {"menuGroups",
          {"[Folder]", "actionGroupNew", "actionGroupEdit", "actionGroupClone", "actionGroupSortAsc",
@@ -315,11 +322,16 @@ private slots:
         for (auto* existing : menus) {
             auto actions = existing->actions();
             for (auto* action : existing->actions()) {
-                if (action->objectName().startsWith("qaflMenu")) {
+                if (action->objectName().startsWith("qaflMenu") || action->objectName() == QLatin1String("qaflGetEntryLogo")) {
                     actions.removeAll(action);
                 }
             }
-            const auto before = original.value(existing);
+            auto before = original.value(existing);
+#ifdef KPXC_FEATURE_NETWORK
+            if (existing->findChild<QAction*>("qaflGetEntryLogo")) {
+                before.removeAll(window.findChild<QAction*>("actionEntryDownloadIcon"));
+            }
+#endif
             QCOMPARE(QSet<QAction*>(actions.begin(), actions.end()), QSet<QAction*>(before.begin(), before.end()));
         }
         for (auto it = snapshots.cbegin(); it != snapshots.cend(); ++it) {
@@ -363,6 +375,11 @@ private slots:
         QVERIFY(menu->isVisible());
         auto* row = menu->findChild<QWidgetAction*>("qaflMenuInfoRow");
         QVERIFY(row && row->isVisible() && !row->isEnabled());
+#ifdef KPXC_FEATURE_NETWORK
+        auto* getLogo = menu->findChild<QAction*>("qaflGetEntryLogo");
+        QVERIFY(getLogo && getLogo->isVisible() && getLogo->isEnabled());
+        QCOMPARE(getLogo->text(), QStringLiteral("Get logo"));
+#endif
         auto* info = row->defaultWidget();
         auto* passwordLine = info->findChild<QLabel*>("qaflMenuPassword");
         QCOMPARE(passwordLine->isVisible(), password);

@@ -8,6 +8,7 @@
 #include "QaflMotion.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
+#include "QaflSiteLogos.h"
 #include "QaflType.h"
 #include "QaflWatchtower.h"
 #include "core/Clock.h"
@@ -107,7 +108,7 @@ namespace Qafl::Menus
                    {QT_TRANSLATE_NOOP("QaflMenus", "Item"),
                     {"actionEntryAutoType", "actionEntryOpenUrl", "actionEntryEdit", "actionEntryClone",
                      "actionEntryNew", "actionEntryExpire", "menuEntryTotp", "menuTags", "actionEntryMoveUp",
-                     "actionEntryMoveDown", "actionEntryRestore"}},
+                     "actionEntryMoveDown", "actionEntryRestore", "qaflGetEntryLogo"}},
                    {QT_TRANSLATE_NOOP("QaflMenus", "Passkeys and SSH"),
                     {"actionEntryImportPasskey", "actionEntryRemovePasskey", "actionEntryAddToAgent",
                      "actionEntryRemoveFromAgent", "actionEntryDownloadIcon"}}},
@@ -578,6 +579,27 @@ namespace Qafl::Menus
                 }
                 if (tabs) {
                     m_tabs = tabs;
+#ifdef KPXC_FEATURE_NETWORK
+                    for (auto* action : m_menu->actions()) {
+                        if (actionName(action) == QLatin1String("actionEntryDownloadIcon")) {
+                            m_legacyLogoAction = action;
+                            m_menu->removeAction(action);
+                            break;
+                        }
+                    }
+                    m_getLogo = new QAction(Text::tr("Get logo"), m_menu);
+                    m_getLogo->setObjectName(QStringLiteral("qaflGetEntryLogo"));
+                    m_getLogo->setVisible(false);
+                    connect(m_getLogo, &QAction::triggered, this, [this] {
+                        auto* database = m_tabs ? m_tabs->currentDatabaseWidget() : nullptr;
+                        if (database && database->isEntryViewActive() && !database->isEntryEditActive()) {
+                            const auto selected = database->entryView()->selectedEntries();
+                            if (selected.size() == 1) {
+                                SiteLogos::fetchForEntry(database, selected.constFirst());
+                            }
+                        }
+                    });
+#endif
                     m_info = new ItemInfo(m_menu);
                     m_infoRow = new QWidgetAction(m_menu);
                     m_infoRow->setObjectName("qaflMenuInfoRow");
@@ -598,6 +620,9 @@ namespace Qafl::Menus
                     }
                     delete m_divider;
                     delete m_infoRow;
+#ifdef KPXC_FEATURE_NETWORK
+                    delete m_getLogo;
+#endif
                     for (const auto& action : m_upstream) {
                         if (action) {
                             m_menu->insertAction(nullptr, action);
@@ -671,8 +696,14 @@ namespace Qafl::Menus
                 QList<QAction*> order;
                 QHash<QString, QAction*> named;
                 QSet<QAction*> placed;
+#ifdef KPXC_FEATURE_NETWORK
+                if (m_getLogo) {
+                    named.insert(m_getLogo->objectName(), m_getLogo);
+                    placed.insert(m_legacyLogoAction);
+                }
+#endif
                 for (const auto& action : m_upstream) {
-                    if (!action) {
+                    if (!action || placed.contains(action)) {
                         continue;
                     }
                     if (action->isSeparator() && action->text().isEmpty()) {
@@ -785,6 +816,12 @@ namespace Qafl::Menus
                     const auto selected = database && !database->isLocked() ? database->entryView()->selectedEntries()
                                                                             : QList<Entry*>{};
                     m_infoRow->setVisible(m_info->refresh(selected.size() == 1 ? selected.constFirst() : nullptr));
+#ifdef KPXC_FEATURE_NETWORK
+                    m_getLogo->setText(Text::tr("Get logo"));
+                    m_getLogo->setVisible(database && database->isEntryViewActive() && !database->isEntryEditActive()
+                                          && selected.size() == 1
+                                          && SiteLogos::canFetchForEntry(database, selected.constFirst()));
+#endif
                 }
                 m_canFilter = visibleCommands(m_menu->actions()) >= FilterThreshold;
             }
@@ -955,6 +992,10 @@ namespace Qafl::Menus
             QPointer<DatabaseTabWidget> m_tabs;
             QWidgetAction* m_infoRow = nullptr;
             ItemInfo* m_info = nullptr;
+#ifdef KPXC_FEATURE_NETWORK
+            QAction* m_getLogo = nullptr;
+            QPointer<QAction> m_legacyLogoAction;
+#endif
             QWidgetAction* m_filterRow = nullptr;
             FilterField* m_filterField = nullptr;
             QList<QPointer<QAction>> m_beforeFilter;

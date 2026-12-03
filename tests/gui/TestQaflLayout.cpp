@@ -1099,7 +1099,8 @@ private slots:
         QCOMPARE(listIcon(sample).toImage(), expectedTile(sample, view, ColumnTileSize).toImage());
         QCOMPARE(listIcon(sample, QIcon::Selected).toImage(), listIcon(sample).toImage());
         QCOMPARE(listIcon(builtIn).toImage(), databaseIcons()->icon(5).toImage());
-        QCOMPARE(listIcon(custom).toImage(), Icons::entryIconPixmap(custom).toImage());
+        QCOMPARE(listIcon(custom).toImage(), entryIconPixmap(custom, Default, view, ColumnTileSize).toImage());
+        QCOMPARE(listIcon(custom, QIcon::Selected).toImage(), listIcon(custom).toImage());
 
         const auto row = view->visualRect(view->indexFromEntry(sample));
         QVERIFY(view->viewport()->rect().contains(QPoint(row.center().x(), row.top())));
@@ -1202,7 +1203,7 @@ private slots:
         Qafl::Settings::saveAppearanceControls(grid);
         QCOMPARE(ini.value("MainWindow/LetterTiles").toString(), QString("always"));
         QCOMPARE(listIcon(builtIn).toImage(), expectedTile(builtIn, view, ColumnTileSize).toImage());
-        QCOMPARE(listIcon(custom).toImage(), Icons::entryIconPixmap(custom).toImage());
+        QCOMPARE(listIcon(custom).toImage(), entryIconPixmap(custom, Default, view, ColumnTileSize).toImage());
         view->setCurrentEntry(builtIn);
         QTRY_COMPARE(label->pixmap().toImage(), expectedTile(builtIn, label, label->width()).toImage());
         choice->setCurrentIndex(2);

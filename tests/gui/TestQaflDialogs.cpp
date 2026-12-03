@@ -710,6 +710,10 @@ private slots:
         QCOMPARE(openTo->currentData().toInt(), int(Qafl::Settings::OpenTo::Home));
         QVERIFY(!openTo->accessibleDescription().isEmpty());
 #ifdef KPXC_FEATURE_NETWORK
+        auto* backfill = settings.findChild<QPushButton*>("qaflBackfillSiteLogosButton");
+        QVERIFY(backfill);
+        QVERIFY(stack->widget(1)->isAncestorOf(backfill));
+        QVERIFY(!backfill->isEnabled());
         auto* logos = settings.findChild<QCheckBox*>("qaflFetchSiteLogos");
         QVERIFY(logos);
         QVERIFY(stack->widget(2)->isAncestorOf(logos));

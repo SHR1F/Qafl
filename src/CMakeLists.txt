@@ -240,6 +240,7 @@ set(gui_SOURCES
         ../share/icons/icons.qrc
         ../share/icons/qaflicons.qrc # QAFL-HOOK: Qafl icon theme
         ../share/icons/qaflbrand.qrc
+        ../share/qafl/qaflbrands.qrc
         ../share/fonts/qaflfonts.qrc # QAFL-HOOK: Qafl bundled IBM Plex fonts
         ../share/wizard/wizard.qrc)
 

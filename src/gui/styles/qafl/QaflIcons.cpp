@@ -17,12 +17,13 @@
 
 #include "QaflIcons.h"
 
-#include "QaflType.h"
-
+#include "QaflNewItem.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
+#include "QaflType.h"
 #include "core/Database.h"
 #include "core/Entry.h"
+#include "core/EntryAttributes.h"
 #include "core/Metadata.h"
 #include "gui/DatabaseIcons.h"
 #include "gui/DatabaseTabWidget.h"
@@ -55,6 +56,7 @@
 static void initQaflIconResources()
 {
     Q_INIT_RESOURCE(qaflicons);
+    Q_INIT_RESOURCE(qaflbrands);
 }
 
 namespace
@@ -65,10 +67,76 @@ namespace
         return cache;
     }
 
-    QCache<QString, QPixmap>& customIconTiles()
+    QString brandSlug(const QUrl& origin)
     {
-        static QCache<QString, QPixmap> cache(4 * 1024 * 1024);
-        return cache;
+        static const auto domains = [] {
+            Qafl::IconTheme::name();
+            QFile index(QStringLiteral(":/qafl/brands/brands/brands.json"));
+            if (!index.open(QIODevice::ReadOnly)) {
+                return QJsonObject{};
+            }
+            return QJsonDocument::fromJson(index.readAll()).object().value(QStringLiteral("domains")).toObject();
+        }();
+        auto host = origin.host();
+        if (host.startsWith(QLatin1String("www."))) {
+            host.remove(0, 4);
+        }
+        return domains.value(host).toString();
+    }
+
+    void drawLogoPlate(QPainter& painter, const QRectF& rect, const QColor& fill, const QColor& border)
+    {
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setBrush(fill);
+        painter.setPen(border.isValid() ? QPen(border, 1) : QPen(Qt::NoPen));
+        const auto bounds = border.isValid() ? rect.adjusted(0.5, 0.5, -0.5, -0.5) : rect;
+        const auto radius = rect.width() * (14.0 / 60.0);
+        painter.drawRoundedRect(bounds, radius, radius);
+    }
+
+    QPixmap brandIcon(const QUrl& origin, int tileSize, qreal scale)
+    {
+        const auto slug = brandSlug(origin);
+        if (slug.isEmpty()) {
+            return {};
+        }
+        const auto tokens = Qafl::current();
+        const auto key = QStringLiteral("qafl-brand/%1/%2/%3/%4/%5")
+                             .arg(slug)
+                             .arg(tileSize)
+                             .arg(scale, 0, 'g', 17)
+                             .arg(tokens.accentSubtle)
+                             .arg(tokens.accentSubtleText);
+        QPixmap pixmap;
+        if (QPixmapCache::find(key, &pixmap)) {
+            return pixmap;
+        }
+
+        const int side = qMax(1, qRound(tileSize * scale));
+        QImage mark(side, side, QImage::Format_ARGB32_Premultiplied);
+        mark.fill(Qt::transparent);
+        QPainter rendererPainter(&mark);
+        rendererPainter.setRenderHint(QPainter::Antialiasing);
+        QSvgRenderer renderer(QStringLiteral(":/qafl/brands/brands/%1.svg").arg(slug));
+        if (!renderer.isValid()) {
+            return {};
+        }
+        const qreal inset = side * 0.21;
+        renderer.render(&rendererPainter, QRectF(inset, inset, side - 2 * inset, side - 2 * inset));
+        rendererPainter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        rendererPainter.fillRect(mark.rect(), QColor(tokens.accentSubtleText));
+        rendererPainter.end();
+
+        pixmap = QPixmap(side, side);
+        pixmap.setDevicePixelRatio(scale);
+        pixmap.fill(Qt::transparent);
+        mark.setDevicePixelRatio(scale);
+        QPainter painter(&pixmap);
+        drawLogoPlate(painter, QRectF(QPointF(), pixmap.deviceIndependentSize()), QColor(tokens.accentSubtle), {});
+        painter.drawImage(QPointF(), mark);
+        painter.end();
+        QPixmapCache::insert(key, pixmap);
+        return pixmap;
     }
 
     QPixmap customEntryIcon(const Entry* entry, int tileSize, qreal scale)
@@ -85,13 +153,16 @@ namespace
         }
 
         const int side = qMax(1, qRound(tileSize * scale));
-        const auto key = QStringLiteral("%1/%2/%3/%4/%5")
+        const auto tokens = Qafl::current();
+        const auto key = QStringLiteral("%1/%2/%3/%4/%5/%6/%7")
                              .arg(uuid.toString(QUuid::WithoutBraces))
                              .arg(bytes.size())
                              .arg(qHash(bytes))
                              .arg(side)
-                             .arg(scale, 0, 'g', 17);
-        auto& cache = customIconTiles();
+                             .arg(scale, 0, 'g', 17)
+                             .arg(tokens.logoPlate)
+                             .arg(tokens.logoPlateBorder);
+        static QCache<QString, QPixmap> cache(4 * 1024 * 1024);
         if (const auto cached = cache.object(key)) {
             return *cached;
         }
@@ -101,16 +172,23 @@ namespace
             return {};
         }
 
-        const QImage scaled = source.scaled(side, side, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        QImage canvas(side, side, QImage::Format_ARGB32_Premultiplied);
-        canvas.fill(Qt::transparent);
-        QPainter painter(&canvas);
-        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-        painter.drawImage((side - scaled.width()) / 2, (side - scaled.height()) / 2, scaled);
+        const int contentSide = qMax(1, side - 2 * qMax(1, qRound(side * 0.12)));
+        const QImage image = qMax(source.width(), source.height()) > contentSide
+                                 ? source.scaled(contentSide, contentSide, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                                 : source;
+        QPixmap pixmap(side, side);
+        pixmap.setDevicePixelRatio(scale);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        drawLogoPlate(painter,
+                      QRectF(QPointF(), pixmap.deviceIndependentSize()),
+                      QColor(tokens.logoPlate),
+                      QColor(tokens.logoPlateBorder));
+        // Center at a whole device pixel and paint at the decoded size or smaller.
+        painter.scale(1.0 / scale, 1.0 / scale);
+        painter.drawImage((side - image.width()) / 2, (side - image.height()) / 2, image);
         painter.end();
 
-        QPixmap pixmap = QPixmap::fromImage(canvas, Qt::NoFormatConversion);
-        pixmap.setDevicePixelRatio(scale);
         cache.insert(key, new QPixmap(pixmap), qsizetype(side) * side * 4);
         return pixmap;
     }
@@ -471,6 +549,57 @@ namespace Qafl::IconTheme
         letterTiles().clear();
     }
 
+    QUrl normalizedOrigin(const Entry* entry)
+    {
+        if (!entry || !entry->database() || entry->database()->metadata()->protectUrl()
+            || entry->attributes()->isProtected(EntryAttributes::URLKey)) {
+            return {};
+        }
+        const auto raw = entry->url().trimmed();
+        if (raw.isEmpty() || raw.contains(QLatin1Char('{')) || raw.contains(QLatin1Char('}'))) {
+            return {};
+        }
+
+        QUrl parsed(raw);
+        auto scheme = parsed.scheme();
+        if (scheme != QLatin1String("http") && scheme != QLatin1String("https")) {
+            if (raw.startsWith(scheme + QStringLiteral("://"), Qt::CaseInsensitive)
+                || std::any_of(raw.cbegin(), raw.cend(), [](QChar ch) { return ch.isSpace(); })) {
+                return {};
+            }
+            // Check the authority before fromUserInput, which also guesses local paths and FTP.
+            const QUrl authority(QStringLiteral("https://") + raw, QUrl::StrictMode);
+            const auto host = authority.host();
+            if (!authority.isValid() || !authority.userInfo().isEmpty() || host.startsWith(QLatin1Char('.'))
+                || (!host.contains(QLatin1Char('.')) && host != QLatin1String("localhost"))) {
+                return {};
+            }
+            parsed = QUrl::fromUserInput(raw);
+            if (parsed.host() != host || parsed.port() != authority.port()) {
+                parsed = authority;
+            }
+            scheme = QStringLiteral("https");
+        }
+        if (!parsed.isValid() || parsed.host().isEmpty()) {
+            return {};
+        }
+
+        QUrl origin;
+        origin.setScheme(scheme);
+        origin.setHost(parsed.host());
+        const int port = parsed.port();
+        if (port != (scheme == QLatin1String("https") ? 443 : 80)) {
+            origin.setPort(port);
+        }
+        origin.setPath(QStringLiteral("/"));
+        return origin;
+    }
+
+    bool hasBuiltInBrand(const QUrl& origin)
+    {
+        return origin.isValid() && !brandSlug(origin).isEmpty();
+    }
+
     namespace
     {
         struct EntryIcon
@@ -487,34 +616,39 @@ namespace Qafl::IconTheme
             if (!isActive()) {
                 return {Icons::entryIconPixmap(entry, size)};
             }
+            const auto scale = widget ? widget->devicePixelRatioF() : qGuiApp->devicePixelRatio();
+            const auto withBadge = [entry](const QPixmap& pixmap) {
+                return entry->isExpired() ? databaseIcons()->applyBadge(pixmap, DatabaseIcons::Badges::Expired)
+                                          : pixmap;
+            };
             if (!entry->iconUuid().isNull()) {
-                if (tileSize >= ListRowTileSize) {
-                    const auto scale = widget ? widget->devicePixelRatioF() : qGuiApp->devicePixelRatio();
-                    auto pixmap = customEntryIcon(entry, tileSize, scale);
-                    if (!pixmap.isNull()) {
-                        if (entry->isExpired()) {
-                            pixmap = databaseIcons()->applyBadge(pixmap, DatabaseIcons::Badges::Expired);
-                        }
-                        return {pixmap, false};
-                    }
+                // An assigned KDBX icon wins, including legacy icons with small native rasters.
+                if (const auto pixmap = customEntryIcon(entry, tileSize, scale); !pixmap.isNull()) {
+                    return {withBadge(pixmap), true};
                 }
-                return {Icons::entryIconPixmap(entry, size)};
             }
+
             const auto mode = Settings::letterTiles();
+            const auto origin = normalizedOrigin(entry);
+            if (entry->iconNumber() == 0 && !origin.isValid()) {
+                const auto typeIcon = icons()->icon(QLatin1String(NewItem::detectType(entry).icon));
+                return {withBadge(typeIcon.pixmap(QSize(tileSize, tileSize), scale))};
+            }
             if (mode == Settings::LetterTiles::Never
                 || (mode == Settings::LetterTiles::Default && entry->iconNumber() != 0)) {
-                return {Icons::entryIconPixmap(entry, size)};
+                return {withBadge(databaseIcons()->icon(entry->iconNumber(), size))};
+            }
+            if (entry->iconNumber() == 0 && origin.isValid()) {
+                if (const auto pixmap = brandIcon(origin, tileSize, scale); !pixmap.isNull()) {
+                    return {withBadge(pixmap), true};
+                }
             }
 
             const auto title = entry->title();
             const auto text = letters(title);
-            const auto scale = widget ? widget->devicePixelRatioF() : qGuiApp->devicePixelRatio();
             auto pixmap = text.isEmpty() ? databaseIcons()->icon(0, size)
                                          : letterTile(text, letterTileHue(title), tileSize, scale);
-            if (entry->isExpired()) {
-                pixmap = databaseIcons()->applyBadge(pixmap, DatabaseIcons::Badges::Expired);
-            }
-            return {pixmap, !text.isEmpty()};
+            return {withBadge(pixmap), !text.isEmpty()};
         }
     } // namespace
 

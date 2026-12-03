@@ -25,6 +25,9 @@ add_unit_test(NAME testqaflperf SOURCES TestQaflPerf.cpp LIBS ${TEST_LIBRARIES})
 set_tests_properties(testqaflperf PROPERTIES RUN_SERIAL TRUE) # QAFL-HOOK: isolate timing and native focus
 # Qafl: icon theme (DESIGN.md section 6).
 add_unit_test(NAME testqaflicons SOURCES TestQaflIcons.cpp LIBS ${TEST_LIBRARIES})
+if(KPXC_FEATURE_NETWORK)
+    add_unit_test(NAME testqaflsitelogos SOURCES TestQaflSiteLogos.cpp LIBS ${TEST_LIBRARIES})
+endif()
 add_unit_test(NAME testqafllayout SOURCES TestQaflLayout.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl layout test
 add_dependencies(testqafllayout translations) # QAFL-HOOK: exercise installed UI languages in layout tests
 # The shell tests retain MainWindow fixtures until QtTest exits. Run each case

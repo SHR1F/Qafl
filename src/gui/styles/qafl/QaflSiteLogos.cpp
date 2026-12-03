@@ -21,11 +21,12 @@
 
 #include "QaflSiteLogos.h"
 
+#include "QaflIcons.h"
+#include "QaflMotion.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
 #include "core/Database.h"
 #include "core/Entry.h"
-#include "core/EntryAttributes.h"
 #include "core/Group.h"
 #include "core/Metadata.h"
 #include "gui/DatabaseWidget.h"
@@ -36,6 +37,7 @@
 #include <QBuffer>
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QFileInfo>
 #include <QHash>
 #include <QImage>
 #include <QImageReader>
@@ -46,6 +48,7 @@
 #include <QObject>
 #include <QPainter>
 #include <QPointer>
+#include <QProgressDialog>
 #include <QQueue>
 #include <QSet>
 #include <QString>
@@ -69,11 +72,15 @@ namespace Qafl::SiteLogos
         constexpr qsizetype MaxHtmlBytes = 256 * 1024;
         constexpr qsizetype MaxIconBytes = 2 * 1024 * 1024;
         constexpr int MinRasterSize = 48;
-        constexpr int MinHtmlRasterSize = 64;
         constexpr int OutputIconSize = 128;
         constexpr int MaxRasterDecodeDim = 4096;
         constexpr int MaxHtmlCandidates = 4;
         constexpr auto ServiceObjectName = "qaflSiteLogoService";
+
+        struct Text
+        {
+            Q_DECLARE_TR_FUNCTIONS(QaflSiteLogos)
+        };
 
         int effectivePort(const QUrl& url)
         {
@@ -90,49 +97,12 @@ namespace Qafl::SiteLogos
             return -1;
         }
 
-        QUrl normalizedOrigin(const Entry* entry)
+        QString stripWww(QString host)
         {
-            if (!entry || !entry->database() || !entry->database()->metadata()) {
-                return {};
+            if (host.startsWith(QLatin1String("www."), Qt::CaseInsensitive)) {
+                host.remove(0, 4);
             }
-            if (entry->database()->metadata()->protectUrl()
-                || entry->attributes()->isProtected(EntryAttributes::URLKey)) {
-                return {};
-            }
-
-            const QString raw = entry->url().trimmed();
-            if (raw.isEmpty() || raw.contains(QLatin1Char('{')) || raw.contains(QLatin1Char('}'))) {
-                return {};
-            }
-
-            const QUrl parsed(raw);
-            const QString scheme = parsed.scheme().toLower();
-            if (!parsed.isValid() || parsed.host().isEmpty()
-                || (scheme != QLatin1String("http") && scheme != QLatin1String("https"))) {
-                return {};
-            }
-
-            // Keep only scheme, host, and non-default port; strip userInfo, path, query, and fragment.
-            QUrl origin;
-            origin.setScheme(scheme);
-            origin.setHost(parsed.host().toLower());
-            const int port = parsed.port();
-            if (port != -1) {
-                const bool isDefault = (scheme == QLatin1String("http") && port == 80)
-                                       || (scheme == QLatin1String("https") && port == 443);
-                if (!isDefault) {
-                    origin.setPort(port);
-                }
-            }
-            origin.setPath(QStringLiteral("/"));
-            return origin;
-        }
-
-        bool isSameOrigin(const QUrl& origin, const QUrl& candidate)
-        {
-            return candidate.isValid() && candidate.scheme() == origin.scheme()
-                   && candidate.host().compare(origin.host(), Qt::CaseInsensitive) == 0
-                   && effectivePort(candidate) == effectivePort(origin);
+            return host;
         }
 
         bool isIcoPath(const QUrl& url)
@@ -337,7 +307,7 @@ namespace Qafl::SiteLogos
                     candidates.append({resolved, true, 10000});
                 } else if (isAppleTouch) {
                     const int parsedSize = parseLargestSize(sizes);
-                    if (parsedSize >= MinHtmlRasterSize) {
+                    if (parsedSize >= MinRasterSize) {
                         candidates.append({resolved, false, parsedSize});
                     } else if (parsedSize == 0 && sizes.trimmed().isEmpty()) {
                         // Standard apple-touch-icon links omit sizes and serve high-res icons (typically 180 px).
@@ -345,8 +315,10 @@ namespace Qafl::SiteLogos
                     }
                 } else if (isIcon) {
                     const int parsedSize = parseLargestSize(sizes);
-                    if (parsedSize >= MinHtmlRasterSize) {
+                    if (parsedSize >= MinRasterSize) {
                         candidates.append({resolved, false, parsedSize});
+                    } else if (parsedSize == 0 && sizes.trimmed().isEmpty()) {
+                        candidates.append({resolved, false, 0});
                     }
                 }
             }
@@ -386,6 +358,25 @@ namespace Qafl::SiteLogos
             return head.startsWith("<svg") || (head.startsWith("<?xml") && head.contains("<svg"));
         }
 
+        bool hasVisibleArtwork(const QImage& image)
+        {
+            if (!image.hasAlphaChannel()) {
+                return true;
+            }
+            const QImage argb = image.convertToFormat(QImage::Format_ARGB32);
+            const auto required = (qint64(argb.width()) * argb.height() + 9) / 10;
+            qint64 visible = 0;
+            for (int y = 0; y < argb.height(); ++y) {
+                const auto* row = reinterpret_cast<const QRgb*>(argb.constScanLine(y));
+                for (int x = 0; x < argb.width(); ++x) {
+                    if (qAlpha(row[x]) >= 16 && ++visible >= required) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         QImage decodeAndNormalizeIcon(const QByteArray& data, const QString& contentType, const QUrl& url)
         {
             if (data.isEmpty()) {
@@ -416,7 +407,7 @@ namespace Qafl::SiteLogos
                                        target.width(),
                                        target.height()));
                 painter.end();
-                return out.convertToFormat(QImage::Format_ARGB32);
+                return hasVisibleArtwork(out) ? out.convertToFormat(QImage::Format_ARGB32) : QImage{};
             }
 
             QBuffer buffer;
@@ -435,23 +426,39 @@ namespace Qafl::SiteLogos
                 return {};
             }
             const QImage image = reader.read();
-            if (image.isNull() || image.width() < MinRasterSize || image.height() < MinRasterSize) {
+            if (image.isNull() || image.width() < MinRasterSize || image.height() < MinRasterSize
+                || qMax(image.width(), image.height()) > MaxRasterDecodeDim || !hasVisibleArtwork(image)) {
                 return {};
             }
 
-            const QImage scaled =
-                image.scaled(OutputIconSize, OutputIconSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-            QImage out(OutputIconSize, OutputIconSize, QImage::Format_ARGB32);
-            out.fill(Qt::transparent);
-            QPainter painter(&out);
-            painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-            painter.drawImage((OutputIconSize - scaled.width()) / 2, (OutputIconSize - scaled.height()) / 2, scaled);
-            painter.end();
-            return out;
+            return qMax(image.width(), image.height()) > OutputIconSize
+                       ? image.scaled(OutputIconSize, OutputIconSize, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                       : image;
+        }
+
+        using IconTheme::normalizedOrigin;
+
+        bool availableForLogo(const Database* db, const Entry* entry)
+        {
+            return entry && entry->database() == db && !entry->isRecycled() && entry->iconUuid().isNull()
+                   && entry->iconNumber() == 0;
         }
 
         class SiteLogoService final : public QObject
         {
+            enum class RequestKind
+            {
+                Automatic,
+                SingleItem,
+                Backfill
+            };
+
+            struct PendingEntry
+            {
+                QPointer<Entry> entry;
+                RequestKind kind;
+            };
+
         public:
             explicit SiteLogoService(DatabaseWidget* databaseWidget)
                 : QObject(databaseWidget)
@@ -485,7 +492,13 @@ namespace Qafl::SiteLogos
                         abortAll();
                     }
                 };
-                connect(&Settings::changes(), &Settings::Changes::fetchSiteLogosChanged, this, abortWhenDisabled);
+                connect(&Settings::changes(), &Settings::Changes::fetchSiteLogosChanged, this, [this](bool enabled) {
+                    if (!enabled) {
+                        m_debounceTimer.stop();
+                        m_debouncedEntries.clear();
+                        cancelRequests(RequestKind::Automatic);
+                    }
+                });
                 connect(&Settings::changes(), &Settings::Changes::themeActiveChanged, this, abortWhenDisabled);
 
                 bindDatabase(m_dbWidget->database());
@@ -496,12 +509,51 @@ namespace Qafl::SiteLogos
                 abortAll();
             }
 
+            void fetchEntry(Entry* entry)
+            {
+                enqueue(entry, RequestKind::SingleItem);
+                scheduleNextHost();
+            }
+
+            void backfill()
+            {
+                if (m_backfillDialog) {
+                    m_backfillDialog->raise();
+                    return;
+                }
+                int total = 0;
+                for (auto* entry : m_db->rootGroup()->entriesRecursive()) {
+                    if (enqueue(entry, RequestKind::Backfill)) {
+                        ++total;
+                    }
+                }
+                if (total == 0) {
+                    Motion::showToast(m_dbWidget->window(), Text::tr("No items need website logos"));
+                    return;
+                }
+
+                auto* dialog = new QProgressDialog(QString(), Text::tr("Cancel"), 0, total, m_dbWidget->window());
+                m_backfillDialog = dialog;
+                dialog->setObjectName(QStringLiteral("qaflSiteLogoBackfill"));
+                dialog->setWindowTitle(Qafl::SiteLogos::backfillTitle());
+                dialog->setAutoClose(false);
+                dialog->setAutoReset(false);
+                dialog->setMinimumDuration(0);
+                connect(dialog, &QProgressDialog::canceled, this, [this] {
+                    closeBackfill();
+                    cancelRequests(RequestKind::Backfill);
+                });
+                updateBackfill(0);
+                dialog->show();
+                scheduleNextHost();
+            }
+
         private:
             struct Session
             {
                 QPointer<SiteLogoService> active;
                 QQueue<QPointer<SiteLogoService>> waiting;
-                // An empty result records an attempted origin with no usable logo yet.
+                // An empty result records a completed lookup with no usable logo.
                 QHash<QString, QByteArray> results;
                 bool dispatchScheduled = false;
             };
@@ -542,8 +594,7 @@ namespace Qafl::SiteLogos
 
             bool canFetch() const
             {
-                return Qafl::isActive() && Settings::fetchSiteLogos() && m_dbWidget && !m_dbWidget->isLocked() && m_db
-                       && m_db->isInitialized() && m_db == m_dbWidget->database();
+                return canFetchForVault(m_dbWidget) && m_db == m_dbWidget->database();
             }
 
             void bindDatabase(const QSharedPointer<Database>& db)
@@ -580,13 +631,12 @@ namespace Qafl::SiteLogos
 
             void onEntryChanged(Entry* entry)
             {
-                if (!canFetch() || !entry || entry->database() != m_db.data() || !entry->iconUuid().isNull()
-                    || entry->isRecycled()) {
+                if (!Settings::fetchSiteLogos() || !availableForLogo(m_db.data(), entry) || !canFetch()) {
                     return;
                 }
 
                 const QUrl origin = normalizedOrigin(entry);
-                if (!origin.isValid()) {
+                if (!origin.isValid() || IconTheme::hasBuiltInBrand(origin)) {
                     return;
                 }
 
@@ -601,51 +651,44 @@ namespace Qafl::SiteLogos
             {
                 const auto entries = std::move(m_debouncedEntries);
                 m_debouncedEntries.clear();
-                if (!canFetch()) {
+                if (!Settings::fetchSiteLogos() || !canFetch()) {
                     return;
                 }
 
                 for (const QPointer<Entry>& pointer : entries) {
-                    Entry* entry = pointer.data();
-                    if (!entry || entry->database() != m_db.data() || entry->isRecycled()
-                        || !entry->iconUuid().isNull()) {
-                        continue;
-                    }
-                    const QUrl origin = normalizedOrigin(entry);
-                    if (!origin.isValid()) {
-                        continue;
-                    }
-
-                    const QString key = origin.toString();
-                    auto& waiting = m_pendingEntries[key];
-                    if (!waiting.contains(pointer)) {
-                        waiting.append(pointer);
-                    }
-                    if (m_activeOrigin != key && !m_queuedSet.contains(key)) {
-                        m_queuedSet.insert(key);
-                        m_queue.enqueue(key);
-                    }
+                    enqueue(pointer, RequestKind::Automatic);
                 }
 
                 scheduleNextHost();
             }
 
-            QList<QPointer<Entry>> eligibleEntriesFor(const QString& originKey) const
+            bool enqueue(Entry* entry, RequestKind kind)
             {
-                QList<QPointer<Entry>> result;
-                const auto waiting = m_pendingEntries.value(originKey);
-                for (const QPointer<Entry>& pointer : waiting) {
-                    Entry* entry = pointer.data();
-                    if (!entry || entry->database() != m_db.data() || entry->isRecycled()
-                        || !entry->iconUuid().isNull()) {
-                        continue;
-                    }
-                    if (normalizedOrigin(entry).toString() != originKey) {
-                        continue;
-                    }
-                    result.append(pointer);
+                if (!availableForLogo(m_db.data(), entry)) {
+                    return false;
                 }
-                return result;
+                const auto origin = normalizedOrigin(entry);
+                if (!origin.isValid() || (kind != RequestKind::SingleItem && IconTheme::hasBuiltInBrand(origin))) {
+                    return false;
+                }
+                const auto key = origin.toString();
+                auto& pending = m_pendingEntries[key];
+                if (std::any_of(pending.cbegin(), pending.cend(), [entry, kind](const PendingEntry& item) {
+                        return item.entry == entry && item.kind == kind;
+                    })) {
+                    return false;
+                }
+                pending.append({entry, kind});
+                if (m_activeOrigin != key && !m_queuedSet.contains(key)) {
+                    m_queuedSet.insert(key);
+                    m_queue.enqueue(key);
+                }
+                return true;
+            }
+
+            bool isEligible(const PendingEntry& pending, const QString& key) const
+            {
+                return availableForLogo(m_db.data(), pending.entry) && normalizedOrigin(pending.entry).toString() == key;
             }
 
             void processNextHost()
@@ -660,26 +703,33 @@ namespace Qafl::SiteLogos
                     const QString key = m_queue.dequeue();
                     m_queuedSet.remove(key);
 
-                    if (const auto result = state.results.constFind(key); result != state.results.cend()) {
-                        applyFetchedIcon(key, result.value());
-                        m_pendingEntries.remove(key);
+                    const auto pending = m_pendingEntries.value(key);
+                    const auto eligible = [this, &key](const PendingEntry& item) { return isEligible(item, key); };
+                    if (std::none_of(pending.cbegin(), pending.cend(), eligible)) {
+                        completeLookup(key, {});
                         continue;
                     }
 
-                    const auto eligible = eligibleEntriesFor(key);
-                    if (eligible.isEmpty()) {
-                        m_pendingEntries.remove(key);
+                    const bool explicitLookup = std::any_of(pending.cbegin(), pending.cend(),
+                                                            [&eligible](const PendingEntry& item) {
+                        return item.kind != RequestKind::Automatic && eligible(item);
+                    });
+                    const auto result = state.results.constFind(key);
+                    if (result != state.results.cend() && (!result->isEmpty() || !explicitLookup)) {
+                        completeLookup(key, result.value());
                         continue;
                     }
-                    m_pendingEntries[key] = eligible;
+                    if (result != state.results.cend()) {
+                        state.results.remove(key);
+                    }
 
-                    state.results.insert(key, {});
                     state.active = this;
                     m_activeOrigin = key;
                     m_activeOriginUrl = QUrl(key);
                     m_htmlBaseUrl = m_activeOriginUrl;
                     m_step = Step::HtmlRoot;
                     m_redirects = 0;
+                    m_definitive = true;
                     m_candidateQueue.clear();
                     m_triedUrlsForHost.clear();
 
@@ -799,21 +849,25 @@ namespace Qafl::SiteLogos
                 }
 
                 const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-                const bool statusOk = (status == 0) || (status >= 200 && status < 300);
+                const bool statusOk = status >= 200 && status < 300;
                 const bool ok =
                     !m_exceededIconLimit && statusOk && (reply->error() == QNetworkReply::NoError || m_truncatedHtml);
+                // Cache a miss only when every attempted candidate returned a conclusive response.
+                const bool definitive = ok || (statusOk && m_exceededIconLimit) || status == 404 || status == 410;
+                m_definitive = m_definitive && definitive;
                 const QString contentType = reply->header(QNetworkRequest::ContentTypeHeader).toString();
 
                 if (m_step == Step::HtmlRoot) {
                     if (ok && !m_bytesReceived.isEmpty()) {
                         m_candidateQueue = parseHtmlIconCandidates(m_bytesReceived, m_htmlBaseUrl);
                     }
-                    QUrl appleTouch = m_activeOriginUrl;
+                    QUrl appleTouch = m_htmlBaseUrl;
                     appleTouch.setPath(QStringLiteral("/apple-touch-icon.png"));
+                    appleTouch.setQuery(QString());
                     if (!m_candidateQueue.contains(appleTouch)) {
                         m_candidateQueue.append(appleTouch);
                     }
-                    QUrl faviconSvg = m_activeOriginUrl;
+                    QUrl faviconSvg = appleTouch;
                     faviconSvg.setPath(QStringLiteral("/favicon.svg"));
                     if (!m_candidateQueue.contains(faviconSvg)) {
                         m_candidateQueue.append(faviconSvg);
@@ -826,10 +880,10 @@ namespace Qafl::SiteLogos
                 if (m_step == Step::IconCandidate) {
                     if (ok && !m_bytesReceived.isEmpty()) {
                         const QImage icon = decodeAndNormalizeIcon(m_bytesReceived, contentType, m_currentRequestUrl);
-                        if (!icon.isNull()) {
-                            const QByteArray serialized = Icons::saveToBytes(icon);
+                        const QByteArray serialized = icon.isNull() ? QByteArray{} : Icons::saveToBytes(icon);
+                        if (!serialized.isEmpty()) {
                             session().results[m_activeOrigin] = serialized;
-                            applyFetchedIcon(m_activeOrigin, serialized);
+                            completeLookup(m_activeOrigin, serialized);
                             finishCurrentHost();
                             return;
                         }
@@ -849,35 +903,93 @@ namespace Qafl::SiteLogos
                     startRequest(next, false);
                     return;
                 }
+                if (m_definitive) {
+                    session().results.insert(m_activeOrigin, {});
+                }
+                completeLookup(m_activeOrigin, {});
                 finishCurrentHost();
             }
 
-            void applyFetchedIcon(const QString& originKey, const QByteArray& serialized)
+            void completeLookup(const QString& key, const QByteArray& serialized)
             {
-                if (serialized.isEmpty() || !canFetch()) {
-                    return;
+                const auto pending = m_pendingEntries.take(key);
+                const auto eligible = [this, &key](const PendingEntry& item) { return isEligible(item, key); };
+                if (!serialized.isEmpty() && std::any_of(pending.cbegin(), pending.cend(), eligible)) {
+                    applyFetchedIcon(key, pending, serialized);
+                } else if (std::any_of(pending.cbegin(), pending.cend(), [&eligible](const PendingEntry& item) {
+                               return item.kind == RequestKind::SingleItem && eligible(item);
+                           })) {
+                    Motion::showToast(m_dbWidget->window(), Text::tr("No usable website logo found"));
                 }
-                const auto eligible = eligibleEntriesFor(originKey);
-                if (eligible.isEmpty()) {
-                    return;
+                const auto completed = std::count_if(pending.cbegin(), pending.cend(), [](const PendingEntry& item) {
+                    return item.kind == RequestKind::Backfill;
+                });
+                if (m_backfillDialog && completed > 0) {
+                    updateBackfill(m_backfillDialog->value() + int(completed));
                 }
+            }
 
+            void applyFetchedIcon(const QString& key, const QList<PendingEntry>& pending, const QByteArray& serialized)
+            {
+                const bool wasClean = !m_db->isModified();
+                const bool automatic = std::any_of(pending.cbegin(), pending.cend(), [this, &key](const PendingEntry& item) {
+                    return item.kind == RequestKind::Automatic && isEligible(item, key);
+                });
                 QUuid uuid = m_db->metadata()->findCustomIcon(serialized);
                 if (uuid.isNull()) {
                     uuid = QUuid::createUuid();
                     m_db->metadata()->addCustomIcon(uuid, serialized);
                 }
 
-                for (const QPointer<Entry>& pointer : eligible) {
-                    if (pointer && pointer->database() == m_db.data() && !pointer->isRecycled()
-                        && pointer->iconUuid().isNull()) {
-                        pointer->setIcon(uuid);
+                for (const auto& item : pending) {
+                    if (isEligible(item, key)) {
+                        item.entry->setIcon(uuid);
                     }
+                }
+                if (automatic && wasClean && m_db->isModified()) {
+                    Motion::showToast(m_dbWidget->window(), Text::tr("Added website logo — save vault to keep it"));
+                }
+            }
+
+            void updateBackfill(int completed)
+            {
+                const int total = m_backfillDialog->maximum();
+                m_backfillDialog->setLabelText(Text::tr("Fetching logos %L1 of %L2…")
+                                                   .arg(qMin(completed + 1, total))
+                                                   .arg(total));
+                m_backfillDialog->setValue(completed);
+                if (completed >= total) {
+                    closeBackfill();
+                }
+            }
+
+            void closeBackfill()
+            {
+                if (m_backfillDialog) {
+                    m_backfillDialog->hide();
+                    m_backfillDialog->deleteLater();
+                    m_backfillDialog.clear();
+                }
+            }
+
+            void cancelRequests(RequestKind kind)
+            {
+                for (auto it = m_pendingEntries.begin(); it != m_pendingEntries.end();) {
+                    it.value().removeIf([kind](const PendingEntry& item) { return item.kind == kind; });
+                    if (it.value().isEmpty()) {
+                        it = m_pendingEntries.erase(it);
+                    } else {
+                        ++it;
+                    }
+                }
+                if (!m_activeOrigin.isEmpty() && !m_pendingEntries.contains(m_activeOrigin)) {
+                    finishCurrentHost();
                 }
             }
 
             void onHostTimeout()
             {
+                completeLookup(m_activeOrigin, {});
                 finishCurrentHost();
             }
 
@@ -913,6 +1025,7 @@ namespace Qafl::SiteLogos
 
             void abortAll()
             {
+                closeBackfill();
                 m_debounceTimer.stop();
                 m_hostTimeout.stop();
                 clearActiveReply();
@@ -945,7 +1058,8 @@ namespace Qafl::SiteLogos
             QList<QPointer<Entry>> m_debouncedEntries;
             QQueue<QString> m_queue;
             QSet<QString> m_queuedSet;
-            QHash<QString, QList<QPointer<Entry>>> m_pendingEntries;
+            QHash<QString, QList<PendingEntry>> m_pendingEntries;
+            QPointer<QProgressDialog> m_backfillDialog;
 
             QString m_activeOrigin;
             QUrl m_activeOriginUrl;
@@ -955,23 +1069,74 @@ namespace Qafl::SiteLogos
             bool m_currentIsHtml = false;
             bool m_truncatedHtml = false;
             bool m_exceededIconLimit = false;
+            bool m_definitive = false;
             int m_redirects = 0;
             QList<QUrl> m_candidateQueue;
             QSet<QString> m_triedUrlsForHost;
             QByteArray m_bytesReceived;
             QPointer<QNetworkReply> m_reply;
         };
+
+        SiteLogoService* serviceFor(DatabaseWidget* widget)
+        {
+            if (auto* service = widget->findChild<QObject*>(QLatin1String(ServiceObjectName), Qt::FindDirectChildrenOnly)) {
+                return static_cast<SiteLogoService*>(service);
+            }
+            return new SiteLogoService(widget);
+        }
     } // namespace
 
-    void install(DatabaseWidget* databaseWidget)
+    bool isSameOrigin(const QUrl& origin, const QUrl& candidate)
     {
-        if (!databaseWidget) {
-            return;
+        return origin.isValid() && candidate.isValid() && !origin.host().isEmpty() && !candidate.host().isEmpty()
+               && origin.scheme() == candidate.scheme()
+               && stripWww(origin.host()).compare(stripWww(candidate.host()), Qt::CaseInsensitive) == 0
+               && effectivePort(origin) == effectivePort(candidate);
+    }
+
+    bool canFetchForVault(DatabaseWidget* widget)
+    {
+        if (!Qafl::isActive() || !widget || widget->isLocked()) {
+            return false;
         }
-        if (databaseWidget->findChild<QObject*>(QLatin1String(ServiceObjectName), Qt::FindDirectChildrenOnly)) {
-            return;
+        const auto db = widget->database();
+        if (!db || !db->isInitialized()) {
+            return false;
         }
-        new SiteLogoService(databaseWidget);
+        const QFileInfo file(db->filePath());
+        return !file.exists() || file.isWritable();
+    }
+
+    bool canFetchForEntry(DatabaseWidget* widget, const Entry* entry)
+    {
+        return canFetchForVault(widget) && availableForLogo(widget->database().data(), entry)
+               && normalizedOrigin(entry).isValid();
+    }
+
+    void install(DatabaseWidget* widget)
+    {
+        if (widget) {
+            serviceFor(widget);
+        }
+    }
+
+    void fetchForEntry(DatabaseWidget* widget, Entry* entry)
+    {
+        if (canFetchForEntry(widget, entry)) {
+            serviceFor(widget)->fetchEntry(entry);
+        }
+    }
+
+    void backfillVault(DatabaseWidget* widget)
+    {
+        if (canFetchForVault(widget)) {
+            serviceFor(widget)->backfill();
+        }
+    }
+
+    QString backfillTitle()
+    {
+        return Text::tr("Get logos for existing items…");
     }
 } // namespace Qafl::SiteLogos
 

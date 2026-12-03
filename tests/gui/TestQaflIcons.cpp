@@ -27,25 +27,12 @@
 #include "core/Metadata.h"
 #include "crypto/Crypto.h"
 #include "gui/DatabaseIcons.h"
-#include "gui/DatabaseWidget.h"
 #include "gui/IconModels.h"
 #include "gui/Icons.h"
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/styles/qafl/QaflLayout.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflSettings.h"
-#include "keys/CompositeKey.h"
-#include "keys/PasswordKey.h"
-
-#ifdef KPXC_FEATURE_NETWORK
-#include "networking/NetworkManager.h"
-#include <QHostAddress>
-#include <QNetworkAccessManager>
-#include <QNetworkCookie>
-#include <QNetworkCookieJar>
-#include <QTcpServer>
-#include <QTcpSocket>
-#endif
 
 #include <QApplication>
 #include <QBuffer>
@@ -60,175 +47,6 @@
 #include <QTest>
 
 #include <cmath>
-#include <memory>
-
-namespace
-{
-    QSharedPointer<Database> makeUnlockedDatabase()
-    {
-        auto db = QSharedPointer<Database>::create();
-        auto key = QSharedPointer<CompositeKey>::create();
-        key->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("site-logos-test")));
-        db->setKey(key, false, false, false);
-        db->markAsClean();
-        return db;
-    }
-
-#ifdef KPXC_FEATURE_NETWORK
-    struct RecordedHttpRequest
-    {
-        QString method;
-        QString path;
-        QString host;
-        bool hasCookie = false;
-    };
-
-    class LocalHttpServer final : public QObject
-    {
-    public:
-        struct RouteResponse
-        {
-            int status = 200;
-            QByteArray contentType;
-            QByteArray body;
-            QByteArray extraHeaders;
-        };
-
-        explicit LocalHttpServer(QObject* parent = nullptr)
-            : QObject(parent)
-        {
-            connect(&m_server, &QTcpServer::newConnection, this, &LocalHttpServer::onNewConnection);
-        }
-
-        bool start()
-        {
-            return m_server.listen(QHostAddress::LocalHost, 0);
-        }
-
-        quint16 port() const
-        {
-            return m_server.serverPort();
-        }
-
-        QString baseUrl() const
-        {
-            return QStringLiteral("http://127.0.0.1:%1/").arg(port());
-        }
-
-        QString expectedHostHeader() const
-        {
-            return QStringLiteral("127.0.0.1:%1").arg(port());
-        }
-
-        void addRoute(const QString& path,
-                      const QByteArray& contentType,
-                      const QByteArray& body,
-                      int status = 200,
-                      const QByteArray& extraHeaders = {})
-        {
-            m_routes.insert(path, RouteResponse{status, contentType, body, extraHeaders});
-        }
-
-        const QList<RecordedHttpRequest>& requests() const
-        {
-            return m_requests;
-        }
-
-        int countPath(const QString& path) const
-        {
-            int count = 0;
-            for (const auto& req : m_requests) {
-                if (req.path == path) {
-                    ++count;
-                }
-            }
-            return count;
-        }
-
-    private:
-        struct ConnState
-        {
-            QByteArray buffer;
-            bool responded = false;
-        };
-
-        void onNewConnection()
-        {
-            while (QTcpSocket* socket = m_server.nextPendingConnection()) {
-                auto state = std::make_shared<ConnState>();
-                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
-                connect(socket, &QIODevice::readyRead, this, [this, socket, state] {
-                    if (state->responded) {
-                        return;
-                    }
-                    state->buffer.append(socket->readAll());
-                    const qsizetype headerEnd = state->buffer.indexOf("\r\n\r\n");
-                    if (headerEnd < 0) {
-                        return;
-                    }
-                    state->responded = true;
-
-                    const QList<QByteArray> lines = state->buffer.left(headerEnd).split('\n');
-                    if (lines.isEmpty()) {
-                        socket->disconnectFromHost();
-                        return;
-                    }
-
-                    RecordedHttpRequest rec;
-                    const QList<QByteArray> parts = lines.first().trimmed().split(' ');
-                    if (parts.size() >= 2) {
-                        rec.method = QString::fromLatin1(parts.at(0));
-                        rec.path = QString::fromLatin1(parts.at(1));
-                    }
-                    for (qsizetype idx = 1; idx < lines.size(); ++idx) {
-                        const QByteArray line = lines.at(idx).trimmed();
-                        const qsizetype colon = line.indexOf(':');
-                        if (colon <= 0) {
-                            continue;
-                        }
-                        const QByteArray name = line.left(colon).trimmed().toLower();
-                        const QByteArray value = line.mid(colon + 1).trimmed();
-                        if (name == "host") {
-                            rec.host = QString::fromLatin1(value);
-                        } else if (name == "cookie") {
-                            rec.hasCookie = true;
-                        }
-                    }
-                    m_requests.append(rec);
-
-                    const RouteResponse resp =
-                        m_routes.value(rec.path, RouteResponse{404, "text/plain", "Not Found", {}});
-                    const QByteArray reason = resp.status == 200 ? "OK" : "Not Found";
-                    QByteArray wire;
-                    wire += "HTTP/1.1 " + QByteArray::number(resp.status) + " " + reason + "\r\n";
-                    wire += "Content-Type: " + resp.contentType + "\r\n";
-                    wire += "Content-Length: " + QByteArray::number(resp.body.size()) + "\r\n";
-                    wire += "Connection: close\r\n";
-                    if (!resp.extraHeaders.isEmpty()) {
-                        wire += resp.extraHeaders;
-                    }
-                    wire += "\r\n";
-                    wire += resp.body;
-                    socket->write(wire);
-                    socket->flush();
-                    socket->disconnectFromHost();
-                });
-            }
-        }
-
-        QTcpServer m_server;
-        QHash<QString, RouteResponse> m_routes;
-        QList<RecordedHttpRequest> m_requests;
-    };
-
-    QByteArray makeSolidPng(int width, int height, const QColor& color)
-    {
-        QImage image(width, height, QImage::Format_ARGB32);
-        image.fill(color);
-        return Icons::saveToBytes(image);
-    }
-#endif // KPXC_FEATURE_NETWORK
-} // namespace
 
 // The Qafl icon theme (DESIGN.md section 6): Lucide icons as a separate theme that inherits the
 // upstream one, two stroke widths picked by size, readable icons on selected rows, and the
@@ -297,7 +115,6 @@ private slots:
         Qafl::Settings::setIconStyle(IconStyle::Outline);
         Qafl::Settings::setLetterTiles(LetterTiles::Default);
         Qafl::Settings::setNeutrals(Neutrals::Warm);
-        Qafl::Settings::setFetchSiteLogos(true);
     }
 
     void testThemeIsQafl()
@@ -669,6 +486,7 @@ private slots:
         auto entry = new Entry;
         entry->setGroup(group);
         entry->setTitle("GitHub");
+        entry->setUrl("https://qafl-icon-fixture.test/");
         group->setIcon(0);
         const auto shown = [entry] { return entryIconPixmap(entry, Default, nullptr, ColumnTileSize).toImage(); };
         const auto normal = [entry] { return Icons::entryIconPixmap(entry).toImage(); };
@@ -709,7 +527,7 @@ private slots:
         for (const auto mode : {LetterTiles::Default, LetterTiles::Always, LetterTiles::Never}) {
             setLetterTiles(mode);
             QVERIFY(hasPixelNear(shown(), custom.pixelColor(0, 0)));
-            QCOMPARE(shown(), normal());
+            QVERIFY(shown() != normal());
             QCOMPARE(entry->iconUuid(), uuid);
             QCOMPARE(entry->iconNumber(), number);
         }
@@ -848,291 +666,8 @@ private slots:
         QVERIFY(hasPixelNear(previewImage, QColor(245, 240, 230)));
         QVERIFY(hasPixelNear(previewImage, QColor(11, 127, 99)));
     }
-
-#ifdef KPXC_FEATURE_NETWORK
-    void testSiteLogoAutoFetchPngSvgAndDeduplication()
-    {
-        Qafl::setTheme(true, false);
-        QSettings ini(m_config.filePath("qafl.ini"), QSettings::IniFormat);
-        ini.remove("MainWindow/FetchSiteLogos");
-        QCOMPARE(Qafl::Settings::fetchSiteLogos(), true);
-        QVERIFY(!Qafl::Settings::fetchSiteLogosTitle().isEmpty());
-        QVERIFY(!Qafl::Settings::fetchSiteLogosDescription().isEmpty());
-
-        const bool prevFallback = config()->get(Config::Security_IconDownloadFallback).toBool();
-        config()->set(Config::Security_IconDownloadFallback, true);
-        const auto restoreFallback = qScopeGuard([prevFallback] {
-            config()->set(Config::Security_IconDownloadFallback, prevFallback);
-        });
-
-        LocalHttpServer pngServer;
-        QVERIFY(pngServer.start());
-        LocalHttpServer svgServer;
-        QVERIFY(svgServer.start());
-        const QColor pngColor(18, 120, 96);
-        pngServer.addRoute(
-            QStringLiteral("/"),
-            "text/html; charset=utf-8",
-            QByteArray("<!doctype html><html><head><link rel=\"icon\" href=\"") + svgServer.baseUrl().toUtf8()
-                + "ignored.png\" sizes=\"256x256\"><link rel=\"apple-touch-icon\" href=\"/t.png\">"
-                  "</head><body>ok</body></html>",
-            200,
-            "Set-Cookie: qafl_server_cookie=1; Path=/\r\n");
-        pngServer.addRoute(QStringLiteral("/t.png"), "image/png", makeSolidPng(180, 180, pngColor));
-
-        // Seed the shared cookie jar for 127.0.0.1 to prove QaflSiteLogos sends no Cookie header.
-        auto* jar = getNetMgr()->cookieJar();
-        QNetworkCookie seedCookie(QByteArrayLiteral("qafl_seed"), QByteArrayLiteral("must_not_send"));
-        seedCookie.setDomain(QStringLiteral("127.0.0.1"));
-        seedCookie.setPath(QStringLiteral("/"));
-        const QUrl pngOriginUrl(pngServer.baseUrl());
-        jar->setCookiesFromUrl({seedCookie}, pngOriginUrl);
-        const auto clearCookies = qScopeGuard([jar, seedCookie, pngOriginUrl] {
-            jar->deleteCookie(seedCookie);
-            const auto remaining = jar->cookiesForUrl(pngOriginUrl);
-            for (const auto& cookie : remaining) {
-                jar->deleteCookie(cookie);
-            }
-        });
-
-        auto db = makeUnlockedDatabase();
-        DatabaseWidget dbWidget(db);
-        QVERIFY(!dbWidget.isLocked());
-
-        // An entry that already has a custom icon must remain untouched and trigger no fetch.
-        const QUuid existingIconUuid = QUuid::createUuid();
-        db->metadata()->addCustomIcon(existingIconUuid, makeSolidPng(64, 64, QColor(200, 40, 80)));
-        auto existingEntry = new Entry;
-        existingEntry->setUuid(QUuid::createUuid());
-        existingEntry->setTitle(QStringLiteral("Existing Custom"));
-        existingEntry->setUrl(pngServer.baseUrl());
-        existingEntry->setIcon(existingIconUuid);
-        existingEntry->setGroup(db->rootGroup());
-
-        db->markAsClean();
-
-        // Save an entry without a custom icon; it should receive a 128x128 custom icon after the 1.5 s debounce.
-        auto entry1 = new Entry;
-        entry1->setUuid(QUuid::createUuid());
-        entry1->setTitle(QStringLiteral("Site One"));
-        entry1->setUrl(pngServer.baseUrl() + QStringLiteral("login?secret=should-not-be-sent"));
-        entry1->setGroup(db->rootGroup());
-
-        QTRY_VERIFY_WITH_TIMEOUT(!entry1->iconUuid().isNull(), 5000);
-        QVERIFY(db->isModified());
-        QCOMPARE(existingEntry->iconUuid(), existingIconUuid);
-        QVERIFY(entry1->iconUuid() != existingIconUuid);
-        const QImage fetchedPng = QImage::fromData(db->metadata()->customIcon(entry1->iconUuid()).data);
-        QCOMPARE(fetchedPng.size(), QSize(128, 128));
-        QVERIFY(hasPixelNear(fetchedPng, pngColor));
-
-        // Requests went only to that host, never carried cookies, and never sent the entry's path/query.
-        QCOMPARE(pngServer.countPath(QStringLiteral("/")), 1);
-        QCOMPARE(pngServer.countPath(QStringLiteral("/t.png")), 1);
-        QCOMPARE(pngServer.requests().size(), 2);
-        for (const auto& req : pngServer.requests()) {
-            QCOMPARE(req.method, QStringLiteral("GET"));
-            QCOMPARE(req.host, pngServer.expectedHostHeader());
-            QVERIFY(!req.hasCookie);
-        }
-        // Server's Set-Cookie must not have been stored in the cookie jar.
-        for (const auto& cookie : jar->cookiesForUrl(pngOriginUrl)) {
-            QVERIFY(cookie.name() != QByteArrayLiteral("qafl_server_cookie"));
-        }
-
-        // A second entry for the same host must not trigger a second fetch.
-        auto entry2 = new Entry;
-        entry2->setUuid(QUuid::createUuid());
-        entry2->setTitle(QStringLiteral("Site One Again"));
-        entry2->setUrl(pngServer.baseUrl() + QStringLiteral("account"));
-        entry2->setGroup(db->rootGroup());
-
-        auto secondDb = makeUnlockedDatabase();
-        DatabaseWidget secondWidget(secondDb);
-        auto secondVaultEntry = new Entry;
-        secondVaultEntry->setUuid(QUuid::createUuid());
-        secondVaultEntry->setUrl(pngServer.baseUrl());
-        secondVaultEntry->setGroup(secondDb->rootGroup());
-        QTest::qWait(2000);
-        QCOMPARE(pngServer.requests().size(), 2);
-        QCOMPARE(entry2->iconUuid(), entry1->iconUuid());
-        QVERIFY(!secondVaultEntry->iconUuid().isNull());
-        QCOMPARE(secondDb->metadata()->customIcon(secondVaultEntry->iconUuid()).data,
-                 db->metadata()->customIcon(entry1->iconUuid()).data);
-
-        // SVG icon case on a second local server.
-        svgServer.addRoute(
-            QStringLiteral("/"),
-            "text/html; charset=utf-8",
-            "<html><head><link rel=\"icon\" type=\"image/svg+xml\" href=\"/logo.svg\"></head></html>");
-        svgServer.addRoute(QStringLiteral("/logo.svg"), "text/plain", {}, 302, "Location: /vector.svg\r\n");
-        svgServer.addRoute(
-            QStringLiteral("/vector.svg"),
-            "image/svg+xml",
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">"
-            "<rect width=\"24\" height=\"24\" fill=\"#1F63C4\"/>"
-            "</svg>");
-
-        auto svgEntry = new Entry;
-        svgEntry->setUuid(QUuid::createUuid());
-        svgEntry->setTitle(QStringLiteral("Vector Site"));
-        svgEntry->setUrl(svgServer.baseUrl());
-        svgEntry->setGroup(db->rootGroup());
-
-        QTRY_VERIFY_WITH_TIMEOUT(!svgEntry->iconUuid().isNull(), 5000);
-        const QImage fetchedSvg = QImage::fromData(db->metadata()->customIcon(svgEntry->iconUuid()).data);
-        QCOMPARE(fetchedSvg.size(), QSize(128, 128));
-        QVERIFY(hasPixelNear(fetchedSvg, QColor(0x1F, 0x63, 0xC4)));
-        QCOMPARE(svgServer.countPath(QStringLiteral("/")), 1);
-        QCOMPARE(svgServer.countPath(QStringLiteral("/logo.svg")), 1);
-        QCOMPARE(svgServer.countPath(QStringLiteral("/vector.svg")), 1);
-        QCOMPARE(svgServer.requests().size(), 3);
-        for (const auto& req : svgServer.requests()) {
-            QCOMPARE(req.host, svgServer.expectedHostHeader());
-            QVERIFY(!req.hasCookie);
-        }
-    }
-
-    void testSiteLogoDebounceAndFaviconIcoOnly()
-    {
-        Qafl::setTheme(true, false);
-        Qafl::Settings::setFetchSiteLogos(true);
-
-        LocalHttpServer debounceServer;
-        QVERIFY(debounceServer.start());
-        debounceServer.addRoute(
-            QStringLiteral("/"),
-            "text/html; charset=utf-8",
-            "<html><head><link rel=\"apple-touch-icon\" href=\"/t.png\"></head></html>");
-        debounceServer.addRoute(QStringLiteral("/t.png"), "image/png", makeSolidPng(180, 180, QColor(45, 130, 85)));
-
-        LocalHttpServer icoOnlyServer;
-        QVERIFY(icoOnlyServer.start());
-        icoOnlyServer.addRoute(
-            QStringLiteral("/"),
-            "text/html; charset=utf-8",
-            "<html><head><link rel=\"shortcut icon\" href=\"/favicon.ico\"></head></html>");
-        icoOnlyServer.addRoute(
-            QStringLiteral("/apple-touch-icon.png"), "text/plain", {}, 302, "Location: /favicon.ico\r\n");
-        icoOnlyServer.addRoute(QStringLiteral("/favicon.ico"), "image/x-icon", makeSolidPng(64, 64, QColor(90, 90, 90)));
-
-        auto db = makeUnlockedDatabase();
-        DatabaseWidget dbWidget(db);
-
-        // Typing changes within 1.5 s must coalesce into a single fetch.
-        auto typingEntry = new Entry;
-        typingEntry->setUuid(QUuid::createUuid());
-        typingEntry->setTitle(QStringLiteral("Typing Site"));
-        typingEntry->setUrl(debounceServer.baseUrl() + QStringLiteral("a"));
-        typingEntry->setGroup(db->rootGroup());
-
-        QTest::qWait(400);
-        typingEntry->setUrl(debounceServer.baseUrl() + QStringLiteral("ab"));
-        QTest::qWait(400);
-        typingEntry->setUrl(debounceServer.baseUrl() + QStringLiteral("abc"));
-        QCOMPARE(debounceServer.requests().size(), 0);
-
-        QTRY_VERIFY_WITH_TIMEOUT(!typingEntry->iconUuid().isNull(), 5000);
-        QCOMPARE(debounceServer.countPath(QStringLiteral("/")), 1);
-        QCOMPARE(debounceServer.countPath(QStringLiteral("/t.png")), 1);
-
-        // A page whose icon is only favicon.ico must give no custom icon (letter tile stays) and never request .ico.
-        auto icoEntry = new Entry;
-        icoEntry->setUuid(QUuid::createUuid());
-        icoEntry->setTitle(QStringLiteral("Legacy Site"));
-        icoEntry->setUrl(icoOnlyServer.baseUrl());
-        icoEntry->setGroup(db->rootGroup());
-
-        QTRY_VERIFY_WITH_TIMEOUT(icoOnlyServer.countPath(QStringLiteral("/favicon.svg")) == 1, 5000);
-        QTest::qWait(200);
-        QCOMPARE(icoOnlyServer.countPath(QStringLiteral("/apple-touch-icon.png")), 1);
-        QCOMPARE(icoOnlyServer.countPath(QStringLiteral("/favicon.ico")), 0);
-        QVERIFY(icoEntry->iconUuid().isNull());
-        const QImage tileImage =
-            Qafl::IconTheme::entryIconPixmap(icoEntry, Default, nullptr, Qafl::IconTheme::ListRowTileSize).toImage();
-        QCOMPARE(tileImage,
-                 Qafl::IconTheme::letterTile(Qafl::IconTheme::letters(u"Legacy Site"),
-                                             Qafl::IconTheme::letterTileHue(u"Legacy Site"),
-                                             Qafl::IconTheme::ListRowTileSize,
-                                             qGuiApp->devicePixelRatio())
-                     .toImage());
-    }
-
-    void testSiteLogoGuardsLockedSettingOffAndClassic()
-    {
-        LocalHttpServer server;
-        QVERIFY(server.start());
-        server.addRoute(
-            QStringLiteral("/"),
-            "text/html; charset=utf-8",
-            "<html><head><link rel=\"apple-touch-icon\" href=\"/t.png\"></head></html>");
-        server.addRoute(QStringLiteral("/t.png"), "image/png", makeSolidPng(180, 180, QColor(30, 100, 160)));
-
-        // 1) Setting OFF in Qafl theme -> never fetches.
-        {
-            Qafl::setTheme(true, false);
-            Qafl::Settings::setFetchSiteLogos(false);
-            auto dbOff = makeUnlockedDatabase();
-            DatabaseWidget widgetOff(dbOff);
-            auto entryOff = new Entry;
-            entryOff->setUuid(QUuid::createUuid());
-            entryOff->setTitle(QStringLiteral("Setting Off"));
-            entryOff->setUrl(server.baseUrl());
-            entryOff->setGroup(dbOff->rootGroup());
-            QTest::qWait(2000);
-            QCOMPARE(server.requests().size(), 0);
-            QVERIFY(entryOff->iconUuid().isNull());
-        }
-
-        // 2) Locked vault (both initially locked and locked before debounce fires) -> never fetches.
-        {
-            Qafl::setTheme(true, false);
-            Qafl::Settings::setFetchSiteLogos(true);
-            auto lockedDb = QSharedPointer<Database>::create();
-            DatabaseWidget lockedWidget(lockedDb);
-            QVERIFY(lockedWidget.isLocked());
-            auto lockedEntry = new Entry;
-            lockedEntry->setUuid(QUuid::createUuid());
-            lockedEntry->setTitle(QStringLiteral("Locked Vault"));
-            lockedEntry->setUrl(server.baseUrl());
-            lockedEntry->setGroup(lockedDb->rootGroup());
-
-            auto lockMidwayDb = makeUnlockedDatabase();
-            DatabaseWidget lockMidwayWidget(lockMidwayDb);
-            auto lockMidwayEntry = new Entry;
-            lockMidwayEntry->setUuid(QUuid::createUuid());
-            lockMidwayEntry->setTitle(QStringLiteral("Lock Before Debounce"));
-            lockMidwayEntry->setUrl(server.baseUrl());
-            lockMidwayEntry->setGroup(lockMidwayDb->rootGroup());
-            lockMidwayDb->markAsClean();
-            QVERIFY(lockMidwayWidget.lock());
-
-            QTest::qWait(2000);
-            QCOMPARE(server.requests().size(), 0);
-            QVERIFY(lockedEntry->iconUuid().isNull());
-        }
-
-        // 3) Classic theme -> never fetches automatically even with setting ON.
-        {
-            Qafl::setTheme(false, false);
-            Qafl::Settings::setFetchSiteLogos(true);
-            auto classicDb = makeUnlockedDatabase();
-            DatabaseWidget classicWidget(classicDb);
-            auto classicEntry = new Entry;
-            classicEntry->setUuid(QUuid::createUuid());
-            classicEntry->setTitle(QStringLiteral("Classic Vault"));
-            classicEntry->setUrl(server.baseUrl());
-            classicEntry->setGroup(classicDb->rootGroup());
-
-            QTest::qWait(2000);
-            QCOMPARE(server.requests().size(), 0);
-            QVERIFY(classicEntry->iconUuid().isNull());
-        }
-    }
-#endif // KPXC_FEATURE_NETWORK
 };
 
-// The site-logo tests build a DatabaseWidget, which needs the app's own Application object.
 int main(int argc, char* argv[])
 {
     Application app(argc, argv);

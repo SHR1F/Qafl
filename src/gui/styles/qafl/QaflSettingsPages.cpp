@@ -22,6 +22,7 @@
 #include "QaflPainter.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
+#include "QaflSiteLogos.h"
 #include "QaflType.h"
 
 #include "autotype/AutoType.h"
@@ -30,6 +31,7 @@
 #include "gui/AboutDialog.h"
 #include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
+#include "gui/DatabaseTabWidget.h"
 #include "gui/EditWidget.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
@@ -696,6 +698,27 @@ namespace Qafl::SettingsPages
                     findWidget<QLabel>(generalContents, "qaflLetterTilesLabel"),
                     findWidget<QComboBox>(generalContents, "qaflLetterTiles"),
                     Text::tr("Show colored monogram tiles for items that do not have a custom icon."));
+#ifdef KPXC_FEATURE_NETWORK
+                auto* getLogos = new QPushButton(SiteLogos::backfillTitle(), listSection.widget);
+                getLogos->setObjectName(QStringLiteral("qaflBackfillSiteLogosButton"));
+                listSection.optionsLayout->addWidget(getLogos, 0, Qt::AlignLeading);
+                ++listSection.visibleOptions;
+                page.tabOrder.append(getLogos);
+                auto* window = qobject_cast<MainWindow*>(m_dialog->window());
+                auto* tabs = window ? window->findChild<DatabaseTabWidget*>(QStringLiteral("tabWidget")) : nullptr;
+                const auto refresh = [tabs, getLogos] {
+                    getLogos->setEnabled(tabs && SiteLogos::canFetchForVault(tabs->currentDatabaseWidget()));
+                };
+                if (tabs) {
+                    connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, getLogos, refresh);
+                    connect(tabs, &DatabaseTabWidget::databaseLocked, getLogos, refresh);
+                    connect(tabs, &DatabaseTabWidget::databaseUnlocked, getLogos, refresh);
+                    connect(getLogos, &QPushButton::clicked, tabs, [tabs] {
+                        SiteLogos::backfillVault(tabs->currentDatabaseWidget());
+                    });
+                }
+                refresh();
+#endif
                 finalizeSection(listSection);
 
                 // Section 3: Window & display
