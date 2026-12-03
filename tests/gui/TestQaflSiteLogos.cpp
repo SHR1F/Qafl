@@ -468,7 +468,7 @@ private slots:
         DatabaseWidget widget(db);
         QSignalSpy replies(getNetMgr(), &QNetworkAccessManager::finished);
         auto* entry = addEntry(*db, url);
-        QTRY_COMPARE_WITH_TIMEOUT(replies.size(), timeout ? 1 : 3, 12000);
+        QTRY_COMPARE_WITH_TIMEOUT(replies.size(), 1, 12000);
         QVERIFY(entry->iconUuid().isNull());
 
         if (!timeout) {

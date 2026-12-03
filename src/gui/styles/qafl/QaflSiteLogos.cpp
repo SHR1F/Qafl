@@ -858,6 +858,10 @@ namespace Qafl::SiteLogos
                 const QString contentType = reply->header(QNetworkRequest::ContentTypeHeader).toString();
 
                 if (m_step == Step::HtmlRoot) {
+                    if (status == 0 && reply->error() != QNetworkReply::NoError && !m_truncatedHtml) {
+                        finishCurrentHost();
+                        return;
+                    }
                     if (ok && !m_bytesReceived.isEmpty()) {
                         m_candidateQueue = parseHtmlIconCandidates(m_bytesReceived, m_htmlBaseUrl);
                     }

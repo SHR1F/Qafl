@@ -699,6 +699,7 @@ namespace Qafl::Shell
                     }
                 });
                 static_cast<QVBoxLayout*>(editor->layout())->insertWidget(1, this);
+                show();
                 stage->setFocus();
             }
 
