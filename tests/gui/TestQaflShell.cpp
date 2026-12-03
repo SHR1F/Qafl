@@ -2981,14 +2981,19 @@ private slots:
 
     void testAllItemsWildcardRespectsScope()
     {
-        Entry* selected = nullptr;
-        const auto database = makeDemoVault("WildcardScope", selected);
+        const auto database = makeVault("WildcardScope");
         auto* root = database->rootGroup();
-        auto* work = root->children().at(0);
-        auto* finance = root->children().at(1);
+        auto* work = new Group();
+        work->setName("Work");
+        work->setParent(root);
         work->setSearchingEnabled(Group::Disable);
-        auto* unavailable = work->entries().constFirst();
-        auto* recycled = finance->entries().constFirst();
+        auto* finance = new Group();
+        finance->setName("Finance");
+        finance->setParent(root);
+        auto* selected = addEntry(root, "Visible", "fixture");
+        auto* unavailable = addEntry(work, "Excluded", "fixture");
+        auto* recycled = addEntry(finance, "Removed", "fixture");
+        addEntry(finance, "Scoped", "fixture");
         database->recycleEntry(recycled);
 
         EntrySearcher legacy;
