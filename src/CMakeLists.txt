@@ -242,6 +242,7 @@ set(gui_SOURCES
         ../share/icons/qaflbrand.qrc
         ../share/qafl/qaflbrands.qrc
         ../share/fonts/qaflfonts.qrc # QAFL-HOOK: Qafl bundled IBM Plex fonts
+        ../share/qafl/sites/qaflsites.qrc # QAFL-HOOK: offline Security Radar directory
         ../share/wizard/wizard.qrc)
 
 if(APPLE)

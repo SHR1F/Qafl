@@ -109,6 +109,7 @@ namespace Qafl::SettingsPages
     void applyTabOrder(const QVector<QWidget*>& order, bool includeHidden = false);
 
     void install(ApplicationSettingsWidget* settings);
+    void openGeneralBackups(ApplicationSettingsWidget* settings);
 } // namespace Qafl::SettingsPages
 
 #endif // QAFL_SETTINGSPAGES_H

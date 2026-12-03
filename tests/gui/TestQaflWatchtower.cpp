@@ -23,300 +23,231 @@
 #include "core/EntryAttributes.h"
 #include "core/Group.h"
 #include "core/Metadata.h"
-#include "core/PasswordHealth.h"
 #include "core/Totp.h"
-#include "core/Translator.h"
 #include "crypto/Crypto.h"
+#include "crypto/kdf/Argon2Kdf.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 #include "QaflScreenshotFont.h"
 #include "gui/Application.h"
-#include "gui/CategoryListWidget.h"
+#include "gui/ApplicationSettingsWidget.h"
+#include "gui/Clipboard.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/MainWindow.h"
-#include "gui/entry/EditEntryWidget.h"
 #include "gui/reports/ReportsDialog.h"
-#include "gui/reports/ReportsWidgetHealthcheck.h"
 #include "gui/reports/ReportsWidgetHibp.h"
 #include "gui/styles/qafl/QaflCommandPalette.h"
-#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflNewItem.h"
 #include "gui/styles/qafl/QaflWatchtower.h"
 
+#include <QAbstractButton>
 #include <QAbstractItemModel>
+#include <QAccessible>
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
+#include <QCryptographicHash>
 #include <QDir>
+#include <QEvent>
 #include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
-#include <QListWidget>
-#include <QMenu>
-#include <QPainter>
-#include <QPixmapCache>
-#include <QPointer>
-#include <QProgressBar>
+#include <QLocale>
+#include <QMessageBox>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QPushButton>
 #include <QScopeGuard>
+#include <QScrollArea>
 #include <QSignalSpy>
 #include <QStackedWidget>
-#include <QStyleOptionViewItem>
-#include <QTableView>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
-#include <QTranslator>
+
+#ifdef KPXC_FEATURE_NETWORK
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+
+// Replace the upstream manager for the test so that consenting always uses a deterministic local reply.
+extern QNetworkAccessManager* g_netMgr;
+#endif
 
 #include <algorithm>
-#include <functional>
+#include <cstring>
 #include <memory>
+#include <utility>
 
 namespace
 {
-    namespace W = Qafl::Watchtower;
-    using Category = W::Category;
+    namespace Radar = Qafl::Watchtower;
+    using Radar::Category;
 
-    const QDateTime Now = QDateTime::currentDateTime();
-
-    // Strong passwords: long and random-looking, unique per tag.
     QString strong(const QString& tag)
     {
         return tag + QStringLiteral("-Zq7!vR2#mK9$tL4@xW8&nP5^");
     }
 
-    void applyTheme(const QString& theme)
+    QSharedPointer<Database> makeDatabase()
     {
-        config()->set(Config::GUI_ApplicationTheme, theme);
-        kpxcApp->applyTheme();
-        // Icon pixmaps are cached per mode; a fresh launch in this theme would not have the old theme's.
-        QPixmapCache::clear();
+        auto database = QSharedPointer<Database>::create();
+        database->rootGroup()->setName("Passwords");
+        return database;
     }
 
-    bool shotsEnabled()
-    {
-        return qEnvironmentVariableIsSet("QAFL_SHOT_DIR");
-    }
-
-    bool takeShot(QWidget* widget, const QString& name)
-    {
-        QCoreApplication::processEvents();
-        QDir directory(qEnvironmentVariable("QAFL_SHOT_DIR"));
-        return (directory.exists() || QDir().mkpath(directory.absolutePath()))
-               && widget->grab().toImage().save(directory.filePath(name));
-    }
-
-    Group* addGroup(Group* parent, const QString& name)
-    {
-        auto group = new Group;
-        group->setName(name);
-        group->setParent(parent);
-        return group;
-    }
-
-    Entry* addEntry(Group* group,
+    Entry* addEntry(const QSharedPointer<Database>& database,
                     const QString& title,
-                    const QString& username,
                     const QString& password,
                     const QString& url = {})
     {
-        auto entry = new Entry;
+        auto* entry = new Entry;
         entry->setUuid(QUuid::createUuid());
-        entry->setGroup(group);
+        entry->setGroup(database->rootGroup());
         entry->setTitle(title);
-        entry->setUsername(username);
+        entry->setUsername(QStringLiteral("sam"));
         entry->setPassword(password);
         entry->setUrl(url);
         return entry;
     }
 
-    void setTimes(Entry* entry, const QDateTime& created, const QDateTime& modified)
-    {
-        auto time = entry->timeInfo();
-        time.setCreationTime(created);
-        time.setLastModificationTime(modified);
-        entry->setTimeInfo(time);
-    }
-
-    void setExpiry(Entry* entry, const QDateTime& expiry)
+    void expiry(Entry* entry, int days)
     {
         auto time = entry->timeInfo();
         time.setExpires(true);
-        time.setExpiryTime(expiry);
+        time.setExpiryTime(QDateTime::currentDateTime().addDays(days));
         entry->setTimeInfo(time);
     }
 
-    // Replaces the password and lets the entry record its old state in the history.
-    void changePassword(Entry* entry, const QString& password)
+    QByteArray sha1(const QString& password)
     {
-        entry->beginUpdate();
-        entry->setPassword(password);
-        entry->endUpdate();
+        return QCryptographicHash::hash(password.toUtf8(), QCryptographicHash::Sha1).toHex().toUpper();
     }
 
-    // Sets the time of the newest history item (the version saved before the latest change).
-    void setHistoryTime(Entry* entry, const QDateTime& modified)
+    QMutex logMutex;
+    QStringList capturedMessages;
+
+    void captureMessage(QtMsgType, const QMessageLogContext&, const QString& message)
     {
-        auto item = entry->historyItems().last();
-        auto time = item->timeInfo();
-        time.setCreationTime(modified);
-        time.setLastModificationTime(modified);
-        item->setTimeInfo(time);
+        const QMutexLocker lock(&logMutex);
+        capturedMessages.append(message);
     }
 
-    struct Fixture
+    void collectModelTexts(const QAbstractItemModel* model, QStringList& texts, const QModelIndex& parent = {})
     {
-        QSharedPointer<Database> database;
-        QHash<QString, Entry*> entries;
-        Group* recycleBin = nullptr;
-    };
-
-    QSharedPointer<Database> makeDatabase()
-    {
-        auto database = QSharedPointer<Database>::create();
-        database->rootGroup()->setName("Passwords");
-        database->metadata()->setRecycleBinEnabled(true);
-        return database;
-    }
-
-    // A vault with a known number of entries in every category.
-    //   weak 4, reused 2, old 3, expiring 3, missing 2FA 2.
-    Fixture makeFixture()
-    {
-        Fixture fixture;
-        fixture.database = makeDatabase();
-        const auto root = fixture.database->rootGroup();
-        const auto personal = addGroup(root, "Personal");
-        const auto work = addGroup(root, "Work");
-        const auto add = [&](Group* group, const QString& title, const QString& user, const QString& password,
-                             const QString& url = {}) {
-            auto entry = addEntry(group, title, user, password, url);
-            fixture.entries.insert(title, entry);
-            return entry;
-        };
-
-        // Weak: four weak passwords. Two have a website, only one of those matters for 2FA below.
-        add(personal, "Netflix", "sam@example.com", "password", "https://netflix.example");
-        add(personal, "Old forum", "sam", "qwerty123");
-        add(work, "Wiki", "sam.w", "letmein1");
-        add(work, "Printer", "admin", "abc12345");
-
-        // Reused: two entries share a strong password, a third (excluded) shares it too.
-        add(personal, "Bank", "sam", strong("shared"));
-        add(personal, "Bank backup", "sam", strong("shared"));
-        add(work, "Excluded copy", "sam", strong("shared"))->setExcludeFromReports(true);
-
-        // Old: the password changed 500 days ago, never changed in 400 days, unchanged for 900 days (notes edits only).
-        auto old = add(work, "Intranet", "sam.w", strong("intranet-old"));
-        changePassword(old, strong("intranet-new"));
-        setTimes(old, Now.addDays(-800), Now.addDays(-500));
-        setHistoryTime(old, Now.addDays(-800));
-        auto stale = add(work, "Archive", "sam.w", strong("archive"));
-        setTimes(stale, Now.addDays(-400), Now.addDays(-400));
-        auto notesOnly = add(work, "Storage", "sam.w", strong("storage"));
-        notesOnly->beginUpdate();
-        notesOnly->setNotes("a note");
-        notesOnly->endUpdate();
-        setTimes(notesOnly, Now.addDays(-900), Now.addDays(-20));
-        // Not old: changed recently, with a history that has a different password.
-        auto recent = add(work, "Router", "sam.w", strong("router-old"));
-        changePassword(recent, strong("router-new"));
-        setTimes(recent, Now.addDays(-800), Now.addDays(-10));
-        setHistoryTime(recent, Now.addDays(-800));
-        // Not old: created today.
-        add(work, "Fresh", "sam.w", strong("fresh"));
-
-        // Expiring: in 10 days, already expired, and an expiring item without a password. Not: in 60 days.
-        setExpiry(add(personal, "Gym", "sam", strong("gym")), Now.addDays(10));
-        setExpiry(add(personal, "Library", "sam", strong("library")), Now.addDays(-5));
-        setExpiry(add(personal, "Domain", "sam", QString()), Now.addDays(5));
-        setExpiry(add(personal, "Insurance", "sam", strong("insurance")), Now.addDays(60));
-
-        // 2FA: a website and a password but no one-time code (plus Netflix above); one with a code; one without site.
-        add(personal, "Shop", "sam", strong("shop"), "https://shop.example");
-        auto covered = add(personal, "Mail", "sam", strong("mail"), "https://mail.example");
-        covered->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
-        add(personal, "Notes app", "sam", strong("notes-app"));
-
-        // Recycle Bin: weak, expired, reused and with a site, but never counted.
-        auto bin = addGroup(root, "Deleted");
-        auto deleted = add(bin, "Deleted weak", "x", "password", "https://deleted.example");
-        setExpiry(deleted, Now.addDays(-30));
-        add(bin, "Deleted reuse", "x", strong("shared"), "https://deleted.example");
-        fixture.database->recycleGroup(bin);
-        fixture.recycleBin = bin;
-        return fixture;
-    }
-
-    QStringList titles(const W::Report& report, Category category)
-    {
-        QStringList result;
-        for (const auto& item : report.of(category)) {
-            result << item.title;
-        }
-        result.sort();
-        return result;
-    }
-
-    QSharedPointer<Database> makeHealthyDatabase()
-    {
-        auto database = makeDatabase();
-        const auto group = addGroup(database->rootGroup(), "Personal");
-        addEntry(group, "Mail", "sam", strong("a"), "https://mail.example")
-            ->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
-        addEntry(group, "Cloud", "sam", strong("b"))->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
-        addEntry(group, "Bank", "sam", strong("c"));
-        return database;
-    }
-
-    // Every string a widget tree can show or announce.
-    QStringList allTexts(QWidget* page)
-    {
-        QStringList texts;
-        auto widgets = page->findChildren<QWidget*>();
-        widgets << page;
-        for (const auto widget : std::as_const(widgets)) {
-            texts << widget->toolTip() << widget->statusTip() << widget->whatsThis() << widget->accessibleName()
-                  << widget->accessibleDescription() << widget->windowTitle();
-            if (const auto label = qobject_cast<QLabel*>(widget)) {
-                texts << label->text();
-            }
-            if (const auto button = qobject_cast<QAbstractButton*>(widget)) {
-                texts << button->text();
-            }
-            const auto actions = widget->actions();
-            for (const auto action : actions) {
-                texts << action->text() << action->toolTip();
-            }
-        }
-        return texts;
-    }
-
-    // Every value of every row, in every role.
-    QStringList allModelTexts(QAbstractItemModel* model)
-    {
-        QStringList texts;
-        for (int row = 0; row < model->rowCount(); ++row) {
-            const auto index = model->index(row, 0);
-            const auto data = model->itemData(index);
-            for (auto it = data.cbegin(); it != data.cend(); ++it) {
-                texts << it.value().toString();
-            }
-            for (int role = 0; role < 300; ++role) {
-                const auto value = model->data(index, role);
-                if (value.canConvert<QString>() && value.metaType().id() != QMetaType::QPixmap) {
-                    texts << value.toString();
+        for (int row = 0; row < model->rowCount(parent); ++row) {
+            for (int column = 0; column < model->columnCount(parent); ++column) {
+                const auto index = model->index(row, column, parent);
+                const auto data = model->itemData(index);
+                for (const auto& value : data) {
+                    texts.append(value.toString());
+                }
+                if (column == 0) {
+                    collectModelTexts(model, texts, index);
                 }
             }
         }
+    }
+
+    QStringList collectTexts(const Radar::Widget& page)
+    {
+        QStringList texts;
+        auto widgets = page.findChildren<QWidget*>();
+        widgets.append(const_cast<Radar::Widget*>(&page));
+        for (auto* widget : widgets) {
+            texts << widget->toolTip() << widget->statusTip() << widget->whatsThis() << widget->accessibleName()
+                  << widget->accessibleDescription() << widget->windowTitle();
+            if (auto* label = qobject_cast<QLabel*>(widget)) {
+                texts << label->text();
+            }
+            if (auto* button = qobject_cast<QAbstractButton*>(widget)) {
+                texts << button->text();
+            }
+            if (auto* accessible = QAccessible::queryAccessibleInterface(widget)) {
+                for (auto role : {QAccessible::Name, QAccessible::Description, QAccessible::Value, QAccessible::Help,
+                                  QAccessible::Accelerator}) {
+                    texts << accessible->text(role);
+                }
+            }
+        }
+        for (auto* model : page.findChildren<QAbstractItemModel*>()) {
+            collectModelTexts(model, texts);
+        }
         return texts;
     }
 
-    QListWidget* categoryItems(ReportsDialog& dialog)
+#ifdef KPXC_FEATURE_NETWORK
+    class FakeReply final : public QNetworkReply
     {
-        return dialog.findChild<CategoryListWidget*>("categoryList")->findChild<QListWidget*>();
-    }
-} // namespace
+    public:
+        FakeReply(const QNetworkRequest& request, QByteArray response, bool offline, QObject* parent)
+            : QNetworkReply(parent)
+            , m_response(std::move(response))
+        {
+            setRequest(request);
+            setUrl(request.url());
+            open(ReadOnly | Unbuffered);
+            QTimer::singleShot(0, this, [this, offline] {
+                if (isFinished()) {
+                    return;
+                }
+                if (offline) {
+                    setError(HostNotFoundError, QStringLiteral("Network fixture could not connect"));
+                }
+                emit readyRead();
+                setFinished(true);
+                emit finished();
+            });
+        }
+
+        void abort() override
+        {
+            if (!isFinished()) {
+                setError(OperationCanceledError, QStringLiteral("Canceled"));
+                setFinished(true);
+                emit finished();
+            }
+        }
+
+        qint64 bytesAvailable() const override
+        {
+            return m_response.size() + QNetworkReply::bytesAvailable();
+        }
+
+    protected:
+        qint64 readData(char* data, qint64 maxSize) override
+        {
+            const auto count = qMin<qint64>(maxSize, m_response.size());
+            if (count > 0) {
+                std::memcpy(data, m_response.constData(), count);
+                m_response.remove(0, count);
+            }
+            return count > 0 ? count : -1;
+        }
+
+    private:
+        QByteArray m_response;
+    };
+
+    class FakeNetwork final : public QNetworkAccessManager
+    {
+    public:
+        QList<QUrl> urls;
+        QByteArray response;
+        bool offline = false;
+
+    protected:
+        QNetworkReply* createRequest(Operation, const QNetworkRequest& request, QIODevice*) override
+        {
+            urls.append(request.url());
+            return new FakeReply(request, response, offline, this);
+        }
+    };
+#endif
+}
 
 class TestQaflWatchtower : public QObject
 {
@@ -340,893 +271,471 @@ private slots:
         kpxcApp->applyTheme();
     }
 
-    // Runs before any main window exists: a theme switch with stale hidden windows can crash Qt.
-    void screenshots()
+    void prioritiesAndReuseChains()
     {
-        if (!shotsEnabled()) {
-            QSKIP("QAFL_SHOT_DIR is not set.");
-        }
-        const auto fixture = makeFixture();
-        const auto shoot = [&](const QString& name, const QSharedPointer<Database>& database) {
-            ReportsDialog dialog;
-            dialog.resize(1020, 760);
-            dialog.load(database);
-            dialog.show();
-            QVERIFY(QTest::qWaitForWindowExposed(&dialog));
-            auto page = dialog.findChild<W::Widget*>("qaflWatchtower");
-            QVERIFY(page);
-            page->reload();
-            QVERIFY(takeShot(&dialog, name));
-        };
-
-        applyTheme("light");
-        shoot("safety-check-light.png", fixture.database);
-        shoot("safety-score-light.png", fixture.database);
-
-        applyTheme("dark");
-        shoot("safety-score-dark.png", fixture.database);
-
-        applyTheme("light");
-        {
-            const auto previous = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
-            const auto previousDirection = qApp->layoutDirection();
-            Translator::installTranslators("ar");
-            qApp->setLayoutDirection(Qt::RightToLeft);
-            const auto restore = qScopeGuard([&] {
-                for (auto translator : qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly)) {
-                    if (!previous.contains(translator)) {
-                        delete translator;
-                    }
-                }
-                qApp->setLayoutDirection(previousDirection);
-            });
-            shoot("safety-score-ar.png", fixture.database);
-        }
-    }
-
-    void arabicReportTitle()
-    {
-        const auto previous = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
-        Translator::installTranslators("ar");
-        const auto restoreTranslators = qScopeGuard([&] {
-            for (auto translator : qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly)) {
-                if (!previous.contains(translator)) {
-                    delete translator;
-                }
-            }
-        });
-        ReportsDialog arabic;
-        const auto page = arabic.findChild<W::Widget*>("qaflWatchtower");
-        QVERIFY(page);
-        QCOMPARE(page->findChild<QLabel*>("qaflWatchtowerHeading")->text(), QString("فحص الأمان"));
-        QCOMPARE(page->accessibleName(), QString("فحص الأمان"));
-        QCOMPARE(categoryItems(arabic)->item(0)->text(), QString("فحص الأمان"));
-    }
-
-    void categoryCounts()
-    {
-        const auto fixture = makeFixture();
-        // The strong passwords of the fixture really are strong, so only the weak four are weak.
-        fixture.database->markAsClean();
-        const auto report = W::analyze(fixture.database, Now);
-        // The analysis is read-only.
-        QVERIFY(!fixture.database->isModified());
-        QCOMPARE(fixture.entries["Intranet"]->historyItems().size(), 1);
-
-        QCOMPARE(titles(report, Category::Weak), QStringList({"Netflix", "Old forum", "Printer", "Wiki"}));
-        QCOMPARE(titles(report, Category::Reused), QStringList({"Bank", "Bank backup"}));
-        QCOMPARE(titles(report, Category::Old), QStringList({"Archive", "Intranet", "Storage"}));
-        QCOMPARE(titles(report, Category::Expiring), QStringList({"Domain", "Gym", "Library"}));
-        QCOMPARE(titles(report, Category::MissingTotp), QStringList({"Netflix", "Shop"}));
-        // Distinct entries: Netflix is in two categories.
-        QCOMPARE(report.attention, 4 + 2 + 3 + 3 + 2 - 1);
-
-        // Recycle Bin and excluded entries are never listed.
-        for (int i = 0; i < W::CategoryCount; ++i) {
-            for (const auto& item : report.of(static_cast<Category>(i))) {
-                QVERIFY2(!item.title.startsWith("Deleted"), qPrintable(item.title));
-                QVERIFY2(item.title != "Excluded copy", qPrintable(item.title));
-                QVERIFY(item.entry);
-                QVERIFY(!item.entry->isRecycled());
-                QVERIFY(!item.entry->excludeFromReports());
-            }
-        }
-
-        // Reasons are short derived text.
-        const auto reasonOf = [&](Category category, const QString& title) {
-            for (const auto& item : report.of(category)) {
-                if (item.title == title) {
-                    return item.reason;
-                }
-            }
-            return QString("<missing>");
-        };
-        QCOMPARE(reasonOf(Category::Weak, "Netflix"), QString("Very weak"));
-        // The excluded copy still counts as a user of the password, like on the Health Check page.
-        QCOMPARE(reasonOf(Category::Reused, "Bank"), QString("Used in 3 items"));
-        QVERIFY(reasonOf(Category::Old, "Intranet")
-                    .startsWith("Not changed since " + QLocale().toString(Now.addDays(-500).date(), QLocale::ShortFormat)));
-        QCOMPARE(reasonOf(Category::Expiring, "Gym"),
-                 "Expires on " + QLocale().toString(Now.addDays(10).date(), QLocale::ShortFormat));
-        QCOMPARE(reasonOf(Category::Expiring, "Library"),
-                 "Expired " + QLocale().toString(Now.addDays(-5).date(), QLocale::ShortFormat));
-        QCOMPARE(reasonOf(Category::MissingTotp, "Shop"), QString("Site may support 2FA"));
-
-        // Excluding an entry removes it from every category.
-        fixture.entries["Shop"]->setExcludeFromReports(true);
-        QCOMPARE(titles(W::analyze(fixture.database, Now), Category::MissingTotp), QStringList({"Netflix"}));
-
-    }
-
-    void passwordChangeTime()
-    {
-        const auto fixture = makeFixture();
-        // 500 days ago: the first version with the current password was saved then.
-        QCOMPARE(W::passwordChangedAt(fixture.entries["Intranet"]).date(), Now.addDays(-500).date());
-        // A different old password exists but the change is recent.
-        QCOMPARE(W::passwordChangedAt(fixture.entries["Router"]).date(), Now.addDays(-10).date());
-        // No history: creation time.
-        QCOMPARE(W::passwordChangedAt(fixture.entries["Archive"]).date(), Now.addDays(-400).date());
-        // History without a password change: creation time.
-        QCOMPARE(W::passwordChangedAt(fixture.entries["Storage"]).date(), Now.addDays(-900).date());
-        // The scan never alters the entry.
-        QCOMPARE(fixture.entries["Intranet"]->historyItems().size(), 1);
-        QCOMPARE(fixture.entries["Intranet"]->password(), strong("intranet-new"));
-    }
-
-    void matchesHealthCheck()
-    {
-        const auto fixture = makeFixture();
-        const auto report = W::analyze(fixture.database, Now);
-
-        // The existing Health Check page, on the same database.
-        ReportsWidgetHealthcheck page;
-        page.resize(900, 600);
-        page.loadSettings(fixture.database);
-        page.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&page));
-        page.calculateHealth();
-        auto table = page.findChild<QTableView*>("healthcheckTableView");
-        QVERIFY(table);
-        const auto model = table->model();
-        QVERIFY(model->rowCount() > 0);
-        QStringList weakTitles;
-        QStringList reusedTitles;
-        for (int row = 0; row < model->rowCount(); ++row) {
-            const auto title = model->index(row, 1).data().toString();
-            const auto reason = model->index(row, 4).data().toString();
-            if (reason.contains("weak password", Qt::CaseInsensitive)) {
-                weakTitles << title;
-            }
-            if (reason.contains("Password is used")) {
-                reusedTitles << title;
-            }
-        }
-        weakTitles.sort();
-        reusedTitles.sort();
-        QCOMPARE(weakTitles, titles(report, Category::Weak));
-        QCOMPARE(reusedTitles, titles(report, Category::Reused));
-
-        // And through the library classes directly, for every entry the page would look at.
-        HealthChecker checker(fixture.database);
-        int weak = 0;
-        int reused = 0;
-        for (const auto entry : fixture.database->rootGroup()->entriesRecursive()) {
-            if (entry->isRecycled() || entry->excludeFromReports() || entry->password().isEmpty()) {
-                continue;
-            }
-            const auto reason = checker.evaluate(entry)->scoreReason();
-            weak += reason.contains("weak password", Qt::CaseInsensitive);
-            reused += reason.contains("Password is used");
-        }
-        QCOMPARE(report.count(Category::Weak), weak);
-        QCOMPARE(report.count(Category::Reused), reused);
-        QCOMPARE(weak, 4);
-        QCOMPARE(reused, 2);
-    }
-
-    void neverContainsSecrets()
-    {
-        const QString pwWeak = "TKNpw-weak1";
-        const QString pwWeak2 = "TKNpw-weak2";
-        const QString pwOld = "TKNpw-old-9c41e7";
-        const QString pwNew = "TKNpw-new-5b82d3-Zq7!vR2#mK9$";
-        const QString seed = "TKNTOTPSEEDABCDEFGH";
-        const QString notes = "TKNnotes3a4b5c";
-        const QString protectedAttribute = "TKNprotectedattr6d7e8f";
-        const QString plainAttribute = "TKNplainattr9a0b1c";
-        const QString protectedTitle = "TKNprotectedtitle2d3e4f";
-        const QString urlToken = "TKNurl0d1e2f";
-        const QStringList secrets = {pwWeak, pwWeak2, pwOld, pwNew, seed, notes,
-                                     protectedAttribute, plainAttribute, protectedTitle, urlToken};
-
         auto database = makeDatabase();
-        const auto group = addGroup(database->rootGroup(), "Personal");
-        const auto url = "https://" + urlToken + ".example";
-        // Weak, reused, old, expiring, missing 2FA, all on the same two entries.
-        auto first = addEntry(group, "Visible one", "alex", pwOld, url);
-        auto second = addEntry(group, "Visible two", "alex", pwWeak, url);
-        for (auto entry : {first, second}) {
-            entry->setNotes(notes);
-            entry->attributes()->set("protected-field", protectedAttribute, true);
-            entry->attributes()->set("plain-field", plainAttribute, false);
-            setExpiry(entry, Now.addDays(3));
-        }
-        changePassword(first, pwWeak);
-        setHistoryTime(first, Now.addDays(-900));
-        setTimes(first, Now.addDays(-900), Now.addDays(-700));
-        // A one-time-password entry with a weak password, and one with a protected title.
-        auto totp = addEntry(group, "Authenticated", "alex", pwWeak2, url);
-        totp->setTotp(Totp::createSettings(seed));
-        totp->setNotes(notes);
-        const auto code = totp->totp();
-        QVERIFY(!code.isEmpty());
-        auto hidden = addEntry(group, protectedTitle, "alex", pwNew, url);
-        hidden->attributes()->set(EntryAttributes::TitleKey, protectedTitle, true);
-        hidden->attributes()->set(EntryAttributes::UserNameKey, "TKNprotecteduser7a8b9c", true);
-        hidden->setNotes(notes);
-        setTimes(hidden, Now.addDays(-800), Now.addDays(-800));
-        QStringList more = secrets;
-        more << "TKNprotecteduser7a8b9c" << code << seed.toLower();
+        const auto shared = strong("same");
+        auto* first = addEntry(database, "First", shared);
+        auto* second = addEntry(database, "Second", shared);
+        auto* third = addEntry(database, "Third", shared);
+        addEntry(database, "Different case", shared.toUpper());
+        auto* ignored = addEntry(database, "Ignored", shared);
+        ignored->setExcludeFromReports(true);
+        addEntry(database, "Other cluster A", strong("other"));
+        addEntry(database, "Other cluster B", strong("other"));
+        addEntry(database, "Weak", "password");
+        expiry(addEntry(database, "Expired", {}), -2);
+        expiry(addEntry(database, "Soon", {}), 10);
+        expiry(addEntry(database, "Later", {}), 60);
+        auto* old = addEntry(database, "Old", strong("old"));
+        auto time = old->timeInfo();
+        time.setCreationTime(QDateTime::currentDateTime().addDays(-400));
+        old->setTimeInfo(time);
+        database->markAsClean();
 
-        const auto report = W::analyze(database, Now);
-        for (int i = 0; i < W::CategoryCount; ++i) {
-            QVERIFY2(report.count(static_cast<Category>(i)) > 0, qPrintable(QString::number(i)));
-        }
-        QVERIFY(titles(report, Category::Old).contains("Untitled"));
-
-        const auto leaks = [&](const QStringList& texts, const QString& where) {
-            for (const auto& text : texts) {
-                for (const auto& secret : more) {
-                    QVERIFY2(!text.contains(secret, Qt::CaseInsensitive),
-                             qPrintable(where + " leaks " + secret + " in " + text));
-                }
-                QVERIFY2(!text.contains("otpauth"), qPrintable(where + ": " + text));
-                QVERIFY2(!text.contains("protected-field"), qPrintable(where + ": " + text));
-                QVERIFY2(!text.contains("plain-field"), qPrintable(where + ": " + text));
-            }
-        };
-
-        // Report items.
-        QStringList itemTexts;
-        for (int i = 0; i < W::CategoryCount; ++i) {
-            for (const auto& item : report.of(static_cast<Category>(i))) {
-                itemTexts << item.title << item.username << item.group << item.reason;
+        const auto report = Radar::analyze(database);
+        QCOMPARE(report.count(Category::Reused), 5);
+        QSet<Entry*> members;
+        const auto id = report.of(Category::Reused).first().cluster;
+        for (const auto& item : report.of(Category::Reused)) {
+            QVERIFY(item.cluster > 0);
+            QVERIFY(item.reason.isEmpty());
+            if (item.cluster == id) {
+                members.insert(item.entry.data());
             }
         }
-        leaks(itemTexts, "report");
+        const QSet<Entry*> expected{first, second, third};
+        QCOMPARE(members, expected);
+        QCOMPARE(report.count(Category::Weak), 1);
+        QCOMPARE(report.count(Category::Expired), 1);
+        QCOMPARE(report.count(Category::Expiring), 1);
+        QCOMPARE(report.count(Category::Old), 1);
+        QCOMPARE(report.count(Category::Ignored), 1);
+        QCOMPARE(report.count(Category::Breached), 0);
+        QVERIFY(!database->isModified());
 
-        // The page: every model role of every row of every category, every label, tip and accessible text.
-        W::Widget page;
-        page.resize(960, 700);
+        Radar::Widget page;
+        page.resize(420, 580);
         page.load(database);
         page.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&page));
-        page.reload();
-        auto list = page.findChild<QListView*>("qaflWatchtowerList");
-        auto scoreRing = page.findChild<QWidget*>("qaflWatchtowerScoreRing");
-        auto scoreWord = page.findChild<QLabel*>("qaflWatchtowerScoreLabel");
-        QVERIFY(list && scoreRing && scoreWord);
-        QVERIFY(!scoreRing->accessibleName().isEmpty());
-        QVERIFY(!scoreWord->text().isEmpty());
-        leaks({scoreRing->accessibleName(), scoreRing->toolTip(), scoreWord->text(), scoreWord->accessibleName()},
-              "score");
-        for (int i = 0; i < W::CategoryCount; ++i) {
-            page.selectCategory(static_cast<Category>(i));
-            QVERIFY(list->model()->rowCount() > 0);
-            leaks(allModelTexts(list->model()), "model " + QString::number(i));
-            leaks(allTexts(&page), "page " + QString::number(i));
-            // Text drawn in the rows' accessible interface.
-            QCOMPARE(list->model()->rowCount(), report.count(static_cast<Category>(i)));
-        }
-        QVERIFY(!page.grab().isNull());
-
-        // Nothing is logged or copied: the clipboard is untouched by browsing and activating rows.
-        QSignalSpy activated(&page, &W::Widget::entryActivated);
-        page.selectCategory(Category::Weak);
-        QTest::keyClick(list, Qt::Key_Return);
-        QCOMPARE(activated.count(), 1);
-    }
-
-    void pageIsFirstAndSelected()
-    {
-        applyTheme("light");
-        const auto fixture = makeFixture();
-        ReportsDialog dialog;
-        dialog.resize(1000, 720);
-        dialog.load(fixture.database);
-        dialog.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&dialog));
-
-        auto stack = dialog.findChild<QStackedWidget*>("stackedWidget");
-        auto page = dialog.findChild<W::Widget*>("qaflWatchtower");
-        QVERIFY(stack && page);
-        auto categories = categoryItems(dialog);
-        QVERIFY(categories->property("qaflSettingsCategories").toBool());
-        QCOMPARE(categories->viewMode(), QListView::ListMode);
-        QCOMPARE(categories->item(0)->text(), QString("Safety check"));
-        QCOMPARE(page->findChild<QLabel*>("qaflWatchtowerHeading")->text(), QString("Safety check"));
-        QCOMPARE(page->accessibleName(), QString("Safety check"));
-        QCOMPARE(categories->currentRow(), 0);
-        QCOMPARE(stack->currentWidget(), page);
-        QCOMPARE(stack->indexOf(page), 0);
-        QVERIFY(page->isVisible());
-        QTRY_VERIFY(page->isLoaded());
-        // The existing pages are all still there, in their order, behind it.
-        QStringList names;
-        for (int i = 0; i < categories->count(); ++i) {
-            names << categories->item(i)->text();
-        }
-        QCOMPARE(names.first(), QString("Safety check"));
-        QVERIFY(names.contains("Health Check"));
-        QVERIFY(names.contains("HIBP"));
-        QVERIFY(names.contains("Statistics"));
-        m_qaflPages = names;
-
-        // Opening an entry from a row uses the dialog's edit widget, then returns to the page.
-        auto list = page->findChild<QListView*>("qaflWatchtowerList");
-        QVERIFY(list && list->model()->rowCount() > 0);
-        QCOMPARE(page->currentCategory(), Category::Weak);
-        list->setFocus();
-        QSignalSpy spy(page, &W::Widget::entryActivated);
-        QTest::keyClick(list, Qt::Key_Return);
-        QCOMPARE(spy.count(), 1);
-        auto edit = dialog.findChild<EditEntryWidget*>("editEntryWidget");
-        QVERIFY(edit);
-        QTRY_COMPARE(stack->currentWidget(), static_cast<QWidget*>(edit));
-        emit edit->editFinished(false);
-        QTRY_COMPARE(stack->currentWidget(), static_cast<QWidget*>(page));
-        QTRY_VERIFY(page->isLoaded());
-        QCOMPARE(list->model()->rowCount(), 4);
-
-        // Double click does the same (press and release first, as a real click sequence does).
-        const auto rect = list->visualRect(list->model()->index(1, 0));
-        QTest::mousePress(list->viewport(), Qt::LeftButton, Qt::NoModifier, rect.center());
-        QTest::mouseRelease(list->viewport(), Qt::LeftButton, Qt::NoModifier, rect.center());
-        QTest::mouseDClick(list->viewport(), Qt::LeftButton, Qt::NoModifier, rect.center());
-        QTRY_COMPARE(stack->currentWidget(), static_cast<QWidget*>(edit));
-        emit edit->editFinished(false);
-        QTRY_COMPARE(stack->currentWidget(), static_cast<QWidget*>(page));
-    }
-
-    void selectedReportItemShowsKeyboardFocus()
-    {
-        const auto fixture = makeFixture();
-        W::Widget page;
-        page.load(fixture.database);
-        page.reload();
-        page.selectCategory(Category::Reused);
-        auto* list = page.findChild<QListView*>("qaflWatchtowerList");
-        QVERIFY(list);
-        const auto index = list->model()->index(0, 0);
-        QVERIFY(index.isValid());
-
-        QStyleOptionViewItem option;
-        option.initFrom(list);
-        option.widget = list;
-        option.rect = QRect(0, 0, 500, 56);
-        option.state = QStyle::State_Enabled | QStyle::State_Selected | QStyle::State_HasFocus;
-        const auto render = [&] {
-            QImage image(option.rect.size(), QImage::Format_RGB32);
-            image.fill(QColor(Qafl::current().bgSurface));
-            QPainter painter(&image);
-            list->itemDelegateForIndex(index)->paint(&painter, option, index);
-            painter.end();
-            return image;
-        };
-        const auto idle = render();
-        option.state |= QStyle::State_KeyboardFocusChange;
-        const auto focused = render();
-        QCOMPARE(focused.pixelColor(option.rect.center().x(), 1), QColor(Qafl::current().accent));
-        QVERIFY(focused != idle);
-    }
-
-    void tilesSelectCategories()
-    {
-        const auto fixture = makeFixture();
-        W::Widget page;
-        page.resize(960, 700);
-        page.load(fixture.database);
-        page.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&page));
-        page.reload();
-        auto list = page.findChild<QListView*>("qaflWatchtowerList");
-        auto summary = page.findChild<QLabel*>("qaflWatchtowerSummary");
-        QVERIFY(list && summary);
-        QCOMPARE(summary->text(), QString("%1 items need attention").arg(page.report().attention));
-        const int expected[] = {4, 2, 3, 3, 2};
-        for (int i = 0; i < W::CategoryCount; ++i) {
-            auto tile = page.findChild<QAbstractButton*>(QString("qaflWatchtowerTile%1").arg(i));
-            QVERIFY(tile);
-            QVERIFY(tile->accessibleName().endsWith(QString(": %1").arg(expected[i])));
-            QTest::mouseClick(tile, Qt::LeftButton);
-            QCOMPARE(page.currentCategory(), static_cast<Category>(i));
-            QVERIFY(tile->isChecked());
-            QCOMPARE(list->model()->rowCount(), expected[i]);
-        }
-        // Row text: title, username and group path, then a reason.
-        page.selectCategory(Category::Reused);
-        QCOMPARE(list->model()->index(0, 0).data().toString(), QString("Bank"));
-        QVERIFY(list->model()->index(0, 0).data(Qt::AccessibleTextRole).toString().contains("Passwords / Personal"));
-        QVERIFY(list->model()->index(0, 0).data(Qt::AccessibleTextRole).toString().contains("Used in 3"));
-
-        // The context menu offers "Exclude from reports"; choosing it uses the existing entry flag.
-        page.selectCategory(Category::MissingTotp);
-        QCOMPARE(list->model()->rowCount(), 2);
-        auto entry = fixture.entries["Shop"];
-        QVERIFY(!entry->excludeFromReports());
-        const auto pick = std::make_shared<std::function<void()>>();
-        *pick = [pick] {
-            auto menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
-            if (!menu) {
-                QTimer::singleShot(20, *pick);
-                return;
-            }
-            const auto actions = menu->actions();
-            QStringList texts;
-            for (auto action : actions) {
-                texts << action->text();
-            }
-            QVERIFY(texts.contains("Edit item…"));
-            QVERIFY(texts.contains("Exclude from reports"));
-            for (auto action : actions) {
-                if (action->text() == "Exclude from reports") {
-                    action->trigger();
-                }
-            }
-            menu->close();
-        };
-        QTimer::singleShot(20, *pick);
-        const auto shopRow = [&] {
-            for (int row = 0; row < list->model()->rowCount(); ++row) {
-                if (list->model()->index(row, 0).data().toString() == "Shop") {
-                    return row;
-                }
-            }
-            return -1;
-        }();
-        QVERIFY(shopRow >= 0);
-        emit list->customContextMenuRequested(list->visualRect(list->model()->index(shopRow, 0)).center());
-        QVERIFY(entry->excludeFromReports());
-        QCOMPARE(list->model()->rowCount(), 1);
-        QCOMPARE(list->model()->index(0, 0).data().toString(), QString("Netflix"));
-    }
-
-    void safetyScoreFormulaAndTiers()
-    {
-        // Known 10-eligible-item fixture:
-        //   2 weak (one also missing 2FA -> max penalty 1.0 each), 1 reused-only pair (2 items x 0.8),
-        //   1 old-only (0.3), 5 healthy (0.0). Non-eligible items (no password, excluded, recycled) are ignored.
-        //   sum(penalties) = 1.0 + 1.0 + 0.8 + 0.8 + 0.3 = 3.9
-        //   score = round(100 * (1 - 3.9 / 10)) = round(61.0) = 61 -> "Fair".
-        auto database = makeDatabase();
-        const auto group = addGroup(database->rootGroup(), "Personal");
-        addEntry(group, "Weak with site", "sam", "password", "https://weak.example");
-        addEntry(group, "Weak plain", "sam", "qwerty123");
-        addEntry(group, "Pair A", "sam", strong("reused-pair"));
-        addEntry(group, "Pair B", "sam", strong("reused-pair"));
-        auto aged = addEntry(group, "Aged", "sam", strong("aged"));
-        setTimes(aged, Now.addDays(-400), Now.addDays(-400));
-        for (int i = 1; i <= 5; ++i) {
-            addEntry(group, QStringLiteral("Healthy %1").arg(i), "sam", strong(QStringLiteral("ok-%1").arg(i)));
-        }
-        // Non-eligible: passwordless expiring, excluded, recycled.
-        setExpiry(addEntry(group, "Domain", "sam", QString()), Now.addDays(5));
-        addEntry(group, "Excluded weak", "sam", "letmein1")->setExcludeFromReports(true);
-        auto bin = addGroup(database->rootGroup(), "Trash");
-        addEntry(bin, "Recycled weak", "sam", "abc12345");
-        database->recycleGroup(bin);
-
-        const auto report = W::analyze(database, Now);
-        QCOMPARE(report.eligible, 10);
-        QCOMPARE(report.score, 61);
-        QCOMPARE(W::scoreLabel(report.score), QString("Fair"));
-
-        W::Widget page;
-        page.resize(960, 700);
-        page.load(database);
-        page.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&page));
-        page.reload();
-        auto ring = page.findChild<QWidget*>("qaflWatchtowerScoreRing");
-        auto word = page.findChild<QLabel*>("qaflWatchtowerScoreLabel");
-        auto summary = page.findChild<QLabel*>("qaflWatchtowerSummary");
-        QVERIFY(ring && word && summary);
-        QCOMPARE(word->text(), QString("Fair"));
-        QCOMPARE(ring->accessibleName(), QString("Safety score 61 out of 100, Fair"));
-        QCOMPARE(summary->text(), QString("6 items need attention"));
-
-        // Expired (0.6) vs expiring soon (0.2) + missing 2FA (0.2) across 5 eligible items:
-        //   sum = 1.0 -> round(100 * (1 - 1.0 / 5)) = 80 -> "Good".
-        auto goodDb = makeDatabase();
-        const auto goodGroup = addGroup(goodDb->rootGroup(), "Personal");
-        setExpiry(addEntry(goodGroup, "Expired", "sam", strong("exp1")), Now.addDays(-5));
-        setExpiry(addEntry(goodGroup, "Soon", "sam", strong("exp2")), Now.addDays(10));
-        addEntry(goodGroup, "No 2FA", "sam", strong("no2fa"), "https://site.example");
-        addEntry(goodGroup, "Good 1", "sam", strong("good1"));
-        addEntry(goodGroup, "Good 2", "sam", strong("good2"));
-        const auto goodReport = W::analyze(goodDb, Now);
-        QCOMPARE(goodReport.eligible, 5);
-        QCOMPARE(goodReport.score, 80);
-        QCOMPARE(W::scoreLabel(goodReport.score), QString("Good"));
-        page.load(goodDb);
-        page.reload();
-        QCOMPARE(word->text(), QString("Good"));
-        QCOMPARE(ring->accessibleName(), QString("Safety score 80 out of 100, Good"));
-
-        // Needs work: 2 eligible items, 1 weak (1.0) + 1 old (0.3) -> round(100 * (1 - 1.3 / 2)) = 35.
-        auto lowDb = makeDatabase();
-        const auto lowGroup = addGroup(lowDb->rootGroup(), "Personal");
-        addEntry(lowGroup, "Weak", "sam", "password");
-        auto lowOld = addEntry(lowGroup, "Old", "sam", strong("low-old"));
-        setTimes(lowOld, Now.addDays(-500), Now.addDays(-500));
-        const auto lowReport = W::analyze(lowDb, Now);
-        QCOMPARE(lowReport.eligible, 2);
-        QCOMPARE(lowReport.score, 35);
-        QCOMPARE(W::scoreLabel(lowReport.score), QString("Needs work"));
-        page.load(lowDb);
-        page.reload();
-        QCOMPARE(word->text(), QString("Needs work"));
-        QCOMPARE(ring->accessibleName(), QString("Safety score 35 out of 100, Needs work"));
-
-        // Empty and all-good vaults score 100 ("Excellent").
-        const auto emptyReport = W::analyze(makeDatabase(), Now);
-        QCOMPARE(emptyReport.eligible, 0);
-        QCOMPARE(emptyReport.score, 100);
-        QCOMPARE(W::analyze(nullptr, Now).score, 100);
-        const auto healthyReport = W::analyze(makeHealthyDatabase(), Now);
-        QCOMPARE(healthyReport.eligible, 3);
-        QCOMPARE(healthyReport.score, 100);
-
-        // Tier boundaries.
-        QCOMPARE(W::scoreLabel(100), QString("Excellent"));
-        QCOMPARE(W::scoreLabel(90), QString("Excellent"));
-        QCOMPARE(W::scoreLabel(89), QString("Good"));
-        QCOMPARE(W::scoreLabel(70), QString("Good"));
-        QCOMPARE(W::scoreLabel(69), QString("Fair"));
-        QCOMPARE(W::scoreLabel(50), QString("Fair"));
-        QCOMPARE(W::scoreLabel(49), QString("Needs work"));
-        QCOMPARE(W::scoreLabel(0), QString("Needs work"));
-    }
-
-    void tileLinksAndRtlArrow()
-    {
-        // Partial vault: Weak=1, Reused=2, Old=0, Expiring=0, Missing 2FA=1.
-        auto database = makeDatabase();
-        const auto group = addGroup(database->rootGroup(), "Personal");
-        addEntry(group, "Weak item", "sam", "password");
-        addEntry(group, "Reuse A", "sam", strong("reuse-only"));
-        addEntry(group, "Reuse B", "sam", strong("reuse-only"));
-        addEntry(group, "Site item", "sam", strong("site-only"), "https://site.example");
-
-        W::Widget page;
-        page.resize(960, 700);
-        page.load(database);
-        page.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&page));
-        page.reload();
-        QCoreApplication::processEvents();
-
-        auto list = page.findChild<QListView*>("qaflWatchtowerList");
-        QVERIFY(list);
-
-        const int expected[] = {1, 2, 0, 0, 1};
-        for (int i = 0; i < W::CategoryCount; ++i) {
-            auto tile = page.findChild<QAbstractButton*>(QString("qaflWatchtowerTile%1").arg(i));
-            auto link = page.findChild<QAbstractButton*>(QString("qaflWatchtowerTileLink%1").arg(i));
-            QVERIFY(tile && link);
-            QCOMPARE(page.report().count(static_cast<Category>(i)), expected[i]);
-            QCOMPARE(link->isVisible(), expected[i] > 0);
-            if (expected[i] > 0) {
-                QVERIFY(link->text().contains(QStringLiteral("Show items")));
-                QVERIFY(link->text().contains(QChar(0x2192)));
-                QVERIFY(!link->text().contains(QChar(0x2190)));
-                QVERIFY(link->focusPolicy() & Qt::TabFocus);
-                QCOMPARE(tile->nextInFocusChain(), static_cast<QWidget*>(link));
-            }
-        }
-
-        // Clicking a "Show items" link opens the same category list as clicking the tile.
-        auto tile0 = page.findChild<QAbstractButton*>("qaflWatchtowerTile0");
-        auto link0 = page.findChild<QAbstractButton*>("qaflWatchtowerTileLink0");
-        auto tile1 = page.findChild<QAbstractButton*>("qaflWatchtowerTile1");
-        auto link1 = page.findChild<QAbstractButton*>("qaflWatchtowerTileLink1");
-        auto tile4 = page.findChild<QAbstractButton*>("qaflWatchtowerTile4");
-        auto link4 = page.findChild<QAbstractButton*>("qaflWatchtowerTileLink4");
-        QVERIFY(tile0 && link0 && tile1 && link1 && tile4 && link4);
-
-        QTest::mouseClick(link1, Qt::LeftButton);
+        QTRY_VERIFY(page.isLoaded());
+        auto* scroll = page.findChild<QScrollArea*>("qaflRadarScroll");
+        QVERIFY(scroll && scroll->widget()->width() <= scroll->viewport()->width());
         QCOMPARE(page.currentCategory(), Category::Reused);
-        QVERIFY(tile1->isChecked());
-        QCOMPARE(list->model()->rowCount(), 2);
-        QCOMPARE(list->model()->index(0, 0).data().toString(), QString("Reuse A"));
-
-        // Enter and Space activate the link too.
-        QTest::keyClick(link4, Qt::Key_Return);
-        QCOMPARE(page.currentCategory(), Category::MissingTotp);
-        QVERIFY(tile4->isChecked());
-        QCOMPARE(list->model()->rowCount(), 1);
-        QCOMPARE(list->model()->index(0, 0).data().toString(), QString("Site item"));
-
-        QTest::keyClick(link0, Qt::Key_Space);
-        QCOMPARE(page.currentCategory(), Category::Weak);
-        QVERIFY(tile0->isChecked());
-        QCOMPARE(list->model()->rowCount(), 1);
-        QCOMPARE(list->model()->index(0, 0).data().toString(), QString("Weak item"));
-
-        // RTL mirrors the arrow and moves the link to the right (leading) side of the tile.
-        QVERIFY(link0->geometry().left() < tile0->width() / 2);
+        auto chains = page.findChildren<QLabel*>("qaflRadarChain");
+        QCOMPARE(chains.size(), 2);
+        QVERIFY(chains.first()->text().contains("3 accounts → 1 password · Rotate any 2"));
+        QCOMPARE(page.findChildren<QPushButton*>("qaflRadarRotate").size(), 5);
         page.setLayoutDirection(Qt::RightToLeft);
         QCoreApplication::processEvents();
-        QCOMPARE(link0->layoutDirection(), Qt::RightToLeft);
-        QVERIFY(link0->text().contains(QChar(0x2190)));
-        QVERIFY(!link0->text().contains(QChar(0x2192)));
-        QVERIFY(link0->geometry().right() > tile0->width() / 2);
-
-        page.setLayoutDirection(Qt::LeftToRight);
-        QCoreApplication::processEvents();
-        QVERIFY(link0->text().contains(QChar(0x2192)));
-        QVERIFY(!link0->text().contains(QChar(0x2190)));
+        QVERIFY(scroll->widget()->width() <= scroll->viewport()->width());
+        QCOMPARE(page.findChild<QLabel*>("qaflRadarBreachSplit")->layoutDirection(), Qt::LeftToRight);
     }
 
-    void allGoodIsCalm()
+    void offlineDirectoryMatchesOnlyWebsiteLogins()
     {
-        W::Widget page;
-        page.resize(960, 700);
-        page.load(makeHealthyDatabase());
+        QVERIFY(Radar::siteForWebsite("HTTPS://login.GitHub.COM.:443/session").passkey);
+        QVERIFY(Radar::siteForWebsite("github.com/path").totp);
+        QVERIFY(Radar::siteForWebsite("https://www.mercadolivre.com.br").totp);
+        QVERIFY(Radar::siteForWebsite("https://github.com").security.isValid());
+        QVERIFY(Radar::siteForWebsite("https://github.com").changePassword.isValid());
+        QFile directory(":/qafl/sites/2fa-passkeys.json");
+        QVERIFY(directory.open(QIODevice::ReadOnly));
+        QVERIFY(QJsonDocument::fromJson(directory.readAll()).object().value("sites").toObject().size() >= 120);
+        for (const auto& url : {"https://github.com.invalid", "https://evilgithub.com", "https://github.com@evil.com",
+                                "ftp://github.com", "{REF:U@T:GitHub}", ""}) {
+            const auto site = Radar::siteForWebsite(QString::fromLatin1(url));
+            QVERIFY(!site.totp && !site.passkey);
+        }
+
+        auto database = makeDatabase();
+        auto* missingBoth = addEntry(database, "Both", strong("both"), "https://github.com");
+        auto* onlyPasskey = addEntry(database, "Has TOTP", strong("totp"), "https://github.com");
+        auto* onlyTotp = addEntry(database, "Has passkey", strong("passkey"), "https://github.com");
+        auto* covered = addEntry(database, "Covered", strong("covered"), "https://github.com");
+        auto* nonLogin = addEntry(database, "Unrelated", strong("non-login"), "https://github.com");
+        nonLogin->attributes()->set(Qafl::NewItem::TypeAttribute, QStringLiteral("wifi"));
+        addEntry(database, "No URL", strong("no-url"));
+        addEntry(database, "Unknown", strong("unknown"), "https://unknown.example");
+        for (auto* entry : {onlyPasskey, covered}) {
+            entry->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
+        }
+        for (auto* entry : {onlyTotp, covered}) {
+            entry->attributes()->set(EntryAttributes::PasskeyAttribute, QStringLiteral("test-passkey-key"), true);
+            QVERIFY(entry->hasPasskey());
+        }
+        const auto report = Radar::analyze(database);
+        QCOMPARE(report.count(Category::Upgrades), 3);
+        for (const auto& item : report.of(Category::Upgrades)) {
+            QCOMPARE(item.suggestTotp, item.entry == missingBoth || item.entry == onlyTotp);
+            QCOMPARE(item.suggestPasskey, item.entry == missingBoth || item.entry == onlyPasskey);
+        }
+        QCOMPARE(report.score, 100);
+    }
+
+    void survivalAndIgnore()
+    {
+        const auto database = makeDatabase();
+        auto kdf = QSharedPointer<Argon2Kdf>::create(Argon2Kdf::Type::Argon2id);
+        QVERIFY(kdf->setRounds(3));
+        QVERIFY(kdf->setMemory(64 * 1024));
+        database->setKdf(kdf);
+        database->markAsClean();
+        auto facts = Radar::vaultSurvival(*database);
+        QVERIFY(facts.kdf.contains("Argon2id"));
+        QVERIFY(facts.cipher.contains("AES"));
+        QVERIFY(facts.strongKdf);
+        QVERIFY(!facts.backupsOn);
+        QVERIFY(!database->isModified());
+        QVERIFY(kdf->setRounds(2));
+        QVERIFY(!Radar::vaultSurvival(*database).strongKdf);
+        QVERIFY(kdf->setRounds(3));
+        QVERIFY(kdf->setMemory(16 * 1024));
+        QVERIFY(!Radar::vaultSurvival(*database).strongKdf);
+        QVERIFY(kdf->setMemory(64 * 1024));
+        auto* weak = addEntry(database, "Ignore then restore", "password");
+
+        Radar::Widget page;
+        page.resize(780, 650);
+        page.load(database);
         page.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&page));
-        page.reload();
+        QTRY_VERIFY(page.isLoaded());
+        auto* settings = page.findChild<QPushButton*>("qaflRadarBackup");
+        QCOMPARE(settings->text(), QStringLiteral("Backups off · Turn on"));
+        const auto restoreConfig = qScopeGuard([] { config()->set(Config::BackupBeforeSave, false); });
+        config()->set(Config::BackupBeforeSave, true);
+        QCOMPARE(settings->text(), QStringLiteral("Backups on"));
+        QVERIFY(Radar::vaultSurvival(*database).backupsOn);
+        QVERIFY(page.findChild<QLabel*>("qaflRadarEncryption")->text().contains("Strong"));
+
+        page.findChild<QPushButton*>("qaflRadarIgnore")->click();
+        QTRY_VERIFY(weak->excludeFromReports());
+        QCOMPARE(page.report().count(Category::Weak), 0);
+        QCOMPARE(page.report().count(Category::Ignored), 1);
+        page.selectCategory(Category::Ignored);
+        auto* undo = page.findChild<QPushButton*>("qaflRadarUndoIgnore");
+        QVERIFY(undo);
+        page.findChild<QPushButton*>("qaflRadarCategory7")->click();
+        QVERIFY(!page.findChild<QPushButton*>("qaflRadarUndoIgnore"));
+        page.selectCategory(Category::Ignored);
+        page.findChild<QPushButton*>("qaflRadarUndoIgnore")->click();
+        QTRY_VERIFY(!weak->excludeFromReports());
+        QCOMPARE(page.report().count(Category::Weak), 1);
+        page.hide();
+        QVERIFY(!page.isLoaded());
         QCOMPARE(page.report().attention, 0);
-        QCOMPARE(page.report().score, 100);
-        QCOMPARE(page.findChild<QLabel*>("qaflWatchtowerScoreLabel")->text(), QString("Excellent"));
-        QCOMPARE(page.findChild<QWidget*>("qaflWatchtowerScoreRing")->accessibleName(),
-                 QString("Safety score 100 out of 100, Excellent"));
-        QCOMPARE(page.findChild<QLabel*>("qaflWatchtowerSummary")->text(), QString("Everything looks good"));
-        QVERIFY(!page.findChild<QWidget*>("qaflWatchtowerListSection")->isVisible());
-        for (int i = 0; i < W::CategoryCount; ++i) {
-            QVERIFY(page.findChild<QAbstractButton*>(QString("qaflWatchtowerTile%1").arg(i))
-                        ->accessibleName()
-                        .endsWith(": 0"));
-            QVERIFY(!page.findChild<QAbstractButton*>(QString("qaflWatchtowerTileLink%1").arg(i))->isVisible());
+        QVERIFY(!page.findChild<QPushButton*>("qaflRadarUndoIgnore"));
+    }
+
+    void optInAndSecretConfinement()
+    {
+        auto database = makeDatabase();
+        const auto shared = strong("shared-sentinel");
+        const auto oldPassword = strong("history-sentinel");
+        const auto protectedTitle = QStringLiteral("protected-title-sentinel");
+        const auto protectedUser = QStringLiteral("protected-user-sentinel");
+        const auto seed = QStringLiteral("JBSWY3DPEHPK3PXP");
+        const auto notes = QStringLiteral("notes-sentinel");
+        const auto attribute = QStringLiteral("protected-attribute-sentinel");
+        auto* first = addEntry(database, "Public", oldPassword, "https://github.com");
+        first->beginUpdate();
+        first->setPassword(shared);
+        first->endUpdate();
+        auto* second = addEntry(database, protectedTitle, shared, "https://github.com");
+        second->attributes()->set(EntryAttributes::TitleKey, protectedTitle, true);
+        second->attributes()->set(EntryAttributes::UserNameKey, protectedUser, true);
+        second->attributes()->set("Protected Sentinel", attribute, true);
+        second->setNotes(notes);
+        second->setTotp(Totp::createSettings(seed));
+        expiry(second, 2);
+        addEntry(database, "Weak item", "password");
+        addEntry(database, "Ignored", strong("ignored"))->setExcludeFromReports(true);
+        QStringList secrets{shared, oldPassword, protectedTitle, protectedUser, seed, second->totp(), notes,
+                            attribute, QString::fromLatin1(sha1(shared)), QString::fromLatin1(sha1(shared).mid(5)),
+                            QString::fromLatin1(sha1(shared).left(5)),
+                            QString::fromLatin1(sha1(oldPassword)), QStringLiteral("Protected Sentinel")};
+        const auto previousLogger = qInstallMessageHandler(captureMessage);
+        const auto restoreLogger = qScopeGuard([&] {
+            qInstallMessageHandler(previousLogger);
+            const QMutexLocker lock(&logMutex);
+            capturedMessages.clear();
+        });
+
+#ifdef KPXC_FEATURE_NETWORK
+        FakeNetwork network;
+        network.response = sha1(shared).mid(5) + ":2\r\n";
+        const auto previous = g_netMgr;
+        g_netMgr = &network;
+        const auto restoreManager = qScopeGuard([&] { g_netMgr = previous; });
+#endif
+
+        Radar::Widget page;
+        page.resize(780, 650);
+        QSignalSpy started(&page, &Radar::Widget::breachCheckStarted);
+        page.load(database);
+        page.show();
+        QTRY_VERIFY(page.isLoaded());
+        QCOMPARE(started.size(), 0);
+        QCOMPARE(page.report().count(Category::Breached), 0);
+
+        auto* example = page.findChild<QLabel*>("qaflRadarBreachSplit");
+        QVERIFY(example);
+        QCOMPARE(example->text(), QStringLiteral("SHA-1(password) = [5BAA6 → sent to HIBP] + [35 chars stay offline]"));
+        QCOMPARE(example->layoutDirection(), Qt::LeftToRight);
+        auto* run = page.findChild<QPushButton*>("qaflWatchtowerBreachButton");
+#ifdef KPXC_FEATURE_NETWORK
+        QCOMPARE(network.urls.size(), 0);
+        run->click();
+        auto* consent = page.findChild<QMessageBox*>("qaflRadarBreachConsent");
+        QVERIFY(consent && consent->isVisible());
+        QCOMPARE(network.urls.size(), 0);
+        consent->button(QMessageBox::Cancel)->click();
+        QCOMPARE(started.size(), 0);
+        QCOMPARE(network.urls.size(), 0);
+        QTRY_VERIFY(!page.findChild<QMessageBox*>("qaflRadarBreachConsent"));
+        run->click();
+        page.findChild<QMessageBox*>("qaflRadarBreachConsent")->button(QMessageBox::Yes)->click();
+        QTRY_COMPARE(page.report().count(Category::Breached), 2);
+        QCOMPARE(started.size(), 1);
+        QCOMPARE(network.urls.size(), 2); // Only one request for the shared password.
+        for (const auto& url : network.urls) {
+            QCOMPARE(url.host(), QStringLiteral("api.pwnedpasswords.com"));
+            QVERIFY(url.query().isEmpty());
+            QVERIFY(url.path() == "/range/" + QString::fromLatin1(sha1(shared).left(5))
+                    || url.path() == "/range/5BAA6");
         }
-        // No database at all is just as calm.
-        W::Widget empty;
-        empty.show();
-        empty.reload();
-        QCOMPARE(empty.report().attention, 0);
-        QCOMPARE(empty.report().score, 100);
-        QCOMPARE(empty.findChild<QWidget*>("qaflWatchtowerScoreRing")->accessibleName(),
-                 QString("Safety score 100 out of 100, Excellent"));
-    }
-
-    void breachCardOpensExistingPage()
-    {
-        const auto fixture = makeFixture();
-        ReportsDialog dialog;
-        dialog.resize(1000, 720);
-        dialog.load(fixture.database);
-        dialog.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&dialog));
-        auto stack = dialog.findChild<QStackedWidget*>("stackedWidget");
-        auto hibp = dialog.findChild<ReportsWidgetHibp*>();
-        auto page = dialog.findChild<W::Widget*>("qaflWatchtower");
-        QVERIFY(stack && hibp && page);
-
-        auto card = page->findChild<QWidget*>("qaflWatchtowerBreachCard");
-        QVERIFY(card && card->isVisible());
-        const auto body = page->findChild<QLabel*>("qaflWatchtowerBreachBody")->text();
-        QVERIFY(body.contains("partial hash"));
-        QVERIFY(body.contains("optional"));
-        QCOMPARE(page->findChild<QLabel*>("qaflWatchtowerBreachHeading")->text(), QString("Check for breached passwords"));
-
-        // Nothing has been started on the HIBP page.
-        auto validation = hibp->findChild<QPushButton*>("validationButton");
-        auto progress = hibp->findChild<QProgressBar*>("progressBar");
-        QVERIFY(validation && progress);
-        QVERIFY(validation->isEnabled());
-        QVERIFY(!progress->isVisible());
-
-        auto button = page->findChild<QPushButton*>("qaflWatchtowerBreachButton");
-        QVERIFY(button);
-        QTest::mouseClick(button, Qt::LeftButton);
-        QCOMPARE(stack->currentWidget(), static_cast<QWidget*>(hibp));
-        QCOMPARE(categoryItems(dialog)->currentRow(), stack->indexOf(hibp));
-        // Still nothing started: the check begins only when the user presses its own button.
-        QVERIFY(validation->isEnabled());
-        QVERIFY(!progress->isVisible());
-        QVERIFY(!progress->isVisible() && progress->value() <= 0);
-    }
-
-    void classicDialogUnchanged()
-    {
-        applyTheme("classic");
-        const auto restore = qScopeGuard([] { applyTheme("light"); });
-        const auto fixture = makeFixture();
-        ReportsDialog dialog;
-        dialog.load(fixture.database);
-        dialog.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&dialog));
-        QVERIFY(!dialog.findChild<W::Widget*>());
-        QVERIFY(!dialog.findChild<QWidget*>("qaflWatchtowerScoreRing"));
-        QVERIFY(!dialog.findChild<QAbstractButton*>("qaflWatchtowerTileLink0"));
-        auto categories = categoryItems(dialog);
-        QStringList names;
-        for (int i = 0; i < categories->count(); ++i) {
-            names << categories->item(i)->text();
+#else
+        QVERIFY(!run->isEnabled());
+#endif
+        for (std::size_t i = 0; i < Radar::CategoryCount; ++i) {
+            const auto category = static_cast<Category>(i);
+            page.selectCategory(category);
+            auto texts = collectTexts(page);
+            for (const auto& item : page.report().of(category)) {
+                texts << item.reason;
+            }
+            for (const auto& text : texts) {
+                for (const auto& secret : secrets) {
+                    QVERIFY2(secret.isEmpty() || !text.contains(secret, Qt::CaseInsensitive),
+                             "Radar text includes a secret fixture value");
+                }
+            }
         }
-        QVERIFY(!names.contains("Safety check"));
-        QCOMPARE(names.first(), QString("Statistics"));
-        QCOMPARE(names.size(), m_qaflPages.size() - 1);
-        QCOMPARE(names, m_qaflPages.mid(1));
-        QCOMPARE(categories->currentRow(), 0);
-        QCOMPARE(dialog.findChild<QStackedWidget*>("stackedWidget")->currentIndex(), 0);
+
+#ifdef KPXC_FEATURE_NETWORK
+        network.offline = true;
+        network.response = shared.toUtf8();
+        run->click();
+        const auto* status = page.findChild<QLabel*>("qaflRadarBreachStatus");
+        QTRY_VERIFY(status->text().startsWith("You're offline"));
+        QVERIFY(!status->text().contains(shared));
+        QCOMPARE(page.report().count(Category::Breached), 0);
+        network.offline = false;
+        run->click();
+        const auto requests = network.urls.size();
+        QVERIFY(!run->isEnabled()); // Hide with a reply in flight.
+#endif
+        page.hide();
+        for (std::size_t i = 0; i < Radar::CategoryCount; ++i) {
+            QCOMPARE(page.report().count(static_cast<Category>(i)), 0);
+        }
+        page.show();
+        QTRY_VERIFY(page.isLoaded());
+#ifdef KPXC_FEATURE_NETWORK
+        QCOMPARE(network.urls.size(), requests);
+#endif
+        QCOMPARE(page.report().count(Category::Breached), 0);
+        QStringList messages;
+        {
+            const QMutexLocker lock(&logMutex);
+            messages = capturedMessages;
+        }
+        for (const auto& message : messages) {
+            for (const auto& secret : secrets) {
+                QVERIFY2(secret.isEmpty() || !message.contains(secret, Qt::CaseInsensitive),
+                         "Radar log includes a secret fixture value");
+            }
+        }
     }
 
-    // One window for the rest of the test run (windows registered in ActionCollection must not be destroyed).
-    void actionAndPalette()
+    void classicReportsUnchanged()
     {
-        applyTheme("light");
+        config()->set(Config::GUI_ApplicationTheme, "classic");
+        kpxcApp->applyTheme();
+        const auto restore = qScopeGuard([] {
+            config()->set(Config::GUI_ApplicationTheme, "light");
+            kpxcApp->applyTheme();
+        });
+        ReportsDialog reports;
+        reports.load(makeDatabase());
+        auto* stack = reports.findChild<QStackedWidget*>("stackedWidget");
+        QVERIFY(stack);
+        QCOMPARE(stack->currentIndex(), 0);
+        QVERIFY(!reports.findChild<Radar::Widget*>());
+        QVERIFY(reports.findChild<ReportsWidgetHibp*>());
+    }
+
+    void shellRoutesAndLock()
+    {
         m_window = std::make_unique<MainWindow>();
-        m_window->resize(1160, 780);
+        m_window->resize(1000, 700);
         m_window->show();
-        m_window->activateWindow();
         QApplication::setActiveWindow(m_window.get());
         QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
-        auto tabs = m_window->findChild<DatabaseTabWidget*>();
-        QVERIFY(tabs);
+        auto* tabs = m_window->findChild<DatabaseTabWidget*>();
+        auto* action = m_window->findChild<QAction*>("actionWatchtower");
+        QVERIFY(tabs && action && !action->isEnabled());
 
-        auto action = m_window->findChild<QAction*>("actionWatchtower");
-        QVERIFY(action);
-        QCOMPARE(action->text(), QString("Safety check"));
-        QCOMPARE(action->toolTip(), QString("Safety check"));
-        QVERIFY(!action->isEnabled());
-        auto menu = m_window->findChild<QMenu*>("menuFile");
-        QVERIFY(menu->actions().contains(action));
-        auto reports = m_window->findChild<QAction*>("actionReports");
-        QCOMPARE(menu->actions().indexOf(action) + 1, menu->actions().indexOf(reports));
-
-        // Unlocked: enabled, opens Reports on the Watchtower page.
-        auto fixture = makeFixture();
-        auto key = QSharedPointer<CompositeKey>::create();
-        key->addKey(QSharedPointer<PasswordKey>::create("test"));
-        fixture.database->setKey(key, false, false, false);
-        // Lock only needs a vault file to return to. Exercise the action with the in-memory report fixture.
-        const auto filePath = QStringLiteral(KEEPASSX_TEST_DATA_DIR "/NewDatabase.kdbx");
-        QVERIFY(QFile::exists(filePath));
-        fixture.database->setFilePath(filePath);
-        fixture.database->markAsClean();
-        auto widget = new DatabaseWidget(fixture.database, tabs);
-        tabs->addDatabaseTab(widget);
-        QVERIFY(!widget->isLocked());
+        const auto database = makeDatabase();
+        auto composite = QSharedPointer<CompositeKey>::create();
+        composite->addKey(QSharedPointer<PasswordKey>::create("test"));
+        database->setKey(composite, false, false, false);
+        auto* weak = addEntry(database, "Rotate from Radar", "password");
+        const auto originalPassword = weak->password();
+        const auto path = QStringLiteral(KEEPASSX_TEST_DATA_DIR "/NewDatabase.kdbx");
+        QVERIFY(QFile::exists(path));
+        database->setFilePath(path);
+        database->markAsClean();
+        auto* vault = new DatabaseWidget(database, tabs);
+        tabs->addDatabaseTab(vault);
         QTRY_VERIFY(action->isEnabled());
 
-        // Ctrl+K focuses the top-bar search field and lists Safety check among the actions.
-        auto search = m_window->findChild<QLineEdit*>("searchEdit");
-        QVERIFY(search);
-        auto focus = QApplication::focusWidget();
-        QTest::keyClick(focus ? focus : m_window.get(), Qt::Key_K, Qt::ControlModifier);
-        auto palette = m_window->findChild<Qafl::QaflCommandPalette*>();
-        QVERIFY(palette && palette->isVisible());
-        QTRY_COMPARE(QApplication::focusWidget(), search);
-        auto results = palette->findChild<QListView*>("qaflCommandResults");
-        QStringList listed;
-        for (int row = 0; row < results->model()->rowCount(); ++row) {
-            listed.append(results->model()->index(row, 0).data().toString());
-        }
-        QVERIFY(listed.contains("Safety check"));
-        QVERIFY(!listed.contains("Watchtower"));
-        search->setText("safety check");
-        QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QString("Safety check"));
-        search->setText("watchtower");
-        QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QString("Safety check"));
-        QTest::keyClick(search, Qt::Key_Return);
-        QVERIFY(!palette->isVisible());
-        QCOMPARE(widget->currentMode(), DatabaseWidget::Mode::ReportsMode);
-        auto dialog = widget->findChild<ReportsDialog*>("reportsDialog");
-        QVERIFY(dialog);
-        auto page = dialog->findChild<W::Widget*>("qaflWatchtower");
-        QVERIFY(page);
-        QTRY_VERIFY(page->isVisible());
-        QTRY_VERIFY(page->isLoaded());
-        QCOMPARE(page->report().attention, 4 + 2 + 3 + 3 + 2 - 1);
-
-        // From another report page, the menu action brings the Watchtower page back.
-        auto stack = dialog->findChild<QStackedWidget*>("stackedWidget");
-        auto hibp = dialog->findChild<ReportsWidgetHibp*>();
-        QTest::mouseClick(page->findChild<QPushButton*>("qaflWatchtowerBreachButton"), Qt::LeftButton);
-        QCOMPARE(stack->currentWidget(), static_cast<QWidget*>(hibp));
+        auto* stack = vault->findChild<QStackedWidget*>("qaflContentStack");
+        auto* sidebar = vault->findChild<QAbstractButton*>("qaflSafetyCheck");
+        auto* home = vault->findChild<QAbstractButton*>("qaflHome");
+        QVERIFY(stack && sidebar && home);
+        QCOMPARE(stack->count(), 3);
+        auto* page = stack->findChild<Radar::Widget*>();
+        QVERIFY(page && page->parentWidget() == stack);
+        const auto inShell = [&] {
+            return stack->currentWidget() == page && sidebar->isVisible() && page->isVisible()
+                   && vault->currentMode() == DatabaseWidget::Mode::ViewMode && page->isLoaded();
+        };
         action->trigger();
-        QCOMPARE(stack->currentWidget(), static_cast<QWidget*>(page));
-        QCOMPARE(widget->currentMode(), DatabaseWidget::Mode::ReportsMode);
-        widget->switchToMainView(false);
-        QVERIFY(!page->isVisible());
-        // Hidden, the page keeps no results.
+        QTRY_VERIFY(inShell());
+        QVERIFY(!QApplication::activeModalWidget());
+        QCOMPARE(page->report().count(Category::Weak), 1);
+
+        auto* settings = m_window->findChild<ApplicationSettingsWidget*>("settingsWidget");
+        QVERIFY(settings);
+        auto* backup = settings->findChild<QCheckBox*>("backupBeforeSaveCheckBox");
+        QVERIFY(backup);
+        const auto checkBackupLink = [&](QAbstractButton* launcher) {
+            QVERIFY(launcher);
+            launcher->click();
+            QTRY_VERIFY(settings->isVisible() && backup->isVisible() && backup->hasFocus());
+            m_window->findChild<QAction*>("actionSettings")->setChecked(false);
+        };
+        checkBackupLink(page->findChild<QPushButton*>("qaflRadarBackup"));
+        QTRY_VERIFY(inShell());
+
+        home->click();
+        QVERIFY(!page->isLoaded() && !page->isVisible());
+        checkBackupLink(vault->findChild<QAbstractButton*>("qaflHomeChipBackup"));
+        auto* homeRadar = vault->findChild<QPushButton*>("qaflHomeOpenSafety");
+        QVERIFY(homeRadar && homeRadar->isVisible());
+        homeRadar->click();
+        QTRY_VERIFY(inShell());
+
+        home->click();
+        sidebar->click();
+        QTRY_VERIFY(inShell());
+        auto* reports = page->findChild<QPushButton*>("qaflRadarAdvancedReports");
+        QVERIFY(reports);
+        reports->click();
+        QCOMPARE(vault->currentMode(), DatabaseWidget::Mode::ReportsMode);
+        auto* reportsPage = vault->findChild<ReportsDialog*>("reportsDialog");
+        QVERIFY(reportsPage && reportsPage->isVisible());
+        QVERIFY(!reportsPage->findChild<Radar::Widget*>());
         QVERIFY(!page->isLoaded());
-        QCOMPARE(page->report().attention, 0);
-        // And from the main view, the action opens it again.
+
         action->trigger();
-        QCOMPARE(widget->currentMode(), DatabaseWidget::Mode::ReportsMode);
-        QCOMPARE(stack->currentWidget(), static_cast<QWidget*>(page));
-        widget->switchToMainView(false);
+        QTRY_VERIFY(inShell());
+        page->findChild<QPushButton*>("qaflRadarRotate")->click();
+        QTRY_VERIFY(vault->isEntryEditActive());
+        QCOMPARE(vault->currentSelectedEntry(), weak);
+        auto* rotate = vault->findChild<QWidget*>("qaflGuidedRotation");
+        QVERIFY(rotate && rotate->isVisible());
+        auto* save = rotate->findChild<QPushButton*>("qaflRotateSave");
+        QVERIFY(!save->isEnabled());
+        rotate->findChild<QPushButton*>("qaflRotateCopyNew")->click();
+        QVERIFY(weak->password() == originalPassword);
+        QVERIFY(save->isEnabled());
+        save->click();
+        QTRY_VERIFY(!vault->isEntryEditActive());
+        QVERIFY(weak->password() != originalPassword);
+        QVERIFY(!weak->historyItems().isEmpty());
+        QVERIFY(weak->historyItems().last()->password() == originalPassword);
+        clipboard()->clearCopiedText();
 
-        {
-            const auto previous = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
-            Translator::installTranslators("ar");
-            const auto restore = qScopeGuard([&] {
-                for (auto translator : qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly)) {
-                    if (!previous.contains(translator)) {
-                        delete translator;
-                    }
-                }
-            });
-            W::installAction(m_window.get(), tabs);
-            const std::unique_ptr<QAction> arabicAction(menu->actions().at(menu->actions().indexOf(reports) - 1));
-            QVERIFY(arabicAction.get() != action);
-            QCOMPARE(arabicAction->text(), QString("فحص الأمان"));
-            QCOMPARE(arabicAction->toolTip(), QString("فحص الأمان"));
+        // A cancelled inline draft keeps the editor and its changes when the Radar action is invoked.
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        vault->switchToEntryEdit();
+        auto* field = vault->findChild<QLineEdit*>("qaflEditPassword");
+        QVERIFY(field && field->isVisible());
+        field->setText(strong("unsaved"));
+        bool prompted = false;
+        QTimer cancelDraftPrompt;
+        cancelDraftPrompt.setSingleShot(true);
+        connect(&cancelDraftPrompt, &QTimer::timeout, vault, [&] {
+            if (auto* prompt = vault->findChild<QMessageBox*>("qaflEditUnsaved")) {
+                prompted = true;
+                prompt->button(QMessageBox::Cancel)->click();
+            }
+        });
+        cancelDraftPrompt.start(0);
+        action->trigger();
+        cancelDraftPrompt.stop();
+        QVERIFY(prompted && vault->isEntryEditActive() && !page->isVisible());
+        vault->findChild<QPushButton*>("qaflEditCancel")->click();
 
-            QTRY_VERIFY(m_window->isActiveWindow());
-            focus = QApplication::focusWidget();
-            QTest::keyClick(focus ? focus : m_window.get(), Qt::Key_K, Qt::ControlModifier);
-            QVERIFY(palette->isVisible());
-            QTRY_COMPARE(QApplication::focusWidget(), search);
-            search->setText(QString("فحص الأمان"));
-            QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QString("فحص الأمان"));
-            search->setText("watchtower");
-            QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QString("فحص الأمان"));
-            QTest::keyClick(search, Qt::Key_Escape);
-            QTest::keyClick(search, Qt::Key_Escape);
+        auto* search = m_window->findChild<QLineEdit*>("searchEdit");
+        QVERIFY(search);
+        auto* focused = QApplication::focusWidget();
+        QTest::keyClick(focused ? focused : m_window.get(), Qt::Key_K, Qt::ControlModifier);
+        auto* palette = m_window->findChild<Qafl::QaflCommandPalette*>();
+        QTRY_VERIFY(palette && palette->isVisible());
+        search->setText("safety check");
+        auto* results = palette->findChild<QListView*>("qaflCommandResults");
+        QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QStringLiteral("Safety check"));
+        QTest::keyClick(search, Qt::Key_Return);
+        QTRY_VERIFY(inShell());
+        QVERIFY(!palette->isVisible());
+
+        auto* scroll = page->findChild<QScrollArea*>("qaflRadarScroll");
+        QVERIFY(scroll);
+        for (const auto& size : {QSize(1000, 700), QSize(1028, 749), QSize(790, 650)}) {
+            m_window->resize(size);
+            QCoreApplication::processEvents();
+            QVERIFY(sidebar->isVisible());
+            QCOMPARE(scroll->horizontalScrollBarPolicy(), Qt::ScrollBarAsNeeded);
+            QVERIFY(scroll->widget()->width() <= scroll->viewport()->width());
+        }
+        const auto shotDirectory = qEnvironmentVariable("QAFL_SHOT_DIR");
+        if (!shotDirectory.isEmpty()) {
+            QDir directory(shotDirectory);
+            QVERIFY(directory.exists() || QDir().mkpath(directory.absolutePath()));
+            QVERIFY(m_window->grab().save(directory.filePath("security-radar-light.png")));
         }
 
-        // Locked: disabled and absent from the palette.
-        QVERIFY(widget->lock());
-        QVERIFY(widget->isLocked());
+        database->markAsClean();
+        QVERIFY(vault->lock());
         QTRY_VERIFY(!action->isEnabled());
-        QApplication::setActiveWindow(m_window.get());
-        QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
-        focus = QApplication::focusWidget();
-        QTest::keyClick(focus ? focus : m_window.get(), Qt::Key_K, Qt::ControlModifier);
-        QVERIFY(palette->isVisible());
-        listed.clear();
-        for (int row = 0; row < results->model()->rowCount(); ++row) {
-            listed.append(results->model()->index(row, 0).data().toString());
-        }
-        QVERIFY(!listed.contains("Safety check"));
-        QTest::keyClick(search, Qt::Key_Escape);
-
-        widget->database()->markAsClean();
-        while (tabs->count() > 0) {
-            qobject_cast<DatabaseWidget*>(tabs->widget(0))->database()->markAsClean();
-            QVERIFY(tabs->closeDatabaseTab(0));
-        }
+        QVERIFY(!page->isVisible() && !page->isLoaded());
+        QCOMPARE(page->report().attention, 0);
+        QVERIFY(tabs->closeDatabaseTab(tabs->indexOf(vault)));
         QTRY_VERIFY(!action->isEnabled());
-    }
-
-    void classicHasNoAction()
-    {
-        m_window->hide();
-        applyTheme("classic");
-        auto classicWindow = std::make_unique<MainWindow>();
-        QVERIFY(!classicWindow->findChild<QAction*>("actionWatchtower"));
-        classicWindow->hide();
-        // Keep the window alive: MainWindow actions live in a process-wide collection.
-        m_classic = std::move(classicWindow);
     }
 
     void cleanupTestCase()
     {
-        // MainWindow actions live in a process-wide collection and destroying a window at exit can crash.
-        // The process ends right after this, so the windows are left to the operating system.
+        // MainWindow actions live in the process-wide collection.
         m_window.release();
-        m_classic.release();
     }
 
 private:
     QTemporaryDir m_configDir;
-    QStringList m_qaflPages;
     std::unique_ptr<MainWindow> m_window;
-    std::unique_ptr<MainWindow> m_classic;
 };
 
 int main(int argc, char** argv)

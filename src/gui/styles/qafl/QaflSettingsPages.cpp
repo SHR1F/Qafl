@@ -288,6 +288,16 @@ namespace Qafl::SettingsPages
                 refreshRichText();
             }
 
+            void openGeneralBackups()
+            {
+                m_categories->setCurrentRow(GeneralPage);
+                m_stack->setCurrentIndex(GeneralPage);
+                if (auto* target = m_generalScroll->findChild<QCheckBox*>("backupBeforeSaveCheckBox")) {
+                    m_generalScroll->ensureWidgetVisible(target, 20, 40);
+                    target->setFocus(Qt::OtherFocusReason);
+                }
+            }
+
         protected:
             bool eventFilter(QObject* watched, QEvent* event) override
             {
@@ -1748,6 +1758,18 @@ namespace Qafl::SettingsPages
     void install(ApplicationSettingsWidget* settings)
     {
         configureDialogChrome(settings);
-        new SettingsController(settings);
+        auto* controller = new SettingsController(settings);
+        controller->setObjectName(QStringLiteral("qaflSettingsController"));
+    }
+
+    void openGeneralBackups(ApplicationSettingsWidget* settings)
+    {
+        if (settings) {
+            auto* controller = settings->findChild<QObject*>(QStringLiteral("qaflSettingsController"),
+                                                             Qt::FindDirectChildrenOnly);
+            if (auto* pages = dynamic_cast<SettingsController*>(controller)) {
+                pages->openGeneralBackups();
+            }
+        }
     }
 } // namespace Qafl::SettingsPages
