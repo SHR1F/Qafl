@@ -7,7 +7,10 @@ param(
     [Parameter(Mandatory)] [string] $App,
     [Parameter(Mandatory)] [string] $DemoDb,
     [Parameter(Mandatory)] [string] $OutDir,
-    [string] $BeforeDir
+    [string] $BeforeDir,
+    [string[]] $Screen,
+    [int] $WindowWidth = 1000,
+    [int] $WindowHeight = 700
 )
 $ErrorActionPreference = 'Stop'
 
@@ -31,16 +34,16 @@ public static class QaflWin {
 # as its default (the system "message font"). Qafl wants Segoe UI Variable; Windows Server may lack it.
 $fontLines = @()
 $families = (New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object Name
-$fontLines += "OS: $((Get-CimInstance Win32_OperatingSystem).Caption)"
+$fontLines += "OS: $([Environment]::OSVersion.VersionString)"
 $fontLines += "Segoe families installed: $((($families | Where-Object { $_ -like 'Segoe UI*' }) -join ', '))"
 $fontLines += "Segoe UI Variable installed: $([bool]($families | Where-Object { $_ -like 'Segoe UI Variable*' }))"
 $fontLines += "Windows UI message font (Qt default): $([System.Drawing.SystemFonts]::MessageBoxFont.Name) $([System.Drawing.SystemFonts]::MessageBoxFont.SizeInPoints)pt"
 $fontLines += "Arabic-capable fallback present (Segoe UI / Tahoma): $([bool]($families -contains 'Segoe UI')) / $([bool]($families -contains 'Tahoma'))"
 $fontLines | ForEach-Object { Write-Host $_ }
 
-$WinW = 1000; $WinH = 700
 New-Item -ItemType Directory -Force $OutDir | Out-Null
-$work = Join-Path $env:RUNNER_TEMP 'qafl-shots'
+$tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
+$work = Join-Path $tempRoot ('qafl-shots-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Force $work | Out-Null
 
 # A copy of the demo database, so nothing in the checkout is ever modified.
@@ -68,11 +71,15 @@ $screens = @(
     @{ Name = '09-reports';           Unlock = $true;  OpenDb = $true;  Keys = @('^+r') },
     @{ Name = '10-password-generator';Unlock = $false; OpenDb = $false; Keys = @('^{F11}') },
     @{ Name = '11-about';             Unlock = $false; OpenDb = $false; Keys = @('^{F10}') },
-    # Entries menu (Alt+E) with one item highlighted; the popup lies inside the main window, so it is captured with it.
-    @{ Name = '12-menu';              Unlock = $true;  OpenDb = $true;  Keys = @('{DOWN}', '%e', '{DOWN}', '{DOWN}') },
+    # Menus are captured through the native Qt fixture, which can verify the visible popup.
     # One Esc on the unlock screen shows the 3-second "Press ESC again" warning banner.
-    @{ Name = '13-warning-banner';    Unlock = $false; OpenDb = $true;  Keys = @('{ESC}') }
+    @{ Name = '13-warning-banner';    Unlock = $false; OpenDb = $true;  Keys = @('{ESC}') },
+    @{ Name = '14-home';              Unlock = $true;  OpenDb = $true;  Keys = @(); OpenTo = 'home' }
 )
+if ($Screen) {
+    $screens = @($screens | Where-Object { $_.Name -in $Screen })
+    if ($screens.Count -ne $Screen.Count) { throw 'Unknown or duplicate screenshot name.' }
+}
 
 $wsh = New-Object -ComObject WScript.Shell
 $results = @()
@@ -130,6 +137,14 @@ actionAbout=Ctrl+F10
         $file = Join-Path $OutDir "$name.png"
         $p = $null
         try {
+            $openTo = if ($s.OpenTo) { $s.OpenTo } else { 'all' }
+            # Qafl stores this separately from the upstream global configuration.
+            @"
+[Home]
+OpenTo=$openTo
+[MainWindow]
+FetchSiteLogos=false
+"@ | Set-Content -Encoding utf8 (Join-Path $cfgDir 'qafl.ini')
             $argList = @('--config', "`"$cfg`"", '--localconfig', "`"$local`"", '--allow-screencapture') + $t.Args
             if ($s.Unlock) { $argList += '--pw-stdin' }
             if ($s.OpenDb) { $argList += "`"$db`"" }
@@ -147,23 +162,25 @@ actionAbout=Ctrl+F10
 
             $h = Get-MainWindow $p
             [QaflWin]::ShowWindow($h, 9) | Out-Null          # SW_RESTORE
-            [QaflWin]::MoveWindow($h, 10, 10, $WinW, $WinH, $true) | Out-Null
+            [QaflWin]::MoveWindow($h, 10, 10, $WindowWidth, $WindowHeight, $true) | Out-Null
             [QaflWin]::SetForegroundWindow($h) | Out-Null
             Start-Sleep -Seconds 3
 
             foreach ($k in $s.Keys) {
-                [QaflWin]::SetForegroundWindow($h) | Out-Null
+                $owner = 0
+                [QaflWin]::GetWindowThreadProcessId([QaflWin]::GetForegroundWindow(), [ref] $owner) | Out-Null
+                if ($owner -ne $p.Id) { throw 'Qafl lost focus before the next keystroke.' }
                 $wsh.SendKeys($k)
                 Start-Sleep -Milliseconds 1200
             }
             Start-Sleep -Seconds 1
 
-            # Capture whatever window is in front if it belongs to the app (dialogs), else the main window.
+            # Capture only a foreground window belonging to this disposable instance.
             $fg = [QaflWin]::GetForegroundWindow()
             $fgPid = 0
             [QaflWin]::GetWindowThreadProcessId($fg, [ref] $fgPid) | Out-Null
-            $target = if ($fgPid -eq $p.Id) { $fg } else { $h }
-            Save-Window $target $file
+            if ($fgPid -ne $p.Id) { throw 'Qafl lost focus before capture.' }
+            Save-Window $fg $file
             $results += "OK      $name"
         } catch {
             $results += "FAILED  $name : $($_.Exception.Message)"
@@ -184,12 +201,13 @@ if ($BeforeDir -and (Test-Path $BeforeDir)) {
         if (-not (Test-Path $beforeFile)) { continue }
         $a = [System.Drawing.Image]::FromFile($beforeFile)
         $b = [System.Drawing.Image]::FromFile($after.FullName)
+        if ($a.Size -ne $b.Size) { $a.Dispose(); $b.Dispose(); continue }
         $label = 32; $gap = 16
         $img = New-Object System.Drawing.Bitmap ($a.Width + $gap + $b.Width), ([math]::Max($a.Height, $b.Height) + $label)
         $g = [System.Drawing.Graphics]::FromImage($img)
         $g.Clear([System.Drawing.Color]::White)
-        $g.DrawString('BEFORE (KeePassXC)', $font, [System.Drawing.Brushes]::Black, 4, 4)
-        $g.DrawString('AFTER (Qafl)', $font, [System.Drawing.Brushes]::Black, ($a.Width + $gap + 4), 4)
+        $g.DrawString('Before', $font, [System.Drawing.Brushes]::Black, 4, 4)
+        $g.DrawString('After', $font, [System.Drawing.Brushes]::Black, ($a.Width + $gap + 4), 4)
         $g.DrawImage($a, 0, $label, $a.Width, $a.Height)
         $g.DrawImage($b, ($a.Width + $gap), $label, $b.Width, $b.Height)
         $img.Save((Join-Path $cmpDir $after.Name), [System.Drawing.Imaging.ImageFormat]::Png)
