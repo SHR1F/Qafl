@@ -28,6 +28,7 @@
 #include "QaflSettings.h"
 #include "QaflSiteLogos.h"
 #include "QaflType.h"
+#include "QaflTypeCards.h"
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/EntrySearcher.h"
@@ -66,6 +67,7 @@
 #include <QRegularExpressionValidator>
 #include <QScreen>
 #include <QScopedValueRollback>
+#include <QSet>
 #include <QTimer>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -1458,6 +1460,10 @@ namespace Qafl::Layout
                 m_titleLayout->setSpacing(16);
                 m_cardsBody->addWidget(m_titleWidget);
 
+                // Type-aware visual card host (Payment Card, Wi-Fi QR, API Key, non-login templates).
+                m_typeCards = new TypeCards::VisualHost(m_cardsContainer);
+                m_cardsBody->addWidget(m_typeCards);
+
                 // Bordered fields card (10px radius, bg.elevated, 1px border.subtle)
                 m_fieldsCard = new FieldsCard(m_cardsContainer);
                 auto* fieldsLayout = new QVBoxLayout(m_fieldsCard);
@@ -1536,8 +1542,9 @@ namespace Qafl::Layout
                                                  m_totpRow,
                                                  m_totpCol,
                                                  m_totpActions,
-                                                 [divider = m_dividerBeforeTotp](bool visible) {
-                                                     divider->setVisible(visible);
+                                                 [this](bool visible) {
+                                                     m_totpVisible = visible;
+                                                     updateFieldsCardVisibility();
                                                  }},
                                                 locked);
 
@@ -1680,6 +1687,13 @@ namespace Qafl::Layout
                         m_ui->entryTabWidget->setCurrentIndex(0);
                     }
                 });
+                if (auto* attrModel = ui->entryAttributesTable->model()) {
+                    const auto syncRows = [this] { syncAttributesDeduplication(); };
+                    connect(attrModel, &QAbstractItemModel::modelReset, this, syncRows);
+                    connect(attrModel, &QAbstractItemModel::rowsInserted, this, syncRows);
+                    connect(attrModel, &QAbstractItemModel::rowsRemoved, this, syncRows);
+                    connect(attrModel, &QAbstractItemModel::dataChanged, this, syncRows);
+                }
                 preview->installEventFilter(this);
                 refreshStaticText();
                 refreshStaticIcons();
@@ -1707,6 +1721,9 @@ namespace Qafl::Layout
                 m_ui->entryTabWidget->setVisible(!editor);
                 if (editor) {
                     maskPassword();
+                    if (m_typeCards) {
+                        m_typeCards->clearSecrets();
+                    }
                     editor->show();
                 }
             }
@@ -1714,6 +1731,10 @@ namespace Qafl::Layout
             void clearSecrets()
             {
                 m_totp->setEntry(nullptr);
+                if (m_typeCards) {
+                    m_typeCards->clearSecrets();
+                }
+                m_handledAttributes.clear();
                 m_title.clear();
                 m_fullTitle.clear();
                 m_path.clear();
@@ -1859,6 +1880,16 @@ namespace Qafl::Layout
                 } else {
                     m_safety->setAvailable(false);
                     m_totp->setActive(false);
+                    if (m_typeCards) {
+                        m_typeCards->clearSecrets();
+                        m_typeCards->hide();
+                    }
+                    m_handledAttributes.clear();
+                    syncAttributesDeduplication();
+                    m_showUsernameRow = true;
+                    m_showPasswordRow = true;
+                    m_totpVisible = false;
+                    updateFieldsCardVisibility();
 
                     // Restore widgets back to original Designer layouts.
                     m_ui->gridLayout->removeWidget(m_cardsContainer);
@@ -2098,17 +2129,69 @@ namespace Qafl::Layout
                         .pixmap(m_folderIcon->size(), m_folderIcon->devicePixelRatioF()));
             }
 
+            void updateFieldsCardVisibility()
+            {
+                if (!m_fieldsCard) {
+                    return;
+                }
+                m_usernameRow->setVisible(m_showUsernameRow);
+                m_passwordRow->setVisible(m_showPasswordRow);
+                m_dividerAfterUsername->setVisible(m_showUsernameRow && m_showPasswordRow);
+                m_dividerBeforeTotp->setVisible(m_totpVisible && (m_showUsernameRow || m_showPasswordRow));
+                m_fieldsCard->setVisible(m_showUsernameRow || m_showPasswordRow || m_totpVisible);
+            }
+
+            void syncAttributesDeduplication()
+            {
+                auto* table = m_ui->entryAttributesTable;
+                if (!table) {
+                    return;
+                }
+                if (!m_active) {
+                    for (int row = 0; row < table->rowCount(); ++row) {
+                        table->setRowHidden(row, false);
+                    }
+                    return;
+                }
+                int visibleRows = 0;
+                for (int row = 0; row < table->rowCount(); ++row) {
+                    const auto* keyItem = table->item(row, 0);
+                    const bool hideRow = keyItem && m_handledAttributes.contains(keyItem->text());
+                    table->setRowHidden(row, hideRow);
+                    if (keyItem && !hideRow) {
+                        ++visibleRows;
+                    }
+                }
+                m_attributesBlock->setVisible(visibleRows > 0);
+            }
+
             void refreshCardsSections(const Entry* entry)
             {
+                if (m_typeCards) {
+                    m_typeCards->setEntry(entry, databaseWidget(m_preview));
+                }
+
+                const auto& itemType = NewItem::detectType(entry);
+                const bool isLogin = QLatin1String(itemType.id) == QLatin1String("login");
+                m_showUsernameRow = isLogin || !entry->username().isEmpty();
+                m_showPasswordRow = (isLogin || !entry->password().isEmpty()) && !TypeCards::handlesPassword(entry);
+                updateFieldsCardVisibility();
+
                 m_websiteBlock->setVisible(!entry->url().isEmpty());
                 m_notesBlock->setVisible(!entry->notes().isEmpty());
                 m_tagsBlock->setVisible(!previewTags(entry).isEmpty());
 
-                const bool hasAttributes = !visibleCustomAttributes(entry->attributes()).isEmpty();
+                const auto handled = TypeCards::handledCustomAttributes(entry);
+                m_handledAttributes = QSet<QString>(handled.cbegin(), handled.cend());
+                const auto customKeys = visibleCustomAttributes(entry->attributes());
+                const bool hasExtraAttributes = std::any_of(customKeys.cbegin(), customKeys.cend(), [this](const QString& key) {
+                    return !m_handledAttributes.contains(key);
+                });
                 const bool hasAttachments = !entry->attachments()->isEmpty();
                 const bool hasAutoType = !entry->defaultAutoTypeSequence().isEmpty()
                                          || !entry->autoTypeAssociations()->getAll().isEmpty();
-                m_attributesBlock->setVisible(hasAttributes);
+                syncAttributesDeduplication();
+                m_attributesBlock->setVisible(hasExtraAttributes);
                 m_attachmentsBlock->setVisible(hasAttachments);
                 m_autotypeBlock->setVisible(hasAutoType);
 
@@ -2299,6 +2382,7 @@ namespace Qafl::Layout
             QVBoxLayout* m_cardsBody = nullptr;
             QWidget* m_titleWidget = nullptr;
             QHBoxLayout* m_titleLayout = nullptr;
+            TypeCards::VisualHost* m_typeCards = nullptr;
             FieldsCard* m_fieldsCard = nullptr;
             QWidget* m_usernameRow = nullptr;
             QVBoxLayout* m_usernameCol = nullptr;
@@ -2338,9 +2422,13 @@ namespace Qafl::Layout
             const Qt::Alignment m_usernameAlignment;
             const QString m_originalUrlTitle;
             QHash<QLabel*, Qt::Alignment> m_labelAlignments;
+            QSet<QString> m_handledAttributes;
             QString m_title;
             QString m_fullTitle;
             QString m_path;
+            bool m_showUsernameRow = true;
+            bool m_showPasswordRow = true;
+            bool m_totpVisible = false;
             bool m_active = false;
         };
 

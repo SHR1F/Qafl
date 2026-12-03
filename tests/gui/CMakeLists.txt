@@ -30,6 +30,7 @@ if(KPXC_FEATURE_NETWORK)
 endif()
 add_unit_test(NAME testqafllayout SOURCES TestQaflLayout.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl layout test
 add_dependencies(testqafllayout translations) # QAFL-HOOK: exercise installed UI languages in layout tests
+add_unit_test(NAME testqafltypecards SOURCES TestQaflTypeCards.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl type-aware visual cards test
 # The shell tests retain MainWindow fixtures until QtTest exits. Run each case
 # in a fresh process so native Qt theme changes and deferred UI callbacks do not
 # visit all the hidden windows retained by prior cases. QtTest still runs all

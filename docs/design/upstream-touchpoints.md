@@ -245,3 +245,10 @@ breaks in the multiline TS entries and preserve the bidi isolates in the About c
 | `src/gui/entry/EditEntryWidget.cpp` | `loadEntry` and tag serialization | Hide Favorites in the Qafl tag editor and its suggestions. Preserve the saved tag on edit. |
 | `src/gui/tag/TagView.cpp` | `QaflLayout.h` include and `contextMenuRequested` | Rename or remove Qafl tags and saved searches. Keep Favorites reserved and check that the vault is still current before applying an edit. |
 | `src/gui/tag/TagModel.cpp` | `data`, display role | Use Qafl vocabulary for the optional classic searches in Qafl. |
+
+### Qafl 2.0 Milestone 4
+
+| Upstream file | Hook | Purpose |
+| --- | --- | --- |
+| `src/CMakeLists.txt` | `gui/styles/qafl/QaflTypeCards.cpp # QAFL-HOOK: Qafl type-aware visual cards` | Build the Qafl type-aware visual detail cards (Payment Card, offline Wi-Fi QR card, API Key `.env` card, and non-login item templates). |
+| `tests/gui/CMakeLists.txt` | `testqafltypecards` (`TestQaflTypeCards.cpp`) | Verify payment card masking/reveal/copy/deduplication, offline Wi-Fi QR payload escaping/rendering/clear-on-lock, API key `.env` snippet masking/copy, and non-login hiding of empty login fields. |
