@@ -11080,6 +11080,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Import…</source>
         <translation>استيراد…</translation>
     </message>
+    <message>
+        <source>Keyboard shortcuts</source>
+        <translation>اختصارات لوحة المفاتيح</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::WelcomePage</name>
@@ -12015,6 +12019,10 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>%Ln من %1</numerusform>
             <numerusform>%Ln من %1</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Keyboard shortcuts</source>
+        <translation>اختصارات لوحة المفاتيح</translation>
     </message>
 </context>
 <context>
@@ -13049,6 +13057,101 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Checking 2FA…</source>
         <translation>جارٍ فحص المصادقة الثنائية…</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Shortcuts</name>
+    <message>
+        <source>Keyboard shortcuts</source>
+        <translation>اختصارات لوحة المفاتيح</translation>
+    </message>
+    <message>
+        <source>Filter keyboard shortcuts</source>
+        <translation>تصفية اختصارات لوحة المفاتيح</translation>
+    </message>
+    <message>
+        <source>Search shortcuts</source>
+        <translation>ابحث في الاختصارات</translation>
+    </message>
+    <message>
+        <source>No matching shortcuts.</source>
+        <translation>لا توجد اختصارات مطابقة.</translation>
+    </message>
+    <message>
+        <source>↑↓ to move · Enter to run · Esc to close</source>
+        <translation>↑↓ للتنقل · Enter للتشغيل · Esc للإغلاق</translation>
+    </message>
+    <message>
+        <source>%1, %2</source>
+        <translation>%1، %2</translation>
+    </message>
+    <message>
+        <source>Items</source>
+        <translation>العناصر</translation>
+    </message>
+    <message>
+        <source>New item</source>
+        <translation>عنصر جديد</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>تعديل</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>حذف</translation>
+    </message>
+    <message>
+        <source>Copy username</source>
+        <translation>نسخ اسم المستخدم</translation>
+    </message>
+    <message>
+        <source>Copy password</source>
+        <translation>نسخ كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Copy one-time code</source>
+        <translation>نسخ رمز التحقق لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>Open URL</source>
+        <translation>فتح الرابط</translation>
+    </message>
+    <message>
+        <source>Auto-Type</source>
+        <translation>الكتابة التلقائية</translation>
+    </message>
+    <message>
+        <source>Vault</source>
+        <translation>الخزنة</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>قفل</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>بحث</translation>
+    </message>
+    <message>
+        <source>Command palette</source>
+        <translation>لوحة الأوامر</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>حفظ</translation>
+    </message>
+    <message>
+        <source>App</source>
+        <translation>التطبيق</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>الإعدادات</translation>
+    </message>
+    <message>
+        <source>Password generator</source>
+        <translation>مولّد كلمات المرور</translation>
     </message>
 </context>
 </TS>

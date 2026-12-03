@@ -175,6 +175,9 @@ namespace Qafl::Menus
                     if (name == QLatin1String("actionShowGroupPanel")) {
                         return {action->isChecked() ? Text::tr("Hide sidebar") : Text::tr("Show sidebar")};
                     }
+                    if (name == QLatin1String("actionKeyboardShortcuts")) {
+                        return {Text::tr("Keyboard shortcuts")};
+                    }
                     if (name == QLatin1String("actionLockAllDatabases")) {
                         return {Text::tr("Lock Qafl")};
                     }

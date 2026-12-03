@@ -513,7 +513,8 @@ private slots:
     void actionsAndLockedDatabase()
     {
         QVERIFY(openPalette());
-        QCOMPARE(titles(), QStringList({"Password generator", "Settings", "Open database", "Import…",
+        QCOMPARE(titles(), QStringList({"Password generator", "Settings", "Open database", "Import?",
+                                        "Keyboard shortcuts",
                                         "Switch list style to Columns"}));
         QVERIFY(!palette()->findChild<QLabel*>("qaflCommandHint")->isHidden());
         QTest::keyClick(search(), Qt::Key_End);
@@ -527,7 +528,7 @@ private slots:
         QCoreApplication::processEvents();
         QVERIFY(openPalette());
         QCOMPARE(titles(), QStringList({"Unlock database", "Password generator", "Settings", "Open database",
-                                        "Import…", "Switch list style to Columns"}));
+                                        "Import?", "Keyboard shortcuts", "Switch list style to Columns"}));
         const auto hint = palette()->findChild<QLabel*>("qaflCommandHint");
         QCOMPARE(hint->text(), QString("Unlock this database to search its items."));
         QCOMPARE(results()->model()->index(0, 0).data().toString(), QString("Actions"));

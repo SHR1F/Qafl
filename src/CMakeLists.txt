@@ -119,6 +119,7 @@ set(gui_SOURCES
         gui/styles/qafl/QaflSettingsImport.cpp # QAFL-HOOK: first-run settings import
         gui/styles/qafl/QaflCards.cpp # QAFL-HOOK: Qafl card list
         gui/styles/qafl/QaflCommandPalette.cpp # QAFL-HOOK: Qafl quick search
+        gui/styles/qafl/QaflShortcuts.cpp # QAFL-HOOK: Qafl keyboard shortcuts overlay
         gui/styles/qafl/QaflNewItem.cpp # QAFL-HOOK: Qafl styling
         gui/styles/qafl/QaflOnboarding.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/styles/qafl/QaflNewVault.cpp # QAFL-HOOK: Qafl new-vault steps and automatic backups

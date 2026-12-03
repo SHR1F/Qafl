@@ -6,6 +6,7 @@
 #include "QaflShell.h"
 #include "QaflHome.h"
 #include "QaflMenus.h"
+#include "QaflShortcuts.h"
 
 #include "QaflCards.h"
 #include "QaflIcons.h"
@@ -1635,10 +1636,11 @@ namespace Qafl::Shell
 
             menu->addSeparator();
 
-            // Group 3: Settings…, Hide/Show sidebar, Help ▸, More ▸
+            // Group 3: Settings…, Hide/Show sidebar, Keyboard shortcuts, Help ▸, More ▸
             // (MainWindow has no zoom actions, so Zoom is intentionally omitted.)
             addIfPresent(menu, recordAction(command(window, "actionSettings")));
             addIfPresent(menu, recordAction(command(window, "actionShowGroupPanel")));
+            addIfPresent(menu, recordAction(command(window, "actionKeyboardShortcuts")));
             auto* helpMenu = recordMenu(findMenu("menuHelp"));
             addMenuIfPresent(menu, helpMenu, "system-help");
 
@@ -1812,6 +1814,7 @@ namespace Qafl::Shell
     void install(MainWindow* window, DatabaseTabWidget* tabs)
     {
         Menus::install(window, tabs);
+        Shortcuts::install(window);
         auto* toolbar = window->findChild<QToolBar*>(QStringLiteral("toolBar"));
         auto* search = toolbar->findChild<SearchWidget*>();
         toolbar->setFixedHeight(TopBarHeight);
