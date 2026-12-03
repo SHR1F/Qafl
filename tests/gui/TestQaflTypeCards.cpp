@@ -237,6 +237,10 @@ private slots:
         QCOMPARE(numValue->text(), QStringLiteral("4111 2222 3333 4242"));
         cvvToggle->click();
         QCOMPARE(cvvValue->text(), QStringLiteral("987"));
+        if (const auto shotDir = qEnvironmentVariable("QAFL_SHOT_DIR"); !shotDir.isEmpty()) {
+            QCoreApplication::processEvents();
+            QVERIFY(widget.grab().save(QDir(shotDir).filePath(QStringLiteral("card-payment-light.png"))));
+        }
 
         // 1-click Copy goes through Clipboard::instance()->setText(...)
         numCopy->click();
@@ -338,6 +342,10 @@ private slots:
         QTextDocument doc;
         doc.setHtml(passValue->text());
         QCOMPARE(doc.toPlainText(), QStringLiteral("Pass\\w;ord\"9!"));
+        if (const auto shotDir = qEnvironmentVariable("QAFL_SHOT_DIR"); !shotDir.isEmpty()) {
+            QCoreApplication::processEvents();
+            QVERIFY(widget.grab().save(QDir(shotDir).filePath(QStringLiteral("card-wifi-qr-light.png"))));
+        }
         copyBtn->click();
         QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("Pass\\w;ord\"9!"));
 

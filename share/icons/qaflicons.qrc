@@ -59,6 +59,7 @@
         <file>qafl/16x16/actions/lock-question.svg</file>
         <file>qafl/16x16/actions/lock.svg</file>
         <file>qafl/16x16/actions/message-close.svg</file>
+        <file>qafl/16x16/actions/monitor.svg</file>
         <file>qafl/16x16/actions/move-down.svg</file>
         <file>qafl/16x16/actions/move-up.svg</file>
         <file>qafl/16x16/actions/object-locked.svg</file>
@@ -163,6 +164,7 @@
         <file>qafl/scalable/actions/lock-question.svg</file>
         <file>qafl/scalable/actions/lock.svg</file>
         <file>qafl/scalable/actions/message-close.svg</file>
+        <file>qafl/scalable/actions/monitor.svg</file>
         <file>qafl/scalable/actions/move-down.svg</file>
         <file>qafl/scalable/actions/move-up.svg</file>
         <file>qafl/scalable/actions/object-locked.svg</file>

@@ -160,7 +160,7 @@ namespace Qafl::TypeCards
                 return;
             }
             const auto colors = current();
-            button->setIcon(icons()->icon("circle-check", true, QColor(colors.accent)));
+            button->setIcon(icons()->icon("dialog-ok", true, QColor(colors.accent)));
             QPointer<QToolButton> guard(button);
             QTimer::singleShot(1400, button, [guard, primaryTint] {
                 if (guard) {
@@ -1992,7 +1992,7 @@ namespace Qafl::TypeCards
             m_wifiQrToggle->setIcon(icons()->icon("qrcode", true, QColor(colors.textPrimary)));
         }
         if (m_wifiLargeType) {
-            m_wifiLargeType->setIcon(icons()->icon("screen-share", true, QColor(colors.textPrimary)));
+            m_wifiLargeType->setIcon(icons()->icon("monitor", true, QColor(colors.textPrimary)));
         }
         if (m_apiKeyIdCopy) {
             m_apiKeyIdCopy->setIcon(icons()->icon("attributes-copy", true, iconTint));

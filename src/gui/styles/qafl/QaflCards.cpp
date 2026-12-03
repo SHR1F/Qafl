@@ -992,7 +992,9 @@ namespace Qafl::Cards
                         }
                     }
                 }
-                if (isActive() && (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange)) {
+                if (isActive()
+                    && (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange
+                        || event->type() == QEvent::ApplicationPaletteChange)) {
                     if (watched == m_view) {
                         applyBackground();
                     } else if (watched == m_sortBar && m_refreshSortIcons) {
