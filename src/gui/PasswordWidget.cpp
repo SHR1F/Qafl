@@ -251,7 +251,7 @@ void PasswordWidget::showEvent(QShowEvent* event)
 
 void PasswordWidget::checkCapslockState()
 {
-    if (m_parentPasswordWidget) {
+    if (m_parentPasswordWidget || property("qaflSuppressCapsWarning").toBool()) { // QAFL-HOOK: suppress redundant Caps Lock popup when Qafl unlock badge is shown
         return;
     }
 

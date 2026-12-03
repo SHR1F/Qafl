@@ -387,6 +387,22 @@
         <source>Outline</source>
         <translation>خطّية</translation>
     </message>
+    <message>
+        <source>Off by default. When enabled, Qafl can ask the website for a logo after you save an item. Built-in logos work offline. Requests omit vault credentials and the saved URL's path and query.</source>
+        <translation>متوقف افتراضيًا. عند التفعيل، يمكن لقفل طلب شعار الموقع بعد حفظ العنصر. تعمل الشعارات المدمجة دون إنترنت، ولا تتضمن الطلبات بيانات الخزنة أو مسار الرابط أو معلماته.</translation>
+    </message>
+    <message>
+        <source>Font:</source>
+        <translation>الخط:</translation>
+    </message>
+    <message>
+        <source>Qafl font (IBM Plex)</source>
+        <translation>خط قفل (IBM Plex)</translation>
+    </message>
+    <message>
+        <source>System font</source>
+        <translation>خط النظام</translation>
+    </message>
 </context>
 <context>
     <name>ApplicationSettingsWidgetGeneral</name>
@@ -3605,7 +3621,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>UR&amp;L:</source>
-        <translation>UR&amp;L:</translation>
+        <translation>الموقع الإلكتروني:</translation>
     </message>
     <message>
         <source>&amp;Notes:</source>
@@ -4167,7 +4183,7 @@ This may cause the affected plugins to malfunction.</source>
     </message>
     <message>
         <source>Passkey</source>
-        <translation type="unfinished"/>
+        <translation>مفتاح مرور</translation>
     </message>
     <message>
         <source>Invalid conversion type: %1</source>
@@ -4197,7 +4213,7 @@ This may cause the affected plugins to malfunction.</source>
     </message>
     <message>
         <source>URL</source>
-        <translation>URL</translation>
+        <translation>الموقع الإلكتروني</translation>
     </message>
     <message>
         <source>Notes</source>
@@ -4483,7 +4499,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>URL</source>
-        <translation>عنوان URL</translation>
+        <translation>الموقع الإلكتروني</translation>
     </message>
     <message>
         <source>Notes</source>
@@ -4685,7 +4701,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>URL</source>
-        <translation>عنوان URL</translation>
+        <translation>الموقع الإلكتروني</translation>
     </message>
     <message>
         <source>Expiration</source>
@@ -4892,6 +4908,18 @@ Would you like to overwrite the existing attachment?</source>
     <message>
         <source>Remove filter %1</source>
         <translation>إزالة عامل التصفية %1</translation>
+    </message>
+    <message>
+        <source>Expired</source>
+        <translation>منتهي الصلاحية</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>%1 ×</source>
+        <translation>%1 ×</translation>
     </message>
 </context>
 <context>
@@ -6528,7 +6556,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Passkeys…</source>
-        <translation type="unfinished"/>
+        <translation>مفاتيح المرور…</translation>
     </message>
     <message>
         <source>Import Passkey</source>
@@ -6608,7 +6636,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Show Passkeys</source>
-        <translation type="unfinished"/>
+        <translation>إظهار مفاتيح المرور</translation>
     </message>
     <message>
         <source>Clone Entry</source>
@@ -6640,7 +6668,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Remove Passkey From Entry</source>
-        <translation type="unfinished"/>
+        <translation>إزالة مفتاح المرور من العنصر</translation>
     </message>
     <message>
         <source>Perform Auto-Type: {USERNAME}</source>
@@ -8029,7 +8057,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>URL</source>
-        <translation>عنوان URL</translation>
+        <translation>الموقع الإلكتروني</translation>
     </message>
     <message>
         <source>Notes for the entry.</source>
@@ -8547,7 +8575,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Number of passkeys</source>
-        <translation type="unfinished"/>
+        <translation>عدد مفاتيح المرور</translation>
     </message>
     <message>
         <source>Entries with TOTP setup</source>
@@ -9411,7 +9439,7 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>HIBP</source>
-        <translation>HIBP</translation>
+        <translation>فحص التسريبات (HIBP)</translation>
     </message>
     <message>
         <source>Statistics</source>
@@ -9554,7 +9582,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Passkeys</source>
-        <translation type="unfinished"/>
+        <translation>مفاتيح المرور</translation>
     </message>
     <message>
         <source>AES initialization failed</source>
@@ -9744,7 +9772,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Passkey</source>
-        <translation type="unfinished"/>
+        <translation>مفتاح مرور</translation>
     </message>
     <message>
         <source>Reset Shortcuts</source>
@@ -10266,7 +10294,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>No entries with passkeys.</source>
-        <translation type="unfinished"/>
+        <translation>لا توجد عناصر تحتوي على مفاتيح مرور.</translation>
     </message>
 </context>
 <context>
@@ -10393,7 +10421,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Number of passkeys</source>
-        <translation type="unfinished"/>
+        <translation>عدد مفاتيح المرور</translation>
     </message>
     <message>
         <source>Entries with TOTP setup</source>
@@ -11381,6 +11409,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Open a vault to search its items.</source>
         <translation>افتح خزنة للبحث في عناصرها.</translation>
     </message>
+    <message>
+        <source>No matching items.</source>
+        <translation>لا توجد عناصر مطابقة.</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::WelcomePage</name>
@@ -11462,6 +11494,30 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Open another vault</source>
         <translation>افتح خزنة أخرى</translation>
+    </message>
+    <message>
+        <source>That password didn't unlock %1. Check Caps Lock and keyboard language (EN/ع).</source>
+        <translation>لم تفتح كلمة المرور هذه %1. تحقّق من Caps Lock ولغة لوحة المفاتيح (EN/ع).</translation>
+    </message>
+    <message>
+        <source>this vault</source>
+        <translation>هذه الخزنة</translation>
+    </message>
+    <message>
+        <source>Keyboard language</source>
+        <translation>لغة لوحة المفاتيح</translation>
+    </message>
+    <message>
+        <source>Keyboard language: %1</source>
+        <translation>لغة لوحة المفاتيح: %1</translation>
+    </message>
+    <message>
+        <source>Caps Lock</source>
+        <translation>Caps Lock</translation>
+    </message>
+    <message>
+        <source>Caps Lock is on</source>
+        <translation>مفتاح Caps Lock مفعّل</translation>
     </message>
 </context>
 <context>
@@ -11875,6 +11931,398 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Show items</source>
         <translation>عرض العناصر</translation>
     </message>
+    <message>
+        <source>Reuse chains</source>
+        <translation>سلاسل التكرار</translation>
+    </message>
+    <message>
+        <source>These accounts share the same password.</source>
+        <translation>تشترك هذه الحسابات في كلمة المرور نفسها.</translation>
+    </message>
+    <message>
+        <source>A leak at one site can give someone access to the other accounts in the chain.</source>
+        <translation>قد يتيح تسريب في موقع واحد الوصول إلى بقية الحسابات في السلسلة.</translation>
+    </message>
+    <message>
+        <source>Pick an account in the chain.</source>
+        <translation>اختر حسابًا من السلسلة.</translation>
+    </message>
+    <message>
+        <source>Use Guided Rotate to change its password.</source>
+        <translation>استخدم التغيير خطوة بخطوة لتحديث كلمة مروره.</translation>
+    </message>
+    <message>
+        <source>Repeat until each account has a unique password.</source>
+        <translation>كرّر ذلك حتى يحصل كل حساب على كلمة مرور فريدة.</translation>
+    </message>
+    <message>
+        <source>These passwords are easy to guess.</source>
+        <translation>كلمات المرور هذه يسهل تخمينها.</translation>
+    </message>
+    <message>
+        <source>A guessable password can expose the account even without a data breach.</source>
+        <translation>قد تعرّض كلمة المرور السهلة الحساب للخطر حتى دون حدوث تسريب بيانات.</translation>
+    </message>
+    <message>
+        <source>Choose an affected account.</source>
+        <translation>اختر حسابًا متأثرًا.</translation>
+    </message>
+    <message>
+        <source>Generate a strong, unique replacement.</source>
+        <translation>ولّد كلمة مرور قوية وفريدة.</translation>
+    </message>
+    <message>
+        <source>Change it at the site, then save it in the vault.</source>
+        <translation>غيّرها في الموقع ثم احفظها في الخزنة.</translation>
+    </message>
+    <message>
+        <source>Found in a breach</source>
+        <translation>ظهرت في تسريب</translation>
+    </message>
+    <message>
+        <source>The optional online check found these passwords in known breach data.</source>
+        <translation>عثر الفحص الاختياري عبر الإنترنت على كلمات المرور هذه ضمن بيانات تسريبات معروفة.</translation>
+    </message>
+    <message>
+        <source>Someone may already know a password that appeared in a breach.</source>
+        <translation>قد يكون لدى شخص ما بالفعل كلمة مرور ظهرت في تسريب سابق.</translation>
+    </message>
+    <message>
+        <source>Start Guided Rotate for the affected account.</source>
+        <translation>ابدأ التغيير خطوة بخطوة للحساب المتأثر.</translation>
+    </message>
+    <message>
+        <source>Set a unique password on the site and save it here.</source>
+        <translation>عيّن كلمة مرور فريدة في الموقع واحفظها هنا.</translation>
+    </message>
+    <message>
+        <source>Review recent sign-ins on the site.</source>
+        <translation>راجع عمليات تسجيل الدخول الأخيرة في الموقع.</translation>
+    </message>
+    <message>
+        <source>Expired</source>
+        <translation>منتهية الصلاحية</translation>
+    </message>
+    <message>
+        <source>These items have passed the expiry dates saved in the vault.</source>
+        <translation>تجاوزت هذه العناصر تاريخ انتهاء الصلاحية المحفوظ في الخزنة.</translation>
+    </message>
+    <message>
+        <source>An expired credential can interrupt access to an account or service.</source>
+        <translation>قد يؤدي انتهاء صلاحية بيانات الاعتماد إلى انقطاع الوصول إلى الحساب أو الخدمة.</translation>
+    </message>
+    <message>
+        <source>Open an affected item.</source>
+        <translation>افتح عنصرًا متأثرًا.</translation>
+    </message>
+    <message>
+        <source>Renew or replace the credential if needed.</source>
+        <translation>جدّد بيانات الاعتماد أو استبدلها عند الحاجة.</translation>
+    </message>
+    <message>
+        <source>Update the item and its expiry date.</source>
+        <translation>حدّث العنصر وتاريخ انتهاء صلاحيته.</translation>
+    </message>
+    <message>
+        <source>Expiring within 30 days</source>
+        <translation>تنتهي خلال 30 يومًا</translation>
+    </message>
+    <message>
+        <source>These items have expiry dates within the next 30 days.</source>
+        <translation>تنتهي صلاحية هذه العناصر خلال الأيام الـ 30 القادمة.</translation>
+    </message>
+    <message>
+        <source>Renewing early gives you time to restore access if anything goes wrong.</source>
+        <translation>يمنحك التجديد المبكر وقتًا كافيًا لاستعادة الوصول إذا حدث أي خطأ.</translation>
+    </message>
+    <message>
+        <source>Check the upcoming expiry date.</source>
+        <translation>تحقّق من تاريخ انتهاء الصلاحية القادم.</translation>
+    </message>
+    <message>
+        <source>Renew the credential before it expires.</source>
+        <translation>جدّد بيانات الاعتماد قبل انتهاء صلاحيتها.</translation>
+    </message>
+    <message>
+        <source>Record the new expiry date in the vault.</source>
+        <translation>سجّل تاريخ انتهاء الصلاحية الجديد في الخزنة.</translation>
+    </message>
+    <message>
+        <source>2FA and passkey upgrades</source>
+        <translation>ترقيات المصادقة الثنائية ومفاتيح المرور</translation>
+    </message>
+    <message>
+        <source>The offline directory lists an upgrade for these logins.</source>
+        <translation>يشير الدليل غير المتصل بالإنترنت إلى توفر ترقية أمان لهذه الحسابات.</translation>
+    </message>
+    <message>
+        <source>An additional factor or a passkey can protect access if a password is stolen.</source>
+        <translation>يمكن لعامل تحقق إضافي أو مفتاح مرور حماية حسابك حتى لو سُرقت كلمة المرور.</translation>
+    </message>
+    <message>
+        <source>Open the site's security settings.</source>
+        <translation>افتح إعدادات الأمان في الموقع.</translation>
+    </message>
+    <message>
+        <source>Enable an available sign-in upgrade.</source>
+        <translation>فعّل ترقية تسجيل الدخول المتاحة.</translation>
+    </message>
+    <message>
+        <source>Save the authenticator or passkey with the login.</source>
+        <translation>احفظ رمز المصادقة أو مفتاح المرور مع الحساب.</translation>
+    </message>
+    <message>
+        <source>These passwords have been unchanged for more than a year.</source>
+        <translation>لم تُغيَّر كلمات المرور هذه منذ أكثر من عام.</translation>
+    </message>
+    <message>
+        <source>An older password may still be known to someone who previously had access.</source>
+        <translation>قد تظل كلمة المرور القديمة معروفة لشخص كان يملك صلاحية الوصول سابقًا.</translation>
+    </message>
+    <message>
+        <source>Review whether the account still needs this password.</source>
+        <translation>راجع ما إذا كان الحساب لا يزال يستخدم كلمة المرور هذه.</translation>
+    </message>
+    <message>
+        <source>Use Guided Rotate if you decide to replace it.</source>
+        <translation>استخدم التغيير خطوة بخطوة إذا قررت استبدالها.</translation>
+    </message>
+    <message>
+        <source>Save the replacement after the site accepts it.</source>
+        <translation>احفظ كلمة المرور الجديدة بعد قبول الموقع لها.</translation>
+    </message>
+    <message>
+        <source>Ignored</source>
+        <translation>متجاهَلة</translation>
+    </message>
+    <message>
+        <source>You excluded these items from reports.</source>
+        <translation>استبعدت هذه العناصر من تقارير الأمان.</translation>
+    </message>
+    <message>
+        <source>Ignored items are skipped when Radar looks for issues.</source>
+        <translation>يتم تخطّي العناصر المتجاهَلة عند فحص رادار الأمان للمشكلات.</translation>
+    </message>
+    <message>
+        <source>Review an ignored item.</source>
+        <translation>راجع عنصرًا متجاهَلًا.</translation>
+    </message>
+    <message>
+        <source>Choose Undo ignore to include it again.</source>
+        <translation>اختر إلغاء التجاهل لتضمينه مجددًا.</translation>
+    </message>
+    <message>
+        <source>Check its issues in the categories above.</source>
+        <translation>تحقّق من مشكلاته في الفئات أعلاه.</translation>
+    </message>
+    <message>
+        <source>Untitled item</source>
+        <translation>عنصر بدون عنوان</translation>
+    </message>
+    <message>
+        <source>Safety score %1 of 100</source>
+        <translation>درجة الأمان %1 من 100</translation>
+    </message>
+    <message>
+        <source>Security Radar</source>
+        <translation>رادار الأمان</translation>
+    </message>
+    <message>
+        <source>Advanced reports</source>
+        <translation>تقارير متقدمة</translation>
+    </message>
+    <message>
+        <source>Vault Survival</source>
+        <translation>صمود الخزنة</translation>
+    </message>
+    <message>
+        <source>Emergency Recovery Sheet</source>
+        <translation>ورقة الاسترداد للطوارئ</translation>
+    </message>
+    <message>
+        <source>Issue categories</source>
+        <translation>فئات المشكلات</translation>
+    </message>
+    <message>
+        <source>Fix first</source>
+        <translation>أصلِح أولًا</translation>
+    </message>
+    <message>
+        <source>Soon</source>
+        <translation>قريبًا</translation>
+    </message>
+    <message>
+        <source>Suggestions</source>
+        <translation>اقتراحات</translation>
+    </message>
+    <message>
+        <source>Breach check · optional, online</source>
+        <translation>فحص التسريبات · اختياري، عبر الإنترنت</translation>
+    </message>
+    <message>
+        <source>Illustration with an example prefix.</source>
+        <translation>توضيح باستخدام بادئة تجريبية.</translation>
+    </message>
+    <message>
+        <source>Run breach check…</source>
+        <translation>تشغيل فحص التسريبات…</translation>
+    </message>
+    <message>
+        <source>%1 · %2 · %3</source>
+        <translation>%1 · %2 · %3</translation>
+    </message>
+    <message>
+        <source>Strong</source>
+        <translation>قوي</translation>
+    </message>
+    <message>
+        <source>Review KDF settings</source>
+        <translation>راجع إعدادات اشتقاق المفتاح (KDF)</translation>
+    </message>
+    <message>
+        <source>Backups on</source>
+        <translation>النسخ الاحتياطي مفعّل</translation>
+    </message>
+    <message>
+        <source>Backups off · Turn on</source>
+        <translation>النسخ الاحتياطي متوقف · تفعيل</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Expanded. Activate to collapse.</source>
+        <translation>موسّع. فعّل للطي.</translation>
+    </message>
+    <message>
+        <source>Collapsed. Activate to expand.</source>
+        <translation>مطوي. فعّل للتوسيع.</translation>
+    </message>
+    <message>
+        <source>1 problem to fix first</source>
+        <translation>مشكلة واحدة لإصلاحها أولًا</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n problems to fix first</source>
+        <translation><numerusform>لا توجد مشكلات لإصلاحها أولًا</numerusform><numerusform>مشكلة واحدة لإصلاحها أولًا</numerusform><numerusform>مشكلتان لإصلاحهما أولًا</numerusform><numerusform>%n مشكلات لإصلاحها أولًا</numerusform><numerusform>%n مشكلة لإصلاحها أولًا</numerusform><numerusform>%n مشكلة لإصلاحها أولًا</numerusform></translation>
+    </message>
+    <message>
+        <source>1 suggestion</source>
+        <translation>اقتراح واحد</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n suggestions</source>
+        <translation><numerusform>لا توجد اقتراحات</numerusform><numerusform>اقتراح واحد</numerusform><numerusform>اقتراحان</numerusform><numerusform>%n اقتراحات</numerusform><numerusform>%n اقتراحًا</numerusform><numerusform>%n اقتراح</numerusform></translation>
+    </message>
+    <message>
+        <source>Score %1 · %2, %3, %4</source>
+        <translation>الدرجة %1 · %2، %3، %4</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n coming up soon</source>
+        <translation><numerusform>لا توجد عناصر قريبة الانتهاء</numerusform><numerusform>عنصر واحد قريب الانتهاء</numerusform><numerusform>عنصران قريبا الانتهاء</numerusform><numerusform>%n عناصر قريبة الانتهاء</numerusform><numerusform>%n عنصرًا قريب الانتهاء</numerusform><numerusform>%n عنصر قريب الانتهاء</numerusform></translation>
+    </message>
+    <message>
+        <source>What it is</source>
+        <translation>ما هي المشكلة</translation>
+    </message>
+    <message>
+        <source>Directory data from 2FA Directory and the FIDO Alliance.</source>
+        <translation>بيانات الدليل من 2FA Directory وFIDO Alliance.</translation>
+    </message>
+    <message>
+        <source>Why it matters</source>
+        <translation>لماذا يهم ذلك</translation>
+    </message>
+    <message>
+        <source>How to fix it</source>
+        <translation>كيفية الإصلاح</translation>
+    </message>
+    <message>
+        <source>%1. %2</source>
+        <translation>%1. %2</translation>
+    </message>
+    <message>
+        <source>Breach results appear here after you run the optional check.</source>
+        <translation>تظهر نتائج التسريبات هنا بعد تشغيل الفحص الاختياري.</translation>
+    </message>
+    <message>
+        <source>No affected items.</source>
+        <translation>لا توجد عناصر متأثرة.</translation>
+    </message>
+    <message>
+        <source>Affected items</source>
+        <translation>العناصر المتأثرة</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n accounts → 1 password · Rotate any %1 to break the chain</source>
+        <translation><numerusform>%n حساب ← كلمة مرور واحدة · غيّر أي %1 لكسر السلسلة</numerusform><numerusform>حساب واحد ← كلمة مرور واحدة · غيّر %1 لكسر السلسلة</numerusform><numerusform>حسابان ← كلمة مرور واحدة · غيّر %1 لكسر السلسلة</numerusform><numerusform>%n حسابات ← كلمة مرور واحدة · غيّر أي %1 لكسر السلسلة</numerusform><numerusform>%n حسابًا ← كلمة مرور واحدة · غيّر أي %1 لكسر السلسلة</numerusform><numerusform>%n حساب ← كلمة مرور واحدة · غيّر أي %1 لكسر السلسلة</numerusform></translation>
+    </message>
+    <message>
+        <source>Supports 2FA</source>
+        <translation>يدعم المصادقة الثنائية</translation>
+    </message>
+    <message>
+        <source>Supports Passkeys</source>
+        <translation>يدعم مفاتيح المرور</translation>
+    </message>
+    <message>
+        <source>Open security settings</source>
+        <translation>فتح إعدادات الأمان</translation>
+    </message>
+    <message>
+        <source>Guided Rotate</source>
+        <translation>تغيير خطوة بخطوة</translation>
+    </message>
+    <message>
+        <source>Open item</source>
+        <translation>فتح العنصر</translation>
+    </message>
+    <message>
+        <source>Undo ignore</source>
+        <translation>إلغاء التجاهل</translation>
+    </message>
+    <message>
+        <source>Ignore for this item</source>
+        <translation>تجاهُل هذا العنصر</translation>
+    </message>
+    <message>
+        <source>Off · Runs only when you choose to check.</source>
+        <translation>متوقف · يعمل فقط عند اختيار الفحص.</translation>
+    </message>
+    <message>
+        <source>Off · Online breach checks are unavailable in this build.</source>
+        <translation>متوقف · فحص التسريبات عبر الإنترنت غير متاح في هذا الإصدار.</translation>
+    </message>
+    <message>
+        <source>Run an online breach check?</source>
+        <translation>هل تريد تشغيل فحص التسريبات عبر الإنترنت؟</translation>
+    </message>
+    <message>
+        <source>Qafl will send only the first five characters of each password’s SHA-1 hash to Have I Been Pwned using your proxy settings. The remaining 35 characters are compared locally.</source>
+        <translation>سيرسل قفل أول 5 أحرف فقط من تجزئة SHA-1 لكل كلمة مرور إلى Have I Been Pwned باستخدام إعدادات الوكيل لديك، بينما تتم مقارنة الأحرف الـ 35 المتبقية محليًا.</translation>
+    </message>
+    <message>
+        <source>Run breach check</source>
+        <translation>تشغيل فحص التسريبات</translation>
+    </message>
+    <message>
+        <source>No passwords to check.</source>
+        <translation>لا توجد كلمات مرور للفحص.</translation>
+    </message>
+    <message>
+        <source>Checking with Have I Been Pwned…</source>
+        <translation>جارٍ الفحص عبر Have I Been Pwned…</translation>
+    </message>
+    <message>
+        <source>Check complete · %1 affected</source>
+        <translation>اكتمل الفحص · %1 متأثر</translation>
+    </message>
+    <message>
+        <source>You're offline or Have I Been Pwned is unreachable. Try again later.</source>
+        <translation>أنت غير متصل بالإنترنت أو يتعذر الوصول إلى Have I Been Pwned. حاول لاحقًا.</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::SafetySummary</name>
@@ -12140,6 +12588,30 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Offline · KDBX %1</source>
         <translation>دون اتصال · KDBX %1</translation>
+    </message>
+    <message>
+        <source>Guided Rotation</source>
+        <translation>تغيير كلمة المرور خطوة بخطوة</translation>
+    </message>
+    <message>
+        <source>Open account security. Copy the replacement to the site. Save here once it works.</source>
+        <translation>افتح إعدادات أمان الحساب، ثم انسخ كلمة المرور الجديدة إلى الموقع، واحفظها هنا بعد قبولها.</translation>
+    </message>
+    <message>
+        <source>Open account security</source>
+        <translation>فتح أمان الحساب</translation>
+    </message>
+    <message>
+        <source>Copy current password</source>
+        <translation>نسخ كلمة المرور الحالية</translation>
+    </message>
+    <message>
+        <source>Copy new password</source>
+        <translation>نسخ كلمة المرور الجديدة</translation>
+    </message>
+    <message>
+        <source>Site accepted · Save</source>
+        <translation>قبلها الموقع · حفظ</translation>
     </message>
 </context>
 <context>
@@ -12513,6 +12985,22 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Qafl help</source>
         <translation>مساعدة قفل</translation>
     </message>
+    <message>
+        <source>KeePass 1 vault…</source>
+        <translation>خزنة KeePass 1…</translation>
+    </message>
+    <message>
+        <source>Auto-Type 2FA code</source>
+        <translation>كتابة رمز المصادقة الثنائية تلقائيًا</translation>
+    </message>
+    <message>
+        <source>Auto-Type website</source>
+        <translation>كتابة الموقع الإلكتروني تلقائيًا</translation>
+    </message>
+    <message>
+        <source>Auto-Type website and Enter</source>
+        <translation>كتابة الموقع الإلكتروني تلقائيًا ثم Enter</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Dialogs</name>
@@ -12551,6 +13039,10 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Support KeePassXC (upstream)</source>
         <translation>ادعم KeePassXC (المشروع الأصلي)</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
     </message>
 </context>
 <context>
@@ -13579,6 +14071,18 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Checking 2FA…</source>
         <translation>جارٍ فحص المصادقة الثنائية…</translation>
     </message>
+    <message>
+        <source>Backups off · Turn on</source>
+        <translation>النسخ الاحتياطي متوقف · تفعيل</translation>
+    </message>
+    <message>
+        <source>No sign-in upgrades found</source>
+        <translation>لا توجد ترقيات متاحة لتسجيل الدخول</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n sign-in upgrade(s) available</source>
+        <translation><numerusform>لا توجد ترقيات متاحة لتسجيل الدخول</numerusform><numerusform>ترقية واحدة متاحة لتسجيل الدخول</numerusform><numerusform>ترقيتان متاحتان لتسجيل الدخول</numerusform><numerusform>%n ترقيات متاحة لتسجيل الدخول</numerusform><numerusform>%n ترقية متاحة لتسجيل الدخول</numerusform><numerusform>%n ترقية متاحة لتسجيل الدخول</numerusform></translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Shortcuts</name>
@@ -13912,6 +14416,33 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Choose whether this vault exposes a group through the desktop Secret Service.</source>
         <translation>اختر ما إذا كانت هذه الخزنة تتيح مجموعة عبر خدمة الأسرار في سطح المكتب.</translation>
+    </message>
+</context>
+<context>
+    <name>QaflSiteLogos</name>
+    <message>
+        <source>No items need website logos</source>
+        <translation>لا توجد عناصر تحتاج إلى شعارات مواقع</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>No usable website logo found</source>
+        <translation>لم يُعثر على شعار موقع صالح</translation>
+    </message>
+    <message>
+        <source>Added website logo — save vault to keep it</source>
+        <translation>تمت إضافة شعار الموقع — احفظ الخزنة للاحتفاظ به</translation>
+    </message>
+    <message>
+        <source>Fetching logos %L1 of %L2…</source>
+        <translation>جارٍ جلب الشعارات %L1 من %L2…</translation>
+    </message>
+    <message>
+        <source>Get logos for existing items…</source>
+        <translation>جلب شعارات العناصر الحالية…</translation>
     </message>
 </context>
 </TS>

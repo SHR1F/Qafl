@@ -18,6 +18,7 @@
 #include "QaflHome.h"
 
 #include "QaflIcons.h"
+#include "QaflLanguage.h"
 #include "QaflLayout.h"
 #include "QaflOnboarding.h"
 #include "QaflPalette.h"
@@ -341,7 +342,7 @@ namespace Qafl::Home
             m_score = clamped;
             const QString label = Watchtower::scoreLabel(clamped);
             setProperty("qaflScore", clamped);
-            setProperty("qaflScoreText", QLocale().toString(clamped));
+            setProperty("qaflScoreText", formatNumber(clamped));
             setAccessibleName(Text::tr("Safety score %1 of 100, %2").arg(clamped).arg(label));
             update();
         }

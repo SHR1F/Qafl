@@ -16,6 +16,7 @@
  */
 
 #include "QaflWatchtower.h"
+#include "QaflLanguage.h"
 #include "QaflNewItem.h"
 #include "QaflPalette.h"
 #include "QaflSettingsPages.h"
@@ -48,6 +49,7 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDesktopServices>
+#include <QDialogButtonBox>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -430,7 +432,7 @@ namespace Qafl::Watchtower
                     painter->drawArc(ringRect, startAngle, spanAngle);
                 }
             }
-            centerText = QLocale().toString(clamped);
+            centerText = formatNumber(clamped);
         } else {
             centerText = QStringLiteral("\u2014");
             textColor = QColor(colors.textSecondary);
@@ -488,7 +490,7 @@ namespace Qafl::Watchtower
             report.items[indexOf(category)].append(item);
         };
         const auto shortDate = [](const QDateTime& value) {
-            return QLocale().toString(value.date(), QLocale::ShortFormat);
+            return formatDate(value);
         };
 
         const int loginType = NewItem::typeIndex(u"login");
@@ -903,7 +905,7 @@ QLabel[qaflRadarBadge="true"] { background: %6; color: %7; padding: 3px 7px; bor
             const auto category = static_cast<Category>(i);
             auto* issue = m_categories[i];
             const int count = m_report.count(category);
-            issue->setText(Text::tr("%1 · %2").arg(Text::tr(Issues[i].title), QLocale().toString(count)));
+            issue->setText(Text::tr("%1 · %2").arg(Text::tr(Issues[i].title), formatNumber(count)));
             issue->setChecked(m_loaded && category == m_category);
             if (category == Category::Ignored) {
                 issue->setAccessibleDescription(issue->isChecked() ? Text::tr("Expanded. Activate to collapse.")
@@ -925,7 +927,7 @@ QLabel[qaflRadarBadge="true"] { background: %6; color: %7; padding: 3px 7px; bor
         const auto suggestionText = suggestions == 1 ? Text::tr("1 suggestion")
                                                      : Text::tr("%n suggestions", nullptr, suggestions);
         m_summary->setText(m_loaded ? Text::tr("Score %1 · %2, %3, %4")
-                                          .arg(QLocale().toString(m_report.score),
+                                          .arg(formatNumber(m_report.score),
                                                urgentText,
                                                Text::tr("%n coming up soon", nullptr, soon),
                                                suggestionText)
@@ -956,7 +958,8 @@ QLabel[qaflRadarBadge="true"] { background: %6; color: %7; padding: 3px 7px; bor
         m_detailLayout->addWidget(label(m_details, Text::tr(issue.consequence)));
         m_detailLayout->addWidget(label(m_details, Text::tr("How to fix it"), Type::bodyStrong));
         for (std::size_t i = 0; i < issue.steps.size(); ++i) {
-            m_detailLayout->addWidget(label(m_details, Text::tr("%1. %2").arg(i + 1).arg(Text::tr(issue.steps[i]))));
+            m_detailLayout->addWidget(
+                label(m_details, Text::tr("%1. %2").arg(formatNumber(static_cast<int>(i + 1)), Text::tr(issue.steps[i]))));
         }
 
         const auto& items = m_report.of(m_category);
@@ -978,7 +981,8 @@ QLabel[qaflRadarBadge="true"] { background: %6; color: %7; padding: 3px 7px; bor
                 const int accounts = static_cast<int>(end - it);
                 auto* chain = label(m_details,
                                     Text::tr("%n accounts → 1 password · Rotate any %1 to break the chain",
-                                             nullptr, accounts).arg(accounts - 1),
+                                             nullptr, accounts)
+                                        .arg(formatNumber(accounts - 1)),
                                     Type::bodyStrong);
                 chain->setObjectName(QStringLiteral("qaflRadarChain"));
                 m_detailLayout->addWidget(chain);
@@ -1141,7 +1145,7 @@ QLabel[qaflRadarBadge="true"] { background: %6; color: %7; padding: 3px 7px; bor
         }
         if (entries.isEmpty()) {
             m_breachStatus->setText(Text::tr("Check complete · %1 affected")
-                                        .arg(QLocale().toString(m_breachHits.size())));
+                                        .arg(formatNumber(static_cast<int>(m_breachHits.size()))));
             m_breachButton->setEnabled(true);
             reload();
             return;
@@ -1178,6 +1182,11 @@ QLabel[qaflRadarBadge="true"] { background: %6; color: %7; padding: 3px 7px; bor
         const auto list = categories ? categories->findChild<QListWidget*>("categoryList") : nullptr;
         SettingsPages::configureCategoryList(list);
         SettingsPages::updateSidebarWidth(list);
+        if (auto* buttons = dialog->findChild<QDialogButtonBox*>("buttonBox")) {
+            if (auto* close = buttons->button(QDialogButtonBox::Close)) {
+                close->setText(QCoreApplication::translate("Qafl::Dialogs", "Close"));
+            }
+        }
     }
 
     void installAction(MainWindow* window, DatabaseTabWidget* tabs)

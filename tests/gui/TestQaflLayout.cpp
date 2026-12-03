@@ -38,9 +38,11 @@
 #include "gui/MessageWidget.h"
 #include "gui/PasswordGeneratorWidget.h"
 #include "gui/TotpSetupDialog.h"
+#include "gui/entry/EditEntryWidget.h"
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupModel.h"
 #include "gui/group/GroupView.h"
+#include "gui/reports/ReportsDialog.h"
 #include "gui/styles/qafl/QaflCards.h"
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/styles/qafl/QaflLanguage.h"
@@ -3571,6 +3573,139 @@ private slots:
                 QVERIFY(QMetaObject::invokeMethod(editor, "cancel"));
             }
         }
+    }
+
+    void rtlBidiNumeralsAndArabicTranslations()
+    {
+        const auto hasEasternArabicDigits = [](const QString& text) {
+            for (const QChar ch : text) {
+                if (ch.unicode() >= 0x0660 && ch.unicode() <= 0x0669) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        // 1. Breadcrumb mirroring & bidi isolation helpers.
+        const QStringList pathParts{QStringLiteral("Passwords"), QStringLiteral("Internet"), QStringLiteral("Shopping")};
+        const QString ltrPath = Qafl::formatBreadcrumb(pathParts, false);
+        QVERIFY(!ltrPath.startsWith(QChar(0x200F)));
+        QVERIFY(ltrPath.contains(QStringLiteral(" \u203A ")));
+        QVERIFY(ltrPath.contains(QStringLiteral("\u2068Passwords\u2069")));
+
+        const QString rtlPath = Qafl::formatBreadcrumb(pathParts, true);
+        QVERIFY(rtlPath.startsWith(QChar(0x200F)));
+        QVERIFY(rtlPath.contains(QStringLiteral(" \u2039 ")));
+        QVERIFY(rtlPath.contains(QStringLiteral("\u2068Passwords\u2069")));
+        QVERIFY(rtlPath.contains(QStringLiteral("\u2068Shopping\u2069")));
+
+        const QString rtlTitle = Qafl::formatTitleParts(
+            {QStringLiteral("Personal"), QStringLiteral("بوابة سيدار الصحية"), QStringLiteral("تعديل الإدخال")}, true);
+        QVERIFY(rtlTitle.startsWith(QChar(0x200F)));
+        QVERIFY(rtlTitle.contains(QStringLiteral("\u2068Personal\u2069")));
+        QVERIFY(rtlTitle.contains(QStringLiteral("\u2068بوابة سيدار الصحية\u2069")));
+        QVERIFY(rtlTitle.contains(QStringLiteral(" \u2022 ")));
+
+        // 2. Consistent Latin digits & LTR isolates even when the process locale is Arabic.
+        const auto previousLocale = QLocale();
+        const auto restoreLocale = qScopeGuard([previousLocale] { QLocale::setDefault(previousLocale); });
+        QLocale::setDefault(QLocale(QLocale::Arabic, QLocale::Egypt));
+        const QDate sampleDate(2026, 12, 3);
+        const QDateTime sampleDt(sampleDate, QTime(13, 58, 0));
+        const QString formattedDate = Qafl::formatDate(sampleDate);
+        const QString formattedDateTime = Qafl::formatDateTime(sampleDt);
+        const QString formattedScore = Qafl::formatNumber(85);
+        QCOMPARE(formattedDate, QStringLiteral("\u20662026-12-03\u2069"));
+        QCOMPARE(formattedDateTime, QStringLiteral("\u20662026-12-03 13:58\u2069"));
+        QCOMPARE(formattedScore, QStringLiteral("85"));
+        QVERIFY(!hasEasternArabicDigits(formattedDate));
+        QVERIFY(!hasEasternArabicDigits(formattedDateTime));
+        QVERIFY(!hasEasternArabicDigits(formattedScore));
+
+        // 3. Arabic translator completeness + PreviewCard / EditEntryWidget / ReportsDialog RTL checks.
+        const auto restoreLang = installTestLanguage(QStringLiteral("ar"));
+        QCOMPARE(QCoreApplication::translate("QObject", "HIBP"), QStringLiteral("فحص التسريبات (HIBP)"));
+        QCOMPARE(QCoreApplication::translate("QObject", "Passkeys"), QStringLiteral("مفاتيح المرور"));
+        QCOMPARE(QCoreApplication::translate("MainWindow", "Passkeys…"), QStringLiteral("مفاتيح المرور…"));
+        QCOMPARE(QCoreApplication::translate("ReportsWidgetPasskeys", "No entries with passkeys."),
+                 QStringLiteral("لا توجد عناصر تحتوي على مفاتيح مرور."));
+        QCOMPARE(QCoreApplication::translate("ReportsWidgetStatistics", "Number of passkeys"),
+                 QStringLiteral("عدد مفاتيح المرور"));
+        QCOMPARE(QCoreApplication::translate("EditEntryWidgetMain", "UR&L:"), QStringLiteral("الموقع الإلكتروني:"));
+        QCOMPARE(QCoreApplication::translate("Entry", "URL"), QStringLiteral("الموقع الإلكتروني"));
+        QCOMPARE(QCoreApplication::translate("Qafl::Dialogs", "Close"), QStringLiteral("إغلاق"));
+
+        auto db = QSharedPointer<Database>::create();
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create("rtl-test"));
+        db->setKey(key, false, false, false);
+        db->rootGroup()->setName(QStringLiteral("Passwords"));
+        auto* internet = new Group();
+        internet->setName(QStringLiteral("Internet"));
+        internet->setParent(db->rootGroup());
+        auto* shopping = new Group();
+        shopping->setName(QStringLiteral("Shopping"));
+        shopping->setParent(internet);
+        auto* entry = addEntry(shopping, QStringLiteral("بوابة سيدار الصحية"), QStringLiteral("alex.morgan"));
+        entry->setPassword(QStringLiteral("SuperSecret!99"));
+        entry->setUrl(QStringLiteral("https://cedar.example/portal"));
+        auto timeInfo = entry->timeInfo();
+        timeInfo.setExpires(true);
+        timeInfo.setExpiryTime(sampleDt.toUTC());
+        timeInfo.setCreationTime(sampleDt.addDays(-10).toUTC());
+        timeInfo.setLastModificationTime(sampleDt.addDays(-1).toUTC());
+        entry->setTimeInfo(timeInfo);
+
+        setListStyle(ListStyle::Cards);
+        QVERIFY(Qafl::isActive());
+        DatabaseWidget widget(db);
+        widget.setLayoutDirection(Qt::RightToLeft);
+        widget.resize(1000, 680);
+        widget.show();
+        widget.groupView()->setCurrentGroup(shopping);
+        widget.entryView()->setCurrentEntry(entry);
+        QCoreApplication::processEvents();
+
+        auto* preview = widget.findChild<EntryPreviewWidget*>();
+        QVERIFY(preview);
+        auto* breadcrumb = preview->findChild<ElidedLabel*>("qaflEntryGroupPath");
+        QVERIFY(breadcrumb);
+        QVERIFY(breadcrumb->rawText().startsWith(QChar(0x200F)));
+        QVERIFY(breadcrumb->rawText().contains(QStringLiteral(" \u2039 ")));
+
+        auto* expiration = preview->findChild<QLabel*>("entryExpirationLabel");
+        QVERIFY(expiration);
+        QVERIFY(expiration->text().startsWith(QChar(0x2066)));
+        QVERIFY(expiration->text().endsWith(QChar(0x2069)));
+        QVERIFY(expiration->text().contains(QStringLiteral("2026-12-03")));
+        QVERIFY(!hasEasternArabicDigits(expiration->text()));
+
+        auto* lastEdited = preview->findChild<QToolButton*>("qaflLastEditedToggle");
+        QVERIFY(lastEdited);
+        QVERIFY(lastEdited->text().contains(QChar(0x2066)));
+        QVERIFY(!hasEasternArabicDigits(lastEdited->text()));
+
+        auto* passwordLabel = preview->findChild<QLabel*>("entryPasswordLabel");
+        auto* urlLabel = preview->findChild<ElidedLabel*>("entryUrlLabel");
+        QVERIFY(passwordLabel && urlLabel);
+        QCOMPARE(passwordLabel->layoutDirection(), Qt::LeftToRight);
+        QCOMPARE(urlLabel->layoutDirection(), Qt::LeftToRight);
+
+        // Full editor headline bidi isolation in RTL.
+        EditEntryWidget editor;
+        editor.setLayoutDirection(Qt::RightToLeft);
+        editor.loadEntry(entry, false, false, QStringLiteral("Personal"), db);
+        const QString headline = editor.headlineLabel()->text();
+        QVERIFY(headline.startsWith(QChar(0x200F)));
+        QVERIFY(headline.contains(QStringLiteral("\u2068Personal\u2069")));
+        QVERIFY(headline.contains(QStringLiteral("\u2068بوابة سيدار الصحية\u2069")));
+
+        // ReportsDialog Close button localization.
+        ReportsDialog reports;
+        reports.setLayoutDirection(Qt::RightToLeft);
+        auto* reportsBox = reports.findChild<QDialogButtonBox*>("buttonBox");
+        QVERIFY(reportsBox && reportsBox->button(QDialogButtonBox::Close));
+        QCOMPARE(reportsBox->button(QDialogButtonBox::Close)->text(), QStringLiteral("إغلاق"));
     }
 
 private:

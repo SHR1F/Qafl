@@ -413,8 +413,11 @@ void DatabaseOpenWidget::openDatabase()
         setUserInteractionLock(false);
 
         m_retryUnlockWithEmptyPassword = false;
-        m_ui->messageWidget->showMessage(error, MessageWidget::MessageType::Error);
-        if (Qafl::isActive()) Qafl::Onboarding::showUnlockFailure(*m_ui); // QAFL-HOOK: visually mark the existing unlock failure
+        if (Qafl::isActive()) {
+            Qafl::Onboarding::showUnlockFailure(*m_ui, error); // QAFL-HOOK: calm wrong-password copy and visual feedback
+        } else {
+            m_ui->messageWidget->showMessage(error, MessageWidget::MessageType::Error);
+        }
 
         if (!isOnQuickUnlockScreen()) {
             // Focus on the password field and select the input for easy retry

@@ -460,9 +460,12 @@ private slots:
         QVERIFY(card->isVisible());
         QVERIFY(card->property("qaflUnlockCard").toBool());
         QCOMPARE(card->maximumWidth(), 440);
-        QCOMPARE(open->findChild<QLabel*>("labelHeadline")->text(), QString("NewDatabase"));
+        auto headline = open->findChild<QLabel*>("labelHeadline");
+        QCOMPARE(headline->text(), QString("NewDatabase"));
+        QCOMPARE(headline->toolTip(), m_fixture);
         auto path = open->findChild<ElidedLabel*>("fileNameLabel");
-        QCOMPARE(path->toolTip(), path->rawText());
+        QCOMPARE(path->rawText(), QFileInfo(m_fixture).fileName());
+        QCOMPARE(path->toolTip(), m_fixture);
         auto message = card->findChild<MessageWidget*>("messageWidget");
         QVERIFY(message);
         auto unlock = card->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok);
@@ -478,7 +481,11 @@ private slots:
         QCOMPARE(finished.count(), 0);
         QVERIFY(message->isVisible());
         QCOMPARE(message->messageType(), MessageWidget::Error);
-        QVERIFY(!message->text().isEmpty());
+        QCOMPARE(message->text(),
+                 QStringLiteral("That password didn't unlock NewDatabase. Check Caps Lock and keyboard language (EN/ع)."));
+        QVERIFY(!message->text().contains(QStringLiteral("Invalid credentials"), Qt::CaseInsensitive));
+        QVERIFY(!message->text().contains(QStringLiteral("HMAC mismatch"), Qt::CaseInsensitive));
+        QVERIFY(!message->text().contains(QStringLiteral("may be corrupt"), Qt::CaseInsensitive));
         QVERIFY(edit->property("qaflUnlockError").toBool());
         verifyPasswordIsOnlyInExistingControls(open, edit, wrong);
         QVERIFY(!card->graphicsEffect());
@@ -639,6 +646,65 @@ private slots:
         QCOMPARE(edit->layoutDirection(), Qt::RightToLeft);
         QCOMPARE(edit->alignment(), Qt::AlignLeft | Qt::AlignAbsolute);
         QVERIFY(tabs->closeDatabaseTab(0));
+    }
+
+    void unlockCalmErrorsBadgesAndArabic()
+    {
+        auto window = makeWindow();
+        auto tabs = window->findChild<DatabaseTabWidget*>();
+        tabs->addDatabaseTab(m_fixture);
+        auto open = tabs->currentDatabaseWidget()->findChild<DatabaseOpenWidget*>();
+        auto langBadge = open->findChild<QLabel*>("qaflUnlockLangBadge");
+        auto capsBadge = open->findChild<QLabel*>("qaflUnlockCapsBadge");
+        auto passwordWidget = open->findChild<PasswordWidget*>("editPassword");
+        QVERIFY(langBadge && capsBadge && passwordWidget);
+        QVERIFY(passwordWidget->property("qaflSuppressCapsWarning").toBool());
+#ifdef Q_OS_WIN
+        QVERIFY(langBadge->isVisible());
+        QVERIFY(!langBadge->text().isEmpty());
+#endif
+        QVERIFY(tabs->closeDatabaseTab(0));
+
+        // Genuine filesystem / unreadable-file errors must stay intact (not replaced with wrong-password copy).
+        {
+            DatabaseOpenWidget missingOpen;
+            missingOpen.load(m_configDir.filePath("does-not-exist.kdbx"));
+            passwordEdit(&missingOpen)->setText("some-password");
+            missingOpen.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+            auto message = missingOpen.findChild<MessageWidget*>("messageWidget");
+            QVERIFY(message && message->isVisible());
+            QVERIFY(!message->text().contains(QStringLiteral("That password didn't unlock")));
+        }
+
+        // Arabic RTL unlock: calm wrong-password copy and explicit Close localization.
+        const auto previous = qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly);
+        const auto previousDir = QGuiApplication::layoutDirection();
+        Translator::installTranslators("ar");
+        const auto restore = qScopeGuard([&] {
+            for (auto translator : qApp->findChildren<QTranslator*>(QString(), Qt::FindDirectChildrenOnly)) {
+                if (!previous.contains(translator)) {
+                    delete translator;
+                }
+            }
+            QGuiApplication::setLayoutDirection(previousDir);
+        });
+        auto arWindow = makeWindow(Qt::RightToLeft);
+        auto arTabs = arWindow->findChild<DatabaseTabWidget*>();
+        arTabs->addDatabaseTab(m_fixture);
+        auto arOpen = arTabs->currentDatabaseWidget()->findChild<DatabaseOpenWidget*>();
+        auto arBox = arOpen->findChild<QDialogButtonBox*>();
+        QVERIFY(arBox);
+        QCOMPARE(arBox->button(QDialogButtonBox::Close)->text(), QStringLiteral("إغلاق"));
+        passwordEdit(arOpen)->setText("wrong-arabic-password");
+        arBox->button(QDialogButtonBox::Ok)->click();
+        auto arMessage = arOpen->findChild<MessageWidget*>("messageWidget");
+        QVERIFY(arMessage && arMessage->isVisible());
+        QVERIFY(arMessage->text().contains(QStringLiteral("NewDatabase")));
+        QVERIFY(arMessage->text().contains(QStringLiteral("Caps Lock")));
+        QVERIFY(arMessage->text().contains(QStringLiteral("(EN/ع)")));
+        QVERIFY(!arMessage->text().contains(QStringLiteral("Invalid credentials"), Qt::CaseInsensitive));
+        QVERIFY(!arMessage->text().contains(QStringLiteral("HMAC mismatch"), Qt::CaseInsensitive));
+        QVERIFY(arTabs->closeDatabaseTab(0));
     }
 
     void unlockRtl()

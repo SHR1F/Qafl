@@ -37,6 +37,7 @@
 #include "gui/MainWindow.h"
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupView.h"
+#include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflSafetySummary.h"
 #include "gui/styles/qafl/QaflSettings.h"
@@ -508,8 +509,7 @@ private slots:
         setTimes(recent, Now.addDays(-900), Now.addDays(-10));
         setHistoryTime(recent, Now.addDays(-900));
 
-        const auto freshDate = Qafl::Settings::uiLocale().toString(Now.addDays(-30).toLocalTime().date(),
-                                                                   QLocale::ShortFormat);
+        const auto freshDate = Qafl::formatDate(Now.addDays(-30));
         const auto freshSummary = S::summarize(fresh, Now);
         QVERIFY(freshSummary.passwordChangedText.contains(freshDate));
         QVERIFY(freshSummary.passwordChangedText.startsWith("Password changed "));
