@@ -386,8 +386,12 @@ namespace Qafl::Layout
             const auto rect = splitter->contentsRect();
             const bool horizontal = orientation == Qt::Horizontal;
             const int rememberedHeight = splitter->property(PreviewHeightProperty).toInt();
-            const int extent = horizontal ? Settings::cardWidth() : (rememberedHeight > 0 ? rememberedHeight : PreviewHeight);
             const int available = (horizontal ? rect.width() : rect.height()) - splitter->handleWidth();
+            // In a wide vault, give readable titles and credentials room instead of
+            // filling the window with a wide entry list. Keep manually dragged widths.
+            const int defaultWidth = qBound(Settings::MinimumCardWidth, qRound(available * 0.48), 620);
+            const int extent = horizontal ? Settings::cardWidth(defaultWidth)
+                                          : (rememberedHeight > 0 ? rememberedHeight : PreviewHeight);
             return {qMax(1, available - extent), extent};
         }
 

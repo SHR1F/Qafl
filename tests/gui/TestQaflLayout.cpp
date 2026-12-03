@@ -661,7 +661,7 @@ private slots:
         Entry* sample = nullptr;
         auto db = makeCardsDatabase(sample);
         DatabaseWidget widget(db);
-        widget.resize(1000, 700);
+        widget.resize(1280, 750);
         widget.show();
         auto view = widget.entryView();
         view->setCurrentEntry(sample);
@@ -678,7 +678,9 @@ private slots:
         setListStyle(ListStyle::Cards);
         QCOMPARE(splitter->orientation(), Qt::Horizontal);
         QCOMPARE(preview->minimumWidth(), 300);
-        QTRY_COMPARE(preview->width(), 360);
+        QTRY_VERIFY(preview->width() >= 450);
+        const int available = splitter->contentsRect().width() - splitter->handleWidth();
+        QCOMPARE(preview->width(), qBound(300, qRound(available * 0.48), 620));
 
         auto title = preview->findChild<ElidedLabel*>("entryTitleLabel");
         auto path = preview->findChild<ElidedLabel*>("qaflEntryGroupPath");

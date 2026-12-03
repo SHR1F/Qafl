@@ -55,7 +55,6 @@ namespace Qafl::Settings
         constexpr auto LetterTilesControl = "qaflLetterTiles";
         constexpr auto OpenToControl = "qaflOpenTo";
         constexpr auto FetchSiteLogosControl = "qaflFetchSiteLogos";
-        constexpr int DefaultCardWidth = 360;
 
         QSettings& store()
         {
@@ -244,11 +243,11 @@ namespace Qafl::Settings
         return language.isEmpty() || language == QLatin1String("system") ? QLocale() : QLocale(language);
     }
 
-    int cardWidth()
+    int cardWidth(int fallbackWidth)
     {
         bool ok;
-        const int width = store().value(QLatin1String(CardWidthKey), DefaultCardWidth).toInt(&ok);
-        return ok ? qMax(MinimumCardWidth, width) : DefaultCardWidth;
+        const int width = store().value(QLatin1String(CardWidthKey)).toInt(&ok);
+        return qMax(MinimumCardWidth, ok ? width : fallbackWidth);
     }
 
     void setCardWidth(int width)

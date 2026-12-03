@@ -67,7 +67,7 @@ namespace Qafl::Settings
     Changes& changes();
     QLocale uiLocale();
 
-    int cardWidth();
+    int cardWidth(int fallbackWidth);
     void setCardWidth(int width);
     constexpr int MinimumCardWidth = 300;
 
