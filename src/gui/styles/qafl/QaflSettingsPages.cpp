@@ -665,6 +665,12 @@ namespace Qafl::SettingsPages
                 addLabeledOption(
                     page,
                     themeSection,
+                    findWidget<QLabel>(generalContents, "qaflFontModeLabel"),
+                    findWidget<QComboBox>(generalContents, "qaflFontMode"),
+                    {});
+                addLabeledOption(
+                    page,
+                    themeSection,
                     findWidget<QLabel>(generalContents, "fontSizeLabel"),
                     findWidget<QComboBox>(generalContents, "fontSizeComboBox"),
                     Text::tr("Adjust the size of text across Qafl."));

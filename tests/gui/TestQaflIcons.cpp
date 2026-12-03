@@ -635,7 +635,10 @@ private slots:
                 const auto t = Qafl::current();
                 const auto& expectedTiles = expected[dark ? (neutrals == Neutrals::Warm ? 1 : 2) : 0];
                 for (int hue = 0; hue < int(t.letterTiles.size()); ++hue) {
-                    const auto [bg, fg] = expectedTiles[hue];
+                    auto [bg, fg] = expectedTiles[hue];
+                    if (!dark && neutrals == Neutrals::Warm && hue == 5) {
+                        bg = 0xFADAD6;
+                    }
                     QCOMPARE(t.letterTiles[hue].background, bg);
                     QCOMPARE(t.letterTiles[hue].foreground, fg);
                     const auto image = letterTile("Gi", hue, 100, 1).toImage();

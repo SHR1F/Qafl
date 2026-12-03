@@ -19,8 +19,10 @@ import sys
 THEMES = {
     "cool light": {
         "bg.window": "#F6F7F7",
+        "bg.shell": "#F9FAFA",
         "bg.surface": "#FFFFFF",
         "bg.surface-alt": "#F9FAFA",
+        "bg.surface2": "#F9FAFA",
         "bg.elevated": "#FFFFFF",
         "bg.control": "#F0F2F3",
         "bg.control-hover": "#E7EAEC",
@@ -52,11 +54,18 @@ THEMES = {
         "success.text": "#0A5C4E",
         "favorite.star": "#0B7F63",
         "brass": "#8A6A28",
+        "pw.letter": "#1B1814",
+        "pw.digit": "#007866",
+        "pw.symbol": "#B25600",
+        "logo.plate": "#FFFFFF",
+        "logo.plate-border": "#DFD8CC",
     },
     "cool dark": {
         "bg.window": "#151719",
+        "bg.shell": "#181A1C",
         "bg.surface": "#1C1F21",
         "bg.surface-alt": "#1F2224",
+        "bg.surface2": "#1F2224",
         "bg.elevated": "#24282B",
         "bg.control": "#262A2D",
         "bg.control-hover": "#2E3337",
@@ -88,44 +97,64 @@ THEMES = {
         "success.text": "#3FBF94",
         "favorite.star": "#3FBF94",
         "brass": "#CDB27A",
+        "pw.letter": "#ECF3F1",
+        "pw.digit": "#4BD9B3",
+        "pw.symbol": "#F5C451",
+        "logo.plate": "#F7F5F0",
+        "logo.plate-border": "#2A3E3E",
     },
 }
 
 THEMES["warm light"] = {
     **THEMES["cool light"],
-    "bg.window": "#F7F4EE",
+    "bg.window": "#F3EFE7",
+    "bg.shell": "#F8F5EE",
     "bg.surface": "#FFFDF9",
-    "bg.surface-alt": "#FBF8F2",
-    "bg.elevated": "#FFFDF9",
-    "bg.control": "#F1ECE3",
-    "bg.control-hover": "#E9E2D6",
+    "bg.surface-alt": "#FAF7F0",
+    "bg.surface2": "#FAF7F0",
+    "bg.elevated": "#FFFFFF",
+    "bg.control": "#EFEAE0",
+    "bg.control-hover": "#E6DFD2",
     "border.subtle": "#E8E1D5",
     "border.strong": "#D3C8B6",
     "border.input": "#857B6C",
-    "text.primary": "#1F1B16",
-    "text.secondary": "#5E574D",
-    "text.selected-secondary": "#5E574D",
+    "text.primary": "#1B1814",
+    "text.secondary": "#5B544A",
+    "text.selected-secondary": "#5B544A",
     "text.placeholder": "#6B6357",
     "accent.subtle": "#DDF1E9",
+    "accent.hover": "#006354",
     "warning.icon": "#A86C00",
-    "favorite.star": "#8A6A28",
+    "favorite.star": "#8F6D29",
+    "brass": "#8F6D29",
 }
 THEMES["night dark"] = {
     **THEMES["cool dark"],
-    "bg.window": "#0D1919",
-    "bg.surface": "#122121",
-    "bg.surface-alt": "#152626",
-    "bg.elevated": "#182A2A",
-    "bg.control": "#1B2E2E",
-    "bg.control-hover": "#213636",
-    "border.subtle": "#203434",
-    "border.strong": "#2E4545",
+    "bg.window": "#081212",
+    "bg.shell": "#0C1818",
+    "bg.surface": "#112121",
+    "bg.surface-alt": "#152828",
+    "bg.surface2": "#152828",
+    "bg.elevated": "#182F2F",
+    "bg.control": "#1A3131",
+    "bg.control-hover": "#213D3D",
+    "border.subtle": "#1E2A2A",
+    "border.strong": "#2D4242",
     "border.input": "#6F837F",
-    "text.primary": "#E6EEEC",
-    "text.secondary": "#9DB1AD",
+    "text.primary": "#ECF3F1",
+    "text.secondary": "#9BB3AE",
     "text.selected-secondary": "#B4C7C3",
     "text.placeholder": "#8FA39F",
-    "favorite.star": "#CDB27A",
+    "accent.hover": "#4BD9B3",
+    "accent.on": "#04221A",
+    "accent.subtle": "#15392F",
+    "accent.selected": "#174337",
+    "danger": "#F87B7B",
+    "warning": "#F5C451",
+    "warning.icon": "#F5C451",
+    "info": "#6CB7F5",
+    "favorite.star": "#D6B778",
+    "brass": "#D6B778",
 }
 
 LIGHT_TILES = {
@@ -140,7 +169,7 @@ LIGHT_TILES = {
 }
 TILE_COLORS = {
     "cool light": LIGHT_TILES,
-    "warm light": LIGHT_TILES,
+    "warm light": {**LIGHT_TILES, "red": ("#FADAD6", "#8A2E28")},
     "cool dark": {
         "lagoon": ("#1D4A5A", "#B9E6F5"),
         "blue": ("#22384C", "#B2D9FD"),
@@ -166,14 +195,14 @@ for theme, colors in TILE_COLORS.items():
 
 TILE_SEPARATION = {"bg.window": 11, "bg.surface": 11, "accent.subtle": 7}
 TEXT, UI, INFO = 4.5, 3.0, 0.0
-BGS_MAIN = ["bg.window", "bg.surface", "bg.surface-alt", "bg.elevated"]
+BGS_MAIN = ["bg.window", "bg.shell", "bg.surface", "bg.surface-alt", "bg.surface2", "bg.elevated"]
 BGS_ALL = BGS_MAIN + ["bg.control", "bg.control-hover"]
 
 PAIRS = []  # (fg, bg, min, label)
 for bg in BGS_ALL:
     PAIRS.append(("text.primary", bg, TEXT, "body text"))
     PAIRS.append(("text.secondary", bg, TEXT, "secondary text"))
-for bg in ["bg.surface", "bg.surface-alt", "bg.window"]:
+for bg in ["bg.surface", "bg.surface-alt", "bg.surface2", "bg.window"]:
     PAIRS.append(("text.placeholder", bg, TEXT, "placeholder"))
 for bg in BGS_ALL:
     PAIRS.append(("warning.icon", bg, UI, "warning icon badge (graphic)"))
@@ -211,13 +240,15 @@ PAIRS += [
     ("border.subtle", "bg.surface", INFO, "divider (decorative, exempt)"),
     ("border.strong", "bg.surface", INFO, "container outline (decorative, exempt)"),
 ]
+for role in ("letter", "digit", "symbol"):
+    PAIRS.append((f"pw.{role}", "bg.surface", TEXT, "password syntax"))
 for hue in TILE_COLORS["warm light"]:
     PAIRS.append((f"tile.{hue}.fg", f"tile.{hue}.bg", TEXT, "letter tile"))
 
 # Keep this list in the order of the Tokens fields. Check the shipped high contrast
 # values directly so a palette edit cannot leave the CI check testing a stale copy.
 HIGH_CONTRAST_KEYS = """
-bg.window bg.surface bg.surface-alt bg.elevated bg.control bg.control-hover bg.tooltip
+bg.window bg.shell bg.surface bg.surface-alt bg.surface2 bg.elevated bg.control bg.control-hover bg.tooltip
 border.subtle border.strong border.input
 text.primary text.secondary text.selected-secondary text.placeholder text.disabled
 accent.default accent.hover accent.on accent.subtle accent.subtle-text
@@ -229,6 +260,8 @@ success.text
 health.critical health.bad health.weak health.ok health.excellent
 icon.disabled
 favorite.star brass
+pw.letter pw.digit pw.symbol
+logo.plate logo.plate-border
 """.split()
 HIGH_CONTRAST_SURFACES = BGS_ALL + [
     "bg.tooltip", "accent.subtle", "accent.selected", "chip.bg",
@@ -260,6 +293,13 @@ def load_high_contrast_themes():
             raise ValueError(f"Unexpected token count in {name}")
         THEMES[name] = dict(zip(keys, colors))
         TILE_COLORS[name] = {hue: (THEMES[name][f"tile.{hue}.bg"], THEMES[name][f"tile.{hue}.fg"]) for hue in hues}
+
+
+def logo_plate_pairs(name):
+    need = 4.5 if name.startswith("high contrast ") else INFO
+    yield "logo.plate-border", "logo.plate", need, "logo plate outline"
+    edge = "logo.plate" if name.endswith("dark") else "logo.plate-border"
+    yield edge, "bg.surface", need, "logo plate separation"
 
 
 def high_contrast_pairs():
@@ -315,7 +355,7 @@ def check(name, tokens):
     fails = 0
     print(f"\n=== {name} ===")
     pairs = high_contrast_pairs() if name.startswith("high contrast ") else PAIRS
-    for fg, bg, need, label in pairs:
+    for fg, bg, need, label in (*pairs, *logo_plate_pairs(name)):
         r = ratio(tokens[fg], tokens[bg])
         if need == INFO:
             status = "info"

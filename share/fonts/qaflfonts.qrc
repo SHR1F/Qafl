@@ -1,0 +1,15 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/fonts/qafl">
+        <file alias="IBMPlexSans-Regular.ttf">qafl/IBMPlexSans-Regular.ttf</file>
+        <file alias="IBMPlexSans-Medium.ttf">qafl/IBMPlexSans-Medium.ttf</file>
+        <file alias="IBMPlexSans-SemiBold.ttf">qafl/IBMPlexSans-SemiBold.ttf</file>
+        <file alias="IBMPlexSansArabic-Regular.ttf">qafl/IBMPlexSansArabic-Regular.ttf</file>
+        <file alias="IBMPlexSansArabic-Medium.ttf">qafl/IBMPlexSansArabic-Medium.ttf</file>
+        <file alias="IBMPlexSansArabic-SemiBold.ttf">qafl/IBMPlexSansArabic-SemiBold.ttf</file>
+        <file alias="IBMPlexMono-Regular.ttf">qafl/IBMPlexMono-Regular.ttf</file>
+        <file alias="IBMPlexMono-Medium.ttf">qafl/IBMPlexMono-Medium.ttf</file>
+        <file alias="IBMPlexMono-SemiBold.ttf">qafl/IBMPlexMono-SemiBold.ttf</file>
+        <file alias="LICENSE.OFL.txt">qafl/LICENSE.OFL.txt</file>
+    </qresource>
+</RCC>

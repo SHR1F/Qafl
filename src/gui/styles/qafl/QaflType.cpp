@@ -18,18 +18,31 @@
 #include "QaflType.h"
 
 #include "QaflPalette.h"
+#include "QaflSettings.h"
 
 #include <QApplication>
 #include <QEvent>
 #include <QFontDatabase>
+#include <QResource>
 #include <QScopedValueRollback>
 #include <QScreen>
 #include <QWidget>
+
+// Q_INIT_RESOURCE must be used outside of any namespace.
+static void initQaflFontResources()
+{
+    Q_INIT_RESOURCE(qaflfonts);
+}
 
 namespace Qafl::Type
 {
     namespace
     {
+        bool useBundledFonts()
+        {
+            return isActive() && Settings::fontMode() == Settings::FontMode::Qafl;
+        }
+
         qreal baseSize(const QFont& base)
         {
             if (base.pointSizeF() > 0) {
@@ -82,8 +95,9 @@ namespace Qafl::Type
         protected:
             bool eventFilter(QObject*, QEvent* event) override
             {
-                if (isActive() && (event->type() == QEvent::ApplicationFontChange || event->type() == QEvent::StyleChange
-                                   || event->type() == QEvent::Polish || event->type() == QEvent::FontChange)) {
+                if (event->type() == QEvent::ApplicationFontChange
+                    || (isActive() && (event->type() == QEvent::StyleChange || event->type() == QEvent::Polish
+                                       || event->type() == QEvent::FontChange))) {
                     refresh();
                 }
                 return false;
@@ -107,6 +121,48 @@ namespace Qafl::Type
             bool m_refreshing = false;
         };
     } // namespace
+
+    void ensureBundledFontsLoaded()
+    {
+        static const bool loaded = [] {
+            initQaflFontResources();
+            for (const auto* family : {"IBMPlexSans", "IBMPlexSansArabic", "IBMPlexMono"}) {
+                for (const auto* weight : {"Regular", "Medium", "SemiBold"}) {
+                    const auto path = QStringLiteral(":/fonts/qafl/%1-%2.ttf")
+                                          .arg(QLatin1String(family), QLatin1String(weight));
+                    if (QFontDatabase::addApplicationFont(path) < 0) {
+                        qWarning("Could not load bundled Qafl font %s", qPrintable(path));
+                    }
+                }
+            }
+            return true;
+        }();
+        Q_UNUSED(loaded);
+    }
+
+    void applyApplicationFont(QFont& font)
+    {
+#ifdef Q_OS_WIN
+        static const auto systemFamilies = QStringList{QApplication::font("QMessageBox").family()};
+#else
+        static const auto systemFamilies = QApplication::font().families();
+#endif
+        if (useBundledFonts()) {
+            ensureBundledFontsLoaded();
+            font.setFamilies({QStringLiteral("IBM Plex Sans"),
+                              QStringLiteral("IBM Plex Sans Arabic"),
+                              QStringLiteral("Segoe UI Variable Text"),
+                              QStringLiteral("Microsoft YaHei UI"),
+                              QStringLiteral("Microsoft JhengHei UI"),
+                              QStringLiteral("Yu Gothic UI"),
+                              QStringLiteral("Malgun Gothic"),
+                              QStringLiteral("Nirmala UI"),
+                              QStringLiteral("Leelawadee UI"),
+                              QStringLiteral("Segoe UI")});
+        } else {
+            font.setFamilies(systemFamilies);
+        }
+    }
 
     QFont caption()
     {
@@ -146,18 +202,25 @@ namespace Qafl::Type
     QFont mono()
     {
         auto font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-        for (const auto& family : {QStringLiteral("Cascadia Mono"), QStringLiteral("Consolas")}) {
-            if (QFontDatabase::hasFamily(family)) {
-                font.setFamily(family);
-                break;
-            }
+        QStringList families{QStringLiteral("Cascadia Mono"), QStringLiteral("Consolas")};
+#ifndef Q_OS_WIN
+        families.append(font.family());
+#endif
+        if (useBundledFonts()) {
+            ensureBundledFontsLoaded();
+            families.prepend(QStringLiteral("IBM Plex Mono"));
         }
+        font.setFamilies(families);
         font.setStyleHint(QFont::Monospace);
         font.setFixedPitch(true);
         font.setPointSizeF(baseSize(QApplication::font()));
         font.setStyleName({});
         font.setWeight(QFont::Normal);
         font.setStyle(QFont::StyleNormal);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+        font.setFeature(QFont::Tag("tnum"), 1);
+        font.setFeature(QFont::Tag("zero"), 1);
+#endif
         return font;
     }
 
@@ -211,6 +274,13 @@ namespace Qafl::Type
         auto font = mono();
         font.setPointSizeF(qMax<qreal>(8.0, 14.5 * baseSize(QApplication::font()) / 12.0));
         font.setLetterSpacing(QFont::AbsoluteSpacing, 0.5);
+        return font;
+    }
+
+    QFont verificationCode()
+    {
+        auto font = fieldValueMono();
+        font.setWeight(QFont::DemiBold);
         return font;
     }
 

@@ -24,6 +24,9 @@ class QWidget;
 
 namespace Qafl::Type
 {
+    void ensureBundledFontsLoaded();
+    void applyApplicationFont(QFont& font);
+
     QFont caption();
     QFont captionStrong();
     QFont body();
@@ -43,6 +46,7 @@ namespace Qafl::Type
     QFont fieldLabel();
     QFont fieldValue();
     QFont fieldValueMono();
+    QFont verificationCode();
     QFont metaText();
     QFont keycap();
     QFont keycapMono();

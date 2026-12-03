@@ -17,6 +17,7 @@
 
 #include "QaflSettings.h"
 
+#include "QaflIcons.h"
 #include "QaflPalette.h"
 #include "core/Config.h"
 #include "gui/Application.h"
@@ -46,12 +47,14 @@ namespace Qafl::Settings
         constexpr auto CategoriesExpandedKey = "MainWindow/CategoriesExpanded";
         constexpr auto FetchSiteLogosKey = "MainWindow/FetchSiteLogos";
         constexpr auto NeutralsKey = "Appearance/Neutrals";
+        constexpr auto FontModeKey = "Appearance/FontMode";
         constexpr auto ThemeOverrideKey = "Appearance/ThemeOverride";
         constexpr auto OpenToKey = "Home/OpenTo";
         constexpr auto HomeUserNameKey = "Home/UserName";
         constexpr auto HomeNameAskedKey = "Home/NameAsked";
         constexpr auto ListStyleControl = "qaflListStyle";
         constexpr auto IconStyleControl = "qaflIconStyle";
+        constexpr auto FontModeControl = "qaflFontMode";
         constexpr auto LetterTilesControl = "qaflLetterTiles";
         constexpr auto OpenToControl = "qaflOpenTo";
         constexpr auto FetchSiteLogosControl = "qaflFetchSiteLogos";
@@ -201,6 +204,29 @@ namespace Qafl::Settings
             } else {
                 setTheme(true, isDark());
             }
+        }
+    }
+
+    FontMode fontMode()
+    {
+        return store().value(QLatin1String(FontModeKey)).toString() == QLatin1String("system") ? FontMode::System
+                                                                                           : FontMode::Qafl;
+    }
+
+    void setFontMode(FontMode mode)
+    {
+        if (fontMode() == mode) {
+            return;
+        }
+        store().setValue(QLatin1String(FontModeKey),
+                         mode == FontMode::System ? QStringLiteral("system") : QStringLiteral("qafl"));
+        if (isActive()) {
+            if (auto* app = kpxcApp) {
+                app->applyFontSize();
+            }
+            IconTheme::clearLetterTiles();
+            emit changes().letterTilesChanged();
+            emit changes().fontModeChanged();
         }
     }
 
@@ -376,6 +402,10 @@ namespace Qafl::Settings
                   ApplicationSettingsWidget::tr("Entry icons:"),
                   {ApplicationSettingsWidget::tr("Outline"), ApplicationSettingsWidget::tr("Classic")});
         addChoice(interfaceLayout,
+                  FontModeControl,
+                  ApplicationSettingsWidget::tr("Font:"),
+                  {ApplicationSettingsWidget::tr("Qafl font (IBM Plex)"), ApplicationSettingsWidget::tr("System font")});
+        addChoice(interfaceLayout,
                   LetterTilesControl,
                   ApplicationSettingsWidget::tr("Letter tiles:"),
                   {ApplicationSettingsWidget::tr("Default-icon entries"),
@@ -400,6 +430,7 @@ namespace Qafl::Settings
         }
         loadChoice(root, ListStyleControl, int(listStyle()));
         loadChoice(root, IconStyleControl, int(iconStyle()));
+        loadChoice(root, FontModeControl, int(fontMode()));
         loadChoice(root, LetterTilesControl, int(letterTiles()));
         loadChoice(root, OpenToControl, int(openTo()));
         if (auto check = root->findChild<QCheckBox*>(QLatin1String(FetchSiteLogosControl))) {
@@ -423,6 +454,9 @@ namespace Qafl::Settings
         }
         if (auto combo = root->findChild<QComboBox*>(QLatin1String(IconStyleControl))) {
             setIconStyle(static_cast<IconStyle>(combo->currentData().toInt()));
+        }
+        if (auto combo = root->findChild<QComboBox*>(QLatin1String(FontModeControl))) {
+            setFontMode(static_cast<FontMode>(combo->currentData().toInt()));
         }
         if (auto combo = root->findChild<QComboBox*>(QLatin1String(LetterTilesControl))) {
             setLetterTiles(static_cast<LetterTiles>(combo->currentData().toInt()));

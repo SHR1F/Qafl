@@ -314,25 +314,29 @@ private slots:
         {
             const char* theme;
             Neutrals neutrals;
-            std::array<QRgb, 19> expected;
+            std::array<QRgb, 21> expected;
             QRgb selectedSecondary;
             QRgb warningIcon;
         };
         const ThemeCase cases[] = {
             {"light", Neutrals::Warm,
-             {0xF7F4EE, 0xFFFDF9, 0xFBF8F2, 0xFFFDF9, 0xF1ECE3, 0xE9E2D6, 0xE8E1D5, 0xD3C8B6, 0x857B6C,
-              0x1F1B16, 0x5E574D, 0x6B6357, 0x007866, 0x006656, 0xFFFFFF, 0xDDF1E9, 0x0A5C4E, 0xC6E6DA, 0x8A6A28},
-             0x5E574D, 0xA86C00},
+             {0xF3EFE7, 0xF8F5EE, 0xFFFDF9, 0xFAF7F0, 0xFAF7F0, 0xFFFFFF, 0xEFEAE0, 0xE6DFD2,
+              0xE8E1D5, 0xD3C8B6, 0x857B6C, 0x1B1814, 0x5B544A, 0x6B6357,
+              0x007866, 0x006354, 0xFFFFFF, 0xDDF1E9, 0x0A5C4E, 0xC6E6DA, 0x8F6D29},
+             0x5B544A, 0xA86C00},
             {"dark", Neutrals::Warm,
-             {0x0D1919, 0x122121, 0x152626, 0x182A2A, 0x1B2E2E, 0x213636, 0x203434, 0x2E4545, 0x6F837F,
-              0xE6EEEC, 0x9DB1AD, 0x8FA39F, 0x2CC9A0, 0x52D6B3, 0x04261C, 0x16382F, 0xA7F0D6, 0x1D4A3E, 0xCDB27A},
-             0xB4C7C3, 0xF2C14E},
+             {0x081212, 0x0C1818, 0x112121, 0x152828, 0x152828, 0x182F2F, 0x1A3131, 0x213D3D,
+              0x1E2A2A, 0x2D4242, 0x6F837F, 0xECF3F1, 0x9BB3AE, 0x8FA39F,
+              0x2CC9A0, 0x4BD9B3, 0x04221A, 0x15392F, 0xA7F0D6, 0x174337, 0xD6B778},
+             0xB4C7C3, 0xF5C451},
             {"light", Neutrals::Cool,
-             {0xF6F7F7, 0xFFFFFF, 0xF9FAFA, 0xFFFFFF, 0xF0F2F3, 0xE7EAEC, 0xE4E7E9, 0xCDD2D6, 0x80898F,
+             {0xF6F7F7, 0xF9FAFA, 0xFFFFFF, 0xF9FAFA, 0xF9FAFA, 0xFFFFFF, 0xF0F2F3, 0xE7EAEC,
+              0xE4E7E9, 0xCDD2D6, 0x80898F,
               0x1A1D1F, 0x596167, 0x687076, 0x007866, 0x006656, 0xFFFFFF, 0xDDF3EC, 0x0A5C4E, 0xC6E6DA, 0x0B7F63},
              0x596167, 0xB87500},
             {"dark", Neutrals::Cool,
-             {0x151719, 0x1C1F21, 0x1F2224, 0x24282B, 0x262A2D, 0x2E3337, 0x2A2F32, 0x3A4044, 0x6C747A,
+             {0x151719, 0x181A1C, 0x1C1F21, 0x1F2224, 0x1F2224, 0x24282B, 0x262A2D, 0x2E3337,
+              0x2A2F32, 0x3A4044, 0x6C747A,
               0xE7E9EA, 0x9CA4A9, 0x8A9297, 0x2CC9A0, 0x52D6B3, 0x04261C, 0x16382F, 0xA7F0D6, 0x1D4A3E, 0x3FBF94},
              0xB3BBC0, 0xF2C14E},
         };
@@ -341,7 +345,8 @@ private slots:
             kpxcApp->applyTheme();
             setNeutrals(test.neutrals);
             const auto t = Qafl::current();
-            const std::array actual{t.bgWindow, t.bgSurface, t.bgSurfaceAlt, t.bgElevated, t.bgControl, t.bgControlHover,
+            const std::array actual{t.bgWindow, t.bgShell, t.bgSurface, t.bgSurfaceAlt, t.bgSurface2,
+                                    t.bgElevated, t.bgControl, t.bgControlHover,
                                     t.borderSubtle, t.borderStrong, t.borderInput, t.textPrimary, t.textSecondary,
                                     t.textPlaceholder, t.accent, t.accentHover, t.accentOn, t.accentSubtle,
                                     t.accentSubtleText, t.accentSelected, t.favoriteStar};
@@ -354,7 +359,13 @@ private slots:
                 0xC23434, 0x8F5B00, 0x1F6FB2, 0x0B7F63, 0xFBEAEA, 0xFBF2DE, 0xE6F0F9, 0xE3F3EE};
             const std::array<QRgb, 8> darkStatuses{
                 0xF47C7C, 0xF2C14E, 0x6CB2F0, 0x3FBF94, 0x3A1F20, 0x3B2A14, 0x1A2C3D, 0x173A31};
-            QCOMPARE(statuses, Qafl::isDark() ? darkStatuses : lightStatuses);
+            const std::array<QRgb, 8> nightStatuses{
+                0xF87B7B, 0xF5C451, 0x6CB7F5, 0x3FBF94, 0x3A1F20, 0x3B2A14, 0x1A2C3D, 0x173A31};
+            if (Qafl::isDark()) {
+                QCOMPARE(statuses, test.neutrals == Neutrals::Warm ? nightStatuses : darkStatuses);
+            } else {
+                QCOMPARE(statuses, lightStatuses);
+            }
             const auto palette = qApp->palette();
             QCOMPARE(palette.color(QPalette::Window), QColor(t.bgWindow));
             QCOMPARE(palette.color(QPalette::Base), QColor(t.bgSurface));
@@ -401,7 +412,7 @@ private slots:
         const auto themeLabel = settings->findChild<QLabel*>("qaflThemeLabel");
         QVERIFY(themeLabel && themeLabel->buddy() == theme);
         QCOMPARE(themeLabel->text(), QString("Theme:"));
-        QCOMPARE(settings->palette().color(QPalette::Window), QColor("#F7F4EE"));
+        QCOMPARE(settings->palette().color(QPalette::Window), QColor("#F3EFE7"));
 
         const auto restore = qScopeGuard([choice] { choice->setCurrentIndex(0); });
         choice->setCurrentIndex(1);
@@ -420,12 +431,12 @@ private slots:
         QCOMPARE(settings->palette().color(QPalette::Window), QColor("#151719"));
         choice->setCurrentIndex(0);
         QCOMPARE(ini.value("Appearance/Neutrals").toString(), QString("warm"));
-        QCOMPARE(settings->palette().color(QPalette::Window), QColor("#0D1919"));
+        QCOMPARE(settings->palette().color(QPalette::Window), QColor("#081212"));
         const auto lightAction = window.findChild<QAction*>("actionThemeLight");
         QVERIFY(lightAction);
         lightAction->trigger();
         QCOMPARE(theme->currentData().toString(), QString("light"));
-        QCOMPARE(settings->palette().color(QPalette::Window), QColor("#F7F4EE"));
+        QCOMPARE(settings->palette().color(QPalette::Window), QColor("#F3EFE7"));
 
         const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
         if (!directory.isEmpty()) {
@@ -1120,7 +1131,7 @@ private slots:
         };
         if (cards) {
             const QColor listBg(Qafl::current().bgWindow);
-            const QColor selectedPill(Qafl::current().accentSubtle);
+            const QColor selectedPill(Qafl::current().accentSelected);
             QCOMPARE(pixel(2, row.center().y()), listBg);
             QCOMPARE(pixel(12, row.center().y()), selectedPill);
         } else {
@@ -2709,19 +2720,19 @@ private slots:
             QPainter p(&hoverImg);
             delegate->paint(&p, opt, idx);
             p.end();
-            QCOMPARE(hoverImg.pixelColor(12, 28), QColor(Qafl::current().bgControlHover));
+            QCOMPARE(hoverImg.pixelColor(12, 28), QColor(Qafl::current().bgSurface2));
             QCOMPARE(hoverImg.pixelColor(2, 28).alpha(), 0);
             // 32px letter tile sits at x = 20..52, y = 12..44.
             const QColor tileBg(Qafl::current().letterTiles[Qafl::IconTheme::letterTileHue(withTotp->title())].background);
             QCOMPARE(hoverImg.pixelColor(36, 15), tileBg);
 
-            opt.state = QStyle::State_Enabled | QStyle::State_Selected;
+            opt.state |= QStyle::State_Selected;
             QImage selImg(opt.rect.size(), QImage::Format_ARGB32_Premultiplied);
             selImg.fill(Qt::transparent);
             QPainter sp(&selImg);
             delegate->paint(&sp, opt, idx);
             sp.end();
-            QCOMPARE(selImg.pixelColor(12, 28), QColor(Qafl::current().accentSubtle));
+            QCOMPARE(selImg.pixelColor(12, 28), QColor(Qafl::current().accentSelected));
         }
 
         // 2. Details card top line order: breadcrumb, star, Fill, Edit, ⋯.

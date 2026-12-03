@@ -398,7 +398,7 @@ namespace Qafl::Painter
                         row.adjusted(4, 1, -4, -1),
                         shellFolders ? 8.0 : RadiusControl,
                         selected ? c(shellFolders ? t.accentSubtle : t.accentSelected)
-                                 : c(t.bgControlHover));
+                                 : c(t.bgSurface2));
             if (shellFolders && selected) {
                 const bool rtl = option->direction == Qt::RightToLeft;
                 const int barX = rtl ? row.right() - 4 - SelectionBarWidth + 1 : row.left() + 4;
@@ -465,7 +465,7 @@ namespace Qafl::Painter
                 // Highlight here is the view's selection color (qafl.qss: accent.selected).
                 p->fillRect(option->rect, option->palette.color(QPalette::Active, QPalette::Highlight));
             } else if (hover) {
-                p->fillRect(option->rect, c(t.bgControlHover));
+                p->fillRect(option->rect, c(t.bgSurface2));
             }
 
             // Leading accent bar on the selected row, so selection never relies on a tint alone.

@@ -18,6 +18,7 @@
 #include "core/Config.h"
 #include "gui/Application.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflSettings.h"
 #include "gui/styles/qafl/QaflType.h"
 
 #include <QDir>
@@ -28,10 +29,14 @@
 #include <QLabel>
 #include <QRegularExpression>
 #include <QScopeGuard>
+#include <QSettings>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTextLayout>
 
 namespace Type = Qafl::Type;
+namespace Settings = Qafl::Settings;
 
 class TestQaflType : public QObject
 {
@@ -48,6 +53,79 @@ private slots:
             QApplication::setFont(base);
             verifyScale(size);
         }
+    }
+
+    void fontModes()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        Config::createConfigFromFile(directory.filePath("settings.ini"), directory.filePath("local.ini"));
+        Qafl::setTheme(false, false);
+        Application::applyFontSize();
+        const auto systemFont = QApplication::font();
+        const auto systemMono = Type::mono();
+        auto restore = qScopeGuard([] {
+            Qafl::setTheme(false, false);
+            Application::applyFontSize();
+        });
+
+        const auto plex = QStringLiteral("IBM Plex Sans");
+        const auto arabic = QStringLiteral("IBM Plex Sans Arabic");
+        const auto mono = QStringLiteral("IBM Plex Mono");
+        QCOMPARE(Settings::fontMode(), Settings::FontMode::Qafl);
+        Qafl::setTheme(true, false);
+        Application::applyFontSize();
+        QCOMPARE(QApplication::font().families().first(2), QStringList({plex, arabic}));
+        for (const auto& family : {plex, arabic, mono}) {
+            QVERIFY2(QFontDatabase::hasFamily(family), qPrintable(family));
+            QCOMPARE(QFontInfo(QFont(family)).family(), family);
+        }
+        QCOMPARE(QFontInfo(Type::body()).family(), plex);
+        QCOMPARE(QFontInfo(Type::mono()).family(), mono);
+        QCOMPARE(QFontInfo(Type::verificationCode()).family(), mono);
+        QCOMPARE(Type::verificationCode().weight(), QFont::DemiBold);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+        QCOMPARE(Type::mono().featureValue(QFont::Tag("tnum")), 1u);
+        QCOMPARE(Type::mono().featureValue(QFont::Tag("zero")), 1u);
+#endif
+
+        // Test the font Qt uses to shape Arabic in a mixed-script UI string.
+        QTextLayout mixed(QStringLiteral("Qafl \u0642\u0641\u0644"), Type::body());
+        mixed.beginLayout();
+        mixed.createLine().setLineWidth(1000);
+        mixed.endLayout();
+        auto arabicRuns = mixed.glyphRuns(5, 3);
+        QVERIFY(!arabicRuns.isEmpty());
+        for (const auto& run : arabicRuns) {
+            QCOMPARE(run.rawFont().familyName(), arabic);
+            QVERIFY(!run.glyphIndexes().contains(0));
+        }
+
+        QWidget window;
+        QLabel secret(&window);
+        Type::applyMono(&secret);
+        window.show();
+        QSignalSpy changes(&Settings::changes(), &Settings::Changes::fontModeChanged);
+        QSettings stored(directory.filePath("qafl.ini"), QSettings::IniFormat);
+        Settings::setFontMode(Settings::FontMode::System);
+        QCOMPARE(stored.value("Appearance/FontMode").toString(), QStringLiteral("system"));
+        QCOMPARE(changes.count(), 1);
+        QCOMPARE(QApplication::font(), systemFont);
+        QCOMPARE(Type::mono(), systemMono);
+        QCOMPARE(secret.font(), systemMono);
+        Settings::setFontMode(Settings::FontMode::System);
+        QCOMPARE(changes.count(), 1);
+
+        Settings::setFontMode(Settings::FontMode::Qafl);
+        QCOMPARE(stored.value("Appearance/FontMode").toString(), QStringLiteral("qafl"));
+        QCOMPARE(changes.count(), 2);
+        QCOMPARE(QFontInfo(secret.font()).family(), mono);
+        Qafl::setTheme(false, false);
+        Application::applyFontSize();
+        QCOMPARE(QApplication::font(), systemFont);
+        QCOMPARE(Type::mono(), systemMono);
+        QCOMPARE(secret.font(), systemMono);
+        QCOMPARE(Settings::fontMode(), Settings::FontMode::Qafl);
     }
 
     void fontSizeSetting()
@@ -96,7 +174,8 @@ private slots:
         const auto preferred = QFontDatabase::hasFamily(cascadia) ? cascadia
             : QFontDatabase::hasFamily(consolas) ? consolas
                                                 : QFontDatabase::systemFont(QFontDatabase::FixedFont).family();
-        QCOMPARE(mono.family(), preferred);
+        QCOMPARE(mono.families().first(2), QStringList({cascadia, consolas}));
+        QCOMPARE(QFontInfo(mono).family(), QFontInfo(QFont(preferred)).family());
     }
 
     void noLocalFontOverrides()

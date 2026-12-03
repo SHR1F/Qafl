@@ -528,7 +528,7 @@ namespace Qafl::Cards
                     painter->save();
                     painter->setRenderHint(QPainter::Antialiasing);
                     painter->setPen(Qt::NoPen);
-                    painter->setBrush(QColor(selected ? tokens.accentSubtle : tokens.bgControlHover));
+                    painter->setBrush(QColor(selected ? tokens.accentSelected : tokens.bgSurface2));
                     painter->drawRoundedRect(pill, RowRadius, RowRadius);
                     painter->restore();
                 }

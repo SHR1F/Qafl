@@ -28,6 +28,7 @@
 #include "gui/styles/dark/DarkStyle.h"
 #include "gui/styles/light/LightStyle.h"
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme state
+#include "gui/styles/qafl/QaflType.h"
 #include "gui/styles/qafl/QaflSettingsImport.h" // QAFL-HOOK: first-run settings import
 
 #include <QFileInfo>
@@ -269,6 +270,7 @@ void Application::applyFontSize()
     // Adjust application wide default font size
     auto newSize = g_OriginalFontSize + qBound(-2, config()->get(Config::GUI_FontSizeOffset).toInt(), 4);
     font.setPointSize(newSize);
+    Qafl::Type::applyApplicationFont(font); // QAFL-HOOK: apply Qafl IBM Plex font cascade
     QApplication::setFont(font);
     QApplication::setFont(font, "QWidget");
 }

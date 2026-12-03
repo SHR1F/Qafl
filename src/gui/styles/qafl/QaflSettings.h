@@ -31,6 +31,7 @@ namespace Qafl::Settings
     enum class IconStyle { Outline, Classic };
     enum class LetterTiles { Default, Always, Never };
     enum class Neutrals { Warm, Cool };
+    enum class FontMode { Qafl, System };
     enum class ThemeOverride { None, HighContrastLight, HighContrastDark };
     enum class OpenTo { Home, AllItems };
 
@@ -43,6 +44,7 @@ namespace Qafl::Settings
         void cardSortChanged();
         void databaseIconsChanged();
         void letterTilesChanged();
+        void fontModeChanged();
         void tagsExpandedChanged(bool expanded);
         void categoriesExpandedChanged(bool expanded);
         void fetchSiteLogosChanged(bool enabled);
@@ -62,6 +64,8 @@ namespace Qafl::Settings
     void setLetterTiles(LetterTiles mode);
     Neutrals neutrals();
     void setNeutrals(Neutrals value);
+    FontMode fontMode();
+    void setFontMode(FontMode mode);
     ThemeOverride themeOverride();
     void setThemeOverride(ThemeOverride value);
     Changes& changes();

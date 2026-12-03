@@ -34,7 +34,7 @@ namespace Qafl
     // which verifies every text/UI pair against WCAG 2.1 (DESIGN.md section 2).
     struct Tokens
     {
-        QRgb bgWindow, bgSurface, bgSurfaceAlt, bgElevated, bgControl, bgControlHover, bgTooltip;
+        QRgb bgWindow, bgShell, bgSurface, bgSurfaceAlt, bgSurface2, bgElevated, bgControl, bgControlHover, bgTooltip;
         QRgb borderSubtle, borderStrong, borderInput;
         QRgb textPrimary, textSecondary, textSelectedSecondary, textPlaceholder, textDisabled;
         QRgb accent, accentHover, accentOn, accentSubtle, accentSubtleText;
@@ -46,12 +46,14 @@ namespace Qafl
         QRgb healthCritical, healthBad, healthWeak, healthOk, healthExcellent;
         QRgb iconDisabled;
         QRgb favoriteStar, brass;
+        QRgb pwLetter, pwDigit, pwSymbol;
+        QRgb logoPlate, logoPlateBorder;
         // FNV-1a index order: lagoon, blue, indigo, violet, pink, red, orange, green.
         std::array<LetterTileColors, 8> letterTiles;
     };
 
     constexpr Tokens CoolLightTokens{
-        0xF6F7F7, 0xFFFFFF, 0xF9FAFA, 0xFFFFFF, 0xF0F2F3, 0xE7EAEC, 0xFFFFFF, // bg
+        0xF6F7F7, 0xF9FAFA, 0xFFFFFF, 0xF9FAFA, 0xF9FAFA, 0xFFFFFF, 0xF0F2F3, 0xE7EAEC, 0xFFFFFF, // bg
         0xE4E7E9, 0xCDD2D6, 0x80898F,                                         // border
         0x1A1D1F, 0x596167, 0x596167, 0x687076, 0xB3B9BE,                     // text
         0x007866, 0x006656, 0xFFFFFF, 0xDDF3EC, 0x0A5C4E,                     // accent
@@ -63,6 +65,8 @@ namespace Qafl
         0xC23434, 0xD9822B, 0xD8B000, 0x4C9F70, 0x0B7F63,                     // password health
         0x9AA1A7, // disabled icons: darker than text.disabled so they look disabled, not missing
         0x0B7F63, 0x8A6A28, // favorite and crest
+        0x1B1814, 0x007866, 0xB25600, // password syntax
+        0xFFFFFF, 0xDFD8CC, // logo plate and border
         {{{0xCBE6EE, 0x0F5566},
           {0xD8E8F9, 0x194D7F},
           {0xE0E5FB, 0x393E88},
@@ -74,7 +78,7 @@ namespace Qafl
     };
 
     constexpr Tokens CoolDarkTokens{
-        0x151719, 0x1C1F21, 0x1F2224, 0x24282B, 0x262A2D, 0x2E3337, 0x2E3337,
+        0x151719, 0x181A1C, 0x1C1F21, 0x1F2224, 0x1F2224, 0x24282B, 0x262A2D, 0x2E3337, 0x2E3337, // bg
         0x2A2F32, 0x3A4044, 0x6C747A,
         0xE7E9EA, 0x9CA4A9, 0xB3BBC0, 0x8A9297, 0x4F565B,
         0x2CC9A0, 0x52D6B3, 0x04261C, 0x16382F, 0xA7F0D6,
@@ -86,6 +90,8 @@ namespace Qafl
         0xE56B6B, 0xE8A15A, 0xE8C833, 0x70B88F, 0x3FBF94, // health, ~20% lighter for dark
         0x4F565B, // disabled icons: same as text.disabled (already ~2.4:1 on bg.window)
         0x3FBF94, 0xCDB27A, // favorite and crest
+        0xECF3F1, 0x4BD9B3, 0xF5C451, // password syntax
+        0xF7F5F0, 0x2A3E3E, // logo plate and border
         {{{0x1D4A5A, 0xB9E6F5},
           {0x22384C, 0xB2D9FD},
           {0x2B3153, 0xC6CEFF},
@@ -98,40 +104,57 @@ namespace Qafl
 
     constexpr Tokens WarmLightTokens = [] {
         auto t = CoolLightTokens;
-        t.bgWindow = 0xF7F4EE;
+        t.bgWindow = 0xF3EFE7;
+        t.bgShell = 0xF8F5EE;
         t.bgSurface = 0xFFFDF9;
-        t.bgSurfaceAlt = 0xFBF8F2;
-        t.bgElevated = 0xFFFDF9;
-        t.bgControl = 0xF1ECE3;
-        t.bgControlHover = 0xE9E2D6;
+        t.bgSurfaceAlt = 0xFAF7F0;
+        t.bgSurface2 = t.bgSurfaceAlt;
+        t.bgElevated = 0xFFFFFF;
+        t.bgControl = 0xEFEAE0;
+        t.bgControlHover = 0xE6DFD2;
         t.borderSubtle = 0xE8E1D5;
         t.borderStrong = 0xD3C8B6;
         t.borderInput = 0x857B6C;
-        t.textPrimary = 0x1F1B16;
-        t.textSecondary = 0x5E574D;
+        t.textPrimary = 0x1B1814;
+        t.textSecondary = 0x5B544A;
         t.textSelectedSecondary = t.textSecondary;
         t.textPlaceholder = 0x6B6357;
+        t.accentHover = 0x006354;
         t.accentSubtle = 0xDDF1E9;
         t.warningIcon = 0xA86C00;
+        t.brass = 0x8F6D29;
         t.favoriteStar = t.brass;
+        t.letterTiles[5].background = 0xFADAD6;
         return t;
     }();
 
     constexpr Tokens NightDarkTokens = [] {
         auto t = CoolDarkTokens;
-        t.bgWindow = 0x0D1919;
-        t.bgSurface = 0x122121;
-        t.bgSurfaceAlt = 0x152626;
-        t.bgElevated = 0x182A2A;
-        t.bgControl = 0x1B2E2E;
-        t.bgControlHover = 0x213636;
-        t.borderSubtle = 0x203434;
-        t.borderStrong = 0x2E4545;
+        t.bgWindow = 0x081212;
+        t.bgShell = 0x0C1818;
+        t.bgSurface = 0x112121;
+        t.bgSurfaceAlt = 0x152828;
+        t.bgSurface2 = t.bgSurfaceAlt;
+        t.bgElevated = 0x182F2F;
+        t.bgControl = 0x1A3131;
+        t.bgControlHover = 0x213D3D;
+        t.bgTooltip = t.bgElevated;
+        t.borderSubtle = 0x1E2A2A;
+        t.borderStrong = 0x2D4242;
         t.borderInput = 0x6F837F;
-        t.textPrimary = 0xE6EEEC;
-        t.textSecondary = 0x9DB1AD;
+        t.textPrimary = 0xECF3F1;
+        t.textSecondary = 0x9BB3AE;
         t.textSelectedSecondary = 0xB4C7C3;
         t.textPlaceholder = 0x8FA39F;
+        t.accentHover = 0x4BD9B3;
+        t.accentOn = 0x04221A;
+        t.accentSubtle = 0x15392F;
+        t.accentSelected = 0x174337;
+        t.danger = 0xF87B7B;
+        t.warning = 0xF5C451;
+        t.warningIcon = t.warning;
+        t.info = 0x6CB7F5;
+        t.brass = 0xD6B778;
         t.favoriteStar = t.brass;
         t.letterTiles[1] = {0x1F3B55, 0xB2D9FD};
         t.letterTiles[3] = {0x382D52, 0xDCC8FF};
@@ -141,7 +164,7 @@ namespace Qafl
     }();
 
     constexpr Tokens HighContrastLightTokens{
-        0xF7F6F2, 0xFFFFFF, 0xF4F6F5, 0xFFFFFF, 0xF1F3F2, 0xE5EBE8, 0xFFFFFF, // surfaces
+        0xF7F6F2, 0xF7F8F6, 0xFFFFFF, 0xF4F6F5, 0xF4F6F5, 0xFFFFFF, 0xF1F3F2, 0xE5EBE8, 0xFFFFFF, // surfaces
         0x5E6863, 0x4E5853, 0x505E59, // borders
         0x101613, 0x26372F, 0x26372F, 0x35433D, 0x3B4842, // text
         0x00564A, 0x00473C, 0xFFFFFF, 0xEEF8F4, 0x00473C, // accent
@@ -153,6 +176,8 @@ namespace Qafl
         0x891B24, 0x78300B, 0x634100, 0x2C5336, 0x0C542F, // password health
         0x3B4842, // disabled icons
         0x5A3F10, 0x5A3F10, // favorite and crest
+        0x101613, 0x00564A, 0x78300B, // password syntax
+        0xFFFFFF, 0x4E5853, // logo plate and border
         {{{0xB8E0EE, 0x153348},
           {0xBCCFED, 0x1B2E51},
           {0xC8C9F0, 0x2F2856},
@@ -164,7 +189,7 @@ namespace Qafl
     };
 
     constexpr Tokens HighContrastDarkTokens{
-        0x080D0C, 0x101715, 0x15201D, 0x182420, 0x1C2A26, 0x23332D, 0x182420, // surfaces
+        0x080D0C, 0x0C1210, 0x101715, 0x15201D, 0x15201D, 0x182420, 0x1C2A26, 0x23332D, 0x182420, // surfaces
         0xA1ADA8, 0xB8C6C0, 0xAFBFB8, // borders
         0xF7FFFB, 0xD1DED8, 0xD1DED8, 0xC3D3CC, 0xBDCFC6, // text
         0x81E8D1, 0xA0F2DF, 0x081613, 0x132E27, 0xA0F2DF, // accent
@@ -176,6 +201,8 @@ namespace Qafl
         0xFFACAF, 0xFFC1A0, 0xFFDC85, 0xC3E998, 0xA2EDBD, // password health
         0xBDCFC6, // disabled icons
         0xF2D593, 0xF2D593, // favorite and crest
+        0xF7FFFB, 0xA0F2DF, 0xFFDC85, // password syntax
+        0xFFFFFF, 0x39443F, // logo plate and border
         {{{0x133946, 0xE0F7FF},
           {0x1E3455, 0xE2EDFF},
           {0x2C3059, 0xE7E7FF},

@@ -378,7 +378,9 @@ QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {
         const Tokens t = tokens(dark);
         const std::initializer_list<std::pair<const char*, QRgb>> vars = {
             {"bg.window", t.bgWindow},
+            {"bg.shell", t.bgShell},
             {"bg.surface", t.bgSurface},
+            {"bg.surface2", t.bgSurface2},
             {"bg.elevated", t.bgElevated},
             {"bg.control", t.bgControl},
             {"bg.control-hover", t.bgControlHover},
@@ -399,6 +401,11 @@ QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {
             {"chip.bg", t.chipBg},
             {"banner.info", t.bannerInfo},
             {"banner.warning", t.bannerWarning},
+            {"pw.letter", t.pwLetter},
+            {"pw.digit", t.pwDigit},
+            {"pw.symbol", t.pwSymbol},
+            {"logo.plate", t.logoPlate},
+            {"logo.plate-border", t.logoPlateBorder},
         };
         qss.replace(QStringLiteral("${focus.width}"), QString::number(focusRingWidth()));
         qss.replace(QStringLiteral("${focus.border-width}"), QString::number(focusRingWidth(1.0)));

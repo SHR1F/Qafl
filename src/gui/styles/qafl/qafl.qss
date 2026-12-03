@@ -34,6 +34,15 @@ QGroupBox::title {
     color: ${text.primary};
 }
 
+QToolBar#toolBar {
+    background: ${bg.shell};
+    border: none;
+    border-bottom: 1px solid ${border.subtle};
+}
+#toolbarSeparator {
+    max-height: 0;
+}
+
 QToolButton[qaflShellButton="true"] {
     background: transparent;
     color: ${text.primary};
@@ -233,7 +242,7 @@ DatabaseOpenWidget #centralStack {
 }
 DatabaseOpenWidget #publicSummaryLabel {
     border: 1px solid ${border.subtle};
-    background: ${bg.surface};
+    background: ${bg.surface2};
 }
 
 /* "Search results" / KeeShare banners: subtle accent instead of a heavy green bar. */
