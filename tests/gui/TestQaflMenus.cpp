@@ -72,7 +72,7 @@ namespace
           "actionShowPreviewPanel", "actionShowGroupPanel", "actionShowMenubar", "actionShowToolbar", "[Privacy]",
           "actionHideUsernames", "actionHidePasswords"}},
         {"menuHelp",
-         {"[Learn]", "actionGettingStarted", "actionUserGuide", "actionKeyboardShortcuts", "actionOnlineHelp",
+         {"[Learn]", "actionGettingStarted", "actionUserGuide", "actionKeyboardShortcutsGuide", "actionOnlineHelp",
           "[About]", "actionCheckForUpdates", "actionDonate", "actionBugReport", "actionAbout"}},
         {"menuTools", {"actionPasswordGenerator", "actionClearSSHAgent", "actionSettings"}}
     };
