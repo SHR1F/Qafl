@@ -166,6 +166,7 @@ jobs:
           exit $code
 
       - name: Smoke test Qafl Windows installer
+        id: installer
         if: inputs.publish-app
         shell: pwsh
         run: |
@@ -186,6 +187,7 @@ jobs:
           ./.github/qafl/windows-installer-smoke.ps1 -Msi $msi[0].FullName
           $hash = (Get-FileHash $msi[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $($msi[0].Name)" | Set-Content -Encoding ascii build/qafl-msi/SHA256SUMS.txt
+          '${{ github.sha }}' | Set-Content -Encoding ascii build/qafl-msi/COMMIT.txt
 
       - name: Stage app (install + Qt runtime)
         id: stage
@@ -223,17 +225,32 @@ jobs:
           retention-days: ${{ env.ARTIFACT_DAYS }}
           path: qafl-screenshots
 
-      - name: Upload test build (NOT for real passwords)
-        if: inputs.publish-app && steps.stage.outcome == 'success' && steps.tests.outcome == 'success'
+      - name: Package verified portable test build
+        if: inputs.publish-app && steps.installer.outcome == 'success' && steps.stage.outcome == 'success' && steps.tests.outcome == 'success'
+        shell: pwsh
+        run: |
+          $installedHash = (Get-Content ci-logs/installer/installed-app-sha256.txt -Raw).Trim()
+          $stagedHash = (Get-FileHash "$env:QAFL_STAGE/Qafl.exe" -Algorithm SHA256).Hash
+          if ($installedHash -ne $stagedHash) { throw 'Portable and installed Qafl.exe hashes differ.' }
+          $out = New-Item -ItemType Directory -Force build/qafl-portable
+          $name = "Qafl-UNSIGNED-PORTABLE-x64-$env:QAFL_SHA7.zip"
+          $zip = Join-Path $out.FullName $name
+          Compress-Archive -LiteralPath $env:QAFL_STAGE -DestinationPath $zip
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content -Encoding ascii (Join-Path $out.FullName 'SHA256SUMS.txt')
+          '${{ github.sha }}' | Set-Content -Encoding ascii (Join-Path $out.FullName 'COMMIT.txt')
+
+      - name: Upload portable test build (NOT for real passwords)
+        if: inputs.publish-app && steps.installer.outcome == 'success' && steps.stage.outcome == 'success' && steps.tests.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Qafl-TEST-BUILD-not-for-real-passwords-${{ env.QAFL_SHA7 }}
           if-no-files-found: error
           retention-days: ${{ env.ARTIFACT_DAYS }}
-          path: ${{ env.QAFL_STAGE }}
+          path: build/qafl-portable
 
       - name: Upload verified Windows test installer (NOT for real passwords)
-        if: inputs.publish-app && steps.tests.outcome == 'success'
+        if: inputs.publish-app && steps.installer.outcome == 'success' && steps.tests.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Qafl-TEST-MSI-not-for-real-passwords-${{ env.QAFL_SHA7 }}
@@ -242,6 +259,7 @@ jobs:
           path: |
             build/qafl-msi/Qafl-*.msi
             build/qafl-msi/SHA256SUMS.txt
+            build/qafl-msi/COMMIT.txt
 
       - name: Collect logs on failure
         if: failure()
