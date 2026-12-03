@@ -24,6 +24,7 @@
 #include <QString>
 #include <QTime>
 #include <QTimer>
+#include <QWeakPointer>
 #include <QWidget>
 
 class Database;
@@ -79,15 +80,21 @@ namespace Qafl::Home
     private:
         class GreetingHeader;
         class CardFrame;
+        class SafetyRing;
         class StatusChip;
         class RecentRow;
         class FavoriteTile;
 
         void scheduleRefresh();
+        void onDatabaseModified();
+        void onDatabaseReplaced();
+        void ensureSafetyAnalysis();
+        void runSafetyAnalysis();
+        void applySafetyResult(int score, int attention, int missingTotp, const QSharedPointer<Database>& database);
         void refreshGreetingAndPrompt();
         void refreshStaticText();
         void refreshConfigChips();
-        void refreshSafetyAndAnalysis();
+        void refreshSafetyDisplay();
         void rebuildRecentRows();
         void rebuildFavoriteTiles();
         void relayoutFavorites();
@@ -96,8 +103,13 @@ namespace Qafl::Home
         void dismissName();
 
         QPointer<DatabaseWidget> m_database;
+        QWeakPointer<Database> m_analyzedDatabase;
         QTimer m_refreshTimer;
+        QTimer m_safetyTimer;
         bool m_dirty = true;
+        bool m_safetyDirty = true;
+        bool m_hasSafetyResult = false;
+        int m_safetyScore = 100;
         int m_attention = 0;
         int m_missingTotp = 0;
         int m_favoriteColumns = 0;
@@ -116,7 +128,7 @@ namespace Qafl::Home
         QPushButton* m_nameDismiss = nullptr;
 
         CardFrame* m_safetyCard = nullptr;
-        QLabel* m_safetyIcon = nullptr;
+        SafetyRing* m_safetyRing = nullptr;
         QLabel* m_safetyHeading = nullptr;
         QLabel* m_safetySummary = nullptr;
         QPushButton* m_openSafetyButton = nullptr;

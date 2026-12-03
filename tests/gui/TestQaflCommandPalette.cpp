@@ -513,7 +513,8 @@ private slots:
     void actionsAndLockedDatabase()
     {
         QVERIFY(openPalette());
-        QCOMPARE(titles(), QStringList({"Password generator", "Settings", "Open database", "Switch list style to Columns"}));
+        QCOMPARE(titles(), QStringList({"Password generator", "Settings", "Open database", "Import…",
+                                        "Switch list style to Columns"}));
         QVERIFY(!palette()->findChild<QLabel*>("qaflCommandHint")->isHidden());
         QTest::keyClick(search(), Qt::Key_End);
         QTest::keyClick(search(), Qt::Key_Return);
@@ -526,7 +527,7 @@ private slots:
         QCoreApplication::processEvents();
         QVERIFY(openPalette());
         QCOMPARE(titles(), QStringList({"Unlock database", "Password generator", "Settings", "Open database",
-                                        "Switch list style to Columns"}));
+                                        "Import…", "Switch list style to Columns"}));
         const auto hint = palette()->findChild<QLabel*>("qaflCommandHint");
         QCOMPARE(hint->text(), QString("Unlock this database to search its items."));
         QCOMPARE(results()->model()->index(0, 0).data().toString(), QString("Actions"));
@@ -548,6 +549,29 @@ private slots:
         QCOMPARE(triggered.size(), 1);
         QVERIFY(generator->isChecked());
         generator->trigger();
+
+        // Typing "imp" finds "Import…", and disabling actionImport filters it out like other commands.
+        auto* importAction = m_window->findChild<QAction*>("actionImport");
+        QVERIFY(importAction);
+        const bool wasImportEnabled = importAction->isEnabled();
+        const auto restoreImport = qScopeGuard([importAction, wasImportEnabled] {
+            importAction->setEnabled(wasImportEnabled);
+        });
+        QVERIFY(openPalette());
+        search()->setText("imp");
+        QCOMPARE(titles(), QStringList({"Import…"}));
+        const auto importIcon = results()->model()->index(1, 0).data(Qt::DecorationRole).value<QIcon>();
+        QVERIFY(!importIcon.isNull());
+        QTest::keyClick(search(), Qt::Key_Escape);
+        search()->clear();
+
+        importAction->setEnabled(false);
+        QVERIFY(openPalette());
+        QVERIFY(!titles().contains("Import…"));
+        search()->setText("imp");
+        QVERIFY(titles().isEmpty());
+        QTest::keyClick(search(), Qt::Key_Escape);
+        search()->clear();
     }
 
     void keystrokePerformance()

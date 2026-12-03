@@ -11076,6 +11076,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>↑↓ to move · Enter to open</source>
         <translation>&#x2066;↑↓&#x2069; للتنقّل · &#x2066;Enter&#x2069; للفتح</translation>
     </message>
+    <message>
+        <source>Import…</source>
+        <translation>استيراد…</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::WelcomePage</name>
@@ -13025,6 +13029,26 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Star an item to keep it here.</source>
         <translation>ضع نجمة على عنصر للاحتفاظ به هنا.</translation>
+    </message>
+    <message>
+        <source>Safety score: %1</source>
+        <translation>تقييم الأمان: %1</translation>
+    </message>
+    <message>
+        <source>Safety score %1 of 100, %2</source>
+        <translation>تقييم الأمان %1 من 100، %2</translation>
+    </message>
+    <message>
+        <source>Checking safety score</source>
+        <translation>جارٍ حساب تقييم الأمان</translation>
+    </message>
+    <message>
+        <source>Checking your vault…</source>
+        <translation>جارٍ فحص خزنتك…</translation>
+    </message>
+    <message>
+        <source>Checking 2FA…</source>
+        <translation>جارٍ فحص المصادقة الثنائية…</translation>
     </message>
 </context>
 </TS>

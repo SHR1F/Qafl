@@ -45,6 +45,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
@@ -56,6 +57,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <optional>
 
 namespace Qafl::Home
 {
@@ -73,6 +75,9 @@ namespace Qafl::Home
         constexpr int FavoriteMinWidth = 186;
         constexpr int FavoriteGap = 10;
         constexpr int RefreshDebounceMs = 150;
+        constexpr int SafetyDebounceMs = 500;
+        constexpr int SafetyRingSize = 44;
+        constexpr qreal SafetyRingStroke = 4.0;
 
         bool hasRtl(QStringView text)
         {
@@ -311,6 +316,54 @@ namespace Qafl::Home
             painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
             painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10.0, 10.0);
         }
+    };
+
+    class Widget::SafetyRing final : public QWidget
+    {
+    public:
+        explicit SafetyRing(QWidget* parent)
+            : QWidget(parent)
+        {
+            setObjectName(QStringLiteral("qaflHomeSafetyRing"));
+            setFixedSize(SafetyRingSize, SafetyRingSize);
+            setFocusPolicy(Qt::NoFocus);
+            clear();
+        }
+
+        QSize sizeHint() const override
+        {
+            return {SafetyRingSize, SafetyRingSize};
+        }
+
+        void setScore(int score)
+        {
+            const int clamped = qBound(0, score, 100);
+            m_score = clamped;
+            const QString label = Watchtower::scoreLabel(clamped);
+            setProperty("qaflScore", clamped);
+            setProperty("qaflScoreText", QLocale().toString(clamped));
+            setAccessibleName(Text::tr("Safety score %1 of 100, %2").arg(clamped).arg(label));
+            update();
+        }
+
+        void clear()
+        {
+            m_score.reset();
+            setProperty("qaflScore", -1);
+            setProperty("qaflScoreText", QStringLiteral("\u2014"));
+            setAccessibleName(Text::tr("Checking safety score"));
+            update();
+        }
+
+    protected:
+        void paintEvent(QPaintEvent*) override
+        {
+            QPainter painter(this);
+            Watchtower::paintScoreRing(&painter, rect(), m_score, SafetyRingStroke);
+        }
+
+    private:
+        std::optional<int> m_score;
     };
 
     class Widget::GreetingHeader final : public QWidget
@@ -980,18 +1033,15 @@ namespace Qafl::Home
         connect(m_nameSave, &QPushButton::clicked, this, &Widget::saveName);
         connect(m_nameDismiss, &QPushButton::clicked, this, &Widget::dismissName);
 
-        // 3. Safety card.
-        // TODO(qafl-watchtower): render the Safety check score ring here once the score helper lands.
+        // 3. Safety card with shared 44x44 Watchtower score ring.
         m_safetyCard = new CardFrame(m_column);
         m_safetyCard->setObjectName(QStringLiteral("qaflHomeSafetyCard"));
         auto* safetyLayout = new QHBoxLayout(m_safetyCard);
         safetyLayout->setContentsMargins(20, 16, 20, 16);
         safetyLayout->setSpacing(14);
 
-        m_safetyIcon = new QLabel(m_safetyCard);
-        m_safetyIcon->setObjectName(QStringLiteral("qaflHomeSafetyIcon"));
-        m_safetyIcon->setFixedSize(24, 24);
-        safetyLayout->addWidget(m_safetyIcon, 0, Qt::AlignVCenter);
+        m_safetyRing = new SafetyRing(m_safetyCard);
+        safetyLayout->addWidget(m_safetyRing, 0, Qt::AlignVCenter);
 
         auto* safetyTextCol = new QVBoxLayout;
         safetyTextCol->setContentsMargins(0, 0, 0, 0);
@@ -1114,9 +1164,13 @@ namespace Qafl::Home
         m_refreshTimer.setInterval(RefreshDebounceMs);
         connect(&m_refreshTimer, &QTimer::timeout, this, &Widget::refresh);
 
+        // Deferred / 500 ms debounced Watchtower analysis (never runs synchronously on unlock).
+        m_safetyTimer.setSingleShot(true);
+        connect(&m_safetyTimer, &QTimer::timeout, this, &Widget::runSafetyAnalysis);
+
         if (m_database) {
-            connect(m_database, &DatabaseWidget::databaseModified, this, &Widget::scheduleRefresh);
-            connect(m_database, &DatabaseWidget::databaseReplaced, this, &Widget::scheduleRefresh);
+            connect(m_database, &DatabaseWidget::databaseModified, this, &Widget::onDatabaseModified);
+            connect(m_database, &DatabaseWidget::databaseReplaced, this, &Widget::onDatabaseReplaced);
             connect(m_database, &DatabaseWidget::databaseLocked, this, &Widget::clear);
         }
         connect(&Settings::changes(), &Settings::Changes::homeNameChanged, this, &Widget::refreshGreetingAndPrompt);
@@ -1134,6 +1188,7 @@ namespace Qafl::Home
         refreshStaticText();
         refreshGreetingAndPrompt();
         refreshConfigChips();
+        refreshSafetyDisplay();
         refreshTheme();
     }
 
@@ -1145,7 +1200,6 @@ namespace Qafl::Home
         m_dirty = false;
         refreshGreetingAndPrompt();
         refreshConfigChips();
-        refreshSafetyAndAnalysis();
         rebuildRecentRows();
         rebuildFavoriteTiles();
     }
@@ -1153,9 +1207,15 @@ namespace Qafl::Home
     void Widget::clear()
     {
         m_refreshTimer.stop();
+        m_safetyTimer.stop();
         m_dirty = true;
+        m_safetyDirty = true;
+        m_hasSafetyResult = false;
+        m_analyzedDatabase.clear();
+        m_safetyScore = 100;
         m_attention = 0;
         m_missingTotp = 0;
+        refreshSafetyDisplay();
 
         for (auto* row : m_recentRows) {
             m_recentLayout->removeWidget(row);
@@ -1208,12 +1268,14 @@ namespace Qafl::Home
         } else {
             relayoutFavorites();
         }
+        ensureSafetyAnalysis();
     }
 
     void Widget::hideEvent(QHideEvent* event)
     {
         QWidget::hideEvent(event);
         m_refreshTimer.stop();
+        m_safetyTimer.stop();
     }
 
     void Widget::resizeEvent(QResizeEvent* event)
@@ -1234,7 +1296,7 @@ namespace Qafl::Home
             refreshStaticText();
             refreshGreetingAndPrompt();
             refreshConfigChips();
-            refreshSafetyAndAnalysis();
+            refreshSafetyDisplay();
             if (!m_dirty) {
                 const auto* top = window();
                 const auto* autoTypeAction =
@@ -1274,6 +1336,94 @@ namespace Qafl::Home
         }
     }
 
+    void Widget::onDatabaseModified()
+    {
+        m_dirty = true;
+        m_safetyDirty = true;
+        if (isVisible()) {
+            m_refreshTimer.start();
+            m_safetyTimer.start(SafetyDebounceMs);
+        } else {
+            m_hasSafetyResult = false;
+        }
+    }
+
+    void Widget::onDatabaseReplaced()
+    {
+        m_dirty = true;
+        m_safetyDirty = true;
+        m_hasSafetyResult = false;
+        m_analyzedDatabase.clear();
+        m_safetyTimer.stop();
+        refreshSafetyDisplay();
+        if (isVisible()) {
+            m_refreshTimer.start();
+            m_safetyTimer.start(0);
+        }
+    }
+
+    void Widget::ensureSafetyAnalysis()
+    {
+        const auto database =
+            (m_database && !m_database->isLocked()) ? m_database->database() : QSharedPointer<Database>();
+        if (!database || !database->rootGroup()) {
+            m_safetyTimer.stop();
+            m_hasSafetyResult = false;
+            m_safetyDirty = true;
+            m_analyzedDatabase.clear();
+            refreshSafetyDisplay();
+            return;
+        }
+        if (m_hasSafetyResult && !m_safetyDirty && m_analyzedDatabase.toStrongRef() == database) {
+            return;
+        }
+        if (const auto cached = Watchtower::cachedReport(database)) {
+            m_safetyTimer.stop();
+            applySafetyResult(cached->score, cached->attention, cached->count(Watchtower::Category::MissingTotp), database);
+            return;
+        }
+        m_hasSafetyResult = false;
+        refreshSafetyDisplay();
+        if (!m_safetyTimer.isActive()) {
+            m_safetyTimer.start(0);
+        }
+    }
+
+    void Widget::runSafetyAnalysis()
+    {
+        m_safetyTimer.stop();
+        if (!isVisible()) {
+            return;
+        }
+        const auto database =
+            (m_database && !m_database->isLocked()) ? m_database->database() : QSharedPointer<Database>();
+        if (!database || !database->rootGroup()) {
+            m_hasSafetyResult = false;
+            m_safetyDirty = true;
+            m_analyzedDatabase.clear();
+            refreshSafetyDisplay();
+            return;
+        }
+        if (const auto cached = Watchtower::cachedReport(database)) {
+            applySafetyResult(cached->score, cached->attention, cached->count(Watchtower::Category::MissingTotp), database);
+            return;
+        }
+        const auto report = Watchtower::analyze(database);
+        Watchtower::cacheReport(database, report);
+        applySafetyResult(report.score, report.attention, report.count(Watchtower::Category::MissingTotp), database);
+    }
+
+    void Widget::applySafetyResult(int score, int attention, int missingTotp, const QSharedPointer<Database>& database)
+    {
+        m_safetyScore = qBound(0, score, 100);
+        m_attention = attention;
+        m_missingTotp = missingTotp;
+        m_analyzedDatabase = database;
+        m_hasSafetyResult = true;
+        m_safetyDirty = false;
+        refreshSafetyDisplay();
+    }
+
     void Widget::refreshGreetingAndPrompt()
     {
         const QString name = Settings::homeUserName();
@@ -1306,7 +1456,6 @@ namespace Qafl::Home
         m_nameDismiss->setMinimumWidth(
             qMax(84, QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(dismissLabel) + 32));
 
-        m_safetyHeading->setText(Text::tr("Safety check"));
         const QString openSafety = Text::tr("Open Safety check");
         m_openSafetyButton->setText(openSafety);
         m_openSafetyButton->setAccessibleName(openSafety);
@@ -1340,27 +1489,24 @@ namespace Qafl::Home
         }
     }
 
-    void Widget::refreshSafetyAndAnalysis()
+    void Widget::refreshSafetyDisplay()
     {
-        const auto database = (m_database && !m_database->isLocked()) ? m_database->database() : QSharedPointer<Database>();
-        if (database && database->rootGroup()) {
-            const auto report = Watchtower::analyze(database);
-            m_attention = report.attention;
-            m_missingTotp = report.count(Watchtower::Category::MissingTotp);
-        } else {
-            m_attention = 0;
-            m_missingTotp = 0;
+        if (!m_hasSafetyResult) {
+            m_safetyRing->clear();
+            m_safetyHeading->setText(Text::tr("Safety check"));
+            m_safetySummary->setText(Text::tr("Checking your vault…"));
+            m_totpChip->setState(Text::tr("Checking 2FA…"),
+                                 QStringLiteral("fingerprint"),
+                                 StatusChip::Tone::Neutral);
+            return;
         }
+
+        m_safetyRing->setScore(m_safetyScore);
+        m_safetyHeading->setText(Text::tr("Safety score: %1").arg(Watchtower::scoreLabel(m_safetyScore)));
 
         const bool good = m_attention == 0;
         m_safetySummary->setText(good ? Text::tr("Everything looks good")
                                       : Text::tr("%n item(s) need attention", nullptr, m_attention));
-
-        const auto colors = current();
-        const auto statusIcon = icons()->icon(good ? QStringLiteral("dialog-ok") : QStringLiteral("shield-alert"),
-                                              true,
-                                              QColor(good ? colors.healthOk : colors.warningIcon));
-        m_safetyIcon->setPixmap(statusIcon.pixmap(QSize(24, 24), devicePixelRatioF()));
 
         if (m_missingTotp == 0) {
             m_totpChip->setState(Text::tr("2FA saved everywhere"),
@@ -1467,12 +1613,7 @@ namespace Qafl::Home
         applyBgWindow(m_scroll->viewport());
         applyBgWindow(m_body);
 
-        const auto colors = current();
-        const bool good = m_attention == 0;
-        const auto statusIcon = icons()->icon(good ? QStringLiteral("dialog-ok") : QStringLiteral("shield-alert"),
-                                              true,
-                                              QColor(good ? colors.healthOk : colors.warningIcon));
-        m_safetyIcon->setPixmap(statusIcon.pixmap(QSize(24, 24), devicePixelRatioF()));
+        m_safetyRing->update();
 
         const auto* top = window();
         const auto* autoTypeAction =

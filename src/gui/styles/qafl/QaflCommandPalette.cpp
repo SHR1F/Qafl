@@ -1097,6 +1097,7 @@ namespace Qafl
         addAction(tr("Safety check"), "actionWatchtower", {QStringLiteral("watchtower")}, "shield-alert");
         addAction(tr("Emergency sheet…"), "actionEmergencySheet", {}, "document-export");
         addAction(tr("Open database"), "actionDatabaseOpen");
+        addAction(tr("Import…"), "actionImport", {}, "document-import");
         Row style;
         style.kind = RowKind::Action;
         style.title = Settings::listStyle() == Settings::ListStyle::Cards
