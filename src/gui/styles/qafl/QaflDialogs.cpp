@@ -177,8 +177,25 @@ namespace Qafl::Dialogs
                     break;
                 }
 
-                const int range = qMax(1, m_meter->maximum() - m_meter->minimum());
-                const auto fraction = qBound(0.0, qreal(m_meter->value() - m_meter->minimum()) / range, 1.0);
+                const qreal entropy = qMax(0.0, qreal(m_meter->value()));
+                qreal fraction = 0.0;
+                if (entropy > 0.0) {
+                    switch (quality) {
+                    case PasswordHealth::Quality::Bad:
+                    case PasswordHealth::Quality::Poor:
+                        fraction = qBound(0.12, entropy / 128.0, 0.25);
+                        break;
+                    case PasswordHealth::Quality::Weak:
+                        fraction = qBound(0.28, entropy / 128.0, 0.50);
+                        break;
+                    case PasswordHealth::Quality::Good:
+                        fraction = qBound(0.55, entropy / 128.0, 0.80);
+                        break;
+                    case PasswordHealth::Quality::Excellent:
+                        fraction = qBound(0.85, entropy / 128.0, 1.0);
+                        break;
+                    }
+                }
                 QRectF track(m_meter->rect());
                 QRectF chunk = track;
                 chunk.setWidth(track.width() * fraction);
@@ -524,8 +541,22 @@ namespace Qafl::Dialogs
             styleProperty(button, "qaflDialogAction", "ghost");
             button->setFixedSize(36, 36);
         }
-        styleProperty(generator->findChild<QPushButton*>("buttonApply"), "qaflDialogAction", "primary");
-        styleProperty(generator->findChild<QPushButton*>("buttonAdvancedMode"), "qaflDialogAction", "ghost");
+        if (auto* entropy = generator->findChild<QLabel*>("entropyLabel")) {
+            entropy->hide();
+        }
+        if (auto* length = generator->findChild<QLabel*>("passwordLengthLabel")) {
+            length->hide();
+        }
+        if (auto* apply = generator->findChild<QPushButton*>("buttonApply")) {
+            const QString useLabel = AboutText::tr("Use password");
+            apply->setText(useLabel);
+            apply->setAccessibleName(useLabel);
+            styleProperty(apply, "qaflDialogAction", "primary");
+        }
+        if (auto* advanced = generator->findChild<QPushButton*>("buttonAdvancedMode")) {
+            styleProperty(advanced, "qaflGeneratorPill", true);
+            Type::apply(advanced, Type::controlLabelRegular);
+        }
 
         for (auto slider : generator->findChildren<QSlider*>()) {
             new GeneratorSlider(slider);
@@ -581,6 +612,50 @@ namespace Qafl::Dialogs
     {
         meter->setProperty("qaflQuality", static_cast<int>(quality));
         meter->update();
+
+        auto* generator = meter->parentWidget();
+        if (!generator) {
+            return;
+        }
+        auto* strengthLabel = generator->findChild<QLabel*>("strengthLabel");
+        auto* entropyLabel = generator->findChild<QLabel*>("entropyLabel");
+        auto* lengthLabel = generator->findChild<QLabel*>("passwordLengthLabel");
+        auto* field = generator->findChild<PasswordWidget*>("editNewPassword");
+        if (entropyLabel) {
+            entropyLabel->hide();
+        }
+        if (lengthLabel) {
+            lengthLabel->hide();
+        }
+        const QString entropyTip = entropyLabel ? entropyLabel->text() : QString();
+        meter->setToolTip(entropyTip);
+        if (strengthLabel) {
+            QString word;
+            switch (quality) {
+            case PasswordHealth::Quality::Bad:
+            case PasswordHealth::Quality::Poor:
+                word = AboutText::tr("Very weak");
+                break;
+            case PasswordHealth::Quality::Weak:
+                word = AboutText::tr("Weak");
+                break;
+            case PasswordHealth::Quality::Good:
+                word = AboutText::tr("Good");
+                break;
+            case PasswordHealth::Quality::Excellent:
+                word = AboutText::tr("Strong");
+                break;
+            }
+            const int length = field ? field->text().length() : 0;
+            if (length > 0) {
+                const QString chars = length == 1 ? AboutText::tr("1 character")
+                                                  : AboutText::tr("%1 characters").arg(length);
+                strengthLabel->setText(AboutText::tr("%1 · %2").arg(word, chars));
+            } else {
+                strengthLabel->clear();
+            }
+            strengthLabel->setToolTip(entropyTip);
+        }
     }
 
     void installSettings(ApplicationSettingsWidget* settings)

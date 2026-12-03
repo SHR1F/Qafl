@@ -302,6 +302,22 @@ namespace Qafl::Type
         return font;
     }
 
+    QFont largeTypeChar()
+    {
+        auto font = mono();
+        font.setPointSizeF(qMax<qreal>(14.0, 22.0 * baseSize(QApplication::font()) / 12.0));
+        font.setWeight(QFont::DemiBold);
+        return font;
+    }
+
+    QFont largeTypeIndex()
+    {
+        auto font = mono();
+        font.setPointSizeF(qMax<qreal>(8.0, 10.5 * baseSize(QApplication::font()) / 12.0));
+        font.setWeight(QFont::Normal);
+        return font;
+    }
+
     void apply(QWidget* widget, Style style)
     {
         for (auto* child : widget->children()) {

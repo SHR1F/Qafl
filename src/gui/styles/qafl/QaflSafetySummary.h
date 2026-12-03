@@ -51,12 +51,20 @@ namespace Qafl::SafetySummary
         QString text;
     };
 
+    enum class Action
+    {
+        None,
+        RotatePassword,
+        SetupTotp,
+    };
+
     struct Problem
     {
         Tone tone;
         QString title;
         QString explanation;
         QString icon;
+        Action action = Action::None;
     };
 
     struct Summary
@@ -64,6 +72,8 @@ namespace Qafl::SafetySummary
         Row strength;
         QList<Problem> problems; // the banner followed by any chips, in display order
         QList<Row> rows;
+        QString passwordChangedText;
+        int historyCount = 0;
     };
 
     Summary summarize(const Entry* entry, const QDateTime& now = QDateTime::currentDateTime());
@@ -90,6 +100,11 @@ namespace Qafl::SafetySummary
 
         int rowCount() const;
 
+    signals:
+        void rotatePasswordRequested();
+        void setupTotpRequested();
+        void historyRequested();
+
     protected:
         void changeEvent(QEvent* event) override;
 
@@ -107,6 +122,7 @@ namespace Qafl::SafetySummary
         Badge* m_badge;
         QLabel* m_title;
         std::array<StatusLine*, 3> m_lines;
+        QLabel* m_metaLine;
         Summary m_summary;
         bool m_available = false;
         bool m_reusePending = false;

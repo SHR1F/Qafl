@@ -82,6 +82,7 @@ namespace Qafl::Cards
         const std::unique_ptr<QWidget> m_parking;
         QWidget* const m_displayContainer;
         QLabel* const m_value;
+        QLabel* const m_nextValue;
         QToolButton* const m_copy;
         QPointer<const Entry> m_entry;
         QSize m_progressMin;

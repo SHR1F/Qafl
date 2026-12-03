@@ -679,7 +679,7 @@ namespace Qafl::SettingsPages
                     themeSection,
                     findWidget<QLabel>(generalContents, "qaflFontModeLabel"),
                     findWidget<QComboBox>(generalContents, "qaflFontMode"),
-                    {});
+                    Text::tr("Use the bundled IBM Plex font family or fall back to your system font."));
                 addLabeledOption(
                     page,
                     themeSection,
@@ -711,6 +711,8 @@ namespace Qafl::SettingsPages
 #ifdef KPXC_FEATURE_NETWORK
                 auto* getLogos = new QPushButton(SiteLogos::backfillTitle(), listSection.widget);
                 getLogos->setObjectName(QStringLiteral("qaflBackfillSiteLogosButton"));
+                getLogos->setAccessibleDescription(
+                    Text::tr("Download missing website logos for items in the current vault."));
                 listSection.optionsLayout->addWidget(getLogos, 0, Qt::AlignLeading);
                 ++listSection.visibleOptions;
                 page.tabOrder.append(getLogos);
@@ -735,7 +737,11 @@ namespace Qafl::SettingsPages
                 auto* classicSearches = new QCheckBox(Text::tr("Built-in searches (classic)"), sidebar.widget);
                 classicSearches->setObjectName(QStringLiteral("qaflClassicSidebarSearches"));
                 classicSearches->setChecked(Settings::classicSidebarSearches());
-                addCheckOption(page, sidebar, classicSearches, QString());
+                addCheckOption(
+                    page,
+                    sidebar,
+                    classicSearches,
+                    Text::tr("Show built-in saved searches such as Expired and Weak in the sidebar."));
                 connect(classicSearches, &QCheckBox::toggled, this, &Settings::setClassicSidebarSearches);
                 finalizeSection(sidebar);
 

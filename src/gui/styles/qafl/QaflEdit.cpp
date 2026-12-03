@@ -31,8 +31,12 @@
 #include <QAction>
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QCheckBox>
 #include <QCoreApplication>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QGridLayout>
+#include <QGroupBox>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -54,6 +58,7 @@
 #include <QTextDocument>
 #include <QTextEdit>
 #include <QToolButton>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -76,12 +81,138 @@ namespace Qafl::Edit
                    || key == Totp::KP2_TOTP_PERIOD;
         }
 
+        QString suggestTitleFromUrl(const QString& rawUrl)
+        {
+            const QString trimmed = rawUrl.trimmed();
+            if (trimmed.isEmpty()) {
+                return {};
+            }
+            const QUrl url = QUrl::fromUserInput(trimmed);
+            QString host = url.host().toLower();
+            if (host.isEmpty()) {
+                return {};
+            }
+            for (const auto* prefix : {"www.", "m.", "login.", "accounts.", "auth.", "app.", "my.", "portal."}) {
+                const QLatin1String p(prefix);
+                if (host.startsWith(p) && host.indexOf(QLatin1Char('.'), p.size()) > 0) {
+                    host.remove(0, p.size());
+                    break;
+                }
+            }
+            const int dot = host.indexOf(QLatin1Char('.'));
+            QString label = dot > 0 ? host.left(dot) : host;
+            if (label.isEmpty()) {
+                return {};
+            }
+            label[0] = label[0].toUpper();
+            return label;
+        }
+
         void applySecondaryColor(QLabel* label)
         {
             auto palette = label->palette();
             palette.setColor(QPalette::All, QPalette::WindowText, QColor(current().textSecondary));
             label->setPalette(palette);
         }
+
+        class UnsavedSheet final : public QDialog
+        {
+        public:
+            enum class Choice
+            {
+                KeepEditing,
+                Discard,
+                Save,
+            };
+
+            UnsavedSheet(const QString& question, QWidget* parent)
+                : QDialog(parent, Qt::Dialog | Qt::WindowTitleHint | Qt::CustomizeWindowHint)
+            {
+                setObjectName(QStringLiteral("qaflEditUnsavedSheet"));
+                setWindowTitle(QCoreApplication::translate("Qafl::Edit::Card", "Unsaved changes"));
+                setModal(true);
+
+                auto* layout = new QVBoxLayout(this);
+                layout->setContentsMargins(24, 20, 24, 20);
+                layout->setSpacing(12);
+
+                auto* titleLabel = new QLabel(question, this);
+                titleLabel->setObjectName(QStringLiteral("qaflEditUnsavedTitle"));
+                titleLabel->setTextFormat(Qt::PlainText);
+                titleLabel->setWordWrap(true);
+                Type::apply(titleLabel, Type::subtitle);
+                layout->addWidget(titleLabel);
+
+                auto* bodyLabel = new QLabel(
+                    QCoreApplication::translate("Qafl::Edit::Card", "Choose whether to save your edits before leaving."),
+                    this);
+                bodyLabel->setTextFormat(Qt::PlainText);
+                bodyLabel->setWordWrap(true);
+                Type::apply(bodyLabel, Type::caption);
+                applySecondaryColor(bodyLabel);
+                layout->addWidget(bodyLabel);
+
+                layout->addSpacing(4);
+
+                auto* actions = new QHBoxLayout;
+                actions->setContentsMargins(0, 0, 0, 0);
+                actions->setSpacing(8);
+                actions->addStretch(1);
+
+                auto* keep = new QPushButton(QCoreApplication::translate("Qafl::Edit::Card", "Keep editing"), this);
+                keep->setObjectName(QStringLiteral("qaflEditUnsavedCancel"));
+                keep->setProperty("qaflSecondaryButton", true);
+                keep->setAutoDefault(false);
+                connect(keep, &QPushButton::clicked, this, [this] {
+                    m_choice = Choice::KeepEditing;
+                    reject();
+                });
+
+                auto* discard = new QPushButton(QCoreApplication::translate("Qafl::Edit::Card", "Don't save"), this);
+                discard->setObjectName(QStringLiteral("qaflEditUnsavedDiscard"));
+                discard->setProperty("qaflSecondaryButton", true);
+                discard->setAutoDefault(false);
+                connect(discard, &QPushButton::clicked, this, [this] {
+                    m_choice = Choice::Discard;
+                    accept();
+                });
+
+                auto* save = new QPushButton(QCoreApplication::translate("Qafl::Edit::Card", "Save"), this);
+                save->setObjectName(QStringLiteral("qaflEditUnsavedSave"));
+                save->setProperty("qaflPrimaryButton", true);
+                save->setDefault(true);
+                connect(save, &QPushButton::clicked, this, [this] {
+                    m_choice = Choice::Save;
+                    accept();
+                });
+
+                actions->addWidget(keep);
+                actions->addWidget(discard);
+                actions->addWidget(save);
+                layout->addLayout(actions);
+
+                setMinimumWidth(360);
+            }
+
+            Choice choice() const
+            {
+                return m_choice;
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                const auto colors = current();
+                painter.setBrush(QColor(colors.bgSurface));
+                painter.setPen(QPen(QColor(colors.borderStrong), 1.0));
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10.0, 10.0);
+            }
+
+        private:
+            Choice m_choice = Choice::KeepEditing;
+        };
 
         QString textEditStyle()
         {
@@ -473,6 +604,11 @@ namespace Qafl::Edit
                 m_body->setContentsMargins(24, 16, 24, 16);
                 m_body->setSpacing(16);
 
+                const bool isLogin = (QLatin1String(NewItem::detectType(entry).id) == QLatin1String("login"));
+                if (isLogin) {
+                    m_url = standardField(tr("Website"), "qaflEditWebsite", EntryAttributes::URLKey, true);
+                }
+
                 m_title = standardField(tr("Title"), "qaflEditTitle", EntryAttributes::TitleKey);
                 Type::apply(m_title, Type::detailTitle);
                 m_title->setMinimumHeight(48);
@@ -514,7 +650,17 @@ namespace Qafl::Edit
                 connect(m_password, &QLineEdit::textChanged, this, &Card::updateStrength);
                 updateStrength();
 
-                m_url = standardField(tr("Website"), "qaflEditWebsite", EntryAttributes::URLKey, true);
+                if (!isLogin) {
+                    m_url = standardField(tr("Website"), "qaflEditWebsite", EntryAttributes::URLKey, true);
+                }
+                m_autoTitle = isLogin && !m_originalAttributes.isProtected(EntryAttributes::TitleKey)
+                              && original(EntryAttributes::TitleKey).trimmed().isEmpty();
+                connect(m_title, &QLineEdit::textEdited, this, [this] { m_autoTitle = false; });
+                connect(m_url, &QLineEdit::textChanged, this, [this](const QString& text) {
+                    if (m_autoTitle) {
+                        m_title->setText(suggestTitleFromUrl(text));
+                    }
+                });
                 addNotes();
 
                 auto* tagsRow = new QHBoxLayout;
@@ -664,31 +810,19 @@ namespace Qafl::Edit
                     return true;
                 }
 
-                QMessageBox prompt(QMessageBox::Question,
-                                   tr("Unsaved changes"),
-                                   {},
-                                   QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel,
-                                   m_database);
-                prompt.setObjectName("qaflEditUnsaved");
-                prompt.setTextFormat(Qt::PlainText);
-                const auto colors = current();
-                prompt.setStyleSheet(QStringLiteral("QMessageBox#qaflEditUnsaved { background-color: %1;"
-                                                    " border: 1px solid %2; border-radius: 10px; }")
-                                         .arg(QColor(colors.bgSurface).name(), QColor(colors.borderStrong).name()));
                 const auto title = m_originalAttributes.isProtected(EntryAttributes::TitleKey)
                                        ? QString()
                                        : original(EntryAttributes::TitleKey);
-                prompt.setText(title.isEmpty() ? tr("Save changes to this item?")
-                                               : tr("Save changes to %1?").arg(title));
-                prompt.setDefaultButton(QMessageBox::Save);
-                prompt.setEscapeButton(QMessageBox::Cancel);
+                const QString question = title.isEmpty() ? tr("Save changes to this item?")
+                                                         : tr("Save changes to %1?").arg(title);
+                UnsavedSheet prompt(question, m_database);
                 connect(m_database, &DatabaseWidget::databaseLockRequested, &prompt, &QDialog::reject);
                 const QScopedValueRollback prompting(m_prompt, true);
-                const auto result = prompt.exec();
-                if (result == QMessageBox::Save) {
+                prompt.exec();
+                if (prompt.choice() == UnsavedSheet::Choice::Save) {
                     return saveAndClose();
                 }
-                if (result == QMessageBox::Discard) {
+                if (prompt.choice() == UnsavedSheet::Choice::Discard) {
                     retire();
                     return true;
                 }
@@ -1421,6 +1555,7 @@ namespace Qafl::Edit
             bool m_retired = false;
             bool m_committing = false;
             bool m_pickingAttachment = false;
+            bool m_autoTitle = false;
         };
 
         Card* editor(const DatabaseWidget* database)
@@ -1464,8 +1599,39 @@ namespace Qafl::Edit
             }
         }
 
+        // Hide the redundant Apply button and unify terminology with the in-place editor.
+        editor->showApplyButton(false);
+        if (auto* buttons = editor->findChild<QDialogButtonBox*>(QStringLiteral("buttonBox"))) {
+            if (auto* apply = buttons->button(QDialogButtonBox::Apply)) {
+                apply->hide();
+            }
+        }
+        if (auto* urlLabel = editor->findChild<QLabel*>(QStringLiteral("urlLabel"))) {
+            urlLabel->setText(QCoreApplication::translate("Qafl::Edit::Card", "&Website:"));
+        }
+        if (auto* exclude = editor->findChild<QCheckBox*>(QStringLiteral("excludeReportsCheckBox"))) {
+            exclude->setText(QCoreApplication::translate("Qafl::Edit::Card", "Exclude from Safety check"));
+        }
+        if (auto* attrsBox = editor->findChild<QGroupBox*>(QStringLiteral("attributesBox"))) {
+            attrsBox->setTitle(QCoreApplication::translate("Qafl::Edit::Card", "Extra fields"));
+        }
+
         // The standard buttons are recreated when the editor switches to or from history.
         SettingsPages::configureDialogChrome(editor);
+    }
+
+    void openFullEditor(DatabaseWidget* database, EditEntryWidget::Page page)
+    {
+        if (!database || database->isLocked() || !allowLeaving(database)) {
+            return;
+        }
+        const QScopedValueRollback forward(forwardingToFullEditor, database);
+        database->switchToEntryEdit();
+        if (auto* editor = database->findChild<EditEntryWidget*>(QStringLiteral("editEntryWidget"))) {
+            if (editor->isVisible()) {
+                editor->switchToPage(page);
+            }
+        }
     }
 
     bool beginInPlace(DatabaseWidget* database, Entry* entry, std::function<void()> openFullEditor)

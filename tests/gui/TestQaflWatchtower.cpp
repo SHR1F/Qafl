@@ -48,6 +48,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QCryptographicHash>
+#include <QDialog>
 #include <QDir>
 #include <QEvent>
 #include <QFile>
@@ -678,9 +679,11 @@ private slots:
         QTimer cancelDraftPrompt;
         cancelDraftPrompt.setSingleShot(true);
         connect(&cancelDraftPrompt, &QTimer::timeout, vault, [&] {
-            if (auto* prompt = vault->findChild<QMessageBox*>("qaflEditUnsaved")) {
+            if (auto* prompt = vault->findChild<QDialog*>("qaflEditUnsavedSheet")) {
                 prompted = true;
-                prompt->button(QMessageBox::Cancel)->click();
+                if (auto* cancel = prompt->findChild<QPushButton*>("qaflEditUnsavedCancel")) {
+                    cancel->click();
+                }
             }
         });
         cancelDraftPrompt.start(0);

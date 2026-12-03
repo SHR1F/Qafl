@@ -25,6 +25,7 @@
 #include "core/Totp.h"
 #include "gui/Font.h"
 #include "gui/Icons.h"
+#include "gui/styles/qafl/QaflCockpit.h" // QAFL-HOOK: syntax-colored revealed passwords
 #include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate cleanup on the Qafl theme
 #include "keeshare/KeeShare.h"
@@ -285,6 +286,7 @@ void EntryPreviewWidget::setPasswordVisible(bool state)
 
     const QString password = m_currentEntry->resolveMultiplePlaceholders(m_currentEntry->password());
     if (state) {
+        if (Qafl::isActive()) { Qafl::Cockpit::applySyntaxPassword(m_ui->entryPasswordLabel, password); } else // QAFL-HOOK: syntax-colored revealed passwords
         if (config()->get(Config::GUI_ColorPasswords).toBool()) {
             // Show the password in color
             // clang-format off

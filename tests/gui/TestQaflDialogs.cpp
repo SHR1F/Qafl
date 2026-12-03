@@ -542,6 +542,14 @@ private slots:
         QCOMPARE(popup->findChild<QProgressBar*>("entropyProgressBar")->height(), 6);
         auto apply = popup->findChild<QPushButton*>("buttonApply");
         QCOMPARE(apply->property("qaflDialogAction").toString(), QString("primary"));
+        QCOMPARE(apply->text(), QString("Use password"));
+        auto advancedBtn = popup->findChild<QPushButton*>("buttonAdvancedMode");
+        QVERIFY(advancedBtn && advancedBtn->property("qaflGeneratorPill").toBool());
+        auto strengthLbl = popup->findChild<QLabel*>("strengthLabel");
+        QVERIFY(strengthLbl && strengthLbl->text().contains(QString("· 36 characters")));
+        QVERIFY(strengthLbl->toolTip().contains(QString("Entropy:")));
+        QVERIFY(popup->findChild<QLabel*>("entropyLabel")->isHidden());
+        QVERIFY(popup->findChild<QLabel*>("passwordLengthLabel")->isHidden());
         auto tabs = popup->findChild<QTabWidget*>("tabWidget");
         tabs->setCurrentIndex(PasswordGeneratorWidget::Diceware);
         QCoreApplication::processEvents();

@@ -35,11 +35,14 @@
 #include <QEvent>
 #include <QHash>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLayout>
 #include <QLocale>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPixmapCache>
+#include <QPushButton>
 #include <QRandomGenerator>
 #include <QStyle>
 #include <QTimer>
@@ -47,6 +50,7 @@
 
 #include <botan/hash.h>
 
+#include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -320,7 +324,8 @@ namespace Qafl::SafetySummary
                 result.problems.append({Tone::Bad,
                                         Text::tr("Expired"),
                                         Text::tr("This item expired on %1.").arg(shortDate(expiry)),
-                                        QStringLiteral("entry-expire")});
+                                        QStringLiteral("entry-expire"),
+                                        Action::RotatePassword});
             }
             if (Watchtower::countsForReuse(entry, password)) {
                 const int others = otherCount ? *otherCount : otherUsers(entry, password);
@@ -328,7 +333,8 @@ namespace Qafl::SafetySummary
                     result.problems.append({Tone::Bad,
                                             Watchtower::reuseText(others + 1),
                                             Text::tr("Use a different password for each item."),
-                                            QStringLiteral("entry-clone")});
+                                            QStringLiteral("entry-clone"),
+                                            Action::RotatePassword});
                 }
             }
             // We only repeat the badge's weakness in a banner, where the explanation is useful.
@@ -338,33 +344,40 @@ namespace Qafl::SafetySummary
                                             ? Text::tr("Very weak password")
                                             : Text::tr("Weak password"),
                                         Text::tr("Replace this password with a stronger one."),
-                                        QStringLiteral("shield-alert")});
+                                        QStringLiteral("shield-alert"),
+                                        Action::RotatePassword});
             }
             if (old) {
                 result.problems.append({Tone::Attention,
                                         Text::tr("Not changed for over a year"),
                                         Text::tr("Last changed on %1.").arg(shortDate(changed)),
-                                        QStringLiteral("view-history")});
+                                        QStringLiteral("view-history"),
+                                        Action::RotatePassword});
             }
             if (expiry.isValid() && expiry > now && expiry <= now.addDays(Watchtower::ExpiringWithinDays)) {
                 result.problems.append({Tone::Attention,
                                         Text::tr("Expires soon"),
                                         Text::tr("This item expires on %1.").arg(shortDate(expiry)),
-                                        QStringLiteral("entry-expire")});
+                                        QStringLiteral("entry-expire"),
+                                        Action::None});
             }
             if (hasPassword && !hasTotp && !entry->url().trimmed().isEmpty()) {
                 result.problems.append({Tone::Info,
                                         Text::tr("Missing 2FA"),
                                         Text::tr("The site may support two-factor authentication."),
-                                        QStringLiteral("fingerprint")});
+                                        QStringLiteral("fingerprint"),
+                                        Action::SetupTotp});
             }
         }
 
         if (hasPassword && hasTotp) {
             result.rows.append({Tone::Good, Text::tr("2FA code saved")});
         }
-        if (changed.isValid() && !old) {
-            result.rows.append({Tone::Good, Text::tr("Changed %1").arg(shortDate(changed))});
+        if (changed.isValid()) {
+            result.passwordChangedText = Text::tr("Password changed %1").arg(shortDate(changed));
+        }
+        if (hasPassword) {
+            result.historyCount = entry->historyItems().size();
         }
         return result;
     }
@@ -523,17 +536,76 @@ namespace Qafl::SafetySummary
                 label->setPixmap(pixmap);
             }
         }
+        QString actionLabel(Action action)
+        {
+            switch (action) {
+            case Action::RotatePassword: return Text::tr("Guided Rotate");
+            case Action::SetupTotp: return Text::tr("Add 2FA code");
+            case Action::None: return {};
+            }
+            return {};
+        }
+
+        class ClickableChip final : public StatusSurface<QFrame>
+        {
+        public:
+            ClickableChip(QWidget* parent, std::function<void(Action)> onAction)
+                : StatusSurface<QFrame>(parent, 12)
+                , m_onAction(std::move(onAction))
+            {
+            }
+
+            void setAction(Action action)
+            {
+                m_action = action;
+                const bool actionable = action != Action::None;
+                setCursor(actionable ? Qt::PointingHandCursor : Qt::ArrowCursor);
+                setFocusPolicy(actionable ? Qt::TabFocus : Qt::NoFocus);
+                const QString label = actionLabel(action);
+                setToolTip(label);
+                setAccessibleDescription(label);
+            }
+
+        protected:
+            void mouseReleaseEvent(QMouseEvent* event) override
+            {
+                if (event->button() == Qt::LeftButton && rect().contains(event->pos()) && m_action != Action::None
+                    && m_onAction) {
+                    m_onAction(m_action);
+                    event->accept();
+                    return;
+                }
+                StatusSurface<QFrame>::mouseReleaseEvent(event);
+            }
+
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter || event->key() == Qt::Key_Space)
+                    && !event->isAutoRepeat() && m_action != Action::None && m_onAction) {
+                    m_onAction(m_action);
+                    event->accept();
+                    return;
+                }
+                StatusSurface<QFrame>::keyPressEvent(event);
+            }
+
+        private:
+            std::function<void(Action)> m_onAction;
+            Action m_action = Action::None;
+        };
     } // namespace
 
     class Section::Attention final : public QWidget
     {
     public:
-        explicit Attention(QWidget* parent)
+        Attention(QWidget* parent, std::function<void(Action)> onAction)
             : QWidget(parent)
+            , m_onAction(std::move(onAction))
             , m_banner(new StatusSurface<QFrame>(this, 10, true))
             , m_icon(new QLabel(m_banner))
             , m_title(new QLabel(m_banner))
             , m_explanation(new QLabel(m_banner))
+            , m_actionButton(new QPushButton(m_banner))
             , m_chipHost(new QWidget(this))
         {
             setObjectName(QStringLiteral("qaflNeedsAttention"));
@@ -558,12 +630,26 @@ namespace Qafl::SafetySummary
                 copy->addWidget(label);
             }
             bannerRow->addLayout(copy, 1);
+
+            m_actionButton->setObjectName(QStringLiteral("qaflAttentionAction"));
+            m_actionButton->setProperty("qaflSecondaryButton", true);
+            m_actionButton->setAutoDefault(false);
+            m_actionButton->setFocusPolicy(Qt::TabFocus);
+            m_actionButton->setFixedHeight(28);
+            Type::apply(m_actionButton, Type::controlLabelRegular);
+            connect(m_actionButton, &QPushButton::clicked, this, [this] {
+                if (m_bannerAction != Action::None && m_onAction) {
+                    m_onAction(m_bannerAction);
+                }
+            });
+            m_actionButton->hide();
+            bannerRow->addWidget(m_actionButton, 0, Qt::AlignVCenter);
             column->addWidget(m_banner);
 
             m_chipHost->setObjectName(QStringLiteral("qaflAttentionChips"));
             auto flow = new ChipLayout(m_chipHost);
             for (auto& chip : m_chips) {
-                chip.frame = new StatusSurface<QFrame>(m_chipHost, 12);
+                chip.frame = new ClickableChip(m_chipHost, m_onAction);
                 chip.frame->setObjectName(QStringLiteral("qaflAttentionChip"));
                 chip.frame->setFixedHeight(24);
                 auto row = new QHBoxLayout(chip.frame);
@@ -588,6 +674,8 @@ namespace Qafl::SafetySummary
             if (problems.isEmpty()) {
                 m_title->clear();
                 m_explanation->clear();
+                m_bannerAction = Action::None;
+                m_actionButton->hide();
             } else {
                 const auto& first = problems.first();
                 const auto status = statusColors(first.tone, colors);
@@ -597,6 +685,15 @@ namespace Qafl::SafetySummary
                 m_explanation->setText(first.explanation);
                 setTextColor(m_title, status.text);
                 setTextColor(m_explanation, colors.textPrimary);
+                m_bannerAction = first.action;
+                const QString btnLabel = actionLabel(first.action);
+                if (!btnLabel.isEmpty()) {
+                    m_actionButton->setText(btnLabel);
+                    m_actionButton->setAccessibleName(btnLabel);
+                    m_actionButton->show();
+                } else {
+                    m_actionButton->hide();
+                }
                 description << first.title << first.explanation;
             }
             Q_ASSERT(problems.size() <= qsizetype(m_chips.size() + 1));
@@ -607,11 +704,13 @@ namespace Qafl::SafetySummary
                     const auto& problem = problems.at(i + 1);
                     const auto status = statusColors(problem.tone, colors);
                     chip.frame->setColors(status);
+                    chip.frame->setAction(problem.action);
                     setProblemIcon(chip.icon, problem, status.text);
                     chip.label->setText(problem.title);
                     setTextColor(chip.label, status.text);
                     description << problem.title;
                 } else {
+                    chip.frame->setAction(Action::None);
                     chip.label->clear();
                 }
                 chip.frame->setVisible(show);
@@ -637,14 +736,17 @@ namespace Qafl::SafetySummary
     private:
         struct Chip
         {
-            StatusSurface<QFrame>* frame;
+            ClickableChip* frame;
             QLabel* icon;
             QLabel* label;
         };
+        std::function<void(Action)> m_onAction;
         StatusSurface<QFrame>* const m_banner;
         QLabel* const m_icon;
         QLabel* const m_title;
         QLabel* const m_explanation;
+        QPushButton* const m_actionButton;
+        Action m_bannerAction = Action::None;
         QWidget* const m_chipHost;
         // Expired and Expires soon are mutually exclusive, and weakness only appears in a banner.
         std::array<Chip, 3> m_chips;
@@ -795,9 +897,16 @@ namespace Qafl::SafetySummary
     Section::Section(QWidget* parent, QHBoxLayout* passwordRow)
         : QWidget(parent)
         , m_passwordRow(passwordRow)
-        , m_attention(new Attention(parent))
+        , m_attention(new Attention(parent, [this](Action action) {
+            if (action == Action::RotatePassword) {
+                emit rotatePasswordRequested();
+            } else if (action == Action::SetupTotp) {
+                emit setupTotpRequested();
+            }
+        }))
         , m_badge(new Badge(parent))
         , m_title(new QLabel(Text::tr("Account safety"), this))
+        , m_metaLine(new QLabel(this))
     {
         setObjectName(QStringLiteral("qaflSafetySummary"));
         auto layout = new QVBoxLayout(this);
@@ -812,6 +921,13 @@ namespace Qafl::SafetySummary
             line = new StatusLine(this);
             layout->addWidget(line);
         }
+        m_metaLine->setObjectName(QStringLiteral("qaflPasswordMeta"));
+        m_metaLine->setWordWrap(true);
+        m_metaLine->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        Type::apply(m_metaLine, Type::metaText);
+        connect(m_metaLine, &QLabel::linkActivated, this, [this] { emit historyRequested(); });
+        m_metaLine->hide();
+        layout->addWidget(m_metaLine);
         applyColors();
         hide();
     }
@@ -847,7 +963,8 @@ namespace Qafl::SafetySummary
 
     int Section::rowCount() const
     {
-        return static_cast<int>(m_summary.rows.size());
+        const bool hasMeta = !m_summary.passwordChangedText.isEmpty() || m_summary.historyCount > 0;
+        return static_cast<int>(m_summary.rows.size()) + (hasMeta ? 1 : 0);
     }
 
     void Section::changeEvent(QEvent* event)
@@ -891,7 +1008,8 @@ namespace Qafl::SafetySummary
             }
         }
         applyColors();
-        setVisible(!m_summary.rows.isEmpty());
+        const bool hasMeta = !m_summary.passwordChangedText.isEmpty() || m_summary.historyCount > 0;
+        setVisible(!m_summary.rows.isEmpty() || hasMeta);
     }
 
     void Section::applyColors()
@@ -908,6 +1026,30 @@ namespace Qafl::SafetySummary
             } else {
                 m_lines[i]->clear();
             }
+        }
+        const bool hasMeta = !m_summary.passwordChangedText.isEmpty() || m_summary.historyCount > 0;
+        if (hasMeta) {
+            setTextColor(m_metaLine, colors.textSecondary);
+            const QString historyLabel = Text::tr("History (%1)").arg(m_summary.historyCount);
+            if (m_summary.historyCount > 0) {
+                const QString link = QStringLiteral("<a href=\"history\" style=\"color:%1;\">%2</a>")
+                                         .arg(QColor(colors.accent).name(), historyLabel.toHtmlEscaped());
+                m_metaLine->setTextFormat(Qt::RichText);
+                m_metaLine->setText(m_summary.passwordChangedText.isEmpty()
+                                        ? link
+                                        : QStringLiteral("%1 · %2").arg(m_summary.passwordChangedText.toHtmlEscaped(), link));
+                m_metaLine->setTextInteractionFlags(Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
+                m_metaLine->setFocusPolicy(Qt::TabFocus);
+            } else {
+                m_metaLine->setTextFormat(Qt::PlainText);
+                m_metaLine->setText(QStringLiteral("%1 · %2").arg(m_summary.passwordChangedText, historyLabel));
+                m_metaLine->setTextInteractionFlags(Qt::NoTextInteraction);
+                m_metaLine->setFocusPolicy(Qt::NoFocus);
+            }
+            m_metaLine->show();
+        } else {
+            m_metaLine->clear();
+            m_metaLine->hide();
         }
     }
 } // namespace Qafl::SafetySummary

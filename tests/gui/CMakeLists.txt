@@ -80,6 +80,8 @@ target_compile_definitions(testqaflbrand PRIVATE QAFL_SOURCE_DIR="${CMAKE_SOURCE
 add_dependencies(testqaflbrand translations)
 add_unit_test(NAME testqaflmenus SOURCES TestQaflMenus.cpp LIBS ${TEST_LIBRARIES})
 add_dependencies(testqaflmenus translations)
+add_unit_test(NAME testqaflcockpit SOURCES TestQaflCockpit.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: test Qafl credential cockpit
+add_dependencies(testqaflcockpit translations)
 
 file(GLOB_RECURSE ATTACHMENTS_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/attachments/*.cpp)
 add_unit_test(NAME testguiattachments SOURCES ${ATTACHMENTS_TEST_SOURCES} LIBS ${TEST_LIBRARIES})

@@ -18,6 +18,7 @@
 #include "QaflLayout.h"
 
 #include "QaflCards.h"
+#include "QaflCockpit.h"
 #include "QaflEdit.h"
 #include "QaflHome.h"
 #include "QaflIcons.h"
@@ -30,6 +31,7 @@
 #include "QaflType.h"
 #include "core/Database.h"
 #include "core/Entry.h"
+#include "core/EntryAttributes.h"
 #include "core/EntrySearcher.h"
 #include "core/Group.h"
 #include "core/Metadata.h"
@@ -210,6 +212,35 @@ namespace Qafl::Layout
             {
                 QPainter painter(this);
                 painter.fillRect(rect(), QColor(current().borderSubtle));
+            }
+        };
+
+        class PasskeyBadge final : public QLabel
+        {
+        public:
+            explicit PasskeyBadge(QWidget* parent)
+                : QLabel(parent)
+            {
+                setObjectName(QStringLiteral("qaflPasskeyBadge"));
+                setTextFormat(Qt::PlainText);
+                setAlignment(Qt::AlignCenter);
+                setFixedHeight(22);
+                setContentsMargins(8, 0, 8, 0);
+                Type::apply(this, Type::captionStrong);
+            }
+
+        protected:
+            void paintEvent(QPaintEvent* event) override
+            {
+                {
+                    QPainter painter(this);
+                    painter.setRenderHint(QPainter::Antialiasing);
+                    const auto colors = current();
+                    painter.setPen(Qt::NoPen);
+                    painter.setBrush(QColor(colors.bannerSuccess));
+                    painter.drawRoundedRect(QRectF(rect()), 11.0, 11.0);
+                }
+                QLabel::paintEvent(event);
             }
         };
 
@@ -1395,6 +1426,14 @@ namespace Qafl::Layout
                 m_topBarActions = new QHBoxLayout(m_topBarActionsHost);
                 m_topBarActions->setContentsMargins(0, 0, 0, 0);
                 m_topBarActions->setSpacing(4);
+                m_clipboardCountdown = new Cockpit::ClipboardCountdownButton(m_topBarActionsHost);
+                m_topBarActions->addWidget(m_clipboardCountdown, 0, Qt::AlignVCenter);
+                if (auto* database = databaseWidget(preview)) {
+                    connect(database, &DatabaseWidget::databaseLockRequested, m_clipboardCountdown,
+                            &Cockpit::ClipboardCountdownButton::clearCountdown);
+                    connect(database, &DatabaseWidget::databaseLocked, m_clipboardCountdown,
+                            &Cockpit::ClipboardCountdownButton::clearCountdown);
+                }
                 m_restore = new QPushButton(m_topBarActionsHost);
                 m_restore->setObjectName(QStringLiteral("qaflRestoreButton"));
                 m_restore->setProperty("qaflPrimaryButton", true);
@@ -1458,6 +1497,15 @@ namespace Qafl::Layout
                 m_titleLayout->setSpacing(16);
                 m_cardsBody->addWidget(m_titleWidget);
 
+                // Inline 3-step Guided Password Rotation container pinned above fields card when active.
+                m_rotationWrap = new QWidget(m_cardsContainer);
+                m_rotationWrap->setObjectName(QStringLiteral("qaflRotationWrap"));
+                m_rotationLayout = new QVBoxLayout(m_rotationWrap);
+                m_rotationLayout->setContentsMargins(0, 0, 0, 12);
+                m_rotationLayout->setSpacing(0);
+                m_rotationWrap->hide();
+                m_cardsBody->addWidget(m_rotationWrap);
+
                 // Bordered fields card (10px radius, bg.elevated, 1px border.subtle)
                 m_fieldsCard = new FieldsCard(m_cardsContainer);
                 auto* fieldsLayout = new QVBoxLayout(m_fieldsCard);
@@ -1495,6 +1543,22 @@ namespace Qafl::Layout
                 m_passwordActions = new QHBoxLayout;
                 m_passwordActions->setContentsMargins(0, 0, 0, 0);
                 m_passwordActions->setSpacing(4);
+                m_largeTypePassword = new QToolButton(m_passwordRow);
+                m_largeTypePassword->setObjectName(QStringLiteral("qaflLargeTypePassword"));
+                m_largeTypePassword->setAutoRaise(true);
+                m_largeTypePassword->setFocusPolicy(Qt::TabFocus);
+                m_largeTypePassword->setFixedSize(28, 28);
+                m_largeTypePassword->setIconSize({16, 16});
+                m_largeTypePassword->hide();
+                connect(m_largeTypePassword, &QToolButton::clicked, this, [this] {
+                    if (!m_active || !m_entry) {
+                        return;
+                    }
+                    const QString secret = m_entry->resolveMultiplePlaceholders(m_entry->password());
+                    if (!secret.isEmpty()) {
+                        Cockpit::showLargeType(m_preview, m_title, secret, databaseWidget(m_preview));
+                    }
+                });
                 passwordRowLayout->addLayout(m_passwordCol, 1);
                 passwordRowLayout->addLayout(m_passwordActions);
                 fieldsLayout->addWidget(m_passwordRow);
@@ -1525,6 +1589,43 @@ namespace Qafl::Layout
                 totpRowLayout->addLayout(m_totpActions);
                 m_totpRow->hide();
                 fieldsLayout->addWidget(m_totpRow);
+
+                m_dividerBeforePasskey = new HairlineDivider(m_fieldsCard);
+                m_dividerBeforePasskey->hide();
+                fieldsLayout->addWidget(m_dividerBeforePasskey);
+
+                m_passkeyRow = new QWidget(m_fieldsCard);
+                m_passkeyRow->setObjectName(QStringLiteral("qaflPasskeyRow"));
+                m_passkeyRow->setMinimumHeight(44);
+                auto* passkeyRowLayout = new QHBoxLayout(m_passkeyRow);
+                passkeyRowLayout->setContentsMargins(16, 7, 16, 7);
+                passkeyRowLayout->setSpacing(12);
+                m_passkeyIcon = new QLabel(m_passkeyRow);
+                m_passkeyIcon->setObjectName(QStringLiteral("qaflPasskeyIcon"));
+                m_passkeyIcon->setFixedSize(18, 18);
+                auto* passkeyCol = new QVBoxLayout;
+                passkeyCol->setContentsMargins(0, 0, 0, 0);
+                passkeyCol->setSpacing(2);
+                m_passkeyTitleLabel = new QLabel(m_passkeyRow);
+                m_passkeyTitleLabel->setObjectName(QStringLiteral("qaflPasskeyTitleLabel"));
+                m_passkeyTitleLabel->setTextFormat(Qt::PlainText);
+                Type::apply(m_passkeyTitleLabel, Type::fieldLabel);
+                setColor(m_passkeyTitleLabel, &Tokens::textSecondary, {QPalette::WindowText});
+                m_passkeyDetailLabel = new QLabel(m_passkeyRow);
+                m_passkeyDetailLabel->setObjectName(QStringLiteral("qaflPasskeyDetailLabel"));
+                m_passkeyDetailLabel->setTextFormat(Qt::PlainText);
+                m_passkeyDetailLabel->setLayoutDirection(Qt::LeftToRight);
+                Type::apply(m_passkeyDetailLabel, Type::fieldValue);
+                setColor(m_passkeyDetailLabel, &Tokens::textPrimary, {QPalette::WindowText});
+                passkeyCol->addWidget(m_passkeyTitleLabel);
+                passkeyCol->addWidget(m_passkeyDetailLabel);
+                m_passkeyBadge = new PasskeyBadge(m_passkeyRow);
+                setColor(m_passkeyBadge, &Tokens::successText, {QPalette::WindowText});
+                passkeyRowLayout->addWidget(m_passkeyIcon, 0, Qt::AlignVCenter);
+                passkeyRowLayout->addLayout(passkeyCol, 1);
+                passkeyRowLayout->addWidget(m_passkeyBadge, 0, Qt::AlignVCenter);
+                m_passkeyRow->hide();
+                fieldsLayout->addWidget(m_passkeyRow);
                 m_cardsBody->addWidget(m_fieldsCard);
 
                 m_totp = new Cards::TotpPreview(preview,
@@ -1574,6 +1675,19 @@ namespace Qafl::Layout
                 };
 
                 m_safety = new SafetySummary::Section(m_cardsContainer, m_passwordActions);
+                connect(m_safety, &SafetySummary::Section::rotatePasswordRequested, this, &PreviewCard::startGuidedRotation);
+                connect(m_safety, &SafetySummary::Section::setupTotpRequested, this, [this] {
+                    if (auto* database = databaseWidget(m_preview);
+                        database && m_entry && canEditEntries(database) && database->currentSelectedEntry() == m_entry) {
+                        database->setupTotp();
+                    }
+                });
+                connect(m_safety, &SafetySummary::Section::historyRequested, this, [this] {
+                    if (auto* database = databaseWidget(m_preview);
+                        database && m_entry && canEditEntries(database) && !m_entry->historyItems().isEmpty()) {
+                        Edit::openFullEditor(database, EditEntryWidget::Page::History);
+                    }
+                });
                 m_attentionWrap = new QWidget(m_cardsContainer);
                 m_attentionWrap->setObjectName(QStringLiteral("qaflAttentionWrap"));
                 auto* attentionLayout = new QVBoxLayout(m_attentionWrap);
@@ -1706,6 +1820,7 @@ namespace Qafl::Layout
                 m_topBar->setVisible(!editor && m_active);
                 m_ui->entryTabWidget->setVisible(!editor);
                 if (editor) {
+                    closeGuidedRotation();
                     maskPassword();
                     editor->show();
                 }
@@ -1713,7 +1828,14 @@ namespace Qafl::Layout
 
             void clearSecrets()
             {
+                closeGuidedRotation();
+                if (m_clipboardCountdown) {
+                    m_clipboardCountdown->clearCountdown();
+                }
                 m_totp->setEntry(nullptr);
+                m_passkeyDetailLabel->clear();
+                m_passkeyRow->hide();
+                m_dividerBeforePasskey->hide();
                 m_title.clear();
                 m_fullTitle.clear();
                 m_path.clear();
@@ -1723,6 +1845,9 @@ namespace Qafl::Layout
 
             void setEntry(const Entry* entry)
             {
+                if (m_rotationBar && m_rotationBar->entry() != entry) {
+                    closeGuidedRotation();
+                }
                 if (m_editor) {
                     maskPassword();
                 }
@@ -1734,6 +1859,7 @@ namespace Qafl::Layout
                 refreshCopyButton(m_copyUsername, m_ui->entryUsernameLabel, !entry->username().isEmpty());
                 refreshCopyButton(m_copyPassword, m_ui->entryPasswordLabel, !entry->password().isEmpty());
                 refreshCopyButton(m_copyUrl, m_ui->entryUrlLabel, !entry->url().isEmpty());
+                m_largeTypePassword->setVisible(m_active && entry && !entry->password().isEmpty());
                 m_totp->setEntry(entry);
                 m_safety->setEntry(entry);
                 if (m_active) {
@@ -1824,7 +1950,10 @@ namespace Qafl::Layout
                     m_passwordCol->addWidget(m_ui->entryPasswordTitleLabel);
                     m_passwordCol->addWidget(m_ui->passwordScrollArea);
                     m_passwordActions->addWidget(m_ui->togglePasswordButton, 0, Qt::AlignVCenter);
+                    m_passwordActions->addWidget(m_largeTypePassword, 0, Qt::AlignVCenter);
                     m_passwordActions->addWidget(m_copyPassword, 0, Qt::AlignVCenter);
+                    m_largeTypePassword->setVisible(m_entry && !m_entry->password().isEmpty());
+                    m_clipboardCountdown->setActive(true);
 
                     m_websiteLayout->addWidget(m_ui->entryUrlTitleLabel);
                     m_websiteLayout->addLayout(m_urlRow);
@@ -1857,6 +1986,9 @@ namespace Qafl::Layout
                     m_ui->entryAttachmentsWidget->setMaximumHeight(160);
                     m_ui->entryAutotypeTree->setMaximumHeight(120);
                 } else {
+                    closeGuidedRotation();
+                    m_clipboardCountdown->setActive(false);
+                    m_largeTypePassword->hide();
                     m_safety->setAvailable(false);
                     m_totp->setActive(false);
 
@@ -1875,6 +2007,7 @@ namespace Qafl::Layout
                     m_passwordCol->removeWidget(m_ui->entryPasswordTitleLabel);
                     m_passwordCol->removeWidget(m_ui->passwordScrollArea);
                     m_passwordActions->removeWidget(m_ui->togglePasswordButton);
+                    m_passwordActions->removeWidget(m_largeTypePassword);
                     m_passwordActions->removeWidget(m_copyPassword);
                     m_ui->horizontalLayout_7->addWidget(m_ui->togglePasswordButton);
                     m_ui->horizontalLayout_7->addWidget(m_ui->passwordScrollArea);
@@ -1989,6 +2122,9 @@ namespace Qafl::Layout
                 case QEvent::ThemeChange:
                     applyColors();
                     refreshStaticIcons();
+                    if (m_entry && m_ui->togglePasswordButton->isChecked()) {
+                        QMetaObject::invokeMethod(m_preview, "setPasswordVisible", Q_ARG(bool, true));
+                    }
                     break;
                 case QEvent::LanguageChange:
                     refreshStaticText();
@@ -2079,9 +2215,72 @@ namespace Qafl::Layout
                 m_ui->entryAttributesTable->setPalette(tablePalette);
             }
 
+            void startGuidedRotation()
+            {
+                if (!m_active || !m_entry || m_entry->isRecycled()) {
+                    return;
+                }
+                auto* database = databaseWidget(m_preview);
+                if (database && !canEditEntries(database)) {
+                    return;
+                }
+                if (m_rotationBar && m_rotationBar->entry() == m_entry) {
+                    m_rotationBar->show();
+                    m_rotationWrap->show();
+                    if (auto* copyNew = m_rotationBar->findChild<QPushButton*>(QStringLiteral("qaflRotateCopyNew"))) {
+                        copyNew->setFocus(Qt::OtherFocusReason);
+                    }
+                    return;
+                }
+                closeGuidedRotation();
+                m_rotationBar = new Cockpit::GuidedRotationBar(m_rotationWrap, m_entry.data(), database);
+                m_rotationLayout->addWidget(m_rotationBar);
+                m_rotationBar->show();
+                m_rotationWrap->show();
+                connect(m_rotationBar, &Cockpit::GuidedRotationBar::finished, this, [this](bool saved) {
+                    closeGuidedRotation();
+                    if (saved && m_entry) {
+                        m_preview->refresh();
+                    }
+                });
+                if (auto* copyNew = m_rotationBar->findChild<QPushButton*>(QStringLiteral("qaflRotateCopyNew"))) {
+                    copyNew->setFocus(Qt::OtherFocusReason);
+                }
+            }
+
+            void closeGuidedRotation()
+            {
+                if (m_rotationBar) {
+                    auto* bar = m_rotationBar.data();
+                    if (auto* focused = QApplication::focusWidget();
+                        focused && (focused == bar || bar->isAncestorOf(focused))) {
+                        if (m_copyPassword && m_copyPassword->isVisible() && m_copyPassword->isEnabled()) {
+                            m_copyPassword->setFocus(Qt::OtherFocusReason);
+                        } else if (m_edit && m_edit->isVisible() && m_edit->isEnabled()) {
+                            m_edit->setFocus(Qt::OtherFocusReason);
+                        } else {
+                            m_preview->setFocus(Qt::OtherFocusReason);
+                        }
+                    }
+                    m_rotationBar.clear();
+                    bar->disconnect(this);
+                    bar->wipeAndClose();
+                    m_rotationLayout->removeWidget(bar);
+                    bar->deleteLater();
+                }
+                if (m_rotationWrap) {
+                    m_rotationWrap->hide();
+                }
+            }
+
             void refreshStaticText()
             {
                 m_totpTitleLabel->setText(EntryPreviewWidget::tr("One-time code"));
+                m_passkeyTitleLabel->setText(EntryPreviewWidget::tr("Passkey"));
+                m_passkeyBadge->setText(EntryPreviewWidget::tr("Active"));
+                const auto largeTypeText = EntryPreviewWidget::tr("Show in large type");
+                m_largeTypePassword->setToolTip(largeTypeText);
+                m_largeTypePassword->setAccessibleName(largeTypeText);
                 m_createdTitleLabel->setText(EntryPreviewWidget::tr("Created"));
                 m_modifiedTitleLabel->setText(EntryPreviewWidget::tr("Last modified"));
                 const auto moreText = EntryPreviewWidget::tr("More actions");
@@ -2096,10 +2295,43 @@ namespace Qafl::Layout
                 m_folderIcon->setPixmap(
                     icons()->icon(QStringLiteral("document-open"), true, QColor(colors.textPlaceholder))
                         .pixmap(m_folderIcon->size(), m_folderIcon->devicePixelRatioF()));
+                m_largeTypePassword->setIcon(
+                    icons()->icon(QStringLiteral("monitor"), true, QColor(colors.textSecondary)));
+                m_passkeyIcon->setPixmap(
+                    icons()->icon(QStringLiteral("passkey"), true, QColor(colors.accent))
+                        .pixmap(m_passkeyIcon->size(), m_passkeyIcon->devicePixelRatioF()));
             }
 
             void refreshCardsSections(const Entry* entry)
             {
+                const bool hasPasskey = entry && entry->hasPasskey();
+                m_dividerBeforePasskey->setVisible(hasPasskey);
+                m_passkeyRow->setVisible(hasPasskey);
+                if (hasPasskey) {
+                    const auto* attrs = entry->attributes();
+                    QStringList parts;
+                    const auto rp = attrs->isProtected(EntryAttributes::KPEX_PASSKEY_RELYING_PARTY)
+                                        ? QString()
+                                        : attrs->value(EntryAttributes::KPEX_PASSKEY_RELYING_PARTY).trimmed();
+                    QString pkUser;
+                    if (!attrs->isProtected(EntryAttributes::KPEX_PASSKEY_USERNAME)) {
+                        pkUser = attrs->value(EntryAttributes::KPEX_PASSKEY_USERNAME).trimmed();
+                    }
+                    if (pkUser.isEmpty() && !attrs->isProtected(EntryAttributes::KPXC_PASSKEY_USERNAME)) {
+                        pkUser = attrs->value(EntryAttributes::KPXC_PASSKEY_USERNAME).trimmed();
+                    }
+                    if (!rp.isEmpty()) {
+                        parts.append(isolated(rp));
+                    }
+                    if (!pkUser.isEmpty()) {
+                        parts.append(isolated(pkUser));
+                    }
+                    m_passkeyDetailLabel->setText(parts.isEmpty() ? EntryPreviewWidget::tr("Saved on this device")
+                                                                  : parts.join(QStringLiteral(" · ")));
+                } else {
+                    m_passkeyDetailLabel->clear();
+                }
+
                 m_websiteBlock->setVisible(!entry->url().isEmpty());
                 m_notesBlock->setVisible(!entry->notes().isEmpty());
                 m_tagsBlock->setVisible(!previewTags(entry).isEmpty());
@@ -2175,6 +2407,8 @@ namespace Qafl::Layout
                 if (m_active) {
                     m_groupPath->setAlignment(Qt::AlignVCenter | leading);
                     m_totpTitleLabel->setAlignment(Qt::AlignVCenter | leading);
+                    m_passkeyTitleLabel->setAlignment(Qt::AlignVCenter | leading);
+                    m_passkeyDetailLabel->setAlignment(Qt::AlignVCenter | leading);
                     m_createdTitleLabel->setAlignment(Qt::AlignVCenter | leading);
                     m_createdValueLabel->setAlignment(Qt::AlignVCenter | leading);
                     m_modifiedTitleLabel->setAlignment(Qt::AlignVCenter | leading);
@@ -2275,9 +2509,11 @@ namespace Qafl::Layout
             EditButton* const m_edit;
             QToolButton* const m_favorite;
             QToolButton* const m_more;
+            Cockpit::ClipboardCountdownButton* m_clipboardCountdown = nullptr;
             QPushButton* m_restore = nullptr;
             QToolButton* const m_copyUsername;
             QToolButton* const m_copyPassword;
+            QToolButton* m_largeTypePassword = nullptr;
             QToolButton* const m_copyUrl;
             Cards::TotpPreview* m_totp = nullptr;
             SavedGrid m_entryGrid;
@@ -2299,6 +2535,9 @@ namespace Qafl::Layout
             QVBoxLayout* m_cardsBody = nullptr;
             QWidget* m_titleWidget = nullptr;
             QHBoxLayout* m_titleLayout = nullptr;
+            QWidget* m_rotationWrap = nullptr;
+            QVBoxLayout* m_rotationLayout = nullptr;
+            QPointer<Cockpit::GuidedRotationBar> m_rotationBar;
             FieldsCard* m_fieldsCard = nullptr;
             QWidget* m_usernameRow = nullptr;
             QVBoxLayout* m_usernameCol = nullptr;
@@ -2312,6 +2551,12 @@ namespace Qafl::Layout
             QVBoxLayout* m_totpCol = nullptr;
             QHBoxLayout* m_totpActions = nullptr;
             QLabel* m_totpTitleLabel = nullptr;
+            HairlineDivider* m_dividerBeforePasskey = nullptr;
+            QWidget* m_passkeyRow = nullptr;
+            QLabel* m_passkeyIcon = nullptr;
+            QLabel* m_passkeyTitleLabel = nullptr;
+            QLabel* m_passkeyDetailLabel = nullptr;
+            PasskeyBadge* m_passkeyBadge = nullptr;
             QWidget* m_websiteBlock = nullptr;
             QVBoxLayout* m_websiteLayout = nullptr;
             QWidget* m_notesBlock = nullptr;
@@ -2983,6 +3228,7 @@ namespace Qafl::Layout
                         sequence.removeAt(i);
                         int insertAt = i;
                         const char* const order[] = {
+                            "qaflClipboardCountdown",
                             "qaflFavoriteButton",
                             "qaflFillButton",
                             "qaflEditButton",
@@ -2991,11 +3237,14 @@ namespace Qafl::Layout
                             "toggleUsernameButton",
                             "qaflCopyUsername",
                             "togglePasswordButton",
+                            "qaflLargeTypePassword",
                             "qaflCopyPassword",
                             "entryTotpButton",
                             "qaflCopyTotp",
                             "qaflCopyUrl",
                             "toggleEntryNotesButton",
+                            "qaflAttentionAction",
+                            "qaflPasswordMeta",
                             "qaflLastEditedToggle",
                             "groupTabWidget",
                         };
@@ -3345,6 +3594,7 @@ namespace Qafl::Layout
         if (auto* card = previewCard(preview)) {
             card->clearSecrets();
         }
+        ui->entryPasswordLabel->setTextFormat(Qt::PlainText);
         ui->entryPasswordLabel->clear();
         ui->entryTotpLabel->clear();
         ui->entryUsernameLabel->setText({});

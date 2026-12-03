@@ -52,6 +52,7 @@
 #include <QElapsedTimer>
 #include <QLabel>
 #include <QPixmapCache>
+#include <QPushButton>
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QScopeGuard>
@@ -507,16 +508,20 @@ private slots:
         setTimes(recent, Now.addDays(-900), Now.addDays(-10));
         setHistoryTime(recent, Now.addDays(-900));
 
-        const auto last = [](const QList<S::Row>& rows) { return rows.last(); };
         const auto freshDate = Qafl::Settings::uiLocale().toString(Now.addDays(-30).toLocalTime().date(),
                                                                    QLocale::ShortFormat);
-        QVERIFY(last(S::summarize(fresh, Now).rows).text.contains(freshDate));
-        QCOMPARE(last(S::summarize(fresh, Now).rows).tone, Tone::Good);
+        const auto freshSummary = S::summarize(fresh, Now);
+        QVERIFY(freshSummary.passwordChangedText.contains(freshDate));
+        QVERIFY(freshSummary.passwordChangedText.startsWith("Password changed "));
+        QCOMPARE(freshSummary.historyCount, 0);
+        QVERIFY(freshSummary.rows.isEmpty());
         QCOMPARE(S::summarize(old, Now).problems.first().title, QString("Not changed for over a year"));
         QCOMPARE(S::summarize(old, Now).problems.first().tone, Tone::Attention);
+        QCOMPARE(S::summarize(old, Now).problems.first().action, S::Action::RotatePassword);
         QCOMPARE(S::summarize(anniversary, Now).problems.first().tone, Tone::Attention);
-        QVERIFY(last(S::summarize(recent, Now).rows).text.startsWith("Changed "));
-        QCOMPARE(last(S::summarize(recent, Now).rows).tone, Tone::Good);
+        const auto recentSummary = S::summarize(recent, Now);
+        QVERIFY(recentSummary.passwordChangedText.startsWith("Password changed "));
+        QCOMPARE(recentSummary.historyCount, 1);
     }
 
     void testExcludedEntry()
@@ -562,31 +567,42 @@ private slots:
         auto old = addEntry(group, "Old", strong("o"), "https://o.example");
         setTimes(old, Now.addDays(-600), Now.addDays(-600));
 
+        auto knownSite = addEntry(group, "Known", strong("known"), "https://github.com");
+        QVERIFY(knownSite);
+
         const auto report = W::analyze(database, Now);
-        const auto reasonOf = [&](W::Category category, const Entry* entry) {
+        const auto itemOf = [&](W::Category category, const Entry* entry) -> const W::Item* {
             for (const auto& item : report.of(category)) {
                 if (item.entry.data() == entry) {
-                    return item.reason;
+                    return &item;
                 }
             }
-            return QString();
+            return nullptr;
+        };
+        const auto reasonOf = [&](W::Category category, const Entry* entry) {
+            const auto* item = itemOf(category, entry);
+            return item ? item->reason : QString();
         };
         for (const auto entry : group->entries()) {
             const auto summary = S::summarize(entry, Now);
             const auto problems = problemsOf(summary);
             const auto weakReason = reasonOf(W::Category::Weak, entry);
-            const auto reused = reasonOf(W::Category::Reused, entry);
+            const bool isReused = itemOf(W::Category::Reused, entry) != nullptr;
             if (!weakReason.isEmpty()) {
                 QCOMPARE(summary.strength.text, weakReason);
-                QCOMPARE(problems.contains(weakReason + " password"), reused.isEmpty());
+                QCOMPARE(problems.contains(weakReason + " password"), !isReused);
             } else {
                 QCOMPARE(summary.strength.tone, Tone::Good);
             }
             const auto reusedProblems = problems.filter("Used in");
-            QCOMPARE(reusedProblems, reused.isEmpty() ? QStringList{} : QStringList{reused});
+            QCOMPARE(!reusedProblems.isEmpty(), isReused);
             QCOMPARE(problems.contains("Not changed for over a year"),
-                     !reasonOf(W::Category::Old, entry).isEmpty());
-            QCOMPARE(problems.contains("Missing 2FA"), !reasonOf(W::Category::MissingTotp, entry).isEmpty());
+                     itemOf(W::Category::Old, entry) != nullptr);
+            QCOMPARE(problems.contains("Missing 2FA"), !entry->url().trimmed().isEmpty());
+            if (entry == knownSite) {
+                const auto* upgrade = itemOf(W::Category::Upgrades, entry);
+                QVERIFY(upgrade && upgrade->suggestTotp);
+            }
         }
     }
 
@@ -762,9 +778,10 @@ private slots:
         const auto description = details->accessibleDescription();
         QVERIFY(description.startsWith("Expired\n"));
         QCOMPARE(description.split(QLatin1Char('\n')).mid(2), expectedChips);
-        for (auto child : details->findChildren<QWidget*>()) {
-            QCOMPARE(child->focusPolicy(), Qt::NoFocus);
-        }
+        auto* actionButton = banner->findChild<QPushButton*>("qaflAttentionAction");
+        QVERIFY(actionButton && actionButton->isVisible());
+        QCOMPARE(actionButton->text(), QString("Guided Rotate"));
+        QCOMPARE(actionButton->focusPolicy(), Qt::TabFocus);
         QTest::mouseClick(banner, Qt::LeftButton);
         QVERIFY(banner->isVisible());
 
@@ -784,7 +801,7 @@ private slots:
         QVERIFY(!banner->isVisible());
         QVERIFY(chipTexts(preview).isEmpty());
         QVERIFY(details->accessibleDescription().isEmpty());
-        QVERIFY(rowsOf(S::summarize(healthy, Now)).first().startsWith("Changed "));
+        QVERIFY(S::summarize(healthy, Now).passwordChangedText.startsWith("Password changed "));
         view->setCurrentEntry(excluded);
         QVERIFY(!banner->isVisible());
         QVERIFY(chipTexts(preview).isEmpty());
@@ -842,20 +859,26 @@ private slots:
         QTest::mouseClick(eye, Qt::LeftButton);
         QVERIFY(value->isVisible() && !value->text().isEmpty());
         QVERIFY(value->text().at(0).isDigit());
+        auto* nextValue = preview->findChild<QLabel*>("qaflTotpNext");
+        QVERIFY(nextValue && nextValue->isVisible() && nextValue->text().startsWith("Next: "));
         QVERIFY(ring->isVisible());
         preview->setEntry(other);
         QCOMPARE(value->text(), QString("••• •••"));
+        QVERIFY(nextValue->text().isEmpty() && !nextValue->isVisible());
         QVERIFY(!ring->isVisible());
         QVERIFY(!preview->findChild<QLabel*>("entryTotpLabel"));
 
         config()->set(Config::Security_HideTotpPreviewPanel, false);
         QTRY_VERIFY(value->isVisible() && !value->text().isEmpty());
         QVERIFY(value->text().at(0).isDigit());
+        QVERIFY(nextValue->isVisible() && nextValue->text().startsWith("Next: "));
         QVERIFY(ring->isVisible());
         preview->hide();
         QVERIFY(value->text().isEmpty());
+        QVERIFY(nextValue->text().isEmpty());
         preview->show();
         QVERIFY(!value->text().isEmpty() && value->text().at(0).isDigit());
+        QVERIFY(nextValue->isVisible() && nextValue->text().startsWith("Next: "));
     }
 
     void testSectionInTheCard()

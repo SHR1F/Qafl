@@ -245,3 +245,11 @@ breaks in the multiline TS entries and preserve the bidi isolates in the About c
 | `src/gui/entry/EditEntryWidget.cpp` | `loadEntry` and tag serialization | Hide Favorites in the Qafl tag editor and its suggestions. Preserve the saved tag on edit. |
 | `src/gui/tag/TagView.cpp` | `QaflLayout.h` include and `contextMenuRequested` | Rename or remove Qafl tags and saved searches. Keep Favorites reserved and check that the vault is still current before applying an edit. |
 | `src/gui/tag/TagModel.cpp` | `data`, display role | Use Qafl vocabulary for the optional classic searches in Qafl. |
+
+### Qafl 2.0 Milestone 3
+
+| Upstream file | Hook | Purpose |
+| --- | --- | --- |
+| `src/CMakeLists.txt` | `gui/styles/qafl/QaflCockpit.cpp # QAFL-HOOK: Qafl credential cockpit` | Build the Qafl 2.0 credential cockpit helpers (syntax-colored password HTML, Large Type modal, live clipboard-wipe countdown pill, inline Guided Rotation bar). |
+| `src/gui/EntryPreviewWidget.cpp` | `QaflCockpit.h` include and `if (Qafl::isActive()) { Qafl::Cockpit::applySyntaxPassword(m_ui->entryPasswordLabel, password); } else // QAFL-HOOK: syntax-colored revealed passwords` in `setPasswordVisible` | Render revealed passwords with syntax-colored letters/digits/symbols in `IBM Plex Mono` while keeping masked-by-default and Classic behavior untouched. |
+| `tests/gui/CMakeLists.txt` | `testqaflcockpit` | Exercise syntax-colored password HTML, Large Type lock clearing, live clipboard countdown pill, TOTP next-code & amber ring, Passkey strip, Guided Rotation staging/history/cancel/lock wipe, website-first editor, More options cleanup, and calm generator labels. |

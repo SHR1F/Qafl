@@ -50,6 +50,8 @@ namespace Qafl::Type
     QFont metaText();
     QFont keycap();
     QFont keycapMono();
+    QFont largeTypeChar();
+    QFont largeTypeIndex();
 
     using Style = QFont (*)();
     void apply(QWidget* widget, Style style);

@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "gui/entry/EditEntryWidget.h"
+
 #include <functional>
 #include <QList>
 
@@ -17,6 +19,7 @@ class QWidget;
 namespace Qafl::Edit
 {
     void styleFullEditor(EditWidget* editor);
+    void openFullEditor(DatabaseWidget* database, EditEntryWidget::Page page = EditEntryWidget::Page::Main);
     bool beginInPlace(DatabaseWidget* database, Entry* entry, std::function<void()> openFullEditor);
     bool isEditing(const DatabaseWidget* database);
     bool isModified(const DatabaseWidget* database);

@@ -68,6 +68,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QGridLayout>
+#include <QGroupBox>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
@@ -755,7 +756,11 @@ private slots:
         const auto longPassword = QString(160, QLatin1Char('x'));
         sample->setPassword(longPassword);
         reveal->click();
-        QCOMPARE(password->text(), longPassword);
+        {
+            QTextDocument revealedDoc;
+            revealedDoc.setHtml(password->text());
+            QCOMPARE(revealedDoc.toPlainText(), longPassword);
+        }
         QTRY_VERIFY(passwordArea->horizontalScrollBar()->isVisible());
         QVERIFY(passwordArea->horizontalScrollBar()->maximum() > 0);
         reveal->click();
@@ -3061,7 +3066,12 @@ private slots:
         auto* actions = upstream->findChild<QDialogButtonBox*>("buttonBox");
         QVERIFY(categories && categories->property("qaflSettingsCategories").toBool());
         QVERIFY(actions && actions->button(QDialogButtonBox::Ok));
+        QVERIFY(!actions->button(QDialogButtonBox::Apply));
         QCOMPARE(actions->button(QDialogButtonBox::Ok)->text(), QStringLiteral("Save"));
+        QCOMPARE(upstream->findChild<QLabel*>("urlLabel")->text(), QStringLiteral("&Website:"));
+        QCOMPARE(upstream->findChild<QCheckBox*>("excludeReportsCheckBox")->text(),
+                 QStringLiteral("Exclude from Safety check"));
+        QCOMPARE(upstream->findChild<QGroupBox*>("attributesBox")->title(), QStringLiteral("Extra fields"));
         QCOMPARE(upstream->findChild<QLineEdit*>("urlEdit")->layoutDirection(), Qt::LeftToRight);
         auto* notes = upstream->findChild<QPlainTextEdit*>("notesEdit");
         QVERIFY(notes && notes->property("qaflEditorField").toBool());
@@ -3677,11 +3687,18 @@ private:
     void answerEditPrompt(QMessageBox::StandardButton answer, const QString& shot = {})
     {
         QTimer::singleShot(0, this, [this, answer, shot] {
-            auto* prompt = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            auto* prompt = qobject_cast<QDialog*>(QApplication::activeModalWidget());
             QVERIFY(prompt);
-            QCOMPARE(prompt->objectName(), QString("qaflEditUnsaved"));
+            QVERIFY(!qobject_cast<QMessageBox*>(prompt));
+            QCOMPARE(prompt->objectName(), QString("qaflEditUnsavedSheet"));
             const bool saved = shot.isEmpty() || saveEditPopup(prompt, shot);
-            prompt->button(answer)->click();
+            const char* buttonName = answer == QMessageBox::Save
+                                         ? "qaflEditUnsavedSave"
+                                         : (answer == QMessageBox::Discard ? "qaflEditUnsavedDiscard"
+                                                                           : "qaflEditUnsavedCancel");
+            auto* button = prompt->findChild<QPushButton*>(QLatin1String(buttonName));
+            QVERIFY(button);
+            button->click();
             QVERIFY(saved);
         });
     }
