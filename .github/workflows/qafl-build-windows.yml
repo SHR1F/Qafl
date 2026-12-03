@@ -141,11 +141,21 @@ jobs:
             $failed = Get-Content build/Testing/Temporary/LastTestsFailed.log -ErrorAction SilentlyContinue
             foreach ($line in $failed) {
               $name = ($line -split ':', 2)[1]
-              $exe = Get-ChildItem build/tests -Recurse -Filter "$name.exe" | Select-Object -First 1
+              $exeName = $name
+              $cases = @()
+              if ($name -eq "testqaflshell-shortcuts") {
+                $exeName = "testqaflshell"
+                $cases += "testKeyboardShortcutsOverlay"
+              } elseif ($name -eq "testqaflshell") {
+                $plan = ctest --test-dir build --show-only=json-v1 | ConvertFrom-Json
+                $shell = $plan.tests | Where-Object name -eq $name
+                $cases = @($shell.command | Select-Object -Skip 1)
+              }
+              $exe = Get-ChildItem build/tests -Recurse -Filter "$exeName.exe" | Select-Object -First 1
               if (-not $exe) { Write-Host "no exe for $name"; continue }
               Write-Host "Rerunning $name for its QtTest report"
-              $p = Start-Process $exe.FullName -ArgumentList '-o', "`"$out/$name.txt`",txt" `
-                     -WorkingDirectory $exe.DirectoryName -NoNewWindow -PassThru
+              $arguments = @('-o', "`"$out/$name.txt`",txt") + $cases
+              $p = Start-Process $exe.FullName -ArgumentList $arguments -WorkingDirectory $exe.DirectoryName -NoNewWindow -PassThru
               if (-not $p.WaitForExit(600000)) {
                 $p.Kill($true)
                 $p.WaitForExit()
@@ -243,7 +253,7 @@ jobs:
           # upload-artifact needs one common root, so gather everything under the workspace first.
           $dst = "$env:GITHUB_WORKSPACE/ci-logs"
           New-Item -ItemType Directory -Force $dst | Out-Null   # may already hold qtest/ from the Test step
-          foreach ($f in @('build/CMakeFiles/CMakeConfigureLog.yaml', 'build/vcpkg-manifest-install.log')) {
+          foreach ($f in @('build/CMakeFiles/CMakeConfigureLog.yaml', 'build/vcpkg-manifest-install.log', 'build/Testing/qafl-ctest.txt')) {
             if (Test-Path $f) { Copy-Item $f $dst }
           }
           if (Test-Path build/Testing/Temporary) { Copy-Item build/Testing/Temporary "$dst/tests" -Recurse }

@@ -27,7 +27,25 @@ set_tests_properties(testqaflperf PROPERTIES RUN_SERIAL TRUE) # QAFL-HOOK: isola
 add_unit_test(NAME testqaflicons SOURCES TestQaflIcons.cpp LIBS ${TEST_LIBRARIES})
 add_unit_test(NAME testqafllayout SOURCES TestQaflLayout.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl layout test
 add_dependencies(testqafllayout translations) # QAFL-HOOK: exercise installed UI languages in layout tests
-add_unit_test(NAME testqaflshell SOURCES TestQaflShell.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl main window shell test
+# The native shortcut overlay switches appearance and keyboard layouts. Run it
+# in a fresh process instead of sharing the retained hidden MainWindow fixtures.
+# Discover the other cases from the source so newly added tests still run.
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/TestQaflShell.cpp" qafl_shell_declarations
+     REGEX "^    void test[A-Za-z0-9_]+[(][)]")
+set(qafl_shell_cases "")
+foreach(declaration IN LISTS qafl_shell_declarations)
+    string(REGEX MATCH "test[A-Za-z0-9_]+" testcase "${declaration}")
+    if(NOT testcase MATCHES "_data$" AND NOT testcase STREQUAL "testKeyboardShortcutsOverlay")
+        list(APPEND qafl_shell_cases "${testcase}")
+    endif()
+endforeach()
+if(NOT qafl_shell_cases)
+    message(FATAL_ERROR "Qafl shell cases were not discovered")
+endif()
+add_unit_test(NAME testqaflshell SOURCES TestQaflShell.cpp LIBS ${TEST_LIBRARIES} ARGS ${qafl_shell_cases})
+add_test(NAME testqaflshell-shortcuts COMMAND testqaflshell testKeyboardShortcutsOverlay)
+get_property(qafl_shell_test_env TEST testqaflshell PROPERTY ENVIRONMENT)
+set_tests_properties(testqaflshell-shortcuts PROPERTIES ENVIRONMENT "${qafl_shell_test_env}")
 add_dependencies(testqaflshell translations) # QAFL-HOOK: exercise Arabic shell translations
 add_unit_test(NAME testqafltype SOURCES TestQaflType.cpp LIBS ${TEST_LIBRARIES})
 target_compile_definitions(testqafltype PRIVATE QAFL_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
