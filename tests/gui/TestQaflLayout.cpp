@@ -39,6 +39,7 @@
 #include "gui/PasswordGeneratorWidget.h"
 #include "gui/TotpSetupDialog.h"
 #include "gui/entry/EntryView.h"
+#include "gui/group/GroupModel.h"
 #include "gui/group/GroupView.h"
 #include "gui/styles/qafl/QaflCards.h"
 #include "gui/styles/qafl/QaflIcons.h"
@@ -57,6 +58,7 @@
 #include <QAction>
 #include <QClipboard>
 #include <QComboBox>
+#include <QDialog>
 #include <QDialogButtonBox>
 #include <QFile>
 #include <QFileDialog>
@@ -79,6 +81,7 @@
 #include <QSettings>
 #include <QSignalSpy>
 #include <QSplitter>
+#include <QStackedWidget>
 #include <QStyleFactory>
 #include <QStyleOptionMenuItem>
 #include <QStyledItemDelegate>
@@ -2199,6 +2202,239 @@ private slots:
         verifyPreviewControls(preview, direction);
     }
 
+    void testBulkSelection_data()
+    {
+        QTest::addColumn<QString>("theme");
+        QTest::addColumn<QString>("language");
+        QTest::addColumn<QString>("filename");
+        QTest::newRow("light") << QString("light") << QString("en") << QString("bulk-light.png");
+        QTest::newRow("dark") << QString("dark") << QString("en") << QString("bulk-dark.png");
+        QTest::newRow("arabic") << QString("light") << QString("ar") << QString("bulk-ar.png");
+    }
+
+    void testBulkSelection()
+    {
+        QFETCH(QString, theme);
+        QFETCH(QString, language);
+        QFETCH(QString, filename);
+        const auto previousTheme = config()->get(Config::GUI_ApplicationTheme);
+        const auto previousConfirm = config()->get(Config::Security_NoConfirmMoveEntryToRecycleBin);
+        const auto previousPreview = config()->get(Config::GUI_HidePreviewPanel);
+        const auto restore = qScopeGuard([=] {
+            config()->set(Config::GUI_ApplicationTheme, previousTheme);
+            config()->set(Config::Security_NoConfirmMoveEntryToRecycleBin, previousConfirm);
+            config()->set(Config::GUI_HidePreviewPanel, previousPreview);
+            kpxcApp->applyTheme();
+        });
+        config()->set(Config::GUI_ApplicationTheme, theme);
+        config()->set(Config::Security_NoConfirmMoveEntryToRecycleBin, false);
+        config()->set(Config::GUI_HidePreviewPanel, false);
+        kpxcApp->applyTheme();
+        setListStyle(ListStyle::Cards);
+        const auto translators = installTestLanguage(language);
+        const bool rtl = language == QStringLiteral("ar");
+
+        const auto db = makeDatabase();
+        db->metadata()->setRecycleBinEnabled(true);
+        auto* root = db->rootGroup();
+        root->setName(rtl ? QStringLiteral("خزنتي") : QStringLiteral("Personal vault"));
+        auto* folder = root->children().first();
+        folder->setUuid(QUuid::createUuid());
+        folder->setName(rtl ? QStringLiteral("الأرشيف") : QStringLiteral("Archive"));
+        const auto titles = rtl ? QStringList{QStringLiteral("البنك"),
+                                              QStringLiteral("البريد"),
+                                              QStringLiteral("الجامعة"),
+                                              QStringLiteral("التخزين السحابي"),
+                                              QStringLiteral("بوابة الصحة"),
+                                              QStringLiteral("منتدى القراءة")}
+                                : QStringList{"Aurora Bank", "Bluejay Mail", "Cedar Campus", "Daybreak Drive", "Elm Health", "Fern Library"};
+        for (const auto& title : titles) {
+            addEntry(root, title);
+        }
+        const auto entries = root->entries();
+        entries.first()->setTags("favorite; Work");
+        const auto clock = CardClock::install();
+        setEntryDates(entries.first(), Clock::currentDateTime().addDays(-9), Clock::currentDateTime().addDays(-10));
+        db->markAsClean();
+
+        auto widget = std::make_unique<DatabaseWidget>(db);
+        auto* tabs = m_mainWindow->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs);
+        tabs->addDatabaseTab(widget.get());
+        const auto detach = qScopeGuard([this, tabs, &widget] {
+            tabs->removeTab(tabs->indexOf(widget.get()));
+            m_mainWindow->hide();
+        });
+        m_mainWindow->resize(1000, 700);
+        m_mainWindow->show();
+        m_mainWindow->activateWindow();
+        QApplication::setActiveWindow(m_mainWindow.get());
+
+        auto* view = widget->entryView();
+        auto* preview = widget->findChild<EntryPreviewWidget*>();
+        QVERIFY(preview);
+        view->selectionModel()->clear();
+        view->setCurrentEntry(entries.first());
+        auto* bulk = preview->findChild<QWidget*>("qaflBulkSelection");
+        auto* details = preview->findChild<QStackedWidget*>("stackedWidget", Qt::FindDirectChildrenOnly);
+        auto* star = preview->findChild<QToolButton*>("qaflFavoriteButton");
+        QVERIFY(bulk && details && star);
+        auto* count = bulk->findChild<QLabel*>("qaflBulkCount");
+        auto* overflow = bulk->findChild<QLabel*>("qaflBulkOverflow");
+        auto* favorite = bulk->findChild<QPushButton*>("qaflBulkFavorite");
+        auto* move = bulk->findChild<QPushButton*>("qaflBulkMove");
+        auto* tag = bulk->findChild<QPushButton*>("qaflBulkTag");
+        auto* remove = bulk->findChild<QPushButton*>("qaflBulkDelete");
+        QVERIFY(count && overflow && favorite && move && tag && remove);
+        QCOMPARE(bulk->findChildren<QPushButton*>().size(), 4);
+        QTRY_VERIFY(view->isVisible());
+        const auto selectRow = [view](int row, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+            const auto index = view->model()->index(row, EntryModel::Title);
+            QTest::mouseClick(view->viewport(), Qt::LeftButton, modifiers, view->visualRect(index).center());
+        };
+        selectRow(0);
+        QVERIFY(bulk->isHidden());
+        selectRow(1, Qt::ControlModifier);
+        QTRY_VERIFY(bulk->isVisible() && !details->isVisible());
+        QTRY_VERIFY(preview->width() >= Qafl::Settings::MinimumCardWidth
+                    && (rtl ? preview->geometry().right() < view->geometry().left()
+                            : preview->geometry().left() > view->geometry().right()));
+        QCOMPARE(count->text(), rtl ? QStringLiteral("تم تحديد عنصرين") : QStringLiteral("2 items selected"));
+        QVERIFY(overflow->isHidden());
+        selectRow(0);
+        selectRow(2, Qt::ShiftModifier);
+        QCOMPARE(view->selectedEntries().size(), 3);
+        QTest::keyClick(view, Qt::Key_A, Qt::ControlModifier);
+        QCOMPARE(view->selectedEntries().size(), entries.size());
+        QCOMPARE(count->text(), rtl ? QStringLiteral("تم تحديد 6 عناصر") : QStringLiteral("6 items selected"));
+        QVERIFY(overflow->isVisible());
+        QCOMPARE(overflow->text(), QStringLiteral("+%1").arg(QLocale().toString(1)));
+        const auto tiles = bulk->findChildren<QLabel*>("qaflBulkTile");
+        QCOMPARE(tiles.size(), 5);
+        for (auto* tile : tiles) {
+            QVERIFY(tile->isVisible() && !tile->pixmap().isNull());
+        }
+        QTRY_COMPARE(tiles.first()->x() > tiles.last()->x(), rtl);
+        QCOMPARE(tiles.first()->geometry().intersected(tiles.at(1)->geometry()).width(), 6);
+        for (auto* action : {favorite, move, tag, remove}) {
+            QCOMPARE(action->height(), 40);
+            QVERIFY(!action->icon().isNull());
+        }
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(bulk->isVisible() && bulk->width() >= Qafl::Settings::MinimumCardWidth
+                    && m_mainWindow->rect().contains(QRect(bulk->mapTo(m_mainWindow.get(), QPoint()), bulk->size())));
+
+        const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
+        if (!directory.isEmpty()) {
+            QVERIFY(QDir().mkpath(directory));
+            const auto path = QDir(directory).filePath(filename);
+            QVERIFY2(m_mainWindow->grab().save(path), qPrintable(path));
+        }
+
+        view->setFocus();
+        QTest::keyClick(view, Qt::Key_Tab);
+        QTRY_COMPARE(qApp->focusWidget(), favorite);
+        QTest::keyClick(favorite, Qt::Key_Tab);
+        QCOMPARE(qApp->focusWidget(), move);
+        QTest::keyClick(move, Qt::Key_Tab);
+        QCOMPARE(qApp->focusWidget(), tag);
+        QTest::keyClick(tag, Qt::Key_Tab);
+        QCOMPARE(qApp->focusWidget(), remove);
+        QTest::keyClick(remove, Qt::Key_Tab, Qt::ShiftModifier);
+        QCOMPARE(qApp->focusWidget(), tag);
+
+        QCOMPARE(favorite->text(), EntryPreviewWidget::tr("Add to favorites"));
+        QTest::keyClick(favorite, Qt::Key_Return);
+        for (auto* entry : entries) {
+            QVERIFY(entry->tagList().contains(QStringLiteral("Favorite"), Qt::CaseInsensitive));
+            QCOMPARE(entry->historyItems().size(), entry == entries.first() ? 0 : 1);
+        }
+        QVERIFY(db->isModified());
+        QCOMPARE(favorite->text(), EntryPreviewWidget::tr("Remove from favorites"));
+        QTest::keyClick(favorite, Qt::Key_Escape);
+        QCOMPARE(view->selectedEntries().size(), 1);
+        QVERIFY(bulk->isHidden() && details->isVisible() && star->isVisible() && star->isChecked());
+        QCOMPARE(qApp->focusWidget(), view);
+
+        QTest::keyClick(view, Qt::Key_A, Qt::ControlModifier);
+        favorite->click();
+        for (auto* entry : entries) {
+            QVERIFY(!entry->tagList().contains(QStringLiteral("Favorite"), Qt::CaseInsensitive));
+        }
+        QCOMPARE(entries.first()->tagList(), QStringList{"Work"});
+        QTest::keyClick(view, Qt::Key_Escape);
+        QVERIFY(star->isVisible() && !star->isChecked());
+        QTest::keyClick(view, Qt::Key_A, Qt::ControlModifier);
+
+        QTimer::singleShot(0, this, [&] {
+            auto* popup = qobject_cast<QDialog*>(QApplication::activePopupWidget());
+            QVERIFY(popup);
+            const auto dismiss = qScopeGuard([popup] {
+                if (popup->isVisible()) {
+                    popup->reject();
+                }
+            });
+            QCOMPARE(popup->objectName(), QStringLiteral("qaflBulkTagPopup"));
+            auto* field = popup->findChild<QLineEdit*>("qaflBulkTagField");
+            QVERIFY(field);
+            QTest::keyClicks(field, " Review ");
+            QTest::keyClick(field, Qt::Key_Return);
+        });
+        tag->click();
+        for (auto* entry : entries) {
+            QVERIFY(entry->tagList().contains(QStringLiteral("Review")));
+            QVERIFY(entry->historyItems().size() >= 2);
+        }
+
+        setCardSort(CardSort::Modified);
+        QTRY_VERIFY(Qafl::Cards::hasDateSections(view));
+        QTest::keyClick(view, Qt::Key_A, Qt::ControlModifier);
+        QCOMPARE(view->selectedEntries().size(), entries.size());
+        QTimer::singleShot(0, this, [&] {
+            auto* picker = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            QVERIFY(picker);
+            const auto dismiss = qScopeGuard([picker] {
+                if (picker->isVisible()) {
+                    picker->reject();
+                }
+            });
+            QCOMPARE(picker->objectName(), QStringLiteral("qaflBulkFolderPicker"));
+            auto* folders = picker->findChild<QTreeView*>("qaflBulkFolders");
+            auto* buttons = picker->findChild<QDialogButtonBox*>();
+            QVERIFY(folders && buttons);
+            auto* model = qobject_cast<GroupModel*>(folders->model());
+            QVERIFY(model);
+            folders->setCurrentIndex(model->index(folder));
+            QVERIFY(buttons->button(QDialogButtonBox::Ok)->isEnabled());
+            buttons->button(QDialogButtonBox::Ok)->click();
+        });
+        move->click();
+        QVERIFY(root->entries().isEmpty());
+        QCOMPARE(folder->entries().size(), entries.size());
+        for (auto* entry : entries) {
+            QCOMPARE(entry->group(), folder);
+            QCOMPARE(entry->previousParentGroup(), root);
+        }
+
+        widget->groupView()->setCurrentGroup(folder);
+        view->setFocus();
+        QTest::keyClick(view, Qt::Key_A, Qt::ControlModifier);
+        QTRY_VERIFY(remove->isVisible() && remove->isEnabled());
+        MessageBox::setNextAnswer(MessageBox::Cancel);
+        remove->click();
+        QCOMPARE(folder->entries().size(), entries.size());
+        MessageBox::setNextAnswer(MessageBox::Move);
+        remove->click();
+        QVERIFY(folder->entries().isEmpty());
+        auto* recycle = db->metadata()->recycleBin();
+        QVERIFY(recycle);
+        QCOMPARE(recycle->entries().size(), entries.size());
+        for (auto* entry : entries) {
+            QCOMPARE(entry->group(), recycle);
+            QCOMPARE(entry->previousParentGroup(), folder);
+        }
+    }
+
     void testClassicLayout()
     {
         qApp->setStyleSheet({});
@@ -2220,6 +2456,7 @@ private slots:
         QVERIFY(!settings.findChild<QComboBox*>("qaflTheme"));
         const auto db = makeDatabase();
         const auto sample = addEntry(db->rootGroup(), "GitHub");
+        addEntry(db->rootGroup(), "Mail");
         DatabaseWidget widget(db);
         const auto groupView = widget.findChild<QTreeView*>("groupView");
         QVERIFY(groupView);
@@ -2251,6 +2488,11 @@ private slots:
             QVERIFY(button->accessibleName() != QStringLiteral("Copy password"));
             QVERIFY(button->accessibleName() != QStringLiteral("Copy URL"));
         }
+        widget.entryView()->setFocus();
+        QTest::keyClick(widget.entryView(), Qt::Key_A, Qt::ControlModifier);
+        QCOMPARE(widget.entryView()->selectedEntries().size(), 2);
+        QVERIFY(!preview->findChild<QWidget*>("qaflBulkSelection"));
+        QVERIFY(preview->findChild<QWidget*>("pageGroup")->isVisible());
     }
 
     void testDetailsCardAndListRedesign()

@@ -4505,6 +4505,49 @@ Would you like to overwrite the existing attachment?</source>
 </context>
 <context>
     <name>EntryPreviewWidget</name>
+    <message numerus="yes">
+        <source>%n items selected</source>
+        <translation>
+            <numerusform>لم تُحدَّد أي عناصر</numerusform>
+            <numerusform>تم تحديد عنصر واحد</numerusform>
+            <numerusform>تم تحديد عنصرين</numerusform>
+            <numerusform>تم تحديد %n عناصر</numerusform>
+            <numerusform>تم تحديد %n عنصرًا</numerusform>
+            <numerusform>تم تحديد %n عنصر</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>+%1</source>
+        <translation>+%1</translation>
+    </message>
+    <message>
+        <source>Add to favorites</source>
+        <translation>إضافة إلى المفضلة</translation>
+    </message>
+    <message>
+        <source>Remove from favorites</source>
+        <translation>إزالة من المفضلة</translation>
+    </message>
+    <message>
+        <source>Move to folder…</source>
+        <translation>نقل إلى مجلد…</translation>
+    </message>
+    <message>
+        <source>Add tag…</source>
+        <translation>إضافة وسم…</translation>
+    </message>
+    <message>
+        <source>Delete…</source>
+        <translation>حذف…</translation>
+    </message>
+    <message>
+        <source>Tag name</source>
+        <translation>اسم الوسم</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>إضافة</translation>
+    </message>
     <message>
         <source>Show one-time code</source>
         <translation>إظهار رمز الاستخدام لمرة واحدة</translation>
