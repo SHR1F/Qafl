@@ -27,25 +27,34 @@ set_tests_properties(testqaflperf PROPERTIES RUN_SERIAL TRUE) # QAFL-HOOK: isola
 add_unit_test(NAME testqaflicons SOURCES TestQaflIcons.cpp LIBS ${TEST_LIBRARIES})
 add_unit_test(NAME testqafllayout SOURCES TestQaflLayout.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl layout test
 add_dependencies(testqafllayout translations) # QAFL-HOOK: exercise installed UI languages in layout tests
-# The native shortcut overlay switches appearance and keyboard layouts. Run it
-# in a fresh process instead of sharing the retained hidden MainWindow fixtures.
-# Discover the other cases from the source so newly added tests still run.
-file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/TestQaflShell.cpp" qafl_shell_declarations
+# The shell tests retain MainWindow fixtures until QtTest exits. Run each case
+# in a fresh process so native Qt theme changes and deferred UI callbacks do not
+# visit all the hidden windows retained by prior cases. QtTest still runs all
+# data rows for each case. Discover new test slots from the fixture.
+set(qafl_shell_source "${CMAKE_CURRENT_SOURCE_DIR}/TestQaflShell.cpp")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${qafl_shell_source}")
+file(STRINGS "${qafl_shell_source}" qafl_shell_declarations
      REGEX "^    void test[A-Za-z0-9_]+[(][)]")
 set(qafl_shell_cases "")
 foreach(declaration IN LISTS qafl_shell_declarations)
     string(REGEX MATCH "test[A-Za-z0-9_]+" testcase "${declaration}")
-    if(NOT testcase MATCHES "_data$" AND NOT testcase STREQUAL "testKeyboardShortcutsOverlay")
+    if(NOT testcase MATCHES "_data$")
         list(APPEND qafl_shell_cases "${testcase}")
     endif()
 endforeach()
 if(NOT qafl_shell_cases)
     message(FATAL_ERROR "Qafl shell cases were not discovered")
 endif()
-add_unit_test(NAME testqaflshell SOURCES TestQaflShell.cpp LIBS ${TEST_LIBRARIES} ARGS ${qafl_shell_cases})
-add_test(NAME testqaflshell-shortcuts COMMAND testqaflshell testKeyboardShortcutsOverlay)
-get_property(qafl_shell_test_env TEST testqaflshell PROPERTY ENVIRONMENT)
-set_tests_properties(testqaflshell-shortcuts PROPERTIES ENVIRONMENT "${qafl_shell_test_env}")
+list(POP_FRONT qafl_shell_cases first_qafl_shell_case)
+add_unit_test(NAME testqaflshell SOURCES TestQaflShell.cpp LIBS ${TEST_LIBRARIES} ARGS "${first_qafl_shell_case}")
+set_tests_properties(testqaflshell PROPERTIES TIMEOUT 240)
+foreach(testcase IN LISTS qafl_shell_cases)
+    set(shell_test "testqaflshell-${testcase}")
+    add_test(NAME "${shell_test}" COMMAND testqaflshell "${testcase}")
+    set(shell_config_dir "${CMAKE_BINARY_DIR}/Testing/Temporary/qafl-config/${shell_test}")
+    set_tests_properties("${shell_test}" PROPERTIES TIMEOUT 240 ENVIRONMENT
+        "LANG=en_US.UTF-8;QAFL_NO_MOTION=1;KPXC_CONFIG=${shell_config_dir}/roaming/keepassxc.ini;KPXC_CONFIG_LOCAL=${shell_config_dir}/local/keepassxc.ini")
+endforeach()
 add_dependencies(testqaflshell translations) # QAFL-HOOK: exercise Arabic shell translations
 add_unit_test(NAME testqafltype SOURCES TestQaflType.cpp LIBS ${TEST_LIBRARIES})
 target_compile_definitions(testqafltype PRIVATE QAFL_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

@@ -139,24 +139,21 @@ jobs:
             New-Item -ItemType Directory -Force $out | Out-Null
             $env:LANG = 'en_US.UTF-8'
             $failed = Get-Content build/Testing/Temporary/LastTestsFailed.log -ErrorAction SilentlyContinue
+            $plan = ctest --test-dir build --show-only=json-v1 | ConvertFrom-Json
             foreach ($line in $failed) {
               $name = ($line -split ':', 2)[1]
-              $exeName = $name
-              $cases = @()
-              if ($name -eq "testqaflshell-shortcuts") {
-                $exeName = "testqaflshell"
-                $cases += "testKeyboardShortcutsOverlay"
-              } elseif ($name -eq "testqaflshell") {
-                $plan = ctest --test-dir build --show-only=json-v1 | ConvertFrom-Json
-                $shell = $plan.tests | Where-Object name -eq $name
-                $cases = @($shell.command | Select-Object -Skip 1)
+              $spec = $plan.tests | Where-Object name -eq $name
+              if (-not $spec -or -not $spec.command) { Write-Host "no command for $name"; continue }
+              $exe = Get-Item -LiteralPath $spec.command[0] -ErrorAction SilentlyContinue
+              if (-not $exe -or $exe.Extension -ne '.exe' -or $exe.Name -eq 'cmake.exe') {
+                Write-Host "no Qt test executable for $name"
+                continue
               }
-              $exe = Get-ChildItem build/tests -Recurse -Filter "$exeName.exe" | Select-Object -First 1
-              if (-not $exe) { Write-Host "no exe for $name"; continue }
+              $cases = @($spec.command | Select-Object -Skip 1)
               Write-Host "Rerunning $name for its QtTest report"
               $arguments = @('-o', "`"$out/$name.txt`",txt") + $cases
               $p = Start-Process $exe.FullName -ArgumentList $arguments -WorkingDirectory $exe.DirectoryName -NoNewWindow -PassThru
-              if (-not $p.WaitForExit(600000)) {
+              if (-not $p.WaitForExit(120000)) {
                 $p.Kill($true)
                 $p.WaitForExit()
                 Write-Host "$name rerun timed out"

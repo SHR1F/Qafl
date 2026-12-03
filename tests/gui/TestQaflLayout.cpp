@@ -525,8 +525,10 @@ private slots:
             option.rect = view->visualRect(index);
             option.decorationSize = QSize(16, 16);
             option.state &= ~(QStyle::State_Selected | QStyle::State_MouseOver | QStyle::State_HasFocus);
+            // Compare selection alone. The native Windows style draws keyboard focus,
+            // which Clear Search deliberately keeps even when selection tint is suppressed.
             if (selected) {
-                option.state |= QStyle::State_Selected | QStyle::State_HasFocus;
+                option.state |= QStyle::State_Selected;
             }
             QImage image(view->viewport()->width(), option.rect.height(), QImage::Format_RGB32);
             image.fill(QColor(Qafl::current().bgWindow));
