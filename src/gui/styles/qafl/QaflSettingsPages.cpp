@@ -215,6 +215,20 @@ namespace Qafl::SettingsPages
             mutable QHash<int, Heights> m_heights;
         };
 
+        void addOptionRow(Section& section, QWidget* row, bool indented)
+        {
+            if (!indented) {
+                section.optionsLayout->addWidget(row);
+                return;
+            }
+            auto* leading = new QHBoxLayout;
+            leading->setContentsMargins(0, 0, 0, 0);
+            leading->setSpacing(0);
+            leading->addSpacing(SubOptionIndent);
+            leading->addWidget(row, 1);
+            section.optionsLayout->addLayout(leading);
+        }
+
         void addBackupPathOption(CalmPage& page,
                                  Section& section,
                                  QLabel* label,
@@ -227,7 +241,7 @@ namespace Qafl::SettingsPages
             }
             auto* row = new QWidget(section.widget);
             auto* rowLayout = new QVBoxLayout(row);
-            rowLayout->setContentsMargins(SubOptionIndent, 0, 0, 0);
+            rowLayout->setContentsMargins(0, 0, 0, 0);
             rowLayout->setSpacing(4);
 
             if (label) {
@@ -246,7 +260,7 @@ namespace Qafl::SettingsPages
             rowLayout->addLayout(inputRow);
             rowLayout->addWidget(makeCaption(row, description));
 
-            section.optionsLayout->addWidget(row);
+            addOptionRow(section, row, true);
             ++section.visibleOptions;
             page.tabOrder.append(pathEdit);
             page.tabOrder.append(browseButton);
@@ -1540,19 +1554,20 @@ namespace Qafl::SettingsPages
         const bool hidden = control->isHidden();
         auto* row = new QWidget(section.widget);
         auto* rowLayout = new QVBoxLayout(row);
-        rowLayout->setContentsMargins(indented ? SubOptionIndent : 0, 0, 0, 0);
+        rowLayout->setContentsMargins(0, 0, 0, 0);
         rowLayout->setSpacing(4);
 
         control->setAccessibleDescription(description);
         rowLayout->addWidget(control);
 
         auto* captionRow = new QHBoxLayout();
-        captionRow->setContentsMargins(CheckboxTextIndent, 0, 0, 0);
+        captionRow->setContentsMargins(0, 0, 0, 0);
         captionRow->setSpacing(0);
+        captionRow->addSpacing(CheckboxTextIndent);
         captionRow->addWidget(makeCaption(row, description));
         rowLayout->addLayout(captionRow);
 
-        section.optionsLayout->addWidget(row);
+        addOptionRow(section, row, indented);
         if (hidden) {
             row->hide();
         } else {
@@ -1574,7 +1589,7 @@ namespace Qafl::SettingsPages
         const bool hidden = check->isHidden() && spin->isHidden();
         auto* row = new QWidget(section.widget);
         auto* rowLayout = new QVBoxLayout(row);
-        rowLayout->setContentsMargins(indented ? SubOptionIndent : 0, 0, 0, 0);
+        rowLayout->setContentsMargins(0, 0, 0, 0);
         rowLayout->setSpacing(4);
 
         auto* top = new QHBoxLayout();
@@ -1592,12 +1607,13 @@ namespace Qafl::SettingsPages
         rowLayout->addLayout(top);
 
         auto* captionRow = new QHBoxLayout();
-        captionRow->setContentsMargins(CheckboxTextIndent, 0, 0, 0);
+        captionRow->setContentsMargins(0, 0, 0, 0);
         captionRow->setSpacing(0);
+        captionRow->addSpacing(CheckboxTextIndent);
         captionRow->addWidget(makeCaption(row, description));
         rowLayout->addLayout(captionRow);
 
-        section.optionsLayout->addWidget(row);
+        addOptionRow(section, row, indented);
         if (hidden) {
             row->hide();
         } else {
@@ -1621,7 +1637,7 @@ namespace Qafl::SettingsPages
         const bool hidden = control->isHidden();
         auto* row = new QWidget(section.widget);
         auto* rowLayout = new QVBoxLayout(row);
-        rowLayout->setContentsMargins(indented ? SubOptionIndent : 0, 0, 0, 0);
+        rowLayout->setContentsMargins(0, 0, 0, 0);
         rowLayout->setSpacing(4);
 
         auto* top = new QHBoxLayout();
@@ -1643,7 +1659,7 @@ namespace Qafl::SettingsPages
         rowLayout->addLayout(top);
         rowLayout->addWidget(makeCaption(row, description));
 
-        section.optionsLayout->addWidget(row);
+        addOptionRow(section, row, indented);
         if (hidden) {
             row->hide();
         } else {

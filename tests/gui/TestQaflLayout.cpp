@@ -1332,6 +1332,11 @@ private slots:
         sort->setFocus(Qt::TabFocusReason);
         QTRY_VERIFY(sort->hasFocus());
         QTest::keyClick(sort, Qt::Key_Tab);
+        auto* typeFilter = fixture.widget->findChild<QToolButton*>("qaflTypeFilter");
+        if (typeFilter && typeFilter->isVisible()) {
+            QCOMPARE(QApplication::focusWidget(), typeFilter);
+            QTest::keyClick(typeFilter, Qt::Key_Tab);
+        }
         QCOMPARE(QApplication::focusWidget(), sortIcon);
         QTest::keyClick(sortIcon, Qt::Key_Tab);
         QCOMPARE(QApplication::focusWidget(), view);

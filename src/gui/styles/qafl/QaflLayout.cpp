@@ -2751,12 +2751,11 @@ namespace Qafl::Layout
         if (isActive()) {
             Home::insertInFocusOrder(sequence, entryView);
             auto pane = entryView->parentWidget()->parentWidget();
-            if (auto sort = pane->findChild<QToolButton*>(QStringLiteral("qaflCardSort"))) {
-                const int idx = sequence.indexOf(entryView);
-                if (idx >= 0) {
-                    sequence.insert(idx, sort);
-                    if (auto typeFilter = pane->findChild<QToolButton*>(QStringLiteral("qaflTypeFilter"))) {
-                        sequence.insert(idx + 1, typeFilter);
+            for (const auto* name : {"qaflCardSort", "qaflTypeFilter", "qaflCardSortIcon"}) {
+                const auto index = sequence.indexOf(entryView);
+                if (index >= 0) {
+                    if (auto* control = pane->findChild<QToolButton*>(QLatin1String(name))) {
+                        sequence.insert(index, control);
                     }
                 }
             }
