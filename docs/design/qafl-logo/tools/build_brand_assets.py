@@ -11,7 +11,7 @@ Writes (paths relative to the repo root):
 Raster files need rsvg-convert (MSYS2: pacman -S mingw-w64-ucrt-x86_64-librsvg) and Pillow.
 Set RSVG_CONVERT if rsvg-convert is not on PATH. Run with --svg-only to skip rasters.
 
-The app tile (qafl-app.svg, qafl-app-small.svg, qafl.ico) is drawn by hand and is not touched here;
+The app tile (qafl-app.svg and its generated qafl.ico) is not changed here;
 TILE below copies its geometry so the wordmark matches it.
 """
 import io

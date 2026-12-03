@@ -52,45 +52,9 @@ Icons* Icons::m_instance(nullptr);
 
 Icons::Icons() = default;
 
-namespace
-{
-    class QaflAppIconEngine : public QIconEngine
-    {
-    public:
-        QIconEngine* clone() const override
-        {
-            return new QaflAppIconEngine(*this);
-        }
-
-        void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode, QIcon::State state) override
-        {
-            iconFor(rect.size()).paint(painter, rect, Qt::AlignCenter, mode, state);
-        }
-
-        QPixmap pixmap(const QSize& size, QIcon::Mode mode, QIcon::State state) override
-        {
-            return scaledPixmap(size, mode, state, 1);
-        }
-
-        QPixmap scaledPixmap(const QSize& size, QIcon::Mode mode, QIcon::State state, qreal scale) override
-        {
-            return iconFor(size).pixmap(size, scale, mode, state);
-        }
-
-    private:
-        const QIcon& iconFor(const QSize& size) const
-        {
-            return qMin(size.width(), size.height()) <= 24 ? m_small : m_large;
-        }
-
-        const QIcon m_small{QStringLiteral(":/qafl-brand/qafl-app-small.svg")};
-        const QIcon m_large{QStringLiteral(":/qafl-brand/qafl-app.svg")};
-    };
-}
-
 QIcon Icons::applicationIcon()
 {
-    static const QIcon appIcon(new QaflAppIconEngine());
+    static const QIcon appIcon(QStringLiteral(":/qafl-brand/qafl-app.svg"));
     return appIcon;
 }
 
