@@ -69,6 +69,7 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/entry/EntryView.cpp` | `entryListState` in `viewState` | provide the parked Columns header when Cards is active |
 | `src/gui/entry/EntryView.cpp` | `setEntryListState` in `setViewState` | retain incoming group or search header state for Columns |
 | `src/gui/entry/EntryView.cpp` | `isEntryListActive` in `resetFixedColumns` | skip column resizing during Cards presentation and header restoration |
+| `src/gui/entry/EntryView.cpp` | `isEntryListActive` in `fitColumnsToWindow` and `fitColumnsToContents` | skip table sizing and nested event processing in Cards mode |
 | `src/gui/entry/EntryView.cpp` | `isEntryListActive` in `showEvent` | defer fitting default column widths until switching to Columns |
 | `src/gui/Application.cpp` | `Qafl::setTheme(...)` in `applyTheme` and `Qafl::SettingsImport::importFromKeePassXC(...)` in `offerLegacySettingsImport` | select the active theme and dispatch the Windows first-run settings import while retaining the existing prompt |
 | `src/gui/styles/light/LightStyle.cpp`, `dark/DarkStyle.cpp` | `Qafl::fillPalette`, `Qafl::styleSheet`, `Qafl::polishWidget` | Qafl color tokens, extra stylesheet, hover tracking |

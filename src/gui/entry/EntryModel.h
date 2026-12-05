@@ -69,13 +69,15 @@ public:
 
     void setGroup(Group* group);
     void setEntries(const QList<Entry*>& entries);
+    bool searchResultsMatch(const QList<Entry*>& entries) const;
+    void refreshSearchGroupPaths();
     void setBackgroundColorVisible(bool visible);
 
 private slots:
     void entryAboutToAdd(Entry* entry);
     void entryAdded(Entry* entry);
     void entryAboutToRemove(Entry* entry);
-    void entryRemoved();
+    void entryRemoved(Entry* entry);
     void entryAboutToMoveUp(int row);
     void entryMovedUp();
     void entryAboutToMoveDown(int row);

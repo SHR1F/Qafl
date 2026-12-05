@@ -214,6 +214,9 @@ namespace Qafl::Painter
             if (!panel) {
                 return false;
             }
+            if (widget && widget->objectName() == u"qaflMenuFilterText") {
+                return true; // The menu filter paints the shared background and border.
+            }
             const Tokens t = current();
             const bool enabled = option->state & QStyle::State_Enabled;
             p->save();

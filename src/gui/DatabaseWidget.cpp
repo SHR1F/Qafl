@@ -1385,6 +1385,8 @@ void DatabaseWidget::switchToGroupEdit(Group* group, bool create)
 
 void DatabaseWidget::connectDatabaseSignals()
 {
+    m_remoteProgramSettings = m_db->metadata()->customData()->value(CustomData::RemoteProgramSettings);
+
     // relayed Database events
     connect(m_db.data(),
             SIGNAL(filePathChanged(QString, QString)),
@@ -1392,6 +1394,9 @@ void DatabaseWidget::connectDatabaseSignals()
             SIGNAL(databaseFilePathChanged(QString, QString)));
     connect(m_db.data(), &Database::modified, this, &DatabaseWidget::databaseModified);
     connect(m_db.data(), &Database::modified, this, &DatabaseWidget::onDatabaseModified);
+    const auto groupPathsChanged = [this] { m_searchGroupPathsDirty = true; };
+    connect(m_db.data(), &Database::groupDataChanged, this, groupPathsChanged);
+    connect(m_db.data(), &Database::groupMoved, this, groupPathsChanged);
     connect(m_db.data(), &Database::databaseSaved, this, &DatabaseWidget::databaseSaved);
     connect(m_db.data(), &Database::saveStateChanged, this, &DatabaseWidget::onSaveStateChanged);
     connect(m_db.data(), &Database::databaseFileChanged, this, &DatabaseWidget::reloadDatabaseFile);
@@ -1809,14 +1814,16 @@ void DatabaseWidget::refreshSearch()
 {
     if (Qafl::isActive() && Qafl::Edit::deferSearchRefresh(this)) return; // QAFL-HOOK: keep automatic search refresh from changing the edit selection
     if (isSearchActive()) {
-        auto selectedEntry = m_entryView->currentEntry();
-        search(m_lastSearchText);
-        // Re-select the previous entry if it is still in the search
-        m_entryView->setCurrentEntry(selectedEntry);
+        runSearch(m_lastSearchText, true);
     }
 }
 
 void DatabaseWidget::search(const QString& searchtext)
+{
+    runSearch(searchtext, false);
+}
+
+void DatabaseWidget::runSearch(const QString& searchtext, bool refreshing)
 {
     if (Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before changing search results
     if (searchtext.isEmpty()) {
@@ -1847,8 +1854,17 @@ void DatabaseWidget::search(const QString& searchtext)
         m_searchingLabel->setText(Qafl::Layout::emptySearchText(searchtext, tr("No Results"))); // QAFL-HOOK: Favorites empty state
     }
 
-    emit searchModeAboutToActivate();
+    if (refreshing && m_entryView->searchResultsMatch(results)) {
+        if (m_searchGroupPathsDirty) {
+            m_searchGroupPathsDirty = false;
+            m_entryView->refreshSearchGroupPaths();
+        }
+        return;
+    }
 
+    auto* selectedEntry = refreshing ? m_entryView->currentEntry() : nullptr;
+    m_searchGroupPathsDirty = false;
+    emit searchModeAboutToActivate();
     m_entryView->displaySearch(results);
     m_lastSearchText = searchtext;
 
@@ -1856,6 +1872,9 @@ void DatabaseWidget::search(const QString& searchtext)
     m_shareLabel->setVisible(false);
 
     emit searchModeActivated();
+    if (refreshing) {
+        m_entryView->setCurrentEntry(selectedEntry);
+    }
 }
 
 void DatabaseWidget::saveSearch(const QString& searchtext)
@@ -1933,7 +1952,11 @@ void DatabaseWidget::onGroupChanged()
 void DatabaseWidget::onDatabaseModified()
 {
     refreshSearch();
-    m_remoteSettings->loadSettings();
+    const auto remoteProgramSettings = m_db->metadata()->customData()->value(CustomData::RemoteProgramSettings);
+    if (m_remoteProgramSettings != remoteProgramSettings) {
+        m_remoteProgramSettings = remoteProgramSettings;
+        m_remoteSettings->loadSettings();
+    }
     if (m_conflictPending && !isEntryEditActive() && !isGroupEditActive()) {
         reloadDatabaseFile(true);
         return;

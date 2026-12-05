@@ -37,6 +37,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QScopeGuard>
+#include <QSet>
 #include <QThread>
 #include <QThreadPool>
 #include <QTemporaryFile>
@@ -50,6 +51,26 @@
 #endif
 
 QHash<QUuid, QPointer<Database>> Database::s_uuidMap;
+
+namespace
+{
+    void collectTags(const Group* group, const Group* recycleBin, QSet<QString>& tags)
+    {
+        if (!group || group == recycleBin) {
+            return;
+        }
+        for (const auto* entry : group->entries()) {
+            // tagList() shares the parsed list, including the common empty-list case.
+            const auto entryTags = entry->tagList();
+            for (const auto& tag : entryTags) {
+                tags.insert(tag);
+            }
+        }
+        for (const auto* child : group->children()) {
+            collectTags(child, recycleBin, tags);
+        }
+    }
+} // namespace
 
 // Capture only persisted values. Qt containers share their storage until either side writes.
 // The writer's QObject tree is constructed and destroyed entirely on the worker thread.
@@ -293,15 +314,12 @@ Database::Database(Purpose purpose)
 
     // other signals
     connect(m_metadata, &Metadata::modified, this, &Database::markAsModified);
-    connect(this, &Database::databaseOpened, this, [this]() {
-        updateCommonUsernames();
-        updateTagList();
-        updateCustomAttributeKeys();
-    });
-    connect(this, &Database::modified, this, [this] { updateTagList(); });
+    connect(this, &Database::databaseOpened, this, &Database::updateTagList);
+    connect(this, &Database::modified, this, &Database::notifyTagListChanged);
     connect(this, &Database::databaseSaved, this, [this] {
-        updateCommonUsernames();
-        updateCustomAttributeKeys();
+        m_commonUsernamesDirty = true;
+        m_customAttributeKeysDirty = true;
+        notifyTagListChanged();
     });
     connect(m_fileWatcher, &FileWatcher::fileChanged, this, [this] { emit databaseFileChanged(false); });
 
@@ -990,6 +1008,7 @@ void Database::releaseData()
     m_deletedObjects.clear();
     m_commonUsernames.clear();
     m_tagList.clear();
+    m_notifiedTagList.clear();
     m_customAttributeKeys.clear();
 
     m_fileBlockHash.clear();
@@ -1109,6 +1128,7 @@ Group* Database::setRootGroup(Group* group)
 
     auto oldRoot = m_rootGroup;
     m_rootGroup = group;
+    invalidateMetadataCaches();
     m_rootGroup->setParent(this);
 
     // Initialize the root group if not done already
@@ -1247,27 +1267,47 @@ void Database::addDeletedObject(const QUuid& uuid)
 
 const QStringList& Database::commonUsernames() const
 {
+    if (m_commonUsernamesDirty) {
+        rebuildCommonUsernames(10);
+    }
     return m_commonUsernames;
 }
 
 const QStringList& Database::customAttributeKeys() const
 {
+    if (m_customAttributeKeysDirty) {
+        rebuildCustomAttributeKeys();
+    }
     return m_customAttributeKeys;
 }
 
 const QStringList& Database::tagList() const
 {
+    if (m_tagListDirty) {
+        rebuildTagList();
+    }
     return m_tagList;
 }
 
 void Database::updateCommonUsernames(int topN)
 {
-    m_commonUsernames.clear();
-    m_commonUsernames.append(rootGroup()->usernamesRecursive(topN));
+    rebuildCommonUsernames(topN);
+}
+
+void Database::rebuildCommonUsernames(int topN) const
+{
+    m_commonUsernames = m_rootGroup ? rootGroup()->usernamesRecursive(topN) : QStringList{};
+    m_commonUsernamesDirty = false;
 }
 
 void Database::updateCustomAttributeKeys()
 {
+    rebuildCustomAttributeKeys();
+}
+
+void Database::rebuildCustomAttributeKeys() const
+{
+    m_customAttributeKeysDirty = false;
     m_customAttributeKeys.clear();
     if (!m_rootGroup) {
         return;
@@ -1294,31 +1334,37 @@ void Database::updateCustomAttributeKeys()
 
 void Database::updateTagList()
 {
-    m_tagList.clear();
-    if (!m_rootGroup) {
-        emit tagListUpdated();
-        return;
-    }
+    rebuildTagList();
+    m_notifiedTagList = m_tagList;
+    emit tagListUpdated();
+}
 
-    // Search groups recursively looking for tags
-    // Use a set to prevent adding duplicates
-    QSet<QString> tagSet;
-    for (auto entry : m_rootGroup->entriesRecursive()) {
-        if (!entry->isRecycled()) {
-            for (auto tag : entry->tagList()) {
-                tagSet.insert(tag);
-            }
-        }
+void Database::notifyTagListChanged()
+{
+    if (tagList() != m_notifiedTagList) {
+        m_notifiedTagList = m_tagList;
+        emit tagListUpdated();
     }
+}
+
+void Database::rebuildTagList() const
+{
+    m_tagListDirty = false;
+    QSet<QString> tagSet;
+    collectTags(rootGroup(), metadata()->recycleBin(), tagSet);
 
     m_tagList = tagSet.values();
+    if (m_tagList.size() < 2) {
+        return;
+    }
 
     QCollator collator;
     collator.setNumericMode(true);
     collator.setCaseSensitivity(Qt::CaseInsensitive);
-    std::sort(m_tagList.begin(), m_tagList.end(), collator);
-
-    emit tagListUpdated();
+    std::sort(m_tagList.begin(), m_tagList.end(), [&collator](const QString& left, const QString& right) {
+        const auto order = collator.compare(left, right);
+        return order == 0 ? left < right : order < 0;
+    });
 }
 
 void Database::removeTag(const QString& tag)
@@ -1556,8 +1602,16 @@ bool Database::hasNonDataChanges() const
     return m_hasNonDataChange;
 }
 
+void Database::invalidateMetadataCaches()
+{
+    m_commonUsernamesDirty = true;
+    m_customAttributeKeysDirty = true;
+    m_tagListDirty = true;
+}
+
 void Database::markAsModified()
 {
+    invalidateMetadataCaches();
     ++m_dirtyRevision;
     m_modified = true;
     if (modifiedSignalEnabled() && !m_modifiedTimer.isActive()) {

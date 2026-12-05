@@ -235,6 +235,17 @@ void EntryView::displaySearch(const QList<Entry*>& entries)
     m_inSearchMode = true;
 }
 
+bool EntryView::searchResultsMatch(const QList<Entry*>& entries) const
+{
+    return m_inSearchMode && m_model->searchResultsMatch(entries);
+}
+
+void EntryView::refreshSearchGroupPaths()
+{
+    m_model->refreshSearchGroupPaths();
+    viewport()->update();
+}
+
 void EntryView::setFirstEntryActive()
 {
     if (m_model->rowCount() > 0) {
@@ -420,6 +431,10 @@ void EntryView::toggleColumnVisibility(QAction* action)
  */
 void EntryView::fitColumnsToWindow()
 {
+    if (Qafl::Cards::isEntryListActive(this)) { // QAFL-HOOK: skip table sizing in Cards mode
+        return;
+    }
+
     header()->setSectionResizeMode(QHeaderView::Stretch);
     resetFixedColumns();
     QCoreApplication::processEvents();
@@ -434,6 +449,10 @@ void EntryView::fitColumnsToWindow()
  */
 void EntryView::fitColumnsToContents()
 {
+    if (Qafl::Cards::isEntryListActive(this)) { // QAFL-HOOK: skip table sizing in Cards mode
+        return;
+    }
+
     header()->setSectionResizeMode(QHeaderView::ResizeToContents);
     resetFixedColumns();
     QCoreApplication::processEvents();

@@ -278,6 +278,12 @@ private:
 
     void createRecycleBin();
 
+    void invalidateMetadataCaches();
+    void rebuildCommonUsernames(int topN) const;
+    void rebuildCustomAttributeKeys() const;
+    void rebuildTagList() const;
+    void notifyTagListChanged();
+
     void startModifiedTimer();
     void stopModifiedTimer();
 
@@ -302,9 +308,13 @@ private:
     QString m_keyError;
     bool m_isTemporaryDatabase = false;
 
-    QStringList m_commonUsernames;
-    QStringList m_tagList;
-    QStringList m_customAttributeKeys;
+    mutable QStringList m_commonUsernames;
+    mutable QStringList m_tagList;
+    mutable QStringList m_customAttributeKeys;
+    QStringList m_notifiedTagList;
+    mutable bool m_commonUsernamesDirty = true;
+    mutable bool m_customAttributeKeysDirty = true;
+    mutable bool m_tagListDirty = true;
 
     QUuid m_uuid;
     static QHash<QUuid, QPointer<Database>> s_uuidMap;

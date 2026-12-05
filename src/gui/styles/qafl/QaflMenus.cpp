@@ -26,6 +26,7 @@
 #include <QApplication>
 #include <QCommonStyle>
 #include <QDesktopServices>
+#include <QEvent>
 #include <QFrame>
 #include <QHash>
 #include <QKeyEvent>
@@ -67,6 +68,7 @@ namespace Qafl::Menus
         constexpr int IconSize = 16;
         constexpr int ArrowColumn = 20;
         constexpr int FilterThreshold = 10;
+        constexpr int InlineStrengthMaxLength = 48;
 
         struct Text
         {
@@ -278,7 +280,7 @@ namespace Qafl::Menus
             return Text::tr("just now");
         }
 
-        QString passwordSummary(const Entry* entry, const QDateTime& now)
+        QString passwordSummary(Entry* entry, const QDateTime& now)
         {
             const auto password = entry->password();
             if (password.isEmpty()) {
@@ -286,11 +288,15 @@ namespace Qafl::Menus
             }
 
             const char* strength = nullptr;
-            switch (Watchtower::strengthOf(*entry->passwordHealth())) {
-            case Watchtower::Strength::VeryWeak: strength = QT_TRANSLATE_NOOP("QaflMenus", "Very weak"); break;
-            case Watchtower::Strength::Weak: strength = QT_TRANSLATE_NOOP("QaflMenus", "Weak"); break;
-            case Watchtower::Strength::Good: strength = QT_TRANSLATE_NOOP("QaflMenus", "Good"); break;
-            case Watchtower::Strength::Excellent: strength = QT_TRANSLATE_NOOP("QaflMenus", "Excellent"); break;
+            // A reference can expand to a much longer value or require a vault search.
+            if (entry->hasCachedPasswordHealth()
+                || (password.size() <= InlineStrengthMaxLength && !password.contains(u'{'))) {
+                switch (Watchtower::strengthOf(*entry->passwordHealth())) {
+                case Watchtower::Strength::VeryWeak: strength = QT_TRANSLATE_NOOP("QaflMenus", "Very weak"); break;
+                case Watchtower::Strength::Weak: strength = QT_TRANSLATE_NOOP("QaflMenus", "Weak"); break;
+                case Watchtower::Strength::Good: strength = QT_TRANSLATE_NOOP("QaflMenus", "Good"); break;
+                case Watchtower::Strength::Excellent: strength = QT_TRANSLATE_NOOP("QaflMenus", "Excellent"); break;
+                }
             }
 
             const auto& history = entry->historyItems();
@@ -298,22 +304,20 @@ namespace Qafl::Menus
                 if ((*it)->password() != password) {
                     const auto time = (*it)->timeInfo().lastModificationTime();
                     if (time.isValid()) {
-                        return Text::tr("Password: %1 · changed %2").arg(Text::tr(strength), relativeTime(time, now));
+                        const auto age = relativeTime(time, now);
+                        return strength ? Text::tr("Password: %1 · changed %2").arg(Text::tr(strength), age)
+                                        : Text::tr("Password changed %1").arg(age);
                     }
                     break;
                 }
             }
             const auto time = entry->timeInfo().lastModificationTime();
-            return time.isValid()
-                       ? Text::tr("Password: %1 · Item changed %2").arg(Text::tr(strength), relativeTime(time, now))
-                       : Text::tr("Password: %1").arg(Text::tr(strength));
-        }
-
-        void setCaptionColor(QLabel* label, QRgb color)
-        {
-            auto palette = label->palette();
-            palette.setColor(QPalette::All, QPalette::WindowText, QColor(color));
-            label->setPalette(palette);
+            if (time.isValid()) {
+                const auto age = relativeTime(time, now);
+                return strength ? Text::tr("Password: %1 · Item changed %2").arg(Text::tr(strength), age)
+                                : Text::tr("Item changed %1").arg(age);
+            }
+            return strength ? Text::tr("Password: %1").arg(Text::tr(strength)) : QString{};
         }
 
         void drawLabel(QPainter* painter,
@@ -347,7 +351,7 @@ namespace Qafl::Menus
             void paintEvent(QPaintEvent*) override
             {
                 QPainter painter(this);
-                painter.setPen(palette().color(QPalette::WindowText));
+                painter.setPen(QColor(current().textSecondary));
                 drawLabel(&painter, contentsRect(), {text()}, font(), layoutDirection(), {}, false);
             }
         };
@@ -419,14 +423,11 @@ namespace Qafl::Menus
                 connect(&m_timer, &QTimer::timeout, this, &ItemInfo::updateCode);
             }
 
-            bool refresh(const Entry* entry)
+            bool refresh(Entry* entry)
             {
-                const auto colors = current();
-                setStyleSheet(QStringLiteral("QFrame#qaflMenuInfo { background: %1; border-radius: 5px; }")
-                                  .arg(QColor(colors.bgSurfaceAlt).name()));
+                const auto font = Type::caption();
                 for (auto* line : {m_password, m_code, m_lastUsed}) {
-                    setCaptionColor(line, colors.textSecondary);
-                    line->setFont(Type::caption());
+                    line->setFont(font);
                 }
 
                 const auto now = Clock::currentDateTimeUtc();
@@ -450,6 +451,16 @@ namespace Qafl::Menus
             void stop()
             {
                 m_timer.stop();
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(QColor(current().bgSurfaceAlt));
+                painter.drawRoundedRect(rect(), Radius, Radius);
             }
 
         private:
@@ -508,10 +519,6 @@ namespace Qafl::Menus
             {
                 setObjectName("qaflMenuFilter");
                 setAttribute(Qt::WA_TransparentForMouseEvents);
-                const auto colors = current();
-                setStyleSheet(QStringLiteral("QFrame#qaflMenuFilter { background: %1; border: 2px solid %2;"
-                                             " border-radius: 5px; }").arg(QColor(colors.bgElevated).name(),
-                                                                          QColor(colors.accent).name()));
                 auto* layout = new QHBoxLayout(this);
                 layout->setContentsMargins(10, 2, 10, 2);
                 layout->setSpacing(8);
@@ -520,13 +527,11 @@ namespace Qafl::Menus
                 m_query->setReadOnly(true);
                 m_query->setFocusPolicy(Qt::NoFocus);
                 m_query->setFrame(false);
-                m_query->setStyleSheet(QStringLiteral("background: transparent; color: %1; border: 0;")
-                                           .arg(QColor(colors.textPrimary).name()));
+                updateQueryPalette();
                 m_query->setAccessibleName(Text::tr("Filter menu"));
                 m_query->setMinimumWidth(0);
                 layout->addWidget(m_query, 1);
                 m_count = caption(this, "qaflMenuFilterCount");
-                setCaptionColor(m_count, colors.textSecondary);
                 layout->addWidget(m_count);
                 setFixedHeight(RowHeight);
             }
@@ -537,8 +542,37 @@ namespace Qafl::Menus
                 m_count->setText(Text::tr("%n of %1", nullptr, matches).arg(QLocale().toString(total)));
             }
 
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto colors = current();
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setPen(QPen(QColor(colors.accent), 2));
+                painter.setBrush(QColor(colors.bgElevated));
+                painter.drawRoundedRect(QRectF(rect()).adjusted(1, 1, -1, -1), Radius - 1, Radius - 1);
+            }
+
+            void changeEvent(QEvent* event) override
+            {
+                QFrame::changeEvent(event);
+                if (m_query && (event->type() == QEvent::PaletteChange
+                                || event->type() == QEvent::ApplicationPaletteChange
+                                || event->type() == QEvent::StyleChange)) {
+                    updateQueryPalette();
+                }
+            }
+
         private:
-            QLineEdit* m_query;
+            void updateQueryPalette()
+            {
+                auto palette = m_query->palette();
+                palette.setColor(QPalette::All, QPalette::Base, Qt::transparent);
+                palette.setColor(QPalette::All, QPalette::Text, QColor(current().textPrimary));
+                m_query->setPalette(palette);
+            }
+
+            QLineEdit* m_query = nullptr;
             QLabel* m_count;
         };
 

@@ -200,6 +200,7 @@ signals:
     void entryAboutToMoveDown(int row);
     void entryMovedDown();
     void entryDataChanged(Entry* entry);
+    void entryModified(Entry* entry);
 
 private slots:
     void updateTimeinfo();

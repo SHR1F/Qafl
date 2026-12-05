@@ -991,6 +991,7 @@ void Group::addEntry(Entry* entry)
     if (m_db) {
         connect(entry, &Entry::modified, m_db, &Database::markAsModified);
     }
+    connect(entry, &Entry::modified, this, [this, entry] { emit entryModified(entry); });
 
     emitModified();
     emit entryAdded(entry);

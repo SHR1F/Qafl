@@ -51,6 +51,8 @@ public:
 
     void displayGroup(Group* group);
     void displaySearch(const QList<Entry*>& entries);
+    bool searchResultsMatch(const QList<Entry*>& entries) const;
+    void refreshSearchGroupPaths();
 
 signals:
     void entryActivated(Entry* entry, EntryModel::ModelColumn column);

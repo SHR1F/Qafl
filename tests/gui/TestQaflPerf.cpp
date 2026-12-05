@@ -773,10 +773,11 @@ private slots:
             out << name.leftJustified(43) << QString::number(samples.size()).rightJustified(5)
                 << QString::number(median, 'f', 2).rightJustified(13)
                 << QString::number(samples.constLast(), 'f', 2).rightJustified(12) << '\n';
+            return median;
         };
-        stats("Save mutation UI stall", saveStalls);
+        const auto saveStallMedian = stats("Save mutation UI stall", saveStalls);
         stats("Save mutation elapsed", saveElapsed);
-        stats("Database::modified metadata rebuild", metadata);
+        const auto metadataMedian = stats("Database::modified metadata rebuild", metadata);
         stats("Safety Check first open", safetyOpen);
         stats("Safety Check category switch", safetyCategory);
         stats("Entry context menu aboutToShow", menus);
@@ -784,6 +785,10 @@ private slots:
         out << "mainWindowDisabledDuringSave: " << (mainWindowDisabledDuringSave ? "true" : "false") << '\n';
         out.flush();
         qInfo().noquote() << table;
+        QVERIFY2(metadataMedian < 30.0,
+                 qPrintable(QStringLiteral("Database::modified median: %1 ms").arg(metadataMedian)));
+        QVERIFY2(saveStallMedian < 40.0,
+                 qPrintable(QStringLiteral("Save mutation UI stall median: %1 ms").arg(saveStallMedian)));
     }
 
     void screenshots()

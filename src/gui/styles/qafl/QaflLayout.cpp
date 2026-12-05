@@ -108,21 +108,37 @@ namespace Qafl::Layout
         const auto FavoritesQuery = QStringLiteral("tag:\"Favorite\"");
         constexpr QLatin1String TypeQueryPrefix{"qafl-type:"};
 
-        void collectByType(const Group* group,
-                           const Group* recycleBin,
-                           const NewItem::TypeInfo* type,
-                           QList<Entry*>& out)
+        template <typename Matches>
+        void collectMatchingEntries(const Group* group,
+                                    const Group* recycleBin,
+                                    const Matches& matches,
+                                    QList<Entry*>& out)
         {
             if (!group || group == recycleBin) {
                 return;
             }
             for (Entry* entry : group->entries()) {
-                if (entry && &NewItem::detectType(entry) == type) {
+                if (matches(entry)) {
                     out.append(entry);
                 }
             }
             for (const Group* child : group->children()) {
-                collectByType(child, recycleBin, type, out);
+                collectMatchingEntries(child, recycleBin, matches, out);
+            }
+        }
+
+        void collectSearchableEntries(const Group* group, const Group* recycleBin, bool inherited, QList<Entry*>& out)
+        {
+            if (group == recycleBin) {
+                return;
+            }
+            const auto setting = group->searchingEnabled();
+            const bool enabled = setting == Group::Inherit ? inherited : setting == Group::Enable;
+            if (enabled) {
+                out.append(group->entries());
+            }
+            for (const auto* child : group->children()) {
+                collectSearchableEntries(child, recycleBin, enabled, out);
             }
         }
 
@@ -3461,32 +3477,25 @@ namespace Qafl::Layout
 
     QList<Entry*> searchEntries(EntrySearcher* searcher, const QString& query, Group* searchGroup, Group* root)
     {
+        const auto* db = root ? root->database() : nullptr;
+        const auto* metadata = db ? db->metadata() : nullptr;
+        const auto* recycleBin = metadata ? metadata->recycleBin() : nullptr;
+        QList<Entry*> results;
         if (isFavoritesQuery(query)) {
-            auto entries = root->entriesRecursive();
-            entries.removeIf([](const Entry* entry) { return entry->isRecycled() || !isFavorite(entry); });
-            return entries;
+            collectMatchingEntries(root, recycleBin, isFavorite, results);
+            return results;
         }
         if (const auto* type = typeFromQuery(query)) {
-            QList<Entry*> entries;
-            const auto* db = root ? root->database() : nullptr;
-            const auto* metadata = db ? db->metadata() : nullptr;
-            const Group* bin = (metadata && metadata->recycleBinEnabled()) ? metadata->recycleBin() : nullptr;
-            collectByType(root, bin, type, entries);
-            return entries;
+            const auto* bin = metadata && metadata->recycleBinEnabled() ? recycleBin : nullptr;
+            collectMatchingEntries(
+                root, bin, [type](const Entry* entry) { return &NewItem::detectType(entry) == type; }, results);
+            return results;
         }
         if (Qafl::isActive() && query.trimmed() == u"*") {
             // A bare wildcard has no terms. Preserve the selected scope and each
             // group's search setting without loading every entry's custom fields.
-            QList<Entry*> results;
-            for (const auto* group : searchGroup->groupsRecursive(true)) {
-                if (!group->resolveSearchingEnabled()) {
-                    continue;
-                }
-                for (auto* entry : group->entries()) {
-                    if (!entry->isRecycled()) {
-                        results.append(entry);
-                    }
-                }
+            if (searchGroup && !searchGroup->isRecycled()) {
+                collectSearchableEntries(searchGroup, recycleBin, searchGroup->resolveSearchingEnabled(), results);
             }
             return results;
         }

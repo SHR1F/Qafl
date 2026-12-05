@@ -120,6 +120,7 @@ public:
     QString path() const;
     const QSharedPointer<PasswordHealth> passwordHealth();
     const QSharedPointer<PasswordHealth> passwordHealth() const;
+    bool hasCachedPasswordHealth() const;
     bool excludeFromReports() const;
     void setExcludeFromReports(bool state);
 

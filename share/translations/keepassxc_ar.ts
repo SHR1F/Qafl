@@ -12768,6 +12768,14 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>كلمة المرور: %1</translation>
     </message>
     <message>
+        <source>Password changed %1</source>
+        <translation>تغيّرت كلمة المرور %1</translation>
+    </message>
+    <message>
+        <source>Item changed %1</source>
+        <translation>تغيّر العنصر %1</translation>
+    </message>
+    <message>
         <source>Last used %1</source>
         <translation>آخر استخدام %1</translation>
     </message>

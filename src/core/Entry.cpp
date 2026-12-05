@@ -243,6 +243,11 @@ const QSharedPointer<PasswordHealth> Entry::passwordHealth() const
     return m_data.passwordHealth;
 }
 
+bool Entry::hasCachedPasswordHealth() const
+{
+    return !m_data.passwordHealth.isNull();
+}
+
 bool Entry::excludeFromReports() const
 {
     return m_data.excludeFromReports

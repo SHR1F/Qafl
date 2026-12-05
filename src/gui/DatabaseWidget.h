@@ -308,6 +308,7 @@ private slots:
 
 private:
     int addChildWidget(QWidget* w);
+    void runSearch(const QString& searchtext, bool refreshing);
     void processAutoOpen();
     void openDatabaseFromEntry(const Entry* entry, bool inBackground = true);
     void performIconDownloads(const QList<Entry*>& entries, bool force = false, bool downloadInBackground = false);
@@ -350,11 +351,13 @@ private:
     bool m_attemptingLock = false;
 
     QScopedPointer<RemoteSettings> m_remoteSettings;
+    QString m_remoteProgramSettings;
 
     // Search state
     QScopedPointer<EntrySearcher> m_entrySearcher;
     QString m_lastSearchText;
     QString m_nextSearchLabelText;
+    bool m_searchGroupPathsDirty = false;
     bool m_searchLimitGroup;
 
     // Autoreload

@@ -23,6 +23,8 @@
 #include <QMimeData>
 #include <QPalette>
 
+#include <utility>
+
 #include "core/Clock.h"
 #include "core/Entry.h"
 #include "core/Group.h"
@@ -80,26 +82,44 @@ void EntryModel::setGroup(Group* group)
 
 void EntryModel::setEntries(const QList<Entry*>& entries)
 {
-    beginResetModel();
-
-    severConnections();
-
-    m_group = nullptr;
-    m_allGroups.clear();
-    m_entries = entries;
-    m_orgEntries = entries;
-
-    for (const auto entry : asConst(m_entries)) {
-        if (entry->group()) {
-            m_allGroups.insert(entry->group());
+    QSet<const Group*> groups;
+    for (const auto* entry : entries) {
+        if (const auto* group = entry->group()) {
+            groups.insert(group);
         }
     }
 
-    for (const auto group : m_allGroups) {
-        makeConnections(group);
+    beginResetModel();
+    if (m_group || groups != m_allGroups) {
+        severConnections();
+        m_group = nullptr;
+        m_allGroups = std::move(groups);
+        for (const auto* group : std::as_const(m_allGroups)) {
+            makeConnections(group);
+        }
     }
 
+    m_entries = entries;
+    m_orgEntries = entries;
     endResetModel();
+}
+
+bool EntryModel::searchResultsMatch(const QList<Entry*>& entries) const
+{
+    if (m_entries == entries) {
+        return true;
+    }
+    return m_entries.size() == entries.size()
+           && QSet<Entry*>(m_entries.cbegin(), m_entries.cend()) == QSet<Entry*>(entries.cbegin(), entries.cend());
+}
+
+void EntryModel::refreshSearchGroupPaths()
+{
+    if (!m_entries.isEmpty()) {
+        for (const auto column : {ParentGroup, ParentGroupPath}) {
+            emit dataChanged(index(0, column), index(rowCount() - 1, column), {Qt::DisplayRole, Qt::UserRole});
+        }
+    }
 }
 
 int EntryModel::rowCount(const QModelIndex& parent) const
@@ -535,24 +555,26 @@ void EntryModel::entryAdded(Entry* entry)
 
 void EntryModel::entryAboutToRemove(Entry* entry)
 {
-    beginRemoveRows(QModelIndex(), m_entries.indexOf(entry), m_entries.indexOf(entry));
-    if (!m_group) {
-        m_entries.removeAll(entry);
+    const int row = m_entries.indexOf(entry);
+    if (row >= 0) {
+        beginRemoveRows(QModelIndex(), row, row);
     }
 }
 
-void EntryModel::entryRemoved()
+void EntryModel::entryRemoved(Entry* entry)
 {
     if (m_group) {
         m_entries = m_group->entries();
+    } else if (!m_entries.removeOne(entry)) {
+        return;
     }
     endRemoveRows();
 }
 
 void EntryModel::entryAboutToMoveUp(int row)
 {
-    beginMoveRows(QModelIndex(), row, row, QModelIndex(), row - 1);
     if (m_group) {
+        beginMoveRows(QModelIndex(), row, row, QModelIndex(), row - 1);
         m_entries.move(row, row - 1);
     }
 }
@@ -561,14 +583,14 @@ void EntryModel::entryMovedUp()
 {
     if (m_group) {
         m_entries = m_group->entries();
+        endMoveRows();
     }
-    endMoveRows();
 }
 
 void EntryModel::entryAboutToMoveDown(int row)
 {
-    beginMoveRows(QModelIndex(), row, row, QModelIndex(), row + 2);
     if (m_group) {
+        beginMoveRows(QModelIndex(), row, row, QModelIndex(), row + 2);
         m_entries.move(row, row + 1);
     }
 }
@@ -577,14 +599,16 @@ void EntryModel::entryMovedDown()
 {
     if (m_group) {
         m_entries = m_group->entries();
+        endMoveRows();
     }
-    endMoveRows();
 }
 
 void EntryModel::entryDataChanged(Entry* entry)
 {
-    int row = m_entries.indexOf(entry);
-    emit dataChanged(index(row, 0), index(row, columnCount() - 1));
+    const int row = m_entries.indexOf(entry);
+    if (row >= 0) {
+        emit dataChanged(index(row, 0), index(row, columnCount() - 1));
+    }
 }
 
 void EntryModel::onConfigChanged(Config::ConfigKey key)
@@ -617,12 +641,19 @@ void EntryModel::makeConnections(const Group* group)
     connect(group, SIGNAL(entryAboutToAdd(Entry*)), SLOT(entryAboutToAdd(Entry*)));
     connect(group, SIGNAL(entryAdded(Entry*)), SLOT(entryAdded(Entry*)));
     connect(group, SIGNAL(entryAboutToRemove(Entry*)), SLOT(entryAboutToRemove(Entry*)));
-    connect(group, SIGNAL(entryRemoved(Entry*)), SLOT(entryRemoved()));
+    connect(group, SIGNAL(entryRemoved(Entry*)), SLOT(entryRemoved(Entry*)));
     connect(group, SIGNAL(entryAboutToMoveUp(int)), SLOT(entryAboutToMoveUp(int)));
     connect(group, SIGNAL(entryMovedUp()), SLOT(entryMovedUp()));
     connect(group, SIGNAL(entryAboutToMoveDown(int)), SLOT(entryAboutToMoveDown(int)));
     connect(group, SIGNAL(entryMovedDown()), SLOT(entryMovedDown()));
-    connect(group, SIGNAL(entryDataChanged(Entry*)), SLOT(entryDataChanged(Entry*)));
+    // Entry modifications also cover expiry, custom attributes, and the modified timestamp.
+    connect(group, &Group::entryModified, this, &EntryModel::entryDataChanged);
+    connect(group, &QObject::destroyed, this, [this, group] {
+        m_allGroups.remove(group);
+        if (m_group == group) {
+            m_group = nullptr;
+        }
+    });
 }
 void EntryModel::setBackgroundColorVisible(bool visible)
 {

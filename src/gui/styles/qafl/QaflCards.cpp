@@ -52,6 +52,7 @@
 #include <QSignalBlocker>
 #include <QStyle>
 #include <QStyledItemDelegate>
+#include <QTimeZone>
 #include <QTimer>
 #include <QToolButton>
 
@@ -435,7 +436,8 @@ namespace Qafl::Cards
 
             QDateTime timestamp(int row) const
             {
-                return sourceModel()->index(row, m_dateColumn).data(Qt::UserRole).toDateTime();
+                const auto& times = m_entries->entryFromIndex(m_entries->index(row, 0))->timeInfo();
+                return m_dateColumn == EntryModel::Created ? times.creationTime() : times.lastModificationTime();
             }
 
             bool matchesFilters(int row) const
@@ -447,6 +449,8 @@ namespace Qafl::Cards
             {
                 m_today = Clock::currentDateTime().date();
                 const auto locale = dateLocale();
+                const auto timeZone = QTimeZone::systemTimeZone();
+                const auto unknownDate = EntryView::tr("Unknown date");
                 const int count = sourceModel()->rowCount();
                 QList<int> ordered;
                 ordered.reserve(count);
@@ -470,9 +474,9 @@ namespace Qafl::Cards
                 QDate previousDate;
                 QString previousLabel;
                 for (const int row : std::as_const(ordered)) {
-                    const auto date = m_times.at(row).toLocalTime().date();
+                    const auto date = m_times.at(row).toTimeZone(timeZone).date();
                     if (date != previousDate || m_rows.isEmpty()) {
-                        const auto label = date.isValid() ? dateLabel(date, m_today, locale) : EntryView::tr("Unknown date");
+                        const auto label = date.isValid() ? dateLabel(date, m_today, locale) : unknownDate;
                         if (label != previousLabel) {
                             m_rows.append({-1, label});
                             previousLabel = label;
@@ -489,20 +493,31 @@ namespace Qafl::Cards
                 if (!active() || !first.isValid() || !last.isValid()) {
                     return;
                 }
-                const bool checkDate = first.column() <= m_dateColumn && last.column() >= m_dateColumn;
-                for (int row = first.row(); row <= last.row(); ++row) {
-                    if (row >= m_rowForSource.size()) {
-                        resetDates();
-                        return;
-                    }
-                    const bool wasShown = m_rowForSource.at(row) >= 0;
-                    if (m_filters.active() && matchesFilters(row) != wasShown) {
-                        resetDates();
-                        return;
-                    }
-                    if (wasShown && checkDate && m_times.at(row) != timestamp(row)) {
-                        resetDates();
-                        return;
+                const auto includesColumn = [&first, &last](int column) {
+                    return first.column() <= column && column <= last.column();
+                };
+                const bool valuesChanged = roles.isEmpty() || roles.contains(Qt::UserRole);
+                const bool checkDate = valuesChanged && includesColumn(m_dateColumn);
+                // Type detection can depend on custom attributes, which have no model column.
+                const bool checkFilters = valuesChanged
+                                          && (m_filters.type
+                                              || ((m_filters.attributes & Has2fa) && includesColumn(EntryModel::Totp))
+                                              || ((m_filters.attributes & Expired) && includesColumn(EntryModel::Expires))
+                                              || ((m_filters.attributes & Weak)
+                                                  && (includesColumn(EntryModel::Password)
+                                                      || includesColumn(EntryModel::PasswordStrength))));
+                if (last.row() >= m_rowForSource.size()) {
+                    resetDates();
+                    return;
+                }
+                if (checkDate || checkFilters) {
+                    for (int row = first.row(); row <= last.row(); ++row) {
+                        const bool wasShown = m_rowForSource.at(row) >= 0;
+                        if ((checkFilters && matchesFilters(row) != wasShown)
+                            || (wasShown && checkDate && m_times.at(row) != timestamp(row))) {
+                            resetDates();
+                            return;
+                        }
                     }
                 }
                 for (int row = first.row(); row <= last.row(); ++row) {
