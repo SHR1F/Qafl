@@ -56,6 +56,7 @@ namespace Qafl::SafetySummary
         None,
         RotatePassword,
         SetupTotp,
+        MoveNoteSecret,
     };
 
     struct Problem
@@ -85,6 +86,17 @@ namespace Qafl::SafetySummary
     QList<QByteArray> cachedDigests(const Database* database);
     int indexBuilds(const Database* database);
 
+    // Offline high-confidence secret detector for plaintext Notes.
+    struct NoteSecretMatch
+    {
+        bool found = false;
+        QString fieldName;
+        QString secretValue;
+        int matchStart = -1;
+        int matchLength = 0;
+    };
+    NoteSecretMatch detectNoteSecret(const QString& notes, bool extractValue = false);
+
     class Section : public QWidget
     {
         Q_OBJECT
@@ -104,6 +116,7 @@ namespace Qafl::SafetySummary
         void rotatePasswordRequested();
         void setupTotpRequested();
         void historyRequested();
+        void moveNoteSecretRequested();
 
     protected:
         void changeEvent(QEvent* event) override;

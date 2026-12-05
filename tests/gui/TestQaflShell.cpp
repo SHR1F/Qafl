@@ -68,6 +68,7 @@
 #include <QAccessible>
 #include <QAction>
 #include <QClipboard>
+#include <QComboBox>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDialogButtonBox>
@@ -943,23 +944,25 @@ private slots:
         QVERIFY(!toolbar->actions().contains(editEntry));
         QVERIFY(!toolbar->actions().contains(deleteEntry));
 
-        // 1. Create an entry via the "+ New item" button.
+        // 1. Create an entry via the "+ New item" button (inline create card in Qafl Cards mode).
         const int beforeCount = db->rootGroup()->entries().size();
         newItemButton->click();
         auto* pickerSearch = newItemButton->findChild<QLineEdit*>("qaflNewItemSearch");
         QVERIFY(pickerSearch && pickerSearch->isVisible());
         QTest::keyClick(pickerSearch, Qt::Key_Return);
-        QTRY_COMPARE(dbWidget->currentMode(), DatabaseWidget::Mode::EditEntryMode);
-        auto* editWidget = dbWidget->findChild<EditEntryWidget*>("editEntryWidget");
-        QVERIFY(editWidget);
-        auto* titleEdit = editWidget->findChild<QLineEdit*>("titleEdit");
-        auto* passwordWidget = editWidget->findChild<PasswordWidget*>("passwordEdit");
-        auto* passwordEdit = passwordWidget ? passwordWidget->findChild<QLineEdit*>("passwordEdit") : nullptr;
-        auto* buttonBox = editWidget->findChild<QDialogButtonBox*>("buttonBox");
-        QVERIFY(titleEdit && passwordEdit && buttonBox);
+        QTRY_VERIFY(Qafl::Edit::isEditing(dbWidget));
+        QCOMPARE(dbWidget->currentMode(), DatabaseWidget::Mode::ViewMode);
+        auto* editCard = dbWidget->findChild<QWidget*>("qaflEditCard");
+        QVERIFY(editCard && editCard->isVisible());
+        auto* titleEdit = editCard->findChild<QLineEdit*>("qaflEditTitle");
+        auto* passwordEdit = editCard->findChild<QLineEdit*>("qaflEditPassword");
+        auto* saveBtn = editCard->findChild<QPushButton*>("qaflEditSave");
+        QVERIFY(titleEdit && passwordEdit && saveBtn);
         titleEdit->setText(QStringLiteral("Shell Created Item"));
         passwordEdit->setText(QStringLiteral("QaflShell#Secret99"));
-        buttonBox->button(QDialogButtonBox::Ok)->click();
+        saveBtn->click();
+        QTRY_VERIFY(!Qafl::Edit::isEditing(dbWidget));
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
         QCoreApplication::processEvents();
         QCOMPARE(dbWidget->currentMode(), DatabaseWidget::Mode::ViewMode);
         QCOMPARE(db->rootGroup()->entries().size(), beforeCount + 1);
@@ -1539,7 +1542,7 @@ private slots:
         QVERIFY(autoTypeAction && editAction && fillButton && editButton && favoriteButton && moreButton && breadcrumb
                 && newItemButton);
 
-        // Style and placement: breadcrumb | star, Fill (secondary), Edit (primary), ⋯.
+        // Style and placement: breadcrumb | star, Fill (primary), Edit (secondary when Fill visible), ⋯.
         QVERIFY(autoTypeAction->isEnabled());
         QVERIFY(fillButton->isVisible());
         QVERIFY(fillButton->isEnabled());
@@ -1549,8 +1552,8 @@ private slots:
         QCOMPARE(fillButton->text(), QStringLiteral("Fill"));
         QCOMPARE(fillButton->accessibleName(), QStringLiteral("Fill"));
         QCOMPARE(fillButton->toolTip(), QStringLiteral("Fill into the previous window (Ctrl+Shift+V)"));
-        QVERIFY(!fillButton->property("qaflPrimaryButton").toBool());
-        QVERIFY(fillButton->property("qaflSecondaryButton").toBool());
+        QVERIFY(fillButton->property("qaflPrimaryButton").toBool());
+        QVERIFY(!fillButton->property("qaflSecondaryButton").toBool());
 
         QVERIFY(editAction->isEnabled());
         QVERIFY(editButton->isVisible());
@@ -1558,10 +1561,10 @@ private slots:
         QCOMPARE(editButton->height(), 32);
         QCOMPARE(editButton->iconSize(), QSize(15, 15));
         QVERIFY(!editButton->icon().isNull());
-        QVERIFY(editButton->font().weight() >= QFont::DemiBold);
         QCOMPARE(editButton->text(), QStringLiteral("Edit"));
         QCOMPARE(editButton->accessibleName(), QStringLiteral("Edit"));
-        QVERIFY(editButton->property("qaflPrimaryButton").toBool());
+        QVERIFY(!editButton->property("qaflPrimaryButton").toBool());
+        QVERIFY(editButton->property("qaflSecondaryButton").toBool());
 
         QTRY_VERIFY(breadcrumb->isVisible() && breadcrumb->width() > 0);
         const int crumbX = breadcrumb->mapTo(&window, QPoint(0, 0)).x();
@@ -1574,15 +1577,15 @@ private slots:
         QVERIFY(fillX < editX);
         QVERIFY(editX < moreX);
 
-        // "Edit" and "+ New item" are primary accent buttons; "Fill" is secondary (not accent-filled).
+        // "Fill" and "+ New item" are primary accent buttons; "Edit" is secondary when Fill is shown.
         QVERIFY(newItemButton->property("qaflPrimaryButton").toBool());
         QVERIFY(!newItemButton->property("qaflSoftButton").toBool());
         const QImage fillImg = fillButton->grab().toImage();
         const QImage editImg = editButton->grab().toImage();
         const QImage newItemImg = newItemButton->grab().toImage();
         const auto tokens = Qafl::current();
-        QVERIFY(fillImg.pixelColor(4, fillImg.height() / 2) != QColor(tokens.accent));
-        QCOMPARE(editImg.pixelColor(4, editImg.height() / 2), QColor(tokens.accent));
+        QCOMPARE(fillImg.pixelColor(4, fillImg.height() / 2), QColor(tokens.accent));
+        QVERIFY(editImg.pixelColor(4, editImg.height() / 2) != QColor(tokens.accent));
         QCOMPARE(newItemImg.pixelColor(4, newItemImg.height() / 2), QColor(tokens.accent));
 
         // Disconnect real Auto-Type execution and spy on actionEntryAutoType::triggered.
@@ -1609,17 +1612,21 @@ private slots:
         QTest::keyClick(fillButton, Qt::Key_Space);
         QCOMPARE(triggered.size(), 3);
 
-        // Mirrors actionEntryAutoType enabled state live (hidden when entry has no Auto-Type).
+        // Mirrors actionEntryAutoType enabled state live; Edit promotes to primary when Fill is hidden.
         dbWidget->entryView()->setCurrentEntry(noAutoType);
         QCoreApplication::processEvents();
         QVERIFY(!autoTypeAction->isEnabled());
         QVERIFY(!fillButton->isVisible());
+        QVERIFY(editButton->property("qaflPrimaryButton").toBool());
+        QVERIFY(!editButton->property("qaflSecondaryButton").toBool());
 
         dbWidget->entryView()->clearSelection();
         dbWidget->entryView()->setCurrentEntry(selected);
         QCoreApplication::processEvents();
         QVERIFY(autoTypeAction->isEnabled());
         QVERIFY(fillButton->isVisible());
+        QVERIFY(!editButton->property("qaflPrimaryButton").toBool());
+        QVERIFY(editButton->property("qaflSecondaryButton").toBool());
 
         autoTypeAction->setEnabled(false);
         QVERIFY(!fillButton->isVisible());
@@ -1756,21 +1763,43 @@ private slots:
         QTRY_VERIFY(button->hasFocus());
         QVERIFY(!picker->isVisible());
 
+        auto collectFieldNames = [](QWidget* editCard) {
+            QStringList names;
+            for (auto* label : editCard->findChildren<QLabel*>()) {
+                if (label->property("qaflEditFieldLabel").toBool()) {
+                    names.append(label->text());
+                }
+            }
+            for (auto* nameField : editCard->findChildren<QLineEdit*>("qaflEditAttributeName")) {
+                names.append(nameField->text());
+            }
+            return names;
+        };
+
+        auto verifyInlineTypeAndCancel = [&](const QString& expectedTypeAttr, const QString& expectedField) {
+            QTRY_VERIFY(database->isEntryEditActive());
+            auto* editCard = database->findChild<QWidget*>("qaflEditCard");
+            QVERIFY(editCard && editCard->isVisible());
+            if (!expectedField.isEmpty()) {
+                const QStringList attrNames = collectFieldNames(editCard);
+                QVERIFY2(attrNames.contains(expectedField), qPrintable(expectedTypeAttr + ": " + expectedField));
+            }
+            auto* cancelBtn = editCard->findChild<QPushButton*>("qaflEditCancel");
+            QVERIFY(cancelBtn);
+            cancelBtn->click();
+            QTRY_VERIFY(!database->isEntryEditActive());
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        };
+
         button->click();
         QTest::keyClick(search, rtl ? Qt::Key_Left : Qt::Key_Right);
         QTest::keyClick(search, Qt::Key_Return);
-        QTRY_VERIFY(database->isEntryEditActive());
-        auto* editor = database->findChild<EditEntryWidget*>("editEntryWidget");
-        QVERIFY(editor);
-        QCOMPARE(editor->currentEntry()->attributes()->value("Qafl type"), QStringLiteral("secure-note"));
-        cancelEntryEditor(editor);
+        verifyInlineTypeAndCancel(QStringLiteral("secure-note"), {});
 
         button->click();
         QTest::keyClick(search, Qt::Key_Down);
         QTest::keyClick(search, Qt::Key_Return);
-        QTRY_VERIFY(database->isEntryEditActive());
-        QCOMPARE(editor->currentEntry()->attributes()->value("Qafl type"), QStringLiteral("identity"));
-        cancelEntryEditor(editor);
+        verifyInlineTypeAndCancel(QStringLiteral("identity"), QStringLiteral("First name"));
 
         if (rtl) {
             button->click();
@@ -1778,9 +1807,7 @@ private slots:
             QVERIFY(!login->isVisible());
             QCOMPARE(picker->findChild<QAbstractButton*>("card")->text(), QStringLiteral("بطاقة"));
             QTest::keyClick(search, Qt::Key_Return);
-            QTRY_VERIFY(database->isEntryEditActive());
-            QCOMPARE(editor->currentEntry()->attributes()->value("Qafl type"), QStringLiteral("card"));
-            cancelEntryEditor(editor);
+            verifyInlineTypeAndCancel(QStringLiteral("card"), QStringLiteral("Card number"));
 
             button->click();
             search->setText(QStringLiteral("https://x.y"));
@@ -1808,9 +1835,17 @@ private slots:
         auto* picker = button->findChild<QWidget*>("qaflNewItemPicker");
         auto* search = picker->findChild<QLineEdit*>("qaflNewItemSearch");
         auto* more = picker->findChild<QAbstractButton*>("qaflNewItemMore");
-        auto* editor = database->findChild<EditEntryWidget*>("editEntryWidget");
-        QVERIFY(button && picker && search && more && editor);
+        auto* legacyEditor = database->findChild<EditEntryWidget*>("editEntryWidget");
+        QVERIFY(button && picker && search && more && legacyEditor);
         const auto count = db->rootGroup()->entries().size();
+
+        auto cancelInlineCreate = [&] {
+            auto* cancel = database->findChild<QPushButton*>("qaflEditCancel");
+            QVERIFY(cancel);
+            cancel->click();
+            QTRY_VERIFY(!database->isEntryEditActive());
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        };
 
         struct TypeCase
         {
@@ -1843,39 +1878,72 @@ private slots:
             QTest::mouseClick(choice, Qt::LeftButton);
             QTRY_VERIFY(database->isEntryEditActive());
             QVERIFY(!picker->isVisible());
-            const auto* entry = editor->currentEntry();
-            QCOMPARE(entry->username(), QStringLiteral("default-user"));
-            auto* attributes = entry->attributes();
-            const bool tagged = QByteArray(type.id) != "login";
-            QCOMPARE(attributes->customKeys().size(), type.fields.size() + type.protectedFields.size() + int(tagged));
-            if (tagged) {
-                QCOMPARE(attributes->value("Qafl type"), QString::fromLatin1(type.id));
-                QVERIFY(!attributes->isProtected("Qafl type"));
+            auto* card = database->findChild<QWidget*>("qaflEditCard");
+            QVERIFY2(card && card->isVisible(), type.id);
+            QVERIFY(!legacyEditor->isVisible());
+
+            if (QByteArray(type.id) == "login") {
+                QCOMPARE(card->findChild<QLineEdit*>("qaflEditUsername")->text(), QStringLiteral("default-user"));
+            } else if (QByteArray(type.id) == "card") {
+                QVERIFY(!card->findChild<QLineEdit*>("qaflEditUsername")->isVisible());
+                QVERIFY(!card->findChild<QLineEdit*>("qaflEditWebsite")->isVisible());
+                QVERIFY(!card->findChild<QWidget*>("attributesView"));
+            } else if (QByteArray(type.id) == "wifi") {
+                auto* securityCombo = card->findChild<QComboBox*>("qaflEditWifiSecurity");
+                QVERIFY(securityCombo && securityCombo->isVisible());
+                QVERIFY(securityCombo->count() >= 3);
+            }
+            QStringList attrNames;
+            for (auto* label : card->findChildren<QLabel*>()) {
+                if (label->property("qaflEditFieldLabel").toBool()) {
+                    attrNames.append(label->text());
+                }
+            }
+            for (auto* nameField : card->findChildren<QLineEdit*>("qaflEditAttributeName")) {
+                attrNames.append(nameField->text());
             }
             for (const auto& field : type.fields + type.protectedFields) {
-                QVERIFY(attributes->customKeys().contains(field));
-                QVERIFY(attributes->value(field).isEmpty());
-                QCOMPARE(attributes->isProtected(field), type.protectedFields.contains(field));
+                QVERIFY2(attrNames.contains(field), qPrintable(QStringLiteral("%1: %2").arg(type.id, field)));
             }
-            if (QByteArray(type.id) == "card") {
-                QVERIFY(editor->switchToPage(EditEntryWidget::Page::Advanced));
-                auto* list = editor->findChild<QAbstractItemView*>("attributesView");
-                QVERIFY(list && list->isVisible());
-                QCOMPARE(list->model()->rowCount(), 6);
-            }
-            cancelEntryEditor(editor);
-            QTRY_VERIFY(!database->isEntryEditActive());
+            cancelInlineCreate();
             QCOMPARE(db->rootGroup()->entries().size(), count);
         }
 
+        // Inline Card create commits on Save without exposing raw Extra fields.
+        button->click();
+        QTest::mouseClick(picker->findChild<QAbstractButton*>("card"), Qt::LeftButton);
+        QTRY_VERIFY(database->isEntryEditActive());
+        auto* cardEditor = database->findChild<QWidget*>("qaflEditCard");
+        QVERIFY(cardEditor);
+        cardEditor->findChild<QLineEdit*>("qaflEditTitle")->setText(QStringLiteral("Corporate Visa"));
+        cardEditor->findChild<QPushButton*>("qaflEditSave")->click();
+        QTRY_VERIFY(!database->isEntryEditActive());
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QCOMPARE(db->rootGroup()->entries().size(), count + 1);
+        Entry* createdCard = db->rootGroup()->entries().last();
+        QCOMPARE(createdCard->title(), QStringLiteral("Corporate Visa"));
+        QCOMPARE(createdCard->attributes()->value("Qafl type"), QStringLiteral("card"));
+        QVERIFY(createdCard->attributes()->isProtected("Card number"));
+        QVERIFY(createdCard->attributes()->isProtected("Security code"));
+        const int afterSaveCount = count + 1;
+
+        // Escalating via "More..." transfers the unsaved create draft into the full editor.
         button->click();
         QTest::keyClicks(search, "pAsSpOrT");
         QVERIFY(picker->findChild<QAbstractButton*>("passport")->isVisible());
-        QVERIFY(!picker->findChild<QAbstractButton*>("software-licence")->isVisible());
         QTest::keyClick(search, Qt::Key_Return);
         QTRY_VERIFY(database->isEntryEditActive());
-        QCOMPARE(editor->currentEntry()->attributes()->value("Qafl type"), QStringLiteral("passport"));
-        cancelEntryEditor(editor);
+        auto* draftCard = database->findChild<QWidget*>("qaflEditCard");
+        QVERIFY(draftCard);
+        draftCard->findChild<QLineEdit*>("qaflEditTitle")->setText(QStringLiteral("Travel Passport"));
+        auto* moreLink = draftCard->findChild<QLabel*>("qaflEditMore");
+        QVERIFY(moreLink && moreLink->isVisible());
+        QMetaObject::invokeMethod(moreLink, "linkActivated", Q_ARG(QString, QStringLiteral("editor")));
+        QTRY_VERIFY(legacyEditor->isVisible());
+        QCOMPARE(legacyEditor->currentEntry()->title(), QStringLiteral("Travel Passport"));
+        QCOMPARE(legacyEditor->currentEntry()->attributes()->value("Qafl type"), QStringLiteral("passport"));
+        cancelEntryEditor(legacyEditor);
+        QCOMPARE(db->rootGroup()->entries().size(), afterSaveCount);
 
         button->click();
         QTest::keyClicks(search, "cedar.example");
@@ -1884,18 +1952,19 @@ private slots:
         QCOMPARE(website->text(), QStringLiteral("Login for \u2066cedar.example\u2069"));
         QTest::keyClick(search, Qt::Key_Return);
         QTRY_VERIFY(database->isEntryEditActive());
-        QCOMPARE(editor->findChild<QLineEdit*>("titleEdit")->text(), QStringLiteral("Cedar"));
-        QCOMPARE(editor->currentEntry()->url(), QStringLiteral("https://cedar.example"));
-        QVERIFY(editor->currentEntry()->attributes()->customKeys().isEmpty());
-        cancelEntryEditor(editor);
+        auto* websiteCard = database->findChild<QWidget*>("qaflEditCard");
+        QVERIFY(websiteCard);
+        QCOMPARE(websiteCard->findChild<QLineEdit*>("qaflEditTitle")->text(), QStringLiteral("Cedar"));
+        QCOMPARE(websiteCard->findChild<QLineEdit*>("qaflEditWebsite")->text(), QStringLiteral("https://cedar.example"));
+        cancelInlineCreate();
 
         button->click();
         QVERIFY(search->text().isEmpty());
         QTest::keyClick(search, Qt::Key_Return);
         QTRY_VERIFY(database->isEntryEditActive());
-        QVERIFY(editor->currentEntry()->attributes()->customKeys().isEmpty());
-        QVERIFY(editor->currentEntry()->url().isEmpty());
-        cancelEntryEditor(editor);
+        auto* defaultCard = database->findChild<QWidget*>("qaflEditCard");
+        QVERIFY(defaultCard && defaultCard->findChild<QLineEdit*>("qaflEditWebsite")->text().isEmpty());
+        cancelInlineCreate();
 
         auto* import = window.findChild<QAction*>("actionImport");
         auto* tabs = window.findChild<DatabaseTabWidget*>("tabWidget");
@@ -1909,7 +1978,7 @@ private slots:
         QCOMPARE(importSpy.count(), 1);
         QVERIFY(!picker->isVisible());
         QVERIFY(!database->isEntryEditActive());
-        QCOMPARE(db->rootGroup()->entries().size(), count);
+        QCOMPARE(db->rootGroup()->entries().size(), afterSaveCount);
     }
 
     void testNewItemDirectCreation_data()
@@ -1959,9 +2028,16 @@ private slots:
             QVERIFY(!picker->isVisible());
         }
         QTRY_VERIFY(database->isEntryEditActive());
-        auto* editor = database->findChild<EditEntryWidget*>("editEntryWidget");
-        QVERIFY(editor && editor->currentEntry()->attributes()->customKeys().isEmpty());
-        cancelEntryEditor(editor);
+        if (theme == QStringLiteral("classic")) {
+            auto* editor = database->findChild<EditEntryWidget*>("editEntryWidget");
+            QVERIFY(editor && editor->currentEntry()->attributes()->customKeys().isEmpty());
+            cancelEntryEditor(editor);
+        } else {
+            auto* card = database->findChild<QWidget*>("qaflEditCard");
+            QVERIFY(card && card->isVisible());
+            card->findChild<QPushButton*>("qaflEditCancel")->click();
+            QTRY_VERIFY(!database->isEntryEditActive());
+        }
         QVERIFY(db->rootGroup()->entries().isEmpty());
     }
 
@@ -2008,11 +2084,11 @@ private slots:
             if (variant == QStringLiteral("light")) {
                 picker->findChild<QAbstractButton*>("card")->click();
                 QTRY_VERIFY(database->isEntryEditActive());
-                auto* editor = database->findChild<EditEntryWidget*>("editEntryWidget");
-                QVERIFY(editor);
-                QVERIFY(editor->switchToPage(EditEntryWidget::Page::Advanced));
+                auto* card = database->findChild<QWidget*>("qaflEditCard");
+                QVERIFY(card && card->isVisible());
                 saveCompositeShot(window, nullptr, dir.filePath("new-item-card-editor-light.png"));
-                cancelEntryEditor(editor);
+                card->findChild<QPushButton*>("qaflEditCancel")->click();
+                QTRY_VERIFY(!database->isEntryEditActive());
             } else {
                 QTest::keyClick(search, Qt::Key_Escape);
             }

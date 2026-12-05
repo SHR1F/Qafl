@@ -20,7 +20,11 @@ namespace Qafl::Edit
 {
     void styleFullEditor(EditWidget* editor);
     void openFullEditor(DatabaseWidget* database, EditEntryWidget::Page page = EditEntryWidget::Page::Main);
-    bool beginInPlace(DatabaseWidget* database, Entry* entry, std::function<void()> openFullEditor);
+    bool beginInPlace(DatabaseWidget* database,
+                      Entry* entry,
+                      std::function<void()> openFullEditor,
+                      bool create = false,
+                      std::function<void(bool)> finishCreate = {});
     bool isEditing(const DatabaseWidget* database);
     bool isModified(const DatabaseWidget* database);
     bool deferSearchRefresh(DatabaseWidget* database);

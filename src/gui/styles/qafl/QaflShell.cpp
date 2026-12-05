@@ -9,6 +9,7 @@
 #include "QaflShortcuts.h"
 
 #include "QaflCards.h"
+#include "QaflCockpit.h"
 #include "QaflEmergencySheet.h"
 #include "QaflIcons.h"
 #include "QaflLayout.h"
@@ -26,7 +27,6 @@
 #include "core/Entry.h"
 #include "core/InactivityTimer.h"
 #include "core/Metadata.h"
-#include "core/PasswordGenerator.h"
 #include "core/Tools.h"
 #include "gui/ApplicationSettingsWidget.h"
 #include "gui/Clipboard.h"
@@ -46,7 +46,6 @@
 #include <QApplication>
 #include <QButtonGroup>
 #include <QCoreApplication>
-#include <QDesktopServices>
 #include <QEvent>
 #include <QFileInfo>
 #include <QGridLayout>
@@ -710,92 +709,6 @@ namespace Qafl::Shell
                     option->font = Type::body();
                 }
             }
-        };
-
-        // The site change happens outside Qafl. Keep the replacement in memory until the user confirms it
-        // worked, then use the editor's normal validation, history and save path.
-        class GuidedRotation final : public QWidget
-        {
-        public:
-            GuidedRotation(QWidget* editor, Entry* entry, QLineEdit* field, QPushButton* save)
-                : QWidget(editor)
-            {
-                setObjectName(QStringLiteral("qaflGuidedRotation"));
-                auto* layout = new QVBoxLayout(this);
-                layout->setContentsMargins(16, 8, 16, 8);
-                auto* heading = new QLabel(Text::tr("Guided Rotation"), this);
-                Type::apply(heading, Type::bodyStrong);
-                layout->addWidget(heading);
-                auto* instructions = new QLabel(
-                    Text::tr("Open account security. Copy the replacement to the site. Save here once it works."), this);
-                instructions->setWordWrap(true);
-                Type::apply(instructions, Type::caption);
-                layout->addWidget(instructions);
-                auto* controls = new QGridLayout;
-                layout->addLayout(controls);
-                auto makeButton = [&](const QString& text, const char* name, int row, int column) {
-                    auto* button = new QPushButton(text, this);
-                    button->setObjectName(QLatin1String(name));
-                    button->setAutoDefault(false);
-                    Type::apply(button, Type::controlLabelRegular);
-                    controls->addWidget(button, row, column);
-                    return button;
-                };
-                const auto storedUrl = entry->url();
-                const auto directory = Watchtower::siteForWebsite(storedUrl);
-                auto url = directory.changePassword.isValid() ? directory.changePassword : directory.security;
-                if (!url.isValid()) {
-                    url = Watchtower::websiteUrl(storedUrl);
-                }
-                auto* site = makeButton(Text::tr("Open account security"), "qaflRotateWebsite", 0, 0);
-                site->setEnabled(url.isValid());
-                connect(site, &QPushButton::clicked, this, [url] { QDesktopServices::openUrl(url); });
-                auto* old = makeButton(Text::tr("Copy current password"), "qaflRotateCopyCurrent", 0, 1);
-                connect(old, &QPushButton::clicked, this, [entry = QPointer<Entry>(entry)] {
-                    if (entry) {
-                        clipboard()->setText(entry->password());
-                    }
-                });
-                auto* stage = makeButton(Text::tr("Copy new password"), "qaflRotateCopyNew", 1, 0);
-                m_save = makeButton(Text::tr("Site accepted · Save"), "qaflRotateSave", 1, 1);
-                m_save->setEnabled(false);
-                connect(stage, &QPushButton::clicked, this, [this] {
-                    if (m_staged.isEmpty()) {
-                        PasswordGenerator generator;
-                        generator.setLength(24);
-                        generator.setCharClasses(PasswordGenerator::DefaultCharset);
-                        generator.setFlags(PasswordGenerator::DefaultFlags);
-                        m_staged = generator.generatePassword();
-                    }
-                    if (!m_staged.isEmpty()) {
-                        clipboard()->setText(m_staged);
-                        m_save->setEnabled(true);
-                    }
-                });
-                connect(m_save, &QPushButton::clicked, this, [this, field, save] {
-                    if (!m_staged.isEmpty()) {
-                        field->setEchoMode(QLineEdit::Password);
-                        field->setText(m_staged);
-                        save->click();
-                    }
-                });
-                static_cast<QVBoxLayout*>(editor->layout())->insertWidget(1, this);
-                show();
-                stage->setFocus();
-            }
-
-        protected:
-            void hideEvent(QHideEvent* event) override
-            {
-                m_staged.fill(QChar());
-                m_staged.clear();
-                m_save->setEnabled(false);
-                QWidget::hideEvent(event);
-            }
-
-        private:
-            QString m_staged;
-            QPushButton* m_save;
         };
 
         class Sidebar final : public QWidget
@@ -1463,11 +1376,18 @@ namespace Qafl::Shell
                             context->setText(issue);
                             layout->insertWidget(0, m_editReturnBar);
                             m_editReturnBar->show();
-                        }
-                        auto* field = editor->findChild<QLineEdit*>(QStringLiteral("qaflEditPassword"));
-                        auto* save = editor->findChild<QPushButton*>(QStringLiteral("qaflEditSave"));
-                        if (field && save) {
-                            new GuidedRotation(editor, entry, field, save);
+                            auto* bar = new Cockpit::GuidedRotationBar(editor, entry, m_database);
+                            layout->insertWidget(1, bar);
+                            bar->show();
+                            auto* cancel = editor->findChild<QPushButton*>(QStringLiteral("qaflEditCancel"));
+                            connect(bar, &Cockpit::GuidedRotationBar::finished, editor, [this, cancel](bool) {
+                                if (cancel && Edit::isEditing(m_database)) {
+                                    cancel->click();
+                                }
+                            });
+                            if (auto* copyNew = bar->findChild<QPushButton*>(QStringLiteral("qaflRotateCopyNew"))) {
+                                copyNew->setFocus(Qt::OtherFocusReason);
+                            }
                         }
                     }
                 }

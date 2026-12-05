@@ -14951,6 +14951,102 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Saved on this device</source>
         <translation>محفوظ على هذا الجهاز</translation>
     </message>
+    <message>
+        <source>Reveal</source>
+        <translation>إظهار</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>إخفاء</translation>
+    </message>
+    <message>
+        <source>Large type</source>
+        <translation>خط كبير</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>نسخ</translation>
+    </message>
+    <message>
+        <source>Recovery codes</source>
+        <translation>رموز الاسترداد</translation>
+    </message>
+    <message>
+        <source>Copy next</source>
+        <translation>نسخ التالي</translation>
+    </message>
+    <message>
+        <source>%1 of %2 left</source>
+        <translation>متبقي %1 من %2</translation>
+    </message>
+    <message>
+        <source>Used</source>
+        <translation>مستخدم</translation>
+    </message>
+    <message>
+        <source>[moved to protected field]</source>
+        <translation>[تم نقله إلى حقل محمي]</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::SafetySummary</name>
+    <message>
+        <source>Secret found in plaintext notes</source>
+        <translation>تم العثور على سر في الملاحظات النصية</translation>
+    </message>
+    <message>
+        <source>Move this secret into a protected custom field.</source>
+        <translation>انقل هذا السر إلى حقل مخصص محمي.</translation>
+    </message>
+    <message>
+        <source>Move to protected field</source>
+        <translation>نقل إلى حقل محمي</translation>
+    </message>
+    <message>
+        <source>No recovery codes left</source>
+        <translation>لم يتبقّ أي رموز استرداد</translation>
+    </message>
+    <message numerus="yes">
+        <source>Only %n recovery code(s) left</source>
+        <translation>
+            <numerusform>لم يتبقّ سوى %n رمز استرداد</numerusform>
+            <numerusform>متبقي رمز استرداد واحد فقط</numerusform>
+            <numerusform>متبقي رمزا استرداد فقط</numerusform>
+            <numerusform>متبقي %n رموز استرداد فقط</numerusform>
+            <numerusform>متبقي %n رمز استرداد فقط</numerusform>
+            <numerusform>متبقي %n رمز استرداد فقط</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 of %2 recovery codes left</source>
+        <translation>متبقي %1 من %2 رمز استرداد</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Cockpit</name>
+    <message>
+        <source>Open change-password page</source>
+        <translation>فتح صفحة تغيير كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Open security settings</source>
+        <translation>فتح إعدادات الأمان</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Edit::Card</name>
+    <message>
+        <source>Recovery codes</source>
+        <translation>رموز الاسترداد</translation>
+    </message>
+    <message>
+        <source>Show recovery codes</source>
+        <translation>إظهار رموز الاسترداد</translation>
+    </message>
+    <message>
+        <source>Hide recovery codes</source>
+        <translation>إخفاء رموز الاسترداد</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Cards</name>

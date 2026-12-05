@@ -17,6 +17,7 @@
 
 #include "QaflTypeCards.h"
 
+#include "QaflCockpit.h"
 #include "QaflNewItem.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
@@ -336,54 +337,6 @@ namespace Qafl::TypeCards
             button->setIconSize({15, 15});
             Type::apply(button, Type::controlLabelRegular);
         }
-
-        class LargeTypeTile final : public QFrame
-        {
-        public:
-            LargeTypeTile(int index, QChar ch, QWidget* parent)
-                : QFrame(parent)
-                , m_index(index)
-                , m_ch(ch)
-            {
-                setFrameShape(QFrame::NoFrame);
-                setFixedSize(46, 58);
-                setLayoutDirection(Qt::LeftToRight);
-            }
-
-            void clearChar()
-            {
-                m_ch = QChar();
-                update();
-            }
-
-        protected:
-            void paintEvent(QPaintEvent*) override
-            {
-                QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-                const auto colors = current();
-                painter.setBrush(QColor(colors.bgElevated));
-                painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8.0, 8.0);
-
-                painter.setFont(Type::caption());
-                painter.setPen(QColor(colors.textSecondary));
-                painter.drawText(QRect(0, 4, width(), 16), Qt::AlignCenter, QString::number(m_index));
-
-                if (!m_ch.isNull()) {
-                    const QRgb ink = m_ch.isDigit() ? colors.pwDigit
-                                                    : (m_ch.isLetter() ? colors.pwLetter : colors.pwSymbol);
-                    painter.setFont(Type::title());
-                    painter.setPen(QColor(ink));
-                    const QString display = m_ch == QLatin1Char(' ') ? QStringLiteral("\u2423") : QString(m_ch);
-                    painter.drawText(QRect(0, 18, width(), height() - 20), Qt::AlignCenter, display);
-                }
-            }
-
-        private:
-            int m_index = 0;
-            QChar m_ch;
-        };
     } // namespace
 
     QString formatCardNumber(const QString& raw, bool revealed)
@@ -1549,13 +1502,7 @@ namespace Qafl::TypeCards
     {
         // Close any open Large Type dialog immediately on lock/switch.
         if (m_largeTypeDialog) {
-            for (auto* child : m_largeTypeDialog->findChildren<QWidget*>()) {
-                if (auto* tile = dynamic_cast<LargeTypeTile*>(child)) {
-                    tile->clearChar();
-                }
-            }
             m_largeTypeDialog->close();
-            m_largeTypeDialog->deleteLater();
             m_largeTypeDialog = nullptr;
         }
 
@@ -1807,51 +1754,11 @@ namespace Qafl::TypeCards
         if (m_wifiPassword.isEmpty()) {
             return;
         }
-        if (m_largeTypeDialog) {
-            m_largeTypeDialog->close();
-            m_largeTypeDialog->deleteLater();
-        }
-
-        auto* dialog = new QDialog(window());
-        dialog->setObjectName(QStringLiteral("qaflLargeTypeDialog"));
-        dialog->setWindowTitle(Text::tr("Large type"));
-        dialog->setAttribute(Qt::WA_DeleteOnClose);
-        m_largeTypeDialog = dialog;
-
-        auto* layout = new QVBoxLayout(dialog);
-        layout->setContentsMargins(20, 18, 20, 16);
-        layout->setSpacing(12);
-
-        auto* heading = new QLabel(m_wifiSsid.isEmpty() ? Text::tr("Wi-Fi passphrase") : m_wifiSsid, dialog);
-        heading->setTextFormat(Qt::PlainText);
-        Type::apply(heading, Type::subtitle);
-        applyLabelColor(heading, current().textPrimary);
-        layout->addWidget(heading);
-
-        auto* gridHost = new QWidget(dialog);
-        auto* grid = new QGridLayout(gridHost);
-        grid->setContentsMargins(0, 0, 0, 0);
-        grid->setSpacing(6);
-        constexpr int Columns = 10;
-        for (int i = 0; i < m_wifiPassword.size(); ++i) {
-            auto* tile = new LargeTypeTile(i + 1, m_wifiPassword.at(i), gridHost);
-            grid->addWidget(tile, i / Columns, i % Columns);
-        }
-        layout->addWidget(gridHost);
-
-        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, dialog);
-        connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::close);
-        layout->addWidget(buttons);
-
-        connect(dialog, &QDialog::finished, dialog, [dialog] {
-            for (auto* child : dialog->findChildren<QWidget*>()) {
-                if (auto* tile = dynamic_cast<LargeTypeTile*>(child)) {
-                    tile->clearChar();
-                }
-            }
-        });
-
-        dialog->show();
+        m_largeTypeDialog = Cockpit::showLargeType(
+            this,
+            m_wifiSsid.isEmpty() ? Text::tr("Wi-Fi passphrase") : m_wifiSsid,
+            m_wifiPassword,
+            m_dbWidget);
     }
 
     void VisualHost::populateApiKey(const Entry* entry)

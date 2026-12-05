@@ -947,6 +947,48 @@ private slots:
         applyTheme("light");
     }
 
+    void testNoteSecretDetectionAndRecoveryAlert()
+    {
+        QVERIFY(!S::detectNoteSecret(QStringLiteral("Remember to renew domain in October.")).found);
+
+        const auto pemMatch = S::detectNoteSecret(
+            QStringLiteral("Server key:\n-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAtest\n-----END RSA PRIVATE KEY-----"),
+            true);
+        QVERIFY(pemMatch.found);
+        QCOMPARE(pemMatch.fieldName, QStringLiteral("Private key"));
+        QVERIFY(pemMatch.secretValue.contains(QStringLiteral("BEGIN RSA PRIVATE KEY")));
+
+        const auto ghMatch = S::detectNoteSecret(QStringLiteral("CI token ghp_1234567890abcdef1234567890abcdef1234"), true);
+        QVERIFY(ghMatch.found);
+        QCOMPARE(ghMatch.fieldName, QStringLiteral("Secret token"));
+        QCOMPARE(ghMatch.secretValue, QStringLiteral("ghp_1234567890abcdef1234567890abcdef1234"));
+
+        const auto labeledMatch = S::detectNoteSecret(QStringLiteral("api_key: supersecretvalue42\nok"), true);
+        QVERIFY(labeledMatch.found);
+        QCOMPARE(labeledMatch.fieldName, QStringLiteral("Moved secret"));
+        QCOMPARE(labeledMatch.secretValue, QStringLiteral("supersecretvalue42"));
+
+        auto database = makeDatabase();
+        auto* entry = addEntry(database->rootGroup(), QStringLiteral("GitHub"), strong("gh"), QStringLiteral("https://github.com"));
+        entry->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
+        entry->setNotes(QStringLiteral("Backup token ghp_1234567890abcdef1234567890abcdef1234"));
+        entry->attributes()->set(
+            QLatin1String(W::RecoveryCodesAttribute),
+            QStringLiteral("[x] aaaa-1111\n[x] bbbb-2222\n[ ] cccc-3333"),
+            true);
+
+        const auto summary = S::summarize(entry, Now);
+        QVERIFY(std::any_of(summary.problems.cbegin(), summary.problems.cend(), [](const S::Problem& p) {
+            return p.action == S::Action::MoveNoteSecret && p.title == QStringLiteral("Secret found in plaintext notes");
+        }));
+        QVERIFY(std::any_of(summary.problems.cbegin(), summary.problems.cend(), [](const S::Problem& p) {
+            return p.title == QStringLiteral("Only 1 recovery code(s) left");
+        }));
+        QVERIFY(std::any_of(summary.rows.cbegin(), summary.rows.cend(), [](const S::Row& r) {
+            return r.text == QStringLiteral("1 of 3 recovery codes left") && r.tone == Tone::Attention;
+        }));
+    }
+
     void testPerformanceWith5000Entries()
     {
         auto database = makeDatabase();

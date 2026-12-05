@@ -805,6 +805,36 @@ private slots:
         QTRY_VERIFY(!action->isEnabled());
     }
 
+    void testRecoveryCodesAndUpgrades()
+    {
+        const QString raw = QStringLiteral("[x] 1111-2222\n3333-4444\n[X] 5555-6666\n[ ] 7777-8888");
+        const auto parsed = Radar::parseRecoveryCodes(raw);
+        QCOMPARE(parsed.size(), 4);
+        QVERIFY(parsed[0].used && parsed[0].code == QStringLiteral("1111-2222"));
+        QVERIFY(!parsed[1].used && parsed[1].code == QStringLiteral("3333-4444"));
+        QVERIFY(parsed[2].used && parsed[2].code == QStringLiteral("5555-6666"));
+        QVERIFY(!parsed[3].used && parsed[3].code == QStringLiteral("7777-8888"));
+
+        auto database = makeDatabase();
+        auto* entry = addEntry(database, QStringLiteral("Cloud"), strong("cloud"), QStringLiteral("https://cloud.example"));
+        entry->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
+        entry->attributes()->set(
+            QLatin1String(Radar::RecoveryCodesAttribute), Radar::serializeRecoveryCodes(parsed), true);
+
+        int remaining = 0;
+        int total = 0;
+        Radar::recoveryCodeStats(entry, remaining, total);
+        QCOMPARE(remaining, 2);
+        QCOMPARE(total, 4);
+
+        const auto report = Radar::analyze(database, QDateTime::currentDateTimeUtc());
+        const auto upgrades = report.of(Category::Upgrades);
+        QCOMPARE(upgrades.size(), 1);
+        QVERIFY(upgrades.first().entry == entry);
+        QVERIFY(!upgrades.first().reason.contains(QStringLiteral("3333-4444")));
+        QVERIFY(!upgrades.first().reason.contains(QStringLiteral("7777-8888")));
+    }
+
     void cleanupTestCase()
     {
         // MainWindow actions live in the process-wide collection.

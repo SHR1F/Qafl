@@ -45,6 +45,7 @@
 #include <QPixmapCache>
 #include <QPushButton>
 #include <QRandomGenerator>
+#include <QRegularExpression>
 #include <QStyle>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -286,6 +287,55 @@ namespace Qafl::SafetySummary
         }
     } // namespace
 
+    NoteSecretMatch detectNoteSecret(const QString& notes, bool extractValue)
+    {
+        NoteSecretMatch out;
+        if (notes.trimmed().isEmpty()) {
+            return out;
+        }
+        static const QRegularExpression pemRe(
+            QStringLiteral("-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\\s\\S]+?-----END [A-Z0-9 ]*PRIVATE KEY-----"));
+        if (const auto m = pemRe.match(notes); m.hasMatch()) {
+            out.found = true;
+            out.fieldName = Text::tr("Private key");
+            out.matchStart = m.capturedStart(0);
+            out.matchLength = m.capturedLength(0);
+            if (extractValue) {
+                out.secretValue = m.captured(0);
+            }
+            return out;
+        }
+        static const QRegularExpression tokenRe(
+            QStringLiteral("\\b(AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9_]{20,}|sk-(?:live-|test-|proj-)?[A-Za-z0-9_-]{20,})\\b"));
+        if (const auto m = tokenRe.match(notes); m.hasMatch()) {
+            out.found = true;
+            out.fieldName = Text::tr("Secret token");
+            out.matchStart = m.capturedStart(1);
+            out.matchLength = m.capturedLength(1);
+            if (extractValue) {
+                out.secretValue = m.captured(1);
+            }
+            return out;
+        }
+        static const QRegularExpression labeledRe(
+            QStringLiteral("(?im)^\\s*(password|passphrase|secret|api[\\s_-]?key|access[\\s_-]?token|token|pin)\\s*[:=]\\s*(\\S{6,})\\s*$"));
+        if (const auto m = labeledRe.match(notes); m.hasMatch()) {
+            const auto value = m.capturedView(2);
+            if (!value.startsWith(QLatin1String("http://"), Qt::CaseInsensitive)
+                && !value.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)) {
+                out.found = true;
+                out.fieldName = Text::tr("Moved secret");
+                out.matchStart = m.capturedStart(2);
+                out.matchLength = m.capturedLength(2);
+                if (extractValue) {
+                    out.secretValue = m.captured(2);
+                }
+                return out;
+            }
+        }
+        return out;
+    }
+
     int otherUsers(const Entry* entry)
     {
         return otherUsers(entry, entry->password());
@@ -306,6 +356,9 @@ namespace Qafl::SafetySummary
         }
 
         const bool hasTotp = entry->hasTotp();
+        int recoveryRemaining = -1;
+        int recoveryTotal = 0;
+        const bool hasRecovery = Watchtower::recoveryCodeStats(entry, recoveryRemaining, recoveryTotal);
         QDateTime changed;
         if (hasPassword && !entry->isAttributeReference(EntryAttributes::PasswordKey)) {
             changed = Watchtower::passwordChangedAt(entry);
@@ -364,10 +417,31 @@ namespace Qafl::SafetySummary
                                         QStringLiteral("fingerprint"),
                                         Action::SetupTotp});
             }
+            if (hasRecovery && recoveryRemaining <= 2) {
+                result.problems.append({Tone::Attention,
+                                        recoveryRemaining == 0
+                                            ? Text::tr("No recovery codes left")
+                                            : Text::tr("Only %n recovery code(s) left", nullptr, recoveryRemaining),
+                                        Text::tr("Generate fresh recovery codes in your account security settings."),
+                                        QStringLiteral("shield-alert"),
+                                        Action::None});
+            }
+            if (entry->attributes() && !entry->attributes()->isProtected(EntryAttributes::NotesKey)
+                && detectNoteSecret(entry->notes(), false).found) {
+                result.problems.append({Tone::Bad,
+                                        Text::tr("Secret found in plaintext notes"),
+                                        Text::tr("Move this secret into a protected custom field."),
+                                        QStringLiteral("password-show-off"),
+                                        Action::MoveNoteSecret});
+            }
         }
 
         if (hasPassword && hasTotp) {
             result.rows.append({Tone::Good, Text::tr("2FA code saved")});
+        }
+        if (hasRecovery && result.rows.size() < 3) {
+            result.rows.append({recoveryRemaining <= 2 ? Tone::Attention : Tone::Neutral,
+                                Text::tr("%1 of %2 recovery codes left").arg(recoveryRemaining).arg(recoveryTotal)});
         }
         if (changed.isValid()) {
             result.passwordChangedText = Text::tr("Password changed %1").arg(shortDate(changed));
@@ -537,6 +611,7 @@ namespace Qafl::SafetySummary
             switch (action) {
             case Action::RotatePassword: return Text::tr("Guided Rotate");
             case Action::SetupTotp: return Text::tr("Add 2FA code");
+            case Action::MoveNoteSecret: return Text::tr("Move to protected field");
             case Action::None: return {};
             }
             return {};
@@ -898,6 +973,8 @@ namespace Qafl::SafetySummary
                 emit rotatePasswordRequested();
             } else if (action == Action::SetupTotp) {
                 emit setupTotpRequested();
+            } else if (action == Action::MoveNoteSecret) {
+                emit moveNoteSecretRequested();
             }
         }))
         , m_badge(new Badge(parent))

@@ -266,3 +266,7 @@ breaks in the multiline TS entries and preserve the bidi isolates in the About c
 | --- | --- | --- |
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflTypeCards.cpp # QAFL-HOOK: Qafl type-aware visual cards` | Build the Qafl type-aware visual detail cards (Payment Card, offline Wi-Fi QR card, API Key `.env` card, and non-login item templates). |
 | `tests/gui/CMakeLists.txt` | `testqafltypecards` (`TestQaflTypeCards.cpp`) | Verify payment card masking/reveal/copy/deduplication, offline Wi-Fi QR payload escaping/rendering/clear-on-lock, API key `.env` snippet masking/copy, and non-login hiding of empty login fields. |
+
+### Task 6 Unified Inline Create/Edit, Named Chips, Recovery Codes & Secret-in-Notes
+| `src/gui/DatabaseWidget.cpp` | `// QAFL-HOOK: create and edit entries in place` in `switchToEntryEdit(Entry*, bool)` | Route both entry creation and editing in Qafl Cards mode into `Qafl::Edit::beginInPlace(..., create, finishCreate)` while leaving Classic theme on `EditEntryWidget`. |
+| `share/translations/keepassxc_ar.ts` | `Qafl::SafetySummary`, `Qafl::Cockpit`, `Qafl::Edit::Card`, `EntryPreviewWidget` contexts | Localize interactive Recovery Codes, Secret-in-Notes detection, named password action chips, and `GuidedRotationBar` action labels. |

@@ -32,6 +32,7 @@
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -563,17 +564,35 @@ namespace Qafl::Edit
             Q_DECLARE_TR_FUNCTIONS(Qafl::Edit::Card)
 
         public:
-            Card(DatabaseWidget* database, QWidget* host, Entry* entry, std::function<void()> openFullEditor)
+            Card(DatabaseWidget* database,
+                 QWidget* host,
+                 Entry* entry,
+                 std::function<void()> openFullEditor,
+                 bool create = false,
+                 std::function<void(bool)> finishCreate = {})
                 : QWidget(host)
                 , m_database(database)
                 , m_entry(entry)
-                , m_group(database->currentGroup())
+                , m_group(entry && entry->group() ? entry->group() : database->currentGroup())
                 , m_openFullEditor(std::move(openFullEditor))
+                , m_finishCreate(std::move(finishCreate))
+                , m_create(create)
                 , m_originalTags(Layout::previewTags(entry))
             {
                 setObjectName("qaflEditCard");
-                setAccessibleName(tr("Edit item"));
+                setAccessibleName(m_create ? tr("New item") : tr("Edit item"));
                 m_originalAttributes.copyDataFrom(entry->attributes());
+
+                const auto& detectedType = NewItem::detectType(entry);
+                const auto typeId = QLatin1String(detectedType.id);
+                const bool isLogin = (typeId == QLatin1String("login"));
+                const bool isCard = (typeId == QLatin1String("card"));
+                const bool isNote = (typeId == QLatin1String("secure-note"));
+                const bool isWifi = (typeId == QLatin1String("wifi"));
+                const bool isApiKey = (typeId == QLatin1String("api-key"));
+                const bool showUrlField = isLogin || isApiKey || (!m_create && !original(EntryAttributes::URLKey).isEmpty());
+                const bool showUsernameField = isLogin || (!m_create && !original(EntryAttributes::UserNameKey).isEmpty());
+                const bool showPasswordField = isLogin || isWifi || isApiKey || (!m_create && !original(EntryAttributes::PasswordKey).isEmpty());
 
                 auto* layout = new QVBoxLayout(this);
                 layout->setContentsMargins(0, 0, 0, 0);
@@ -584,7 +603,9 @@ namespace Qafl::Edit
                 auto* barLayout = new QHBoxLayout(m_bar);
                 barLayout->setContentsMargins(16, 8, 16, 8);
                 barLayout->setSpacing(6);
-                m_heading = new QLabel(tr("Editing"), m_bar);
+                m_heading = new QLabel(
+                    m_create ? tr("New %1").arg(NewItem::typeName(detectedType)) : tr("Editing"),
+                    m_bar);
                 Type::apply(m_heading, Type::bodyStrong);
                 m_heading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
                 m_bar->setAutoFillBackground(true);
@@ -613,20 +634,38 @@ namespace Qafl::Edit
                 m_body->setContentsMargins(24, 16, 24, 16);
                 m_body->setSpacing(16);
 
-                const bool isLogin = (QLatin1String(NewItem::detectType(entry).id) == QLatin1String("login"));
+                // Prepare field hosts so each item type shows only meaningful typed controls.
+                m_websiteFieldHost = new QWidget(m_bodyWidget);
+                auto* websiteHostLayout = new QVBoxLayout(m_websiteFieldHost);
+                websiteHostLayout->setContentsMargins(0, 0, 0, 0);
+                m_url = line(isApiKey ? tr("Endpoint URL") : tr("Website"), "qaflEditWebsite", original(EntryAttributes::URLKey), true, m_websiteFieldHost);
+                websiteHostLayout->addLayout(field(isApiKey ? tr("Endpoint URL") : tr("Website"), m_url, rowFor(m_url, EntryAttributes::URLKey, isApiKey ? tr("Endpoint URL") : tr("Website"))));
+                m_websiteFieldHost->setVisible(showUrlField);
                 if (isLogin) {
-                    m_url = standardField(tr("Website"), "qaflEditWebsite", EntryAttributes::URLKey, true);
+                    m_body->addWidget(m_websiteFieldHost);
                 }
 
-                m_title = standardField(tr("Title"), "qaflEditTitle", EntryAttributes::TitleKey);
+                const QString titleLabel = isCard ? tr("Card name") : (isWifi ? tr("Wi-Fi name") : tr("Title"));
+                m_title = standardField(titleLabel, "qaflEditTitle", EntryAttributes::TitleKey);
                 Type::apply(m_title, Type::detailTitle);
                 m_title->setMinimumHeight(48);
 
-                m_username = standardField(tr("Username"), "qaflEditUsername", EntryAttributes::UserNameKey, true);
+                m_usernameFieldHost = new QWidget(m_bodyWidget);
+                auto* usernameHostLayout = new QVBoxLayout(m_usernameFieldHost);
+                usernameHostLayout->setContentsMargins(0, 0, 0, 0);
+                m_username = line(tr("Username"), "qaflEditUsername", original(EntryAttributes::UserNameKey), true, m_usernameFieldHost);
+                usernameHostLayout->addLayout(field(tr("Username"), m_username, rowFor(m_username, EntryAttributes::UserNameKey, tr("Username"))));
+                m_usernameFieldHost->setVisible(showUsernameField);
+                m_body->addWidget(m_usernameFieldHost);
+
+                m_passwordFieldHost = new QWidget(m_bodyWidget);
+                auto* passwordHostLayout = new QVBoxLayout(m_passwordFieldHost);
+                passwordHostLayout->setContentsMargins(0, 0, 0, 0);
                 auto* passwordGroup = new QVBoxLayout;
                 passwordGroup->setContentsMargins(0, 0, 0, 0);
                 passwordGroup->setSpacing(6);
-                m_password = line(tr("Password"), "qaflEditPassword", entry->password(), true);
+                const QString passwordLabel = isWifi ? tr("Passphrase") : (isApiKey ? tr("Secret / Token") : tr("Password"));
+                m_password = line(passwordLabel, "qaflEditPassword", entry->password(), true, m_passwordFieldHost);
                 Type::apply(m_password, Type::fieldValueMono);
                 addInlineReveal(
                     m_password,
@@ -646,21 +685,23 @@ namespace Qafl::Edit
                 auto* strengthRow = new QHBoxLayout;
                 strengthRow->setContentsMargins(0, 0, 0, 0);
                 strengthRow->setSpacing(8);
-                m_strength = new StrengthBar(m_bodyWidget);
+                m_strength = new StrengthBar(m_passwordFieldHost);
                 m_strength->setAccessibleName(tr("Password strength"));
-                m_strengthLabel = new QLabel(m_bodyWidget);
+                m_strengthLabel = new QLabel(m_passwordFieldHost);
                 m_strengthLabel->setObjectName(QStringLiteral("qaflEditStrengthLabel"));
                 m_strengthLabel->setTextFormat(Qt::PlainText);
                 Type::apply(m_strengthLabel, Type::listSecondary);
                 strengthRow->addWidget(m_strength, 1, Qt::AlignVCenter);
                 strengthRow->addWidget(m_strengthLabel, 0, Qt::AlignVCenter);
                 passwordGroup->addLayout(strengthRow);
-                m_body->addLayout(field(tr("Password"), m_password, passwordGroup));
+                passwordHostLayout->addLayout(field(passwordLabel, m_password, passwordGroup));
+                m_passwordFieldHost->setVisible(showPasswordField);
+                m_body->addWidget(m_passwordFieldHost);
                 connect(m_password, &QLineEdit::textChanged, this, &Card::updateStrength);
                 updateStrength();
 
                 if (!isLogin) {
-                    m_url = standardField(tr("Website"), "qaflEditWebsite", EntryAttributes::URLKey, true);
+                    m_body->addWidget(m_websiteFieldHost);
                 }
                 m_autoTitle = isLogin && !m_originalAttributes.isProtected(EntryAttributes::TitleKey)
                               && original(EntryAttributes::TitleKey).trimmed().isEmpty();
@@ -670,7 +711,23 @@ namespace Qafl::Edit
                         m_title->setText(suggestTitleFromUrl(text));
                     }
                 });
-                addNotes();
+
+                // Place typed custom attributes right above Notes for non-login items (e.g. Payment Card, Wi-Fi, API Key).
+                m_attributesHost = new QWidget(m_bodyWidget);
+                m_attributes = new QVBoxLayout(m_attributesHost);
+                m_attributes->setContentsMargins(0, 0, 0, 0);
+                m_attributes->setSpacing(16);
+                m_attributesHost->hide();
+                if (!isLogin) {
+                    m_body->addWidget(m_attributesHost);
+                }
+
+                if (isLogin) {
+                    addTotpSection();
+                    addRecoverySection();
+                }
+
+                addNotes(isNote ? 120 : 54);
 
                 auto* tagsRow = new QHBoxLayout;
                 tagsRow->setContentsMargins(0, 0, 0, 0);
@@ -685,16 +742,37 @@ namespace Qafl::Edit
                 tagsRow->addWidget(m_tags, 1);
                 m_body->addLayout(field(tr("Tags"), m_tags, tagsRow));
 
-                m_attributesHost = new QWidget(m_bodyWidget);
-                m_attributes = new QVBoxLayout(m_attributesHost);
-                m_attributes->setContentsMargins(0, 0, 0, 0);
-                m_attributes->setSpacing(16);
-                m_attributesHost->hide();
-                m_body->addWidget(m_attributesHost);
+                if (isLogin) {
+                    m_body->addWidget(m_attributesHost);
+                }
+                const auto recoveryKey = QString::fromLatin1(Watchtower::RecoveryCodesAttribute);
                 for (const auto& key : Layout::visibleCustomAttributes(&m_originalAttributes)) {
-                    // TOTP seed and configuration belong to the dedicated setup dialog.
-                    if (!isTotpKey(key)) {
-                        addAttribute(key, m_originalAttributes.value(key), m_originalAttributes.isProtected(key), false);
+                    // TOTP config and Recovery Codes belong to their dedicated sections on logins.
+                    if (!isTotpKey(key) && !(isLogin && key == recoveryKey)) {
+                        addAttribute(key,
+                                     m_originalAttributes.value(key),
+                                     m_originalAttributes.isProtected(key),
+                                     false,
+                                     isWifi && key == QLatin1String("Security type"));
+                    }
+                }
+                // Backfill standard template fields for legacy typed entries missing them.
+                if (isCard) {
+                    for (const char* k : {"Cardholder name", "Card number", "Expiry date", "Security code", "PIN"}) {
+                        const auto keyStr = QString::fromLatin1(k);
+                        if (!m_originalAttributes.contains(keyStr)) {
+                            const bool protect = (keyStr == QLatin1String("Card number")
+                                                  || keyStr == QLatin1String("Security code")
+                                                  || keyStr == QLatin1String("PIN"));
+                            addAttribute(keyStr, {}, protect, false, false);
+                        }
+                    }
+                } else if (isWifi) {
+                    for (const char* k : {"Network name", "Security type"}) {
+                        const auto keyStr = QString::fromLatin1(k);
+                        if (!m_originalAttributes.contains(keyStr)) {
+                            addAttribute(keyStr, {}, false, false, keyStr == QLatin1String("Security type"));
+                        }
                     }
                 }
 
@@ -765,7 +843,18 @@ namespace Qafl::Edit
                 connect(more, &QLabel::linkActivated, this, [this] {
                     auto open = m_openFullEditor;
                     const auto database = m_database;
-                    if (m_entry && allowLeaving() && m_entry) {
+                    if (!m_entry) {
+                        return;
+                    }
+                    if (m_create) {
+                        if (!writeFormToEntry(false)) {
+                            return;
+                        }
+                        m_forwardingToFull = true;
+                        retire();
+                        const QScopedValueRollback forward(forwardingToFullEditor, database);
+                        open();
+                    } else if (allowLeaving() && m_entry) {
                         const QScopedValueRollback forward(forwardingToFullEditor, database);
                         open();
                     }
@@ -776,7 +865,10 @@ namespace Qafl::Edit
                         retire();
                     }
                 });
-                connect(entry, &QObject::destroyed, this, &Card::retire);
+                connect(entry, &QObject::destroyed, this, [this] {
+                    m_createFinished = true;
+                    retire();
+                });
                 qApp->installEventFilter(this);
                 rebuildTabOrder();
             }
@@ -789,6 +881,11 @@ namespace Qafl::Edit
             Group* group() const
             {
                 return m_group;
+            }
+
+            bool isCreating() const
+            {
+                return m_create;
             }
 
             void focusTitle()
@@ -809,6 +906,7 @@ namespace Qafl::Edit
                                    || m_username->text() != original(EntryAttributes::UserNameKey)
                                    || m_password->text() != original(EntryAttributes::PasswordKey)
                                    || m_url->text() != original(EntryAttributes::URLKey) || notes() != originalNotes()
+                                   || recoveryCodesModified()
                                    || m_tags->tags() != m_originalTags || attributesChanged()
                                    || (m_attachments && *m_attachments != *m_entry->attachments()));
             }
@@ -851,7 +949,18 @@ namespace Qafl::Edit
                     return;
                 }
                 m_retired = true;
-                m_database->setProperty(CardProperty, {});
+                const bool finishCancel = m_create && !m_createFinished && !m_forwardingToFull;
+                if (finishCancel) {
+                    m_createFinished = true;
+                }
+                auto finishCb = std::move(m_finishCreate);
+                setObjectName({});
+                for (auto* child : findChildren<QWidget*>()) {
+                    child->setObjectName({});
+                }
+                if (m_database) {
+                    m_database->setProperty(CardProperty, {});
+                }
                 qApp->removeEventFilter(this);
                 hide();
                 closePopups();
@@ -864,14 +973,20 @@ namespace Qafl::Edit
                 }
                 m_originalAttributes.clear();
                 m_hiddenNotes.reset();
+                m_hiddenRecovery.reset();
                 m_totpDraft.reset();
                 if (m_attachments) {
                     m_attachments->clear();
                 }
                 m_pendingAttachments->clear();
                 m_tags->tags({});
-                Layout::showEntryEditor(m_database, nullptr);
+                if (m_database) {
+                    Layout::showEntryEditor(m_database, nullptr);
+                }
                 deleteLater();
+                if (finishCancel && finishCb) {
+                    finishCb(false);
+                }
             }
 
         protected:
@@ -940,6 +1055,7 @@ namespace Qafl::Edit
                 QLineEdit* name;
                 QLineEdit* lineValue;
                 QTextEdit* textValue;
+                QComboBox* comboValue;
                 bool protectedValue;
 
                 QString nameValue() const
@@ -949,7 +1065,13 @@ namespace Qafl::Edit
 
                 QString value() const
                 {
-                    return lineValue ? lineValue->text() : textValue->toPlainText();
+                    if (lineValue) {
+                        return lineValue->text();
+                    }
+                    if (comboValue) {
+                        return comboValue->currentText();
+                    }
+                    return textValue ? textValue->toPlainText() : QString();
                 }
             };
 
@@ -1036,9 +1158,8 @@ namespace Qafl::Edit
                 return layout;
             }
 
-            QLineEdit* standardField(const QString& label, const char* name, const QString& key, bool ltr = false)
+            QHBoxLayout* rowFor(QLineEdit* edit, const QString& key, const QString& label)
             {
-                auto* edit = line(label, name, original(key), ltr);
                 auto* row = new QHBoxLayout;
                 row->setContentsMargins(0, 0, 0, 0);
                 row->addWidget(edit, 1);
@@ -1049,8 +1170,171 @@ namespace Qafl::Edit
                         [label] { return tr("Show %1").arg(label); },
                         [label] { return tr("Hide %1").arg(label); });
                 }
-                m_body->addLayout(field(label, edit, row));
+                return row;
+            }
+
+            QLineEdit* standardField(const QString& label, const char* name, const QString& key, bool ltr = false)
+            {
+                auto* edit = line(label, name, original(key), ltr);
+                m_body->addLayout(field(label, edit, rowFor(edit, key, label)));
                 return edit;
+            }
+
+            bool hasTotpConfigured() const
+            {
+                if (m_totpDraft) {
+                    return m_totpDraft->hasTotp();
+                }
+                for (const auto& key : m_originalAttributes.customKeys()) {
+                    if (isTotpKey(key) && !original(key).isEmpty()) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            void addTotpSection()
+            {
+                auto* host = new QWidget(m_bodyWidget);
+                host->setObjectName(QStringLiteral("qaflEditTotpRow"));
+                auto* col = new QVBoxLayout(host);
+                col->setContentsMargins(0, 0, 0, 0);
+                col->setSpacing(6);
+
+                auto* row = new QHBoxLayout;
+                row->setContentsMargins(0, 0, 0, 0);
+                row->setSpacing(8);
+
+                m_totpStatus = new QLabel(host);
+                m_totpStatus->setObjectName(QStringLiteral("qaflEditTotpStatus"));
+                m_totpStatus->setTextFormat(Qt::PlainText);
+                Type::apply(m_totpStatus, Type::body);
+                auto* setupBtn = button(tr("Set up"), "qaflEditTotpSetup", host);
+                setupBtn->setAutoDefault(false);
+                connect(setupBtn, &QPushButton::clicked, this, &Card::openTotp);
+                row->addWidget(m_totpStatus, 1, Qt::AlignVCenter);
+                row->addWidget(setupBtn, 0, Qt::AlignVCenter);
+
+                m_otpPaste = line(tr("Paste otpauth:// link"), "qaflEditOtpPaste", {}, true, host);
+                m_otpPaste->setPlaceholderText(tr("Paste otpauth:// link or setup key"));
+                connect(m_otpPaste, &QLineEdit::textEdited, this, [this, setupBtn](const QString& raw) {
+                    const QString trimmed = raw.trimmed();
+                    if (trimmed.isEmpty()) {
+                        return;
+                    }
+                    QSharedPointer<Totp::Settings> settings;
+                    if (trimmed.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive)) {
+                        settings = Totp::parseSettings(trimmed);
+                    } else if (trimmed.size() >= 16) {
+                        settings = Totp::createSettings(trimmed);
+                    }
+                    if (settings && Totp::checkValidSettings(settings).isEmpty()) {
+                        if (!m_totpDraft) {
+                            m_totpDraft = std::make_unique<Entry>();
+                        }
+                        m_totpDraft->setTotp(settings);
+                        {
+                            const QSignalBlocker b(m_otpPaste);
+                            m_otpPaste->clear();
+                        }
+                        refreshTotpStatus(setupBtn);
+                    }
+                });
+
+                col->addLayout(field(tr("One-time code (2FA)"), m_otpPaste, row));
+                col->addWidget(m_otpPaste);
+                m_body->addWidget(host);
+                refreshTotpStatus(setupBtn);
+            }
+
+            void refreshTotpStatus(QPushButton* setupBtn)
+            {
+                const bool active = hasTotpConfigured();
+                if (m_totpStatus) {
+                    m_totpStatus->setText(active ? tr("2FA code configured") : tr("No 2FA code set up"));
+                }
+                if (setupBtn) {
+                    setupBtn->setText(active ? tr("Change") : tr("Set up"));
+                }
+            }
+
+            void addRecoverySection()
+            {
+                const QString key = QString::fromLatin1(Watchtower::RecoveryCodesAttribute);
+                const QString existing = original(key);
+                auto* host = new QWidget(m_bodyWidget);
+                host->setObjectName(QStringLiteral("qaflEditRecoverySection"));
+                auto* row = new QHBoxLayout;
+                row->setContentsMargins(0, 0, 0, 0);
+                row->setSpacing(4);
+                const bool maskedInitial = !existing.trimmed().isEmpty();
+                m_recoveryEdit = textEdit(tr("Recovery codes"), "qaflEditRecoveryCodes", maskedInitial ? QString() : existing, host);
+                row->addWidget(m_recoveryEdit, 1);
+                const auto resizeRecovery = [this] {
+                    const int lineHeight = m_recoveryEdit->fontMetrics().lineSpacing();
+                    m_recoveryEdit->setFixedHeight(qBound(48, (m_recoveryEdit->document()->blockCount() + 1) * lineHeight + 10, 140));
+                };
+                connect(m_recoveryEdit, &QTextEdit::textChanged, this, resizeRecovery);
+                resizeRecovery();
+
+                if (maskedInitial) {
+                    auto* show = new GhostButton(host, [this] {
+                        const bool visible = !m_recoveryEdit->isReadOnly();
+                        return icons()->icon(visible ? QStringLiteral("password-show-on")
+                                                     : QStringLiteral("password-show-off"),
+                                             true,
+                                             QColor(current().textSecondary));
+                    });
+                    show->setObjectName(QStringLiteral("qaflEditRecoveryReveal"));
+                    show->setCheckable(true);
+                    const auto initialLabel = tr("Show recovery codes");
+                    show->setAccessibleName(initialLabel);
+                    show->setToolTip(initialLabel);
+                    row->addWidget(show, 0, Qt::AlignTop);
+                    m_recoveryEdit->setPlaceholderText(QStringLiteral("••••-••••"));
+                    m_recoveryEdit->setReadOnly(true);
+                    show->refreshIcon();
+                    connect(show, &QToolButton::toggled, this, [this, show, key](bool visible) {
+                        if (visible) {
+                            m_recoveryEdit->setPlainText(m_hiddenRecovery ? *m_hiddenRecovery : original(key));
+                        } else {
+                            m_hiddenRecovery = m_recoveryEdit->toPlainText();
+                            m_recoveryEdit->setPlainText({});
+                        }
+                        m_recoveryEdit->setReadOnly(!visible);
+                        show->refreshIcon();
+                        const auto label = visible ? tr("Hide recovery codes") : tr("Show recovery codes");
+                        show->setAccessibleName(label);
+                        show->setToolTip(label);
+                    });
+                } else {
+                    m_recoveryEdit->setPlaceholderText(tr("One backup/recovery code per line"));
+                }
+                auto* box = new QVBoxLayout(host);
+                box->setContentsMargins(0, 0, 0, 0);
+                box->addLayout(field(tr("Recovery codes"), m_recoveryEdit, row));
+                m_body->addWidget(host);
+            }
+
+            QString recoveryRaw() const
+            {
+                if (!m_recoveryEdit) {
+                    return {};
+                }
+                const QString key = QString::fromLatin1(Watchtower::RecoveryCodesAttribute);
+                return m_recoveryEdit->isReadOnly() ? (m_hiddenRecovery ? *m_hiddenRecovery : original(key))
+                                                    : m_recoveryEdit->toPlainText();
+            }
+
+            bool recoveryCodesModified() const
+            {
+                if (!m_recoveryEdit) {
+                    return false;
+                }
+                const QString key = QString::fromLatin1(Watchtower::RecoveryCodesAttribute);
+                const auto orig = Watchtower::serializeRecoveryCodes(Watchtower::parseRecoveryCodes(original(key)));
+                const auto curr = Watchtower::serializeRecoveryCodes(Watchtower::parseRecoveryCodes(recoveryRaw()));
+                return orig != curr;
             }
 
             static GhostButton* addInlineReveal(QLineEdit* edit,
@@ -1097,7 +1381,7 @@ namespace Qafl::Edit
                 return edit;
             }
 
-            void addNotes()
+            void addNotes(int minHeight = 54)
             {
                 auto* row = new QHBoxLayout;
                 row->setContentsMargins(0, 0, 0, 0);
@@ -1105,9 +1389,9 @@ namespace Qafl::Edit
                 const bool protectedNotes = m_originalAttributes.isProtected(EntryAttributes::NotesKey);
                 m_notes = textEdit(tr("Notes"), "qaflEditNotes", protectedNotes ? QString() : originalNotes());
                 row->addWidget(m_notes, 1);
-                const auto resizeNotes = [this] {
+                const auto resizeNotes = [this, minHeight] {
                     const int lineHeight = m_notes->fontMetrics().lineSpacing();
-                    m_notes->setFixedHeight(qBound(54, (m_notes->document()->blockCount() + 1) * lineHeight + 10, 160));
+                    m_notes->setFixedHeight(qBound(minHeight, (m_notes->document()->blockCount() + 1) * lineHeight + 10, 220));
                 };
                 connect(m_notes, &QTextEdit::textChanged, this, resizeNotes);
                 resizeNotes();
@@ -1156,7 +1440,7 @@ namespace Qafl::Edit
                                             : m_notes->toPlainText();
             }
 
-            void addAttribute(const QString& key, const QString& value, bool protect, bool newField)
+            void addAttribute(const QString& key, const QString& value, bool protect, bool newField, bool useSecurityCombo = false)
             {
                 auto* widget = new QWidget(m_attributesHost);
                 auto* fields = new QVBoxLayout(widget);
@@ -1173,10 +1457,35 @@ namespace Qafl::Edit
                 const auto fieldName = [name, key] { return name ? name->text().trimmed() : key; };
                 QLineEdit* lineValue = nullptr;
                 QTextEdit* textValue = nullptr;
+                QComboBox* comboValue = nullptr;
                 QWidget* valueWidget = nullptr;
                 GhostButton* reveal = nullptr;
-                if (protect || !value.contains(u'\n')) {
-                    lineValue = line(tr("Field value"), "qaflEditAttributeValue", value, false, widget);
+                    if (useSecurityCombo) {
+                    comboValue = new QComboBox(widget);
+                    comboValue->setObjectName(QStringLiteral("qaflEditWifiSecurity"));
+                    comboValue->setAccessibleName(key);
+                    comboValue->setMinimumHeight(36);
+                    QStringList options{QStringLiteral("WPA3"), QStringLiteral("WPA2"), QStringLiteral("WEP"), QStringLiteral("Open")};
+                    if (!m_create && !m_originalAttributes.contains(key)) {
+                        options.prepend(QString());
+                    }
+                    comboValue->addItems(options);
+                    const QString clean = value.trimmed();
+                    if (!clean.isEmpty()) {
+                        const int idx = comboValue->findText(clean, Qt::MatchFixedString);
+                        if (idx >= 0) {
+                            comboValue->setCurrentIndex(idx);
+                        } else {
+                            comboValue->insertItem(0, clean);
+                            comboValue->setCurrentIndex(0);
+                        }
+                    } else if (m_create) {
+                        comboValue->setCurrentIndex(0);
+                    }
+                    valueWidget = comboValue;
+                    valueRow->addWidget(comboValue, 1);
+                } else if (protect || !value.contains(u'\n')) {
+                    lineValue = line(key.isEmpty() ? tr("Field value") : key, "qaflEditAttributeValue", value, false, widget);
                     valueWidget = lineValue;
                     valueRow->addWidget(lineValue, 1);
                     if (protect) {
@@ -1226,7 +1535,7 @@ namespace Qafl::Edit
                     fields->addLayout(field(key, valueWidget, valueRow));
                 }
                 m_attributes->addWidget(widget);
-                m_rows.append({widget, key, name, lineValue, textValue, protect});
+                m_rows.append({widget, key, name, lineValue, textValue, comboValue, protect});
                 m_attributesHost->show();
                 connect(remove, &QToolButton::clicked, this, [this, widget, lineValue, textValue] {
                     m_rows.removeIf([widget](const AttributeRow& row) { return row.widget == widget; });
@@ -1275,7 +1584,7 @@ namespace Qafl::Edit
                                             || m_totpDraft->attributes()->value(key) != original(key))) {
                             return true;
                         }
-                    } else {
+                    } else if (!(m_recoveryEdit && key == QLatin1String(Watchtower::RecoveryCodesAttribute))) {
                         ++originalCount;
                     }
                 }
@@ -1286,14 +1595,24 @@ namespace Qafl::Edit
                         }
                     }
                 }
-                return originalCount != m_rows.size()
-                       || std::any_of(m_rows.cbegin(), m_rows.cend(), [this](const AttributeRow& row) {
-                              auto value = original(row.key);
-                              if (row.textValue) {
-                                  value.replace(QStringLiteral("\r\n"), QStringLiteral("\n")).replace(u'\r', u'\n');
-                              }
-                              return row.name || row.value() != value;
-                          });
+                int presentRows = 0;
+                for (const auto& row : m_rows) {
+                    if (row.name) {
+                        return true;
+                    }
+                    const bool existed = m_originalAttributes.contains(row.key);
+                    if (existed) {
+                        ++presentRows;
+                    }
+                    auto value = original(row.key);
+                    if (row.textValue) {
+                        value.replace(QStringLiteral("\r\n"), QStringLiteral("\n")).replace(u'\r', u'\n');
+                    }
+                    if (existed ? (row.value() != value) : !row.value().isEmpty()) {
+                        return true;
+                    }
+                }
+                return originalCount != presentRows;
             }
 
             bool collectAttributes(EntryAttributes& attributes)
@@ -1312,6 +1631,15 @@ namespace Qafl::Edit
                         }
                     }
                 }
+                if (m_recoveryEdit) {
+                    const QString recoveryKey = QString::fromLatin1(Watchtower::RecoveryCodesAttribute);
+                    const auto items = Watchtower::parseRecoveryCodes(recoveryRaw());
+                    if (items.isEmpty()) {
+                        attributes.remove(recoveryKey);
+                    } else {
+                        attributes.set(recoveryKey, Watchtower::serializeRecoveryCodes(items), true);
+                    }
+                }
                 for (const auto& row : m_rows) {
                     const auto key = row.nameValue();
                     if (row.name && (key.isEmpty() || attributes.contains(key)
@@ -1327,21 +1655,16 @@ namespace Qafl::Edit
                     if (row.textValue && !row.textValue->document()->isModified()) {
                         value = original(row.key);
                     }
+                    if (!row.name && !m_create && !m_originalAttributes.contains(key) && value.isEmpty()) {
+                        continue;
+                    }
                     attributes.set(key, value, row.protectedValue);
                 }
                 return true;
             }
 
-            bool saveAndClose()
+            bool writeFormToEntry(bool commitUpdate)
             {
-                if (m_retired || m_committing || !m_entry) {
-                    return false;
-                }
-                if (!isModified()) {
-                    retire();
-                    return true;
-                }
-                const QScopedValueRollback committing(m_committing, true);
                 EntryAttributes attributes;
                 if (!collectAttributes(attributes) || !m_entry || m_retired) {
                     return false;
@@ -1351,7 +1674,9 @@ namespace Qafl::Edit
                 auto* entry = m_entry.data();
                 Layout::preserveFavoriteTag(entry, tags);
                 tags.removeDuplicates();
-                entry->beginUpdate();
+                if (commitUpdate) {
+                    entry->beginUpdate();
+                }
                 entry->attributes()->copyCustomKeysFrom(&attributes);
                 if (m_attachments) {
                     entry->attachments()->copyDataFrom(m_attachments.get());
@@ -1362,9 +1687,36 @@ namespace Qafl::Edit
                 entry->setPassword(m_password->text());
                 entry->setTags(tags.join(u';'));
                 entry->setNotes(notes());
-                const bool changed = entry->endUpdate();
-                if (changed && m_database->isSearchActive() && m_database->currentSelectedEntry() == entry) {
-                    m_database->setProperty(PreserveSearchProperty, true);
+                if (commitUpdate) {
+                    const bool changed = entry->endUpdate();
+                    if (changed && m_database->isSearchActive() && m_database->currentSelectedEntry() == entry) {
+                        m_database->setProperty(PreserveSearchProperty, true);
+                    }
+                }
+                return true;
+            }
+
+            bool saveAndClose()
+            {
+                if (m_retired || m_committing || !m_entry) {
+                    return false;
+                }
+                if (!m_create && !isModified()) {
+                    retire();
+                    return true;
+                }
+                const QScopedValueRollback committing(m_committing, true);
+                if (!writeFormToEntry(true)) {
+                    return false;
+                }
+                if (m_create && !m_createFinished) {
+                    m_createFinished = true;
+                    auto finishCb = std::move(m_finishCreate);
+                    retire();
+                    if (finishCb) {
+                        finishCb(true);
+                    }
+                    return true;
                 }
                 retire();
                 return true;
@@ -1547,9 +1899,14 @@ namespace Qafl::Edit
             const QPointer<Entry> m_entry;
             const QPointer<Group> m_group;
             const std::function<void()> m_openFullEditor;
+            std::function<void(bool)> m_finishCreate;
+            const bool m_create = false;
+            bool m_createFinished = false;
+            bool m_forwardingToFull = false;
             EntryAttributes m_originalAttributes;
             const QStringList m_originalTags;
             std::optional<QString> m_hiddenNotes;
+            std::optional<QString> m_hiddenRecovery;
             std::unique_ptr<Entry> m_totpDraft;
             std::unique_ptr<EntryAttachments> m_attachments;
             QPointer<PasswordGeneratorWidget> m_generator;
@@ -1561,6 +1918,12 @@ namespace Qafl::Edit
             QScrollArea* m_scroll = nullptr;
             QWidget* m_bodyWidget = nullptr;
             QVBoxLayout* m_body = nullptr;
+            QWidget* m_websiteFieldHost = nullptr;
+            QWidget* m_usernameFieldHost = nullptr;
+            QWidget* m_passwordFieldHost = nullptr;
+            QLabel* m_totpStatus = nullptr;
+            QLineEdit* m_otpPaste = nullptr;
+            QTextEdit* m_recoveryEdit = nullptr;
             QWidget* m_attributesHost = nullptr;
             QVBoxLayout* m_attributes = nullptr;
             QLineEdit* m_title = nullptr;
@@ -1655,7 +2018,11 @@ namespace Qafl::Edit
         }
     }
 
-    bool beginInPlace(DatabaseWidget* database, Entry* entry, std::function<void()> openFullEditor)
+    bool beginInPlace(DatabaseWidget* database,
+                      Entry* entry,
+                      std::function<void()> openFullEditor,
+                      bool create,
+                      std::function<void(bool)> finishCreate)
     {
         if (forwardingToFullEditor == database || !database->isEntryViewActive()) {
             return false;
@@ -1669,12 +2036,14 @@ namespace Qafl::Edit
                 return true;
             }
         }
-        database->entryView()->setCurrentEntry(entry);
-        if (database->currentSelectedEntry() != entry) {
-            return false;
+        if (!create) {
+            database->entryView()->setCurrentEntry(entry);
+            if (database->currentSelectedEntry() != entry) {
+                return false;
+            }
         }
-        if (auto* host = Layout::entryEditorHost(database, entry)) {
-            auto* card = new Card(database, host, entry, std::move(openFullEditor));
+        if (auto* host = Layout::entryEditorHost(database, entry, create)) {
+            auto* card = new Card(database, host, entry, std::move(openFullEditor), create, std::move(finishCreate));
             database->setProperty(CardProperty, QVariant::fromValue(static_cast<QObject*>(card)));
             Layout::showEntryEditor(database, card);
             card->focusTitle();
@@ -1726,7 +2095,11 @@ namespace Qafl::Edit
         }
         auto* view = database->entryView();
         const QSignalBlocker blocked(view->selectionModel());
-        view->setCurrentEntry(card->entry());
+        if (card->isCreating()) {
+            view->clearSelection();
+        } else {
+            view->setCurrentEntry(card->entry());
+        }
         view->viewport()->update();
         return false;
     }

@@ -682,11 +682,14 @@ namespace Qafl::Cockpit
         const QString storedUrl = entry ? entry->url() : QString();
         const auto directory = Watchtower::siteForWebsite(storedUrl);
         QUrl targetUrl = directory.changePassword.isValid() ? directory.changePassword : directory.security;
+        const QString siteLabel = directory.changePassword.isValid()
+            ? Text::tr("Open change-password page")
+            : (directory.security.isValid() ? Text::tr("Open security settings") : Text::tr("Open website"));
         if (!targetUrl.isValid()) {
             targetUrl = Watchtower::websiteUrl(storedUrl);
         }
 
-        m_openSite = new QPushButton(Text::tr("Open website"), this);
+        m_openSite = new QPushButton(siteLabel, this);
         m_openSite->setObjectName(QStringLiteral("qaflRotateWebsite"));
         m_openSite->setProperty("qaflSecondaryButton", true);
         m_openSite->setAutoDefault(false);

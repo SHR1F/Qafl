@@ -281,6 +281,8 @@ namespace Qafl::Watchtower
             bool hasPasskey = false;
             bool passwordReference = false;
             int typeIndex = -1;
+            int recoveryRemaining = -1;
+            int recoveryTotal = 0;
         };
 
         struct Snapshot
@@ -337,6 +339,7 @@ namespace Qafl::Watchtower
                 values.hasTotp = entry->hasTotp();
                 values.hasPasskey = entry->hasPasskey();
                 values.typeIndex = NewItem::detectTypeIndex(entry);
+                recoveryCodeStats(entry, values.recoveryRemaining, values.recoveryTotal);
             }
             snapshot.entries.append(std::move(values));
         }
@@ -449,6 +452,13 @@ namespace Qafl::Watchtower
                         append(Category::Upgrades, {i, 0, {}, totp, passkey});
                     }
                 }
+                const bool lowRecovery = entry.recoveryTotal > 0 && entry.recoveryRemaining <= 2;
+                if (lowRecovery) {
+                    const QString recoveryReason = entry.recoveryRemaining == 0
+                        ? Text::tr("No recovery codes left")
+                        : Text::tr("Only %n recovery code(s) left", nullptr, entry.recoveryRemaining);
+                    append(Category::Upgrades, {i, 0, recoveryReason, false, false});
+                }
 
                 const auto& facts = factsByEntry.at(i);
                 if (facts.count > 1) {
@@ -470,7 +480,7 @@ namespace Qafl::Watchtower
                 if (old) {
                     append(Category::Old, {i, 0, Text::tr("Not changed since %1").arg(formatDate(entry.passwordChanged))});
                 }
-                result.report.attention += penalty > 0 || old || upgrade;
+                result.report.attention += penalty > 0 || old || upgrade || lowRecovery;
                 if (!entry.password.isEmpty()) {
                     ++result.report.eligible;
                     penaltyTenths += qMax(penalty, old ? 3 : 0);
@@ -640,6 +650,71 @@ namespace Qafl::Watchtower
             }
         }
         return entry->timeInfo().creationTime();
+    }
+
+    QList<RecoveryCodeItem> parseRecoveryCodes(const QString& raw)
+    {
+        QList<RecoveryCodeItem> items;
+        const auto lines = raw.split(QLatin1Char('\n'));
+        for (const QString& line : lines) {
+            const QString trimmed = line.trimmed();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            if (trimmed.startsWith(QLatin1String("[x]"), Qt::CaseInsensitive)) {
+                const QString code = trimmed.mid(3).trimmed();
+                if (!code.isEmpty()) {
+                    items.append({code, true});
+                }
+            } else if (trimmed.startsWith(QLatin1String("[ ]"))) {
+                const QString code = trimmed.mid(3).trimmed();
+                if (!code.isEmpty()) {
+                    items.append({code, false});
+                }
+            } else {
+                items.append({trimmed, false});
+            }
+        }
+        return items;
+    }
+
+    QString serializeRecoveryCodes(const QList<RecoveryCodeItem>& items)
+    {
+        QStringList lines;
+        lines.reserve(items.size());
+        for (const auto& item : items) {
+            const QString clean = item.code.trimmed();
+            if (!clean.isEmpty()) {
+                lines.append((item.used ? QStringLiteral("[x] ") : QStringLiteral("[ ] ")) + clean);
+            }
+        }
+        return lines.join(QLatin1Char('\n'));
+    }
+
+    bool recoveryCodeStats(const Entry* entry, int& remainingOut, int& totalOut)
+    {
+        remainingOut = -1;
+        totalOut = 0;
+        if (!entry || !entry->attributes()) {
+            return false;
+        }
+        const auto key = QString::fromLatin1(RecoveryCodesAttribute);
+        if (!entry->attributes()->contains(key)) {
+            return false;
+        }
+        const auto items = parseRecoveryCodes(entry->attributes()->value(key));
+        totalOut = static_cast<int>(items.size());
+        if (totalOut == 0) {
+            return false;
+        }
+        int remaining = 0;
+        for (const auto& item : items) {
+            if (!item.used) {
+                ++remaining;
+            }
+        }
+        remainingOut = remaining;
+        return true;
     }
 
     Report analyze(const QSharedPointer<Database>& database, const QDateTime& now)

@@ -1356,7 +1356,20 @@ void DatabaseWidget::switchToEntryEdit(Entry* entry)
 
 void DatabaseWidget::switchToEntryEdit(Entry* entry, bool create)
 {
-    if (!create && Qafl::isActive() && Qafl::Edit::beginInPlace(this, entry, [this, entry] { switchToEntryEdit(entry, false); })) return; // QAFL-HOOK: edit in place
+    if (Qafl::isActive()
+        && Qafl::Edit::beginInPlace(
+            this,
+            entry,
+            [this, entry, create] { switchToEntryEdit(entry, create); },
+            create,
+            create ? std::function<void(bool)>([self = QPointer<DatabaseWidget>(this)](bool accepted) {
+                if (self) {
+                    self->switchToMainView(accepted);
+                }
+            })
+                   : std::function<void(bool)>{})) {
+        return; // QAFL-HOOK: create and edit entries in place
+    }
     // If creating an entry, it will be in `currentGroup()` so it's
     // okay to use but when editing, the entry may not be in
     // `currentGroup()` so we get the entry's group.

@@ -28,15 +28,18 @@
 #include "QaflPalette.h"
 #include "QaflSafetySummary.h"
 #include "QaflSettings.h"
+#include "QaflShell.h"
 #include "QaflSiteLogos.h"
 #include "QaflType.h"
 #include "QaflTypeCards.h"
+#include "QaflWatchtower.h"
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"
 #include "core/EntrySearcher.h"
 #include "core/Group.h"
 #include "core/Metadata.h"
+#include "gui/Clipboard.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
 #include "gui/Icons.h"
@@ -50,9 +53,10 @@
 #include <QAbstractItemModel>
 #include <QAbstractItemView>
 #include <QAction>
+#include <QApplication>
+#include <QCheckBox>
 #include <QDialog>
 #include <QDialogButtonBox>
-#include <QApplication>
 #include <QEvent>
 #include <QFileInfo>
 #include <QFrame>
@@ -851,10 +855,10 @@ namespace Qafl::Layout
                     return;
                 }
                 m_cardsMode = cards;
-                setProperty("qaflPrimaryButton", !cards);
-                setProperty("qaflSecondaryButton", cards);
+                setProperty("qaflPrimaryButton", true);
+                setProperty("qaflSecondaryButton", false);
                 setIconSize(cards ? QSize(15, 15) : QSize(16, 16));
-                Type::apply(this, cards ? Type::controlLabelRegular : Type::bodyStrong);
+                Type::apply(this, Type::bodyStrong);
                 refreshIcon();
                 updateGeometry();
                 update();
@@ -874,6 +878,14 @@ namespace Qafl::Layout
                 setEnabled(available);
                 setVisible(available);
                 refreshTooltip();
+                if (m_onSync) {
+                    m_onSync();
+                }
+            }
+
+            void setOnSync(std::function<void()> cb)
+            {
+                m_onSync = std::move(cb);
             }
 
             QSize sizeHint() const override
@@ -967,7 +979,7 @@ namespace Qafl::Layout
             void refreshIcon()
             {
                 const auto colors = current();
-                setIcon(icons()->icon(QStringLiteral("auto-type"), true, QColor(m_cardsMode ? colors.textPrimary : colors.accentOn)));
+                setIcon(icons()->icon(QStringLiteral("auto-type"), true, QColor(colors.accentOn)));
             }
 
             void refreshTooltip()
@@ -988,6 +1000,7 @@ namespace Qafl::Layout
             QPointer<QAction> m_action;
             QPointer<QAction> m_sequenceAction;
             QPointer<QWidget> m_actionWindow;
+            std::function<void()> m_onSync;
             bool m_cardsMode = false;
             bool m_recycled = false;
         };
@@ -1032,6 +1045,20 @@ namespace Qafl::Layout
             {
                 m_recycled = recycled;
                 sync();
+            }
+
+            void setHeroic(bool heroic)
+            {
+                if (m_heroic == heroic) {
+                    return;
+                }
+                m_heroic = heroic;
+                setProperty("qaflPrimaryButton", heroic);
+                setProperty("qaflSecondaryButton", !heroic);
+                Type::apply(this, heroic ? Type::controlLabel : Type::controlLabelRegular);
+                refreshIcon();
+                updateGeometry();
+                update();
             }
 
             void sync()
@@ -1126,7 +1153,8 @@ namespace Qafl::Layout
 
             void refreshIcon()
             {
-                setIcon(icons()->icon(QStringLiteral("entry-edit"), true, QColor(current().accentOn)));
+                const auto colors = current();
+                setIcon(icons()->icon(QStringLiteral("entry-edit"), true, QColor(m_heroic ? colors.accentOn : colors.textPrimary)));
             }
 
             void refreshTooltip()
@@ -1141,6 +1169,7 @@ namespace Qafl::Layout
             QPointer<QWidget> m_actionWindow;
             bool m_cardsMode = false;
             bool m_recycled = false;
+            bool m_heroic = true;
         };
 
         FillButton* addFillButton(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui)
@@ -1609,6 +1638,14 @@ namespace Qafl::Layout
                 passwordRowLayout->addLayout(m_passwordCol, 1);
                 passwordRowLayout->addLayout(m_passwordActions);
                 fieldsLayout->addWidget(m_passwordRow);
+                new WidgetObserver(m_passwordRow, [this](QEvent::Type event) {
+                    if (event == QEvent::Resize || event == QEvent::Show) {
+                        updatePasswordActionChips();
+                    }
+                });
+                connect(m_ui->togglePasswordButton, &QAbstractButton::toggled, this, [this](bool) {
+                    updatePasswordActionChips();
+                });
 
                 m_dividerBeforeTotp = new HairlineDivider(m_fieldsCard);
                 m_dividerBeforeTotp->hide();
@@ -1675,6 +1712,73 @@ namespace Qafl::Layout
                 fieldsLayout->addWidget(m_passkeyRow);
                 m_cardsBody->addWidget(m_fieldsCard);
 
+                m_recoveryBlock = new QWidget(m_cardsContainer);
+                m_recoveryBlock->setObjectName(QStringLiteral("qaflRecoveryBlock"));
+                auto* recoveryWrapLayout = new QVBoxLayout(m_recoveryBlock);
+                recoveryWrapLayout->setContentsMargins(0, 12, 0, 0);
+                recoveryWrapLayout->setSpacing(0);
+                auto* recoveryCard = new FieldsCard(m_recoveryBlock);
+                recoveryCard->setObjectName(QStringLiteral("qaflRecoveryCard"));
+                auto* recoveryCardLayout = new QVBoxLayout(recoveryCard);
+                recoveryCardLayout->setContentsMargins(16, 12, 16, 12);
+                recoveryCardLayout->setSpacing(8);
+                auto* recoveryHeader = new QHBoxLayout;
+                recoveryHeader->setContentsMargins(0, 0, 0, 0);
+                recoveryHeader->setSpacing(8);
+                m_recoveryTitleLabel = new QLabel(recoveryCard);
+                m_recoveryTitleLabel->setObjectName(QStringLiteral("qaflRecoveryTitleLabel"));
+                m_recoveryTitleLabel->setTextFormat(Qt::PlainText);
+                Type::apply(m_recoveryTitleLabel, Type::fieldLabel);
+                setColor(m_recoveryTitleLabel, &Tokens::textSecondary, {QPalette::WindowText});
+                m_recoveryCountLabel = new QLabel(recoveryCard);
+                m_recoveryCountLabel->setObjectName(QStringLiteral("qaflRecoveryCount"));
+                m_recoveryCountLabel->setTextFormat(Qt::PlainText);
+                Type::apply(m_recoveryCountLabel, Type::captionStrong);
+                m_recoveryReveal = new QToolButton(recoveryCard);
+                m_recoveryReveal->setObjectName(QStringLiteral("qaflRecoveryReveal"));
+                m_recoveryReveal->setCheckable(true);
+                m_recoveryReveal->setAutoRaise(true);
+                m_recoveryReveal->setFocusPolicy(Qt::TabFocus);
+                m_recoveryReveal->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+                m_recoveryReveal->setFixedHeight(26);
+                m_recoveryReveal->setIconSize({15, 15});
+                Type::apply(m_recoveryReveal, Type::metaText);
+                m_recoveryCopyNext = new QToolButton(recoveryCard);
+                m_recoveryCopyNext->setObjectName(QStringLiteral("qaflRecoveryCopyNext"));
+                m_recoveryCopyNext->setAutoRaise(true);
+                m_recoveryCopyNext->setFocusPolicy(Qt::TabFocus);
+                m_recoveryCopyNext->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+                m_recoveryCopyNext->setFixedHeight(26);
+                m_recoveryCopyNext->setIconSize({15, 15});
+                Type::apply(m_recoveryCopyNext, Type::metaText);
+                recoveryHeader->addWidget(m_recoveryTitleLabel);
+                recoveryHeader->addWidget(m_recoveryCountLabel);
+                recoveryHeader->addStretch(1);
+                recoveryHeader->addWidget(m_recoveryReveal, 0, Qt::AlignVCenter);
+                recoveryHeader->addWidget(m_recoveryCopyNext, 0, Qt::AlignVCenter);
+                recoveryCardLayout->addLayout(recoveryHeader);
+                m_recoveryListContainer = new QWidget(recoveryCard);
+                m_recoveryListLayout = new QVBoxLayout(m_recoveryListContainer);
+                m_recoveryListLayout->setContentsMargins(0, 2, 0, 0);
+                m_recoveryListLayout->setSpacing(6);
+                recoveryCardLayout->addWidget(m_recoveryListContainer);
+                recoveryWrapLayout->addWidget(recoveryCard);
+                m_recoveryBlock->hide();
+                m_cardsBody->addWidget(m_recoveryBlock);
+
+                connect(m_recoveryReveal, &QAbstractButton::toggled, this, [this](bool) {
+                    updateRecoveryRevealText();
+                    rebuildRecoveryRows();
+                });
+                connect(m_recoveryCopyNext, &QAbstractButton::clicked, this, [this] {
+                    for (const auto& item : m_recoveryItems) {
+                        if (!item.used && !item.code.trimmed().isEmpty()) {
+                            clipboard()->setText(item.code.trimmed());
+                            break;
+                        }
+                    }
+                });
+
                 m_totp = new Cards::TotpPreview(preview,
                                                 {ui->entryHorizontalLayout,
                                                  ui->verticalLayout_2,
@@ -1724,6 +1828,7 @@ namespace Qafl::Layout
 
                 m_safety = new SafetySummary::Section(m_cardsContainer, m_passwordActions);
                 connect(m_safety, &SafetySummary::Section::rotatePasswordRequested, this, &PreviewCard::startGuidedRotation);
+                connect(m_safety, &SafetySummary::Section::moveNoteSecretRequested, this, &PreviewCard::moveDetectedNoteSecret);
                 connect(m_safety, &SafetySummary::Section::setupTotpRequested, this, [this] {
                     if (auto* database = databaseWidget(m_preview);
                         database && m_entry && canEditEntries(database) && database->currentSelectedEntry() == m_entry) {
@@ -1734,6 +1839,11 @@ namespace Qafl::Layout
                     if (auto* database = databaseWidget(m_preview);
                         database && m_entry && canEditEntries(database) && !m_entry->historyItems().isEmpty()) {
                         Edit::openFullEditor(database, EditEntryWidget::Page::History);
+                    }
+                });
+                m_fill->setOnSync([this] {
+                    if (m_edit) {
+                        m_edit->setHeroic(!m_fill->isVisible());
                     }
                 });
                 m_attentionWrap = new QWidget(m_cardsContainer);
@@ -1870,6 +1980,13 @@ namespace Qafl::Layout
                 return m_ui->pageEntry;
             }
 
+            void prepareForCreateEditor()
+            {
+                clearSecrets();
+                m_previewWasHidden = m_preview->isHidden();
+                m_ui->stackedWidget->setCurrentWidget(m_ui->pageEntry);
+            }
+
             void showEditor(QWidget* editor)
             {
                 if (editor) {
@@ -1906,6 +2023,7 @@ namespace Qafl::Layout
                 m_passkeyDetailLabel->clear();
                 m_passkeyRow->hide();
                 m_dividerBeforePasskey->hide();
+                clearRecoveryState();
                 if (m_typeCards) {
                     m_typeCards->clearSecrets();
                 }
@@ -1929,12 +2047,18 @@ namespace Qafl::Layout
                 const bool recycled = entry && entry->isRecycled();
                 m_fill->setRecycled(recycled);
                 m_edit->setRecycled(recycled);
+                m_edit->setHeroic(!m_fill->isVisible());
+                if (m_recoveryReveal) {
+                    const QSignalBlocker blocked(m_recoveryReveal);
+                    m_recoveryReveal->setChecked(false);
+                }
                 refreshFavoriteButton(m_preview, m_favorite, entry);
                 syncRestoreAction(entry);
                 refreshCopyButton(m_copyUsername, m_ui->entryUsernameLabel, !entry->username().isEmpty());
                 refreshCopyButton(m_copyPassword, m_ui->entryPasswordLabel, !entry->password().isEmpty());
                 refreshCopyButton(m_copyUrl, m_ui->entryUrlLabel, !entry->url().isEmpty());
                 m_largeTypePassword->setVisible(m_active && entry && !entry->password().isEmpty());
+                updatePasswordActionChips();
                 m_totp->setEntry(entry);
                 m_safety->setEntry(entry);
                 if (m_active) {
@@ -1982,6 +2106,13 @@ namespace Qafl::Layout
                     button->setIconSize({16, 16});
                     if (button == m_ui->toggleUsernameButton || button == m_ui->toggleEntryNotesButton) {
                         button->setProperty("qaflGhostToggle", cards);
+                    }
+                }
+                if (!cards) {
+                    for (auto* button : {m_ui->togglePasswordButton, m_largeTypePassword, m_copyPassword}) {
+                        button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+                        button->setText({});
+                        button->setFixedSize(24, 24);
                     }
                 }
                 m_ui->entryTotpButton->setFocusPolicy(Qt::TabFocus);
@@ -2237,6 +2368,8 @@ namespace Qafl::Layout
                 } else if (!m_active) {
                     m_topBar->hide();
                     m_more->hide();
+                } else {
+                    m_edit->setHeroic(!m_fill->isVisible());
                 }
             }
 
@@ -2370,6 +2503,16 @@ namespace Qafl::Layout
                 m_largeTypePassword->setAccessibleName(largeTypeText);
                 m_createdTitleLabel->setText(EntryPreviewWidget::tr("Created"));
                 m_modifiedTitleLabel->setText(EntryPreviewWidget::tr("Last modified"));
+                if (m_recoveryTitleLabel) {
+                    m_recoveryTitleLabel->setText(EntryPreviewWidget::tr("Recovery codes"));
+                }
+                if (m_recoveryCopyNext) {
+                    const auto copyNextText = EntryPreviewWidget::tr("Copy next");
+                    m_recoveryCopyNext->setText(copyNextText);
+                    m_recoveryCopyNext->setToolTip(copyNextText);
+                }
+                updateRecoveryRevealText();
+                updatePasswordActionChips();
                 const auto moreText = EntryPreviewWidget::tr("More actions");
                 m_more->setToolTip(moreText);
                 m_more->setAccessibleName(moreText);
@@ -2387,6 +2530,14 @@ namespace Qafl::Layout
                 m_passkeyIcon->setPixmap(
                     icons()->icon(QStringLiteral("passkey"), true, QColor(colors.accent))
                         .pixmap(m_passkeyIcon->size(), m_passkeyIcon->devicePixelRatioF()));
+                if (m_recoveryReveal) {
+                    m_recoveryReveal->setIcon(
+                        icons()->icon(QStringLiteral("password-show"), true, QColor(colors.textSecondary)));
+                }
+                if (m_recoveryCopyNext) {
+                    m_recoveryCopyNext->setIcon(
+                        icons()->icon(QStringLiteral("attributes-copy"), true, QColor(colors.textSecondary)));
+                }
             }
 
             void updateFieldsCardVisibility()
@@ -2472,6 +2623,8 @@ namespace Qafl::Layout
 
                 const auto handled = TypeCards::handledCustomAttributes(entry);
                 m_handledAttributes = QSet<QString>(handled.cbegin(), handled.cend());
+                m_handledAttributes.insert(QLatin1String(Watchtower::RecoveryCodesAttribute));
+                refreshRecoveryCard(entry);
                 const auto customKeys = visibleCustomAttributes(entry->attributes());
                 const bool hasExtraAttributes = std::any_of(customKeys.cbegin(), customKeys.cend(), [this](const QString& key) {
                     return !m_handledAttributes.contains(key);
@@ -2645,6 +2798,210 @@ namespace Qafl::Layout
                 }
             }
 
+            void updatePasswordActionChips()
+            {
+                if (!m_active) {
+                    return;
+                }
+                const bool compact = m_passwordRow && m_passwordRow->width() > 0 && m_passwordRow->width() < 440;
+                const QString revealLabel = m_ui->togglePasswordButton->isChecked() ? EntryPreviewWidget::tr("Hide")
+                                                                                    : EntryPreviewWidget::tr("Reveal");
+                const struct
+                {
+                    QToolButton* button;
+                    QString text;
+                } buttons[] = {
+                    {m_ui->togglePasswordButton, revealLabel},
+                    {m_largeTypePassword, EntryPreviewWidget::tr("Large type")},
+                    {m_copyPassword, EntryPreviewWidget::tr("Copy")},
+                };
+                for (const auto& spec : buttons) {
+                    if (!spec.button) {
+                        continue;
+                    }
+                    if (compact) {
+                        spec.button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+                        spec.button->setText({});
+                        spec.button->setFixedSize(28, 28);
+                    } else {
+                        spec.button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+                        spec.button->setText(spec.text);
+                        Type::apply(spec.button, Type::metaText);
+                        spec.button->setMinimumSize(0, 26);
+                        spec.button->setMaximumSize(QWIDGETSIZE_MAX, 26);
+                    }
+                }
+            }
+
+            void clearRecoveryState()
+            {
+                if (m_recoveryReveal) {
+                    const QSignalBlocker blocked(m_recoveryReveal);
+                    m_recoveryReveal->setChecked(false);
+                    updateRecoveryRevealText();
+                }
+                for (auto& item : m_recoveryItems) {
+                    item.code.fill(QChar());
+                    item.code.clear();
+                }
+                m_recoveryItems.clear();
+                if (m_recoveryListLayout) {
+                    while (auto* child = m_recoveryListLayout->takeAt(0)) {
+                        delete child->widget();
+                        delete child;
+                    }
+                }
+                if (m_recoveryCountLabel) {
+                    m_recoveryCountLabel->clear();
+                }
+                if (m_recoveryBlock) {
+                    m_recoveryBlock->hide();
+                }
+            }
+
+            void updateRecoveryRevealText()
+            {
+                if (!m_recoveryReveal) {
+                    return;
+                }
+                const auto label = m_recoveryReveal->isChecked() ? EntryPreviewWidget::tr("Hide")
+                                                                 : EntryPreviewWidget::tr("Reveal");
+                m_recoveryReveal->setText(label);
+                m_recoveryReveal->setToolTip(label);
+            }
+
+            void refreshRecoveryCard(const Entry* entry)
+            {
+                clearRecoveryState();
+                if (!m_recoveryBlock || !entry) {
+                    return;
+                }
+                const auto* attrs = entry->attributes();
+                if (!attrs) {
+                    return;
+                }
+                const auto raw = attrs->value(QLatin1String(Watchtower::RecoveryCodesAttribute));
+                if (raw.trimmed().isEmpty()) {
+                    return;
+                }
+                m_recoveryItems = Watchtower::parseRecoveryCodes(raw);
+                if (m_recoveryItems.isEmpty()) {
+                    return;
+                }
+                int remaining = 0;
+                int total = 0;
+                Watchtower::recoveryCodeStats(entry, remaining, total);
+                const auto colors = current();
+                setColor(m_recoveryCountLabel,
+                         remaining <= 2 ? &Tokens::warning : &Tokens::textSecondary,
+                         {QPalette::WindowText});
+                m_recoveryCountLabel->setText(EntryPreviewWidget::tr("%1 of %2 left").arg(remaining).arg(total));
+                m_recoveryCopyNext->setEnabled(remaining > 0);
+                m_recoveryBlock->show();
+                rebuildRecoveryRows();
+                Q_UNUSED(colors);
+            }
+
+            void rebuildRecoveryRows()
+            {
+                if (!m_recoveryListLayout) {
+                    return;
+                }
+                while (auto* child = m_recoveryListLayout->takeAt(0)) {
+                    delete child->widget();
+                    delete child;
+                }
+                const bool revealed = m_recoveryReveal && m_recoveryReveal->isChecked();
+                const auto* database = databaseWidget(m_preview);
+                const bool editable = m_entry && !m_entry->isRecycled() && canEditEntries(database);
+                const auto colors = current();
+                for (int i = 0; i < m_recoveryItems.size(); ++i) {
+                    const auto& item = m_recoveryItems.at(i);
+                    auto* row = new QWidget(m_recoveryListContainer);
+                    auto* rowLayout = new QHBoxLayout(row);
+                    rowLayout->setContentsMargins(0, 0, 0, 0);
+                    rowLayout->setSpacing(10);
+
+                    auto* check = new QCheckBox(EntryPreviewWidget::tr("Used"), row);
+                    check->setObjectName(QStringLiteral("qaflRecoveryItemCheck"));
+                    check->setChecked(item.used);
+                    check->setEnabled(editable);
+                    Type::apply(check, Type::metaText);
+                    connect(check, &QCheckBox::toggled, this, [this, i](bool checked) {
+                        if (!m_entry || i < 0 || i >= m_recoveryItems.size()) {
+                            return;
+                        }
+                        m_recoveryItems[i].used = checked;
+                        auto* target = const_cast<Entry*>(m_entry.data());
+                        const QString serialized = Watchtower::serializeRecoveryCodes(m_recoveryItems);
+                        target->beginUpdate();
+                        target->attributes()->set(
+                            QLatin1String(Watchtower::RecoveryCodesAttribute), serialized, true);
+                        target->endUpdate();
+                        m_preview->refresh();
+                    });
+
+                    auto* codeLabel = new QLabel(row);
+                    codeLabel->setObjectName(QStringLiteral("qaflRecoveryItemCode"));
+                    codeLabel->setTextFormat(Qt::PlainText);
+                    codeLabel->setLayoutDirection(Qt::LeftToRight);
+                    Type::apply(codeLabel, Type::fieldValueMono);
+                    auto font = codeLabel->font();
+                    font.setStrikeOut(item.used);
+                    codeLabel->setFont(font);
+                    setColor(codeLabel,
+                             item.used ? &Tokens::textSecondary : &Tokens::textPrimary,
+                             {QPalette::WindowText});
+                    if (revealed) {
+                        codeLabel->setText(item.code);
+                    } else {
+                        const QString trimmed = item.code.trimmed();
+                        const int maskLen = qBound(4, trimmed.size(), 12);
+                        codeLabel->setText(QString(maskLen, QChar(0x2022)));
+                    }
+
+                    rowLayout->addWidget(check, 0, Qt::AlignVCenter);
+                    rowLayout->addWidget(codeLabel, 1, Qt::AlignVCenter);
+                    m_recoveryListLayout->addWidget(row);
+                }
+                Q_UNUSED(colors);
+            }
+
+            void moveDetectedNoteSecret()
+            {
+                auto* database = databaseWidget(m_preview);
+                if (!m_entry || m_entry->isRecycled() || !canEditEntries(database)) {
+                    return;
+                }
+                auto match = SafetySummary::detectNoteSecret(m_entry->notes(), true);
+                if (!match.found || match.secretValue.isEmpty() || match.matchStart < 0 || match.matchLength <= 0) {
+                    return;
+                }
+                auto* target = const_cast<Entry*>(m_entry.data());
+                QString baseName = match.fieldName.trimmed();
+                if (baseName.isEmpty()) {
+                    baseName = EntryPreviewWidget::tr("Secret");
+                }
+                QString attrName = baseName;
+                int suffix = 2;
+                const auto existingKeys = target->attributes()->keys();
+                while (existingKeys.contains(attrName)) {
+                    attrName = QStringLiteral("%1 %2").arg(baseName).arg(suffix++);
+                }
+                QString updatedNotes = target->notes();
+                if (match.matchStart + match.matchLength <= updatedNotes.size()) {
+                    updatedNotes.replace(
+                        match.matchStart, match.matchLength, EntryPreviewWidget::tr("[moved to protected field]"));
+                }
+                target->beginUpdate();
+                target->attributes()->set(attrName, match.secretValue, true);
+                target->setNotes(updatedNotes);
+                target->endUpdate();
+                match.secretValue.fill(QChar());
+                match.secretValue.clear();
+                m_preview->refresh();
+            }
+
             EntryPreviewWidget* const m_preview;
             Ui::EntryPreviewWidget* const m_ui;
             QHBoxLayout* const m_urlRow;
@@ -2739,6 +3096,14 @@ namespace Qafl::Layout
             bool m_showPasswordRow = true;
             bool m_totpVisible = false;
             bool m_active = false;
+            QWidget* m_recoveryBlock = nullptr;
+            QLabel* m_recoveryTitleLabel = nullptr;
+            QLabel* m_recoveryCountLabel = nullptr;
+            QToolButton* m_recoveryReveal = nullptr;
+            QToolButton* m_recoveryCopyNext = nullptr;
+            QWidget* m_recoveryListContainer = nullptr;
+            QVBoxLayout* m_recoveryListLayout = nullptr;
+            QList<Watchtower::RecoveryCodeItem> m_recoveryItems;
         };
 
         PreviewCard* previewCard(const QWidget* preview)
@@ -3718,12 +4083,17 @@ namespace Qafl::Layout
         return tags;
     }
 
-    QWidget* entryEditorHost(DatabaseWidget* database, Entry* entry)
+    QWidget* entryEditorHost(DatabaseWidget* database, Entry* entry, bool create)
     {
         auto* preview = database->findChild<EntryPreviewWidget*>();
         auto* card = preview ? previewCard(preview) : nullptr;
         if (card) {
-            preview->setEntry(entry);
+            if (create) {
+                Shell::hideHome(database);
+                card->prepareForCreateEditor();
+            } else {
+                preview->setEntry(entry);
+            }
         }
         return card ? card->editorHost() : nullptr;
     }

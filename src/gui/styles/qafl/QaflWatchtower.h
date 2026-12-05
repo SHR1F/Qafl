@@ -160,6 +160,18 @@ namespace Qafl::Watchtower
     bool countsForReuse(const Entry* entry, const QString& password);
     QDateTime passwordChangedAt(const Entry* entry);
 
+    inline constexpr auto RecoveryCodesAttribute = "Recovery Codes";
+
+    struct RecoveryCodeItem
+    {
+        QString code;
+        bool used = false;
+    };
+
+    QList<RecoveryCodeItem> parseRecoveryCodes(const QString& raw);
+    QString serializeRecoveryCodes(const QList<RecoveryCodeItem>& items);
+    bool recoveryCodeStats(const Entry* entry, int& remainingOut, int& totalOut);
+
     class DetailModel;
 
     class Widget : public QWidget
