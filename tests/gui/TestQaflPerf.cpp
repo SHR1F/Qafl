@@ -43,25 +43,32 @@
 #include "gui/styles/qafl/QaflNewItem.h"
 #include "gui/styles/qafl/QaflSettings.h"
 #include "gui/styles/qafl/QaflShell.h"
+#include "gui/styles/qafl/QaflWatchtower.h"
 #include "gui/widgets/ElidedLabel.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
 #include <QAbstractEventDispatcher>
 #include <QAction>
+#include <QContextMenuEvent>
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QLineEdit>
 #include <QListView>
 #include <QListWidget>
+#include <QMenu>
+#include <QPushButton>
 #include <QScopeGuard>
 #include <QStackedWidget>
 #include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QTest>
 #include <QTextStream>
+#include <QTimer>
 #include <QToolButton>
+#include <QWidgetAction>
 #include <QWindow>
 
 #include <algorithm>
@@ -539,6 +546,238 @@ private slots:
         stats("Search first keystroke", firstKey);
         stats("Search following keystrokes", nextKeys);
         stats("Open details card", details);
+        out.flush();
+        qInfo().noquote() << table;
+    }
+
+    void freezeHotspots5000()
+    {
+        constexpr int EntryCount = 5000;
+        constexpr int SaveSampleIntervalMs = 10;
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+        Qafl::Settings::setFetchSiteLogos(false);
+        Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title);
+        Qafl::Settings::setOpenTo(Qafl::Settings::OpenTo::AllItems);
+
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        const QString vaultPath = tempDir.filePath("freeze-perf.kdbx");
+        {
+            QFile file(vaultPath);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            const auto fixture = makeVault(EntryCount);
+            const auto items = fixture->rootGroup()->entriesRecursive();
+            QCOMPARE(items.size(), EntryCount);
+            // Give most entries distinct strong passwords, with realistic reused/weak/expired subsets
+            // (5,000 identical reused items in 0cc16c1e froze >180s / 549 MB due to unvirtualized QWidget cards).
+            const auto expiry = QDateTime::currentDateTimeUtc().addDays(-1);
+            for (int i = 0; i < items.size(); ++i) {
+                if (i < 30) {
+                    items[i]->setPassword(QStringLiteral("SharedVaultPass#%1!").arg(i % 3));
+                } else if (i < 50) {
+                    items[i]->setPassword(QStringLiteral("weak%1").arg(i));
+                } else {
+                    items[i]->setPassword(QStringLiteral("Uniq#%1!Kp9@xQ%2").arg(i, 4, 10, QLatin1Char('0')).arg(i * 7 % 97));
+                }
+                if (i % 100 == 0) {
+                    items[i]->setExpiryTime(expiry);
+                    items[i]->setExpires(true);
+                }
+            }
+            auto kdf = QSharedPointer<AesKdf>::create();
+            QVERIFY(kdf->setRounds(kdf->benchmark(100)));
+            fixture->setKdf(kdf);
+            KeePass2Writer writer;
+            QVERIFY(writer.writeDatabase(&file, fixture.data()));
+        }
+
+        auto window = new MainWindow;
+        auto tabs = window->findChild<DatabaseTabWidget*>("tabWidget");
+        QVERIFY(tabs);
+        auto vault = new DatabaseWidget(vaultPath, tabs);
+        tabs->addDatabaseTab(vault);
+        const auto cleanup = qScopeGuard([&] {
+            window->hide();
+            vault->database()->markAsClean();
+            tabs->closeDatabaseTab(0);
+            drainEvents();
+        });
+        window->resize(1160, 800);
+        window->show();
+        window->activateWindow();
+        QApplication::setActiveWindow(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(vault->isLocked());
+        vault->performUnlockDatabase(FixtureKey);
+        QVERIFY(!vault->isLocked());
+        drainEvents();
+
+        const auto database = vault->database();
+        auto entries = vault->entryView();
+        auto all = vault->findChild<QToolButton*>("qaflAllItems");
+        auto preview = vault->findChild<EntryPreviewWidget*>();
+        QVERIFY(all && entries && preview);
+        QTest::mouseClick(all, Qt::LeftButton, Qt::NoModifier, {}, 0);
+        drainEvents();
+        QVERIFY(all->isChecked() && entries->isVisible());
+        QCOMPARE(entries->model()->rowCount(), EntryCount);
+        auto entry = entries->entryFromIndex(entries->model()->index(0, EntryModel::Title));
+        QVERIFY(entry);
+        entries->setCurrentEntry(entry);
+        drainEvents();
+
+        QList<double> saveStalls, saveElapsed, metadata, safetyOpen, safetyCategory, menus, themeCycles;
+        bool mainWindowDisabledDuringSave = false;
+        QTimer saveSampler;
+        saveSampler.setTimerType(Qt::PreciseTimer);
+        QElapsedTimer saveTimer;
+        double lastSample = 0;
+        double longestGap = 0;
+        const auto recordSampleGap = [&](double elapsed) {
+            longestGap = qMax(longestGap, elapsed - lastSample);
+            lastSample = elapsed;
+        };
+        connect(&saveSampler, &QTimer::timeout, this, [&] {
+            recordSampleGap(saveTimer.nsecsElapsed() / 1000000.0);
+            mainWindowDisabledDuringSave |= !window->isEnabled();
+        });
+        for (int i = 0; i < 3; ++i) {
+            entry->setNotes(QStringLiteral("Save mutation %1").arg(i));
+            QVERIFY(database->isModified() && window->isEnabled());
+            lastSample = longestGap = 0;
+            saveSampler.start(SaveSampleIntervalMs);
+            saveTimer.start();
+            const bool saved = vault->save();
+            const auto elapsed = saveTimer.nsecsElapsed() / 1000000.0;
+            saveSampler.stop();
+            recordSampleGap(elapsed);
+            // The worker can keep the window disabled while the GUI event loop still runs.
+            saveStalls.append(qMax(0.0, longestGap - SaveSampleIntervalMs));
+            saveElapsed.append(elapsed);
+            QVERIFY(saved && !database->isModified() && window->isEnabled());
+            drainEvents();
+        }
+
+        {
+            // Start at timer delivery so the sample covers the modified handlers without the debounce wait.
+            class TimerDelivery : public QObject
+            {
+            public:
+                QElapsedTimer timer;
+
+            protected:
+                bool eventFilter(QObject* watched, QEvent* event) override
+                {
+                    if (event->type() == QEvent::Timer && qobject_cast<QTimer*>(watched)) {
+                        timer.start();
+                    }
+                    return QObject::eventFilter(watched, event);
+                }
+            } delivery;
+            qApp->installEventFilter(&delivery);
+            const auto removeFilter = qScopeGuard([&] { qApp->removeEventFilter(&delivery); });
+            connect(database.data(), &Database::modified, &delivery, [&] {
+                if (delivery.timer.isValid()) {
+                    metadata.append(delivery.timer.nsecsElapsed() / 1000000.0);
+                }
+            });
+            for (int i = 0; i < 5; ++i) {
+                const auto tag = QStringLiteral("Metadata mutation %1").arg(i);
+                entry->setTags(tag);
+                QTRY_COMPARE(metadata.size(), i + 1);
+                QVERIFY(database->tagList().contains(tag));
+            }
+        }
+
+        auto* deleteAction = window->findChild<QAction*>("actionEntryDelete");
+        QVERIFY(deleteAction);
+        QMenu* menu = nullptr;
+        for (auto* candidate : window->findChildren<QMenu*>(QString{}, Qt::FindDirectChildrenOnly)) {
+            if (candidate->objectName().isEmpty() && candidate->actions().contains(deleteAction)) {
+                menu = candidate;
+                break;
+            }
+        }
+        QVERIFY(menu);
+        auto* infoRow = menu->findChild<QWidgetAction*>("qaflMenuInfoRow");
+        QVERIFY(infoRow);
+        QElapsedTimer menuTimer;
+        const auto menuConnection = connect(menu, &QMenu::aboutToShow, this, [&] {
+            menus.append(menuTimer.nsecsElapsed() / 1000000.0);
+        });
+        const auto closeMenu = qScopeGuard([&] {
+            disconnect(menuConnection);
+            menu->hide();
+        });
+        for (int i = 0; i < 5; ++i) {
+            const auto index = entries->model()->index(i, EntryModel::Title);
+            auto item = entries->entryFromIndex(index);
+            QVERIFY(item);
+            entries->setCurrentEntry(item);
+            const auto point = rowPoint(entries, index);
+            QCOMPARE(entries->indexAt(point), index);
+            QVERIFY(entries->selectedEntries() == QList<Entry*>{item});
+            // Setting the existing password clears the health cache without changing fixture data.
+            item->setPassword(item->password());
+            menuTimer.start();
+            QVERIFY(QMetaObject::invokeMethod(window, "showEntryContextMenu", Q_ARG(QPoint, point)));
+            QCOMPARE(menus.size(), i + 1);
+            QVERIFY(menu->isVisible() && infoRow->isVisible());
+            menu->hide();
+            drainEvents();
+        }
+
+        for (int i = 0; i < 3; ++i) {
+            QList<double> legs;
+            for (const auto& theme : {QStringLiteral("dark"), QStringLiteral("light")}) {
+                QVERIFY(all->isChecked() && entries->isVisible() && preview->isVisible());
+                measure(*window, legs, [&] {
+                    config()->set(Config::GUI_ApplicationTheme, theme);
+                    kpxcApp->applyTheme();
+                });
+                QCOMPARE(kpxcApp->isDarkTheme(), theme == "dark");
+                QVERIFY(all->isChecked() && entries->isVisible() && preview->isVisible());
+                QCOMPARE(entries->model()->rowCount(), EntryCount);
+            }
+            themeCycles.append(legs[0] + legs[1]);
+        }
+
+        using Qafl::Watchtower::Category;
+        auto safety = vault->findChild<QToolButton*>("qaflSafetyCheck");
+        auto radar = vault->findChild<Qafl::Watchtower::Widget*>();
+        QVERIFY(safety && safety->isVisible() && radar && !radar->isLoaded());
+        measure(*window, safetyOpen, [&] { QTest::mouseClick(safety, Qt::LeftButton, Qt::NoModifier, {}, 0); });
+        QVERIFY(radar->isVisible() && radar->isLoaded());
+        QCOMPARE(radar->currentCategory(), Category::Reused);
+        QVERIFY(radar->report().count(Category::Expired) > 0);
+        auto expired = radar->findChild<QPushButton*>(
+            QStringLiteral("qaflRadarCategory%1").arg(static_cast<int>(Category::Expired)));
+        QVERIFY(expired && expired->isVisible());
+        measure(*window, safetyCategory, [&] { QTest::mouseClick(expired, Qt::LeftButton, Qt::NoModifier, {}, 0); });
+        QCOMPARE(radar->currentCategory(), Category::Expired);
+
+        QString table;
+        QTextStream out(&table);
+        out << "5,000 entries, Qafl Cards, " << QGuiApplication::platformName() << "\n"
+            << QStringLiteral("Scenario").leftJustified(43) << "    n  Median (ms)    Max (ms)\n";
+        const auto stats = [&](const QString& name, QList<double>& samples) {
+            std::sort(samples.begin(), samples.end());
+            const auto middle = samples.size() / 2;
+            const auto median = samples.size() % 2 ? samples[middle] : (samples[middle - 1] + samples[middle]) / 2;
+            out << name.leftJustified(43) << QString::number(samples.size()).rightJustified(5)
+                << QString::number(median, 'f', 2).rightJustified(13)
+                << QString::number(samples.constLast(), 'f', 2).rightJustified(12) << '\n';
+        };
+        stats("Save mutation UI stall", saveStalls);
+        stats("Save mutation elapsed", saveElapsed);
+        stats("Database::modified metadata rebuild", metadata);
+        stats("Safety Check first open", safetyOpen);
+        stats("Safety Check category switch", safetyCategory);
+        stats("Entry context menu aboutToShow", menus);
+        stats("Live theme switch light->dark->light", themeCycles);
+        out << "mainWindowDisabledDuringSave: " << (mainWindowDisabledDuringSave ? "true" : "false") << '\n';
         out.flush();
         qInfo().noquote() << table;
     }
