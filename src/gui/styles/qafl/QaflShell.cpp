@@ -734,7 +734,7 @@ namespace Qafl::Shell
                 , m_home(new SidebarButton("qaflHome", Text::tr("Home"), IconTheme::homeIcon(), this))
                 , m_all(new SidebarButton("qaflAllItems", Text::tr("All items"), icons()->icon("list"), this))
                 , m_favorites(new SidebarButton("qaflFavorites", Text::tr("Favorites"), IconTheme::favoriteStar(false), this))
-                , m_safety(new SidebarButton("qaflSafetyCheck", Text::tr("Safety check"), icons()->icon("shield-alert"), this))
+                , m_safety(new SidebarButton("qaflSafetyCheck", Text::tr("Safety Check"), icons()->icon("shield-alert"), this))
                 , m_categoriesHeader(new CategoriesHeader(Text::tr("Categories"), this))
                 , m_categoriesContainer(new QWidget(this))
                 , m_foldersHeader(new QLabel(Text::tr("Folders"), this))
@@ -755,6 +755,12 @@ namespace Qafl::Shell
                     mainSplitter->replaceWidget(1, m_contentStack);
                     m_homePage = new Home::Widget(database, m_contentStack);
                     m_safetyPage = new Watchtower::Widget(m_contentStack);
+                    if (auto* layout = qobject_cast<QVBoxLayout*>(m_listPane->layout())) {
+                        m_returnBar = createSafetyReturnBar(m_listPane, &m_returnContext);
+                        layout->insertWidget(0, m_returnBar);
+                    }
+                    connect(m_safetyPage, &Watchtower::Widget::attentionChanged,
+                            this, &Sidebar::setSafetyAttention);
                     m_contentStack->addWidget(m_listPane);
                     m_contentStack->addWidget(m_homePage);
                     m_contentStack->addWidget(m_safetyPage);
@@ -1007,11 +1013,13 @@ namespace Qafl::Shell
                 connect(database, &DatabaseWidget::databaseModified, this, &Sidebar::scheduleCategoriesRefresh);
                 connect(database, &DatabaseWidget::databaseReplaced, this, [this] {
                     clearSafety();
+                    bindSafetyAnalysis();
                     m_sidebarQuery.clear();
                     refresh();
                 });
                 connect(database, &DatabaseWidget::databaseReplaced, this, &Sidebar::refreshCategoriesNow);
                 connect(database, &DatabaseWidget::databaseUnlocked, this, [this, searchEdit] {
+                    bindSafetyAnalysis();
                     if (!m_database->isLocked() && !m_database->isSearchActive()) {
                         if (Settings::openTo() == Settings::OpenTo::Home) {
                             showHome();
@@ -1041,6 +1049,12 @@ namespace Qafl::Shell
                     }
                 });
                 connect(database, &DatabaseWidget::currentModeChanged, this, &Sidebar::refresh);
+                connect(database->entryView(), &EntryView::entrySelectionChanged, this, [this](Entry* entry) {
+                    if (m_returnEntry != entry) {
+                        dismissSafetyReturn();
+                    }
+                });
+                bindSafetyAnalysis();
                 connect(m_groups->model(), &QAbstractItemModel::rowsInserted, this, &Sidebar::syncRecycleBinRow);
                 connect(m_groups->model(), &QAbstractItemModel::rowsRemoved, this, &Sidebar::syncRecycleBinRow);
                 connect(m_groups->model(), &QAbstractItemModel::rowsMoved, this, &Sidebar::syncRecycleBinRow);
@@ -1109,14 +1123,22 @@ namespace Qafl::Shell
                 if (!m_database->isEntryViewActive()) {
                     m_database->switchToMainView();
                 }
+                dismissSafetyReturn();
                 m_safetyPage->load(m_database->database());
                 m_contentStack->setCurrentWidget(m_safetyPage);
-                m_safetyPage->categoryFocus()->setFocus();
+                m_safetyPage->restoreDetailFocus();
                 refresh();
             }
 
             void clearSafety()
             {
+                dismissSafetyReturn();
+                if (m_safetyAnalysis) {
+                    disconnect(m_safetyAnalysis, nullptr, this, nullptr);
+                    m_safetyAnalysis->clear();
+                    m_safetyAnalysis.clear();
+                }
+                setSafetyAttention(-1);
                 if (m_safetyPage) {
                     m_safetyPage->clear();
                     if (isSafetyVisible()) {
@@ -1130,6 +1152,7 @@ namespace Qafl::Shell
                 if (!entry || !entry->group() || m_database->isLocked() || !isSafetyVisible()) {
                     return;
                 }
+                const auto issue = m_safetyPage->issueContext();
                 hideHome();
                 Cards::resetTypeFilter(m_database->entryView());
                 m_database->endSearch();
@@ -1142,16 +1165,93 @@ namespace Qafl::Shell
                 }
                 view->scrollTo(index);
                 view->setFocus();
+                m_returnEntry = entry;
+                if (m_returnBar) {
+                    m_returnContext->setText(issue);
+                    m_returnBar->show();
+                }
                 if (rotate && m_database->currentSelectedEntry() == entry) {
                     m_database->switchToEntryEdit();
                     auto* editor = m_database->findChild<QWidget*>(QStringLiteral("qaflEditCard"));
                     if (editor && editor->isVisible() && !editor->findChild<QWidget*>(QStringLiteral("qaflGuidedRotation"))) {
+                        if (auto* layout = qobject_cast<QVBoxLayout*>(editor->layout())) {
+                            QLabel* context = nullptr;
+                            m_editReturnBar = createSafetyReturnBar(editor, &context);
+                            context->setText(issue);
+                            layout->insertWidget(0, m_editReturnBar);
+                            m_editReturnBar->show();
+                        }
                         auto* field = editor->findChild<QLineEdit*>(QStringLiteral("qaflEditPassword"));
                         auto* save = editor->findChild<QPushButton*>(QStringLiteral("qaflEditSave"));
                         if (field && save) {
                             new GuidedRotation(editor, entry, field, save);
                         }
                     }
+                }
+            }
+
+            void bindSafetyAnalysis()
+            {
+                if (m_database->isLocked() || !m_database->database()->isInitialized()) {
+                    return;
+                }
+                auto* analysis = Watchtower::Analysis::forDatabase(m_database->database().data());
+                if (m_safetyAnalysis != analysis) {
+                    m_safetyAnalysis = analysis;
+                    connect(analysis, &Watchtower::Analysis::reportChanged, this, [this] {
+                        const auto* report = m_safetyAnalysis ? m_safetyAnalysis->latest() : nullptr;
+                        setSafetyAttention(report ? report->uniqueAttention : -1);
+                    });
+                    const auto* report = analysis->latest();
+                    setSafetyAttention(report ? report->uniqueAttention : -1);
+                }
+            }
+
+            void setSafetyAttention(int count)
+            {
+                m_safety->setCount(count);
+                m_database->entryView()->viewport()->update();
+                m_safety->setAccessibleDescription(count < 0 ? QString() : Watchtower::attentionText(count));
+            }
+
+            QWidget* createSafetyReturnBar(QWidget* parent, QLabel** context)
+            {
+                auto* bar = new QWidget(parent);
+                bar->setObjectName(QStringLiteral("qaflSafetyReturnBar"));
+                auto* layout = new QHBoxLayout(bar);
+                layout->setContentsMargins(8, 2, 8, 2);
+                auto* back = new QPushButton(Text::tr("← Back to Safety Check"), bar);
+                back->setObjectName(QStringLiteral("qaflSafetyReturn"));
+                back->setAutoDefault(false);
+                layout->addWidget(back);
+                *context = new QLabel(bar);
+                (*context)->setTextFormat(Qt::PlainText);
+                (*context)->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+                Type::apply(*context, Type::caption);
+                layout->addWidget(*context, 1);
+                auto* dismiss = new QToolButton(bar);
+                dismiss->setObjectName(QStringLiteral("qaflSafetyReturnDismiss"));
+                dismiss->setText(QStringLiteral("×"));
+                dismiss->setAccessibleName(Text::tr("Dismiss Safety Check return"));
+                dismiss->setToolTip(dismiss->accessibleName());
+                layout->addWidget(dismiss);
+                connect(back, &QPushButton::clicked, this, &Sidebar::showSafety);
+                connect(dismiss, &QToolButton::clicked, this, &Sidebar::dismissSafetyReturn);
+                bar->hide();
+                return bar;
+            }
+
+            void dismissSafetyReturn()
+            {
+                m_returnEntry.clear();
+                if (m_returnBar) {
+                    m_returnBar->hide();
+                    m_returnContext->clear();
+                }
+                if (m_editReturnBar) {
+                    m_editReturnBar->hide();
+                    m_editReturnBar->deleteLater();
+                    m_editReturnBar.clear();
                 }
             }
 
@@ -1183,6 +1283,7 @@ namespace Qafl::Shell
                         m_groups->setCurrentGroup(m_database->database()->rootGroup());
                     }
                 }
+                dismissSafetyReturn();
                 m_contentStack->setCurrentWidget(m_homePage);
                 refresh();
             }
@@ -1218,6 +1319,13 @@ namespace Qafl::Shell
                     }
                 }
                 sequence.insert(pos + 1, m_recycle);
+                if (m_returnBar && m_returnBar->isVisible()) {
+                    const auto entryIndex = sequence.indexOf(m_database->entryView());
+                    if (entryIndex >= 0) {
+                        sequence.insert(entryIndex, m_returnBar->findChild<QPushButton*>("qaflSafetyReturn"));
+                        sequence.insert(entryIndex + 1, m_returnBar->findChild<QToolButton*>("qaflSafetyReturnDismiss"));
+                    }
+                }
             }
 
         protected:
@@ -1463,6 +1571,11 @@ namespace Qafl::Shell
             QWidget* m_listPane = nullptr;
             Home::Widget* m_homePage = nullptr;
             Watchtower::Widget* m_safetyPage = nullptr;
+            QPointer<Watchtower::Analysis> m_safetyAnalysis;
+            QWidget* m_returnBar = nullptr;
+            QLabel* m_returnContext = nullptr;
+            QPointer<QWidget> m_editReturnBar;
+            QPointer<Entry> m_returnEntry;
             bool m_suppressLeaveHome = false;
             QString m_sidebarQuery;
             QPersistentModelIndex m_hiddenRecycleIndex;

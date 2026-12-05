@@ -22,15 +22,17 @@
 
 #include <QDateTime>
 #include <QList>
+#include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QSharedPointer>
+#include <QUuid>
 #include <QTimer>
 #include <QUrl>
 #include <QWidget>
 
 #include <array>
 #include <memory>
-#include <optional>
 
 class Database;
 class DatabaseTabWidget;
@@ -40,10 +42,9 @@ class MainWindow;
 class PasswordHealth;
 class QBoxLayout;
 class QLabel;
-class QPainter;
+class QListView;
 class QPushButton;
 class QScrollArea;
-class QVBoxLayout;
 class ReportsDialog;
 
 namespace Qafl::Watchtower
@@ -73,14 +74,19 @@ namespace Qafl::Watchtower
         QString reason;
         bool suggestTotp = false;
         bool suggestPasskey = false;
+        int clusterSize = 0;
     };
 
     struct Report
     {
         std::array<QList<Item>, CategoryCount> items;
         int attention = 0;
+        int uniqueAttention = 0;
+        QSet<QUuid> affectedEntries;
         int eligible = 0;
         int score = 100;
+        QList<int> reuseHeaders;
+        int priorityReuseIndex = 0;
 
         const QList<Item>& of(Category category) const
         {
@@ -114,8 +120,32 @@ namespace Qafl::Watchtower
     Survival vaultSurvival(const Database& database);
     Report analyze(const QSharedPointer<Database>& database, const QDateTime& now = QDateTime::currentDateTime());
 
-    QString scoreLabel(int score);
-    void paintScoreRing(QPainter* painter, const QRect& rect, std::optional<int> score, qreal strokeWidth = 6.0);
+    // GUI-thread service owned by its vault. Home and Safety Check share the same revision.
+    class Analysis final : public QObject
+    {
+        Q_OBJECT
+
+    public:
+        static Analysis* forDatabase(Database* database);
+        static const Report* cachedReport(const Database* database);
+        ~Analysis() override;
+
+        const Report* latest() const;
+        void request();
+        void clear();
+
+    signals:
+        void reportChanged();
+
+    private:
+        explicit Analysis(Database* database);
+        void watchGroups();
+        void start();
+        void collect();
+
+        struct State;
+        std::unique_ptr<State> m_state;
+    };
 
     enum class Strength
     {
@@ -126,8 +156,11 @@ namespace Qafl::Watchtower
     };
     Strength strengthOf(const PasswordHealth& health);
     QString reuseText(int count);
+    QString attentionText(int count);
     bool countsForReuse(const Entry* entry, const QString& password);
     QDateTime passwordChangedAt(const Entry* entry);
+
+    class DetailModel;
 
     class Widget : public QWidget
     {
@@ -145,6 +178,8 @@ namespace Qafl::Watchtower
         Category currentCategory() const;
         void selectCategory(Category category);
         QWidget* categoryFocus() const;
+        QString issueContext() const;
+        void restoreDetailFocus();
 
     signals:
         void entryActivated(Entry* entry, bool rotate);
@@ -152,22 +187,23 @@ namespace Qafl::Watchtower
         void backupSettingsRequested();
         void emergencySheetRequested();
         void breachCheckStarted();
+        void attentionChanged(int count);
 
     protected:
         void showEvent(QShowEvent* event) override;
         void hideEvent(QHideEvent* event) override;
         bool eventFilter(QObject* watched, QEvent* event) override;
-        void changeEvent(QEvent* event) override;
         bool focusNextPrevChild(bool next) override;
 
     private:
         void reload();
         void refreshSurvival();
-        void refreshAppearance();
         void populate();
         void populateDetails();
-        void addEntryRow(const Item& item, Category category);
+        void applyReport();
+        void updateHero();
         void clearResults();
+        void activateEntry(const QPointer<Entry>& entry, bool rotate);
         void resetBreach();
         void confirmBreachCheck();
 #ifdef KPXC_FEATURE_NETWORK
@@ -175,7 +211,7 @@ namespace Qafl::Watchtower
 #endif
 
         QWeakPointer<Database> m_database;
-        std::unique_ptr<QObject> m_databaseSignals;
+        QPointer<Analysis> m_analysis;
         QTimer m_refresh;
         Report m_report;
         Category m_category = Category::Reused;
@@ -187,10 +223,18 @@ namespace Qafl::Watchtower
         QBoxLayout* m_split = nullptr;
         QBoxLayout* m_header;
         QBoxLayout* m_survivalLayout;
-        QWidget* m_details;
-        QVBoxLayout* m_detailLayout;
+        QListView* m_list = nullptr;
+        DetailModel* m_model;
+        QLabel* m_detailHeading;
+        QLabel* m_detailDescription;
+        QWidget* m_hero;
+        QLabel* m_heroIssue;
+        QPushButton* m_startUpdate;
+        QPointer<Entry> m_priorityEntry;
+        Category m_priorityCategory = Category::Reused;
+        int m_detailScroll = 0;
+        int m_detailRow = -1;
         QLabel* m_summary;
-        QWidget* m_scoreRing;
         QLabel* m_encryption;
         QPushButton* m_backup;
         QLabel* m_breachStatus;

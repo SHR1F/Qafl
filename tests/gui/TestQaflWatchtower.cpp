@@ -323,14 +323,69 @@ private slots:
         auto* scroll = page.findChild<QScrollArea*>("qaflRadarScroll");
         QVERIFY(scroll && scroll->widget()->width() <= scroll->viewport()->width());
         QCOMPARE(page.currentCategory(), Category::Reused);
-        auto chains = page.findChildren<QLabel*>("qaflRadarChain");
-        QCOMPARE(chains.size(), 2);
-        QVERIFY(chains.first()->text().contains("3 accounts → 1 password · Rotate any 2"));
-        QCOMPARE(page.findChildren<QPushButton*>("qaflRadarRotate").size(), 5);
+        auto* view = page.findChild<QListView*>("qaflRadarItems");
+        QVERIFY(view);
+        QCOMPARE(view->model()->rowCount(), 7);
+        QCOMPARE(view->model()->index(0, 0).data().toString(), QStringLiteral("3 accounts share one password"));
+        QCOMPARE(view->model()->index(4, 0).data().toString(), QStringLiteral("2 accounts share one password"));
+        for (auto row : {1, 2, 3, 5, 6}) {
+            const auto index = view->model()->index(row, 0);
+            QVERIFY(index.data(Qt::AccessibleDescriptionRole).toString().contains("Guided update"));
+            QVERIFY(!view->indexWidget(index));
+        }
+        QCOMPARE(report.uniqueAttention, 8);
+        QCOMPARE(page.report().uniqueAttention, report.uniqueAttention);
         page.setLayoutDirection(Qt::RightToLeft);
         QCoreApplication::processEvents();
         QVERIFY(scroll->widget()->width() <= scroll->viewport()->width());
         QCOMPARE(page.findChild<QLabel*>("qaflRadarBreachSplit")->layoutDirection(), Qt::LeftToRight);
+    }
+
+    void virtualizedFiveThousandReusedEntries()
+    {
+        constexpr int entryCount = 5000;
+        auto database = makeDatabase();
+        const auto shared = strong("large reuse");
+        for (int i = 0; i < entryCount; ++i) {
+            auto* entry = addEntry(database, QStringLiteral("Account %1").arg(i), shared);
+            if (i == 0) {
+                expiry(entry, -2);
+            }
+        }
+        database->markAsClean();
+
+        Radar::Widget page;
+        page.resize(900, 750);
+        auto* view = page.findChild<QListView*>("qaflRadarItems");
+        QVERIFY(view);
+        const auto widgets = page.findChildren<QWidget*>().size();
+        page.load(database);
+        page.show();
+        QVERIFY(!page.isLoaded());
+        QCOMPARE(page.findChild<QLabel*>("qaflRadarSummary")->text(),
+                 QStringLiteral("Checking vault on this device…"));
+        bool eventDelivered = false;
+        QTimer::singleShot(0, &page, [&] { eventDelivered = true; });
+
+        QTRY_VERIFY(page.isLoaded());
+        QVERIFY(eventDelivered);
+        QCOMPARE(page.report().uniqueAttention, entryCount);
+        QCOMPARE(view->model()->rowCount(), entryCount + 1);
+        QCOMPARE(view->model()->index(0, 0).data().toString(),
+                 QStringLiteral("5000 accounts share one password"));
+        view->scrollToBottom();
+        QVERIFY(!view->indexWidget(view->model()->index(entryCount, 0)));
+        page.selectCategory(Category::Expired);
+        QCOMPARE(view->model()->rowCount(), 1);
+        page.selectCategory(Category::Reused);
+        QCOMPARE(view->model()->rowCount(), entryCount + 1);
+        QCOMPARE(page.findChildren<QWidget*>().size(), widgets);
+
+        page.hide();
+        QVERIFY(!page.isLoaded());
+        page.show();
+        QVERIFY(page.isLoaded()); // Same vault revision uses the completed report immediately.
+        QCOMPARE(view->model()->rowCount(), entryCount + 1);
     }
 
     void offlineDirectoryMatchesOnlyWebsiteLogins()
@@ -409,23 +464,31 @@ private slots:
         QVERIFY(Radar::vaultSurvival(*database).backupsOn);
         QVERIFY(page.findChild<QLabel*>("qaflRadarEncryption")->text().contains("Strong"));
 
-        page.findChild<QPushButton*>("qaflRadarIgnore")->click();
+        auto* view = page.findChild<QListView*>("qaflRadarItems");
+        QVERIFY(view);
+        auto index = view->model()->index(0, 0);
+        QVERIFY(index.data(Qt::AccessibleDescriptionRole).toString().contains("Ignore"));
+        view->setCurrentIndex(index);
+        QTest::keyClick(view, Qt::Key_Left); // Last action in the row.
+        QTest::keyClick(view, Qt::Key_Return);
         QTRY_VERIFY(weak->excludeFromReports());
+        QTRY_VERIFY(page.isLoaded());
         QCOMPARE(page.report().count(Category::Weak), 0);
         QCOMPARE(page.report().count(Category::Ignored), 1);
         page.selectCategory(Category::Ignored);
-        auto* undo = page.findChild<QPushButton*>("qaflRadarUndoIgnore");
-        QVERIFY(undo);
+        QVERIFY(view->model()->index(0, 0).data(Qt::AccessibleDescriptionRole).toString().contains("Restore"));
         page.findChild<QPushButton*>("qaflRadarCategory7")->click();
-        QVERIFY(!page.findChild<QPushButton*>("qaflRadarUndoIgnore"));
+        QVERIFY(!view->model()->index(0, 0).data(Qt::AccessibleDescriptionRole).toString().contains("Restore"));
         page.selectCategory(Category::Ignored);
-        page.findChild<QPushButton*>("qaflRadarUndoIgnore")->click();
+        view->setCurrentIndex(view->model()->index(0, 0));
+        QTest::keyClick(view, Qt::Key_Space);
         QTRY_VERIFY(!weak->excludeFromReports());
+        QTRY_VERIFY(page.isLoaded());
         QCOMPARE(page.report().count(Category::Weak), 1);
         page.hide();
         QVERIFY(!page.isLoaded());
         QCOMPARE(page.report().attention, 0);
-        QVERIFY(!page.findChild<QPushButton*>("qaflRadarUndoIgnore"));
+        QCOMPARE(view->model()->rowCount(), 0);
     }
 
     void optInAndSecretConfinement()
@@ -652,7 +715,19 @@ private slots:
 
         action->trigger();
         QTRY_VERIFY(inShell());
-        page->findChild<QPushButton*>("qaflRadarRotate")->click();
+        auto* safetyItems = page->findChild<QListView*>("qaflRadarItems");
+        QVERIFY(safetyItems);
+        safetyItems->setCurrentIndex(safetyItems->model()->index(0, 0));
+        QTest::keyClick(safetyItems, Qt::Key_Right);
+        QTest::keyClick(safetyItems, Qt::Key_Space);
+        auto* back = vault->findChild<QPushButton*>("qaflSafetyReturn");
+        QTRY_VERIFY(back && back->isVisible());
+        QCOMPARE(vault->currentSelectedEntry(), weak);
+        back->click();
+        QTRY_VERIFY(inShell());
+        QCOMPARE(page->currentCategory(), Category::Weak);
+        QCOMPARE(safetyItems->currentIndex().row(), 0);
+        QTest::keyClick(safetyItems, Qt::Key_Return);
         QTRY_VERIFY(vault->isEntryEditActive());
         QCOMPARE(vault->currentSelectedEntry(), weak);
         auto* rotate = vault->findChild<QWidget*>("qaflGuidedRotation");

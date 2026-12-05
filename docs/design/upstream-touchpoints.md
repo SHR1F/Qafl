@@ -139,6 +139,7 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `tests/gui/TestGui.cpp` | `config()->set(Config::GUI_ApplicationTheme, "classic"); kpxcApp->applyTheme(); kpxcApp->setStyleSheet(kpxcApp->styleSheet() + "\nQRadioButton { spacing: 4px; }"); // QAFL-HOOK: upstream GUI tests drive the classic toolbar` in `initTestCase` | keep upstream `TestGui` driving the classic toolbar (and keep `QRadioButton` clickable across its full rect as `basestyle.qss` does in upstream default theme) while `TestQaflShell` covers the same entry/vault flows in the Qafl shell |
 | `tests/gui/TestGuiBrowser.cpp` | `config()->set(Config::GUI_ApplicationTheme, "classic"); kpxcApp->applyTheme(); // QAFL-HOOK: upstream GUI tests drive the classic toolbar` in `initTestCase` | keep upstream `TestGuiBrowser` driving the classic toolbar while Qafl hides those toolbar buttons |
 | `share/translations/keepassxc_ar.ts` | `Qafl::Shell` context | localize the Qafl main window shell toolbar and sidebar strings |
+| `share/translations/keepassxc_ar.ts` | Safety Check copy in `Qafl::Watchtower`, `Qafl::Home`, `Qafl::Shell`, and `Qafl::SafetySummary` | localize the attention counts, priority card, return bar, and verification code guidance |
 | `share/translations/keepassxc_ar.ts` | `Qafl::NewItem` context | localize the New item picker strings |
 | `tests/CMakeLists.txt` | `QAFL_NO_MOTION=1` in `add_unit_test`'s test environment | animations off in every test |
 | `COPYING` | `share/icons/qafl/*` block (Lucide ISC, Feather MIT) | license for the Qafl icon theme |

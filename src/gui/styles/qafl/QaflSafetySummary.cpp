@@ -359,8 +359,8 @@ namespace Qafl::SafetySummary
             }
             if (hasPassword && !hasTotp && !entry->url().trimmed().isEmpty()) {
                 result.problems.append({Tone::Info,
-                                        Text::tr("Missing 2FA"),
-                                        Text::tr("The site may support two-factor authentication."),
+                                        Text::tr("No verification code saved in Qafl"),
+                                        Text::tr("You may already use another authenticator app."),
                                         QStringLiteral("fingerprint"),
                                         Action::SetupTotp});
             }

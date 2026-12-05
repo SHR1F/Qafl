@@ -18,6 +18,7 @@
 #include "QaflCards.h"
 
 #include "QaflType.h"
+#include "QaflWatchtower.h"
 
 #include "QaflIcons.h"
 #include "QaflLayout.h"
@@ -617,6 +618,15 @@ namespace Qafl::Cards
                 }
 
                 int trailing = rect.right() + 1 - RowInset - RowPadding;
+                const auto* safety = entry ? Watchtower::Analysis::cachedReport(entry->database()) : nullptr;
+                if (safety && safety->affectedEntries.contains(entry->uuid())) {
+                    trailing -= IndicatorSize;
+                    const QRect warning(trailing, rect.top() + (rect.height() - IndicatorSize) / 2,
+                                        IndicatorSize, IndicatorSize);
+                    icons()->icon(QStringLiteral("shield-alert"), true, QColor(tokens.warningIcon))
+                        .paint(painter, visual(warning));
+                    trailing -= IndicatorGap;
+                }
                 for (const auto column : {EntryModel::Totp, EntryModel::Paperclip}) {
                     const auto icon = index.siblingAtColumn(column).data(Qt::DecorationRole).value<QIcon>();
                     if (!icon.isNull()) {

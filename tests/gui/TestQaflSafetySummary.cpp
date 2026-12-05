@@ -488,7 +488,7 @@ private slots:
         QVERIFY(rowsOf(S::summarize(totpNoUrl, Now)).contains("2FA code saved"));
         const auto missing = S::summarize(urlOnly, Now).problems;
         QCOMPARE(missing.size(), 1);
-        QCOMPARE(missing.first().title, QString("Missing 2FA"));
+        QCOMPARE(missing.first().title, QString("No verification code saved in Qafl"));
         QCOMPARE(missing.first().tone, Tone::Info);
         QVERIFY(S::summarize(neither, Now).problems.isEmpty());
     }
@@ -598,7 +598,7 @@ private slots:
             QCOMPARE(!reusedProblems.isEmpty(), isReused);
             QCOMPARE(problems.contains("Not changed for over a year"),
                      itemOf(W::Category::Old, entry) != nullptr);
-            QCOMPARE(problems.contains("Missing 2FA"), !entry->url().trimmed().isEmpty());
+            QCOMPARE(problems.contains("No verification code saved in Qafl"), !entry->url().trimmed().isEmpty());
             if (entry == knownSite) {
                 const auto* upgrade = itemOf(W::Category::Upgrades, entry);
                 QVERIFY(upgrade && upgrade->suggestTotp);
@@ -762,7 +762,7 @@ private slots:
         setExpiry(excluded, Now.addDays(-1));
 
         QCOMPARE(problemsOf(S::summarize(later, Now)),
-                 (QStringList{"Not changed for over a year", "Expires soon", "Missing 2FA"}));
+                 (QStringList{"Not changed for over a year", "Expires soon", "No verification code saved in Qafl"}));
         DatabaseWidget widget(database);
         widget.resize(1100, 740);
         widget.show();
@@ -773,7 +773,7 @@ private slots:
         view->setCurrentEntry(urgent);
         QTRY_VERIFY(banner->isVisible());
         QCOMPARE(banner->findChild<QLabel*>("qaflAttentionTitle")->text(), QString("Expired"));
-        const QStringList expectedChips{"Used in 3 items", "Not changed for over a year", "Missing 2FA"};
+        const QStringList expectedChips{"Used in 3 items", "Not changed for over a year", "No verification code saved in Qafl"};
         QCOMPARE(chipTexts(preview), expectedChips);
         const auto description = details->accessibleDescription();
         QVERIFY(description.startsWith("Expired\n"));

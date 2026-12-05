@@ -24,7 +24,6 @@
 #include <QString>
 #include <QTime>
 #include <QTimer>
-#include <QWeakPointer>
 #include <QWidget>
 
 class Database;
@@ -37,6 +36,11 @@ class QLineEdit;
 class QPushButton;
 class QScrollArea;
 class QVBoxLayout;
+
+namespace Qafl::Watchtower
+{
+    class Analysis;
+}
 
 namespace Qafl::Home
 {
@@ -81,17 +85,15 @@ namespace Qafl::Home
     private:
         class GreetingHeader;
         class CardFrame;
-        class SafetyRing;
         class StatusChip;
         class RecentRow;
         class FavoriteTile;
 
         void scheduleRefresh();
-        void onDatabaseModified();
         void onDatabaseReplaced();
         void ensureSafetyAnalysis();
-        void runSafetyAnalysis();
-        void applySafetyResult(int score, int attention, int upgradeSuggestions, const QSharedPointer<Database>& database);
+        void applySafetyResult();
+        void clearSafetyAnalysis();
         void refreshGreetingAndPrompt();
         void refreshStaticText();
         void refreshConfigChips();
@@ -104,13 +106,11 @@ namespace Qafl::Home
         void dismissName();
 
         QPointer<DatabaseWidget> m_database;
-        QWeakPointer<Database> m_analyzedDatabase;
+        QPointer<Watchtower::Analysis> m_analysis;
         QTimer m_refreshTimer;
         QTimer m_safetyTimer;
         bool m_dirty = true;
-        bool m_safetyDirty = true;
         bool m_hasSafetyResult = false;
-        int m_safetyScore = 100;
         int m_attention = 0;
         int m_upgradeSuggestions = 0;
         int m_favoriteColumns = 0;
@@ -129,7 +129,6 @@ namespace Qafl::Home
         QPushButton* m_nameDismiss = nullptr;
 
         CardFrame* m_safetyCard = nullptr;
-        SafetyRing* m_safetyRing = nullptr;
         QLabel* m_safetyHeading = nullptr;
         QLabel* m_safetySummary = nullptr;
         QPushButton* m_openSafetyButton = nullptr;

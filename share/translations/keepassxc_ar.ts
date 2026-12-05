@@ -11796,7 +11796,7 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>Qafl::Watchtower</name>
     <message>
-        <source>Safety check</source>
+        <source>Safety Check</source>
         <translation>فحص الأمان</translation>
     </message>
     <message>
@@ -11816,8 +11816,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>تنتهي صلاحيتها قريبًا</translation>
     </message>
     <message>
-        <source>Missing 2FA</source>
-        <translation>بدون مصادقة ثنائية</translation>
+        <source>No verification code saved in Qafl</source>
+        <translation>لا يوجد رمز تحقق محفوظ في قفل</translation>
     </message>
     <message>
         <source>Passwords that are easy to guess. Replace them with stronger ones.</source>
@@ -12323,6 +12323,84 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>You're offline or Have I Been Pwned is unreachable. Try again later.</source>
         <translation>أنت غير متصل بالإنترنت أو يتعذر الوصول إلى Have I Been Pwned. حاول لاحقًا.</translation>
     </message>
+    <message>
+        <source>Checking vault on this device…</source>
+        <translation>جارٍ فحص الخزنة على هذا الجهاز…</translation>
+    </message>
+    <message>
+        <source>Nothing to fix right now</source>
+        <translation>لا شيء يحتاج إلى إصلاح الآن</translation>
+    </message>
+    <message>
+        <source>1 item worth fixing</source>
+        <translation>عنصر واحد يستحق الإصلاح</translation>
+    </message>
+    <message>
+        <source>Fix next</source>
+        <translation>الأولوية التالية</translation>
+    </message>
+    <message>
+        <source>Start guided update</source>
+        <translation>بدء التحديث الموجّه</translation>
+    </message>
+    <message>
+        <source>Guided update</source>
+        <translation>تحديث موجّه</translation>
+    </message>
+    <message>
+        <source>Review</source>
+        <translation>مراجعة</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>استعادة</translation>
+    </message>
+    <message>
+        <source>Ignore</source>
+        <translation>تجاهل</translation>
+    </message>
+    <message>
+        <source>Vault protection</source>
+        <translation>حماية الخزنة</translation>
+    </message>
+    <message>
+        <source>Emergency recovery sheet</source>
+        <translation>ورقة الاسترداد الطارئة</translation>
+    </message>
+    <message>
+        <source>These sites support 2FA or passkeys. You may already use another authenticator app.</source>
+        <translation>تدعم هذه المواقع المصادقة الثنائية أو مفاتيح المرور. قد تستخدم بالفعل تطبيق مصادقة آخر.</translation>
+    </message>
+    <message>
+        <source>Your vault is encrypted. Strong protection against password guessing is on.</source>
+        <translation>خزنتك مشفّرة وتتمتع بحماية قوية ضد تخمين كلمة المرور.</translation>
+    </message>
+    <message>
+        <source>Your vault is encrypted. You can review its protection settings.</source>
+        <translation>خزنتك مشفّرة. يمكنك مراجعة إعدادات الحماية.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n items worth fixing</source>
+        <translation>
+            <numerusform>لا عناصر تحتاج إلى إصلاح</numerusform>
+            <numerusform>عنصر واحد يستحق الإصلاح</numerusform>
+            <numerusform>عنصران يستحقان الإصلاح</numerusform>
+            <numerusform>%n عناصر تستحق الإصلاح</numerusform>
+            <numerusform>%n عنصرًا يستحق الإصلاح</numerusform>
+            <numerusform>%n عنصر يستحق الإصلاح</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n accounts share one password</source>
+        <translation>
+            <numerusform>لا حسابات تشترك في كلمة مرور</numerusform>
+            <numerusform>حساب واحد يستخدم كلمة المرور</numerusform>
+            <numerusform>حسابان يشتركان في كلمة مرور واحدة</numerusform>
+            <numerusform>%n حسابات تشترك في كلمة مرور واحدة</numerusform>
+            <numerusform>%n حسابًا يشترك في كلمة مرور واحدة</numerusform>
+            <numerusform>%n حساب يشترك في كلمة مرور واحدة</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>Qafl::SafetySummary</name>
@@ -12391,12 +12469,12 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>رمز المصادقة الثنائية محفوظ</translation>
     </message>
     <message>
-        <source>Missing 2FA</source>
-        <translation>المصادقة الثنائية غير محفوظة</translation>
+        <source>No verification code saved in Qafl</source>
+        <translation>لا يوجد رمز تحقق محفوظ في قفل</translation>
     </message>
     <message>
-        <source>The site may support two-factor authentication.</source>
-        <translation>قد يدعم الموقع المصادقة الثنائية.</translation>
+        <source>You may already use another authenticator app.</source>
+        <translation>قد تستخدم بالفعل تطبيق مصادقة آخر.</translation>
     </message>
     <message>
         <source>Changed %1</source>
@@ -12422,7 +12500,7 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>المفضلة</translation>
     </message>
     <message>
-        <source>Safety check</source>
+        <source>Safety Check</source>
         <translation>فحص الأمان</translation>
     </message>
     <message>
@@ -12612,6 +12690,14 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Site accepted · Save</source>
         <translation>قبلها الموقع · حفظ</translation>
+    </message>
+    <message>
+        <source>← Back to Safety Check</source>
+        <translation>→ العودة إلى فحص الأمان</translation>
+    </message>
+    <message>
+        <source>Dismiss Safety Check return</source>
+        <translation>إخفاء شريط العودة إلى فحص الأمان</translation>
     </message>
 </context>
 <context>
@@ -13996,11 +14082,11 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>ليس الآن</translation>
     </message>
     <message>
-        <source>Safety check</source>
+        <source>Safety Check</source>
         <translation>فحص الأمان</translation>
     </message>
     <message>
-        <source>Open Safety check</source>
+        <source>Open Safety Check</source>
         <translation>فتح فحص الأمان</translation>
     </message>
     <message>
@@ -14072,8 +14158,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>جارٍ حساب تقييم الأمان</translation>
     </message>
     <message>
-        <source>Checking your vault…</source>
-        <translation>جارٍ فحص خزنتك…</translation>
+        <source>Checking vault on this device…</source>
+        <translation>جارٍ فحص الخزنة على هذا الجهاز…</translation>
     </message>
     <message>
         <source>Checking 2FA…</source>

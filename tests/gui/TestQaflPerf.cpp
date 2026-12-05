@@ -55,6 +55,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListView>
 #include <QListWidget>
@@ -752,15 +753,47 @@ private slots:
         auto safety = vault->findChild<QToolButton*>("qaflSafetyCheck");
         auto radar = vault->findChild<Qafl::Watchtower::Widget*>();
         QVERIFY(safety && safety->isVisible() && radar && !radar->isLoaded());
-        measure(*window, safetyOpen, [&] { QTest::mouseClick(safety, Qt::LeftButton, Qt::NoModifier, {}, 0); });
-        QVERIFY(radar->isVisible() && radar->isLoaded());
-        QCOMPARE(radar->currentCategory(), Category::Reused);
-        QVERIFY(radar->report().count(Category::Expired) > 0);
-        auto expired = radar->findChild<QPushButton*>(
+        auto* expired = radar->findChild<QPushButton*>(
             QStringLiteral("qaflRadarCategory%1").arg(static_cast<int>(Category::Expired)));
-        QVERIFY(expired && expired->isVisible());
-        measure(*window, safetyCategory, [&] { QTest::mouseClick(expired, Qt::LeftButton, Qt::NoModifier, {}, 0); });
-        QCOMPARE(radar->currentCategory(), Category::Expired);
+        QVERIFY(expired);
+        auto* summary = radar->findChild<QLabel*>("qaflRadarSummary");
+        QVERIFY(summary);
+        FirstPaint paint;
+        summary->installEventFilter(&paint);
+        auto* details = radar->findChild<QListView*>("qaflRadarItems");
+        QVERIFY(details);
+        FirstPaint categoryPaint;
+        details->viewport()->installEventFilter(&categoryPaint);
+        QElapsedTimer paintElapsed;
+        for (int sample = 0; sample < 5; ++sample) {
+            // Measure the cold first paint independently of snapshot and worker completion.
+            Qafl::Watchtower::Analysis::forDatabase(database.data())->clear();
+            radar->selectCategory(Category::Reused);
+            paint.start();
+            paintElapsed.start();
+            QTest::mouseClick(safety, Qt::LeftButton, Qt::NoModifier, {}, 0);
+            QVERIFY(radar->isVisible());
+            QVERIFY(!radar->isLoaded());
+            summary->repaint();
+            safetyOpen.append(paintElapsed.nsecsElapsed() / 1000000.0);
+            QVERIFY(paint.milliseconds >= 0);
+            QTRY_VERIFY(radar->isLoaded());
+            QCOMPARE(radar->currentCategory(), Category::Reused);
+            QVERIFY(radar->report().count(Category::Expired) > 0);
+            QVERIFY(expired->isVisible());
+
+            categoryPaint.start();
+            paintElapsed.restart();
+            QTest::mouseClick(expired, Qt::LeftButton, Qt::NoModifier, {}, 0);
+            details->viewport()->repaint();
+            safetyCategory.append(paintElapsed.nsecsElapsed() / 1000000.0);
+            QVERIFY(categoryPaint.milliseconds >= 0);
+            QCOMPARE(radar->currentCategory(), Category::Expired);
+
+            QTest::mouseClick(all, Qt::LeftButton, Qt::NoModifier, {}, 0);
+            drainEvents();
+            QVERIFY(!radar->isVisible());
+        }
 
         QString table;
         QTextStream out(&table);
@@ -778,8 +811,8 @@ private slots:
         const auto saveStallMedian = stats("Save mutation UI stall", saveStalls);
         stats("Save mutation elapsed", saveElapsed);
         const auto metadataMedian = stats("Database::modified metadata rebuild", metadata);
-        stats("Safety Check first open", safetyOpen);
-        stats("Safety Check category switch", safetyCategory);
+        const auto safetyOpenMedian = stats("Safety Check first open", safetyOpen);
+        const auto safetyCategoryMedian = stats("Safety Check category switch", safetyCategory);
         stats("Entry context menu aboutToShow", menus);
         stats("Live theme switch light->dark->light", themeCycles);
         out << "mainWindowDisabledDuringSave: " << (mainWindowDisabledDuringSave ? "true" : "false") << '\n';
@@ -789,6 +822,10 @@ private slots:
                  qPrintable(QStringLiteral("Database::modified median: %1 ms").arg(metadataMedian)));
         QVERIFY2(saveStallMedian < 40.0,
                  qPrintable(QStringLiteral("Save mutation UI stall median: %1 ms").arg(saveStallMedian)));
+        QVERIFY2(safetyOpenMedian < 30.0,
+                 qPrintable(QStringLiteral("Safety Check first open median: %1 ms").arg(safetyOpenMedian)));
+        QVERIFY2(safetyCategoryMedian < 30.0,
+                 qPrintable(QStringLiteral("Safety Check category switch median: %1 ms").arg(safetyCategoryMedian)));
     }
 
     void screenshots()

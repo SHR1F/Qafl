@@ -44,28 +44,43 @@
 #include "networking/HibpDownloader.h"
 #endif
 
+#include <QAbstractListModel>
 #include <QAction>
+#include <QApplication>
 #include <QBoxLayout>
+#include <QContextMenuEvent>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDialogButtonBox>
 #include <QFile>
+#include <QFutureWatcher>
+#include <QItemSelectionModel>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QListView>
 #include <QListWidget>
-#include <QLocale>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QPainter>
+#include <QPersistentModelIndex>
 #include <QPushButton>
 #include <QScopedValueRollback>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSet>
+#include <QStringList>
+#include <QStyledItemDelegate>
+#include <QStyleOptionButton>
+#include <QtConcurrent/qtconcurrentrun.h>
 
 #include <algorithm>
+#include <atomic>
+#include <limits>
+#include <optional>
 #include <utility>
 
 static void initQaflSites()
@@ -95,7 +110,7 @@ namespace Qafl::Watchtower
             {RADAR_TEXT("Reuse chains"),
              RADAR_TEXT("These accounts share the same password."),
              RADAR_TEXT("A leak at one site can give someone access to the other accounts in the chain."),
-             {RADAR_TEXT("Pick an account in the chain."), RADAR_TEXT("Use Guided Rotate to change its password."),
+             {RADAR_TEXT("Pick an account in the chain."), RADAR_TEXT("Use Guided update to change its password."),
               RADAR_TEXT("Repeat until each account has a unique password.")}},
             {RADAR_TEXT("Weak passwords"),
              RADAR_TEXT("These passwords are easy to guess."),
@@ -105,7 +120,7 @@ namespace Qafl::Watchtower
             {RADAR_TEXT("Found in a breach"),
              RADAR_TEXT("The optional online check found these passwords in known breach data."),
              RADAR_TEXT("Someone may already know a password that appeared in a breach."),
-             {RADAR_TEXT("Start Guided Rotate for the affected account."),
+             {RADAR_TEXT("Start a guided update for the affected account."),
               RADAR_TEXT("Set a unique password on the site and save it here."),
               RADAR_TEXT("Review recent sign-ins on the site.")}},
             {RADAR_TEXT("Expired"),
@@ -119,7 +134,7 @@ namespace Qafl::Watchtower
              {RADAR_TEXT("Check the upcoming expiry date."), RADAR_TEXT("Renew the credential before it expires."),
               RADAR_TEXT("Record the new expiry date in the vault.")}},
             {RADAR_TEXT("2FA and passkey upgrades"),
-             RADAR_TEXT("The offline directory lists an upgrade for these logins."),
+             RADAR_TEXT("These sites support 2FA or passkeys. You may already use another authenticator app."),
              RADAR_TEXT("An additional factor or a passkey can protect access if a password is stolen."),
              {RADAR_TEXT("Open the site's security settings."), RADAR_TEXT("Enable an available sign-in upgrade."),
               RADAR_TEXT("Save the authenticator or passkey with the login.")}},
@@ -127,12 +142,12 @@ namespace Qafl::Watchtower
              RADAR_TEXT("These passwords have been unchanged for more than a year."),
              RADAR_TEXT("An older password may still be known to someone who previously had access."),
              {RADAR_TEXT("Review whether the account still needs this password."),
-              RADAR_TEXT("Use Guided Rotate if you decide to replace it."),
+              RADAR_TEXT("Use Guided update if you decide to replace it."),
               RADAR_TEXT("Save the replacement after the site accepts it.")}},
             {RADAR_TEXT("Ignored"),
              RADAR_TEXT("You excluded these items from reports."),
-             RADAR_TEXT("Ignored items are skipped when Radar looks for issues."),
-             {RADAR_TEXT("Review an ignored item."), RADAR_TEXT("Choose Undo ignore to include it again."),
+             RADAR_TEXT("Safety Check skips ignored items."),
+             {RADAR_TEXT("Review an ignored item."), RADAR_TEXT("Choose Restore to include it again."),
               RADAR_TEXT("Check its issues in the categories above.")}},
         }};
 #undef RADAR_TEXT
@@ -162,15 +177,21 @@ namespace Qafl::Watchtower
                        : attributes->value(key);
         }
 
-        QByteArray saltedPasswordHash(const QByteArray& salt, const QString& password)
+        // Hash the UTF-16 bytes so reuse compares the exact stored value.
+        QByteArray saltedPasswordHash(const QByteArray& salt, QByteArrayView password)
         {
             QCryptographicHash hash(QCryptographicHash::Sha256);
             hash.addData(salt);
-            hash.addData(QByteArray::fromRawData(reinterpret_cast<const char*>(password.utf16()),
-                                                 password.size() * sizeof(char16_t)));
+            hash.addData(password);
             return hash.result();
         }
 
+        QByteArrayView passwordBytes(const QString& password)
+        {
+            return {reinterpret_cast<const char*>(password.constData()), password.size() * qsizetype(sizeof(QChar))};
+        }
+
+#ifdef KPXC_FEATURE_NETWORK
         struct PasswordGroup
         {
             int id = 0;
@@ -187,7 +208,7 @@ namespace Qafl::Watchtower
                 }
                 const auto password = entry->password();
                 if (countsForReuse(entry, password)) {
-                    const auto hash = saltedPasswordHash(salt, password);
+                    const auto hash = saltedPasswordHash(salt, passwordBytes(password));
                     auto it = groups.find(hash);
                     if (it == groups.end()) {
                         it = groups.insert(hash, {static_cast<int>(groups.size()) + 1, {}});
@@ -197,6 +218,7 @@ namespace Qafl::Watchtower
             }
             return groups;
         }
+#endif
 
         QLabel* label(QWidget* parent, const QString& text = {}, Type::Style style = Type::body)
         {
@@ -218,84 +240,297 @@ namespace Qafl::Watchtower
             return result;
         }
 
-        QVBoxLayout* card(QWidget* parent, const char* name, QWidget** widget = nullptr)
-        {
-            auto* frame = new QWidget(parent);
-            frame->setObjectName(QLatin1String(name));
-            frame->setProperty("qaflRadarCard", true);
-            auto* layout = new QVBoxLayout(frame);
-            layout->setContentsMargins(14, 12, 14, 12);
-            layout->setSpacing(7);
-            if (widget) {
-                *widget = frame;
-            }
-            return layout;
-        }
-
-        int distinctCount(const Report& report, std::initializer_list<Category> categories)
-        {
-            QSet<const Entry*> entries;
-            for (auto category : categories) {
-                for (const auto& item : report.of(category)) {
-                    if (item.entry) {
-                        entries.insert(item.entry);
-                    }
-                }
-            }
-            return static_cast<int>(entries.size());
-        }
-
-        void summarize(Report& report)
-        {
-            constexpr std::array<int, CategoryCount> penaltyByCategory{{8, 10, 10, 6, 2, 0, 3, 0}};
-            QHash<const Entry*, int> severity;
-            for (std::size_t i = 0; i < indexOf(Category::Ignored); ++i) {
-                for (const auto& item : report.items[i]) {
-                    if (item.entry) {
-                        auto& penalty = severity[item.entry.data()];
-                        penalty = qMax(penalty, penaltyByCategory[i]);
-                    }
-                }
-            }
-            report.attention = static_cast<int>(severity.size());
-            qint64 penaltyTenths = 0;
-            for (auto it = severity.cbegin(); it != severity.cend(); ++it) {
-                if (it.value() > 0 && !it.key()->password().isEmpty()) {
-                    penaltyTenths += it.value();
-                }
-            }
-            report.score = report.eligible > 0
-                               ? qBound(0, qRound(100.0 - 10.0 * penaltyTenths / report.eligible), 100)
-                               : 100;
-        }
-
-        class ScoreRing final : public QWidget
+        class Surface final : public QWidget
         {
         public:
-            explicit ScoreRing(QWidget* parent)
+            explicit Surface(QWidget* parent)
                 : QWidget(parent)
             {
-                setObjectName(QStringLiteral("qaflWatchtowerScoreRing"));
-                setFixedSize(60, 60);
-            }
-
-            void setScore(std::optional<int> score)
-            {
-                m_score = score;
-                setAccessibleName(score ? Text::tr("Safety score %1 of 100").arg(*score) : QString());
-                update();
             }
 
         protected:
             void paintEvent(QPaintEvent*) override
             {
                 QPainter painter(this);
-                paintScoreRing(&painter, rect(), m_score, 5.0);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setPen(QColor(current().borderSubtle));
+                painter.setBrush(palette().brush(QPalette::Base));
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 9, 9);
+            }
+        };
+
+        QVBoxLayout* card(QWidget* parent, const char* name)
+        {
+            auto* frame = new Surface(parent);
+            frame->setObjectName(QLatin1String(name));
+            auto* layout = new QVBoxLayout(frame);
+            layout->setContentsMargins(14, 12, 14, 12);
+            layout->setSpacing(7);
+            return layout;
+        }
+
+        struct EntrySnapshot
+        {
+            QByteArray password;
+            QString title;
+            QString url;
+            QDateTime expiry;
+            QDateTime passwordChanged;
+            bool excludeFromReports = false;
+            bool hasTotp = false;
+            bool hasPasskey = false;
+            bool passwordReference = false;
+            int typeIndex = -1;
+        };
+
+        struct Snapshot
+        {
+            QList<EntrySnapshot> entries;
+            QByteArray salt;
+            QDateTime now;
+            int loginType = -1;
+
+            ~Snapshot()
+            {
+                wipePasswords();
             }
 
-        private:
-            std::optional<int> m_score;
+            void wipePasswords()
+            {
+                for (auto& entry : entries) {
+                    entry.password.fill(0);
+                    entry.password.clear();
+                }
+            }
         };
+
+        // Only the GUI owns these handles. A worker refers to entries by snapshot index.
+        struct EntryHandle
+        {
+            QPointer<Entry> entry;
+            QUuid uuid;
+        };
+
+        void snapshotEntry(Snapshot& snapshot, QList<EntryHandle>& handles, Entry* entry, const Database& database)
+        {
+            if (entry->isRecycled()) {
+                return;
+            }
+            handles.append({entry, entry->uuid()});
+            EntrySnapshot values;
+            values.title = entryTitle(entry, database);
+            values.excludeFromReports = entry->excludeFromReports();
+            if (!values.excludeFromReports) {
+                const auto password = entry->password();
+                const auto bytes = passwordBytes(password);
+                values.password = QByteArray(bytes.data(), bytes.size());
+                values.passwordReference = entry->isAttributeReference(EntryAttributes::PasswordKey);
+                // Derive the change timestamp from history here; old passwords need not leave the GUI thread.
+                if (!values.password.isEmpty() && !values.passwordReference) {
+                    values.passwordChanged = passwordChangedAt(entry);
+                }
+                const auto& time = entry->timeInfo();
+                if (time.expires()) {
+                    values.expiry = time.expiryTime();
+                }
+                values.url = entry->attributes()->value(EntryAttributes::URLKey);
+                values.hasTotp = entry->hasTotp();
+                values.hasPasskey = entry->hasPasskey();
+                values.typeIndex = NewItem::detectTypeIndex(entry);
+            }
+            snapshot.entries.append(std::move(values));
+        }
+
+        struct Finding
+        {
+            int entryIndex;
+            int cluster = 0;
+            QString reason;
+            bool suggestTotp = false;
+            bool suggestPasskey = false;
+            int clusterSize = 0;
+        };
+
+        struct AnalysisResult
+        {
+            Report report;
+            std::array<QList<Finding>, CategoryCount> findings;
+            QList<int> affectedIndexes;
+            QDateTime validUntil;
+        };
+
+        struct PasswordFacts
+        {
+            int cluster;
+            int count;
+            Strength strength;
+        };
+
+        AnalysisResult analyzeSnapshot(Snapshot& snapshot, const std::atomic<quint64>* generation = nullptr,
+                                       quint64 revision = 0)
+        {
+            const auto canceled = [generation, revision] {
+                return generation && generation->load(std::memory_order_relaxed) != revision;
+            };
+
+            AnalysisResult result;
+            QHash<QByteArray, PasswordFacts> passwords;
+            QList<PasswordFacts> factsByEntry;
+            factsByEntry.reserve(snapshot.entries.size());
+            QList<QByteArray> hashes;
+            hashes.reserve(snapshot.entries.size());
+            for (const auto& entry : std::as_const(snapshot.entries)) {
+                if (canceled()) {
+                    snapshot.wipePasswords();
+                    return {};
+                }
+                QByteArray hash;
+                if (!entry.password.isEmpty() && !entry.passwordReference) {
+                    hash = saltedPasswordHash(snapshot.salt, entry.password);
+                    auto facts = passwords.find(hash);
+                    if (facts == passwords.end()) {
+                        const auto password = QString::fromRawData(
+                            reinterpret_cast<const QChar*>(entry.password.constData()),
+                            entry.password.size() / qsizetype(sizeof(QChar)));
+                        const auto strength = strengthOf(PasswordHealth(password));
+                        facts = passwords.insert(hash, {static_cast<int>(passwords.size()) + 1, 0, strength});
+                    }
+                    ++facts->count;
+                }
+                hashes.append(std::move(hash));
+            }
+            // The report and the remaining analysis carry only derived data.
+            for (const auto& hash : std::as_const(hashes)) {
+                factsByEntry.append(passwords.value(hash, {0, 0, Strength::Excellent}));
+            }
+            const auto expiresSoon = snapshot.now.addDays(ExpiringWithinDays);
+            const auto nextTransition = [&](const QDateTime& when) {
+                if (when > snapshot.now && (!result.validUntil.isValid() || when < result.validUntil)) {
+                    result.validUntil = when;
+                }
+            };
+            const auto append = [&](Category category, Finding finding) {
+                result.findings[indexOf(category)].append(std::move(finding));
+            };
+
+            qint64 penaltyTenths = 0;
+            for (int i = 0; i < snapshot.entries.size(); ++i) {
+                if (canceled()) {
+                    snapshot.wipePasswords();
+                    return {};
+                }
+                const auto& entry = std::as_const(snapshot.entries).at(i);
+                if (entry.excludeFromReports) {
+                    append(Category::Ignored, {i, 0, {}});
+                    continue;
+                }
+
+                int penalty = 0;
+                if (entry.expiry.isValid()) {
+                    nextTransition(entry.expiry.addDays(-ExpiringWithinDays));
+                    nextTransition(entry.expiry);
+                    if (entry.expiry <= expiresSoon) {
+                        const bool expired = entry.expiry <= snapshot.now;
+                        append(expired ? Category::Expired : Category::Expiring,
+                               {i, 0, (expired ? Text::tr("Expired %1") : Text::tr("Expires on %1"))
+                                          .arg(formatDate(entry.expiry))});
+                        penalty = expired ? 6 : 2;
+                    }
+                }
+
+                bool upgrade = false;
+                if (entry.typeIndex == snapshot.loginType
+                    && (!entry.password.isEmpty() || entry.hasTotp || entry.hasPasskey)) {
+                    const auto site = siteForWebsite(entry.url);
+                    const bool totp = site.totp && !entry.hasTotp;
+                    const bool passkey = site.passkey && !entry.hasPasskey;
+                    upgrade = totp || passkey;
+                    if (upgrade) {
+                        append(Category::Upgrades, {i, 0, {}, totp, passkey});
+                    }
+                }
+
+                const auto& facts = factsByEntry.at(i);
+                if (facts.count > 1) {
+                    append(Category::Reused, {i, facts.cluster, {}, false, false, facts.count});
+                    penalty = qMax(penalty, 8);
+                }
+                if (facts.strength <= Strength::Weak) {
+                    append(Category::Weak, {i, 0, facts.strength == Strength::Weak ? Text::tr("Weak")
+                                                                                 : Text::tr("Very weak")});
+                    penalty = qMax(penalty, 10);
+                }
+                if (penalty > 0) {
+                    result.affectedIndexes.append(i);
+                }
+
+                const auto oldAt = entry.passwordChanged.addDays(OldAfterDays);
+                const bool old = oldAt.isValid() && oldAt < snapshot.now;
+                nextTransition(oldAt.addMSecs(1));
+                if (old) {
+                    append(Category::Old, {i, 0, Text::tr("Not changed since %1").arg(formatDate(entry.passwordChanged))});
+                }
+                result.report.attention += penalty > 0 || old || upgrade;
+                if (!entry.password.isEmpty()) {
+                    ++result.report.eligible;
+                    penaltyTenths += qMax(penalty, old ? 3 : 0);
+                }
+            }
+            snapshot.wipePasswords();
+
+            for (auto& findings : result.findings) {
+                if (canceled()) {
+                    return {};
+                }
+                std::stable_sort(findings.begin(), findings.end(), [&](const Finding& lhs, const Finding& rhs) {
+                    if (lhs.cluster != rhs.cluster) {
+                        return lhs.cluster < rhs.cluster;
+                    }
+                    const auto& entries = std::as_const(snapshot.entries);
+                    return QString::localeAwareCompare(entries.at(lhs.entryIndex).title,
+                                                       entries.at(rhs.entryIndex).title) < 0;
+                });
+            }
+            const auto& reused = result.findings[indexOf(Category::Reused)];
+            int largestCluster = 0;
+            for (int i = 0; i < reused.size();) {
+                const auto size = reused.at(i).clusterSize;
+                result.report.reuseHeaders.append(i + static_cast<int>(result.report.reuseHeaders.size()));
+                if (size > largestCluster) {
+                    result.report.priorityReuseIndex = i;
+                    largestCluster = size;
+                }
+                i += size;
+            }
+            if (result.report.eligible > 0) {
+                result.report.score = qBound(0, qRound(100.0 - 10.0 * penaltyTenths / result.report.eligible), 100);
+            }
+            return result;
+        }
+
+        Report attachEntries(AnalysisResult result, const QList<EntryHandle>& handles)
+        {
+            for (std::size_t category = 0; category < CategoryCount; ++category) {
+                auto& items = result.report.items[category];
+                const auto& findings = result.findings[category];
+                items.reserve(findings.size());
+                for (const auto& finding : findings) {
+                    const auto& handle = handles.at(finding.entryIndex);
+                    Q_ASSERT(!handle.entry || handle.entry->uuid() == handle.uuid);
+                    items.append({handle.entry, finding.cluster, finding.reason, finding.suggestTotp,
+                                  finding.suggestPasskey, finding.clusterSize});
+                }
+            }
+            result.report.affectedEntries.reserve(result.affectedIndexes.size());
+            for (const auto entryIndex : std::as_const(result.affectedIndexes)) {
+                const auto& handle = handles.at(entryIndex);
+                if (handle.entry) {
+                    result.report.affectedEntries.insert(handle.uuid);
+                }
+            }
+            result.report.uniqueAttention = static_cast<int>(result.report.affectedEntries.size());
+            return std::move(result.report);
+        }
     }
 
     QUrl websiteUrl(const QString& website)
@@ -384,82 +619,12 @@ namespace Qafl::Watchtower
         return Text::tr("Used in %n item(s)", nullptr, count);
     }
 
-    QString scoreLabel(int score)
+    QString attentionText(int count)
     {
-        if (score >= 90) {
-            return Text::tr("Excellent");
+        if (count == 0) {
+            return Text::tr("Nothing to fix right now");
         }
-        if (score >= 70) {
-            return Text::tr("Good");
-        }
-        if (score >= 50) {
-            return Text::tr("Fair");
-        }
-        return Text::tr("Needs work");
-    }
-
-    void paintScoreRing(QPainter* painter, const QRect& rect, std::optional<int> score, qreal strokeWidth)
-    {
-        if (!painter || rect.isEmpty()) {
-            return;
-        }
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing);
-        painter->setRenderHint(QPainter::TextAntialiasing);
-        const auto colors = Qafl::current();
-
-        const qreal inset = strokeWidth / 2.0 + 0.5;
-        const QRectF ringRect = QRectF(rect).adjusted(inset, inset, -inset, -inset);
-
-        // Track in border.subtle.
-        painter->setPen(QPen(QColor(colors.borderSubtle), strokeWidth, Qt::SolidLine, Qt::FlatCap));
-        painter->setBrush(Qt::NoBrush);
-        painter->drawEllipse(ringRect);
-
-        // Arc in a status token (success for Excellent/Good, warning for Fair, danger for Needs work).
-        QString centerText;
-        QColor textColor(colors.textPrimary);
-        if (score.has_value()) {
-            const int clamped = qBound(0, *score, 100);
-            if (clamped > 0) {
-                const QRgb arcRgb = clamped >= 70 ? colors.success : (clamped >= 50 ? colors.warning : colors.danger);
-                painter->setPen(QPen(QColor(arcRgb), strokeWidth, Qt::SolidLine, Qt::RoundCap));
-                if (clamped >= 100) {
-                    painter->drawEllipse(ringRect);
-                } else {
-                    constexpr int startAngle = 90 * 16; // 12 o'clock
-                    const int spanAngle = -qRound(360.0 * 16.0 * clamped / 100.0);
-                    painter->drawArc(ringRect, startAngle, spanAngle);
-                }
-            }
-            centerText = formatNumber(clamped);
-        } else {
-            centerText = QStringLiteral("\u2014");
-            textColor = QColor(colors.textSecondary);
-        }
-
-        // Number uses text.primary (not the arc color) so contrast stays at text level on every theme.
-        const int innerDiameter = qRound(qMin(ringRect.width(), ringRect.height()) - strokeWidth);
-        const int innerWidth = innerDiameter - 6;
-        const int maxHeight = innerDiameter - 14;
-        const auto fits = [&](const QFont& candidate) {
-            const QFontMetrics metrics(candidate);
-            return metrics.horizontalAdvance(centerText) <= innerWidth && metrics.height() <= maxHeight;
-        };
-        QFont font = Type::title();
-        if (!fits(font)) {
-            font = Type::subtitle();
-        }
-        if (!fits(font)) {
-            font = Type::bodyStrong();
-        }
-        if (!fits(font)) {
-            font = Type::captionStrong();
-        }
-        painter->setFont(font);
-        painter->setPen(textColor);
-        painter->drawText(rect, Qt::AlignCenter, centerText);
-        painter->restore();
+        return count == 1 ? Text::tr("1 item worth fixing") : Text::tr("%n items worth fixing", nullptr, count);
     }
 
     QDateTime passwordChangedAt(const Entry* entry)
@@ -479,84 +644,483 @@ namespace Qafl::Watchtower
 
     Report analyze(const QSharedPointer<Database>& database, const QDateTime& now)
     {
-        Report report;
         if (!database || !database->rootGroup()) {
-            return report;
+            return {};
         }
+        Snapshot snapshot;
+        snapshot.salt = randomGen()->randomArray(32);
+        snapshot.now = now;
+        snapshot.loginType = NewItem::typeIndex(u"login");
+        QList<EntryHandle> handles;
         const auto entries = database->rootGroup()->entriesRecursive();
-        const auto salt = randomGen()->randomArray(32);
-        const auto groups = passwordGroups(entries, salt);
-        const auto append = [&](Category category, const Item& item) {
-            report.items[indexOf(category)].append(item);
-        };
-        const auto shortDate = [](const QDateTime& value) {
-            return formatDate(value);
-        };
-
-        const int loginType = NewItem::typeIndex(u"login");
         for (auto* entry : entries) {
-            if (entry->isRecycled()) {
-                continue;
-            }
-            Item item;
-            item.entry = entry;
-            if (entry->excludeFromReports()) {
-                append(Category::Ignored, item);
-                continue;
-            }
-            const auto& expiry = entry->timeInfo();
-            if (expiry.expires() && expiry.expiryTime() <= now.addDays(ExpiringWithinDays)) {
-                const bool expired = expiry.expiryTime() <= now;
-                item.reason = expired ? Text::tr("Expired %1").arg(shortDate(expiry.expiryTime()))
-                                      : Text::tr("Expires on %1").arg(shortDate(expiry.expiryTime()));
-                append(expired ? Category::Expired : Category::Expiring, item);
-            }
+            snapshotEntry(snapshot, handles, entry, *database);
+        }
+        return attachEntries(analyzeSnapshot(snapshot), handles);
+    }
 
-            const auto password = entry->password();
-            if (NewItem::detectTypeIndex(entry) == loginType
-                && (!password.isEmpty() || entry->hasPasskey() || entry->hasTotp())) {
-                const auto site = siteForWebsite(entry->attributes()->value(EntryAttributes::URLKey));
-                const bool suggestTotp = site.totp && !entry->hasTotp();
-                const bool suggestPasskey = site.passkey && !entry->hasPasskey();
-                if (suggestTotp || suggestPasskey) {
-                    append(Category::Upgrades, Item{entry, 0, {}, suggestTotp, suggestPasskey});
-                }
+    struct Analysis::State
+    {
+        Database* database = nullptr;
+        QPointer<const Group> root;
+        std::unique_ptr<QObject> groupConnections;
+        QTimer work;
+        QTimer expiry;
+        std::shared_ptr<std::atomic<quint64>> generation = std::make_shared<std::atomic<quint64>>(0);
+        quint64 revision = 0;
+        std::optional<Report> report;
+        std::shared_ptr<Snapshot> snapshot;
+        QList<Entry*> pending;
+        QList<EntryHandle> handles;
+        qsizetype cursor = 0;
+        bool running = false;
+    };
+
+    Analysis* Analysis::forDatabase(Database* database)
+    {
+        if (!database) {
+            return nullptr;
+        }
+        auto* analysis = database->findChild<Analysis*>(QString(), Qt::FindDirectChildrenOnly);
+        return analysis ? analysis : new Analysis(database);
+    }
+
+    const Report* Analysis::cachedReport(const Database* database)
+    {
+        const auto* analysis = database ? database->findChild<Analysis*>(QString(), Qt::FindDirectChildrenOnly)
+                                        : nullptr;
+        return analysis ? analysis->latest() : nullptr;
+    }
+
+    Analysis::Analysis(Database* database)
+        : QObject(database)
+        , m_state(std::make_unique<State>())
+    {
+        auto& state = *m_state;
+        state.database = database;
+        state.revision = database->dirtyRevision();
+        state.work.setSingleShot(true);
+        state.expiry.setSingleShot(true);
+        state.expiry.setTimerType(Qt::PreciseTimer);
+        connect(&state.work, &QTimer::timeout, this, [this] {
+            if (m_state->snapshot) {
+                collect();
+            } else {
+                start();
             }
-            if (password.isEmpty()) {
-                continue;
+        });
+        connect(&state.expiry, &QTimer::timeout, this, &Analysis::clear);
+        connect(database, &Database::databaseDiscarded, this, &Analysis::clear);
+        connect(database, &Database::modified, this, [this] {
+            if (m_state->revision != m_state->database->dirtyRevision()) {
+                clear();
             }
-            ++report.eligible;
-            const bool reference = entry->isAttributeReference(EntryAttributes::PasswordKey);
-            if (!reference) {
-                const PasswordHealth health(password);
-                const auto strength = strengthOf(health);
-                if (strength <= Strength::Weak) {
-                    item.reason = strength == Strength::Weak ? Text::tr("Weak") : Text::tr("Very weak");
-                    append(Category::Weak, item);
+        });
+        const auto topologyChanged = [this] {
+            watchGroups();
+            clear();
+        };
+        connect(database, &Database::groupAdded, this, topologyChanged);
+        connect(database, &Database::groupRemoved, this, topologyChanged);
+        connect(database, &Database::groupMoved, this, topologyChanged);
+        connect(database, &Database::groupDataChanged, this, &Analysis::clear);
+        connect(database->metadata(), &ModifiableObject::modified, this, &Analysis::clear);
+        watchGroups();
+    }
+
+    Analysis::~Analysis()
+    {
+        m_state->generation->fetch_add(1, std::memory_order_relaxed);
+    }
+
+    void Analysis::watchGroups()
+    {
+        auto& state = *m_state;
+        state.groupConnections = std::make_unique<QObject>();
+        state.root = state.database->rootGroup();
+        if (!state.root) {
+            return;
+        }
+        auto* receiver = state.groupConnections.get();
+        connect(state.root.data(), &QObject::destroyed, receiver, [this] { clear(); });
+        for (const auto* group : state.root->groupsRecursive(true)) {
+            connect(group, &Group::entryModified, receiver, [this] { clear(); });
+            connect(group, &Group::entryAdded, receiver, [this] { clear(); });
+            connect(group, &Group::entryRemoved, receiver, [this] { clear(); });
+        }
+    }
+
+    const Report* Analysis::latest() const
+    {
+        const auto& state = *m_state;
+        return state.report && state.root && state.root == state.database->rootGroup()
+                       && state.revision == state.database->dirtyRevision()
+                   ? &*state.report
+                   : nullptr;
+    }
+
+    void Analysis::clear()
+    {
+        auto& state = *m_state;
+        const bool changed = state.running || state.report.has_value();
+        state.generation->fetch_add(1, std::memory_order_relaxed);
+        state.revision = state.database->dirtyRevision();
+        state.expiry.stop();
+        state.work.stop();
+        state.running = false;
+        state.snapshot.reset();
+        state.pending.clear();
+        state.handles.clear();
+        state.report.reset();
+        if (changed) {
+            emit reportChanged();
+        }
+    }
+
+    void Analysis::request()
+    {
+        auto& state = *m_state;
+        if (state.root != state.database->rootGroup()) {
+            watchGroups();
+            clear();
+        } else if (state.revision != state.database->dirtyRevision()) {
+            clear();
+        }
+        if (state.root && !state.running && !state.report) {
+            state.running = true;
+            state.work.start(0);
+        }
+    }
+
+    void Analysis::start()
+    {
+        auto& state = *m_state;
+        if (!state.root) {
+            clear();
+            return;
+        }
+        state.revision = state.database->dirtyRevision();
+        state.snapshot = std::make_shared<Snapshot>();
+        state.snapshot->now = QDateTime::currentDateTime();
+        state.snapshot->salt = randomGen()->randomArray(32);
+        state.snapshot->loginType = NewItem::typeIndex(u"login");
+        state.pending = state.root->entriesRecursive();
+        state.snapshot->entries.reserve(state.pending.size());
+        state.handles.reserve(state.pending.size());
+        state.cursor = 0;
+        collect();
+    }
+
+    void Analysis::collect()
+    {
+        auto& state = *m_state;
+        if (!state.root || state.root != state.database->rootGroup() || state.revision != state.database->dirtyRevision()) {
+            clear();
+            return;
+        }
+        const auto end = qMin(state.cursor + 128, state.pending.size());
+        for (; state.cursor < end; ++state.cursor) {
+            snapshotEntry(*state.snapshot, state.handles, state.pending.at(state.cursor), *state.database);
+        }
+        if (state.cursor < state.pending.size()) {
+            state.work.start(0);
+            return;
+        }
+        state.pending.clear();
+        const auto generation = state.generation->load(std::memory_order_relaxed);
+        auto* watcher = new QFutureWatcher<AnalysisResult>(this);
+        connect(watcher, &QFutureWatcher<AnalysisResult>::finished, this, [this, watcher, generation] {
+            watcher->deleteLater();
+            auto& currentState = *m_state;
+            if (generation != currentState.generation->load(std::memory_order_relaxed)) {
+                return;
+            }
+            if (!currentState.root || currentState.root != currentState.database->rootGroup()
+                || currentState.revision != currentState.database->dirtyRevision()) {
+                clear();
+                return;
+            }
+            auto result = watcher->result();
+            const auto validUntil = result.validUntil;
+            const auto milliseconds = QDateTime::currentDateTime().msecsTo(validUntil);
+            if (validUntil.isValid() && milliseconds <= 0) {
+                clear();
+                return;
+            }
+            currentState.report = attachEntries(std::move(result), currentState.handles);
+            currentState.handles.clear();
+            currentState.running = false;
+            if (validUntil.isValid()) {
+                currentState.expiry.start(static_cast<int>(qMin<qint64>(milliseconds, std::numeric_limits<int>::max())));
+            }
+            emit reportChanged();
+        });
+        watcher->setFuture(QtConcurrent::run([snapshot = std::move(state.snapshot), token = state.generation, generation] {
+            return analyzeSnapshot(*snapshot, token.get(), generation);
+        }));
+    }
+
+    namespace
+    {
+        enum class RowAction { GuidedUpdate, Open, SecuritySettings, Ignore, Restore };
+
+        bool canGuide(Category category)
+        {
+            return category == Category::Reused || category == Category::Weak || category == Category::Breached
+                   || category == Category::Old;
+        }
+
+        QString actionText(RowAction action)
+        {
+            switch (action) {
+            case RowAction::GuidedUpdate: return Text::tr("Guided update");
+            case RowAction::Open: return Text::tr("Open");
+            case RowAction::SecuritySettings: return Text::tr("Open security settings");
+            case RowAction::Ignore: return Text::tr("Ignore");
+            case RowAction::Restore: return Text::tr("Restore");
+            }
+            return {};
+        }
+
+        QString clusterText(int accounts)
+        {
+            return Text::tr("%n accounts share one password", nullptr, accounts);
+        }
+    }
+
+    class DetailModel final : public QAbstractListModel
+    {
+    public:
+        enum Role { TitleRole = Qt::UserRole + 1, UsernameRole, ReasonRole, ActionsRole, HeaderRole };
+
+        explicit DetailModel(QObject* parent)
+            : QAbstractListModel(parent)
+        {
+        }
+
+        void setDetails(const Report* report, Category category, const QWeakPointer<Database>& database)
+        {
+            beginResetModel();
+            m_items = report ? report->of(category) : QList<Item>();
+            m_headers = report && category == Category::Reused ? report->reuseHeaders : QList<int>();
+            m_category = category;
+            m_database = database;
+            endResetModel();
+        }
+
+        int rowCount(const QModelIndex& parent = {}) const override
+        {
+            return parent.isValid() ? 0 : static_cast<int>(m_items.size() + m_headers.size());
+        }
+
+        Item itemAt(const QModelIndex& index) const
+        {
+            if (!index.isValid() || index.model() != this || index.row() >= rowCount()) {
+                return {};
+            }
+            const auto header = std::lower_bound(m_headers.cbegin(), m_headers.cend(), index.row());
+            if (header != m_headers.cend() && *header == index.row()) {
+                return {};
+            }
+            return m_items.at(index.row() - (header - m_headers.cbegin()));
+        }
+
+        Category category() const
+        {
+            return m_category;
+        }
+
+        Qt::ItemFlags flags(const QModelIndex& index) const override
+        {
+            return itemAt(index).entry ? Qt::ItemIsSelectable | Qt::ItemIsEnabled : Qt::NoItemFlags;
+        }
+
+        QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override
+        {
+            if (!index.isValid() || index.model() != this || index.row() >= rowCount()) {
+                return {};
+            }
+            const auto header = std::lower_bound(m_headers.cbegin(), m_headers.cend(), index.row());
+            const auto& item = m_items.at(index.row() - (header - m_headers.cbegin()));
+            if (header != m_headers.cend() && *header == index.row()) {
+                if (role == Qt::DisplayRole || role == Qt::AccessibleTextRole || role == TitleRole) {
+                    return clusterText(item.clusterSize);
                 }
-                const auto cluster = groups.constFind(saltedPasswordHash(salt, password));
-                if (cluster != groups.cend() && cluster->entries.size() > 1) {
-                    append(Category::Reused, Item{entry, cluster->id, {}, false, false});
+                return role == HeaderRole ? QVariant(true) : QVariant();
+            }
+            const auto database = m_database.toStrongRef();
+            if (!database || !item.entry) {
+                return {};
+            }
+            switch (role) {
+            case Qt::DisplayRole:
+            case Qt::AccessibleTextRole:
+            case TitleRole:
+                return entryTitle(item.entry, *database);
+            case UsernameRole:
+                return entryUsername(item.entry, *database);
+            case ReasonRole: {
+                QStringList reasons;
+                if (!item.reason.isEmpty()) {
+                    reasons.append(item.reason);
                 }
-                const auto changed = passwordChangedAt(entry);
-                if (changed.isValid() && changed.addDays(OldAfterDays) < now) {
-                    item.reason = Text::tr("Not changed since %1").arg(shortDate(changed));
-                    append(Category::Old, item);
+                if (m_category == Category::Reused) {
+                    reasons.append(reuseText(item.clusterSize));
+                } else if (m_category == Category::Breached) {
+                    reasons.append(Text::tr("Found in a breach"));
                 }
+                if (item.suggestTotp) {
+                    reasons.append(Text::tr("No verification code saved in Qafl"));
+                }
+                if (item.suggestPasskey) {
+                    reasons.append(Text::tr("Supports passkeys"));
+                }
+                return reasons.join(QStringLiteral(" · "));
+            }
+            case ActionsRole: {
+                QStringList actions;
+                for (const auto action : actionsFor(item)) {
+                    actions.append(actionText(action));
+                }
+                return actions;
+            }
+            case Qt::AccessibleDescriptionRole: {
+                QStringList parts;
+                for (const int part : {int(UsernameRole), int(ReasonRole)}) {
+                    const auto text = data(index, part).toString();
+                    if (!text.isEmpty()) {
+                        parts.append(text);
+                    }
+                }
+                parts.append(data(index, ActionsRole).toStringList());
+                return parts.join(QStringLiteral(". "));
+            }
+            default:
+                return {};
             }
         }
 
-        for (auto& items : report.items) {
-            std::stable_sort(items.begin(), items.end(), [&](const Item& lhs, const Item& rhs) {
-                if (lhs.cluster != rhs.cluster) {
-                    return lhs.cluster < rhs.cluster;
-                }
-                return QString::localeAwareCompare(entryTitle(lhs.entry, *database),
-                                                   entryTitle(rhs.entry, *database)) < 0;
-            });
+        QList<RowAction> actionsFor(const Item& item) const
+        {
+            if (!item.entry) {
+                return {};
+            }
+            if (m_category == Category::Ignored) {
+                return {RowAction::Restore};
+            }
+            QList<RowAction> actions;
+            if (canGuide(m_category)) {
+                actions.append(RowAction::GuidedUpdate);
+            }
+            actions.append(RowAction::Open);
+            if (m_category == Category::Upgrades && !securityUrl(item).isEmpty()) {
+                actions.append(RowAction::SecuritySettings);
+            }
+            actions.append(RowAction::Ignore);
+            return actions;
         }
-        summarize(report);
-        return report;
+
+        static QUrl securityUrl(const Item& item)
+        {
+            const auto url = siteForWebsite(item.entry->attributes()->value(EntryAttributes::URLKey)).security;
+            return url.isValid() && url.scheme() == u"https" ? url : QUrl();
+        }
+
+    private:
+        QWeakPointer<Database> m_database;
+        QList<Item> m_items;
+        QList<int> m_headers;
+        Category m_category = Category::Reused;
+    };
+
+    namespace
+    {
+        class DetailDelegate final : public QStyledItemDelegate
+        {
+        public:
+            explicit DetailDelegate(QObject* parent)
+                : QStyledItemDelegate(parent)
+            {
+            }
+
+            QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const override
+            {
+                return {1, qMax(96, 4 * option.fontMetrics.height() + 22)};
+            }
+
+            static QList<QRect> actionRects(const QRect& row, Qt::LayoutDirection direction, int count)
+            {
+                QList<QRect> rects;
+                if (count == 0) {
+                    return rects;
+                }
+                constexpr int gap = 6;
+                const auto width = qMax(1, (row.width() - 20 - (count - 1) * gap) / count);
+                for (int i = 0; i < count; ++i) {
+                    const QRect bounds(row.left() + 10 + i * (width + gap), row.bottom() - 33, width, 25);
+                    rects.append(QStyle::visualRect(direction, row, bounds));
+                }
+                return rects;
+            }
+
+            void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
+            {
+                painter->save();
+                painter->setClipRect(option.rect);
+                painter->setRenderHint(QPainter::Antialiasing);
+                const auto colors = current();
+                const bool header = index.data(DetailModel::HeaderRole).toBool();
+                const auto row = option.rect.adjusted(1, 1, -1, -3);
+                const bool selected = option.state.testFlag(QStyle::State_Selected);
+                painter->setPen(QColor(selected ? colors.accent : colors.borderSubtle));
+                painter->setBrush(header || selected ? QBrush(QColor(colors.accentSubtle))
+                                                      : option.palette.brush(QPalette::Base));
+                painter->drawRoundedRect(row, 7, 7);
+                const auto drawLine = [&](int top, const QString& text, const QFont& font, const QColor& color) {
+                    const QRect bounds(row.left() + 10, top, row.width() - 20, QFontMetrics(font).height());
+                    painter->setFont(font);
+                    painter->setPen(color);
+                    painter->drawText(bounds, QStyle::visualAlignment(option.direction, Qt::AlignLeading),
+                                      QFontMetrics(font).elidedText(text, Qt::ElideRight, bounds.width()));
+                };
+                const auto titleFont = Type::bodyStrong();
+                const auto captionFont = Type::caption();
+                const auto titleHeight = QFontMetrics(titleFont).height();
+                const auto captionHeight = QFontMetrics(captionFont).height();
+                drawLine(header ? row.center().y() - titleHeight / 2 : row.top() + 7,
+                         index.data(DetailModel::TitleRole).toString(), titleFont, QColor(colors.textPrimary));
+                if (!header) {
+                    const auto user = index.data(DetailModel::UsernameRole).toString();
+                    const auto textTop = row.top() + 7 + titleHeight;
+                    drawLine(textTop, user, captionFont, QColor(colors.textSecondary));
+                    drawLine(textTop + (user.isEmpty() ? 0 : captionHeight),
+                             index.data(DetailModel::ReasonRole).toString(), captionFont, QColor(colors.textSecondary));
+                    const auto actions = index.data(DetailModel::ActionsRole).toStringList();
+                    const auto rects = actionRects(option.rect, option.direction, static_cast<int>(actions.size()));
+                    const auto* style = option.widget ? option.widget->style() : QApplication::style();
+                    for (qsizetype i = 0; i < actions.size(); ++i) {
+                        QStyleOptionButton action;
+                        action.rect = rects.at(i);
+                        action.state = QStyle::State_Enabled;
+                        action.palette = option.palette;
+                        action.direction = option.direction;
+                        action.fontMetrics = QFontMetrics(Type::controlLabelRegular());
+                        if ((option.state & QStyle::State_HasFocus) && i == m_action) {
+                            action.state |= QStyle::State_HasFocus | QStyle::State_KeyboardFocusChange;
+                        }
+                        action.text = action.fontMetrics.elidedText(actions.at(i), Qt::ElideRight,
+                                                                    qMax(0, action.rect.width() - 14));
+                        painter->setFont(Type::controlLabelRegular());
+                        style->drawControl(QStyle::CE_PushButton, &action, painter, option.widget);
+                    }
+                }
+                painter->restore();
+            }
+
+            qsizetype m_action = 0;
+            QPersistentModelIndex m_pressedIndex;
+            qsizetype m_pressedAction = -1;
+        };
     }
 
     Widget::Widget(QWidget* parent)
@@ -564,7 +1128,7 @@ namespace Qafl::Watchtower
         , m_scroll(new QScrollArea(this))
     {
         setObjectName(QStringLiteral("qaflWatchtower"));
-        setAccessibleName(Text::tr("Security Radar"));
+        setAccessibleName(Text::tr("Safety Check"));
         auto* outer = new QVBoxLayout(this);
         outer->setContentsMargins(0, 0, 0, 0);
         m_scroll->setObjectName(QStringLiteral("qaflRadarScroll"));
@@ -578,32 +1142,64 @@ namespace Qafl::Watchtower
 
         m_header = new QBoxLayout(QBoxLayout::LeftToRight);
         m_header->setSpacing(12);
-        auto* heading = new QHBoxLayout;
-        heading->setSpacing(12);
-        m_scoreRing = new ScoreRing(content);
-        heading->addWidget(m_scoreRing);
         auto* words = new QVBoxLayout;
         words->setSpacing(2);
-        words->addWidget(label(content, Text::tr("Security Radar"), Type::title));
+        words->addWidget(label(content, Text::tr("Safety Check"), Type::title));
         m_summary = label(content);
         m_summary->setObjectName(QStringLiteral("qaflRadarSummary"));
         m_summary->setProperty("qaflSecondary", true);
         words->addWidget(m_summary);
-        heading->addLayout(words, 1);
-        m_header->addLayout(heading, 1);
+        m_header->addLayout(words, 1);
         auto* reports = button(content, Text::tr("Advanced reports"), "qaflRadarAdvancedReports");
         m_header->addWidget(reports, 0, Qt::AlignTrailing | Qt::AlignVCenter);
         connect(reports, &QPushButton::clicked, this, &Widget::advancedReportsRequested);
         page->addLayout(m_header);
 
+        auto* hero = card(content, "qaflRadarFixNext");
+        m_hero = hero->parentWidget();
+        hero->addWidget(label(m_hero, Text::tr("Fix next"), Type::captionStrong));
+        m_heroIssue = label(m_hero, {}, Type::subtitle);
+        hero->addWidget(m_heroIssue);
+        auto* heroActions = new QHBoxLayout;
+        m_startUpdate = button(m_hero, Text::tr("Start guided update"), "qaflRadarStartUpdate");
+        m_startUpdate->setProperty("qaflPrimaryButton", true);
+        auto* review = button(m_hero, Text::tr("Review"), "qaflRadarReview");
+        review->setProperty("qaflSecondaryButton", true);
+        heroActions->addWidget(m_startUpdate);
+        heroActions->addWidget(review);
+        heroActions->addStretch();
+        hero->addLayout(heroActions);
+        page->addWidget(m_hero);
+        connect(m_startUpdate, &QPushButton::clicked, this, [this] {
+            selectCategory(m_priorityCategory);
+            activateEntry(m_priorityEntry, canGuide(m_priorityCategory));
+        });
+        connect(review, &QPushButton::clicked, this, [this] {
+            selectCategory(m_priorityCategory);
+            if (m_priorityCategory == Category::Reused) {
+                const auto row = m_report.priorityReuseIndex;
+                const auto& headers = m_report.reuseHeaders;
+                for (int i = 0; i < headers.size(); ++i) {
+                    if (headers.at(i) - i == row) {
+                        m_list->setCurrentIndex(m_model->index(headers.at(i) + 1));
+                        break;
+                    }
+                }
+            } else {
+                m_list->setCurrentIndex(m_model->index(0));
+            }
+            m_scroll->ensureWidgetVisible(m_list);
+            m_list->setFocus();
+        });
+
         auto* survival = card(content, "qaflRadarSurvival");
-        survival->addWidget(label(survival->parentWidget(), Text::tr("Vault Survival"), Type::bodyStrong));
+        survival->addWidget(label(survival->parentWidget(), Text::tr("Vault protection"), Type::bodyStrong));
         m_survivalLayout = new QBoxLayout(QBoxLayout::LeftToRight);
         m_survivalLayout->setSpacing(8);
         m_encryption = label(survival->parentWidget());
         m_encryption->setObjectName(QStringLiteral("qaflRadarEncryption"));
         m_backup = button(survival->parentWidget(), {}, "qaflRadarBackup");
-        auto* emergency = button(survival->parentWidget(), Text::tr("Emergency Recovery Sheet"), "qaflRadarEmergency");
+        auto* emergency = button(survival->parentWidget(), Text::tr("Emergency recovery sheet"), "qaflRadarEmergency");
         m_survivalLayout->addWidget(m_encryption, 1);
         m_survivalLayout->addWidget(m_backup, 0, Qt::AlignLeading);
         m_survivalLayout->addWidget(emergency, 0, Qt::AlignLeading);
@@ -614,8 +1210,8 @@ namespace Qafl::Watchtower
 
         m_split = new QBoxLayout(QBoxLayout::LeftToRight);
         m_split->setSpacing(12);
-        QWidget* rail = nullptr;
-        auto* railLayout = card(content, "qaflRadarCategories", &rail);
+        auto* railLayout = card(content, "qaflRadarCategories");
+        auto* rail = railLayout->parentWidget();
         rail->setAccessibleName(Text::tr("Issue categories"));
         railLayout->addWidget(label(rail, Text::tr("Issue categories"), Type::subtitle));
         for (std::size_t i = 0; i < Issues.size(); ++i) {
@@ -630,7 +1226,6 @@ namespace Qafl::Watchtower
             issue->setObjectName(QStringLiteral("qaflRadarCategory%1").arg(i));
             issue->setCheckable(true);
             issue->installEventFilter(this);
-            issue->setProperty("qaflRadarCategory", true);
             railLayout->addWidget(issue);
             m_categories[i] = issue;
             connect(issue, &QPushButton::clicked, this, [this, i](bool checked) {
@@ -639,8 +1234,37 @@ namespace Qafl::Watchtower
             });
         }
         m_split->addWidget(rail, 0, Qt::AlignTop);
-        m_detailLayout = card(content, "qaflRadarDetails", &m_details);
-        m_split->addWidget(m_details, 1, Qt::AlignTop);
+        auto* details = card(content, "qaflRadarDetails");
+        auto* detailSurface = details->parentWidget();
+        m_detailHeading = label(detailSurface, {}, Type::subtitle);
+        m_detailDescription = label(detailSurface);
+        details->addWidget(m_detailHeading);
+        details->addWidget(m_detailDescription);
+        m_list = new QListView(detailSurface);
+        m_list->setObjectName(QStringLiteral("qaflRadarItems"));
+        m_list->setAccessibleName(Text::tr("Affected items"));
+        m_list->setAccessibleDescription(Text::tr("Use the arrow keys to move between items and actions. "
+                                                  "Press Enter or Space to activate an action."));
+        m_list->setFrameShape(QFrame::NoFrame);
+        m_list->setMinimumHeight(290);
+        m_list->setUniformItemSizes(true);
+        m_list->setLayoutMode(QListView::Batched);
+        m_list->setBatchSize(128);
+        m_list->setResizeMode(QListView::Adjust);
+        m_list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+        m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        m_list->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        m_model = new DetailModel(m_list);
+        m_list->setModel(m_model);
+        auto* delegate = new DetailDelegate(m_list);
+        m_list->setItemDelegate(delegate);
+        m_list->installEventFilter(this);
+        m_list->viewport()->installEventFilter(this);
+        connect(m_list->selectionModel(), &QItemSelectionModel::currentChanged, this, [delegate] {
+            delegate->m_action = 0;
+        });
+        details->addWidget(m_list);
+        m_split->addWidget(detailSurface, 1);
         page->addLayout(m_split);
 
         auto* breach = card(content, "qaflWatchtowerBreachCard");
@@ -653,7 +1277,9 @@ namespace Qafl::Watchtower
         example->setLayoutDirection(Qt::LeftToRight);
         example->setAlignment(Qt::AlignLeft | Qt::AlignAbsolute | Qt::AlignVCenter);
         example->setAccessibleDescription(Text::tr("Illustration with an example prefix."));
-        example->setProperty("qaflRadarHashExample", true);
+        example->setBackgroundRole(QPalette::Window);
+        example->setAutoFillBackground(true);
+        example->setMargin(8);
         breach->addWidget(example);
         m_breachStatus = label(breach->parentWidget());
         m_breachStatus->setObjectName(QStringLiteral("qaflRadarBreachStatus"));
@@ -673,7 +1299,7 @@ namespace Qafl::Watchtower
                 refreshSurvival();
             }
         });
-        refreshAppearance();
+        resetBreach();
         clearResults();
     }
 
@@ -687,48 +1313,193 @@ namespace Qafl::Watchtower
         if (database != m_database.toStrongRef()) {
             clear();
             m_database = database;
+            m_analysis = Analysis::forDatabase(database.data());
+            if (m_analysis) {
+                connect(m_analysis, &Analysis::reportChanged, this, &Widget::applyReport);
+            }
         }
         if (isVisible() && !m_loaded) {
-            m_refresh.start(0);
+            reload();
         }
     }
 
     void Widget::clear()
     {
+        if (m_analysis) {
+            disconnect(m_analysis, nullptr, this, nullptr);
+            m_analysis->clear();
+            m_analysis.clear();
+        }
         m_database.clear();
+        m_userSelected = false;
+        m_category = Category::Reused;
+        m_detailRow = -1;
+        m_detailScroll = 0;
+        m_encryption->clear();
+        m_backup->setText({});
+        resetBreach();
+#ifdef KPXC_FEATURE_NETWORK
+        m_breachAllowed = false;
+#endif
         clearResults();
+        emit attentionChanged(-1);
     }
 
     void Widget::clearResults()
     {
         m_refresh.stop();
-        m_databaseSignals.reset();
-        resetBreach();
+        for (auto* menu : m_list->findChildren<QMenu*>(QString(), Qt::FindDirectChildrenOnly)) {
+            menu->close();
+        }
         m_report = {};
         m_loaded = false;
-        m_userSelected = false;
-        m_category = Category::Reused;
-        m_encryption->clear();
-        m_backup->setText({});
         populate();
     }
 
     void Widget::showEvent(QShowEvent* event)
     {
         QWidget::showEvent(event);
-        if (m_database.toStrongRef()) {
-            m_refresh.start(0);
-        }
+        reload();
     }
 
     void Widget::hideEvent(QHideEvent* event)
     {
+        if (m_loaded) {
+            m_detailRow = m_list->currentIndex().row();
+            m_detailScroll = m_list->verticalScrollBar()->value();
+        }
+        resetBreach();
         clearResults();
+        const auto* cached = m_analysis ? m_analysis->latest() : nullptr;
+        emit attentionChanged(cached ? cached->uniqueAttention : -1);
         QWidget::hideEvent(event);
+    }
+
+    void Widget::activateEntry(const QPointer<Entry>& entry, bool rotate)
+    {
+        if (m_loaded && isVisible() && entry && !entry->isRecycled()) {
+            emit entryActivated(entry, rotate);
+        }
     }
 
     bool Widget::eventFilter(QObject* watched, QEvent* event)
     {
+        if (m_list && (watched == m_list || watched == m_list->viewport())) {
+            auto* delegate = static_cast<DetailDelegate*>(m_list->itemDelegate());
+            const auto dispatch = [this](const QModelIndex& index, RowAction action) {
+                const auto item = m_model->itemAt(index);
+                const bool ignored = m_model->category() == Category::Ignored;
+                QMetaObject::invokeMethod(this, [this, row = QPersistentModelIndex(index), entry = item.entry,
+                                                 action, ignored] {
+                    if (!row.isValid() || !m_loaded || !isVisible() || !entry || entry->isRecycled()
+                        || entry->excludeFromReports() != ignored) {
+                        return;
+                    }
+                    switch (action) {
+                    case RowAction::GuidedUpdate:
+                    case RowAction::Open:
+                        activateEntry(entry, action == RowAction::GuidedUpdate);
+                        break;
+                    case RowAction::SecuritySettings:
+                        if (const auto url = DetailModel::securityUrl(Item{entry, 0, {}}); !url.isEmpty()) {
+                            QDesktopServices::openUrl(url);
+                        }
+                        break;
+                    case RowAction::Ignore:
+                    case RowAction::Restore: {
+                        const QScopedValueRollback changingIgnore(m_changingIgnore, true);
+                        entry->setExcludeFromReports(action == RowAction::Ignore);
+                        categoryFocus()->setFocus();
+                        break;
+                    }
+                    }
+                }, Qt::QueuedConnection);
+            };
+
+            if (watched == m_list->viewport()
+                && (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonRelease)) {
+                const auto* mouse = static_cast<QMouseEvent*>(event);
+                if (mouse->button() == Qt::LeftButton) {
+                    const auto index = m_list->indexAt(mouse->position().toPoint());
+                    const auto actions = m_model->actionsFor(m_model->itemAt(index));
+                    const auto bounds = DetailDelegate::actionRects(m_list->visualRect(index),
+                                                                    m_list->layoutDirection(),
+                                                                    static_cast<int>(actions.size()));
+                    const auto found = std::find_if(bounds.cbegin(), bounds.cend(), [mouse](const QRect& rect) {
+                        return rect.contains(mouse->position().toPoint());
+                    });
+                    const auto action = found == bounds.cend() ? -1 : found - bounds.cbegin();
+                    if (event->type() == QEvent::MouseButtonPress && action >= 0) {
+                        m_list->setCurrentIndex(index);
+                        m_list->setFocus(Qt::MouseFocusReason);
+                        delegate->m_action = action;
+                        delegate->m_pressedIndex = index;
+                        delegate->m_pressedAction = action;
+                        m_list->viewport()->update(m_list->visualRect(index));
+                        return true;
+                    }
+                    if (event->type() == QEvent::MouseButtonRelease && delegate->m_pressedAction >= 0) {
+                        const auto pressedAction = std::exchange(delegate->m_pressedAction, qsizetype(-1));
+                        const auto pressedIndex = std::exchange(delegate->m_pressedIndex, QPersistentModelIndex());
+                        if (action == pressedAction && pressedIndex == index) {
+                            dispatch(index, actions.at(action));
+                        }
+                        return true;
+                    }
+                }
+            } else if (watched == m_list && event->type() == QEvent::KeyPress) {
+                const auto* key = static_cast<QKeyEvent*>(event);
+                auto index = m_list->currentIndex();
+                if (!index.isValid()) {
+                    for (int row = 0; row < m_model->rowCount(); ++row) {
+                        index = m_model->index(row);
+                        if (m_model->flags(index).testFlag(Qt::ItemIsSelectable)) {
+                            m_list->setCurrentIndex(index);
+                            break;
+                        }
+                    }
+                }
+                const auto item = m_model->itemAt(index);
+                const auto actions = m_model->actionsFor(item);
+                if (!actions.isEmpty()) {
+                    if (key->key() == Qt::Key_Left || key->key() == Qt::Key_Right) {
+                        const bool forward = (key->key() == Qt::Key_Right) != (layoutDirection() == Qt::RightToLeft);
+                        delegate->m_action = (delegate->m_action + (forward ? 1 : actions.size() - 1)) % actions.size();
+                        m_list->viewport()->update(m_list->visualRect(index));
+                        return true;
+                    }
+                    if (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter || key->key() == Qt::Key_Space) {
+                        if (!key->isAutoRepeat()) {
+                            dispatch(index, actions.at(qMin(delegate->m_action, actions.size() - 1)));
+                        }
+                        return true;
+                    }
+                }
+            } else if (event->type() == QEvent::ContextMenu) {
+                auto* context = static_cast<QContextMenuEvent*>(event);
+                const auto index = context->reason() == QContextMenuEvent::Keyboard
+                                       ? m_list->currentIndex() : m_list->indexAt(context->pos());
+                const auto item = m_model->itemAt(index);
+                const auto actions = m_model->actionsFor(item);
+                if (!actions.isEmpty()) {
+                    auto* menu = new QMenu(m_list);
+                    connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
+                    for (const auto action : actions) {
+                        connect(menu->addAction(actionText(action)), &QAction::triggered, this,
+                                [dispatch, row = QPersistentModelIndex(index), action] {
+                            if (row.isValid()) {
+                                dispatch(QModelIndex(row), action);
+                            }
+                        });
+                    }
+                    menu->popup(context->reason() == QContextMenuEvent::Keyboard
+                                    ? m_list->viewport()->mapToGlobal(m_list->visualRect(index).center())
+                                    : context->globalPos());
+                    return true;
+                }
+            }
+        }
+
         if (watched == m_scroll->viewport() && event->type() == QEvent::Resize && m_split) {
             const auto direction = m_scroll->width() < 610 ? QBoxLayout::TopToBottom
                                                                        : QBoxLayout::LeftToRight;
@@ -778,88 +1549,100 @@ namespace Qafl::Watchtower
         return QWidget::focusNextPrevChild(next);
     }
 
-    void Widget::changeEvent(QEvent* event)
-    {
-        QWidget::changeEvent(event);
-        if (event->type() == QEvent::PaletteChange) {
-            refreshAppearance();
-        }
-    }
-
-    void Widget::refreshAppearance()
-    {
-        const auto colors = current();
-        const auto style = QStringLiteral(R"(
-QWidget[qaflRadarCard="true"] {
-    background: %1;
-    border: 1px solid %2;
-    border-radius: 9px;
-}
-QPushButton[qaflRadarCategory="true"]:checked { background: %3; color: %4; }
-QLabel[qaflRadarHashExample="true"] { background: %5; color: %4; padding: 8px; }
-QLabel[qaflRadarBadge="true"] { background: %6; color: %7; padding: 3px 7px; border-radius: 5px; }
-)")
-                               .arg(QColor(colors.bgSurface).name(),
-                                    QColor(colors.borderSubtle).name(),
-                                    QColor(colors.accentSelected).name(),
-                                    QColor(colors.textPrimary).name(),
-                                    QColor(colors.bgWindow).name(),
-                                    QColor(colors.accentSubtle).name(),
-                                    QColor(colors.accentSubtleText).name());
-        if (styleSheet() != style) {
-            setStyleSheet(style);
-        }
-    }
-
     void Widget::reload()
     {
-        const auto database = m_database.toStrongRef();
-        if (!database || !database->rootGroup() || !isVisible()) {
+        if (!isVisible() || !m_analysis) {
             return;
         }
-        m_report = analyze(database);
+        refreshSurvival();
+        if (m_analysis->latest()) {
+            applyReport();
+        } else {
+            m_analysis->request();
+            if (m_loaded) {
+                clearResults();
+            }
+        }
+    }
+
+    void Widget::applyReport()
+    {
+        if (!isVisible() || !m_analysis) {
+            return;
+        }
+        const auto* report = m_analysis->latest();
+        if (!report) {
+#ifdef KPXC_FEATURE_NETWORK
+            if (!m_changingIgnore || m_downloader) {
+#else
+            if (!m_changingIgnore) {
+#endif
+                resetBreach();
+            }
+            if (m_loaded) {
+                m_detailRow = m_list->currentIndex().row();
+                m_detailScroll = m_list->verticalScrollBar()->value();
+                clearResults();
+            }
+            m_refresh.start(120);
+            return;
+        }
+        m_refresh.stop();
+        m_report = *report;
 #ifdef KPXC_FEATURE_NETWORK
         auto& breached = m_report.items[indexOf(Category::Breached)];
-        for (const auto& item : m_breachHits) {
-            if (item && !item->excludeFromReports() && !item->isRecycled()) {
-                breached.append(Item{item, 0, {}, false, false});
+        for (const auto& entry : m_breachHits) {
+            if (entry && !entry->excludeFromReports() && !entry->isRecycled()) {
+                breached.append({entry, 0, {}});
             }
         }
         if (!breached.isEmpty()) {
-            summarize(m_report);
+            QSet<const Entry*> attention;
+            for (std::size_t i = 0; i < indexOf(Category::Ignored); ++i) {
+                for (const auto& item : std::as_const(m_report.items[i])) {
+                    if (item.entry) {
+                        attention.insert(item.entry);
+                        if (i == indexOf(Category::Breached)) {
+                            m_report.affectedEntries.insert(item.entry->uuid());
+                        }
+                    }
+                }
+            }
+            m_report.uniqueAttention = static_cast<int>(m_report.affectedEntries.size());
+            m_report.attention = static_cast<int>(attention.size());
         }
 #endif
         m_loaded = true;
-        m_databaseSignals = std::make_unique<QObject>();
-        auto* receiver = m_databaseSignals.get();
-        const auto changed = [this] {
-            if (!m_changingIgnore) {
-                resetBreach();
-                m_refresh.start(120);
-            }
-        };
-        connect(database.data(), &Database::databaseDiscarded, receiver, [this] { clear(); });
-        connect(database.data(), &Database::groupAdded, receiver, changed);
-        connect(database.data(), &Database::groupRemoved, receiver, changed);
-        connect(database.data(), &Database::groupMoved, receiver, changed);
-        connect(database.data(), &Database::groupDataChanged, receiver, changed);
-        connect(database->metadata(), &ModifiableObject::modified, receiver, changed);
-        for (const auto* group : database->rootGroup()->groupsRecursive(true)) {
-            connect(group, &Group::entryDataChanged, receiver, changed);
-            connect(group, &Group::entryAdded, receiver, changed);
-            connect(group, &Group::entryRemoved, receiver, changed);
-        }
-        refreshSurvival();
         populate();
+        if (m_detailRow >= 0 && m_detailRow < m_model->rowCount()) {
+            m_list->setCurrentIndex(m_model->index(m_detailRow));
+            m_list->verticalScrollBar()->setValue(m_detailScroll);
+        }
+        emit attentionChanged(m_report.uniqueAttention);
+    }
+
+    QString Widget::issueContext() const
+    {
+        return Text::tr(Issues[indexOf(m_category)].title);
+    }
+
+    void Widget::restoreDetailFocus()
+    {
+        if (m_loaded && m_list->isVisible() && m_list->currentIndex().isValid()) {
+            m_list->setFocus();
+        } else {
+            categoryFocus()->setFocus();
+        }
     }
 
     void Widget::refreshSurvival()
     {
         if (const auto database = m_database.toStrongRef()) {
             const auto facts = vaultSurvival(*database);
-            m_encryption->setText(Text::tr("%1 · %2 · %3")
-                                      .arg(facts.kdf, facts.cipher, facts.strongKdf ? Text::tr("Strong")
-                                                                                  : Text::tr("Review KDF settings")));
+            m_encryption->setText(facts.strongKdf
+                                      ? Text::tr("Your vault is encrypted. Strong protection against "
+                                                 "password guessing is on.")
+                                      : Text::tr("Your vault is encrypted. You can review its protection settings."));
             m_backup->setText(facts.backupsOn ? Text::tr("Backups on") : Text::tr("Backups off · Turn on"));
         }
     }
@@ -888,7 +1671,15 @@ QLabel[qaflRadarBadge="true"] { background: %6; color: %7; padding: 3px 7px; bor
     {
         m_category = category;
         m_userSelected = true;
-        populate();
+        m_detailRow = -1;
+        m_detailScroll = 0;
+        for (std::size_t i = 0; i < m_categories.size(); ++i) {
+            m_categories[i]->setChecked(m_loaded && i == indexOf(m_category));
+        }
+        m_categories[indexOf(Category::Ignored)]->setAccessibleDescription(
+            category == Category::Ignored ? Text::tr("Expanded. Activate to collapse.")
+                                          : Text::tr("Collapsed. Activate to expand."));
+        populateDetails();
     }
 
     void Widget::populate()
@@ -918,148 +1709,60 @@ QLabel[qaflRadarBadge="true"] { background: %6; color: %7; padding: 3px 7px; bor
                 issue->setAccessibleDescription(Text::tr("Suggestions"));
             }
         }
-        static_cast<ScoreRing*>(m_scoreRing)->setScore(m_loaded ? std::optional<int>(m_report.score) : std::nullopt);
-        const auto urgent = distinctCount(m_report, {Category::Reused, Category::Weak, Category::Breached});
-        const auto soon = distinctCount(m_report, {Category::Expired, Category::Expiring});
-        const auto suggestions = distinctCount(m_report, {Category::Upgrades, Category::Old});
-        const auto urgentText = urgent == 1 ? Text::tr("1 problem to fix first")
-                                            : Text::tr("%n problems to fix first", nullptr, urgent);
-        const auto suggestionText = suggestions == 1 ? Text::tr("1 suggestion")
-                                                     : Text::tr("%n suggestions", nullptr, suggestions);
-        m_summary->setText(m_loaded ? Text::tr("Score %1 · %2, %3, %4")
-                                          .arg(formatNumber(m_report.score),
-                                               urgentText,
-                                               Text::tr("%n coming up soon", nullptr, soon),
-                                               suggestionText)
-                                    : QString());
+        m_summary->setText(m_loaded ? attentionText(m_report.uniqueAttention)
+                                    : Text::tr("Checking vault on this device…"));
+        updateHero();
         populateDetails();
+    }
+
+    void Widget::updateHero()
+    {
+        m_priorityEntry.clear();
+        m_heroIssue->clear();
+        if (m_loaded && m_report.uniqueAttention > 0) {
+            for (const auto category : {Category::Breached, Category::Reused, Category::Weak,
+                                        Category::Expired, Category::Expiring}) {
+                const auto& items = m_report.of(category);
+                if (items.isEmpty()) {
+                    continue;
+                }
+                const auto& item = items.at(category == Category::Reused ? m_report.priorityReuseIndex : 0);
+                m_priorityEntry = item.entry;
+                m_priorityCategory = category;
+                m_heroIssue->setText(category == Category::Reused ? clusterText(item.clusterSize)
+                                                                 : Text::tr(Issues[indexOf(category)].title));
+                m_startUpdate->setText(canGuide(category) ? Text::tr("Start guided update") : Text::tr("Open item"));
+                break;
+            }
+        }
+        m_hero->setVisible(!m_priorityEntry.isNull());
     }
 
     void Widget::populateDetails()
     {
-        while (auto* layoutItem = m_detailLayout->takeAt(0)) {
-            delete layoutItem->widget();
-            delete layoutItem;
-        }
-        if (!m_loaded) {
-            return;
-        }
+        m_model->setDetails(m_loaded ? &m_report : nullptr, m_category, m_database);
+        m_list->setVisible(m_loaded && m_model->rowCount() > 0);
+        m_list->verticalScrollBar()->setValue(0);
+        m_detailHeading->setVisible(m_loaded);
+        m_detailDescription->setVisible(m_loaded);
         const auto& issue = Issues[indexOf(m_category)];
-        m_detailLayout->addWidget(label(m_details, Text::tr(issue.title), Type::subtitle));
-        m_detailLayout->addWidget(label(m_details, Text::tr("What it is"), Type::bodyStrong));
-        m_detailLayout->addWidget(label(m_details, Text::tr(issue.description)));
-        if (m_category == Category::Upgrades) {
-            auto* source = label(m_details, Text::tr("Directory data from 2FA Directory and the FIDO Alliance."),
-                                 Type::caption);
-            source->setProperty("qaflSecondary", true);
-            m_detailLayout->addWidget(source);
-        }
-        m_detailLayout->addWidget(label(m_details, Text::tr("Why it matters"), Type::bodyStrong));
-        m_detailLayout->addWidget(label(m_details, Text::tr(issue.consequence)));
-        m_detailLayout->addWidget(label(m_details, Text::tr("How to fix it"), Type::bodyStrong));
-        for (std::size_t i = 0; i < issue.steps.size(); ++i) {
-            m_detailLayout->addWidget(
-                label(m_details, Text::tr("%1. %2").arg(formatNumber(static_cast<int>(i + 1)), Text::tr(issue.steps[i]))));
-        }
-
-        const auto& items = m_report.of(m_category);
-        if (items.isEmpty()) {
-            const auto message = m_category == Category::Breached
-                                     ? Text::tr("Breach results appear here after you run the optional check.")
-                                     : Text::tr("No affected items.");
-            m_detailLayout->addWidget(label(m_details, message));
-            return;
-        }
-        m_detailLayout->addWidget(label(m_details, Text::tr("Affected items"), Type::bodyStrong));
-        int currentCluster = 0;
-        for (auto it = items.cbegin(); it != items.cend(); ++it) {
-            if (it->cluster != currentCluster) {
-                currentCluster = it->cluster;
-                const auto end = std::find_if(it, items.cend(), [currentCluster](const Item& item) {
-                    return item.cluster != currentCluster;
-                });
-                const int accounts = static_cast<int>(end - it);
-                auto* chain = label(m_details,
-                                    Text::tr("%n accounts → 1 password · Rotate any %1 to break the chain",
-                                             nullptr, accounts)
-                                        .arg(formatNumber(accounts - 1)),
-                                    Type::bodyStrong);
-                chain->setObjectName(QStringLiteral("qaflRadarChain"));
-                m_detailLayout->addWidget(chain);
+        m_detailHeading->setText(m_loaded ? Text::tr(issue.title) : QString());
+        QStringList description;
+        if (m_loaded) {
+            description << Text::tr(issue.description) << Text::tr(issue.consequence);
+            for (const auto* step : issue.steps) {
+                description << Text::tr(step);
             }
-            addEntryRow(*it, m_category);
-        }
-    }
-
-    void Widget::addEntryRow(const Item& item, Category category)
-    {
-        const auto database = m_database.toStrongRef();
-        if (!item.entry || !database) {
-            return;
-        }
-        auto* row = card(m_details, "qaflRadarEntry");
-        auto* rowWidget = row->parentWidget();
-        const auto title = entryTitle(item.entry, *database);
-        row->addWidget(label(rowWidget, title, Type::bodyStrong));
-        const auto username = entryUsername(item.entry, *database);
-        if (!username.isEmpty()) {
-            row->addWidget(label(rowWidget, username, Type::caption));
-        }
-        if (!item.reason.isEmpty()) {
-            row->addWidget(label(rowWidget, item.reason, Type::caption));
-        }
-        if (item.suggestTotp || item.suggestPasskey) {
-            QStringList badges;
-            if (item.suggestTotp) {
-                badges.append(Text::tr("Supports 2FA"));
+            if (m_category == Category::Upgrades) {
+                description << Text::tr("Directory data from 2FA Directory and the FIDO Alliance.");
             }
-            if (item.suggestPasskey) {
-                badges.append(Text::tr("Supports Passkeys"));
-            }
-            auto* status = label(rowWidget, badges.join(QStringLiteral(" · ")), Type::captionStrong);
-            status->setProperty("qaflRadarBadge", true);
-            row->addWidget(status);
-        }
-        if (category == Category::Upgrades) {
-            const auto site = siteForWebsite(item.entry->attributes()->value(EntryAttributes::URLKey));
-            if (site.security.isValid() && site.security.scheme() == u"https") {
-                auto* security = button(rowWidget, Text::tr("Open security settings"), "qaflRadarOpenSecurity");
-                security->setAccessibleDescription(title);
-                row->addWidget(security, 0, Qt::AlignLeading);
-                connect(security, &QPushButton::clicked, this, [url = site.security] {
-                    QDesktopServices::openUrl(url);
-                });
+            if (m_model->rowCount() == 0) {
+                description << (m_category == Category::Breached
+                                    ? Text::tr("Breach results appear here after you run the optional check.")
+                                    : Text::tr("No affected items."));
             }
         }
-        if (category != Category::Ignored) {
-            const bool rotate = category == Category::Weak || category == Category::Reused
-                                || category == Category::Old || category == Category::Breached;
-            auto* open = button(rowWidget,
-                                rotate ? Text::tr("Guided Rotate") : Text::tr("Open item"),
-                                rotate ? "qaflRadarRotate" : "qaflRadarOpenItem");
-            open->setAccessibleDescription(title);
-            row->addWidget(open, 0, Qt::AlignLeading);
-            connect(open, &QPushButton::clicked, this, [this, entry = item.entry, rotate, source = QPointer<QPushButton>(open)] {
-                if (source && isVisible() && entry && !entry->isRecycled()) {
-                    emit entryActivated(entry, rotate);
-                }
-            }, Qt::QueuedConnection);
-        }
-        const bool ignored = category == Category::Ignored;
-        auto* ignore = button(rowWidget,
-                              ignored ? Text::tr("Undo ignore") : Text::tr("Ignore for this item"),
-                              ignored ? "qaflRadarUndoIgnore" : "qaflRadarIgnore");
-        ignore->setAccessibleDescription(title);
-        row->addWidget(ignore, 0, Qt::AlignLeading);
-        connect(ignore, &QPushButton::clicked, this, [this, entry = item.entry, ignored, source = QPointer<QPushButton>(ignore)] {
-            if (source && isVisible() && entry && !entry->isRecycled()) {
-                const QScopedValueRollback changingIgnore(m_changingIgnore, true);
-                entry->setExcludeFromReports(!ignored);
-                reload();
-                categoryFocus()->setFocus();
-            }
-        }, Qt::QueuedConnection);
-        m_detailLayout->addWidget(rowWidget);
+        m_detailDescription->setText(description.join(u' '));
     }
 
     void Widget::resetBreach()
@@ -1191,7 +1894,7 @@ QLabel[qaflRadarBadge="true"] { background: %6; color: %7; padding: 3px 7px; bor
 
     void installAction(MainWindow* window, DatabaseTabWidget* tabs)
     {
-        auto action = new QAction(icons()->icon(QStringLiteral("shield-alert")), Text::tr("Safety check"), window);
+        auto action = new QAction(icons()->icon(QStringLiteral("shield-alert")), Text::tr("Safety Check"), window);
         action->setObjectName(QStringLiteral("actionWatchtower"));
         action->setEnabled(false);
         if (auto menu = window->findChild<QMenu*>(QStringLiteral("menuFile"))) {
