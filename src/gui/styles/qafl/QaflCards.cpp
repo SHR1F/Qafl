@@ -721,6 +721,13 @@ namespace Qafl::Cards
                 , m_finishRestore(std::move(finishRestore))
             {
                 m_view->installEventFilter(this);
+                installThemeRefresh(m_view, [this] {
+                    applyBackground();
+                    if (isActive() && m_refreshSortIcons) {
+                        m_refreshSortIcons();
+                    }
+                    m_view->viewport()->update();
+                });
                 connect(&Settings::changes(), &Settings::Changes::listStyleChanged, this, &CardList::apply);
                 connect(&Settings::changes(), &Settings::Changes::cardSortChanged, this, &CardList::applySort);
             }
@@ -1017,15 +1024,7 @@ namespace Qafl::Cards
                         }
                     }
                 }
-                if (isActive()
-                    && (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange
-                        || event->type() == QEvent::ApplicationPaletteChange)) {
-                    if (watched == m_view) {
-                        applyBackground();
-                    } else if (watched == m_sortBar && m_refreshSortIcons) {
-                        m_refreshSortIcons();
-                    }
-                } else if (isActive() && watched == m_sortBar && event->type() == QEvent::LanguageChange) {
+                if (isActive() && watched == m_sortBar && event->type() == QEvent::LanguageChange) {
                     syncHeader();
                 }
                 return QObject::eventFilter(watched, event);
@@ -1193,6 +1192,10 @@ namespace Qafl::Cards
             void applyBackground()
             {
                 if (!isActive()) {
+                    m_view->setPalette(QPalette());
+                    if (auto* vp = m_view->viewport()) {
+                        vp->setPalette(QPalette());
+                    }
                     return;
                 }
                 auto palette = m_view->palette();
@@ -1200,6 +1203,9 @@ namespace Qafl::Cards
                 palette.setColor(QPalette::All, QPalette::Base, QColor(m_active ? colors.bgWindow : colors.bgSurface));
                 palette.setColor(QPalette::All, QPalette::Window, QColor(colors.bgWindow));
                 m_view->setPalette(palette);
+                if (auto* vp = m_view->viewport()) {
+                    vp->setPalette(palette);
+                }
             }
             void applySort()
             {
@@ -1335,6 +1341,12 @@ namespace Qafl::Cards
         m_value->installEventFilter(this);
         m_controls.progress->installEventFilter(this);
         preview->installEventFilter(this);
+        installThemeRefresh(preview, [this] {
+            if (m_active) {
+                sync();
+                m_controls.progress->update();
+            }
+        });
         connect(m_controls.eye, &QToolButton::toggled, this, [this] { sync(); });
         connect(m_controls.progress, &QProgressBar::valueChanged, this, [this] {
             if (m_active && m_controls.eye->isChecked()) {

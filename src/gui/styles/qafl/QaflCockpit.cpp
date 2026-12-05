@@ -295,6 +295,7 @@ namespace Qafl::Cockpit
                 connect(this, &QDialog::finished, this, &LargeTypeDialog::wipeSecrets);
 
                 refreshAppearance();
+                installThemeRefresh(this, [this] { refreshAppearance(); });
                 adjustSize();
             }
 
@@ -516,6 +517,7 @@ namespace Qafl::Cockpit
 
         connect(Clipboard::instance(), &Clipboard::updateCountdown, this, &ClipboardCountdownButton::onCountdown);
         connect(this, &QToolButton::clicked, this, [] { Clipboard::instance()->clearCopiedText(); });
+        installThemeRefresh(this, [this] { update(); });
     }
 
     void ClipboardCountdownButton::setActive(bool active)
@@ -807,6 +809,7 @@ namespace Qafl::Cockpit
 
         regenerate();
         refreshAppearance();
+        installThemeRefresh(this, [this] { refreshAppearance(); });
     }
 
     GuidedRotationBar::~GuidedRotationBar()

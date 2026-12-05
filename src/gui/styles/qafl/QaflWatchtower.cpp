@@ -1301,6 +1301,21 @@ namespace Qafl::Watchtower
         });
         resetBreach();
         clearResults();
+        installThemeRefresh(this, [this] {
+            if (m_list) {
+                m_list->viewport()->update();
+            }
+            if (auto* contentWidget = m_scroll ? m_scroll->widget() : nullptr) {
+                contentWidget->update();
+                for (auto* child : contentWidget->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly)) {
+                    child->update();
+                }
+            }
+            if (auto* split = findChild<QLabel*>(QStringLiteral("qaflRadarBreachSplit"))) {
+                split->update();
+            }
+            update();
+        });
     }
 
     Widget::~Widget()

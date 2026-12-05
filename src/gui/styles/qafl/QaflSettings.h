@@ -50,6 +50,7 @@ namespace Qafl::Settings
         void categoriesExpandedChanged(bool expanded);
         void fetchSiteLogosChanged(bool enabled);
         void themeActiveChanged(bool active);
+        void themeChanged();
         void themeOverrideChanged();
         void openToChanged();
         void homeNameChanged();

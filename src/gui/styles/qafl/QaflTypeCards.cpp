@@ -1130,6 +1130,7 @@ namespace Qafl::TypeCards
         buildTemplatePage();
 
         applyThemeColors();
+        installThemeRefresh(this, [this] { applyThemeColors(); });
         hide();
     }
 

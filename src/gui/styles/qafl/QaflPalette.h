@@ -25,6 +25,7 @@
 #include <QPalette>
 #include <QString>
 
+#include <functional>
 #include <optional>
 
 class QFrame;
@@ -38,9 +39,22 @@ namespace Qafl
     // Token set for the current theme.
     Tokens tokens(bool dark);
 
-    // Resolve Qafl's theme before Application installs its base LightStyle or DarkStyle.
+    // Resolve Qafl's tokens before Application updates the style and palette.
     void resolveTheme(QString& baseTheme);
     void setTheme(bool active, bool dark, bool highContrast = false);
+    class ThemeApplyScope
+    {
+    public:
+        ThemeApplyScope();
+        ~ThemeApplyScope();
+        ThemeApplyScope(const ThemeApplyScope&) = delete;
+        ThemeApplyScope& operator=(const ThemeApplyScope&) = delete;
+    };
+    void notifyThemeApplied();
+    void applyThemeMode(const QString& mode);
+    // Register a widget-owned refresh. The caller initializes the widget separately.
+    void installThemeRefresh(QWidget* widget, std::function<void()> refresh);
+    void applyApplicationStyle();
     bool isActive();
     bool isDark();
     bool isHighContrast();
@@ -71,8 +85,7 @@ namespace Qafl
     QString styleSheet(bool dark);
 
     // Called first from LightStyle/DarkStyle::polish. Turns on hover tracking for controls and
-    // item views, and replaces the upstream per-window palette tweak. Returns true for windows
-    // (the upstream tweak must then be skipped).
+    // item views. Returns true for windows so they inherit the application palette.
     bool polishWidget(QWidget* widget, bool dark);
 
     // Status / password-health colors used by StateColorPalette.

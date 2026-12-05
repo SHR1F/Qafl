@@ -925,6 +925,7 @@ namespace Qafl::SafetySummary
         m_metaLine->hide();
         layout->addWidget(m_metaLine);
         applyColors();
+        installThemeRefresh(this, [this] { applyColors(); });
         hide();
     }
 

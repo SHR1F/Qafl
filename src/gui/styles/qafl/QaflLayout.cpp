@@ -486,19 +486,30 @@ namespace Qafl::Layout
         void setColor(QWidget* widget, QRgb Tokens::*color, std::initializer_list<QPalette::ColorRole> roles)
         {
             auto apply = [widget, color, roles = QList<QPalette::ColorRole>(roles)] {
+                auto* scroll = qobject_cast<QAbstractScrollArea*>(widget);
+                if (!isActive()) {
+                    widget->setPalette(QPalette());
+                    if (scroll && scroll->viewport()) {
+                        scroll->viewport()->setPalette(QPalette());
+                    }
+                    return;
+                }
                 auto palette = widget->palette();
                 const QColor value(current().*color);
                 for (auto role : roles) {
                     palette.setColor(QPalette::All, role, value);
                 }
                 widget->setPalette(palette);
+                if (scroll && scroll->viewport()) {
+                    auto vp = scroll->viewport()->palette();
+                    for (auto role : roles) {
+                        vp.setColor(QPalette::All, role, value);
+                    }
+                    scroll->viewport()->setPalette(vp);
+                }
             };
             apply();
-            new WidgetObserver(widget, [apply](QEvent::Type event) {
-                if (event == QEvent::StyleChange) {
-                    apply();
-                }
-            });
+            installThemeRefresh(widget, std::move(apply));
         }
 
         void polishSidebarView(QAbstractItemView* view)
@@ -766,11 +777,7 @@ namespace Qafl::Layout
                 button->setIcon(icons()->icon("attributes-copy", true, QColor(current().textSecondary)));
             };
             refreshIcon();
-            new WidgetObserver(button, [refreshIcon](QEvent::Type event) {
-                if (event == QEvent::StyleChange || event == QEvent::ThemeChange) {
-                    refreshIcon();
-                }
-            });
+            installThemeRefresh(button, refreshIcon);
             button->setToolTip(name);
             button->setAccessibleName(name);
             row->addWidget(button);
@@ -814,6 +821,11 @@ namespace Qafl::Layout
                 Type::apply(this, Type::bodyStrong);
                 refreshText();
                 refreshIcon();
+                installThemeRefresh(this, [this] {
+                    refreshIcon();
+                    updateGeometry();
+                    update();
+                });
                 connect(this, &QPushButton::clicked, this, [this] {
                     if (isActive() && m_action && m_action->isEnabled()) {
                         m_action->trigger();
@@ -986,6 +998,11 @@ namespace Qafl::Layout
                 Type::apply(this, Type::controlLabel);
                 refreshText();
                 refreshIcon();
+                installThemeRefresh(this, [this] {
+                    refreshIcon();
+                    updateGeometry();
+                    update();
+                });
                 connect(this, &QPushButton::clicked, this, [this] {
                     if (isActive() && m_action && m_action->isEnabled()) {
                         m_action->trigger();
@@ -1136,8 +1153,9 @@ namespace Qafl::Layout
             ui->entryHorizontalLayout->insertWidget(ui->entryHorizontalLayout->indexOf(ui->entryCloseButton), button);
             const auto refresh = [preview, button, &entry] { refreshFavoriteButton(preview, button, entry); };
             refresh();
+            installThemeRefresh(button, [preview, button, &entry] { refreshFavoriteButton(preview, button, entry, true); });
             new WidgetObserver(button, [preview, button, &entry, refresh](QEvent::Type event) {
-                if (event == QEvent::StyleChange || event == QEvent::ThemeChange || event == QEvent::LanguageChange) {
+                if (event == QEvent::LanguageChange) {
                     refreshFavoriteButton(preview, button, entry, true);
                 } else if (event == QEvent::Show) {
                     refresh();
@@ -1822,6 +1840,16 @@ namespace Qafl::Layout
                     connect(attrModel, &QAbstractItemModel::dataChanged, this, syncRows, Qt::QueuedConnection);
                 }
                 preview->installEventFilter(this);
+                installThemeRefresh(preview, [this] {
+                    applyColors();
+                    if (isActive()) {
+                        refreshStaticIcons();
+                        if (m_entry && m_ui->togglePasswordButton->isChecked()) {
+                            QMetaObject::invokeMethod(m_preview, "setPasswordVisible", Q_ARG(bool, true));
+                        }
+                    }
+                    m_preview->update();
+                });
                 refreshStaticText();
                 refreshStaticIcons();
             }
@@ -2232,6 +2260,14 @@ namespace Qafl::Layout
 
             void applyColors()
             {
+                if (!isActive()) {
+                    m_ui->passwordScrollArea->setPalette(QPalette());
+                    m_ui->passwordScrollArea->viewport()->setPalette(QPalette());
+                    m_lastEditedToggle->setPalette(QPalette());
+                    m_ui->entryExpirationLabel->setPalette(QPalette());
+                    m_ui->entryAttributesTable->setPalette(QPalette());
+                    return;
+                }
                 const auto colors = current();
                 auto passwordPalette = m_ui->passwordScrollArea->palette();
                 const QColor fieldBg(m_active ? colors.bgElevated : colors.bgSurface);
@@ -2833,6 +2869,13 @@ namespace Qafl::Layout
                 connect(&Settings::changes(), &Settings::Changes::cardSortChanged, this, &BulkSelection::refresh);
                 connect(&Settings::changes(), &Settings::Changes::letterTilesChanged, this, &BulkSelection::refresh);
                 IconTheme::watchDatabaseIcons(this, [this] { refresh(); });
+                installThemeRefresh(this, [this] {
+                    if (!m_delete) {
+                        return;
+                    }
+                    refreshIcons();
+                    refresh();
+                });
 
                 connect(m_favorite, &QPushButton::clicked, this, [this] {
                     const auto entries = selection();
@@ -3630,11 +3673,7 @@ namespace Qafl::Layout
             button->setFixedSize(28, 28);
             const auto refreshIcon = [button] { button->setIcon(icons()->icon("dialog-close")); };
             refreshIcon();
-            new WidgetObserver(button, [refreshIcon](QEvent::Type event) {
-                if (event == QEvent::StyleChange || event == QEvent::ThemeChange) {
-                    refreshIcon();
-                }
-            });
+            installThemeRefresh(button, refreshIcon);
         }
 
         polishPreviewHeader(ui->entryTitleLabel, ui->entryIcon);

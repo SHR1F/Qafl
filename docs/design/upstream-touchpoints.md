@@ -140,6 +140,10 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `tests/gui/TestGuiBrowser.cpp` | `config()->set(Config::GUI_ApplicationTheme, "classic"); kpxcApp->applyTheme(); // QAFL-HOOK: upstream GUI tests drive the classic toolbar` in `initTestCase` | keep upstream `TestGuiBrowser` driving the classic toolbar while Qafl hides those toolbar buttons |
 | `share/translations/keepassxc_ar.ts` | `Qafl::Shell` context | localize the Qafl main window shell toolbar and sidebar strings |
 | `share/translations/keepassxc_ar.ts` | Safety Check copy in `Qafl::Watchtower`, `Qafl::Home`, `Qafl::Shell`, and `Qafl::SafetySummary` | localize the attention counts, priority card, return bar, and verification code guidance |
+| `src/gui/Application.cpp` | `ThemeApplyScope`, `Qafl::applyApplicationStyle()`, Classic platform style restoration, `Qafl::notifyThemeApplied()`, and unchanged-font guard in `applyFontSize()` | reuse a single Qafl style across live theme changes, restore the platform style in Classic mode, avoid redundant font relayouts, and publish theme updates once after style/palette installation |
+| `src/gui/MainWindow.cpp` | `QaflSettings.h` include and `themeChanged` sync in `setupThemeMenu` | keep `menuTheme` checked state synced with the 1-click Appearance switchers and avoid stale startup theme capture |
+| `src/gui/KMessageWidget.cpp` | `Qafl::installThemeRefresh` in `KMessageWidgetPrivate::init` | re-apply Qafl or Classic message banner colors live when the application theme changes |
+| `tests/gui/CMakeLists.txt` | `testqafllivetheme` and its translation dependency | pixel-verify live `Light -> Dark -> System -> Classic -> Light` transitions across mixed panes, topbar/App Menu switcher sync, and narrow-width collapse |
 | `share/translations/keepassxc_ar.ts` | `Qafl::NewItem` context | localize the New item picker strings |
 | `tests/CMakeLists.txt` | `QAFL_NO_MOTION=1` in `add_unit_test`'s test environment | animations off in every test |
 | `COPYING` | `share/icons/qafl/*` block (Lucide ISC, Feather MIT) | license for the Qafl icon theme |

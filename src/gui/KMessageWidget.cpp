@@ -102,6 +102,7 @@ void KMessageWidgetPrivate::init(KMessageWidget *q_ptr)
     closeButtonPixmap = QPixmap(closeButton->icon().pixmap(closeButton->icon().actualSize(QSize(16, 16))));
 
     q->setMessageType(KMessageWidget::Information);
+    Qafl::installThemeRefresh(q, [this] { q->setMessageType(messageType); }); // QAFL-HOOK: refresh banner on live theme switch
 }
 
 void KMessageWidgetPrivate::createLayout()

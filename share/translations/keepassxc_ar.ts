@@ -12524,6 +12524,42 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>تبديل الخزنة (%1)</translation>
     </message>
     <message>
+        <source>Appearance</source>
+        <translation>المظهر</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>فاتح</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>داكن</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>النظام</translation>
+    </message>
+    <message>
+        <source>Light theme</source>
+        <translation>المظهر الفاتح</translation>
+    </message>
+    <message>
+        <source>Dark theme</source>
+        <translation>المظهر الداكن</translation>
+    </message>
+    <message>
+        <source>Follow system theme</source>
+        <translation>مطابقة مظهر النظام</translation>
+    </message>
+    <message>
+        <source>Appearance: %1</source>
+        <translation>المظهر: %1</translation>
+    </message>
+    <message>
+        <source>Switch appearance</source>
+        <translation>تبديل المظهر</translation>
+    </message>
+    <message>
         <source>Switch vault (%1, Ctrl+1–9)</source>
         <translation>تبديل الخزنة (%1، Ctrl+1–9)</translation>
     </message>

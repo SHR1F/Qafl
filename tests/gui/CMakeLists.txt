@@ -83,6 +83,8 @@ add_unit_test(NAME testqaflmenus SOURCES TestQaflMenus.cpp LIBS ${TEST_LIBRARIES
 add_dependencies(testqaflmenus translations)
 add_unit_test(NAME testqaflcockpit SOURCES TestQaflCockpit.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: test Qafl credential cockpit
 add_dependencies(testqaflcockpit translations)
+add_unit_test(NAME testqafllivetheme SOURCES TestQaflLiveTheme.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: pixel-verify live theme switching across mixed panes
+add_dependencies(testqafllivetheme translations)
 
 file(GLOB_RECURSE ATTACHMENTS_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/attachments/*.cpp)
 add_unit_test(NAME testguiattachments SOURCES ${ATTACHMENTS_TEST_SOURCES} LIBS ${TEST_LIBRARIES})

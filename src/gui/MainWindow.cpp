@@ -56,6 +56,7 @@
 #include "gui/styles/qafl/QaflWatchtower.h" // QAFL-HOOK: Watchtower action
 #include "gui/styles/qafl/QaflOnboarding.h" // QAFL-HOOK: welcome cards
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme guard
+#include "gui/styles/qafl/QaflSettings.h" // QAFL-HOOK: sync theme actions on live switch
 #include "gui/styles/qafl/QaflEdit.h" // QAFL-HOOK: declare the in-place edit navigation guard
 #include "gui/osutils/OSUtils.h"
 #include "gui/remote/RemoteSettings.h"
@@ -2025,17 +2026,23 @@ void MainWindow::initViewMenu()
     themeActions->addAction(m_ui->actionThemeDark);
     themeActions->addAction(m_ui->actionThemeClassic);
 
-    auto theme = config()->get(Config::GUI_ApplicationTheme).toString();
-    for (auto action : themeActions->actions()) {
-        if (action->data() == theme) {
-            action->setChecked(true);
-            break;
+    const auto syncThemeActions = [themeActions] {
+        const auto currentTheme = config()->get(Config::GUI_ApplicationTheme).toString();
+        for (auto* action : themeActions->actions()) {
+            if (action->data() == currentTheme) {
+                action->setChecked(true);
+                break;
+            }
         }
-    }
+    };
+    syncThemeActions();
+    connect(&Qafl::Settings::changes(), &Qafl::Settings::Changes::themeChanged, this, syncThemeActions); // QAFL-HOOK: sync checked theme action
 
-    connect(themeActions, &QActionGroup::triggered, this, [this, theme](QAction* action) {
-        config()->set(Config::GUI_ApplicationTheme, action->data());
-        if ((action->data() == "classic" || theme == "classic") && action->data() != theme) {
+    connect(themeActions, &QActionGroup::triggered, this, [this](QAction* action) {
+        const auto previous = config()->get(Config::GUI_ApplicationTheme).toString();
+        const auto next = action->data().toString();
+        config()->set(Config::GUI_ApplicationTheme, next);
+        if ((next == "classic" || previous == "classic") && next != previous) {
             restartApp(tr("You must restart the application to apply this setting. Would you like to restart now?"));
         } else {
             kpxcApp->applyTheme();

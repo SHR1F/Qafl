@@ -239,6 +239,7 @@ namespace Qafl::Edit
                 setToolButtonStyle(Qt::ToolButtonIconOnly);
                 setProperty("qaflGhostToggle", true);
                 refreshIcon();
+                installThemeRefresh(this, [this] { refreshIcon(); });
             }
 
             void refreshIcon()
@@ -432,6 +433,7 @@ namespace Qafl::Edit
                 setMinimumHeight(36);
                 setMaximumHeight(74);
                 applyFrameStyle();
+                installThemeRefresh(this, [this] { applyFrameStyle(); viewport()->update(); });
             }
 
             void setPlaceholderText(const QString& text)
@@ -498,6 +500,12 @@ namespace Qafl::Edit
         private:
             void applyFrameStyle()
             {
+                if (!isActive()) {
+                    if (!styleSheet().isEmpty()) {
+                        setStyleSheet({});
+                    }
+                    return;
+                }
                 const auto colors = current();
                 const auto sheet = QStringLiteral("TagsEdit#qaflEditTags { border: 1px solid %1; border-radius: 6px;"
                                              " background: %2; padding: 2px; }"
@@ -750,6 +758,10 @@ namespace Qafl::Edit
                 m_body->addWidget(more);
                 m_body->addStretch(1);
                 applyColors();
+                installThemeRefresh(this, [this] {
+                    applyColors();
+                    updateStrength();
+                });
                 connect(more, &QLabel::linkActivated, this, [this] {
                     auto open = m_openFullEditor;
                     const auto database = m_database;
@@ -959,6 +971,15 @@ namespace Qafl::Edit
 
             void applyColors()
             {
+                if (!isActive()) {
+                    m_heading->setStyleSheet({});
+                    m_bar->setPalette(QPalette());
+                    m_bodyWidget->setPalette(QPalette());
+                    for (auto* edit : m_bodyWidget->findChildren<QTextEdit*>()) {
+                        edit->setStyleSheet({});
+                    }
+                    return;
+                }
                 const auto colors = current();
                 m_heading->setStyleSheet(QStringLiteral("color: %1").arg(QColor(colors.accentSubtleText).name()));
                 auto barPalette = m_bar->palette();

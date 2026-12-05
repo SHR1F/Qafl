@@ -25,8 +25,6 @@
 #include "gui/MainWindow.h"
 #include "gui/MessageBox.h"
 #include "gui/osutils/OSUtils.h"
-#include "gui/styles/dark/DarkStyle.h"
-#include "gui/styles/light/LightStyle.h"
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme state
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/styles/qafl/QaflSettingsImport.h" // QAFL-HOOK: first-run settings import
@@ -42,6 +40,8 @@
 #include <QRegularExpression>
 #include <QSocketNotifier>
 #include <QStandardPaths>
+#include <QStyle> // QAFL-HOOK: inspect initial platform style name
+#include <QStyleFactory> // QAFL-HOOK: restore the platform style when leaving Qafl
 #include <QTranslator>
 
 #if defined(Q_OS_UNIX)
@@ -214,6 +214,9 @@ void Application::bootstrap(const QString& uiLanguage)
 
 void Application::applyTheme()
 {
+    const Qafl::ThemeApplyScope themeApply; // QAFL-HOOK: refresh mounted widgets after the transition
+    [[maybe_unused]] static const auto defaultStyleName = style()->name();
+    static bool hasQaflStyle = false;
     auto appTheme = config()->get(Config::GUI_ApplicationTheme).toString();
     if (appTheme == "auto") {
         appTheme = osUtils->isDarkMode() ? "dark" : "light";
@@ -223,18 +226,12 @@ void Application::applyTheme()
         }
 #endif
     }
-    Qafl::resolveTheme(appTheme); // QAFL-HOOK: resolve the active Qafl theme before installing its base style
+    Qafl::resolveTheme(appTheme); // QAFL-HOOK: resolve tokens before installing the application palette
     QPixmapCache::clear();
-    if (appTheme == "light") {
-        auto* s = new LightStyle;
-        setPalette(s->standardPalette());
-        setStyle(s);
-        m_darkTheme = false;
-    } else if (appTheme == "dark") {
-        auto* s = new DarkStyle;
-        setPalette(s->standardPalette());
-        setStyle(s);
-        m_darkTheme = true;
+    if (Qafl::isActive()) { // QAFL-HOOK: reuse the Qafl style across palette changes
+        m_darkTheme = Qafl::isDark();
+        Qafl::applyApplicationStyle();
+        hasQaflStyle = true;
     } else {
         // Classic mode, don't check for dark theme on Windows
         // because Qt 5.x does not support it
@@ -243,13 +240,32 @@ void Application::applyTheme()
 #else
         m_darkTheme = osUtils->isDarkMode();
 #endif
-        QFile stylesheetFile(":/styles/base/classicstyle.qss");
-        if (stylesheetFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            setStyleSheet(stylesheetFile.readAll());
-            stylesheetFile.close();
+        if (hasQaflStyle) { // QAFL-HOOK: release the Qafl style and its application palette
+            auto* platformStyle =
+#ifdef Q_OS_WIN
+                QStyleFactory::create(QStringLiteral("Fusion"));
+#else
+                QStyleFactory::create(defaultStyleName);
+#endif
+            if (!platformStyle) {
+                platformStyle = QStyleFactory::create(QStringLiteral("Fusion"));
+            }
+            if (platformStyle) {
+                setPalette(platformStyle->standardPalette());
+                setStyle(platformStyle);
+            }
+            hasQaflStyle = false;
+        }
+        static const auto classicStyleSheet = [] {
+            QFile file(QStringLiteral(":/styles/base/classicstyle.qss"));
+            return file.open(QIODevice::ReadOnly | QIODevice::Text) ? QString::fromUtf8(file.readAll()) : QString();
+        }();
+        if (styleSheet() != classicStyleSheet) {
+            setStyleSheet(classicStyleSheet);
         }
     }
     applyFontSize();
+    Qafl::notifyThemeApplied(); // QAFL-HOOK: publish the fully installed style, palette and fonts
 }
 
 void Application::applyFontSize()
@@ -271,8 +287,12 @@ void Application::applyFontSize()
     auto newSize = g_OriginalFontSize + qBound(-2, config()->get(Config::GUI_FontSizeOffset).toInt(), 4);
     font.setPointSize(newSize);
     Qafl::Type::applyApplicationFont(font); // QAFL-HOOK: apply Qafl IBM Plex font cascade
-    QApplication::setFont(font);
-    QApplication::setFont(font, "QWidget");
+    if (font != QApplication::font()) { // QAFL-HOOK: avoid theme-switch font relayout when the font is unchanged
+        QApplication::setFont(font);
+    }
+    if (font != QApplication::font("QWidget")) {
+        QApplication::setFont(font, "QWidget");
+    }
 }
 
 bool Application::event(QEvent* event)

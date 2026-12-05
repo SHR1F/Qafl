@@ -24,14 +24,19 @@
 #include "gui/Application.h"
 #include "gui/osutils/OSUtils.h"
 #include "gui/styles/StateColorPalette.h"
+#include "gui/styles/base/BaseStyle.h"
 
 #include <QAbstractButton>
 #include <QAbstractItemView>
 #include <QColor>
 #include <QComboBox>
 #include <QDialog>
+#include <QEvent>
+#include <QHash>
 #include <QLineEdit>
+#include <QPointer>
 #include <QRegularExpression>
+#include <QScopedValueRollback>
 #include <QScrollBar>
 #include <QStandardPaths>
 #include <QStyleHints>
@@ -58,6 +63,11 @@
 #include <qt_windows.h>
 #endif
 
+static void initThemeResources()
+{
+    Q_INIT_RESOURCE(styles);
+}
+
 namespace Qafl
 {
     namespace
@@ -76,6 +86,126 @@ namespace Qafl
         std::optional<bool> g_testSystemHighContrast;
         std::optional<bool> g_testSystemDark;
         auto g_neutrals = Settings::Neutrals::Warm;
+        int g_applyingTheme = 0;
+        bool g_deliveringTheme = false;
+        bool g_publishedActive = false;
+        bool g_pendingIcons = false;
+        quint64 g_themeGeneration = 0;
+
+        class ThemeRefresh final : public QObject
+        {
+        public:
+            explicit ThemeRefresh(QWidget* widget)
+                : QObject(widget)
+            {
+                setObjectName(QStringLiteral("qaflThemeRefresh"));
+                widget->installEventFilter(this);
+                const auto applied = [this] {
+                    if (!g_deliveringTheme || m_generation != g_themeGeneration) {
+                        m_generation = g_themeGeneration;
+                        refresh();
+                    }
+                };
+                connect(&Settings::changes(), &Settings::Changes::themeChanged, this, applied);
+                connect(&Settings::changes(), &Settings::Changes::themeActiveChanged, this, applied);
+            }
+
+            QList<std::function<void()>> callbacks;
+
+        protected:
+            bool eventFilter(QObject*, QEvent* event) override
+            {
+                switch (event->type()) {
+                case QEvent::StyleChange:
+                case QEvent::ThemeChange:
+                case QEvent::PaletteChange:
+                case QEvent::ApplicationPaletteChange:
+                    if (!g_applyingTheme && !g_deliveringTheme && !m_refreshing && !m_eventPending) {
+                        // A standalone Qt change can deliver several events as it repolishes the widget.
+                        m_eventPending = true;
+                        QMetaObject::invokeMethod(this, [this] {
+                            if (m_eventPending && !g_applyingTheme && !g_deliveringTheme) {
+                                refresh();
+                            }
+                        }, Qt::QueuedConnection);
+                    }
+                    break;
+                default:
+                    break;
+                }
+                return false;
+            }
+
+        private:
+            void refresh()
+            {
+                m_eventPending = false;
+                if (m_refreshing) {
+                    return;
+                }
+                const QScopedValueRollback guard(m_refreshing, true);
+                const auto currentCallbacks = callbacks;
+                for (const auto& callback : currentCallbacks) {
+                    callback();
+                }
+            }
+
+            quint64 m_generation = 0;
+            bool m_refreshing = false;
+            bool m_eventPending = false;
+        };
+
+        QString readStyleSheet(const QString& resource)
+        {
+            QFile file(resource);
+            if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                qWarning("Failed to load stylesheet %s", qPrintable(resource));
+                return {};
+            }
+            return QString::fromUtf8(file.readAll());
+        }
+
+        class LiveStyle final : public BaseStyle
+        {
+        public:
+            void syncPlatform()
+            {
+#ifdef Q_OS_MACOS
+                m_drawNativeMacOsToolBar = isDark() == osUtils->isDarkMode();
+#endif
+            }
+
+            QPalette standardPalette() const override
+            {
+                auto palette = BaseStyle::standardPalette();
+                fillPalette(palette, isDark());
+                return palette;
+            }
+
+            void polish(QWidget* widget) override
+            {
+                polishWidget(widget, isDark());
+                BaseStyle::polish(widget);
+            }
+
+            void polish(QApplication* app) override
+            {
+                if (!app) {
+                    return;
+                }
+                static const bool initialized = [] {
+                    initThemeResources();
+                    return true;
+                }();
+                Q_UNUSED(initialized);
+                static const auto base = readStyleSheet(QStringLiteral(":/styles/base/basestyle.qss"));
+                static const auto light = readStyleSheet(QStringLiteral(":/styles/light/lightstyle.qss"));
+                static const auto dark = readStyleSheet(QStringLiteral(":/styles/dark/darkstyle.qss"));
+                const auto sheet = adjustAppStyleSheet(base + (isDark() ? dark : light) + styleSheet(isDark()));
+                app->setStyleSheet(sheet);
+                QCommonStyle::polish(app);
+            }
+        };
 
         bool systemHighContrast()
         {
@@ -117,7 +247,7 @@ namespace Qafl
                 return;
             }
             const bool highContrast = systemHighContrast();
-            if (highContrast != isHighContrast() || (highContrast && systemDark(osUtils->isDarkMode()) != isDark())) {
+            if (highContrast != isHighContrast() || systemDark(osUtils->isDarkMode()) != isDark()) {
                 app->applyTheme();
             }
         }
@@ -191,7 +321,7 @@ namespace Qafl
         bool dark = baseTheme == QLatin1String("dark");
         if (override != Settings::ThemeOverride::None) {
             dark = override == Settings::ThemeOverride::HighContrastDark;
-        } else if (automatic && highContrast) {
+        } else if (automatic) {
             dark = systemDark(osUtils->isDarkMode());
         }
         setTheme(active, dark, highContrast);
@@ -211,18 +341,75 @@ namespace Qafl
         g_dark = dark;
         g_highContrast = highContrast;
         g_neutrals = neutrals;
-        Menus::setActive(active);
-        if (activeChanged) {
-            emit Settings::changes().themeActiveChanged(active);
-        }
         if (changed) {
-            IconTheme::clearLetterTiles();
-            if (Settings::iconStyle() == Settings::IconStyle::Outline) {
-                emit Settings::changes().databaseIconsChanged();
-            } else {
-                emit Settings::changes().letterTilesChanged();
+            g_pendingIcons = true;
+            if (!g_applyingTheme) {
+                notifyThemeApplied();
             }
         }
+    }
+
+    ThemeApplyScope::ThemeApplyScope()
+    {
+        ++g_applyingTheme;
+    }
+
+    ThemeApplyScope::~ThemeApplyScope()
+    {
+        --g_applyingTheme;
+    }
+
+    void notifyThemeApplied()
+    {
+        if (g_applyingTheme > 1 || g_deliveringTheme) {
+            return;
+        }
+        const QScopedValueRollback delivering(g_deliveringTheme, true);
+        ++g_themeGeneration;
+        auto& changes = Settings::changes();
+        if (std::exchange(g_pendingIcons, false)) {
+            IconTheme::clearLetterTiles();
+            emit changes.databaseIconsChanged();
+            emit changes.letterTilesChanged();
+        }
+        if (g_publishedActive != isActive()) {
+            g_publishedActive = isActive();
+            Menus::setActive(g_publishedActive);
+            emit changes.themeActiveChanged(g_publishedActive);
+        }
+        emit changes.themeChanged();
+    }
+
+    void applyThemeMode(const QString& mode)
+    {
+        auto* app = kpxcApp;
+        if (!app || (mode != QLatin1String("light") && mode != QLatin1String("dark")
+                     && mode != QLatin1String("auto") && mode != QLatin1String("classic"))) {
+            return;
+        }
+        config()->set(Config::GUI_ApplicationTheme, mode);
+        if (mode != QLatin1String("classic")) {
+            Settings::setThemeOverride(Settings::ThemeOverride::None);
+        }
+        app->applyTheme();
+    }
+
+    void installThemeRefresh(QWidget* widget, std::function<void()> refresh)
+    {
+        auto* helper = static_cast<ThemeRefresh*>(
+            widget->findChild<QObject*>(QStringLiteral("qaflThemeRefresh"), Qt::FindDirectChildrenOnly));
+        if (!helper) {
+            helper = new ThemeRefresh(widget);
+        }
+        helper->callbacks.append(std::move(refresh));
+    }
+
+    void applyApplicationStyle()
+    {
+        auto* style = new LiveStyle;
+        style->syncPlatform();
+        qApp->setPalette(style->standardPalette());
+        qApp->setStyle(style);
     }
 
     bool isActive()
@@ -279,6 +466,11 @@ namespace Qafl
         if (!isActive()) {
             return qss;
         }
+        static QHash<QString, QString> cache;
+        const auto cached = cache.constFind(qss);
+        if (cached != cache.constEnd()) {
+            return cached.value();
+        }
         // Buttons and popup menus are painted by the Qafl styles.
         // Comments are removed first so a commented brace can't confuse the match.
         QString clean = qss;
@@ -296,6 +488,7 @@ namespace Qafl
                 out += m.captured(0) + QLatin1Char('\n');
             }
         }
+        cache.insert(qss, out);
         return out;
     }
 
@@ -346,12 +539,14 @@ namespace Qafl
 
     QString styleSheet(bool dark)
     {
-        QFile file(QStringLiteral(":/styles/qafl/qafl.qss"));
-        if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            qWarning("Failed to load Qafl stylesheet.");
-            return {};
+        const int key = (dark ? 1 : 0) | (isHighContrast() ? 2 : 0) | (g_neutrals == Settings::Neutrals::Cool ? 4 : 0);
+        static QHash<int, QString> cache;
+        const auto cached = cache.constFind(key);
+        if (cached != cache.constEnd()) {
+            return cached.value();
         }
-        QString qss = QString::fromUtf8(file.readAll());
+        static const auto source = readStyleSheet(QStringLiteral(":/styles/qafl/qafl.qss"));
+        QString qss = source;
         if (isHighContrast()) {
             qss += QStringLiteral(R"(
 QAbstractSpinBox {
@@ -415,10 +610,11 @@ QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {
         if (qss.contains(QStringLiteral("${"))) {
             qWarning("Qafl stylesheet has an unknown token.");
         }
+        cache.insert(key, qss);
         return qss;
     }
 
-    bool polishWidget(QWidget* widget, bool dark)
+    bool polishWidget(QWidget* widget, bool)
     {
         if (!widget) {
             return false;
@@ -432,14 +628,9 @@ QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {
         if (auto view = qobject_cast<QAbstractItemView*>(widget)) {
             view->viewport()->setAttribute(Qt::WA_Hover, true);
         }
-        if (qobject_cast<QMainWindow*>(widget) || qobject_cast<QDialog*>(widget) || qobject_cast<QMenuBar*>(widget)
-            || qobject_cast<QToolBar*>(widget)) {
-            auto palette = widget->palette();
-            palette.setColor(QPalette::All, QPalette::Window, QColor(tokens(dark).bgWindow));
-            widget->setPalette(palette);
-            return true;
-        }
-        return false;
+        return isActive()
+               && (qobject_cast<QMainWindow*>(widget) || qobject_cast<QDialog*>(widget)
+                   || qobject_cast<QMenuBar*>(widget) || qobject_cast<QToolBar*>(widget));
     }
 
     void fillStateColors(StateColorPalette& p, bool dark)

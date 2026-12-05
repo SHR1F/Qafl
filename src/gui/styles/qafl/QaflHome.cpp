@@ -1146,6 +1146,7 @@ namespace Qafl::Home
         refreshConfigChips();
         refreshSafetyDisplay();
         refreshTheme();
+        installThemeRefresh(this, [this] { refreshTheme(); });
     }
 
     Widget::~Widget() = default;
@@ -1542,6 +1543,7 @@ namespace Qafl::Home
             tile->refresh();
         }
         m_greetingHeader->update();
+        m_safetyCard->update();
         m_backupChip->update();
         m_totpChip->update();
         m_autoLockChip->update();

@@ -451,7 +451,18 @@ namespace Qafl::Dialogs
         content->addSpacing(4);
         auto* divider = new QWidget(column);
         divider->setFixedHeight(1);
-        divider->setStyleSheet(QStringLiteral("background-color: %1;").arg(QColor(t.borderSubtle).name()));
+        divider->setAutoFillBackground(true);
+        const auto syncDivider = [divider] {
+            if (!isActive()) {
+                divider->setPalette(QPalette());
+                return;
+            }
+            auto pal = divider->palette();
+            pal.setColor(QPalette::Window, QColor(current().borderSubtle));
+            divider->setPalette(pal);
+        };
+        syncDivider();
+        installThemeRefresh(divider, syncDivider);
         content->addWidget(divider);
         content->addSpacing(4);
 

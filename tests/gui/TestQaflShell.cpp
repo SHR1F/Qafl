@@ -614,13 +614,14 @@ private slots:
         QCOMPARE(toolbar->height(), 52);
 
         const auto cleanWidgets = visibleToolbarWidgets(toolbar);
-        QCOMPARE(cleanWidgets.size(), 6);
+        QCOMPARE(cleanWidgets.size(), 7);
         QCOMPARE(cleanWidgets.at(0)->objectName(), QString("qaflVaultSwitcher"));
         QCOMPARE(cleanWidgets.at(1)->objectName(), QString("SearchWidget"));
         QCOMPARE(cleanWidgets.at(2)->objectName(), QString("qaflNewItem"));
-        QCOMPARE(cleanWidgets.at(3)->objectName(), QString("qaflLock"));
-        QCOMPARE(cleanWidgets.at(4)->objectName(), QString("qaflLockCountdown"));
-        QCOMPARE(cleanWidgets.at(5)->objectName(), QString("qaflMore"));
+        QCOMPARE(cleanWidgets.at(3)->objectName(), QString("qaflThemeSwitcher"));
+        QCOMPARE(cleanWidgets.at(4)->objectName(), QString("qaflLock"));
+        QCOMPARE(cleanWidgets.at(5)->objectName(), QString("qaflLockCountdown"));
+        QCOMPARE(cleanWidgets.at(6)->objectName(), QString("qaflMore"));
 
         QVERIFY(!qaflWindow.findChild<QWidget*>("qaflCommandChip"));
         QVERIFY(!qaflWindow.findChild<QWidget*>("qaflSave"));
@@ -686,16 +687,16 @@ private slots:
         // Save stays in the More menu while the vault has unsaved changes.
         db->markAsModified();
         QCoreApplication::processEvents();
-        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 6);
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 7);
         db->markAsClean();
         QCoreApplication::processEvents();
-        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 6);
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 7);
 
-        auto* countdown = cleanWidgets.at(4);
+        auto* countdown = cleanWidgets.at(5);
         config()->set(Config::Security_LockDatabaseIdle, false);
         const auto restoreIdleLock = qScopeGuard([] { config()->set(Config::Security_LockDatabaseIdle, true); });
         QTRY_VERIFY(countdown->isHidden());
-        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 5);
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 6);
 
         // Classic theme toolbar stays unchanged (upstream actions visible, no Qafl shell buttons).
         config()->set(Config::GUI_ApplicationTheme, "classic");
@@ -738,13 +739,14 @@ private slots:
         auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
         QVERIFY(moreMenu);
 
-        // Curated 4-group layout separated by dividers:
+        // Curated layout with Appearance row + 4 action groups separated by dividers:
+        // Appearance row: Light | Dark | System
         // Group 1: New item ▸, New vault…, Open vault…
         // Group 2: Import ▸, Export ▸
         // Group 3: Settings…, Hide/Show sidebar, Keyboard shortcuts, Help ▸, More ▸
         // Group 4: Lock, optional Lock all vaults, Close vault, Quit
         const auto topActions = moreMenu->actions();
-        QCOMPARE(topActions.size(), 17);
+        QCOMPARE(topActions.size(), 19);
         QList<QAction*> nonSeparators;
         QList<int> separatorIndexes;
         for (int i = 0; i < topActions.size(); ++i) {
@@ -754,13 +756,14 @@ private slots:
                 nonSeparators.append(topActions.at(i));
             }
         }
-        QCOMPARE(nonSeparators.size(), 14);
-        QCOMPARE(separatorIndexes, (QList<int>{3, 6, 12}));
+        QCOMPARE(nonSeparators.size(), 15);
+        QCOMPARE(separatorIndexes, (QList<int>{1, 5, 8, 14}));
 
         const auto itemId = [](const QAction* action) {
             return action->menu() ? action->menu()->objectName() : action->objectName();
         };
         const QStringList expectedOrder{
+            QStringLiteral("qaflMoreThemeRow"),
             QStringLiteral("qaflMoreNewItemMenu"),
             QStringLiteral("actionDatabaseNew"),
             QStringLiteral("actionDatabaseOpen"),
@@ -783,21 +786,21 @@ private slots:
         QCOMPARE(actualOrder, expectedOrder);
 
         // Group 1: New item ▸ submenu contains actionEntryNew and actionGroupNew.
-        auto* newItemMenu = nonSeparators.at(0)->menu();
+        auto* newItemMenu = nonSeparators.at(1)->menu();
         QVERIFY(newItemMenu && !newItemMenu->icon().isNull());
         QVERIFY(newItemMenu->actions().contains(window.findChild<QAction*>("actionEntryNew")));
         QVERIFY(newItemMenu->actions().contains(window.findChild<QAction*>("actionGroupNew")));
 
         // Group 2: Import ▸ and Export ▸ submenus.
-        auto* importMenu = nonSeparators.at(3)->menu();
-        auto* exportMenu = nonSeparators.at(4)->menu();
+        auto* importMenu = nonSeparators.at(4)->menu();
+        auto* exportMenu = nonSeparators.at(5)->menu();
         QVERIFY(importMenu && !importMenu->icon().isNull());
         QVERIFY(importMenu->actions().contains(window.findChild<QAction*>("actionImport")));
         QVERIFY(exportMenu && !exportMenu->icon().isNull());
 
         // Group 3: Keyboard shortcuts, Help ▸, and More ▸ (containing Watchtower, Password generator, Emergency sheet, Vault ▸, etc.).
-        auto* helpMenu = nonSeparators.at(8)->menu();
-        auto* overflowMenu = nonSeparators.at(9)->menu();
+        auto* helpMenu = nonSeparators.at(9)->menu();
+        auto* overflowMenu = nonSeparators.at(10)->menu();
         QVERIFY(helpMenu && !helpMenu->icon().isNull());
         QVERIFY(overflowMenu && !overflowMenu->icon().isNull());
         QSet<const QAction*> overflowActions;
@@ -1341,7 +1344,14 @@ private slots:
             QVERIFY(countdown);
             QTest::keyClick(&window, Qt::Key_F6);
             QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(home));
-            QList<QWidget*> firstStops{switcher, searchEdit, add, lock};
+            QList<QWidget*> firstStops{switcher, searchEdit, add};
+            for (const auto* name : {"qaflThemeLight", "qaflThemeDark", "qaflThemeAuto", "qaflThemeCycle"}) {
+                if (auto* themeBtn = window.findChild<QWidget*>(QLatin1String(name));
+                    themeBtn && themeBtn->isVisible()) {
+                    firstStops.append(themeBtn);
+                }
+            }
+            firstStops.append(lock);
             if (countdown->isVisible()) {
                 firstStops.append(countdown);
             }
