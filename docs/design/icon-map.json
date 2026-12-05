@@ -7,18 +7,44 @@
   "actions": {
     "application-exit": "log-out",
     "arrow-collapse-down": "arrow-down-to-line",
+    "arrow-left": {
+      "icon": "arrow-left",
+      "qafl_only": true
+    },
+    "arrow-up-down": {
+      "icon": "arrow-up-down",
+      "qafl_only": true
+    },
     "attributes-copy": "copy",
     "auto-type": "keyboard",
     "bitwarden": null,
     "bugreport": "bug",
     "chevron-double-down": "chevrons-down",
     "chevron-double-right": "chevrons-right",
+    "chevron-down": {
+      "icon": "chevron-down",
+      "qafl_only": true
+    },
+    "chevron-left": {
+      "icon": "chevron-left",
+      "qafl_only": true
+    },
+    "chevron-right": {
+      "icon": "chevron-right",
+      "qafl_only": true
+    },
     "clipboard-text": "clipboard-list",
     "configure": "settings",
+    "credit-card": {
+      "icon": "credit-card",
+      "qafl_only": true
+    },
     "csv": "file-spreadsheet",
     "database-change-key": "key-round",
-    "database-lock-all": {"custom": "database-lock-all"},
     "database-lock": "lock",
+    "database-lock-all": {
+      "custom": "database-lock-all"
+    },
     "database-merge": "merge",
     "database-search": "file-search",
     "database-settings": "sliders-horizontal",
@@ -29,22 +55,37 @@
     "document-export": "file-output",
     "document-import": "file-input",
     "document-new": "file-plus",
-    "document-open-recent": "history",
     "document-open": "folder-open",
+    "document-open-recent": "history",
     "document-properties": "file-cog",
+    "document-save": "save",
     "document-save-as": "save-all",
     "document-save-copy": "copy-plus",
-    "document-save": "save",
     "donate": "heart",
     "edit-clear-locationbar-ltr": "delete",
-    "edit-clear-locationbar-rtl": {"icon": "delete", "mirror": true},
+    "edit-clear-locationbar-rtl": {
+      "icon": "delete",
+      "mirror": true
+    },
+    "ellipsis": {
+      "icon": "ellipsis",
+      "qafl_only": true
+    },
     "entry-clone": "copy",
     "entry-delete": "trash-2",
     "entry-edit": "square-pen",
     "entry-expire": "calendar-x",
     "entry-new": "plus",
     "entry-restore": "archive-restore",
+    "external-link": {
+      "icon": "external-link",
+      "qafl_only": true
+    },
     "favicon-download": "image-down",
+    "filter": {
+      "icon": "filter",
+      "qafl_only": true
+    },
     "fingerprint": "fingerprint",
     "getting-started": "lightbulb",
     "group-clone": "folders",
@@ -57,19 +98,40 @@
     "help-about": "info",
     "hibp": "cloud-alert",
     "keyboard-shortcuts": "command",
-    "list": {"icon": "list", "qafl_only": true},
-    "lock-open-alert": {"custom": "lock-open-alert"},
-    "lock-open": "lock-open",
-    "lock-question": {"custom": "lock-question"},
+    "list": {
+      "icon": "list",
+      "qafl_only": true
+    },
     "lock": "lock",
+    "lock-open": "lock-open",
+    "lock-open-alert": {
+      "custom": "lock-open-alert"
+    },
+    "lock-question": {
+      "custom": "lock-question"
+    },
+    "menu": {
+      "icon": "menu",
+      "qafl_only": true
+    },
     "message-close": "x",
+    "moon": {
+      "icon": "moon",
+      "qafl_only": true
+    },
     "move-down": "arrow-down",
     "move-up": "arrow-up",
     "object-locked": "lock",
     "object-unlocked": "lock-open",
     "onepassword": null,
+    "panel-left": {
+      "icon": "panel-left",
+      "qafl_only": true
+    },
     "paperclip": "paperclip",
-    "passkey": {"custom": "passkey-shield-key"},
+    "passkey": {
+      "custom": "passkey-shield-key"
+    },
     "password-copy": "rectangle-ellipsis",
     "password-generator": "dice-5",
     "password-show-off": "eye-off",
@@ -78,29 +140,44 @@
     "qrcode": "qr-code",
     "refresh": "refresh-cw",
     "remote-sync": "cloud-sync",
-    "reports-exclude": "list-x",
     "reports": "clipboard-check",
-    "shield-alert": {"icon": "shield-alert", "qafl_only": true},
+    "reports-exclude": "list-x",
+    "shield-alert": {
+      "icon": "shield-alert",
+      "qafl_only": true
+    },
     "sort-alphabetical-ascending": "arrow-down-a-z",
     "sort-alphabetical-descending": "arrow-down-z-a",
     "statistics": "chart-column",
+    "sun": {
+      "icon": "sun",
+      "qafl_only": true
+    },
     "system-help": "circle-help",
     "system-search": "search",
     "system-software-update": "download",
+    "tag": "tag",
     "tag-multiple": "tags",
     "tag-search": "text-search",
-    "tag": "tag",
-    "totp-copy-password": "clipboard-copy",
+    "totp": "timer",
     "totp-copy": "clipboard-clock",
+    "totp-copy-password": "clipboard-copy",
     "totp-edit": "timer-reset",
     "totp-invalid": "clock-alert",
-    "totp": "timer",
     "trash": "trash",
+    "undo": {
+      "icon": "undo",
+      "qafl_only": true
+    },
     "url-copy": "link",
     "user-guide": "book-open",
     "username-copy": "user",
     "view-history": "history",
     "web": "globe",
+    "wifi": {
+      "icon": "wifi",
+      "qafl_only": true
+    },
     "yubikey-refresh": null
   },
   "status": {

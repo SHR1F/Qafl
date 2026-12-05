@@ -11413,6 +11413,14 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>No matching items.</source>
         <translation>لا توجد عناصر مطابقة.</translation>
     </message>
+    <message>
+        <source>Focus mode</source>
+        <translation>وضع التركيز</translation>
+    </message>
+    <message>
+        <source>Allow screen capture</source>
+        <translation>السماح بالتقاط الشاشة</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::WelcomePage</name>
@@ -12734,6 +12742,42 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Dismiss Safety Check return</source>
         <translation>إخفاء شريط العودة إلى فحص الأمان</translation>
+    </message>
+    <message>
+        <source>Power tools</source>
+        <translation>أدوات متقدمة</translation>
+    </message>
+    <message>
+        <source>Focus mode</source>
+        <translation>وضع التركيز</translation>
+    </message>
+    <message>
+        <source>Types</source>
+        <translation>الأنواع</translation>
+    </message>
+    <message>
+        <source>Collapse sidebar</source>
+        <translation>طي الشريط الجانبي</translation>
+    </message>
+    <message>
+        <source>Expand sidebar</source>
+        <translation>توسيع الشريط الجانبي</translation>
+    </message>
+    <message>
+        <source>Allow screen capture</source>
+        <translation>السماح بالتقاط الشاشة</translation>
+    </message>
+    <message>
+        <source>Back to Safety Check</source>
+        <translation>العودة إلى فحص الأمان</translation>
+    </message>
+    <message>
+        <source>No categorized items yet</source>
+        <translation>لا توجد عناصر مصنفة بعد</translation>
+    </message>
+    <message>
+        <source>No tags yet</source>
+        <translation>لا توجد وسوم بعد</translation>
     </message>
 </context>
 <context>

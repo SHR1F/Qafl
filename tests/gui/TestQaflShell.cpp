@@ -739,14 +739,14 @@ private slots:
         auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
         QVERIFY(moreMenu);
 
-        // Curated layout with Appearance row + 4 action groups separated by dividers:
+        // Flattened layout with Appearance row + 4 action groups separated by dividers:
         // Appearance row: Light | Dark | System
-        // Group 1: New item ▸, New vault…, Open vault…
-        // Group 2: Import ▸, Export ▸
-        // Group 3: Settings…, Hide/Show sidebar, Keyboard shortcuts, Help ▸, More ▸
+        // Group 1: New item ▸, New vault…, Open vault…, Import ▸, Export ▸
+        // Group 2: Settings…, Hide/Show sidebar, Focus mode, Allow screen capture, Keyboard shortcuts
+        // Group 3: Power tools ▸ (Vault ▸, Passkeys, Password generator, SSH agent ▸, View ▸, Entries ▸, Groups ▸, Tools ▸, Help ▸)
         // Group 4: Lock, optional Lock all vaults, Close vault, Quit
         const auto topActions = moreMenu->actions();
-        QCOMPARE(topActions.size(), 19);
+        QCOMPARE(topActions.size(), 20);
         QList<QAction*> nonSeparators;
         QList<int> separatorIndexes;
         for (int i = 0; i < topActions.size(); ++i) {
@@ -756,8 +756,8 @@ private slots:
                 nonSeparators.append(topActions.at(i));
             }
         }
-        QCOMPARE(nonSeparators.size(), 15);
-        QCOMPARE(separatorIndexes, (QList<int>{1, 5, 8, 14}));
+        QCOMPARE(nonSeparators.size(), 16);
+        QCOMPARE(separatorIndexes, (QList<int>{1, 7, 13, 15}));
 
         const auto itemId = [](const QAction* action) {
             return action->menu() ? action->menu()->objectName() : action->objectName();
@@ -771,8 +771,9 @@ private slots:
             QStringLiteral("menuExport"),
             QStringLiteral("actionSettings"),
             QStringLiteral("actionShowGroupPanel"),
+            QStringLiteral("qaflFocusMode"),
+            QStringLiteral("actionAllowScreenCapture"),
             QStringLiteral("actionKeyboardShortcuts"),
-            QStringLiteral("menuHelp"),
             QStringLiteral("qaflMoreOverflowMenu"),
             QStringLiteral("actionLockDatabase"),
             QStringLiteral("actionLockAllDatabases"),
@@ -785,31 +786,30 @@ private slots:
         }
         QCOMPARE(actualOrder, expectedOrder);
 
-        // Group 1: New item ▸ submenu contains actionEntryNew and actionGroupNew.
+        // Group 1: New item ▸, Import ▸, Export ▸
         auto* newItemMenu = nonSeparators.at(1)->menu();
         QVERIFY(newItemMenu && !newItemMenu->icon().isNull());
         QVERIFY(newItemMenu->actions().contains(window.findChild<QAction*>("actionEntryNew")));
         QVERIFY(newItemMenu->actions().contains(window.findChild<QAction*>("actionGroupNew")));
 
-        // Group 2: Import ▸ and Export ▸ submenus.
         auto* importMenu = nonSeparators.at(4)->menu();
         auto* exportMenu = nonSeparators.at(5)->menu();
         QVERIFY(importMenu && !importMenu->icon().isNull());
         QVERIFY(importMenu->actions().contains(window.findChild<QAction*>("actionImport")));
         QVERIFY(exportMenu && !exportMenu->icon().isNull());
 
-        // Group 3: Keyboard shortcuts, Help ▸, and More ▸ (containing Watchtower, Password generator, Emergency sheet, Vault ▸, etc.).
-        auto* helpMenu = nonSeparators.at(9)->menu();
-        auto* overflowMenu = nonSeparators.at(10)->menu();
-        QVERIFY(helpMenu && !helpMenu->icon().isNull());
+        // Group 3: Power tools ▸ (containing Vault ▸, Help ▸, Watchtower, Password generator, Emergency sheet, etc.).
+        auto* overflowMenu = nonSeparators.at(11)->menu();
         QVERIFY(overflowMenu && !overflowMenu->icon().isNull());
+        QMenu* helpMenu = window.findChild<QMenu*>("menuHelp");
+        QVERIFY(helpMenu && !helpMenu->icon().isNull());
         QSet<const QAction*> overflowActions;
         collectActions(overflowMenu, overflowActions);
         auto* watchtower = window.findChild<QAction*>("actionWatchtower");
         auto* generator = window.findChild<QAction*>("actionPasswordGenerator");
         auto* emergencySheet = window.findChild<QAction*>("actionEmergencySheet");
         QVERIFY(watchtower && generator && emergencySheet);
-        QVERIFY(!overflowActions.contains(watchtower));
+        QVERIFY(overflowActions.contains(watchtower));
         QVERIFY(helpMenu->actions().contains(watchtower));
         QVERIFY(!window.findChild<QAction*>("actionLockAllDatabases")->isVisible());
         auto* vaultMenu = window.findChild<QMenu*>("qaflMoreVaultMenu");
@@ -860,7 +860,7 @@ private slots:
             QVERIFY(arNewItem && arImport && arOverflow && arVault);
             QCOMPARE(arNewItem->title(), QStringLiteral("عنصر جديد"));
             QCOMPARE(arImport->title(), QStringLiteral("استيراد"));
-            QCOMPARE(arOverflow->title(), QStringLiteral("المزيد"));
+            QCOMPARE(arOverflow->title(), QStringLiteral("أدوات متقدمة"));
             QCOMPARE(arVault->title(), QStringLiteral("الخزنة"));
         }
 
@@ -4235,6 +4235,96 @@ private slots:
                 QCoreApplication::processEvents();
             }
         }
+    }
+
+    void testSidebarRailTabsCollapseAndFocusMode()
+    {
+        auto& window = createWindow();
+        window.resize(1200, 760);
+        window.show();
+        Entry* entry = nullptr;
+        Group* work = nullptr;
+        Group* finance = nullptr;
+        auto* dbWidget = addOpenVault(window, makeTypedVault("Smart Rail", entry, work, finance));
+        entry->setTags(QStringLiteral("Important"));
+        QCoreApplication::processEvents();
+
+        auto* tabFolders = dbWidget->findChild<QToolButton*>("qaflRailTabFolders");
+        auto* tabTypes = dbWidget->findChild<QToolButton*>("qaflRailTabTypes");
+        auto* tabTags = dbWidget->findChild<QToolButton*>("qaflRailTabTags");
+        auto* collapseBtn = dbWidget->findChild<QToolButton*>("qaflRailCollapse");
+        auto* railTabs = dbWidget->findChild<QWidget*>("qaflRailTabs");
+        auto* catHeader = dbWidget->findChild<QWidget*>("qaflCategoriesHeader");
+        auto* foldersHeader = dbWidget->findChild<QWidget*>("qaflFoldersHeader");
+        auto* groupView = dbWidget->groupView();
+        auto* groupSplitter = qobject_cast<QSplitter*>(groupView->parentWidget()->parentWidget());
+        auto* focusMode = window.findChild<QAction*>("qaflFocusMode");
+        QVERIFY(tabFolders && tabTypes && tabTags && collapseBtn && railTabs
+                && catHeader && foldersHeader && groupView && groupSplitter && focusMode);
+
+        // 1. Default state: all rail tabs unchecked, folders & categories visible, splitter resizable 200..320.
+        QVERIFY(!tabFolders->isChecked());
+        QVERIFY(!tabTypes->isChecked());
+        QVERIFY(!tabTags->isChecked());
+        QCOMPARE(groupSplitter->minimumWidth(), 200);
+        QCOMPARE(groupSplitter->maximumWidth(), 320);
+
+        // 2. Rail tabs isolate Folders, Types, Tags cleanly, and clicking active tab restores All.
+        tabFolders->click();
+        QCoreApplication::processEvents();
+        QVERIFY(tabFolders->isChecked());
+        QVERIFY(foldersHeader->isVisible());
+        QVERIFY(groupView->isVisible());
+        QVERIFY(catHeader->isHidden());
+
+        tabTypes->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!tabFolders->isChecked());
+        QVERIFY(tabTypes->isChecked());
+        QVERIFY(catHeader->isVisible());
+        QVERIFY(foldersHeader->isHidden());
+        QVERIFY(groupView->isHidden());
+
+        tabTags->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!tabTypes->isChecked());
+        QVERIFY(tabTags->isChecked());
+        QVERIFY(foldersHeader->isHidden());
+        QVERIFY(catHeader->isHidden());
+
+        tabTags->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!tabTags->isChecked());
+        QVERIFY(foldersHeader->isVisible());
+        QVERIFY(catHeader->isVisible());
+
+        // 3. Collapsing locks sidebar to 60px rail and expanding restores resizable bounds.
+        collapseBtn->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(groupSplitter->width(), 60);
+        QVERIFY(railTabs->isHidden());
+        QVERIFY(groupView->isHidden());
+        QVERIFY(dbWidget->findChild<QToolButton*>("qaflHome")->isVisible());
+
+        collapseBtn->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(groupSplitter->minimumWidth(), 200);
+        QCOMPARE(groupSplitter->maximumWidth(), 320);
+        QVERIFY(groupSplitter->width() >= 200);
+        QVERIFY(railTabs->isVisible());
+        QVERIFY(groupView->isVisible());
+
+        // 4. Focus mode hides the sidebar and restores it cleanly on toggle-off.
+        QVERIFY(groupSplitter->isVisible());
+        focusMode->trigger();
+        QCoreApplication::processEvents();
+        QVERIFY(focusMode->isChecked());
+        QVERIFY(!groupSplitter->isVisible());
+
+        focusMode->trigger();
+        QCoreApplication::processEvents();
+        QVERIFY(!focusMode->isChecked());
+        QVERIFY(groupSplitter->isVisible());
     }
 
 private:

@@ -652,6 +652,10 @@ namespace Qafl::Layout
                 if (!isActive()) {
                     return;
                 }
+                if (section->property("qaflRailHidden").toBool()) {
+                    section->hide();
+                    return;
+                }
                 constexpr int RowHeight = SidebarSearchDelegate::RowHeight;
                 const int sidebarHeight = splitter->contentsRect().height();
                 int headingHeight = 0;
@@ -680,7 +684,9 @@ namespace Qafl::Layout
                 }
 
                 // Allocate scrolling lists in whole rows so the lower edge never bisects a row.
-                int available = qMax(0, (sidebarHeight * 2 / 5 - headingHeight - 4) / RowHeight);
+                const bool tagsOnly = splitter->property("qaflRailMode").toString() == QLatin1String("tags");
+                const int budgetHeight = tagsOnly ? qMax(180, sidebarHeight - 240) : (sidebarHeight * 2 / 5);
+                int available = qMax(0, (budgetHeight - headingHeight - 4) / RowHeight);
                 for (size_t i = 0; i < views.size(); ++i) {
                     if (counts[i]) {
                         ++visibleRows[i];
@@ -745,6 +751,11 @@ namespace Qafl::Layout
             });
             header->setChecked(Settings::tagsExpanded());
             updateHeight();
+            new WidgetObserver(section, [updateHeight](QEvent::Type event) {
+                if (event == QEvent::DynamicPropertyChange) {
+                    updateHeight();
+                }
+            });
         }
 
         void polishPreviewHeader(QLabel* title, QLabel* icon)

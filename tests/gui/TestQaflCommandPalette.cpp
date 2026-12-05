@@ -578,9 +578,14 @@ private slots:
     void actionsAndLockedDatabase()
     {
         QVERIFY(openPalette());
-        QCOMPARE(titles(), QStringList({"Password generator", "Settings", "Open vault", "Import…",
-                                        "Keyboard shortcuts",
-                                        "Switch list style to Columns"}));
+        QStringList expected{"Password generator", "Settings", "Open vault", "Import…",
+                             "Keyboard shortcuts", "Focus mode"};
+        if (const auto* capture = m_window->findChild<QAction*>("actionAllowScreenCapture");
+            capture && capture->isVisible() && capture->isEnabled()) {
+            expected << QStringLiteral("Allow screen capture");
+        }
+        expected << QStringLiteral("Switch list style to Columns");
+        QCOMPARE(titles(), expected);
         QVERIFY(!palette()->findChild<QLabel*>("qaflCommandHint")->isHidden());
         QTest::keyClick(search(), Qt::Key_End);
         QTest::keyClick(search(), Qt::Key_Return);
@@ -592,8 +597,9 @@ private slots:
         QVERIFY(widget->isLocked());
         QCoreApplication::processEvents();
         QVERIFY(openPalette());
-        QCOMPARE(titles(), QStringList({"Unlock vault", "Password generator", "Settings", "Open vault",
-                                        "Import…", "Keyboard shortcuts", "Switch list style to Columns"}));
+        QStringList expectedLocked = expected;
+        expectedLocked.prepend(QStringLiteral("Unlock vault"));
+        QCOMPARE(titles(), expectedLocked);
         const auto hint = palette()->findChild<QLabel*>("qaflCommandHint");
         QCOMPARE(hint->text(), QString("Unlock this vault to search its items."));
         QCOMPARE(results()->model()->index(0, 0).data().toString(), QString("Actions"));

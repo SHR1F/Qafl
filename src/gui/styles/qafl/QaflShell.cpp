@@ -66,6 +66,7 @@
 #include <QScopedValueRollback>
 #include <QSet>
 #include <QSettings>
+#include <QShortcut>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QStyleOption>
@@ -80,12 +81,16 @@
 #include <algorithm>
 #include <array>
 #include <functional>
+#include <numeric>
 
 namespace Qafl::Shell
 {
     namespace
     {
         constexpr int SidebarWidth = 220;
+        constexpr int SidebarMinWidth = 200;
+        constexpr int SidebarMaxWidth = 320;
+        constexpr int SidebarCollapsedWidth = 60;
         constexpr int RowHeight = 36;
         constexpr int TopBarHeight = 52;
         constexpr int SearchHeight = 34;
@@ -450,6 +455,11 @@ namespace Qafl::Shell
                 return m_count;
             }
 
+            QSize minimumSizeHint() const override
+            {
+                return {40, RowHeight};
+            }
+
         protected:
             void nextCheckState() override
             {
@@ -478,6 +488,7 @@ namespace Qafl::Shell
                 const auto visual = [this](const QRect& bounds) {
                     return QStyle::visualRect(layoutDirection(), rect(), bounds);
                 };
+                const bool collapsed = width() <= 72;
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setPen(hasFocus() ? QPen(QColor(colors.accent), focusRingWidth(1.5)) : QPen(Qt::NoPen));
@@ -490,7 +501,9 @@ namespace Qafl::Shell
                     painter.drawRoundedRect(visual(QRect(4, 9, 3, 18)), 1.5, 1.5);
                 }
 
-                const QRect iconRect = visual(QRect(13, 9, 18, 18));
+                const QRect iconRect = collapsed
+                    ? QRect((width() - 18) / 2, (height() - 18) / 2, 18, 18)
+                    : visual(QRect(13, 9, 18, 18));
                 if (isEnabled() && isChecked()) {
                     QPixmap pm = icon().pixmap(QSize(18, 18), devicePixelRatioF(), QIcon::Normal);
                     if (!pm.isNull()) {
@@ -506,6 +519,16 @@ namespace Qafl::Shell
                     }
                 } else {
                     icon().paint(&painter, iconRect, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
+                }
+
+                if (collapsed) {
+                    if (m_count > 0) {
+                        const QRect dotLogical(iconRect.right() - 4, iconRect.top() - 2, 7, 7);
+                        painter.setPen(QPen(QColor(colors.bgSurface), 1.0));
+                        painter.setBrush(QColor(colors.accent));
+                        painter.drawEllipse(QRectF(visual(dotLogical)));
+                    }
+                    return;
                 }
 
                 int trailingReserve = 12;
@@ -532,6 +555,55 @@ namespace Qafl::Shell
         private:
             std::function<void(int)> m_onArrow;
             int m_count = -1;
+        };
+
+        class RailTabButton final : public QToolButton
+        {
+        public:
+            RailTabButton(const char* name, const QString& label, QWidget* parent)
+                : QToolButton(parent)
+            {
+                setObjectName(QLatin1String(name));
+                setText(label);
+                setAccessibleName(label);
+                setToolTip(label);
+                setCheckable(true);
+                setAutoRaise(true);
+                setFocusPolicy(Qt::StrongFocus);
+                setCursor(Qt::PointingHandCursor);
+                setFixedHeight(24);
+                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                Type::apply(this, Type::captionStrong);
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto colors = current();
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                const QRectF frame = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+                if (isChecked()) {
+                    painter.setBrush(QColor(colors.bgSurface));
+                    painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderSubtle), 1.0));
+                    painter.drawRoundedRect(frame, 5.5, 5.5);
+                } else if (underMouse() || isDown()) {
+                    painter.setBrush(QColor(colors.bgControlHover));
+                    painter.setPen(Qt::NoPen);
+                    painter.drawRoundedRect(frame, 5.5, 5.5);
+                }
+                if (hasFocus()) {
+                    const qreal ring = focusRingWidth(1.5);
+                    const qreal inset = ring / 2.0;
+                    painter.setBrush(Qt::NoBrush);
+                    painter.setPen(QPen(QColor(colors.accent), ring));
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 5.5, 5.5);
+                }
+                painter.setFont(font());
+                painter.setPen(QColor(isChecked() ? colors.textPrimary : colors.textSecondary));
+                painter.drawText(rect(), Qt::AlignCenter | Qt::TextSingleLine,
+                                 painter.fontMetrics().elidedText(text(), Qt::ElideRight, qMax(8, width() - 8)));
+            }
         };
 
         class CategoriesHeader final : public QToolButton
@@ -747,13 +819,86 @@ namespace Qafl::Shell
                 , m_categoriesHeader(new CategoriesHeader(Text::tr("Categories"), this))
                 , m_categoriesContainer(new QWidget(this))
                 , m_foldersHeader(new QLabel(Text::tr("Folders"), this))
+                , m_emptyNotice(new QLabel(this))
+                , m_fillSpacer(new QWidget(this))
                 , m_recycle(new SidebarButton("qaflRecycleBin", Text::tr("Recycle bin"), icons()->icon("trash"), this))
             {
                 auto* splitter = qobject_cast<QSplitter*>(m_groups->parentWidget());
                 auto* mainSplitter = splitter ? qobject_cast<QSplitter*>(splitter->parentWidget()) : nullptr;
+                m_splitter = splitter;
+                m_mainSplitter = mainSplitter;
                 splitter->replaceWidget(0, this);
-                splitter->setFixedWidth(SidebarWidth);
                 splitter->setCollapsible(0, false);
+                if (splitter->count() >= 2) {
+                    m_tagsSection = splitter->widget(1);
+                }
+                applySplitterBounds();
+
+                m_railRow = new QWidget(this);
+                m_railRow->setObjectName(QStringLiteral("qaflRailControls"));
+                auto* railRowLayout = new QHBoxLayout(m_railRow);
+                railRowLayout->setContentsMargins(8, 6, 8, 4);
+                railRowLayout->setSpacing(6);
+
+                m_railTabs = new QWidget(m_railRow);
+                m_railTabs->setObjectName(QStringLiteral("qaflRailTabs"));
+                auto* tabsLayout = new QHBoxLayout(m_railTabs);
+                tabsLayout->setContentsMargins(2, 2, 2, 2);
+                tabsLayout->setSpacing(2);
+                m_railTabFolders = new RailTabButton("qaflRailTabFolders", Text::tr("Folders"), m_railTabs);
+                m_railTabTypes = new RailTabButton("qaflRailTabTypes", Text::tr("Types"), m_railTabs);
+                m_railTabTags = new RailTabButton("qaflRailTabTags", Text::tr("Tags"), m_railTabs);
+                tabsLayout->addWidget(m_railTabFolders, 1);
+                tabsLayout->addWidget(m_railTabTypes, 1);
+                tabsLayout->addWidget(m_railTabTags, 1);
+
+                m_railCollapse = new QToolButton(m_railRow);
+                m_railCollapse->setObjectName(QStringLiteral("qaflRailCollapse"));
+                m_railCollapse->setCheckable(true);
+                m_railCollapse->setAutoRaise(true);
+                m_railCollapse->setFocusPolicy(Qt::StrongFocus);
+                m_railCollapse->setCursor(Qt::PointingHandCursor);
+                m_railCollapse->setFixedSize(26, 24);
+                m_railCollapse->setIconSize({14, 14});
+                m_railCollapse->setIcon(icons()->icon(QStringLiteral("panel-left")));
+                m_railCollapse->setToolTip(tooltip(Text::tr("Collapse sidebar"), QKeySequence(QStringLiteral("Ctrl+\\"))));
+                m_railCollapse->setAccessibleName(Text::tr("Collapse sidebar"));
+
+                railRowLayout->addWidget(m_railTabs, 1);
+                railRowLayout->addWidget(m_railCollapse);
+
+                new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Backslash), this, [this] {
+                    if (m_railCollapse && m_railCollapse->isVisible()) {
+                        m_railCollapse->click();
+                    }
+                });
+
+                const auto bindTab = [this](RailTabButton* btn, RailMode mode) {
+                    connect(btn, &QToolButton::clicked, this, [this, btn, mode](bool checked) {
+                        m_railMode = checked ? mode : RailMode::None;
+                        m_railTabFolders->setChecked(m_railMode == RailMode::Folders);
+                        m_railTabTypes->setChecked(m_railMode == RailMode::Types);
+                        m_railTabTags->setChecked(m_railMode == RailMode::Tags);
+                        applyRailState();
+                    });
+                };
+                bindTab(m_railTabFolders, RailMode::Folders);
+                bindTab(m_railTabTypes, RailMode::Types);
+                bindTab(m_railTabTags, RailMode::Tags);
+
+                connect(m_railCollapse, &QToolButton::toggled, this, [this](bool collapsed) {
+                    setRailCollapsed(collapsed);
+                });
+
+                m_emptyNotice->setObjectName(QStringLiteral("qaflRailEmptyNotice"));
+                m_emptyNotice->setProperty("qaflSecondary", true);
+                m_emptyNotice->setContentsMargins(14, 8, 14, 8);
+                m_emptyNotice->setWordWrap(true);
+                Type::apply(m_emptyNotice, Type::caption);
+                m_emptyNotice->hide();
+
+                m_fillSpacer->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
+                m_fillSpacer->hide();
 
                 if (mainSplitter && mainSplitter->count() >= 2) {
                     m_listPane = mainSplitter->widget(1);
@@ -846,10 +991,13 @@ namespace Qafl::Shell
                 layout->addWidget(m_all);
                 layout->addWidget(m_favorites);
                 layout->addWidget(m_safety);
+                layout->addWidget(m_railRow);
                 layout->addWidget(m_categoriesHeader);
                 layout->addWidget(m_categoriesContainer);
                 layout->addWidget(m_foldersHeader);
                 layout->addWidget(m_groups, 1);
+                layout->addWidget(m_emptyNotice);
+                layout->addWidget(m_fillSpacer, 1);
                 layout->addWidget(m_recycle);
                 m_groups->show();
 
@@ -1086,6 +1234,7 @@ namespace Qafl::Shell
                     m_favorites->setIcon(IconTheme::favoriteStar(false));
                     m_safety->setIcon(icons()->icon(QStringLiteral("security-high")));
                     m_recycle->setIcon(icons()->icon(QStringLiteral("user-trash")));
+                    m_railCollapse->setIcon(icons()->icon(QStringLiteral("panel-left")));
                     const auto& types = NewItem::itemTypes();
                     for (int i = 0; i < NewItem::TypeCount; ++i) {
                         if (m_categoryButtons[i]) {
@@ -1127,8 +1276,114 @@ namespace Qafl::Shell
                 }
                 m_hasAnyCategory = anyVisible;
                 m_categoriesInitialized = true;
-                m_categoriesHeader->setVisible(anyVisible);
-                m_categoriesContainer->setVisible(anyVisible && m_categoriesHeader->isChecked());
+                applyRailState();
+            }
+
+            void setRailCollapsed(bool collapsed)
+            {
+                if (m_collapsed == collapsed) {
+                    return;
+                }
+                if (collapsed && m_splitter) {
+                    m_expandedWidth = qBound(SidebarMinWidth, m_splitter->width(), SidebarMaxWidth);
+                }
+                m_collapsed = collapsed;
+                if (m_railCollapse) {
+                    const QString tip = collapsed ? Text::tr("Expand sidebar") : Text::tr("Collapse sidebar");
+                    m_railCollapse->setToolTip(tooltip(tip, QKeySequence(QStringLiteral("Ctrl+\\"))));
+                    m_railCollapse->setAccessibleName(tip);
+                }
+                applySplitterBounds();
+                if (m_splitter) {
+                    if (m_collapsed) {
+                        if (m_mainSplitter && m_mainSplitter->count() >= 2) {
+                            auto sizes = m_mainSplitter->sizes();
+                            const int total = std::accumulate(sizes.cbegin(), sizes.cend(), 0);
+                            if (total > SidebarCollapsedWidth && sizes.size() >= 2) {
+                                sizes[0] = SidebarCollapsedWidth;
+                                sizes[1] = total - SidebarCollapsedWidth;
+                                m_mainSplitter->setSizes(sizes);
+                            }
+                        }
+                    } else {
+                        if (m_mainSplitter && m_mainSplitter->count() >= 2) {
+                            auto sizes = m_mainSplitter->sizes();
+                            const int total = std::accumulate(sizes.cbegin(), sizes.cend(), 0);
+                            const int restore = qBound(SidebarMinWidth, m_expandedWidth, SidebarMaxWidth);
+                            if (total > restore && sizes.size() >= 2) {
+                                sizes[0] = restore;
+                                sizes[1] = total - restore;
+                                m_mainSplitter->setSizes(sizes);
+                            }
+                        }
+                    }
+                }
+                applyRailState();
+            }
+
+            void applySplitterBounds()
+            {
+                const int minW = m_collapsed ? SidebarCollapsedWidth : SidebarMinWidth;
+                const int maxW = m_collapsed ? SidebarCollapsedWidth : SidebarMaxWidth;
+                setMinimumWidth(m_collapsed ? 0 : SidebarMinWidth);
+                setMaximumWidth(maxW);
+                if (m_tagsSection) {
+                    m_tagsSection->setMinimumWidth(0);
+                    m_tagsSection->setMaximumWidth(maxW);
+                }
+                if (m_splitter) {
+                    m_splitter->setMinimumWidth(minW);
+                    m_splitter->setMaximumWidth(maxW);
+                }
+            }
+
+            void applyRailState()
+            {
+                if (!m_railRow) {
+                    return;
+                }
+                m_railTabs->setVisible(!m_collapsed);
+                if (auto* rowLayout = qobject_cast<QHBoxLayout*>(m_railRow->layout())) {
+                    rowLayout->setContentsMargins(m_collapsed ? 0 : 8, 6, m_collapsed ? 0 : 8, 4);
+                    rowLayout->setAlignment(m_railCollapse, m_collapsed ? Qt::AlignCenter : Qt::AlignVCenter);
+                }
+
+                const bool showCategories = !m_collapsed && (m_railMode == RailMode::None || m_railMode == RailMode::Types);
+                const bool showFolders = !m_collapsed && (m_railMode == RailMode::None || m_railMode == RailMode::Folders);
+                const bool showTags = !m_collapsed && (m_railMode == RailMode::None || m_railMode == RailMode::Tags);
+
+                if (!m_collapsed && m_railMode == RailMode::Types && !m_categoriesHeader->isChecked()) {
+                    m_categoriesHeader->setChecked(true);
+                }
+                m_categoriesHeader->setVisible(showCategories && m_hasAnyCategory);
+                m_categoriesContainer->setVisible(showCategories && m_hasAnyCategory && m_categoriesHeader->isChecked());
+                m_foldersHeader->setVisible(showFolders);
+                m_groups->setVisible(showFolders);
+
+                if (m_splitter) {
+                    const QString modeStr = m_railMode == RailMode::Tags
+                        ? QStringLiteral("tags")
+                        : (m_railMode == RailMode::Folders ? QStringLiteral("folders")
+                                                           : (m_railMode == RailMode::Types ? QStringLiteral("types")
+                                                                                            : QString()));
+                    m_splitter->setProperty("qaflRailMode", modeStr);
+                }
+                if (m_tagsSection) {
+                    m_tagsSection->setProperty("qaflRailHidden", !showTags);
+                }
+
+                QString notice;
+                if (!m_collapsed && m_railMode == RailMode::Types && !m_hasAnyCategory) {
+                    notice = Text::tr("No categorized items yet");
+                } else if (!m_collapsed && m_railMode == RailMode::Tags && (!m_tagsSection || m_tagsSection->isHidden())) {
+                    notice = Text::tr("No tags yet");
+                }
+                m_emptyNotice->setText(notice);
+                m_emptyNotice->setVisible(!notice.isEmpty());
+
+                const bool needSpacer = m_collapsed || (m_railMode == RailMode::Types)
+                                        || (m_railMode == RailMode::Tags && !notice.isEmpty());
+                m_fillSpacer->setVisible(needSpacer);
             }
 
             bool isHomeVisible() const
@@ -1248,9 +1503,16 @@ namespace Qafl::Shell
                 bar->setObjectName(QStringLiteral("qaflSafetyReturnBar"));
                 auto* layout = new QHBoxLayout(bar);
                 layout->setContentsMargins(8, 2, 8, 2);
-                auto* back = new QPushButton(Text::tr("← Back to Safety Check"), bar);
+                auto* back = new QPushButton(Text::tr("Back to Safety Check"), bar);
                 back->setObjectName(QStringLiteral("qaflSafetyReturn"));
                 back->setAutoDefault(false);
+                back->setIconSize({14, 14});
+                const auto updateBackIcon = [back] {
+                    back->setIcon(icons()->icon(back->isRightToLeft() ? QStringLiteral("chevron-right")
+                                                                      : QStringLiteral("arrow-left")));
+                };
+                updateBackIcon();
+                installThemeRefresh(back, updateBackIcon);
                 layout->addWidget(back);
                 *context = new QLabel(bar);
                 (*context)->setTextFormat(Qt::PlainText);
@@ -1336,6 +1598,16 @@ namespace Qafl::Shell
                 sequence.insert(pos++, m_all);
                 sequence.insert(pos++, m_favorites);
                 sequence.insert(pos++, m_safety);
+                if (m_railRow && !m_railRow->isHidden()) {
+                    for (auto* tab : {m_railTabFolders, m_railTabTypes, m_railTabTags}) {
+                        if (tab && !m_railTabs->isHidden()) {
+                            sequence.insert(pos++, tab);
+                        }
+                    }
+                    if (m_railCollapse && !m_railCollapse->isHidden()) {
+                        sequence.insert(pos++, m_railCollapse);
+                    }
+                }
                 if (!m_categoriesHeader->isHidden()) {
                     sequence.insert(pos++, m_categoriesHeader);
                     if (!m_categoriesContainer->isHidden()) {
@@ -1401,6 +1673,9 @@ namespace Qafl::Shell
                 if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange) {
                     m_home->setIcon(IconTheme::homeIcon());
                     m_favorites->setIcon(IconTheme::favoriteStar(false));
+                    if (m_railCollapse) {
+                        m_railCollapse->setIcon(icons()->icon(QStringLiteral("panel-left")));
+                    }
                     const auto& types = NewItem::itemTypes();
                     for (int i = 0; i < NewItem::TypeCount; ++i) {
                         if (m_categoryButtons[i]) { // StyleChange can arrive before the rows are built
@@ -1418,8 +1693,25 @@ namespace Qafl::Shell
                         m_categoriesHeader->setAccessibleName(catTitle);
                     }
                     m_foldersHeader->setText(Text::tr("Folders"));
+                    if (m_railTabFolders) {
+                        m_railTabFolders->setText(Text::tr("Folders"));
+                        m_railTabFolders->setAccessibleName(m_railTabFolders->text());
+                    }
                     for (int i = 0; i < NewItem::TypeCount; ++i) {
                         updateCategoryButton(i);
+                    }
+                    if (m_railTabTypes) {
+                        m_railTabTypes->setText(Text::tr("Types"));
+                        m_railTabTypes->setAccessibleName(m_railTabTypes->text());
+                    }
+                    if (m_railTabTags) {
+                        m_railTabTags->setText(Text::tr("Tags"));
+                        m_railTabTags->setAccessibleName(m_railTabTags->text());
+                    }
+                    if (m_railCollapse) {
+                        const QString tip = m_collapsed ? Text::tr("Expand sidebar") : Text::tr("Collapse sidebar");
+                        m_railCollapse->setToolTip(tooltip(tip, QKeySequence(QStringLiteral("Ctrl+\\"))));
+                        m_railCollapse->setAccessibleName(tip);
                     }
                 }
             }
@@ -1443,21 +1735,27 @@ namespace Qafl::Shell
                 list.append(m_all);
                 list.append(m_favorites);
                 list.append(m_safety);
-                if (!m_categoriesHeader->isHidden()) {
-                    list.append(m_categoriesHeader);
-                    if (!m_categoriesContainer->isHidden()) {
-                        for (auto* btn : m_categoryButtons) {
-                            if (!btn->isHidden()) {
-                                list.append(btn);
+                if (!m_collapsed) {
+                    if (!m_categoriesHeader->isHidden()) {
+                        list.append(m_categoriesHeader);
+                        if (!m_categoriesContainer->isHidden()) {
+                            for (auto* btn : m_categoryButtons) {
+                                if (!btn->isHidden()) {
+                                    list.append(btn);
+                                }
                             }
                         }
                     }
+                    if (!m_groups->isHidden()) {
+                        list.append(m_groups);
+                    }
                 }
-                list.append(m_groups);
                 if (!m_recycle->isHidden()) {
                     list.append(m_recycle);
                 }
-                list.append(tagNavigation());
+                if (!m_collapsed && m_tagsSection && m_tagsSection->isVisible()) {
+                    list.append(tagNavigation());
+                }
                 return list;
             }
 
@@ -1485,7 +1783,7 @@ namespace Qafl::Shell
             void applyCategoriesExpanded(bool expanded)
             {
                 m_categoriesHeader->setChecked(expanded);
-                m_categoriesContainer->setVisible(m_hasAnyCategory && expanded);
+                applyRailState();
             }
 
             void updateCategoryButton(int index)
@@ -1577,6 +1875,14 @@ namespace Qafl::Shell
                 }
             }
 
+            enum class RailMode
+            {
+                None,
+                Folders,
+                Types,
+                Tags,
+            };
+
             DatabaseWidget* const m_database;
             DatabaseTabWidget* const m_tabs;
             const QPointer<QLineEdit> m_searchEdit;
@@ -1589,7 +1895,21 @@ namespace Qafl::Shell
             CategoriesHeader* const m_categoriesHeader;
             QWidget* const m_categoriesContainer;
             QLabel* const m_foldersHeader;
+            QLabel* const m_emptyNotice;
+            QWidget* const m_fillSpacer;
             SidebarButton* const m_recycle;
+            QPointer<QSplitter> m_splitter;
+            QPointer<QSplitter> m_mainSplitter;
+            QPointer<QWidget> m_tagsSection;
+            QWidget* m_railRow = nullptr;
+            QWidget* m_railTabs = nullptr;
+            RailTabButton* m_railTabFolders = nullptr;
+            RailTabButton* m_railTabTypes = nullptr;
+            RailTabButton* m_railTabTags = nullptr;
+            QToolButton* m_railCollapse = nullptr;
+            RailMode m_railMode = RailMode::None;
+            bool m_collapsed = false;
+            int m_expandedWidth = SidebarWidth;
             std::array<SidebarButton*, NewItem::TypeCount> m_categoryButtons{};
             NewItem::TypeCounts m_categoryCounts{};
             QTimer m_categoriesTimer;
@@ -1651,6 +1971,17 @@ namespace Qafl::Shell
             return QStringLiteral("light");
         }
 
+        QString themeModeIconName(const QString& mode)
+        {
+            if (mode == QLatin1String("light")) {
+                return QStringLiteral("sun");
+            }
+            if (mode == QLatin1String("dark")) {
+                return QStringLiteral("moon");
+            }
+            return QStringLiteral("monitor");
+        }
+
         class ThemeSegmentButton final : public QToolButton
         {
         public:
@@ -1667,6 +1998,7 @@ namespace Qafl::Shell
                 setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
                 Type::apply(this, Type::captionStrong);
                 refreshText();
+                installThemeRefresh(this, [this] { update(); });
             }
 
             const QString& mode() const
@@ -1691,8 +2023,8 @@ namespace Qafl::Shell
 
             QSize sizeHint() const override
             {
-                const int w = QFontMetrics(font()).horizontalAdvance(text()) + 16;
-                return {qMax(44, w), ButtonHeight - 6};
+                const int w = 13 + 4 + QFontMetrics(font()).horizontalAdvance(text()) + 14;
+                return {qMax(54, w), ButtonHeight - 6};
             }
 
             QSize minimumSizeHint() const override
@@ -1734,8 +2066,30 @@ namespace Qafl::Shell
                     painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 5.5, 5.5);
                 }
                 painter.setFont(font());
-                painter.setPen(QColor(isChecked() ? colors.textPrimary : colors.textSecondary));
-                painter.drawText(rect(), Qt::AlignCenter | Qt::TextSingleLine, text());
+                const QColor fg(isChecked() ? colors.textPrimary : colors.textSecondary);
+                constexpr int IconSize = 13;
+                constexpr int Gap = 4;
+                const int textW = painter.fontMetrics().horizontalAdvance(text());
+                const int totalW = IconSize + Gap + textW;
+                const int startX = (width() - totalW) / 2;
+                const QRect iconRect = QStyle::visualRect(layoutDirection(), rect(),
+                                                          QRect(startX, (height() - IconSize) / 2, IconSize, IconSize));
+                QPixmap pm = icons()->icon(themeModeIconName(m_mode)).pixmap(QSize(IconSize, IconSize), devicePixelRatioF());
+                if (!pm.isNull()) {
+                    QImage tinted = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+                    {
+                        QPainter tp(&tinted);
+                        tp.setCompositionMode(QPainter::CompositionMode_SourceIn);
+                        tp.fillRect(tinted.rect(), fg);
+                    }
+                    QPixmap colored = QPixmap::fromImage(tinted);
+                    colored.setDevicePixelRatio(pm.devicePixelRatio());
+                    painter.drawPixmap(iconRect, colored);
+                }
+                const QRect textRect = QStyle::visualRect(layoutDirection(), rect(),
+                                                          QRect(startX + IconSize + Gap, 0, textW, height()));
+                painter.setPen(fg);
+                painter.drawText(textRect, Qt::AlignCenter | Qt::TextSingleLine, text());
             }
 
         private:
@@ -1781,6 +2135,8 @@ namespace Qafl::Shell
                 m_cycle->setFocusPolicy(Qt::StrongFocus);
                 m_cycle->setCursor(Qt::PointingHandCursor);
                 m_cycle->setFixedHeight(ButtonHeight - 6);
+                m_cycle->setIconSize({14, 14});
+                m_cycle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
                 Type::apply(m_cycle, Type::captionStrong);
                 connect(m_cycle, &QToolButton::clicked, this, [] {
                     applyThemeMode(nextThemeMode(activeThemeMode()));
@@ -1812,6 +2168,7 @@ namespace Qafl::Shell
                 }
                 const auto label = themeModeLabel(mode);
                 m_cycle->setText(label);
+                m_cycle->setIcon(icons()->icon(themeModeIconName(mode)));
                 m_cycle->setAccessibleName(Text::tr("Appearance: %1").arg(label));
                 m_cycle->setToolTip(Text::tr("Switch appearance"));
                 updateGeometry();
@@ -2288,7 +2645,7 @@ namespace Qafl::Shell
             menu->addAction(createThemeMenuRow(menu));
             menu->addSeparator();
 
-            // Group 1: New item ▸, New vault…, Open vault…
+            // Group 1: New item ▸, New vault…, Open vault…, Import ▸, Export ▸
             auto* newItemMenu = new QMenu(Text::tr("New item"), menu);
             newItemMenu->setObjectName(QStringLiteral("qaflMoreNewItemMenu"));
             newItemMenu->setIcon(icons()->icon(QStringLiteral("entry-new")));
@@ -2297,10 +2654,6 @@ namespace Qafl::Shell
             menu->addMenu(newItemMenu);
             addIfPresent(menu, recordAction(command(window, "actionDatabaseNew")));
             addIfPresent(menu, recordAction(command(window, "actionDatabaseOpen")));
-
-            menu->addSeparator();
-
-            // Group 2: Import ▸, Export ▸
             auto* importMenu = new QMenu(Text::tr("Import"), menu);
             importMenu->setObjectName(QStringLiteral("qaflMoreImportMenu"));
             importMenu->setIcon(icons()->icon(QStringLiteral("document-import")));
@@ -2312,17 +2665,20 @@ namespace Qafl::Shell
 
             menu->addSeparator();
 
-            // Group 3: Settings…, Hide/Show sidebar, Keyboard shortcuts, Help ▸, More ▸
-            // (MainWindow has no zoom actions, so Zoom is intentionally omitted.)
+            // Group 2: Settings…, Hide/Show sidebar, Focus mode, Allow screen capture, Keyboard shortcuts
             addIfPresent(menu, recordAction(command(window, "actionSettings")));
             addIfPresent(menu, recordAction(command(window, "actionShowGroupPanel")));
+            auto* focusMode = recordAction(command(window, "qaflFocusMode"));
+            addIfPresent(menu, focusMode);
+            addIfPresent(menu, recordAction(command(window, "actionAllowScreenCapture")));
             addIfPresent(menu, recordAction(command(window, "actionKeyboardShortcuts")));
-            auto* helpMenu = recordMenu(findMenu("menuHelp"));
-            addMenuIfPresent(menu, helpMenu, "system-help");
 
-            auto* overflowMenu = new QMenu(Text::tr("More"), menu);
+            menu->addSeparator();
+
+            // Group 3: Power tools ▸ (Vault, Passkeys, Password generator, SSH agent, View, Entries, Groups, Tools, Help)
+            auto* overflowMenu = new QMenu(Text::tr("Power tools"), menu);
             overflowMenu->setObjectName(QStringLiteral("qaflMoreOverflowMenu"));
-            overflowMenu->setIcon(QIcon(new EllipsisIconEngine()));
+            overflowMenu->setIcon(icons()->icon(QStringLiteral("hammer-wrench")));
 
             auto* vaultMenu = new QMenu(Text::tr("Vault"), overflowMenu);
             vaultMenu->setObjectName(QStringLiteral("qaflMoreVaultMenu"));
@@ -2392,6 +2748,8 @@ namespace Qafl::Shell
             addMenuIfPresent(overflowMenu, viewMenu, "list");
             addMenuIfPresent(overflowMenu, entriesMenu, "entry-edit");
             addMenuIfPresent(overflowMenu, groupsMenu, "group-edit");
+            auto* helpMenu = recordMenu(findMenu("menuHelp"));
+            addMenuIfPresent(overflowMenu, helpMenu, "system-help");
 
             // Safety check is available in Help and the sidebar.
             recordAction(command(window, "actionWatchtower"));
@@ -2436,7 +2794,7 @@ namespace Qafl::Shell
 
             new MoreMenuSync(
                 menu,
-                [newItemMenu = QPointer<QMenu>(newItemMenu), importMenu = QPointer<QMenu>(importMenu), overflowMenu = QPointer<QMenu>(overflowMenu), vaultMenu = QPointer<QMenu>(vaultMenu), sshMenu = QPointer<QMenu>(sshMenu), toolsMenu = QPointer<QMenu>(toolsMenu)] {
+                [newItemMenu = QPointer<QMenu>(newItemMenu), importMenu = QPointer<QMenu>(importMenu), overflowMenu = QPointer<QMenu>(overflowMenu), vaultMenu = QPointer<QMenu>(vaultMenu), sshMenu = QPointer<QMenu>(sshMenu), toolsMenu = QPointer<QMenu>(toolsMenu), focusMode = QPointer<QAction>(focusMode)] {
                     if (newItemMenu) {
                         newItemMenu->setTitle(Text::tr("New item"));
                     }
@@ -2444,7 +2802,7 @@ namespace Qafl::Shell
                         importMenu->setTitle(Text::tr("Import"));
                     }
                     if (overflowMenu) {
-                        overflowMenu->setTitle(Text::tr("More"));
+                        overflowMenu->setTitle(Text::tr("Power tools"));
                     }
                     if (vaultMenu) {
                         vaultMenu->setTitle(Text::tr("Vault"));
@@ -2455,8 +2813,11 @@ namespace Qafl::Shell
                     if (toolsMenu) {
                         toolsMenu->setTitle(Text::tr("Tools"));
                     }
+                    if (focusMode) {
+                        focusMode->setText(Text::tr("Focus mode"));
+                    }
                 },
-                [newItemMenu = QPointer<QMenu>(newItemMenu), importMenu = QPointer<QMenu>(importMenu), exportMenu = QPointer<QMenu>(exportMenu), helpMenu = QPointer<QMenu>(helpMenu), vaultMenu = QPointer<QMenu>(vaultMenu), recentMenu = QPointer<QMenu>(recentMenu), remoteSyncMenu = QPointer<QMenu>(remoteSyncMenu), sshMenu = QPointer<QMenu>(sshMenu), viewMenu = QPointer<QMenu>(viewMenu), entriesMenu = QPointer<QMenu>(entriesMenu), groupsMenu = QPointer<QMenu>(groupsMenu), toolsMenu = QPointer<QMenu>(toolsMenu)] {
+                [newItemMenu = QPointer<QMenu>(newItemMenu), importMenu = QPointer<QMenu>(importMenu), exportMenu = QPointer<QMenu>(exportMenu), helpMenu = QPointer<QMenu>(helpMenu), overflowMenu = QPointer<QMenu>(overflowMenu), vaultMenu = QPointer<QMenu>(vaultMenu), recentMenu = QPointer<QMenu>(recentMenu), remoteSyncMenu = QPointer<QMenu>(remoteSyncMenu), sshMenu = QPointer<QMenu>(sshMenu), viewMenu = QPointer<QMenu>(viewMenu), entriesMenu = QPointer<QMenu>(entriesMenu), groupsMenu = QPointer<QMenu>(groupsMenu), toolsMenu = QPointer<QMenu>(toolsMenu), focusMode = QPointer<QAction>(focusMode)] {
                     if (newItemMenu) {
                         newItemMenu->setIcon(icons()->icon(QStringLiteral("entry-new")));
                     }
@@ -2468,6 +2829,12 @@ namespace Qafl::Shell
                     }
                     if (helpMenu) {
                         helpMenu->setIcon(icons()->icon(QStringLiteral("system-help")));
+                    }
+                    if (overflowMenu) {
+                        overflowMenu->setIcon(icons()->icon(QStringLiteral("hammer-wrench")));
+                    }
+                    if (focusMode) {
+                        focusMode->setIcon(icons()->icon(QStringLiteral("panel-left")));
                     }
                     if (vaultMenu) {
                         vaultMenu->setIcon(icons()->icon(QStringLiteral("database-settings")));
@@ -2578,10 +2945,44 @@ namespace Qafl::Shell
         countdownUpdate->start(250);
         updateCountdown();
 
+        auto* focusMode = new QAction(Text::tr("Focus mode"), window);
+        focusMode->setObjectName(QStringLiteral("qaflFocusMode"));
+        focusMode->setCheckable(true);
+        focusMode->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F));
+        focusMode->setShortcutContext(Qt::WindowShortcut);
+        focusMode->setIcon(icons()->icon(QStringLiteral("panel-left")));
+        window->addAction(focusMode);
+        const auto applyFocusToVault = [focusMode](DatabaseWidget* db) {
+            if (!db) {
+                return;
+            }
+            if (auto* sidebar = sidebarFor(db); sidebar && sidebar->parentWidget()) {
+                sidebar->parentWidget()->setVisible(!focusMode->isChecked() && !config()->get(Config::GUI_HideGroupPanel).toBool());
+            }
+        };
+        QObject::connect(focusMode, &QAction::toggled, window, [tabs, applyFocusToVault](bool) {
+            for (int index = 0; index < tabs->count(); ++index) {
+                applyFocusToVault(tabs->databaseWidgetFromIndex(index));
+            }
+        });
+        if (auto* showPanelAction = command(window, "actionShowGroupPanel")) {
+            QObject::connect(showPanelAction, &QAction::toggled, focusMode, [focusMode](bool) {
+                if (focusMode->isChecked()) {
+                    const QSignalBlocker blocker(focusMode);
+                    focusMode->setChecked(false);
+                }
+            });
+        }
+
         auto* more = toolbarButton(toolbar, "qaflMore", Text::tr("More"));
         more->setToolButtonStyle(Qt::ToolButtonIconOnly);
         more->setFixedSize(ButtonHeight, ButtonHeight);
-        more->setIcon(QIcon(new EllipsisIconEngine()));
+        const auto updateMoreIcon = [more] {
+            QIcon icon = icons()->icon(QStringLiteral("ellipsis"));
+            more->setIcon(icon.isNull() ? QIcon(new EllipsisIconEngine()) : icon);
+        };
+        updateMoreIcon();
+        installThemeRefresh(more, updateMoreIcon);
         more->setAccessibleName(Text::tr("More"));
         more->setToolTip(Text::tr("More"));
         installMore(window, tabs, more);
@@ -2610,8 +3011,9 @@ namespace Qafl::Shell
         auto* settingsAction = command(window, "actionSettings");
         auto* autoTypeAction = command(window, "actionEntryAutoType");
         auto* searchEdit = search ? search->findChild<QLineEdit*>(QStringLiteral("searchEdit")) : nullptr;
-        const auto addSidebar = [tabs, safety, settingsAction, autoTypeAction, searchEdit](DatabaseWidget* database) {
+        const auto addSidebar = [tabs, safety, settingsAction, autoTypeAction, searchEdit, applyFocusToVault](DatabaseWidget* database) {
             new Sidebar(database, tabs, safety, settingsAction, autoTypeAction, searchEdit);
+            applyFocusToVault(database);
         };
         QObject::connect(tabs, &DatabaseTabWidget::databaseOpened, tabs, addSidebar);
         for (int index = 0; index < tabs->count(); ++index) {

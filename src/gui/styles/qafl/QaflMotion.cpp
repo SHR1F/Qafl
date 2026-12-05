@@ -94,7 +94,7 @@ namespace Qafl::Motion
         {
         public:
             explicit Toast(QWidget* parent)
-                : QLabel(parent, Qt::ToolTip | Qt::WindowDoesNotAcceptFocus)
+                : QLabel(parent, Qt::ToolTip | Qt::WindowDoesNotAcceptFocus | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint)
             {
                 setObjectName("qaflToast");
                 setAttribute(Qt::WA_ShowWithoutActivating);

@@ -4,13 +4,19 @@
         <file>qafl/index.theme</file>
         <file>qafl/16x16/actions/application-exit.svg</file>
         <file>qafl/16x16/actions/arrow-collapse-down.svg</file>
+        <file>qafl/16x16/actions/arrow-left.svg</file>
+        <file>qafl/16x16/actions/arrow-up-down.svg</file>
         <file>qafl/16x16/actions/attributes-copy.svg</file>
         <file>qafl/16x16/actions/auto-type.svg</file>
         <file>qafl/16x16/actions/bugreport.svg</file>
         <file>qafl/16x16/actions/chevron-double-down.svg</file>
         <file>qafl/16x16/actions/chevron-double-right.svg</file>
+        <file>qafl/16x16/actions/chevron-down.svg</file>
+        <file>qafl/16x16/actions/chevron-left.svg</file>
+        <file>qafl/16x16/actions/chevron-right.svg</file>
         <file>qafl/16x16/actions/clipboard-text.svg</file>
         <file>qafl/16x16/actions/configure.svg</file>
+        <file>qafl/16x16/actions/credit-card.svg</file>
         <file>qafl/16x16/actions/csv.svg</file>
         <file>qafl/16x16/actions/database-change-key.svg</file>
         <file>qafl/16x16/actions/database-lock-all.svg</file>
@@ -34,13 +40,16 @@
         <file>qafl/16x16/actions/donate.svg</file>
         <file>qafl/16x16/actions/edit-clear-locationbar-ltr.svg</file>
         <file>qafl/16x16/actions/edit-clear-locationbar-rtl.svg</file>
+        <file>qafl/16x16/actions/ellipsis.svg</file>
         <file>qafl/16x16/actions/entry-clone.svg</file>
         <file>qafl/16x16/actions/entry-delete.svg</file>
         <file>qafl/16x16/actions/entry-edit.svg</file>
         <file>qafl/16x16/actions/entry-expire.svg</file>
         <file>qafl/16x16/actions/entry-new.svg</file>
         <file>qafl/16x16/actions/entry-restore.svg</file>
+        <file>qafl/16x16/actions/external-link.svg</file>
         <file>qafl/16x16/actions/favicon-download.svg</file>
+        <file>qafl/16x16/actions/filter.svg</file>
         <file>qafl/16x16/actions/fingerprint.svg</file>
         <file>qafl/16x16/actions/getting-started.svg</file>
         <file>qafl/16x16/actions/group-clone.svg</file>
@@ -58,12 +67,15 @@
         <file>qafl/16x16/actions/lock-open.svg</file>
         <file>qafl/16x16/actions/lock-question.svg</file>
         <file>qafl/16x16/actions/lock.svg</file>
+        <file>qafl/16x16/actions/menu.svg</file>
         <file>qafl/16x16/actions/message-close.svg</file>
         <file>qafl/16x16/actions/monitor.svg</file>
+        <file>qafl/16x16/actions/moon.svg</file>
         <file>qafl/16x16/actions/move-down.svg</file>
         <file>qafl/16x16/actions/move-up.svg</file>
         <file>qafl/16x16/actions/object-locked.svg</file>
         <file>qafl/16x16/actions/object-unlocked.svg</file>
+        <file>qafl/16x16/actions/panel-left.svg</file>
         <file>qafl/16x16/actions/paperclip.svg</file>
         <file>qafl/16x16/actions/passkey.svg</file>
         <file>qafl/16x16/actions/password-copy.svg</file>
@@ -79,6 +91,7 @@
         <file>qafl/16x16/actions/sort-alphabetical-ascending.svg</file>
         <file>qafl/16x16/actions/sort-alphabetical-descending.svg</file>
         <file>qafl/16x16/actions/statistics.svg</file>
+        <file>qafl/16x16/actions/sun.svg</file>
         <file>qafl/16x16/actions/system-help.svg</file>
         <file>qafl/16x16/actions/system-search.svg</file>
         <file>qafl/16x16/actions/system-software-update.svg</file>
@@ -91,11 +104,13 @@
         <file>qafl/16x16/actions/totp-invalid.svg</file>
         <file>qafl/16x16/actions/totp.svg</file>
         <file>qafl/16x16/actions/trash.svg</file>
+        <file>qafl/16x16/actions/undo.svg</file>
         <file>qafl/16x16/actions/url-copy.svg</file>
         <file>qafl/16x16/actions/user-guide.svg</file>
         <file>qafl/16x16/actions/username-copy.svg</file>
         <file>qafl/16x16/actions/view-history.svg</file>
         <file>qafl/16x16/actions/web.svg</file>
+        <file>qafl/16x16/actions/wifi.svg</file>
         <file>qafl/16x16/apps/internet-web-browser.svg</file>
         <file>qafl/16x16/apps/preferences-desktop-icons.svg</file>
         <file>qafl/16x16/apps/preferences-system-network-sharing.svg</file>
@@ -107,15 +122,90 @@
         <file>qafl/16x16/status/dialog-warning.svg</file>
         <file>qafl/16x16/status/security-high.svg</file>
         <file>qafl/badges/lock-open-alert.svg</file>
+        <file alias="qafl/database/book-open.svg">qafl/scalable/actions/user-guide.svg</file>
+        <file alias="qafl/database/circle-help.svg">qafl/scalable/actions/system-help.svg</file>
+        <file alias="qafl/database/clipboard-check.svg">qafl/scalable/actions/reports.svg</file>
+        <file alias="qafl/database/clipboard-list.svg">qafl/scalable/actions/clipboard-text.svg</file>
+        <file alias="qafl/database/database-icon-map.json">../../docs/design/database-icon-map.json</file>
+        <file alias="qafl/database/folder-open.svg">qafl/scalable/actions/document-open.svg</file>
+        <file alias="qafl/database/globe.svg">qafl/scalable/actions/web.svg</file>
+        <file alias="qafl/database/key-round.svg">qafl/scalable/actions/database-change-key.svg</file>
+        <file alias="qafl/database/lock-open.svg">qafl/scalable/actions/lock-open.svg</file>
+        <file alias="qafl/database/lock.svg">qafl/scalable/actions/database-lock.svg</file>
+        <file alias="qafl/database/save.svg">qafl/scalable/actions/document-save.svg</file>
+        <file alias="qafl/database/search.svg">qafl/scalable/actions/system-search.svg</file>
+        <file alias="qafl/database/settings.svg">qafl/scalable/actions/configure.svg</file>
+        <file alias="qafl/database/terminal.svg">qafl/scalable/apps/utilities-terminal.svg</file>
+        <file alias="qafl/database/trash-2.svg">qafl/scalable/actions/entry-delete.svg</file>
+        <file alias="qafl/database/triangle-alert.svg">qafl/scalable/status/dialog-warning.svg</file>
+        <file alias="qafl/database/wrench.svg">qafl/scalable/actions/hammer-wrench.svg</file>
+        <file>qafl/database/app-window.svg</file>
+        <file>qafl/database/apple.svg</file>
+        <file>qafl/database/at-sign.svg</file>
+        <file>qafl/database/award.svg</file>
+        <file>qafl/database/banknote.svg</file>
+        <file>qafl/database/bird.svg</file>
+        <file>qafl/database/book-user.svg</file>
+        <file>qafl/database/bookmark.svg</file>
+        <file>qafl/database/bot.svg</file>
+        <file>qafl/database/brick-wall.svg</file>
+        <file>qafl/database/camera.svg</file>
+        <file>qafl/database/circle-check.svg</file>
+        <file>qafl/database/circle-x.svg</file>
+        <file>qafl/database/clock.svg</file>
+        <file>qafl/database/cloud.svg</file>
+        <file>qafl/database/cog.svg</file>
+        <file>qafl/database/cpu.svg</file>
+        <file>qafl/database/disc.svg</file>
+        <file>qafl/database/file-key.svg</file>
+        <file>qafl/database/file.svg</file>
+        <file>qafl/database/film.svg</file>
+        <file>qafl/database/folder-archive.svg</file>
+        <file>qafl/database/folder.svg</file>
+        <file>qafl/database/hammer.svg</file>
+        <file>qafl/database/house.svg</file>
+        <file>qafl/database/image.svg</file>
+        <file>qafl/database/inbox.svg</file>
+        <file>qafl/database/key.svg</file>
+        <file>qafl/database/layout-panel-top.svg</file>
+        <file>qafl/database/mail-open.svg</file>
+        <file>qafl/database/monitor.svg</file>
+        <file>qafl/database/mountain.svg</file>
+        <file>qafl/database/network.svg</file>
+        <file>qafl/database/notebook-pen.svg</file>
+        <file>qafl/database/notepad-text.svg</file>
+        <file>qafl/database/package.svg</file>
+        <file>qafl/database/pencil.svg</file>
+        <file>qafl/database/percent.svg</file>
+        <file>qafl/database/plug-zap.svg</file>
+        <file>qafl/database/plug.svg</file>
+        <file>qafl/database/printer.svg</file>
+        <file>qafl/database/scan-line.svg</file>
+        <file>qafl/database/screen-share.svg</file>
+        <file>qafl/database/server.svg</file>
+        <file>qafl/database/square-terminal.svg</file>
+        <file>qafl/database/square-user.svg</file>
+        <file>qafl/database/star.svg</file>
+        <file>qafl/database/table.svg</file>
+        <file>qafl/database/tablet-smartphone.svg</file>
+        <file>qafl/database/user-round-key.svg</file>
+        <file>qafl/database/user-round.svg</file>
+        <file>qafl/database/workflow.svg</file>
         <file>qafl/scalable/actions/application-exit.svg</file>
         <file>qafl/scalable/actions/arrow-collapse-down.svg</file>
+        <file>qafl/scalable/actions/arrow-left.svg</file>
+        <file>qafl/scalable/actions/arrow-up-down.svg</file>
         <file>qafl/scalable/actions/attributes-copy.svg</file>
         <file>qafl/scalable/actions/auto-type.svg</file>
         <file>qafl/scalable/actions/bugreport.svg</file>
         <file>qafl/scalable/actions/chevron-double-down.svg</file>
         <file>qafl/scalable/actions/chevron-double-right.svg</file>
+        <file>qafl/scalable/actions/chevron-down.svg</file>
+        <file>qafl/scalable/actions/chevron-left.svg</file>
+        <file>qafl/scalable/actions/chevron-right.svg</file>
         <file>qafl/scalable/actions/clipboard-text.svg</file>
         <file>qafl/scalable/actions/configure.svg</file>
+        <file>qafl/scalable/actions/credit-card.svg</file>
         <file>qafl/scalable/actions/csv.svg</file>
         <file>qafl/scalable/actions/database-change-key.svg</file>
         <file>qafl/scalable/actions/database-lock-all.svg</file>
@@ -139,13 +229,16 @@
         <file>qafl/scalable/actions/donate.svg</file>
         <file>qafl/scalable/actions/edit-clear-locationbar-ltr.svg</file>
         <file>qafl/scalable/actions/edit-clear-locationbar-rtl.svg</file>
+        <file>qafl/scalable/actions/ellipsis.svg</file>
         <file>qafl/scalable/actions/entry-clone.svg</file>
         <file>qafl/scalable/actions/entry-delete.svg</file>
         <file>qafl/scalable/actions/entry-edit.svg</file>
         <file>qafl/scalable/actions/entry-expire.svg</file>
         <file>qafl/scalable/actions/entry-new.svg</file>
         <file>qafl/scalable/actions/entry-restore.svg</file>
+        <file>qafl/scalable/actions/external-link.svg</file>
         <file>qafl/scalable/actions/favicon-download.svg</file>
+        <file>qafl/scalable/actions/filter.svg</file>
         <file>qafl/scalable/actions/fingerprint.svg</file>
         <file>qafl/scalable/actions/getting-started.svg</file>
         <file>qafl/scalable/actions/group-clone.svg</file>
@@ -163,12 +256,15 @@
         <file>qafl/scalable/actions/lock-open.svg</file>
         <file>qafl/scalable/actions/lock-question.svg</file>
         <file>qafl/scalable/actions/lock.svg</file>
+        <file>qafl/scalable/actions/menu.svg</file>
         <file>qafl/scalable/actions/message-close.svg</file>
         <file>qafl/scalable/actions/monitor.svg</file>
+        <file>qafl/scalable/actions/moon.svg</file>
         <file>qafl/scalable/actions/move-down.svg</file>
         <file>qafl/scalable/actions/move-up.svg</file>
         <file>qafl/scalable/actions/object-locked.svg</file>
         <file>qafl/scalable/actions/object-unlocked.svg</file>
+        <file>qafl/scalable/actions/panel-left.svg</file>
         <file>qafl/scalable/actions/paperclip.svg</file>
         <file>qafl/scalable/actions/passkey.svg</file>
         <file>qafl/scalable/actions/password-copy.svg</file>
@@ -184,6 +280,7 @@
         <file>qafl/scalable/actions/sort-alphabetical-ascending.svg</file>
         <file>qafl/scalable/actions/sort-alphabetical-descending.svg</file>
         <file>qafl/scalable/actions/statistics.svg</file>
+        <file>qafl/scalable/actions/sun.svg</file>
         <file>qafl/scalable/actions/system-help.svg</file>
         <file>qafl/scalable/actions/system-search.svg</file>
         <file>qafl/scalable/actions/system-software-update.svg</file>
@@ -196,11 +293,13 @@
         <file>qafl/scalable/actions/totp-invalid.svg</file>
         <file>qafl/scalable/actions/totp.svg</file>
         <file>qafl/scalable/actions/trash.svg</file>
+        <file>qafl/scalable/actions/undo.svg</file>
         <file>qafl/scalable/actions/url-copy.svg</file>
         <file>qafl/scalable/actions/user-guide.svg</file>
         <file>qafl/scalable/actions/username-copy.svg</file>
         <file>qafl/scalable/actions/view-history.svg</file>
         <file>qafl/scalable/actions/web.svg</file>
+        <file>qafl/scalable/actions/wifi.svg</file>
         <file>qafl/scalable/apps/internet-web-browser.svg</file>
         <file>qafl/scalable/apps/preferences-desktop-icons.svg</file>
         <file>qafl/scalable/apps/preferences-system-network-sharing.svg</file>
@@ -211,75 +310,6 @@
         <file>qafl/scalable/status/dialog-information.svg</file>
         <file>qafl/scalable/status/dialog-warning.svg</file>
         <file>qafl/scalable/status/security-high.svg</file>
-        <file alias="qafl/database/database-icon-map.json">../../docs/design/database-icon-map.json</file>
-        <file>qafl/database/app-window.svg</file>
-        <file>qafl/database/apple.svg</file>
-        <file>qafl/database/at-sign.svg</file>
-        <file>qafl/database/award.svg</file>
-        <file>qafl/database/banknote.svg</file>
-        <file>qafl/database/bird.svg</file>
-        <file alias="qafl/database/book-open.svg">qafl/scalable/actions/user-guide.svg</file>
-        <file>qafl/database/book-user.svg</file>
-        <file>qafl/database/bookmark.svg</file>
-        <file>qafl/database/bot.svg</file>
-        <file>qafl/database/brick-wall.svg</file>
-        <file>qafl/database/camera.svg</file>
-        <file>qafl/database/circle-check.svg</file>
-        <file alias="qafl/database/circle-help.svg">qafl/scalable/actions/system-help.svg</file>
-        <file>qafl/database/circle-x.svg</file>
-        <file alias="qafl/database/clipboard-check.svg">qafl/scalable/actions/reports.svg</file>
-        <file alias="qafl/database/clipboard-list.svg">qafl/scalable/actions/clipboard-text.svg</file>
-        <file>qafl/database/clock.svg</file>
-        <file>qafl/database/cloud.svg</file>
-        <file>qafl/database/cog.svg</file>
-        <file>qafl/database/cpu.svg</file>
-        <file>qafl/database/disc.svg</file>
-        <file>qafl/database/file.svg</file>
-        <file>qafl/database/file-key.svg</file>
-        <file>qafl/database/film.svg</file>
-        <file>qafl/database/folder.svg</file>
-        <file>qafl/database/folder-archive.svg</file>
-        <file alias="qafl/database/folder-open.svg">qafl/scalable/actions/document-open.svg</file>
-        <file alias="qafl/database/globe.svg">qafl/scalable/actions/web.svg</file>
-        <file>qafl/database/hammer.svg</file>
-        <file>qafl/database/house.svg</file>
-        <file>qafl/database/image.svg</file>
-        <file>qafl/database/inbox.svg</file>
-        <file>qafl/database/key.svg</file>
-        <file alias="qafl/database/key-round.svg">qafl/scalable/actions/database-change-key.svg</file>
-        <file>qafl/database/layout-panel-top.svg</file>
-        <file alias="qafl/database/lock.svg">qafl/scalable/actions/database-lock.svg</file>
-        <file alias="qafl/database/lock-open.svg">qafl/scalable/actions/lock-open.svg</file>
-        <file>qafl/database/mail-open.svg</file>
-        <file>qafl/database/monitor.svg</file>
-        <file>qafl/database/mountain.svg</file>
-        <file>qafl/database/network.svg</file>
-        <file>qafl/database/notebook-pen.svg</file>
-        <file>qafl/database/notepad-text.svg</file>
-        <file>qafl/database/package.svg</file>
-        <file>qafl/database/pencil.svg</file>
-        <file>qafl/database/percent.svg</file>
-        <file>qafl/database/plug.svg</file>
-        <file>qafl/database/plug-zap.svg</file>
-        <file>qafl/database/printer.svg</file>
-        <file alias="qafl/database/save.svg">qafl/scalable/actions/document-save.svg</file>
-        <file>qafl/database/scan-line.svg</file>
-        <file>qafl/database/screen-share.svg</file>
-        <file alias="qafl/database/search.svg">qafl/scalable/actions/system-search.svg</file>
-        <file>qafl/database/server.svg</file>
-        <file alias="qafl/database/settings.svg">qafl/scalable/actions/configure.svg</file>
-        <file>qafl/database/square-terminal.svg</file>
-        <file>qafl/database/square-user.svg</file>
-        <file>qafl/database/star.svg</file>
-        <file>qafl/database/table.svg</file>
-        <file>qafl/database/tablet-smartphone.svg</file>
-        <file alias="qafl/database/terminal.svg">qafl/scalable/apps/utilities-terminal.svg</file>
-        <file alias="qafl/database/trash-2.svg">qafl/scalable/actions/entry-delete.svg</file>
-        <file alias="qafl/database/triangle-alert.svg">qafl/scalable/status/dialog-warning.svg</file>
-        <file>qafl/database/user-round.svg</file>
-        <file>qafl/database/user-round-key.svg</file>
-        <file>qafl/database/workflow.svg</file>
-        <file alias="qafl/database/wrench.svg">qafl/scalable/actions/hammer-wrench.svg</file>
         <file>qafl/database/zap.svg</file>
     </qresource>
 </RCC>

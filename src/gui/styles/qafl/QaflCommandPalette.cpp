@@ -749,7 +749,7 @@ namespace Qafl
                                            DatabaseTabWidget* tabs,
                                            SearchWidget* searchWidget,
                                            QLineEdit* searchEdit)
-        : QWidget(window, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus)
+        : QWidget(window, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus | Qt::NoDropShadowWindowHint)
         , m_window(window)
         , m_tabs(tabs)
         , m_searchWidget(searchWidget)
@@ -1252,6 +1252,11 @@ namespace Qafl
         addAction(tr("Import…"), "actionImport", {}, "document-import");
         addAction(tr("Keyboard shortcuts"), "actionKeyboardShortcuts", {QStringLiteral("shortcuts")},
                   "keyboard-shortcuts");
+        addAction(tr("Focus mode"), "qaflFocusMode", {QStringLiteral("focus"), QStringLiteral("zen"), QStringLiteral("hide sidebar")},
+                  "panel-left");
+        addAction(tr("Allow screen capture"), "actionAllowScreenCapture",
+                  {QStringLiteral("screenshot"), QStringLiteral("capture"), QStringLiteral("privacy")},
+                  "monitor");
         if (!query.isEmpty()) {
             Row theme;
             theme.kind = RowKind::Action;

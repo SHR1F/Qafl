@@ -61,12 +61,12 @@ namespace Qafl::NewItem
         const ItemType types[] = {
             {{"login", QT_TRANSLATE_NOOP("Qafl::NewItem", "Login"), "lock", 0, false}, {}},
             {{"secure-note", QT_TRANSLATE_NOOP("Qafl::NewItem", "Secure note"), "clipboard-text", 3, false}, {}},
-            {{"card", QT_TRANSLATE_NOOP("Qafl::NewItem", "Card"), "entry-clone", 1, false},
+            {{"card", QT_TRANSLATE_NOOP("Qafl::NewItem", "Card"), "credit-card", 1, false},
              {{"Cardholder name"}, {"Card number", true}, {"Expiry date"}, {"Security code", true}, {"PIN", true}}},
             {{"identity", QT_TRANSLATE_NOOP("Qafl::NewItem", "Identity"), "username-copy", 6, false},
              {{"First name"}, {"Last name"}, {"Email"}, {"Phone"}, {"Address"}, {"Date of birth"}}},
             {{"api-key", QT_TRANSLATE_NOOP("Qafl::NewItem", "API key"), "database-change-key", 4, false}, {{"Key ID"}}},
-            {{"wifi", QT_TRANSLATE_NOOP("Qafl::NewItem", "Wi-Fi"), "preferences-system-network-sharing", 7, false},
+            {{"wifi", QT_TRANSLATE_NOOP("Qafl::NewItem", "Wi-Fi"), "wifi", 7, false},
              {{"Network name"}, {"Security type"}}},
             {{"bank-account", QT_TRANSLATE_NOOP("Qafl::NewItem", "Bank account"), "csv", 1, true},
              {{"Account holder"}, {"Account number", true}, {"IBAN"}, {"SWIFT/BIC"}, {"PIN", true}}},
@@ -198,7 +198,7 @@ namespace Qafl::NewItem
         {
         public:
             Picker(QToolButton* anchor, QAction* newEntry, QAction* import)
-                : QWidget(anchor, Qt::Popup | Qt::FramelessWindowHint)
+                : QWidget(anchor, Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint)
                 , m_anchor(anchor)
                 , m_newEntry(newEntry)
                 , m_import(import)
@@ -343,9 +343,21 @@ namespace Qafl::NewItem
             void place()
             {
                 const int x = isRightToLeft() ? 0 : m_anchor->width() - CardWidth;
-                const auto cardOrigin = m_anchor->mapToGlobal(QPoint(x, m_anchor->height() + 4));
+                auto cardOrigin = m_anchor->mapToGlobal(QPoint(x, m_anchor->height() + 4));
                 const auto* layout = m_card->layout();
-                const QRect cardRect(cardOrigin, QSize(CardWidth, layout->sizeHint().height()));
+                const int cardHeight = layout->sizeHint().height();
+                if (const auto* screen = m_anchor->screen()) {
+                    const QRect bounds = screen->availableGeometry().adjusted(8, 8, -8, -8);
+                    cardOrigin.setX(qBound(bounds.left(), cardOrigin.x(), qMax(bounds.left(), bounds.right() - CardWidth + 1)));
+                    if (cardOrigin.y() + cardHeight > bounds.bottom() + 1) {
+                        const int aboveY = m_anchor->mapToGlobal(QPoint(0, -4)).y() - cardHeight;
+                        cardOrigin.setY(aboveY >= bounds.top()
+                                            ? aboveY
+                                            : qMax(bounds.top(), bounds.bottom() - cardHeight + 1));
+                    }
+                    cardOrigin.setY(qMax(bounds.top(), cardOrigin.y()));
+                }
+                const QRect cardRect(cardOrigin, QSize(CardWidth, cardHeight));
                 const auto popupRect = cardRect.marginsAdded(Painter::popoverShadowMargins);
                 m_card->setGeometry(cardRect.translated(-popupRect.topLeft()));
                 setGeometry(popupRect);

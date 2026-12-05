@@ -436,7 +436,7 @@ namespace Qafl::Shortcuts
         {
         public:
             explicit Overlay(MainWindow* window, QAction* selfAction)
-                : QWidget(window, Qt::Tool | Qt::FramelessWindowHint)
+                : QWidget(window, Qt::Tool | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint)
                 , m_window(window)
                 , m_selfAction(selfAction)
                 , m_searchShortcut(findSearchShortcut(window))

@@ -25,12 +25,15 @@
 #include <QAbstractButton>
 #include <QAbstractItemView>
 #include <QAbstractScrollArea>
+#include <QAbstractSpinBox>
 #include <QCursor>
 #include <QHash>
 #include <QPainter>
 #include <QPainterPath>
 #include <QStyleOption>
+#include <QStyleOptionComboBox>
 #include <QStyleOptionFrame>
+#include <QStyleOptionSpinBox>
 #include <QStyleOptionViewItem>
 #include <QTabBar>
 #include <QToolBar>
@@ -781,6 +784,155 @@ namespace Qafl::Painter
             return true;
         }
 
+        // ---------------------------------------------------------------- spinboxes & comboboxes
+        void drawHairlineChevron(QPainter* p, const QRectF& rect, int direction, const QColor& color)
+        {
+            const QPointF center = rect.center();
+            const qreal halfW = qMin<qreal>(3.6, rect.width() * 0.28);
+            const qreal halfH = qMin<qreal>(2.0, rect.height() * 0.24);
+            QPainterPath path;
+            if (direction < 0) { // Up
+                path.moveTo(center + QPointF(-halfW, halfH));
+                path.lineTo(center + QPointF(0.0, -halfH));
+                path.lineTo(center + QPointF(halfW, halfH));
+            } else { // Down
+                path.moveTo(center + QPointF(-halfW, -halfH));
+                path.lineTo(center + QPointF(0.0, halfH));
+                path.lineTo(center + QPointF(halfW, -halfH));
+            }
+            p->setPen(QPen(color, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p->setBrush(Qt::NoBrush);
+            p->drawPath(path);
+        }
+
+        bool drawSpinBox(const QStyleOptionComplex* option, QPainter* p, const QWidget* widget, const QStyle* style)
+        {
+            const auto* spinBox = qstyleoption_cast<const QStyleOptionSpinBox*>(option);
+            if (!spinBox || !style) {
+                return false;
+            }
+            const Tokens t = current();
+            const bool enabled = option->state & QStyle::State_Enabled;
+            const bool focus = enabled && (option->state & QStyle::State_HasFocus);
+            const bool hover = enabled && (option->state & QStyle::State_MouseOver);
+            const bool sunken = option->state & QStyle::State_Sunken;
+            const qreal radius = inputRadius(widget);
+
+            p->save();
+            p->setRenderHint(QPainter::Antialiasing);
+
+            if (spinBox->frame) {
+                fillRounded(p, QRectF(spinBox->rect), radius, c(enabled ? t.bgSurface : t.bgWindow));
+            }
+
+            if (spinBox->buttonSymbols != QAbstractSpinBox::NoButtons) {
+                const QRect upRect = style->subControlRect(QStyle::CC_SpinBox, spinBox, QStyle::SC_SpinBoxUp, widget);
+                const QRect downRect = style->subControlRect(QStyle::CC_SpinBox, spinBox, QStyle::SC_SpinBoxDown, widget);
+                const bool upCanStep = enabled && (spinBox->stepEnabled & QAbstractSpinBox::StepUpEnabled);
+                const bool downCanStep = enabled && (spinBox->stepEnabled & QAbstractSpinBox::StepDownEnabled);
+                const bool upActive = (spinBox->activeSubControls & QStyle::SC_SpinBoxUp) != 0;
+                const bool downActive = (spinBox->activeSubControls & QStyle::SC_SpinBoxDown) != 0;
+
+                const auto paintStepPill = [&](const QRect& rect, bool active, bool canStep) {
+                    if (!canStep || !active || !rect.isValid()) {
+                        return;
+                    }
+                    const QColor pillColor = c((hover && sunken) ? t.accentSubtle : t.bgControlHover);
+                    fillRounded(p, QRectF(rect).adjusted(2.0, 2.0, -2.0, -2.0), RadiusSmall, pillColor);
+                };
+                if (hover || sunken) {
+                    paintStepPill(upRect, upActive, upCanStep);
+                    paintStepPill(downRect, downActive, downCanStep);
+                }
+
+                const auto glyphColor = [&](bool active, bool canStep) {
+                    if (!canStep) {
+                        return c(t.textDisabled);
+                    }
+                    if (active && (hover || sunken)) {
+                        return c(t.textPrimary);
+                    }
+                    return c(t.textSecondary);
+                };
+
+                if (spinBox->buttonSymbols == QAbstractSpinBox::PlusMinus) {
+                    auto drawCross = [&](const QRect& r, bool plus, const QColor& color) {
+                        const QPointF center = QRectF(r).center();
+                        p->setPen(QPen(color, 1.5, Qt::SolidLine, Qt::RoundCap));
+                        p->drawLine(center - QPointF(3.0, 0.0), center + QPointF(3.0, 0.0));
+                        if (plus) {
+                            p->drawLine(center - QPointF(0.0, 3.0), center + QPointF(0.0, 3.0));
+                        }
+                    };
+                    drawCross(upRect, true, glyphColor(upActive, upCanStep));
+                    drawCross(downRect, false, glyphColor(downActive, downCanStep));
+                } else {
+                    drawHairlineChevron(p, QRectF(upRect).adjusted(1, 2, -1, 0), -1, glyphColor(upActive, upCanStep));
+                    drawHairlineChevron(p, QRectF(downRect).adjusted(1, 0, -1, -2), 1, glyphColor(downActive, downCanStep));
+                }
+            }
+
+            if (spinBox->frame) {
+                if (focus) {
+                    strokeRounded(p, spinBox->rect, radius, c(t.accent), focusRingWidth());
+                } else {
+                    const QColor border = c(enabled ? (hover ? t.textSecondary : t.borderInput) : t.borderSubtle);
+                    strokeRounded(p, spinBox->rect, radius, border, 1.0);
+                }
+            }
+
+            p->restore();
+            return true;
+        }
+
+        bool drawComboBox(const QStyleOptionComplex* option, QPainter* p, const QWidget* widget, const QStyle* style)
+        {
+            const auto* combo = qstyleoption_cast<const QStyleOptionComboBox*>(option);
+            if (!combo || !style) {
+                return false;
+            }
+            const Tokens t = current();
+            const bool enabled = option->state & QStyle::State_Enabled;
+            const bool hover = enabled && (option->state & QStyle::State_MouseOver);
+            const bool sunken = enabled && (option->state & (QStyle::State_Sunken | QStyle::State_On));
+            const bool focus = enabled && (option->state & QStyle::State_HasFocus);
+            const qreal radius = RadiusControl;
+
+            p->save();
+            p->setRenderHint(QPainter::Antialiasing);
+
+            if (combo->subControls & QStyle::SC_ComboBoxFrame) {
+                if (combo->frame) {
+                    const QColor fill = combo->editable
+                                            ? c(enabled ? t.bgSurface : t.bgWindow)
+                                            : c(!enabled ? t.bgControl : (sunken ? t.borderSubtle : (hover ? t.bgControlHover : t.bgControl)));
+                    fillRounded(p, QRectF(combo->rect), radius, fill);
+                    if (focus) {
+                        strokeRounded(p, combo->rect, radius, c(t.accent), focusRingWidth());
+                    } else {
+                        const QColor restBorder = c(combo->editable ? t.borderInput : t.borderStrong);
+                        const QColor border = !enabled ? c(t.borderSubtle) : (hover ? c(t.textSecondary) : restBorder);
+                        strokeRounded(p, combo->rect, radius, border, 1.0);
+                    }
+                }
+            }
+
+            if (combo->subControls & QStyle::SC_ComboBoxArrow) {
+                const QRect arrowRect = style->subControlRect(QStyle::CC_ComboBox, combo, QStyle::SC_ComboBoxArrow, widget);
+                if (arrowRect.isValid()) {
+                    if (combo->editable && (hover || sunken)) {
+                        const QColor pill = c(sunken ? t.accentSubtle : t.bgControlHover);
+                        fillRounded(p, QRectF(arrowRect).adjusted(2.0, 2.0, -2.0, -2.0), RadiusSmall, pill);
+                    }
+                    const QColor arrowColor = c(!enabled ? t.textDisabled : (hover || sunken ? t.textPrimary : t.textSecondary));
+                    drawHairlineChevron(p, QRectF(arrowRect), 1, arrowColor);
+                }
+            }
+
+            p->restore();
+            return true;
+        }
+
         // ---------------------------------------------------------------- list headers
         // Lists / tables (DESIGN.md section 5): header on the list's own background, bottom
         // border only, no column lines. Vertical headers keep the upstream look.
@@ -917,6 +1069,12 @@ namespace Qafl::Painter
         }
         if (control == QStyle::CC_ToolButton) {
             return drawToolButton(option, painter, widget, style);
+        }
+        if (control == QStyle::CC_SpinBox) {
+            return drawSpinBox(option, painter, widget, style);
+        }
+        if (control == QStyle::CC_ComboBox) {
+            return drawComboBox(option, painter, widget, style);
         }
         return false;
     }
