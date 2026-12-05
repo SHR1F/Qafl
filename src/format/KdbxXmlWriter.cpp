@@ -434,12 +434,13 @@ void KdbxXmlWriter::writeEntry(const Entry* entry)
         if (protect) {
             if (!m_innerStreamProtectionDisabled && m_randomStream) {
                 m_xml.writeAttribute("Protected", "True");
-                bool ok;
-                QByteArray rawData = m_randomStream->process(entry->attributes()->value(key).toUtf8(), &ok);
-                if (!ok) {
+                auto rawData = entry->attributes()->value(key).toUtf8();
+                if (m_randomStream->processInPlace(rawData)) {
+                    value = QString::fromLatin1(rawData.toBase64());
+                } else {
                     raiseError(m_randomStream->errorString());
                 }
-                value = QString::fromLatin1(rawData.toBase64());
+                rawData.fill(0);
             } else {
                 m_xml.writeAttribute("ProtectInMemory", "True");
                 value = entry->attributes()->value(key);

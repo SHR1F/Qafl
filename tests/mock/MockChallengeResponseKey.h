@@ -33,6 +33,7 @@ public:
     QByteArray rawKey() const override;
 
     bool challenge(const QByteArray& challenge) override;
+    QSharedPointer<ChallengeResponseKey> clone() const override;
 
     /**
      * Make the next challenges fail, e.g., to simulate a hardware key that is not touched in time.

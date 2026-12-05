@@ -22,6 +22,8 @@
 #include "Key.h"
 #include "drivers/YubiKey.h"
 
+#include <QSharedPointer>
+
 class ChallengeResponseKey : public Key
 {
 public:
@@ -33,6 +35,7 @@ public:
     YubiKeySlot slotData() const;
 
     virtual bool challenge(const QByteArray& challenge);
+    virtual QSharedPointer<ChallengeResponseKey> clone() const;
     QString error() const;
 
     QByteArray serialize() const override;

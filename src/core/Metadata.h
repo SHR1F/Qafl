@@ -168,6 +168,8 @@ public:
     void copyAttributesFrom(const Metadata* other);
 
 private:
+    friend class Database;
+
     template <class P, class V> bool set(P& property, const V& value);
     template <class P, class V> bool set(P& property, const V& value, QDateTime& dateTime);
 

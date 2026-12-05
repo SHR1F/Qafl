@@ -41,6 +41,7 @@ HmacBlockStream::HmacBlockStream(QIODevice* baseDevice, QByteArray key, qint32 b
 HmacBlockStream::~HmacBlockStream()
 {
     close();
+    m_key.fill(0);
 }
 
 void HmacBlockStream::init()
@@ -154,7 +155,9 @@ bool HmacBlockStream::readHashedBlock()
     }
 
     CryptoHash hasher(CryptoHash::Sha256, true);
-    hasher.setKey(getCurrentHmacKey());
+    auto blockKey = getCurrentHmacKey();
+    hasher.setKey(blockKey);
+    blockKey.fill(0);
     hasher.addData(Endian::sizedIntToBytes<quint64>(m_blockIndex, ByteOrder));
     hasher.addData(blockSizeBytes);
     hasher.addData(m_buffer);
@@ -209,7 +212,9 @@ qint64 HmacBlockStream::writeData(const char* data, qint64 maxSize)
 bool HmacBlockStream::writeHashedBlock()
 {
     CryptoHash hasher(CryptoHash::Sha256, true);
-    hasher.setKey(getCurrentHmacKey());
+    auto blockKey = getCurrentHmacKey();
+    hasher.setKey(blockKey);
+    blockKey.fill(0);
     hasher.addData(Endian::sizedIntToBytes<quint64>(m_blockIndex, ByteOrder));
     hasher.addData(Endian::sizedIntToBytes<qint32>(m_buffer.size(), ByteOrder));
     hasher.addData(m_buffer);

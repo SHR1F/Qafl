@@ -64,6 +64,7 @@
 #include <QStackedWidget>
 #include <QTemporaryDir>
 #include <QTemporaryFile>
+#include <QSignalSpy>
 #include <QTest>
 #include <QTextStream>
 #include <QTimer>
@@ -649,14 +650,17 @@ private slots:
             lastSample = longestGap = 0;
             saveSampler.start(SaveSampleIntervalMs);
             saveTimer.start();
-            const bool saved = vault->save();
+            QSignalSpy saved(database.data(), &Database::databaseSaved);
+            QVERIFY(vault->save());
+            QVERIFY(window->isEnabled());
+            QVERIFY(saved.wait(10000));
             const auto elapsed = saveTimer.nsecsElapsed() / 1000000.0;
             saveSampler.stop();
             recordSampleGap(elapsed);
-            // The worker can keep the window disabled while the GUI event loop still runs.
             saveStalls.append(qMax(0.0, longestGap - SaveSampleIntervalMs));
             saveElapsed.append(elapsed);
-            QVERIFY(saved && !database->isModified() && window->isEnabled());
+            QVERIFY(!database->isModified() && window->isEnabled());
+            QVERIFY(!mainWindowDisabledDuringSave);
             drainEvents();
         }
 

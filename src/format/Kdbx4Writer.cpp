@@ -18,6 +18,7 @@
 #include "Kdbx4Writer.h"
 
 #include <QBuffer>
+#include <QScopeGuard>
 
 #include "config-keepassx.h"
 #include "crypto/CryptoHash.h"
@@ -46,6 +47,7 @@ bool Kdbx4Writer::writeDatabase(QIODevice* device, Database* db)
     QByteArray masterSeed = randomGen()->randomArray(32);
     QByteArray encryptionIV = randomGen()->randomArray(ivSize);
     QByteArray protectedStreamKey = randomGen()->randomArray(64);
+    const auto clearProtectedStreamKey = qScopeGuard([&] { protectedStreamKey.fill(0); });
     QByteArray endOfHeader = "\r\n\r\n";
 
     if (!db->setKey(db->key(), false, true)) {
@@ -56,9 +58,12 @@ bool Kdbx4Writer::writeDatabase(QIODevice* device, Database* db)
     // generate transformed database key
     CryptoHash hash(CryptoHash::Sha256);
     hash.addData(masterSeed);
-    Q_ASSERT(!db->transformedDatabaseKey().isEmpty());
-    hash.addData(db->transformedDatabaseKey());
+    auto transformedKey = db->transformedDatabaseKey();
+    const auto clearTransformedKey = qScopeGuard([&] { transformedKey.fill(0); });
+    Q_ASSERT(!transformedKey.isEmpty());
+    hash.addData(transformedKey);
     QByteArray finalKey = hash.result();
+    const auto clearFinalKey = qScopeGuard([&] { finalKey.fill(0); });
 
     // write header
     QByteArray headerData;
@@ -105,16 +110,19 @@ bool Kdbx4Writer::writeDatabase(QIODevice* device, Database* db)
     QByteArray headerHash = CryptoHash::hash(headerData, CryptoHash::Sha256);
 
     // write HMAC-authenticated cipher stream
-    QByteArray hmacKey = KeePass2::hmacKey(masterSeed, db->transformedDatabaseKey());
-    QByteArray headerHmac =
-        CryptoHash::hmac(headerData, HmacBlockStream::getHmacKey(UINT64_MAX, hmacKey), CryptoHash::Sha256);
+    QByteArray hmacKey = KeePass2::hmacKey(masterSeed, transformedKey);
+    const auto clearHmacKey = qScopeGuard([&] { hmacKey.fill(0); });
+    transformedKey.fill(0);
+    QByteArray headerHmacKey = HmacBlockStream::getHmacKey(UINT64_MAX, hmacKey);
+    QByteArray headerHmac = CryptoHash::hmac(headerData, headerHmacKey, CryptoHash::Sha256);
+    headerHmacKey.fill(0);
     CHECK_RETURN_FALSE(writeData(device, headerHash));
     CHECK_RETURN_FALSE(writeData(device, headerHmac));
 
     QScopedPointer<HmacBlockStream> hmacBlockStream;
     QScopedPointer<SymmetricCipherStream> cipherStream;
 
-    hmacBlockStream.reset(new HmacBlockStream(device, hmacKey));
+    hmacBlockStream.reset(new HmacBlockStream(device, std::move(hmacKey)));
     if (!hmacBlockStream->open(QIODevice::WriteOnly)) {
         raiseError(hmacBlockStream->errorString());
         return false;
@@ -122,7 +130,9 @@ bool Kdbx4Writer::writeDatabase(QIODevice* device, Database* db)
 
     cipherStream.reset(new SymmetricCipherStream(hmacBlockStream.data()));
 
-    if (!cipherStream->init(mode, SymmetricCipher::Encrypt, finalKey, encryptionIV)) {
+    const bool cipherReady = cipherStream->init(mode, SymmetricCipher::Encrypt, finalKey, encryptionIV);
+    finalKey.fill(0);
+    if (!cipherReady) {
         raiseError(cipherStream->errorString());
         return false;
     }
@@ -165,6 +175,8 @@ bool Kdbx4Writer::writeDatabase(QIODevice* device, Database* db)
         raiseError(randomStream.errorString());
         return false;
     }
+
+    protectedStreamKey.fill(0);
 
     KdbxXmlWriter xmlWriter(db->formatVersion(), idxMap);
     xmlWriter.writeDatabase(outputDevice, db, &randomStream, headerHash);

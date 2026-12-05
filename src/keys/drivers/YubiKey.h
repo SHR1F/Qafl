@@ -58,10 +58,12 @@ public:
     KeyMap foundKeys();
     int connectedKeys();
 
-    ChallengeResult challenge(YubiKeySlot slot, const QByteArray& challenge, Botan::secure_vector<char>& response);
+    ChallengeResult challenge(YubiKeySlot slot,
+                              const QByteArray& challenge,
+                              Botan::secure_vector<char>& response,
+                              QString& error);
     bool testChallenge(YubiKeySlot slot, bool* wouldBlock = nullptr);
 
-    QString errorMessage();
 
 signals:
     /**
@@ -91,7 +93,6 @@ private:
     QTimer m_interactionTimer;
     bool m_initialized = false;
     bool m_findingKeys = false;
-    QString m_error;
 
     // Prevents multiple simultaneous operations on hardware keys
     static QMutex s_interfaceMutex;

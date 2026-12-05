@@ -18,23 +18,32 @@
 
 #include "Database.h"
 
-#include "core/AsyncTask.h"
 #include "core/FileWatcher.h"
 #include "core/Group.h"
 #include "crypto/Random.h"
 #include "format/KdbxXmlReader.h"
 #include "format/KeePass2Reader.h"
 #include "format/KeePass2Writer.h"
+#include "keys/ChallengeResponseKey.h"
 #include "streams/HashingStream.h"
 
+#include <QBuffer>
+#include <QCollator>
+#include <QDir>
 #include <QFileInfo>
+#include <QFutureWatcher>
 #include <QJsonObject>
+#include <QPromise>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QScopeGuard>
+#include <QThread>
+#include <QThreadPool>
 #include <QTemporaryFile>
 #include <QTimer>
 
 #include <algorithm>
+#include <vector>
 
 #ifdef Q_OS_WIN
 #include <Windows.h>
@@ -42,13 +51,237 @@
 
 QHash<QUuid, QPointer<Database>> Database::s_uuidMap;
 
+// Capture only persisted values. Qt containers share their storage until either side writes.
+// The writer's QObject tree is constructed and destroyed entirely on the worker thread.
+struct Database::SaveSnapshot
+{
+    struct EntryRecord
+    {
+        explicit EntryRecord(const Entry& entry)
+            : uuid(entry.m_uuid)
+            , data(entry.m_data)
+            , attributes(entry.m_attributes->m_attributes)
+            , protectedAttributes(entry.m_attributes->m_protectedAttributes)
+            , attachments(entry.m_attachments->m_attachments)
+            , associations(entry.m_autoTypeAssociations->m_associations)
+            , customData(entry.m_customData->m_data)
+        {
+            // These caches are derived from attributes and are not used by the writers.
+            data.totpSettings.reset();
+            data.passwordHealth.reset();
+            history.reserve(entry.m_history.size());
+            for (const auto* item : entry.m_history) {
+                history.emplace_back(*item);
+            }
+        }
+
+        Entry* materialize() const
+        {
+            auto* entry = new Entry;
+            entry->m_uuid = uuid;
+            entry->m_data = data;
+            entry->m_attributes->m_attributes = attributes;
+            entry->m_attributes->m_protectedAttributes = protectedAttributes;
+            entry->m_attachments->m_attachments = attachments;
+            entry->m_autoTypeAssociations->m_associations = associations;
+            entry->m_customData->m_data = customData;
+            entry->m_updateTimeinfo = false;
+            entry->m_history.reserve(history.size());
+            for (const auto& item : history) {
+                // The XML writer distinguishes history entries by their null QObject parent.
+                auto* historyEntry = item.materialize();
+                historyEntry->m_historyOwner = entry;
+                entry->m_history.append(historyEntry);
+            }
+            return entry;
+        }
+
+        QUuid uuid;
+        EntryData data;
+        decltype(EntryAttributes::m_attributes) attributes;
+        decltype(EntryAttributes::m_protectedAttributes) protectedAttributes;
+        decltype(EntryAttachments::m_attachments) attachments;
+        decltype(AutoTypeAssociations::m_associations) associations;
+        decltype(CustomData::m_data) customData;
+        std::vector<EntryRecord> history;
+    };
+
+    struct GroupRecord
+    {
+        explicit GroupRecord(const Group& group)
+            : uuid(group.m_uuid)
+            , data(group.m_data)
+            , customData(group.m_customData->m_data)
+            , topEntry(group.m_lastTopVisibleEntry ? group.m_lastTopVisibleEntry->m_uuid : QUuid())
+        {
+            entries.reserve(group.m_entries.size());
+            for (const auto* entry : group.m_entries) {
+                entries.emplace_back(*entry);
+            }
+            children.reserve(group.m_children.size());
+            for (const auto* child : group.m_children) {
+                children.emplace_back(*child);
+            }
+        }
+
+        Group* materialize() const
+        {
+            auto* group = new Group;
+            group->m_uuid = uuid;
+            group->m_data = data;
+            group->m_customData->m_data = customData;
+            group->m_updateTimeinfo = false;
+            group->m_entries.reserve(entries.size());
+            for (const auto& item : entries) {
+                auto* entry = item.materialize();
+                entry->setParent(group);
+                entry->m_group = group;
+                group->m_entries.append(entry);
+                if (item.uuid == topEntry) {
+                    group->m_lastTopVisibleEntry = entry;
+                }
+            }
+            group->m_children.reserve(children.size());
+            for (const auto& item : children) {
+                auto* child = item.materialize();
+                child->QObject::setParent(group);
+                child->m_parent = group;
+                group->m_children.append(child);
+            }
+            return group;
+        }
+
+        QUuid uuid;
+        Group::GroupData data;
+        decltype(CustomData::m_data) customData;
+        QUuid topEntry;
+        std::vector<EntryRecord> entries;
+        std::vector<GroupRecord> children;
+    };
+
+    explicit SaveSnapshot(const Database& db)
+        : uuid(db.m_uuid)
+        , formatVersion(db.m_data.formatVersion)
+        , cipher(db.m_data.cipher)
+        , compressionAlgorithm(db.m_data.compressionAlgorithm)
+        , kdf(db.m_data.kdf->clone())
+        , publicCustomData(db.m_data.publicCustomData)
+        , deletedObjects(db.m_deletedObjects)
+        , root(*db.m_rootGroup)
+        , metadata(db.m_metadata->m_data)
+        , customIconsOrder(db.m_metadata->m_customIconsOrder)
+        , customIcons(db.m_metadata->m_customIcons)
+        , customIconsHashes(db.m_metadata->m_customIconsHashes)
+        , customMetadata(db.m_metadata->m_customData->m_data)
+        , recycleBin(groupId(db.m_metadata->m_recycleBin))
+        , recycleBinChanged(db.m_metadata->m_recycleBinChanged)
+        , entryTemplatesGroup(groupId(db.m_metadata->m_entryTemplatesGroup))
+        , entryTemplatesGroupChanged(db.m_metadata->m_entryTemplatesGroupChanged)
+        , lastSelectedGroup(groupId(db.m_metadata->m_lastSelectedGroup))
+        , lastTopVisibleGroup(groupId(db.m_metadata->m_lastTopVisibleGroup))
+        , masterKeyChanged(db.m_metadata->m_masterKeyChanged)
+        , settingsChanged(db.m_metadata->m_settingsChanged)
+    {
+    }
+
+    std::unique_ptr<Database> materialize() const
+    {
+        auto db = std::unique_ptr<Database>(new Database(Purpose::SaveWriter));
+        db->m_uuid = uuid;
+        db->m_data.formatVersion = formatVersion;
+        db->m_data.cipher = cipher;
+        db->m_data.compressionAlgorithm = compressionAlgorithm;
+        db->m_data.kdf = kdf;
+        db->m_data.key = key;
+        db->m_data.publicCustomData = publicCustomData;
+        db->m_deletedObjects = deletedObjects;
+        db->m_rootGroup = root.materialize();
+        db->m_rootGroup->QObject::setParent(db.get());
+
+        auto* target = db->m_metadata.data();
+        const auto group = [&db](const QUuid& id) {
+            return id.isNull() ? nullptr : db->m_rootGroup->findGroupByUuid(id);
+        };
+        target->m_data = metadata;
+        target->m_customIconsOrder = customIconsOrder;
+        target->m_customIcons = customIcons;
+        target->m_customIconsHashes = customIconsHashes;
+        target->m_customData->m_data = customMetadata;
+        target->m_recycleBin = group(recycleBin);
+        target->m_recycleBinChanged = recycleBinChanged;
+        target->m_entryTemplatesGroup = group(entryTemplatesGroup);
+        target->m_entryTemplatesGroupChanged = entryTemplatesGroupChanged;
+        target->m_lastSelectedGroup = group(lastSelectedGroup);
+        target->m_lastTopVisibleGroup = group(lastTopVisibleGroup);
+        target->m_masterKeyChanged = masterKeyChanged;
+        target->m_settingsChanged = settingsChanged;
+        target->m_updateDatetime = false;
+
+        // Each write needs fresh padding to prevent deduplication side channels.
+        const auto length = Random::instance()->randomUIntRange(64, 512);
+        target->customData()->set(CustomData::RandomSlug, Random::instance()->randomArray(length).toHex());
+        return db;
+    }
+
+    static QUuid groupId(const Group* group)
+    {
+        return group ? group->m_uuid : QUuid();
+    }
+
+    QUuid uuid;
+    quint32 formatVersion;
+    QUuid cipher;
+    CompressionAlgorithm compressionAlgorithm;
+    QSharedPointer<Kdf> kdf;
+    QSharedPointer<const CompositeKey> key;
+    QVariantMap publicCustomData;
+    QList<DeletedObject> deletedObjects;
+    GroupRecord root;
+    Metadata::MetadataData metadata;
+    decltype(Metadata::m_customIconsOrder) customIconsOrder;
+    decltype(Metadata::m_customIcons) customIcons;
+    decltype(Metadata::m_customIconsHashes) customIconsHashes;
+    decltype(CustomData::m_data) customMetadata;
+    QUuid recycleBin;
+    QDateTime recycleBinChanged;
+    QUuid entryTemplatesGroup;
+    QDateTime entryTemplatesGroupChanged;
+    QUuid lastSelectedGroup;
+    QUuid lastTopVisibleGroup;
+    QDateTime masterKeyChanged;
+    QDateTime settingsChanged;
+};
+
+struct Database::SaveResult
+{
+    SaveState state = SaveState::Failed;
+    QString error;
+    QString realPath;
+    QByteArray hash;
+    quint32 formatVersion = 0;
+    QSharedPointer<Kdf> kdf;
+    std::unique_ptr<PasswordKey> masterSeed;
+    std::unique_ptr<PasswordKey> transformedKey;
+    std::unique_ptr<PasswordKey> challengeKey;
+};
+
 Database::Database()
+    : Database(Purpose::Vault)
+{
+}
+
+Database::Database(Purpose purpose)
     : m_metadata(new Metadata(this))
     , m_data()
     , m_rootGroup(nullptr)
-    , m_fileWatcher(new FileWatcher(this))
-    , m_uuid(QUuid::createUuid())
+    , m_fileWatcher(purpose == Purpose::Vault ? new FileWatcher(this) : nullptr)
+    , m_uuid(purpose == Purpose::Vault ? QUuid::createUuid() : QUuid())
 {
+    if (purpose == Purpose::SaveWriter) {
+        setEmitModified(false);
+        return;
+    }
+
     // setup modified timer
     m_modifiedTimer.setSingleShot(true);
     connect(this, &Database::emitModifiedChanged, this, [this](bool value) {
@@ -94,7 +327,12 @@ Database::Database(const QString& filePath)
 
 Database::~Database()
 {
-    releaseData();
+    if (m_fileWatcher) {
+        releaseData();
+    } else {
+        // Destroy the snapshot tree before its DatabaseData members.
+        delete m_rootGroup;
+    }
 }
 
 QUuid Database::uuid() const
@@ -130,6 +368,8 @@ bool Database::open(QSharedPointer<const CompositeKey> key, QString* error)
  */
 bool Database::open(const QString& filePath, QSharedPointer<const CompositeKey> key, QString* error)
 {
+    waitForPendingSaves();
+
     if (filePath.isEmpty()) {
         if (error) {
             *error = tr("No file path was provided.");
@@ -160,23 +400,22 @@ bool Database::open(const QString& filePath, QSharedPointer<const CompositeKey> 
     }
 
     setEmitModified(false);
+    const auto restoreModifiedSignals = qScopeGuard([this] { setEmitModified(true); });
 
-    // update the hash of the first block
-    m_fileBlockHash.clear();
     auto fileBlockData = dbFile.peek(kFileBlockToHashSizeBytes);
-    if (fileBlockData.size() != kFileBlockToHashSizeBytes) {
-        if (dbFile.size() >= kFileBlockToHashSizeBytes) {
-            if (error) {
-                *error = tr("Database file read error.");
-            }
-            return false;
+    if (fileBlockData.isEmpty() && dbFile.error() != QFile::NoError) {
+        if (error) {
+            *error = tr("Database file read error.");
         }
-    } else {
-        m_fileBlockHash = QCryptographicHash::hash(fileBlockData, QCryptographicHash::Md5);
+        return false;
     }
+    const auto fileBlockHash = fileBlockData.isEmpty()
+                                   ? QByteArray()
+                                   : QCryptographicHash::hash(fileBlockData, QCryptographicHash::Sha256);
 
     KeePass2Reader reader;
     if (!reader.readDatabase(&dbFile, std::move(key), this)) {
+        m_fileBlockHash = fileBlockHash;
         if (error) {
             *error = tr("Error while reading the database: %1").arg(reader.errorString());
         }
@@ -184,13 +423,16 @@ bool Database::open(const QString& filePath, QSharedPointer<const CompositeKey> 
     }
 
     setFilePath(filePath);
+    m_fileBlockHash = fileBlockHash;
     dbFile.close();
 
     markAsClean();
 
     emit databaseOpened();
-    m_fileWatcher->start(canonicalFilePath(), 30, 1);
-    setEmitModified(true);
+    m_fileWatcher->start(canonicalFilePath(), 30, 1, m_fileBlockHash);
+    m_fileWatcher->resume();
+    m_saveState = SaveState::Saved;
+    m_saveError.clear();
 
     return true;
 }
@@ -205,6 +447,9 @@ quint32 Database::formatVersion() const
 
 void Database::setFormatVersion(quint32 version)
 {
+    if (m_data.formatVersion != version && isSaving()) {
+        markAsModified();
+    }
     m_data.formatVersion = version;
 }
 
@@ -216,261 +461,427 @@ bool Database::hasMinorVersionMismatch() const
     return m_data.formatVersion > KeePass2::FILE_VERSION_MAX;
 }
 
-bool Database::isSaving()
+bool Database::isSaving() const
 {
-    bool locked = m_saveMutex.tryLock();
-    if (locked) {
-        m_saveMutex.unlock();
-    }
-    return !locked;
+    return m_saveWatcher;
 }
 
-/**
- * Save the database to the current file path. It is an error to call this function
- * if no file path has been defined.
- *
- * @param error error message in case of failure
- * @param atomic Use atomic file transactions
- * @param backupFilePath Absolute file path to write the backup file to. Pass an empty QString to disable backup.
- * @return true on success
- */
+quint64 Database::dirtyRevision() const
+{
+    return m_dirtyRevision;
+}
+
+quint64 Database::committedRevision() const
+{
+    return m_committedRevision;
+}
+
 bool Database::save(SaveAction action, const QString& backupFilePath, QString* error)
 {
-    Q_ASSERT(!m_data.filePath.isEmpty());
-    if (m_data.filePath.isEmpty()) {
-        if (error) {
-            *error = tr("Could not save, database does not point to a valid file.");
-        }
-        return false;
-    }
-
     return saveAs(m_data.filePath, action, backupFilePath, error);
 }
 
-/**
- * Save the database to a specific file.
- *
- * If atomic is false, this function uses QTemporaryFile instead of QSaveFile
- * due to a bug in Qt (https://bugreports.qt.io/browse/QTBUG-57299) that may
- * prevent the QSaveFile from renaming itself when using Dropbox, Google Drive,
- * or OneDrive.
- *
- * The risk in using QTemporaryFile is that the rename function is not atomic
- * and may result in loss of data if there is a crash or power loss at the
- * wrong moment.
- *
- * @param filePath Absolute path of the file to save
- * @param error error message in case of failure
- * @param atomic Use atomic file transactions
- * @param backupFilePath Absolute path to the location where the backup should be stored. Passing an empty string
- * disables backup.
- * @return true on success
- */
 bool Database::saveAs(const QString& filePath, SaveAction action, const QString& backupFilePath, QString* error)
 {
-    // Disallow overlapping save operations
-    if (isSaving()) {
-        if (error) {
-            *error = tr("Database save is already in progress.");
-        }
-        return false;
-    }
-
-    // Never save an uninitialized database
-    if (!isInitialized()) {
-        if (error) {
-            *error = tr("Could not save, database has not been initialized!");
-        }
-        return false;
-    }
-
-    // Make sure we don't overwrite external modifications unless explicitly allowed
-    if (!m_ignoreFileChangesUntilSaved && !m_fileBlockHash.isEmpty() && filePath == m_data.filePath) {
-        QFile dbFile(filePath);
-        if (dbFile.exists()) {
-            if (!dbFile.open(QIODevice::ReadOnly)) {
-                if (error) {
-                    *error = tr("Unable to open file %1.").arg(filePath);
-                }
-                return false;
-            }
-            auto fileBlockData = dbFile.read(kFileBlockToHashSizeBytes);
-            if (fileBlockData.size() == kFileBlockToHashSizeBytes) {
-                auto hash = QCryptographicHash::hash(fileBlockData, QCryptographicHash::Md5);
-                if (m_fileBlockHash != hash) {
-                    if (error) {
-                        *error = tr("Database file has unmerged changes.");
-                    }
-                    // emit the databaseFileChanged(true) signal async
-                    QMetaObject::invokeMethod(this, "databaseFileChanged", Qt::QueuedConnection, Q_ARG(bool, true));
-                    return false;
-                }
-            } else if (dbFile.size() >= kFileBlockToHashSizeBytes) {
-                if (error) {
-                    *error = tr("Database file read error.");
-                }
-                return false;
-            }
-        }
-    }
-
-    // Clear read-only flag
-    m_fileWatcher->stop();
-
-    // Add random data to prevent side-channel data deduplication attacks
-    int length = Random::instance()->randomUIntRange(64, 512);
-    m_metadata->customData()->set(CustomData::RandomSlug, Random::instance()->randomArray(length).toHex());
-
-    // Prevent destructive operations while saving
-    QMutexLocker locker(&m_saveMutex);
-
-    QFileInfo fileInfo(filePath);
-    auto realFilePath = fileInfo.exists() ? fileInfo.canonicalFilePath() : fileInfo.absoluteFilePath();
-    bool isNewFile = !QFile::exists(realFilePath);
-
-#ifdef Q_OS_WIN
-    bool isHidden = fileInfo.isHidden();
-#endif
-
-    bool ok = AsyncTask::runAndWaitForFuture([&] { return performSave(realFilePath, action, backupFilePath, error); });
-    if (ok) {
-        setFilePath(filePath);
-        markAsClean();
-        if (isNewFile) {
-            QFile::setPermissions(realFilePath, QFile::ReadUser | QFile::WriteUser);
-        }
-
-#ifdef Q_OS_WIN
-        if (isHidden) {
-            SetFileAttributes(realFilePath.toStdWString().c_str(), FILE_ATTRIBUTE_HIDDEN);
-        }
-#endif
-        m_ignoreFileChangesUntilSaved = false;
-        m_fileWatcher->start(realFilePath, 30, 1);
-    } else {
-        // Saving failed, don't rewatch file since it does not represent our database
-        markAsModified();
-    }
-
-    return ok;
+    return saveSynchronously({filePath, action, backupFilePath}, error);
 }
 
-bool Database::performSave(const QString& filePath, SaveAction action, const QString& backupFilePath, QString* error)
+bool Database::saveCopy(const QString& filePath, QString* error)
 {
-    if (!backupFilePath.isNull()) {
-        backupDatabase(filePath, backupFilePath);
+    return saveSynchronously({filePath, Atomic, {}}, error, true);
+}
+
+bool Database::saveSynchronously(const SaveRequest& request, QString* error, bool copy)
+{
+    waitForPendingSaves();
+    if (!startSave(request, false, copy)) {
+        if (error) {
+            *error = !isInitialized() ? tr("Could not save, database has not been initialized!")
+                                     : tr("Could not save, database does not point to a valid file.");
+        }
+        return false;
     }
 
-    QFileInfo info(filePath);
-    auto createTime = info.exists() ? info.birthTime() : QDateTime::currentDateTime();
+    auto* watcher = m_saveWatcher;
+    watcher->waitForFinished();
+    return finishSave(watcher, false, error);
+}
 
-    switch (action) {
-    case Atomic: {
-        QSaveFile saveFile(filePath);
-        if (saveFile.open(QIODevice::WriteOnly)) {
-            HashingStream hashingStream(&saveFile, QCryptographicHash::Md5, kFileBlockToHashSizeBytes);
-            if (!hashingStream.open(QIODevice::WriteOnly)) {
-                return false;
-            }
-            // write the database to the file
-            if (!writeDatabase(&hashingStream, error)) {
-                return false;
-            }
+bool Database::saveAsync(SaveAction action, const QString& backupFilePath)
+{
+    if (isSaving()) {
+        return !m_savingCopy;
+    }
+    return startSave({m_data.filePath, action, backupFilePath}, true);
+}
 
-            // Retain original creation time
-            saveFile.setFileTime(createTime, QFile::FileBirthTime);
+bool Database::waitForPendingSaves(QString* error)
+{
+    Q_ASSERT(QThread::currentThread() == thread());
+    while (auto* watcher = m_saveWatcher) {
+        watcher->waitForFinished();
+        finishSave(watcher, true);
+    }
+    if (error) {
+        *error = m_saveError;
+    }
+    return m_saveState == SaveState::Saved;
+}
 
-            if (saveFile.commit()) {
-                // store the new hash
-                m_fileBlockHash = hashingStream.hashingResult();
+bool Database::flushPendingSave(SaveAction action, const QString& backupFilePath, QString* error)
+{
+    if (isSaving()) {
+        return waitForPendingSaves(error);
+    }
+    if (!isModified() && !hasNonDataChanges()) {
+        return true;
+    }
+    return save(action, backupFilePath, error);
+}
 
-                // successfully saved database file
-                return true;
-            }
+std::unique_ptr<const Database::SaveSnapshot> Database::createSaveSnapshot() const
+{
+    auto snapshot = std::make_unique<SaveSnapshot>(*this);
+    // Capture static key components and independent hardware challenge state.
+    auto key = QSharedPointer<CompositeKey>::create();
+    for (const auto& component : m_data.key->keys()) {
+        auto copy = QSharedPointer<PasswordKey>::create();
+        auto raw = component->rawKey();
+        copy->setRawKey(raw);
+        raw.fill(0);
+        key->addKey(copy);
+    }
+    for (const auto& component : m_data.key->challengeResponseKeys()) {
+        key->addChallengeResponseKey(component->clone());
+    }
+    snapshot->key = key;
+    return snapshot;
+}
+
+bool Database::startSave(const SaveRequest& request, bool background, bool copy)
+{
+    Q_ASSERT(QThread::currentThread() == thread());
+    Q_ASSERT(!isSaving());
+    if (!isInitialized() || request.filePath.isEmpty()) {
+        if (background) {
+            notifySaveState(SaveState::Failed,
+                            tr("Could not save, database does not point to an initialized vault file."));
         }
+        return false;
+    }
 
-        if (error) {
-            *error = saveFile.errorString();
+    auto snapshot = createSaveSnapshot();
+    auto* watcher = new QFutureWatcher<SaveResult>(this);
+    m_saveWatcher = watcher;
+    m_saveRequest = request;
+    m_savingCopy = copy;
+    if (!copy) {
+        m_queuedRevision = m_dirtyRevision;
+        m_fileWatcher->pause();
+    }
+
+    // A promise without a QtConcurrent runnable keeps synchronous waits from
+    // stealing a queued save and executing its KDF on the caller's thread.
+    QPromise<SaveResult> promise;
+    auto future = promise.future();
+    QThreadPool::globalInstance()->start(
+        [promise = std::move(promise),
+         snapshot = std::move(snapshot),
+         request,
+         sourcePath = m_data.filePath,
+         expectedHash = m_ignoreFileChangesUntilSaved ? QByteArray() : m_fileBlockHash,
+         copy]() mutable {
+            promise.start();
+            promise.addResult(writeSnapshot(std::move(snapshot), request, sourcePath, expectedHash, copy));
+            promise.finish();
+        });
+    // Install the callback only for routine saves. The synchronous caller consumes the result itself.
+    if (background) {
+        connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher] {
+            if (m_saveWatcher == watcher) {
+                finishSave(watcher, true);
+            }
+        });
+    }
+    watcher->setFuture(future);
+    if (background) {
+        notifySaveState(SaveState::Saving);
+    }
+    return true;
+}
+
+bool Database::finishSave(QFutureWatcher<SaveResult>* watcher, bool followUp, QString* error)
+{
+    auto result = watcher->future().takeResult();
+    const auto request = m_saveRequest;
+    const auto copy = m_savingCopy;
+    m_saveWatcher = nullptr;
+    m_savingCopy = false;
+    watcher->deleteLater();
+
+    if (error) {
+        *error = result.error;
+    }
+    if (copy) {
+        return result.state == SaveState::Saved;
+    }
+
+    if (result.state != SaveState::Saved) {
+        if (!m_ignoreFileChangesUntilSaved) {
+            m_fileWatcher->resume();
+        }
+        if (!m_modified) {
+            markAsModified();
+        }
+        notifySaveState(result.state, result.error);
+        if (result.state == SaveState::Conflict) {
+            QMetaObject::invokeMethod(this, [this] {
+                if (m_saveState == SaveState::Conflict) {
+                    emit databaseFileChanged(true);
+                }
+            }, Qt::QueuedConnection);
+        }
+        return false;
+    }
+
+    m_committedRevision = m_queuedRevision;
+    const auto oldPath = m_data.filePath;
+    m_data.filePath = request.filePath;
+    m_fileBlockHash = result.hash;
+    m_ignoreFileChangesUntilSaved = false;
+    m_fileWatcher->start(result.realPath, 30, 1, result.hash);
+    m_fileWatcher->resume();
+
+    if (m_committedRevision == m_dirtyRevision) {
+        m_data.formatVersion = result.formatVersion;
+        m_data.kdf = std::move(result.kdf);
+        m_data.masterSeed.reset(result.masterSeed.release());
+        m_data.transformedDatabaseKey.reset(result.transformedKey.release());
+        m_data.challengeResponseKey.reset(result.challengeKey.release());
+        markAsClean();
+        if (!isSaving() && m_committedRevision == m_dirtyRevision) {
+            notifySaveState(SaveState::Saved);
+        }
+    }
+    if (followUp && !isSaving() && m_committedRevision < m_dirtyRevision) {
+        startSave(request, true);
+    }
+    if (oldPath != request.filePath && m_data.filePath == request.filePath) {
+        emit filePathChanged(oldPath, request.filePath);
+    }
+    return true;
+}
+
+void Database::notifySaveState(SaveState state, const QString& error)
+{
+    m_saveState = state;
+    m_saveError = error;
+    emit saveStateChanged(state, m_dirtyRevision - m_committedRevision, error);
+}
+
+Database::SaveResult Database::writeSnapshot(std::unique_ptr<const SaveSnapshot> data,
+                                             const SaveRequest& request,
+                                             const QString& sourcePath,
+                                             const QByteArray& expectedHash,
+                                             bool copy)
+{
+    SaveResult result;
+    const QFileInfo destination(request.filePath);
+    const auto realPath = destination.exists() ? destination.canonicalFilePath() : destination.absoluteFilePath();
+    const QFileInfo source(sourcePath);
+    const bool sameVault = !sourcePath.isEmpty()
+                           && (source.absoluteFilePath() == destination.absoluteFilePath()
+                               || (destination.exists() && source.canonicalFilePath() == realPath));
+    if (copy && sameVault) {
+        result.error = tr("Choose a different file for the database copy.");
+        return result;
+    }
+
+    const auto conflict = [&] {
+        if (sameVault && !copy) {
+            result.state = SaveState::Conflict;
+            result.error = tr("Database file has unmerged changes.");
+        } else {
+            result.error = tr("The destination file changed while it was being saved.");
+        }
+        return false;
+    };
+    const auto readHash = [&](QByteArray& hash) {
+        QFile file(realPath);
+        if (!file.open(QIODevice::ReadOnly)) {
+            result.error = tr("Unable to open file %1: %2").arg(realPath, file.errorString());
+            return false;
+        }
+        const auto block = file.read(kFileBlockToHashSizeBytes);
+        if (file.error() != QFile::NoError) {
+            result.error = file.errorString();
+            return false;
+        }
+        hash = QCryptographicHash::hash(block, QCryptographicHash::Sha256);
+        return true;
+    };
+
+    const bool existed = destination.exists();
+#ifdef Q_OS_WIN
+    const bool wasHidden = destination.isHidden();
+#endif
+    const auto createTime = existed ? destination.birthTime() : QDateTime::currentDateTime();
+    const auto modifiedTime = destination.lastModified();
+    const auto size = destination.size();
+    QByteArray originalHash;
+    if (existed && !readHash(originalHash)) {
+        return result;
+    }
+    if (sameVault && !expectedHash.isEmpty() && originalHash != expectedHash) {
+        conflict();
+        return result;
+    }
+
+    // Recheck after KDF, encryption and backup, just before touching the original file.
+    const auto prepareCommit = [&] {
+        const auto unchanged = [&] {
+            const QFileInfo current(request.filePath);
+            if (!existed) {
+                return !current.exists() || conflict();
+            }
+            if (!current.exists() || current.canonicalFilePath() != realPath || current.size() != size
+                || current.lastModified() != modifiedTime) {
+                return conflict();
+            }
+            QByteArray hash;
+            return readHash(hash) && (hash == originalHash || conflict());
+        };
+        if (!unchanged()) {
+            return false;
+        }
+        if (existed && !request.backupFilePath.isEmpty()
+            && !backupDatabase(realPath, request.backupFilePath, result.error)) {
+            result.error = tr("Could not back up the database to %1: %2").arg(request.backupFilePath, result.error);
+            return false;
+        }
+        return unchanged();
+    };
+
+    std::unique_ptr<Database> snapshot;
+    const auto write = [&](QIODevice& device) {
+        snapshot = data->materialize();
+        data.reset();
+        HashingStream stream(&device, QCryptographicHash::Sha256, kFileBlockToHashSizeBytes);
+        if (!stream.open(QIODevice::WriteOnly) || !snapshot->writeDatabase(&stream, &result.error)) {
+            if (result.error.isEmpty()) {
+                result.error = device.errorString();
+            }
+            return false;
+        }
+        result.hash = stream.hashingResult(true);
+        return true;
+    };
+
+    switch (request.action) {
+    case Atomic: {
+        QSaveFile file(realPath);
+        if (!file.open(QIODevice::WriteOnly)) {
+            result.error = file.errorString();
+            return result;
+        }
+        if (!existed) {
+            file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+        }
+        if (!write(file)) {
+            return result;
+        }
+        file.setFileTime(createTime, QFile::FileBirthTime);
+        if (!prepareCommit()) {
+            return result;
+        }
+        if (!file.commit()) {
+            result.error = file.errorString();
+            return result;
         }
         break;
     }
     case TempFile: {
-        QTemporaryFile tempFile;
-        if (tempFile.open()) {
-            HashingStream hashingStream(&tempFile, QCryptographicHash::Md5, kFileBlockToHashSizeBytes);
-            if (!hashingStream.open(QIODevice::WriteOnly)) {
-                return false;
-            }
-            // write the database to the file
-            if (!writeDatabase(&hashingStream, error)) {
-                return false;
-            }
-            tempFile.close(); // flush to disk
-
-            // Delete the original db and move the temp file in place
-            auto perms = QFile::permissions(filePath);
-            QFile::remove(filePath);
-
-            // Note: call into the QFile rename instead of QTemporaryFile
-            // due to an undocumented difference in how the function handles
-            // errors. This prevents errors when saving across file systems.
-            if (tempFile.QFile::rename(filePath)) {
-                // successfully saved the database
-                tempFile.setAutoRemove(false);
-                QFile::setPermissions(filePath, perms);
-                // Retain original creation time
-                tempFile.setFileTime(createTime, QFile::FileBirthTime);
-                // store the new hash
-                m_fileBlockHash = hashingStream.hashingResult();
-                return true;
-            } else if (backupFilePath.isEmpty() || !restoreDatabase(filePath, backupFilePath)) {
-                // Failed to copy new database in place, and
-                // failed to restore from backup or backups disabled
-                tempFile.setAutoRemove(false);
-                if (error) {
-                    *error = tr("%1\nBackup database located at %2").arg(tempFile.errorString(), tempFile.fileName());
-                }
-                return false;
-            }
+        QTemporaryFile file;
+        if (!file.open()) {
+            result.error = file.errorString();
+            return result;
         }
-
-        if (error) {
-            *error = tempFile.errorString();
+        if (!write(file) || !file.flush()) {
+            if (result.error.isEmpty()) {
+                result.error = file.errorString();
+            }
+            return result;
         }
+        const auto permissions = existed ? QFile::permissions(realPath) : QFile::ReadOwner | QFile::WriteOwner;
+        file.setFileTime(createTime, QFile::FileBirthTime);
+        file.close();
+        if (!prepareCommit()) {
+            return result;
+        }
+        if (existed && !QFile::remove(realPath)) {
+            result.error = tr("Could not replace database file %1.").arg(realPath);
+            return result;
+        }
+        // QFile::rename supports copying across filesystems.
+        if (!file.QFile::rename(realPath)) {
+            result.error = file.errorString();
+            if (!existed || request.backupFilePath.isEmpty() || !restoreDatabase(realPath, request.backupFilePath)) {
+                file.setAutoRemove(false);
+                result.error += tr("\nTemporary database located at %1").arg(file.fileName());
+            }
+            return result;
+        }
+        file.setAutoRemove(false);
+        QFile::setPermissions(realPath, permissions);
         break;
     }
     case DirectWrite: {
-        QBuffer dbBuffer;
-        dbBuffer.open(QIODevice::WriteOnly);
-        HashingStream hashingStream(&dbBuffer, QCryptographicHash::Md5, kFileBlockToHashSizeBytes);
-        if (!hashingStream.open(QIODevice::WriteOnly)) {
-            if (error) {
-                *error = hashingStream.errorString();
+        QBuffer buffer;
+        buffer.open(QIODevice::WriteOnly);
+        if (!write(buffer) || !prepareCommit()) {
+            return result;
+        }
+        QFile file(realPath);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            result.error = file.errorString();
+            return result;
+        }
+        if (!existed) {
+            file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+        }
+        if (file.write(buffer.data()) != buffer.size() || !file.flush()) {
+            result.error = file.errorString();
+            file.close();
+            if (existed && !request.backupFilePath.isEmpty()) {
+                restoreDatabase(realPath, request.backupFilePath);
             }
-            return false;
+            return result;
         }
-        if (!writeDatabase(&hashingStream, error)) {
-            return false;
-        }
-
-        // Open the original database file for direct-write
-        QFile dbFile(filePath);
-        if (dbFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            dbFile.write(dbBuffer.data());
-            dbFile.close();
-            // store the new hash
-            m_fileBlockHash = hashingStream.hashingResult();
-            return true;
-        }
-        if (error) {
-            *error = dbFile.errorString();
-        }
+        file.close();
         break;
     }
     }
 
-    // Saving failed
-    return false;
+#ifdef Q_OS_WIN
+    if (wasHidden) {
+        const auto path = realPath.toStdWString();
+        const auto attributes = GetFileAttributesW(path.c_str());
+        if (attributes != INVALID_FILE_ATTRIBUTES) {
+            SetFileAttributesW(path.c_str(), attributes | FILE_ATTRIBUTE_HIDDEN);
+        }
+    }
+#endif
+
+    result.state = SaveState::Saved;
+    result.realPath = realPath;
+    if (!copy) {
+        result.formatVersion = snapshot->formatVersion();
+        result.kdf = snapshot->kdf();
+        result.masterSeed.reset(snapshot->m_data.masterSeed.take());
+        result.transformedKey.reset(snapshot->m_data.transformedDatabaseKey.take());
+        result.challengeKey.reset(snapshot->m_data.challengeResponseKey.take());
+    }
+    return result;
 }
 
 bool Database::writeDatabase(QIODevice* device, QString* error)
@@ -478,27 +889,20 @@ bool Database::writeDatabase(QIODevice* device, QString* error)
     Q_ASSERT(m_data.key);
     Q_ASSERT(m_data.transformedDatabaseKey);
 
-    PasswordKey oldTransformedKey;
-    if (m_data.key->isEmpty()) {
-        oldTransformedKey.setRawKey(m_data.transformedDatabaseKey->rawKey());
-    }
+    auto oldKey = m_data.key->isEmpty() ? m_data.transformedDatabaseKey->rawKey() : QByteArray();
+    const auto wipeOldKey = qScopeGuard([&] { oldKey.fill(0); });
 
     KeePass2Writer writer;
-    setEmitModified(false);
-    writer.writeDatabase(device, this);
-    setEmitModified(true);
-
-    if (writer.hasError()) {
-        if (error) {
-            *error = writer.errorString();
-        }
+    if (!writer.writeDatabase(device, this)) {
+        *error = writer.errorString();
         return false;
     }
 
-    QByteArray newKey = m_data.transformedDatabaseKey->rawKey();
+    auto newKey = m_data.transformedDatabaseKey->rawKey();
+    const auto wipeNewKey = qScopeGuard([&] { newKey.fill(0); });
     Q_ASSERT(!newKey.isEmpty());
-    Q_ASSERT(newKey != oldTransformedKey.rawKey());
-    if (newKey.isEmpty() || newKey == oldTransformedKey.rawKey()) {
+    Q_ASSERT(newKey != oldKey);
+    if (newKey.isEmpty() || newKey == oldKey) {
         if (error) {
             *error = tr("Key not transformed. This is a bug, please report it to the developers.");
         }
@@ -553,9 +957,12 @@ bool Database::import(const QString& xmlExportPath, QString* error)
 
 void Database::releaseData()
 {
-    // Prevent data release while saving
-    Q_ASSERT(!isSaving());
-    QMutexLocker locker(&m_saveMutex);
+    if (auto* watcher = m_saveWatcher) {
+        // The snapshot can finish its write without publishing to a vault being destroyed.
+        watcher->waitForFinished();
+        m_saveWatcher = nullptr;
+        delete watcher;
+    }
 
     if (m_modified) {
         emit databaseDiscarded();
@@ -563,6 +970,10 @@ void Database::releaseData()
 
     setEmitModified(false);
     m_modified = false;
+    m_hasNonDataChange = false;
+    m_committedRevision = m_queuedRevision = m_dirtyRevision;
+    m_saveState = SaveState::Saved;
+    m_saveError.clear();
 
     s_uuidMap.remove(m_uuid);
     m_uuid = QUuid();
@@ -586,27 +997,66 @@ void Database::releaseData()
 }
 
 /**
- * Remove the old backup and replace it with a new one. Backup name is taken from destinationFilePath.
+ * Atomically replace the backup and verify it against the bytes read from the vault.
  * Non-existing parent directories will be created automatically.
  *
  * @param filePath Path to the file to backup
  * @param destinationFilePath Path to the backup destination file
  * @return true on success
  */
-bool Database::backupDatabase(const QString& filePath, const QString& destinationFilePath)
+bool Database::backupDatabase(const QString& filePath, const QString& destinationFilePath, QString& error)
 {
-    // Ensure that the path to write to actually exists
-    auto parentDirectory = QFileInfo(destinationFilePath).absoluteDir();
-    if (!parentDirectory.exists()) {
-        if (!QDir().mkpath(parentDirectory.absolutePath())) {
+    const QFileInfo destination(destinationFilePath);
+    if (destination == QFileInfo(filePath)) {
+        error = tr("The backup destination is the database itself.");
+        return false;
+    }
+    if (!QDir().mkpath(destination.absolutePath())) {
+        error = tr("Could not create the backup directory.");
+        return false;
+    }
+
+    QFile original(filePath);
+    QSaveFile backup(destinationFilePath);
+    if (!original.open(QIODevice::ReadOnly)) {
+        error = original.errorString();
+        return false;
+    }
+    if (!backup.open(QIODevice::WriteOnly)) {
+        error = backup.errorString();
+        return false;
+    }
+    if (!backup.setPermissions(original.permissions())) {
+        error = backup.errorString();
+        return false;
+    }
+
+    QCryptographicHash digest(QCryptographicHash::Sha256);
+    while (!original.atEnd()) {
+        const auto block = original.read(64 * 1024);
+        if (block.isEmpty()) {
+            error = original.errorString();
             return false;
         }
+        if (backup.write(block) != block.size()) {
+            error = backup.errorString();
+            return false;
+        }
+        digest.addData(block);
     }
-    auto perms = QFile::permissions(filePath);
-    QFile::remove(destinationFilePath);
-    bool res = QFile::copy(filePath, destinationFilePath);
-    QFile::setPermissions(destinationFilePath, perms);
-    return res;
+    if (!backup.commit()) {
+        error = backup.errorString();
+        return false;
+    }
+
+    QFile verified(destinationFilePath);
+    QCryptographicHash backupDigest(QCryptographicHash::Sha256);
+    if (!verified.open(QIODevice::ReadOnly) || !backupDigest.addData(&verified)
+        || backupDigest.result() != digest.result()) {
+        error = tr("Backup verification failed.");
+        return false;
+    }
+    return true;
 }
 
 /**
@@ -619,15 +1069,8 @@ bool Database::backupDatabase(const QString& filePath, const QString& destinatio
  */
 bool Database::restoreDatabase(const QString& filePath, const QString& fromBackupFilePath)
 {
-    auto perms = QFile::permissions(filePath);
-    // Only try to restore if the backup file actually exists
-    if (QFile::exists(fromBackupFilePath)) {
-        QFile::remove(filePath);
-        if (QFile::copy(fromBackupFilePath, filePath)) {
-            return QFile::setPermissions(filePath, perms);
-        }
-    }
-    return false;
+    QString error;
+    return backupDatabase(fromBackupFilePath, filePath, error);
 }
 
 /**
@@ -638,7 +1081,7 @@ bool Database::restoreDatabase(const QString& filePath, const QString& fromBacku
  */
 bool Database::isInitialized() const
 {
-    return m_data.key && !m_data.key->isEmpty() && m_rootGroup;
+    return m_data.key && !m_data.key->isEmpty() && m_data.kdf && m_rootGroup;
 }
 
 Group* Database::rootGroup()
@@ -674,6 +1117,9 @@ Group* Database::setRootGroup(Group* group)
         m_rootGroup->setName(tr("Passwords", "Root group name"));
     }
 
+    if (isSaving()) {
+        markAsModified();
+    }
     return oldRoot;
 }
 
@@ -715,10 +1161,12 @@ QString Database::canonicalFilePath() const
 void Database::setFilePath(const QString& filePath)
 {
     if (filePath != m_data.filePath) {
+        waitForPendingSaves();
         QString oldPath = m_data.filePath;
         m_data.filePath = filePath;
         // Don't watch for changes until the next open or save operation
         m_fileWatcher->stop();
+        m_fileBlockHash.clear();
         m_ignoreFileChangesUntilSaved = false;
         emit filePathChanged(oldPath, filePath);
     }
@@ -774,12 +1222,18 @@ void Database::setDeletedObjects(const QList<DeletedObject>& delObjs)
         return;
     }
     m_deletedObjects = delObjs;
+    if (modifiedSignalEnabled()) {
+        markAsModified();
+    }
 }
 
 void Database::addDeletedObject(const DeletedObject& delObj)
 {
     Q_ASSERT(delObj.deletionTime.timeSpec() == Qt::UTC);
     m_deletedObjects.append(delObj);
+    if (modifiedSignalEnabled()) {
+        markAsModified();
+    }
 }
 
 void Database::addDeletedObject(const QUuid& uuid)
@@ -922,6 +1376,7 @@ bool Database::challengeMasterSeed(const QByteArray& masterSeed)
             // no CR key present, make sure buffer is empty
             m_data.challengeResponseKey.reset(new PasswordKey);
         }
+        response.fill(0);
         return ok;
     }
     return false;
@@ -931,14 +1386,24 @@ void Database::setCipher(const QUuid& cipher)
 {
     Q_ASSERT(!cipher.isNull());
 
-    m_data.cipher = cipher;
+    if (m_data.cipher != cipher) {
+        m_data.cipher = cipher;
+        if (modifiedSignalEnabled()) {
+            markAsModified();
+        }
+    }
 }
 
 void Database::setCompressionAlgorithm(Database::CompressionAlgorithm algo)
 {
     Q_ASSERT(static_cast<quint32>(algo) <= CompressionAlgorithmMax);
 
-    m_data.compressionAlgorithm = algo;
+    if (m_data.compressionAlgorithm != algo) {
+        m_data.compressionAlgorithm = algo;
+        if (modifiedSignalEnabled()) {
+            markAsModified();
+        }
+    }
 }
 
 /**
@@ -958,6 +1423,9 @@ bool Database::setKey(const QSharedPointer<const CompositeKey>& key,
     m_keyError.clear();
 
     if (!key) {
+        if (isSaving()) {
+            markAsModified();
+        }
         m_data.resetKeys();
         return true;
     }
@@ -967,15 +1435,17 @@ bool Database::setKey(const QSharedPointer<const CompositeKey>& key,
         Q_ASSERT(!m_data.kdf->seed().isEmpty());
     }
 
-    PasswordKey oldTransformedDatabaseKey;
+    QByteArray oldTransformedDatabaseKey;
+    const auto clearOldKey = qScopeGuard([&] { oldTransformedDatabaseKey.fill(0); });
     if (m_data.key && !m_data.key->isEmpty()) {
-        oldTransformedDatabaseKey.setRawKey(m_data.transformedDatabaseKey->rawKey());
+        oldTransformedDatabaseKey = m_data.transformedDatabaseKey->rawKey();
     }
 
     QByteArray transformedDatabaseKey;
+    const auto clearKey = qScopeGuard([&] { transformedDatabaseKey.fill(0); });
 
     if (!transformKey) {
-        transformedDatabaseKey = QByteArray(oldTransformedDatabaseKey.rawKey());
+        transformedDatabaseKey = QByteArray(oldTransformedDatabaseKey.constData(), oldTransformedDatabaseKey.size());
     } else if (!key->transform(*m_data.kdf, transformedDatabaseKey, &m_keyError)) {
         return false;
     }
@@ -988,7 +1458,10 @@ bool Database::setKey(const QSharedPointer<const CompositeKey>& key,
         m_metadata->setDatabaseKeyChanged(Clock::currentDateTimeUtc());
     }
 
-    if (oldTransformedDatabaseKey.rawKey() != m_data.transformedDatabaseKey->rawKey()) {
+    auto currentKey = m_data.transformedDatabaseKey->rawKey();
+    const bool keyChanged = oldTransformedDatabaseKey != currentKey;
+    currentKey.fill(0);
+    if (keyChanged) {
         markAsModified();
     }
 
@@ -1012,7 +1485,12 @@ const QVariantMap& Database::publicCustomData() const
 
 void Database::setPublicCustomData(const QVariantMap& customData)
 {
-    m_data.publicCustomData = customData;
+    if (m_data.publicCustomData != customData) {
+        m_data.publicCustomData = customData;
+        if (modifiedSignalEnabled()) {
+            markAsModified();
+        }
+    }
 }
 
 void Database::createRecycleBin()
@@ -1080,6 +1558,7 @@ bool Database::hasNonDataChanges() const
 
 void Database::markAsModified()
 {
+    ++m_dirtyRevision;
     m_modified = true;
     if (modifiedSignalEnabled() && !m_modifiedTimer.isActive()) {
         // Small time delay prevents numerous consecutive saves due to repeated signals
@@ -1089,7 +1568,11 @@ void Database::markAsModified()
 
 void Database::markAsClean()
 {
+    if (isSaving()) {
+        return;
+    }
     bool emitSignal = m_modified;
+    m_committedRevision = m_dirtyRevision;
     m_modified = false;
     stopModifiedTimer();
     m_hasNonDataChange = false;
@@ -1100,6 +1583,7 @@ void Database::markAsClean()
 
 void Database::markNonDataChange()
 {
+    ++m_dirtyRevision;
     m_hasNonDataChange = true;
     emit databaseNonDataChanged();
 }
@@ -1125,6 +1609,9 @@ QSharedPointer<Kdf> Database::kdf() const
 
 void Database::setKdf(QSharedPointer<Kdf> kdf)
 {
+    if (isSaving()) {
+        markAsModified();
+    }
     m_data.kdf = std::move(kdf);
     // Preserve the KDBX version from the file header when loading (see #13974).
     setFormatVersion(KeePass2Writer::kdbxVersionRequired(this, false, m_data.kdf.isNull()));
@@ -1132,12 +1619,13 @@ void Database::setKdf(QSharedPointer<Kdf> kdf)
 
 bool Database::changeKdf(const QSharedPointer<Kdf>& kdf)
 {
+    m_keyError.clear();
     kdf->randomizeSeed();
     QByteArray transformedDatabaseKey;
     if (!m_data.key) {
         m_data.key = QSharedPointer<CompositeKey>::create();
     }
-    if (!m_data.key->transform(*kdf, transformedDatabaseKey)) {
+    if (!m_data.key->transform(*kdf, transformedDatabaseKey, &m_keyError)) {
         return false;
     }
 

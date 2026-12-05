@@ -52,9 +52,9 @@ bool HashingStream::reset()
     return LayeredStream::reset();
 }
 
-QByteArray HashingStream::hashingResult()
+QByteArray HashingStream::hashingResult(bool allowPartial)
 {
-    if (m_sizeHashed <= 0 || (m_sizeToHash > 0 && m_sizeHashed != m_sizeToHash)) {
+    if (m_sizeHashed <= 0 || (!allowPartial && m_sizeToHash > 0 && m_sizeHashed != m_sizeToHash)) {
         setErrorString("Not enough data to compute hash");
         return {};
     }

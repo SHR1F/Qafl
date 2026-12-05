@@ -19,6 +19,7 @@
 #include "Kdbx3Writer.h"
 
 #include <QBuffer>
+#include <QScopeGuard>
 
 #include "crypto/CryptoHash.h"
 #include "crypto/Random.h"
@@ -43,6 +44,7 @@ bool Kdbx3Writer::writeDatabase(QIODevice* device, Database* db)
     QByteArray masterSeed = randomGen()->randomArray(32);
     QByteArray encryptionIV = randomGen()->randomArray(ivSize);
     QByteArray protectedStreamKey = randomGen()->randomArray(32);
+    const auto clearProtectedStreamKey = qScopeGuard([&] { protectedStreamKey.fill(0); });
     QByteArray startBytes = randomGen()->randomArray(32);
     QByteArray endOfHeader = "\r\n\r\n";
 
@@ -59,13 +61,20 @@ bool Kdbx3Writer::writeDatabase(QIODevice* device, Database* db)
     // generate transformed database key
     CryptoHash hash(CryptoHash::Sha256);
     hash.addData(masterSeed);
-    hash.addData(db->challengeResponseKey());
-    Q_ASSERT(!db->transformedDatabaseKey().isEmpty());
-    hash.addData(db->transformedDatabaseKey());
+    auto challengeKey = db->challengeResponseKey();
+    hash.addData(challengeKey);
+    challengeKey.fill(0);
+    auto transformedKey = db->transformedDatabaseKey();
+    const auto clearTransformedKey = qScopeGuard([&] { transformedKey.fill(0); });
+    Q_ASSERT(!transformedKey.isEmpty());
+    hash.addData(transformedKey);
+    transformedKey.fill(0);
     QByteArray finalKey = hash.result();
+    const auto clearFinalKey = qScopeGuard([&] { finalKey.fill(0); });
 
     // write header
     QBuffer header;
+    const auto clearHeader = qScopeGuard([&] { header.buffer().fill(0); });
     header.open(QIODevice::WriteOnly);
 
     writeMagicNumbers(&header, KeePass2::SIGNATURE_1, KeePass2::SIGNATURE_2, db->formatVersion());
@@ -98,11 +107,13 @@ bool Kdbx3Writer::writeDatabase(QIODevice* device, Database* db)
 
     // hash header
     const QByteArray headerHash = CryptoHash::hash(header.data(), CryptoHash::Sha256);
+    header.buffer().fill(0);
 
     // write cipher stream
     SymmetricCipherStream cipherStream(device);
-    cipherStream.init(mode, SymmetricCipher::Encrypt, finalKey, encryptionIV);
-    if (!cipherStream.open(QIODevice::WriteOnly)) {
+    const bool cipherReady = cipherStream.init(mode, SymmetricCipher::Encrypt, finalKey, encryptionIV);
+    finalKey.fill(0);
+    if (!cipherReady || !cipherStream.open(QIODevice::WriteOnly)) {
         raiseError(cipherStream.errorString());
         return false;
     }
@@ -136,6 +147,8 @@ bool Kdbx3Writer::writeDatabase(QIODevice* device, Database* db)
         raiseError(randomStream.errorString());
         return false;
     }
+
+    protectedStreamKey.fill(0);
 
     KdbxXmlWriter xmlWriter(db->formatVersion());
     xmlWriter.writeDatabase(outputDevice, db, &randomStream, headerHash);

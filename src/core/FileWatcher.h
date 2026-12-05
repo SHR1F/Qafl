@@ -29,7 +29,10 @@ public:
     explicit FileWatcher(QObject* parent = nullptr);
     ~FileWatcher() override;
 
-    void start(const QString& path, int checksumIntervalSeconds = 0, int checksumSizeKibibytes = -1);
+    void start(const QString& path,
+               int checksumIntervalSeconds = 0,
+               int checksumSizeKibibytes = -1,
+               const QByteArray& checksum = {});
     void stop();
 
     bool hasSameFileChecksum();
@@ -45,7 +48,7 @@ private slots:
     void checkFileChanged();
 
 private:
-    QByteArray calculateChecksum();
+    static QByteArray calculateChecksum(const QString& path, int size, const QByteArray& fallback);
     bool shouldIgnoreChanges();
 
     QString m_filePath;
@@ -55,6 +58,7 @@ private:
     QTimer m_fileIgnoreDelayTimer;
     QTimer m_fileChecksumTimer;
     int m_fileChecksumSizeBytes = -1;
+    quint64 m_generation = 0;
     bool m_ignoreFileChange = false;
     bool m_paused = false;
 };

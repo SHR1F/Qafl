@@ -96,6 +96,8 @@ signals:
     void reset();
 
 private:
+    friend class Database;
+
     QMap<QString, QString> m_attributes;
     QSet<QString> m_protectedAttributes;
 };

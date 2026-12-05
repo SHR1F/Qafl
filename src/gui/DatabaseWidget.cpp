@@ -18,6 +18,7 @@
 
 #include "DatabaseWidget.h"
 
+#include <QAction>
 #include <QApplication>
 #include <QBoxLayout>
 #include <QCheckBox>
@@ -32,7 +33,6 @@
 #include <QTextEdit>
 
 #include "autotype/AutoType.h"
-#include "core/AsyncTask.h"
 #include "core/EntrySearcher.h"
 #include "core/Merger.h"
 #include "core/Tools.h"
@@ -86,6 +86,7 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
     , m_mainSplitter(new QSplitter(m_mainWidget))
     , m_groupSplitter(new QSplitter(this))
     , m_messageWidget(new MessageWidget(this))
+    , m_saveMessageWidget(new MessageWidget(this))
     , m_previewView(new EntryPreviewWidget(this))
     , m_previewSplitter(new QSplitter(m_mainWidget))
     , m_searchingLabel(new QLabel(this))
@@ -98,7 +99,6 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
     , m_databaseOpenWidget(new DatabaseOpenWidget(this))
     , m_groupView(new GroupView(m_db.data(), this))
     , m_tagView(new TagView(this))
-    , m_saveAttempts(0)
     , m_remoteSettings(new RemoteSettings(m_db, this))
     , m_entrySearcher(new EntrySearcher(false))
 {
@@ -110,6 +110,16 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
     }
 
     m_messageWidget->setHidden(true);
+    m_saveMessageWidget->setObjectName("databaseSaveMessage");
+    m_saveMessageWidget->setCloseButtonVisible(true);
+    m_saveMessageWidget->setHidden(true);
+
+    auto* retry = new QAction(tr("Retry save"), m_saveMessageWidget);
+    connect(retry, &QAction::triggered, this, [this] { save(); });
+    m_saveMessageWidget->addAction(retry);
+    auto* saveCopy = new QAction(tr("Save a copy elsewhere…"), m_saveMessageWidget);
+    connect(saveCopy, &QAction::triggered, this, [this] { saveBackup(); });
+    m_saveMessageWidget->addAction(saveCopy);
 
     auto mainLayout = new QVBoxLayout();
     mainLayout->addWidget(m_messageWidget);
@@ -192,6 +202,7 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
     m_previewSplitter->setStretchFactor(1, 0);
     m_previewSplitter->setSizes({1, 1});
     Qafl::Layout::polishDatabaseWidget(m_mainSplitter, m_groupSplitter, m_previewSplitter, m_groupView, m_tagView, tagsTitle, m_entryView, mainLayout, hbox, m_messageWidget); // QAFL-HOOK: Qafl layout
+    mainLayout->insertWidget(0, m_saveMessageWidget);
 
     m_editEntryWidget->setObjectName("editEntryWidget");
     m_historyEditEntryWidget->setObjectName("editEntryHistoryWidget");
@@ -268,6 +279,7 @@ DatabaseWidget::~DatabaseWidget()
     // or by its destructor. In the latter case, the ref counter may not be correctly maintained
     // if a copy of the QSharedPointer is created in any slots activated by the Database destructor.
     // More details: https://github.com/keepassxreboot/keepassxc/issues/6393.
+    disconnect(m_db.data(), nullptr, this, nullptr);
     m_db.clear();
 }
 
@@ -465,6 +477,13 @@ void DatabaseWidget::clearAllWidgets()
 void DatabaseWidget::emitCurrentModeChanged()
 {
     emit currentModeChanged(currentMode());
+    if (m_conflictPending && isEntryViewActive()) {
+        QMetaObject::invokeMethod(this, [this] {
+            if (m_conflictPending && m_saveState == SaveState::Conflict) {
+                reloadDatabaseFile(true);
+            }
+        }, Qt::QueuedConnection);
+    }
 }
 
 void DatabaseWidget::createEntry()
@@ -499,6 +518,11 @@ void DatabaseWidget::replaceDatabase(QSharedPointer<Database> db)
     // break from the old database. Without this crashes occur due to the change
     // signals triggering dangling pointers.
     auto oldDb = m_db;
+    disconnect(oldDb.data(), nullptr, this, nullptr);
+    m_autosaveTimer->stop();
+    m_saveMessageWidget->hideMessage();
+    m_saveState = SaveState::Saved;
+    m_conflictPending = false;
     m_db = std::move(db);
     connectDatabaseSignals();
     m_groupView->changeDatabase(m_db);
@@ -1369,6 +1393,7 @@ void DatabaseWidget::connectDatabaseSignals()
     connect(m_db.data(), &Database::modified, this, &DatabaseWidget::databaseModified);
     connect(m_db.data(), &Database::modified, this, &DatabaseWidget::onDatabaseModified);
     connect(m_db.data(), &Database::databaseSaved, this, &DatabaseWidget::databaseSaved);
+    connect(m_db.data(), &Database::saveStateChanged, this, &DatabaseWidget::onSaveStateChanged);
     connect(m_db.data(), &Database::databaseFileChanged, this, &DatabaseWidget::reloadDatabaseFile);
     connect(m_db.data(), &Database::databaseNonDataChanged, this, &DatabaseWidget::databaseNonDataChanged);
     connect(m_db.data(), &Database::databaseNonDataChanged, this, &DatabaseWidget::onDatabaseNonDataChanged);
@@ -1404,7 +1429,6 @@ void DatabaseWidget::loadDatabase(bool accepted)
 
         m_groupBeforeLock = QUuid();
         m_entryBeforeLock = QUuid();
-        m_saveAttempts = 0;
         emit databaseUnlocked();
 #ifdef KPXC_FEATURE_SSHAGENT
         sshAgent()->databaseUnlocked(m_db);
@@ -1508,7 +1532,8 @@ bool DatabaseWidget::syncWithDatabase(const QSharedPointer<Database>& otherDb, Q
 
     if (!changeList.isEmpty()) {
         // Save synced databases
-        if (!save()) {
+        const bool saved = m_db->filePath().isEmpty() ? saveAs() : performSave(error);
+        if (!saved) {
             error = tr("Error while saving database %1: %2").arg(m_db->filePath(), error);
             return false;
         }
@@ -1909,6 +1934,10 @@ void DatabaseWidget::onDatabaseModified()
 {
     refreshSearch();
     m_remoteSettings->loadSettings();
+    if (m_conflictPending && !isEntryEditActive() && !isGroupEditActive()) {
+        reloadDatabaseFile(true);
+        return;
+    }
     int autosaveDelayMs = m_db->metadata()->autosaveDelayMin() * 60 * 1000; // min to msec for QTimer
     bool autosaveAfterEveryChangeConfig = config()->get(Config::AutoSaveAfterEveryChange).toBool();
     if (autosaveDelayMs > 0 && autosaveAfterEveryChangeConfig) {
@@ -1917,7 +1946,7 @@ void DatabaseWidget::onDatabaseModified()
         return;
     }
     if (!m_blockAutoSave && autosaveAfterEveryChangeConfig) {
-        save();
+        autosave();
     } else {
         // Only block once, then reset
         m_blockAutoSave = false;
@@ -1933,11 +1962,20 @@ void DatabaseWidget::onAutosaveDelayTimeout()
         return;
     }
     if (!m_blockAutoSave) {
-        save();
+        autosave();
     } else {
         // Only block once, then reset
         m_blockAutoSave = false;
     }
+}
+
+void DatabaseWidget::autosave()
+{
+    if (m_attemptingLock || m_reloading || isLocked() || m_saveState == SaveState::Failed
+        || m_saveState == SaveState::Conflict || !m_db->isModified()) {
+        return;
+    }
+    save();
 }
 
 void DatabaseWidget::triggerAutosaveTimer()
@@ -2096,12 +2134,6 @@ bool DatabaseWidget::lock()
         return false;
     }
 
-    // Don't try to lock the database while saving, this will cause a deadlock
-    if (m_db->isSaving()) {
-        QTimer::singleShot(200, this, SLOT(lock()));
-        return false;
-    }
-
     m_attemptingLock = true;
 
     emit databaseLockRequested();
@@ -2133,53 +2165,47 @@ bool DatabaseWidget::lock()
         }
     }
 
-    if (m_db->isModified()) {
-        bool saved = false;
-        // Attempt to save on exit, but don't block locking if it fails
-        if (config()->get(Config::AutoSaveOnExit).toBool()
-            || config()->get(Config::AutoSaveAfterEveryChange).toBool()) {
-            saved = save();
-
-            if (!saved) {
-                // detect if a reload was triggered
-                bool reloadTriggered = false;
-                auto connection =
-                    connect(this, &DatabaseWidget::reloadBegin, [&reloadTriggered] { reloadTriggered = true; });
-                QApplication::processEvents();
-                disconnect(connection);
-                if (reloadTriggered) {
-                    m_attemptingLock = false;
-                    return false;
-                }
-            }
+    // Hide vault contents before draining a captured write or flushing edits on lock.
+    const auto flush = [this] {
+        if (m_db->filePath().isEmpty()) {
+            return saveAs();
         }
+        auto* previousWidget = currentWidget();
+        m_databaseOpenWidget->setEnabled(false);
+        setCurrentWidget(m_databaseOpenWidget);
+        repaint();
 
+        QString error;
+        const bool saved = m_db->flushPendingSave(saveAction(), backupFilePath(m_db->filePath()), &error);
+        m_databaseOpenWidget->setEnabled(true);
         if (!saved) {
-            QString msg;
-            if (!m_db->metadata()->name().toHtmlEscaped().isEmpty()) {
-                msg = tr("\"%1\" was modified.\nSave changes?").arg(m_db->metadata()->name().toHtmlEscaped());
-            } else {
-                msg = tr("Database was modified.\nSave changes?");
-            }
-            auto result = MessageBox::question(this,
-                                               tr("Save changes?"),
-                                               msg,
-                                               MessageBox::Save | MessageBox::Discard | MessageBox::Cancel,
-                                               MessageBox::Save);
-            if (result == MessageBox::Save) {
-                if (!save()) {
-                    m_attemptingLock = false;
-                    return false;
-                }
-            } else if (result == MessageBox::Cancel) {
-                m_attemptingLock = false;
-                return false;
-            }
+            setCurrentWidget(previousWidget);
+        }
+        return saved;
+    };
+
+    const bool autoSave = config()->get(Config::AutoSaveOnExit).toBool()
+                          || config()->get(Config::AutoSaveAfterEveryChange).toBool();
+    if (m_db->isSaving() || (m_db->isModified() && autoSave)) {
+        flush();
+    }
+
+    if (m_db->isModified()) {
+        const auto name = m_db->metadata()->name().toHtmlEscaped();
+        const auto message = name.isEmpty() ? tr("Database was modified.\nSave changes?")
+                                            : tr("\"%1\" was modified.\nSave changes?").arg(name);
+        const auto result = MessageBox::question(this,
+                                                 tr("Save changes?"),
+                                                 message,
+                                                 MessageBox::Save | MessageBox::Discard | MessageBox::Cancel,
+                                                 MessageBox::Save);
+        if (result == MessageBox::Cancel || (result == MessageBox::Save && !flush())) {
+            m_attemptingLock = false;
+            return false;
         }
     } else if (m_db->hasNonDataChanges() && config()->get(Config::AutoSaveNonDataChanges).toBool()) {
-        // Silently auto-save non-data changes, ignore errors
-        QString errorMessage;
-        performSave(errorMessage);
+        // Changes to view state are optional at lock.
+        flush();
     }
 
     if (m_groupView->currentGroup()) {
@@ -2214,14 +2240,17 @@ bool DatabaseWidget::lock()
 
 void DatabaseWidget::reloadDatabaseFile(bool triggeredBySave)
 {
-    if (triggeredBySave) {
-        // not a failed save attempt due to file locking
-        m_saveAttempts = 0;
-    }
-    // Ignore reload if we are locked, saving, reloading, or currently editing an entry or group
-    if (!m_db || isLocked() || isEntryEditActive() || isGroupEditActive() || isSaving() || m_reloading) {
+    if (!m_db || isLocked() || m_reloading || m_attemptingLock) {
         return;
     }
+    if (!triggeredBySave && m_saveState == SaveState::Conflict) {
+        return; // The save conflict has its own prompt.
+    }
+    if (isEntryEditActive() || isGroupEditActive() || isSaving()) {
+        m_conflictPending |= triggeredBySave;
+        return;
+    }
+    m_conflictPending = false;
 
     m_blockAutoSave = true;
     m_reloading = true;
@@ -2311,6 +2340,24 @@ void DatabaseWidget::reloadDatabaseFile(bool triggeredBySave)
     auto db = QSharedPointer<Database>::create(m_db->filePath());
     bool openResult = db->open(database()->key());
 
+    if (triggeredBySave && !QFileInfo::exists(m_db->filePath())) {
+        const auto result = MessageBox::question(
+            this,
+            tr("Database file missing"),
+            tr("The database file \"%1\" was removed. Save your changes to recreate it?").arg(displayFileName()),
+            MessageBox::Save | MessageBox::Cancel,
+            MessageBox::Cancel);
+        if (result == MessageBox::Save) {
+            m_db->setIgnoreFileChangesUntilSaved(true);
+            m_blockAutoSave = false;
+            reloadFinish();
+            save();
+        } else {
+            reloadCanceled();
+        }
+        return;
+    }
+
     // skip if the db is unchanged, or the db file is gone or for sure not a kp-db
     if (bool sameHash = db->fileBlockHash() == m_db->fileBlockHash() || db->fileBlockHash().isEmpty()) {
         if (!sameHash) {
@@ -2359,7 +2406,6 @@ void DatabaseWidget::reloadDatabaseFile(bool triggeredBySave)
             // If triggered by save, attempt another save
             if (triggeredBySave) {
                 save();
-                emit updateSyncProgress(100, tr("Database file overwritten."));
             }
             return;
         case MessageBox::Merge:
@@ -2395,7 +2441,9 @@ void DatabaseWidget::reloadDatabaseFile(bool triggeredBySave)
                             MessageWidget::DisableAutoHide);
 
     // ensure the main window is visible for this
-    getMainWindow()->bringToFront();
+    if (auto* mainWindow = getMainWindow()) {
+        mainWindow->bringToFront();
+    }
     // show the unlock dialog
     openDialog->show();
     openDialog->raise();
@@ -2545,68 +2593,51 @@ EntryView* DatabaseWidget::entryView()
 }
 
 /**
- * Save the database to disk.
- *
- * This method will try to save several times in case of failure and
- * ask to disable safe saves if it is unable to save after the third attempt.
- * Set `attempt` to -1 to disable this behavior.
- *
- * @return true on success
+ * Queue a routine save. Save As and lifecycle barriers report durable success synchronously.
  */
 bool DatabaseWidget::save()
 {
-    // Never allow saving a locked database; it causes corruption
-    Q_ASSERT(!isLocked());
-    // Release build interlock
     if (isLocked()) {
-        // We return true since a save is not required
         return true;
     }
-
-    // Do no try to save if the database is being reloaded
-    if (m_reloading) {
+    if (m_reloading || m_attemptingLock) {
         return false;
     }
-
-    // Read-only and new databases ask for filename
     if (m_db->filePath().isEmpty()) {
         return saveAs();
     }
-
-    // Prevent recursions and infinite save loops
-    m_blockAutoSave = true;
-    ++m_saveAttempts;
-
-    QString errorMessage;
-    if (performSave(errorMessage)) {
-        m_saveAttempts = 0;
-        m_blockAutoSave = false;
-        m_autosaveTimer->stop(); // stop autosave delay to avoid triggering another save
-        hideMessage();
-        return true;
+    m_autosaveTimer->stop();
+    if (m_saveState == SaveState::Conflict && !m_db->ignoreFileChangesUntilSaved()) {
+        reloadDatabaseFile(true);
+        return false;
     }
+    return m_db->saveAsync(saveAction(), backupFilePath(m_db->filePath()));
+}
 
-    if (m_saveAttempts > 2 && config()->get(Config::UseAtomicSaves).toBool()) {
-        // Saving failed 3 times, issue a warning and attempt to resolve
-        auto result = MessageBox::question(this,
-                                           tr("Disable safe saves?"),
-                                           tr("Qafl has failed to save the database multiple times. "
-                                              "This is likely caused by file sync services holding a lock on "
-                                              "the save file.\nDisable safe saves and try again?"),
-                                           MessageBox::Disable | MessageBox::Cancel,
-                                           MessageBox::Disable);
-        if (result == MessageBox::Disable) {
-            config()->set(Config::UseAtomicSaves, false);
-            return save();
-        }
+void DatabaseWidget::onSaveStateChanged(Database::SaveState state, quint64 pendingChanges, const QString& error)
+{
+    switch (state) {
+    case Database::SaveState::Saved:
+        m_saveState = SaveState::Saved;
+        m_conflictPending = false;
+        m_autosaveTimer->stop();
+        m_saveMessageWidget->hideMessage();
+        break;
+    case Database::SaveState::Saving:
+        m_saveState = SaveState::Saving;
+        break;
+    case Database::SaveState::Failed:
+    case Database::SaveState::Conflict:
+        m_saveState = state == Database::SaveState::Failed ? SaveState::Failed : SaveState::Conflict;
+        m_saveMessageWidget->showMessage(
+            state == Database::SaveState::Conflict
+                ? tr("The database file changed on disk. Resolve the conflict or save a copy.")
+                : tr("Writing the database failed: %1").arg(error.toHtmlEscaped()),
+            MessageWidget::Error,
+            MessageWidget::DisableAutoHide);
+        break;
     }
-
-    showMessage(tr("Writing the database failed: %1").arg(errorMessage),
-                MessageWidget::Error,
-                true,
-                MessageWidget::LongAutoHideTimeout);
-
-    return false;
+    emit saveStateChanged(m_saveState, pendingChanges, error);
 }
 
 /**
@@ -2642,7 +2673,8 @@ bool DatabaseWidget::saveAs()
     bool ok = false;
     if (!newFilePath.isEmpty()) {
         QString errorMessage;
-        if (!performSave(errorMessage, newFilePath)) {
+        ok = performSave(errorMessage, newFilePath);
+        if (!ok) {
             showMessage(tr("Writing the database failed: %1").arg(errorMessage),
                         MessageWidget::Error,
                         true,
@@ -2653,63 +2685,36 @@ bool DatabaseWidget::saveAs()
     return ok;
 }
 
+Database::SaveAction DatabaseWidget::saveAction()
+{
+    if (config()->get(Config::UseAtomicSaves).toBool()) {
+        return Database::Atomic;
+    }
+    return config()->get(Config::UseDirectWriteSaves).toBool() ? Database::DirectWrite : Database::TempFile;
+}
+
+QString DatabaseWidget::backupFilePath(const QString& fileName)
+{
+    if (!config()->get(Config::BackupBeforeSave).toBool()) {
+        return {};
+    }
+
+    auto pattern = config()->get(Config::BackupFilePathPattern).toString();
+    if (pattern.isEmpty()) {
+        pattern = config()->getDefault(Config::BackupFilePathPattern).toString();
+    }
+    const QFileInfo info(fileName);
+    auto path = Tools::substituteBackupFilePath(pattern, info.absoluteFilePath());
+    if (!path.isEmpty() && QDir::isRelativePath(path)) {
+        path = QDir::cleanPath(info.absoluteFilePath() + QDir::separator() + path);
+    }
+    return path;
+}
+
 bool DatabaseWidget::performSave(QString& errorMessage, const QString& fileName)
 {
-    QPointer<QWidget> focusWidget(qApp->focusWidget());
-
-    // Lock out interactions
-    auto mainWindow = getMainWindow();
-    if (mainWindow) {
-        mainWindow->setDisabled(true);
-    }
-    QApplication::processEvents();
-
-    Database::SaveAction saveAction = Database::Atomic;
-    if (!config()->get(Config::UseAtomicSaves).toBool()) {
-        if (config()->get(Config::UseDirectWriteSaves).toBool()) {
-            saveAction = Database::DirectWrite;
-        } else {
-            saveAction = Database::TempFile;
-        }
-    }
-
-    QString backupFilePath;
-    if (config()->get(Config::BackupBeforeSave).toBool()) {
-        backupFilePath = config()->get(Config::BackupFilePathPattern).toString();
-        // Fall back to default
-        if (backupFilePath.isEmpty()) {
-            backupFilePath = config()->getDefault(Config::BackupFilePathPattern).toString();
-        }
-
-        QFileInfo dbFileInfo(m_db->filePath());
-        backupFilePath = Tools::substituteBackupFilePath(backupFilePath, dbFileInfo.canonicalFilePath());
-        if (!backupFilePath.isNull()) {
-            // Note that we cannot guarantee that backupFilePath is actually a valid filename. QT currently provides
-            // no function for this. Moreover, we don't check if backupFilePath is a file and not a directory.
-            // If this isn't the case, just let the backup fail.
-            if (QDir::isRelativePath(backupFilePath)) {
-                backupFilePath = QDir::cleanPath(dbFileInfo.absolutePath() + QDir::separator() + backupFilePath);
-            }
-        }
-    }
-
-    bool ok;
-    if (fileName.isEmpty()) {
-        ok = m_db->save(saveAction, backupFilePath, &errorMessage);
-    } else {
-        ok = m_db->saveAs(fileName, saveAction, backupFilePath, &errorMessage);
-    }
-
-    // Return control
-    if (mainWindow) {
-        mainWindow->setDisabled(false);
-    }
-
-    if (focusWidget && focusWidget->isVisible()) {
-        focusWidget->setFocus();
-    }
-
-    return ok;
+    const auto path = fileName.isEmpty() ? m_db->filePath() : fileName;
+    return m_db->saveAs(path, saveAction(), backupFilePath(path), &errorMessage);
 }
 
 /**
@@ -2737,19 +2742,8 @@ bool DatabaseWidget::saveBackup()
         return false;
     }
 
-    // Record modified state so we can restore after save
-    bool modified = m_db->isModified();
-
     QString error;
-    bool ok = m_db->saveAs(newFilePath, Database::DirectWrite, {}, &error);
-
-    // Restore database to original state
-    m_db->setFilePath(oldFilePath);
-    if (modified) {
-        // Source database is marked as clean when copy is saved, even if source has unsaved changes
-        m_db->markAsModified();
-    }
-
+    const bool ok = m_db->saveCopy(newFilePath, &error);
     if (!ok) {
         // Failed to save backup, post the error
         showErrorMessage(tr("Failed to save backup database: %1").arg(error));

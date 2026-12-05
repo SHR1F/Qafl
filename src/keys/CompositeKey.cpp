@@ -87,7 +87,9 @@ QByteArray CompositeKey::rawKey(const QByteArray* transformSeed, bool* ok, QStri
     CryptoHash cryptoHash(CryptoHash::Sha256);
 
     for (auto const& key : m_keys) {
-        cryptoHash.addData(key->rawKey());
+        auto keyBytes = key->rawKey();
+        cryptoHash.addData(keyBytes);
+        keyBytes.fill(0);
     }
 
     if (ok) {
@@ -101,6 +103,7 @@ QByteArray CompositeKey::rawKey(const QByteArray* transformSeed, bool* ok, QStri
             *ok = challengeOk;
         }
         cryptoHash.addData(challengeResult);
+        challengeResult.fill(0);
     }
 
     return cryptoHash.result();
@@ -123,13 +126,19 @@ bool CompositeKey::transform(const Kdf& kdf, QByteArray& result, QString* error)
 {
     if (kdf.uuid() == KeePass2::KDF_AES_KDBX3) {
         // legacy KDBX3 AES-KDF, challenge response is added later to the hash
-        return kdf.transform(rawKey(), result);
+        auto keyBytes = rawKey();
+        const bool transformed = kdf.transform(keyBytes, result);
+        keyBytes.fill(0);
+        return transformed;
     }
 
     QByteArray seed = kdf.seed();
     Q_ASSERT(!seed.isEmpty());
     bool ok = false;
-    return kdf.transform(rawKey(&seed, &ok, error), result) && ok;
+    auto keyBytes = rawKey(&seed, &ok, error);
+    const bool transformed = kdf.transform(keyBytes, result);
+    keyBytes.fill(0);
+    return transformed && ok;
 }
 
 bool CompositeKey::challenge(const QByteArray& seed, QByteArray& result, QString* error) const
@@ -152,7 +161,9 @@ bool CompositeKey::challenge(const QByteArray& seed, QByteArray& result, QString
             qWarning() << "Failed to issue challenge: " << key->error();
             return false;
         }
-        cryptoHash.addData(key->rawKey());
+        auto keyBytes = key->rawKey();
+        cryptoHash.addData(keyBytes);
+        keyBytes.fill(0);
     }
 
     result = cryptoHash.result();

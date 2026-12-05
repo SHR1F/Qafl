@@ -71,6 +71,15 @@ public:
         DatabaseSettingsMode
     };
 
+    enum class SaveState
+    {
+        Saved,
+        Saving,
+        Failed,
+        Conflict
+    };
+    Q_ENUM(SaveState)
+
     explicit DatabaseWidget(QSharedPointer<Database> db, QWidget* parent = nullptr);
     explicit DatabaseWidget(const QString& filePath, QWidget* parent = nullptr);
     ~DatabaseWidget() override;
@@ -138,6 +147,7 @@ signals:
     void databaseModified();
     void databaseNonDataChanged();
     void databaseSaved();
+    void saveStateChanged(DatabaseWidget::SaveState state, quint64 pendingChanges, const QString& error);
     void databaseAboutToUnlock();
     void databaseUnlocked();
     void databaseLockRequested();
@@ -302,6 +312,10 @@ private:
     void openDatabaseFromEntry(const Entry* entry, bool inBackground = true);
     void performIconDownloads(const QList<Entry*>& entries, bool force = false, bool downloadInBackground = false);
     bool performSave(QString& errorMessage, const QString& fileName = {});
+    static Database::SaveAction saveAction();
+    static QString backupFilePath(const QString& fileName);
+    void onSaveStateChanged(Database::SaveState state, quint64 pendingChanges, const QString& error);
+    void autosave();
 
     QSharedPointer<Database> m_db;
 
@@ -309,6 +323,7 @@ private:
     QPointer<QSplitter> m_mainSplitter;
     QPointer<QSplitter> m_groupSplitter;
     QPointer<MessageWidget> m_messageWidget;
+    QPointer<MessageWidget> m_saveMessageWidget;
     QPointer<EntryPreviewWidget> m_previewView;
     QPointer<QSplitter> m_previewSplitter;
     QPointer<QLabel> m_searchingLabel;
@@ -330,7 +345,8 @@ private:
     QUuid m_groupBeforeLock;
     QUuid m_entryBeforeLock;
 
-    int m_saveAttempts;
+    SaveState m_saveState = SaveState::Saved;
+    bool m_conflictPending = false;
     bool m_attemptingLock = false;
 
     QScopedPointer<RemoteSettings> m_remoteSettings;

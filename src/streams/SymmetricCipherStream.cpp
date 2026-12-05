@@ -32,6 +32,7 @@ SymmetricCipherStream::SymmetricCipherStream(QIODevice* baseDevice)
 SymmetricCipherStream::~SymmetricCipherStream()
 {
     close();
+    m_buffer.fill(0);
 }
 
 bool SymmetricCipherStream::init(SymmetricCipher::Mode mode,
@@ -50,6 +51,7 @@ bool SymmetricCipherStream::init(SymmetricCipher::Mode mode,
 
 void SymmetricCipherStream::resetInternalState()
 {
+    m_buffer.fill(0);
     m_buffer.clear();
     m_bufferPos = 0;
     m_bufferFilling = false;

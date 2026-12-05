@@ -45,3 +45,10 @@ void MockChallengeResponseKey::setFailingChallenges(int count)
 {
     m_failingChallenges = count;
 }
+
+QSharedPointer<ChallengeResponseKey> MockChallengeResponseKey::clone() const
+{
+    auto copy = QSharedPointer<MockChallengeResponseKey>::create(m_secret);
+    copy->setFailingChallenges(m_failingChallenges);
+    return copy;
+}

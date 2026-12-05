@@ -64,6 +64,8 @@ private slots:
     void attachmentFileModified(const QString& path);
 
 private:
+    friend class Database;
+
     void disconnectAndEraseExternalFile(const QString& path);
 
     QMap<QString, QByteArray> m_attachments;

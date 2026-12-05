@@ -28,6 +28,7 @@ FileWatcher::FileWatcher(QObject* parent)
 {
     connect(&m_fileWatcher, SIGNAL(fileChanged(QString)), SLOT(checkFileChanged()));
     connect(&m_fileChecksumTimer, SIGNAL(timeout()), SLOT(checkFileChanged()));
+    connect(&m_fileIgnoreDelayTimer, &QTimer::timeout, this, &FileWatcher::checkFileChanged);
     connect(&m_fileChangeDelayTimer, &QTimer::timeout, this, [this] { emit fileChanged(m_filePath); });
     m_fileChangeDelayTimer.setSingleShot(true);
     m_fileIgnoreDelayTimer.setSingleShot(true);
@@ -38,7 +39,10 @@ FileWatcher::~FileWatcher()
     stop();
 }
 
-void FileWatcher::start(const QString& filePath, int checksumIntervalSeconds, int checksumSizeKibibytes)
+void FileWatcher::start(const QString& filePath,
+                        int checksumIntervalSeconds,
+                        int checksumSizeKibibytes,
+                        const QByteArray& checksum)
 {
     stop();
 
@@ -62,7 +66,7 @@ void FileWatcher::start(const QString& filePath, int checksumIntervalSeconds, in
 
     // Handle file checksum
     m_fileChecksumSizeBytes = checksumSizeKibibytes * 1024;
-    m_fileChecksum = calculateChecksum();
+    m_fileChecksum = checksum.isEmpty() ? calculateChecksum(filePath, m_fileChecksumSizeBytes, {}) : checksum;
     if (checksumIntervalSeconds > 0) {
         m_fileChecksumTimer.start(checksumIntervalSeconds * 1000);
     }
@@ -72,6 +76,8 @@ void FileWatcher::start(const QString& filePath, int checksumIntervalSeconds, in
 
 void FileWatcher::stop()
 {
+    ++m_generation;
+    m_ignoreFileChange = false;
     if (!m_filePath.isEmpty()) {
         m_fileWatcher.removePath(m_filePath);
     }
@@ -79,11 +85,14 @@ void FileWatcher::stop()
     m_fileChecksum.clear();
     m_fileChecksumTimer.stop();
     m_fileChangeDelayTimer.stop();
+    m_fileIgnoreDelayTimer.stop();
     m_paused = false;
 }
 
 void FileWatcher::pause()
 {
+    ++m_generation;
+    m_ignoreFileChange = false;
     m_paused = true;
     m_fileChangeDelayTimer.stop();
 }
@@ -91,7 +100,7 @@ void FileWatcher::pause()
 void FileWatcher::resume()
 {
     m_paused = false;
-    // Add a short delay to start in the next event loop
+    // Check for changes received while paused, or while QFileSystemWatcher was unregistered.
     if (!m_fileIgnoreDelayTimer.isActive()) {
         m_fileIgnoreDelayTimer.start(0);
     }
@@ -105,7 +114,7 @@ bool FileWatcher::shouldIgnoreChanges()
 
 bool FileWatcher::hasSameFileChecksum()
 {
-    return calculateChecksum() == m_fileChecksum;
+    return calculateChecksum(m_filePath, m_fileChecksumSizeBytes, m_fileChecksum) == m_fileChecksum;
 }
 
 void FileWatcher::checkFileChanged()
@@ -117,25 +126,33 @@ void FileWatcher::checkFileChanged()
     // Prevent reentrance
     m_ignoreFileChange = true;
 
-    AsyncTask::runThenCallback([this] { return calculateChecksum(); },
+    AsyncTask::runThenCallback([path = m_filePath, size = m_fileChecksumSizeBytes, fallback = m_fileChecksum] {
+                                   return calculateChecksum(path, size, fallback);
+                               },
                                this,
-                               [this](const QByteArray& checksum) {
+                               [this, generation = m_generation](const QByteArray& checksum) {
+                                   if (generation != m_generation) {
+                                       return;
+                                   }
                                    if (checksum != m_fileChecksum) {
                                        m_fileChecksum = checksum;
                                        m_fileChangeDelayTimer.start(0);
+                                   }
+                                   if (!m_fileWatcher.files().contains(m_filePath) && QFile::exists(m_filePath)) {
+                                       m_fileWatcher.addPath(m_filePath);
                                    }
 
                                    m_ignoreFileChange = false;
                                });
 }
 
-QByteArray FileWatcher::calculateChecksum()
+QByteArray FileWatcher::calculateChecksum(const QString& path, int size, const QByteArray& fallback)
 {
-    QFile file(m_filePath);
-    if (!m_filePath.isEmpty() && file.open(QFile::ReadOnly)) {
+    QFile file(path);
+    if (!path.isEmpty() && file.open(QFile::ReadOnly)) {
         QCryptographicHash hash(QCryptographicHash::Sha256);
-        if (m_fileChecksumSizeBytes > 0) {
-            hash.addData(file.read(m_fileChecksumSizeBytes));
+        if (size > 0) {
+            hash.addData(file.read(size));
         } else {
             hash.addData(&file);
         }
@@ -143,5 +160,5 @@ QByteArray FileWatcher::calculateChecksum()
     }
     // If we fail to open the file return the last known checksum, this
     // prevents unnecessary merge requests on intermittent network shares
-    return m_fileChecksum;
+    return fallback;
 }

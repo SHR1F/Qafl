@@ -91,6 +91,8 @@ private slots:
     void updateLastModified(QDateTime lastModified = {});
 
 private:
+    friend class Database;
+
     QHash<QString, CustomDataItem> m_data;
 };
 

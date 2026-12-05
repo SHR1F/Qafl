@@ -24,6 +24,7 @@ class KeePass2RandomStream
 {
 public:
     KeePass2RandomStream() = default;
+    ~KeePass2RandomStream();
 
     bool init(SymmetricCipher::Mode mode, const QByteArray& key);
     QByteArray randomBytes(qsizetype size, bool* ok);

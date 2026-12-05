@@ -229,7 +229,7 @@ private:
 
     bool m_updateTimeinfo;
 
-    friend Group* Database::setRootGroup(Group* group);
+    friend class Database;
 };
 
 Q_DECLARE_OPERATORS_FOR_FLAGS(Group::CloneFlags)

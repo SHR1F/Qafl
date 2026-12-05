@@ -21,9 +21,9 @@
 
 #include <QDateTime>
 #include <QHash>
-#include <QMutex>
 #include <QPointer>
 #include <QTimer>
+#include <memory>
 
 #include "config-keepassx.h"
 #include "core/ModifiableObject.h"
@@ -38,6 +38,7 @@ class FileWatcher;
 class Group;
 class Metadata;
 class QIODevice;
+template <typename T> class QFutureWatcher;
 
 struct DeletedObject
 {
@@ -70,20 +71,19 @@ public:
         DirectWrite, // Directly write to the destination file (dangerous)
     };
 
+    enum class SaveState
+    {
+        Saved,
+        Saving,
+        Failed,
+        Conflict
+    };
+    Q_ENUM(SaveState)
+
     Database();
     explicit Database(const QString& filePath);
     ~Database() override;
 
-private:
-    // size of the block of file data to hash for detecting external changes
-    static const quint32 kFileBlockToHashSizeBytes = 1024; // 1 KiB
-
-    bool writeDatabase(QIODevice* device, QString* error = nullptr);
-    bool backupDatabase(const QString& filePath, const QString& destinationFilePath);
-    bool restoreDatabase(const QString& filePath, const QString& fromBackupFilePath);
-    bool performSave(const QString& filePath, SaveAction flags, const QString& backupFilePath, QString* error);
-
-public:
     bool open(QSharedPointer<const CompositeKey> key, QString* error = nullptr);
     bool open(const QString& filePath, QSharedPointer<const CompositeKey> key, QString* error = nullptr);
     bool save(SaveAction action = Atomic, const QString& backupFilePath = QString(), QString* error = nullptr);
@@ -91,6 +91,12 @@ public:
                 SaveAction action = Atomic,
                 const QString& backupFilePath = QString(),
                 QString* error = nullptr);
+    bool saveCopy(const QString& filePath, QString* error = nullptr);
+    bool saveAsync(SaveAction action = Atomic, const QString& backupFilePath = {});
+    bool waitForPendingSaves(QString* error = nullptr);
+    bool flushPendingSave(SaveAction action = Atomic, const QString& backupFilePath = {}, QString* error = nullptr);
+    quint64 dirtyRevision() const;
+    quint64 committedRevision() const;
     bool extract(QByteArray&, QString* error = nullptr);
     bool import(const QString& xmlExportPath, QString* error = nullptr);
 
@@ -103,7 +109,7 @@ public:
     bool isInitialized() const;
     bool isModified() const;
     bool hasNonDataChanges() const;
-    bool isSaving();
+    bool isSaving() const;
 
     QUuid publicUuid();
     QUuid uuid() const;
@@ -189,12 +195,45 @@ signals:
     void groupMoved();
     void databaseOpened();
     void databaseSaved();
+    void saveStateChanged(Database::SaveState state, quint64 pendingChanges, const QString& error);
     void databaseDiscarded();
     void databaseFileChanged(bool triggeredBySave);
     void databaseNonDataChanged();
     void tagListUpdated();
 
 private:
+    enum class Purpose
+    {
+        Vault,
+        SaveWriter
+    };
+    explicit Database(Purpose purpose);
+
+    static constexpr int kFileBlockToHashSizeBytes = 1024;
+
+    struct SaveRequest
+    {
+        QString filePath;
+        SaveAction action = Atomic;
+        QString backupFilePath;
+    };
+    struct SaveSnapshot;
+    struct SaveResult;
+
+    std::unique_ptr<const SaveSnapshot> createSaveSnapshot() const;
+    bool startSave(const SaveRequest& request, bool background, bool copy = false);
+    bool finishSave(QFutureWatcher<SaveResult>* watcher, bool followUp, QString* error = nullptr);
+    void notifySaveState(SaveState state, const QString& error = {});
+    bool saveSynchronously(const SaveRequest& request, QString* error, bool copy = false);
+    static SaveResult writeSnapshot(std::unique_ptr<const SaveSnapshot> data,
+                                    const SaveRequest& request,
+                                    const QString& sourcePath,
+                                    const QByteArray& expectedHash,
+                                    bool copy);
+    bool writeDatabase(QIODevice* device, QString* error);
+    static bool backupDatabase(const QString& filePath, const QString& destinationFilePath, QString& error);
+    static bool restoreDatabase(const QString& filePath, const QString& fromBackupFilePath);
+
     struct DatabaseData
     {
         quint32 formatVersion = 0;
@@ -243,14 +282,21 @@ private:
     void stopModifiedTimer();
 
     QByteArray m_fileBlockHash;
-    bool m_ignoreFileChangesUntilSaved;
+    bool m_ignoreFileChangesUntilSaved = false;
     QPointer<Metadata> const m_metadata;
     DatabaseData m_data;
     QPointer<Group> m_rootGroup;
     QList<DeletedObject> m_deletedObjects;
     QTimer m_modifiedTimer;
-    QMutex m_saveMutex;
     QPointer<FileWatcher> m_fileWatcher;
+    QFutureWatcher<SaveResult>* m_saveWatcher = nullptr;
+    SaveRequest m_saveRequest;
+    SaveState m_saveState = SaveState::Saved;
+    QString m_saveError;
+    quint64 m_dirtyRevision = 0;
+    quint64 m_queuedRevision = 0;
+    quint64 m_committedRevision = 0;
+    bool m_savingCopy = false;
     bool m_modified = false;
     bool m_hasNonDataChange = false;
     QString m_keyError;

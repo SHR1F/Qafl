@@ -39,10 +39,12 @@ HashedBlockStream::HashedBlockStream(QIODevice* baseDevice, qint32 blockSize)
 HashedBlockStream::~HashedBlockStream()
 {
     close();
+    m_buffer.fill(0);
 }
 
 void HashedBlockStream::init()
 {
+    m_buffer.fill(0);
     m_buffer.clear();
     m_bufferPos = 0;
     m_blockIndex = 0;
@@ -245,6 +247,7 @@ bool HashedBlockStream::writeHashedBlock()
             return false;
         }
 
+        m_buffer.fill(0);
         m_buffer.clear();
     }
 

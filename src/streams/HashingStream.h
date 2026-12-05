@@ -33,7 +33,7 @@ public:
 
     bool reset() override;
 
-    QByteArray hashingResult();
+    QByteArray hashingResult(bool allowPartial = false);
 
 protected:
     void init();

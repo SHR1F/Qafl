@@ -48,6 +48,11 @@ QString ChallengeResponseKey::error() const
     return m_error;
 }
 
+QSharedPointer<ChallengeResponseKey> ChallengeResponseKey::clone() const
+{
+    return QSharedPointer<ChallengeResponseKey>::create(m_keySlot);
+}
+
 void ChallengeResponseKey::setError(const QString& error)
 {
     m_error = error;
@@ -56,13 +61,15 @@ void ChallengeResponseKey::setError(const QString& error)
 bool ChallengeResponseKey::challenge(const QByteArray& challenge)
 {
     m_error.clear();
-    auto result =
-        AsyncTask::runAndWaitForFuture([&] { return YubiKey::instance()->challenge(m_keySlot, challenge, m_key); });
+    auto* device = YubiKey::instance();
+    auto issueChallenge = [&] { return device->challenge(m_keySlot, challenge, m_key, m_error); };
+    auto result = QThread::currentThread() == device->thread()
+                      ? AsyncTask::runAndWaitForFuture(issueChallenge)
+                      : issueChallenge();
 
     if (result != YubiKey::ChallengeResult::YCR_SUCCESS) {
         // Record the error message
         m_key.clear();
-        m_error = YubiKey::instance()->errorMessage();
     }
 
     return result == YubiKey::ChallengeResult::YCR_SUCCESS;

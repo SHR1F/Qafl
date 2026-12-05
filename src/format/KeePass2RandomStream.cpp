@@ -20,18 +20,28 @@
 #include "crypto/CryptoHash.h"
 #include "format/KeePass2.h"
 
+KeePass2RandomStream::~KeePass2RandomStream()
+{
+    m_buffer.fill(0);
+}
+
 bool KeePass2RandomStream::init(SymmetricCipher::Mode mode, const QByteArray& key)
 {
     switch (mode) {
     case SymmetricCipher::Salsa20: {
-        return m_cipher.init(mode,
-                             SymmetricCipher::Encrypt,
-                             CryptoHash::hash(key, CryptoHash::Sha256),
-                             KeePass2::INNER_STREAM_SALSA20_IV);
+        auto hashedKey = CryptoHash::hash(key, CryptoHash::Sha256);
+        const bool ok = m_cipher.init(mode, SymmetricCipher::Encrypt, hashedKey, KeePass2::INNER_STREAM_SALSA20_IV);
+        hashedKey.fill(0);
+        return ok;
     }
     case SymmetricCipher::ChaCha20: {
         QByteArray keyIv = CryptoHash::hash(key, CryptoHash::Sha512);
-        return m_cipher.init(mode, SymmetricCipher::Encrypt, keyIv.left(32), keyIv.mid(32, 12));
+        const bool ok = m_cipher.init(mode,
+                                      SymmetricCipher::Encrypt,
+                                      QByteArray::fromRawData(keyIv.constData(), 32),
+                                      QByteArray::fromRawData(keyIv.constData() + 32, 12));
+        keyIv.fill(0);
+        return ok;
     }
     default:
         qWarning("Invalid stream cipher mode (%d)", mode);
@@ -49,13 +59,14 @@ QByteArray KeePass2RandomStream::randomBytes(qsizetype size, bool* ok)
     while (bytesRemaining > 0) {
         if (m_buffer.size() == m_offset) {
             if (!loadBlock()) {
+                result.fill(0);
                 *ok = false;
                 return {};
             }
         }
 
-        int bytesToCopy = qMin(bytesRemaining, m_buffer.size() - m_offset);
-        result.append(m_buffer.mid(m_offset, bytesToCopy));
+        const auto bytesToCopy = qMin(bytesRemaining, m_buffer.size() - m_offset);
+        result.append(m_buffer.constData() + m_offset, bytesToCopy);
         m_offset += bytesToCopy;
         bytesRemaining -= bytesToCopy;
     }
@@ -81,6 +92,7 @@ QByteArray KeePass2RandomStream::process(const QByteArray& data, bool* ok)
         result[i] = data[i] ^ randomData[i];
     }
 
+    randomData.fill(0);
     *ok = true;
     return result;
 }
@@ -97,6 +109,7 @@ bool KeePass2RandomStream::processInPlace(QByteArray& data)
         data[i] = data[i] ^ randomData[i];
     }
 
+    randomData.fill(0);
     return true;
 }
 

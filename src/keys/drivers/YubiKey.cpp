@@ -108,11 +108,6 @@ int YubiKey::connectedKeys()
     return m_connectedKeys;
 }
 
-QString YubiKey::errorMessage()
-{
-    return m_error;
-}
-
 /**
  * Issue a test challenge to the specified slot to determine if challenge
  * response is properly configured.
@@ -145,10 +140,12 @@ bool YubiKey::testChallenge(YubiKeySlot slot, bool* wouldBlock)
  * @param response response output from YubiKey
  * @return challenge result
  */
-YubiKey::ChallengeResult
-YubiKey::challenge(YubiKeySlot slot, const QByteArray& challenge, Botan::secure_vector<char>& response)
+YubiKey::ChallengeResult YubiKey::challenge(YubiKeySlot slot,
+                                           const QByteArray& challenge,
+                                           Botan::secure_vector<char>& response,
+                                           QString& error)
 {
-    m_error.clear();
+    error.clear();
 
     // Prevent re-entrant access to hardware keys
     QMutexLocker lock(&s_interfaceMutex);
@@ -156,7 +153,7 @@ YubiKey::challenge(YubiKeySlot slot, const QByteArray& challenge, Botan::secure_
     // Try finding key on the USB interface first
     auto ret = YubiKeyInterfaceUSB::instance()->challenge(slot, challenge, response);
     if (ret == ChallengeResult::YCR_ERROR) {
-        m_error = YubiKeyInterfaceUSB::instance()->errorMessage();
+        error = YubiKeyInterfaceUSB::instance()->errorMessage();
         return ret;
     }
 
@@ -164,13 +161,13 @@ YubiKey::challenge(YubiKeySlot slot, const QByteArray& challenge, Botan::secure_
     if (ret == ChallengeResult::YCR_KEYNOTFOUND) {
         ret = YubiKeyInterfacePCSC::instance()->challenge(slot, challenge, response);
         if (ret == ChallengeResult::YCR_ERROR) {
-            m_error = YubiKeyInterfacePCSC::instance()->errorMessage();
+            error = YubiKeyInterfacePCSC::instance()->errorMessage();
             return ret;
         }
     }
 
     if (ret == ChallengeResult::YCR_KEYNOTFOUND) {
-        m_error =
+        error =
             tr("Could not find hardware key with serial number %1. Please connect it to continue.").arg(slot.first);
     }
 
