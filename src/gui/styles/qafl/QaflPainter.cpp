@@ -523,6 +523,20 @@ namespace Qafl::Painter
             return hovered;
         }
 
+        qreal sidebarHoverAlpha(const QAbstractItemView* view, int rowY, bool fallbackHover)
+        {
+            if (view && view->property("qaflHoverAnim").toBool()) {
+                if (view->property("qaflHoverY").toInt() == rowY) {
+                    return view->property("qaflHoverT").toReal();
+                }
+                if (view->property("qaflFadeY").toInt() == rowY) {
+                    return view->property("qaflFadeT").toReal();
+                }
+                return fallbackHover ? 1.0 : 0.0;
+            }
+            return fallbackHover ? 1.0 : 0.0;
+        }
+
         void drawSidebarPill(const QStyleOption* option,
                              QPainter* p,
                              const QAbstractItemView* view,
@@ -534,27 +548,39 @@ namespace Qafl::Painter
             if (shellFolders && view->property("qaflShellSuppressSelection").toBool()) {
                 selected = false;
             }
-            if (!selected && !hover) {
+            const qreal hoverT = selected ? 0.0 : sidebarHoverAlpha(view, option->rect.y(), hover);
+            if (!selected && hoverT <= 0.005) {
                 return;
             }
             const QRect row(0, option->rect.y(), view->viewport()->width(), option->rect.height());
             const auto t = current();
             p->save();
-            // Qt paints a tree's branch and item separately. Clip each pass to its part of the pill.
+            // Qt paints a tree's branch and item separately. Clip each pass to its part of the unified pill.
             if (qobject_cast<const QTreeView*>(view)) {
                 p->setClipRect(option->rect, Qt::IntersectClip);
             }
             p->setRenderHint(QPainter::Antialiasing);
-            fillRounded(p,
-                        row.adjusted(4, 1, -4, -1),
-                        shellFolders ? 8.0 : RadiusControl,
-                        selected ? c(shellFolders ? t.accentSubtle : t.accentSelected)
-                                 : c(t.bgSurface2));
+            const QRectF pillRect = QRectF(row).adjusted(4.0, 1.0, -4.0, -1.0);
+            const qreal radius = shellFolders ? 8.0 : RadiusControl;
+            if (selected) {
+                fillRounded(p, pillRect, radius, c(shellFolders ? t.accentSubtle : t.accentSelected));
+            } else {
+                QColor fill = c(shellFolders ? t.bgControlHover : t.bgSurface2);
+                fill.setAlphaF(fill.alphaF() * hoverT);
+                fillRounded(p, pillRect, radius, fill);
+                if (shellFolders) {
+                    QColor stroke = c(t.borderSubtle);
+                    stroke.setAlphaF(0.7 * hoverT);
+                    p->setPen(QPen(stroke, 1.0));
+                    p->setBrush(Qt::NoBrush);
+                    p->drawRoundedRect(pillRect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+                }
+            }
             if (shellFolders && selected) {
                 const bool rtl = option->direction == Qt::RightToLeft;
                 const int barX = rtl ? row.right() - 4 - SelectionBarWidth + 1 : row.left() + 4;
                 fillRounded(p,
-                            QRectF(barX, row.top() + 9, SelectionBarWidth, qMax(8, row.height() - 18)),
+                            QRectF(barX, row.top() + 8, SelectionBarWidth, (std::max)(10, row.height() - 16)),
                             SelectionBarWidth / 2.0,
                             c(t.accent));
             }
@@ -563,16 +589,22 @@ namespace Qafl::Painter
 
         void drawBranchIndicator(const QStyleOption* option, QPainter* p, const QWidget* widget)
         {
+            bool selected = option->state & QStyle::State_Selected;
+            bool hovered = false;
             if (const auto view = sidebarView(widget)) {
+                if (view->property("qaflShellFolders").toBool()
+                    && view->property("qaflShellSuppressSelection").toBool()) {
+                    selected = false;
+                }
+                hovered = itemHover(option, view, selected);
                 // Paint under the chevron in the same branch rectangle that Qt uses for the arrow.
-                const bool selected = option->state & QStyle::State_Selected;
-                drawSidebarPill(option, p, view, selected, itemHover(option, view, selected));
+                drawSidebarPill(option, p, view, selected, hovered);
             }
             if (!(option->state & QStyle::State_Children)) {
                 return;
             }
 
-            constexpr qreal HalfSize = 4.0;
+            constexpr qreal HalfSize = 3.5;
             constexpr qreal HalfDepth = 2.0;
             const auto center = QRectF(option->rect).center();
             QPainterPath chevron;
@@ -588,7 +620,10 @@ namespace Qafl::Painter
             }
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
-            p->setPen(QPen(c(current().textSecondary), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            const auto t = current();
+            const QColor chevColor = selected ? c(t.accentSubtleText)
+                                              : (hovered ? c(t.textPrimary) : c(t.textSecondary));
+            p->setPen(QPen(chevColor, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             p->setBrush(Qt::NoBrush);
             p->drawPath(chevron);
             p->restore();

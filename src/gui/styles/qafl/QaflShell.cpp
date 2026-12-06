@@ -61,6 +61,8 @@
 #include <QCoreApplication>
 #include <QCursor>
 #include <QDir>
+#include <QEasingCurve>
+#include <QElapsedTimer>
 #include <QEvent>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -98,6 +100,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <functional>
 #include <numeric>
 
@@ -1083,12 +1086,251 @@ namespace Qafl::Shell
             std::function<void(int)> m_onArrow;
         };
 
+        class FolderHoverAnimator final : public QObject
+        {
+        public:
+            explicit FolderHoverAnimator(GroupView* view)
+                : QObject(view)
+                , m_view(view)
+            {
+                m_view->setProperty("qaflHoverAnim", true);
+                m_view->setProperty("qaflHoverY", -1);
+                m_view->setProperty("qaflHoverT", 0.0);
+                m_view->setProperty("qaflFadeY", -1);
+                m_view->setProperty("qaflFadeT", 0.0);
+                m_view->viewport()->setMouseTracking(true);
+                m_view->viewport()->installEventFilter(this);
+                m_timer.setInterval(std::chrono::milliseconds(16));
+                connect(&m_timer, &QTimer::timeout, this, &FolderHoverAnimator::step);
+            }
+
+            qreal progress(const QModelIndex& index, bool stateHovered) const
+            {
+                if (!Motion::enabled()) {
+                    return stateHovered ? 1.0 : 0.0;
+                }
+                if (m_active.index.isValid() && m_active.index == index) {
+                    return m_active.t;
+                }
+                if (m_fading.index.isValid() && m_fading.index == index) {
+                    return m_fading.t;
+                }
+                return stateHovered ? 1.0 : 0.0;
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (watched == m_view->viewport()) {
+                    if (event->type() == QEvent::MouseMove) {
+                        const auto* me = static_cast<QMouseEvent*>(event);
+                        setHovered(m_view->indexAt(me->pos()));
+                    } else if (event->type() == QEvent::Leave) {
+                        setHovered({});
+                    }
+                }
+                return false;
+            }
+
+        private:
+            struct Slot
+            {
+                QPersistentModelIndex index;
+                qreal t = 0.0;
+                qreal startT = 0.0;
+                qreal target = 0.0;
+                qint64 startMs = 0;
+            };
+
+            static constexpr qreal DurationMs = 110.0;
+
+            void setHovered(const QModelIndex& next)
+            {
+                if (m_active.index == next) {
+                    return;
+                }
+                if (!m_clock.isValid()) {
+                    m_clock.start();
+                }
+                const qint64 now = m_clock.elapsed();
+                if (!Motion::enabled()) {
+                    const QPersistentModelIndex prev = m_active.index;
+                    m_fading = {};
+                    m_active = {};
+                    if (next.isValid()) {
+                        m_active.index = next;
+                        m_active.t = 1.0;
+                        m_active.target = 1.0;
+                    }
+                    syncProperties();
+                    repaintRow(prev);
+                    repaintRow(next);
+                    return;
+                }
+                const QPersistentModelIndex oldFade = m_fading.index;
+                if (m_active.index.isValid()) {
+                    m_fading = m_active;
+                    m_fading.startT = m_fading.t;
+                    m_fading.target = 0.0;
+                    m_fading.startMs = now;
+                }
+                if (next.isValid()) {
+                    const qreal resumeT = (oldFade == next) ? m_fading.t : 0.0;
+                    if (oldFade == next) {
+                        m_fading = {};
+                    }
+                    m_active.index = next;
+                    m_active.t = resumeT;
+                    m_active.startT = resumeT;
+                    m_active.target = 1.0;
+                    m_active.startMs = now;
+                } else {
+                    m_active = {};
+                }
+                syncProperties();
+                repaintRow(oldFade);
+                repaintRow(m_fading.index);
+                repaintRow(m_active.index);
+                if (!m_timer.isActive()) {
+                    m_timer.start();
+                }
+            }
+
+            static bool advanceSlot(Slot& slot, qint64 now)
+            {
+                if (!slot.index.isValid()) {
+                    slot.t = 0.0;
+                    return false;
+                }
+                const qreal elapsed = static_cast<qreal>(now - slot.startMs);
+                const qreal raw = std::clamp(elapsed / DurationMs, 0.0, 1.0);
+                const qreal eased = QEasingCurve(QEasingCurve::OutCubic).valueForProgress(raw);
+                slot.t = slot.startT + (slot.target - slot.startT) * eased;
+                return raw < 1.0;
+            }
+
+            void step()
+            {
+                if (!m_view || !m_view->viewport()) {
+                    m_timer.stop();
+                    return;
+                }
+                const qint64 now = m_clock.elapsed();
+                const bool aMoving = advanceSlot(m_active, now);
+                const bool fMoving = advanceSlot(m_fading, now);
+                const QPersistentModelIndex fadedIdx = m_fading.index;
+                if (!fMoving && m_fading.target <= 0.0) {
+                    m_fading = {};
+                }
+                syncProperties();
+                repaintRow(m_active.index);
+                repaintRow(fadedIdx);
+                if (!aMoving && !fMoving) {
+                    m_timer.stop();
+                }
+            }
+
+            void syncProperties()
+            {
+                if (!m_view) {
+                    return;
+                }
+                const int activeY = m_active.index.isValid() ? m_view->visualRect(m_active.index).y() : -1;
+                const int fadeY = m_fading.index.isValid() ? m_view->visualRect(m_fading.index).y() : -1;
+                m_view->setProperty("qaflHoverY", activeY);
+                m_view->setProperty("qaflHoverT", activeY >= 0 ? m_active.t : 0.0);
+                m_view->setProperty("qaflFadeY", fadeY);
+                m_view->setProperty("qaflFadeT", fadeY >= 0 ? m_fading.t : 0.0);
+            }
+
+            void repaintRow(const QModelIndex& index) const
+            {
+                if (!m_view || !m_view->viewport() || !index.isValid()) {
+                    return;
+                }
+                const QRect r = m_view->visualRect(index);
+                if (r.isValid()) {
+                    m_view->viewport()->update(QRect(0, r.y(), m_view->viewport()->width(), r.height()));
+                }
+            }
+
+            GroupView* const m_view;
+            QTimer m_timer;
+            QElapsedTimer m_clock;
+            Slot m_active;
+            Slot m_fading;
+        };
+
+        struct FolderBadgeSpec
+        {
+            QString iconName;
+            QColor accent;
+            QColor bg;
+        };
+
+        FolderBadgeSpec folderBadgeSpec(const QString& title, bool expanded, const Tokens& colors)
+        {
+            const bool dark = isDark();
+            const QString lower = title.toLower();
+            const auto makeSoft = [dark](QRgb lightFg, QRgb darkFg, const char* icon) -> FolderBadgeSpec {
+                const QColor fg(dark ? darkFg : lightFg);
+                QColor bg = fg;
+                bg.setAlphaF(dark ? 0.22 : 0.14);
+                return {QLatin1String(icon), fg, bg};
+            };
+            if (lower.contains(QLatin1String("personal")) || lower.contains(QLatin1String("private"))
+                || lower.contains(QStringLiteral("شخصي"))) {
+                return makeSoft(0x0B8769, 0x3FBF94, "user-round");
+            }
+            if (lower.contains(QLatin1String("home")) || lower.contains(QLatin1String("family"))
+                || lower.contains(QStringLiteral("المنزل")) || lower.contains(QStringLiteral("العائلة"))) {
+                return makeSoft(0x0D9488, 0x2DD4BF, "house");
+            }
+            if (lower.contains(QLatin1String("financ")) || lower.contains(QLatin1String("bank"))
+                || lower.contains(QLatin1String("money")) || lower.contains(QLatin1String("payment"))
+                || lower.contains(QLatin1String("card")) || lower.contains(QStringLiteral("المالية"))
+                || lower.contains(QStringLiteral("بنك"))) {
+                return makeSoft(0xB47B09, 0xEAB308, "banknote");
+            }
+            if (lower.contains(QLatin1String("social")) || lower.contains(QLatin1String("media"))
+                || lower.contains(QLatin1String("communit")) || lower.contains(QStringLiteral("تواصل"))) {
+                return makeSoft(0x0284C7, 0x38BDF8, "globe");
+            }
+            if (lower.contains(QLatin1String("subscrip")) || lower.contains(QLatin1String("bill"))
+                || lower.contains(QLatin1String("shop")) || lower.contains(QStringLiteral("اشتراكات"))) {
+                return makeSoft(0xC2620A, 0xFB923C, "bookmark");
+            }
+            if (lower.contains(QLatin1String("work")) || lower.contains(QLatin1String("dev"))
+                || lower.contains(QLatin1String("code")) || lower.contains(QLatin1String("server"))
+                || lower.contains(QLatin1String("tech")) || lower.contains(QStringLiteral("العمل"))
+                || lower.contains(QStringLiteral("برمجة"))) {
+                return makeSoft(0x4F46E5, 0x818CF8, "terminal");
+            }
+            if (lower.contains(QLatin1String("mail")) || lower.contains(QStringLiteral("بريد"))) {
+                return makeSoft(0x7C3AED, 0xA78BFA, "mail-open");
+            }
+            if (lower.contains(QLatin1String("import")) || lower.contains(QLatin1String("1password"))
+                || lower.contains(QLatin1String("archive")) || lower.contains(QLatin1String("backup"))
+                || lower.contains(QStringLiteral("استيراد")) || lower.contains(QStringLiteral("أرشيف"))) {
+                return makeSoft(0x475569, 0x94A3B8, "folder-archive");
+            }
+            if (lower.contains(QLatin1String("login")) || lower.contains(QLatin1String("key"))
+                || lower.contains(QLatin1String("secret")) || lower.contains(QStringLiteral("مفاتيح"))) {
+                return makeSoft(0x0E7490, 0x22D3EE, "key-round");
+            }
+            const auto& tile = colors.letterTiles[IconTheme::letterTileHue(title)];
+            return {expanded ? QStringLiteral("folder-open") : QStringLiteral("folder"),
+                    QColor(tile.foreground),
+                    QColor(tile.background)};
+        }
+
         class FolderDelegate final : public QStyledItemDelegate
         {
         public:
-            explicit FolderDelegate(GroupView* view)
+            explicit FolderDelegate(GroupView* view, FolderHoverAnimator* animator)
                 : QStyledItemDelegate(view)
                 , m_view(view)
+                , m_animator(animator)
             {
             }
 
@@ -1114,7 +1356,9 @@ namespace Qafl::Shell
                     return QStyle::visualRect(opt.direction, rect, logical);
                 };
                 const bool selected = opt.state.testFlag(QStyle::State_Selected);
-                const bool hovered = !selected && opt.state.testFlag(QStyle::State_MouseOver);
+                const bool stateHovered = !selected && opt.state.testFlag(QStyle::State_MouseOver);
+                const qreal hoverT =
+                    selected ? 0.0 : (m_animator ? m_animator->progress(index, stateHovered) : (stateHovered ? 1.0 : 0.0));
                 const bool expanded = m_view && m_view->isExpanded(index);
                 const Group* group = nullptr;
                 if (const auto* model = qobject_cast<const GroupModel*>(index.model())) {
@@ -1130,46 +1374,62 @@ namespace Qafl::Shell
                 painter->save();
                 painter->setRenderHint(QPainter::Antialiasing, true);
 
-                // Row selection/hover pill matching SidebarButton.
-                const QRectF pill = QRectF(rect).adjusted(2, 1, -4, -1);
-                if (selected || hovered) {
-                    painter->setPen(Qt::NoPen);
-                    painter->setBrush(QColor(selected ? colors.accentSubtle : colors.bgControlHover));
-                    painter->drawRoundedRect(pill, 8.0, 8.0);
+                // Unified full-row selection/hover pill clipped to opt.rect so it joins seamlessly with QaflPainter's branch pass.
+                const int viewportW = (m_view && m_view->viewport()) ? m_view->viewport()->width() : rect.right() + 1;
+                const QRect fullRow(0, rect.top(), viewportW, rect.height());
+                const QRectF pill = QRectF(fullRow).adjusted(4.0, 1.0, -4.0, -1.0);
+                if (selected || hoverT > 0.005) {
+                    painter->save();
+                    painter->setClipRect(rect, Qt::IntersectClip);
                     if (selected) {
-                        const int barH = (std::max)(12, rect.height() - 16);
-                        const QRect bar = visual(QRect(rect.left() + 2, rect.top() + (rect.height() - barH) / 2, 3, barH));
-                        painter->setBrush(QColor(colors.accent));
-                        painter->drawRoundedRect(QRectF(bar), 1.5, 1.5);
+                        painter->setPen(Qt::NoPen);
+                        painter->setBrush(QColor(colors.accentSubtle));
+                        painter->drawRoundedRect(pill, 8.0, 8.0);
+                    } else {
+                        QColor fill(colors.bgControlHover);
+                        fill.setAlphaF(fill.alphaF() * hoverT);
+                        painter->setPen(Qt::NoPen);
+                        painter->setBrush(fill);
+                        painter->drawRoundedRect(pill, 8.0, 8.0);
+                        QColor stroke(colors.borderSubtle);
+                        stroke.setAlphaF(0.7 * hoverT);
+                        painter->setPen(QPen(stroke, 1.0));
+                        painter->setBrush(Qt::NoBrush);
+                        painter->drawRoundedRect(pill.adjusted(0.5, 0.5, -0.5, -0.5), 8.0, 8.0);
                     }
+                    painter->restore();
                 }
 
-                // Clean Lucide folder icon (suppresses imported 1Password .1pux raster group avatars in outline mode).
-                const int iconSide = Metrics::iconSizeSmall();
-                const int iconLeading = rect.left() + 8;
-                const QRect iconRect =
-                    visual(QRect(iconLeading, rect.top() + (rect.height() - iconSide) / 2, iconSide, iconSide));
+                // Distinctive 22x22 semantic tinted folder badge (or custom folder icon when enabled).
+                const int badgeSide = Metrics::s(22);
+                const int glyphSide = Metrics::s(13);
+                const int iconLeading = rect.left() + 4;
+                const QRect badgeRect =
+                    visual(QRect(iconLeading, rect.top() + (rect.height() - badgeSide) / 2, badgeSide, badgeSide));
                 const bool useCleanLucide =
                     Settings::iconStyle() == Settings::IconStyle::Outline && !Settings::showCustomFolderIcons();
                 if (useCleanLucide) {
-                    const QString iconName = expanded ? QStringLiteral("folder-open") : QStringLiteral("folder");
-                    const QColor tintColor(selected ? colors.accentSubtleText : colors.textSecondary);
+                    const FolderBadgeSpec badge = folderBadgeSpec(opt.text, expanded, colors);
+                    painter->setPen(Qt::NoPen);
+                    painter->setBrush(badge.bg);
+                    painter->drawRoundedRect(QRectF(badgeRect), 6.0, 6.0);
+
                     const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
-                    const QString cacheKey = QStringLiteral("qafl_fld_%1_%2_%3_%4")
-                                                 .arg(iconName)
-                                                 .arg(iconSide)
+                    const QString cacheKey = QStringLiteral("qafl_fb_%1_%2_%3_%4")
+                                                 .arg(badge.iconName)
+                                                 .arg(glyphSide)
                                                  .arg(qRound(dpr * 100.0))
-                                                 .arg(static_cast<quint32>(tintColor.rgba()), 8, 16, QLatin1Char('0'));
+                                                 .arg(static_cast<quint32>(badge.accent.rgba()), 8, 16, QLatin1Char('0'));
                     QPixmap tinted;
                     if (!QPixmapCache::find(cacheKey, &tinted)) {
-                        const QIcon baseIcon = IconTheme::outlineIcon(iconName);
-                        QPixmap pm = baseIcon.pixmap(QSize(iconSide, iconSide), dpr, QIcon::Normal);
+                        const QIcon baseIcon = IconTheme::outlineIcon(badge.iconName);
+                        QPixmap pm = baseIcon.pixmap(QSize(glyphSide, glyphSide), dpr, QIcon::Normal);
                         if (!pm.isNull()) {
                             QImage img = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
                             {
                                 QPainter tp(&img);
                                 tp.setCompositionMode(QPainter::CompositionMode_SourceIn);
-                                tp.fillRect(img.rect(), tintColor);
+                                tp.fillRect(img.rect(), badge.accent);
                             }
                             tinted = QPixmap::fromImage(img);
                             tinted.setDevicePixelRatio(pm.devicePixelRatio());
@@ -1177,9 +1437,18 @@ namespace Qafl::Shell
                         }
                     }
                     if (!tinted.isNull()) {
-                        painter->drawPixmap(iconRect, tinted);
+                        const QRect glyphRect(badgeRect.left() + (badgeSide - glyphSide) / 2,
+                                              badgeRect.top() + (badgeSide - glyphSide) / 2,
+                                              glyphSide,
+                                              glyphSide);
+                        painter->drawPixmap(glyphRect, tinted);
                     }
                 } else if (!opt.icon.isNull()) {
+                    const int iconSide = Metrics::iconSizeSmall();
+                    const QRect iconRect(badgeRect.left() + (badgeSide - iconSide) / 2,
+                                         badgeRect.top() + (badgeSide - iconSide) / 2,
+                                         iconSide,
+                                         iconSide);
                     opt.icon.paint(painter, iconRect, Qt::AlignCenter, opt.state & QStyle::State_Enabled ? QIcon::Normal : QIcon::Disabled);
                 }
 
@@ -1190,14 +1459,14 @@ namespace Qafl::Shell
                     const QFont countFont = Type::caption();
                     const int countWidth = QFontMetrics(countFont).horizontalAdvance(countText);
                     const QRect countRect =
-                        visual(QRect(rect.right() + 1 - 10 - countWidth, rect.top(), countWidth, rect.height()));
+                        visual(QRect(rect.right() + 1 - 12 - countWidth, rect.top(), countWidth, rect.height()));
                     painter->setFont(countFont);
-                    painter->setPen(QColor(colors.textSecondary));
+                    painter->setPen(QColor(selected ? colors.accentSubtleText : colors.textSecondary));
                     painter->drawText(countRect, Qt::AlignCenter | Qt::TextSingleLine, countText);
-                    trailingReserve = 10 + countWidth + 8;
+                    trailingReserve = 12 + countWidth + 8;
                 }
 
-                const int textStart = iconLeading + iconSide + 8;
+                const int textStart = iconLeading + badgeSide + 8;
                 const int textWidth = (std::max)(0, rect.right() + 1 - textStart - trailingReserve);
                 const QRect textRect = visual(QRect(textStart, rect.top(), textWidth, rect.height()));
                 painter->setFont(selected ? Type::sidebarLabelStrong() : Type::sidebarLabel());
@@ -1211,9 +1480,12 @@ namespace Qafl::Shell
                                        && (Settings::alwaysShowFocusRings()
                                            || (opt.state & QStyle::State_KeyboardFocusChange));
                 if (focusRing) {
+                    painter->save();
+                    painter->setClipRect(rect, Qt::IntersectClip);
                     painter->setPen(QPen(QColor(colors.accent), focusRingWidth(1.5)));
                     painter->setBrush(Qt::NoBrush);
                     painter->drawRoundedRect(pill.adjusted(0.75, 0.75, -0.75, -0.75), 8.0, 8.0);
+                    painter->restore();
                 }
                 painter->restore();
             }
@@ -1237,6 +1509,7 @@ namespace Qafl::Shell
 
         private:
             GroupView* const m_view;
+            FolderHoverAnimator* const m_animator;
         };
 
         class Sidebar final : public QWidget
@@ -1565,8 +1838,9 @@ namespace Qafl::Shell
                 m_foldersHeader->setFixedHeight(RowHeight);
                 Type::apply(m_foldersHeader, Type::subtitle);
                 m_groups->setProperty("qaflShellFolders", true);
-                m_groups->setIndentation(24);
-                m_groups->setItemDelegate(new FolderDelegate(m_groups));
+                m_groups->setIndentation(16);
+                auto* folderHover = new FolderHoverAnimator(m_groups);
+                m_groups->setItemDelegate(new FolderDelegate(m_groups, folderHover));
                 m_groups->installEventFilter(this);
 
                 auto* layout = new QVBoxLayout(this);
@@ -3881,7 +4155,7 @@ namespace Qafl::Shell
             addIfPresent(menu, recordAction(command(window, "actionDatabaseNew")));
             addIfPresent(menu, recordAction(command(window, "actionDatabaseOpen")));
             addIfPresent(menu, recordAction(command(window, "actionDatabaseSaveBackup")));
-            auto* restoreBackupCopy = menu->addAction(icons()->icon(QStringLiteral("document-open")),
+            auto* restoreBackupCopy = menu->addAction(icons()->icon(QStringLiteral("entry-restore")),
                                                       Text::tr("Restore a backup as a copy…"));
             restoreBackupCopy->setObjectName(QStringLiteral("qaflRestoreBackupAsCopy"));
             QObject::connect(restoreBackupCopy, &QAction::triggered, window, [window, tabs] {
@@ -3942,7 +4216,8 @@ namespace Qafl::Shell
             addIfPresent(vaultMenu, recordAction(command(window, "actionReports")));
             addIfPresent(vaultMenu, recordAction(command(window, "actionEmergencySheet")));
 #ifdef KPXC_FEATURE_NETWORK
-            auto* getLogos = vaultMenu->addAction(SiteLogos::backfillTitle());
+            auto* getLogos = vaultMenu->addAction(icons()->icon(QStringLiteral("favicon-download")),
+                                                  SiteLogos::backfillTitle());
             getLogos->setObjectName(QStringLiteral("qaflBackfillSiteLogos"));
             QObject::connect(vaultMenu, &QMenu::aboutToShow, getLogos, [tabs, getLogos] {
                 getLogos->setText(SiteLogos::backfillTitle());
@@ -4059,7 +4334,11 @@ namespace Qafl::Shell
                         focusMode->setText(Text::tr("Focus mode"));
                     }
                 },
-                [newItemMenu = QPointer<QMenu>(newItemMenu), importMenu = QPointer<QMenu>(importMenu), exportMenu = QPointer<QMenu>(exportMenu), helpMenu = QPointer<QMenu>(helpMenu), overflowMenu = QPointer<QMenu>(overflowMenu), vaultMenu = QPointer<QMenu>(vaultMenu), recentMenu = QPointer<QMenu>(recentMenu), remoteSyncMenu = QPointer<QMenu>(remoteSyncMenu), sshMenu = QPointer<QMenu>(sshMenu), viewMenu = QPointer<QMenu>(viewMenu), entriesMenu = QPointer<QMenu>(entriesMenu), groupsMenu = QPointer<QMenu>(groupsMenu), toolsMenu = QPointer<QMenu>(toolsMenu), focusMode = QPointer<QAction>(focusMode)] {
+                [newItemMenu = QPointer<QMenu>(newItemMenu), importMenu = QPointer<QMenu>(importMenu), exportMenu = QPointer<QMenu>(exportMenu), helpMenu = QPointer<QMenu>(helpMenu), overflowMenu = QPointer<QMenu>(overflowMenu), vaultMenu = QPointer<QMenu>(vaultMenu), recentMenu = QPointer<QMenu>(recentMenu), remoteSyncMenu = QPointer<QMenu>(remoteSyncMenu), sshMenu = QPointer<QMenu>(sshMenu), viewMenu = QPointer<QMenu>(viewMenu), entriesMenu = QPointer<QMenu>(entriesMenu), groupsMenu = QPointer<QMenu>(groupsMenu), toolsMenu = QPointer<QMenu>(toolsMenu), focusMode = QPointer<QAction>(focusMode), restoreBackupCopy = QPointer<QAction>(restoreBackupCopy)
+#ifdef KPXC_FEATURE_NETWORK
+                 , getLogos = QPointer<QAction>(getLogos)
+#endif
+                ] {
                     if (newItemMenu) {
                         newItemMenu->setIcon(icons()->icon(QStringLiteral("entry-new")));
                     }
@@ -4069,6 +4348,14 @@ namespace Qafl::Shell
                     if (exportMenu) {
                         exportMenu->setIcon(icons()->icon(QStringLiteral("document-export")));
                     }
+                    if (restoreBackupCopy) {
+                        restoreBackupCopy->setIcon(icons()->icon(QStringLiteral("entry-restore")));
+                    }
+#ifdef KPXC_FEATURE_NETWORK
+                    if (getLogos) {
+                        getLogos->setIcon(icons()->icon(QStringLiteral("favicon-download")));
+                    }
+#endif
                     if (helpMenu) {
                         helpMenu->setIcon(icons()->icon(QStringLiteral("system-help")));
                     }
@@ -4246,6 +4533,12 @@ namespace Qafl::Shell
 
         auto* scanQrAction = new QAction(Text::tr("Scan 2FA QR code…"), window);
         scanQrAction->setObjectName(QStringLiteral("qaflActionScanQr"));
+        scanQrAction->setIcon(icons()->icon(QStringLiteral("qrcode")));
+        installThemeRefresh(window, [scanQrAction = QPointer<QAction>(scanQrAction)] {
+            if (scanQrAction) {
+                scanQrAction->setIcon(icons()->icon(QStringLiteral("qrcode")));
+            }
+        });
         window->addAction(scanQrAction);
         QObject::connect(scanQrAction, &QAction::triggered, window, [window, tabs, scanQrAction] {
             const QPointer<QLineEdit> otpTarget =
@@ -4277,9 +4570,12 @@ namespace Qafl::Shell
             QMenu qrMenu(window);
             qrMenu.setObjectName(QStringLiteral("qaflQrScanMenu"));
             const bool canDecode = QrScanner::isDecoderAvailable();
-            auto* screenAct = qrMenu.addAction(Text::tr("Scan QR from screen"));
-            auto* clipAct = qrMenu.addAction(Text::tr("Read QR from clipboard"));
-            auto* fileAct = qrMenu.addAction(Text::tr("Import QR image…"));
+            auto* screenAct = qrMenu.addAction(icons()->icon(QStringLiteral("monitor")),
+                                               Text::tr("Scan QR from screen"));
+            auto* clipAct = qrMenu.addAction(icons()->icon(QStringLiteral("clipboard-text")),
+                                             Text::tr("Read QR from clipboard"));
+            auto* fileAct = qrMenu.addAction(icons()->icon(QStringLiteral("document-open")),
+                                             Text::tr("Import QR image…"));
             screenAct->setEnabled(canDecode);
             clipAct->setEnabled(canDecode);
             fileAct->setEnabled(canDecode);

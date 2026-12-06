@@ -485,11 +485,22 @@ if(WIN32)
                  "${CMAKE_SOURCE_DIR}/docs/design/qafl-logo/qafl.ico")
     target_sources(${PROGNAME} PUBLIC ${WIN32_ResourceFiles})
 
-    # Deploy non-system runtime DLLs (e.g. libZXing.dll + transitive deps like libzint.dll) next to Qafl.exe
-    # so launching Qafl.exe directly from Windows Explorer works without MSYS2/vcpkg on PATH.
+    # Deploy non-system runtime DLLs (e.g. libZXing.dll + transitive deps like libzint.dll)
+    # and keepassxc-proxy.exe next to Qafl.exe so launching Qafl.exe directly from Windows
+    # Explorer and connecting browser extensions work without MSYS2/vcpkg on PATH.
     get_filename_component(_compiler_bin_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
     set(_runtime_search_dirs "${_compiler_bin_dir}")
     set(_extra_runtime_libs "")
+    set(_extra_runtime_exes "")
+    if(KPXC_FEATURE_BROWSER)
+        add_dependencies(${PROGNAME} keepassxc-proxy)
+        add_custom_command(TARGET ${PROGNAME} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:keepassxc-proxy>"
+                "$<TARGET_FILE_DIR:${PROGNAME}>/keepassxc-proxy.exe"
+            COMMENT "Copying keepassxc-proxy.exe next to ${PROGNAME}")
+        list(APPEND _extra_runtime_exes "$<TARGET_FILE:keepassxc-proxy>")
+    endif()
     if(ZXing_FOUND)
         get_target_property(_zxing_type ZXing::ZXing TYPE)
         if(_zxing_type STREQUAL "SHARED_LIBRARY")
@@ -519,8 +530,12 @@ endif()
 set(_dirs ${SEARCH_DIRS})
 list(REMOVE_DUPLICATES _dirs)
 set(_libs ${EXTRA_LIBS})
+set(_exes "${TARGET_EXE}")
+if(EXTRA_EXES)
+    list(APPEND _exes ${EXTRA_EXES})
+endif()
 file(GET_RUNTIME_DEPENDENCIES
-    EXECUTABLES "${TARGET_EXE}"
+    EXECUTABLES ${_exes}
     LIBRARIES ${_libs}
     DIRECTORIES ${_dirs}
     RESOLVED_DEPENDENCIES_VAR _resolved
@@ -559,6 +574,7 @@ endforeach()
         COMMAND ${CMAKE_COMMAND}
             "-DTARGET_EXE=$<TARGET_FILE:${PROGNAME}>"
             "-DTARGET_DIR=$<TARGET_FILE_DIR:${PROGNAME}>"
+            "-DEXTRA_EXES=${_extra_runtime_exes}"
             "-DEXTRA_LIBS=${_extra_runtime_libs}"
             "-DSEARCH_DIRS=${_runtime_search_dirs}"
             "-DDEP_TOOL=${_qafl_dep_tool}"

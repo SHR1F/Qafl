@@ -16974,6 +16974,22 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Select a larger region around the QR code.</source>
         <translation>حدّد مساحة أكبر حول رمز QR.</translation>
     </message>
+    <message>
+        <source>Switch to your browser… scanning in %1s</source>
+        <translation>انتقل إلى متصفحك… سيتم المسح خلال %1 ث</translation>
+    </message>
+    <message>
+        <source>No 2FA QR code was found on screen.</source>
+        <translation>لم يُعثر على رمز QR للمصادقة الثنائية على الشاشة.</translation>
+    </message>
+    <message>
+        <source>Drag around the QR code · Esc to cancel</source>
+        <translation>اسحب حول رمز QR · اضغط Esc للإلغاء</translation>
+    </message>
+    <message>
+        <source>Switch window (3s)</source>
+        <translation>تبديل النافذة (3 ث)</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Cloud::CloudSyncEngine</name>

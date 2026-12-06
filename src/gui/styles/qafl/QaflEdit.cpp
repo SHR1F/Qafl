@@ -1157,6 +1157,9 @@ namespace Qafl::Edit
                 }
                 const auto colors = current();
                 applySecondaryColor(m_saveHint);
+                if (m_scanQrBtn) {
+                    m_scanQrBtn->setIcon(icons()->icon(QStringLiteral("qrcode")));
+                }
                 auto barPalette = m_bar->palette();
                 barPalette.setColor(QPalette::Window, QColor(colors.bgSurface));
                 barPalette.setColor(QPalette::WindowText, QColor(colors.textPrimary));
@@ -1302,6 +1305,9 @@ namespace Qafl::Edit
                 connect(setupBtn, &QPushButton::clicked, this, &Card::openTotp);
                 auto* scanQrBtn = button(tr("Scan QR…"), "qaflEditTotpScanQr", host);
                 scanQrBtn->setAutoDefault(false);
+                scanQrBtn->setIcon(icons()->icon(QStringLiteral("qrcode")));
+                scanQrBtn->setIconSize({14, 14});
+                m_scanQrBtn = scanQrBtn;
                 row->addWidget(m_totpStatus, 1, Qt::AlignVCenter);
                 row->addWidget(scanQrBtn, 0, Qt::AlignVCenter);
                 row->addWidget(setupBtn, 0, Qt::AlignVCenter);
@@ -2120,6 +2126,7 @@ namespace Qafl::Edit
             QLabel* m_strengthLabel = nullptr;
             QLabel* m_siteHint = nullptr;
             QLabel* m_pendingAttachments = nullptr;
+            QPointer<QPushButton> m_scanQrBtn;
             QTimer m_strengthTimer;
             bool m_typingStrengthDebounce = false;
             bool m_prompt = false;

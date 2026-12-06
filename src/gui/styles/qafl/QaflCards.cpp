@@ -24,6 +24,7 @@
 #include "QaflLanguage.h"
 #include "QaflLayout.h"
 #include "QaflMetrics.h"
+#include "QaflMotion.h"
 #include "QaflNewItem.h"
 #include "QaflPalette.h"
 #include "QaflSecretDots.h"
@@ -45,6 +46,8 @@
 #include <QActionGroup>
 #include <QBoxLayout>
 #include <QCoreApplication>
+#include <QEasingCurve>
+#include <QElapsedTimer>
 #include <QEvent>
 #include <QHash>
 #include <QHeaderView>
@@ -53,8 +56,10 @@
 #include <QLabel>
 #include <QListView>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPersistentModelIndex>
 #include <QPointer>
 #include <QProgressBar>
 #include <QSignalBlocker>
@@ -66,6 +71,7 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <chrono>
 #include <optional>
 #include <utility>
 
@@ -573,12 +579,165 @@ namespace Qafl::Cards
             int m_dateColumn = EntryModel::Modified;
         };
 
+        class RowHoverAnimator final : public QObject
+        {
+        public:
+            explicit RowHoverAnimator(EntryView* view)
+                : QObject(view)
+                , m_view(view)
+            {
+                m_view->viewport()->setMouseTracking(true);
+                m_view->viewport()->setAttribute(Qt::WA_Hover, true);
+                m_view->viewport()->installEventFilter(this);
+                m_timer.setInterval(std::chrono::milliseconds(16));
+                connect(&m_timer, &QTimer::timeout, this, &RowHoverAnimator::step);
+            }
+
+            qreal progress(const QModelIndex& index, bool stateHovered) const
+            {
+                if (!Motion::enabled()) {
+                    return stateHovered ? 1.0 : 0.0;
+                }
+                const auto it = m_rows.constFind(QPersistentModelIndex(index));
+                if (it != m_rows.constEnd()) {
+                    return it->t;
+                }
+                return stateHovered ? 1.0 : 0.0;
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (watched == m_view->viewport()) {
+                    if (event->type() == QEvent::MouseMove) {
+                        const auto* me = static_cast<QMouseEvent*>(event);
+                        setHovered(m_view->indexAt(me->pos()));
+                    } else if (event->type() == QEvent::Leave) {
+                        setHovered({});
+                    }
+                }
+                return false;
+            }
+
+        private:
+            struct RowState
+            {
+                qreal t = 0.0;
+                qreal startT = 0.0;
+                qreal target = 0.0;
+                qint64 startMs = 0;
+            };
+
+            static constexpr qreal DurationMs = 120.0;
+            static constexpr int MaxTrackedRows = 16;
+
+            void setHovered(const QModelIndex& next)
+            {
+                const QPersistentModelIndex nextKey(next);
+                if (m_hovered == nextKey) {
+                    return;
+                }
+                if (!Motion::enabled()) {
+                    const QPersistentModelIndex prev = m_hovered;
+                    m_hovered = nextKey;
+                    m_rows.clear();
+                    repaintIndex(prev);
+                    repaintIndex(nextKey);
+                    return;
+                }
+                if (!m_clock.isValid()) {
+                    m_clock.start();
+                }
+                const qint64 now = m_clock.elapsed();
+                if (m_hovered.isValid()) {
+                    auto it = m_rows.find(m_hovered);
+                    if (it != m_rows.end()) {
+                        it->startT = it->t;
+                        it->target = 0.0;
+                        it->startMs = now;
+                    } else {
+                        m_rows.insert(m_hovered, {1.0, 1.0, 0.0, now});
+                    }
+                }
+                m_hovered = nextKey;
+                if (nextKey.isValid()) {
+                    if (m_rows.size() >= MaxTrackedRows && !m_rows.contains(nextKey)) {
+                        m_rows.erase(m_rows.begin());
+                    }
+                    auto it = m_rows.find(nextKey);
+                    if (it != m_rows.end()) {
+                        it->startT = it->t;
+                        it->target = 1.0;
+                        it->startMs = now;
+                    } else {
+                        m_rows.insert(nextKey, {0.0, 0.0, 1.0, now});
+                    }
+                }
+                repaintIndex(nextKey);
+                if (!m_timer.isActive() && !m_rows.isEmpty()) {
+                    m_timer.start();
+                }
+            }
+
+            void step()
+            {
+                if (!m_view || !m_view->viewport()) {
+                    m_timer.stop();
+                    return;
+                }
+                const qint64 now = m_clock.elapsed();
+                const QEasingCurve curve(QEasingCurve::OutCubic);
+                bool anyMoving = false;
+                for (auto it = m_rows.begin(); it != m_rows.end();) {
+                    const QPersistentModelIndex idx = it.key();
+                    if (!idx.isValid()) {
+                        it = m_rows.erase(it);
+                        continue;
+                    }
+                    const qreal elapsed = static_cast<qreal>(now - it->startMs);
+                    const qreal raw = std::clamp(elapsed / DurationMs, 0.0, 1.0);
+                    const qreal eased = curve.valueForProgress(raw);
+                    it->t = it->startT + (it->target - it->startT) * eased;
+                    repaintIndex(idx);
+                    if (raw < 1.0) {
+                        anyMoving = true;
+                        ++it;
+                    } else if (it->target <= 0.0) {
+                        it = m_rows.erase(it);
+                    } else {
+                        ++it;
+                    }
+                }
+                if (!anyMoving) {
+                    m_timer.stop();
+                }
+            }
+
+            void repaintIndex(const QModelIndex& index) const
+            {
+                if (!m_view || !m_view->viewport() || !index.isValid()) {
+                    return;
+                }
+                const QRect r = m_view->visualRect(index);
+                if (r.isValid()) {
+                    m_view->viewport()->update(QRect(0, r.y(), m_view->viewport()->width(), r.height()));
+                }
+            }
+
+            EntryView* const m_view;
+            QTimer m_timer;
+            QElapsedTimer m_clock;
+            QPersistentModelIndex m_hovered;
+            QHash<QPersistentModelIndex, RowState> m_rows;
+        };
+
         class CardDelegate : public QStyledItemDelegate
         {
         public:
             explicit CardDelegate(EntryView* view)
                 : QStyledItemDelegate(view)
                 , m_view(view)
+                , m_hover(new RowHoverAnimator(view))
             {
             }
 
@@ -633,31 +792,45 @@ namespace Qafl::Cards
                 const bool selected = item.state.testFlag(QStyle::State_Selected);
                 const bool hovered = !selected && item.state.testFlag(QStyle::State_Enabled)
                                      && item.state.testFlag(QStyle::State_MouseOver);
+                const qreal hoverT =
+                    selected ? 0.0 : (m_hover ? m_hover->progress(index, hovered) : (hovered ? 1.0 : 0.0));
                 const QRectF pill = QRectF(rect).adjusted(rowInset, 1, -rowInset, -1);
                 if (item.backgroundBrush.style() != Qt::NoBrush) {
                     painter->fillRect(rect, item.backgroundBrush);
                 }
-                if (selected || hovered) {
+                if (selected || hoverT > 0.005) {
                     painter->save();
                     painter->setRenderHint(QPainter::Antialiasing);
-                    painter->setPen(Qt::NoPen);
-                    painter->setBrush(QColor(selected ? tokens.accentSelected : tokens.bgSurface2));
-                    painter->drawRoundedRect(pill, RowRadius, RowRadius);
                     if (selected) {
+                        painter->setPen(Qt::NoPen);
+                        painter->setBrush(QColor(tokens.accentSelected));
+                        painter->drawRoundedRect(pill, RowRadius, RowRadius);
                         const QRect pr = pill.toRect();
                         const int insetV = compact ? 7 : 9;
                         const QRect bar =
                             visual(QRect(pr.left(), pr.top() + insetV, 3, (std::max)(8, pr.height() - insetV * 2)));
                         painter->setBrush(QColor(tokens.accent));
                         painter->drawRoundedRect(QRectF(bar), 1.5, 1.5);
+                    } else {
+                        QColor fill(tokens.bgSurface2);
+                        fill.setAlphaF(fill.alphaF() * hoverT);
+                        painter->setPen(Qt::NoPen);
+                        painter->setBrush(fill);
+                        painter->drawRoundedRect(pill, RowRadius, RowRadius);
+                        QColor stroke(tokens.borderSubtle);
+                        stroke.setAlphaF(0.75 * hoverT);
+                        painter->setPen(QPen(stroke, 1.0));
+                        painter->setBrush(Qt::NoBrush);
+                        painter->drawRoundedRect(pill.adjusted(0.5, 0.5, -0.5, -0.5), RowRadius, RowRadius);
                     }
                     painter->restore();
                 }
 
+                const int hoverShift = (Motion::enabled() && !selected) ? qRound(2.0 * hoverT) : 0;
                 const auto entry = m_view->entryFromIndex(index);
                 const auto titleIcon = IconTheme::entryIconPixmap(entry, ::IconSize::Default, m_view, iconSize);
                 if (!titleIcon.isNull()) {
-                    const QRect iconRect = visual(QRect(rect.left() + rowInset + rowPadding,
+                    const QRect iconRect = visual(QRect(rect.left() + rowInset + rowPadding + hoverShift,
                                                         rect.top() + (rect.height() - iconSize) / 2,
                                                         iconSize,
                                                         iconSize));
@@ -711,7 +884,7 @@ namespace Qafl::Cards
                 const QFontMetrics& titleMetrics = selected ? m_titleSelectedMetrics : m_titleMetrics;
                 const QFontMetrics& subtitleMetrics = m_subtitleMetrics;
 
-                const int leading = rect.left() + rowInset + rowPadding + iconSize + textGap;
+                const int leading = rect.left() + rowInset + rowPadding + hoverShift + iconSize + textGap;
                 const int width = (std::max)(0, trailing - leading);
                 const bool hasSubtitle = !rawUsername.isEmpty() || !rawGroup.isEmpty();
                 const bool singleLineCompact =
@@ -865,6 +1038,7 @@ namespace Qafl::Cards
             }
 
             EntryView* const m_view;
+            RowHoverAnimator* const m_hover;
             mutable QHash<QUuid, RowMeta> m_metaCache;
             mutable const void* m_lastSafetyReport = nullptr;
             mutable QFont m_cachedAppFont;

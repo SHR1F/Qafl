@@ -19,14 +19,13 @@
 #define QAFL_QRSCANNER_H
 
 #include <QImage>
+#include <QList>
 #include <QPixmap>
 #include <QPoint>
+#include <QPointer>
 #include <QRect>
 #include <QString>
 #include <QWidget>
-
-#include <functional>
-#include <optional>
 
 namespace Qafl::QrScanner
 {
@@ -47,6 +46,18 @@ namespace Qafl::QrScanner
     DecodeResult decodeImage(QImage image);
 
     /**
+     * Scans an in-memory image (potentially containing multiple QR codes, e.g. a full browser screen)
+     * and returns the first valid otpauth:// QR payload, scrubbing all pixel buffers immediately.
+     */
+    DecodeResult decodeOtpAuthFromImage(QImage image);
+
+    /**
+     * Scans a list of full-screen images in RAM for the first valid otpauth:// QR code,
+     * scrubbing every image immediately upon inspection.
+     */
+    DecodeResult autoDetectOtpAuthInScreens(QList<QImage> screenImages);
+
+    /**
      * Reads an image from the system clipboard (if present) and decodes it offline.
      */
     DecodeResult scanFromClipboard();
@@ -55,6 +66,14 @@ namespace Qafl::QrScanner
      * Opens a local image file dialog (PNG, JPG, WebP, BMP) and decodes a QR code offline.
      */
     DecodeResult scanFromFile(QWidget* parent);
+
+    /**
+     * Smart screen QR scan: temporarily hides the parent Qafl window so the browser underneath is
+     * uncovered, auto-detects any visible otpauth:// QR code across all monitors with zero dragging,
+     * falls back to the interactive ScreenSnipOverlay (with a 3-second "Switch window" delay option),
+     * and always restores and raises the parent window before returning.
+     */
+    DecodeResult scanFromScreen(QWidget* parent = nullptr);
 
     /**
      * Scrubs a QImage's backing pixel memory in place.
@@ -67,9 +86,9 @@ namespace Qafl::QrScanner
     bool isDecoderAvailable();
 
     /**
-     * Frameless multi-monitor screen snip overlay.
-     * Captures pixels ONLY when explicitly invoked by the user, decodes the dragged
-     * region in RAM, and immediately wipes all captured pixel buffers without touching disk.
+     * Frameless multi-monitor screen snip overlay with smart hide + instant auto-detect + 3s window-switch delay.
+     * Captures pixels ONLY when explicitly invoked by the user, decodes in RAM, and immediately
+     * wipes all captured pixel buffers without ever touching disk.
      */
     class ScreenSnipOverlay final : public QWidget
     {
@@ -79,7 +98,7 @@ namespace Qafl::QrScanner
         explicit ScreenSnipOverlay(QWidget* parent = nullptr);
         ~ScreenSnipOverlay() override;
 
-        void startCapture();
+        void startCapture(QWidget* hideTarget = nullptr);
 
     signals:
         void qrDecoded(const QString& payload);
@@ -94,14 +113,33 @@ namespace Qafl::QrScanner
         void keyPressEvent(QKeyEvent* event) override;
 
     private:
+        void hideHostWindow(QWidget* hideTarget);
+        void restoreHostWindow();
+        void performCapturePass();
+        void startSwitchWindowCountdown();
+        void stopSwitchCountdown();
         void wipeCapture();
-        QPixmap captureVirtualDesktop(QRect& virtualGeometryOut) const;
+        void finishDecoded(const QString& payload);
+        void finishFailed(const QString& error);
+        void finishCanceled();
+        QRect primaryLocalRect() const;
+        void computeToolbarLayout(QRect& pillRectOut, QRect& hintRectOut, QRect& switchBtnRectOut) const;
+
+        QPointer<QWidget> m_hiddenHost;
+        QRect m_hostGeometry;
+        bool m_hostWasMaximized = false;
+        bool m_hostWasFullScreen = false;
+
+        QPointer<QWidget> m_countdownBanner;
+        int m_countdownSeconds = 0;
 
         QPixmap m_desktopPixmap;
         QRect m_virtualGeometry;
+        QRect m_switchBtnRect;
         QPoint m_dragOrigin;
         QPoint m_dragCurrent;
         bool m_dragging = false;
+        bool m_switchBtnHovered = false;
     };
 } // namespace Qafl::QrScanner
 

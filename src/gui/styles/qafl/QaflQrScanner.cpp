@@ -30,14 +30,21 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QCoreApplication>
+#include <QEventLoop>
 #include <QFileDialog>
 #include <QGuiApplication>
+#include <QHBoxLayout>
 #include <QImageReader>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QScopeGuard>
 #include <QScreen>
+#include <QStyle>
+#include <QTimer>
+
+#include <algorithm>
 
 namespace Qafl::QrScanner
 {
@@ -46,6 +53,83 @@ namespace Qafl::QrScanner
         struct Text
         {
             Q_DECLARE_TR_FUNCTIONS(Qafl::QrScanner)
+        };
+
+        constexpr int CompositorSettleMs = 220;
+        constexpr int SwitchWindowSeconds = 3;
+
+        QWidget* resolveTopLevelHost(QWidget* hideTarget, const QWidget* exclude)
+        {
+            if (hideTarget) {
+                QWidget* top = hideTarget->window();
+                if (top && top != exclude && top->isVisible()) {
+                    return top;
+                }
+            }
+            if (QWidget* active = QApplication::activeWindow(); active && active != exclude && active->isVisible()) {
+                return active;
+            }
+            const auto tops = QApplication::topLevelWidgets();
+            for (QWidget* w : tops) {
+                if (!w || w == exclude || !w->isVisible()) {
+                    continue;
+                }
+                const Qt::WindowType type = w->windowType();
+                if (type == Qt::Window || type == Qt::Dialog) {
+                    return w;
+                }
+            }
+            return nullptr;
+        }
+
+        // Tiny non-focus-stealing countdown pill shown during the 3s "Switch window" window.
+        class CountdownPill final : public QWidget
+        {
+        public:
+            explicit CountdownPill(QWidget* parent = nullptr)
+                : QWidget(parent,
+                          Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool
+                              | Qt::WindowDoesNotAcceptFocus)
+            {
+                setObjectName(QStringLiteral("qaflQrCountdownPill"));
+                setAttribute(Qt::WA_ShowWithoutActivating, true);
+                setAttribute(Qt::WA_TranslucentBackground, true);
+                auto* layout = new QHBoxLayout(this);
+                layout->setContentsMargins(16, 10, 16, 10);
+                m_label = new QLabel(this);
+                m_label->setTextFormat(Qt::PlainText);
+                Qafl::Type::apply(m_label, Qafl::Type::bodyStrong);
+                layout->addWidget(m_label);
+            }
+
+            void setSecondsRemaining(int seconds)
+            {
+                m_label->setText(Text::tr("Switch to your browser… scanning in %1s").arg(seconds));
+                const Tokens tok = Qafl::current();
+                QPalette pal = m_label->palette();
+                pal.setColor(QPalette::WindowText, QColor(tok.textPrimary));
+                m_label->setPalette(pal);
+                adjustSize();
+                if (const QScreen* primary = QGuiApplication::primaryScreen()) {
+                    const QRect g = primary->availableGeometry();
+                    move(g.center().x() - width() / 2, g.top() + 28);
+                }
+                update();
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing, true);
+                const Tokens tok = Qafl::current();
+                painter.setBrush(QColor(tok.bgSurface));
+                painter.setPen(QPen(QColor(tok.accent), 1.5));
+                painter.drawRoundedRect(QRectF(rect()).adjusted(1.0, 1.0, -1.0, -1.0), 10.0, 10.0);
+            }
+
+        private:
+            QLabel* m_label = nullptr;
         };
     } // namespace
 
@@ -141,6 +225,97 @@ namespace Qafl::QrScanner
 #endif
     }
 
+    DecodeResult decodeOtpAuthFromImage(QImage image)
+    {
+        DecodeResult result;
+        const auto wipeInput = qScopeGuard([&image] { wipeImage(image); });
+
+        if (image.isNull() || image.width() <= 0 || image.height() <= 0) {
+            result.error = Text::tr("No image data to scan.");
+            return result;
+        }
+
+#ifndef QAFL_HAVE_ZXING
+        result.error = Text::tr("Offline QR decoding is not enabled in this build.");
+        return result;
+#else
+        if (image.width() > MaxImageDimension || image.height() > MaxImageDimension) {
+            QImage scaled = image.scaled(MaxImageDimension,
+                                         MaxImageDimension,
+                                         Qt::KeepAspectRatio,
+                                         Qt::SmoothTransformation);
+            wipeImage(image);
+            image = std::move(scaled);
+        }
+
+        QImage gray = image.convertToFormat(QImage::Format_Grayscale8);
+        const auto wipeGray = qScopeGuard([&gray] { wipeImage(gray); });
+
+        if (gray.isNull() || gray.width() <= 0 || gray.height() <= 0) {
+            result.error = Text::tr("Could not prepare image for QR decoding.");
+            return result;
+        }
+
+        ZXing::ReaderOptions options;
+        options.setFormats(ZXing::BarcodeFormat::QRCode);
+        options.setTryHarder(true);
+        options.setTryRotate(true);
+        options.setTryInvert(true);
+        options.setTryDownscale(true);
+
+        const ZXing::ImageView view(gray.constBits(),
+                                    gray.width(),
+                                    gray.height(),
+                                    ZXing::ImageFormat::Lum,
+                                    static_cast<int>(gray.bytesPerLine()));
+
+        const ZXing::Barcodes barcodes = ZXing::ReadBarcodes(view, options);
+        for (const ZXing::Barcode& barcode : barcodes) {
+            if (!barcode.isValid()) {
+                continue;
+            }
+            std::string utf8 = barcode.text();
+            const auto wipeUtf8 = qScopeGuard([&utf8] {
+                if (!utf8.empty()) {
+                    Botan::secure_scrub_memory(utf8.data(), utf8.size());
+                    utf8.clear();
+                }
+            });
+            const QString payload = QString::fromUtf8(utf8.data(), static_cast<qsizetype>(utf8.size())).trimmed();
+            if (payload.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive)) {
+                result.ok = true;
+                result.payload = payload;
+                return result;
+            }
+        }
+
+        result.error = Text::tr("No 2FA QR code was found on screen.");
+        return result;
+#endif
+    }
+
+    DecodeResult autoDetectOtpAuthInScreens(QList<QImage> screenImages)
+    {
+        DecodeResult finalRes;
+        const auto wipeRemaining = qScopeGuard([&screenImages] {
+            for (QImage& img : screenImages) {
+                wipeImage(img);
+            }
+        });
+
+        for (QImage& img : screenImages) {
+            if (img.isNull()) {
+                continue;
+            }
+            DecodeResult res = decodeOtpAuthFromImage(std::move(img));
+            if (res.ok) {
+                return res;
+            }
+        }
+        finalRes.error = Text::tr("No 2FA QR code was found on screen.");
+        return finalRes;
+    }
+
     DecodeResult scanFromClipboard()
     {
         DecodeResult result;
@@ -179,6 +354,37 @@ namespace Qafl::QrScanner
         return decodeImage(std::move(img));
     }
 
+    DecodeResult scanFromScreen(QWidget* parent)
+    {
+        DecodeResult result;
+        if (!isDecoderAvailable()) {
+            result.error = Text::tr("Offline QR decoding is not enabled in this build.");
+            return result;
+        }
+
+        ScreenSnipOverlay overlay;
+        QEventLoop loop;
+        QObject::connect(&overlay, &ScreenSnipOverlay::qrDecoded, &loop, [&](const QString& payload) {
+            result.ok = true;
+            result.payload = payload;
+            loop.quit();
+        });
+        QObject::connect(&overlay, &ScreenSnipOverlay::scanFailed, &loop, [&](const QString& err) {
+            result.ok = false;
+            result.error = err;
+            loop.quit();
+        });
+        QObject::connect(&overlay, &ScreenSnipOverlay::canceled, &loop, [&]() {
+            result.ok = false;
+            result.error.clear();
+            loop.quit();
+        });
+
+        overlay.startCapture(parent);
+        loop.exec();
+        return result;
+    }
+
     ScreenSnipOverlay::ScreenSnipOverlay(QWidget* parent)
         : QWidget(parent, Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool)
     {
@@ -191,7 +397,47 @@ namespace Qafl::QrScanner
 
     ScreenSnipOverlay::~ScreenSnipOverlay()
     {
+        stopSwitchCountdown();
         wipeCapture();
+        restoreHostWindow();
+    }
+
+    void ScreenSnipOverlay::hideHostWindow(QWidget* hideTarget)
+    {
+        if (m_hiddenHost) {
+            return;
+        }
+        QWidget* host = resolveTopLevelHost(hideTarget, this);
+        if (!host) {
+            return;
+        }
+        m_hiddenHost = host;
+        m_hostWasMaximized = host->isMaximized();
+        m_hostWasFullScreen = host->isFullScreen();
+        m_hostGeometry = host->geometry();
+        host->hide();
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+    }
+
+    void ScreenSnipOverlay::restoreHostWindow()
+    {
+        if (!m_hiddenHost) {
+            return;
+        }
+        QWidget* host = m_hiddenHost.data();
+        m_hiddenHost.clear();
+        if (m_hostWasFullScreen) {
+            host->showFullScreen();
+        } else if (m_hostWasMaximized) {
+            host->showMaximized();
+        } else {
+            host->showNormal();
+            if (m_hostGeometry.isValid()) {
+                host->setGeometry(m_hostGeometry);
+            }
+        }
+        host->raise();
+        host->activateWindow();
     }
 
     void ScreenSnipOverlay::wipeCapture()
@@ -200,14 +446,65 @@ namespace Qafl::QrScanner
             m_desktopPixmap = QPixmap();
         }
         m_dragging = false;
+        m_switchBtnHovered = false;
     }
 
-    QPixmap ScreenSnipOverlay::captureVirtualDesktop(QRect& virtualGeometryOut) const
+    void ScreenSnipOverlay::stopSwitchCountdown()
     {
+        m_countdownSeconds = 0;
+        if (m_countdownBanner) {
+            m_countdownBanner->hide();
+            m_countdownBanner->deleteLater();
+            m_countdownBanner.clear();
+        }
+    }
+
+    void ScreenSnipOverlay::finishDecoded(const QString& payload)
+    {
+        stopSwitchCountdown();
+        hide();
+        wipeCapture();
+        restoreHostWindow();
+        emit qrDecoded(payload);
+    }
+
+    void ScreenSnipOverlay::finishFailed(const QString& error)
+    {
+        stopSwitchCountdown();
+        hide();
+        wipeCapture();
+        restoreHostWindow();
+        emit scanFailed(error);
+    }
+
+    void ScreenSnipOverlay::finishCanceled()
+    {
+        stopSwitchCountdown();
+        hide();
+        wipeCapture();
+        restoreHostWindow();
+        emit canceled();
+    }
+
+    void ScreenSnipOverlay::startCapture(QWidget* hideTarget)
+    {
+        stopSwitchCountdown();
+        wipeCapture();
+        hideHostWindow(hideTarget);
+
+        // Give the desktop compositor ~220ms to hide Qafl and uncover the browser window behind it.
+        QTimer::singleShot(CompositorSettleMs, this, [this] { performCapturePass(); });
+    }
+
+    void ScreenSnipOverlay::performCapturePass()
+    {
+        stopSwitchCountdown();
+        wipeCapture();
+
         const QList<QScreen*> screens = QGuiApplication::screens();
         if (screens.isEmpty()) {
-            virtualGeometryOut = {};
-            return {};
+            finishFailed(Text::tr("Could not capture the screen for QR scanning."));
+            return;
         }
 
         QRect combined;
@@ -216,39 +513,134 @@ namespace Qafl::QrScanner
                 combined = combined.united(screen->geometry());
             }
         }
-        virtualGeometryOut = combined;
+        m_virtualGeometry = combined;
         if (combined.isEmpty()) {
-            return {};
+            finishFailed(Text::tr("Could not capture the screen for QR scanning."));
+            return;
+        }
+
+        // Grab every monitor once in RAM, auto-detect otpauth:// immediately, and only show the
+        // snip overlay if no 2FA QR code is already visible on the uncovered desktop.
+        struct CapturedScreen
+        {
+            QRect targetRect;
+            QImage image;
+        };
+        QList<CapturedScreen> captured;
+        captured.reserve(screens.size());
+        const auto wipeCaptured = qScopeGuard([&captured] {
+            for (qsizetype i = 0; i < captured.size(); ++i) {
+                wipeImage(captured[i].image);
+            }
+        });
+
+        for (QScreen* screen : screens) {
+            if (!screen) {
+                continue;
+            }
+            QPixmap shot = screen->grabWindow(0);
+            QImage img = shot.toImage();
+            shot = QPixmap();
+            if (img.isNull()) {
+                continue;
+            }
+
+            // Smart Instant Auto-Detect: check each uncovered monitor for an otpauth:// QR code.
+            const DecodeResult autoRes = decodeOtpAuthFromImage(img.copy());
+            if (autoRes.ok) {
+                wipeImage(img);
+                finishDecoded(autoRes.payload);
+                return;
+            }
+
+            const QRect targetRect(screen->geometry().topLeft() - combined.topLeft(), screen->geometry().size());
+            captured.append({targetRect, std::move(img)});
+        }
+
+        if (captured.isEmpty()) {
+            finishFailed(Text::tr("Could not capture the screen for QR scanning."));
+            return;
         }
 
         QPixmap canvas(combined.size());
         canvas.fill(Qt::black);
         QPainter painter(&canvas);
-        for (QScreen* screen : screens) {
-            if (!screen) {
-                continue;
-            }
-            const QPixmap shot = screen->grabWindow(0);
-            const QRect targetRect(screen->geometry().topLeft() - combined.topLeft(), screen->geometry().size());
-            painter.drawPixmap(targetRect, shot);
+        for (qsizetype i = 0; i < captured.size(); ++i) {
+            painter.drawImage(captured[i].targetRect, captured[i].image);
+            wipeImage(captured[i].image);
         }
         painter.end();
-        return canvas;
-    }
 
-    void ScreenSnipOverlay::startCapture()
-    {
-        wipeCapture();
-        m_desktopPixmap = captureVirtualDesktop(m_virtualGeometry);
-        if (m_desktopPixmap.isNull() || m_virtualGeometry.isEmpty()) {
-            emit scanFailed(Text::tr("Could not capture the screen for QR scanning."));
-            return;
-        }
+        m_desktopPixmap = std::move(canvas);
         setGeometry(m_virtualGeometry);
         show();
         raise();
         activateWindow();
         setFocus(Qt::ActiveWindowFocusReason);
+    }
+
+    void ScreenSnipOverlay::startSwitchWindowCountdown()
+    {
+        hide();
+        wipeCapture();
+
+        auto* pill = new CountdownPill();
+        m_countdownBanner = pill;
+        m_countdownSeconds = SwitchWindowSeconds;
+        pill->setSecondsRemaining(m_countdownSeconds);
+        pill->show();
+        pill->raise();
+
+        auto* tick = new QTimer(pill);
+        tick->setInterval(1000);
+        connect(tick, &QTimer::timeout, this, [this, pill, tick] {
+            --m_countdownSeconds;
+            if (m_countdownSeconds > 0 && m_countdownBanner == pill) {
+                pill->setSecondsRemaining(m_countdownSeconds);
+                return;
+            }
+            tick->stop();
+            stopSwitchCountdown();
+            // Brief 120ms pause so the countdown pill vanishes before grabbing the screen.
+            QTimer::singleShot(120, this, [this] { performCapturePass(); });
+        });
+        tick->start();
+    }
+
+    QRect ScreenSnipOverlay::primaryLocalRect() const
+    {
+        const QScreen* primary = QGuiApplication::primaryScreen();
+        return primary ? QRect(primary->geometry().topLeft() - m_virtualGeometry.topLeft(), primary->geometry().size())
+                       : rect();
+    }
+
+    void ScreenSnipOverlay::computeToolbarLayout(QRect& pillRectOut, QRect& hintRectOut, QRect& switchBtnRectOut) const
+    {
+        const QString hint = Text::tr("Drag around the QR code · Esc to cancel");
+        const QString btnText = Text::tr("Switch window (3s)");
+        const QFontMetrics hintFm(Qafl::Type::bodyStrong());
+        const QFontMetrics btnFm(Qafl::Type::captionStrong());
+
+        const int padX = 16;
+        const int padY = 8;
+        const int gap = 14;
+        const int btnPadX = 12;
+        const int btnH = (std::max)(28, btnFm.height() + 10);
+        const int btnW = btnFm.horizontalAdvance(btnText) + btnPadX * 2;
+        const int hintW = hintFm.horizontalAdvance(hint);
+        const int pillH = (std::max)(hintFm.height() + padY * 2, btnH + 12);
+        const int pillW = padX + hintW + gap + btnW + padX;
+
+        const QRect primaryLocal = primaryLocalRect();
+        pillRectOut = QRect(primaryLocal.center().x() - pillW / 2, primaryLocal.top() + 28, pillW, pillH);
+
+        const QRect logicalHint(pillRectOut.left() + padX, pillRectOut.top(), hintW, pillH);
+        const QRect logicalBtn(pillRectOut.left() + padX + hintW + gap,
+                               pillRectOut.top() + (pillH - btnH) / 2,
+                               btnW,
+                               btnH);
+        hintRectOut = QStyle::visualRect(layoutDirection(), pillRectOut, logicalHint);
+        switchBtnRectOut = QStyle::visualRect(layoutDirection(), pillRectOut, logicalBtn);
     }
 
     void ScreenSnipOverlay::paintEvent(QPaintEvent*)
@@ -272,37 +664,41 @@ namespace Qafl::QrScanner
             }
         }
 
-        // Calm instruction pill centered near the top of primary screen.
-        const QString hint = Text::tr("Drag around the QR code to scan · Press Esc to cancel");
-        painter.setFont(Qafl::Type::bodyStrong());
-        const QFontMetrics fm(painter.font());
-        const int padX = 16;
-        const int padY = 8;
-        const int pillW = fm.horizontalAdvance(hint) + padX * 2;
-        const int pillH = fm.height() + padY * 2;
-        const QScreen* primary = QGuiApplication::primaryScreen();
-        const QRect primaryLocal = primary
-                                       ? QRect(primary->geometry().topLeft() - m_virtualGeometry.topLeft(),
-                                               primary->geometry().size())
-                                       : rect();
-        const QRect pillRect(primaryLocal.center().x() - pillW / 2, primaryLocal.top() + 28, pillW, pillH);
+        // Floating top-center pill with instruction + "Switch window (3s)" button.
+        QRect pillRect;
+        QRect hintRect;
+        QRect switchBtnRect;
+        computeToolbarLayout(pillRect, hintRect, switchBtnRect);
+        m_switchBtnRect = switchBtnRect;
+
         painter.setRenderHint(QPainter::Antialiasing, true);
         painter.setBrush(QColor(tok.bgSurface));
         painter.setPen(QPen(QColor(tok.borderStrong), 1.0));
-        painter.drawRoundedRect(pillRect, 8.0, 8.0);
+        painter.drawRoundedRect(pillRect, 10.0, 10.0);
+
+        painter.setFont(Qafl::Type::bodyStrong());
         painter.setPen(QColor(tok.textPrimary));
-        painter.drawText(pillRect, Qt::AlignCenter, hint);
+        painter.drawText(hintRect, Qt::AlignCenter, Text::tr("Drag around the QR code · Esc to cancel"));
+
+        painter.setBrush(QColor(m_switchBtnHovered ? tok.accentHover : tok.accent));
+        painter.setPen(Qt::NoPen);
+        painter.drawRoundedRect(switchBtnRect, 6.0, 6.0);
+        painter.setFont(Qafl::Type::captionStrong());
+        painter.setPen(QColor(tok.accentOn));
+        painter.drawText(switchBtnRect, Qt::AlignCenter, Text::tr("Switch window (3s)"));
     }
 
     void ScreenSnipOverlay::mousePressEvent(QMouseEvent* event)
     {
         if (event->button() == Qt::RightButton) {
-            hide();
-            wipeCapture();
-            emit canceled();
+            finishCanceled();
             return;
         }
         if (event->button() == Qt::LeftButton) {
+            if (m_switchBtnRect.contains(event->pos())) {
+                startSwitchWindowCountdown();
+                return;
+            }
             m_dragging = true;
             m_dragOrigin = event->pos();
             m_dragCurrent = event->pos();
@@ -314,6 +710,13 @@ namespace Qafl::QrScanner
     {
         if (m_dragging) {
             m_dragCurrent = event->pos();
+            update();
+            return;
+        }
+        const bool overBtn = m_switchBtnRect.contains(event->pos());
+        if (overBtn != m_switchBtnHovered) {
+            m_switchBtnHovered = overBtn;
+            setCursor(overBtn ? Qt::PointingHandCursor : Qt::CrossCursor);
             update();
         }
     }
@@ -329,28 +732,24 @@ namespace Qafl::QrScanner
         if (sel.width() >= 16 && sel.height() >= 16 && !m_desktopPixmap.isNull()) {
             cropped = m_desktopPixmap.copy(sel).toImage();
         }
-        hide();
-        wipeCapture();
 
         if (cropped.isNull()) {
-            emit scanFailed(Text::tr("Select a larger region around the QR code."));
+            finishFailed(Text::tr("Select a larger region around the QR code."));
             return;
         }
 
         const DecodeResult decoded = decodeImage(std::move(cropped));
         if (decoded.ok) {
-            emit qrDecoded(decoded.payload);
+            finishDecoded(decoded.payload);
         } else {
-            emit scanFailed(decoded.error);
+            finishFailed(decoded.error);
         }
     }
 
     void ScreenSnipOverlay::keyPressEvent(QKeyEvent* event)
     {
         if (event->key() == Qt::Key_Escape) {
-            hide();
-            wipeCapture();
-            emit canceled();
+            finishCanceled();
             event->accept();
             return;
         }

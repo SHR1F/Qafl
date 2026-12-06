@@ -158,6 +158,23 @@ private slots:
             Qafl::QrScanner::wipeImage(buf);
             QVERIFY(buf.isNull());
         }
+
+        // Smart auto-detect across multiple screens with a decoy URL QR + an otpauth:// QR
+        {
+            QImage emptyScreen(800, 600, QImage::Format_ARGB32);
+            emptyScreen.fill(Qt::white);
+
+            QImage browserScreen(1280, 720, QImage::Format_ARGB32);
+            browserScreen.fill(QColor(0xF6, 0xF7, 0xF7));
+            QPainter p(&browserScreen);
+            p.drawImage(QPoint(120, 180), renderQrToImage(QStringLiteral("https://example.com/download-app"), 260, false));
+            p.drawImage(QPoint(760, 200), renderQrToImage(uri, 260, false));
+            p.end();
+
+            const auto autoRes = Qafl::QrScanner::autoDetectOtpAuthInScreens({emptyScreen, browserScreen});
+            QVERIFY2(autoRes.ok, qPrintable(autoRes.error));
+            QCOMPARE(autoRes.payload, uri);
+        }
     }
 
     void enrollTotpOriginMismatchDetection()

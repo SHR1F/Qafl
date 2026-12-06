@@ -66,6 +66,7 @@
 #include <QDateTime>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QEasingCurve>
 #include <QElapsedTimer>
 #include <QEvent>
 #include <QFile>
@@ -97,12 +98,16 @@
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QTabWidget>
+#include <QTextBlockFormat>
+#include <QTextCursor>
 #include <QTextEdit>
 #include <QSplitter>
 #include <QToolButton>
 #include <QTreeView>
 
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <array>
 #include <functional>
 #include <iterator>
@@ -293,7 +298,7 @@ namespace Qafl::Layout
                 setObjectName(QLatin1String(name));
                 setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
                 auto* outer = new QVBoxLayout(this);
-                outer->setContentsMargins(0, 8, 0, 0);
+                outer->setContentsMargins(0, 12, 0, 0);
                 outer->setSpacing(0);
 
                 m_frame = new FieldsCard(this);
@@ -304,10 +309,10 @@ namespace Qafl::Layout
                 m_header = new QWidget(m_frame);
                 m_header->setObjectName(QStringLiteral("qaflCollapsibleHeader"));
                 m_header->setCursor(Qt::PointingHandCursor);
-                m_header->setMinimumHeight(Metrics::s(36));
+                m_header->setMinimumHeight(Metrics::s(38));
                 m_header->installEventFilter(this);
                 auto* hLayout = new QHBoxLayout(m_header);
-                hLayout->setContentsMargins(14, 6, 12, 6);
+                hLayout->setContentsMargins(16, 6, 12, 6);
                 hLayout->setSpacing(8);
 
                 m_icon = new QLabel(m_header);
@@ -328,11 +333,11 @@ namespace Qafl::Layout
 
                 m_chevron = new QToolButton(m_header);
                 m_chevron->setAutoRaise(true);
-                m_chevron->setCheckable(true);
-                m_chevron->setChecked(m_expanded);
+                m_chevron->setCheckable(false);
+                m_chevron->setCursor(Qt::PointingHandCursor);
                 m_chevron->setFixedSize(24, 24);
                 m_chevron->setFocusPolicy(Qt::TabFocus);
-                connect(m_chevron, &QToolButton::toggled, this, &CollapsibleCard::setExpanded);
+                connect(m_chevron, &QToolButton::clicked, this, [this] { setExpanded(!m_expanded); });
 
                 hLayout->addWidget(m_icon, 0, Qt::AlignVCenter);
                 hLayout->addWidget(m_title, 0, Qt::AlignVCenter);
@@ -348,7 +353,7 @@ namespace Qafl::Layout
 
                 m_body = new QWidget(m_frame);
                 m_bodyLayout = new QVBoxLayout(m_body);
-                m_bodyLayout->setContentsMargins(14, 10, 14, 12);
+                m_bodyLayout->setContentsMargins(16, 12, 16, 14);
                 m_bodyLayout->setSpacing(8);
                 m_body->setVisible(m_expanded);
                 frameLayout->addWidget(m_body);
@@ -357,7 +362,7 @@ namespace Qafl::Layout
                 refreshVisuals();
                 installThemeRefresh(this, [this] { refreshVisuals(); });
                 connect(&Settings::changes(), &Settings::Changes::uiZoomChanged, this, [this] {
-                    m_header->setMinimumHeight(Metrics::s(36));
+                    m_header->setMinimumHeight(Metrics::s(38));
                     refreshVisuals();
                 });
             }
@@ -395,10 +400,6 @@ namespace Qafl::Layout
                     return;
                 }
                 m_expanded = expanded;
-                {
-                    const QSignalBlocker b(m_chevron);
-                    m_chevron->setChecked(expanded);
-                }
                 m_divider->setVisible(expanded);
                 m_body->setVisible(expanded);
                 refreshVisuals();
@@ -453,7 +454,7 @@ namespace Qafl::Layout
                 if (themeChanged || m_cachedExpanded != m_expanded || m_cachedRtl != rtl) {
                     m_cachedExpanded = m_expanded;
                     m_cachedRtl = rtl;
-                    const QString chevName = m_expanded ? QStringLiteral("arrow-collapse-down")
+                    const QString chevName = m_expanded ? QStringLiteral("chevron-down")
                                                         : (rtl ? QStringLiteral("chevron-left")
                                                                : QStringLiteral("chevron-right"));
                     m_chevron->setIcon(icons()->icon(chevName, true, secColor));
@@ -488,6 +489,8 @@ namespace Qafl::Layout
             {
                 setAttribute(Qt::WA_Hover, true);
                 setMouseTracking(true);
+                m_timer.setInterval(std::chrono::milliseconds(16));
+                connect(&m_timer, &QTimer::timeout, this, &HoverCopyRow::step);
             }
 
             void setCopyButton(QToolButton* button)
@@ -499,11 +502,9 @@ namespace Qafl::Layout
             bool event(QEvent* e) override
             {
                 if (e->type() == QEvent::HoverEnter) {
-                    m_hovered = true;
-                    update();
+                    animateTo(1.0);
                 } else if (e->type() == QEvent::HoverLeave) {
-                    m_hovered = false;
-                    update();
+                    animateTo(0.0);
                 }
                 return QWidget::event(e);
             }
@@ -537,20 +538,69 @@ namespace Qafl::Layout
 
             void paintEvent(QPaintEvent* event) override
             {
-                if (m_hovered && isActive()) {
+                if (m_hoverT > 0.005 && isActive()) {
                     QPainter painter(this);
                     painter.setRenderHint(QPainter::Antialiasing, true);
+                    const auto colors = current();
+                    QColor fill(colors.bgControlHover);
+                    fill.setAlphaF(fill.alphaF() * m_hoverT);
                     painter.setPen(Qt::NoPen);
-                    painter.setBrush(QColor(current().bgControlHover));
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(2, 2, -2, -2), 6.0, 6.0);
+                    painter.setBrush(fill);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(2.0, 2.0, -2.0, -2.0), 6.0, 6.0);
                 }
                 QWidget::paintEvent(event);
             }
 
         private:
+            static constexpr qreal DurationMs = 110.0;
+
+            void animateTo(qreal target)
+            {
+                m_target = target;
+                if (!Motion::enabled()) {
+                    m_timer.stop();
+                    m_hoverT = target;
+                    syncCopyEmphasis();
+                    update();
+                    return;
+                }
+                m_startT = m_hoverT;
+                m_clock.restart();
+                if (!m_timer.isActive()) {
+                    m_timer.start();
+                }
+            }
+
+            void step()
+            {
+                const qreal raw = std::clamp(static_cast<qreal>(m_clock.elapsed()) / DurationMs, 0.0, 1.0);
+                const qreal eased = QEasingCurve(QEasingCurve::OutCubic).valueForProgress(raw);
+                m_hoverT = m_startT + (m_target - m_startT) * eased;
+                syncCopyEmphasis();
+                update();
+                if (raw >= 1.0) {
+                    m_timer.stop();
+                }
+            }
+
+            void syncCopyEmphasis()
+            {
+                if (m_copyButton) {
+                    const bool emph = m_hoverT > 0.15;
+                    if (m_copyButton->property("qaflRowHover").toBool() != emph) {
+                        m_copyButton->setProperty("qaflRowHover", emph);
+                        m_copyButton->update();
+                    }
+                }
+            }
+
             QPointer<QToolButton> m_copyButton;
             QPoint m_pressPos;
-            bool m_hovered = false;
+            QTimer m_timer;
+            QElapsedTimer m_clock;
+            qreal m_hoverT = 0.0;
+            qreal m_startT = 0.0;
+            qreal m_target = 0.0;
             bool m_pressed = false;
         };
 
@@ -582,9 +632,12 @@ namespace Qafl::Layout
                     painter.setRenderHint(QPainter::Antialiasing, true);
                     const auto colors = current();
                     const bool copied = property("qaflCopied").toBool();
+                    const bool rowHover = property("qaflRowHover").toBool();
                     const QColor bg = copied ? QColor(colors.bannerSuccess)
-                                             : (underMouse() ? QColor(colors.bgControlHover) : QColor(colors.bgSurface));
-                    const QColor border = copied ? QColor(colors.accent) : QColor(colors.borderStrong);
+                                             : ((underMouse() || rowHover) ? QColor(colors.bgControlHover)
+                                                                           : QColor(colors.bgSurface));
+                    const QColor border = copied ? QColor(colors.accent)
+                                                 : (rowHover ? QColor(colors.accent) : QColor(colors.borderStrong));
                     painter.setBrush(bg);
                     painter.setPen(QPen(border, 1.0));
                     painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 6.0, 6.0);
@@ -1863,14 +1916,14 @@ namespace Qafl::Layout
                 m_cardsContainer = new QWidget(ui->entryGeneralWidget);
                 m_cardsContainer->setObjectName(QStringLiteral("qaflDetailsBody"));
                 m_cardsBody = new QVBoxLayout(m_cardsContainer);
-                m_cardsBody->setContentsMargins(24, 10, 24, 12);
+                m_cardsBody->setContentsMargins(24, 14, 24, 18);
                 m_cardsBody->setSpacing(0);
 
                 // Title and metadata share the hero alongside the entry tile.
                 m_titleWidget = new QWidget(m_cardsContainer);
                 m_titleWidget->setObjectName(QStringLiteral("qaflTitleBlock"));
                 m_titleLayout = new QHBoxLayout(m_titleWidget);
-                m_titleLayout->setContentsMargins(0, 0, 0, 14);
+                m_titleLayout->setContentsMargins(0, 0, 0, 12);
                 m_titleLayout->setSpacing(16);
                 m_heroText = new QVBoxLayout;
                 m_heroText->setSpacing(3);
@@ -2114,11 +2167,15 @@ namespace Qafl::Layout
                     QMenu menu(m_noTotpSetupBtn);
                     menu.setObjectName(QStringLiteral("qaflNoTotpSetupMenu"));
                     const bool canDecode = QrScanner::isDecoderAvailable();
-                    auto* screenAct = menu.addAction(EntryPreviewWidget::tr("Scan QR from screen"));
-                    auto* clipAct = menu.addAction(EntryPreviewWidget::tr("Read QR from clipboard"));
-                    auto* fileAct = menu.addAction(EntryPreviewWidget::tr("Import QR image…"));
+                    auto* screenAct = menu.addAction(icons()->icon(QStringLiteral("monitor")),
+                                                     EntryPreviewWidget::tr("Scan QR from screen"));
+                    auto* clipAct = menu.addAction(icons()->icon(QStringLiteral("clipboard-text")),
+                                                   EntryPreviewWidget::tr("Read QR from clipboard"));
+                    auto* fileAct = menu.addAction(icons()->icon(QStringLiteral("document-open")),
+                                                   EntryPreviewWidget::tr("Import QR image…"));
                     menu.addSeparator();
-                    auto* manualAct = menu.addAction(EntryPreviewWidget::tr("Enter setup key manually"));
+                    auto* manualAct = menu.addAction(icons()->icon(QStringLiteral("totp-edit")),
+                                                     EntryPreviewWidget::tr("Enter setup key manually"));
                     screenAct->setEnabled(canDecode);
                     clipAct->setEnabled(canDecode);
                     fileAct->setEnabled(canDecode);
@@ -2310,9 +2367,9 @@ namespace Qafl::Layout
                                                  }},
                                                 locked);
 
-                // Collapsible Notes card (open by default when non-empty, header Copy button, no 140px cap).
+                // Collapsible Notes card (open by default when non-empty, header Copy button, auto-sizing body).
                 m_notesCard = new CollapsibleCard("qaflNotesCard",
-                                                  QStringLiteral("notepad-text"),
+                                                  QStringLiteral("document-edit"),
                                                   EntryPreviewWidget::tr("Notes"),
                                                   m_cardsContainer,
                                                   true);
@@ -2355,6 +2412,11 @@ namespace Qafl::Layout
                 m_notesLayout->setSpacing(2);
                 m_notesCard->bodyLayout()->addWidget(m_notesBlock);
                 m_cardsBody->addWidget(m_notesCard);
+                new WidgetObserver(m_notesCard, [this](QEvent::Type event) {
+                    if (event == QEvent::Resize || event == QEvent::Show) {
+                        updateEntryNotesHeight();
+                    }
+                });
 
                 const auto syncWrap = [](QWidget* child, QWidget* wrap) {
                     wrap->setVisible(!child->isHidden());
@@ -2384,7 +2446,7 @@ namespace Qafl::Layout
                 m_attentionWrap = new QWidget(m_cardsContainer);
                 m_attentionWrap->setObjectName(QStringLiteral("qaflAttentionWrap"));
                 auto* attentionLayout = new QVBoxLayout(m_attentionWrap);
-                attentionLayout->setContentsMargins(0, 0, 0, 12);
+                attentionLayout->setContentsMargins(0, 0, 0, 14);
                 attentionLayout->setSpacing(0);
                 attentionLayout->addWidget(m_safety->attention());
                 syncWrap(m_safety->attention(), m_attentionWrap);
@@ -2393,7 +2455,7 @@ namespace Qafl::Layout
                 m_safetyWrap = new QWidget(m_cardsContainer);
                 m_safetyWrap->setObjectName(QStringLiteral("qaflSafetyWrap"));
                 auto* safetyLayout = new QVBoxLayout(m_safetyWrap);
-                safetyLayout->setContentsMargins(12, 10, 12, 0);
+                safetyLayout->setContentsMargins(4, 14, 4, 0);
                 safetyLayout->setSpacing(0);
                 safetyLayout->addWidget(m_safety);
                 syncWrap(m_safety, m_safetyWrap);
@@ -2403,7 +2465,7 @@ namespace Qafl::Layout
                 m_timestampsBlock = new QWidget(m_cardsContainer);
                 m_timestampsBlock->setObjectName(QStringLiteral("qaflTimestampsBlock"));
                 auto* tsLayout = new QVBoxLayout(m_timestampsBlock);
-                tsLayout->setContentsMargins(8, 10, 12, 0);
+                tsLayout->setContentsMargins(4, 12, 4, 2);
                 tsLayout->setSpacing(6);
                 m_lastEditedToggle = new DisclosureButton(m_timestampsBlock);
                 m_lastEditedToggle->setObjectName(QStringLiteral("qaflLastEditedToggle"));
@@ -2450,7 +2512,7 @@ namespace Qafl::Layout
 
                 // Collapsible Attachments card (clean rows + Save as… + Add file).
                 m_attachmentsCard = new CollapsibleCard("qaflAttachmentsCard",
-                                                        QStringLiteral("mail-attachment"),
+                                                        QStringLiteral("paperclip"),
                                                         EntryPreviewWidget::tr("Attachments"),
                                                         m_cardsContainer,
                                                         true);
@@ -2482,7 +2544,7 @@ namespace Qafl::Layout
 
                 // Collapsible Item History card (inline timeline + Restore this version).
                 m_historyCard = new CollapsibleCard("qaflHistoryCard",
-                                                    QStringLiteral("chronometer"),
+                                                    QStringLiteral("view-history"),
                                                     EntryPreviewWidget::tr("Item history"),
                                                     m_cardsContainer,
                                                     false);
@@ -2496,7 +2558,7 @@ namespace Qafl::Layout
 
                 // Collapsible Advanced Item Properties card (collapsed by default unless unhandled custom fields exist).
                 m_advancedCard = new CollapsibleCard("qaflAdvancedCard",
-                                                     QStringLiteral("sliders"),
+                                                     QStringLiteral("hammer-wrench"),
                                                      EntryPreviewWidget::tr("Advanced item properties"),
                                                      m_cardsContainer,
                                                      false);
@@ -2551,7 +2613,7 @@ namespace Qafl::Layout
                 m_footerMetaLabel = new QLabel(m_cardsContainer);
                 m_footerMetaLabel->setObjectName(QStringLiteral("qaflFooterMeta"));
                 m_footerMetaLabel->setTextFormat(Qt::PlainText);
-                m_footerMetaLabel->setContentsMargins(8, 4, 8, 0);
+                m_footerMetaLabel->setContentsMargins(4, 6, 4, 0);
                 Type::apply(m_footerMetaLabel, Type::caption);
                 setColor(m_footerMetaLabel, &Tokens::textSecondary, {QPalette::WindowText});
                 m_cardsBody->addWidget(m_footerMetaLabel);
@@ -2805,6 +2867,7 @@ namespace Qafl::Layout
 
                     repositionValue(m_ui->horizontalLayout_3, m_ui->entryNotesTextEdit, true);
                     m_notesLayout->addWidget(m_ui->entryNotesTitleLabel);
+                    m_ui->entryNotesTitleLabel->hide();
                     m_notesLayout->addLayout(m_ui->horizontalLayout_3);
 
                     m_tagsLayout->addWidget(m_ui->entryTagsTitleLabel);
@@ -2875,6 +2938,7 @@ namespace Qafl::Layout
                     m_websiteLayout->removeItem(m_urlRow);
                     m_urlRow->setParent(nullptr);
                     m_notesLayout->removeWidget(m_ui->entryNotesTitleLabel);
+                    m_ui->entryNotesTitleLabel->show();
                     m_notesLayout->removeItem(m_ui->horizontalLayout_3);
                     m_ui->horizontalLayout_3->setParent(nullptr);
                     repositionValue(m_ui->horizontalLayout_3, m_ui->entryNotesTextEdit, false);
@@ -3358,6 +3422,7 @@ namespace Qafl::Layout
                         m_notesCard->setExpanded(true);
                     }
                 }
+                updateEntryNotesHeight();
                 m_tagsBlock->setVisible(!previewTags(entry).isEmpty());
 
                 const auto handled = TypeCards::handledCustomAttributes(entry);
@@ -3436,7 +3501,7 @@ namespace Qafl::Layout
                     auto* iconLbl = new QLabel(row);
                     iconLbl->setFixedSize(16, 16);
                     iconLbl->setPixmap(
-                        icons()->icon(QStringLiteral("mail-attachment"), true, QColor(colors.textSecondary))
+                        icons()->icon(QStringLiteral("paperclip"), true, QColor(colors.textSecondary))
                             .pixmap({16, 16}, m_preview->devicePixelRatioF()));
                     auto* nameLbl = new QLabel(key, row);
                     nameLbl->setTextFormat(Qt::PlainText);
@@ -3626,19 +3691,44 @@ namespace Qafl::Layout
 
             void updateEntryNotesHeight()
             {
-                constexpr int MaxNotesHeight = 600;
+                constexpr int MinNotesHeight = 80;
+                constexpr int MaxNotesHeight = 480;
                 const auto notes = m_ui->entryNotesTextEdit;
                 if (!m_active) {
+                    notes->setMinimumHeight(0);
                     notes->setMaximumHeight(QWIDGETSIZE_MAX);
+                    notes->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
                     return;
                 }
-                const int lineHeight = (std::max)(1, notes->fontMetrics().lineSpacing());
-                const int lines = (std::max)(1, notes->document()->blockCount());
-                const int cardHeight = notes->document()->isEmpty()
-                                           ? notes->minimumHeight()
-                                           : std::clamp(lineHeight + 8, lineHeight + 8,
-                                                        (std::min)(lines * lineHeight + 12, MaxNotesHeight));
-                notes->setMaximumHeight(cardHeight);
+                auto* doc = notes->document();
+                if (doc->isEmpty()) {
+                    notes->setMinimumHeight(0);
+                    notes->setMaximumHeight(0);
+                    notes->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+                    return;
+                }
+                {
+                    const QSignalBlocker blockEdit(notes);
+                    const QSignalBlocker blockDoc(doc);
+                    doc->setDocumentMargin(4.0);
+                    QTextCursor cursor(doc);
+                    cursor.select(QTextCursor::Document);
+                    QTextBlockFormat fmt = cursor.blockFormat();
+                    if (fmt.lineHeightType() != QTextBlockFormat::ProportionalHeight
+                        || std::abs(fmt.lineHeight() - 145.0) > 0.5) {
+                        fmt.setLineHeight(145.0, QTextBlockFormat::ProportionalHeight);
+                        cursor.mergeBlockFormat(fmt);
+                    }
+                }
+                const int availW = notes->viewport()->width() > 60
+                                       ? notes->viewport()->width()
+                                       : (m_notesCard && m_notesCard->width() > 60 ? m_notesCard->width() - 36 : 360);
+                doc->setTextWidth(availW);
+                const int docH = static_cast<int>(std::ceil(doc->size().height())) + 14;
+                const int targetH = std::clamp(docH, MinNotesHeight, MaxNotesHeight);
+                notes->setMinimumHeight(targetH);
+                notes->setMaximumHeight(targetH);
+                notes->setVerticalScrollBarPolicy(docH > MaxNotesHeight ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
             }
 
             void alignText()
