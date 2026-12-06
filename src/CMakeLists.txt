@@ -485,17 +485,86 @@ if(WIN32)
                  "${CMAKE_SOURCE_DIR}/docs/design/qafl-logo/qafl.ico")
     target_sources(${PROGNAME} PUBLIC ${WIN32_ResourceFiles})
 
+    # Deploy non-system runtime DLLs (e.g. libZXing.dll + transitive deps like libzint.dll) next to Qafl.exe
+    # so launching Qafl.exe directly from Windows Explorer works without MSYS2/vcpkg on PATH.
+    get_filename_component(_compiler_bin_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    set(_runtime_search_dirs "${_compiler_bin_dir}")
+    set(_extra_runtime_libs "")
     if(ZXing_FOUND)
         get_target_property(_zxing_type ZXing::ZXing TYPE)
         if(_zxing_type STREQUAL "SHARED_LIBRARY")
-            add_custom_command(TARGET ${PROGNAME} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "$<TARGET_FILE:ZXing::ZXing>"
-                    "$<TARGET_FILE_DIR:${PROGNAME}>"
-                COMMENT "Copying ZXing runtime DLL next to ${PROGNAME}")
+            list(APPEND _extra_runtime_libs "$<TARGET_FILE:ZXing::ZXing>")
+            list(APPEND _runtime_search_dirs "$<TARGET_FILE_DIR:ZXing::ZXing>")
             install(FILES "$<TARGET_FILE:ZXing::ZXing>" DESTINATION "." COMPONENT Runtime)
         endif()
     endif()
+    if(MINGW)
+        find_program(_qafl_objdump_exe NAMES objdump HINTS "${_compiler_bin_dir}")
+        set(_qafl_dep_tool "objdump")
+        set(_qafl_dep_cmd "${_qafl_objdump_exe}")
+    else()
+        set(_qafl_dep_tool "dumpbin")
+        set(_qafl_dep_cmd "")
+    endif()
+    set(_deploy_deps_script "${CMAKE_CURRENT_BINARY_DIR}/deploy_win_runtime_deps.cmake")
+    file(WRITE "${_deploy_deps_script}" [=[
+if(POLICY CMP0207)
+    cmake_policy(SET CMP0207 NEW)
+endif()
+set(CMAKE_GET_RUNTIME_DEPENDENCIES_PLATFORM "windows+pe")
+set(CMAKE_GET_RUNTIME_DEPENDENCIES_TOOL "${DEP_TOOL}")
+if(DEP_CMD)
+    set(CMAKE_GET_RUNTIME_DEPENDENCIES_COMMAND "${DEP_CMD}")
+endif()
+set(_dirs ${SEARCH_DIRS})
+list(REMOVE_DUPLICATES _dirs)
+set(_libs ${EXTRA_LIBS})
+file(GET_RUNTIME_DEPENDENCIES
+    EXECUTABLES "${TARGET_EXE}"
+    LIBRARIES ${_libs}
+    DIRECTORIES ${_dirs}
+    RESOLVED_DEPENDENCIES_VAR _resolved
+    UNRESOLVED_DEPENDENCIES_VAR _unresolved
+    CONFLICTING_DEPENDENCIES_PREFIX _conf
+    PRE_EXCLUDE_REGEXES "^[Aa][Pp][Ii]-[Mm][Ss]-.*" "^[Ee][Xx][Tt]-[Mm][Ss]-.*"
+    POST_EXCLUDE_REGEXES ".*[Ww][Ii][Nn][Dd][Oo][Ww][Ss].[Ss][Yy][Ss]([Tt][Ee][Mm]32|[Ww][Oo][Ww]64).*" ".*[Ww][Ii][Nn][Ss][Xx][Ss].*"
+)
+file(TO_CMAKE_PATH "${TARGET_DIR}" _norm_target)
+string(TOLOWER "${_norm_target}" _norm_target_lower)
+set(_to_copy ${_resolved} ${_libs})
+foreach(_fname IN LISTS _conf_FILENAMES)
+    foreach(_cand IN LISTS _conf_${_fname})
+        get_filename_component(_cand_dir "${_cand}" DIRECTORY)
+        file(TO_CMAKE_PATH "${_cand_dir}" _norm_cand_dir)
+        string(TOLOWER "${_norm_cand_dir}" _norm_cand_dir_lower)
+        if(NOT _norm_cand_dir_lower STREQUAL _norm_target_lower)
+            list(APPEND _to_copy "${_cand}")
+            break()
+        endif()
+    endforeach()
+endforeach()
+foreach(_dep IN LISTS _to_copy)
+    if(NOT EXISTS "${_dep}")
+        continue()
+    endif()
+    get_filename_component(_dep_dir "${_dep}" DIRECTORY)
+    file(TO_CMAKE_PATH "${_dep_dir}" _norm_dep_dir)
+    string(TOLOWER "${_norm_dep_dir}" _norm_dep_dir_lower)
+    if(NOT _norm_dep_dir_lower STREQUAL _norm_target_lower)
+        execute_process(COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_dep}" "${TARGET_DIR}")
+    endif()
+endforeach()
+]=])
+    add_custom_command(TARGET ${PROGNAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND}
+            "-DTARGET_EXE=$<TARGET_FILE:${PROGNAME}>"
+            "-DTARGET_DIR=$<TARGET_FILE_DIR:${PROGNAME}>"
+            "-DEXTRA_LIBS=${_extra_runtime_libs}"
+            "-DSEARCH_DIRS=${_runtime_search_dirs}"
+            "-DDEP_TOOL=${_qafl_dep_tool}"
+            "-DDEP_CMD=${_qafl_dep_cmd}"
+            -P "${_deploy_deps_script}"
+        COMMENT "Deploying transitive Windows runtime DLLs next to ${PROGNAME}")
 
 elseif(APPLE AND WITH_APP_BUNDLE)
     set(MACOSX_BUNDLE_IDENTIFIER org.keepassxc.keepassxc)
