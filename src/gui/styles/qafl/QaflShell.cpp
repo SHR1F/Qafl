@@ -17,6 +17,7 @@
 #include "QaflEmergencySheet.h"
 #include "QaflIcons.h"
 #include "QaflLayout.h"
+#include "QaflMotion.h"
 #include "QaflNewItem.h"
 #include "QaflEdit.h"
 #include "QaflPainter.h"
@@ -533,6 +534,18 @@ namespace Qafl::Shell
                 QToolButton::keyPressEvent(event);
             }
 
+            void enterEvent(QEnterEvent* event) override
+            {
+                m_hover.setHovered(true);
+                QToolButton::enterEvent(event);
+            }
+
+            void leaveEvent(QEvent* event) override
+            {
+                m_hover.setHovered(false);
+                QToolButton::leaveEvent(event);
+            }
+
             void paintEvent(QPaintEvent*) override
             {
                 const auto colors = current();
@@ -544,8 +557,18 @@ namespace Qafl::Shell
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setPen(hasFocus() ? QPen(QColor(colors.accent), focusRingWidth(1.5)) : QPen(Qt::NoPen));
-                painter.setBrush(isChecked() ? QColor(colors.accentSubtle)
-                                             : underMouse() ? QColor(colors.bgControlHover) : Qt::transparent);
+                if (isChecked()) {
+                    painter.setBrush(QColor(colors.accentSubtle));
+                } else {
+                    const qreal h = qMax(m_hover.value(), underMouse() && !Motion::enabled() ? 1.0 : 0.0);
+                    if (h > 0.001) {
+                        QColor hoverBg(colors.bgControlHover);
+                        hoverBg.setAlphaF(hoverBg.alphaF() * h);
+                        painter.setBrush(hoverBg);
+                    } else {
+                        painter.setBrush(Qt::transparent);
+                    }
+                }
                 painter.drawRoundedRect(pill, 8, 8);
                 if (isChecked()) {
                     painter.setPen(Qt::NoPen);
@@ -605,6 +628,7 @@ namespace Qafl::Shell
             }
 
         private:
+            Motion::HoverFader m_hover{this};
             std::function<void(int)> m_onArrow;
             int m_count = -1;
         };
@@ -614,11 +638,43 @@ namespace Qafl::Shell
         public:
             explicit SegmentedTrack(QWidget* parent)
                 : QWidget(parent)
+                , m_pill(this)
             {
                 installThemeRefresh(this, [this] { update(); });
             }
 
+            void setActiveButton(QAbstractButton* button, bool animate = true)
+            {
+                m_active = button;
+                syncPill(animate);
+            }
+
+            bool isSliding() const
+            {
+                return m_pill.isAnimating();
+            }
+
         protected:
+            void resizeEvent(QResizeEvent* event) override
+            {
+                QWidget::resizeEvent(event);
+                syncPill(false);
+            }
+
+            void showEvent(QShowEvent* event) override
+            {
+                QWidget::showEvent(event);
+                syncPill(false);
+            }
+
+            void changeEvent(QEvent* event) override
+            {
+                QWidget::changeEvent(event);
+                if (event->type() == QEvent::LayoutDirectionChange) {
+                    QTimer::singleShot(0, this, [this] { syncPill(false); });
+                }
+            }
+
             void paintEvent(QPaintEvent*) override
             {
                 const auto colors = current();
@@ -627,7 +683,34 @@ namespace Qafl::Shell
                 painter.setBrush(QColor(colors.bgControl));
                 painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
                 painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 7.0, 7.0);
+
+                if (m_pill.isAnimating()) {
+                    const QRectF pillRect = m_pill.currentRect();
+                    if (pillRect.isValid() && !pillRect.isEmpty()) {
+                        painter.setBrush(QColor(colors.bgSurface));
+                        painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderStrong), 1.0));
+                        painter.drawRoundedRect(pillRect.adjusted(0.5, 0.5, -0.5, -0.5), 5.0, 5.0);
+                    }
+                }
             }
+
+        private:
+            void syncPill(bool animate)
+            {
+                if (!m_active || !m_active->isVisible()) {
+                    return;
+                }
+                if (layout()) {
+                    layout()->activate();
+                }
+                const QRect geo = m_active->geometry();
+                if (geo.isValid() && !geo.isEmpty()) {
+                    m_pill.moveTo(QRectF(geo), animate);
+                }
+            }
+
+            QPointer<QAbstractButton> m_active;
+            Motion::SlidingPill m_pill;
         };
 
         class RailDivider final : public QWidget
@@ -763,11 +846,13 @@ namespace Qafl::Shell
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
                 const QRectF frame = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-                if (isChecked()) {
+                const auto* track = dynamic_cast<const SegmentedTrack*>(parentWidget());
+                const bool sliding = track && track->isSliding();
+                if (isChecked() && !sliding) {
                     painter.setBrush(QColor(colors.bgSurface));
                     painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderStrong), 1.0));
                     painter.drawRoundedRect(frame, 5.0, 5.0);
-                } else if (underMouse() || isDown()) {
+                } else if (!isChecked() && (underMouse() || isDown())) {
                     painter.setBrush(QColor(colors.bgControlHover));
                     painter.setPen(Qt::NoPen);
                     painter.drawRoundedRect(frame, 5.0, 5.0);
@@ -970,13 +1055,15 @@ namespace Qafl::Shell
                 });
 
                 auto* railTabGroup = new QButtonGroup(this);
-                const auto bindTab = [this, railTabGroup](RailTabButton* btn, RailMode mode) {
+                auto* railTrack = static_cast<SegmentedTrack*>(m_railTabs);
+                const auto bindTab = [this, railTabGroup, railTrack](RailTabButton* btn, RailMode mode) {
                     railTabGroup->addButton(btn);
-                    connect(btn, &QToolButton::toggled, this, [this, mode](bool checked) {
+                    connect(btn, &QToolButton::toggled, this, [this, railTrack, btn, mode](bool checked) {
                         if (!checked) {
                             return;
                         }
                         m_railMode = mode;
+                        railTrack->setActiveButton(btn, true);
                         if (mode == RailMode::Types) {
                             m_categoriesHeader->setChecked(true);
                         }
@@ -984,6 +1071,7 @@ namespace Qafl::Shell
                     });
                 };
                 m_railTabFolders->setChecked(true);
+                railTrack->setActiveButton(m_railTabFolders, false);
                 bindTab(m_railTabFolders, RailMode::Folders);
                 bindTab(m_railTabTypes, RailMode::Types);
                 bindTab(m_railTabTags, RailMode::Tags);
@@ -2204,11 +2292,12 @@ namespace Qafl::Shell
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
                 const QRectF bounds = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-                if (isChecked()) {
+                const bool sliding = parentWidget() && parentWidget()->property("qaflPillSliding").toBool();
+                if (isChecked() && !sliding) {
                     painter.setBrush(QColor(colors.bgSurface));
                     painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderStrong), 1.0));
                     painter.drawRoundedRect(bounds, 5.0, 5.0);
-                } else if (underMouse() || isDown()) {
+                } else if (!isChecked() && (underMouse() || isDown())) {
                     painter.setBrush(QColor(colors.bgControlHover));
                     painter.setPen(Qt::NoPen);
                     painter.drawRoundedRect(bounds, 5.0, 5.0);
@@ -2322,9 +2411,23 @@ namespace Qafl::Shell
             void sync()
             {
                 const auto mode = activeThemeMode();
+                ThemeSegmentButton* active = nullptr;
                 for (auto* button : m_segments) {
-                    button->setChecked(button->mode() == mode);
+                    const bool checked = button->mode() == mode;
+                    button->setChecked(checked);
                     button->update();
+                    if (checked) {
+                        active = button;
+                    }
+                }
+                if (active && !m_compact) {
+                    if (layout()) {
+                        layout()->activate();
+                    }
+                    const QRect geo = active->geometry();
+                    if (geo.isValid() && !geo.isEmpty()) {
+                        m_pill.moveTo(QRectF(geo), m_initialized);
+                    }
                 }
                 const auto label = themeModeLabel(mode);
                 m_cycle->setText(label);
@@ -2335,6 +2438,18 @@ namespace Qafl::Shell
             }
 
         protected:
+            void resizeEvent(QResizeEvent* event) override
+            {
+                QWidget::resizeEvent(event);
+                snapActivePill();
+            }
+
+            void showEvent(QShowEvent* event) override
+            {
+                QWidget::showEvent(event);
+                snapActivePill();
+            }
+
             bool eventFilter(QObject* watched, QEvent* event) override
             {
                 if (watched == m_toolbar && (event->type() == QEvent::Resize || event->type() == QEvent::Show)) {
@@ -2352,6 +2467,8 @@ namespace Qafl::Shell
                         button->refreshText();
                     }
                     sync();
+                } else if (event->type() == QEvent::LayoutDirectionChange) {
+                    QTimer::singleShot(0, this, [this] { snapActivePill(); });
                 }
             }
 
@@ -2366,9 +2483,39 @@ namespace Qafl::Shell
                 painter.setBrush(QColor(colors.bgControl));
                 painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
                 painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8.0, 8.0);
+
+                const bool sliding = !m_compact && m_pill.isAnimating();
+                if (property("qaflPillSliding").toBool() != sliding) {
+                    setProperty("qaflPillSliding", sliding);
+                }
+                if (sliding) {
+                    const QRectF pillRect = m_pill.currentRect();
+                    if (pillRect.isValid() && !pillRect.isEmpty()) {
+                        painter.setBrush(QColor(colors.bgSurface));
+                        painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderStrong), 1.0));
+                        painter.drawRoundedRect(pillRect.adjusted(0.5, 0.5, -0.5, -0.5), 5.0, 5.0);
+                    }
+                }
             }
 
         private:
+            void snapActivePill()
+            {
+                if (m_compact) {
+                    m_pill.reset();
+                    return;
+                }
+                if (layout()) {
+                    layout()->activate();
+                }
+                for (auto* button : m_segments) {
+                    if (button && button->isChecked() && button->isVisible()) {
+                        m_pill.snapTo(QRectF(button->geometry()));
+                        return;
+                    }
+                }
+            }
+
             void updateCollapse()
             {
                 const bool compact = m_toolbar && m_toolbar->width() > 0 && m_toolbar->width() < ThemeSwitcherCollapseWidth;
@@ -2382,8 +2529,11 @@ namespace Qafl::Shell
                 }
                 m_cycle->setVisible(compact);
                 updateGeometry();
+                snapActivePill();
                 update();
             }
+
+            Motion::SlidingPill m_pill{this};
 
             QPointer<QToolBar> m_toolbar;
             QButtonGroup* m_group;

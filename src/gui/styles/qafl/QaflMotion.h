@@ -18,10 +18,14 @@
 #ifndef QAFL_MOTION_H
 #define QAFL_MOTION_H
 
+#include <QPointer>
+#include <QRectF>
+
 #include <functional>
 #include <optional>
 
 class QString;
+class QVariantAnimation;
 class QWidget;
 
 namespace Qafl::Motion
@@ -29,7 +33,9 @@ namespace Qafl::Motion
     namespace Duration
     {
         constexpr int Palette = 90;
+        constexpr int HoverFade = 100;
         constexpr int Toast = 120;
+        constexpr int SegmentSlide = 140;
         constexpr int UnlockError = 200;
     }
 
@@ -43,6 +49,46 @@ namespace Qafl::Motion
                              const QString& actionText,
                              std::function<void()> action);
     void shakeUnlockCard(QWidget* card);
+
+    class SlidingPill final
+    {
+    public:
+        explicit SlidingPill(QWidget* host);
+        ~SlidingPill();
+
+        void moveTo(const QRectF& target, bool animate = true);
+        void snapTo(const QRectF& target);
+        void reset();
+        bool hasRect() const;
+        bool isAnimating() const;
+        QRectF currentRect() const;
+
+    private:
+        void stopAnimation();
+
+        QPointer<QWidget> m_host;
+        QPointer<QVariantAnimation> m_anim;
+        QRectF m_rect;
+        bool m_initialized = false;
+    };
+
+    class HoverFader final
+    {
+    public:
+        explicit HoverFader(QWidget* host);
+        ~HoverFader();
+
+        void setHovered(bool hovered);
+        qreal value() const;
+
+    private:
+        void stopAnimation();
+
+        QPointer<QWidget> m_host;
+        QPointer<QVariantAnimation> m_anim;
+        qreal m_value = 0.0;
+        bool m_hovered = false;
+    };
 } // namespace Qafl::Motion
 
 #endif // QAFL_MOTION_H

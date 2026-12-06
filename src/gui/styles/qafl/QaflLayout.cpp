@@ -788,8 +788,13 @@ namespace Qafl::Layout
             auto button = new QToolButton(row->parentWidget());
             button->setObjectName(QLatin1String(objectName));
             polishPreviewAction(button);
+            button->setCursor(Qt::PointingHandCursor);
             const auto refreshIcon = [button] {
-                button->setIcon(icons()->icon("attributes-copy", true, QColor(current().textSecondary)));
+                const bool copied = button->property("qaflCopied").toBool();
+                const auto colors = current();
+                button->setIcon(icons()->icon(copied ? QStringLiteral("dialog-ok") : QStringLiteral("attributes-copy"),
+                                              true,
+                                              QColor(copied ? colors.success : colors.textSecondary)));
             };
             refreshIcon();
             installThemeRefresh(button, refreshIcon);
@@ -800,12 +805,28 @@ namespace Qafl::Layout
                 button->setVisible(visible && button->property(CopyHasValueProperty).toBool());
             });
 
-            QObject::connect(button, &QToolButton::clicked, button, [button, copy] {
+            auto* resetTimer = new QTimer(button);
+            resetTimer->setSingleShot(true);
+            QObject::connect(resetTimer, &QTimer::timeout, button, [button, name, refreshIcon] {
+                button->setProperty("qaflCopied", false);
+                button->setToolTip(name);
+                button->setStyleSheet(QString());
+                refreshIcon();
+            });
+
+            QObject::connect(button, &QToolButton::clicked, button, [button, copy, resetTimer, refreshIcon] {
                 if (!isActive()) {
                     return;
                 }
                 if (auto database = databaseWidget(button)) {
                     (database->*copy)();
+                    button->setProperty("qaflCopied", true);
+                    button->setToolTip(EntryPreviewWidget::tr("Copied"));
+                    const auto colors = current();
+                    button->setStyleSheet(QStringLiteral("QToolButton { background: %1; border-radius: 6px; }")
+                                              .arg(QColor(colors.bannerSuccess).name()));
+                    refreshIcon();
+                    resetTimer->start(1600);
                 }
             });
             return button;

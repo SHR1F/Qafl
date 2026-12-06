@@ -386,4 +386,148 @@ namespace Qafl::Motion
         card->setGraphicsEffect(shake);
         shake->start();
     }
+
+    SlidingPill::SlidingPill(QWidget* host)
+        : m_host(host)
+    {
+    }
+
+    SlidingPill::~SlidingPill()
+    {
+        stopAnimation();
+    }
+
+    void SlidingPill::stopAnimation()
+    {
+        if (m_anim) {
+            m_anim->stop();
+            m_anim->deleteLater();
+            m_anim = nullptr;
+        }
+    }
+
+    void SlidingPill::moveTo(const QRectF& target, bool animate)
+    {
+        if (!target.isValid() || target.isEmpty()) {
+            return;
+        }
+        if (!m_initialized || !animate || !enabled() || !m_host || !m_host->isVisible()) {
+            stopAnimation();
+            m_rect = target;
+            m_initialized = true;
+            if (m_host) {
+                m_host->update();
+            }
+            return;
+        }
+        if (m_rect == target && !m_anim) {
+            return;
+        }
+        const QRectF start = m_rect;
+        stopAnimation();
+        auto* anim = new QVariantAnimation(m_host);
+        m_anim = anim;
+        anim->setDuration(Duration::SegmentSlide);
+        anim->setEasingCurve(QEasingCurve::OutCubic);
+        anim->setStartValue(start);
+        anim->setEndValue(target);
+        QObject::connect(anim, &QVariantAnimation::valueChanged, m_host, [this](const QVariant& value) {
+            m_rect = value.toRectF();
+            if (m_host) {
+                m_host->update();
+            }
+        });
+        QObject::connect(anim, &QVariantAnimation::finished, m_host, [this] {
+            if (m_host) {
+                m_host->update();
+                for (auto* child : m_host->findChildren<QWidget*>(QString{}, Qt::FindDirectChildrenOnly)) {
+                    child->update();
+                }
+            }
+        });
+        anim->start(QAbstractAnimation::DeleteWhenStopped);
+    }
+
+    void SlidingPill::snapTo(const QRectF& target)
+    {
+        moveTo(target, false);
+    }
+
+    void SlidingPill::reset()
+    {
+        stopAnimation();
+        m_rect = {};
+        m_initialized = false;
+    }
+
+    bool SlidingPill::hasRect() const
+    {
+        return m_initialized;
+    }
+
+    bool SlidingPill::isAnimating() const
+    {
+        return m_anim && m_anim->state() == QAbstractAnimation::Running;
+    }
+
+    QRectF SlidingPill::currentRect() const
+    {
+        return m_rect;
+    }
+
+    HoverFader::HoverFader(QWidget* host)
+        : m_host(host)
+    {
+    }
+
+    HoverFader::~HoverFader()
+    {
+        stopAnimation();
+    }
+
+    void HoverFader::stopAnimation()
+    {
+        if (m_anim) {
+            m_anim->stop();
+            m_anim->deleteLater();
+            m_anim = nullptr;
+        }
+    }
+
+    void HoverFader::setHovered(bool hovered)
+    {
+        if (m_hovered == hovered && !m_anim) {
+            return;
+        }
+        m_hovered = hovered;
+        const qreal target = hovered ? 1.0 : 0.0;
+        if (!enabled() || !m_host || !m_host->isVisible()) {
+            stopAnimation();
+            m_value = target;
+            if (m_host) {
+                m_host->update();
+            }
+            return;
+        }
+        const qreal start = m_value;
+        stopAnimation();
+        auto* anim = new QVariantAnimation(m_host);
+        m_anim = anim;
+        anim->setDuration(Duration::HoverFade);
+        anim->setEasingCurve(QEasingCurve::OutCubic);
+        anim->setStartValue(start);
+        anim->setEndValue(target);
+        QObject::connect(anim, &QVariantAnimation::valueChanged, m_host, [this](const QVariant& value) {
+            m_value = value.toReal();
+            if (m_host) {
+                m_host->update();
+            }
+        });
+        anim->start(QAbstractAnimation::DeleteWhenStopped);
+    }
+
+    qreal HoverFader::value() const
+    {
+        return m_value;
+    }
 } // namespace Qafl::Motion

@@ -143,6 +143,18 @@ namespace Qafl::NewItem
             }
 
         protected:
+            void enterEvent(QEnterEvent* event) override
+            {
+                m_hover.setHovered(true);
+                QAbstractButton::enterEvent(event);
+            }
+
+            void leaveEvent(QEvent* event) override
+            {
+                m_hover.setHovered(false);
+                QAbstractButton::leaveEvent(event);
+            }
+
             void paintEvent(QPaintEvent*) override
             {
                 const auto colors = current();
@@ -155,12 +167,21 @@ namespace Qafl::NewItem
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setLayoutDirection(layoutDirection());
                 const bool selected = m_selected || hasFocus();
-                if (selected || underMouse() || isDown() || isChecked()) {
+                const qreal hoverAlpha = qMax(m_hover.value(), (underMouse() && !Motion::enabled()) ? 1.0 : 0.0);
+                if (selected) {
                     const qreal width = hasFocus() ? focusRingWidth(1.0) : 1.0;
                     const qreal inset = width / 2.0;
-                    painter.setPen(selected ? QPen(QColor(colors.accent), width) : QPen(Qt::NoPen));
-                    painter.setBrush(QColor(selected ? colors.accentSubtle : colors.bgControl));
+                    painter.setPen(QPen(QColor(colors.accent), width));
+                    painter.setBrush(QColor(colors.accentSubtle));
                     painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 8, 8);
+                } else if (isDown() || isChecked() || hoverAlpha > 0.001) {
+                    painter.setPen(Qt::NoPen);
+                    QColor bg(colors.bgControl);
+                    if (!isDown() && !isChecked()) {
+                        bg.setAlphaF(bg.alphaF() * hoverAlpha);
+                    }
+                    painter.setBrush(bg);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
                 }
 
                 QRect textRect;
@@ -205,6 +226,7 @@ namespace Qafl::NewItem
             const bool m_tile;
             bool m_link = false;
             bool m_selected = false;
+            Motion::HoverFader m_hover{this};
             QPixmap m_cachedIcon;
             quint64 m_cachedIconGen = 0;
             QRgb m_cachedIconFg = 0;
