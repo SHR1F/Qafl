@@ -35,8 +35,12 @@ QGroupBox::title {
 }
 
 QToolBar#toolBar {
-    background: ${bg.shell};
+    background: ${bg.window};
     border: none;
+    border-bottom: none;
+}
+#qaflCardSortBar {
+    background: ${bg.surface2};
     border-bottom: 1px solid ${border.subtle};
 }
 #toolbarSeparator {

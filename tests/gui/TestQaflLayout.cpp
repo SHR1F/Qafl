@@ -874,7 +874,13 @@ private slots:
         view->setCurrentEntry(sample);
         auto preview = widget->findChild<EntryPreviewWidget*>();
         QCOMPARE(widget->currentSelectedEntry(), sample);
-        QTRY_VERIFY(preview && preview->isVisible() && preview->width() == 360);
+        auto* entrySplitter = preview ? qobject_cast<QSplitter*>(preview->parentWidget()) : nullptr;
+        QVERIFY(entrySplitter);
+        const int expectedWidth = qBound(
+            Qafl::Settings::MinimumCardWidth,
+            qRound((entrySplitter->contentsRect().width() - entrySplitter->handleWidth()) * 0.48),
+            620);
+        QTRY_VERIFY(preview && preview->isVisible() && preview->width() == expectedWidth);
         QCOMPARE(widget->isSearchActive(), search);
         QCOMPARE(view->model()->rowCount(), search ? 3 : 5);
         QCOMPARE(preview->x() > view->x(), direction == Qt::LeftToRight);
@@ -1158,9 +1164,10 @@ private slots:
             return image.pixelColor(rtl ? image.width() - 1 - x : x, qFloor((y + 0.5) * scale));
         };
         if (cards) {
-            const QColor listBg(Qafl::current().bgWindow);
+            const QColor listBg(Qafl::current().bgSurfaceAlt);
             const QColor selectedPill(Qafl::current().accentSelected);
             QCOMPARE(pixel(2, row.center().y()), listBg);
+            QCOMPARE(pixel(9, row.center().y()), accent);
             QCOMPARE(pixel(12, row.center().y()), selectedPill);
         } else {
             for (const int y : {row.top(), row.center().y(), row.bottom()}) {

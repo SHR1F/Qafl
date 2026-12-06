@@ -52,6 +52,7 @@
 #include <QCoreApplication>
 #include <QEvent>
 #include <QFileInfo>
+#include <QFocusEvent>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QIconEngine>
@@ -72,6 +73,7 @@
 #include <QShortcut>
 #include <QSplitter>
 #include <QStackedWidget>
+#include <QStatusBar>
 #include <QStyleOption>
 #include <QStyledItemDelegate>
 #include <QTabBar>
@@ -329,6 +331,15 @@ namespace Qafl::Shell
         class VaultSwitcherButton final : public QToolButton
         {
         public:
+            enum class StatusKind
+            {
+                None,
+                Saved,
+                Saving,
+                Unsaved,
+                Failed
+            };
+
             explicit VaultSwitcherButton(QWidget* parent)
                 : QToolButton(parent)
             {
@@ -342,16 +353,31 @@ namespace Qafl::Shell
                 installThemeRefresh(this, [this] { update(); });
             }
 
-            void setVaultLabel(const QString& name, const QString& subtitle)
+            void setVaultLabel(const QString& name, const QString& subtitle, StatusKind statusKind = StatusKind::None)
             {
                 m_vaultLabel = name;
                 m_subtitle = subtitle;
+                m_statusKind = statusKind;
                 setText(name);
                 setAccessibleDescription(m_subtitle);
                 update();
             }
 
         protected:
+            void focusInEvent(QFocusEvent* event) override
+            {
+                const auto reason = event->reason();
+                m_keyboardFocus = reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason
+                                  || reason == Qt::ShortcutFocusReason;
+                QToolButton::focusInEvent(event);
+            }
+
+            void focusOutEvent(QFocusEvent* event) override
+            {
+                m_keyboardFocus = false;
+                QToolButton::focusOutEvent(event);
+            }
+
             void keyPressEvent(QKeyEvent* event) override
             {
                 if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
@@ -372,11 +398,12 @@ namespace Qafl::Shell
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
 
-                const qreal inset = isHighContrast() && hasFocus() ? focusRingWidth() / 2.0 : 0.5;
+                const bool showFocus = hasFocus() && m_keyboardFocus;
+                const qreal inset = isHighContrast() && showFocus ? focusRingWidth() / 2.0 : 0.5;
                 const QRectF frame = QRectF(rect()).adjusted(inset, inset, -inset, -inset);
                 const bool active = isDown() || (menu() && menu()->isVisible());
                 painter.setBrush(active || underMouse() ? QColor(colors.bgControlHover) : Qt::transparent);
-                painter.setPen(hasFocus() ? QPen(QColor(colors.accent), focusRingWidth(1.5)) : QPen(Qt::NoPen));
+                painter.setPen(showFocus ? QPen(QColor(colors.accent), focusRingWidth(1.5)) : QPen(Qt::NoPen));
                 painter.drawRoundedRect(frame, 9, 9);
 
                 const QRect crestRect = visual(QRect(6, (height() - 28) / 2, 28, 28));
@@ -399,9 +426,29 @@ namespace Qafl::Shell
                                  QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
                                  elided);
                 if (subtitleHeight) {
+                    int subStart = TextStart;
+                    if (m_statusKind != StatusKind::None) {
+                        constexpr int DotSize = 7;
+                        const QRect dotRect = visual(
+                            QRect(TextStart, top + titleHeight + (subtitleHeight - DotSize) / 2, DotSize, DotSize));
+                        QColor dotColor(colors.success);
+                        if (m_statusKind == StatusKind::Saving) {
+                            dotColor = QColor(colors.info);
+                        } else if (m_statusKind == StatusKind::Unsaved) {
+                            dotColor = QColor(colors.warningIcon);
+                        } else if (m_statusKind == StatusKind::Failed) {
+                            dotColor = QColor(colors.danger);
+                        }
+                        painter.save();
+                        painter.setPen(Qt::NoPen);
+                        painter.setBrush(dotColor);
+                        painter.drawEllipse(QRectF(dotRect));
+                        painter.restore();
+                        subStart += DotSize + 5;
+                    }
                     painter.setFont(Type::caption());
-                    painter.setPen(QColor(colors.textSecondary));
-                    painter.drawText(visual(QRect(TextStart, top + titleHeight, maxTextWidth, subtitleHeight)),
+                    painter.setPen(QColor(m_statusKind == StatusKind::Failed ? colors.danger : colors.textSecondary));
+                    painter.drawText(visual(QRect(subStart, top + titleHeight, qMax(0, width() - subStart - TrailingPad), subtitleHeight)),
                                      QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
                                      m_subtitle);
                 }
@@ -420,6 +467,8 @@ namespace Qafl::Shell
         private:
             QString m_vaultLabel;
             QString m_subtitle;
+            StatusKind m_statusKind = StatusKind::None;
+            bool m_keyboardFocus = false;
         };
 
         class SidebarButton final : public QToolButton
@@ -560,6 +609,134 @@ namespace Qafl::Shell
             int m_count = -1;
         };
 
+        class SegmentedTrack final : public QWidget
+        {
+        public:
+            explicit SegmentedTrack(QWidget* parent)
+                : QWidget(parent)
+            {
+                installThemeRefresh(this, [this] { update(); });
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto colors = current();
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setBrush(QColor(colors.bgControl));
+                painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 7.0, 7.0);
+            }
+        };
+
+        class RailDivider final : public QWidget
+        {
+        public:
+            explicit RailDivider(QWidget* parent)
+                : QWidget(parent)
+            {
+                setFixedHeight(9);
+                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                installThemeRefresh(this, [this] { update(); });
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.fillRect(QRect(8, height() / 2, qMax(0, width() - 16), 1), QColor(current().borderSubtle));
+            }
+        };
+
+        class SheetFrame final : public QFrame
+        {
+        public:
+            explicit SheetFrame(QWidget* parent)
+                : QFrame(parent)
+            {
+                setObjectName(QStringLiteral("qaflSheet"));
+                setFrameShape(QFrame::NoFrame);
+                installThemeRefresh(this, [this] {
+                    applyPalette();
+                    update();
+                });
+                applyPalette();
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                if (!isActive()) {
+                    return;
+                }
+                const auto colors = current();
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setBrush(QColor(colors.bgSurface));
+                painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8.0, 8.0);
+            }
+
+        private:
+            void applyPalette()
+            {
+                const bool active = isActive();
+                setContentsMargins(active ? QMargins(1, 1, 1, 1) : QMargins());
+                const auto colors = current();
+                QPalette pal = palette();
+                pal.setColor(QPalette::Window, QColor(colors.bgSurface));
+                pal.setColor(QPalette::Base, QColor(colors.bgSurface));
+                setPalette(pal);
+            }
+        };
+
+        class SheetHost final : public QWidget
+        {
+        public:
+            explicit SheetHost(QWidget* parent = nullptr)
+                : QWidget(parent)
+            {
+                setObjectName(QStringLiteral("qaflSheetHost"));
+                setAutoFillBackground(true);
+                installThemeRefresh(this, [this] {
+                    applyColors();
+                    syncMargins();
+                    update();
+                });
+                applyColors();
+                syncMargins();
+            }
+
+        protected:
+            void changeEvent(QEvent* event) override
+            {
+                QWidget::changeEvent(event);
+                if (event->type() == QEvent::LayoutDirectionChange || event->type() == QEvent::ApplicationLayoutDirectionChange) {
+                    syncMargins();
+                }
+            }
+
+        private:
+            void syncMargins()
+            {
+                if (!isActive()) {
+                    setContentsMargins(0, 0, 0, 0);
+                    return;
+                }
+                const bool rtl = layoutDirection() == Qt::RightToLeft;
+                setContentsMargins(rtl ? 8 : 0, 0, rtl ? 0 : 8, 8);
+            }
+
+            void applyColors()
+            {
+                const auto colors = current();
+                QPalette pal = palette();
+                pal.setColor(QPalette::Window, QColor(colors.bgWindow));
+                setPalette(pal);
+            }
+        };
+
         class RailTabButton final : public QToolButton
         {
         public:
@@ -588,12 +765,12 @@ namespace Qafl::Shell
                 const QRectF frame = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
                 if (isChecked()) {
                     painter.setBrush(QColor(colors.bgSurface));
-                    painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderSubtle), 1.0));
-                    painter.drawRoundedRect(frame, 5.5, 5.5);
+                    painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderStrong), 1.0));
+                    painter.drawRoundedRect(frame, 5.0, 5.0);
                 } else if (underMouse() || isDown()) {
                     painter.setBrush(QColor(colors.bgControlHover));
                     painter.setPen(Qt::NoPen);
-                    painter.drawRoundedRect(frame, 5.5, 5.5);
+                    painter.drawRoundedRect(frame, 5.0, 5.0);
                 }
                 if (hasFocus()) {
                     const qreal ring = focusRingWidth(1.5);
@@ -738,7 +915,9 @@ namespace Qafl::Shell
                 , m_foldersHeader(new QLabel(Text::tr("Folders"), this))
                 , m_emptyNotice(new QLabel(this))
                 , m_fillSpacer(new QWidget(this))
+                , m_footerDivider(new RailDivider(this))
                 , m_recycle(new SidebarButton("qaflRecycleBin", Text::tr("Recycle bin"), icons()->icon("trash"), this))
+                , m_settingsBtn(new SidebarButton("qaflRailSettings", Text::tr("Settings"), icons()->icon("configure"), this))
             {
                 auto* splitter = qobject_cast<QSplitter*>(m_groups->parentWidget());
                 auto* mainSplitter = splitter ? qobject_cast<QSplitter*>(splitter->parentWidget()) : nullptr;
@@ -757,7 +936,7 @@ namespace Qafl::Shell
                 railRowLayout->setContentsMargins(8, 6, 8, 4);
                 railRowLayout->setSpacing(6);
 
-                m_railTabs = new QWidget(m_railRow);
+                m_railTabs = new SegmentedTrack(m_railRow);
                 m_railTabs->setObjectName(QStringLiteral("qaflRailTabs"));
                 auto* tabsLayout = new QHBoxLayout(m_railTabs);
                 tabsLayout->setContentsMargins(2, 2, 2, 2);
@@ -819,11 +998,20 @@ namespace Qafl::Shell
 
                 if (mainSplitter && mainSplitter->count() >= 2) {
                     m_listPane = mainSplitter->widget(1);
-                    // A child of the splitter is inserted automatically. The replacement
-                    // must not already be a sibling of the pane it replaces.
-                    m_contentStack = new QStackedWidget;
+                    // Wrap the content stack inside SheetFrame + SheetHost for the Windows 11 framed sheet.
+                    auto* sheetHost = new SheetHost;
+                    auto* sheetHostLayout = new QVBoxLayout(sheetHost);
+                    sheetHostLayout->setContentsMargins(0, 0, 0, 0);
+                    sheetHostLayout->setSpacing(0);
+                    auto* sheetFrame = new SheetFrame(sheetHost);
+                    auto* sheetFrameLayout = new QVBoxLayout(sheetFrame);
+                    sheetFrameLayout->setContentsMargins(0, 0, 0, 0);
+                    sheetFrameLayout->setSpacing(0);
+                    m_contentStack = new QStackedWidget(sheetFrame);
                     m_contentStack->setObjectName(QStringLiteral("qaflContentStack"));
-                    mainSplitter->replaceWidget(1, m_contentStack);
+                    sheetFrameLayout->addWidget(m_contentStack, 1);
+                    sheetHostLayout->addWidget(sheetFrame, 1);
+                    mainSplitter->replaceWidget(1, sheetHost);
                     m_homePage = new Home::Widget(database, m_contentStack);
                     m_safetyPage = new Watchtower::Widget(m_contentStack);
                     if (auto* layout = qobject_cast<QVBoxLayout*>(m_listPane->layout())) {
@@ -915,7 +1103,13 @@ namespace Qafl::Shell
                 layout->addWidget(m_groups, 1);
                 layout->addWidget(m_emptyNotice);
                 layout->addWidget(m_fillSpacer, 1);
+                layout->addWidget(m_footerDivider);
                 layout->addWidget(m_recycle);
+                layout->addWidget(m_settingsBtn);
+                m_settingsBtn->setVisible(settingsAction != nullptr);
+                if (settingsAction) {
+                    connect(m_settingsBtn, &QToolButton::clicked, settingsAction, &QAction::trigger);
+                }
                 m_groups->show();
 
                 const auto wireDynamicArrow = [this](auto* button) {
@@ -927,6 +1121,7 @@ namespace Qafl::Shell
                 wireDynamicArrow(m_safety);
                 wireDynamicArrow(m_categoriesHeader);
                 wireDynamicArrow(m_recycle);
+                wireDynamicArrow(m_settingsBtn);
 
                 connect(m_home, &QToolButton::clicked, this, [this] {
                     if (!m_database->isEntryViewActive()) {
@@ -1543,6 +1738,9 @@ namespace Qafl::Shell
                     }
                 }
                 sequence.insert(pos + 1, m_recycle);
+                if (m_settingsBtn && !m_settingsBtn->isHidden()) {
+                    sequence.insert(pos + 2, m_settingsBtn);
+                }
                 if (m_returnBar && m_returnBar->isVisible()) {
                     const auto entryIndex = sequence.indexOf(m_database->entryView());
                     if (entryIndex >= 0) {
@@ -1637,6 +1835,12 @@ namespace Qafl::Shell
                         m_railCollapse->setToolTip(tooltip(tip, QKeySequence(QStringLiteral("Ctrl+\\"))));
                         m_railCollapse->setAccessibleName(tip);
                     }
+                    if (m_settingsBtn) {
+                        const QString lbl = Text::tr("Settings");
+                        m_settingsBtn->setText(lbl);
+                        m_settingsBtn->setAccessibleName(lbl);
+                        m_settingsBtn->setToolTip(lbl);
+                    }
                 }
             }
 
@@ -1676,6 +1880,9 @@ namespace Qafl::Shell
                 }
                 if (!m_recycle->isHidden()) {
                     list.append(m_recycle);
+                }
+                if (m_settingsBtn && !m_settingsBtn->isHidden()) {
+                    list.append(m_settingsBtn);
                 }
                 if (!m_collapsed && m_tagsSection && m_tagsSection->isVisible()) {
                     list.append(tagNavigation());
@@ -1821,7 +2028,9 @@ namespace Qafl::Shell
             QLabel* const m_foldersHeader;
             QLabel* const m_emptyNotice;
             QWidget* const m_fillSpacer;
+            RailDivider* const m_footerDivider;
             SidebarButton* const m_recycle;
+            SidebarButton* const m_settingsBtn;
             QPointer<QSplitter> m_splitter;
             QPointer<QSplitter> m_mainSplitter;
             QPointer<QWidget> m_tagsSection;
@@ -1947,8 +2156,7 @@ namespace Qafl::Shell
 
             QSize sizeHint() const override
             {
-                const int w = 13 + 4 + QFontMetrics(font()).horizontalAdvance(text()) + 14;
-                return {qMax(54, w), ButtonHeight - 6};
+                return {ButtonHeight - 4, ButtonHeight - 6};
             }
 
             QSize minimumSizeHint() const override
@@ -1975,29 +2183,23 @@ namespace Qafl::Shell
                 const QRectF bounds = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
                 if (isChecked()) {
                     painter.setBrush(QColor(colors.bgSurface));
-                    painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderSubtle), 1.0));
-                    painter.drawRoundedRect(bounds, 5.5, 5.5);
+                    painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderStrong), 1.0));
+                    painter.drawRoundedRect(bounds, 5.0, 5.0);
                 } else if (underMouse() || isDown()) {
                     painter.setBrush(QColor(colors.bgControlHover));
                     painter.setPen(Qt::NoPen);
-                    painter.drawRoundedRect(bounds, 5.5, 5.5);
+                    painter.drawRoundedRect(bounds, 5.0, 5.0);
                 }
                 if (hasFocus()) {
                     const qreal ring = focusRingWidth(2.0);
                     const qreal inset = ring / 2.0;
                     painter.setBrush(Qt::NoBrush);
                     painter.setPen(QPen(QColor(colors.accent), ring));
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 5.5, 5.5);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 5.0, 5.0);
                 }
-                painter.setFont(font());
                 const QColor fg(isChecked() ? colors.textPrimary : colors.textSecondary);
-                constexpr int IconSize = 13;
-                constexpr int Gap = 4;
-                const int textW = painter.fontMetrics().horizontalAdvance(text());
-                const int totalW = IconSize + Gap + textW;
-                const int startX = (width() - totalW) / 2;
-                const QRect iconRect = QStyle::visualRect(layoutDirection(), rect(),
-                                                          QRect(startX, (height() - IconSize) / 2, IconSize, IconSize));
+                constexpr int IconSize = 15;
+                const QRect iconRect((width() - IconSize) / 2, (height() - IconSize) / 2, IconSize, IconSize);
                 QPixmap pm = icons()->icon(themeModeIconName(m_mode)).pixmap(QSize(IconSize, IconSize), devicePixelRatioF());
                 if (!pm.isNull()) {
                     QImage tinted = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
@@ -2010,10 +2212,6 @@ namespace Qafl::Shell
                     colored.setDevicePixelRatio(pm.devicePixelRatio());
                     painter.drawPixmap(iconRect, colored);
                 }
-                const QRect textRect = QStyle::visualRect(layoutDirection(), rect(),
-                                                          QRect(startX + IconSize + Gap, 0, textW, height()));
-                painter.setPen(fg);
-                painter.drawText(textRect, Qt::AlignCenter | Qt::TextSingleLine, text());
             }
 
         private:
@@ -2273,27 +2471,79 @@ namespace Qafl::Shell
             menu->setObjectName(QStringLiteral("qaflVaultMenu"));
             button->setMenu(menu);
 
-            const auto refreshLabel = [tabs, button] {
+            auto saveStates = QSharedPointer<QHash<const DatabaseWidget*, DatabaseWidget::SaveState>>::create();
+            const auto refreshLabel = [tabs, button, saveStates] {
                 const auto* current = tabs->currentDatabaseWidget();
                 auto name = vaultName(current);
                 if (name.isEmpty()) {
                     name = current ? Text::tr("Untitled vault") : Text::tr("Vaults");
                 }
                 QString subtitle;
+                auto status = VaultSwitcherButton::StatusKind::None;
                 if (current && !current->isLocked()) {
-                    const auto formatMajor = current->database()->formatVersion() >> 16;
-                    subtitle = formatMajor && formatMajor != 4 ? Text::tr("Offline · KDBX %1").arg(formatMajor)
-                                                               : Text::tr("Offline · KDBX 4");
+                    const auto db = current->database();
+                    const auto formatMajor = db ? (db->formatVersion() >> 16) : 4;
+                    const QString fmt = formatMajor && formatMajor != 4 ? QStringLiteral("KDBX %1").arg(formatMajor)
+                                                                        : QStringLiteral("KDBX 4");
+                    const auto state = saveStates->value(current,
+                                                         current->isSaving() ? DatabaseWidget::SaveState::Saving
+                                                                             : DatabaseWidget::SaveState::Saved);
+                    if (state == DatabaseWidget::SaveState::Failed || state == DatabaseWidget::SaveState::Conflict) {
+                        status = VaultSwitcherButton::StatusKind::Failed;
+                        subtitle = Text::tr("Not saved · %1").arg(fmt);
+                    } else if (state == DatabaseWidget::SaveState::Saving || current->isSaving()) {
+                        status = VaultSwitcherButton::StatusKind::Saving;
+                        subtitle = Text::tr("Saving… · %1").arg(fmt);
+                    } else if (db && db->isModified()) {
+                        status = VaultSwitcherButton::StatusKind::Unsaved;
+                        subtitle = Text::tr("Unsaved · %1").arg(fmt);
+                    } else {
+                        status = VaultSwitcherButton::StatusKind::Saved;
+                        subtitle = Text::tr("Offline · %1").arg(fmt);
+                    }
                 }
-                button->setVaultLabel(name, subtitle);
+                button->setVaultLabel(name, subtitle, status);
                 button->setAccessibleName(current ? Text::tr("Switch vault (%1)").arg(name) : name);
                 button->setToolTip(current ? Text::tr("Switch vault (%1, Ctrl+1–9)").arg(name)
                                            : Text::tr("Open or create a vault"));
             };
+            const auto watchVault = [button, saveStates, refreshLabel](DatabaseWidget* vault) {
+                if (!vault || saveStates->contains(vault)) {
+                    return;
+                }
+                (*saveStates)[vault] =
+                    vault->isSaving() ? DatabaseWidget::SaveState::Saving : DatabaseWidget::SaveState::Saved;
+                QObject::connect(
+                    vault,
+                    &DatabaseWidget::saveStateChanged,
+                    button,
+                    [vault, saveStates, refreshLabel](DatabaseWidget::SaveState state) {
+                        (*saveStates)[vault] = state;
+                        refreshLabel();
+                    });
+                QObject::connect(vault, &DatabaseWidget::databaseModified, button, refreshLabel);
+                QObject::connect(vault, &DatabaseWidget::databaseSaved, button, refreshLabel);
+                QObject::connect(vault, &QObject::destroyed, button, [vault, saveStates] {
+                    saveStates->remove(vault);
+                });
+            };
             QObject::connect(tabs, &DatabaseTabWidget::tabNameChanged, button, refreshLabel);
-            QObject::connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, button, refreshLabel);
+            QObject::connect(tabs,
+                             &DatabaseTabWidget::activeDatabaseChanged,
+                             button,
+                             [watchVault, refreshLabel](DatabaseWidget* vault) {
+                                 watchVault(vault);
+                                 refreshLabel();
+                             });
             QObject::connect(tabs, &DatabaseTabWidget::databaseLocked, button, refreshLabel);
-            QObject::connect(tabs, &DatabaseTabWidget::databaseUnlocked, button, refreshLabel);
+            QObject::connect(tabs,
+                             &DatabaseTabWidget::databaseUnlocked,
+                             button,
+                             [watchVault, refreshLabel](DatabaseWidget* vault) {
+                                 watchVault(vault);
+                                 refreshLabel();
+                             });
+            watchVault(tabs->currentDatabaseWidget());
             refreshLabel();
 
             QObject::connect(menu, &QMenu::aboutToShow, menu, [window, tabs, menu] {
@@ -2950,6 +3200,11 @@ namespace Qafl::Shell
         QObject::connect(tabs, &DatabaseTabWidget::databaseOpened, tabs, addSidebar);
         for (int index = 0; index < tabs->count(); ++index) {
             addSidebar(tabs->databaseWidgetFromIndex(index));
+        }
+
+        if (auto* sb = window->statusBar()) {
+            sb->setVisible(!isActive());
+            installThemeRefresh(sb, [sb] { sb->setVisible(!isActive()); });
         }
 
 #ifndef Q_OS_MACOS

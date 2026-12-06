@@ -596,6 +596,12 @@ namespace Qafl::Cards
                     painter->setPen(Qt::NoPen);
                     painter->setBrush(QColor(selected ? tokens.accentSelected : tokens.bgSurface2));
                     painter->drawRoundedRect(pill, RowRadius, RowRadius);
+                    if (selected) {
+                        const QRect pr = pill.toRect();
+                        const QRect bar = visual(QRect(pr.left(), pr.top() + 9, 3, qMax(8, pr.height() - 18)));
+                        painter->setBrush(QColor(tokens.accent));
+                        painter->drawRoundedRect(QRectF(bar), 1.5, 1.5);
+                    }
                     painter->restore();
                 }
 
@@ -1200,8 +1206,8 @@ namespace Qafl::Cards
                 }
                 auto palette = m_view->palette();
                 const auto colors = current();
-                palette.setColor(QPalette::All, QPalette::Base, QColor(m_active ? colors.bgWindow : colors.bgSurface));
-                palette.setColor(QPalette::All, QPalette::Window, QColor(colors.bgWindow));
+                palette.setColor(QPalette::All, QPalette::Base, QColor(m_active ? colors.bgSurfaceAlt : colors.bgSurface));
+                palette.setColor(QPalette::All, QPalette::Window, QColor(m_active ? colors.bgSurfaceAlt : colors.bgWindow));
                 m_view->setPalette(palette);
                 if (auto* vp = m_view->viewport()) {
                     vp->setPalette(palette);

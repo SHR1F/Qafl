@@ -1615,7 +1615,15 @@ namespace Qafl::Layout
                 passwordRowLayout->setSpacing(12);
                 m_passwordCol = new QVBoxLayout;
                 m_passwordCol->setContentsMargins(0, 0, 0, 0);
-                m_passwordCol->setSpacing(2);
+                m_passwordCol->setSpacing(3);
+                m_passwordHeaderRow = new QHBoxLayout;
+                m_passwordHeaderRow->setContentsMargins(0, 0, 0, 0);
+                m_passwordHeaderRow->setSpacing(6);
+                m_passwordBadgeSlot = new QHBoxLayout;
+                m_passwordBadgeSlot->setContentsMargins(0, 0, 0, 0);
+                m_passwordBadgeSlot->setSpacing(0);
+                m_passwordHeaderRow->addLayout(m_passwordBadgeSlot);
+                m_passwordHeaderRow->addStretch(1);
                 m_passwordActions = new QHBoxLayout;
                 m_passwordActions->setContentsMargins(0, 0, 0, 0);
                 m_passwordActions->setSpacing(4);
@@ -1844,7 +1852,7 @@ namespace Qafl::Layout
                     });
                 };
 
-                m_safety = new SafetySummary::Section(m_cardsContainer, m_passwordActions);
+                m_safety = new SafetySummary::Section(m_cardsContainer, m_passwordBadgeSlot);
                 connect(m_safety, &SafetySummary::Section::rotatePasswordRequested, this, &PreviewCard::startGuidedRotation);
                 connect(m_safety, &SafetySummary::Section::moveNoteSecretRequested, this, &PreviewCard::moveDetectedNoteSecret);
                 connect(m_safety, &SafetySummary::Section::setupTotpRequested, this, [this] {
@@ -2176,7 +2184,8 @@ namespace Qafl::Layout
                     m_ui->horizontalLayout_7->removeWidget(m_ui->togglePasswordButton);
                     m_ui->horizontalLayout_7->removeWidget(m_ui->passwordScrollArea);
                     m_ui->horizontalLayout_7->removeWidget(m_copyPassword);
-                    m_passwordCol->addWidget(m_ui->entryPasswordTitleLabel);
+                    m_passwordHeaderRow->insertWidget(0, m_ui->entryPasswordTitleLabel);
+                    m_passwordCol->addLayout(m_passwordHeaderRow);
                     m_passwordCol->addWidget(m_ui->passwordScrollArea);
                     m_passwordActions->addWidget(m_ui->togglePasswordButton, 0, Qt::AlignVCenter);
                     m_passwordActions->addWidget(m_largeTypePassword, 0, Qt::AlignVCenter);
@@ -2243,7 +2252,8 @@ namespace Qafl::Layout
                     m_ui->horizontalLayout_6->addWidget(m_ui->entryUsernameLabel);
                     m_ui->horizontalLayout_6->addWidget(m_copyUsername);
 
-                    m_passwordCol->removeWidget(m_ui->entryPasswordTitleLabel);
+                    m_passwordHeaderRow->removeWidget(m_ui->entryPasswordTitleLabel);
+                    m_passwordCol->removeItem(m_passwordHeaderRow);
                     m_passwordCol->removeWidget(m_ui->passwordScrollArea);
                     m_passwordActions->removeWidget(m_ui->togglePasswordButton);
                     m_passwordActions->removeWidget(m_largeTypePassword);
@@ -3109,6 +3119,8 @@ namespace Qafl::Layout
             HairlineDivider* m_dividerAfterUsername = nullptr;
             QWidget* m_passwordRow = nullptr;
             QVBoxLayout* m_passwordCol = nullptr;
+            QHBoxLayout* m_passwordHeaderRow = nullptr;
+            QHBoxLayout* m_passwordBadgeSlot = nullptr;
             QHBoxLayout* m_passwordActions = nullptr;
             HairlineDivider* m_dividerBeforeTotp = nullptr;
             QWidget* m_totpRow = nullptr;
