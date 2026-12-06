@@ -1561,7 +1561,7 @@ private slots:
         QVERIFY(autoTypeAction && editAction && fillButton && editButton && favoriteButton && moreButton && breadcrumb
                 && newItemButton);
 
-        // Style and placement: breadcrumb | star, Fill (primary), Edit (secondary when Fill visible), ⋯.
+        // The breadcrumb sits above the action bar, with Fill leading and the star trailing.
         QVERIFY(autoTypeAction->isEnabled());
         QVERIFY(fillButton->isVisible());
         QVERIFY(fillButton->isEnabled());
@@ -1586,17 +1586,18 @@ private slots:
         QVERIFY(editButton->property("qaflSecondaryButton").toBool());
 
         QTRY_VERIFY(breadcrumb->isVisible() && breadcrumb->width() > 0);
-        const int crumbX = breadcrumb->mapTo(&window, QPoint(0, 0)).x();
+        const int crumbY = breadcrumb->mapTo(&window, QPoint(0, 0)).y();
+        const int fillY = fillButton->mapTo(&window, QPoint(0, 0)).y();
         const int starX = favoriteButton->mapTo(&window, QPoint(0, 0)).x();
         const int fillX = fillButton->mapTo(&window, QPoint(0, 0)).x();
         const int editX = editButton->mapTo(&window, QPoint(0, 0)).x();
         const int moreX = moreButton->mapTo(&window, QPoint(0, 0)).x();
-        QVERIFY(crumbX < starX);
-        QVERIFY(starX < fillX);
+        QVERIFY(crumbY < fillY);
         QVERIFY(fillX < editX);
-        QVERIFY(editX < moreX);
+        QVERIFY(editX < starX);
+        QVERIFY(starX < moreX);
 
-        // "Fill" and "+ New item" are primary accent buttons; "Edit" is secondary when Fill is shown.
+        // Fill and New item are primary accent buttons. Edit uses the secondary style.
         QVERIFY(newItemButton->property("qaflPrimaryButton").toBool());
         QVERIFY(!newItemButton->property("qaflSoftButton").toBool());
         const QImage fillImg = fillButton->grab().toImage();
@@ -1614,7 +1615,7 @@ private slots:
         fillButton->click();
         QCOMPARE(triggered.size(), 1);
 
-        // Follow the header's visual order from the item list through Favorite to Fill.
+        // The existing tab order runs from the item list through Favorite to Fill.
         auto* favorite = dbWidget->findChild<QToolButton*>("qaflFavoriteButton");
         QVERIFY(favorite && favorite->isVisible());
         dbWidget->entryView()->setFocus();
@@ -1631,13 +1632,13 @@ private slots:
         QTest::keyClick(fillButton, Qt::Key_Space);
         QCOMPARE(triggered.size(), 3);
 
-        // Mirrors actionEntryAutoType enabled state live; Edit promotes to primary when Fill is hidden.
+        // Fill mirrors actionEntryAutoType enabled state. Edit stays secondary.
         dbWidget->entryView()->setCurrentEntry(noAutoType);
         QCoreApplication::processEvents();
         QVERIFY(!autoTypeAction->isEnabled());
         QVERIFY(!fillButton->isVisible());
-        QVERIFY(editButton->property("qaflPrimaryButton").toBool());
-        QVERIFY(!editButton->property("qaflSecondaryButton").toBool());
+        QVERIFY(!editButton->property("qaflPrimaryButton").toBool());
+        QVERIFY(editButton->property("qaflSecondaryButton").toBool());
 
         dbWidget->entryView()->clearSelection();
         dbWidget->entryView()->setCurrentEntry(selected);

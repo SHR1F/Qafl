@@ -11,6 +11,7 @@
 #include "QaflPalette.h"
 #include "QaflSettingsPages.h"
 #include "QaflType.h"
+#include "QaflTypeCards.h"
 #include "QaflWatchtower.h"
 #include "core/Database.h"
 #include "core/Entry.h"
@@ -578,6 +579,7 @@ namespace Qafl::Edit
                 , m_finishCreate(std::move(finishCreate))
                 , m_create(create)
                 , m_originalTags(Layout::previewTags(entry))
+                , m_templateFields(TypeCards::handledCustomAttributes(entry))
             {
                 setObjectName("qaflEditCard");
                 setAccessibleName(m_create ? tr("New item") : tr("Edit item"));
@@ -603,19 +605,33 @@ namespace Qafl::Edit
                 auto* barLayout = new QHBoxLayout(m_bar);
                 barLayout->setContentsMargins(16, 8, 16, 8);
                 barLayout->setSpacing(6);
-                m_heading = new QLabel(
+                auto* headingLayout = new QVBoxLayout;
+                headingLayout->setSpacing(2);
+                auto* heading = new QLabel(
                     m_create ? tr("New %1").arg(NewItem::typeName(detectedType)) : tr("Editing"),
                     m_bar);
-                Type::apply(m_heading, Type::bodyStrong);
-                m_heading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+                Type::apply(heading, Type::bodyStrong);
+                heading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+                m_saveHint = new QLabel(
+                    tr("Save with %1").arg(QKeySequence(QKeySequence::Save).toString(QKeySequence::NativeText)), m_bar);
+                Type::apply(m_saveHint, Type::metaText);
+                m_saveHint->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
                 m_bar->setAutoFillBackground(true);
-                barLayout->addWidget(m_heading, 1);
+                headingLayout->addWidget(heading);
+                headingLayout->addWidget(m_saveHint);
+                barLayout->addLayout(headingLayout, 1);
                 auto* cancel = button(tr("Cancel"), "qaflEditCancel", m_bar);
+                cancel->setProperty("qaflSecondaryButton", false);
+                cancel->setFlat(true);
                 auto* save = button(tr("Save"), "qaflEditSave", m_bar);
                 save->setProperty("qaflPrimaryButton", true);
                 barLayout->addWidget(cancel);
                 barLayout->addWidget(save);
                 layout->addWidget(m_bar);
+                m_barDivider = new QWidget(this);
+                m_barDivider->setFixedHeight(1);
+                m_barDivider->setAutoFillBackground(true);
+                layout->addWidget(m_barDivider);
                 connect(cancel, &QPushButton::clicked, this, &Card::retire);
                 connect(save, &QPushButton::clicked, this, [this] { saveAndClose(); });
 
@@ -631,7 +647,7 @@ namespace Qafl::Edit
                 m_bodyWidget->setAutoFillBackground(true);
                 m_scroll->setWidget(m_bodyWidget);
                 m_body = new QVBoxLayout(m_bodyWidget);
-                m_body->setContentsMargins(24, 16, 24, 16);
+                m_body->setContentsMargins(24, 16, 24, 24);
                 m_body->setSpacing(16);
 
                 // Prepare field hosts so each item type shows only meaningful typed controls.
@@ -1102,8 +1118,9 @@ namespace Qafl::Edit
             void applyColors()
             {
                 if (!isActive()) {
-                    m_heading->setStyleSheet({});
+                    m_saveHint->setPalette(QPalette());
                     m_bar->setPalette(QPalette());
+                    m_barDivider->setPalette(QPalette());
                     m_bodyWidget->setPalette(QPalette());
                     for (auto* edit : m_bodyWidget->findChildren<QTextEdit*>()) {
                         edit->setStyleSheet({});
@@ -1111,11 +1128,14 @@ namespace Qafl::Edit
                     return;
                 }
                 const auto colors = current();
-                m_heading->setStyleSheet(QStringLiteral("color: %1").arg(QColor(colors.accentSubtleText).name()));
+                applySecondaryColor(m_saveHint);
                 auto barPalette = m_bar->palette();
-                barPalette.setColor(QPalette::Window, QColor(colors.accentSubtle));
-                barPalette.setColor(QPalette::WindowText, QColor(colors.accentSubtleText));
+                barPalette.setColor(QPalette::Window, QColor(colors.bgSurface));
+                barPalette.setColor(QPalette::WindowText, QColor(colors.textPrimary));
                 m_bar->setPalette(barPalette);
+                auto dividerPalette = m_barDivider->palette();
+                dividerPalette.setColor(QPalette::Window, QColor(colors.borderSubtle));
+                m_barDivider->setPalette(dividerPalette);
                 auto bodyPalette = m_bodyWidget->palette();
                 bodyPalette.setColor(QPalette::Window, QColor(colors.bgSurface));
                 m_bodyWidget->setPalette(bodyPalette);
@@ -1516,27 +1536,43 @@ namespace Qafl::Edit
                     valueWidget = textValue;
                     valueRow->addWidget(textValue, 1);
                 }
-                auto* remove = new GhostButton(widget, [] {
-                    return icons()->icon(QStringLiteral("trash"), true, QColor(current().textSecondary));
-                });
-                remove->setObjectName(QStringLiteral("qaflEditRemoveAttribute"));
-                const auto updateActionNames = [remove, reveal, fieldName] {
-                    const auto currentName = fieldName();
-                    const auto removeLabel = currentName.isEmpty() ? tr("Remove field") : tr("Remove %1").arg(currentName);
-                    remove->setAccessibleName(removeLabel);
-                    remove->setToolTip(removeLabel);
-                    if (reveal) {
-                        const auto target = currentName.isEmpty() ? tr("Field value") : currentName;
-                        const auto revealLabel = (reveal->isChecked() ? tr("Hide %1") : tr("Show %1")).arg(target);
-                        reveal->setAccessibleName(revealLabel);
-                        reveal->setToolTip(revealLabel);
+                if (newField || !m_templateFields.contains(key)) {
+                    auto* remove = new GhostButton(widget, [] {
+                        return icons()->icon(QStringLiteral("trash"), true, QColor(current().textSecondary));
+                    });
+                    remove->setObjectName(QStringLiteral("qaflEditRemoveAttribute"));
+                    const auto updateActionNames = [remove, reveal, fieldName] {
+                        const auto currentName = fieldName();
+                        const auto removeLabel =
+                            currentName.isEmpty() ? tr("Remove field") : tr("Remove %1").arg(currentName);
+                        remove->setAccessibleName(removeLabel);
+                        remove->setToolTip(removeLabel);
+                        if (reveal) {
+                            const auto target = currentName.isEmpty() ? tr("Field value") : currentName;
+                            const auto label = (reveal->isChecked() ? tr("Hide %1") : tr("Show %1")).arg(target);
+                            reveal->setAccessibleName(label);
+                            reveal->setToolTip(label);
+                        }
+                    };
+                    updateActionNames();
+                    if (name) {
+                        connect(name, &QLineEdit::textChanged, remove, updateActionNames);
                     }
-                };
-                updateActionNames();
-                if (name) {
-                    connect(name, &QLineEdit::textChanged, remove, updateActionNames);
+                    valueRow->addWidget(remove, 0, textValue ? Qt::AlignTop : Qt::AlignVCenter);
+                    connect(remove, &QToolButton::clicked, this, [this, widget, lineValue, textValue] {
+                        m_rows.removeIf([widget](const AttributeRow& row) { return row.widget == widget; });
+                        widget->hide();
+                        if (lineValue) {
+                            lineValue->setText({});
+                        }
+                        if (textValue) {
+                            textValue->setPlainText({});
+                        }
+                        m_attributesHost->setVisible(!m_rows.isEmpty());
+                        widget->deleteLater();
+                        rebuildTabOrder();
+                    });
                 }
-                valueRow->addWidget(remove, 0, textValue ? Qt::AlignTop : Qt::AlignVCenter);
                 if (newField) {
                     fields->addLayout(valueRow);
                 } else {
@@ -1545,19 +1581,6 @@ namespace Qafl::Edit
                 m_attributes->addWidget(widget);
                 m_rows.append({widget, key, name, lineValue, textValue, comboValue, protect});
                 m_attributesHost->show();
-                connect(remove, &QToolButton::clicked, this, [this, widget, lineValue, textValue] {
-                    m_rows.removeIf([widget](const AttributeRow& row) { return row.widget == widget; });
-                    widget->hide();
-                    if (lineValue) {
-                        lineValue->setText({});
-                    }
-                    if (textValue) {
-                        textValue->setPlainText({});
-                    }
-                    m_attributesHost->setVisible(!m_rows.isEmpty());
-                    widget->deleteLater();
-                    rebuildTabOrder();
-                });
                 if (name) {
                     rebuildTabOrder();
                     name->setFocus(Qt::OtherFocusReason);
@@ -1972,6 +1995,7 @@ namespace Qafl::Edit
             bool m_forwardingToFull = false;
             EntryAttributes m_originalAttributes;
             const QStringList m_originalTags;
+            const QStringList m_templateFields;
             std::optional<QString> m_hiddenNotes;
             std::optional<QString> m_hiddenRecovery;
             std::unique_ptr<Entry> m_totpDraft;
@@ -1981,7 +2005,8 @@ namespace Qafl::Edit
             QPointer<QWidget> m_lastEditorFocus;
             QList<AttributeRow> m_rows;
             QWidget* m_bar = nullptr;
-            QLabel* m_heading = nullptr;
+            QWidget* m_barDivider = nullptr;
+            QLabel* m_saveHint = nullptr;
             QScrollArea* m_scroll = nullptr;
             QWidget* m_bodyWidget = nullptr;
             QVBoxLayout* m_body = nullptr;

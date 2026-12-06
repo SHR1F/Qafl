@@ -4580,6 +4580,10 @@ Would you like to overwrite the existing attachment?</source>
 </context>
 <context>
     <name>EntryPreviewWidget</name>
+    <message>
+        <source>Open site</source>
+        <translation>فتح الموقع</translation>
+    </message>
     <message numerus="yes">
         <source>%n items selected</source>
         <translation>
@@ -13946,6 +13950,10 @@ Example: JBSWY3DPEHPK3PXP</source>
 </context>
 <context>
     <name>Qafl::Edit::Card</name>
+    <message>
+        <source>Save with %1</source>
+        <translation>احفظ باستخدام %1</translation>
+    </message>
     <message>
         <source>Edit item</source>
         <translation>تحرير العنصر</translation>

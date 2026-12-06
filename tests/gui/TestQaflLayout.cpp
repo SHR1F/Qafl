@@ -2861,11 +2861,12 @@ private slots:
             QCOMPARE(selImg.pixelColor(12, 28), QColor(Qafl::current().accentSelected));
         }
 
-        // 2. Details card top line order: breadcrumb, star, Fill, Edit, ⋯.
+        // 2. The hero precedes the action bar, with item controls on the trailing edge.
         auto* topBar = preview->findChild<QWidget*>("qaflDetailsTopBar");
         auto* breadcrumb = preview->findChild<ElidedLabel*>("qaflEntryGroupPath");
         auto* star = preview->findChild<QToolButton*>("qaflFavoriteButton");
         auto* fill = preview->findChild<QPushButton*>("qaflFillButton");
+        auto* openSite = preview->findChild<QPushButton*>("qaflOpenSiteButton");
         auto* edit = preview->findChild<QPushButton*>("qaflEditButton");
         auto* more = preview->findChild<QToolButton*>("qaflItemMoreButton");
         auto* icon = preview->findChild<QLabel*>("entryIcon");
@@ -2889,17 +2890,19 @@ private slots:
         auto* expirationLabel = preview->findChild<QLabel*>("entryExpirationLabel");
         auto* attributesBlock = preview->findChild<QWidget*>("qaflAttributesBlock");
         auto* attachmentsBlock = preview->findChild<QWidget*>("qaflAttachmentsBlock");
-        QVERIFY(topBar && breadcrumb && star && fill && edit && more && icon && title && fieldsCard && usernameRow
+        QVERIFY(topBar && breadcrumb && star && fill && openSite && edit && more && icon && title && fieldsCard && usernameRow
                 && passwordRow && totpRow && totpValue && totpRing && strengthWord && strengthRing && urlLabel
                 && notesEdit && tagsList && safety && lastEdited && timestampsDetails && createdLabel && modifiedLabel
                 && expirationLabel && attributesBlock && attachmentsBlock);
 
         const auto xOf = [preview](QWidget* w) { return w->mapTo(preview, QPoint(0, 0)).x(); };
         const auto yOf = [preview](QWidget* w) { return w->mapTo(preview, QPoint(0, 0)).y(); };
-        QVERIFY(xOf(breadcrumb) < xOf(star));
-        QVERIFY(xOf(star) < xOf(fill));
-        QVERIFY(xOf(fill) < xOf(edit));
-        QVERIFY(xOf(edit) < xOf(more));
+        QVERIFY(yOf(title) < yOf(breadcrumb));
+        QVERIFY(yOf(breadcrumb) < yOf(topBar));
+        QVERIFY(xOf(fill) < xOf(openSite));
+        QVERIFY(xOf(openSite) < xOf(edit));
+        QVERIFY(xOf(edit) < xOf(star));
+        QVERIFY(xOf(star) < xOf(more));
         QVERIFY(fill->property("qaflPrimaryButton").toBool());
         QVERIFY(edit->property("qaflSecondaryButton").toBool());
 
@@ -2915,11 +2918,13 @@ private slots:
         QVERIFY(yOf(passwordRow) < yOf(totpRow));
         QVERIFY(strengthWord->isVisible() && strengthRing->isVisible());
 
-        // 4. Below card: website, notes, tags, safety, collapsed "Last edited" that expands, quiet extras.
-        QVERIFY(yOf(fieldsCard) < yOf(urlLabel));
-        QVERIFY(yOf(urlLabel) < yOf(notesEdit));
-        QVERIFY(yOf(notesEdit) < yOf(tagsList));
-        QVERIFY(yOf(tagsList) < yOf(safety));
+        // 4. Website is the final credential row, followed by verification and shared sections.
+        QVERIFY(fieldsCard->isAncestorOf(urlLabel));
+        QVERIFY(yOf(passwordRow) < yOf(urlLabel));
+        QVERIFY(yOf(urlLabel) < yOf(totpRow));
+        QVERIFY(yOf(totpRow) < yOf(notesEdit));
+        QVERIFY(yOf(tagsList) < yOf(topBar));
+        QVERIFY(yOf(notesEdit) < yOf(safety));
         QVERIFY(yOf(safety) < yOf(lastEdited));
         QVERIFY(attributesBlock->isVisible());
         QVERIFY(attachmentsBlock->isVisible());
@@ -3007,16 +3012,16 @@ private slots:
             preview->refresh();
             QCoreApplication::processEvents();
             QCOMPARE(m_mainWindow->layoutDirection(), Qt::RightToLeft);
-            QTRY_VERIFY(xOf(breadcrumb) > xOf(star));
-            QVERIFY(xOf(star) > xOf(fill));
-            QVERIFY(xOf(fill) > xOf(edit));
-            QVERIFY(xOf(edit) > xOf(more));
+            QTRY_VERIFY(xOf(fill) > xOf(openSite));
+            QVERIFY(xOf(openSite) > xOf(edit));
+            QVERIFY(xOf(edit) > xOf(star));
+            QVERIFY(xOf(star) > xOf(more));
             QCOMPARE(preview->findChild<QLineEdit*>("entryUsernameLabel")->layoutDirection(), Qt::LeftToRight);
             QCOMPARE(preview->findChild<QLabel*>("entryPasswordLabel")->layoutDirection(), Qt::LeftToRight);
             QCOMPARE(urlLabel->layoutDirection(), Qt::LeftToRight);
             QCOMPARE(totpValue->layoutDirection(), Qt::LeftToRight);
 
-            // Breadcrumb uses free width between folder icon and star instead of clipping early.
+            // Breadcrumb uses free width in the hero metadata row.
             QTRY_VERIFY2(breadcrumb->width() >= 150, qPrintable(QString::number(breadcrumb->width())));
             QVERIFY2(!breadcrumb->text().endsWith(QChar(0x2026)), qPrintable(breadcrumb->text()));
 
