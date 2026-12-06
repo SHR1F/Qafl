@@ -93,6 +93,48 @@ namespace Qafl
         quint64 g_themeGeneration = 0;
         QList<QPointer<QWidget>> g_pausedWindows;
 
+        void repolishWidgetForTheme(QWidget* widget)
+        {
+            if (!widget || !widget->style()) {
+                return;
+            }
+            widget->setProperty("qaflPalGen", g_themeGeneration);
+            widget->style()->unpolish(widget);
+            widget->style()->polish(widget);
+            widget->update();
+        }
+
+        class LazyThemeRepolish final : public QObject
+        {
+        public:
+            explicit LazyThemeRepolish(QObject* parent)
+                : QObject(parent)
+            {
+                qApp->installEventFilter(this);
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() == QEvent::Show && isActive() && g_themeGeneration > 0 && watched->isWidgetType()) {
+                    auto* widget = static_cast<QWidget*>(watched);
+                    const QVariant gen = widget->property("qaflPalGen");
+                    if (!gen.isValid() || gen.toULongLong() != g_themeGeneration) {
+                        repolishWidgetForTheme(widget);
+                    }
+                }
+                return false;
+            }
+        };
+
+        void ensureLazyRepolish()
+        {
+            [[maybe_unused]] static const bool installed = [] {
+                new LazyThemeRepolish(qApp);
+                return true;
+            }();
+        }
+
         class ThemeRefresh final : public QObject
         {
         public:
@@ -458,6 +500,7 @@ namespace Qafl
     void applyApplicationStyle()
     {
         if (g_liveStyle) {
+            ensureLazyRepolish();
             g_liveStyle->syncPlatform();
             const auto oldPalette = qApp->palette();
             const auto palette = g_liveStyle->standardPalette();
@@ -502,38 +545,44 @@ namespace Qafl
                     QPalette::Disabled,
                     QPalette::Inactive,
                 };
+                const quint64 nextGen = g_themeGeneration + 1;
                 for (auto* widget : qApp->allWidgets()) {
                     if (!widget) {
                         continue;
                     }
                     const QPalette wp = widget->palette();
-                    if (wp.resolveMask() == 0) {
-                        continue;
-                    }
-                    bool anyStale = false;
-                    bool anyCustom = false;
-                    QPalette updated = palette;
-                    updated.setResolveMask(0);
-                    for (const auto group : groups) {
-                        for (const auto role : trackedRoles) {
-                            if (!wp.isBrushSet(group, role)) {
-                                continue;
-                            }
-                            if (wp.color(group, role) == oldPalette.color(group, role)) {
-                                anyStale = true;
-                            } else {
-                                anyCustom = true;
-                                updated.setBrush(group, role, wp.brush(group, role));
+                    if (wp.resolveMask() != 0) {
+                        bool anyStale = false;
+                        bool anyCustom = false;
+                        QPalette updated = palette;
+                        updated.setResolveMask(0);
+                        for (const auto group : groups) {
+                            for (const auto role : trackedRoles) {
+                                if (!wp.isBrushSet(group, role)) {
+                                    continue;
+                                }
+                                if (wp.color(group, role) == oldPalette.color(group, role)) {
+                                    anyStale = true;
+                                } else {
+                                    anyCustom = true;
+                                    updated.setBrush(group, role, wp.brush(group, role));
+                                }
                             }
                         }
+                        if (anyStale) {
+                            widget->setPalette(anyCustom ? updated : QPalette());
+                        }
                     }
-                    if (anyStale) {
-                        widget->setPalette(anyCustom ? updated : QPalette());
+                    if (widget->isVisible() && widget->style()) {
+                        widget->setProperty("qaflPalGen", nextGen);
+                        widget->style()->unpolish(widget);
+                        widget->style()->polish(widget);
                     }
                 }
             }
             return;
         }
+        ensureLazyRepolish();
         auto* style = new LiveStyle;
         g_liveStyle = style;
         style->syncPlatform();
