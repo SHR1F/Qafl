@@ -91,6 +91,7 @@ namespace Qafl
         bool g_publishedActive = false;
         bool g_pendingIcons = false;
         quint64 g_themeGeneration = 0;
+        QList<QPointer<QWidget>> g_pausedWindows;
 
         class ThemeRefresh final : public QObject
         {
@@ -165,9 +166,40 @@ namespace Qafl
             return QString::fromUtf8(file.readAll());
         }
 
+        QString resolvedAppStyleSheet(bool dark)
+        {
+            const int key = (dark ? 1 : 0) | (isHighContrast() ? 2 : 0) | (g_neutrals == Settings::Neutrals::Cool ? 4 : 0);
+            static QHash<int, QString> cache;
+            const auto cached = cache.constFind(key);
+            if (cached != cache.constEnd()) {
+                return cached.value();
+            }
+            static const bool initialized = [] {
+                initThemeResources();
+                return true;
+            }();
+            Q_UNUSED(initialized);
+            static const auto base = readStyleSheet(QStringLiteral(":/styles/base/basestyle.qss"));
+            static const auto light = readStyleSheet(QStringLiteral(":/styles/light/lightstyle.qss"));
+            static const auto darkQss = readStyleSheet(QStringLiteral(":/styles/dark/darkstyle.qss"));
+            const auto sheet = adjustAppStyleSheet(base + (dark ? darkQss : light) + styleSheet(dark));
+            cache.insert(key, sheet);
+            return sheet;
+        }
+
+        class LiveStyle;
+        QPointer<LiveStyle> g_liveStyle;
+
         class LiveStyle final : public BaseStyle
         {
         public:
+            ~LiveStyle() override
+            {
+                if (g_liveStyle == this) {
+                    g_liveStyle = nullptr;
+                }
+            }
+
             void syncPlatform()
             {
 #ifdef Q_OS_MACOS
@@ -193,16 +225,10 @@ namespace Qafl
                 if (!app) {
                     return;
                 }
-                static const bool initialized = [] {
-                    initThemeResources();
-                    return true;
-                }();
-                Q_UNUSED(initialized);
-                static const auto base = readStyleSheet(QStringLiteral(":/styles/base/basestyle.qss"));
-                static const auto light = readStyleSheet(QStringLiteral(":/styles/light/lightstyle.qss"));
-                static const auto dark = readStyleSheet(QStringLiteral(":/styles/dark/darkstyle.qss"));
-                const auto sheet = adjustAppStyleSheet(base + (isDark() ? dark : light) + styleSheet(isDark()));
-                app->setStyleSheet(sheet);
+                const auto sheet = resolvedAppStyleSheet(isDark());
+                if (app->styleSheet() != sheet) {
+                    app->setStyleSheet(sheet);
+                }
                 QCommonStyle::polish(app);
             }
         };
@@ -351,12 +377,30 @@ namespace Qafl
 
     ThemeApplyScope::ThemeApplyScope()
     {
+        if (g_applyingTheme == 0 && qApp) {
+            g_pausedWindows.clear();
+            for (auto* widget : qApp->topLevelWidgets()) {
+                if (widget && widget->isVisible() && widget->updatesEnabled()) {
+                    widget->setUpdatesEnabled(false);
+                    g_pausedWindows.append(widget);
+                }
+            }
+        }
         ++g_applyingTheme;
     }
 
     ThemeApplyScope::~ThemeApplyScope()
     {
         --g_applyingTheme;
+        if (g_applyingTheme == 0) {
+            const auto windows = std::exchange(g_pausedWindows, {});
+            for (const auto& widget : windows) {
+                if (widget) {
+                    widget->setUpdatesEnabled(true);
+                    widget->update();
+                }
+            }
+        }
     }
 
     void notifyThemeApplied()
@@ -387,6 +431,13 @@ namespace Qafl
                      && mode != QLatin1String("auto") && mode != QLatin1String("classic"))) {
             return;
         }
+        const auto currentMode = config()->get(Config::GUI_ApplicationTheme).toString();
+        const bool noOverrideChange = mode == QLatin1String("classic")
+                                      || Settings::themeOverride() == Settings::ThemeOverride::None;
+        const bool activeMatches = isActive() == (mode != QLatin1String("classic"));
+        if (currentMode == mode && noOverrideChange && activeMatches) {
+            return;
+        }
         config()->set(Config::GUI_ApplicationTheme, mode);
         if (mode != QLatin1String("classic")) {
             Settings::setThemeOverride(Settings::ThemeOverride::None);
@@ -406,7 +457,20 @@ namespace Qafl
 
     void applyApplicationStyle()
     {
+        if (g_liveStyle) {
+            g_liveStyle->syncPlatform();
+            const auto palette = g_liveStyle->standardPalette();
+            if (qApp->palette() != palette) {
+                qApp->setPalette(palette);
+            }
+            const auto sheet = resolvedAppStyleSheet(isDark());
+            if (qApp->styleSheet() != sheet) {
+                qApp->setStyleSheet(sheet);
+            }
+            return;
+        }
         auto* style = new LiveStyle;
+        g_liveStyle = style;
         style->syncPlatform();
         qApp->setPalette(style->standardPalette());
         qApp->setStyle(style);
@@ -425,6 +489,11 @@ namespace Qafl
     bool isHighContrast()
     {
         return isActive() && g_highContrast;
+    }
+
+    quint64 themeGeneration()
+    {
+        return g_themeGeneration;
     }
 
     int focusRingWidth()

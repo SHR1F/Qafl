@@ -2223,22 +2223,37 @@ namespace Qafl::Shell
                 const QColor fg(isChecked() ? colors.textPrimary : colors.textSecondary);
                 constexpr int IconSize = 15;
                 const QRect iconRect((width() - IconSize) / 2, (height() - IconSize) / 2, IconSize, IconSize);
-                QPixmap pm = icons()->icon(themeModeIconName(m_mode)).pixmap(QSize(IconSize, IconSize), devicePixelRatioF());
-                if (!pm.isNull()) {
-                    QImage tinted = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
-                    {
-                        QPainter tp(&tinted);
-                        tp.setCompositionMode(QPainter::CompositionMode_SourceIn);
-                        tp.fillRect(tinted.rect(), fg);
+                const qreal dpr = devicePixelRatioF();
+                const int dprKey = qRound(dpr * 100.0);
+                const quint64 generation = themeGeneration();
+                if (m_cachedIcon.isNull() || m_cachedIconGen != generation || m_cachedIconFg != fg.rgba()
+                    || m_cachedIconDpr != dprKey) {
+                    QPixmap pm = icons()->icon(themeModeIconName(m_mode)).pixmap(QSize(IconSize, IconSize), dpr);
+                    if (!pm.isNull()) {
+                        QImage tinted = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+                        {
+                            QPainter tp(&tinted);
+                            tp.setCompositionMode(QPainter::CompositionMode_SourceIn);
+                            tp.fillRect(tinted.rect(), fg);
+                        }
+                        m_cachedIcon = QPixmap::fromImage(tinted);
+                        m_cachedIcon.setDevicePixelRatio(pm.devicePixelRatio());
+                        m_cachedIconGen = generation;
+                        m_cachedIconFg = fg.rgba();
+                        m_cachedIconDpr = dprKey;
                     }
-                    QPixmap colored = QPixmap::fromImage(tinted);
-                    colored.setDevicePixelRatio(pm.devicePixelRatio());
-                    painter.drawPixmap(iconRect, colored);
+                }
+                if (!m_cachedIcon.isNull()) {
+                    painter.drawPixmap(iconRect, m_cachedIcon);
                 }
             }
 
         private:
             QString m_mode;
+            QPixmap m_cachedIcon;
+            quint64 m_cachedIconGen = 0;
+            QRgb m_cachedIconFg = 0;
+            int m_cachedIconDpr = 0;
         };
 
         class ThemeSwitcher final : public QWidget
@@ -2775,11 +2790,16 @@ namespace Qafl::Shell
         class SearchVisibility final : public QObject
         {
         public:
-            SearchVisibility(DatabaseTabWidget* tabs, QToolBar* toolbar, QAction* searchItem, QWidget* palette)
+            SearchVisibility(DatabaseTabWidget* tabs,
+                             QToolBar* toolbar,
+                             QAction* searchItem,
+                             QAction* spacerItem,
+                             QWidget* palette)
                 : QObject(searchItem)
                 , m_tabs(tabs)
                 , m_toolbar(toolbar)
                 , m_searchItem(searchItem)
+                , m_spacerItem(spacerItem)
             {
                 if (palette) {
                     palette->installEventFilter(this);
@@ -2807,8 +2827,17 @@ namespace Qafl::Shell
             {
                 const auto* vault = m_tabs->currentDatabaseWidget();
                 const bool visible = !isActive() || m_paletteOpen || (vault && !vault->isLocked());
+                const bool showSpacer = !visible && isActive();
+                bool changed = false;
                 if (visible != m_searchItem->isVisible()) {
                     m_searchItem->setVisible(visible);
+                    changed = true;
+                }
+                if (m_spacerItem && showSpacer != m_spacerItem->isVisible()) {
+                    m_spacerItem->setVisible(showSpacer);
+                    changed = true;
+                }
+                if (changed) {
                     // A shortcut can focus and use the field before the next layout event.
                     m_toolbar->layout()->activate();
                 }
@@ -2817,6 +2846,7 @@ namespace Qafl::Shell
             DatabaseTabWidget* const m_tabs;
             QToolBar* const m_toolbar;
             QAction* const m_searchItem;
+            QAction* const m_spacerItem;
             bool m_paletteOpen = false;
         };
 
@@ -3143,11 +3173,30 @@ namespace Qafl::Shell
             }
         }
 
+        class ToolbarSpacer final : public QWidget
+        {
+        public:
+            explicit ToolbarSpacer(QWidget* parent)
+                : QWidget(parent)
+            {
+                setObjectName(QStringLiteral("qaflToolbarSpacer"));
+                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+                setAttribute(Qt::WA_TransparentForMouseEvents);
+            }
+
+            QSize sizeHint() const override
+            {
+                return {1, 1};
+            }
+        };
+
         auto* switcher = new VaultSwitcherButton(toolbar);
         installVaultSwitcher(window, tabs, switcher);
         toolbar->insertWidget(searchItem, switcher);
         installSearch(tabs, search);
-        new SearchVisibility(tabs, toolbar, searchItem, window->findChild<QWidget*>(QStringLiteral("qaflCommandPalette")));
+        auto* toolbarSpacer = new ToolbarSpacer(toolbar);
+        auto* spacerItem = toolbar->addWidget(toolbarSpacer);
+        new SearchVisibility(tabs, toolbar, searchItem, spacerItem, window->findChild<QWidget*>(QStringLiteral("qaflCommandPalette")));
 
         auto* add = new NewItemButton(toolbar);
         auto* newEntry = command(window, "actionEntryNew");

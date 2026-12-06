@@ -5,6 +5,7 @@
 
 #include "QaflNewItem.h"
 
+#include "QaflMotion.h"
 #include "QaflPainter.h"
 #include "QaflPalette.h"
 #include "QaflType.h"
@@ -25,6 +26,7 @@
 #include <QPainter>
 #include <QRegularExpression>
 #include <QScopedValueRollback>
+#include <QSignalBlocker>
 #include <QToolButton>
 #include <QUrl>
 
@@ -177,7 +179,18 @@ namespace Qafl::NewItem
 
                 const auto foreground = m_tile ? tileColors.foreground
                                                : (m_link ? colors.accentSubtleText : colors.textSecondary);
-                icons()->icon(m_icon, true, QColor(foreground)).paint(&painter, iconRect);
+                const qreal dpr = devicePixelRatioF();
+                const int dprKey = qRound(dpr * 100.0);
+                const quint64 generation = themeGeneration();
+                if (m_cachedIcon.isNull() || m_cachedIconGen != generation || m_cachedIconFg != foreground
+                    || m_cachedIconSize != iconRect.size() || m_cachedIconDpr != dprKey) {
+                    m_cachedIcon = icons()->icon(m_icon, true, QColor(foreground)).pixmap(iconRect.size(), dpr);
+                    m_cachedIconGen = generation;
+                    m_cachedIconFg = foreground;
+                    m_cachedIconSize = iconRect.size();
+                    m_cachedIconDpr = dprKey;
+                }
+                painter.drawPixmap(iconRect, m_cachedIcon);
                 painter.setFont(font());
                 painter.setPen(QColor(m_link ? colors.accentSubtleText : colors.textPrimary));
                 const auto alignment = m_tile ? Qt::AlignHCenter : Qt::AlignLeading;
@@ -192,6 +205,11 @@ namespace Qafl::NewItem
             const bool m_tile;
             bool m_link = false;
             bool m_selected = false;
+            QPixmap m_cachedIcon;
+            quint64 m_cachedIconGen = 0;
+            QRgb m_cachedIconFg = 0;
+            QSize m_cachedIconSize;
+            int m_cachedIconDpr = 0;
         };
 
         class Picker final : public QWidget
@@ -329,14 +347,21 @@ namespace Qafl::NewItem
                 if (!isActive() || !m_newEntry->isEnabled()) {
                     return;
                 }
-                setLayoutDirection(m_anchor->layoutDirection());
-                m_more->setChecked(false);
-                m_search->clear();
+                if (layoutDirection() != m_anchor->layoutDirection()) {
+                    setLayoutDirection(m_anchor->layoutDirection());
+                }
+                if (m_more->isChecked()) {
+                    m_more->setChecked(false);
+                }
+                if (!m_search->text().isEmpty()) {
+                    const QSignalBlocker blocker(m_search);
+                    m_search->clear();
+                }
                 m_importRow->setEnabled(m_import->isEnabled());
                 refreshChoices();
                 place();
                 m_search->setFocus(Qt::PopupFocusReason);
-                show();
+                Motion::showPalette(this);
                 m_search->setFocus(Qt::PopupFocusReason);
             }
 
@@ -344,8 +369,11 @@ namespace Qafl::NewItem
             {
                 const int x = isRightToLeft() ? 0 : m_anchor->width() - CardWidth;
                 auto cardOrigin = m_anchor->mapToGlobal(QPoint(x, m_anchor->height() + 4));
-                const auto* layout = m_card->layout();
-                const int cardHeight = layout->sizeHint().height();
+                auto* layout = m_card->layout();
+                if (layout) {
+                    layout->activate();
+                }
+                const int cardHeight = layout ? layout->sizeHint().height() : m_card->sizeHint().height();
                 if (const auto* screen = m_anchor->screen()) {
                     const QRect bounds = screen->availableGeometry().adjusted(8, 8, -8, -8);
                     cardOrigin.setX(qBound(bounds.left(), cardOrigin.x(), qMax(bounds.left(), bounds.right() - CardWidth + 1)));
@@ -429,37 +457,51 @@ namespace Qafl::NewItem
                     tiles.append(m_more);
                 }
 
-                // Repack the visible tiles so filtered results have no holes.
-                while (auto* item = m_grid->takeAt(0)) {
-                    delete item;
-                }
-                m_rows.clear();
-                if (!m_host.isEmpty()) {
-                    m_rows.append(QList<Choice*>{m_website});
-                }
-                for (int i = 0; i < tiles.size(); ++i) {
-                    m_grid->addWidget(tiles[i], i / Columns, i % Columns);
-                    if (i % Columns == 0) {
-                        m_rows.append(QList<Choice*>{});
+                const bool importEnabled = m_importRow->isEnabled();
+                const bool layoutChanged = !m_layoutReady || tiles != m_lastTiles || additional != m_lastAdditional
+                                           || m_host.isEmpty() != m_lastHostEmpty
+                                           || importEnabled != m_lastImportEnabled;
+                if (layoutChanged) {
+                    // Repack the visible tiles so filtered results have no holes.
+                    while (auto* item = m_grid->takeAt(0)) {
+                        delete item;
                     }
-                    m_rows.last().append(tiles[i]);
-                }
-                for (auto* choice : additional) {
-                    m_rows.append(QList<Choice*>{choice});
-                }
-                m_empty->setVisible(m_rows.isEmpty());
-                select(m_rows.isEmpty() ? nullptr : m_rows.first().first());
-                if (m_importRow->isEnabled()) {
-                    m_rows.append(QList<Choice*>{m_importRow});
-                }
-                QWidget* previous = m_search;
-                for (const auto& row : std::as_const(m_rows)) {
-                    for (auto* choice : row) {
-                        QWidget::setTabOrder(previous, choice);
-                        previous = choice;
+                    m_rows.clear();
+                    if (!m_host.isEmpty()) {
+                        m_rows.append(QList<Choice*>{m_website});
                     }
+                    for (int i = 0; i < tiles.size(); ++i) {
+                        m_grid->addWidget(tiles[i], i / Columns, i % Columns);
+                        if (i % Columns == 0) {
+                            m_rows.append(QList<Choice*>{});
+                        }
+                        m_rows.last().append(tiles[i]);
+                    }
+                    for (auto* choice : additional) {
+                        m_rows.append(QList<Choice*>{choice});
+                    }
+                    m_empty->setVisible(m_rows.isEmpty());
+                    if (importEnabled) {
+                        m_rows.append(QList<Choice*>{m_importRow});
+                    }
+                    QWidget* previous = m_search;
+                    for (const auto& row : std::as_const(m_rows)) {
+                        for (auto* choice : row) {
+                            QWidget::setTabOrder(previous, choice);
+                            previous = choice;
+                        }
+                    }
+                    m_lastTiles = tiles;
+                    m_lastAdditional = additional;
+                    m_lastHostEmpty = m_host.isEmpty();
+                    m_lastImportEnabled = importEnabled;
+                    m_layoutReady = true;
                 }
-                if (isVisible()) {
+                const bool hasSelectable = !m_rows.isEmpty()
+                                           && !(m_rows.size() == 1 && m_rows.first().size() == 1
+                                                && m_rows.first().first() == m_importRow && m_empty->isVisible());
+                select(hasSelectable ? m_rows.first().first() : nullptr);
+                if (isVisible() && layoutChanged) {
                     place();
                 }
             }
@@ -564,6 +606,11 @@ namespace Qafl::NewItem
             Choice* m_selected = nullptr;
             QString m_host;
             QString m_url;
+            QList<Choice*> m_lastTiles;
+            QList<Choice*> m_lastAdditional;
+            bool m_lastHostEmpty = true;
+            bool m_lastImportEnabled = true;
+            bool m_layoutReady = false;
         };
     } // namespace
 

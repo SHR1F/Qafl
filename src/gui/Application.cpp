@@ -26,6 +26,7 @@
 #include "gui/MessageBox.h"
 #include "gui/osutils/OSUtils.h"
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme state
+#include "gui/styles/qafl/QaflSettings.h" // QAFL-HOOK: Qafl neutrals state
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/styles/qafl/QaflSettingsImport.h" // QAFL-HOOK: first-run settings import
 
@@ -226,8 +227,17 @@ void Application::applyTheme()
         }
 #endif
     }
+    const bool wasActive = Qafl::isActive();
+    const bool wasDark = Qafl::isDark();
+    const bool wasHighContrast = Qafl::isHighContrast();
+    const auto wasNeutrals = Qafl::Settings::neutrals();
     Qafl::resolveTheme(appTheme); // QAFL-HOOK: resolve tokens before installing the application palette
-    QPixmapCache::clear();
+    const bool visualChanged = wasActive != Qafl::isActive() || wasDark != Qafl::isDark()
+                               || wasHighContrast != Qafl::isHighContrast()
+                               || wasNeutrals != Qafl::Settings::neutrals();
+    if (visualChanged || !hasQaflStyle) {
+        QPixmapCache::clear();
+    }
     if (Qafl::isActive()) { // QAFL-HOOK: reuse the Qafl style across palette changes
         m_darkTheme = Qafl::isDark();
         Qafl::applyApplicationStyle();

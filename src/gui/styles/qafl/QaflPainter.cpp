@@ -28,8 +28,10 @@
 #include <QAbstractSpinBox>
 #include <QCursor>
 #include <QHash>
+#include <QList>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPixmap>
 #include <QStyleOption>
 #include <QStyleOptionComboBox>
 #include <QStyleOptionFrame>
@@ -40,31 +42,83 @@
 #include <QToolButton>
 #include <QTreeView>
 
+#include <cmath>
+
 namespace Qafl::Painter
 {
     void drawPopoverCard(QPainter& painter, const QRectF& cardRect)
     {
-        constexpr qreal radius = 12.0;
-        constexpr int layers = 6;
-        const auto colors = current();
-        const bool dark = isDark();
-        QColor shadow = dark ? QColor(0, 0, 0) : QColor(20, 30, 30);
+        struct PopoverCacheEntry
+        {
+            QSize size;
+            int dprKey = 100;
+            quint64 generation = 0;
+            bool dark = false;
+            bool highContrast = false;
+            QPixmap pixmap;
+        };
 
-        painter.save();
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.setPen(Qt::NoPen);
-        for (int i = isHighContrast() ? 0 : layers; i >= 1; --i) {
-            const qreal spread = i * 2.0;
-            const qreal yOffset = i * 1.5;
-            shadow.setAlpha(qRound((layers - i + 1) * (dark ? 7.0 : 4.5)));
-            painter.setBrush(shadow);
-            const auto bounds = cardRect.adjusted(-spread, -spread * 0.25 + yOffset, spread, spread * 0.75 + yOffset);
-            painter.drawRoundedRect(bounds, radius + spread * 0.5, radius + spread * 0.5);
+        const QSize logicalCardSize(qRound(cardRect.width()), qRound(cardRect.height()));
+        if (logicalCardSize.isEmpty()) {
+            return;
         }
-        painter.setBrush(QColor(colors.bgElevated));
-        painter.setPen(QPen(QColor(colors.borderStrong), 1.0));
-        painter.drawRoundedRect(cardRect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
-        painter.restore();
+        const qreal dpr = painter.device() ? painter.device()->devicePixelRatioF() : 1.0;
+        const int dprKey = qRound(dpr * 100.0);
+        const quint64 generation = themeGeneration();
+        const bool dark = isDark();
+        const bool highContrast = isHighContrast();
+
+        static QList<PopoverCacheEntry> cache;
+        const QPixmap* cached = nullptr;
+        for (const auto& entry : std::as_const(cache)) {
+            if (entry.size == logicalCardSize && entry.dprKey == dprKey && entry.generation == generation
+                && entry.dark == dark && entry.highContrast == highContrast) {
+                cached = &entry.pixmap;
+                break;
+            }
+        }
+
+        if (!cached) {
+            constexpr qreal radius = 12.0;
+            constexpr int layers = 6;
+            const auto colors = current();
+            QColor shadow = dark ? QColor(0, 0, 0) : QColor(20, 30, 30);
+
+            const QSize logicalTotal(logicalCardSize.width() + popoverShadowMargins.left() + popoverShadowMargins.right(),
+                                     logicalCardSize.height() + popoverShadowMargins.top() + popoverShadowMargins.bottom());
+            QPixmap pm(qCeil(logicalTotal.width() * dpr), qCeil(logicalTotal.height() * dpr));
+            pm.setDevicePixelRatio(dpr);
+            pm.fill(Qt::transparent);
+
+            QPainter cp(&pm);
+            cp.setRenderHint(QPainter::Antialiasing);
+            cp.setPen(Qt::NoPen);
+            const QRectF localCard(popoverShadowMargins.left(),
+                                   popoverShadowMargins.top(),
+                                   logicalCardSize.width(),
+                                   logicalCardSize.height());
+            for (int i = highContrast ? 0 : layers; i >= 1; --i) {
+                const qreal spread = i * 2.0;
+                const qreal yOffset = i * 1.5;
+                shadow.setAlpha(qRound((layers - i + 1) * (dark ? 7.0 : 4.5)));
+                cp.setBrush(shadow);
+                const auto bounds = localCard.adjusted(-spread, -spread * 0.25 + yOffset, spread, spread * 0.75 + yOffset);
+                cp.drawRoundedRect(bounds, radius + spread * 0.5, radius + spread * 0.5);
+            }
+            cp.setBrush(QColor(colors.bgElevated));
+            cp.setPen(QPen(QColor(colors.borderStrong), 1.0));
+            cp.drawRoundedRect(localCard.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+            cp.end();
+
+            if (cache.size() >= 8) {
+                cache.removeFirst();
+            }
+            cache.append({logicalCardSize, dprKey, generation, dark, highContrast, pm});
+            cached = &cache.last().pixmap;
+        }
+
+        painter.drawPixmap(cardRect.topLeft() - QPointF(popoverShadowMargins.left(), popoverShadowMargins.top()),
+                           *cached);
     }
 
     namespace

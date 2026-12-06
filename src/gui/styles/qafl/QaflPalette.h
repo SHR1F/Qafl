@@ -58,6 +58,7 @@ namespace Qafl
     bool isActive();
     bool isDark();
     bool isHighContrast();
+    quint64 themeGeneration();
     int focusRingWidth();
     qreal focusRingWidth(qreal standardWidth);
     // Only effective with QStandardPaths test mode enabled.
