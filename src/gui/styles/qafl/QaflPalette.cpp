@@ -166,9 +166,9 @@ namespace Qafl
             return QString::fromUtf8(file.readAll());
         }
 
-        QString resolvedAppStyleSheet(bool dark)
+        QString resolvedAppStyleSheet(bool)
         {
-            const int key = (dark ? 1 : 0) | (isHighContrast() ? 2 : 0) | (g_neutrals == Settings::Neutrals::Cool ? 4 : 0);
+            const int key = isHighContrast() ? 1 : 0;
             static QHash<int, QString> cache;
             const auto cached = cache.constFind(key);
             if (cached != cache.constEnd()) {
@@ -180,9 +180,9 @@ namespace Qafl
             }();
             Q_UNUSED(initialized);
             static const auto base = readStyleSheet(QStringLiteral(":/styles/base/basestyle.qss"));
-            static const auto light = readStyleSheet(QStringLiteral(":/styles/light/lightstyle.qss"));
-            static const auto darkQss = readStyleSheet(QStringLiteral(":/styles/dark/darkstyle.qss"));
-            const auto sheet = adjustAppStyleSheet(base + (dark ? darkQss : light) + styleSheet(dark));
+            const auto sheet = adjustAppStyleSheet(base)
+                               + QStringLiteral("\nQGroupBox { background-color: palette(light); }\n")
+                               + styleSheet(false);
             cache.insert(key, sheet);
             return sheet;
         }
@@ -459,13 +459,78 @@ namespace Qafl
     {
         if (g_liveStyle) {
             g_liveStyle->syncPlatform();
+            const auto oldPalette = qApp->palette();
             const auto palette = g_liveStyle->standardPalette();
-            if (qApp->palette() != palette) {
-                qApp->setPalette(palette);
-            }
             const auto sheet = resolvedAppStyleSheet(isDark());
             if (qApp->styleSheet() != sheet) {
                 qApp->setStyleSheet(sheet);
+            }
+            if (oldPalette != palette) {
+                qApp->setPalette(palette);
+                qApp->setPalette(palette, "QWidget");
+                QCoreApplication::sendPostedEvents(nullptr, QEvent::ApplicationPaletteChange);
+                QEvent paletteEvent(QEvent::ApplicationPaletteChange);
+                for (auto* tl : qApp->topLevelWidgets()) {
+                    if (tl) {
+                        QCoreApplication::sendEvent(tl, &paletteEvent);
+                    }
+                }
+                constexpr QPalette::ColorRole trackedRoles[] = {
+                    QPalette::Window,
+                    QPalette::WindowText,
+                    QPalette::Base,
+                    QPalette::AlternateBase,
+                    QPalette::Text,
+                    QPalette::Button,
+                    QPalette::ButtonText,
+                    QPalette::BrightText,
+                    QPalette::Light,
+                    QPalette::Midlight,
+                    QPalette::Mid,
+                    QPalette::Dark,
+                    QPalette::Shadow,
+                    QPalette::Highlight,
+                    QPalette::HighlightedText,
+                    QPalette::Link,
+                    QPalette::LinkVisited,
+                    QPalette::ToolTipBase,
+                    QPalette::ToolTipText,
+                    QPalette::PlaceholderText,
+                };
+                constexpr QPalette::ColorGroup groups[] = {
+                    QPalette::Active,
+                    QPalette::Disabled,
+                    QPalette::Inactive,
+                };
+                for (auto* widget : qApp->allWidgets()) {
+                    if (!widget) {
+                        continue;
+                    }
+                    const QPalette wp = widget->palette();
+                    if (wp.resolveMask() == 0) {
+                        continue;
+                    }
+                    bool anyStale = false;
+                    bool anyCustom = false;
+                    QPalette updated = palette;
+                    updated.setResolveMask(0);
+                    for (const auto group : groups) {
+                        for (const auto role : trackedRoles) {
+                            if (!wp.isBrushSet(group, role)) {
+                                continue;
+                            }
+                            if (wp.color(group, role) == oldPalette.color(group, role)) {
+                                anyStale = true;
+                            } else {
+                                anyCustom = true;
+                                updated.setBrush(group, role, wp.brush(group, role));
+                            }
+                        }
+                    }
+                    if (anyStale) {
+                        widget->setPalette(anyCustom ? updated : QPalette());
+                    }
+                }
             }
             return;
         }
@@ -573,31 +638,36 @@ namespace Qafl
         all(QPalette::AlternateBase, t.bgSurfaceAlt);
         all(QPalette::Text, t.textPrimary);
         all(QPalette::PlaceholderText, t.textPlaceholder);
-        all(QPalette::BrightText, isHighContrast() ? t.textPrimary : t.bgSurface);
+        all(QPalette::BrightText, t.accentSubtle);
         all(QPalette::Button, t.bgControl);
         all(QPalette::ButtonText, t.textPrimary);
         all(QPalette::ToolTipBase, t.bgTooltip);
         all(QPalette::ToolTipText, t.textPrimary);
 
         // Strong accent for controls (checked boxes, default buttons, focus). List rows use the
-        // subtle accent through qafl.qss (selection-background-color).
+        // subtle accent in QaflPainter / CardDelegate.
         all(QPalette::Highlight, t.accent);
         all(QPalette::HighlightedText, t.accentOn);
-        all(QPalette::Link, t.accent);
-        all(QPalette::LinkVisited, t.accent);
+        all(QPalette::Link, t.accentSubtleText);
+        all(QPalette::LinkVisited, t.textSecondary);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
-        all(QPalette::Accent, t.accent);
+        all(QPalette::Accent, t.accentHover);
 #endif
 
         // Bevel roles, mapped onto surfaces and borders (no 3D look).
-        all(QPalette::Light, dark ? t.bgElevated : t.bgSurface);
+        all(QPalette::Light, t.bgElevated);
         all(QPalette::Midlight, t.bgControlHover);
         all(QPalette::Mid, t.borderSubtle);
         all(QPalette::Dark, t.borderStrong);
-        all(QPalette::Shadow, t.borderStrong); // decorative frames; inputs get border.input in the painter
+        all(QPalette::Shadow, t.borderInput);
 
         // Disabled state.
-        for (auto role : {QPalette::WindowText, QPalette::Text, QPalette::ButtonText, QPalette::PlaceholderText}) {
+        for (auto role : {QPalette::WindowText,
+                          QPalette::Text,
+                          QPalette::ButtonText,
+                          QPalette::PlaceholderText,
+                          QPalette::Link,
+                          QPalette::LinkVisited}) {
             p.setColor(QPalette::Disabled, role, QColor(t.textDisabled));
         }
         p.setColor(QPalette::Disabled, QPalette::Base, QColor(t.bgWindow));
@@ -606,9 +676,9 @@ namespace Qafl
         p.setColor(QPalette::Disabled, QPalette::HighlightedText, QColor(t.textDisabled));
     }
 
-    QString styleSheet(bool dark)
+    QString styleSheet(bool)
     {
-        const int key = (dark ? 1 : 0) | (isHighContrast() ? 2 : 0) | (g_neutrals == Settings::Neutrals::Cool ? 4 : 0);
+        const int key = isHighContrast() ? 1 : 0;
         static QHash<int, QString> cache;
         const auto cached = cache.constFind(key);
         if (cached != cache.constEnd()) {
@@ -619,63 +689,28 @@ namespace Qafl
         if (isHighContrast()) {
             qss += QStringLiteral(R"(
 QAbstractSpinBox {
-    background: ${bg.surface};
-    border: 1px solid ${border.input};
+    background: palette(base);
+    border: 1px solid palette(shadow);
     border-radius: 6px;
 }
 QAbstractSpinBox:focus, QSlider:focus {
-    border: ${focus.width}px solid ${accent.default};
+    border: ${focus.width}px solid palette(highlight);
 }
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {
-    background: ${bg.control};
-    border: 1px solid ${border.input};
+    background: palette(button);
+    border: 1px solid palette(shadow);
 }
 QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {
-    background: ${bg.control-hover};
+    background: palette(midlight);
 }
-*[qaflGeneratorPill="true"]:checked {
-    border-color: ${accent.default};
+QAbstractButton[qaflGeneratorPill="true"]:checked {
+    border-color: palette(highlight);
 }
 )");
         }
 
-        const Tokens t = tokens(dark);
-        const std::initializer_list<std::pair<const char*, QRgb>> vars = {
-            {"bg.window", t.bgWindow},
-            {"bg.shell", t.bgShell},
-            {"bg.surface", t.bgSurface},
-            {"bg.surface2", t.bgSurface2},
-            {"bg.elevated", t.bgElevated},
-            {"bg.control", t.bgControl},
-            {"bg.control-hover", t.bgControlHover},
-            {"bg.tooltip", t.bgTooltip},
-            {"border.subtle", t.borderSubtle},
-            {"border.strong", t.borderStrong},
-            {"border.input", t.borderInput},
-            {"text.primary", t.textPrimary},
-            {"text.secondary", t.textSecondary},
-            {"text.selected-secondary", t.textSelectedSecondary},
-            {"text.disabled", t.textDisabled},
-            {"accent.default", t.accent},
-            {"accent.hover", t.accentHover},
-            {"accent.on", t.accentOn},
-            {"accent.subtle", t.accentSubtle},
-            {"accent.subtle-text", t.accentSubtleText},
-            {"accent.selected", t.accentSelected},
-            {"chip.bg", t.chipBg},
-            {"banner.info", t.bannerInfo},
-            {"banner.warning", t.bannerWarning},
-            {"pw.letter", t.pwLetter},
-            {"pw.digit", t.pwDigit},
-            {"pw.symbol", t.pwSymbol},
-            {"logo.plate", t.logoPlate},
-            {"logo.plate-border", t.logoPlateBorder},
-        };
         qss.replace(QStringLiteral("${focus.width}"), QString::number(focusRingWidth()));
         qss.replace(QStringLiteral("${focus.border-width}"), QString::number(focusRingWidth(1.0)));
-        for (const auto& v : vars) {
-            qss.replace(QStringLiteral("${%1}").arg(QLatin1String(v.first)), hex(v.second));
-        }
         if (qss.contains(QStringLiteral("${"))) {
             qWarning("Qafl stylesheet has an unknown token.");
         }

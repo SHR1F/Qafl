@@ -378,6 +378,11 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(window));
         drainEvents();
 
+        auto* typesTab = vault->findChild<QToolButton*>("qaflRailTabTypes");
+        QVERIFY(typesTab);
+        typesTab->click();
+        drainEvents();
+
         auto* loginCat = vault->findChild<QToolButton*>("qaflCategory_login");
         auto* noteCat = vault->findChild<QToolButton*>("qaflCategory_secure-note");
         auto* passportCat = vault->findChild<QToolButton*>("qaflCategory_passport");

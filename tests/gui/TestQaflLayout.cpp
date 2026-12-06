@@ -426,7 +426,7 @@ private slots:
         QCOMPARE(Qafl::Settings::neutrals(), Neutrals::Cool);
         QCOMPARE(ini.value("Appearance/Neutrals").toString(), QString("cool"));
         QCOMPARE(settings->palette().color(QPalette::Window), QColor("#F6F7F7"));
-        QVERIFY(qApp->styleSheet().contains("#DDF3EC"));
+        QCOMPARE(qApp->palette().color(QPalette::BrightText), QColor("#DDF3EC"));
         const auto darkAction = window.findChild<QAction*>("actionThemeDark");
         QVERIFY(darkAction);
         // Select Dark through Settings and verify the View menu action follows.
