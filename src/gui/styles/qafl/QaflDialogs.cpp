@@ -542,7 +542,6 @@ namespace Qafl::Dialogs
             }
         }
 
-        field->setObjectName(QStringLiteral("qaflGeneratorFieldBox"));
         field->setMinimumWidth(0);
         field->setFixedHeight(48);
         field->setAttribute(Qt::WA_StyledBackground);

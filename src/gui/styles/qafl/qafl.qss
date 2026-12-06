@@ -279,7 +279,7 @@ DatabaseWidget #SearchBanner, DatabaseWidget #KeeShareBanner {
 }
 
 /* Password generator and application settings. The original widgets own their actions. */
-#qaflGeneratorFieldBox {
+QWidget[qaflGeneratorField="true"] {
     background: palette(light);
     border: 1px solid palette(mid);
     border-radius: 8px;
