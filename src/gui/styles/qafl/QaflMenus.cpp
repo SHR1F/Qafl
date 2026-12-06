@@ -1269,10 +1269,13 @@ namespace Qafl::Menus
 
                 const QRect iconRect = visual(QRect(rect.x() + 12,
                                                    rect.y() + (rect.height() - IconSize) / 2, IconSize, IconSize));
-                const bool hideCheck = menu && menu->objectName() == QLatin1String("qaflMoreMenu") && action
+                const bool moreMenuAction = menu && menu->objectName() == QLatin1String("qaflMoreMenu") && action;
+                const bool hideCheck = moreMenuAction
                                        && (action->objectName() == QLatin1String("actionShowGroupPanel")
                                            || action->objectName() == QLatin1String("actionSettings"));
-                if (!hideCheck && item->checkType != QStyleOptionMenuItem::NotCheckable) {
+                const bool focusIcon = moreMenuAction && !item->checked
+                                       && action->objectName() == QLatin1String("qaflFocusMode");
+                if (!hideCheck && !focusIcon && item->checkType != QStyleOptionMenuItem::NotCheckable) {
                     if (item->checked) {
                         drawGlyph(painter, iconRect, textColor, true, rtl);
                     }

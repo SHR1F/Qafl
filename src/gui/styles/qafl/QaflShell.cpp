@@ -923,11 +923,11 @@ namespace Qafl::Shell
                 auto* mainSplitter = splitter ? qobject_cast<QSplitter*>(splitter->parentWidget()) : nullptr;
                 m_splitter = splitter;
                 m_mainSplitter = mainSplitter;
-                splitter->replaceWidget(0, this);
-                splitter->setCollapsible(0, false);
                 if (splitter->count() >= 2) {
                     m_tagsSection = splitter->widget(1);
                 }
+                splitter->replaceWidget(0, this);
+                splitter->setCollapsible(0, false);
                 applySplitterBounds();
 
                 m_railRow = new QWidget(this);
@@ -969,15 +969,21 @@ namespace Qafl::Shell
                     }
                 });
 
-                const auto bindTab = [this](RailTabButton* btn, RailMode mode) {
-                    connect(btn, &QToolButton::clicked, this, [this, btn, mode](bool checked) {
-                        m_railMode = checked ? mode : RailMode::None;
-                        m_railTabFolders->setChecked(m_railMode == RailMode::Folders);
-                        m_railTabTypes->setChecked(m_railMode == RailMode::Types);
-                        m_railTabTags->setChecked(m_railMode == RailMode::Tags);
+                auto* railTabGroup = new QButtonGroup(this);
+                const auto bindTab = [this, railTabGroup](RailTabButton* btn, RailMode mode) {
+                    railTabGroup->addButton(btn);
+                    connect(btn, &QToolButton::toggled, this, [this, mode](bool checked) {
+                        if (!checked) {
+                            return;
+                        }
+                        m_railMode = mode;
+                        if (mode == RailMode::Types) {
+                            m_categoriesHeader->setChecked(true);
+                        }
                         applyRailState();
                     });
                 };
+                m_railTabFolders->setChecked(true);
                 bindTab(m_railTabFolders, RailMode::Folders);
                 bindTab(m_railTabTypes, RailMode::Types);
                 bindTab(m_railTabTags, RailMode::Tags);
@@ -1106,6 +1112,11 @@ namespace Qafl::Shell
                 layout->addWidget(m_footerDivider);
                 layout->addWidget(m_recycle);
                 layout->addWidget(m_settingsBtn);
+                if (m_tagsSection) {
+                    mountTagsSection(true);
+                    m_tagsSection->installEventFilter(this);
+                    connect(&Settings::changes(), &Settings::Changes::themeActiveChanged, this, &Sidebar::mountTagsSection);
+                }
                 m_settingsBtn->setVisible(settingsAction != nullptr);
                 if (settingsAction) {
                     connect(m_settingsBtn, &QToolButton::clicked, settingsAction, &QAction::trigger);
@@ -1439,10 +1450,6 @@ namespace Qafl::Shell
                 const int maxW = m_collapsed ? SidebarCollapsedWidth : SidebarMaxWidth;
                 setMinimumWidth(m_collapsed ? 0 : SidebarMinWidth);
                 setMaximumWidth(maxW);
-                if (m_tagsSection) {
-                    m_tagsSection->setMinimumWidth(0);
-                    m_tagsSection->setMaximumWidth(maxW);
-                }
                 if (m_splitter) {
                     m_splitter->setMinimumWidth(minW);
                     m_splitter->setMaximumWidth(maxW);
@@ -1460,30 +1467,25 @@ namespace Qafl::Shell
                     rowLayout->setAlignment(m_railCollapse, m_collapsed ? Qt::AlignCenter : Qt::AlignVCenter);
                 }
 
-                const bool showCategories = !m_collapsed && (m_railMode == RailMode::None || m_railMode == RailMode::Types);
-                const bool showFolders = !m_collapsed && (m_railMode == RailMode::None || m_railMode == RailMode::Folders);
-                const bool showTags = !m_collapsed && (m_railMode == RailMode::None || m_railMode == RailMode::Tags);
-
-                if (!m_collapsed && m_railMode == RailMode::Types && !m_categoriesHeader->isChecked()) {
-                    m_categoriesHeader->setChecked(true);
-                }
+                const bool showCategories = !m_collapsed && m_railMode == RailMode::Types;
+                const bool showFolders = !m_collapsed && m_railMode == RailMode::Folders;
                 m_categoriesHeader->setVisible(showCategories && m_hasAnyCategory);
                 m_categoriesContainer->setVisible(showCategories && m_hasAnyCategory && m_categoriesHeader->isChecked());
                 m_foldersHeader->setVisible(showFolders);
                 m_groups->setVisible(showFolders);
 
-                if (m_splitter) {
-                    const QString modeStr = m_railMode == RailMode::Tags
-                        ? QStringLiteral("tags")
-                        : (m_railMode == RailMode::Folders ? QStringLiteral("folders")
-                                                           : (m_railMode == RailMode::Types ? QStringLiteral("types")
-                                                                                            : QString()));
-                    m_splitter->setProperty("qaflRailMode", modeStr);
-                }
-                if (m_tagsSection) {
+                if (m_tagsSection && m_tagsSection->parentWidget() == this) {
+                    const bool showTags = !m_collapsed && m_railMode == RailMode::Tags;
+                    // QaflLayout uses these properties to size the tag and saved-search lists.
+                    m_splitter->setProperty("qaflRailMode", showTags ? QStringLiteral("tags") : QString());
                     m_tagsSection->setProperty("qaflRailHidden", !showTags);
                 }
+                updateEmptyNotice();
+                m_fillSpacer->setVisible(!showFolders);
+            }
 
+            void updateEmptyNotice()
+            {
                 QString notice;
                 if (!m_collapsed && m_railMode == RailMode::Types && !m_hasAnyCategory) {
                     notice = Text::tr("No categorized items yet");
@@ -1492,10 +1494,25 @@ namespace Qafl::Shell
                 }
                 m_emptyNotice->setText(notice);
                 m_emptyNotice->setVisible(!notice.isEmpty());
+            }
 
-                const bool needSpacer = m_collapsed || (m_railMode == RailMode::Types)
-                                        || (m_railMode == RailMode::Tags && !notice.isEmpty());
-                m_fillSpacer->setVisible(needSpacer);
+            void mountTagsSection(bool active)
+            {
+                if (!m_splitter || !m_tagsSection) {
+                    return;
+                }
+                if (active) {
+                    auto* railLayout = static_cast<QVBoxLayout*>(layout());
+                    railLayout->insertWidget(railLayout->indexOf(m_emptyNotice), m_tagsSection);
+                    applyRailState();
+                } else {
+                    m_splitter->setProperty("qaflRailMode", QVariant());
+                    m_splitter->insertWidget(1, m_tagsSection);
+                    m_splitter->setStretchFactor(1, 0);
+                    m_tagsSection->setProperty("qaflRailHidden", QVariant());
+                    m_tagsSection->show();
+                    m_emptyNotice->hide();
+                }
             }
 
             bool isHomeVisible() const
@@ -1737,9 +1754,11 @@ namespace Qafl::Shell
                         }
                     }
                 }
-                sequence.insert(pos + 1, m_recycle);
+                const auto tagsIndex = sequence.indexOf(m_tags);
+                const auto footerIndex = qMax(qsizetype(pos), tagsIndex) + 1;
+                sequence.insert(footerIndex, m_recycle);
                 if (m_settingsBtn && !m_settingsBtn->isHidden()) {
-                    sequence.insert(pos + 2, m_settingsBtn);
+                    sequence.insert(footerIndex + 1, m_settingsBtn);
                 }
                 if (m_returnBar && m_returnBar->isVisible()) {
                     const auto entryIndex = sequence.indexOf(m_database->entryView());
@@ -1753,6 +1772,10 @@ namespace Qafl::Shell
         protected:
             bool eventFilter(QObject* watched, QEvent* event) override
             {
+                if (watched == m_tagsSection && m_tagsSection->parentWidget() == this
+                    && (event->type() == QEvent::ShowToParent || event->type() == QEvent::HideToParent)) {
+                    updateEmptyNotice();
+                }
                 if (watched == m_groups && event->type() == QEvent::KeyPress) {
                     const auto* keyEvent = static_cast<QKeyEvent*>(event);
                     if (keyEvent->key() == Qt::Key_Up && keyEvent->modifiers() == Qt::NoModifier) {
@@ -1841,6 +1864,7 @@ namespace Qafl::Shell
                         m_settingsBtn->setAccessibleName(lbl);
                         m_settingsBtn->setToolTip(lbl);
                     }
+                    updateEmptyNotice();
                 }
             }
 
@@ -1878,14 +1902,14 @@ namespace Qafl::Shell
                         list.append(m_groups);
                     }
                 }
+                if (m_tagsSection && m_tagsSection->isVisible() && m_tagsSection->parentWidget() == this) {
+                    list.append(tagNavigation());
+                }
                 if (!m_recycle->isHidden()) {
                     list.append(m_recycle);
                 }
                 if (m_settingsBtn && !m_settingsBtn->isHidden()) {
                     list.append(m_settingsBtn);
-                }
-                if (!m_collapsed && m_tagsSection && m_tagsSection->isVisible()) {
-                    list.append(tagNavigation());
                 }
                 return list;
             }
@@ -2008,7 +2032,6 @@ namespace Qafl::Shell
 
             enum class RailMode
             {
-                None,
                 Folders,
                 Types,
                 Tags,
@@ -2040,7 +2063,7 @@ namespace Qafl::Shell
             RailTabButton* m_railTabTypes = nullptr;
             RailTabButton* m_railTabTags = nullptr;
             QToolButton* m_railCollapse = nullptr;
-            RailMode m_railMode = RailMode::None;
+            RailMode m_railMode = RailMode::Folders;
             bool m_collapsed = false;
             int m_expandedWidth = SidebarWidth;
             std::array<SidebarButton*, NewItem::TypeCount> m_categoryButtons{};
@@ -2749,6 +2772,59 @@ namespace Qafl::Shell
             layout->addStretch(1);
         }
 
+        class SearchVisibility final : public QObject
+        {
+        public:
+            SearchVisibility(DatabaseTabWidget* tabs, QToolBar* toolbar, QAction* searchItem, QWidget* palette)
+                : QObject(searchItem)
+                , m_tabs(tabs)
+                , m_toolbar(toolbar)
+                , m_searchItem(searchItem)
+            {
+                if (palette) {
+                    palette->installEventFilter(this);
+                }
+                connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, this, &SearchVisibility::refresh);
+                connect(tabs, &DatabaseTabWidget::databaseLocked, this, &SearchVisibility::refresh);
+                connect(tabs, &DatabaseTabWidget::databaseUnlocked, this, &SearchVisibility::refresh);
+                connect(&Settings::changes(), &Settings::Changes::themeActiveChanged, this, &SearchVisibility::refresh);
+                refresh();
+            }
+
+        protected:
+            bool eventFilter(QObject*, QEvent* event) override
+            {
+                if (event->type() == QEvent::Show || event->type() == QEvent::Hide) {
+                    // The palette uses the toolbar field for input and positioning.
+                    m_paletteOpen = event->type() == QEvent::Show;
+                    refresh();
+                }
+                return false;
+            }
+
+        private:
+            void refresh()
+            {
+                const auto* vault = m_tabs->currentDatabaseWidget();
+                const bool visible = !isActive() || m_paletteOpen || (vault && !vault->isLocked());
+                if (visible != m_searchItem->isVisible()) {
+                    m_searchItem->setVisible(visible);
+                    // A shortcut can focus and use the field before the next layout event.
+                    m_toolbar->layout()->activate();
+                }
+            }
+
+            DatabaseTabWidget* const m_tabs;
+            QToolBar* const m_toolbar;
+            QAction* const m_searchItem;
+            bool m_paletteOpen = false;
+        };
+
+        int countdownMinutes(int remainingMs)
+        {
+            return remainingMs < 60000 ? 0 : int((qint64(remainingMs) + 30000) / 60000);
+        }
+
         class MoreMenuSync final : public QObject
         {
         public:
@@ -3071,6 +3147,7 @@ namespace Qafl::Shell
         installVaultSwitcher(window, tabs, switcher);
         toolbar->insertWidget(searchItem, switcher);
         installSearch(tabs, search);
+        new SearchVisibility(tabs, toolbar, searchItem, window->findChild<QWidget*>(QStringLiteral("qaflCommandPalette")));
 
         auto* add = new NewItemButton(toolbar);
         auto* newEntry = command(window, "actionEntryNew");
@@ -3106,10 +3183,13 @@ namespace Qafl::Shell
             const int remaining = idleTimer ? idleTimer->remainingTime() : -1;
             const bool show = unlocked && remaining >= 0 && config()->get(Config::Security_LockDatabaseIdle).toBool();
             if (show) {
-                const auto label = formatLockCountdown(remaining);
-                if (pill->text() != label) {
+                const int minutes = countdownMinutes(remaining);
+                const auto label = minutes ? Text::tr("%1m").arg(minutes) : Text::tr("< 1m");
+                const auto description = formatLockCountdown(remaining);
+                if (pill->text() != label || pill->accessibleName() != description) {
                     pill->setText(label);
-                    pill->setAccessibleName(label);
+                    pill->setToolTip(description);
+                    pill->setAccessibleName(description);
                 }
                 pill->setEnabled(lockAction->isEnabled());
             }
@@ -3305,10 +3385,7 @@ namespace Qafl::Shell
 
     QString formatLockCountdown(int remainingMs)
     {
-        if (remainingMs < 60000) {
-            return Text::tr("Locks in under a minute");
-        }
-        const int minutes = qMax(1, (remainingMs + 30000) / 60000);
-        return Text::tr("Locks in %n min", nullptr, minutes);
+        const int minutes = countdownMinutes(remainingMs);
+        return minutes ? Text::tr("Locks in %n min", nullptr, minutes) : Text::tr("Locks in under a minute");
     }
 } // namespace Qafl::Shell

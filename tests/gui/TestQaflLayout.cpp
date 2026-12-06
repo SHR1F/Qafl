@@ -891,13 +891,20 @@ private slots:
         QCOMPARE(row.width(), view->viewport()->width());
         QCOMPARE(view->horizontalScrollBar()->maximum(), 0);
         const auto tagView = widget->findChild<QListView*>("tagView");
-        QVERIFY(tagView);
+        const auto foldersTab = widget->findChild<QToolButton*>("qaflRailTabFolders");
+        const auto tagsTab = widget->findChild<QToolButton*>("qaflRailTabTags");
+        const auto settings = widget->findChild<QToolButton*>("qaflRailSettings");
+        QVERIFY(tagView && foldersTab && tagsTab && settings);
+        QVERIFY(foldersTab->isChecked());
+        QVERIFY(!tagView->isVisible());
+        tagsTab->click();
         QCOMPARE(tagView->isVisible(), expanded);
         QTRY_COMPARE(tagView->model()->rowCount(), 8);
         const auto tagsSection = tagView->parentWidget();
         const auto sidebar = tagsSection->parentWidget();
         QTRY_COMPARE(sidebar->height(), sidebar->parentWidget()->contentsRect().height());
-        QTRY_COMPARE(tagsSection->geometry().bottom(), sidebar->contentsRect().bottom());
+        QTRY_VERIFY(tagsSection->geometry().bottom() < settings->geometry().top());
+        QCOMPARE(settings->geometry().bottom(), sidebar->contentsRect().bottom());
         if (expanded) {
             QCOMPARE(tagView->verticalScrollBar()->maximum(), 0);
         }
@@ -1091,6 +1098,7 @@ private slots:
         auto sample = rtl ? bank : (theme == "dark" ? harbor : cloud);
         sample->setUrl(QStringLiteral("https://example.test/%1").arg(rtl ? QStringLiteral("bank") : sample->title().toLower()));
         sample->setTags("Favorite");
+        db->markAsClean();
 
         auto& window = *m_mainWindow;
         const auto searchEdit = window.findChild<QLineEdit*>("searchEdit");
@@ -1106,6 +1114,13 @@ private slots:
         });
         window.resize(1120, 860);
         window.show();
+        if (filename == QStringLiteral("main-arabic-warm-light.png")) {
+            const auto switcher = window.findChild<QToolButton*>("qaflVaultSwitcher");
+            const auto settings = widget->findChild<QToolButton*>("qaflRailSettings");
+            QVERIFY(switcher && settings && settings->isVisible());
+            QCOMPARE(switcher->accessibleDescription(), QStringLiteral("دون اتصال · KDBX 4"));
+            QCOMPARE(settings->text(), QStringLiteral("الإعدادات"));
+        }
         auto view = widget->entryView();
         view->setCurrentEntry(sample);
         view->scrollTo(view->indexFromEntry(sample));

@@ -583,7 +583,9 @@ private slots:
 
     void actionsAndLockedDatabase()
     {
+        QVERIFY(!search()->isVisible());
         QVERIFY(openPalette());
+        QTRY_VERIFY(search()->hasFocus());
         QStringList expected{"Password generator", "Settings", "Open vault", "Import…",
                              "Keyboard shortcuts", "Focus mode"};
         if (const auto* capture = m_window->findChild<QAction*>("actionAllowScreenCapture");
@@ -596,13 +598,16 @@ private slots:
         QTest::keyClick(search(), Qt::Key_End);
         QTest::keyClick(search(), Qt::Key_Return);
         QCOMPARE(Qafl::Settings::listStyle(), Qafl::Settings::ListStyle::Columns);
+        QVERIFY(!search()->isVisible());
         Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
 
         auto widget = new DatabaseWidget(QFINDTESTDATA("../data/RecycleBinWithData.kdbx"), m_tabs);
         m_tabs->addDatabaseTab(widget);
         QVERIFY(widget->isLocked());
         QCoreApplication::processEvents();
+        QVERIFY(!search()->isVisible());
         QVERIFY(openPalette());
+        QTRY_VERIFY(search()->hasFocus());
         QStringList expectedLocked = expected;
         expectedLocked.prepend(QStringLiteral("Unlock vault"));
         QCOMPARE(titles(), expectedLocked);
@@ -614,6 +619,7 @@ private slots:
         }
         QTest::keyClick(search(), Qt::Key_Return);
         QVERIFY(!palette()->isVisible());
+        QVERIFY(!search()->isVisible());
         auto password = widget->findChild<PasswordWidget*>("editPassword");
         QVERIFY(password && password->focusProxy()->hasFocus());
 

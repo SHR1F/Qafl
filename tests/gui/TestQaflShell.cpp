@@ -786,6 +786,7 @@ private slots:
             actualOrder.append(itemId(action));
         }
         QCOMPARE(actualOrder, expectedOrder);
+        QVERIFY(!window.findChild<QAction*>("qaflFocusMode")->icon().pixmap({16, 16}).isNull());
 
         // Group 1: New item ▸, Import ▸, Export ▸
         auto* newItemMenu = nonSeparators.at(1)->menu();
@@ -1203,7 +1204,8 @@ private slots:
         auto* trashed = addEntry(bin, QStringLiteral("Old Account"), QStringLiteral("old.user"));
         QVERIFY(trashed);
         db->metadata()->addSavedSearch(QStringLiteral("Custom Search"), QStringLiteral("title:Cedar"));
-        QCoreApplication::processEvents();
+        dbWidget->findChild<QToolButton*>("qaflRailTabTags")->click();
+        QTRY_VERIFY(tagView->isVisible());
 
         const auto visibleRows = [](TagView* view) {
             QStringList result;
@@ -1228,15 +1230,19 @@ private slots:
         Qafl::Settings::setClassicSidebarSearches(false);
         QTRY_VERIFY(classicSearches->isHidden());
 
-        // Vertical order top to bottom.
+        // Tags and saved searches sit above the pinned footer.
         const auto yOf = [&](QWidget* w) { return w->mapTo(&window, QPoint(0, 0)).y(); };
+        QVERIFY(yOf(tagsHeader) < yOf(recycle));
+        QVERIFY(yOf(savedSearches) < yOf(recycle));
+
+        dbWidget->findChild<QToolButton*>("qaflRailTabFolders")->click();
+        QTRY_VERIFY(dbWidget->groupView()->isVisible());
         QVERIFY(yOf(home) < yOf(all));
         QVERIFY(yOf(all) < yOf(favorites));
         QVERIFY(yOf(favorites) < yOf(safety));
         QVERIFY(yOf(safety) < yOf(foldersHeader));
         QVERIFY(yOf(foldersHeader) < yOf(dbWidget->groupView()));
         QVERIFY(yOf(dbWidget->groupView()) < yOf(recycle));
-        QVERIFY(yOf(recycle) < yOf(tagsHeader));
 
         // All items.
         all->click();
@@ -1279,6 +1285,9 @@ private slots:
         // Classic theme shows Recycle Bin in the folder tree and all upstream rows in Searches and Tags.
         config()->set(Config::GUI_ApplicationTheme, "classic");
         kpxcApp->applyTheme();
+        auto* restoredSplitter = qobject_cast<QSplitter*>(tagView->parentWidget()->parentWidget());
+        QVERIFY(restoredSplitter);
+        QCOMPARE(restoredSplitter->widget(1), tagView->parentWidget());
         auto& classicWindow = createWindow();
         const auto hideClassic = qScopeGuard([&] { classicWindow.hide(); });
         classicWindow.resize(1200, 760);
@@ -1427,14 +1436,24 @@ private slots:
         auto* searchHint = searchEdit ? searchEdit->findChild<QWidget*>("qaflSearchHint") : nullptr;
         auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
         auto* tagsHeader = dbWidget->findChild<QAbstractButton*>("qaflTagsHeader");
-        QVERIFY(switcher && add && more && searchEdit && searchHint && safety && tagsHeader);
+        auto* settings = dbWidget->findChild<QToolButton*>("qaflRailSettings");
+        auto* foldersTab = dbWidget->findChild<QToolButton*>("qaflRailTabFolders");
+        auto* typesTab = dbWidget->findChild<QToolButton*>("qaflRailTabTypes");
+        auto* tagsTab = dbWidget->findChild<QToolButton*>("qaflRailTabTags");
+        QVERIFY(switcher && add && more && searchEdit && searchHint && safety && tagsHeader
+                && settings && foldersTab && typesTab && tagsTab);
 
         QCOMPARE(add->text(), QStringLiteral("عنصر جديد"));
         QVERIFY(!add->icon().isNull());
         QCOMPARE(add->iconSize(), QSize(14, 14));
         QCOMPARE(searchEdit->placeholderText(), QStringLiteral("ابحث في الخزنة الشخصية"));
         QCOMPARE(safety->text(), QStringLiteral("فحص الأمان"));
-        QCOMPARE(tagsHeader->text(), QCoreApplication::translate("Qafl::Shell", "Tags"));
+        QCOMPARE(tagsHeader->text(), QStringLiteral("الوسوم"));
+        QCOMPARE(settings->text(), QStringLiteral("الإعدادات"));
+        QCOMPARE(foldersTab->text(), QStringLiteral("المجلدات"));
+        QCOMPARE(typesTab->text(), QStringLiteral("الأنواع"));
+        QCOMPARE(tagsTab->text(), QStringLiteral("الوسوم"));
+        QVERIFY(foldersTab->isChecked());
         QCOMPARE(searchHint->layoutDirection(), Qt::LeftToRight);
         QVERIFY(searchHint->isVisible());
         QVERIFY(searchHint->x() < searchEdit->width() / 2);
@@ -1676,6 +1695,8 @@ private slots:
             QCOMPARE(Qafl::Shell::formatLockCountdown(120000), QStringLiteral("يُقفل خلال دقيقتين"));
             QCOMPARE(Qafl::Shell::formatLockCountdown(240000), QStringLiteral("يُقفل خلال 4 دقائق"));
             QCOMPARE(Qafl::Shell::formatLockCountdown(900000), QStringLiteral("يُقفل خلال 15 دقيقة"));
+            QCOMPARE(QCoreApplication::translate("Qafl::Shell", "%1m").arg(15), QStringLiteral("15 د"));
+            QCOMPARE(QCoreApplication::translate("Qafl::Shell", "< 1m"), QStringLiteral("< 1 د"));
         }
 
         // The pill reads the real idle timer and invokes the existing lock action.
@@ -1687,14 +1708,16 @@ private slots:
         window.resize(1280, 800);
         Entry* selected = nullptr;
         auto db = makeDemoVault("Personal", selected);
-        QVERIFY(db->saveAs(m_configDir.filePath("countdown-vault.kdbx")));
+        db->markAsClean();
         auto* vault = addOpenVault(window, db);
         window.show();
 
         auto* countdown = window.findChild<QToolButton*>("qaflLockCountdown");
         QVERIFY(countdown);
         QTRY_VERIFY(countdown->isVisible());
-        QCOMPARE(countdown->text(), QStringLiteral("Locks in 4 min"));
+        QCOMPARE(countdown->text(), QStringLiteral("4m"));
+        QCOMPARE(countdown->toolTip(), QStringLiteral("Locks in 4 min"));
+        QCOMPARE(countdown->accessibleName(), countdown->toolTip());
 
         auto* inactivity = window.findChild<InactivityTimer*>(QString(), Qt::FindDirectChildrenOnly);
         QVERIFY(inactivity);
@@ -1709,7 +1732,9 @@ private slots:
         QVERIFY(inactivityTimer->isActive());
         QCOMPARE(inactivityTimer->interval(), 240000);
         inactivityTimer->start(30000);
-        QTRY_COMPARE(countdown->text(), QStringLiteral("Locks in under a minute"));
+        QTRY_COMPARE(countdown->text(), QStringLiteral("< 1m"));
+        QCOMPARE(countdown->toolTip(), QStringLiteral("Locks in under a minute"));
+        QCOMPARE(countdown->accessibleName(), countdown->toolTip());
         config()->set(Config::Security_LockDatabaseIdle, false);
         QTRY_VERIFY(countdown->isHidden());
         config()->set(Config::Security_LockDatabaseIdle, true);
@@ -2179,7 +2204,11 @@ private slots:
         QVERIFY(Qafl::Home::isVisibleFor(dbWidget));
         auto* tagView = dbWidget->findChild<TagView*>("tagView");
         QVERIFY(tagView && tagView->model() && tagView->model()->rowCount() > 0);
-        emit tagView->clicked(tagView->model()->index(0, 0));
+        dbWidget->findChild<QToolButton*>("qaflRailTabTags")->click();
+        QTRY_VERIFY(tagView->isVisible());
+        const auto tagIndex = tagView->indexAt(QPoint(5, 5));
+        QVERIFY(tagIndex.isValid());
+        QTest::mouseClick(tagView->viewport(), Qt::LeftButton, Qt::NoModifier, tagView->visualRect(tagIndex).center());
         QCoreApplication::processEvents();
         QVERIFY(!Qafl::Home::isVisibleFor(dbWidget));
         QVERIFY(listPane->isVisible());
@@ -2864,6 +2893,10 @@ private slots:
         for (const auto& view : views) {
             auto* button = database->findChild<QToolButton*>(view.button);
             QVERIFY(button);
+            if (button->property("qaflCategoryType").isValid()) {
+                database->findChild<QToolButton*>("qaflRailTabTypes")->click();
+            }
+            QTRY_VERIFY(button->isVisible());
             button->click();
             QTRY_COMPARE(title->accessibleName(), QStringLiteral("%1 · %2").arg(QLatin1String(view.title)).arg(view.count));
             QCOMPARE(Qafl::Cards::entryCount(database->entryView()), view.count);
@@ -2930,14 +2963,16 @@ private slots:
         QVERIFY(safety && catHeader && catList && foldersHeader && allBtn && favBtn && recycleBtn && homeBtn
                 && headerTitle && typeFilterBtn && typeFilterMenu && view);
 
-        // 1. Categories section sits between Safety check and Folders, showing only non-empty non-recycled types.
+        // Types shows only non-empty, non-recycled categories.
+        QVERIFY(catHeader->isHidden());
+        dbWidget->findChild<QToolButton*>("qaflRailTabTypes")->click();
         QVERIFY(catHeader->isVisible());
         QVERIFY(catHeader->isChecked());
         QVERIFY(catList->isVisible());
         const auto yOf = [&](QWidget* w) { return w->mapTo(&window, QPoint(0, 0)).y(); };
         QVERIFY(yOf(safety) < yOf(catHeader));
         QVERIFY(yOf(catHeader) < yOf(catList));
-        QVERIFY(yOf(catList) < yOf(foldersHeader));
+        QVERIFY(foldersHeader->isHidden());
 
         auto* loginCat = dbWidget->findChild<QToolButton*>("qaflCategory_login");
         auto* noteCat = dbWidget->findChild<QToolButton*>("qaflCategory_secure-note");
@@ -3126,6 +3161,7 @@ private slots:
         // 7. Empty vault hides the Categories section completely.
         auto emptyDb = makeVault("EmptyTypedVault", true, false);
         auto* emptyWidget = addOpenVault(window, emptyDb);
+        emptyWidget->findChild<QToolButton*>("qaflRailTabTypes")->click();
         QCoreApplication::processEvents();
         auto* emptyCatHeader = emptyWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
         auto* emptyCatList = emptyWidget->findChild<QWidget*>("qaflCategoriesList");
@@ -3210,6 +3246,7 @@ private slots:
             auto* sortBar = dbWidget->findChild<QWidget*>("qaflCardSortBar");
             QVERIFY(safety && catHeader && loginCat && noteCat && cardCat && allBtn && typeFilterBtn && typeFilterMenu
                     && sortBar);
+            dbWidget->findChild<QToolButton*>("qaflRailTabTypes")->click();
 
             // Arrow navigation from Safety check -> Categories header -> Login -> Secure note -> Card.
             safety->setFocus();
@@ -3230,7 +3267,7 @@ private slots:
             QCoreApplication::processEvents();
             QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(loginCat));
 
-            // Space collapses Categories header; Down then skips hidden rows straight to groupView.
+            // Space collapses Categories; Down skips the hidden rows and reaches the footer.
             catHeader->setFocus();
             QCoreApplication::processEvents();
             QTest::keyClick(catHeader, Qt::Key_Space);
@@ -3238,7 +3275,7 @@ private slots:
             QVERIFY(!catHeader->isChecked());
             QTest::keyClick(catHeader, Qt::Key_Down);
             QCoreApplication::processEvents();
-            QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(dbWidget->groupView()));
+            QCOMPARE(QApplication::focusWidget(), dbWidget->findChild<QWidget*>("qaflRecycleBin"));
 
             // Re-expand and activate a category with Return.
             catHeader->setFocus();
@@ -3339,6 +3376,7 @@ private slots:
             auto* arTypeMenu = arWidget->findChild<QMenu*>("qaflTypeFilterMenu");
             QVERIFY(arCatHeader && arLoginCat && arAllBtn && arSortBtn && arTypeBtn && arTypeMenu);
 
+            arWidget->findChild<QToolButton*>("qaflRailTabTypes")->click();
             arAllBtn->click();
             QCoreApplication::processEvents();
             QCOMPARE(arCatHeader->text(), QStringLiteral("الفئات"));
@@ -3966,7 +4004,6 @@ private slots:
             window.resize(1280, 800);
             Entry* selected = nullptr;
             auto db = makeDemoVault("Personal", selected, false);
-            QVERIFY(db->saveAs(m_configDir.filePath("shot-personal-light.kdbx")));
             auto* dbWidget = addOpenVault(window, db);
             window.show();
             showPreview(dbWidget, selected);
@@ -3989,7 +4026,6 @@ private slots:
             // 5. Vault switcher open with two vaults (light)
             Entry* workEntry = nullptr;
             auto workDb = makeDemoVault("Work", workEntry, false);
-            QVERIFY(workDb->saveAs(m_configDir.filePath("shot-work-light.kdbx")));
             addOpenVault(window, workDb);
             auto* tabs = window.findChild<DatabaseTabWidget*>("tabWidget");
             tabs->setCurrentWidget(dbWidget);
@@ -4017,7 +4053,6 @@ private slots:
             window.resize(1280, 800);
             Entry* selected = nullptr;
             auto db = makeDemoVault("Personal", selected, false);
-            QVERIFY(db->saveAs(m_configDir.filePath("shot-personal-dark.kdbx")));
             auto* dbWidget = addOpenVault(window, db);
             window.show();
             showPreview(dbWidget, selected);
@@ -4051,13 +4086,17 @@ private slots:
             window.resize(1280, 800);
             Entry* selected = nullptr;
             auto db = makeDemoVault(QStringLiteral("الخزنة الشخصية"), selected, true);
-            QVERIFY(db->saveAs(m_configDir.filePath("shot-personal-ar.kdbx")));
             auto* dbWidget = addOpenVault(window, db);
             window.show();
             showPreview(dbWidget, selected);
             auto* fill = dbWidget->findChild<QPushButton*>("qaflFillButton");
             QVERIFY(fill && fill->isVisible());
 
+            auto* switcher = window.findChild<QToolButton*>("qaflVaultSwitcher");
+            auto* settings = dbWidget->findChild<QToolButton*>("qaflRailSettings");
+            QVERIFY(switcher && settings && settings->isVisible());
+            QCOMPARE(switcher->accessibleDescription(), QStringLiteral("دون اتصال · KDBX 4"));
+            QCOMPARE(settings->text(), QStringLiteral("الإعدادات"));
             saveCompositeShot(window, nullptr, dir.filePath("main-arabic-warm-light.png"));
 
             // More menu open (Arabic RTL)
@@ -4204,6 +4243,7 @@ private slots:
                 auto db = makeTypedVault("Personal", selected, work, finance, false);
                 auto* dbWidget = addOpenVault(window, db);
                 window.show();
+                dbWidget->findChild<QToolButton*>("qaflRailTabTypes")->click();
                 dbWidget->findChild<QToolButton*>("qaflAllItems")->click();
                 showPreview(dbWidget, selected);
                 saveCompositeShot(window, nullptr, dir.filePath("types-sidebar-light.png"));
@@ -4237,6 +4277,7 @@ private slots:
                 auto db = makeTypedVault("Personal", selected, work, finance, false);
                 auto* dbWidget = addOpenVault(window, db);
                 window.show();
+                dbWidget->findChild<QToolButton*>("qaflRailTabTypes")->click();
                 dbWidget->findChild<QToolButton*>("qaflCategory_card")->click();
                 QCoreApplication::processEvents();
                 QTest::qWait(20);
@@ -4262,6 +4303,7 @@ private slots:
                 auto db = makeTypedVault(QStringLiteral("الخزنة الشخصية"), selected, work, finance, true);
                 auto* dbWidget = addOpenVault(window, db);
                 window.show();
+                dbWidget->findChild<QToolButton*>("qaflRailTabTypes")->click();
                 dbWidget->findChild<QToolButton*>("qaflAllItems")->click();
                 showPreview(dbWidget, selected);
                 saveCompositeShot(window, nullptr, dir.filePath("types-sidebar-ar.png"));
@@ -4331,48 +4373,73 @@ private slots:
         auto* collapseBtn = dbWidget->findChild<QToolButton*>("qaflRailCollapse");
         auto* railTabs = dbWidget->findChild<QWidget*>("qaflRailTabs");
         auto* catHeader = dbWidget->findChild<QWidget*>("qaflCategoriesHeader");
+        auto* catList = dbWidget->findChild<QWidget*>("qaflCategoriesList");
         auto* foldersHeader = dbWidget->findChild<QWidget*>("qaflFoldersHeader");
+        auto* tagsSection = dbWidget->findChild<QWidget*>("tagWidget");
+        auto* recycle = dbWidget->findChild<QToolButton*>("qaflRecycleBin");
+        auto* settings = dbWidget->findChild<QToolButton*>("qaflRailSettings");
         auto* groupView = dbWidget->groupView();
         auto* groupSplitter = qobject_cast<QSplitter*>(groupView->parentWidget()->parentWidget());
         auto* focusMode = window.findChild<QAction*>("qaflFocusMode");
-        QVERIFY(tabFolders && tabTypes && tabTags && collapseBtn && railTabs
-                && catHeader && foldersHeader && groupView && groupSplitter && focusMode);
+        QVERIFY(tabFolders && tabTypes && tabTags && collapseBtn && railTabs && catHeader && catList
+                && foldersHeader && groupView && groupSplitter && focusMode && tagsSection && recycle && settings);
 
-        // 1. Default state: all rail tabs unchecked, folders & categories visible, splitter resizable 200..320.
-        QVERIFY(!tabFolders->isChecked());
+        // Folders is the sole active tab at launch.
+        QVERIFY(tabFolders->isChecked());
         QVERIFY(!tabTypes->isChecked());
         QVERIFY(!tabTags->isChecked());
-        QCOMPARE(groupSplitter->minimumWidth(), 200);
-        QCOMPARE(groupSplitter->maximumWidth(), 320);
-
-        // 2. Rail tabs isolate Folders, Types, Tags cleanly, and clicking active tab restores All.
-        tabFolders->click();
-        QCoreApplication::processEvents();
-        QVERIFY(tabFolders->isChecked());
         QVERIFY(foldersHeader->isVisible());
         QVERIFY(groupView->isVisible());
         QVERIFY(catHeader->isHidden());
+        QVERIFY(catList->isHidden());
+        QVERIFY(tagsSection->isHidden());
+        const auto* sidebar = groupView->parentWidget();
+        QCOMPARE(tagsSection->parentWidget(), sidebar);
+        QCOMPARE(groupSplitter->minimumWidth(), 200);
+        QCOMPARE(groupSplitter->maximumWidth(), 320);
+
+        const auto activePill = tabFolders->grab();
+        const auto pixelRatio = activePill.devicePixelRatio();
+        QCOMPARE(activePill.toImage().pixelColor(activePill.width() / 2, qRound(3 * pixelRatio)),
+                 QColor(Qafl::current().bgSurface));
+
+        const auto footerY = settings->y();
+        QCOMPARE(settings->geometry().bottom(), sidebar->contentsRect().bottom());
 
         tabTypes->click();
         QCoreApplication::processEvents();
         QVERIFY(!tabFolders->isChecked());
         QVERIFY(tabTypes->isChecked());
         QVERIFY(catHeader->isVisible());
+        QVERIFY(catList->isVisible());
         QVERIFY(foldersHeader->isHidden());
         QVERIFY(groupView->isHidden());
+        QVERIFY(tagsSection->isHidden());
+        QCOMPARE(settings->y(), footerY);
 
         tabTags->click();
         QCoreApplication::processEvents();
         QVERIFY(!tabTypes->isChecked());
         QVERIFY(tabTags->isChecked());
         QVERIFY(foldersHeader->isHidden());
+        QVERIFY(groupView->isHidden());
         QVERIFY(catHeader->isHidden());
+        QVERIFY(catList->isHidden());
+        QTRY_VERIFY(tagsSection->isVisible());
+        QVERIFY(tagsSection->geometry().bottom() < recycle->geometry().top());
+        QVERIFY(recycle->geometry().bottom() < settings->geometry().top());
+        QCOMPARE(settings->y(), footerY);
 
         tabTags->click();
         QCoreApplication::processEvents();
+        QVERIFY(tabTags->isChecked());
+        QVERIFY(tagsSection->isVisible());
+        tabFolders->click();
         QVERIFY(!tabTags->isChecked());
+        QVERIFY(tabFolders->isChecked());
         QVERIFY(foldersHeader->isVisible());
-        QVERIFY(catHeader->isVisible());
+        QVERIFY(catHeader->isHidden());
+        QVERIFY(tagsSection->isHidden());
 
         // 3. Collapsing locks sidebar to 60px rail and expanding restores resizable bounds.
         collapseBtn->click();
@@ -4414,12 +4481,14 @@ private slots:
         auto* newItemBtn = window.findChild<QToolButton*>(QStringLiteral("qaflNewItem"));
         auto* lockBtn = window.findChild<QToolButton*>(QStringLiteral("qaflLock"));
         auto* countdownBtn = window.findChild<QToolButton*>(QStringLiteral("qaflLockCountdown"));
-        QVERIFY(newItemBtn && lockBtn && countdownBtn);
+        auto* search = window.findChild<SearchWidget*>();
+        QVERIFY(newItemBtn && lockBtn && countdownBtn && search);
 
         // On welcome screen (no unlocked vault), New Item, Lock, and countdown are hidden.
         QTRY_VERIFY(newItemBtn->isHidden());
         QVERIFY(lockBtn->isHidden());
         QVERIFY(countdownBtn->isHidden());
+        QVERIFY(search->isHidden());
 
         // Unlock a vault -> New Item and Lock appear.
         auto db = makeVault(QStringLiteral("LockStateVault"));
@@ -4428,6 +4497,7 @@ private slots:
         QVERIFY(dbWidget);
         QTRY_VERIFY(newItemBtn->isVisible());
         QVERIFY(lockBtn->isVisible());
+        QVERIFY(search->isVisible());
 
         // Lock vault -> New Item, Lock, and countdown hide again.
         db->markAsClean();
@@ -4436,6 +4506,7 @@ private slots:
         QTRY_VERIFY(newItemBtn->isHidden());
         QVERIFY(lockBtn->isHidden());
         QVERIFY(countdownBtn->isHidden());
+        QVERIFY(search->isHidden());
     }
 
 private:

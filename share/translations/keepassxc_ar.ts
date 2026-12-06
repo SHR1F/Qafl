@@ -12500,6 +12500,10 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>Qafl::Shell</name>
     <message>
+        <source>Settings</source>
+        <translation>الإعدادات</translation>
+    </message>
+    <message>
         <source>All items</source>
         <translation>كل العناصر</translation>
     </message>
@@ -12636,6 +12640,14 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation><numerusform>يُقفل خلال %n دقيقة</numerusform><numerusform>يُقفل خلال دقيقة واحدة</numerusform><numerusform>يُقفل خلال دقيقتين</numerusform><numerusform>يُقفل خلال %n دقائق</numerusform><numerusform>يُقفل خلال %n دقيقة</numerusform><numerusform>يُقفل خلال %n دقيقة</numerusform></translation>
     </message>
     <message>
+        <source>%1m</source>
+        <translation>%1 د</translation>
+    </message>
+    <message>
+        <source>&lt; 1m</source>
+        <translation>&lt; 1 د</translation>
+    </message>
+    <message>
         <source>⋯ More</source>
         <translation>⋯ المزيد</translation>
     </message>
@@ -12684,8 +12696,20 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>عمليات البحث المدمجة</translation>
     </message>
     <message>
-        <source>Offline · KDBX 4</source>
-        <translation>دون اتصال · KDBX 4</translation>
+        <source>Offline · %1</source>
+        <translation>دون اتصال · %1</translation>
+    </message>
+    <message>
+        <source>Saving… · %1</source>
+        <translation>جارٍ الحفظ… · %1</translation>
+    </message>
+    <message>
+        <source>Unsaved · %1</source>
+        <translation>غير محفوظ · %1</translation>
+    </message>
+    <message>
+        <source>Not saved · %1</source>
+        <translation>لم يُحفظ · %1</translation>
     </message>
     <message>
         <source>Untitled vault</source>
@@ -12706,10 +12730,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Weak password</source>
         <translation>كلمة مرور ضعيفة</translation>
-    </message>
-    <message>
-        <source>Offline · KDBX %1</source>
-        <translation>دون اتصال · KDBX %1</translation>
     </message>
     <message>
         <source>Guided Rotation</source>
