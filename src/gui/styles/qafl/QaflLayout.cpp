@@ -1712,6 +1712,24 @@ namespace Qafl::Layout
                 fieldsLayout->addWidget(m_passkeyRow);
                 m_cardsBody->addWidget(m_fieldsCard);
 
+                m_linkedLoginPill = new QPushButton(m_cardsContainer);
+                m_linkedLoginPill->setObjectName(QStringLiteral("qaflLinkedLoginPill"));
+                m_linkedLoginPill->setProperty("qaflSoftButton", true);
+                m_linkedLoginPill->setAutoDefault(false);
+                m_linkedLoginPill->setCursor(Qt::PointingHandCursor);
+                Type::apply(m_linkedLoginPill, Type::captionStrong);
+                m_linkedLoginPill->setVisible(false);
+                m_cardsBody->addWidget(m_linkedLoginPill, 0, Qt::AlignLeading);
+                connect(m_linkedLoginPill, &QPushButton::clicked, this, [this] {
+                    auto* database = databaseWidget(m_preview);
+                    if (!database || !database->database() || m_linkedTargetUuid.isNull()) {
+                        return;
+                    }
+                    if (Entry* target = database->database()->rootGroup()->findEntryByUuid(m_linkedTargetUuid)) {
+                        database->entryView()->setCurrentEntry(target);
+                    }
+                });
+
                 m_recoveryBlock = new QWidget(m_cardsContainer);
                 m_recoveryBlock->setObjectName(QStringLiteral("qaflRecoveryBlock"));
                 auto* recoveryWrapLayout = new QVBoxLayout(m_recoveryBlock);
@@ -2024,6 +2042,11 @@ namespace Qafl::Layout
                 m_passkeyRow->hide();
                 m_dividerBeforePasskey->hide();
                 clearRecoveryState();
+                m_linkedTargetUuid = QUuid();
+                if (m_linkedLoginPill) {
+                    m_linkedLoginPill->setText({});
+                    m_linkedLoginPill->hide();
+                }
                 if (m_typeCards) {
                     m_typeCards->clearSecrets();
                 }
@@ -2538,6 +2561,10 @@ namespace Qafl::Layout
                     m_recoveryCopyNext->setIcon(
                         icons()->icon(QStringLiteral("attributes-copy"), true, QColor(colors.textSecondary)));
                 }
+                if (m_linkedLoginPill) {
+                    m_linkedLoginPill->setIcon(
+                        icons()->icon(QStringLiteral("entry-clone"), true, QColor(colors.accent)));
+                }
             }
 
             void updateFieldsCardVisibility()
@@ -2587,6 +2614,7 @@ namespace Qafl::Layout
 
                 const bool hasPasskey = entry && entry->hasPasskey();
                 m_passkeyVisible = hasPasskey;
+                refreshLinkedLoginPill(entry);
                 if (hasPasskey) {
                     const auto* attrs = entry->attributes();
                     QStringList parts;
@@ -2967,6 +2995,38 @@ namespace Qafl::Layout
                 Q_UNUSED(colors);
             }
 
+            void refreshLinkedLoginPill(const Entry* entry)
+            {
+                m_linkedTargetUuid = QUuid();
+                if (!m_linkedLoginPill) {
+                    return;
+                }
+                m_linkedLoginPill->hide();
+                m_linkedLoginPill->setText({});
+                if (!entry || !entry->database() || !entry->attributes()) {
+                    return;
+                }
+                QUuid targetUuid;
+                for (const QString& key : {EntryAttributes::PasswordKey, EntryAttributes::UserNameKey}) {
+                    if (entry->attributes()->isReference(key)) {
+                        targetUuid = entry->attributes()->referenceUuid(key);
+                        if (!targetUuid.isNull()) {
+                            break;
+                        }
+                    }
+                }
+                if (targetUuid.isNull() || targetUuid == entry->uuid()) {
+                    return;
+                }
+                const Entry* target = entry->database()->rootGroup()->findEntryByUuid(targetUuid);
+                if (!target || target->title().isEmpty()) {
+                    return;
+                }
+                m_linkedTargetUuid = targetUuid;
+                m_linkedLoginPill->setText(EntryPreviewWidget::tr("Sign in with %1").arg(target->title()));
+                m_linkedLoginPill->show();
+            }
+
             void moveDetectedNoteSecret()
             {
                 auto* database = databaseWidget(m_preview);
@@ -3104,6 +3164,8 @@ namespace Qafl::Layout
             QWidget* m_recoveryListContainer = nullptr;
             QVBoxLayout* m_recoveryListLayout = nullptr;
             QList<Watchtower::RecoveryCodeItem> m_recoveryItems;
+            QPushButton* m_linkedLoginPill = nullptr;
+            QUuid m_linkedTargetUuid;
         };
 
         PreviewCard* previewCard(const QWidget* preview)

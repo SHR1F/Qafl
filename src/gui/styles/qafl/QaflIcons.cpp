@@ -176,20 +176,43 @@ namespace
         const QImage image = qMax(source.width(), source.height()) > contentSide
                                  ? source.scaled(contentSide, contentSide, Qt::KeepAspectRatio, Qt::SmoothTransformation)
                                  : source;
+
+        double lumSum = 0.0;
+        int opaqueCount = 0;
+        const QImage argb = image.convertToFormat(QImage::Format_ARGB32);
+        for (int y = 0; y < argb.height(); ++y) {
+            const auto* row = reinterpret_cast<const QRgb*>(argb.constScanLine(y));
+            for (int x = 0; x < argb.width(); ++x) {
+                const int a = qAlpha(row[x]);
+                if (a >= 128) {
+                    const double r = qRed(row[x]) / 255.0;
+                    const double g = qGreen(row[x]) / 255.0;
+                    const double b = qBlue(row[x]) / 255.0;
+                    lumSum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                    ++opaqueCount;
+                }
+            }
+        }
+        const double avgLum = opaqueCount > 0 ? lumSum / opaqueCount : 0.0;
+        const bool useElevatedDarkPlate = Qafl::isDark() && avgLum >= 0.35;
+        const QColor plateFill(useElevatedDarkPlate ? tokens.bgElevated : tokens.logoPlate);
+        const QColor plateBorder(useElevatedDarkPlate ? tokens.borderSubtle : tokens.logoPlateBorder);
+        const QString platedKey = key + QStringLiteral("/%1/%2").arg(plateFill.rgba(), 0, 16).arg(plateBorder.rgba(), 0, 16);
+        if (const auto cached = cache.object(platedKey)) {
+            return *cached;
+        }
+
         QPixmap pixmap(side, side);
         pixmap.setDevicePixelRatio(scale);
         pixmap.fill(Qt::transparent);
         QPainter painter(&pixmap);
-        drawLogoPlate(painter,
-                      QRectF(QPointF(), pixmap.deviceIndependentSize()),
-                      QColor(tokens.logoPlate),
-                      QColor(tokens.logoPlateBorder));
+        drawLogoPlate(painter, QRectF(QPointF(), pixmap.deviceIndependentSize()), plateFill, plateBorder);
         // Center at a whole device pixel and paint at the decoded size or smaller.
         painter.scale(1.0 / scale, 1.0 / scale);
         painter.drawImage((side - image.width()) / 2, (side - image.height()) / 2, image);
         painter.end();
 
-        cache.insert(key, new QPixmap(pixmap), qsizetype(side) * side * 4);
+        cache.insert(platedKey, new QPixmap(pixmap), qsizetype(side) * side * 4);
         return pixmap;
     }
 

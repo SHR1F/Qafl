@@ -52,6 +52,7 @@ public:
         QString word;
         QRegularExpression regex;
         bool exclude;
+        bool matchNormalized = false; // QAFL-HOOK: Arabic text normalization for vault search
     };
 
     explicit EntrySearcher(bool caseSensitive = false, bool skipProtected = false);

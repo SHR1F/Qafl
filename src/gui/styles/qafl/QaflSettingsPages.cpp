@@ -861,6 +861,20 @@ namespace Qafl::SettingsPages
                                privacy,
                                findWidget<QCheckBox>(generalContents, "qaflFetchSiteLogos"),
                                Settings::fetchSiteLogosDescription());
+#ifdef KPXC_FEATURE_NETWORK
+                auto* clearCache = new QPushButton(Text::tr("Clear cached logos"), privacy.widget);
+                clearCache->setObjectName(QStringLiteral("qaflClearLogoCacheButton"));
+                clearCache->setProperty("qaflDialogAction", QStringLiteral("secondary"));
+                clearCache->setAccessibleDescription(
+                    Text::tr("Remove website logos stored locally in the 30-day cache."));
+                connect(clearCache, &QPushButton::clicked, clearCache, [clearCache] {
+                    SiteLogos::clearLogoCache();
+                    clearCache->setText(Text::tr("Cleared cached logos"));
+                });
+                privacy.optionsLayout->addWidget(clearCache, 0, Qt::AlignLeading);
+                ++privacy.visibleOptions;
+                page.tabOrder.append(clearCache);
+#endif
                 finalizeSection(privacy);
 
                 applyTabOrder(page.tabOrder);
@@ -1225,7 +1239,7 @@ namespace Qafl::SettingsPages
                 };
                 addSafetyNote("qaflAboutNetworkNote",
                               Text::tr("Fetching site logos can contact websites. Turn off Fetch site logos in "
-                                       "General if you do not want those requests. Browser integration shares "
+                                       "Security if you do not want those requests. Browser integration shares "
                                        "approved entries with the connected extension."));
                 addSafetyNote("qaflAboutBetaNote",
                               Text::tr("Windows beta: keep a separate backup of your vault. Start with sample entries."));

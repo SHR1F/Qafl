@@ -14987,6 +14987,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>[moved to protected field]</source>
         <translation>[تم نقله إلى حقل محمي]</translation>
     </message>
+    <message>
+        <source>Sign in with %1</source>
+        <translation>تسجيل الدخول باستخدام %1</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::SafetySummary</name>
@@ -15046,6 +15050,29 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Hide recovery codes</source>
         <translation>إخفاء رموز الاسترداد</translation>
+    </message>
+    <message>
+        <source>Fits %1 password rules</source>
+        <translation>يتوافق مع قواعد كلمة مرور %1</translation>
+    </message>
+    <message>
+        <source>May not meet %1 minimum length or character rules</source>
+        <translation>قد لا يستوفي الحد الأدنى لطول كلمة المرور أو الأحرف في %1</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::SettingsPages</name>
+    <message>
+        <source>Clear cached logos</source>
+        <translation>مسح الشعارات المخزنة مؤقتًا</translation>
+    </message>
+    <message>
+        <source>Cleared cached logos</source>
+        <translation>تم مسح الشعارات المخزنة</translation>
+    </message>
+    <message>
+        <source>Remove website logos stored locally in the 30-day cache.</source>
+        <translation>إزالة شعارات المواقع المحفوظة محليًا في ذاكرة التخزين لمدة 30 يومًا.</translation>
     </message>
 </context>
 <context>

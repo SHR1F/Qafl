@@ -190,6 +190,7 @@ namespace
                 switch (part.unicode()) {
                 case 0x0629: part = QChar(0x0647); break;
                 case 0x0649: part = QChar(0x064A); break;
+                case 0x0671: part = QChar(0x0627); break;
                 case 0x0640: continue; // Tatweel is decorative.
                 default: break;
                 }
@@ -1602,7 +1603,11 @@ namespace Qafl
                 if (auto* entryNew = action("actionEntryNew"); entryNew && entryNew->isEnabled()) {
                     entryNew->trigger();
                     if (database && database->isEntryEditActive()) {
-                        if (auto* titleEdit = database->currentWidget()->findChild<QLineEdit*>(QStringLiteral("titleEdit"))) {
+                        auto* titleEdit = database->findChild<QLineEdit*>(QStringLiteral("qaflEditTitle"));
+                        if (!titleEdit) {
+                            titleEdit = database->currentWidget()->findChild<QLineEdit*>(QStringLiteral("titleEdit"));
+                        }
+                        if (titleEdit) {
                             const QSignalBlocker blocker(titleEdit);
                             titleEdit->setText(title);
                             titleEdit->setCursorPosition(title.size());

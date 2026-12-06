@@ -49,6 +49,7 @@
 #include <QScopeGuard>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -282,6 +283,8 @@ class TestQaflSiteLogos : public QObject
 private slots:
     void initTestCase()
     {
+        QStandardPaths::setTestModeEnabled(true);
+        Qafl::SiteLogos::setAllowLoopbackForTesting(true);
         QVERIFY(Crypto::init());
         QVERIFY(m_config.isValid());
         Config::createConfigFromFile(m_config.filePath("settings.ini"), m_config.filePath("local.ini"));
@@ -294,6 +297,7 @@ private slots:
 
     void init()
     {
+        Qafl::SiteLogos::clearLogoCache();
         Qafl::setTheme(true, false);
         Qafl::Settings::setFetchSiteLogos(false);
         config()->set(Config::AutoSaveAfterEveryChange, false); // Keep the in-memory vaults from opening Save As.
@@ -301,6 +305,8 @@ private slots:
 
     void cleanup()
     {
+        Qafl::SiteLogos::clearLogoCache();
+        Qafl::SiteLogos::setAllowLoopbackForTesting(true);
         Qafl::Settings::setFetchSiteLogos(false);
         Qafl::Settings::setLetterTiles(Qafl::Settings::LetterTiles::Default);
         Qafl::setTheme(false, false);
@@ -920,6 +926,63 @@ private slots:
             QCOMPARE(server.requests().size(), 0);
             QVERIFY(classicEntry->iconUuid().isNull());
         }
+    }
+
+    void testPrivateAndInternalHostsBlockedAndDiskCache()
+    {
+        Qafl::SiteLogos::clearLogoCache();
+        auto db = makeUnlockedDatabase();
+        DatabaseWidget widget(db);
+
+        {
+            Qafl::SiteLogos::setAllowLoopbackForTesting(false);
+            const auto restoreLoopback = qScopeGuard([] { Qafl::SiteLogos::setAllowLoopbackForTesting(true); });
+            const QStringList blockedUrls = {
+                QStringLiteral("http://127.0.0.1:8080"),
+                QStringLiteral("https://localhost/login"),
+                QStringLiteral("https://192.168.1.10/"),
+                QStringLiteral("https://10.0.0.5/"),
+                QStringLiteral("https://172.16.0.1/"),
+                QStringLiteral("https://nas.local/"),
+                QStringLiteral("https://portal.internal/"),
+                QStringLiteral("https://router.home/"),
+                QStringLiteral("https://[::1]/"),
+                QStringLiteral("https://singlehost/"),
+                QStringLiteral("https://") + QString::fromLatin1(QUrl::toAce(QStringLiteral("g\u043Eogle.com"))) + QLatin1Char('/'),
+            };
+            for (const auto& url : blockedUrls) {
+                auto* entry = addEntry(*db, url);
+                QVERIFY2(!Qafl::SiteLogos::canFetchForEntry(&widget, entry), qPrintable(url));
+            }
+        }
+
+        // Public-style test host populates 30-day disk cache, which serves later lookups offline.
+        Qafl::SiteLogos::setAllowLoopbackForTesting(true);
+        LocalHttpServer server;
+        QVERIFY(server.start());
+        server.addRoute("/", "text/html", SvgLink);
+        server.addRoute("/logo.svg", "image/svg+xml", SvgMark);
+
+        const QString baseUrl = server.baseUrl();
+        auto* first = addEntry(*db, baseUrl);
+        Qafl::SiteLogos::fetchForEntry(&widget, first);
+        QTRY_COMPARE_WITH_TIMEOUT(customIcon(*db, first).size(), QSize(128, 128), 5000);
+        const int fetchedReqs = server.requests().size();
+        QVERIFY(fetchedReqs >= 2);
+        const QString cacheDir = QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation))
+                                     .filePath(QStringLiteral("qafl-logos"));
+        QVERIFY(!QDir(cacheDir).entryList(QStringList{QStringLiteral("*.png")}, QDir::Files).isEmpty());
+
+        server.stop();
+        auto db2 = makeUnlockedDatabase();
+        DatabaseWidget widget2(db2);
+        auto* second = addEntry(*db2, baseUrl);
+        Qafl::SiteLogos::fetchForEntry(&widget2, second);
+        QTRY_COMPARE_WITH_TIMEOUT(customIcon(*db2, second).size(), QSize(128, 128), 5000);
+        QCOMPARE(server.requests().size(), fetchedReqs);
+
+        Qafl::SiteLogos::clearLogoCache();
+        QVERIFY(!QDir(cacheDir).exists());
     }
 };
 

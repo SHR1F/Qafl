@@ -22,6 +22,54 @@
 #include "core/Group.h"
 #include "core/Tools.h"
 
+namespace
+{
+    // QAFL-HOOK: Arabic text normalization for vault search
+    bool hasArabicCodepoint(const QString& text)
+    {
+        for (const QChar ch : text) {
+            const ushort u = ch.unicode();
+            if (u >= 0x0600 && u <= 0x06FF) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    QString normalizeArabicSearchText(const QString& text)
+    {
+        if (!hasArabicCodepoint(text)) {
+            return text;
+        }
+        QString out;
+        out.reserve(text.size());
+        for (const QChar ch : text) {
+            const ushort u = ch.unicode();
+            if ((u >= 0x064B && u <= 0x065F) || u == 0x0670 || u == 0x0640) {
+                continue;
+            }
+            switch (u) {
+            case 0x0622: // Alef Madda
+            case 0x0623: // Alef Hamza Above
+            case 0x0625: // Alef Hamza Below
+            case 0x0671: // Alef Wasla
+                out.append(QChar(0x0627));
+                break;
+            case 0x0629: // Teh Marbuta -> Heh
+                out.append(QChar(0x0647));
+                break;
+            case 0x0649: // Alef Maksura -> Yeh
+                out.append(QChar(0x064A));
+                break;
+            default:
+                out.append(ch);
+                break;
+            }
+        }
+        return out;
+    }
+} // namespace
+
 EntrySearcher::EntrySearcher(bool caseSensitive, bool skipProtected)
     : m_caseSensitive(caseSensitive)
     , m_skipProtected(skipProtected)
@@ -157,48 +205,62 @@ bool EntrySearcher::searchEntryImpl(const Entry* entry)
     // However when skipping protected fields, we will reject everything instead
     bool found = !m_skipProtected;
     for (const auto& term : m_searchTerms) {
+        const auto matchStr = [&term](const QString& candidate) {
+            return term.regex.match(term.matchNormalized ? normalizeArabicSearchText(candidate) : candidate).hasMatch();
+        };
+        const auto matchList = [&term](const QStringList& list) {
+            if (!term.matchNormalized) {
+                return list.indexOf(term.regex) != -1;
+            }
+            for (const auto& item : list) {
+                if (term.regex.match(normalizeArabicSearchText(item)).hasMatch()) {
+                    return true;
+                }
+            }
+            return false;
+        };
         switch (term.field) {
         case Field::Title:
-            found = term.regex.match(entry->resolvePlaceholder(entry->title())).hasMatch();
+            found = matchStr(entry->resolvePlaceholder(entry->title()));
             break;
         case Field::Username:
-            found = term.regex.match(entry->resolvePlaceholder(entry->username())).hasMatch();
+            found = matchStr(entry->resolvePlaceholder(entry->username()));
             break;
         case Field::Password:
             if (m_skipProtected) {
                 continue;
             }
-            found = term.regex.match(entry->resolvePlaceholder(entry->password())).hasMatch();
+            found = matchStr(entry->resolvePlaceholder(entry->password()));
             break;
         case Field::Url:
-            found = term.regex.match(entry->resolvePlaceholder(entry->url())).hasMatch();
+            found = matchStr(entry->resolvePlaceholder(entry->url()));
             break;
         case Field::Notes:
-            found = term.regex.match(entry->notes()).hasMatch();
+            found = matchStr(entry->notes());
             break;
         case Field::AttributeKV:
-            found = !attributes.filter(term.regex).empty();
+            found = matchList(attributes);
             break;
         case Field::Attachment:
-            found = !attachments.filter(term.regex).empty();
+            found = matchList(attachments);
             break;
         case Field::AttributeValue:
             if (m_skipProtected && entry->attributes()->isProtected(term.word)) {
                 continue;
             }
             found = entry->attributes()->contains(term.word)
-                    && term.regex.match(entry->attributes()->value(term.word)).hasMatch();
+                    && matchStr(entry->attributes()->value(term.word));
             break;
         case Field::Group:
             // Match against the full hierarchy if the word contains a '/' otherwise just the group name
             if (term.word.contains('/')) {
-                found = term.regex.match(hierarchy).hasMatch();
+                found = matchStr(hierarchy);
             } else if (entry->group()) {
-                found = term.regex.match(entry->group()->name()).hasMatch();
+                found = matchStr(entry->group()->name());
             }
             break;
         case Field::Tag:
-            found = entry->tagList().indexOf(term.regex) != -1;
+            found = matchList(entry->tagList());
             break;
         case Field::Is:
             if (term.word.startsWith("expired", Qt::CaseInsensitive)) {
@@ -233,10 +295,10 @@ bool EntrySearcher::searchEntryImpl(const Entry* entry)
             break;
         default:
             // Terms without a specific field try to match title, username, url, and notes
-            found = term.regex.match(entry->resolvePlaceholder(entry->title())).hasMatch()
-                    || term.regex.match(entry->resolvePlaceholder(entry->username())).hasMatch()
-                    || term.regex.match(entry->resolvePlaceholder(entry->url())).hasMatch()
-                    || entry->tagList().indexOf(term.regex) != -1 || term.regex.match(entry->notes()).hasMatch();
+            found = matchStr(entry->resolvePlaceholder(entry->title()))
+                    || matchStr(entry->resolvePlaceholder(entry->username()))
+                    || matchStr(entry->resolvePlaceholder(entry->url()))
+                    || matchList(entry->tagList()) || matchStr(entry->notes());
         }
 
         // negate the result if exclude:
@@ -305,7 +367,9 @@ void EntrySearcher::parseSearchTerms(const QString& searchString)
             opts |= Tools::RegexConvertOpts::EXACT_MATCH;
             opts |= Tools::RegexConvertOpts::CASE_SENSITIVE;
         }
-        term.regex = Tools::convertToRegex(term.word, opts);
+        term.matchNormalized = !m_caseSensitive && !mods.contains("+") && hasArabicCodepoint(term.word);
+        const QString regexWord = term.matchNormalized ? normalizeArabicSearchText(term.word) : term.word;
+        term.regex = Tools::convertToRegex(regexWord, opts);
 
         // Exclude modifier
         term.exclude = mods.contains("-") || mods.contains("!");

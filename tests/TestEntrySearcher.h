@@ -41,6 +41,7 @@ private slots:
     void testSkipProtected();
     void testUUIDSearch();
     void testTotpSearch();
+    void testArabicNormalization();
 
 private:
     Group* m_rootGroup;

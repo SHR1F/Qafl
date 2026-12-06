@@ -106,7 +106,14 @@ namespace Qafl::SafetySummary
                 if (m_dirty || (counted && m_digests.value(entry) != key)) {
                     rebuild();
                 }
-                return qMax(0, m_counts.value(key) - (counted ? 1 : 0));
+                const int others = qMax(0, m_counts.value(key) - (counted ? 1 : 0));
+                if (others > 0 && counted) {
+                    const QString entryFamily = Watchtower::sharedCredentialFamily(entry->url());
+                    if (!entryFamily.isEmpty() && m_singleFamily.value(key) == entryFamily) {
+                        return 0;
+                    }
+                }
+                return others;
             }
 
             QList<QByteArray> digests() const
@@ -146,6 +153,7 @@ namespace Qafl::SafetySummary
                 m_dirty = true;
                 m_counts.clear();
                 m_digests.clear();
+                m_singleFamily.clear();
             }
 
             void rebuild()
@@ -175,6 +183,13 @@ namespace Qafl::SafetySummary
                             const auto key = digest(*hash, password);
                             ++m_counts[key];
                             m_digests.insert(entry, key);
+                            const QString fam = Watchtower::sharedCredentialFamily(entry->url());
+                            const auto it = m_singleFamily.find(key);
+                            if (it == m_singleFamily.end()) {
+                                m_singleFamily.insert(key, fam);
+                            } else if (it.value().isEmpty() || fam != it.value()) {
+                                it.value().clear();
+                            }
                         }
                     }
                 }
@@ -185,6 +200,7 @@ namespace Qafl::SafetySummary
             QByteArray m_salt;
             QHash<QByteArray, int> m_counts;
             QHash<const Entry*, QByteArray> m_digests;
+            QHash<QByteArray, QString> m_singleFamily;
             bool m_dirty = true;
             int m_builds = 0;
         };

@@ -362,21 +362,24 @@ namespace Qafl::Watchtower
             QDateTime validUntil;
         };
 
-        struct PasswordFacts
-        {
-            int cluster;
-            int count;
-            Strength strength;
-        };
-
-        AnalysisResult analyzeSnapshot(Snapshot& snapshot, const std::atomic<quint64>* generation = nullptr,
-                                       quint64 revision = 0)
-        {
-            const auto canceled = [generation, revision] {
-                return generation && generation->load(std::memory_order_relaxed) != revision;
+            struct PasswordFacts
+            {
+                int cluster;
+                int count;
+                Strength strength;
+                QString family;
+                bool mixedFamily = false;
             };
 
-            AnalysisResult result;
+            AnalysisResult analyzeSnapshot(Snapshot& snapshot,
+                                           const std::atomic<quint64>* generation = nullptr,
+                                           quint64 revision = 0)
+            {
+                const auto canceled = [generation, revision] {
+                    return generation && generation->load(std::memory_order_relaxed) != revision;
+                };
+
+                AnalysisResult result;
             QHash<QByteArray, PasswordFacts> passwords;
             QList<PasswordFacts> factsByEntry;
             factsByEntry.reserve(snapshot.entries.size());
@@ -390,21 +393,34 @@ namespace Qafl::Watchtower
                 QByteArray hash;
                 if (!entry.password.isEmpty() && !entry.passwordReference) {
                     hash = saltedPasswordHash(snapshot.salt, entry.password);
+                    const QString fam = sharedCredentialFamily(entry.url);
                     auto facts = passwords.find(hash);
                     if (facts == passwords.end()) {
                         const auto password = QString::fromRawData(
                             reinterpret_cast<const QChar*>(entry.password.constData()),
                             entry.password.size() / qsizetype(sizeof(QChar)));
                         const auto strength = strengthOf(PasswordHealth(password));
-                        facts = passwords.insert(hash, {static_cast<int>(passwords.size()) + 1, 0, strength});
+                        facts = passwords.insert(hash,
+                                                 {static_cast<int>(passwords.size()) + 1,
+                                                  0,
+                                                  strength,
+                                                  fam,
+                                                  fam.isEmpty()});
+                    } else if (facts->family.isEmpty() || fam != facts->family) {
+                        facts->mixedFamily = true;
                     }
                     ++facts->count;
                 }
                 hashes.append(std::move(hash));
             }
+            for (auto it = passwords.begin(); it != passwords.end(); ++it) {
+                if (it->count > 1 && !it->mixedFamily && !it->family.isEmpty()) {
+                    it->count = 1;
+                }
+            }
             // The report and the remaining analysis carry only derived data.
             for (const auto& hash : std::as_const(hashes)) {
-                factsByEntry.append(passwords.value(hash, {0, 0, Strength::Excellent}));
+                factsByEntry.append(passwords.value(hash, {0, 0, Strength::Excellent, {}, false}));
             }
             const auto expiresSoon = snapshot.now.addDays(ExpiringWithinDays);
             const auto nextTransition = [&](const QDateTime& when) {
@@ -558,6 +574,52 @@ namespace Qafl::Watchtower
             return {};
         }
         return url;
+    }
+
+    QString sharedCredentialFamily(const QString& website)
+    {
+        const QUrl url = websiteUrl(website);
+        if (!url.isValid()) {
+            return {};
+        }
+        QString host = url.host().toLower();
+        if (host.startsWith(QLatin1String("www."))) {
+            host.remove(0, 4);
+        }
+        static const struct
+        {
+            const char* suffix;
+            const char* family;
+        } families[] = {
+            {"google.com", "google"},
+            {"youtube.com", "google"},
+            {"gmail.com", "google"},
+            {"googleusercontent.com", "google"},
+            {"microsoft.com", "microsoft"},
+            {"live.com", "microsoft"},
+            {"outlook.com", "microsoft"},
+            {"office.com", "microsoft"},
+            {"microsoftonline.com", "microsoft"},
+            {"xbox.com", "microsoft"},
+            {"apple.com", "apple"},
+            {"icloud.com", "apple"},
+            {"facebook.com", "meta"},
+            {"instagram.com", "meta"},
+            {"messenger.com", "meta"},
+            {"threads.net", "meta"},
+            {"amazon.com", "amazon"},
+            {"aws.amazon.com", "amazon"},
+            {"audible.com", "amazon"},
+            {"proton.me", "proton"},
+            {"protonmail.com", "proton"},
+        };
+        for (const auto& entry : families) {
+            const QLatin1String suffix(entry.suffix);
+            if (host == suffix || host.endsWith(QLatin1Char('.') + suffix)) {
+                return QString::fromLatin1(entry.family);
+            }
+        }
+        return {};
     }
 
     Site siteForWebsite(const QString& website)

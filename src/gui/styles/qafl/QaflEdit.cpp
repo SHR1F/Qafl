@@ -694,6 +694,13 @@ namespace Qafl::Edit
                 strengthRow->addWidget(m_strength, 1, Qt::AlignVCenter);
                 strengthRow->addWidget(m_strengthLabel, 0, Qt::AlignVCenter);
                 passwordGroup->addLayout(strengthRow);
+                m_siteHint = new QLabel(m_passwordFieldHost);
+                m_siteHint->setObjectName(QStringLiteral("qaflPasswordSiteHint"));
+                m_siteHint->setTextFormat(Qt::PlainText);
+                m_siteHint->setWordWrap(true);
+                Type::apply(m_siteHint, Type::caption);
+                m_siteHint->hide();
+                passwordGroup->addWidget(m_siteHint);
                 passwordHostLayout->addLayout(field(passwordLabel, m_password, passwordGroup));
                 m_passwordFieldHost->setVisible(showPasswordField);
                 m_body->addWidget(m_passwordFieldHost);
@@ -710,6 +717,7 @@ namespace Qafl::Edit
                     if (m_autoTitle) {
                         m_title->setText(suggestTitleFromUrl(text));
                     }
+                    updateSiteHint();
                 });
 
                 // Place typed custom attributes right above Notes for non-login items (e.g. Payment Card, Wi-Fi, API Key).
@@ -1731,6 +1739,9 @@ namespace Qafl::Edit
                     m_strength->setColor(colors.danger);
                     m_strengthLabel->clear();
                     m_strengthLabel->hide();
+                    if (m_siteHint) {
+                        m_siteHint->hide();
+                    }
                     return;
                 }
                 const auto strength = Watchtower::strengthOf(PasswordHealth(value));
@@ -1766,6 +1777,62 @@ namespace Qafl::Edit
                 palette.setColor(QPalette::All, QPalette::WindowText, QColor(color));
                 m_strengthLabel->setPalette(palette);
                 m_strengthLabel->show();
+                updateSiteHint();
+            }
+
+            void updateSiteHint()
+            {
+                if (!m_siteHint || !m_url || !m_password) {
+                    return;
+                }
+                const QString value = m_password->text();
+                if (value.isEmpty()) {
+                    m_siteHint->hide();
+                    return;
+                }
+                const QUrl parsed = Watchtower::websiteUrl(m_url->text());
+                if (!parsed.isValid()) {
+                    m_siteHint->hide();
+                    return;
+                }
+                QString host = parsed.host().toLower();
+                if (host.startsWith(QLatin1String("www."))) {
+                    host.remove(0, 4);
+                }
+                auto hasUpper = std::any_of(value.cbegin(), value.cend(), [](QChar c) { return c.isUpper(); });
+                auto hasLower = std::any_of(value.cbegin(), value.cend(), [](QChar c) { return c.isLower(); });
+                auto hasDigit = std::any_of(value.cbegin(), value.cend(), [](QChar c) { return c.isDigit(); });
+                auto hasSymbol = std::any_of(value.cbegin(), value.cend(), [](QChar c) { return !c.isLetterOrNumber(); });
+
+                struct SiteRule
+                {
+                    const char* domain;
+                    const char* label;
+                    std::function<bool()> matches;
+                };
+                const SiteRule rules[] = {
+                    {"apple.com", "Apple", [&] { return value.size() >= 8 && value.size() <= 64 && hasUpper && hasLower && hasDigit; }},
+                    {"icloud.com", "Apple", [&] { return value.size() >= 8 && value.size() <= 64 && hasUpper && hasLower && hasDigit; }},
+                    {"paypal.com", "PayPal", [&] { return value.size() >= 8 && value.size() <= 20 && (hasDigit || hasSymbol); }},
+                    {"github.com", "GitHub", [&] { return value.size() >= 15 || (value.size() >= 8 && hasLower && hasDigit); }},
+                    {"microsoft.com", "Microsoft", [&] { return value.size() >= 8 && (int(hasUpper) + int(hasLower) + int(hasDigit) + int(hasSymbol)) >= 2; }},
+                    {"live.com", "Microsoft", [&] { return value.size() >= 8 && (int(hasUpper) + int(hasLower) + int(hasDigit) + int(hasSymbol)) >= 2; }},
+                    {"outlook.com", "Microsoft", [&] { return value.size() >= 8 && (int(hasUpper) + int(hasLower) + int(hasDigit) + int(hasSymbol)) >= 2; }},
+                    {"google.com", "Google", [&] { return value.size() >= 8; }},
+                    {"gmail.com", "Google", [&] { return value.size() >= 8; }},
+                };
+                for (const auto& rule : rules) {
+                    const QLatin1String dom(rule.domain);
+                    if (host == dom || host.endsWith(QLatin1Char('.') + dom)) {
+                        const bool ok = rule.matches();
+                        m_siteHint->setText(ok ? tr("Fits %1 password rules").arg(QLatin1String(rule.label))
+                                               : tr("May not meet %1 minimum length or character rules").arg(QLatin1String(rule.label)));
+                        applySecondaryColor(m_siteHint);
+                        m_siteHint->show();
+                        return;
+                    }
+                }
+                m_siteHint->hide();
             }
 
             void openGenerator()
@@ -1934,6 +2001,7 @@ namespace Qafl::Edit
             EditTags* m_tags = nullptr;
             StrengthBar* m_strength = nullptr;
             QLabel* m_strengthLabel = nullptr;
+            QLabel* m_siteHint = nullptr;
             QLabel* m_pendingAttachments = nullptr;
             bool m_prompt = false;
             bool m_retired = false;

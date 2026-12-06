@@ -450,3 +450,17 @@ void TestEntrySearcher::testTotpSearch()
     QVERIFY(!m_searchResult.contains(entry2));
     QVERIFY(!m_searchResult.contains(entry3));
 }
+
+void TestEntrySearcher::testArabicNormalization()
+{
+    auto entry1 = new Entry();
+    entry1->setGroup(m_rootGroup);
+    entry1->setTitle(QStringLiteral("الأهلي المصري — مكتبة الإسكندرية"));
+    entry1->setNotes(QStringLiteral("بطاقـة مصطفى"));
+
+    QCOMPARE(m_entrySearcher.search(QStringLiteral("الاهلي"), m_rootGroup).count(), 1);
+    QCOMPARE(m_entrySearcher.search(QStringLiteral("المصري"), m_rootGroup).count(), 1);
+    QCOMPARE(m_entrySearcher.search(QStringLiteral("الاسكندريه"), m_rootGroup).count(), 1);
+    QCOMPARE(m_entrySearcher.search(QStringLiteral("مكتبه"), m_rootGroup).count(), 1);
+    QCOMPARE(m_entrySearcher.search(QStringLiteral("بطاقة مصطفي"), m_rootGroup).count(), 1);
+}

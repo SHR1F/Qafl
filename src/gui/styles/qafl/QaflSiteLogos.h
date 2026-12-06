@@ -36,6 +36,8 @@ namespace Qafl::SiteLogos
     void fetchForEntry(DatabaseWidget* databaseWidget, Entry* entry);
     void backfillVault(DatabaseWidget* databaseWidget);
     QString backfillTitle();
+    void clearLogoCache();
+    void setAllowLoopbackForTesting(bool allow);
 } // namespace Qafl::SiteLogos
 
 #endif // KPXC_FEATURE_NETWORK

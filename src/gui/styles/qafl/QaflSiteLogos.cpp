@@ -37,8 +37,13 @@
 #include <QBuffer>
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QHash>
+#include <QHostAddress>
 #include <QImage>
 #include <QImageReader>
 #include <QList>
@@ -50,7 +55,9 @@
 #include <QPointer>
 #include <QProgressDialog>
 #include <QQueue>
+#include <QSaveFile>
 #include <QSet>
+#include <QStandardPaths>
 #include <QString>
 #include <QStringList>
 #include <QSvgRenderer>
@@ -75,7 +82,181 @@ namespace Qafl::SiteLogos
         constexpr int OutputIconSize = 128;
         constexpr int MaxRasterDecodeDim = 4096;
         constexpr int MaxHtmlCandidates = 4;
+        constexpr qint64 DiskCacheTtlSecs = 30LL * 24 * 60 * 60;
         constexpr auto ServiceObjectName = "qaflSiteLogoService";
+        bool g_allowLoopbackForTesting = false;
+
+        bool allowLoopbackHost()
+        {
+            return g_allowLoopbackForTesting && QStandardPaths::isTestModeEnabled();
+        }
+
+        bool isPrivateOrInternalIp(const QHostAddress& addr, bool allowLoopback)
+        {
+            if (addr.isNull()) {
+                return false;
+            }
+            if (addr.isLoopback()) {
+                return !allowLoopback;
+            }
+            if (addr.isLinkLocal() || addr.isMulticast() || addr.isBroadcast()) {
+                return true;
+            }
+            if (addr.protocol() == QAbstractSocket::IPv4Protocol) {
+                const quint32 ip = addr.toIPv4Address();
+                if (ip == 0 || (ip >> 24) == 10 || ((ip >> 20) == (172U << 4 | 1U)) || ((ip >> 16) == 0xC0A8U)
+                    || ((ip >> 22) == (100U << 2 | 1U)) || ((ip >> 24) == 127 && !allowLoopback)) {
+                    return true;
+                }
+            } else if (addr.protocol() == QAbstractSocket::IPv6Protocol) {
+                if (addr == QHostAddress::AnyIPv6) {
+                    return true;
+                }
+                const auto bytes = addr.toIPv6Address();
+                if ((bytes[0] & 0xFEU) == 0xFCU || (bytes[0] == 0xFEU && (bytes[1] & 0xC0U) == 0x80U)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool hasMixedScriptHomograph(const QString& host)
+        {
+            const QStringList labels = host.split(QLatin1Char('.'), Qt::SkipEmptyParts);
+            for (const QString& label : labels) {
+                QString decoded = label;
+                if (label.startsWith(QLatin1String("xn--"), Qt::CaseInsensitive)) {
+                    decoded = QUrl::fromAce(label.toLatin1(), QUrl::IgnoreIDNWhitelist);
+                    if (decoded.isEmpty() || decoded.startsWith(QLatin1String("xn--"), Qt::CaseInsensitive)) {
+                        return true;
+                    }
+                }
+                QChar::Script primary = QChar::Script_Common;
+                for (const QChar ch : decoded) {
+                    const auto s = ch.script();
+                    if (s == QChar::Script_Common || s == QChar::Script_Inherited || s == QChar::Script_Unknown) {
+                        continue;
+                    }
+                    if (primary == QChar::Script_Common) {
+                        primary = s;
+                    } else if (primary != s) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        bool isFetchableHost(const QUrl& origin)
+        {
+            if (!origin.isValid()) {
+                return false;
+            }
+            QString host = origin.host().trimmed().toLower();
+            while (host.endsWith(QLatin1Char('.'))) {
+                host.chop(1);
+            }
+            if (host.isEmpty()) {
+                return false;
+            }
+            const bool allowLoopback = allowLoopbackHost();
+            if (host == QLatin1String("localhost") || host.endsWith(QLatin1String(".localhost"))) {
+                return allowLoopback;
+            }
+            const QHostAddress ip(host);
+            if (!ip.isNull()) {
+                return !isPrivateOrInternalIp(ip, allowLoopback);
+            }
+            if (!host.contains(QLatin1Char('.'))) {
+                return false;
+            }
+            static const QLatin1String blockedSuffixes[] = {
+                QLatin1String(".local"),
+                QLatin1String(".internal"),
+                QLatin1String(".lan"),
+                QLatin1String(".home"),
+                QLatin1String(".corp"),
+                QLatin1String(".intranet"),
+                QLatin1String(".localdomain"),
+                QLatin1String(".arpa"),
+            };
+            for (const auto& suffix : blockedSuffixes) {
+                if (host.endsWith(suffix)) {
+                    return false;
+                }
+            }
+            if (hasMixedScriptHomograph(host)) {
+                return false;
+            }
+            return true;
+        }
+
+        QString logoCacheDir()
+        {
+            const QString base = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+            return base.isEmpty() ? QString() : QDir(base).filePath(QStringLiteral("qafl-logos"));
+        }
+
+        QString logoCachePath(const QUrl& origin)
+        {
+            const QString dir = logoCacheDir();
+            QString host = origin.host().trimmed().toLower();
+            if (host.startsWith(QLatin1String("www."))) {
+                host.remove(0, 4);
+            }
+            if (dir.isEmpty() || host.isEmpty()) {
+                return {};
+            }
+            QString keyInput = origin.scheme().toLower() + QStringLiteral("://") + host;
+            if (origin.port() != -1) {
+                keyInput += QStringLiteral(":%1").arg(origin.port());
+            }
+            const QByteArray digest = QCryptographicHash::hash(keyInput.toUtf8(), QCryptographicHash::Sha256).toHex();
+            return QDir(dir).filePath(QString::fromLatin1(digest) + QStringLiteral(".png"));
+        }
+
+        QByteArray readDiskCachedLogo(const QUrl& origin)
+        {
+            const QString path = logoCachePath(origin);
+            if (path.isEmpty()) {
+                return {};
+            }
+            const QFileInfo info(path);
+            if (!info.exists() || info.size() <= 0 || info.size() > MaxIconBytes) {
+                return {};
+            }
+            if (info.lastModified().toUTC().secsTo(QDateTime::currentDateTimeUtc()) > DiskCacheTtlSecs) {
+                QFile::remove(path);
+                return {};
+            }
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly)) {
+                return {};
+            }
+            const QByteArray bytes = file.readAll();
+            const QImage decoded = QImage::fromData(bytes);
+            if (decoded.isNull() || decoded.width() < MinRasterSize || decoded.height() < MinRasterSize) {
+                QFile::remove(path);
+                return {};
+            }
+            return bytes;
+        }
+
+        void writeDiskCachedLogo(const QUrl& origin, const QByteArray& bytes)
+        {
+            if (bytes.isEmpty() || bytes.size() > MaxIconBytes) {
+                return;
+            }
+            const QString path = logoCachePath(origin);
+            const QString dir = logoCacheDir();
+            if (path.isEmpty() || dir.isEmpty() || !QDir().mkpath(dir)) {
+                return;
+            }
+            QSaveFile out(path);
+            if (out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size()) {
+                out.commit();
+            }
+        }
 
         struct Text
         {
@@ -564,6 +745,14 @@ namespace Qafl::SiteLogos
                 return state;
             }
 
+        public:
+            static void clearSessionResults()
+            {
+                session().results.clear();
+            }
+
+        private:
+
             void scheduleNextHost()
             {
                 auto& state = session();
@@ -636,7 +825,7 @@ namespace Qafl::SiteLogos
                 }
 
                 const QUrl origin = normalizedOrigin(entry);
-                if (!origin.isValid() || IconTheme::hasBuiltInBrand(origin)) {
+                if (!origin.isValid() || !isFetchableHost(origin) || IconTheme::hasBuiltInBrand(origin)) {
                     return;
                 }
 
@@ -668,7 +857,8 @@ namespace Qafl::SiteLogos
                     return false;
                 }
                 const auto origin = normalizedOrigin(entry);
-                if (!origin.isValid() || (kind != RequestKind::SingleItem && IconTheme::hasBuiltInBrand(origin))) {
+                if (!origin.isValid() || !isFetchableHost(origin)
+                    || (kind != RequestKind::SingleItem && IconTheme::hasBuiltInBrand(origin))) {
                     return false;
                 }
                 const auto key = origin.toString();
@@ -722,10 +912,20 @@ namespace Qafl::SiteLogos
                     if (result != state.results.cend()) {
                         state.results.remove(key);
                     }
+                    const QUrl originUrl(key);
+                    if (!isFetchableHost(originUrl)) {
+                        completeLookup(key, {});
+                        continue;
+                    }
+                    if (const QByteArray cached = readDiskCachedLogo(originUrl); !cached.isEmpty()) {
+                        state.results[key] = cached;
+                        completeLookup(key, cached);
+                        continue;
+                    }
 
                     state.active = this;
                     m_activeOrigin = key;
-                    m_activeOriginUrl = QUrl(key);
+                    m_activeOriginUrl = originUrl;
                     m_htmlBaseUrl = m_activeOriginUrl;
                     m_step = Step::HtmlRoot;
                     m_redirects = 0;
@@ -887,6 +1087,7 @@ namespace Qafl::SiteLogos
                         const QByteArray serialized = icon.isNull() ? QByteArray{} : Icons::saveToBytes(icon);
                         if (!serialized.isEmpty()) {
                             session().results[m_activeOrigin] = serialized;
+                            writeDiskCachedLogo(m_activeOriginUrl, serialized);
                             completeLookup(m_activeOrigin, serialized);
                             finishCurrentHost();
                             return;
@@ -1113,8 +1314,9 @@ namespace Qafl::SiteLogos
 
     bool canFetchForEntry(DatabaseWidget* widget, const Entry* entry)
     {
+        const QUrl origin = normalizedOrigin(entry);
         return canFetchForVault(widget) && availableForLogo(widget->database().data(), entry)
-               && normalizedOrigin(entry).isValid();
+               && origin.isValid() && isFetchableHost(origin);
     }
 
     void install(DatabaseWidget* widget)
@@ -1141,6 +1343,25 @@ namespace Qafl::SiteLogos
     QString backfillTitle()
     {
         return Text::tr("Get logos for existing items…");
+    }
+
+    void clearLogoCache()
+    {
+        SiteLogoService::clearSessionResults();
+        const QString dirPath = logoCacheDir();
+        if (!dirPath.isEmpty()) {
+            QDir dir(dirPath);
+            if (dir.exists()) {
+                dir.removeRecursively();
+            }
+        }
+    }
+
+    void setAllowLoopbackForTesting(bool allow)
+    {
+        if (QStandardPaths::isTestModeEnabled()) {
+            g_allowLoopbackForTesting = allow;
+        }
     }
 } // namespace Qafl::SiteLogos
 

@@ -270,3 +270,8 @@ breaks in the multiline TS entries and preserve the bidi isolates in the About c
 ### Task 6 Unified Inline Create/Edit, Named Chips, Recovery Codes & Secret-in-Notes
 | `src/gui/DatabaseWidget.cpp` | `// QAFL-HOOK: create and edit entries in place` in `switchToEntryEdit(Entry*, bool)` | Route both entry creation and editing in Qafl Cards mode into `Qafl::Edit::beginInPlace(..., create, finishCreate)` while leaving Classic theme on `EditEntryWidget`. |
 | `share/translations/keepassxc_ar.ts` | `Qafl::SafetySummary`, `Qafl::Cockpit`, `Qafl::Edit::Card`, `EntryPreviewWidget` contexts | Localize interactive Recovery Codes, Secret-in-Notes detection, named password action chips, and `GuidedRotationBar` action labels. |
+
+### Task 7 Real Logos, Luminance Plates, Privacy Cache, Arabic Search & Smart Offline
+| `src/core/EntrySearcher.h`, `src/core/EntrySearcher.cpp` | `// QAFL-HOOK: Arabic text normalization for vault search` | Fast-path Arabic normalization (`أ/إ/آ/ٱ → ا`, `ة → ه`, `ى → ي`, strip diacritics + tatweel) in vault search for case-insensitive non-exact terms; pure ASCII and exact (`+`) queries unchanged. |
+| `src/gui/styles/qafl/QaflIcons.cpp` | `customEntryIcon(...)` luminance-based dark/light plate selection | Use warm light plate (`logoPlate`) behind dark transparent marks in Dark mode (`luminance < 0.35`), and elevated dark plate behind bright marks. |
+| `src/gui/styles/qafl/QaflSiteLogos.{h,cpp}` | Private/internal host block + 30-day SHA-256 disk cache (`qafl-logos/`) | Block RFC 1918, loopback, link-local, ULA, internal TLDs, single-label, and mixed-script IDN homographs; cache positive fetches on disk for 30 days and clear via Security settings. |

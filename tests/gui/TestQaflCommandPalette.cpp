@@ -39,6 +39,7 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QPainter>
+#include <QPushButton>
 #include <QScopeGuard>
 #include <QShortcut>
 #include <QSignalSpy>
@@ -405,18 +406,21 @@ private slots:
         QVERIFY(!widget->isSearchActive());
         QVERIFY(search()->text().isEmpty());
 
-        // "New item named “<query>”" opens the existing new-entry flow with the title prefilled.
+        // "New item named "<query>"" opens the inline new-entry card with the title prefilled.
         QTest::keyClicks(search(), "Brand New Login");
         QVERIFY(palette()->isVisible());
         QVERIFY(itemTitles().isEmpty());
         QCOMPARE(results()->currentIndex().data().toString(), QStringLiteral("New item named “Brand New Login”"));
         QTest::keyClick(search(), Qt::Key_Return);
         QVERIFY(!palette()->isVisible());
-        QCOMPARE(widget->currentMode(), DatabaseWidget::Mode::EditEntryMode);
-        auto* titleEdit = widget->currentWidget()->findChild<QLineEdit*>("titleEdit");
-        QVERIFY(titleEdit);
+        QTRY_VERIFY(widget->isEntryEditActive());
+        QCOMPARE(widget->currentMode(), DatabaseWidget::Mode::ViewMode);
+        auto* titleEdit = widget->findChild<QLineEdit*>("qaflEditTitle");
+        auto* cancelButton = widget->findChild<QPushButton*>("qaflEditCancel");
+        QVERIFY(titleEdit && cancelButton);
         QCOMPARE(titleEdit->text(), QStringLiteral("Brand New Login"));
-        QMetaObject::invokeMethod(widget->currentWidget(), "cancel", Qt::DirectConnection);
+        cancelButton->click();
+        QTRY_VERIFY(!widget->isEntryEditActive());
         QCOMPARE(widget->currentMode(), DatabaseWidget::Mode::ViewMode);
     }
 
@@ -569,10 +573,12 @@ private slots:
         QCOMPARE(results()->model()->index(0, 0).data().toString(), QStringLiteral("Create login for example.test"));
         QTest::keyClick(search(), Qt::Key_Return);
         QTRY_VERIFY(widget->isEntryEditActive());
-        auto* title = widget->currentWidget()->findChild<QLineEdit*>("titleEdit");
-        QVERIFY(title);
+        auto* title = widget->findChild<QLineEdit*>("qaflEditTitle");
+        auto* cancelButton = widget->findChild<QPushButton*>("qaflEditCancel");
+        QVERIFY(title && cancelButton);
         QCOMPARE(title->text(), QStringLiteral("example.test"));
-        QMetaObject::invokeMethod(widget->currentWidget(), "cancel", Qt::DirectConnection);
+        cancelButton->click();
+        QTRY_VERIFY(!widget->isEntryEditActive());
     }
 
     void actionsAndLockedDatabase()

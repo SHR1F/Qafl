@@ -135,8 +135,8 @@ private slots:
                 ++count;
             }
         }
-        // Icons shipped by the Qafl theme (docs/design/icon-map.json + Qafl 2.0 monitor action icon).
-        QCOMPARE(count, 104);
+        // Icons shipped by the Qafl theme (docs/design/icon-map.json + Task 5 Lucide additions).
+        QCOMPARE(count, 119);
     }
 
     void testStrokeFolderPickedBySize()
@@ -665,6 +665,42 @@ private slots:
         QCOMPARE(previewImage.pixelColor(0, 0).alpha(), 0);
         QVERIFY(hasPixelNear(previewImage, QColor(245, 240, 230)));
         QVERIFY(hasPixelNear(previewImage, QColor(11, 127, 99)));
+    }
+
+    void testLuminancePlatesInDarkMode()
+    {
+        Qafl::setTheme(true, true);
+        const auto tokens = Qafl::current();
+        Database db;
+
+        auto makeMark = [](QColor fill) {
+            QImage img(64, 64, QImage::Format_ARGB32);
+            img.fill(Qt::transparent);
+            QPainter p(&img);
+            p.fillRect(16, 16, 32, 32, fill);
+            return Icons::saveToBytes(img);
+        };
+
+        auto* darkMark = new Entry;
+        darkMark->setUuid(QUuid::createUuid());
+        darkMark->setTitle(QStringLiteral("DarkMark"));
+        darkMark->setGroup(db.rootGroup());
+        const QUuid darkUuid = QUuid::createUuid();
+        db.metadata()->addCustomIcon(darkUuid, makeMark(QColor(18, 20, 22)));
+        darkMark->setIcon(darkUuid);
+
+        auto* lightMark = new Entry;
+        lightMark->setUuid(QUuid::createUuid());
+        lightMark->setTitle(QStringLiteral("LightMark"));
+        lightMark->setGroup(db.rootGroup());
+        const QUuid lightUuid = QUuid::createUuid();
+        db.metadata()->addCustomIcon(lightUuid, makeMark(QColor(235, 245, 250)));
+        lightMark->setIcon(lightUuid);
+
+        const QImage darkRendered = Qafl::IconTheme::entryIconPixmap(darkMark, Large, nullptr, 64).toImage();
+        const QImage lightRendered = Qafl::IconTheme::entryIconPixmap(lightMark, Large, nullptr, 64).toImage();
+        QVERIFY(hasPixelNear(darkRendered, QColor(tokens.logoPlate)));
+        QVERIFY(hasPixelNear(lightRendered, QColor(tokens.bgElevated)));
     }
 };
 

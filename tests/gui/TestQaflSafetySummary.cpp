@@ -987,6 +987,16 @@ private slots:
         QVERIFY(std::any_of(summary.rows.cbegin(), summary.rows.cend(), [](const S::Row& r) {
             return r.text == QStringLiteral("1 of 3 recovery codes left") && r.tone == Tone::Attention;
         }));
+
+        auto ssoDb = makeDatabase();
+        const QString ssoPass = strong("sso");
+        auto* google = addEntry(ssoDb->rootGroup(), QStringLiteral("Google"), ssoPass, QStringLiteral("https://google.com"));
+        auto* youtube = addEntry(ssoDb->rootGroup(), QStringLiteral("YouTube"), ssoPass, QStringLiteral("https://youtube.com"));
+        QVERIFY(youtube);
+        QCOMPARE(S::otherUsers(google), 0);
+        auto* unrelated = addEntry(ssoDb->rootGroup(), QStringLiteral("Github"), ssoPass, QStringLiteral("https://github.com"));
+        QVERIFY(unrelated);
+        QCOMPARE(S::otherUsers(google), 2);
     }
 
     void testPerformanceWith5000Entries()

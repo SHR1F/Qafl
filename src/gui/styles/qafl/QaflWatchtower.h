@@ -116,6 +116,7 @@ namespace Qafl::Watchtower
 
     // Uses a packaged directory and matches complete HTTP(S) domain labels, including subdomains.
     Site siteForWebsite(const QString& website);
+    QString sharedCredentialFamily(const QString& website);
     QUrl websiteUrl(const QString& website);
     Survival vaultSurvival(const Database& database);
     Report analyze(const QSharedPointer<Database>& database, const QDateTime& now = QDateTime::currentDateTime());

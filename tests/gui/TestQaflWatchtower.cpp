@@ -833,6 +833,18 @@ private slots:
         QVERIFY(upgrades.first().entry == entry);
         QVERIFY(!upgrades.first().reason.contains(QStringLiteral("3333-4444")));
         QVERIFY(!upgrades.first().reason.contains(QStringLiteral("7777-8888")));
+
+        // Shared SSO domain family suppresses false-positive Reused warnings.
+        auto ssoDb = makeDatabase();
+        const QString ssoPass = strong(QStringLiteral("google-sso"));
+        addEntry(ssoDb, QStringLiteral("Google"), ssoPass, QStringLiteral("https://accounts.google.com"));
+        addEntry(ssoDb, QStringLiteral("YouTube"), ssoPass, QStringLiteral("https://www.youtube.com"));
+        const auto ssoReport = Radar::analyze(ssoDb, QDateTime::currentDateTimeUtc());
+        QVERIFY(ssoReport.of(Category::Reused).isEmpty());
+
+        addEntry(ssoDb, QStringLiteral("GitHub"), ssoPass, QStringLiteral("https://github.com"));
+        const auto mixedReport = Radar::analyze(ssoDb, QDateTime::currentDateTimeUtc());
+        QCOMPARE(mixedReport.of(Category::Reused).size(), 3);
     }
 
     void cleanupTestCase()
