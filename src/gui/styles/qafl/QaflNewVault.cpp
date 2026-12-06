@@ -270,6 +270,44 @@ namespace Qafl
                     form->setVerticalSpacing(6);
                 }
 
+                QStringList syncNames;
+                const QString home = QDir::homePath();
+                const struct
+                {
+                    const char* label;
+                    QString path;
+                } candidates[] = {
+                    {"OneDrive", qEnvironmentVariable("OneDrive").isEmpty() ? home + QStringLiteral("/OneDrive")
+                                                                            : qEnvironmentVariable("OneDrive")},
+                    {"Dropbox", home + QStringLiteral("/Dropbox")},
+                    {"Google Drive", home + QStringLiteral("/Google Drive")},
+                    {"My Drive", home + QStringLiteral("/My Drive")},
+                };
+                for (const auto& candidate : candidates) {
+                    if (!candidate.path.isEmpty() && QDir(candidate.path).exists()
+                        && !syncNames.contains(QLatin1String(candidate.label))) {
+                        syncNames.append(QLatin1String(candidate.label));
+                    }
+                }
+                if (!syncNames.isEmpty()) {
+                    auto* hint = new QFrame(page);
+                    hint->setObjectName(QStringLiteral("qaflSyncFolderHint"));
+                    hint->setProperty("qaflNote", QStringLiteral("info"));
+                    hint->setAttribute(Qt::WA_StyledBackground, true);
+                    auto* row = new QHBoxLayout(hint);
+                    row->setContentsMargins(12, 10, 12, 10);
+                    row->setSpacing(10);
+                    row->addWidget(new NoteIcon(hint), 0, Qt::AlignTop);
+                    auto* text = plainLabel(
+                        tr("Detected sync folders (%1). Saving your vault file inside one keeps it synced across "
+                           "devices with KeePassDX or Strongbox.")
+                            .arg(syncNames.join(QStringLiteral(", "))));
+                    text->setObjectName(QStringLiteral("qaflSyncFolderHintText"));
+                    row->addWidget(text, 1);
+                    if (auto* pageLayout = qobject_cast<QVBoxLayout*>(page->layout())) {
+                        pageLayout->addWidget(hint);
+                    }
+                }
             }
 
             static BackupSection* polishPasswordPage(NewDatabaseWizardPage* page)

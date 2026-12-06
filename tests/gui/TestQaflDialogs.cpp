@@ -1471,6 +1471,10 @@ private slots:
             verifyTokenAbsentFromWizard(wizard, plantedToken);
             verifyNoRunningAnimations();
 
+            auto* trashCheck = wizard.currentPage()->findChild<QCheckBox*>("qaflImportTrashCheck");
+            QVERIFY(trashCheck && trashCheck->isVisible());
+            QVERIFY(!trashCheck->isChecked());
+
             // Finish and compare imported database entries with classic import.
             wizard.accept();
             QCOMPARE(wizard.result(), static_cast<int>(QDialog::Accepted));
@@ -1760,6 +1764,21 @@ private slots:
         QVERIFY(warning->mapTo(encPage, QPoint()).y() < encTabs->mapTo(encPage, QPoint()).y());
         QCOMPARE(encTabs->count(), 2);
         QCOMPARE(encTabs->currentIndex(), 0);
+        auto* pqSection = encPage->findChild<QWidget*>("qaflVaultSectionCryptoPQ");
+        auto* pqSummary = encPage->findChild<QLabel*>("qaflVaultCryptoSummary");
+        QVERIFY(pqSection && pqSection->isVisible());
+        QVERIFY(pqSummary && pqSummary->text().contains(QStringLiteral("Botan")));
+
+        // General page: Sync/mobile and Backup history sections.
+        dialog.setCurrentPage(0);
+        QCoreApplication::processEvents();
+        auto* genPage = stack->widget(0);
+        QVERIFY(genPage->findChild<QWidget*>("qaflVaultSectionSyncMobile"));
+        QVERIFY(genPage->findChild<QLabel*>("qaflVaultSyncStatus"));
+        QVERIFY(genPage->findChild<QPushButton*>("qaflVaultMergeCopyButton"));
+        QVERIFY(genPage->findChild<QWidget*>("qaflVaultSectionBackups"));
+        QVERIFY(genPage->findChild<QListWidget*>("qaflVaultBackupList"));
+        QVERIFY(genPage->findChild<QPushButton*>("qaflVaultOpenBackupButton"));
 
         // Keyboard Tab order follows visual order across pages.
         dialog.setCurrentPage(0);

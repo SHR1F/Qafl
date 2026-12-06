@@ -4403,6 +4403,41 @@ private slots:
         QVERIFY(groupSplitter->isVisible());
     }
 
+    void testLockAndNewItemHiddenWhenLocked()
+    {
+        auto& window = createWindow();
+        window.resize(1100, 720);
+        window.show();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        QCoreApplication::processEvents();
+
+        auto* newItemBtn = window.findChild<QToolButton*>(QStringLiteral("qaflNewItem"));
+        auto* lockBtn = window.findChild<QToolButton*>(QStringLiteral("qaflLock"));
+        auto* countdownBtn = window.findChild<QToolButton*>(QStringLiteral("qaflLockCountdown"));
+        QVERIFY(newItemBtn && lockBtn && countdownBtn);
+
+        // On welcome screen (no unlocked vault), New Item, Lock, and countdown are hidden.
+        QTRY_VERIFY(newItemBtn->isHidden());
+        QVERIFY(lockBtn->isHidden());
+        QVERIFY(countdownBtn->isHidden());
+
+        // Unlock a vault -> New Item and Lock appear.
+        auto db = makeVault(QStringLiteral("LockStateVault"));
+        db->markAsClean();
+        auto* dbWidget = addOpenVault(window, db);
+        QVERIFY(dbWidget);
+        QTRY_VERIFY(newItemBtn->isVisible());
+        QVERIFY(lockBtn->isVisible());
+
+        // Lock vault -> New Item, Lock, and countdown hide again.
+        db->markAsClean();
+        QVERIFY(dbWidget->lock());
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(newItemBtn->isHidden());
+        QVERIFY(lockBtn->isHidden());
+        QVERIFY(countdownBtn->isHidden());
+    }
+
 private:
     Q_INVOKABLE void ignoreClassicUrl(const QUrl&)
     {

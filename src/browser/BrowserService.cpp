@@ -1863,3 +1863,37 @@ void BrowserService::processClientMessage(QLocalSocket* socket, const QJsonObjec
     auto response = action->processClientMessage(socket, message);
     m_browserHost->sendClientMessage(socket, response);
 }
+
+// QAFL-HOOK: browser TOTP enrollment handler and prompt
+void BrowserService::setEnrollTotpHandler(EnrollTotpHandler handler)
+{
+    m_enrollTotpHandler = std::move(handler);
+}
+
+QJsonObject BrowserService::showEnrollTotpPrompt(const QString& otpauthUri,
+                                                 const QString& origin,
+                                                 const StringPairList& keyList)
+{
+    auto db = getDatabase();
+    if (!db) {
+        return QJsonObject{{QStringLiteral("errorCode"), QString::number(ERROR_KEEPASS_DATABASE_NOT_OPENED)}};
+    }
+    if (m_dialogActive) {
+        return QJsonObject{{QStringLiteral("errorCode"), QString::number(ERROR_KEEPASS_ACTION_CANCELLED_OR_DENIED)}};
+    }
+    if (!m_enrollTotpHandler) {
+        return QJsonObject{{QStringLiteral("enrolled"), QStringLiteral("false")}, {QStringLiteral("uuid"), QString()}};
+    }
+
+    QList<Entry*> matched;
+    if (!origin.trimmed().isEmpty()) {
+        matched = keyList.isEmpty() ? searchEntries(db, origin, QString()) : searchEntries(origin, QString(), keyList);
+    }
+
+    m_dialogActive = true;
+    raiseWindow();
+    const QJsonObject result = m_enrollTotpHandler(m_currentDatabaseWidget, db, matched, otpauthUri, origin);
+    m_dialogActive = false;
+    hideWindow();
+    return result;
+}

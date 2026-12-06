@@ -25,6 +25,8 @@
 #include "core/Entry.h"
 #include "gui/PasswordGeneratorWidget.h"
 
+#include <functional>
+
 class QLocalSocket;
 
 typedef QPair<QString, QString> StringPair;
@@ -97,6 +99,14 @@ public:
     QJsonObject showPasskeysAuthenticationPrompt(const QJsonObject& publicKeyOptions,
                                                  const QString& origin,
                                                  const StringPairList& keyList);
+
+    // QAFL-HOOK: browser TOTP enrollment handler decoupled from keepassxc_gui for static-lib link order
+    using EnrollTotpHandler = std::function<QJsonObject(
+        QWidget*, const QSharedPointer<Database>&, const QList<Entry*>&, const QString&, const QString&)>;
+    void setEnrollTotpHandler(EnrollTotpHandler handler);
+    QJsonObject showEnrollTotpPrompt(const QString& otpauthUri,
+                                     const QString& origin,
+                                     const StringPairList& keyList);
     void addPasskeyToGroup(const QSharedPointer<Database>& db,
                            Group* group,
                            const QString& url,
@@ -224,12 +234,14 @@ private:
 
     QPointer<DatabaseWidget> m_currentDatabaseWidget;
     QPointer<PasswordGeneratorWidget> m_passwordGenerator;
+    EnrollTotpHandler m_enrollTotpHandler; // QAFL-HOOK: browser TOTP enrollment IPC
 
     Q_DISABLE_COPY(BrowserService);
 
     friend class TestBrowser;
     friend class TestPasskeys;
     friend class TestGuiBrowser;
+    friend class TestQaflEnrollTotp;
 };
 
 static inline BrowserService* browserService()

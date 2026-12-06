@@ -92,6 +92,8 @@ include_directories(testguiattachments PRIVATE ${PROJECT_SOURCE_DIR}/src/gui/ent
 
 if(KPXC_FEATURE_BROWSER)
     add_unit_test(NAME testguibrowser SOURCES TestGuiBrowser.cpp ../util/TemporaryFile.cpp LIBS ${TEST_LIBRARIES})
+    add_unit_test(NAME testqaflenrolltotp SOURCES TestQaflEnrollTotp.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: browser TOTP enrollment tests
+    add_dependencies(testqaflenrolltotp translations)
 endif()
 
 if(KPXC_FEATURE_FDOSECRETS)

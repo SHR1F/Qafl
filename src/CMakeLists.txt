@@ -330,6 +330,7 @@ add_subdirectory(proxy)
 if(KPXC_FEATURE_BROWSER)
     set(browser_LIB browser)
     list(APPEND gui_SOURCES
+            gui/styles/qafl/QaflEnrollTotp.cpp # QAFL-HOOK: browser TOTP enrollment dialog
             gui/dbsettings/DatabaseSettingsWidgetBrowser.cpp
             gui/entry/EntryURLModel.cpp
             gui/reports/ReportsPageBrowserStatistics.cpp

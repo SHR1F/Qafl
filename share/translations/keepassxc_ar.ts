@@ -15082,4 +15082,88 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>التالي: %1</translation>
     </message>
 </context>
+<context>
+    <name>QaflEnrollTotp</name>
+    <message>
+        <source>No authenticator setup link was provided.</source>
+        <translation>لم يتم توفير رابط إعداد المصادقة الثنائية.</translation>
+    </message>
+    <message>
+        <source>The authenticator link exceeds the 64 KiB maximum length.</source>
+        <translation>يتجاوز رابط المصادقة الحد الأقصى المسموح به (64 كيلوبايت).</translation>
+    </message>
+    <message>
+        <source>This link is not a valid TOTP setup code (otpauth://totp/).</source>
+        <translation>هذا الرابط ليس رمز إعداد TOTP صالحًا (otpauth://totp/).</translation>
+    </message>
+    <message>
+        <source>Only time-based codes (otpauth://totp/) are supported.</source>
+        <translation>يتم دعم الرموز المستندة إلى الوقت فقط (otpauth://totp/).</translation>
+    </message>
+    <message>
+        <source>Could not read the TOTP secret or parameters.</source>
+        <translation>تعذّر قراءة سر TOTP أو إعداداته.</translation>
+    </message>
+    <message>
+        <source>The authenticator secret could not generate a code.</source>
+        <translation>تعذّر توليد رمز تحقق من هذا السر.</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::EnrollTotp::Dialog</name>
+    <message>
+        <source>Save 2FA authenticator code</source>
+        <translation>حفظ رمز المصادقة الثنائية</translation>
+    </message>
+    <message>
+        <source>Save 2FA code to your vault</source>
+        <translation>حفظ رمز المصادقة الثنائية في الخزنة</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>متابعة</translation>
+    </message>
+    <message>
+        <source>Save 2FA code</source>
+        <translation>حفظ رمز 2FA</translation>
+    </message>
+    <message>
+        <source>Live verification code preview</source>
+        <translation>معاينة مباشرة لرمز التحقق</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::VaultSettings</name>
+    <message>
+        <source>Sync and mobile</source>
+        <translation>المزامنة والهاتف</translation>
+    </message>
+    <message>
+        <source>Backup history</source>
+        <translation>سجل النسخ الاحتياطية</translation>
+    </message>
+    <message>
+        <source>Merge another copy…</source>
+        <translation>دمج نسخة أخرى…</translation>
+    </message>
+    <message>
+        <source>Open backup as copy…</source>
+        <translation>فتح النسخة الاحتياطية كنسخة…</translation>
+    </message>
+    <message>
+        <source>Cryptographic and post-quantum posture</source>
+        <translation>الوضع التشفيري ومقاومة الحوسبة الكمية</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Import</name>
+    <message>
+        <source>Move plaintext export file to Recycle Bin after import</source>
+        <translation>نقل ملف التصدير النصي غير المشفر إلى سلة المحذوفات بعد الاستيراد</translation>
+    </message>
+</context>
 </TS>

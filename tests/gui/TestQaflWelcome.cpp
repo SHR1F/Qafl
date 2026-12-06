@@ -776,8 +776,12 @@ private slots:
         QTest::keyClick(create, Qt::Key_Return);
         QCOMPARE(created.count(), 1);
         QVERIFY(widget->isEntryEditActive());
-        auto editor = widget->findChild<QWidget*>("editEntryWidget");
-        QVERIFY(QMetaObject::invokeMethod(editor, "cancel"));
+        if (auto* qaflCancel = widget->findChild<QPushButton*>("qaflEditCancel"); qaflCancel && qaflCancel->isVisible()) {
+            qaflCancel->click();
+        } else {
+            auto editor = widget->findChild<QWidget*>("editEntryWidget");
+            QVERIFY(QMetaObject::invokeMethod(editor, "cancel"));
+        }
 
         auto root = widget->database()->rootGroup();
         auto group = new Group;

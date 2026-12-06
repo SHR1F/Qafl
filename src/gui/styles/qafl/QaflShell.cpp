@@ -4,6 +4,10 @@
  */
 
 #include "QaflShell.h"
+#include "config-keepassx.h"
+#ifdef KPXC_FEATURE_BROWSER
+#include "QaflEnrollTotp.h"
+#endif
 #include "QaflHome.h"
 #include "QaflMenus.h"
 #include "QaflShortcuts.h"
@@ -2788,6 +2792,9 @@ namespace Qafl::Shell
     {
         Menus::install(window, tabs);
         Shortcuts::install(window);
+#ifdef KPXC_FEATURE_BROWSER
+        EnrollTotp::install(); // QAFL-HOOK: browser TOTP enrollment IPC
+#endif
         auto* toolbar = window->findChild<QToolBar*>(QStringLiteral("toolBar"));
         auto* search = toolbar->findChild<SearchWidget*>();
         toolbar->setFixedHeight(TopBarHeight);
@@ -2818,7 +2825,7 @@ namespace Qafl::Shell
         auto* add = new NewItemButton(toolbar);
         auto* newEntry = command(window, "actionEntryNew");
         add->bind(newEntry);
-        toolbar->addWidget(add);
+        auto* addItem = toolbar->addWidget(add);
         add->setIconSize({NewItemIconSize, NewItemIconSize});
         NewItem::install(add, newEntry, command(window, "actionImport"));
 
@@ -2829,7 +2836,7 @@ namespace Qafl::Shell
         lock->setToolButtonStyle(Qt::ToolButtonIconOnly);
         lock->setFixedSize(ButtonHeight, ButtonHeight);
         bindButton(lock, command(window, "actionLockDatabase"), lock->text(), true);
-        toolbar->addWidget(lock);
+        auto* lockItem = toolbar->addWidget(lock);
         lock->setIconSize({TopBarIconSize, TopBarIconSize});
 
         auto* pill = toolbarButton(toolbar, "qaflLockCountdown", Text::tr("Lock vault"));
@@ -2841,11 +2848,13 @@ namespace Qafl::Shell
         QObject::connect(pill, &QToolButton::clicked, lockAction, &QAction::trigger);
         auto* inactivity = window->findChild<InactivityTimer*>();
         const QPointer<QTimer> idleTimer = inactivity ? inactivity->findChild<QTimer*>() : nullptr;
-        const auto updateCountdown = [tabs, pill, pillItem, idleTimer, lockAction] {
+        const auto updateCountdown = [tabs, addItem, lockItem, pill, pillItem, idleTimer, lockAction] {
             const auto* vault = tabs->currentDatabaseWidget();
+            const bool unlocked = isActive() && vault && !vault->isLocked();
+            addItem->setVisible(unlocked);
+            lockItem->setVisible(unlocked);
             const int remaining = idleTimer ? idleTimer->remainingTime() : -1;
-            const bool show = isActive() && remaining >= 0 && config()->get(Config::Security_LockDatabaseIdle).toBool()
-                              && vault && !vault->isLocked();
+            const bool show = unlocked && remaining >= 0 && config()->get(Config::Security_LockDatabaseIdle).toBool();
             if (show) {
                 const auto label = formatLockCountdown(remaining);
                 if (pill->text() != label) {
@@ -2861,6 +2870,9 @@ namespace Qafl::Shell
         QObject::connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, pill, updateCountdown);
         QObject::connect(tabs, &DatabaseTabWidget::databaseLocked, pill, updateCountdown);
         QObject::connect(tabs, &DatabaseTabWidget::databaseUnlocked, pill, updateCountdown);
+        QObject::connect(tabs, &QTabWidget::tabCloseRequested, pill, [pill, updateCountdown](int) {
+            QTimer::singleShot(0, pill, updateCountdown);
+        });
         QObject::connect(lockAction, &QAction::changed, pill, updateCountdown);
         countdownUpdate->start(250);
         updateCountdown();

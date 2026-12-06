@@ -25,6 +25,7 @@
 
 #include <QJsonDocument>
 #include <QLocalSocket>
+#include <QUrl>
 
 const int BrowserAction::MaxUrlLength = 256;
 
@@ -40,6 +41,7 @@ static const QString BROWSER_REQUEST_GET_TOTP = QStringLiteral("get-totp");
 static const QString BROWSER_REQUEST_LOCK_DATABASE = QStringLiteral("lock-database");
 static const QString BROWSER_REQUEST_PASSKEYS_GET = QStringLiteral("passkeys-get");
 static const QString BROWSER_REQUEST_PASSKEYS_REGISTER = QStringLiteral("passkeys-register");
+static const QString BROWSER_REQUEST_ENROLL_TOTP = QStringLiteral("enroll-totp"); // QAFL-HOOK: browser TOTP enrollment IPC
 static const QString BROWSER_REQUEST_REQUEST_AUTOTYPE = QStringLiteral("request-autotype");
 static const QString BROWSER_REQUEST_SET_LOGIN = QStringLiteral("set-login");
 static const QString BROWSER_REQUEST_TEST_ASSOCIATE = QStringLiteral("test-associate");
@@ -112,6 +114,8 @@ QJsonObject BrowserAction::handleAction(QLocalSocket* socket, const QJsonObject&
         return handlePasskeysGet(json, action);
     } else if (action.compare(BROWSER_REQUEST_PASSKEYS_REGISTER) == 0) {
         return handlePasskeysRegister(json, action);
+    } else if (action.compare(BROWSER_REQUEST_ENROLL_TOTP) == 0) {
+        return handleEnrollTotp(json, action);
     }
 
     // Action was not recognized
@@ -623,4 +627,50 @@ StringPairList BrowserAction::getConnectionKeys(const BrowserRequest& browserReq
     }
 
     return keyList;
+}
+
+// QAFL-HOOK: browser TOTP enrollment IPC
+QJsonObject BrowserAction::handleEnrollTotp(const QJsonObject& json, const QString& action)
+{
+    if (!m_associated) {
+        return getErrorReply(action, ERROR_KEEPASS_ASSOCIATION_FAILED);
+    }
+
+    const auto browserRequest = decodeRequest(json);
+    if (browserRequest.isEmpty()) {
+        return getErrorReply(action, ERROR_KEEPASS_CANNOT_DECRYPT_MESSAGE);
+    }
+
+    if (!browserService()->isDatabaseOpened()) {
+        return getErrorReply(action, ERROR_KEEPASS_DATABASE_NOT_OPENED);
+    }
+
+    QString otpauthUri = browserRequest.getString("otpauth");
+    if (otpauthUri.isEmpty()) {
+        otpauthUri = browserRequest.getString("uri");
+    }
+    const QString trimmed = otpauthUri.trimmed();
+    if (trimmed.isEmpty() || trimmed.size() > 65536) {
+        return getErrorReply(action, ERROR_KEEPASS_INVALID_TOTP_URI);
+    }
+
+    const QUrl url(trimmed);
+    if (!url.isValid() || url.scheme().compare(QStringLiteral("otpauth"), Qt::CaseInsensitive) != 0
+        || url.host().compare(QStringLiteral("totp"), Qt::CaseInsensitive) != 0) {
+        return getErrorReply(action, ERROR_KEEPASS_INVALID_TOTP_URI);
+    }
+
+    QString origin = browserRequest.getString("origin");
+    if (origin.isEmpty()) {
+        origin = browserRequest.getString("url");
+    }
+
+    const auto res = browserService()->showEnrollTotpPrompt(trimmed, origin, getConnectionKeys(browserRequest));
+    if (res.contains("errorCode")) {
+        return getErrorReply(action, res.value("errorCode").toString().toInt());
+    }
+
+    const Parameters params{{"enrolled", res.value("enrolled").toString(FALSE_STR)},
+                            {"uuid", res.value("uuid").toString()}};
+    return buildResponse(action, browserRequest.incrementedNonce, params);
 }

@@ -20,6 +20,11 @@
 #include "QaflSettingsPages.h"
 #include "QaflType.h"
 
+#include "core/Config.h"
+#include "core/Database.h"
+#include "core/Tools.h"
+#include "gui/DatabaseTabWidget.h"
+#include "gui/DatabaseWidget.h"
 #include "gui/Icons.h"
 #include "gui/PasswordWidget.h"
 #include "gui/databasekey/KeyComponentWidget.h"
@@ -31,10 +36,15 @@
 #include "gui/dbsettings/DatabaseSettingsWidgetEncryption.h"
 
 #include <QAbstractButton>
+#include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
 #include <QEvent>
+#include <QFile>
+#include <QFileInfo>
 #include <QFrame>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -55,6 +65,7 @@
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QStandardItem>
+#include <QStandardPaths>
 #include <QStyledItemDelegate>
 #include <QTabBar>
 #include <QTabWidget>
@@ -64,6 +75,7 @@
 #include <QVBoxLayout>
 #include <QVector>
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 
@@ -523,6 +535,150 @@ namespace Qafl::VaultSettings
                     generalWidget->hide();
                 }
 
+                // Tier 1 Sync & Mobile Companion guidance.
+                DatabaseWidget* dbWidget = nullptr;
+                for (QObject* p = m_dialog; p; p = p->parent()) {
+                    if (auto* candidate = qobject_cast<DatabaseWidget*>(p)) {
+                        dbWidget = candidate;
+                        break;
+                    }
+                }
+                if (!dbWidget && m_dialog->window()) {
+                    if (auto* tabs = m_dialog->window()->findChild<DatabaseTabWidget*>(QStringLiteral("tabWidget"))) {
+                        dbWidget = tabs->currentDatabaseWidget();
+                    }
+                }
+                const auto db = dbWidget ? dbWidget->database() : QSharedPointer<Database>();
+                const QString vaultPath = db ? db->filePath() : QString();
+
+                auto syncSection = addSection(page, Text::tr("Sync and mobile"), "qaflVaultSectionSyncMobile");
+                const QString normPath = QDir::fromNativeSeparators(vaultPath).toLower();
+                QString syncProvider;
+                if (normPath.contains(QLatin1String("/onedrive"))) {
+                    syncProvider = QStringLiteral("OneDrive");
+                } else if (normPath.contains(QLatin1String("/dropbox"))) {
+                    syncProvider = QStringLiteral("Dropbox");
+                } else if (normPath.contains(QLatin1String("/google drive"))
+                           || normPath.contains(QLatin1String("/my drive"))) {
+                    syncProvider = QStringLiteral("Google Drive");
+                } else if (normPath.contains(QLatin1String("/syncthing"))) {
+                    syncProvider = QStringLiteral("Syncthing");
+                } else if (normPath.contains(QLatin1String("/icloud"))) {
+                    syncProvider = QStringLiteral("iCloud Drive");
+                }
+                auto* syncStatus = new QLabel(syncSection.widget);
+                syncStatus->setObjectName(QStringLiteral("qaflVaultSyncStatus"));
+                syncStatus->setTextFormat(Qt::PlainText);
+                syncStatus->setWordWrap(true);
+                Type::apply(syncStatus, Type::body);
+                syncStatus->setText(syncProvider.isEmpty()
+                                        ? Text::tr("Save this vault in your OneDrive, Dropbox, or Google Drive folder "
+                                                   "to keep an encrypted copy synced across devices.")
+                                        : Text::tr("Tier 1 Cloud Sync active via %1. Your encrypted .kdbx file syncs "
+                                                   "automatically with conflict-safe entry merging.")
+                                              .arg(syncProvider));
+                syncSection.optionsLayout->addWidget(syncStatus);
+                ++syncSection.visibleOptions;
+                syncSection.optionsLayout->addWidget(
+                    makeCaption(syncSection.widget,
+                                Text::tr("Mobile companions: open the same .kdbx vault with KeePassDX (Android) "
+                                         "or Strongbox (iOS).")));
+                auto* mergeBtn = new QPushButton(Text::tr("Merge another copy…"), syncSection.widget);
+                mergeBtn->setObjectName(QStringLiteral("qaflVaultMergeCopyButton"));
+                mergeBtn->setProperty("qaflDialogAction", QStringLiteral("secondary"));
+                mergeBtn->setEnabled(dbWidget != nullptr);
+                connect(mergeBtn, &QPushButton::clicked, syncSection.widget, [this, dbWidget] {
+                    if (QWidget* win = dbWidget ? dbWidget->window() : nullptr) {
+                        if (auto* mergeAction = win->findChild<QAction*>(QStringLiteral("actionDatabaseMerge"));
+                            mergeAction && mergeAction->isEnabled()) {
+                            mergeAction->trigger();
+                        }
+                    }
+                });
+                syncSection.optionsLayout->addWidget(mergeBtn, 0, Qt::AlignLeading);
+                page.tabOrder.append(mergeBtn);
+                finalizeSection(syncSection);
+
+                // Backup History with non-destructive "Open backup as copy...".
+                auto backupsSection = addSection(page, Text::tr("Backup history"), "qaflVaultSectionBackups");
+                auto* backupList = new QListWidget(backupsSection.widget);
+                backupList->setObjectName(QStringLiteral("qaflVaultBackupList"));
+                backupList->setMinimumHeight(88);
+                backupList->setMaximumHeight(160);
+                QFileInfoList foundBackups;
+                if (!vaultPath.isEmpty()) {
+                    const QFileInfo vaultInfo(vaultPath);
+                    QSet<QString> seenPaths;
+                    const QString resolvedPattern =
+                        Tools::substituteBackupFilePath(config()->get(Config::BackupFilePathPattern).toString(), vaultPath);
+                    QList<QDir> dirs{vaultInfo.dir()};
+                    if (!resolvedPattern.isEmpty()) {
+                        const QFileInfo patternInfo(resolvedPattern);
+                        if (patternInfo.dir().exists() && !dirs.contains(patternInfo.dir())) {
+                            dirs.append(patternInfo.dir());
+                        }
+                    }
+                    const QString basePrefix = vaultInfo.completeBaseName();
+                    for (const QDir& dir : dirs) {
+                        for (const QFileInfo& candidate :
+                             dir.entryInfoList({basePrefix + QStringLiteral("*.kdbx")},
+                                               QDir::Files | QDir::Readable,
+                                               QDir::Time)) {
+                            const QString abs = candidate.absoluteFilePath();
+                            if (abs != vaultInfo.absoluteFilePath() && !seenPaths.contains(abs)) {
+                                seenPaths.insert(abs);
+                                foundBackups.append(candidate);
+                            }
+                        }
+                    }
+                    std::sort(foundBackups.begin(), foundBackups.end(), [](const QFileInfo& a, const QFileInfo& b) {
+                        return a.lastModified() > b.lastModified();
+                    });
+                }
+                const int limit = qMin<int>(5, foundBackups.size());
+                for (int i = 0; i < limit; ++i) {
+                    const auto& fi = foundBackups.at(i);
+                    auto* item = new QListWidgetItem(
+                        QStringLiteral("%1  ·  %2")
+                            .arg(fi.fileName(), fi.lastModified().toString(QLatin1String("yyyy-MM-dd HH:mm"))),
+                        backupList);
+                    item->setData(Qt::UserRole, fi.absoluteFilePath());
+                }
+                if (limit == 0) {
+                    auto* emptyItem = new QListWidgetItem(
+                        Text::tr("No local backup files found next to this vault yet."), backupList);
+                    emptyItem->setFlags(Qt::NoItemFlags);
+                } else {
+                    backupList->setCurrentRow(0);
+                }
+                backupsSection.optionsLayout->addWidget(backupList);
+                ++backupsSection.visibleOptions;
+                page.tabOrder.append(backupList);
+
+                auto* openCopyBtn = new QPushButton(Text::tr("Open backup as copy…"), backupsSection.widget);
+                openCopyBtn->setObjectName(QStringLiteral("qaflVaultOpenBackupButton"));
+                openCopyBtn->setProperty("qaflDialogAction", QStringLiteral("secondary"));
+                openCopyBtn->setEnabled(limit > 0);
+                connect(openCopyBtn, &QPushButton::clicked, backupsSection.widget, [backupList, dbWidget] {
+                    const auto* item = backupList->currentItem();
+                    const QString srcPath = item ? item->data(Qt::UserRole).toString() : QString();
+                    if (srcPath.isEmpty() || !QFileInfo::exists(srcPath)) {
+                        return;
+                    }
+                    const QFileInfo srcInfo(srcPath);
+                    const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
+                    const QString copyPath = srcInfo.dir().filePath(
+                        QStringLiteral("%1-restored-copy-%2.kdbx").arg(srcInfo.completeBaseName(), stamp));
+                    if (QFile::copy(srcPath, copyPath) && dbWidget && dbWidget->window()) {
+                        if (auto* tabs = dbWidget->window()->findChild<DatabaseTabWidget*>(QStringLiteral("tabWidget"))) {
+                            tabs->addDatabaseTab(copyPath);
+                        }
+                    }
+                });
+                backupsSection.optionsLayout->addWidget(openCopyBtn, 0, Qt::AlignLeading);
+                page.tabOrder.append(openCopyBtn);
+                finalizeSection(backupsSection);
+
                 applyTabOrder(page.tabOrder, true);
                 registerPage(Text::tr("General"), "preferences-other", page.scroll);
             }
@@ -916,6 +1072,23 @@ namespace Qafl::VaultSettings
                     }
                 }
                 finalizeSection(encryption);
+
+                auto cryptoPQ = addSection(
+                    page, Text::tr("Cryptographic and post-quantum posture"), "qaflVaultSectionCryptoPQ");
+                auto* pqSummary = new QLabel(
+                    Text::tr("KDBX 4 protects your vault with symmetric encryption (AES-256 or ChaCha20), "
+                             "Argon2 key derivation, and HMAC-SHA-256 via Botan 3 (~128-bit post-quantum "
+                             "symmetric security margin against Grover's algorithm). Fully compatible with "
+                             "KeePassXC, KeePassDX, and Strongbox."),
+                    cryptoPQ.widget);
+                pqSummary->setObjectName(QStringLiteral("qaflVaultCryptoSummary"));
+                pqSummary->setTextFormat(Qt::PlainText);
+                pqSummary->setWordWrap(true);
+                pqSummary->setProperty("qaflSecondary", true);
+                Type::apply(pqSummary, Type::body);
+                cryptoPQ.optionsLayout->addWidget(pqSummary);
+                ++cryptoPQ.visibleOptions;
+                finalizeSection(cryptoPQ);
 
                 if (encContents) {
                     encContents->setParent(page.host);

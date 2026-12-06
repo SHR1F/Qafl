@@ -275,3 +275,11 @@ breaks in the multiline TS entries and preserve the bidi isolates in the About c
 | `src/core/EntrySearcher.h`, `src/core/EntrySearcher.cpp` | `// QAFL-HOOK: Arabic text normalization for vault search` | Fast-path Arabic normalization (`أ/إ/آ/ٱ → ا`, `ة → ه`, `ى → ي`, strip diacritics + tatweel) in vault search for case-insensitive non-exact terms; pure ASCII and exact (`+`) queries unchanged. |
 | `src/gui/styles/qafl/QaflIcons.cpp` | `customEntryIcon(...)` luminance-based dark/light plate selection | Use warm light plate (`logoPlate`) behind dark transparent marks in Dark mode (`luminance < 0.35`), and elevated dark plate behind bright marks. |
 | `src/gui/styles/qafl/QaflSiteLogos.{h,cpp}` | Private/internal host block + 30-day SHA-256 disk cache (`qafl-logos/`) | Block RFC 1918, loopback, link-local, ULA, internal TLDs, single-label, and mixed-script IDN homographs; cache positive fetches on disk for 30 days and clear via Security settings. |
+
+### Task 8 Sync/Mobile, Backup History, PQ Summary & Browser `enroll-totp`
+| Upstream file | Hook | Purpose |
+| --- | --- | --- |
+| `src/browser/BrowserMessageBuilder.{h,cpp}` | `ERROR_KEEPASS_INVALID_TOTP_URI = 35` (`// QAFL-HOOK: browser TOTP enrollment IPC`) | Return an explicit error code and message when `enroll-totp` receives an empty, >64 KiB, `hotp://`, or invalid URI. |
+| `src/browser/BrowserService.{h,cpp}` | `setEnrollTotpHandler(...)` / `showEnrollTotpPrompt(...)` (`// QAFL-HOOK: browser TOTP enrollment handler decoupled from keepassxc_gui`) | Keep `browser` static lib decoupled from `keepassxc_gui` for MinGW link order while routing matched entries into `Qafl::EnrollTotp::Dialog`. |
+| `src/browser/BrowserAction.{h,cpp}` | `BROWSER_REQUEST_ENROLL_TOTP` / `handleEnrollTotp(...)` (`// QAFL-HOOK: browser TOTP enrollment IPC`) | Require active client association and unlocked vault, enforce 64 KiB + `otpauth://totp/` rules, and encrypt the `enrolled` / `uuid` response. |
+| `src/CMakeLists.txt`, `tests/gui/CMakeLists.txt` | `gui/styles/qafl/QaflEnrollTotp.cpp`, `testqaflenrolltotp` under `if(KPXC_FEATURE_BROWSER)` | Build and test the 6-state browser TOTP enrollment dialog, secret wipe, and encrypted IPC error cases. |

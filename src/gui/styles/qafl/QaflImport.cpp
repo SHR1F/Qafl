@@ -33,9 +33,11 @@
 #include <QAbstractItemModel>
 #include <QApplication>
 #include <QButtonGroup>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QEvent>
+#include <QFile>
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QFrame>
@@ -1145,6 +1147,28 @@ namespace Qafl::Import
 
                 if (auto* destination = buildDestinationSection(m_reviewPage)) {
                     pageLayout->addWidget(destination);
+                }
+
+                if (!filePath.isEmpty() && QFileInfo::exists(filePath)) {
+                    const QString ext = QFileInfo(filePath).suffix().toLower();
+                    if (ext == QLatin1String("csv") || ext == QLatin1String("json") || ext == QLatin1String("xml")
+                        || ext == QLatin1String("txt") || ext == QLatin1String("1pif")
+                        || ext == QLatin1String("1pux")) {
+                        auto* trashCheck = new QCheckBox(
+                            Text::tr("Move plaintext export file to Recycle Bin after import"), m_reviewPage);
+                        trashCheck->setObjectName(QStringLiteral("qaflImportTrashCheck"));
+                        trashCheck->setChecked(false);
+                        Type::apply(trashCheck, Type::body);
+                        pageLayout->addWidget(trashCheck, 0, Qt::AlignLeading);
+                        connect(m_wizard,
+                                &QDialog::accepted,
+                                trashCheck,
+                                [trashCheck, filePath] {
+                                    if (trashCheck->isChecked() && QFileInfo::exists(filePath)) {
+                                        QFile::moveToTrash(filePath);
+                                    }
+                                });
+                    }
                 }
             }
 
