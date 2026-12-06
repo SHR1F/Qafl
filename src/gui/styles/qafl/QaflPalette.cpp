@@ -86,6 +86,7 @@ namespace Qafl
         std::optional<bool> g_testSystemHighContrast;
         std::optional<bool> g_testSystemDark;
         auto g_neutrals = Settings::Neutrals::Warm;
+        auto g_accent = Settings::Accent::Teal;
         int g_applyingTheme = 0;
         bool g_deliveringTheme = false;
         bool g_publishedActive = false;
@@ -368,15 +369,31 @@ namespace Qafl
         }
     } // namespace
 
+    AccentTokens accentTokens(Settings::Accent accent, bool dark)
+    {
+        const auto& presets = dark ? DarkAccentPresets : LightAccentPresets;
+        const auto index = static_cast<size_t>(accent);
+        return presets[index < presets.size() ? index : 0];
+    }
+
     Tokens tokens(bool dark)
     {
         if (isHighContrast()) {
             return dark ? HighContrastDarkTokens : HighContrastLightTokens;
         }
-        if (g_neutrals == Settings::Neutrals::Cool) {
-            return dark ? CoolDarkTokens : CoolLightTokens;
+        Tokens t = (g_neutrals == Settings::Neutrals::Cool) ? (dark ? CoolDarkTokens : CoolLightTokens)
+                                                            : (dark ? NightDarkTokens : WarmLightTokens);
+        if (g_accent != Settings::Accent::Teal) {
+            const AccentTokens a = accentTokens(g_accent, dark);
+            t.accent = a.accent;
+            t.accentHover = a.accentHover;
+            t.accentOn = a.accentOn;
+            t.accentSubtle = a.accentSubtle;
+            t.accentSubtleText = a.accentSubtleText;
+            t.accentSelected = a.accentSelected;
+            t.chipBg = a.chipBg;
         }
-        return dark ? NightDarkTokens : WarmLightTokens;
+        return t;
     }
 
     void resolveTheme(QString& baseTheme)
@@ -402,13 +419,16 @@ namespace Qafl
     void setTheme(bool active, bool dark, bool highContrast)
     {
         const auto neutrals = active ? Settings::neutrals() : g_neutrals;
+        const auto accent = active ? Settings::accent() : g_accent;
         const bool activeChanged = active != g_active;
         const bool changed = activeChanged
-                             || (active && (dark != g_dark || highContrast != g_highContrast || neutrals != g_neutrals));
+                             || (active && (dark != g_dark || highContrast != g_highContrast || neutrals != g_neutrals
+                                            || accent != g_accent));
         g_active = active;
         g_dark = dark;
         g_highContrast = highContrast;
         g_neutrals = neutrals;
+        g_accent = accent;
         if (changed) {
             g_pendingIcons = true;
             if (!g_applyingTheme) {
@@ -603,6 +623,11 @@ namespace Qafl
     bool isHighContrast()
     {
         return isActive() && g_highContrast;
+    }
+
+    Settings::Accent activeAccent()
+    {
+        return g_accent;
     }
 
     quint64 themeGeneration()

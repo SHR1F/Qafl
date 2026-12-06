@@ -42,9 +42,11 @@ public:
 
     void broadcastClientMessage(const QJsonObject& json);
     void sendClientMessage(QLocalSocket* socket, const QJsonObject& json);
+    int activeProxyCount() const; // QAFL-HOOK: read-only connected browser proxy telemetry
 
 signals:
     void clientMessageReceived(QLocalSocket* socket, const QJsonObject& json);
+    void connectionCountChanged(int count); // QAFL-HOOK: read-only connected browser proxy telemetry
 
 private slots:
     void proxyConnected();

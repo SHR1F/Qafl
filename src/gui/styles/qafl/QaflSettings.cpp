@@ -32,6 +32,7 @@
 #include <QLabel>
 #include <QSettings>
 
+#include <algorithm>
 #include <memory>
 
 namespace Qafl::Settings
@@ -53,6 +54,13 @@ namespace Qafl::Settings
         constexpr auto OpenToKey = "Home/OpenTo";
         constexpr auto HomeUserNameKey = "Home/UserName";
         constexpr auto HomeNameAskedKey = "Home/NameAsked";
+        constexpr auto AccentKey = "Appearance/Accent";
+        constexpr auto DensityKey = "Appearance/Density";
+        constexpr auto UiZoomPercentKey = "Appearance/UiZoomPercent";
+        constexpr auto ShowCustomFolderIconsKey = "Appearance/ShowCustomFolderIcons";
+        constexpr auto ReduceMotionKey = "Accessibility/ReduceMotion";
+        constexpr auto AlwaysShowFocusRingsKey = "Accessibility/AlwaysShowFocusRings";
+        constexpr auto PinnedSearchesKey = "Sidebar/PinnedSearches";
         constexpr auto ListStyleControl = "qaflListStyle";
         constexpr auto IconStyleControl = "qaflIconStyle";
         constexpr auto FontModeControl = "qaflFontMode";
@@ -399,6 +407,164 @@ namespace Qafl::Settings
         settings.sync();
         if (previous != asked) {
             emit changes().homeNameChanged();
+        }
+    }
+
+    Accent accent()
+    {
+        const auto value = store().value(QLatin1String(AccentKey)).toString();
+        if (value == QLatin1String("blue")) {
+            return Accent::Blue;
+        }
+        if (value == QLatin1String("indigo")) {
+            return Accent::Indigo;
+        }
+        if (value == QLatin1String("slate")) {
+            return Accent::Slate;
+        }
+        return Accent::Teal;
+    }
+
+    void setAccent(Accent value)
+    {
+        const auto previous = accent();
+        const char* raw = "teal";
+        switch (value) {
+        case Accent::Blue: raw = "blue"; break;
+        case Accent::Indigo: raw = "indigo"; break;
+        case Accent::Slate: raw = "slate"; break;
+        case Accent::Teal: break;
+        }
+        store().setValue(QLatin1String(AccentKey), QLatin1String(raw));
+        if (previous != value) {
+            if (isActive()) {
+                if (auto* app = kpxcApp) {
+                    app->applyTheme();
+                } else {
+                    setTheme(true, isDark(), isHighContrast());
+                }
+            }
+            emit changes().accentChanged();
+        }
+    }
+
+    Density density()
+    {
+        return store().value(QLatin1String(DensityKey)).toString() == QLatin1String("compact")
+                   ? Density::Compact
+                   : Density::Comfortable;
+    }
+
+    void setDensity(Density value)
+    {
+        const auto previous = density();
+        store().setValue(QLatin1String(DensityKey),
+                         value == Density::Compact ? QStringLiteral("compact") : QStringLiteral("comfortable"));
+        if (previous != value) {
+            emit changes().densityChanged();
+        }
+    }
+
+    int uiZoomPercent()
+    {
+        bool ok = false;
+        const int stored = store().value(QLatin1String(UiZoomPercentKey), DefaultUiZoomPercent).toInt(&ok);
+        return ok ? std::clamp(stored, MinUiZoomPercent, MaxUiZoomPercent) : DefaultUiZoomPercent;
+    }
+
+    void setUiZoomPercent(int percent)
+    {
+        const int clamped = std::clamp(percent, MinUiZoomPercent, MaxUiZoomPercent);
+        const int previous = uiZoomPercent();
+        store().setValue(QLatin1String(UiZoomPercentKey), clamped);
+        if (previous != clamped) {
+            if (isActive()) {
+                if (auto* app = kpxcApp) {
+                    app->applyFontSize();
+                }
+                IconTheme::clearLetterTiles();
+                emit changes().letterTilesChanged();
+            }
+            emit changes().uiZoomChanged(clamped);
+        }
+    }
+
+    bool hasReduceMotionOverride()
+    {
+        return store().contains(QLatin1String(ReduceMotionKey));
+    }
+
+    bool reduceMotion()
+    {
+        return store().value(QLatin1String(ReduceMotionKey), false).toBool();
+    }
+
+    void setReduceMotion(bool reduce)
+    {
+        const bool hadOverride = hasReduceMotionOverride();
+        const bool previous = reduceMotion();
+        store().setValue(QLatin1String(ReduceMotionKey), reduce);
+        if (!hadOverride || previous != reduce) {
+            emit changes().reduceMotionChanged();
+            emit changes().accessibilityChanged();
+        }
+    }
+
+    void clearReduceMotionOverride()
+    {
+        if (hasReduceMotionOverride()) {
+            store().remove(QLatin1String(ReduceMotionKey));
+            emit changes().reduceMotionChanged();
+            emit changes().accessibilityChanged();
+        }
+    }
+
+    bool alwaysShowFocusRings()
+    {
+        return store().value(QLatin1String(AlwaysShowFocusRingsKey), false).toBool();
+    }
+
+    void setAlwaysShowFocusRings(bool enabled)
+    {
+        const bool previous = alwaysShowFocusRings();
+        store().setValue(QLatin1String(AlwaysShowFocusRingsKey), enabled);
+        if (previous != enabled) {
+            emit changes().accessibilityChanged();
+        }
+    }
+
+    bool showCustomFolderIcons()
+    {
+        return store().value(QLatin1String(ShowCustomFolderIconsKey), false).toBool();
+    }
+
+    void setShowCustomFolderIcons(bool enabled)
+    {
+        const bool previous = showCustomFolderIcons();
+        store().setValue(QLatin1String(ShowCustomFolderIconsKey), enabled);
+        if (previous != enabled) {
+            emit changes().folderIconsChanged();
+            if (isActive()) {
+                emit changes().databaseIconsChanged();
+            }
+        }
+    }
+
+    QStringList pinnedSearches()
+    {
+        return store().value(QLatin1String(PinnedSearchesKey)).toStringList();
+    }
+
+    void setPinnedSearches(const QStringList& queries)
+    {
+        const auto previous = pinnedSearches();
+        if (queries.isEmpty()) {
+            store().remove(QLatin1String(PinnedSearchesKey));
+        } else {
+            store().setValue(QLatin1String(PinnedSearchesKey), queries);
+        }
+        if (previous != queries) {
+            emit changes().pinnedSearchesChanged();
         }
     }
 

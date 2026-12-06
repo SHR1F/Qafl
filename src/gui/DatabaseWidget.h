@@ -140,6 +140,7 @@ public:
     void syncWithRemote(const RemoteParams* params);
     void syncDatabaseWithLockedDatabase(const QString& filePath, const RemoteParams* params);
     QList<RemoteParams*> getRemoteParams() const;
+    bool mergeRemoteDatabase(const QSharedPointer<Database>& remoteDb, int& changeCountOut, QString& errorOut); // QAFL-HOOK: conflict-safe cloud merge into active vault
 
 signals:
     // relayed Database signals
@@ -317,6 +318,10 @@ private:
     static QString backupFilePath(const QString& fileName);
     void onSaveStateChanged(Database::SaveState state, quint64 pendingChanges, const QString& error);
     void autosave();
+#ifdef KPXC_FEATURE_NETWORK
+    void attachCloudSync(); // QAFL-HOOK: wire active vault to CloudSyncManager when a profile exists
+    void detachCloudSync(const QString& vaultFilePath = {}); // QAFL-HOOK: detach vault from CloudSyncManager on lock/close
+#endif
 
     QSharedPointer<Database> m_db;
 
@@ -369,6 +374,10 @@ private:
 
     // Auto-Type related
     QString m_searchStringForAutoType;
+
+#ifdef KPXC_FEATURE_NETWORK
+    QString m_cloudSyncedVaultPath; // QAFL-HOOK: vault path currently attached to CloudSyncManager
+#endif
 };
 
 #endif // KEEPASSX_DATABASEWIDGET_H

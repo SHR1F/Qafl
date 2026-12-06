@@ -29,6 +29,7 @@
 
 #include <QEvent>
 #include <QLineEdit>
+#include <QRegularExpression>
 #include <QTimer>
 #include <QToolTip>
 
@@ -86,16 +87,33 @@ PasswordWidget::PasswordWidget(QWidget* parent)
     m_capslockAction->setVisible(false);
 
     // Reset the password strength bar, hidden by default
-    updatePasswordStrength("");
+    m_ui->qualityProgressBar->setValue(0);
+    m_ui->qualityProgressBar->setToolTip(QString());
     m_ui->qualityProgressBar->setVisible(false);
 
-    connect(m_ui->passwordEdit, &QLineEdit::textChanged, this, [this](const QString& pwd) {
+    auto* strengthTimer = new QTimer(this);
+    strengthTimer->setObjectName(QStringLiteral("qaflStrengthDebounce"));
+    strengthTimer->setSingleShot(true);
+    strengthTimer->setInterval(90);
+    connect(strengthTimer, &QTimer::timeout, this, [this] {
+        if (m_ui->qualityProgressBar->isHidden()) {
+            return;
+        }
+        const QString pwd = m_ui->passwordEdit->text();
         QString resolvedPwd = pwd;
-
-        // Making a request to dereference the password
         emit requestPlaceholderResolution(pwd, resolvedPwd);
-
         updatePasswordStrength(resolvedPwd);
+    });
+
+    connect(m_ui->passwordEdit, &QLineEdit::textChanged, this, [this, strengthTimer](const QString& pwd) {
+        if (!m_ui->qualityProgressBar->isHidden()) {
+            if (pwd.isEmpty()) {
+                strengthTimer->stop();
+                updatePasswordStrength(QString());
+            } else {
+                strengthTimer->start();
+            }
+        }
         emit textChanged(pwd);
     });
 }
@@ -107,6 +125,14 @@ PasswordWidget::~PasswordWidget()
 void PasswordWidget::setQualityVisible(bool state)
 {
     m_ui->qualityProgressBar->setVisible(state);
+    if (state) {
+        const QString pwd = m_ui->passwordEdit->text();
+        QString resolvedPwd = pwd;
+        emit requestPlaceholderResolution(pwd, resolvedPwd);
+        updatePasswordStrength(resolvedPwd);
+    } else if (auto* timer = findChild<QTimer*>(QStringLiteral("qaflStrengthDebounce"), Qt::FindDirectChildrenOnly)) {
+        timer->stop();
+    }
 }
 
 QString PasswordWidget::text()
@@ -171,12 +197,18 @@ void PasswordWidget::enablePasswordGenerator()
 
 void PasswordWidget::setShowPassword(bool show)
 {
-    setEchoMode(show ? QLineEdit::Normal : QLineEdit::Password);
+    const auto targetMode = show ? QLineEdit::Normal : QLineEdit::Password;
+    if (m_ui->passwordEdit->echoMode() != targetMode) {
+        setEchoMode(targetMode);
+    }
     m_toggleVisibleAction->setIcon(icons()->onOffIcon("password-show", show));
-    m_toggleVisibleAction->setChecked(show);
+    if (m_toggleVisibleAction->isChecked() != show) {
+        const QSignalBlocker blocker(m_toggleVisibleAction);
+        m_toggleVisibleAction->setChecked(show);
+    }
 
-    if (m_repeatPasswordWidget) {
-        m_repeatPasswordWidget->setEchoMode(show ? QLineEdit::Normal : QLineEdit::Password);
+    if (m_repeatPasswordWidget && m_repeatPasswordWidget->isPasswordVisible() != show) {
+        m_repeatPasswordWidget->setEchoMode(targetMode);
     }
 }
 
@@ -274,9 +306,16 @@ void PasswordWidget::checkCapslockState()
 
 void PasswordWidget::updatePasswordStrength(const QString& password)
 {
+    if (m_ui->qualityProgressBar->isHidden()) {
+        return;
+    }
+
     if (password.isEmpty()) {
         m_ui->qualityProgressBar->setValue(0);
-        m_ui->qualityProgressBar->setToolTip("");
+        m_ui->qualityProgressBar->setToolTip(QString());
+        if (m_ui->qualityProgressBar->property("strengthTier").toString() != QStringLiteral("empty")) {
+            m_ui->qualityProgressBar->setProperty("strengthTier", QStringLiteral("empty"));
+        }
         return;
     }
 
@@ -284,42 +323,49 @@ void PasswordWidget::updatePasswordStrength(const QString& password)
 
     m_ui->qualityProgressBar->setValue(std::min(int(health.entropy()), m_ui->qualityProgressBar->maximum()));
 
-    QString style = m_ui->qualityProgressBar->styleSheet();
-    QRegularExpression re("(QProgressBar::chunk\\s*\\{.*?background-color:)[^;]+;",
-                          QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
-    style.replace(re, "\\1 %1;");
-
-    StateColorPalette qualityPalette;
+    QString tier;
+    QString tooltip;
+    StateColorPalette::ColorRole colorRole = StateColorPalette::HealthCritical;
 
     switch (health.quality()) {
     case PasswordHealth::Quality::Bad:
     case PasswordHealth::Quality::Poor:
-        m_ui->qualityProgressBar->setStyleSheet(
-            style.arg(qualityPalette.color(StateColorPalette::HealthCritical).name()));
-
-        m_ui->qualityProgressBar->setToolTip(tr("Quality: %1").arg(tr("Poor", "Password quality")));
-
+        tier = QStringLiteral("poor");
+        colorRole = StateColorPalette::HealthCritical;
+        tooltip = tr("Quality: %1").arg(tr("Poor", "Password quality"));
         break;
 
     case PasswordHealth::Quality::Weak:
-        m_ui->qualityProgressBar->setStyleSheet(style.arg(qualityPalette.color(StateColorPalette::HealthBad).name()));
-
-        m_ui->qualityProgressBar->setToolTip(tr("Quality: %1").arg(tr("Weak", "Password quality")));
-
+        tier = QStringLiteral("weak");
+        colorRole = StateColorPalette::HealthBad;
+        tooltip = tr("Quality: %1").arg(tr("Weak", "Password quality"));
         break;
+
     case PasswordHealth::Quality::Good:
-        m_ui->qualityProgressBar->setStyleSheet(style.arg(qualityPalette.color(StateColorPalette::HealthOk).name()));
-
-        m_ui->qualityProgressBar->setToolTip(tr("Quality: %1").arg(tr("Good", "Password quality")));
-
+        tier = QStringLiteral("good");
+        colorRole = StateColorPalette::HealthOk;
+        tooltip = tr("Quality: %1").arg(tr("Good", "Password quality"));
         break;
+
     case PasswordHealth::Quality::Excellent:
-
-        m_ui->qualityProgressBar->setStyleSheet(
-            style.arg(qualityPalette.color(StateColorPalette::HealthExcellent).name()));
-
-        m_ui->qualityProgressBar->setToolTip(tr("Quality: %1").arg(tr("Excellent", "Password quality")));
-
+        tier = QStringLiteral("excellent");
+        colorRole = StateColorPalette::HealthExcellent;
+        tooltip = tr("Quality: %1").arg(tr("Excellent", "Password quality"));
         break;
+    }
+
+    m_ui->qualityProgressBar->setToolTip(tooltip);
+
+    if (m_ui->qualityProgressBar->property("strengthTier").toString() != tier) {
+        m_ui->qualityProgressBar->setProperty("strengthTier", tier);
+        static const QRegularExpression re(
+            QStringLiteral("(QProgressBar::chunk\\s*\\{.*?background-color:)[^;]+;"),
+            QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
+        QString style = m_ui->qualityProgressBar->styleSheet();
+        if (!style.isEmpty()) {
+            style.replace(re, QStringLiteral("\\1 %1;"));
+            StateColorPalette qualityPalette;
+            m_ui->qualityProgressBar->setStyleSheet(style.arg(qualityPalette.color(colorRole).name()));
+        }
     }
 }

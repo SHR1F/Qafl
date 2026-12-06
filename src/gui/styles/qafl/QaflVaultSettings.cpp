@@ -48,6 +48,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFrame>
+#include <QFutureWatcher>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -64,6 +65,7 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScrollArea>
+#include <QSet>
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QSpinBox>
@@ -78,6 +80,7 @@
 #include <QTreeView>
 #include <QVBoxLayout>
 #include <QVector>
+#include <QtConcurrent/QtConcurrentRun>
 
 #include <algorithm>
 #include <functional>
@@ -610,58 +613,12 @@ namespace Qafl::VaultSettings
                 page.tabOrder.append(mergeBtn);
                 finalizeSection(syncSection);
 
-                // Backup History with non-destructive "Open backup as copy...".
+                // Backup History with non-destructive "Open backup as copy..." (scanned off the GUI thread).
                 auto backupsSection = addSection(page, Text::tr("Backup history"), "qaflVaultSectionBackups");
                 auto* backupList = new QListWidget(backupsSection.widget);
                 backupList->setObjectName(QStringLiteral("qaflVaultBackupList"));
                 backupList->setMinimumHeight(88);
                 backupList->setMaximumHeight(160);
-                QFileInfoList foundBackups;
-                if (!vaultPath.isEmpty()) {
-                    const QFileInfo vaultInfo(vaultPath);
-                    QSet<QString> seenPaths;
-                    const QString resolvedPattern =
-                        Tools::substituteBackupFilePath(config()->get(Config::BackupFilePathPattern).toString(), vaultPath);
-                    QList<QDir> dirs{vaultInfo.dir()};
-                    if (!resolvedPattern.isEmpty()) {
-                        const QFileInfo patternInfo(resolvedPattern);
-                        if (patternInfo.dir().exists() && !dirs.contains(patternInfo.dir())) {
-                            dirs.append(patternInfo.dir());
-                        }
-                    }
-                    const QString basePrefix = vaultInfo.completeBaseName();
-                    for (const QDir& dir : dirs) {
-                        for (const QFileInfo& candidate :
-                             dir.entryInfoList({basePrefix + QStringLiteral("*.kdbx")},
-                                               QDir::Files | QDir::Readable,
-                                               QDir::Time)) {
-                            const QString abs = candidate.absoluteFilePath();
-                            if (abs != vaultInfo.absoluteFilePath() && !seenPaths.contains(abs)) {
-                                seenPaths.insert(abs);
-                                foundBackups.append(candidate);
-                            }
-                        }
-                    }
-                    std::sort(foundBackups.begin(), foundBackups.end(), [](const QFileInfo& a, const QFileInfo& b) {
-                        return a.lastModified() > b.lastModified();
-                    });
-                }
-                const int limit = qMin<int>(5, foundBackups.size());
-                for (int i = 0; i < limit; ++i) {
-                    const auto& fi = foundBackups.at(i);
-                    auto* item = new QListWidgetItem(
-                        QStringLiteral("%1  ·  %2")
-                            .arg(fi.fileName(), fi.lastModified().toString(QLatin1String("yyyy-MM-dd HH:mm"))),
-                        backupList);
-                    item->setData(Qt::UserRole, fi.absoluteFilePath());
-                }
-                if (limit == 0) {
-                    auto* emptyItem = new QListWidgetItem(
-                        Text::tr("No local backup files found next to this vault yet."), backupList);
-                    emptyItem->setFlags(Qt::NoItemFlags);
-                } else {
-                    backupList->setCurrentRow(0);
-                }
                 backupsSection.optionsLayout->addWidget(backupList);
                 ++backupsSection.visibleOptions;
                 page.tabOrder.append(backupList);
@@ -669,7 +626,87 @@ namespace Qafl::VaultSettings
                 auto* openCopyBtn = new QPushButton(Text::tr("Open backup as copy…"), backupsSection.widget);
                 openCopyBtn->setObjectName(QStringLiteral("qaflVaultOpenBackupButton"));
                 openCopyBtn->setProperty("qaflDialogAction", QStringLiteral("secondary"));
-                openCopyBtn->setEnabled(limit > 0);
+                openCopyBtn->setEnabled(false);
+
+                struct VaultBackupEntry
+                {
+                    QString fileName;
+                    QString absolutePath;
+                    QDateTime lastModified;
+                };
+
+                if (vaultPath.isEmpty()) {
+                    auto* emptyItem = new QListWidgetItem(
+                        Text::tr("No local backup files found next to this vault yet."), backupList);
+                    emptyItem->setFlags(Qt::NoItemFlags);
+                } else {
+                    auto* loadingItem = new QListWidgetItem(Text::tr("Checking for local backups…"), backupList);
+                    loadingItem->setFlags(Qt::NoItemFlags);
+
+                    const QString backupPattern = config()->get(Config::BackupFilePathPattern).toString();
+                    auto* watcher = new QFutureWatcher<QVector<VaultBackupEntry>>(backupsSection.widget);
+                    QPointer<QListWidget> safeList(backupList);
+                    QPointer<QPushButton> safeBtn(openCopyBtn);
+                    connect(watcher, &QFutureWatcher<QVector<VaultBackupEntry>>::finished, backupsSection.widget, [watcher, safeList, safeBtn] {
+                        const QVector<VaultBackupEntry> foundBackups = watcher->result();
+                        watcher->deleteLater();
+                        if (!safeList || !safeBtn) {
+                            return;
+                        }
+                        safeList->clear();
+                        const int limit = qMin<int>(5, foundBackups.size());
+                        for (int i = 0; i < limit; ++i) {
+                            const auto& fi = foundBackups.at(i);
+                            auto* item = new QListWidgetItem(
+                                QStringLiteral("%1  ·  %2")
+                                    .arg(Qafl::isolateLtr(fi.fileName), Qafl::formatDateTime(fi.lastModified)),
+                                safeList);
+                            item->setData(Qt::UserRole, fi.absolutePath);
+                        }
+                        if (limit == 0) {
+                            auto* emptyItem = new QListWidgetItem(
+                                Text::tr("No local backup files found next to this vault yet."), safeList);
+                            emptyItem->setFlags(Qt::NoItemFlags);
+                            safeBtn->setEnabled(false);
+                        } else {
+                            safeList->setCurrentRow(0);
+                            safeBtn->setEnabled(true);
+                        }
+                    });
+                    watcher->setFuture(QtConcurrent::run([vaultPath, backupPattern]() -> QVector<VaultBackupEntry> {
+                        QVector<VaultBackupEntry> foundBackups;
+                        const QFileInfo vaultInfo(vaultPath);
+                        QSet<QString> seenPaths;
+                        const QString resolvedPattern = Tools::substituteBackupFilePath(backupPattern, vaultPath);
+                        QList<QDir> dirs{vaultInfo.dir()};
+                        if (!resolvedPattern.isEmpty()) {
+                            const QFileInfo patternInfo(resolvedPattern);
+                            if (patternInfo.dir().exists() && !dirs.contains(patternInfo.dir())) {
+                                dirs.append(patternInfo.dir());
+                            }
+                        }
+                        const QString basePrefix = vaultInfo.completeBaseName();
+                        for (const QDir& dir : dirs) {
+                            for (const QFileInfo& candidate :
+                                 dir.entryInfoList({basePrefix + QStringLiteral("*.kdbx")},
+                                                   QDir::Files | QDir::Readable,
+                                                   QDir::Time)) {
+                                const QString abs = candidate.absoluteFilePath();
+                                if (abs != vaultInfo.absoluteFilePath() && !seenPaths.contains(abs)) {
+                                    seenPaths.insert(abs);
+                                    foundBackups.append({candidate.fileName(), abs, candidate.lastModified()});
+                                }
+                            }
+                        }
+                        std::sort(foundBackups.begin(),
+                                  foundBackups.end(),
+                                  [](const VaultBackupEntry& a, const VaultBackupEntry& b) {
+                                      return a.lastModified > b.lastModified;
+                                  });
+                        return foundBackups;
+                    }));
+                }
+
                 connect(openCopyBtn, &QPushButton::clicked, backupsSection.widget, [backupList, dbWidget] {
                     const auto* item = backupList->currentItem();
                     const QString srcPath = item ? item->data(Qt::UserRole).toString() : QString();
@@ -677,7 +714,7 @@ namespace Qafl::VaultSettings
                         return;
                     }
                     const QFileInfo srcInfo(srcPath);
-                    const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
+                    const QString stamp = QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss"));
                     const QString copyPath = srcInfo.dir().filePath(
                         QStringLiteral("%1-restored-copy-%2.kdbx").arg(srcInfo.completeBaseName(), stamp));
                     if (QFile::copy(srcPath, copyPath) && dbWidget && dbWidget->window()) {

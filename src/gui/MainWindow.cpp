@@ -53,10 +53,12 @@
 #include "gui/styles/qafl/QaflCommandPalette.h" // QAFL-HOOK: in-app quick search
 #include "gui/styles/qafl/QaflEmergencySheet.h" // QAFL-HOOK: emergency sheet action
 #include "gui/styles/qafl/QaflLinks.h" // QAFL-HOOK: declare the Qafl issue tracker URL
+#include "gui/styles/qafl/QaflMotion.h" // QAFL-HOOK: interface zoom toast feedback
 #include "gui/styles/qafl/QaflWatchtower.h" // QAFL-HOOK: Watchtower action
 #include "gui/styles/qafl/QaflOnboarding.h" // QAFL-HOOK: welcome cards
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme guard
 #include "gui/styles/qafl/QaflSettings.h" // QAFL-HOOK: sync theme actions on live switch
+#include "gui/styles/qafl/QaflSettingsPages.h" // QAFL-HOOK: install modern settings on live theme switch
 #include "gui/styles/qafl/QaflEdit.h" // QAFL-HOOK: declare the in-place edit navigation guard
 #include "gui/osutils/OSUtils.h"
 #include "gui/remote/RemoteSettings.h"
@@ -673,6 +675,42 @@ MainWindow::MainWindow()
     if (Qafl::isActive()) Qafl::Watchtower::installAction(this, m_ui->tabWidget); // QAFL-HOOK: Database menu Watchtower action
     if (Qafl::isActive()) Qafl::Onboarding::installWelcome(m_ui->welcomeWidget, m_ui->actionDatabaseNew, m_ui->actionDatabaseOpen, m_ui->actionImport); // QAFL-HOOK: present existing vault actions and recents
     if (Qafl::isActive()) Qafl::Shell::install(this, m_ui->tabWidget); // QAFL-HOOK: Qafl main window shell
+
+    // QAFL-HOOK: Global Interface Zoom shortcuts (85%–150%) and live settings activation.
+    const auto adjustZoom = [this](int delta, bool reset) {
+        if (!Qafl::isActive()) {
+            return;
+        }
+        const int target = reset ? Qafl::Settings::DefaultUiZoomPercent
+                                 : (Qafl::Settings::uiZoomPercent() + delta);
+        Qafl::Settings::setUiZoomPercent(target);
+        if (m_ui->stackedWidget->currentIndex() != SettingsScreen) {
+            Qafl::Motion::showToast(this, tr("Zoom %1%").arg(Qafl::Settings::uiZoomPercent()));
+        }
+    };
+    connect(new QShortcut(QKeySequence::ZoomIn, this), &QShortcut::activated, this, [adjustZoom] {
+        adjustZoom(10, false);
+    });
+    connect(new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Equal), this), &QShortcut::activated, this, [adjustZoom] {
+        adjustZoom(10, false);
+    });
+    connect(new QShortcut(QKeySequence::ZoomOut, this), &QShortcut::activated, this, [adjustZoom] {
+        adjustZoom(-10, false);
+    });
+    connect(new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_0), this), &QShortcut::activated, this, [adjustZoom] {
+        adjustZoom(0, true);
+    });
+    connect(&Qafl::Settings::changes(),
+            &Qafl::Settings::Changes::themeActiveChanged,
+            this,
+            [this](bool active) {
+                if (active && m_ui && m_ui->settingsWidget) {
+                    Qafl::SettingsPages::install(m_ui->settingsWidget);
+                    if (m_ui->stackedWidget->currentIndex() == SettingsScreen) {
+                        m_ui->settingsWidget->loadSettings();
+                    }
+                }
+            });
 }
 
 MainWindow::~MainWindow()
@@ -2315,10 +2353,14 @@ bool MainWindowEventFilter::eventFilter(QObject* watched, QEvent* event)
             auto menubar = mainWindow->m_ui->menubar;
             menubar->setMaximumHeight(menubar->maximumHeight() > 0 ? 0 : QWIDGETSIZE_MAX);
             if (menubar->maximumHeight() > 0) {
-                QTimer::singleShot(0, [menubar, mainWindow] {
+                QPointer<QMenuBar> guardedMenubar(menubar);
+                QPointer<MainWindow> guardedWindow(mainWindow);
+                QTimer::singleShot(0, mainWindow, [guardedMenubar, guardedWindow] {
                     // Run this with a singleshot timer so it's after menubar->setMaximumHeight() has taken effect,
                     // otherwise it won't be selected and menubarTimer will hide the menubar instantly
-                    menubar->setActiveAction(mainWindow->m_ui->menuFile->menuAction());
+                    if (guardedMenubar && guardedWindow && guardedWindow->m_ui) {
+                        guardedMenubar->setActiveAction(guardedWindow->m_ui->menuFile->menuAction());
+                    }
                 });
                 m_menubarTimer.start();
             } else {

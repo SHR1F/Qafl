@@ -228,14 +228,26 @@ namespace
 
         const int side = qMax(1, qRound(tileSize * scale));
         const auto tokens = Qafl::current();
-        const auto key = QStringLiteral("%1/%2/%3/%4/%5/%6/%7")
+        // Key by (uuid, byte-length, head/tail fingerprint, size, dpr, theme plate tokens)
+        // BEFORE decoding PNG or hashing the full buffer, and store both opaque-corner and
+        // luminance-plated variants under this exact same key so every subsequent paint hits O(1).
+        const qsizetype len = bytes.size();
+        const quint64 edgeSig =
+            (static_cast<quint64>(static_cast<unsigned char>(bytes.at(0))) << 24)
+            | (static_cast<quint64>(static_cast<unsigned char>(bytes.at(len / 2))) << 16)
+            | (static_cast<quint64>(static_cast<unsigned char>(bytes.at(len - 1))) << 8)
+            | static_cast<quint64>(len & 0xff);
+        const auto key = QStringLiteral("%1/%2/%3/%4/%5/%6/%7/%8/%9/%10")
                              .arg(uuid.toString(QUuid::WithoutBraces))
-                             .arg(bytes.size())
-                             .arg(qHash(bytes))
+                             .arg(len)
+                             .arg(edgeSig, 0, 16)
                              .arg(side)
                              .arg(scale, 0, 'g', 17)
-                             .arg(tokens.logoPlate)
-                             .arg(tokens.logoPlateBorder);
+                             .arg(Qafl::isDark() ? 1 : 0)
+                             .arg(tokens.logoPlate, 0, 16)
+                             .arg(tokens.logoPlateBorder, 0, 16)
+                             .arg(tokens.bgElevated, 0, 16)
+                             .arg(tokens.borderSubtle, 0, 16);
         static QCache<QString, QPixmap> cache(4 * 1024 * 1024);
         if (const auto cached = cache.object(key)) {
             return *cached;
@@ -302,10 +314,6 @@ namespace
         const bool useElevatedDarkPlate = Qafl::isDark() && avgLum >= 0.35;
         const QColor plateFill(useElevatedDarkPlate ? tokens.bgElevated : tokens.logoPlate);
         const QColor plateBorder(useElevatedDarkPlate ? tokens.borderSubtle : tokens.logoPlateBorder);
-        const QString platedKey = key + QStringLiteral("/%1/%2").arg(plateFill.rgba(), 0, 16).arg(plateBorder.rgba(), 0, 16);
-        if (const auto cached = cache.object(platedKey)) {
-            return *cached;
-        }
 
         QPixmap pixmap(side, side);
         pixmap.setDevicePixelRatio(scale);
@@ -317,7 +325,7 @@ namespace
         painter.drawImage((side - image.width()) / 2, (side - image.height()) / 2, image);
         painter.end();
 
-        cache.insert(platedKey, new QPixmap(pixmap), qsizetype(side) * side * 4);
+        cache.insert(key, new QPixmap(pixmap), qsizetype(side) * side * 4);
         return pixmap;
     }
 
@@ -476,6 +484,18 @@ namespace Qafl::IconTheme
         const auto colors = current();
         const QColor color(filled ? colors.favoriteStar : colors.textSecondary);
         const auto scale = qGuiApp->devicePixelRatio();
+        struct CachedStar
+        {
+            QRgb rgba = 0;
+            qreal scale = 0.0;
+            QIcon icon;
+        };
+        static CachedStar cached[2];
+        CachedStar& slot = cached[filled ? 1 : 0];
+        if (!slot.icon.isNull() && slot.rgba == color.rgba() && qFuzzyCompare(slot.scale, scale)) {
+            return slot.icon;
+        }
+
         QIcon icon;
         for (const int size : {12, 16, 18}) {
             const auto key = QStringLiteral("qafl-favorite-%1-%2-%3-%4").arg(filled).arg(size).arg(scale).arg(color.name());
@@ -502,6 +522,9 @@ namespace Qafl::IconTheme
             }
             icon.addPixmap(pixmap);
         }
+        slot.rgba = color.rgba();
+        slot.scale = scale;
+        slot.icon = icon;
         return icon;
     }
 

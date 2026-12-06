@@ -118,6 +118,7 @@ set(gui_SOURCES
         gui/styles/qafl/QaflSettings.cpp # QAFL-HOOK: Qafl appearance settings
         gui/styles/qafl/QaflLanguage.cpp # QAFL-HOOK: UI layout direction
         gui/styles/qafl/QaflSettingsImport.cpp # QAFL-HOOK: first-run settings import
+        gui/styles/qafl/QaflQrScanner.cpp # QAFL-HOOK: offline QR code scanner
         gui/styles/qafl/QaflCards.cpp # QAFL-HOOK: Qafl card list
         gui/styles/qafl/QaflTypeCards.cpp # QAFL-HOOK: Qafl type-aware visual cards
         gui/styles/qafl/QaflCommandPalette.cpp # QAFL-HOOK: Qafl quick search
@@ -331,6 +332,7 @@ if(KPXC_FEATURE_BROWSER)
     set(browser_LIB browser)
     list(APPEND gui_SOURCES
             gui/styles/qafl/QaflEnrollTotp.cpp # QAFL-HOOK: browser TOTP enrollment dialog
+            gui/styles/qafl/QaflBrowserHub.cpp # QAFL-HOOK: Browser & passkeys hub
             gui/dbsettings/DatabaseSettingsWidgetBrowser.cpp
             gui/entry/EntryURLModel.cpp
             gui/reports/ReportsPageBrowserStatistics.cpp
@@ -398,6 +400,11 @@ target_link_libraries(keepassxc_core
         ${MINIZIP_LIBRARIES}
         ${thirdparty_LIBRARIES})
 
+if(KPXC_FEATURE_NETWORK)
+    add_subdirectory(cloud)
+    set(cloud_LIB qafl_cloud)
+endif()
+
 # GUI Library Definition
 set_source_files_properties(gui/styles/qafl/QaflLayout.cpp PROPERTIES SKIP_AUTOUIC ON) # QAFL-HOOK: reuse the generated entry preview header
 set_source_files_properties(gui/styles/qafl/QaflOnboarding.cpp PROPERTIES SKIP_AUTOUIC ON) # QAFL-HOOK: reuse the generated unlock UI header
@@ -410,9 +417,16 @@ target_link_libraries(keepassxc_gui
         Qt6::Widgets
         ${autotype_LIB}
         ${browser_LIB}
+        ${cloud_LIB}
         ${fdosecrets_LIB}
         ${keeshare_LIB}
         ${sshagent_LIB})
+
+find_package(ZXing QUIET)
+if(ZXing_FOUND)
+    target_compile_definitions(keepassxc_gui PUBLIC QAFL_HAVE_ZXING=1)
+    target_link_libraries(keepassxc_gui ZXing::ZXing)
+endif()
 
 if(APPLE)
     target_link_libraries(keepassxc_gui "-framework Foundation -framework AppKit -framework Carbon -framework Security -framework LocalAuthentication -framework ScreenCaptureKit")
@@ -470,6 +484,18 @@ if(WIN32)
     set_property(SOURCE "${CMAKE_SOURCE_DIR}/share/windows/icon.rc" APPEND PROPERTY OBJECT_DEPENDS
                  "${CMAKE_SOURCE_DIR}/docs/design/qafl-logo/qafl.ico")
     target_sources(${PROGNAME} PUBLIC ${WIN32_ResourceFiles})
+
+    if(ZXing_FOUND)
+        get_target_property(_zxing_type ZXing::ZXing TYPE)
+        if(_zxing_type STREQUAL "SHARED_LIBRARY")
+            add_custom_command(TARGET ${PROGNAME} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "$<TARGET_FILE:ZXing::ZXing>"
+                    "$<TARGET_FILE_DIR:${PROGNAME}>"
+                COMMENT "Copying ZXing runtime DLL next to ${PROGNAME}")
+            install(FILES "$<TARGET_FILE:ZXing::ZXing>" DESTINATION "." COMPONENT Runtime)
+        endif()
+    endif()
 
 elseif(APPLE AND WITH_APP_BUNDLE)
     set(MACOSX_BUNDLE_IDENTIFIER org.keepassxc.keepassxc)

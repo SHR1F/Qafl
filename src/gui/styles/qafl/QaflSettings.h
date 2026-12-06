@@ -21,6 +21,7 @@
 #include <QLocale>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 class QGridLayout;
 
@@ -34,6 +35,12 @@ namespace Qafl::Settings
     enum class FontMode { Qafl, System };
     enum class ThemeOverride { None, HighContrastLight, HighContrastDark };
     enum class OpenTo { Home, AllItems };
+    enum class Accent { Teal, Blue, Indigo, Slate };
+    enum class Density { Comfortable, Compact };
+
+    constexpr int MinUiZoomPercent = 85;
+    constexpr int DefaultUiZoomPercent = 100;
+    constexpr int MaxUiZoomPercent = 150;
 
     class Changes : public QObject
     {
@@ -54,6 +61,13 @@ namespace Qafl::Settings
         void themeOverrideChanged();
         void openToChanged();
         void homeNameChanged();
+        void accentChanged();
+        void densityChanged();
+        void uiZoomChanged(int percent);
+        void reduceMotionChanged();
+        void accessibilityChanged();
+        void folderIconsChanged();
+        void pinnedSearchesChanged();
     };
 
     ListStyle listStyle();
@@ -96,6 +110,23 @@ namespace Qafl::Settings
     void setHomeUserName(const QString& name);
     bool homeNameAsked();
     void setHomeNameAsked(bool asked);
+
+    Accent accent();
+    void setAccent(Accent value);
+    Density density();
+    void setDensity(Density value);
+    int uiZoomPercent();
+    void setUiZoomPercent(int percent);
+    bool reduceMotion();
+    void setReduceMotion(bool reduce);
+    bool hasReduceMotionOverride();
+    void clearReduceMotionOverride();
+    bool alwaysShowFocusRings();
+    void setAlwaysShowFocusRings(bool enabled);
+    bool showCustomFolderIcons();
+    void setShowCustomFolderIcons(bool enabled);
+    QStringList pinnedSearches();
+    void setPinnedSearches(const QStringList& queries);
 
     void addAppearanceControls(QGridLayout* interfaceLayout);
     void loadAppearanceControls(QGridLayout* interfaceLayout);

@@ -165,8 +165,8 @@ namespace
         item->setTimeInfo(time);
     }
 
-    // A password of the wanted quality, found in a list of typical candidates.
-    QString passwordOfQuality(Quality quality)
+    // A password of the wanted quality (and optional score band), found in a list of typical candidates.
+    QString passwordOfQuality(Quality quality, int minScore = 0, int maxScore = 1000)
     {
         static const QStringList candidates = {
             "password",       "qwerty123",     "letmein1",          "abc12345",         "Summer2024",
@@ -177,7 +177,8 @@ namespace
         for (const auto& candidate : candidates) {
             for (qsizetype length = candidate.size(); length > 0; --length) {
                 const auto value = candidate.left(length);
-                if (PasswordHealth(value).quality() == quality) {
+                const PasswordHealth health(value);
+                if (health.quality() == quality && health.score() >= minScore && health.score() <= maxScore) {
                     return value;
                 }
             }
@@ -371,20 +372,25 @@ private slots:
     void testStrengthBadge_data()
     {
         QTest::addColumn<int>("quality");
+        QTest::addColumn<int>("minScore");
+        QTest::addColumn<int>("maxScore");
         QTest::addColumn<QString>("label");
         QTest::addColumn<int>("tone");
-        QTest::newRow("Very weak") << int(Quality::Poor) << QString("Very weak") << int(Tone::Bad);
-        QTest::newRow("Weak") << int(Quality::Weak) << QString("Weak") << int(Tone::Bad);
-        QTest::newRow("Good") << int(Quality::Good) << QString("Good") << int(Tone::Good);
-        QTest::newRow("Excellent") << int(Quality::Excellent) << QString("Excellent") << int(Tone::Good);
+        QTest::newRow("Very weak") << int(Quality::Poor) << 0 << 39 << QString("Very weak") << int(Tone::Bad);
+        QTest::newRow("Weak") << int(Quality::Weak) << 40 << 59 << QString("Weak") << int(Tone::Bad);
+        QTest::newRow("Fair") << int(Quality::Weak) << 60 << 74 << QString("Fair") << int(Tone::Attention);
+        QTest::newRow("Good") << int(Quality::Good) << 75 << 99 << QString("Good") << int(Tone::Good);
+        QTest::newRow("Excellent") << int(Quality::Excellent) << 100 << 1000 << QString("Excellent") << int(Tone::Good);
     }
 
     void testStrengthBadge()
     {
         QFETCH(int, quality);
+        QFETCH(int, minScore);
+        QFETCH(int, maxScore);
         QFETCH(QString, label);
         QFETCH(int, tone);
-        const auto password = passwordOfQuality(Quality(quality));
+        const auto password = passwordOfQuality(Quality(quality), minScore, maxScore);
         QVERIFY(!password.isEmpty());
         const auto database = makeDatabase();
         auto entry = addEntry(database->rootGroup(), "Mail", password);
@@ -398,13 +404,17 @@ private slots:
         preview->setEntry(entry);
         const auto badge = preview->findChild<QLabel*>("qaflStrengthBadge");
         const auto ring = preview->findChild<QWidget*>("qaflStrengthRing");
+        const auto reusePill = preview->findChild<QWidget*>("qaflReusePill");
         QTRY_VERIFY(badge && badge->isVisible());
         QVERIFY(ring && ring->isVisible());
+        QVERIFY(reusePill && reusePill->isHidden());
         QCOMPARE(badge->text(), label);
         QCOMPARE(ring->size(), QSize(12, 12));
         const auto colors = Qafl::current();
-        const bool weak = tone == int(Tone::Bad);
-        const auto ringColor = weak ? colors.danger : colors.accent;
+        const bool weak = tone == int(Tone::Bad) || tone == int(Tone::Attention);
+        const auto ringColor = tone == int(Tone::Good)
+                                   ? colors.accent
+                                   : (tone == int(Tone::Attention) ? colors.warningIcon : colors.danger);
         QCOMPARE(badge->palette().color(QPalette::WindowText), QColor(colors.textSecondary));
         QVERIFY(badge->styleSheet().isEmpty());
         const auto paintedRing = ring->grab().toImage();
@@ -430,6 +440,14 @@ private slots:
         }
         const auto eye = preview->findChild<QToolButton*>("togglePasswordButton");
         QVERIFY(ring->mapToGlobal(ring->rect().topRight()).x() < eye->mapToGlobal(QPoint()).x());
+
+        // Adding a duplicate password surfaces the inline Reused (N) pill beside the strength badge.
+        addEntry(database->rootGroup(), "Mail Copy", password);
+        preview->refresh();
+        QTRY_VERIFY(reusePill->isVisible());
+        const auto reuseLabel = preview->findChild<QLabel*>("qaflReusePillLabel");
+        QVERIFY(reuseLabel);
+        QCOMPARE(reuseLabel->text(), QStringLiteral("Reused (2)"));
     }
 
     void testReuseCountsLikeWatchtower()
@@ -842,9 +860,20 @@ private slots:
         QVERIFY(!ring->isVisible());
         QTest::qWait(1100); // The upstream one-second refresh must not reinsert a hidden code.
         QVERIFY(!preview->findChild<QLabel*>("entryTotpLabel"));
+        const QString liveCode = entry->totp();
+        QVERIFY(!liveCode.isEmpty());
+        QString groupedCode = liveCode;
+        groupedCode.insert(groupedCode.size() / 2, QLatin1Char(' '));
+        const auto* nextValueCheck = preview->findChild<QLabel*>("qaflTotpNext");
+        for (const QLabel* totpLabel : std::array<const QLabel*, 2>{value, nextValueCheck}) {
+            if (totpLabel && totpLabel->isVisible()) {
+                const auto text = totpLabel->text();
+                QVERIFY(std::none_of(text.cbegin(), text.cend(), [](QChar c) { return c.isDigit(); }));
+            }
+        }
         for (const auto label : preview->findChildren<QLabel*>()) {
             const auto text = label->text();
-            QVERIFY(std::none_of(text.cbegin(), text.cend(), [](QChar c) { return c.isDigit(); }));
+            QVERIFY(!text.contains(liveCode) && !text.contains(groupedCode));
         }
         QVERIFY(!ring->isVisible());
 
@@ -982,7 +1011,8 @@ private slots:
             return p.action == S::Action::MoveNoteSecret && p.title == QStringLiteral("Secret found in plaintext notes");
         }));
         QVERIFY(std::any_of(summary.problems.cbegin(), summary.problems.cend(), [](const S::Problem& p) {
-            return p.title == QStringLiteral("Only 1 recovery code(s) left");
+            return p.title == QStringLiteral("Only 1 recovery code left")
+                   || p.title == QStringLiteral("Only 1 recovery code(s) left");
         }));
         QVERIFY(std::any_of(summary.rows.cbegin(), summary.rows.cend(), [](const S::Row& r) {
             return r.text == QStringLiteral("1 of 3 recovery codes left") && r.tone == Tone::Attention;

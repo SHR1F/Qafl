@@ -80,6 +80,12 @@ BrowserService::BrowserService()
     , m_keepassBrowserUUID(Tools::hexToUuid("de887cc3036343b8974b5911b8816224"))
 {
     connect(m_browserHost, &BrowserHost::clientMessageReceived, this, &BrowserService::processClientMessage);
+    connect(m_browserHost, &BrowserHost::connectionCountChanged, this, [this](int count) {
+        if (count == 0) {
+            m_associatedClientIds.clear();
+        }
+        emit connectionStatusChanged();
+    }); // QAFL-HOOK: read-only browser telemetry
     connect(getMainWindow(), &MainWindow::databaseUnlocked, this, &BrowserService::databaseUnlocked);
     connect(getMainWindow(), &MainWindow::databaseLocked, this, &BrowserService::databaseLocked);
     connect(getMainWindow(), &MainWindow::activeDatabaseChanged, this, &BrowserService::activeDatabaseChanged);
@@ -98,6 +104,7 @@ BrowserService* BrowserService::instance()
 
 void BrowserService::setEnabled(bool enabled)
 {
+    m_enabled = enabled; // QAFL-HOOK: read-only browser telemetry
     if (enabled) {
         // Update KeePassXC/keepassxc-proxy binary paths to Native Messaging scripts
         if (browserSettings()->updateBinaryPath()) {
@@ -106,8 +113,25 @@ void BrowserService::setEnabled(bool enabled)
 
         m_browserHost->start();
     } else {
+        m_associatedClientIds.clear();
         m_browserHost->stop();
     }
+    emit connectionStatusChanged(); // QAFL-HOOK: read-only browser telemetry
+}
+
+bool BrowserService::isEnabled() const
+{
+    return m_enabled;
+}
+
+int BrowserService::activeProxyCount() const
+{
+    return m_browserHost ? m_browserHost->activeProxyCount() : 0;
+}
+
+int BrowserService::associatedClientCount() const
+{
+    return static_cast<int>(m_associatedClientIds.size());
 }
 
 bool BrowserService::isDatabaseOpened() const
@@ -1861,6 +1885,12 @@ void BrowserService::processClientMessage(QLocalSocket* socket, const QJsonObjec
 
     const auto& action = m_browserClients.value(clientID);
     auto response = action->processClientMessage(socket, message);
+    const QString actionName = message.value(QStringLiteral("action")).toString();
+    if ((actionName == QLatin1String("associate") || actionName == QLatin1String("test-associate"))
+        && !response.contains(QStringLiteral("errorCode")) && !m_associatedClientIds.contains(clientID)) {
+        m_associatedClientIds.insert(clientID);
+        emit connectionStatusChanged();
+    } // QAFL-HOOK: read-only browser telemetry
     m_browserHost->sendClientMessage(socket, response);
 }
 

@@ -48,6 +48,11 @@ namespace Qafl::Type
     QFont fieldValueMono();
     QFont verificationCode();
     QFont metaText();
+    QFont sidebarLabel();
+    QFont sidebarLabelStrong();
+    QFont pageTitle();
+    QFont sectionHeading();
+    QFont badge();
     QFont keycap();
     QFont keycapMono();
     QFont largeTypeChar();

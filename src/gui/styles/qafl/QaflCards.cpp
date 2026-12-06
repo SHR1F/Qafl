@@ -21,9 +21,12 @@
 #include "QaflWatchtower.h"
 
 #include "QaflIcons.h"
+#include "QaflLanguage.h"
 #include "QaflLayout.h"
+#include "QaflMetrics.h"
 #include "QaflNewItem.h"
 #include "QaflPalette.h"
+#include "QaflSecretDots.h"
 #include "QaflSettings.h"
 #include "QaflShell.h"
 #include "core/Clock.h"
@@ -38,9 +41,12 @@
 #include "gui/entry/EntryView.h"
 #include "gui/widgets/ElidedLabel.h"
 
+#include <QApplication>
 #include <QActionGroup>
 #include <QBoxLayout>
+#include <QCoreApplication>
 #include <QEvent>
+#include <QHash>
 #include <QHeaderView>
 #include <QGridLayout>
 #include <QKeyEvent>
@@ -49,6 +55,7 @@
 #include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPointer>
 #include <QProgressBar>
 #include <QSignalBlocker>
 #include <QStyle>
@@ -56,6 +63,7 @@
 #include <QTimeZone>
 #include <QTimer>
 #include <QToolButton>
+#include <QUuid>
 
 #include <algorithm>
 #include <optional>
@@ -83,6 +91,29 @@ namespace Qafl::Cards
         QString isolated(const QString& text)
         {
             return text.isEmpty() ? text : QStringLiteral("\u2068%1\u2069").arg(text);
+        }
+
+        bool looksLtrIdentifier(const QString& text)
+        {
+            if (text.isEmpty()) {
+                return false;
+            }
+            for (const QChar ch : text) {
+                const auto dir = ch.direction();
+                if (dir == QChar::DirR || dir == QChar::DirAL) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        QString elideAndIsolate(const QString& text, const QFontMetrics& metrics, int maxWidth)
+        {
+            if (text.isEmpty() || maxWidth <= 0) {
+                return {};
+            }
+            const QString elided = metrics.elidedText(text, Qt::ElideRight, maxWidth);
+            return looksLtrIdentifier(elided) ? isolateLtr(elided) : isolated(elided);
         }
 
         QLocale dateLocale()
@@ -551,9 +582,15 @@ namespace Qafl::Cards
             {
             }
 
+            void invalidateCache()
+            {
+                m_metaCache.clear();
+                m_fontCacheValid = false;
+            }
+
             QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex& index) const override
             {
-                return {0, isSectionHeader(index) ? SectionHeight : RowHeight};
+                return {0, isSectionHeader(index) ? Metrics::s(SectionHeight) : Metrics::listRowHeight()};
             }
 
             void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
@@ -569,12 +606,22 @@ namespace Qafl::Cards
                     return QStyle::visualRect(item.direction, rect, logical);
                 };
 
+                ensureFontMetrics();
+
+                const int rowInset = Metrics::s(RowInset);
+                const int rowPadding = Metrics::s(RowPadding);
+                const int iconSize = Metrics::listIconTileSize();
+                const int textGap = Metrics::s(TextGap);
+                const int indicatorSize = Metrics::s(IndicatorSize);
+                const int indicatorGap = Metrics::s(IndicatorGap);
+                const bool compact = Metrics::isCompact();
+
                 painter->save();
                 painter->setClipRect(rect, Qt::IntersectClip);
                 if (isSectionHeader(index)) {
-                    painter->setFont(Type::listSection());
+                    painter->setFont(m_sectionFont);
                     painter->setPen(QColor(tokens.textPlaceholder));
-                    const int side = RowInset + RowPadding;
+                    const int side = rowInset + rowPadding;
                     const auto heading = item.direction == Qt::RightToLeft ? item.text : item.text.toUpper();
                     painter->drawText(rect.adjusted(side, 0, -side, 0),
                                       QStyle::visualAlignment(item.direction, Qt::AlignLeading | Qt::AlignVCenter),
@@ -586,7 +633,7 @@ namespace Qafl::Cards
                 const bool selected = item.state.testFlag(QStyle::State_Selected);
                 const bool hovered = !selected && item.state.testFlag(QStyle::State_Enabled)
                                      && item.state.testFlag(QStyle::State_MouseOver);
-                const QRectF pill = QRectF(rect).adjusted(RowInset, 1, -RowInset, -1);
+                const QRectF pill = QRectF(rect).adjusted(rowInset, 1, -rowInset, -1);
                 if (item.backgroundBrush.style() != Qt::NoBrush) {
                     painter->fillRect(rect, item.backgroundBrush);
                 }
@@ -598,7 +645,9 @@ namespace Qafl::Cards
                     painter->drawRoundedRect(pill, RowRadius, RowRadius);
                     if (selected) {
                         const QRect pr = pill.toRect();
-                        const QRect bar = visual(QRect(pr.left(), pr.top() + 9, 3, qMax(8, pr.height() - 18)));
+                        const int insetV = compact ? 7 : 9;
+                        const QRect bar =
+                            visual(QRect(pr.left(), pr.top() + insetV, 3, (std::max)(8, pr.height() - insetV * 2)));
                         painter->setBrush(QColor(tokens.accent));
                         painter->drawRoundedRect(QRectF(bar), 1.5, 1.5);
                     }
@@ -606,12 +655,12 @@ namespace Qafl::Cards
                 }
 
                 const auto entry = m_view->entryFromIndex(index);
-                const auto titleIcon = IconTheme::entryIconPixmap(entry, ::IconSize::Default, m_view, IconSize);
+                const auto titleIcon = IconTheme::entryIconPixmap(entry, ::IconSize::Default, m_view, iconSize);
                 if (!titleIcon.isNull()) {
-                    const QRect iconRect = visual(QRect(rect.left() + RowInset + RowPadding,
-                                                        rect.top() + (rect.height() - IconSize) / 2,
-                                                        IconSize,
-                                                        IconSize));
+                    const QRect iconRect = visual(QRect(rect.left() + rowInset + rowPadding,
+                                                        rect.top() + (rect.height() - iconSize) / 2,
+                                                        iconSize,
+                                                        iconSize));
                     painter->save();
                     painter->setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
                     if (entry && !entry->iconUuid().isNull()) {
@@ -623,85 +672,144 @@ namespace Qafl::Cards
                     painter->restore();
                 }
 
-                int trailing = rect.right() + 1 - RowInset - RowPadding;
-                const auto* safety = entry ? Watchtower::Analysis::cachedReport(entry->database()) : nullptr;
-                if (safety && safety->affectedEntries.contains(entry->uuid())) {
-                    trailing -= IndicatorSize;
-                    const QRect warning(trailing, rect.top() + (rect.height() - IndicatorSize) / 2,
-                                        IndicatorSize, IndicatorSize);
+                const RowMeta meta = rowMetaFor(entry);
+                int trailing = rect.right() + 1 - rowInset - rowPadding;
+                if (meta.hasSafetyWarning) {
+                    trailing -= indicatorSize;
+                    const QRect warning(trailing,
+                                        rect.top() + (rect.height() - indicatorSize) / 2,
+                                        indicatorSize,
+                                        indicatorSize);
                     icons()->icon(QStringLiteral("shield-alert"), true, QColor(tokens.warningIcon))
                         .paint(painter, visual(warning));
-                    trailing -= IndicatorGap;
+                    trailing -= indicatorGap;
                 }
                 for (const auto column : {EntryModel::Totp, EntryModel::Paperclip}) {
                     const auto icon = index.siblingAtColumn(column).data(Qt::DecorationRole).value<QIcon>();
                     if (!icon.isNull()) {
-                        trailing -= IndicatorSize;
+                        trailing -= indicatorSize;
                         icon.paint(painter,
                                    visual(QRect(trailing,
-                                                rect.top() + (rect.height() - IndicatorSize) / 2,
-                                                IndicatorSize,
-                                                IndicatorSize)));
-                        trailing -= IndicatorGap;
+                                                rect.top() + (rect.height() - indicatorSize) / 2,
+                                                indicatorSize,
+                                                indicatorSize)));
+                        trailing -= indicatorGap;
                     }
                 }
 
                 // Both strings come from the proxy, including the existing username masking.
-                auto subtitle = index.siblingAtColumn(EntryModel::Username).data(Qt::DisplayRole).toString();
-                if (m_view->inSearchMode()) {
-                    const auto group = index.siblingAtColumn(EntryModel::ParentGroup).data(Qt::DisplayRole).toString();
-                    if (subtitle.isEmpty()) {
-                        subtitle = group;
-                    } else if (!group.isEmpty()) {
-                        subtitle = isolated(subtitle) + QStringLiteral(" · ") + isolated(group);
-                    }
-                } else {
-                    subtitle = isolated(subtitle);
-                }
+                const QString rawUsername = index.siblingAtColumn(EntryModel::Username).data(Qt::DisplayRole).toString();
+                const QString rawGroup =
+                    m_view->inSearchMode() ? index.siblingAtColumn(EntryModel::ParentGroup).data(Qt::DisplayRole).toString()
+                                           : QString();
 
-                auto titleFont = selected ? Type::listTitleSelected() : Type::listTitle();
-                titleFont.setStrikeOut(index.data(Qt::FontRole).value<QFont>().strikeOut());
-                const auto subtitleFont = Type::listSecondary();
-                const QFontMetrics titleMetrics(titleFont);
-                const QFontMetrics subtitleMetrics(subtitleFont);
-                const int leading = rect.left() + RowInset + RowPadding + IconSize + TextGap;
-                const int width = qMax(0, trailing - leading);
-                const int subtitleHeight = subtitle.isEmpty() ? 0 : subtitleMetrics.height();
-                const int top = rect.y() + (rect.height() - titleMetrics.height() - subtitleHeight) / 2;
+                auto titleFont = selected ? m_titleSelectedFont : m_titleFont;
+                const bool strikeOut = index.data(Qt::FontRole).value<QFont>().strikeOut();
+                if (strikeOut) {
+                    titleFont.setStrikeOut(true);
+                }
+                const QFontMetrics& titleMetrics = selected ? m_titleSelectedMetrics : m_titleMetrics;
+                const QFontMetrics& subtitleMetrics = m_subtitleMetrics;
+
+                const int leading = rect.left() + rowInset + rowPadding + iconSize + textGap;
+                const int width = (std::max)(0, trailing - leading);
+                const bool hasSubtitle = !rawUsername.isEmpty() || !rawGroup.isEmpty();
+                const bool singleLineCompact =
+                    compact && (rect.height() < titleMetrics.height() + subtitleMetrics.height() + 4);
                 const auto alignment = QStyle::visualAlignment(item.direction, Qt::AlignLeading | Qt::AlignVCenter);
                 const auto foreground = index.data(Qt::ForegroundRole).value<QColor>();
-                painter->setFont(titleFont);
-                painter->setPen(foreground.isValid() ? foreground : QColor(tokens.textPrimary));
-                constexpr int StarSize = 12;
-                constexpr int StarGap = 6;
-                const bool favorite = Layout::isFavorite(entry) && width >= StarSize + StarGap;
-                const int titleWidth = favorite ? width - StarSize - StarGap : width;
-                const auto title = titleMetrics.elidedText(item.text, Qt::ElideRight, titleWidth);
-                painter->drawText(visual(QRect(leading, top, titleWidth, titleMetrics.height())),
-                                  alignment | Qt::TextSingleLine,
-                                  isolated(title));
-                if (favorite) {
-                    const int starLeading = leading + titleMetrics.horizontalAdvance(title) + StarGap;
-                    IconTheme::favoriteStar(true).paint(painter,
-                                                       visual(QRect(starLeading,
-                                                                    top + (titleMetrics.height() - StarSize) / 2,
-                                                                    StarSize,
-                                                                    StarSize)));
-                }
-                if (!subtitle.isEmpty()) {
-                    painter->setFont(subtitleFont);
-                    painter->setPen(QColor(selected ? tokens.textSelectedSecondary : tokens.textSecondary));
-                    painter->drawText(visual(QRect(leading, top + titleMetrics.height(), width, subtitleHeight)),
+                const int starSize = Metrics::s(12);
+                const int starGap = Metrics::s(6);
+
+                if (singleLineCompact) {
+                    const int top = rect.y() + (rect.height() - titleMetrics.height()) / 2;
+                    const bool favorite = meta.isFavorite && width >= starSize + starGap;
+                    const int titleMaxWidth = favorite ? width - starSize - starGap : width;
+                    const QString elidedTitle = titleMetrics.elidedText(item.text, Qt::ElideRight, titleMaxWidth);
+                    const int titleAdvance = titleMetrics.horizontalAdvance(elidedTitle);
+                    painter->setFont(titleFont);
+                    painter->setPen(foreground.isValid() ? foreground : QColor(tokens.textPrimary));
+                    painter->drawText(visual(QRect(leading, top, titleMaxWidth, titleMetrics.height())),
                                       alignment | Qt::TextSingleLine,
-                                      subtitleMetrics.elidedText(subtitle, Qt::ElideRight, width));
+                                      isolated(elidedTitle));
+                    int cursor = leading + titleAdvance;
+                    if (favorite) {
+                        cursor += starGap;
+                        IconTheme::favoriteStar(true).paint(painter,
+                                                           visual(QRect(cursor,
+                                                                        top + (titleMetrics.height() - starSize) / 2,
+                                                                        starSize,
+                                                                        starSize)));
+                        cursor += starSize;
+                    }
+                    if (hasSubtitle) {
+                        const int subGap = Metrics::s(8);
+                        const int subWidth = trailing - (cursor + subGap);
+                        if (subWidth >= Metrics::s(48)) {
+                            const QString subRaw = !rawUsername.isEmpty() ? rawUsername : rawGroup;
+                            painter->setFont(m_subtitleFont);
+                            painter->setPen(QColor(selected ? tokens.textSelectedSecondary : tokens.textSecondary));
+                            painter->drawText(visual(QRect(cursor + subGap,
+                                                           rect.y() + (rect.height() - subtitleMetrics.height()) / 2,
+                                                           subWidth,
+                                                           subtitleMetrics.height())),
+                                              alignment | Qt::TextSingleLine,
+                                              elideAndIsolate(subRaw, subtitleMetrics, subWidth));
+                        }
+                    }
+                } else {
+                    const int subtitleHeight = hasSubtitle ? subtitleMetrics.height() : 0;
+                    const int top = rect.y() + (rect.height() - titleMetrics.height() - subtitleHeight) / 2;
+                    painter->setFont(titleFont);
+                    painter->setPen(foreground.isValid() ? foreground : QColor(tokens.textPrimary));
+                    const bool favorite = meta.isFavorite && width >= starSize + starGap;
+                    const int titleWidth = favorite ? width - starSize - starGap : width;
+                    const auto title = titleMetrics.elidedText(item.text, Qt::ElideRight, titleWidth);
+                    painter->drawText(visual(QRect(leading, top, titleWidth, titleMetrics.height())),
+                                      alignment | Qt::TextSingleLine,
+                                      isolated(title));
+                    if (favorite) {
+                        const int starLeading = leading + titleMetrics.horizontalAdvance(title) + starGap;
+                        IconTheme::favoriteStar(true).paint(painter,
+                                                           visual(QRect(starLeading,
+                                                                        top + (titleMetrics.height() - starSize) / 2,
+                                                                        starSize,
+                                                                        starSize)));
+                    }
+                    if (hasSubtitle) {
+                        painter->setFont(m_subtitleFont);
+                        painter->setPen(QColor(selected ? tokens.textSelectedSecondary : tokens.textSecondary));
+                        QString displaySub;
+                        if (!rawUsername.isEmpty() && !rawGroup.isEmpty()) {
+                            const QString sep = QStringLiteral(" · ");
+                            const int sepW = subtitleMetrics.horizontalAdvance(sep);
+                            const int groupW = (std::min)(subtitleMetrics.horizontalAdvance(rawGroup), width / 3);
+                            const int userW = (std::max)(0, width - sepW - groupW);
+                            if (userW > 0) {
+                                displaySub = elideAndIsolate(rawUsername, subtitleMetrics, userW) + sep
+                                             + elideAndIsolate(rawGroup, subtitleMetrics, groupW);
+                            } else {
+                                displaySub = elideAndIsolate(rawUsername, subtitleMetrics, width);
+                            }
+                        } else {
+                            displaySub =
+                                elideAndIsolate(!rawUsername.isEmpty() ? rawUsername : rawGroup, subtitleMetrics, width);
+                        }
+                        painter->drawText(visual(QRect(leading, top + titleMetrics.height(), width, subtitleHeight)),
+                                          alignment | Qt::TextSingleLine,
+                                          displaySub);
+                    }
                 }
 
-                if ((item.state & QStyle::State_HasFocus) && (item.state & QStyle::State_KeyboardFocusChange)) {
+                const bool focusRing = (item.state & QStyle::State_HasFocus)
+                                       && (Settings::alwaysShowFocusRings()
+                                           || (item.state & QStyle::State_KeyboardFocusChange));
+                if (focusRing) {
                     painter->save();
                     painter->setRenderHint(QPainter::Antialiasing);
-                    const qreal width = focusRingWidth(2.0);
-                    const qreal inset = width / 2.0;
-                    painter->setPen(QPen(QColor(tokens.accent), width));
+                    const qreal ringW = focusRingWidth(2.0);
+                    const qreal inset = ringW / 2.0;
+                    painter->setPen(QPen(QColor(tokens.accent), ringW));
                     painter->setBrush(Qt::NoBrush);
                     painter->drawRoundedRect(pill.adjusted(inset, inset, -inset, -inset), RowRadius, RowRadius);
                     painter->restore();
@@ -710,7 +818,65 @@ namespace Qafl::Cards
             }
 
         private:
+            struct RowMeta
+            {
+                bool isFavorite = false;
+                bool hasSafetyWarning = false;
+            };
+
+            RowMeta rowMetaFor(const Entry* entry) const
+            {
+                if (!entry) {
+                    return {};
+                }
+                const auto* safety = Watchtower::Analysis::cachedReport(entry->database());
+                if (m_lastSafetyReport != safety) {
+                    m_lastSafetyReport = safety;
+                    m_metaCache.clear();
+                }
+                const auto it = m_metaCache.constFind(entry->uuid());
+                if (it != m_metaCache.cend()) {
+                    return it.value();
+                }
+                RowMeta meta;
+                meta.isFavorite = Layout::isFavorite(entry);
+                meta.hasSafetyWarning = safety && safety->affectedEntries.contains(entry->uuid());
+                m_metaCache.insert(entry->uuid(), meta);
+                return meta;
+            }
+
+            void ensureFontMetrics() const
+            {
+                const auto appFont = QApplication::font();
+                const int zoom = Settings::uiZoomPercent();
+                if (m_fontCacheValid && m_cachedZoom == zoom && m_cachedAppFont == appFont) {
+                    return;
+                }
+                m_cachedAppFont = appFont;
+                m_cachedZoom = zoom;
+                m_titleFont = Type::listTitle();
+                m_titleSelectedFont = Type::listTitleSelected();
+                m_subtitleFont = Type::listSecondary();
+                m_sectionFont = Type::listSection();
+                m_titleMetrics = QFontMetrics(m_titleFont);
+                m_titleSelectedMetrics = QFontMetrics(m_titleSelectedFont);
+                m_subtitleMetrics = QFontMetrics(m_subtitleFont);
+                m_fontCacheValid = true;
+            }
+
             EntryView* const m_view;
+            mutable QHash<QUuid, RowMeta> m_metaCache;
+            mutable const void* m_lastSafetyReport = nullptr;
+            mutable QFont m_cachedAppFont;
+            mutable int m_cachedZoom = 0;
+            mutable bool m_fontCacheValid = false;
+            mutable QFont m_titleFont;
+            mutable QFont m_titleSelectedFont;
+            mutable QFont m_subtitleFont;
+            mutable QFont m_sectionFont;
+            mutable QFontMetrics m_titleMetrics{QFont()};
+            mutable QFontMetrics m_titleSelectedMetrics{QFont()};
+            mutable QFontMetrics m_subtitleMetrics{QFont()};
         };
 
         class CardList : public QObject
@@ -729,11 +895,39 @@ namespace Qafl::Cards
                 m_view->installEventFilter(this);
                 installThemeRefresh(m_view, [this] {
                     applyBackground();
+                    m_delegate->invalidateCache();
                     if (isActive() && m_refreshSortIcons) {
                         m_refreshSortIcons();
                     }
                     m_view->viewport()->update();
                 });
+                const auto refreshMetrics = [this] {
+                    m_delegate->invalidateCache();
+                    if (m_sortBar) {
+                        m_sortBar->setFixedHeight(Metrics::s(SortBarHeight));
+                    }
+                    if (m_sortButton) {
+                        m_sortButton->setFixedHeight(Metrics::buttonHeightSmall());
+                    }
+                    if (m_typeFilterButton) {
+                        m_typeFilterButton->setFixedHeight(Metrics::buttonHeightSmall());
+                    }
+                    m_view->doItemsLayout();
+                    m_view->viewport()->update();
+                };
+                connect(&Settings::changes(), &Settings::Changes::uiZoomChanged, this, refreshMetrics);
+                connect(&Settings::changes(), &Settings::Changes::densityChanged, this, refreshMetrics);
+                connect(&Settings::changes(), &Settings::Changes::accessibilityChanged, this, [this] {
+                    m_view->viewport()->update();
+                });
+                const auto clearMeta = [this] {
+                    m_delegate->invalidateCache();
+                    m_typeFilterDirty = true;
+                };
+                connect(m_entries, &QAbstractItemModel::dataChanged, this, clearMeta);
+                connect(m_entries, &QAbstractItemModel::modelReset, this, clearMeta);
+                connect(m_entries, &QAbstractItemModel::rowsInserted, this, clearMeta);
+                connect(m_entries, &QAbstractItemModel::rowsRemoved, this, clearMeta);
                 connect(&Settings::changes(), &Settings::Changes::listStyleChanged, this, &CardList::apply);
                 connect(&Settings::changes(), &Settings::Changes::cardSortChanged, this, &CardList::applySort);
             }
@@ -814,13 +1008,22 @@ namespace Qafl::Cards
                 m_typeFilterMenu->setObjectName(QStringLiteral("qaflTypeFilterMenu"));
                 m_typeFilterGroup = new QActionGroup(m_typeFilterMenu);
                 m_typeFilterGroup->setExclusive(true);
-                connect(m_typeFilterMenu, &QMenu::aboutToShow, this, &CardList::rebuildTypeFilterMenu);
+                connect(m_typeFilterMenu, &QMenu::aboutToShow, this, [this] {
+                    if (m_typeFilterDirty) {
+                        rebuildTypeFilterMenu();
+                        m_typeFilterDirty = false;
+                    }
+                });
                 connect(m_typeFilterGroup, &QActionGroup::triggered, this, [this](QAction* action) {
                     const QString id = action->data().toString();
                     setFilters({id.isEmpty() ? nullptr : NewItem::findType(id), m_filters.attributes});
+                    m_typeFilterDirty = true;
                 });
                 connect(m_typeFilterButton, &QToolButton::clicked, this, [this] {
-                    rebuildTypeFilterMenu();
+                    if (m_typeFilterDirty) {
+                        rebuildTypeFilterMenu();
+                        m_typeFilterDirty = false;
+                    }
                     auto anchor = m_typeFilterButton->rect().bottomLeft();
                     if (m_typeFilterButton->isRightToLeft()) {
                         anchor = m_typeFilterButton->rect().bottomRight() - QPoint(m_typeFilterMenu->sizeHint().width(), 0);
@@ -1292,6 +1495,7 @@ namespace Qafl::Cards
             QByteArray m_searchState;
             bool m_active = false;
             bool m_initialSearch = false;
+            bool m_typeFilterDirty = true;
         };
 
         CardList* controller(const EntryView* view)
@@ -1322,15 +1526,16 @@ namespace Qafl::Cards
         m_value->setTextFormat(Qt::PlainText);
         m_value->setLayoutDirection(Qt::LeftToRight);
         Type::applyMono(m_value);
+        SecretDots::install(m_value, 6, true);
         m_nextValue->setObjectName(QStringLiteral("qaflTotpNext"));
         m_nextValue->setTextFormat(Qt::PlainText);
-        m_nextValue->setLayoutDirection(Qt::LeftToRight);
         Type::apply(m_nextValue, Type::caption);
         m_copy->setObjectName(QStringLiteral("qaflCopyTotp"));
         m_copy->setAutoRaise(true);
         m_copy->setFocusPolicy(Qt::TabFocus);
         m_copy->setFixedSize(28, 28);
         m_copy->setIconSize({16, 16});
+        Type::apply(m_copy, Type::controlLabel);
 
         if (m_controls.cardsRow && m_controls.cardsValueSlot) {
             m_controls.cardsValueSlot->addWidget(m_value);
@@ -1353,6 +1558,22 @@ namespace Qafl::Cards
                 m_controls.progress->update();
             }
         });
+        connect(&Settings::changes(), &Settings::Changes::uiZoomChanged, this, [this] {
+            if (!m_active) {
+                return;
+            }
+            if (m_controls.cardsRow && m_controls.cardsActionsSlot) {
+                const int ringSide = Metrics::s(34);
+                m_controls.progress->setFixedSize(ringSide, ringSide);
+                const int btnH = Metrics::buttonHeightSmall();
+                m_controls.eye->setFixedSize(btnH, btnH);
+                m_copy->setFixedHeight(btnH);
+                const int iconSide = Metrics::iconSizeSmall();
+                m_controls.eye->setIconSize({iconSide, iconSide});
+                m_copy->setIconSize({iconSide, iconSide});
+            }
+            m_controls.progress->update();
+        });
         connect(m_controls.eye, &QToolButton::toggled, this, [this] { sync(); });
         connect(m_controls.progress, &QProgressBar::valueChanged, this, [this] {
             if (m_active && m_controls.eye->isChecked()) {
@@ -1363,6 +1584,20 @@ namespace Qafl::Cards
             // Use the same preview signal as double-clicking the revealed code.
             if (m_active && !m_locked && m_entry && m_entry->hasTotp()) {
                 emit m_preview->copyTextRequested(m_entry->totp());
+                const auto colors = current();
+                m_copy->setProperty("qaflCopiedFeedback", true);
+                m_copy->setIcon(icons()->icon(QStringLiteral("dialog-ok"), true, QColor(colors.accent)));
+                if (m_controls.cardsRow) {
+                    m_copy->setText(QCoreApplication::translate("Qafl::Cards", "Copied"));
+                }
+                QPointer<QToolButton> copyBtn(m_copy);
+                QPointer<TotpPreview> self(this);
+                QTimer::singleShot(1400, this, [copyBtn, self] {
+                    if (copyBtn && self) {
+                        copyBtn->setProperty("qaflCopiedFeedback", false);
+                        self->sync();
+                    }
+                });
             }
         });
     }
@@ -1384,13 +1619,26 @@ namespace Qafl::Cards
             if (m_controls.cardsRow && m_controls.cardsActionsSlot) {
                 m_controls.header->removeWidget(m_displayContainer);
                 m_controls.header->removeWidget(eye);
-                m_controls.cardsActionsSlot->addWidget(m_displayContainer, 0, Qt::AlignVCenter);
+                if (auto* rowLayout = qobject_cast<QBoxLayout*>(m_controls.cardsRow->layout())) {
+                    rowLayout->insertWidget(0, m_displayContainer, 0, Qt::AlignVCenter);
+                } else {
+                    m_controls.cardsActionsSlot->addWidget(m_displayContainer, 0, Qt::AlignVCenter);
+                }
                 m_controls.cardsActionsSlot->addWidget(eye, 0, Qt::AlignVCenter);
                 m_controls.cardsActionsSlot->addWidget(m_copy, 0, Qt::AlignVCenter);
-                eye->setFixedSize(28, 28);
-                eye->setIconSize({16, 16});
-                Type::apply(m_value, Type::fieldValueMono);
-                progress->setFixedSize(22, 22);
+                const int btnH = Metrics::buttonHeightSmall();
+                const int iconSide = Metrics::iconSizeSmall();
+                eye->setFixedSize(btnH, btnH);
+                eye->setIconSize({iconSide, iconSide});
+                m_copy->setAutoRaise(false);
+                m_copy->setProperty("qaflQuietButton", true);
+                m_copy->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+                m_copy->setMinimumSize(0, btnH);
+                m_copy->setMaximumSize(QWIDGETSIZE_MAX, btnH);
+                m_copy->setIconSize({iconSide, iconSide});
+                Type::apply(m_value, Type::verificationCode);
+                const int ringSide = Metrics::s(34);
+                progress->setFixedSize(ringSide, ringSide);
             } else {
                 progress->setFixedSize(16, 16);
             }
@@ -1401,9 +1649,17 @@ namespace Qafl::Cards
             code->clear();
         } else {
             if (m_controls.cardsRow && m_controls.cardsActionsSlot) {
+                if (auto* rowLayout = qobject_cast<QBoxLayout*>(m_controls.cardsRow->layout())) {
+                    rowLayout->removeWidget(m_displayContainer);
+                }
                 m_controls.cardsActionsSlot->removeWidget(m_displayContainer);
                 m_controls.cardsActionsSlot->removeWidget(eye);
                 m_controls.cardsActionsSlot->removeWidget(m_copy);
+                m_copy->setAutoRaise(true);
+                m_copy->setProperty("qaflQuietButton", false);
+                m_copy->setToolButtonStyle(Qt::ToolButtonIconOnly);
+                m_copy->setFixedSize(28, 28);
+                m_copy->setText({});
                 m_copy->hide();
                 m_nextValue->clear();
                 m_nextValue->hide();
@@ -1480,7 +1736,12 @@ namespace Qafl::Cards
                                       : EntryPreviewWidget::tr("Show one-time code");
         eye->setToolTip(eyeText);
         eye->setAccessibleName(eyeText);
-        m_copy->setIcon(icons()->icon(QStringLiteral("attributes-copy"), true, QColor(colors.textSecondary)));
+        if (!m_copy->property("qaflCopiedFeedback").toBool()) {
+            m_copy->setIcon(icons()->icon(QStringLiteral("attributes-copy"), true, QColor(colors.textSecondary)));
+            if (m_controls.cardsRow) {
+                m_copy->setText(QCoreApplication::translate("Qafl::Cards", "Copy code"));
+            }
+        }
         const auto copyText = EntryPreviewWidget::tr("Copy one-time code");
         m_copy->setToolTip(copyText);
         m_copy->setAccessibleName(copyText);
@@ -1495,6 +1756,7 @@ namespace Qafl::Cards
                                    && m_value->isVisibleTo(m_preview);
         const bool visible = m_value->isVisible() || shownInWindow;
         if (!m_active || !visible || m_locked || !m_entry || !m_entry->hasTotp()) {
+            SecretDots::setMasked(m_value, false);
             m_value->clear();
             m_nextValue->clear();
             m_nextValue->hide();
@@ -1502,10 +1764,12 @@ namespace Qafl::Cards
         }
         if (!m_controls.eye->isChecked()) {
             m_value->setText(QStringLiteral("••• •••"));
+            SecretDots::setMasked(m_value, true);
             m_nextValue->clear();
             m_nextValue->hide();
             return;
         }
+        SecretDots::setMasked(m_value, false);
         bool valid = false;
         auto code = m_entry->totp(&valid);
         if (valid) {
@@ -1519,7 +1783,8 @@ namespace Qafl::Cards
             auto nextCode = Totp::generateTotp(settings, &nextValid, Clock::currentSecondsSinceEpoch() + settings->step);
             if (nextValid && !nextCode.isEmpty()) {
                 nextCode.insert(nextCode.size() / 2, QLatin1Char(' '));
-                m_nextValue->setText(EntryPreviewWidget::tr("Next: %1").arg(nextCode));
+                m_nextValue->setText(
+                    QCoreApplication::translate("Qafl::Cards", "Next: %1").arg(isolateLtr(nextCode)));
                 m_nextValue->setVisible(m_controls.cardsRow != nullptr);
             } else {
                 m_nextValue->clear();
@@ -1566,15 +1831,22 @@ namespace Qafl::Cards
             const auto colors = current();
             QPainter painter(bar);
             painter.setRenderHint(QPainter::Antialiasing);
-            const qreal inset = bar->width() >= 20 ? 3.0 : 2.0;
-            const qreal stroke = bar->width() >= 20 ? 2.4 : 2.0;
+            const bool large = bar->width() >= 28;
+            const qreal inset = large ? 3.0 : (bar->width() >= 20 ? 3.0 : 2.0);
+            const qreal stroke = large ? 2.6 : (bar->width() >= 20 ? 2.4 : 2.0);
             const auto circle = QRectF(bar->rect()).adjusted(inset, inset, -inset, -inset);
             painter.setPen(QPen(QColor(colors.borderSubtle), stroke));
             painter.drawEllipse(circle);
-            const auto span = 360.0 * bar->value() / qMax(1, bar->maximum());
-            const bool urgent = bar->value() <= 6;
-            painter.setPen(QPen(QColor(urgent ? colors.warningIcon : colors.accent), stroke, Qt::SolidLine, Qt::RoundCap));
+            const auto span = 360.0 * bar->value() / (std::max)(1, bar->maximum());
+            const bool urgent = bar->value() <= 5;
+            painter.setPen(
+                QPen(QColor(urgent ? colors.warningIcon : colors.accent), stroke, Qt::SolidLine, Qt::RoundCap));
             painter.drawArc(circle, 90 * 16, -qRound(span * 16));
+            if (large) {
+                painter.setFont(Type::badge());
+                painter.setPen(QColor(urgent ? colors.warning : colors.textSecondary));
+                painter.drawText(bar->rect(), Qt::AlignCenter, QString::number(bar->value()));
+            }
             return true;
         }
         return false;

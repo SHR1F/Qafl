@@ -26,6 +26,9 @@ namespace Qafl::Shell
     QString sidebarSearchTitle(const QString& query);
     void refreshCategoriesNow(DatabaseWidget* database);
     QString formatLockCountdown(int remainingMs);
+    void setCloudSyncStatus(DatabaseWidget* database, const QString& subtitle, int statusKind = 0);
+    void setBrowserHubWidget(DatabaseWidget* database, QWidget* hubWidget);
+    void showBrowserHub(DatabaseWidget* database);
 }
 
 #endif // QAFL_SHELL_H

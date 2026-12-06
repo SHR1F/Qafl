@@ -25,6 +25,7 @@
 #include "core/Entry.h"
 #include "gui/PasswordGeneratorWidget.h"
 
+#include <QSet>
 #include <functional>
 
 class QLocalSocket;
@@ -71,6 +72,9 @@ public:
     static BrowserService* instance();
 
     void setEnabled(bool enabled);
+    bool isEnabled() const; // QAFL-HOOK: read-only browser telemetry
+    int activeProxyCount() const; // QAFL-HOOK: read-only browser telemetry
+    int associatedClientCount() const; // QAFL-HOOK: read-only browser telemetry
 
     QString getKey(const QString& id);
     QString storeKey(const QString& key);
@@ -151,6 +155,7 @@ signals:
     void requestUnlock();
     void passwordGenerated(QLocalSocket* socket, const QString& password, const QString& nonce);
     void databaseChanged();
+    void connectionStatusChanged(); // QAFL-HOOK: read-only browser telemetry
 
 public slots:
     void databaseLocked(DatabaseWidget* dbWidget);
@@ -226,6 +231,8 @@ private:
 
     QPointer<BrowserHost> m_browserHost;
     QHash<QString, QSharedPointer<BrowserAction>> m_browserClients;
+    QSet<QString> m_associatedClientIds; // QAFL-HOOK: read-only browser telemetry
+    bool m_enabled = false; // QAFL-HOOK: read-only browser telemetry
 
     bool m_dialogActive;
     bool m_bringToFrontRequested;

@@ -23,6 +23,7 @@ add_unit_test(NAME testqaflnewvaultdefaults SOURCES TestQaflNewVaultDefaults.cpp
 add_unit_test(NAME testqaflmotion SOURCES TestQaflMotion.cpp LIBS ${TEST_LIBRARIES})
 add_unit_test(NAME testqaflperf SOURCES TestQaflPerf.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: measure Qafl interaction latency
 set_tests_properties(testqaflperf PROPERTIES RUN_SERIAL TRUE) # QAFL-HOOK: isolate timing and native focus
+add_unit_test(NAME testqaflunlockperf SOURCES TestQaflUnlockPerf.cpp LIBS ${TEST_LIBRARIES} Qt6::Concurrent) # QAFL-HOOK: async unlock & performance regression tests
 # Qafl: icon theme (DESIGN.md section 6).
 add_unit_test(NAME testqaflicons SOURCES TestQaflIcons.cpp LIBS ${TEST_LIBRARIES})
 if(KPXC_FEATURE_NETWORK)
@@ -94,6 +95,8 @@ if(KPXC_FEATURE_BROWSER)
     add_unit_test(NAME testguibrowser SOURCES TestGuiBrowser.cpp ../util/TemporaryFile.cpp LIBS ${TEST_LIBRARIES})
     add_unit_test(NAME testqaflenrolltotp SOURCES TestQaflEnrollTotp.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: browser TOTP enrollment tests
     add_dependencies(testqaflenrolltotp translations)
+    add_unit_test(NAME testqaflbrowserhub SOURCES TestQaflBrowserHub.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Browser & passkeys hub + QR 2FA tests
+    add_dependencies(testqaflbrowserhub translations)
 endif()
 
 if(KPXC_FEATURE_FDOSECRETS)

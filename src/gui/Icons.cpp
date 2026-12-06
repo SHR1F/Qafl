@@ -23,6 +23,7 @@
 #include <QImageReader>
 #include <QPaintDevice>
 #include <QPainter>
+#include <QPixmapCache>
 
 #include <algorithm>
 
@@ -93,35 +94,58 @@ AdaptiveIconEngine::AdaptiveIconEngine(QIcon baseIcon, QColor overrideColor)
 
 void AdaptiveIconEngine::paint(QPainter* painter, const QRect& rect, QIcon::Mode mode, QIcon::State state)
 {
-    // Temporary image canvas to ensure that the background is transparent and alpha blending works.
-    auto scale = painter->device()->devicePixelRatioF();
-    QImage img(rect.size() * scale, QImage::Format_ARGB32_Premultiplied);
-    img.fill(0);
-    QPainter p(&img);
+    if (rect.isEmpty()) {
+        return;
+    }
 
-    m_baseIcon.paint(&p, img.rect(), Qt::AlignCenter, mode, state);
+    const qreal scale = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+    const QSize physSize(qMax(1, qRound(rect.width() * scale)), qMax(1, qRound(rect.height() * scale)));
 
+    QColor tintColor;
     if (m_overrideColor.isValid()) {
-        p.setCompositionMode(QPainter::CompositionMode_SourceIn);
-        p.fillRect(img.rect(), m_overrideColor);
+        tintColor = m_overrideColor;
     } else if (getMainWindow()) {
-        QPalette palette = getMainWindow()->palette();
-        p.setCompositionMode(QPainter::CompositionMode_SourceIn);
-
+        const QPalette palette = getMainWindow()->palette();
         if (mode == QIcon::Active) {
-            p.fillRect(img.rect(), palette.color(QPalette::Active, QPalette::ButtonText));
+            tintColor = palette.color(QPalette::Active, QPalette::ButtonText);
         } else if (mode == QIcon::Selected) {
-            p.fillRect(img.rect(), // QAFL-HOOK: Qafl selected-row icon color
-                       Qafl::IconTheme::selectedIconColor(palette.color(QPalette::Active, QPalette::HighlightedText)));
+            tintColor = // QAFL-HOOK: Qafl selected-row icon color
+                Qafl::IconTheme::selectedIconColor(palette.color(QPalette::Active, QPalette::HighlightedText));
         } else if (mode == QIcon::Disabled) {
-            p.fillRect(img.rect(), // QAFL-HOOK: Qafl disabled icon color
-                       Qafl::IconTheme::disabledIconColor(palette.color(QPalette::Disabled, QPalette::WindowText)));
+            tintColor = // QAFL-HOOK: Qafl disabled icon color
+                Qafl::IconTheme::disabledIconColor(palette.color(QPalette::Disabled, QPalette::WindowText));
         } else {
-            p.fillRect(img.rect(), palette.color(QPalette::Normal, QPalette::WindowText));
+            tintColor = palette.color(QPalette::Normal, QPalette::WindowText);
         }
     }
 
-    painter->drawImage(rect, img);
+    const QString cacheKey = QStringLiteral("kpxc-adaptive:%1:%2x%3:%4:%5:%6:%7")
+                                 .arg(m_baseIcon.cacheKey())
+                                 .arg(physSize.width())
+                                 .arg(physSize.height())
+                                 .arg(static_cast<int>(mode))
+                                 .arg(static_cast<int>(state))
+                                 .arg(tintColor.isValid() ? tintColor.rgba() : 0u, 0, 16)
+                                 .arg(tintColor.isValid() ? 1 : 0);
+
+    QPixmap cached;
+    if (!QPixmapCache::find(cacheKey, &cached)) {
+        // Temporary image canvas to ensure that the background is transparent and alpha blending works.
+        QImage img(physSize, QImage::Format_ARGB32_Premultiplied);
+        img.fill(0);
+        QPainter p(&img);
+        m_baseIcon.paint(&p, img.rect(), Qt::AlignCenter, mode, state);
+        if (tintColor.isValid()) {
+            p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            p.fillRect(img.rect(), tintColor);
+        }
+        p.end();
+        cached = QPixmap::fromImage(img, Qt::ImageConversionFlag::NoFormatConversion);
+        cached.setDevicePixelRatio(scale);
+        QPixmapCache::insert(cacheKey, cached);
+    }
+
+    painter->drawPixmap(rect, cached);
 }
 
 QPixmap AdaptiveIconEngine::pixmap(const QSize& size, QIcon::Mode mode, QIcon::State state)
@@ -135,7 +159,7 @@ QPixmap AdaptiveIconEngine::pixmap(const QSize& size, QIcon::Mode mode, QIcon::S
 
 QIconEngine* AdaptiveIconEngine::clone() const
 {
-    return new AdaptiveIconEngine(m_baseIcon);
+    return new AdaptiveIconEngine(m_baseIcon, m_overrideColor);
 }
 
 QIcon Icons::icon(const QString& name, bool recolor, const QColor& overrideColor)
@@ -151,11 +175,13 @@ QIcon Icons::icon(const QString& name, bool recolor, const QColor& overrideColor
     QIcon::setThemeName(Qafl::IconTheme::name()); // QAFL-HOOK: Qafl icon theme
 #endif
 
-    QString cacheName =
-        QString("%1:%2:%3").arg(recolor ? "1" : "0", overrideColor.isValid() ? overrideColor.name() : "#", name);
+    const QString cacheName = QStringLiteral("%1:%2:%3")
+                                  .arg(recolor ? QStringLiteral("1") : QStringLiteral("0"),
+                                       overrideColor.isValid() ? overrideColor.name(QColor::HexArgb) : QStringLiteral("#"),
+                                       name);
     QIcon icon = m_iconCache.value(cacheName);
 
-    if (!icon.isNull() && !overrideColor.isValid()) {
+    if (!icon.isNull()) {
         return icon;
     }
 

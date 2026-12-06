@@ -28,6 +28,7 @@
 #include <QKeyEvent>
 #include <QPlainTextEdit>
 #include <QProcess>
+#include <QScopeGuard>
 #include <QSplitter>
 #include <QTextDocumentFragment>
 #include <QTextEdit>
@@ -68,6 +69,7 @@
 #include "remote/RemoteSettings.h"
 
 #ifdef KPXC_FEATURE_NETWORK
+#include "cloud/CloudSyncManager.h" // QAFL-HOOK: zero-knowledge cloud sync lifecycle
 #include "gui/IconDownloaderDialog.h"
 #endif
 
@@ -261,9 +263,28 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
 
     if (m_db->isInitialized()) {
         switchToMainView();
+#ifdef KPXC_FEATURE_NETWORK
+        attachCloudSync(); // QAFL-HOOK: attach cloud sync if a profile is configured for this vault
+#endif
     } else {
         switchToOpenDatabase();
     }
+#ifdef KPXC_FEATURE_NETWORK
+    connect(Qafl::Cloud::CloudSyncManager::instance(),
+            &Qafl::Cloud::CloudSyncManager::profileChanged,
+            this,
+            [this](const QString& changedPath) {
+                if (!m_db || m_db->filePath().isEmpty() || isLocked()) {
+                    return;
+                }
+                const QString current = QDir::fromNativeSeparators(QFileInfo(m_db->filePath()).absoluteFilePath());
+                const QString target = QDir::fromNativeSeparators(QFileInfo(changedPath).absoluteFilePath());
+                if (current.compare(target, Qt::CaseInsensitive) == 0) {
+                    detachCloudSync();
+                    attachCloudSync();
+                }
+            });
+#endif
 }
 
 DatabaseWidget::DatabaseWidget(const QString& filePath, QWidget* parent)
@@ -273,6 +294,9 @@ DatabaseWidget::DatabaseWidget(const QString& filePath, QWidget* parent)
 
 DatabaseWidget::~DatabaseWidget()
 {
+#ifdef KPXC_FEATURE_NETWORK
+    detachCloudSync(); // QAFL-HOOK: stop background sync before clearing database
+#endif
     // Trigger any Database deletion related signals manually by
     // explicitly clearing the Database pointer, instead of leaving it to ~QSharedPointer.
     // QSharedPointer may behave differently depending on whether it is cleared by the `clear` method
@@ -1415,6 +1439,14 @@ void DatabaseWidget::connectDatabaseSignals()
     connect(m_db.data(), &Database::databaseFileChanged, this, &DatabaseWidget::reloadDatabaseFile);
     connect(m_db.data(), &Database::databaseNonDataChanged, this, &DatabaseWidget::databaseNonDataChanged);
     connect(m_db.data(), &Database::databaseNonDataChanged, this, &DatabaseWidget::onDatabaseNonDataChanged);
+#ifdef KPXC_FEATURE_NETWORK
+    connect(m_db.data(), &Database::filePathChanged, this, [this](const QString& oldPath, const QString&) {
+        if (!oldPath.isEmpty()) {
+            detachCloudSync(oldPath);
+        }
+        attachCloudSync();
+    });
+#endif
 }
 
 void DatabaseWidget::loadDatabase(bool accepted)
@@ -1448,6 +1480,9 @@ void DatabaseWidget::loadDatabase(bool accepted)
         m_groupBeforeLock = QUuid();
         m_entryBeforeLock = QUuid();
         emit databaseUnlocked();
+#ifdef KPXC_FEATURE_NETWORK
+        attachCloudSync(); // QAFL-HOOK: resume cloud sync for unlocked vault if configured
+#endif
 #ifdef KPXC_FEATURE_SSHAGENT
         sshAgent()->databaseUnlocked(m_db);
 #endif
@@ -1563,6 +1598,124 @@ bool DatabaseWidget::syncWithDatabase(const QSharedPointer<Database>& otherDb, Q
     return true;
 }
 
+bool DatabaseWidget::mergeRemoteDatabase(const QSharedPointer<Database>& remoteDb,
+                                         int& changeCountOut,
+                                         QString& errorOut)
+{
+    changeCountOut = 0;
+    errorOut.clear();
+
+    if (!m_db || !m_db->isInitialized() || isLocked()) {
+        errorOut = tr("Vault is locked.");
+        return false;
+    }
+    const bool editing = isEntryEditActive() || isGroupEditActive()
+                         || (Qafl::isActive() && Qafl::Edit::isEditing(this));
+    if (editing || isSaving() || m_reloading) {
+        errorOut = tr("Cannot merge while editing or saving.");
+        return false;
+    }
+    if (!remoteDb || !remoteDb->isInitialized()) {
+        errorOut = tr("Remote vault is not initialized.");
+        return false;
+    }
+
+    const QUuid currentGroupUuid = currentGroup() ? currentGroup()->uuid() : QUuid();
+    const QUuid currentEntryUuid = currentSelectedEntry() ? currentSelectedEntry()->uuid() : QUuid();
+
+#ifdef WITH_XC_KEESHARE
+    KeeShare::instance()->setSharingEnabled(m_db, false);
+    const auto restoreKeeShare = qScopeGuard([this] {
+        if (m_db) {
+            KeeShare::instance()->setSharingEnabled(m_db, true);
+        }
+    });
+#endif
+
+    Merger merger(remoteDb.data(), m_db.data());
+    const auto changes = merger.merge();
+    changeCountOut = static_cast<int>(changes.size());
+
+    if (changeCountOut > 0 || m_db->isModified()) {
+        const bool saved = m_db->filePath().isEmpty() ? saveAs() : performSave(errorOut);
+        if (!saved) {
+            if (errorOut.isEmpty()) {
+                errorOut = tr("Could not save merged vault locally.");
+            }
+            return false;
+        }
+    }
+
+    if (changeCountOut > 0) {
+        m_groupView->changeDatabase(m_db);
+        m_tagView->setDatabase(m_db);
+        restoreGroupEntryFocus(currentGroupUuid, currentEntryUuid);
+        if (isSearchActive()) {
+            refreshSearch();
+        }
+        emit databaseMerged(m_db);
+    }
+
+    return true;
+}
+
+#ifdef KPXC_FEATURE_NETWORK
+void DatabaseWidget::attachCloudSync()
+{
+    if (!m_db || !m_db->isInitialized() || isLocked() || m_db->filePath().isEmpty()) {
+        return;
+    }
+
+    auto* mgr = Qafl::Cloud::CloudSyncManager::instance();
+    const QString vaultPath = m_db->filePath();
+    const auto profile = mgr->profileForVault(vaultPath);
+    if (!profile.has_value() || !profile->enabled || profile->provider == Qafl::Cloud::ProviderType::None) {
+        if (!m_cloudSyncedVaultPath.isEmpty()) {
+            detachCloudSync();
+        }
+        return;
+    }
+
+    if (!m_cloudSyncedVaultPath.isEmpty() && m_cloudSyncedVaultPath != vaultPath) {
+        detachCloudSync();
+    }
+
+    auto editGuard = [self = QPointer<DatabaseWidget>(this)]() -> bool {
+        if (!self) {
+            return true;
+        }
+        return self->isEntryEditActive() || self->isGroupEditActive()
+               || (Qafl::isActive() && Qafl::Edit::isEditing(self)) || self->isSaving() || self->m_reloading;
+    };
+    auto mergeHook = [self = QPointer<DatabaseWidget>(this)](
+                         const QSharedPointer<Database>& remoteDb, int& changeCountOut, QString& errorOut) -> bool {
+        if (!self) {
+            errorOut = tr("Vault window closed.");
+            return false;
+        }
+        return self->mergeRemoteDatabase(remoteDb, changeCountOut, errorOut);
+    };
+
+    auto* engine = mgr->attachDatabase(m_db, std::move(editGuard), std::move(mergeHook));
+    if (engine) {
+        m_cloudSyncedVaultPath = vaultPath;
+        engine->notifyVaultUnlocked();
+    }
+}
+
+void DatabaseWidget::detachCloudSync(const QString& vaultFilePath)
+{
+    const QString target = vaultFilePath.isEmpty() ? m_cloudSyncedVaultPath : vaultFilePath;
+    if (target.isEmpty()) {
+        return;
+    }
+    Qafl::Cloud::CloudSyncManager::instance()->detachDatabase(target);
+    if (vaultFilePath.isEmpty() || target == m_cloudSyncedVaultPath) {
+        m_cloudSyncedVaultPath.clear();
+    }
+}
+#endif
+
 /**
  * Unlock the database.
  *
@@ -1611,6 +1764,9 @@ void DatabaseWidget::unlockDatabase(bool accepted)
     switchToMainView();
     processAutoOpen();
     emit databaseUnlocked();
+#ifdef KPXC_FEATURE_NETWORK
+    attachCloudSync(); // QAFL-HOOK: resume cloud sync for unlocked vault if configured
+#endif
 
 #ifdef KPXC_FEATURE_SSHAGENT
     sshAgent()->databaseUnlocked(m_db);
@@ -2257,6 +2413,9 @@ bool DatabaseWidget::lock()
 
 #ifdef KPXC_FEATURE_SSHAGENT
     sshAgent()->databaseLocked(m_db);
+#endif
+#ifdef KPXC_FEATURE_NETWORK
+    detachCloudSync(); // QAFL-HOOK: stop background cloud sync when locking vault
 #endif
 
     if (Qafl::isActive()) Qafl::Edit::clear(this); // QAFL-HOOK: clear the edit card after lock is confirmed

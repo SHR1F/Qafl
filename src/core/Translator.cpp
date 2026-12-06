@@ -20,6 +20,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
 #include <QLibraryInfo>
 #include <QLocale>
 #include <QRegularExpression>
@@ -63,17 +64,41 @@ void Translator::installTranslators(const QString& uiLanguage)
  */
 bool Translator::installTranslator(const QStringList& languages, const QString& path)
 {
+    QScopedPointer<QTranslator> activeTranslator;
     for (const auto& language : languages) {
         QLocale locale(language);
-        QScopedPointer<QTranslator> translator(new QTranslator(qApp));
-        if (translator->load(locale, "keepassxc_", "", path)) {
-            return QCoreApplication::installTranslator(translator.take());
-        } else if (translator->load(locale, "keepassxc_", "", QLibraryInfo::location(QLibraryInfo::TranslationsPath))) {
-            return QCoreApplication::installTranslator(translator.take());
+        QScopedPointer<QTranslator> translator(new QTranslator());
+        if (translator->load(locale, "keepassxc_", "", path)
+            || translator->load(locale, "keepassxc_", "", QLibraryInfo::location(QLibraryInfo::TranslationsPath))) {
+            activeTranslator.swap(translator);
+            break;
         }
     }
 
-    return false;
+    if (!activeTranslator) {
+        return false;
+    }
+
+    // QAFL-HOOK: install en_US fallback at lower priority (before active locale, since Qt searches LIFO)
+    // so non-English catalogs fall back to proper English singular/plural forms instead of raw "(s)" keys.
+    // Parent fallback to qApp BEFORE parenting activeTranslator so qApp->findChildren<QTranslator*>()
+    // keeps activeTranslator as the newest child for Qafl::applyUiLayoutDirection().
+    const QString activeFile = QFileInfo(activeTranslator->filePath()).fileName();
+    if (activeFile != QLatin1String("keepassxc_en.qm") && activeFile != QLatin1String("keepassxc_en_US.qm")) {
+        const QLocale englishLocale(QStringLiteral("en_US"));
+        QScopedPointer<QTranslator> fallback(new QTranslator());
+        if (fallback->load(englishLocale, QStringLiteral("keepassxc_"), QString(), path)
+            || fallback->load(englishLocale,
+                              QStringLiteral("keepassxc_"),
+                              QString(),
+                              QLibraryInfo::location(QLibraryInfo::TranslationsPath))) {
+            fallback->setParent(qApp);
+            QCoreApplication::installTranslator(fallback.take());
+        }
+    }
+
+    activeTranslator->setParent(qApp);
+    return QCoreApplication::installTranslator(activeTranslator.take());
 }
 
 /**
@@ -104,7 +129,8 @@ bool Translator::installQtTranslator(const QStringList& languages, const QString
 QList<QPair<QString, QString>> Translator::availableLanguages()
 {
     QList<QPair<QString, QString>> languages;
-    languages.append(QPair<QString, QString>("system", "System default"));
+    languages.append(QPair<QString, QString>(QStringLiteral("system"),
+                                             QCoreApplication::translate("Translator", "System default")));
 
     QRegularExpression regExp("^keepassxc_([a-zA-Z_]+)\\.qm$", QRegularExpression::CaseInsensitiveOption);
     const QStringList fileList = QDir(resources()->dataPath("translations")).entryList();
@@ -120,11 +146,11 @@ QList<QPair<QString, QString>> Translator::availableLanguages()
             QString languageStr = QLocale::languageToString(locale.language());
             if (langcode == "la") {
                 // langcode "la" (Latin) is translated into "C" by QLocale::languageToString()
-                languageStr = "Latin";
+                languageStr = QCoreApplication::translate("Translator", "Latin");
             } else if (langcode == "zh_CN") {
-                languageStr = "Chinese (Simplified)";
+                languageStr = QCoreApplication::translate("Translator", "Chinese (Simplified)");
             } else if (langcode == "zh_TW") {
-                languageStr = "Chinese (Traditional)";
+                languageStr = QCoreApplication::translate("Translator", "Chinese (Traditional)");
             } else if (langcode.contains("_")) {
                 languageStr += QString(" (%1)").arg(QLocale::countryToString(locale.country()));
             }

@@ -34,6 +34,7 @@
 
 #include <QCoreApplication>
 #include <QEvent>
+#include <QFutureWatcher>
 #include <QHash>
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -49,6 +50,7 @@
 #include <QStyle>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QtConcurrent>
 
 #include <botan/hash.h>
 
@@ -78,6 +80,7 @@ namespace Qafl::SafetySummary
                 : QObject(database->rootGroup())
                 , m_root(database->rootGroup())
                 , m_salt(16, '\0')
+                , m_hash(Botan::HashFunction::create_or_throw("SHA-256"))
             {
                 setObjectName(QStringLiteral("qaflReuseIndex"));
                 for (auto& byte : m_salt) {
@@ -89,6 +92,15 @@ namespace Qafl::SafetySummary
                 connect(database, &Database::groupRemoved, this, &ReuseIndex::invalidate);
                 connect(database, &Database::groupMoved, this, &ReuseIndex::invalidate);
                 connect(database->metadata(), &ModifiableObject::modified, this, &ReuseIndex::invalidate);
+                connect(&m_watcher, &QFutureWatcher<BuildOutput>::finished, this, &ReuseIndex::onAsyncBuildFinished);
+            }
+
+            ~ReuseIndex() override
+            {
+                m_watcher.disconnect(this);
+                if (m_watcher.isRunning()) {
+                    m_watcher.cancel();
+                }
             }
 
             static ReuseIndex* find(const Database* database)
@@ -97,10 +109,18 @@ namespace Qafl::SafetySummary
                     QStringLiteral("qaflReuseIndex"), Qt::FindDirectChildrenOnly));
             }
 
+            static ReuseIndex* ensure(Database* database)
+            {
+                auto* index = find(database);
+                if (!index) {
+                    index = new ReuseIndex(database);
+                }
+                return index;
+            }
+
             int otherUsers(const Entry* entry, const QString& password)
             {
-                const auto hash = Botan::HashFunction::create_or_throw("SHA-256");
-                const auto key = digest(*hash, password);
+                const auto key = digest(*m_hash, m_salt, password);
                 const bool counted = Watchtower::countsForReuse(entry, password);
                 // The selected entry's preview can refresh on Entry::modified before Group::entryDataChanged.
                 if (m_dirty || (counted && m_digests.value(entry) != key)) {
@@ -114,6 +134,64 @@ namespace Qafl::SafetySummary
                     }
                 }
                 return others;
+            }
+
+            void requestAsyncRebuild(std::function<void()> onReady)
+            {
+                if (onReady) {
+                    m_waiters.append(std::move(onReady));
+                }
+                if (m_asyncRunning) {
+                    return;
+                }
+                m_asyncRunning = true;
+                const quint64 generation = ++m_generation;
+
+                // Attach group signals on the GUI thread before snapshotting entries so any
+                // mutation during background hashing bumps m_generation and invalidates the result.
+                m_groupSignals = std::make_unique<QObject>();
+                const auto invalidateIndex = [this] { invalidate(); };
+                const auto groups = std::as_const(*m_root).groupsRecursive(true);
+                qsizetype total = 0;
+                for (const auto group : groups) {
+                    total += group->entries().size();
+                }
+                QList<SnapshotItem> snapshot;
+                snapshot.reserve(total);
+                for (const auto group : groups) {
+                    connect(group, &Group::entryDataChanged, m_groupSignals.get(), invalidateIndex);
+                    connect(group, &Group::entryAdded, m_groupSignals.get(), invalidateIndex);
+                    connect(group, &Group::entryRemoved, m_groupSignals.get(), invalidateIndex);
+                    for (const auto entry : group->entries()) {
+                        const auto password = entry->password();
+                        if (Watchtower::countsForReuse(entry, password)) {
+                            snapshot.append({entry, password, Watchtower::sharedCredentialFamily(entry->url())});
+                        }
+                    }
+                }
+
+                const QByteArray salt = m_salt;
+                m_watcher.setFuture(QtConcurrent::run([snapshot = std::move(snapshot), salt, generation]() mutable {
+                    BuildOutput out;
+                    out.generation = generation;
+                    out.counts.reserve(snapshot.size());
+                    out.digests.reserve(snapshot.size());
+                    const auto hash = Botan::HashFunction::create_or_throw("SHA-256");
+                    for (auto& item : snapshot) {
+                        const auto key = digest(*hash, salt, item.password);
+                        // Scrub plaintext password copy from worker snapshot immediately after hashing.
+                        item.password.fill(QChar(0));
+                        ++out.counts[key];
+                        out.digests.insert(item.entry, key);
+                        const auto it = out.singleFamily.find(key);
+                        if (it == out.singleFamily.end()) {
+                            out.singleFamily.insert(key, item.family);
+                        } else if (it.value().isEmpty() || item.family != it.value()) {
+                            it.value().clear();
+                        }
+                    }
+                    return out;
+                }));
             }
 
             QList<QByteArray> digests() const
@@ -133,15 +211,29 @@ namespace Qafl::SafetySummary
                 if (m_dirty) {
                     return true;
                 }
-                const auto hash = Botan::HashFunction::create_or_throw("SHA-256");
-                return m_digests.value(entry) != digest(*hash, password);
+                return m_digests.value(entry) != digest(*m_hash, m_salt, password);
             }
 
         private:
-            QByteArray digest(Botan::HashFunction& hash, const QString& password) const
+            struct SnapshotItem
+            {
+                const Entry* entry = nullptr;
+                QString password;
+                QString family;
+            };
+
+            struct BuildOutput
+            {
+                quint64 generation = 0;
+                QHash<QByteArray, int> counts;
+                QHash<const Entry*, QByteArray> digests;
+                QHash<QByteArray, QString> singleFamily;
+            };
+
+            static QByteArray digest(Botan::HashFunction& hash, const QByteArray& salt, const QString& password)
             {
                 // Hash the QString code units directly to preserve exact equality without a plaintext buffer.
-                hash.update(reinterpret_cast<const uint8_t*>(m_salt.constData()), m_salt.size());
+                hash.update(reinterpret_cast<const uint8_t*>(salt.constData()), salt.size());
                 hash.update(reinterpret_cast<const uint8_t*>(password.constData()), password.size() * sizeof(QChar));
                 QByteArray result(hash.output_length(), '\0');
                 hash.final(reinterpret_cast<uint8_t*>(result.data()));
@@ -150,10 +242,35 @@ namespace Qafl::SafetySummary
 
             void invalidate()
             {
+                ++m_generation;
                 m_dirty = true;
                 m_counts.clear();
                 m_digests.clear();
                 m_singleFamily.clear();
+            }
+
+            void onAsyncBuildFinished()
+            {
+                m_asyncRunning = false;
+                if (m_watcher.isCanceled()) {
+                    m_waiters.clear();
+                    return;
+                }
+                BuildOutput out = m_watcher.result();
+                if (out.generation == m_generation) {
+                    m_counts = std::move(out.counts);
+                    m_digests = std::move(out.digests);
+                    m_singleFamily = std::move(out.singleFamily);
+                    m_dirty = false;
+                    ++m_builds;
+                }
+                auto waiters = std::move(m_waiters);
+                m_waiters.clear();
+                for (const auto& cb : waiters) {
+                    if (cb) {
+                        cb();
+                    }
+                }
             }
 
             void rebuild()
@@ -172,7 +289,6 @@ namespace Qafl::SafetySummary
                 }
                 m_counts.reserve(entries);
                 m_digests.reserve(entries);
-                const auto hash = Botan::HashFunction::create_or_throw("SHA-256");
                 for (const auto group : groups) {
                     connect(group, &Group::entryDataChanged, m_groupSignals.get(), invalidateIndex);
                     connect(group, &Group::entryAdded, m_groupSignals.get(), invalidateIndex);
@@ -180,7 +296,7 @@ namespace Qafl::SafetySummary
                     for (const auto entry : group->entries()) {
                         const auto password = entry->password();
                         if (Watchtower::countsForReuse(entry, password)) {
-                            const auto key = digest(*hash, password);
+                            const auto key = digest(*m_hash, m_salt, password);
                             ++m_counts[key];
                             m_digests.insert(entry, key);
                             const QString fam = Watchtower::sharedCredentialFamily(entry->url());
@@ -198,10 +314,15 @@ namespace Qafl::SafetySummary
             Group* const m_root;
             std::unique_ptr<QObject> m_groupSignals;
             QByteArray m_salt;
+            mutable std::unique_ptr<Botan::HashFunction> m_hash;
             QHash<QByteArray, int> m_counts;
             QHash<const Entry*, QByteArray> m_digests;
             QHash<QByteArray, QString> m_singleFamily;
+            QFutureWatcher<BuildOutput> m_watcher;
+            QList<std::function<void()>> m_waiters;
+            quint64 m_generation = 0;
             bool m_dirty = true;
+            bool m_asyncRunning = false;
             int m_builds = 0;
         };
 
@@ -255,6 +376,16 @@ namespace Qafl::SafetySummary
             case Watchtower::Strength::Good: return Tone::Good;
             default: return Tone::Bad;
             }
+        }
+
+        Row strengthRow(const PasswordHealth& health)
+        {
+            const auto strength = Watchtower::strengthOf(health);
+            // Upper-band Weak passwords (score 60..74) get a calm amber "Fair" tier when shown in UI.
+            if (strength == Watchtower::Strength::Weak && health.score() >= 60) {
+                return {Tone::Attention, Text::tr("Fair")};
+            }
+            return {strengthTone(strength), strengthText(strength)};
         }
 
         QColor dotColor(Tone tone, const Tokens& colors)
@@ -365,10 +496,17 @@ namespace Qafl::SafetySummary
         }
         const auto password = entry->password();
         const bool hasPassword = !password.isEmpty();
-        const auto strength = hasPassword ? Watchtower::strengthOf(PasswordHealth(password))
-                                          : Watchtower::Strength::VeryWeak;
+        QSharedPointer<PasswordHealth> cachedHealth;
         if (hasPassword) {
-            result.strength = {strengthTone(strength), strengthText(strength)};
+            if (!entry->isAttributeReference(EntryAttributes::PasswordKey)) {
+                cachedHealth = const_cast<Entry*>(entry)->passwordHealth();
+            } else {
+                cachedHealth = QSharedPointer<PasswordHealth>::create(password);
+            }
+        }
+        const auto strength = cachedHealth ? Watchtower::strengthOf(*cachedHealth) : Watchtower::Strength::VeryWeak;
+        if (cachedHealth) {
+            result.strength = strengthRow(*cachedHealth);
         }
 
         const bool hasTotp = entry->hasTotp();
@@ -404,10 +542,11 @@ namespace Qafl::SafetySummary
             }
             // We only repeat the badge's weakness in a banner, where the explanation is useful.
             if (result.problems.isEmpty() && hasPassword && strength <= Watchtower::Strength::Weak) {
-                result.problems.append({Tone::Bad,
+                const bool isFair = result.strength.tone == Tone::Attention;
+                result.problems.append({isFair ? Tone::Attention : Tone::Bad,
                                         strength == Watchtower::Strength::VeryWeak
                                             ? Text::tr("Very weak password")
-                                            : Text::tr("Weak password"),
+                                            : (isFair ? Text::tr("Fair password") : Text::tr("Weak password")),
                                         Text::tr("Replace this password with a stronger one."),
                                         QStringLiteral("shield-alert"),
                                         Action::RotatePassword});
@@ -953,6 +1092,8 @@ namespace Qafl::SafetySummary
             : QWidget(parent)
             , m_label(new QLabel(this))
             , m_ring(new Ring(this))
+            , m_reusePill(new StatusSurface<QFrame>(this, 10))
+            , m_reuseLabel(new QLabel(m_reusePill))
         {
             setObjectName(QStringLiteral("qaflStrengthIndicator"));
             auto* layout = new QHBoxLayout(this);
@@ -964,21 +1105,53 @@ namespace Qafl::SafetySummary
             Type::apply(m_label, Type::listSecondary);
             layout->addWidget(m_label);
             layout->addWidget(m_ring, 0, Qt::AlignVCenter);
+
+            m_reusePill->setObjectName(QStringLiteral("qaflReusePill"));
+            m_reusePill->setFixedHeight(20);
+            auto* pillLayout = new QHBoxLayout(m_reusePill);
+            pillLayout->setContentsMargins(7, 0, 7, 0);
+            pillLayout->setSpacing(0);
+            m_reuseLabel->setObjectName(QStringLiteral("qaflReusePillLabel"));
+            m_reuseLabel->setTextFormat(Qt::PlainText);
+            m_reuseLabel->setAlignment(Qt::AlignCenter);
+            Type::apply(m_reuseLabel, Type::caption);
+            pillLayout->addWidget(m_reuseLabel);
+            m_reusePill->hide();
+            layout->addWidget(m_reusePill, 0, Qt::AlignVCenter);
             hide();
         }
 
-        void showStrength(const Row& strength, const Tokens& colors)
+        void showStrength(const Row& strength, const Tokens& colors, int reuseCount = 0)
         {
             const bool visible = !strength.text.isEmpty();
             m_label->setText(strength.text);
             setTextColor(m_label, colors.textSecondary);
-            m_ring->setColor(QColor(strength.tone == Tone::Good ? colors.accent : colors.danger));
+            QRgb ringRgb = colors.danger;
+            if (strength.tone == Tone::Good) {
+                ringRgb = colors.accent;
+            } else if (strength.tone == Tone::Attention) {
+                ringRgb = colors.warningIcon;
+            }
+            m_ring->setColor(QColor(ringRgb));
+
+            if (visible && reuseCount > 1) {
+                const auto status = statusColors(Tone::Bad, colors);
+                m_reusePill->setColors(status);
+                m_reuseLabel->setText(Text::tr("Reused (%1)").arg(reuseCount));
+                setTextColor(m_reuseLabel, status.text);
+                m_reusePill->show();
+            } else {
+                m_reuseLabel->clear();
+                m_reusePill->hide();
+            }
             setVisible(visible);
         }
 
     private:
         QLabel* const m_label;
         Ring* const m_ring;
+        StatusSurface<QFrame>* const m_reusePill;
+        QLabel* const m_reuseLabel;
     };
 
     Section::Section(QWidget* parent, QHBoxLayout* passwordRow)
@@ -1084,12 +1257,22 @@ namespace Qafl::SafetySummary
             m_attention->setMinimumHeight(height);
             if (!m_reuseQueued) {
                 m_reuseQueued = true;
-                QTimer::singleShot(0, this, [this] {
+                auto* database = const_cast<Database*>(entry->database());
+                if (database) {
+                    auto* index = ReuseIndex::ensure(database);
+                    QPointer<Section> guard(this);
+                    index->requestAsyncRebuild([guard] {
+                        if (!guard) {
+                            return;
+                        }
+                        guard->m_reuseQueued = false;
+                        if (guard->m_reusePending) {
+                            guard->rebuild(false);
+                        }
+                    });
+                } else {
                     m_reuseQueued = false;
-                    if (m_reusePending) {
-                        rebuild(false);
-                    }
-                });
+                }
             }
         } else {
             m_summary = entry ? summarize(entry) : Summary();
@@ -1105,7 +1288,19 @@ namespace Qafl::SafetySummary
     void Section::applyColors()
     {
         const auto colors = current();
-        m_badge->showStrength(m_summary.strength, colors);
+        int reuseCount = 0;
+        if (const auto* entry = m_available ? m_entry.data() : nullptr; entry && !m_reusePending
+            && !entry->excludeFromReports() && !entry->isRecycled()) {
+            const auto password = entry->password();
+            const auto* idx = entry->database() ? ReuseIndex::find(entry->database()) : nullptr;
+            if (idx && !idx->needsRebuild(entry, password) && Watchtower::countsForReuse(entry, password)) {
+                const int others = otherUsers(entry, password);
+                if (others > 0) {
+                    reuseCount = others + 1;
+                }
+            }
+        }
+        m_badge->showStrength(m_summary.strength, colors, reuseCount);
         m_attention->showProblems(m_summary.problems, colors);
         setTextColor(m_title, colors.textSecondary);
         const auto count = static_cast<size_t>(m_summary.rows.size());

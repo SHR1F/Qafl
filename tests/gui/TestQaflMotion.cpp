@@ -156,15 +156,17 @@ private slots:
         card.show();
         QVERIFY(!card.graphicsEffect());
         Motion::shakeUnlockCard(&card);
-        auto shake = card.graphicsEffect();
+        QVERIFY(!card.graphicsEffect());
+        auto* shake = card.findChild<QObject*>(QStringLiteral("qaflUnlockMotion"), Qt::FindDirectChildrenOnly);
         QCOMPARE(shake != nullptr, enabled);
         if (shake) {
-            auto animation = shake->findChild<QAbstractAnimation*>();
+            auto* animation = shake->findChild<QAbstractAnimation*>(QStringLiteral("qaflUnlockShake"));
             QVERIFY(animation);
             QCOMPARE(animation->duration(), 200);
             QCOMPARE(animation->state(), QAbstractAnimation::Running);
         }
-        QTRY_VERIFY(!card.graphicsEffect());
+        QTRY_VERIFY(!card.findChild<QObject*>(QStringLiteral("qaflUnlockMotion"), Qt::FindDirectChildrenOnly));
+        QVERIFY(!card.graphicsEffect());
 
         Motion::showToast(&window, "Copied");
         const auto toast = window.findChild<QLabel*>("qaflToast");

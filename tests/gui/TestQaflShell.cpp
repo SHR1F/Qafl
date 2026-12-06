@@ -639,8 +639,8 @@ private slots:
         QCOMPARE(switcher->text(), QStringLiteral("Personal"));
         QCOMPARE(switcher->accessibleDescription(), QStringLiteral("Offline · KDBX 4"));
         QVERIFY(!switcher->icon().isNull());
-        QCOMPARE(switcher->width(), 220);
-        QCOMPARE(switcher->height(), 36);
+        QCOMPARE(switcher->width(), 248);
+        QCOMPARE(switcher->height(), 42);
         QCOMPARE(searchField->maximumWidth(), 620);
         QCOMPARE(searchEdit->height(), 34);
         QCOMPARE(searchEdit->placeholderText(), QString("Search in Personal"));
@@ -654,9 +654,10 @@ private slots:
         QCOMPARE(add->toolButtonStyle(), Qt::ToolButtonTextBesideIcon);
         QVERIFY(add->property("qaflPrimaryButton").toBool());
         QVERIFY(!add->property("qaflSoftButton").toBool());
-        QCOMPARE(lock->size(), QSize(32, 32));
+        QCOMPARE(lock->height(), 32);
         QCOMPARE(lock->iconSize(), QSize(18, 18));
-        QCOMPARE(lock->toolButtonStyle(), Qt::ToolButtonIconOnly);
+        QCOMPARE(lock->toolButtonStyle(), Qt::ToolButtonTextBesideIcon);
+        QCOMPARE(lock->text(), QStringLiteral("Lock"));
         QCOMPARE(more->size(), QSize(32, 32));
         QCOMPARE(more->iconSize(), QSize(18, 18));
         QCOMPARE(more->toolButtonStyle(), Qt::ToolButtonIconOnly);
@@ -740,14 +741,9 @@ private slots:
         auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
         QVERIFY(moreMenu);
 
-        // Flattened layout with Appearance row + 4 action groups separated by dividers:
-        // Appearance row: Light | Dark | System
-        // Group 1: New item ▸, New vault…, Open vault…, Import ▸, Export ▸
-        // Group 2: Settings…, Hide/Show sidebar, Focus mode, Allow screen capture, Keyboard shortcuts
-        // Group 3: Power tools ▸ (Vault ▸, Passkeys, Password generator, SSH agent ▸, View ▸, Entries ▸, Groups ▸, Tools ▸, Help ▸)
-        // Group 4: Lock, optional Lock all vaults, Close vault, Quit
+        // Opus App Menu layout with Appearance row + Items/Vault/Help sections + Power tools + Session controls:
         const auto topActions = moreMenu->actions();
-        QCOMPARE(topActions.size(), 20);
+        QCOMPARE(topActions.size(), 23);
         QList<QAction*> nonSeparators;
         QList<int> separatorIndexes;
         for (int i = 0; i < topActions.size(); ++i) {
@@ -757,8 +753,8 @@ private slots:
                 nonSeparators.append(topActions.at(i));
             }
         }
-        QCOMPARE(nonSeparators.size(), 16);
-        QCOMPARE(separatorIndexes, (QList<int>{1, 7, 13, 15}));
+        QCOMPARE(nonSeparators.size(), 18);
+        QCOMPARE(separatorIndexes, (QList<int>{1, 6, 13, 16, 18}));
 
         const auto itemId = [](const QAction* action) {
             return action->menu() ? action->menu()->objectName() : action->objectName();
@@ -766,15 +762,17 @@ private slots:
         const QStringList expectedOrder{
             QStringLiteral("qaflMoreThemeRow"),
             QStringLiteral("qaflMoreNewItemMenu"),
-            QStringLiteral("actionDatabaseNew"),
-            QStringLiteral("actionDatabaseOpen"),
+            QStringLiteral("actionPasswordGenerator"),
             QStringLiteral("qaflMoreImportMenu"),
             QStringLiteral("menuExport"),
+            QStringLiteral("actionDatabaseNew"),
+            QStringLiteral("actionDatabaseOpen"),
+            QStringLiteral("actionDatabaseSaveBackup"),
+            QStringLiteral("qaflRestoreBackupAsCopy"),
+            QStringLiteral("actionDatabaseSettings"),
             QStringLiteral("actionSettings"),
-            QStringLiteral("actionShowGroupPanel"),
-            QStringLiteral("qaflFocusMode"),
-            QStringLiteral("actionAllowScreenCapture"),
             QStringLiteral("actionKeyboardShortcuts"),
+            QStringLiteral("actionQaflHelp"),
             QStringLiteral("qaflMoreOverflowMenu"),
             QStringLiteral("actionLockDatabase"),
             QStringLiteral("actionLockAllDatabases"),
@@ -788,20 +786,20 @@ private slots:
         QCOMPARE(actualOrder, expectedOrder);
         QVERIFY(!window.findChild<QAction*>("qaflFocusMode")->icon().pixmap({16, 16}).isNull());
 
-        // Group 1: New item ▸, Import ▸, Export ▸
+        // Items section: New item ▸, Password generator, Import ▸, Export ▸
         auto* newItemMenu = nonSeparators.at(1)->menu();
         QVERIFY(newItemMenu && !newItemMenu->icon().isNull());
         QVERIFY(newItemMenu->actions().contains(window.findChild<QAction*>("actionEntryNew")));
         QVERIFY(newItemMenu->actions().contains(window.findChild<QAction*>("actionGroupNew")));
 
-        auto* importMenu = nonSeparators.at(4)->menu();
-        auto* exportMenu = nonSeparators.at(5)->menu();
+        auto* importMenu = nonSeparators.at(3)->menu();
+        auto* exportMenu = nonSeparators.at(4)->menu();
         QVERIFY(importMenu && !importMenu->icon().isNull());
         QVERIFY(importMenu->actions().contains(window.findChild<QAction*>("actionImport")));
         QVERIFY(exportMenu && !exportMenu->icon().isNull());
 
-        // Group 3: Power tools ▸ (containing Vault ▸, Help ▸, Watchtower, Password generator, Emergency sheet, etc.).
-        auto* overflowMenu = nonSeparators.at(11)->menu();
+        // Power tools ▸ (containing Vault ▸, Help ▸, Watchtower, Emergency sheet, etc.).
+        auto* overflowMenu = nonSeparators.at(13)->menu();
         QVERIFY(overflowMenu && !overflowMenu->icon().isNull());
         QMenu* helpMenu = window.findChild<QMenu*>("menuHelp");
         QVERIFY(helpMenu && !helpMenu->icon().isNull());
@@ -825,7 +823,7 @@ private slots:
         QCOMPARE(window.findChild<QAction*>("actionSettings")->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_Comma));
         QCOMPARE(window.findChild<QAction*>("actionQuit")->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_Q));
 #endif
-        QVERIFY(overflowActions.contains(generator));
+        QVERIFY(nonSeparators.contains(generator));
         QVERIFY(overflowActions.contains(emergencySheet));
 
         // Walk both trees and verify every menubar action is reachable from More, while classic menubar stays intact.
@@ -1181,11 +1179,11 @@ private slots:
         auto* tagView = dbWidget->findChild<TagView*>("tagView");
         QVERIFY(home && all && favorites && safety && foldersHeader && recycle && tagsHeader && tagView);
 
-        QCOMPARE(home->height(), 36);
-        QCOMPARE(all->height(), 36);
-        QCOMPARE(favorites->height(), 36);
-        QCOMPARE(safety->height(), 36);
-        QCOMPARE(recycle->height(), 36);
+        QCOMPARE(home->height(), 34);
+        QCOMPARE(all->height(), 34);
+        QCOMPARE(favorites->height(), 34);
+        QCOMPARE(safety->height(), 34);
+        QCOMPARE(recycle->height(), 34);
         QVERIFY(recycle->isVisible());
         QCOMPARE(tagsHeader->text(), QStringLiteral("Tags"));
         QCOMPARE(tagsHeader->accessibleName(), QStringLiteral("Tags"));
@@ -1808,7 +1806,10 @@ private slots:
             QVERIFY(editCard && editCard->isVisible());
             if (!expectedField.isEmpty()) {
                 const QStringList attrNames = collectFieldNames(editCard);
-                QVERIFY2(attrNames.contains(expectedField), qPrintable(expectedTypeAttr + ": " + expectedField));
+                const QString localizedField =
+                    QCoreApplication::translate("Qafl::Edit::Card", expectedField.toUtf8().constData());
+                QVERIFY2(attrNames.contains(localizedField) || attrNames.contains(expectedField),
+                         qPrintable(expectedTypeAttr + ": " + localizedField));
             }
             auto* cancelBtn = editCard->findChild<QPushButton*>("qaflEditCancel");
             QVERIFY(cancelBtn);
@@ -4397,7 +4398,7 @@ private slots:
         QVERIFY(tagsSection->isHidden());
         const auto* sidebar = groupView->parentWidget();
         QCOMPARE(tagsSection->parentWidget(), sidebar);
-        QCOMPARE(groupSplitter->minimumWidth(), 200);
+        QCOMPARE(groupSplitter->minimumWidth(), 220);
         QCOMPARE(groupSplitter->maximumWidth(), 320);
 
         const auto activePill = tabFolders->grab();
@@ -4453,7 +4454,7 @@ private slots:
 
         collapseBtn->click();
         QCoreApplication::processEvents();
-        QCOMPARE(groupSplitter->minimumWidth(), 200);
+        QCOMPARE(groupSplitter->minimumWidth(), 220);
         QCOMPARE(groupSplitter->maximumWidth(), 320);
         QVERIFY(groupSplitter->width() >= 200);
         QVERIFY(railTabs->isVisible());

@@ -44,13 +44,17 @@
 #include <QAction>
 #include <QDir>
 #include <QFileInfo>
+#include <QFrame>
+#include <QGridLayout>
 #include <QGuiApplication>
 #include <QInputMethod>
 #include <QKeyEvent>
 #include <QLocale>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPixmap>
 #include <QPointer>
+#include <QResizeEvent>
 #include <QScrollArea>
 #include <QStyledItemDelegate>
 #include <QTimer>
@@ -149,12 +153,13 @@ namespace Qafl
                 const int top = bounds.top() + (bounds.height() - titleHeight - captionHeight) / 2;
                 const QRect title(bounds.left(), top, bounds.width(), titleHeight);
                 const QRect folder(bounds.left(), title.bottom() + 1, bounds.width(), captionHeight);
-                painter->drawText(title, flags, name);
+                painter->drawText(title, flags, isolateLtr(name));
                 painter->setFont(captionFont);
                 painter->setPen(QColor::fromRgb((row.state & QStyle::State_Selected) ? tokens.textSelectedSecondary
                                                                                   : tokens.textSecondary));
                 const auto path = QDir::toNativeSeparators(file.path());
-                painter->drawText(folder, flags, painter->fontMetrics().elidedText(path, Qt::ElideMiddle, bounds.width()));
+                painter->drawText(
+                    folder, flags, isolateLtr(painter->fontMetrics().elidedText(path, Qt::ElideMiddle, bounds.width())));
                 painter->restore();
             }
         };
@@ -188,6 +193,87 @@ namespace Qafl
             WelcomeWidget* const m_welcome;
         };
 
+        class WelcomeCrest final : public QWidget
+        {
+        public:
+            explicit WelcomeCrest(QWidget* parent = nullptr)
+                : QWidget(parent)
+            {
+                setObjectName(QStringLiteral("qaflWelcomeCrest"));
+                setFixedSize(84, 84);
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                if (Settings::neutrals() == Settings::Neutrals::Warm) {
+                    painter.setRenderHint(QPainter::Antialiasing);
+                    const QColor brass(current().favoriteStar);
+                    painter.setPen(QPen(brass, 1.5));
+                    painter.drawRoundedRect(QRectF(1.25, 1.25, 81.5, 81.5), 21.25, 21.25);
+                }
+                painter.drawPixmap(QPointF(8, 8), icons()->applicationIcon().pixmap(QSize(68, 68), devicePixelRatioF()));
+            }
+        };
+
+        class ResponsiveChoices final : public QWidget
+        {
+        public:
+            explicit ResponsiveChoices(QWidget* parent = nullptr)
+                : QWidget(parent)
+                , m_grid(new QGridLayout(this))
+            {
+                m_grid->setContentsMargins(0, 0, 0, 0);
+                m_grid->setHorizontalSpacing(12);
+                m_grid->setVerticalSpacing(12);
+            }
+
+            void addCard(PageButton* card)
+            {
+                card->setParent(this);
+                m_cards.append(card);
+                relayout(width() >= 560 || width() == 0);
+            }
+
+        protected:
+            void resizeEvent(QResizeEvent* event) override
+            {
+                QWidget::resizeEvent(event);
+                const bool threeCol = event->size().width() >= 560;
+                if (threeCol != m_threeColumns) {
+                    relayout(threeCol);
+                }
+            }
+
+        private:
+            void relayout(bool threeColumns)
+            {
+                m_threeColumns = threeColumns;
+                while (m_grid->count() > 0) {
+                    m_grid->takeAt(0);
+                }
+                for (int col = 0; col < 3; ++col) {
+                    m_grid->setColumnStretch(col, 0);
+                }
+                for (int i = 0; i < m_cards.size(); ++i) {
+                    if (threeColumns) {
+                        m_grid->addWidget(m_cards[i], 0, i);
+                        m_grid->setColumnStretch(i, 1);
+                    } else {
+                        m_grid->addWidget(m_cards[i], i, 0);
+                    }
+                }
+                if (!threeColumns) {
+                    m_grid->setColumnStretch(0, 1);
+                }
+            }
+
+            QGridLayout* const m_grid;
+            QList<PageButton*> m_cards;
+            bool m_threeColumns = true;
+        };
+
         class WelcomePage
         {
             Q_DECLARE_TR_FUNCTIONS(Qafl::WelcomePage)
@@ -203,6 +289,7 @@ namespace Qafl
                 auto unused = new QWidget(welcome);
                 unused->hide();
                 welcome->findChild<QLabel*>("startLabel")->setParent(unused);
+                logo->setParent(unused);
                 for (const auto name : {"buttonNewDatabase", "buttonOpenDatabase"}) {
                     welcome->findChild<QPushButton*>(name)->setParent(unused);
                 }
@@ -236,11 +323,11 @@ namespace Qafl
                 layout->addWidget(scroll);
 
                 auto outer = new QVBoxLayout(body);
-                outer->setContentsMargins(20, 20, 20, 20);
+                outer->setContentsMargins(24, 24, 24, 24);
                 outer->addStretch();
                 auto column = new QWidget(body);
                 column->setObjectName("qaflWelcomeColumn");
-                column->setMaximumWidth(560);
+                column->setMaximumWidth(760);
                 column->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
                 auto centered = new QHBoxLayout;
                 centered->addStretch();
@@ -251,33 +338,37 @@ namespace Qafl
 
                 auto content = new QVBoxLayout(column);
                 content->setContentsMargins(0, 0, 0, 0);
-                content->setSpacing(8);
-                logo->setPixmap(icons()->applicationIcon().pixmap(QSize(56, 56), welcome->devicePixelRatioF()));
-                content->addWidget(logo, 0, Qt::AlignHCenter);
+                content->setSpacing(10);
+                content->addWidget(new WelcomeCrest(column), 0, Qt::AlignHCenter);
+                content->addSpacing(6);
                 title->setText(tr("Welcome to Qafl"));
+                title->setAlignment(Qt::AlignCenter);
                 Type::apply(title, Type::display);
                 content->addWidget(title);
                 auto tagline = plainLabel(tr("Free, offline, no account needed. Your passwords stay on this computer."), true);
                 tagline->setProperty("qaflSecondary", true);
                 tagline->setAlignment(Qt::AlignCenter);
                 content->addWidget(tagline);
-                content->addSpacing(12);
+                content->addSpacing(14);
 
-                auto createCard = addChoice(content,
-                                            create,
-                                            "qaflWelcomeCreate",
-                                            tr("Create a new vault"),
-                                            tr("Start fresh in under a minute."));
-                auto openCard = addChoice(content,
-                                          open,
-                                          "qaflWelcomeOpen",
-                                          tr("Open an existing vault"),
-                                          tr("Open a .kdbx file from KeePassXC, KeePassDX or Strongbox."));
-                auto importCard = addChoice(content,
-                                            import,
-                                            "qaflWelcomeImport",
-                                            tr("Import from another app"),
-                                            tr("Bitwarden, 1Password, CSV or KeePass 1."));
+                auto* choices = new ResponsiveChoices(column);
+                choices->setObjectName(QStringLiteral("qaflWelcomeChoices"));
+                auto createCard = makeChoice(create,
+                                             "qaflWelcomeCreate",
+                                             tr("Create a new vault"),
+                                             tr("Start fresh in under a minute."));
+                auto openCard = makeChoice(open,
+                                           "qaflWelcomeOpen",
+                                           tr("Open an existing vault"),
+                                           tr("Open a .kdbx file from KeePassXC, KeePassDX or Strongbox."));
+                auto importCard = makeChoice(import,
+                                             "qaflWelcomeImport",
+                                             tr("Import from another app"),
+                                             tr("Bitwarden, 1Password, CSV or KeePass 1."));
+                choices->addCard(createCard);
+                choices->addCard(openCard);
+                choices->addCard(importCard);
+                content->addWidget(choices);
 
                 // The upstream import button stays reachable (and keeps its connections) as a small link row.
                 auto moreImport = welcome->findChild<QPushButton*>("buttonImport");
@@ -329,47 +420,75 @@ namespace Qafl
             }
 
         private:
-            static PageButton* addChoice(QVBoxLayout* layout,
-                                         QAction* action,
-                                         const char* name,
-                                         const QString& title,
-                                         const QString& caption)
+            static PageButton* makeChoice(QAction* action,
+                                          const char* name,
+                                          const QString& title,
+                                          const QString& caption)
             {
                 auto button = new PageButton;
                 button->setObjectName(name);
                 button->setProperty("qaflWelcomeChoice", true);
                 button->setAccessibleName(title);
                 button->setAccessibleDescription(caption);
-                button->setMinimumHeight(64);
+                button->setMinimumHeight(112);
+                button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
                 button->setCursor(Qt::PointingHandCursor);
-                auto row = new QHBoxLayout(button);
-                row->setContentsMargins(16, 9, 16, 9);
-                row->setSpacing(14);
+                auto col = new QVBoxLayout(button);
+                col->setContentsMargins(16, 16, 16, 16);
+                col->setSpacing(8);
                 auto icon = new QLabel(button);
                 icon->setPixmap(action->icon().pixmap(QSize(24, 24), button->devicePixelRatioF()));
                 icon->setAttribute(Qt::WA_TransparentForMouseEvents);
                 button->setIconLabel(icon, action);
-                row->addWidget(icon);
-                auto text = new QVBoxLayout;
-                text->setSpacing(3);
+                col->addWidget(icon, 0, Qt::AlignLeading);
                 auto heading = plainLabel(title, true);
                 Type::apply(heading, Type::bodyStrong);
                 heading->setAttribute(Qt::WA_TransparentForMouseEvents);
-                text->addWidget(heading);
+                col->addWidget(heading);
                 auto subtitle = plainLabel(caption, true);
                 subtitle->setProperty("qaflSecondary", true);
                 subtitle->setAttribute(Qt::WA_TransparentForMouseEvents);
-                text->addWidget(subtitle);
-                row->addLayout(text, 1);
+                col->addWidget(subtitle);
+                col->addStretch(1);
                 QObject::connect(button, &QPushButton::clicked, action, &QAction::trigger);
                 QObject::connect(action, &QAction::changed, button, [action, button] {
                     button->setEnabled(action->isEnabled());
                 });
                 button->setEnabled(action->isEnabled());
-                layout->addWidget(button);
                 return button;
             }
         };
+
+        QPixmap buildLatticeTilePixmap(qreal dpr)
+        {
+            constexpr int Tile = 32;
+            constexpr qreal Scale = 4.0 / 3.0;
+            constexpr qreal Half = Tile / 2.0;
+            const int px = qMax(1, qRound(Tile * dpr));
+            QPixmap tile(px, px);
+            tile.setDevicePixelRatio(dpr);
+            tile.fill(Qt::transparent);
+
+            QPainterPath lattice;
+            lattice.moveTo(Half, 0);
+            lattice.lineTo(Half, Tile);
+            lattice.moveTo(0, Half);
+            lattice.lineTo(Tile, Half);
+            lattice.addEllipse(QPointF(Half, Half), 2.6 * Scale, 2.6 * Scale);
+            for (const int offset : {8, 24}) {
+                lattice.addEllipse(QPointF(offset, Half), 2.2 * Scale, 1.4 * Scale);
+                lattice.addEllipse(QPointF(Half, offset), 1.4 * Scale, 2.2 * Scale);
+            }
+            QPainterPathStroker stroker;
+            stroker.setWidth(1.33);
+            auto strokes = stroker.createStroke(lattice);
+            strokes.setFillRule(Qt::WindingFill);
+
+            QPainter p(&tile);
+            p.setRenderHint(QPainter::Antialiasing);
+            p.fillPath(strokes, Qt::white);
+            return tile;
+        }
 
         class UnlockBackground : public QWidget
         {
@@ -379,56 +498,197 @@ namespace Qafl
                 , m_card(card)
             {
                 setObjectName("qaflUnlockBackground");
+                setAttribute(Qt::WA_OpaquePaintEvent);
                 card->installEventFilter(this);
+
+                m_resizeTimer.setSingleShot(true);
+                m_resizeTimer.setInterval(80);
+                connect(&m_resizeTimer, &QTimer::timeout, this, [this] {
+                    regenerateCache();
+                    update();
+                });
+                installThemeRefresh(this, [this] {
+                    invalidateCache();
+                    update();
+                });
+            }
+
+            void invalidateCache()
+            {
+                m_cache = QPixmap();
+                m_cacheKey = {};
             }
 
         protected:
             bool eventFilter(QObject* watched, QEvent* event) override
             {
-                if (event->type() == QEvent::Move || event->type() == QEvent::Resize) {
-                    update();
+                if (watched == m_card) {
+                    const auto type = event->type();
+                    if (type == QEvent::Move || type == QEvent::Resize) {
+                        // Only repaint the card frame margin, not the full window.
+                        update(m_card->geometry().adjusted(-12, -12, 12, 12));
+                    }
                 }
                 return QWidget::eventFilter(watched, event);
             }
 
-            void paintEvent(QPaintEvent*) override
+            void resizeEvent(QResizeEvent* event) override
+            {
+                QWidget::resizeEvent(event);
+                if (!m_cache.isNull() && event->size() != m_cacheSize) {
+                    // During live resize, stretch the cached pixmap smoothly and rebuild after 80 ms.
+                    m_resizeTimer.start();
+                }
+            }
+
+            void changeEvent(QEvent* event) override
+            {
+                QWidget::changeEvent(event);
+                switch (event->type()) {
+                case QEvent::PaletteChange:
+                case QEvent::StyleChange:
+                case QEvent::ThemeChange:
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+                case QEvent::DevicePixelRatioChange:
+#endif
+                    invalidateCache();
+                    update();
+                    break;
+                default:
+                    break;
+                }
+            }
+
+            void paintEvent(QPaintEvent* event) override
             {
                 if (!isActive()) {
                     return;
                 }
-                const auto theme = current();
-                QPainter painter(this);
-                painter.fillRect(rect(), QColor(theme.bgWindow));
-                const auto bounds = window()->rect();
-                if (isHighContrast() || bounds.width() < 600) {
+
+                // Fast-path: if the dirty region lies completely inside the opaque auth card,
+                // skip background painting entirely (eliminates Show/Hide & typing repaints).
+                const QRect cardRect = m_card ? m_card->geometry() : QRect();
+                const QRegion exposed = cardRect.isValid() ? event->region().subtracted(cardRect) : event->region();
+                if (exposed.isEmpty()) {
                     return;
                 }
 
-                const auto center = QPointF(mapFrom(window(), QPoint(0, 0))) + QRectF(bounds).center();
-                const auto radius = 0.3 * std::hypot(bounds.width(), bounds.height());
-                const auto opacity = isDark() ? 0.20f : 0.15f;
-                QColor accent(theme.accent);
-                QRadialGradient fade(center, radius);
-                accent.setAlphaF(0);
-                fade.setColorAt(0, accent);
-                accent.setAlphaF(opacity * 0.55f);
-                fade.setColorAt(0.55, accent);
-                accent.setAlphaF(opacity);
-                fade.setColorAt(1, accent);
+                const auto theme = current();
+                const auto bounds = window()->rect();
+                const bool showPattern = !isHighContrast() && bounds.width() >= 600;
+                const qreal dpr = devicePixelRatioF();
 
-                if (m_latticeSize != size()) {
-                    m_latticeSize = size();
-                    m_strokes = Onboarding::latticeStrokes(size());
+                QPainter painter(this);
+                painter.setClipRegion(exposed);
+
+                if (!showPattern) {
+                    painter.fillRect(event->rect(), QColor(theme.bgWindow));
+                } else {
+                    const CacheKey desired{size(), bounds.size(), dpr, theme.bgWindow, theme.accent, isDark()};
+                    if (m_cache.isNull()) {
+                        regenerateCache();
+                    } else if (m_cacheKey.bgWindow != desired.bgWindow || m_cacheKey.accent != desired.accent
+                               || m_cacheKey.dark != desired.dark || !qFuzzyCompare(m_cacheKey.dpr, desired.dpr)) {
+                        regenerateCache();
+                    } else if (m_cacheSize != size() && !m_resizeTimer.isActive()) {
+                        regenerateCache();
+                    }
+
+                    if (!m_cache.isNull()) {
+                        if (m_cacheSize == size()) {
+                            // Blit only the exposed dirty rects from the cached DPR-aware pixmap.
+                            for (const QRect& dirty : exposed) {
+                                const QRectF src(dirty.x() * dpr, dirty.y() * dpr, dirty.width() * dpr, dirty.height() * dpr);
+                                painter.drawPixmap(QRectF(dirty), m_cache, src);
+                            }
+                        } else {
+                            painter.setRenderHint(QPainter::SmoothPixmapTransform);
+                            painter.drawPixmap(rect(), m_cache);
+                        }
+                    } else {
+                        painter.fillRect(event->rect(), QColor(theme.bgWindow));
+                    }
                 }
-                painter.setClipRegion(QRegion(rect()).subtracted(m_card->geometry()));
-                painter.setRenderHint(QPainter::Antialiasing);
-                painter.fillPath(m_strokes, fade);
+
+                // Paint crisp elevated .auth-card frame around the card edge.
+                if (cardRect.isValid()) {
+                    painter.setRenderHint(QPainter::Antialiasing);
+                    const QRectF frameRect = QRectF(cardRect).adjusted(-0.5, -0.5, 0.5, 0.5);
+                    painter.setPen(QPen(QColor(theme.borderSubtle), 1.0));
+                    painter.setBrush(Qt::NoBrush);
+                    painter.drawRoundedRect(frameRect, 12.0, 12.0);
+                }
             }
 
         private:
+            struct CacheKey
+            {
+                QSize widgetSize;
+                QSize windowSize;
+                qreal dpr = 1.0;
+                QRgb bgWindow = 0;
+                QRgb accent = 0;
+                bool dark = false;
+            };
+
+            void regenerateCache()
+            {
+                m_resizeTimer.stop();
+                const QSize sz = size();
+                if (sz.isEmpty()) {
+                    m_cache = QPixmap();
+                    m_cacheSize = {};
+                    return;
+                }
+                const auto theme = current();
+                const auto bounds = window()->rect();
+                const qreal dpr = devicePixelRatioF();
+
+                const QSize phys(qMax(1, qRound(sz.width() * dpr)), qMax(1, qRound(sz.height() * dpr)));
+
+                // Render tiled mashrabiya alpha mask from a single 32x32 tile (O(1) path stroker!).
+                QPixmap mask(phys);
+                mask.setDevicePixelRatio(dpr);
+                mask.fill(Qt::transparent);
+                {
+                    const QPixmap tile = buildLatticeTilePixmap(dpr);
+                    QPainter mp(&mask);
+                    mp.fillRect(QRect(QPoint(0, 0), sz), QBrush(tile));
+                    mp.setCompositionMode(QPainter::CompositionMode_SourceIn);
+
+                    const auto center = QPointF(mapFrom(window(), QPoint(0, 0))) + QRectF(bounds).center();
+                    const auto radius = 0.3 * std::hypot(bounds.width(), bounds.height());
+                    const auto opacity = isDark() ? 0.20f : 0.15f;
+                    QColor accent(theme.accent);
+                    QRadialGradient fade(center, radius);
+                    accent.setAlphaF(0);
+                    fade.setColorAt(0, accent);
+                    accent.setAlphaF(opacity * 0.55f);
+                    fade.setColorAt(0.55, accent);
+                    accent.setAlphaF(opacity);
+                    fade.setColorAt(1, accent);
+                    mp.fillRect(QRect(QPoint(0, 0), sz), fade);
+                }
+
+                // Composite onto opaque bgWindow backing pixmap.
+                QPixmap baked(phys);
+                baked.setDevicePixelRatio(dpr);
+                baked.fill(QColor(theme.bgWindow));
+                {
+                    QPainter bp(&baked);
+                    bp.drawPixmap(0, 0, mask);
+                }
+
+                m_cache = std::move(baked);
+                m_cacheSize = sz;
+                m_cacheKey = CacheKey{sz, bounds.size(), dpr, theme.bgWindow, theme.accent, isDark()};
+            }
+
             QWidget* const m_card;
-            QSize m_latticeSize;
-            QPainterPath m_strokes;
+            QPixmap m_cache;
+            QSize m_cacheSize;
+            CacheKey m_cacheKey;
+            QTimer m_resizeTimer;
         };
 
         class UnlockCrest : public QWidget
@@ -438,6 +698,7 @@ namespace Qafl
                 : QWidget(parent)
             {
                 setObjectName("qaflUnlockCrest");
+                setAttribute(Qt::WA_OpaquePaintEvent);
                 setFixedSize(76, 76);
             }
 
@@ -445,6 +706,7 @@ namespace Qafl
             void paintEvent(QPaintEvent*) override
             {
                 QPainter painter(this);
+                painter.fillRect(rect(), QColor(current().bgSurface));
                 if (Settings::neutrals() == Settings::Neutrals::Warm) {
                     painter.setRenderHint(QPainter::Antialiasing);
                     const QColor brass(current().favoriteStar);
@@ -687,9 +949,10 @@ namespace Qafl
                 case QEvent::WindowActivate:
                 case QEvent::ActivationChange:
                 case QEvent::Show:
-                case QEvent::InputMethodQuery:
+                    refresh(false);
+                    break;
                 case QEvent::LanguageChange:
-                    refresh();
+                    refresh(true);
                     break;
                 default:
                     break;
@@ -706,7 +969,7 @@ namespace Qafl
                 const auto& msg = *static_cast<MSG*>(message);
                 if (msg.message == WM_INPUTLANGCHANGE) {
                     const auto hkl = reinterpret_cast<HKL>(msg.lParam);
-                    QMetaObject::invokeMethod(this, [this, hkl]() { refresh(hkl); }, Qt::QueuedConnection);
+                    QMetaObject::invokeMethod(this, [this, hkl]() { refresh(false, hkl); }, Qt::QueuedConnection);
                 }
                 return false;
             }
@@ -714,8 +977,9 @@ namespace Qafl
 
         private:
             void refresh(
+                bool force = false
 #ifdef Q_OS_WIN
-                HKL hklOverride = nullptr
+                , HKL hklOverride = nullptr
 #endif
             )
             {
@@ -727,24 +991,39 @@ namespace Qafl
 #else
                 const QString langCode = activeKeyboardLanguageCode();
 #endif
-                m_langBadge->setText(langCode);
-                m_langBadge->setVisible(!langCode.isEmpty());
-                const QString langTip = QCoreApplication::translate("Qafl::UnlockCard", "Keyboard language");
-                m_langBadge->setToolTip(langTip);
-                m_langBadge->setAccessibleName(
-                    QCoreApplication::translate("Qafl::UnlockCard", "Keyboard language: %1").arg(langCode));
-
                 const bool capsOn = isCapsLockToggled();
-                const QString capsLabel = QCoreApplication::translate("Qafl::UnlockCard", "Caps Lock");
-                const QString capsDesc = QCoreApplication::translate("Qafl::UnlockCard", "Caps Lock is on");
-                m_capsBadge->setText(capsLabel);
-                m_capsBadge->setToolTip(capsDesc);
-                m_capsBadge->setAccessibleName(capsDesc);
-                m_capsBadge->setVisible(capsOn);
+                if (!force && m_initialized && langCode == m_lastLangCode && capsOn == m_lastCapsOn) {
+                    return;
+                }
+
+                if (!m_initialized || force || langCode != m_lastLangCode) {
+                    m_lastLangCode = langCode;
+                    m_langBadge->setText(langCode);
+                    m_langBadge->setVisible(!langCode.isEmpty());
+                    const QString langTip = QCoreApplication::translate("Qafl::UnlockCard", "Keyboard language");
+                    m_langBadge->setToolTip(langTip);
+                    m_langBadge->setAccessibleName(
+                        QCoreApplication::translate("Qafl::UnlockCard", "Keyboard language: %1").arg(langCode));
+                }
+
+                if (!m_initialized || force || capsOn != m_lastCapsOn) {
+                    m_lastCapsOn = capsOn;
+                    const QString capsLabel = QCoreApplication::translate("Qafl::UnlockCard", "Caps Lock");
+                    const QString capsDesc = QCoreApplication::translate("Qafl::UnlockCard", "Caps Lock is on");
+                    m_capsBadge->setText(capsLabel);
+                    m_capsBadge->setToolTip(capsDesc);
+                    m_capsBadge->setAccessibleName(capsDesc);
+                    m_capsBadge->setVisible(capsOn);
+                }
+
+                m_initialized = true;
             }
 
             QPointer<UnlockStatusPill> m_langBadge;
             QPointer<UnlockStatusPill> m_capsBadge;
+            QString m_lastLangCode;
+            bool m_lastCapsOn = false;
+            bool m_initialized = false;
         };
 
         bool isCredentialError(const QString& error)
@@ -773,6 +1052,57 @@ namespace Qafl
             return false;
         }
 
+        class UnlockCardSurfaceWatcher final : public QObject
+        {
+        public:
+            explicit UnlockCardSurfaceWatcher(QWidget* card)
+                : QObject(card)
+                , m_card(card)
+            {
+                card->installEventFilter(this);
+                installThemeRefresh(card, [this] { applySurface(); });
+                applySurface();
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (watched == m_card) {
+                    const auto type = event->type();
+                    if (type == QEvent::StyleChange || type == QEvent::ThemeChange
+                        || type == QEvent::ApplicationPaletteChange || type == QEvent::PaletteChange
+                        || type == QEvent::Polish || type == QEvent::Show) {
+                        applySurface();
+                    }
+                }
+                return QObject::eventFilter(watched, event);
+            }
+
+        private:
+            void applySurface()
+            {
+                if (!m_card || !isActive() || m_applying) {
+                    return;
+                }
+                m_applying = true;
+                // Clear WA_StyledBackground so qafl.qss's `background: palette(window)` (which
+                // resolves against QApplication::palette() = bgWindow) does not override our
+                // local bgSurface palette on the elevated .auth-card.
+                m_card->setAttribute(Qt::WA_StyledBackground, false);
+                QPalette pal = m_card->palette();
+                const QColor surface(current().bgSurface);
+                if (pal.color(QPalette::Window) != surface) {
+                    pal.setColor(QPalette::Window, surface);
+                    m_card->setPalette(pal);
+                }
+                m_card->setAutoFillBackground(true);
+                m_applying = false;
+            }
+
+            QPointer<QWidget> m_card;
+            bool m_applying = false;
+        };
+
         class UnlockCard
         {
             Q_DECLARE_TR_FUNCTIONS(Qafl::UnlockCard)
@@ -796,13 +1126,15 @@ namespace Qafl
                 centered->setColumnStretch(1, 100);
                 centered->setColumnStretch(2, 1);
                 card->setProperty("qaflUnlockCard", true);
-                card->setAttribute(Qt::WA_StyledBackground);
-                card->setMaximumWidth(440);
+                card->setAttribute(Qt::WA_StyledBackground, false);
+                card->setAutoFillBackground(true);
+                card->setMaximumWidth(420);
                 card->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                new UnlockCardSurfaceWatcher(card);
                 centered->addWidget(card, 1, 1);
 
                 auto content = new QVBoxLayout(card);
-                content->setContentsMargins(0, 0, 0, 0);
+                content->setContentsMargins(32, 32, 32, 32);
                 content->setSpacing(0);
                 auto unused = new QWidget(card);
                 unused->hide();
@@ -853,6 +1185,7 @@ namespace Qafl
                 }
 
                 installMainPage(page, ui, openAnother);
+                installQuickUnlockPage(ui);
             }
 
             static void setTitle(Ui::DatabaseOpenWidget& ui, const QString& path, const QString& publicName)
@@ -1089,6 +1422,51 @@ namespace Qafl
                 for (qsizetype i = 1; i < focusOrder.size(); ++i) {
                     QWidget::setTabOrder(focusOrder[i - 1], focusOrder[i]);
                 }
+            }
+
+            static QWidget* makeOrDivider(QWidget* parent)
+            {
+                auto* row = new QWidget(parent);
+                row->setObjectName(QStringLiteral("qaflUnlockOrDivider"));
+                auto* layout = new QHBoxLayout(row);
+                layout->setContentsMargins(0, 10, 0, 10);
+                layout->setSpacing(10);
+                auto makeRule = [row] {
+                    auto* line = new QFrame(row);
+                    line->setFrameShape(QFrame::HLine);
+                    line->setFrameShadow(QFrame::Plain);
+                    line->setFixedHeight(1);
+                    return line;
+                };
+                auto* label = plainLabel(tr("or"));
+                label->setProperty("qaflSecondary", true);
+                Type::apply(label, Type::caption);
+                layout->addWidget(makeRule(), 1);
+                layout->addWidget(label, 0, Qt::AlignCenter);
+                layout->addWidget(makeRule(), 1);
+                return row;
+            }
+
+            static void installQuickUnlockPage(Ui::DatabaseOpenWidget& ui)
+            {
+                if (!ui.quickUnlockPage || !ui.quickUnlockButton || !ui.resetQuickUnlockButton) {
+                    return;
+                }
+                delete ui.quickUnlockPage->layout();
+                auto* layout = new QVBoxLayout(ui.quickUnlockPage);
+                layout->setContentsMargins(0, 0, 0, 0);
+                layout->setSpacing(4);
+                ui.quickUnlockButton->setMinimumHeight(44);
+                ui.quickUnlockButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                ui.quickUnlockButton->setProperty("qaflUnlockPrimary", true);
+                ui.quickUnlockButton->setIconSize(QSize(20, 20));
+                Type::apply(ui.quickUnlockButton, Type::bodyStrong);
+                layout->addWidget(ui.quickUnlockButton);
+                layout->addWidget(makeOrDivider(ui.quickUnlockPage));
+                ui.resetQuickUnlockButton->setMinimumHeight(36);
+                ui.resetQuickUnlockButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                styleLink(ui.resetQuickUnlockButton);
+                layout->addWidget(ui.resetQuickUnlockButton, 0, Qt::AlignHCenter);
             }
         };
 

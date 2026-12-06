@@ -544,7 +544,7 @@ private slots:
 
         auto* example = page.findChild<QLabel*>("qaflRadarBreachSplit");
         QVERIFY(example);
-        QCOMPARE(example->text(), QStringLiteral("SHA-1(password) = [5BAA6 → sent to HIBP] + [35 chars stay offline]"));
+        QCOMPARE(example->text(), QStringLiteral("SHA-1(password) = [5BAA6: sent to HIBP] + [35 chars stay offline]"));
         QCOMPARE(example->layoutDirection(), Qt::LeftToRight);
         auto* run = page.findChild<QPushButton*>("qaflWatchtowerBreachButton");
 #ifdef KPXC_FEATURE_NETWORK
@@ -668,7 +668,7 @@ private slots:
         auto* sidebar = vault->findChild<QAbstractButton*>("qaflSafetyCheck");
         auto* home = vault->findChild<QAbstractButton*>("qaflHome");
         QVERIFY(stack && sidebar && home);
-        QCOMPARE(stack->count(), 3);
+        QCOMPARE(stack->count(), 4);
         auto* page = stack->findChild<Radar::Widget*>();
         QVERIFY(page && page->parentWidget() == stack);
         const auto inShell = [&] {

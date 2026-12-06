@@ -6,6 +6,7 @@
 #include "QaflEdit.h"
 
 #include "QaflIcons.h"
+#include "QaflLanguage.h"
 #include "QaflLayout.h"
 #include "QaflNewItem.h"
 #include "QaflPalette.h"
@@ -33,6 +34,7 @@
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDialog>
@@ -58,6 +60,7 @@
 #include <QSignalBlocker>
 #include <QStyle>
 #include <QTextDocument>
+#include <QTimer>
 #include <QTextEdit>
 #include <QToolButton>
 #include <QUrl>
@@ -720,7 +723,26 @@ namespace Qafl::Edit
                 passwordHostLayout->addLayout(field(passwordLabel, m_password, passwordGroup));
                 m_passwordFieldHost->setVisible(showPasswordField);
                 m_body->addWidget(m_passwordFieldHost);
-                connect(m_password, &QLineEdit::textChanged, this, &Card::updateStrength);
+                m_strengthTimer.setSingleShot(true);
+                m_strengthTimer.setInterval(90);
+                connect(&m_strengthTimer, &QTimer::timeout, this, &Card::updateStrength);
+                connect(m_password, &QLineEdit::textEdited, this, [this](const QString& text) {
+                    m_typingStrengthDebounce = true;
+                    if (text.isEmpty()) {
+                        m_strengthTimer.stop();
+                        updateStrength();
+                    } else {
+                        m_strengthTimer.start();
+                    }
+                });
+                connect(m_password, &QLineEdit::textChanged, this, [this] {
+                    if (m_typingStrengthDebounce) {
+                        m_typingStrengthDebounce = false;
+                        return;
+                    }
+                    m_strengthTimer.stop();
+                    updateStrength();
+                });
                 updateStrength();
 
                 if (!isLogin) {
@@ -884,8 +906,13 @@ namespace Qafl::Edit
                     }
                 });
                 connect(database, &DatabaseWidget::databaseLockRequested, this, &Card::closePopups);
+                connect(database, &QObject::destroyed, this, [this, database] {
+                    m_retired = true;
+                    disconnect(database, nullptr, this, nullptr);
+                    qApp->removeEventFilter(this);
+                });
                 connect(database, &QStackedWidget::currentChanged, this, [this] {
-                    if (!m_database->isEntryViewActive()) {
+                    if (!m_retired && m_database && !m_database->isEntryViewActive()) {
                         retire();
                     }
                 });
@@ -1093,7 +1120,8 @@ namespace Qafl::Edit
                         return lineValue->text();
                     }
                     if (comboValue) {
-                        return comboValue->currentText();
+                        const QVariant data = comboValue->currentData();
+                        return data.isValid() ? data.toString() : comboValue->currentText();
                     }
                     return textValue ? textValue->toPlainText() : QString();
                 }
@@ -1169,6 +1197,38 @@ namespace Qafl::Edit
                 return edit;
             }
 
+            static QString translatedFieldLabel(const QString& key)
+            {
+                if (key == QLatin1String("Cardholder name")) return tr("Cardholder name");
+                if (key == QLatin1String("Card number")) return tr("Card number");
+                if (key == QLatin1String("Expiry date")) return tr("Expiry date");
+                if (key == QLatin1String("Security code")) return tr("Security code");
+                if (key == QLatin1String("PIN")) return tr("PIN");
+                if (key == QLatin1String("Network name")) return tr("Network name");
+                if (key == QLatin1String("Security type")) return tr("Security type");
+                if (key == QLatin1String("Key ID")) return tr("Key ID");
+                if (key == QLatin1String("First name")) return tr("First name");
+                if (key == QLatin1String("Last name")) return tr("Last name");
+                if (key == QLatin1String("Email")) return tr("Email");
+                if (key == QLatin1String("Phone")) return tr("Phone");
+                if (key == QLatin1String("Address")) return tr("Address");
+                if (key == QLatin1String("Date of birth")) return tr("Date of birth");
+                if (key == QLatin1String("Account holder")) return tr("Account holder");
+                if (key == QLatin1String("Account number")) return tr("Account number");
+                if (key == QLatin1String("IBAN")) return tr("IBAN");
+                if (key == QLatin1String("SWIFT/BIC")) return tr("SWIFT/BIC");
+                if (key == QLatin1String("Full name")) return tr("Full name");
+                if (key == QLatin1String("Passport number")) return tr("Passport number");
+                if (key == QLatin1String("Country")) return tr("Country");
+                if (key == QLatin1String("Issue date")) return tr("Issue date");
+                if (key == QLatin1String("Hostname")) return tr("Hostname");
+                if (key == QLatin1String("Port")) return tr("Port");
+                if (key == QLatin1String("Licensed to")) return tr("Licensed to");
+                if (key == QLatin1String("Licence key")) return tr("Licence key");
+                if (key == QLatin1String("Version")) return tr("Version");
+                return key;
+            }
+
             static QVBoxLayout* field(const QString& text, QWidget* value, QLayout* row)
             {
                 auto* layout = new QVBoxLayout;
@@ -1240,15 +1300,18 @@ namespace Qafl::Edit
                 auto* setupBtn = button(tr("Set up"), "qaflEditTotpSetup", host);
                 setupBtn->setAutoDefault(false);
                 connect(setupBtn, &QPushButton::clicked, this, &Card::openTotp);
+                auto* scanQrBtn = button(tr("Scan QR…"), "qaflEditTotpScanQr", host);
+                scanQrBtn->setAutoDefault(false);
                 row->addWidget(m_totpStatus, 1, Qt::AlignVCenter);
+                row->addWidget(scanQrBtn, 0, Qt::AlignVCenter);
                 row->addWidget(setupBtn, 0, Qt::AlignVCenter);
 
                 m_otpPaste = line(tr("Paste otpauth:// link"), "qaflEditOtpPaste", {}, true, host);
                 m_otpPaste->setPlaceholderText(tr("Paste otpauth:// link or setup key"));
-                connect(m_otpPaste, &QLineEdit::textEdited, this, [this, setupBtn](const QString& raw) {
+                const auto applyOtpString = [this, setupBtn](const QString& raw) -> bool {
                     const QString trimmed = raw.trimmed();
                     if (trimmed.isEmpty()) {
-                        return;
+                        return false;
                     }
                     QSharedPointer<Totp::Settings> settings;
                     if (trimmed.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive)) {
@@ -1266,7 +1329,29 @@ namespace Qafl::Edit
                             m_otpPaste->clear();
                         }
                         refreshTotpStatus(setupBtn);
+                        return true;
                     }
+                    return false;
+                };
+                connect(m_otpPaste, &QLineEdit::textEdited, this, [applyOtpString](const QString& raw) {
+                    applyOtpString(raw);
+                });
+                connect(scanQrBtn, &QPushButton::clicked, this, [this, applyOtpString] {
+                    if (auto* top = window()) {
+                        if (auto* scanAction = top->findChild<QAction*>(QStringLiteral("qaflActionScanQr"))) {
+                            scanAction->setProperty("qaflOtpTarget", QVariant::fromValue(static_cast<QObject*>(m_otpPaste)));
+                            scanAction->trigger();
+                            return;
+                        }
+                    }
+                    if (const auto* clip = QApplication::clipboard()) {
+                        const QString clipText = clip->text().trimmed();
+                        if (clipText.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive)
+                            && applyOtpString(clipText)) {
+                            return;
+                        }
+                    }
+                    openTotp();
                 });
 
                 col->addLayout(field(tr("One-time code (2FA)"), m_otpPaste, row));
@@ -1482,29 +1567,32 @@ namespace Qafl::Edit
                     name = line(tr("Field name"), "qaflEditAttributeName", key, false, widget);
                     fields->addWidget(name);
                 }
-                const auto fieldName = [name, key] { return name ? name->text().trimmed() : key; };
+                const QString displayKey = newField ? key : translatedFieldLabel(key);
+                const auto fieldName = [name, displayKey] { return name ? name->text().trimmed() : displayKey; };
                 QLineEdit* lineValue = nullptr;
                 QTextEdit* textValue = nullptr;
                 QComboBox* comboValue = nullptr;
                 QWidget* valueWidget = nullptr;
                 GhostButton* reveal = nullptr;
-                    if (useSecurityCombo) {
+                if (useSecurityCombo) {
                     comboValue = new QComboBox(widget);
                     comboValue->setObjectName(QStringLiteral("qaflEditWifiSecurity"));
-                    comboValue->setAccessibleName(key);
+                    comboValue->setAccessibleName(displayKey);
                     comboValue->setMinimumHeight(36);
-                    QStringList options{QStringLiteral("WPA3"), QStringLiteral("WPA2"), QStringLiteral("WEP"), QStringLiteral("Open")};
                     if (!m_create && !m_originalAttributes.contains(key)) {
-                        options.prepend(QString());
+                        comboValue->addItem(QString(), QString());
                     }
-                    comboValue->addItems(options);
+                    comboValue->addItem(QStringLiteral("WPA3"), QStringLiteral("WPA3"));
+                    comboValue->addItem(QStringLiteral("WPA2"), QStringLiteral("WPA2"));
+                    comboValue->addItem(QStringLiteral("WEP"), QStringLiteral("WEP"));
+                    comboValue->addItem(tr("Open"), QStringLiteral("Open"));
                     const QString clean = value.trimmed();
                     if (!clean.isEmpty()) {
-                        const int idx = comboValue->findText(clean, Qt::MatchFixedString);
+                        const int idx = comboValue->findData(clean, Qt::UserRole, Qt::MatchFixedString);
                         if (idx >= 0) {
                             comboValue->setCurrentIndex(idx);
                         } else {
-                            comboValue->insertItem(0, clean);
+                            comboValue->insertItem(0, clean, clean);
                             comboValue->setCurrentIndex(0);
                         }
                     } else if (m_create) {
@@ -1513,7 +1601,11 @@ namespace Qafl::Edit
                     valueWidget = comboValue;
                     valueRow->addWidget(comboValue, 1);
                 } else if (protect || !value.contains(u'\n')) {
-                    lineValue = line(key.isEmpty() ? tr("Field value") : key, "qaflEditAttributeValue", value, false, widget);
+                    lineValue = line(displayKey.isEmpty() ? tr("Field value") : displayKey,
+                                     "qaflEditAttributeValue",
+                                     value,
+                                     false,
+                                     widget);
                     valueWidget = lineValue;
                     valueRow->addWidget(lineValue, 1);
                     if (protect) {
@@ -1576,7 +1668,7 @@ namespace Qafl::Edit
                 if (newField) {
                     fields->addLayout(valueRow);
                 } else {
-                    fields->addLayout(field(key, valueWidget, valueRow));
+                    fields->addLayout(field(displayKey, valueWidget, valueRow));
                 }
                 m_attributes->addWidget(widget);
                 m_rows.append({widget, key, name, lineValue, textValue, comboValue, protect});
@@ -2028,6 +2120,8 @@ namespace Qafl::Edit
             QLabel* m_strengthLabel = nullptr;
             QLabel* m_siteHint = nullptr;
             QLabel* m_pendingAttachments = nullptr;
+            QTimer m_strengthTimer;
+            bool m_typingStrengthDebounce = false;
             bool m_prompt = false;
             bool m_retired = false;
             bool m_committing = false;

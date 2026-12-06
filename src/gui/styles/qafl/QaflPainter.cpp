@@ -32,6 +32,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
+#include <QPixmapCache>
 #include <QStyleOption>
 #include <QStyleOptionComboBox>
 #include <QStyleOptionFrame>
@@ -168,7 +169,10 @@ namespace Qafl::Painter
 
         bool keyboardFocus(const QStyleOption* o)
         {
-            return (o->state & QStyle::State_HasFocus) && (o->state & QStyle::State_KeyboardFocusChange);
+            if (!(o->state & QStyle::State_HasFocus)) {
+                return false;
+            }
+            return Settings::alwaysShowFocusRings() || (o->state & QStyle::State_KeyboardFocusChange);
         }
 
         // ---------------------------------------------------------------- buttons
@@ -836,18 +840,29 @@ namespace Qafl::Painter
         {
             const qreal dpr = p->device() ? p->device()->devicePixelRatioF() : 1.0;
             const auto state = (button->state & QStyle::State_On) ? QIcon::On : QIcon::Off;
-            QPixmap pm = button->icon.pixmap(button->iconSize, dpr, QIcon::Normal, state);
-            if (pm.isNull()) {
-                return button->icon;
+            const QString cacheKey = QStringLiteral("qafl_tb_%1_%2x%3_%4_%5_%6")
+                                         .arg(button->icon.cacheKey())
+                                         .arg(button->iconSize.width())
+                                         .arg(button->iconSize.height())
+                                         .arg(qRound(dpr * 100.0))
+                                         .arg(static_cast<int>(state))
+                                         .arg(static_cast<quint32>(color.rgba()), 8, 16, QLatin1Char('0'));
+            QPixmap tinted;
+            if (!QPixmapCache::find(cacheKey, &tinted)) {
+                QPixmap pm = button->icon.pixmap(button->iconSize, dpr, QIcon::Normal, state);
+                if (pm.isNull()) {
+                    return button->icon;
+                }
+                QImage img = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+                {
+                    QPainter ip(&img);
+                    ip.setCompositionMode(QPainter::CompositionMode_SourceIn);
+                    ip.fillRect(img.rect(), color);
+                }
+                tinted = QPixmap::fromImage(img);
+                tinted.setDevicePixelRatio(pm.devicePixelRatio());
+                QPixmapCache::insert(cacheKey, tinted);
             }
-            QImage img = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
-            {
-                QPainter ip(&img);
-                ip.setCompositionMode(QPainter::CompositionMode_SourceIn);
-                ip.fillRect(img.rect(), color);
-            }
-            QPixmap tinted = QPixmap::fromImage(img);
-            tinted.setDevicePixelRatio(pm.devicePixelRatio());
             QIcon icon;
             for (const auto mode : {QIcon::Normal, QIcon::Active}) {
                 icon.addPixmap(tinted, mode, QIcon::On);
@@ -1133,7 +1148,7 @@ namespace Qafl::Painter
         case QStyle::PE_PanelLineEdit:
             return drawLineEditPanel(option, painter, widget);
         case QStyle::PE_IndicatorCheckBox:
-            if (widget && widget->property("qaflToggleSwitch").toBool()) {
+            if (widget && (widget->property("qaflToggleSwitch").toBool() || widget->property("qaflToggleOnly").toBool())) {
                 return drawToggleSwitch(option, painter, widget);
             }
             return drawCheckBox(option, painter);
@@ -1171,6 +1186,9 @@ namespace Qafl::Painter
     {
         if (!isActive() || !option || !painter) {
             return false;
+        }
+        if (element == QStyle::CE_CheckBox && widget && widget->property("qaflToggleOnly").toBool()) {
+            return drawToggleSwitch(option, painter, widget);
         }
         if (element == QStyle::CE_TabBarTabShape) {
             return drawTabShape(option, painter);

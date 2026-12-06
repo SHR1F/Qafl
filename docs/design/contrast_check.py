@@ -122,8 +122,10 @@ THEMES["warm light"] = {
     "text.secondary": "#5B544A",
     "text.selected-secondary": "#5B544A",
     "text.placeholder": "#6B6357",
+    "accent.default": "#097B60",
+    "accent.hover": "#06634D",
     "accent.subtle": "#DDF1E9",
-    "accent.hover": "#006354",
+    "accent.selected": "#CDE9DE",
     "warning.icon": "#A86C00",
     "favorite.star": "#8F6D29",
     "brass": "#8F6D29",
@@ -133,8 +135,8 @@ THEMES["night dark"] = {
     "bg.window": "#081212",
     "bg.shell": "#0C1818",
     "bg.surface": "#112121",
-    "bg.surface-alt": "#152828",
-    "bg.surface2": "#152828",
+    "bg.surface-alt": "#0E1D1D",
+    "bg.surface2": "#0E1D1D",
     "bg.elevated": "#182F2F",
     "bg.control": "#1A3131",
     "bg.control-hover": "#213D3D",
@@ -145,7 +147,8 @@ THEMES["night dark"] = {
     "text.secondary": "#9BB3AE",
     "text.selected-secondary": "#B4C7C3",
     "text.placeholder": "#8FA39F",
-    "accent.hover": "#4BD9B3",
+    "accent.default": "#3FBF94",
+    "accent.hover": "#57D1A7",
     "accent.on": "#04221A",
     "accent.subtle": "#15392F",
     "accent.selected": "#174337",
@@ -155,6 +158,85 @@ THEMES["night dark"] = {
     "info": "#6CB7F5",
     "favorite.star": "#D6B778",
     "brass": "#D6B778",
+}
+
+ACCENT_PRESETS = {
+    "light": {
+        "teal": {
+            "accent.default": "#097B60",
+            "accent.hover": "#06634D",
+            "accent.on": "#FFFFFF",
+            "accent.subtle": "#DDF1E9",
+            "accent.subtle-text": "#0A5C4E",
+            "accent.selected": "#CDE9DE",
+            "chip.bg": "#D6EEE6",
+        },
+        "blue": {
+            "accent.default": "#1B5EB8",
+            "accent.hover": "#154D99",
+            "accent.on": "#FFFFFF",
+            "accent.subtle": "#EFF6FE",
+            "accent.subtle-text": "#124385",
+            "accent.selected": "#CDE2FB",
+            "chip.bg": "#D6E8FC",
+        },
+        "indigo": {
+            "accent.default": "#4A46B8",
+            "accent.hover": "#3C389C",
+            "accent.on": "#FFFFFF",
+            "accent.subtle": "#F4F3FE",
+            "accent.subtle-text": "#36328E",
+            "accent.selected": "#DCDCF9",
+            "chip.bg": "#E0DFF9",
+        },
+        "slate": {
+            "accent.default": "#435361",
+            "accent.hover": "#34424E",
+            "accent.on": "#FFFFFF",
+            "accent.subtle": "#E4E9ED",
+            "accent.subtle-text": "#2C3843",
+            "accent.selected": "#D8E0E6",
+            "chip.bg": "#DEE4E9",
+        },
+    },
+    "dark": {
+        "teal": {
+            "accent.default": "#3FBF94",
+            "accent.hover": "#57D1A7",
+            "accent.on": "#04221A",
+            "accent.subtle": "#15392F",
+            "accent.subtle-text": "#A7F0D6",
+            "accent.selected": "#174337",
+            "chip.bg": "#1B4438",
+        },
+        "blue": {
+            "accent.default": "#6BB0FF",
+            "accent.hover": "#8CC3FF",
+            "accent.on": "#081E38",
+            "accent.subtle": "#122642",
+            "accent.subtle-text": "#BFE0FF",
+            "accent.selected": "#1C3B5E",
+            "chip.bg": "#1A3757",
+        },
+        "indigo": {
+            "accent.default": "#9B96FF",
+            "accent.hover": "#B3AFFF",
+            "accent.on": "#141142",
+            "accent.subtle": "#262352",
+            "accent.subtle-text": "#D5D3FF",
+            "accent.selected": "#302C66",
+            "chip.bg": "#2B285C",
+        },
+        "slate": {
+            "accent.default": "#9EB3C4",
+            "accent.hover": "#B6C8D6",
+            "accent.on": "#121B22",
+            "accent.subtle": "#24313B",
+            "accent.subtle-text": "#D2E0EB",
+            "accent.selected": "#2D3D4A",
+            "chip.bg": "#293844",
+        },
+    },
 }
 
 LIGHT_TILES = {
@@ -295,10 +377,11 @@ def load_high_contrast_themes():
         TILE_COLORS[name] = {hue: (THEMES[name][f"tile.{hue}.bg"], THEMES[name][f"tile.{hue}.fg"]) for hue in hues}
 
 
-def logo_plate_pairs(name):
+def logo_plate_pairs(name, is_dark=None):
     need = 4.5 if name.startswith("high contrast ") else INFO
     yield "logo.plate-border", "logo.plate", need, "logo plate outline"
-    edge = "logo.plate" if name.endswith("dark") else "logo.plate-border"
+    dark = name.endswith("dark") if is_dark is None else is_dark
+    edge = "logo.plate" if dark else "logo.plate-border"
     yield edge, "bg.surface", need, "logo plate separation"
 
 
@@ -351,11 +434,11 @@ def delta_e(a, b):
     return sum((x - y) ** 2 for x, y in zip(lab(a), lab(b))) ** 0.5
 
 
-def check(name, tokens):
+def check(name, tokens, tile_key=None, is_dark=None):
     fails = 0
     print(f"\n=== {name} ===")
     pairs = high_contrast_pairs() if name.startswith("high contrast ") else PAIRS
-    for fg, bg, need, label in (*pairs, *logo_plate_pairs(name)):
+    for fg, bg, need, label in (*pairs, *logo_plate_pairs(name, is_dark=is_dark)):
         r = ratio(tokens[fg], tokens[bg])
         if need == INFO:
             status = "info"
@@ -365,7 +448,7 @@ def check(name, tokens):
             status = "FAIL"
             fails += 1
         print(f"  {status:4}  {r:5.2f}:1  (need {need or '-':>3})  {fg:<20} {tokens[fg]} on {bg:<17} {tokens[bg]}  {label}")
-    for hue, (tile, _) in TILE_COLORS[name].items():
+    for hue, (tile, _) in TILE_COLORS[tile_key or name].items():
         for bg, need in TILE_SEPARATION.items():
             distance = delta_e(tile, tokens[bg])
             passed = distance >= need
@@ -380,7 +463,16 @@ def main():
     load_high_contrast_themes()
     total = 0
     for name, toks in THEMES.items():
-        total += check(name, toks)
+        if name.startswith("high contrast "):
+            total += check(name, toks)
+            continue
+        is_dark = name.endswith("dark")
+        polarity = "dark" if is_dark else "light"
+        # Check base theme (default) plus all 4 accent presets (16 combinations total).
+        total += check(name, toks, tile_key=name, is_dark=is_dark)
+        for accent_name, accent_toks in ACCENT_PRESETS[polarity].items():
+            merged = {**toks, **accent_toks}
+            total += check(f"{name} + {accent_name}", merged, tile_key=name, is_dark=is_dark)
     print(f"\n{'ALL PASS' if total == 0 else f'{total} FAILURE(S)'}")
     return 1 if total else 0
 

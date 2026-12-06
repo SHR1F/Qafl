@@ -285,8 +285,8 @@ private slots:
         auto expectedAfter = Totp::generateTotp(settings, &validAfter, Clock::currentSecondsSinceEpoch() + settings->step);
         QVERIFY(validAfter);
         expectedAfter.insert(expectedAfter.size() / 2, QLatin1Char(' '));
-        QVERIFY(nextLabel->text() == QStringLiteral("Next: %1").arg(expectedBefore)
-                || nextLabel->text() == QStringLiteral("Next: %1").arg(expectedAfter));
+        QVERIFY(nextLabel->text() == QStringLiteral("Next: \u2066%1\u2069").arg(expectedBefore)
+                || nextLabel->text() == QStringLiteral("Next: \u2066%1\u2069").arg(expectedAfter));
 
         // Verify amber ring when remaining seconds <= 6 and accent ring when > 6.
         progress->setMaximum(30);
@@ -330,7 +330,7 @@ private slots:
         QTRY_VERIFY(row->isVisible());
         QVERIFY(detail->text().contains(QStringLiteral("github.com")));
         QVERIFY(detail->text().contains(QStringLiteral("octocat")));
-        QCOMPARE(badge->text(), QStringLiteral("Active"));
+        QCOMPARE(badge->text(), QStringLiteral("Site-bound"));
     }
 
     void guidedRotationFromDetailCockpit()

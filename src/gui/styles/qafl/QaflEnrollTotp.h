@@ -30,6 +30,7 @@
 #include <optional>
 
 class Database;
+class DatabaseWidget;
 class Entry;
 class QButtonGroup;
 class QCloseEvent;
@@ -56,6 +57,11 @@ namespace Qafl::EnrollTotp
     };
 
     std::optional<ParsedTotp> parseAndValidateUri(const QString& rawUri, QString& errorOut);
+    bool isOriginIssuerMismatch(const QString& origin, const QString& issuer, bool hasMatchedEntries = false);
+    bool enrollFromUri(QWidget* parent,
+                       DatabaseWidget* dbWidget,
+                       const QString& rawUri,
+                       const QString& origin = {});
 
     class Dialog : public QDialog
     {
@@ -65,6 +71,7 @@ namespace Qafl::EnrollTotp
         enum class State
         {
             InvalidUri,
+            OriginMismatch,
             MatchedEntry,
             ChooseOrCreate,
             ReplaceWarning,
@@ -129,6 +136,8 @@ namespace Qafl::EnrollTotp
         QRadioButton* m_createRadio = nullptr;
         QFrame* m_replaceWarning = nullptr;
         QLabel* m_replaceWarningLabel = nullptr;
+        QFrame* m_mismatchBanner = nullptr;
+        QLabel* m_mismatchLabel = nullptr;
         QFrame* m_previewCard = nullptr;
         QLabel* m_previewCodeLabel = nullptr;
         QLabel* m_previewCountdownLabel = nullptr;

@@ -231,10 +231,12 @@ void Application::applyTheme()
     const bool wasDark = Qafl::isDark();
     const bool wasHighContrast = Qafl::isHighContrast();
     const auto wasNeutrals = Qafl::Settings::neutrals();
+    const auto wasAccent = Qafl::activeAccent();
     Qafl::resolveTheme(appTheme); // QAFL-HOOK: resolve tokens before installing the application palette
     const bool visualChanged = wasActive != Qafl::isActive() || wasDark != Qafl::isDark()
                                || wasHighContrast != Qafl::isHighContrast()
-                               || wasNeutrals != Qafl::Settings::neutrals();
+                               || wasNeutrals != Qafl::Settings::neutrals()
+                               || wasAccent != Qafl::activeAccent();
     if (visualChanged || !hasQaflStyle) {
         QPixmapCache::clear();
     }
@@ -294,8 +296,13 @@ void Application::applyFontSize()
     }
 
     // Adjust application wide default font size
-    auto newSize = g_OriginalFontSize + qBound(-2, config()->get(Config::GUI_FontSizeOffset).toInt(), 4);
-    font.setPointSize(newSize);
+    const auto offset = qBound(-2, config()->get(Config::GUI_FontSizeOffset).toInt(), 4);
+    const qreal zoom = Qafl::isActive() ? (static_cast<qreal>(Qafl::Settings::uiZoomPercent()) / 100.0) : 1.0; // QAFL-HOOK: live interface zoom
+    if (qFuzzyCompare(zoom, 1.0)) {
+        font.setPointSize(g_OriginalFontSize + offset);
+    } else {
+        font.setPointSizeF(static_cast<qreal>(g_OriginalFontSize + offset) * zoom);
+    }
     Qafl::Type::applyApplicationFont(font); // QAFL-HOOK: apply Qafl IBM Plex font cascade
     const bool fontChanged = (font != QApplication::font()) || (font != QApplication::font("QWidget"));
     if (fontChanged) { // QAFL-HOOK: avoid theme-switch font relayout when the font is unchanged

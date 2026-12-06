@@ -1,0 +1,626 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "TestQaflCloudSync.h"
+
+#include "cloud/BackupHistory.h"
+#include "cloud/CloudSyncEngine.h"
+#include "cloud/CloudSyncManager.h"
+#include "cloud/CloudSyncTypes.h"
+#include "cloud/DropboxProvider.h"
+#include "cloud/GoogleDriveProvider.h"
+#include "cloud/OAuthLoopback.h"
+#include "cloud/OneDriveProvider.h"
+#include "cloud/SyncedFolderProvider.h"
+#include "cloud/TokenStore.h"
+#include "cloud/WebDavProvider.h"
+#include "core/Database.h"
+#include "core/Entry.h"
+#include "core/Group.h"
+#include "core/Metadata.h"
+#include "crypto/Crypto.h"
+#include "keys/CompositeKey.h"
+#include "keys/PasswordKey.h"
+
+#include <QDir>
+#include <QEventLoop>
+#include <QFile>
+#include <QHostAddress>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QUrlQuery>
+
+using namespace Qafl::Cloud;
+
+namespace
+{
+    struct HttpRequest
+    {
+        QByteArray method;
+        QByteArray path;
+        QHash<QByteArray, QByteArray> headers;
+        QByteArray body;
+    };
+
+    struct HttpResponse
+    {
+        int status = 200;
+        QByteArray statusText = QByteArrayLiteral("OK");
+        QList<QPair<QByteArray, QByteArray>> headers;
+        QByteArray body;
+    };
+
+    class MockHttpServer : public QObject
+    {
+    public:
+        using Handler = std::function<HttpResponse(const HttpRequest&)>;
+
+        explicit MockHttpServer(Handler handler, QObject* parent = nullptr)
+            : QObject(parent)
+            , m_handler(std::move(handler))
+        {
+            connect(&m_server, &QTcpServer::newConnection, this, &MockHttpServer::onConnection);
+        }
+
+        bool start()
+        {
+            return m_server.listen(QHostAddress::LocalHost, 0);
+        }
+
+        QUrl baseUrl() const
+        {
+            return QUrl(QStringLiteral("http://127.0.0.1:%1").arg(m_server.serverPort()));
+        }
+
+    private:
+        void onConnection()
+        {
+            while (QTcpSocket* sock = m_server.nextPendingConnection()) {
+                auto buf = QSharedPointer<QByteArray>::create();
+                connect(sock, &QTcpSocket::readyRead, this, [this, sock, buf]() {
+                    buf->append(sock->readAll());
+                    const qsizetype headerEnd = buf->indexOf("\r\n\r\n");
+                    if (headerEnd < 0) {
+                        return;
+                    }
+                    const QByteArray headerBlock = buf->left(headerEnd);
+                    const QList<QByteArray> lines = headerBlock.split('\n');
+                    if (lines.isEmpty()) {
+                        return;
+                    }
+                    const QList<QByteArray> reqLine = lines.first().trimmed().split(' ');
+                    if (reqLine.size() < 2) {
+                        return;
+                    }
+
+                    HttpRequest req;
+                    req.method = reqLine.at(0);
+                    req.path = reqLine.at(1);
+                    qsizetype contentLen = 0;
+                    for (qsizetype i = 1; i < lines.size(); ++i) {
+                        const QByteArray line = lines.at(i).trimmed();
+                        const qsizetype colon = line.indexOf(':');
+                        if (colon > 0) {
+                            const QByteArray k = line.left(colon).trimmed().toLower();
+                            const QByteArray v = line.mid(colon + 1).trimmed();
+                            req.headers.insert(k, v);
+                            if (k == "content-length") {
+                                contentLen = v.toLongLong();
+                            }
+                        }
+                    }
+
+                    const qsizetype bodyStart = headerEnd + 4;
+                    if (buf->size() - bodyStart < contentLen) {
+                        return;
+                    }
+                    req.body = buf->mid(bodyStart, contentLen);
+
+                    const HttpResponse resp = m_handler ? m_handler(req) : HttpResponse{};
+                    QByteArray wire;
+                    wire.append("HTTP/1.1 ")
+                        .append(QByteArray::number(resp.status))
+                        .append(' ')
+                        .append(resp.statusText)
+                        .append("\r\n");
+                    for (const auto& h : resp.headers) {
+                        wire.append(h.first).append(": ").append(h.second).append("\r\n");
+                    }
+                    wire.append("Content-Length: ").append(QByteArray::number(resp.body.size())).append("\r\n");
+                    wire.append("Connection: close\r\n\r\n");
+                    wire.append(resp.body);
+                    sock->write(wire);
+                    sock->disconnectFromHost();
+                });
+                connect(sock, &QTcpSocket::disconnected, sock, &QObject::deleteLater);
+            }
+        }
+
+    private:
+        QTcpServer m_server;
+        Handler m_handler;
+    };
+
+    QSharedPointer<CompositeKey> makeKey(const QString& password)
+    {
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create(password));
+        return key;
+    }
+
+    QSharedPointer<Database> createSavedVault(const QString& filePath, const QString& password, const QString& entryTitle)
+    {
+        auto db = QSharedPointer<Database>::create();
+        db->setKey(makeKey(password));
+        db->metadata()->setName(QStringLiteral("SyncTestVault"));
+        auto* entry = new Entry();
+        entry->setUuid(QUuid::createUuid());
+        entry->setTitle(entryTitle);
+        entry->setUsername(QStringLiteral("user@example.test"));
+        entry->setPassword(QStringLiteral("Secret-1234!"));
+        entry->setGroup(db->rootGroup());
+        QString err;
+        const bool saved = db->saveAs(filePath, Database::Atomic, {}, &err);
+        Q_ASSERT(saved);
+        return db;
+    }
+} // namespace
+
+void TestQaflCloudSync::initTestCase()
+{
+    QVERIFY(Crypto::init());
+}
+
+void TestQaflCloudSync::tokenStoreDpapiRoundTrip()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        TokenStore store(dir.path());
+
+        OAuthTokenSet original;
+        original.accessToken = QByteArrayLiteral("ya29.super-secret-access-token");
+        original.refreshToken = QByteArrayLiteral("1//super-secret-refresh-token");
+        original.password = QByteArrayLiteral("webdav-app-secret-password");
+        original.tokenType = QStringLiteral("Bearer");
+        original.scope = QStringLiteral("drive.file");
+        original.expiresAtUtc = QDateTime::currentDateTimeUtc().addSecs(3600);
+
+        QString err;
+#ifdef Q_OS_WIN
+        QVERIFY2(store.saveTokens(QStringLiteral("profile-1"), original, &err), qPrintable(err));
+        QVERIFY(store.hasTokens(QStringLiteral("profile-1")));
+
+        // Verify disk file is DPAPI encrypted and NEVER contains plaintext secrets.
+        QFile diskFile(store.storageFilePath());
+        QVERIFY(diskFile.open(QIODevice::ReadOnly));
+        const QByteArray raw = diskFile.readAll();
+        diskFile.close();
+        QVERIFY(raw.startsWith("QAFLTOK1"));
+        QVERIFY(!raw.contains("super-secret-access-token"));
+        QVERIFY(!raw.contains("super-secret-refresh-token"));
+        QVERIFY(!raw.contains("webdav-app-secret-password"));
+
+        const auto loaded = store.loadTokens(QStringLiteral("profile-1"), &err);
+        QVERIFY2(loaded.has_value(), qPrintable(err));
+        QCOMPARE(loaded->accessToken, original.accessToken);
+        QCOMPARE(loaded->refreshToken, original.refreshToken);
+        QCOMPARE(loaded->password, original.password);
+        QCOMPARE(loaded->scope, original.scope);
+
+        QVERIFY(store.removeTokens(QStringLiteral("profile-1"), &err));
+        QVERIFY(!store.hasTokens(QStringLiteral("profile-1")));
+#else
+        QSKIP("Windows DPAPI token store test runs on Windows.");
+#endif
+    }
+
+void TestQaflCloudSync::oauthLoopbackPkceFlowAndStateCheck()
+    {
+        QByteArray seenVerifier;
+        QByteArray seenCode;
+        MockHttpServer tokenServer([&](const HttpRequest& req) {
+            HttpResponse resp;
+            if (req.method == "POST" && req.path == "/token") {
+                const QUrlQuery form(QString::fromUtf8(req.body));
+                seenVerifier = form.queryItemValue(QStringLiteral("code_verifier")).toLatin1();
+                seenCode = form.queryItemValue(QStringLiteral("code")).toLatin1();
+                resp.headers.append({QByteArrayLiteral("Content-Type"), QByteArrayLiteral("application/json")});
+                resp.body = QByteArrayLiteral(
+                    R"({"access_token":"tok_abc","refresh_token":"ref_xyz","expires_in":3600,"token_type":"Bearer"})");
+            } else {
+                resp.status = 404;
+            }
+            return resp;
+        });
+        QVERIFY(tokenServer.start());
+
+        QNetworkAccessManager netMgr;
+        OAuthLoopback oauth(&netMgr);
+        oauth.setAutoOpenBrowser(false);
+        oauth.setTimeoutMs(10000);
+
+        OAuthEndpointConfig cfg;
+        cfg.authorizeUrl = QUrl(QStringLiteral("https://accounts.example.test/auth"));
+        cfg.tokenUrl = QUrl(tokenServer.baseUrl().toString() + QStringLiteral("/token"));
+        cfg.clientId = QStringLiteral("qafl-test-client");
+        cfg.scope = QStringLiteral("drive.file");
+
+        QString err;
+        QVERIFY2(oauth.startAuthorization(cfg, &err), qPrintable(err));
+        QVERIFY(oauth.listenPort() > 0);
+
+        const QByteArray expectedVerifier = oauth.codeVerifier();
+        const QByteArray expectedState = oauth.stateToken();
+        QCOMPARE(oauth.codeChallenge(), OAuthLoopback::computeS256Challenge(expectedVerifier));
+
+        QSignalSpy doneSpy(&oauth, &OAuthLoopback::completed);
+        QSignalSpy failSpy(&oauth, &OAuthLoopback::failed);
+
+        // Simulate browser redirect back to 127.0.0.1:<port>/callback.
+        QTcpSocket browserSim;
+        browserSim.connectToHost(QHostAddress::LocalHost, oauth.listenPort());
+        QVERIFY(browserSim.waitForConnected(3000));
+        const QByteArray getReq = QByteArrayLiteral("GET /callback?code=authcode_99&state=") + expectedState
+                                  + QByteArrayLiteral(" HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+        browserSim.write(getReq);
+        browserSim.flush();
+
+        QTRY_COMPARE_WITH_TIMEOUT(doneSpy.count(), 1, 5000);
+        QCOMPARE(failSpy.count(), 0);
+        QCOMPARE(seenCode, QByteArrayLiteral("authcode_99"));
+        QCOMPARE(seenVerifier, expectedVerifier);
+        // Listener torn down & ephemeral secrets scrubbed.
+        QCOMPARE(oauth.listenPort(), static_cast<quint16>(0));
+        QVERIFY(oauth.codeVerifier().isEmpty());
+        QVERIFY(oauth.stateToken().isEmpty());
+    }
+
+void TestQaflCloudSync::webDavHttpsEnforcementAndMockSync()
+    {
+        QByteArray storedBytes = QByteArrayLiteral("initial-ciphertext");
+        QByteArray currentEtag = QByteArrayLiteral("\"etag-v1\"");
+
+        MockHttpServer dav([&](const HttpRequest& req) {
+            HttpResponse resp;
+            if (req.method == "PROPFIND") {
+                resp.status = 207;
+                resp.statusText = QByteArrayLiteral("Multi-Status");
+                resp.body = QByteArrayLiteral(
+                    "<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\"><d:response><d:propstat>"
+                    "<d:prop><d:getetag>")
+                    + currentEtag
+                    + QByteArrayLiteral("</d:getetag><d:getcontentlength>")
+                    + QByteArray::number(storedBytes.size())
+                    + QByteArrayLiteral("</d:getcontentlength></d:prop><d:status>HTTP/1.1 200 OK</d:status>"
+                                        "</d:propstat></d:response></d:multistatus>");
+            } else if (req.method == "GET") {
+                resp.headers.append({QByteArrayLiteral("ETag"), currentEtag});
+                resp.body = storedBytes;
+            } else if (req.method == "PUT") {
+                const QByteArray ifMatch = req.headers.value("if-match");
+                if (!ifMatch.isEmpty() && ifMatch != currentEtag) {
+                    resp.status = 412;
+                    resp.statusText = QByteArrayLiteral("Precondition Failed");
+                } else {
+                    storedBytes = req.body;
+                    currentEtag = QByteArrayLiteral("\"etag-v2\"");
+                    resp.status = 204;
+                    resp.headers.append({QByteArrayLiteral("ETag"), currentEtag});
+                }
+            }
+            return resp;
+        });
+        QVERIFY(dav.start());
+
+        QNetworkAccessManager netMgr;
+        WebDavProvider provider(&netMgr);
+        OAuthTokenSet tokens;
+        tokens.password = QByteArrayLiteral("app-pass");
+
+        // 1. Plain HTTP to public host MUST be rejected even with allowInsecureLanHttp=true.
+        {
+            SyncProfile badProfile;
+            badProfile.provider = ProviderType::WebDav;
+            badProfile.remoteUrl = QStringLiteral("http://cloud.example.com/dav");
+            badProfile.remotePath = QStringLiteral("/vault.kdbx");
+            badProfile.allowInsecureLanHttp = true;
+
+            QEventLoop loop;
+            SyncResult res;
+            provider.fetchMetadata(badProfile, tokens, [&](const SyncResult& r) {
+                res = r;
+                loop.quit();
+            });
+            if (!res.ok && res.error.isEmpty()) {
+                loop.exec();
+            }
+            QVERIFY(!res.ok);
+            QVERIFY(res.error.contains(QStringLiteral("HTTPS"), Qt::CaseInsensitive));
+        }
+
+        // 2. Local RFC1918/loopback mock WebDAV PROPFIND + PUT conflict + PUT success.
+        SyncProfile prof;
+        prof.provider = ProviderType::WebDav;
+        prof.remoteUrl = dav.baseUrl().toString();
+        prof.remotePath = QStringLiteral("/Qafl/Vault.kdbx");
+        prof.username = QStringLiteral("alice");
+        prof.allowInsecureLanHttp = true;
+
+        {
+            QEventLoop loop;
+            SyncResult res;
+            provider.fetchMetadata(prof, tokens, [&](const SyncResult& r) {
+                res = r;
+                loop.quit();
+            });
+            loop.exec();
+            QVERIFY2(res.ok, qPrintable(res.error));
+            QCOMPARE(res.meta.etagOrRev, QStringLiteral("\"etag-v1\""));
+        }
+
+        // Stale If-Match triggers 412 conflict.
+        {
+            QEventLoop loop;
+            SyncResult res;
+            provider.uploadFile(prof, tokens, QByteArrayLiteral("new-bytes"), QStringLiteral("\"stale\""),
+                                [&](const SyncResult& r) {
+                                    res = r;
+                                    loop.quit();
+                                });
+            loop.exec();
+            QVERIFY(!res.ok);
+            QVERIFY(res.conflict);
+            QCOMPARE(res.httpStatus, 412);
+        }
+
+        // Matching If-Match succeeds and updates ETag.
+        {
+            QEventLoop loop;
+            SyncResult res;
+            provider.uploadFile(prof, tokens, QByteArrayLiteral("updated-bytes"), QStringLiteral("\"etag-v1\""),
+                                [&](const SyncResult& r) {
+                                    res = r;
+                                    loop.quit();
+                                });
+            loop.exec();
+            QVERIFY2(res.ok, qPrintable(res.error));
+            QCOMPARE(res.meta.etagOrRev, QStringLiteral("\"etag-v2\""));
+            QCOMPARE(storedBytes, QByteArrayLiteral("updated-bytes"));
+        }
+    }
+
+void TestQaflCloudSync::googleDriveDropboxOneDriveMockContracts()
+    {
+        MockHttpServer api([](const HttpRequest& req) {
+            HttpResponse resp;
+            resp.headers.append({QByteArrayLiteral("Content-Type"), QByteArrayLiteral("application/json")});
+            if (req.path.startsWith("/drive/v3/files/file123") && req.path.contains("alt=media")) {
+                resp.body = QByteArrayLiteral("gdrive-cipher");
+            } else if (req.path.startsWith("/drive/v3/files/file123")) {
+                resp.body = QByteArrayLiteral(
+                    R"({"id":"file123","name":"Vault.kdbx","headRevisionId":"rev_g1","size":"13"})");
+            } else if (req.path == "/2/files/get_metadata") {
+                resp.body = QByteArrayLiteral(R"({"id":"id:dbx1","rev":"rev_d1","size":12,"path_display":"/Qafl/Vault.kdbx"})");
+            } else if (req.path == "/2/files/upload") {
+                resp.status = 409;
+                resp.body = QByteArrayLiteral(R"({"error_summary":"path/conflict/file/..."})");
+            } else if (req.path.startsWith("/v1.0/me/drive/root:/Apps/Qafl/Vault.kdbx:/content") && req.method == "PUT") {
+                resp.body = QByteArrayLiteral(R"({"id":"od1","eTag":"\"od-etag-2\"","size":9})");
+            } else if (req.path.startsWith("/v1.0/me/drive/root:/Apps/Qafl/Vault.kdbx")) {
+                resp.body = QByteArrayLiteral(R"({"id":"od1","eTag":"\"od-etag-1\"","size":9})");
+            } else {
+                resp.status = 404;
+            }
+            return resp;
+        });
+        QVERIFY(api.start());
+
+        QNetworkAccessManager netMgr;
+        OAuthTokenSet tokens;
+        tokens.accessToken = QByteArrayLiteral("mock-bearer");
+
+        // Google Drive metadata + download
+        {
+            GoogleDriveProvider gdrive(&netMgr);
+            SyncProfile p;
+            p.provider = ProviderType::GoogleDrive;
+            p.remoteUrl = api.baseUrl().toString();
+            p.remoteFileId = QStringLiteral("file123");
+
+            QEventLoop loop;
+            SyncResult res;
+            gdrive.downloadFile(p, tokens, [&](const SyncResult& r) {
+                res = r;
+                loop.quit();
+            });
+            loop.exec();
+            QVERIFY2(res.ok, qPrintable(res.error));
+            QCOMPARE(res.data, QByteArrayLiteral("gdrive-cipher"));
+            QCOMPARE(res.meta.etagOrRev, QStringLiteral("rev_g1"));
+        }
+
+        // Dropbox metadata + conflict detection
+        {
+            DropboxProvider dbx(&netMgr);
+            SyncProfile p;
+            p.provider = ProviderType::Dropbox;
+            p.remoteUrl = api.baseUrl().toString();
+            p.remotePath = QStringLiteral("/Qafl/Vault.kdbx");
+
+            QEventLoop loop;
+            SyncResult metaRes;
+            dbx.fetchMetadata(p, tokens, [&](const SyncResult& r) {
+                metaRes = r;
+                loop.quit();
+            });
+            loop.exec();
+            QVERIFY(metaRes.ok);
+            QCOMPARE(metaRes.meta.etagOrRev, QStringLiteral("rev_d1"));
+
+            SyncResult upRes;
+            dbx.uploadFile(p, tokens, QByteArrayLiteral("bytes"), QStringLiteral("stale"), [&](const SyncResult& r) {
+                upRes = r;
+                loop.quit();
+            });
+            loop.exec();
+            QVERIFY(upRes.conflict);
+        }
+
+        // OneDrive metadata + simple PUT
+        {
+            OneDriveProvider od(&netMgr);
+            SyncProfile p;
+            p.provider = ProviderType::OneDrive;
+            p.remoteUrl = api.baseUrl().toString();
+            p.remotePath = QStringLiteral("/Apps/Qafl/Vault.kdbx");
+
+            QEventLoop loop;
+            SyncResult res;
+            od.uploadFile(p, tokens, QByteArrayLiteral("od-cipher"), QStringLiteral("\"od-etag-1\""),
+                          [&](const SyncResult& r) {
+                              res = r;
+                              loop.quit();
+                          });
+            loop.exec();
+            QVERIFY2(res.ok, qPrintable(res.error));
+            QCOMPARE(res.meta.etagOrRev, QStringLiteral("\"od-etag-2\""));
+        }
+    }
+
+void TestQaflCloudSync::threeWayMergeConflictAndPreMergeBackup()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString localPath = dir.filePath(QStringLiteral("LocalVault.kdbx"));
+        const QString remotePath = dir.filePath(QStringLiteral("RemoteVault.kdbx"));
+        const QString password = QStringLiteral("MasterSyncPass-42!");
+
+        // Create base vault and copy to remote so both share root UUID & master key.
+        auto localDb = createSavedVault(localPath, password, QStringLiteral("BaseEntry"));
+        QVERIFY(QFile::copy(localPath, remotePath));
+        const QByteArray initialHash = computeFileSha256(localPath);
+
+        // Diverge 1: Add "RemoteOnlyEntry" into remotePath.
+        {
+            auto remoteDb = QSharedPointer<Database>::create();
+            QString err;
+            QVERIFY2(remoteDb->open(remotePath, makeKey(password), &err), qPrintable(err));
+            auto* rEntry = new Entry();
+            rEntry->setUuid(QUuid::createUuid());
+            rEntry->setTitle(QStringLiteral("RemoteOnlyEntry"));
+            rEntry->setGroup(remoteDb->rootGroup());
+            QVERIFY2(remoteDb->save(Database::Atomic, {}, &err), qPrintable(err));
+        }
+
+        // Diverge 2: Add "LocalOnlyEntry" into localDb and save locally.
+        {
+            auto* lEntry = new Entry();
+            lEntry->setUuid(QUuid::createUuid());
+            lEntry->setTitle(QStringLiteral("LocalOnlyEntry"));
+            lEntry->setGroup(localDb->rootGroup());
+            QString err;
+            QVERIFY2(localDb->save(Database::Atomic, {}, &err), qPrintable(err));
+        }
+
+        // Run CloudSyncEngine with stale lastSyncedRev/lastSyncedHash -> triggers 3-way merge!
+        SyncedFolderProvider provider;
+        CloudSyncEngine engine(localDb, &provider, nullptr);
+        SyncProfile profile;
+        profile.profileId = QStringLiteral("merge-test");
+        profile.localFilePath = localPath;
+        profile.remotePath = remotePath;
+        profile.provider = ProviderType::SyncedFolder;
+        profile.lastSyncedRev = QString::fromLatin1(initialHash);
+        profile.lastSyncedHash = initialHash;
+        profile.enabled = true;
+        engine.setProfile(profile);
+
+        QSignalSpy mergeSpy(&engine, &CloudSyncEngine::mergeResolved);
+        engine.syncNow();
+
+        QVERIFY2(engine.state() == SyncState::Synced, qPrintable(engine.lastError()));
+        QCOMPARE(engine.state(), SyncState::Synced);
+        QVERIFY(mergeSpy.count() >= 1);
+
+        // Verify BOTH entries now exist in localDb AND in remotePath!
+        QStringList localTitles;
+        for (Entry* e : localDb->rootGroup()->entriesRecursive()) {
+            localTitles.append(e->title());
+        }
+        QVERIFY(localTitles.contains(QStringLiteral("BaseEntry")));
+        QVERIFY(localTitles.contains(QStringLiteral("LocalOnlyEntry")));
+        QVERIFY(localTitles.contains(QStringLiteral("RemoteOnlyEntry")));
+
+        auto verifyRemote = QSharedPointer<Database>::create();
+        QString err;
+        QVERIFY2(verifyRemote->open(remotePath, makeKey(password), &err), qPrintable(err));
+        QStringList remoteTitles;
+        for (Entry* e : verifyRemote->rootGroup()->entriesRecursive()) {
+            remoteTitles.append(e->title());
+        }
+        QVERIFY(remoteTitles.contains(QStringLiteral("LocalOnlyEntry")));
+        QVERIFY(remoteTitles.contains(QStringLiteral("RemoteOnlyEntry")));
+
+        // Verify a _pre-merge_ rolling backup was created in .qafl-backups/.
+        const auto backups = BackupHistory::listBackups(localPath);
+        QVERIFY(!backups.isEmpty());
+        QVERIFY(backups.first().isPreMerge);
+    }
+
+void TestQaflCloudSync::backupHistoryRetentionAndRestoreCopy()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString vaultPath = dir.filePath(QStringLiteral("Personal.kdbx"));
+        createSavedVault(vaultPath, QStringLiteral("BackupPass-99"), QStringLiteral("Item1"));
+
+        for (int i = 0; i < 8; ++i) {
+            QString err;
+            const QString snap = BackupHistory::createSnapshot(vaultPath, false, 5, &err);
+            QVERIFY2(!snap.isEmpty(), qPrintable(err));
+            QTest::qWait(5);
+        }
+
+        const auto list = BackupHistory::listBackups(vaultPath);
+        QCOMPARE(list.size(), 5);
+
+        QString err;
+        const QString restored = BackupHistory::restoreAsCopy(list.first().filePath, {}, &err);
+        QVERIFY2(!restored.isEmpty(), qPrintable(err));
+        QVERIFY(QFileInfo::exists(restored));
+        QVERIFY(restored != vaultPath);
+    }
+
+void TestQaflCloudSync::syncedFolderPathDetection()
+    {
+        QCOMPARE(SyncedFolderProvider::detectProviderForPath(QStringLiteral("C:/Users/alice/OneDrive/Vault.kdbx")),
+                 QStringLiteral("OneDrive"));
+        QCOMPARE(SyncedFolderProvider::detectProviderForPath(QStringLiteral("C:/Users/alice/Dropbox/Qafl.kdbx")),
+                 QStringLiteral("Dropbox"));
+        QCOMPARE(SyncedFolderProvider::detectProviderForPath(QStringLiteral("G:/My Drive/Qafl/Vault.kdbx")),
+                 QStringLiteral("Google Drive"));
+        QCOMPARE(SyncedFolderProvider::detectProviderForPath(QStringLiteral("C:/Users/alice/Documents/Vault.kdbx")),
+                 QString());
+    }
+
+QTEST_GUILESS_MAIN(TestQaflCloudSync)

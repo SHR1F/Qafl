@@ -19,8 +19,10 @@
 #ifndef KEEPASSX_DATABASEOPENWIDGET_H
 #define KEEPASSX_DATABASEOPENWIDGET_H
 
+#include <QFutureWatcher>
 #include <QPointer>
 #include <QScopedPointer>
+#include <QSharedPointer>
 #include <QTimer>
 
 #include "gui/DialogyWidget.h"
@@ -60,6 +62,7 @@ public:
 
 signals:
     void dialogFinished(bool accepted);
+    void openOperationFinished();
 
 protected:
     bool event(QEvent* event) override;
@@ -82,16 +85,30 @@ private slots:
     void closeDatabase();
     void pollHardwareKey(bool manualTrigger = false, int delay = 0);
     void hardwareKeyResponse(bool found);
+    void onDatabaseOpenFinished();
 
 private:
+    struct OpenResult
+    {
+        QSharedPointer<Database> db;
+        QSharedPointer<const CompositeKey> key;
+        QString error;
+        bool ok = false;
+        bool blockQuickUnlock = false;
+    };
+
+    void handleOpenResult(const OpenResult& result);
+
     QPointer<DeviceListener> m_deviceListener;
     bool m_pollingHardwareKey = false;
+    bool m_hasPolledHardwareKey = false;
     bool m_manualHardwareKeyRefresh = false;
     bool m_blockQuickUnlock = false;
     bool m_unlockingDatabase = false;
     bool m_triedToQuit = false;
     QTimer m_hideTimer;
     QTimer m_hideNoHardwareKeysFoundTimer;
+    QFutureWatcher<OpenResult> m_openWatcher;
 
     Q_DISABLE_COPY(DatabaseOpenWidget)
 };

@@ -191,15 +191,40 @@ bool EntrySearcher::isCaseSensitive() const
 
 bool EntrySearcher::searchEntryImpl(const Entry* entry)
 {
-    // Pre-load in case they are needed
-    auto attributes_keys = entry->attributes()->customKeys();
-    auto attributes = QStringList(attributes_keys + entry->attributes()->values(attributes_keys));
-    auto attachments = QStringList(entry->attachments()->keys());
-    // Build a group hierarchy to allow searching for e.g. /group1/subgroup*
+    // Lazily extract custom attributes, attachments, and group hierarchy only when
+    // a search term actually inspects those fields (avoids allocations on "*", tag:, title:).
+    QStringList attributes;
+    bool attributesLoaded = false;
+    const auto ensureAttributes = [&]() -> const QStringList& {
+        if (!attributesLoaded) {
+            attributesLoaded = true;
+            auto attributes_keys = entry->attributes()->customKeys();
+            attributes = QStringList(attributes_keys + entry->attributes()->values(attributes_keys));
+        }
+        return attributes;
+    };
+
+    QStringList attachments;
+    bool attachmentsLoaded = false;
+    const auto ensureAttachments = [&]() -> const QStringList& {
+        if (!attachmentsLoaded) {
+            attachmentsLoaded = true;
+            attachments = QStringList(entry->attachments()->keys());
+        }
+        return attachments;
+    };
+
     QString hierarchy;
-    if (entry->group()) {
-        hierarchy = entry->group()->hierarchy().join('/').prepend("/");
-    }
+    bool hierarchyLoaded = false;
+    const auto ensureHierarchy = [&]() -> const QString& {
+        if (!hierarchyLoaded) {
+            hierarchyLoaded = true;
+            if (entry->group()) {
+                hierarchy = entry->group()->hierarchy().join('/').prepend("/");
+            }
+        }
+        return hierarchy;
+    };
 
     // By default, empty term matches every entry.
     // However when skipping protected fields, we will reject everything instead
@@ -239,10 +264,10 @@ bool EntrySearcher::searchEntryImpl(const Entry* entry)
             found = matchStr(entry->notes());
             break;
         case Field::AttributeKV:
-            found = matchList(attributes);
+            found = matchList(ensureAttributes());
             break;
         case Field::Attachment:
-            found = matchList(attachments);
+            found = matchList(ensureAttachments());
             break;
         case Field::AttributeValue:
             if (m_skipProtected && entry->attributes()->isProtected(term.word)) {
@@ -254,7 +279,7 @@ bool EntrySearcher::searchEntryImpl(const Entry* entry)
         case Field::Group:
             // Match against the full hierarchy if the word contains a '/' otherwise just the group name
             if (term.word.contains('/')) {
-                found = matchStr(hierarchy);
+                found = matchStr(ensureHierarchy());
             } else if (entry->group()) {
                 found = matchStr(entry->group()->name());
             }

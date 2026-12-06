@@ -2988,6 +2988,13 @@ Disable safe saves and try again?</source>
 %2</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>Moved %n item(s) to Recycle bin</source>
+        <translation>
+            <numerusform>Moved %n item to Recycle bin</numerusform>
+            <numerusform>Moved %n items to Recycle bin</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>EditEntryAttachmentsDialog</name>
@@ -10918,6 +10925,27 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>%n items need attention</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>Only %n recovery code(s) left</source>
+        <translation>
+            <numerusform>Only %n recovery code left</numerusform>
+            <numerusform>Only %n recovery codes left</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n items worth fixing</source>
+        <translation>
+            <numerusform>%n item worth fixing</numerusform>
+            <numerusform>%n items worth fixing</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n accounts share one password</source>
+        <translation>
+            <numerusform>%n account shares one password</numerusform>
+            <numerusform>%n accounts share one password</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>Qafl::SafetySummary</name>
@@ -10926,6 +10954,13 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>
             <numerusform>Reused in %n other item</numerusform>
             <numerusform>Reused in %n other items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Only %n recovery code(s) left</source>
+        <translation>
+            <numerusform>Only %n recovery code left</numerusform>
+            <numerusform>Only %n recovery codes left</numerusform>
         </translation>
     </message>
 </context>
@@ -11004,6 +11039,13 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>%n logins without 2FA</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n sign-in upgrade(s) available</source>
+        <translation>
+            <numerusform>%n sign-in upgrade available</numerusform>
+            <numerusform>%n sign-in upgrades available</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Import</name>
@@ -11039,6 +11081,16 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>
             <numerusform>Locks in %n min</numerusform>
             <numerusform>Locks in %n min</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::BrowserHub::Widget</name>
+    <message numerus="yes">
+        <source>%n browser connection(s) paired with this vault.</source>
+        <translation>
+            <numerusform>%n browser connection paired with this vault.</numerusform>
+            <numerusform>%n browser connections paired with this vault.</numerusform>
         </translation>
     </message>
 </context>

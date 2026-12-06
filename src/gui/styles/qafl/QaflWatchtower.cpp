@@ -191,35 +191,6 @@ namespace Qafl::Watchtower
             return {reinterpret_cast<const char*>(password.constData()), password.size() * qsizetype(sizeof(QChar))};
         }
 
-#ifdef KPXC_FEATURE_NETWORK
-        struct PasswordGroup
-        {
-            int id = 0;
-            QList<QPointer<Entry>> entries;
-        };
-
-        // The hash table is local to the analysis or breach preparation. Its keys never enter the report.
-        QHash<QByteArray, PasswordGroup> passwordGroups(const QList<Entry*>& entries, const QByteArray& salt)
-        {
-            QHash<QByteArray, PasswordGroup> groups;
-            for (auto* entry : entries) {
-                if (entry->excludeFromReports()) {
-                    continue;
-                }
-                const auto password = entry->password();
-                if (countsForReuse(entry, password)) {
-                    const auto hash = saltedPasswordHash(salt, passwordBytes(password));
-                    auto it = groups.find(hash);
-                    if (it == groups.end()) {
-                        it = groups.insert(hash, {static_cast<int>(groups.size()) + 1, {}});
-                    }
-                    it->entries.append(entry);
-                }
-            }
-            return groups;
-        }
-#endif
-
         QLabel* label(QWidget* parent, const QString& text = {}, Type::Style style = Type::body)
         {
             auto* result = new QLabel(text, parent);
@@ -497,6 +468,7 @@ namespace Qafl::Watchtower
                 Strength strength;
                 QString family;
                 bool mixedFamily = false;
+                bool fair = false;
             };
 
             AnalysisResult analyzeSnapshot(Snapshot& snapshot,
@@ -527,13 +499,16 @@ namespace Qafl::Watchtower
                         const auto password = QString::fromRawData(
                             reinterpret_cast<const QChar*>(entry.password.constData()),
                             entry.password.size() / qsizetype(sizeof(QChar)));
-                        const auto strength = strengthOf(PasswordHealth(password));
+                        const PasswordHealth health(password);
+                        const auto strength = strengthOf(health);
+                        const bool isFair = strength == Strength::Weak && health.score() >= 60;
                         facts = passwords.insert(hash,
                                                  {static_cast<int>(passwords.size()) + 1,
                                                   0,
                                                   strength,
                                                   fam,
-                                                  fam.isEmpty()});
+                                                  fam.isEmpty(),
+                                                  isFair});
                     } else if (facts->family.isEmpty() || fam != facts->family) {
                         facts->mixedFamily = true;
                     }
@@ -548,7 +523,7 @@ namespace Qafl::Watchtower
             }
             // The report and the remaining analysis carry only derived data.
             for (const auto& hash : std::as_const(hashes)) {
-                factsByEntry.append(passwords.value(hash, {0, 0, Strength::Excellent, {}, false}));
+                factsByEntry.append(passwords.value(hash, {0, 0, Strength::Excellent, {}, false, false}));
             }
             const auto expiresSoon = snapshot.now.addDays(ExpiringWithinDays);
             const auto nextTransition = [&](const QDateTime& when) {
@@ -610,9 +585,11 @@ namespace Qafl::Watchtower
                     penalty = qMax(penalty, 8);
                 }
                 if (facts.strength <= Strength::Weak) {
-                    append(Category::Weak, {i, 0, facts.strength == Strength::Weak ? Text::tr("Weak")
-                                                                                 : Text::tr("Very weak")});
-                    penalty = qMax(penalty, 10);
+                    const QString reason = facts.strength == Strength::VeryWeak
+                                               ? Text::tr("Very weak")
+                                               : (facts.fair ? Text::tr("Fair") : Text::tr("Weak"));
+                    append(Category::Weak, {i, 0, reason});
+                    penalty = qMax(penalty, facts.fair ? 5 : 10);
                 }
                 if (penalty > 0) {
                     result.affectedIndexes.append(i);
@@ -1564,7 +1541,7 @@ namespace Qafl::Watchtower
         auto* breachHeading = label(breach->parentWidget(), Text::tr("Breach check · optional, online"), Type::subtitle);
         breach->addWidget(breachHeading);
         auto* example = label(breach->parentWidget(),
-                              QStringLiteral("SHA-1(password) = [5BAA6 → sent to HIBP] + [35 chars stay offline]"),
+                              Text::tr("SHA-1(password) = [5BAA6: sent to HIBP] + [35 chars stay offline]"),
                               Type::mono);
         example->setObjectName(QStringLiteral("qaflRadarBreachSplit"));
         example->setLayoutDirection(Qt::LeftToRight);
@@ -2113,17 +2090,78 @@ namespace Qafl::Watchtower
         m_detailDescription->setText(description.join(u' '));
     }
 
+#ifdef KPXC_FEATURE_NETWORK
+    namespace
+    {
+        constexpr int MaxConcurrentHibpRequests = 6;
+
+        struct BreachPrepItem
+        {
+            QPointer<Entry> entry;
+            QByteArray password;
+        };
+
+        class BreachState final : public QObject
+        {
+        public:
+            explicit BreachState(QObject* parent)
+                : QObject(parent)
+            {
+                setObjectName(QStringLiteral("qaflBreachState"));
+            }
+
+            ~BreachState() override
+            {
+                cancelAll();
+            }
+
+            void cancelAll()
+            {
+                ++generation;
+                prepWatcher.disconnect(this);
+                if (prepWatcher.isRunning()) {
+                    prepWatcher.cancel();
+                }
+                const auto downloaders = std::exchange(activeDownloaders, {});
+                for (auto* dl : downloaders) {
+                    if (dl) {
+                        dl->disconnect();
+                        dl->abort();
+                        dl->deleteLater();
+                    }
+                }
+            }
+
+            bool isBusy() const
+            {
+                return prepWatcher.isRunning() || !activeDownloaders.isEmpty();
+            }
+
+            static BreachState* ensure(QObject* owner)
+            {
+                auto* existing = static_cast<BreachState*>(
+                    owner->findChild<QObject*>(QStringLiteral("qaflBreachState"), Qt::FindDirectChildrenOnly));
+                return existing ? existing : new BreachState(owner);
+            }
+
+            QFutureWatcher<QList<QList<QPointer<Entry>>>> prepWatcher;
+            QList<HibpDownloader*> activeDownloaders;
+            quint64 generation = 0;
+        };
+    } // namespace
+#endif
+
     void Widget::resetBreach()
     {
         if (m_breachConsent) {
             m_breachConsent->close();
         }
 #ifdef KPXC_FEATURE_NETWORK
-        if (auto* downloader = std::exchange(m_downloader, nullptr)) {
-            downloader->disconnect(this);
-            downloader->abort();
-            downloader->deleteLater();
+        if (auto* state = static_cast<BreachState*>(
+                findChild<QObject*>(QStringLiteral("qaflBreachState"), Qt::FindDirectChildrenOnly))) {
+            state->cancelAll();
         }
+        m_downloader = nullptr;
         m_breachQueue.clear();
         m_breachHits.clear();
         m_breachButton->setEnabled(true);
@@ -2138,7 +2176,9 @@ namespace Qafl::Watchtower
     {
 #ifdef KPXC_FEATURE_NETWORK
         const auto database = m_database.toStrongRef();
-        if (!isVisible() || !m_loaded || !database || !database->rootGroup() || m_downloader || m_breachConsent) {
+        auto* state = BreachState::ensure(this);
+        if (!isVisible() || !m_loaded || !database || !database->rootGroup() || state->isBusy() || m_downloader
+            || m_breachConsent) {
             return;
         }
         if (!m_breachAllowed) {
@@ -2166,18 +2206,59 @@ namespace Qafl::Watchtower
 
         resetBreach();
         reload();
-        const auto groups = passwordGroups(database->rootGroup()->entriesRecursive(), randomGen()->randomArray(32));
-        for (const auto& group : groups) {
-            m_breachQueue.append(group.entries);
+
+        // Snapshot eligible entries on the GUI thread and run salted password grouping off-thread.
+        QList<BreachPrepItem> snapshot;
+        const auto allEntries = database->rootGroup()->entriesRecursive();
+        snapshot.reserve(allEntries.size());
+        for (auto* entry : allEntries) {
+            if (!entry || entry->excludeFromReports()) {
+                continue;
+            }
+            const auto password = entry->password();
+            if (countsForReuse(entry, password)) {
+                snapshot.append(BreachPrepItem{entry, passwordBytes(password).toByteArray()});
+            }
         }
-        if (m_breachQueue.isEmpty()) {
+        if (snapshot.isEmpty()) {
             m_breachStatus->setText(Text::tr("No passwords to check."));
             return;
         }
+
         m_breachStatus->setText(Text::tr("Checking with Have I Been Pwned…"));
         m_breachButton->setEnabled(false);
         emit breachCheckStarted();
-        checkNextPassword();
+
+        const QByteArray salt = randomGen()->randomArray(32);
+        const quint64 generation = ++state->generation;
+        state->prepWatcher.disconnect(this);
+        connect(&state->prepWatcher, &QFutureWatcher<QList<QList<QPointer<Entry>>>>::finished, this, [this, state, generation] {
+            if (state->generation != generation || state->prepWatcher.isCanceled() || !isVisible() || !m_loaded) {
+                return;
+            }
+            m_breachQueue = state->prepWatcher.result();
+            if (m_breachQueue.isEmpty()) {
+                m_breachStatus->setText(Text::tr("No passwords to check."));
+                m_breachButton->setEnabled(true);
+                return;
+            }
+            checkNextPassword();
+        });
+        state->prepWatcher.setFuture(QtConcurrent::run([snapshot = std::move(snapshot), salt]() mutable {
+            QHash<QByteArray, QList<QPointer<Entry>>> grouped;
+            grouped.reserve(snapshot.size());
+            for (auto& item : snapshot) {
+                const QByteArray hash = saltedPasswordHash(salt, item.password);
+                item.password.fill('\0');
+                grouped[hash].append(item.entry);
+            }
+            QList<QList<QPointer<Entry>>> queue;
+            queue.reserve(grouped.size());
+            for (auto it = grouped.begin(); it != grouped.end(); ++it) {
+                queue.append(std::move(it.value()));
+            }
+            return queue;
+        }));
 #endif
     }
 
@@ -2187,38 +2268,53 @@ namespace Qafl::Watchtower
         if (!isVisible() || !m_loaded) {
             return;
         }
-        QList<QPointer<Entry>> entries;
-        while (entries.isEmpty() && !m_breachQueue.isEmpty()) {
-            entries = m_breachQueue.takeLast();
+        auto* state = BreachState::ensure(this);
+        const quint64 generation = state->generation;
+
+        while (state->activeDownloaders.size() < MaxConcurrentHibpRequests && !m_breachQueue.isEmpty()) {
+            QList<QPointer<Entry>> entries = m_breachQueue.takeLast();
             entries.removeIf([](const QPointer<Entry>& entry) {
                 return !entry || entry->excludeFromReports() || entry->isRecycled();
             });
+            if (entries.isEmpty()) {
+                continue;
+            }
+            auto* downloader = new HibpDownloader(this);
+            state->activeDownloaders.append(downloader);
+            m_downloader = state->activeDownloaders.first();
+            connect(downloader, &HibpDownloader::hibpResult, this,
+                    [this, state, generation, downloader, entries](const QString&, int count) {
+                        if (state->generation != generation) {
+                            return;
+                        }
+                        if (count > 0) {
+                            m_breachHits.append(entries);
+                        }
+                        state->activeDownloaders.removeOne(downloader);
+                        m_downloader = state->activeDownloaders.isEmpty() ? nullptr : state->activeDownloaders.first();
+                        downloader->deleteLater();
+                        checkNextPassword();
+                    });
+            connect(downloader, &HibpDownloader::fetchFailed, this, [this, state, generation] {
+                if (state->generation != generation) {
+                    return;
+                }
+                // The upstream message can include the request URL or response body. Keep both out of the UI.
+                resetBreach();
+                m_breachStatus->setText(Text::tr("You're offline or Have I Been Pwned is unreachable. Try again later."));
+                reload();
+            });
+            downloader->add(entries.first()->password());
+            downloader->validate();
         }
-        if (entries.isEmpty()) {
+
+        if (m_breachQueue.isEmpty() && state->activeDownloaders.isEmpty()) {
+            m_downloader = nullptr;
             m_breachStatus->setText(Text::tr("Check complete · %1 affected")
                                         .arg(formatNumber(static_cast<int>(m_breachHits.size()))));
             m_breachButton->setEnabled(true);
             reload();
-            return;
         }
-        auto* downloader = new HibpDownloader(this);
-        m_downloader = downloader;
-        connect(downloader, &HibpDownloader::hibpResult, this, [this, downloader, entries](const QString&, int count) {
-            if (count > 0) {
-                m_breachHits.append(entries);
-            }
-            m_downloader = nullptr;
-            downloader->deleteLater();
-            checkNextPassword();
-        });
-        connect(downloader, &HibpDownloader::fetchFailed, this, [this] {
-            // The upstream message can include the request URL or response body. Keep both out of the UI.
-            resetBreach();
-            m_breachStatus->setText(Text::tr("You're offline or Have I Been Pwned is unreachable. Try again later."));
-            reload();
-        });
-        downloader->add(entries.first()->password());
-        downloader->validate();
     }
 #endif
 

@@ -25,6 +25,7 @@
 #include "core/Entry.h"
 #include "core/Group.h"
 #include "core/Metadata.h"
+#include "gui/DatabaseWidget.h"
 
 #include <QCloseEvent>
 #include <QCoreApplication>
@@ -57,6 +58,35 @@ namespace Qafl::EnrollTotp
                 }
                 value.clear();
             }
+        }
+
+        QString normalizeAlphaNum(const QString& input)
+        {
+            QString out;
+            out.reserve(input.size());
+            for (const QChar ch : input) {
+                if (ch.isLetterOrNumber()) {
+                    out.append(ch.toLower());
+                }
+            }
+            return out;
+        }
+
+        QString extractHost(const QString& originOrUrl)
+        {
+            const QString trimmed = originOrUrl.trimmed();
+            if (trimmed.isEmpty()) {
+                return {};
+            }
+            QUrl u(trimmed);
+            if (u.host().isEmpty() && !trimmed.contains(QStringLiteral("://"))) {
+                u = QUrl(QStringLiteral("https://") + trimmed);
+            }
+            QString host = u.host().toLower();
+            if (host.startsWith(QLatin1String("www."))) {
+                host.remove(0, 4);
+            }
+            return host;
         }
 
         QString deriveTitle(const ParsedTotp& parsed, const QString& origin)
@@ -170,6 +200,97 @@ namespace Qafl::EnrollTotp
         return parsed;
     }
 
+    bool isOriginIssuerMismatch(const QString& origin, const QString& issuer, bool hasMatchedEntries)
+    {
+        const QString host = extractHost(origin);
+        const QString trimmedIssuer = issuer.trimmed();
+        if (host.isEmpty() || trimmedIssuer.isEmpty()) {
+            return false;
+        }
+
+        const QString lowerIssuer = trimmedIssuer.toLower();
+        // Case 1: Issuer itself looks like a domain (e.g. "github.com") -> host must match or be a subdomain.
+        if (lowerIssuer.contains(QLatin1Char('.')) && !lowerIssuer.contains(QLatin1Char(' '))) {
+            const QString issuerHost = extractHost(lowerIssuer);
+            if (!issuerHost.isEmpty() && host != issuerHost && !host.endsWith(QLatin1Char('.') + issuerHost)) {
+                return true;
+            }
+            return false;
+        }
+
+        const QString normIssuer = normalizeAlphaNum(trimmedIssuer);
+        if (normIssuer.size() < 3) {
+            return false;
+        }
+
+        const QStringList labels = host.split(QLatin1Char('.'), Qt::SkipEmptyParts);
+        if (labels.isEmpty()) {
+            return false;
+        }
+        // Registrable label is the second-to-last label (e.g. "github" in "auth.github.com",
+        // or "github-login" in "github-login.example").
+        const QString primaryLabel = labels.size() >= 2 ? labels.at(labels.size() - 2) : labels.first();
+        const QString normPrimary = normalizeAlphaNum(primaryLabel);
+
+        // Exact or clean prefix match between primary label and issuer (e.g. "example" <-> "examplesite",
+        // "github" <-> "github") is safe.
+        if (primaryLabel == normIssuer || normPrimary == normIssuer
+            || (!normPrimary.isEmpty() && normIssuer.startsWith(normPrimary))) {
+            return false;
+        }
+
+        // Case 2: Lookalike/impersonation domain (e.g. "github-login.example" or "mygithub-auth.com" for "GitHub").
+        if (primaryLabel.contains(normIssuer) || normPrimary.contains(normIssuer)) {
+            return true;
+        }
+
+        // Case 3: Matched entries exist on a tab whose host does not relate to the QR issuer at all.
+        if (hasMatchedEntries && !host.contains(normIssuer)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    bool enrollFromUri(QWidget* parent, DatabaseWidget* dbWidget, const QString& rawUri, const QString& origin)
+    {
+        if (!dbWidget || dbWidget->isLocked() || !dbWidget->database()) {
+            return false;
+        }
+        const QSharedPointer<Database> db = dbWidget->database();
+        QList<Entry*> matched;
+        QString parseErr;
+        const auto parsed = parseAndValidateUri(rawUri, parseErr);
+        if (parsed && db->rootGroup()) {
+            const QString targetHost = extractHost(origin);
+            const QString normIssuer = normalizeAlphaNum(parsed->issuer);
+            const QString lowerAccount = parsed->account.trimmed().toLower();
+            const QList<Entry*> allEntries = db->rootGroup()->entriesRecursive();
+            for (Entry* entry : allEntries) {
+                if (!entry || entry->isRecycled()) {
+                    continue;
+                }
+                const QString entryHost = extractHost(entry->url());
+                const QString entryTitleNorm = normalizeAlphaNum(entry->title());
+                const bool hostMatches = !targetHost.isEmpty() && !entryHost.isEmpty()
+                                         && (entryHost == targetHost || entryHost.endsWith(QLatin1Char('.') + targetHost)
+                                             || targetHost.endsWith(QLatin1Char('.') + entryHost));
+                const bool issuerMatches = !normIssuer.isEmpty()
+                                           && ((!entryHost.isEmpty() && normalizeAlphaNum(entryHost).contains(normIssuer))
+                                               || (!entryTitleNorm.isEmpty() && entryTitleNorm.contains(normIssuer)));
+                if (hostMatches || issuerMatches) {
+                    if (lowerAccount.isEmpty() || entry->username().trimmed().toLower() == lowerAccount
+                        || matched.size() < 8) {
+                        matched.append(entry);
+                    }
+                }
+            }
+        }
+
+        Dialog dialog(parent, db, matched, rawUri, origin);
+        return dialog.exec() == QDialog::Accepted && !dialog.enrolledUuid().isNull();
+    }
+
     Dialog::Dialog(QWidget* parent,
                    QSharedPointer<Database> db,
                    const QList<Entry*>& matchedEntries,
@@ -200,6 +321,14 @@ namespace Qafl::EnrollTotp
             m_parsed = parseAndValidateUri(m_rawUri, m_validationError);
             if (!m_parsed) {
                 setState(State::InvalidUri);
+            } else if (isOriginIssuerMismatch(m_origin, m_parsed->issuer, !m_matchedEntries.isEmpty())) {
+                if (m_matchedEntries.size() == 1) {
+                    m_targetEntry = m_matchedEntries.first();
+                    m_createNew = false;
+                } else {
+                    populateCandidateEntries();
+                }
+                setState(State::OriginMismatch);
             } else if (m_matchedEntries.size() == 1) {
                 m_targetEntry = m_matchedEntries.first();
                 m_createNew = false;
@@ -288,6 +417,18 @@ namespace Qafl::EnrollTotp
         switch (m_state) {
         case State::InvalidUri:
         case State::Enrolled:
+            return;
+        case State::OriginMismatch:
+            if (m_matchedEntries.size() == 1 && m_targetEntry) {
+                if (m_targetEntry->hasValidTotp()) {
+                    setState(State::ReplaceWarning);
+                } else {
+                    setState(State::MatchedEntry);
+                }
+            } else {
+                populateCandidateEntries();
+                setState(State::ChooseOrCreate);
+            }
             return;
         case State::MatchedEntry:
             if (m_targetEntry && m_targetEntry->hasValidTotp()) {
@@ -448,6 +589,16 @@ namespace Qafl::EnrollTotp
         warnLayout->addWidget(m_replaceWarningLabel);
         root->addWidget(m_replaceWarning);
 
+        m_mismatchBanner = new QFrame(this);
+        m_mismatchBanner->setObjectName(QStringLiteral("qaflEnrollTotpMismatchBanner"));
+        m_mismatchBanner->setFrameShape(QFrame::NoFrame);
+        auto* mismatchLayout = new QVBoxLayout(m_mismatchBanner);
+        mismatchLayout->setContentsMargins(12, 10, 12, 10);
+        m_mismatchLabel = new QLabel(m_mismatchBanner);
+        m_mismatchLabel->setWordWrap(true);
+        mismatchLayout->addWidget(m_mismatchLabel);
+        root->addWidget(m_mismatchBanner);
+
         m_previewCard = new QFrame(this);
         m_previewCard->setFrameShape(QFrame::NoFrame);
         auto* previewLayout = new QVBoxLayout(m_previewCard);
@@ -552,6 +703,7 @@ namespace Qafl::EnrollTotp
         m_accountLabel->setVisible(!m_accountLabel->text().isEmpty());
 
         m_errorBanner->setVisible(state == State::InvalidUri);
+        m_mismatchBanner->setVisible(state == State::OriginMismatch);
         m_entryList->setVisible(state == State::ChooseOrCreate && !m_candidateEntries.isEmpty());
         m_createRadio->setVisible(state == State::ChooseOrCreate);
         m_replaceWarning->setVisible(state == State::ReplaceWarning);
@@ -567,6 +719,23 @@ namespace Qafl::EnrollTotp
                 m_previewTimer->stop();
             }
             break;
+        case State::OriginMismatch: {
+            const QString tabHost = extractHost(m_origin);
+            const QString qrIssuer = m_parsed ? m_parsed->issuer : QString();
+            m_stateLabel->setText(tr("Site address does not match this QR code."));
+            m_mismatchLabel->setText(
+                tr("Warning: This page (%1) does not match the issuer inside the QR code (%2). "
+                   "This can happen on lookalike or phishing sites. Verify the address carefully before continuing.")
+                    .arg(tabHost.isEmpty() ? m_origin : tabHost, qrIssuer));
+            m_confirmButton->setEnabled(true);
+            m_confirmButton->setDefault(false);
+            m_cancelButton->setDefault(true);
+            m_confirmButton->setText(tr("Continue anyway"));
+            if (m_previewTimer) {
+                m_previewTimer->stop();
+            }
+            break;
+        }
         case State::MatchedEntry: {
             const QString targetName = m_targetEntry ? m_targetEntry->title() : deriveTitle(*m_parsed, m_origin);
             m_stateLabel->setText(tr("Matched login item: %1").arg(targetName));
@@ -677,6 +846,13 @@ namespace Qafl::EnrollTotp
             p.setColor(QPalette::Window, QColor(tok.bannerWarning));
             p.setColor(QPalette::WindowText, QColor(tok.textPrimary));
             m_replaceWarning->setPalette(p);
+        }
+        if (m_mismatchBanner) {
+            m_mismatchBanner->setAutoFillBackground(true);
+            QPalette p = m_mismatchBanner->palette();
+            p.setColor(QPalette::Window, QColor(tok.bannerDanger));
+            p.setColor(QPalette::WindowText, QColor(tok.textPrimary));
+            m_mismatchBanner->setPalette(p);
         }
         if (m_previewCard) {
             m_previewCard->setAutoFillBackground(true);

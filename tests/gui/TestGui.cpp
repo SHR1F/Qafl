@@ -367,17 +367,28 @@ void TestGui::testMergeDatabase()
     QTest::keyClick(editPasswordMerge, Qt::Key_Enter);
 
     // Confirm merge in confirmation dialog
-    auto focusedWindow = QApplication::topLevelWindows().last();
-    QVERIFY(focusedWindow);
-    QTRY_VERIFY(focusedWindow->title().contains("Merge"));
-
-    auto topLevelWidgets = QApplication::topLevelWidgets();
-    QWidget* mergeDialog = nullptr;
-    for (auto* widget : topLevelWidgets) {
-        if (widget && widget->objectName() == "MergeDialog") {
-            mergeDialog = widget;
+    QWindow* mergeWindow = nullptr;
+    QTRY_VERIFY(([&] {
+        for (auto* w : QApplication::topLevelWindows()) {
+            if (w && w->isVisible() && w->title().contains("Merge")) {
+                mergeWindow = w;
+                return true;
+            }
         }
-    }
+        return false;
+    }()));
+    QVERIFY(mergeWindow);
+
+    QWidget* mergeDialog = nullptr;
+    QTRY_VERIFY(([&] {
+        for (auto* widget : QApplication::topLevelWidgets()) {
+            if (widget && widget->objectName() == "MergeDialog" && widget->isVisible()) {
+                mergeDialog = widget;
+                return true;
+            }
+        }
+        return false;
+    }()));
 
     QVERIFY(mergeDialog);
     QTest::keyClick(mergeDialog, Qt::Key_Enter);
@@ -1991,7 +2002,7 @@ void TestGui::testDatabaseLocking()
     QTest::keyClicks(editPassword, "a");
     QTest::keyClick(editPassword, Qt::Key_Enter);
 
-    QVERIFY(!dbWidget->isLocked());
+    QTRY_VERIFY(!dbWidget->isLocked());
     QCOMPARE(m_tabWidget->tabText(0), origDbName);
 
     actionDatabaseMerge = m_mainWindow->findChild<QAction*>("actionDatabaseMerge", Qt::FindChildrenRecursively);

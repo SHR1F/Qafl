@@ -51,9 +51,13 @@ public:
     ~ApplicationSettingsWidget() override;
     void addSettingsPage(ISettingsPage* page);
     void loadSettings();
+    void flushExtraPages();
+    void refreshQaflPresentation();
 
 signals:
     void settingsReset();
+    void settingsLoaded();
+    void languageChangePending(const QString& language);
 
 private slots:
     void saveSettings();
@@ -72,6 +76,10 @@ private slots:
     void selectBackupDirectory();
 
 private:
+    void wireInstantApply();
+    void saveConfigKey(Config::ConfigKey configKey, QWidget* widget, bool promptRestart);
+    void saveAutoTypeSettings(bool promptRestart);
+
     QWidget* const m_secWidget;
     QWidget* const m_generalWidget;
     const QScopedPointer<Ui::ApplicationSettingsWidgetSecurity> m_secUi;
@@ -82,6 +90,10 @@ private:
     Qt::KeyboardModifiers m_globalAutoTypeModifiers;
     class ExtraPage;
     QList<ExtraPage> m_extraPages;
+    bool m_loadingSettings = false;
+    bool m_instantApplyWired = false;
+    bool m_qaflInstalled = false;
+    QString m_initialLanguage;
 };
 
 #endif // KEEPASSX_SETTINGSWIDGET_H

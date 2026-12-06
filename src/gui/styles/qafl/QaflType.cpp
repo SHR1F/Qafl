@@ -166,12 +166,14 @@ namespace Qafl::Type
 
     QFont caption()
     {
-        return uiFont(-1, QFont::Normal, 9);
+        const qreal minSize = (isActive() && Settings::uiZoomPercent() < Settings::DefaultUiZoomPercent) ? 7.5 : 9.0;
+        return uiFont(-1, QFont::Normal, minSize);
     }
 
     QFont captionStrong()
     {
-        return uiFont(-1, QFont::DemiBold, 9);
+        const qreal minSize = (isActive() && Settings::uiZoomPercent() < Settings::DefaultUiZoomPercent) ? 7.5 : 9.0;
+        return uiFont(-1, QFont::DemiBold, minSize);
     }
 
     QFont body()
@@ -256,7 +258,7 @@ namespace Qafl::Type
 
     QFont detailTitle()
     {
-        return scaledPxFont(23.0, QFont::DemiBold);
+        return scaledPxFont(24.0, QFont::DemiBold);
     }
 
     QFont fieldLabel()
@@ -279,14 +281,41 @@ namespace Qafl::Type
 
     QFont verificationCode()
     {
-        auto font = fieldValueMono();
+        auto font = mono();
+        font.setPointSizeF(qMax<qreal>(14.0, 26.0 * baseSize(QApplication::font()) / 12.0));
         font.setWeight(QFont::DemiBold);
+        font.setLetterSpacing(QFont::AbsoluteSpacing, 1.5);
         return font;
     }
 
     QFont metaText()
     {
         return scaledPxFont(13.0, QFont::Normal);
+    }
+
+    QFont sidebarLabel()
+    {
+        return scaledPxFont(13.5, QFont::Medium);
+    }
+
+    QFont sidebarLabelStrong()
+    {
+        return scaledPxFont(13.5, QFont::DemiBold);
+    }
+
+    QFont pageTitle()
+    {
+        return scaledPxFont(20.0, QFont::DemiBold);
+    }
+
+    QFont sectionHeading()
+    {
+        return scaledPxFont(15.0, QFont::DemiBold);
+    }
+
+    QFont badge()
+    {
+        return scaledPxFont(11.5, QFont::DemiBold);
     }
 
     QFont keycap()

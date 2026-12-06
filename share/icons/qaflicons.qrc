@@ -5,6 +5,7 @@
         <file>qafl/16x16/actions/application-exit.svg</file>
         <file>qafl/16x16/actions/arrow-collapse-down.svg</file>
         <file>qafl/16x16/actions/arrow-left.svg</file>
+        <file>qafl/16x16/actions/arrow-right.svg</file>
         <file>qafl/16x16/actions/arrow-up-down.svg</file>
         <file>qafl/16x16/actions/attributes-copy.svg</file>
         <file>qafl/16x16/actions/auto-type.svg</file>
@@ -76,6 +77,7 @@
         <file>qafl/16x16/actions/object-locked.svg</file>
         <file>qafl/16x16/actions/object-unlocked.svg</file>
         <file>qafl/16x16/actions/panel-left.svg</file>
+        <file>qafl/16x16/actions/panel-right.svg</file>
         <file>qafl/16x16/actions/paperclip.svg</file>
         <file>qafl/16x16/actions/passkey.svg</file>
         <file>qafl/16x16/actions/password-copy.svg</file>
@@ -194,6 +196,7 @@
         <file>qafl/scalable/actions/application-exit.svg</file>
         <file>qafl/scalable/actions/arrow-collapse-down.svg</file>
         <file>qafl/scalable/actions/arrow-left.svg</file>
+        <file>qafl/scalable/actions/arrow-right.svg</file>
         <file>qafl/scalable/actions/arrow-up-down.svg</file>
         <file>qafl/scalable/actions/attributes-copy.svg</file>
         <file>qafl/scalable/actions/auto-type.svg</file>
@@ -265,6 +268,7 @@
         <file>qafl/scalable/actions/object-locked.svg</file>
         <file>qafl/scalable/actions/object-unlocked.svg</file>
         <file>qafl/scalable/actions/panel-left.svg</file>
+        <file>qafl/scalable/actions/panel-right.svg</file>
         <file>qafl/scalable/actions/paperclip.svg</file>
         <file>qafl/scalable/actions/passkey.svg</file>
         <file>qafl/scalable/actions/password-copy.svg</file>

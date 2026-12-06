@@ -39,11 +39,12 @@ class QVBoxLayout;
 
 namespace Qafl::SettingsPages
 {
-    constexpr int ColumnMaxWidth = 640;
+    constexpr int ColumnMaxWidth = 760;
+    constexpr int ColumnMinWidth = 360;
     constexpr int HorizontalPadding = 24;
-    constexpr int SectionSpacing = 24;
-    constexpr int OptionSpacing = 14;
-    constexpr int SubOptionIndent = 24;
+    constexpr int SectionSpacing = 20;
+    constexpr int OptionSpacing = 12;
+    constexpr int SubOptionIndent = 20;
     constexpr int CheckboxTextIndent = 24;
     constexpr int ToggleTextIndent = 44;
     constexpr int ComboMinWidth = 180;
@@ -91,6 +92,13 @@ namespace Qafl::SettingsPages
     CalmPage createScrollPage(QStackedWidget* stack, const char* scrollName, const char* columnName);
     Section addSection(CalmPage& page, const QString& title, const char* objectName = nullptr);
     void finalizeSection(Section& section);
+    QWidget* addSettingsRow(CalmPage& page,
+                            Section& section,
+                            const QString& title,
+                            const QString& description,
+                            QWidget* trailingControl,
+                            bool indented = false,
+                            bool initiallyHidden = false);
     void addCheckOption(CalmPage& page,
                         Section& section,
                         QAbstractButton* control,
@@ -113,6 +121,8 @@ namespace Qafl::SettingsPages
 
     void install(ApplicationSettingsWidget* settings);
     void openGeneralBackups(ApplicationSettingsWidget* settings);
+    void openSection(ApplicationSettingsWidget* settings, const QString& sectionId);
+    QFrame* cloudSyncSlot(ApplicationSettingsWidget* settings);
 } // namespace Qafl::SettingsPages
 
 #endif // QAFL_SETTINGSPAGES_H

@@ -29,6 +29,7 @@
 #include "gui/styles/qafl/QaflLanguage.h" // QAFL-HOOK: isolated Latin-digit dates
 #include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate cleanup on the Qafl theme
+#include "gui/styles/qafl/QaflSecretDots.h" // QAFL-HOOK: crisp geometric password dots
 #include "keeshare/KeeShare.h"
 #include "keeshare/KeeShareSettings.h"
 
@@ -71,6 +72,9 @@ EntryPreviewWidget::EntryPreviewWidget(QWidget* parent)
     m_ui->groupNotesTextEdit->document()->setDocumentMargin(0);
 
     m_ui->entryTotpLabel->installEventFilter(this);
+    m_ui->entryAttributesTable->installEventFilter(this); // QAFL-HOOK: defer hidden attributes population
+    m_ui->entryAutotypeTree->installEventFilter(this); // QAFL-HOOK: defer hidden Auto-Type population
+    Qafl::SecretDots::install(m_ui->entryPasswordLabel, 12, false); // QAFL-HOOK: crisp geometric password dots
 
     connect(m_ui->entryTotpButton, SIGNAL(toggled(bool)), m_ui->entryTotp, SLOT(setVisible(bool)));
     connect(m_ui->entryCloseButton, SIGNAL(clicked()), SLOT(hide()));
@@ -122,12 +126,24 @@ bool EntryPreviewWidget::eventFilter(QObject* object, QEvent* event)
             return true;
         }
     }
+    if (event->type() == QEvent::Show && m_currentEntry) {
+        if (object == m_ui->entryAttributesTable && property("qaflAttributesDeferred").toBool()) {
+            setProperty("qaflAttributesDeferred", false);
+            updateEntryAdvancedTab();
+        } else if (object == m_ui->entryAutotypeTree && property("qaflAutotypeDeferred").toBool()) {
+            setProperty("qaflAutotypeDeferred", false);
+            updateEntryAutotypeTab();
+        }
+    }
     return QWidget::eventFilter(object, event);
 }
 
 void EntryPreviewWidget::clear()
 {
     if (Qafl::isActive()) Qafl::Layout::clearEntryPreviewSecrets(this, m_ui.data()); // QAFL-HOOK: clear values retained by the hidden details pane on lock
+    setProperty("qaflAttributesDeferred", false);
+    setProperty("qaflAutotypeDeferred", false);
+    Qafl::SecretDots::setMasked(m_ui->entryPasswordLabel, false);
     hide();
     m_currentEntry = nullptr;
     m_currentGroup = nullptr;
@@ -313,6 +329,8 @@ void EntryPreviewWidget::setPasswordVisible(bool state)
     } else {
         m_ui->entryPasswordLabel->setText(QString("\u25cf").repeated(6));
     }
+    Qafl::SecretDots::setMasked(m_ui->entryPasswordLabel,
+                                Qafl::isActive() && !state && !m_ui->entryPasswordLabel->text().isEmpty()); // QAFL-HOOK: crisp geometric dots when masked
 
     m_ui->passwordScrollArea->setMaximumHeight(m_ui->entryPasswordLabel->sizeHint().height()
                                                + m_ui->passwordScrollArea->horizontalScrollBar()->sizeHint().height());
@@ -417,16 +435,28 @@ void EntryPreviewWidget::updateEntryGeneralTab()
 void EntryPreviewWidget::updateEntryAdvancedTab()
 {
     Q_ASSERT(m_currentEntry);
-    m_ui->entryAttributesTable->clear();
-
     const EntryAttributes* attributes = m_currentEntry->attributes();
     const QStringList customAttributes = Qafl::isActive() ? Qafl::Layout::visibleCustomAttributes(attributes) : attributes->customKeys(); // QAFL-HOOK: omit item type metadata from the preview
     const bool hasAttributes = !customAttributes.isEmpty();
     const bool hasAttachments = !m_currentEntry->attachments()->isEmpty();
+
+    setTabEnabled(m_ui->entryTabWidget, m_ui->entryAdvancedTab, hasAttributes || hasAttachments);
+    m_ui->entryAttachmentsWidget->linkAttachments(m_currentEntry->attachments());
+
+    // Defer populating entryAttributesTable while it is hidden (e.g. collapsed Advanced card or inactive tab).
+    if (hasAttributes && !m_ui->entryAttributesTable->isVisibleTo(this)) {
+        m_ui->entryAttributesTable->clear();
+        m_ui->entryAttributesTable->setRowCount(0);
+        setProperty("qaflAttributesDeferred", true);
+        return;
+    }
+    setProperty("qaflAttributesDeferred", false);
+
+    m_ui->entryAttributesTable->clear();
     m_ui->entryAttributesTable->setRowCount(customAttributes.size());
     m_ui->entryAttributesTable->setColumnCount(3);
 
-    setTabEnabled(m_ui->entryTabWidget, m_ui->entryAdvancedTab, hasAttributes || hasAttachments);
+    const QString maskedAttr = Qafl::isActive() ? QStringLiteral("\u2022").repeated(8) : QString("\u25cf").repeated(6);
     if (hasAttributes) {
         auto i = 0;
         QFont font;
@@ -453,7 +483,8 @@ void EntryPreviewWidget::updateEntryAdvancedTab()
                     if (state) {
                         item->setText(item->data(Qt::UserRole).toString());
                     } else {
-                        item->setText(QString("\u25cf").repeated(6));
+                        item->setText(Qafl::isActive() ? QStringLiteral("\u2022").repeated(8)
+                                                       : QString("\u25cf").repeated(6));
                     }
                     // Maintain button height while showing contents of cell
                     auto size = btn->size();
@@ -462,7 +493,7 @@ void EntryPreviewWidget::updateEntryAdvancedTab()
                 });
 
                 m_ui->entryAttributesTable->setCellWidget(i, 1, button);
-                m_ui->entryAttributesTable->setItem(i, 2, new QTableWidgetItem(QString("\u25cf").repeated(6)));
+                m_ui->entryAttributesTable->setItem(i, 2, new QTableWidgetItem(maskedAttr));
             } else {
                 m_ui->entryAttributesTable->setItem(i, 2, new QTableWidgetItem(value));
             }
@@ -478,7 +509,6 @@ void EntryPreviewWidget::updateEntryAdvancedTab()
     m_ui->entryAttributesTable->horizontalHeader()->setStretchLastSection(true);
     m_ui->entryAttributesTable->resizeColumnsToContents();
     m_ui->entryAttributesTable->resizeRowsToContents();
-    m_ui->entryAttachmentsWidget->linkAttachments(m_currentEntry->attachments());
 }
 
 void EntryPreviewWidget::updateEntryAutotypeTab()
@@ -486,6 +516,18 @@ void EntryPreviewWidget::updateEntryAutotypeTab()
     Q_ASSERT(m_currentEntry);
 
     m_ui->entrySequenceLabel->setText(m_currentEntry->effectiveAutoTypeSequence());
+    setTabEnabled(m_ui->entryTabWidget,
+                  m_ui->entryAutotypeTab,
+                  m_currentEntry->autoTypeEnabled() && m_currentEntry->groupAutoTypeEnabled());
+
+    // Defer populating entryAutotypeTree while it is hidden (e.g. collapsed Advanced card or inactive tab).
+    if (!m_ui->entryAutotypeTree->isVisibleTo(this)) {
+        m_ui->entryAutotypeTree->clear();
+        setProperty("qaflAutotypeDeferred", true);
+        return;
+    }
+    setProperty("qaflAutotypeDeferred", false);
+
     m_ui->entryAutotypeTree->clear();
     QList<QTreeWidgetItem*> items;
     const AutoTypeAssociations* autotypeAssociations = m_currentEntry->autoTypeAssociations();
@@ -497,9 +539,6 @@ void EntryPreviewWidget::updateEntryAutotypeTab()
     }
 
     m_ui->entryAutotypeTree->addTopLevelItems(items);
-    setTabEnabled(m_ui->entryTabWidget,
-                  m_ui->entryAutotypeTab,
-                  m_currentEntry->autoTypeEnabled() && m_currentEntry->groupAutoTypeEnabled());
 }
 
 void EntryPreviewWidget::updateGroupHeaderLine()

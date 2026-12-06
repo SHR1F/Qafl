@@ -53,8 +53,17 @@ void BrowserHost::start()
 
 void BrowserHost::stop()
 {
+    const bool hadConnections = !m_socketList.isEmpty();
     m_socketList.clear();
     m_localServer->close();
+    if (hadConnections) {
+        emit connectionCountChanged(0); // QAFL-HOOK: read-only connected browser proxy telemetry
+    }
+}
+
+int BrowserHost::activeProxyCount() const
+{
+    return static_cast<int>(m_socketList.size());
 }
 
 void BrowserHost::proxyConnected()
@@ -64,6 +73,7 @@ void BrowserHost::proxyConnected()
         m_socketList.append(socket);
         connect(socket, SIGNAL(readyRead()), this, SLOT(readProxyMessage()));
         connect(socket, SIGNAL(disconnected()), this, SLOT(proxyDisconnected()));
+        emit connectionCountChanged(activeProxyCount()); // QAFL-HOOK: read-only connected browser proxy telemetry
     }
 }
 
@@ -218,5 +228,7 @@ BrowserHost::parseFragmentedMessage(const QByteArray& message, const int socketD
 void BrowserHost::proxyDisconnected()
 {
     auto socket = qobject_cast<QLocalSocket*>(QObject::sender());
-    m_socketList.removeOne(socket);
+    if (m_socketList.removeOne(socket)) {
+        emit connectionCountChanged(activeProxyCount()); // QAFL-HOOK: read-only connected browser proxy telemetry
+    }
 }

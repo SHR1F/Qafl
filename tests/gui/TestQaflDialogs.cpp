@@ -40,10 +40,12 @@
 #include "gui/dbsettings/DatabaseSettingsWidgetEncryption.h"
 #include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflLinks.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPalette.h"
-#include "gui/styles/qafl/QaflType.h"
 #include "gui/styles/qafl/QaflSettings.h"
+#include "gui/styles/qafl/QaflSettingsPages.h"
+#include "gui/styles/qafl/QaflType.h"
 #include "gui/wizard/ImportWizard.h"
 #include "keys/CompositeKey.h"
 #include "keys/FileKey.h"
@@ -85,6 +87,7 @@
 #include <QTemporaryFile>
 #include <QTabBar>
 #include <QTest>
+#include <QToolButton>
 #include <QTranslator>
 #include <QVBoxLayout>
 
@@ -710,7 +713,7 @@ private slots:
         auto* stack = settings.findChild<QStackedWidget*>("stackedWidget");
         QVERIFY(stack);
 
-        // "Open Qafl to" sits in General > Startup and tray; "Fetch site logos" in Security > Privacy.
+        // "Open Qafl to" sits in General > Startup and tray; Site logos controls live on Site logos (page 3).
         auto* openTo = settings.findChild<QComboBox*>("qaflOpenTo");
         QVERIFY(openTo);
         QVERIFY(stack->widget(0)->isAncestorOf(openTo));
@@ -720,18 +723,21 @@ private slots:
 #ifdef KPXC_FEATURE_NETWORK
         auto* backfill = settings.findChild<QPushButton*>("qaflBackfillSiteLogosButton");
         QVERIFY(backfill);
-        QVERIFY(stack->widget(1)->isAncestorOf(backfill));
+        QVERIFY(stack->widget(3)->isAncestorOf(backfill));
         QVERIFY(!backfill->isEnabled());
         auto* logos = settings.findChild<QCheckBox*>("qaflFetchSiteLogos");
         QVERIFY(logos);
-        QVERIFY(stack->widget(2)->isAncestorOf(logos));
-        QVERIFY(settings.findChild<QWidget*>("qaflSectionPrivacy")->isAncestorOf(logos));
+        QVERIFY(stack->widget(3)->isAncestorOf(logos));
+        QVERIFY(settings.findChild<QWidget*>("qaflSectionLogos")->isAncestorOf(logos));
         QVERIFY(logos->isChecked());
         QCOMPARE(logos->accessibleDescription(), Qafl::Settings::fetchSiteLogosDescription());
         logos->setChecked(false);
+        // Instant-apply persists immediately without requiring Save.
+        QVERIFY(!Qafl::Settings::fetchSiteLogos());
 #endif
 
         openTo->setCurrentIndex(openTo->findData(int(Qafl::Settings::OpenTo::AllItems)));
+        QCOMPARE(Qafl::Settings::openTo(), Qafl::Settings::OpenTo::AllItems);
         QVERIFY(QMetaObject::invokeMethod(&settings, "saveSettings"));
         QCOMPARE(Qafl::Settings::openTo(), Qafl::Settings::OpenTo::AllItems);
 #ifdef KPXC_FEATURE_NETWORK
@@ -791,11 +797,14 @@ private slots:
             } else {
                 const QStringList expectedPages{QStringLiteral("General"),
                                                 QStringLiteral("Appearance"),
-                                                QStringLiteral("Security"),
-                                                QStringLiteral("Browser"),
-                                                QStringLiteral("Auto-Type"),
-                                                QStringLiteral("Advanced"),
-                                                QStringLiteral("About")};
+                                                QStringLiteral("Security & privacy"),
+                                                QStringLiteral("Site logos"),
+                                                QStringLiteral("Browser & passkeys"),
+                                                QStringLiteral("Backups & sync"),
+                                                QStringLiteral("Import & export"),
+                                                QStringLiteral("Language"),
+                                                QStringLiteral("Accessibility"),
+                                                QStringLiteral("Advanced")};
                 QCOMPARE(categories->count(), expectedPages.size());
                 QVERIFY(classicCategoryCount != expectedPages.size());
                 for (int i = 0; i < expectedPages.size(); ++i) {
@@ -803,34 +812,34 @@ private slots:
                     auto* scroll = qobject_cast<QScrollArea*>(stack->widget(i));
                     QVERIFY(scroll && scroll->property("qaflSettingsPage").toBool());
                 }
-                QCOMPARE(categories->sizeHintForRow(0), 40);
+                QCOMPARE(categories->sizeHintForRow(0), Qafl::Metrics::d(36, 30));
 
-                // Every upstream interactive control must live inside one of the 7 pages with identical
-                // enabled state, and every upstream control not placed on pages 0..4 must live on Advanced.
+                // Every upstream interactive control must live inside one of the 10 pages with identical
+                // enabled state, and every upstream control not placed on pages 0..8 must live on Advanced (page 9).
                 QMap<QString, bool> qaflControls;
-                QSet<QString> pages1To5Controls;
-                for (int i = 0; i < 7; ++i) {
+                QSet<QString> primaryPagesControls;
+                for (int i = 0; i < expectedPages.size(); ++i) {
                     const auto pageControls = collectNamedControls(stack->widget(i));
                     for (auto it = pageControls.cbegin(); it != pageControls.cend(); ++it) {
                         qaflControls.insert(it.key(), it.value());
-                        if (i < 5) {
-                            pages1To5Controls.insert(it.key());
+                        if (i < 9) {
+                            primaryPagesControls.insert(it.key());
                         }
                     }
                 }
-                const auto advancedControls = collectNamedControls(stack->widget(5));
+                const auto advancedControls = collectNamedControls(stack->widget(9));
                 for (auto it = classicControls.cbegin(); it != classicControls.cend(); ++it) {
                     QVERIFY2(qaflControls.contains(it.key()), qPrintable("Missing control: " + it.key()));
                     QVERIFY2(qaflControls.value(it.key()) == it.value(),
                              qPrintable("Enabled state differs: " + it.key()));
-                    if (!pages1To5Controls.contains(it.key())) {
+                    if (!primaryPagesControls.contains(it.key())) {
                         QVERIFY2(advancedControls.contains(it.key()),
-                                 qPrintable("Control not on pages 1-5 and not on Advanced: " + it.key()));
+                                 qPrintable("Control not on primary pages and not on Advanced: " + it.key()));
                     }
                 }
 
                 // Extra ISettingsPage (Shortcuts) lands inside Advanced tabs.
-                auto* advancedTabs = stack->widget(5)->findChild<QTabWidget*>("qaflAdvancedTabs");
+                auto* advancedTabs = stack->widget(9)->findChild<QTabWidget*>("qaflAdvancedTabs");
                 QVERIFY(advancedTabs);
                 bool hasShortcutsTab = false;
                 for (int i = 0; i < advancedTabs->count(); ++i) {
@@ -841,13 +850,13 @@ private slots:
                 }
                 QVERIFY(hasShortcutsTab);
 
-                // Clipboard timeout spin box is reachable on Security (page 2).
+                // Controls live in their redesigned sections.
                 QVERIFY(stack->widget(2)->findChild<QSpinBox*>("clearClipboardSpinBox"));
                 QVERIFY(stack->widget(0)->findChild<QCheckBox*>("openPreviousDatabasesOnStartupCheckBox"));
-                QVERIFY(stack->widget(5)->findChild<QCheckBox*>("clearSearchCheckBox"));
-                QVERIFY(stack->widget(5)->findChild<QPushButton*>("resetSettingsButton"));
-                QVERIFY(stack->widget(5)->findChild<QPushButton*>("importSettingsButton"));
-                QVERIFY(stack->widget(5)->findChild<QPushButton*>("exportSettingsButton"));
+                QVERIFY(stack->widget(9)->findChild<QCheckBox*>("clearSearchCheckBox"));
+                QVERIFY(stack->widget(6)->findChild<QPushButton*>("resetSettingsButton"));
+                QVERIFY(stack->widget(6)->findChild<QPushButton*>("importSettingsButton"));
+                QVERIFY(stack->widget(6)->findChild<QPushButton*>("exportSettingsButton"));
             }
 
             // Clicking every page in the left list switches immediately.
@@ -910,12 +919,12 @@ private slots:
         auto* stack = settings.findChild<QStackedWidget*>("stackedWidget");
         auto* categories = settings.findChild<QListWidget*>("categoryList");
         QVERIFY(stack && categories);
-        QCOMPARE(categories->count(), 7);
-        QCOMPARE(stack->count(), 7);
+        QCOMPARE(categories->count(), 10);
+        QCOMPARE(stack->count(), 10);
 
-        // Every visible option on pages 1-3 and 5 (indices 0, 1, 2, 4) has a non-empty accessibleDescription,
-        // keeps a non-empty accessible name, and respects the 640 px column cap.
-        for (const int pageIndex : {0, 1, 2, 4}) {
+        // Every visible option on structured calm pages has a non-empty accessibleDescription,
+        // keeps a non-empty accessible name, and respects the 760 px column cap.
+        for (const int pageIndex : {0, 1, 2, 3, 5, 6, 7, 8}) {
             settings.setCurrentPage(pageIndex);
             QCoreApplication::processEvents();
             QWidget* page = stack->widget(pageIndex);
@@ -939,22 +948,23 @@ private slots:
                                             .arg(widget->objectName())));
                 }
             }
-            if (pageIndex != 4 || autoType()->isAvailable()) {
-                QVERIFY(visibleControls > 0);
-            }
+            QVERIFY(visibleControls > 0);
         }
 
-        // Column width is capped at 640 px.
+        // Column width is capped at 760 px.
         for (const auto* colName : {"qaflSettingsGeneralPage",
                                     "qaflSettingsAppearancePage",
                                     "qaflSettingsSecurityPage",
+                                    "qaflSettingsLogosPage",
                                     "qaflSettingsBrowserPage",
-                                    "qaflSettingsAutoTypePage",
-                                    "qaflSettingsAdvancedPage",
-                                    "qaflSettingsAboutPage"}) {
+                                    "qaflSettingsBackupsPage",
+                                    "qaflSettingsImportPage",
+                                    "qaflSettingsLanguagePage",
+                                    "qaflSettingsAccessPage",
+                                    "qaflSettingsAdvancedPage"}) {
             auto* col = settings.findChild<QWidget*>(QLatin1String(colName));
             QVERIFY2(col, colName);
-            QCOMPARE(col->maximumWidth(), 640);
+            QCOMPARE(col->maximumWidth(), Qafl::SettingsPages::ColumnMaxWidth);
         }
 
         // Tab order inside General and Security pages follows visual top-to-bottom order.
@@ -984,12 +994,18 @@ private slots:
                 QWidget* targetFocus = target->focusProxy() ? target->focusProxy() : target;
                 bool reached = false;
                 QWidget* probe = start->nextInFocusChain();
-                for (int hops = 0; hops < 8 && probe && probe != start; ++hops, probe = probe->nextInFocusChain()) {
+                for (int hops = 0; hops < 64 && probe && probe != start; ++hops, probe = probe->nextInFocusChain()) {
                     if (probe == target || probe == targetFocus) {
                         reached = true;
                         break;
                     }
+                    if (cur->isAncestorOf(probe) || probe->objectName().startsWith("qt_")) {
+                        continue;
+                    }
                     if (orderedControls.contains(probe) && probe != cur) {
+                        break;
+                    }
+                    if (probe != cur && probe->isVisible() && (probe->focusPolicy() & Qt::TabFocus)) {
                         break;
                     }
                 }
@@ -1000,32 +1016,25 @@ private slots:
             }
         }
 
-        // Advanced intro sentence.
-        auto* intro = stack->widget(5)->findChild<QLabel*>("qaflAdvancedIntro");
-        QVERIFY(intro);
-        QCOMPARE(intro->text(), QStringLiteral("Power settings from KeePassXC. Most people never need these."));
-
-        // Auto-Type shortcut cross-link jumps to General.
-        if (autoType()->isAvailable()) {
-            settings.setCurrentPage(4);
-            QCoreApplication::processEvents();
-            auto* note = stack->widget(4)->findChild<QLabel*>("qaflAutoTypeShortcutNote");
-            QVERIFY(note && note->isVisible());
-            QVERIFY(note->text().contains(QStringLiteral("Change in General")));
-            emit note->linkActivated(QStringLiteral("#general-shortcuts"));
-            QCOMPARE(stack->currentIndex(), 0);
-        }
-
-        // About page shows version, upstream credit, QaflLinks URLs, and opens AboutDialog.
-        settings.setCurrentPage(6);
+        // Advanced intro sentence and About sub-page.
+        settings.setCurrentPage(9);
         QCoreApplication::processEvents();
-        auto* versionLabel = stack->widget(6)->findChild<QLabel*>("qaflSettingsAboutVersion");
-        auto* baseLabel = stack->widget(6)->findChild<QLabel*>("qaflSettingsAboutBase");
-        auto* linksLabel = stack->widget(6)->findChild<QLabel*>("qaflSettingsAboutLinks");
-        auto* creditsButton = stack->widget(6)->findChild<QPushButton*>("qaflSettingsAboutDialogButton");
+        auto* intro = stack->widget(9)->findChild<QLabel*>("qaflAdvancedIntro");
+        QVERIFY(intro);
+        QCOMPARE(intro->text(),
+                 QStringLiteral("Specialist KeePassXC features. Nothing here is needed for everyday use."));
+
+        auto* aboutTile = stack->widget(9)->findChild<QAbstractButton*>("qaflPowerAbout");
+        QVERIFY(aboutTile);
+        aboutTile->click();
+        QCoreApplication::processEvents();
+        auto* versionLabel = stack->widget(9)->findChild<QLabel*>("qaflSettingsAboutVersion");
+        auto* baseLabel = stack->widget(9)->findChild<QLabel*>("qaflSettingsAboutBase");
+        auto* linksLabel = stack->widget(9)->findChild<QLabel*>("qaflSettingsAboutLinks");
+        auto* creditsButton = stack->widget(9)->findChild<QPushButton*>("qaflSettingsAboutDialogButton");
         QVERIFY(versionLabel && baseLabel && linksLabel && creditsButton);
-        const auto* networkNote = stack->widget(6)->findChild<QLabel*>("qaflAboutNetworkNote");
-        const auto* betaNote = stack->widget(6)->findChild<QLabel*>("qaflAboutBetaNote");
+        const auto* networkNote = stack->widget(9)->findChild<QLabel*>("qaflAboutNetworkNote");
+        const auto* betaNote = stack->widget(9)->findChild<QLabel*>("qaflAboutBetaNote");
         QVERIFY(networkNote && betaNote);
         QVERIFY(networkNote->text().contains(QStringLiteral("Fetch site logos")));
         QVERIFY(betaNote->text().contains(QStringLiteral("backup")));
@@ -1063,25 +1072,193 @@ private slots:
         applyTheme("light");
         ApplicationSettingsWidget settings;
         settings.loadSettings();
-        settings.resize(900, 720);
+        settings.resize(1280, 760);
         settings.show();
-        auto* path = settings.findChild<QLineEdit*>("backupFilePath");
+        QCoreApplication::processEvents();
+
+        // 1. Centered column balance (zero RTL left void, zero LTR right void) + trailing-edge toggles.
+        settings.setCurrentPage(0);
         auto* save = settings.findChild<QCheckBox*>("autoSaveAfterEveryChangeCheckBox");
-        QVERIFY(path && save);
+        auto* generalScroll = settings.findChild<QScrollArea*>("qaflSettingsGeneralScroll");
+        auto* generalCol = settings.findChild<QWidget*>("qaflSettingsGeneralPage");
+        QVERIFY(save && generalScroll && generalCol);
+        auto* saveRow = save->parentWidget();
+        auto* title = saveRow->findChild<QLabel*>("qaflRowTitle");
+        QVERIFY(saveRow && title);
+
+        for (const auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+            settings.setLayoutDirection(direction);
+            QCoreApplication::processEvents();
+
+            const QRect vp = generalScroll->viewport()->rect();
+            const QPoint colTopLeft = generalCol->mapTo(generalScroll->viewport(), QPoint(0, 0));
+            const int leftGap = colTopLeft.x();
+            const int rightGap = vp.width() - (colTopLeft.x() + generalCol->width());
+            QVERIFY2(qAbs(leftGap - rightGap) <= 2,
+                     qPrintable(QStringLiteral("Settings column not centered (dir=%1): leftGap=%2 rightGap=%3")
+                                    .arg(int(direction))
+                                    .arg(leftGap)
+                                    .arg(rightGap)));
+
+            // Toggle sits strictly on the trailing edge of its SettingsRow with pill-only compact width.
+            QVERIFY2(save->width() <= 48,
+                     qPrintable(QStringLiteral("Toggle switch width %1 exceeds pill-only cap (duplicate label text?)")
+                                    .arg(save->width())));
+            if (direction == Qt::LeftToRight) {
+                QTRY_VERIFY(save->geometry().left() > title->geometry().right());
+            } else {
+                QTRY_VERIFY(save->geometry().right() < title->geometry().left());
+            }
+        }
+
+        // 2. Indented backup path row mirrors symmetrically between LTR and RTL on Backups & sync (page 5).
+        settings.setCurrentPage(5);
+        auto* path = settings.findChild<QLineEdit*>("backupFilePath");
+        QVERIFY(path);
         auto* pathRow = path->parentWidget();
         auto* section = pathRow->parentWidget();
-        auto* saveRow = save->parentWidget();
-        auto* caption = saveRow->findChild<QLabel*>(QString{}, Qt::FindDirectChildrenOnly);
-        QVERIFY(caption);
-
         settings.setLayoutDirection(Qt::LeftToRight);
-        QTRY_VERIFY(pathRow->geometry().left() > section->rect().left());
-        QTRY_VERIFY(caption->geometry().left() > saveRow->rect().left());
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(pathRow->geometry().left() - section->rect().left() >= Qafl::SettingsPages::SubOptionIndent);
         const int pathIndent = pathRow->geometry().left() - section->rect().left();
-        const int captionIndent = caption->geometry().left() - saveRow->rect().left();
         settings.setLayoutDirection(Qt::RightToLeft);
+        QCoreApplication::processEvents();
         QTRY_COMPARE(section->rect().right() - pathRow->geometry().right(), pathIndent);
-        QTRY_COMPARE(saveRow->rect().right() - caption->geometry().right(), captionIndent);
+    }
+
+    void settingsModernPersonalizationAndAccessibility()
+    {
+        QTemporaryFile fixture(QDir::temp().filePath("qafl-modern-settings-XXXXXX.ini"));
+        QVERIFY2(fixture.open(), qPrintable(fixture.errorString()));
+        const auto ini = QByteArray("[General]\nConfigVersion=2\n[GUI]\nApplicationTheme=light\n");
+        QCOMPARE(fixture.write(ini), ini.size());
+        fixture.close();
+        Config::createConfigFromFile(fixture.fileName(), fixture.fileName());
+        applyTheme("light");
+
+        const auto prevAccent = Qafl::Settings::accent();
+        const auto prevDensity = Qafl::Settings::density();
+        const int prevZoom = Qafl::Settings::uiZoomPercent();
+        const bool prevReduceMotion = Qafl::Settings::reduceMotion();
+        const bool hadMotionOverride = Qafl::Settings::hasReduceMotionOverride();
+        const bool prevFocusRings = Qafl::Settings::alwaysShowFocusRings();
+        const auto prevOverride = Qafl::Settings::themeOverride();
+        const auto restore = qScopeGuard([&] {
+            Qafl::Settings::setThemeOverride(prevOverride);
+            Qafl::Settings::setAccent(prevAccent);
+            Qafl::Settings::setDensity(prevDensity);
+            Qafl::Settings::setUiZoomPercent(prevZoom);
+            if (hadMotionOverride) {
+                Qafl::Settings::setReduceMotion(prevReduceMotion);
+            } else {
+                Qafl::Settings::clearReduceMotionOverride();
+            }
+            Qafl::Settings::setAlwaysShowFocusRings(prevFocusRings);
+            applyTheme("light");
+            Config::createConfigFromFile(m_configFile.fileName(), m_configFile.fileName());
+        });
+
+        ApplicationSettingsWidget settings;
+        settings.loadSettings();
+        settings.resize(1100, 760);
+        settings.show();
+        QCoreApplication::processEvents();
+
+        // 1. Instant-apply without clicking Save/Ok (buttonBox is hidden in Qafl mode).
+        auto* buttons = settings.findChild<QDialogButtonBox*>("buttonBox");
+        QVERIFY(buttons && buttons->isHidden());
+        auto* autoSave = settings.findChild<QCheckBox*>("autoSaveAfterEveryChangeCheckBox");
+        QVERIFY(autoSave);
+        const bool prevAutoSave = config()->get(Config::AutoSaveAfterEveryChange).toBool();
+        autoSave->click();
+        QCOMPARE(config()->get(Config::AutoSaveAfterEveryChange).toBool(), !prevAutoSave);
+        autoSave->click();
+        QCOMPARE(config()->get(Config::AutoSaveAfterEveryChange).toBool(), prevAutoSave);
+
+        // 2. All 4 Accent presets + High Contrast override lock.
+        settings.setCurrentPage(1);
+        QCoreApplication::processEvents();
+        const QList<std::pair<const char*, Qafl::Settings::Accent>> accents{
+            {"qaflAccentBlue", Qafl::Settings::Accent::Blue},
+            {"qaflAccentIndigo", Qafl::Settings::Accent::Indigo},
+            {"qaflAccentSlate", Qafl::Settings::Accent::Slate},
+            {"qaflAccentTeal", Qafl::Settings::Accent::Teal},
+        };
+        for (const auto& [name, expected] : accents) {
+            auto* swatch = settings.findChild<QAbstractButton*>(QLatin1String(name));
+            QVERIFY2(swatch && swatch->isEnabled(), name);
+            swatch->click();
+            QCOMPARE(Qafl::Settings::accent(), expected);
+            QCOMPARE(Qafl::current().accent, Qafl::accentTokens(expected, false).accent);
+        }
+        Qafl::Settings::setThemeOverride(Qafl::Settings::ThemeOverride::HighContrastLight);
+        kpxcApp->applyTheme();
+        QCoreApplication::processEvents();
+        QVERIFY(!settings.findChild<QAbstractButton*>("qaflAccentBlue")->isEnabled());
+        Qafl::Settings::setThemeOverride(Qafl::Settings::ThemeOverride::None);
+        kpxcApp->applyTheme();
+        QCoreApplication::processEvents();
+        QVERIFY(settings.findChild<QAbstractButton*>("qaflAccentBlue")->isEnabled());
+
+        // 3. Density toggle (Comfortable <-> Compact).
+        auto* compactBtn = settings.findChild<QToolButton*>("qaflDensityCompact");
+        auto* comfortableBtn = settings.findChild<QToolButton*>("qaflDensityComfortable");
+        QVERIFY(compactBtn && comfortableBtn);
+        compactBtn->click();
+        QCOMPARE(Qafl::Settings::density(), Qafl::Settings::Density::Compact);
+        comfortableBtn->click();
+        QCOMPARE(Qafl::Settings::density(), Qafl::Settings::Density::Comfortable);
+
+        // 4. Interface Zoom 85%..150% + Reset + sync with Accessibility mirror.
+        const qreal basePt = QApplication::font().pointSizeF();
+        auto* zoomIn = settings.findChild<QToolButton*>("qaflZoomInButton");
+        auto* zoomReset = settings.findChild<QPushButton*>("qaflZoomResetButton");
+        auto* zoomSlider = settings.findChild<QSlider*>("qaflZoomSlider");
+        auto* accessSlider = settings.findChild<QSlider*>("qaflAccessZoomSlider");
+        QVERIFY(zoomIn && zoomReset && zoomSlider && accessSlider);
+        zoomIn->click();
+        QCOMPARE(Qafl::Settings::uiZoomPercent(), 105);
+        QCOMPARE(accessSlider->value(), 105);
+        zoomSlider->setValue(130);
+        QCOMPARE(Qafl::Settings::uiZoomPercent(), 130);
+        QVERIFY(QApplication::font().pointSizeF() > basePt);
+        zoomReset->click();
+        QCOMPARE(Qafl::Settings::uiZoomPercent(), 100);
+        QCOMPARE(accessSlider->value(), 100);
+
+        // 5. Offline Logo Lab (Site logos page 3) — zero network calls.
+        settings.setCurrentPage(3);
+        QCoreApplication::processEvents();
+        auto* labInput = settings.findChild<QLineEdit*>("qaflLogoLabInput");
+        auto* labTrace = settings.findChild<QLabel*>("qaflLogoLabTrace");
+        QVERIFY(labInput && labTrace);
+        labInput->setText(QStringLiteral("https://gist.github.com/alex"));
+        QVERIFY(labTrace->text().contains(QStringLiteral("github")));
+        labInput->setText(QStringLiteral("http://192.168.1.1"));
+        QVERIFY(labTrace->text().contains(QStringLiteral("Private")));
+        labInput->setText(QStringLiteral("https://unknown-brand.invalid"));
+        QVERIFY(labTrace->text().contains(QStringLiteral("letter tile")));
+
+        // 6. Accessibility toggles (Reduce motion + Always show focus rings).
+        settings.setCurrentPage(8);
+        QCoreApplication::processEvents();
+        auto* reduceMotion = settings.findChild<QCheckBox*>("qaflReduceMotionCheckBox");
+        auto* focusRings = settings.findChild<QCheckBox*>("qaflAlwaysShowFocusRingsCheckBox");
+        QVERIFY(reduceMotion && focusRings);
+        reduceMotion->setChecked(true);
+        QVERIFY(Qafl::Settings::reduceMotion());
+        focusRings->setChecked(true);
+        QVERIFY(Qafl::Settings::alwaysShowFocusRings());
+
+        // 7. Debounced search & empty state.
+        auto* search = settings.findChild<QLineEdit*>("qaflSettingsSearch");
+        auto* emptyLbl = settings.findChild<QLabel*>("qaflSettingsSearchEmpty");
+        QVERIFY(search && emptyLbl);
+        search->setText(QStringLiteral("zzzz-no-such-setting-zzzz"));
+        QTest::keyClick(search, Qt::Key_Return);
+        QVERIFY(emptyLbl->isVisible());
+        search->clear();
+        QVERIFY(!emptyLbl->isVisible());
     }
 
     void settingsFlatSections()
@@ -1106,9 +1283,12 @@ private slots:
             QCoreApplication::processEvents();
 
             auto* stack = settings.findChild<QStackedWidget*>("stackedWidget");
-            QCOMPARE(stack->count(), 7);
-            settings.setCurrentPage(5);
-            auto* advancedTabs = stack->widget(5)->findChild<QTabWidget*>("qaflAdvancedTabs");
+            QCOMPARE(stack->count(), 10);
+            settings.setCurrentPage(9);
+            auto* advStack = stack->widget(9)->findChild<QStackedWidget*>("qaflAdvancedStack");
+            QVERIFY(advStack);
+            advStack->setCurrentIndex(2);
+            auto* advancedTabs = stack->widget(9)->findChild<QTabWidget*>("qaflAdvancedTabs");
             QVERIFY(advancedTabs);
             const int tabIndex = advancedTabs->indexOf(page);
             QVERIFY(tabIndex >= 0);
@@ -1578,21 +1758,21 @@ private slots:
                 expectedPages << QStringLiteral("Maintenance");
 
                 QCOMPARE(categories->count(), expectedPages.size());
-                QCOMPARE(categories->sizeHintForRow(0), 40);
+                QCOMPARE(categories->sizeHintForRow(0), Qafl::Metrics::d(36, 30));
                 for (int i = 0; i < expectedPages.size(); ++i) {
                     QCOMPARE(categories->item(i)->text(), expectedPages.at(i));
                     auto* scroll = qobject_cast<QScrollArea*>(stack->widget(i));
                     QVERIFY(scroll && scroll->property("qaflSettingsPage").toBool());
                 }
 
-                // Every column is capped at 640 px like Q2-SETTINGS.
+                // Every column is capped at ColumnMaxWidth (760 px).
                 for (const auto* colName : {"qaflVaultGeneralPage",
                                             "qaflVaultSecurityPage",
                                             "qaflVaultEncryptionPage",
                                             "qaflVaultMaintenancePage"}) {
                     auto* col = dialog.findChild<QWidget*>(QLatin1String(colName));
                     QVERIFY2(col, colName);
-                    QCOMPARE(col->maximumWidth(), 640);
+                    QCOMPARE(col->maximumWidth(), Qafl::SettingsPages::ColumnMaxWidth);
                 }
 
                 // Every upstream control still exists inside the stacked pages with identical enabled state.
@@ -1905,7 +2085,7 @@ private slots:
         generatorShot("generator-passphrase-light.png", true, true, Qt::LeftToRight);
         settingsShot("settings-general-light.png", 0, Qt::LeftToRight);
         settingsShot("settings-appearance-light.png", 1, Qt::LeftToRight);
-        settingsShot("settings-advanced-light.png", 5, Qt::LeftToRight);
+        settingsShot("settings-advanced-light.png", 9, Qt::LeftToRight);
         vaultSettingsShot("vaultsettings-general-light.png", 0, Qt::LeftToRight);
         {
             ImportWizard wizard;

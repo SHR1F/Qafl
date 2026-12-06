@@ -40,5 +40,22 @@ set(QM_FILES ${QM_FILES} ${QTBASE_TRANSLATIONS})
 
 install(FILES ${QM_FILES} DESTINATION ${DATA_INSTALL_DIR}/translations)
 
-add_custom_target(translations DEPENDS ${QM_FILES})
+# QAFL-HOOK: keep build/src/share/translations synced with freshly compiled .qm files on Windows
+# so running Qafl.exe directly from build/src/ never loads stale translations (Resources.cpp checks ./share first).
+set(QAFL_SYNCED_QM_FILES "")
+if(WIN32)
+    set(QAFL_SRC_TRANSLATIONS_DIR "${CMAKE_BINARY_DIR}/src/share/translations")
+    foreach(qm_file ${QM_FILES})
+        get_filename_component(qm_name "${qm_file}" NAME)
+        set(synced_qm "${QAFL_SRC_TRANSLATIONS_DIR}/${qm_name}")
+        add_custom_command(OUTPUT "${synced_qm}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${QAFL_SRC_TRANSLATIONS_DIR}"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${qm_file}" "${synced_qm}"
+            DEPENDS "${qm_file}"
+            VERBATIM)
+        list(APPEND QAFL_SYNCED_QM_FILES "${synced_qm}")
+    endforeach()
+endif()
+
+add_custom_target(translations DEPENDS ${QM_FILES} ${QAFL_SYNCED_QM_FILES})
 add_dependencies(${PROGNAME} translations)

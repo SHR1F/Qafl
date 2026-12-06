@@ -1,0 +1,665 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "CloudSyncEngine.h"
+
+#include "BackupHistory.h"
+#include "TokenStore.h"
+
+#include "core/Database.h"
+#include "core/Merger.h"
+#include "keys/ChallengeResponseKey.h"
+#include "keys/CompositeKey.h"
+#include "keys/PasswordKey.h"
+
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QSaveFile>
+#include <QScopeGuard>
+#include <QTemporaryDir>
+
+namespace Qafl::Cloud
+{
+    namespace
+    {
+        QSharedPointer<CompositeKey> cloneCompositeKey(const QSharedPointer<const CompositeKey>& src)
+        {
+            if (!src) {
+                return {};
+            }
+            auto cloned = QSharedPointer<CompositeKey>::create();
+            for (const auto& component : src->keys()) {
+                auto copy = QSharedPointer<PasswordKey>::create();
+                QByteArray raw = component->rawKey();
+                copy->setRawKey(raw);
+                scrubBytes(raw);
+                cloned->addKey(copy);
+            }
+            for (const auto& cr : src->challengeResponseKeys()) {
+                cloned->addChallengeResponseKey(cr->clone());
+            }
+            return cloned;
+        }
+    } // namespace
+
+    CloudSyncEngine::CloudSyncEngine(QSharedPointer<Database> db,
+                                     ICloudProvider* provider,
+                                     const TokenStore* tokenStore,
+                                     QObject* parent)
+        : QObject(parent)
+        , m_db(std::move(db))
+        , m_provider(provider)
+        , m_tokenStore(tokenStore)
+    {
+        m_debounceTimer.setSingleShot(true);
+        connect(&m_debounceTimer, &QTimer::timeout, this, &CloudSyncEngine::syncNow);
+
+        m_pollTimer.setSingleShot(false);
+        connect(&m_pollTimer, &QTimer::timeout, this, &CloudSyncEngine::syncNow);
+
+        m_backoffTimer.setSingleShot(true);
+        connect(&m_backoffTimer, &QTimer::timeout, this, &CloudSyncEngine::syncNow);
+    }
+
+    CloudSyncEngine::~CloudSyncEngine()
+    {
+        m_debounceTimer.stop();
+        m_pollTimer.stop();
+        m_backoffTimer.stop();
+    }
+
+    void CloudSyncEngine::setProfile(const SyncProfile& profile)
+    {
+        m_profile = profile;
+        if (!m_profile.enabled || m_profile.provider == ProviderType::None) {
+            m_pollTimer.stop();
+            m_debounceTimer.stop();
+            m_backoffTimer.stop();
+            setState(SyncState::Disconnected);
+        } else if (m_state == SyncState::Disconnected) {
+            setState(SyncState::Synced);
+        }
+    }
+
+    const SyncProfile& CloudSyncEngine::profile() const
+    {
+        return m_profile;
+    }
+
+    void CloudSyncEngine::setDatabase(QSharedPointer<Database> db)
+    {
+        m_db = std::move(db);
+    }
+
+    void CloudSyncEngine::setProvider(ICloudProvider* provider)
+    {
+        m_provider = provider;
+    }
+
+    void CloudSyncEngine::setEditGuard(EditGuardCallback guard)
+    {
+        m_editGuard = std::move(guard);
+    }
+
+    void CloudSyncEngine::setTokenRefreshCallback(TokenRefreshCallback cb)
+    {
+        m_tokenRefresh = std::move(cb);
+    }
+
+    void CloudSyncEngine::setMergeHook(MergeHookCallback hook)
+    {
+        m_mergeHook = std::move(hook);
+    }
+
+    void CloudSyncEngine::setDebounceMs(int ms)
+    {
+        m_debounceMs = qMax(0, ms);
+    }
+
+    void CloudSyncEngine::setPollIntervalMs(int ms)
+    {
+        m_pollIntervalMs = qMax(5000, ms);
+        if (m_pollTimer.isActive()) {
+            m_pollTimer.start(m_pollIntervalMs);
+        }
+    }
+
+    void CloudSyncEngine::setRetentionCount(int count)
+    {
+        m_retentionCount = qMax(1, count);
+    }
+
+    SyncState CloudSyncEngine::state() const
+    {
+        return m_state;
+    }
+
+    QString CloudSyncEngine::lastError() const
+    {
+        return m_lastError;
+    }
+
+    QString CloudSyncEngine::statusSubtitle() const
+    {
+        const QString providerLabel = !m_profile.displayProvider.isEmpty()
+                                          ? m_profile.displayProvider
+                                          : providerDisplayName(m_profile.provider);
+        switch (m_state) {
+        case SyncState::Disconnected:
+            return tr("Local");
+        case SyncState::Checking:
+        case SyncState::Downloading:
+        case SyncState::Merging:
+        case SyncState::Uploading:
+            return tr("Syncing…");
+        case SyncState::OfflineQueued:
+            return tr("Offline — queued");
+        case SyncState::AuthExpired:
+            return tr("Sign in required · %1").arg(providerLabel);
+        case SyncState::ConflictNeedsUser:
+            return tr("Conflict · %1").arg(providerLabel);
+        case SyncState::Error:
+            return tr("Sync error · %1").arg(providerLabel);
+        case SyncState::Synced: {
+            if (!m_profile.lastSyncedAtUtc.isValid()) {
+                return tr("Synced · %1").arg(providerLabel);
+            }
+            const qint64 secs = qMax<qint64>(0, m_profile.lastSyncedAtUtc.secsTo(QDateTime::currentDateTimeUtc()));
+            if (secs < 60) {
+                return tr("Synced · %1 · just now").arg(providerLabel);
+            }
+            if (secs < 3600) {
+                return tr("Synced · %1 · %2m ago").arg(providerLabel).arg(secs / 60);
+            }
+            return tr("Synced · %1 · %2h ago").arg(providerLabel).arg(secs / 3600);
+        }
+        }
+        return {};
+    }
+
+    void CloudSyncEngine::setState(SyncState next, const QString& detail)
+    {
+        m_state = next;
+        m_lastError = (next == SyncState::Error || next == SyncState::ConflictNeedsUser || next == SyncState::AuthExpired)
+                          ? detail
+                          : QString();
+        emit stateChanged(next, detail);
+    }
+
+    bool CloudSyncEngine::canRunNow() const
+    {
+        return m_unlocked && m_db && m_provider && m_profile.enabled && m_profile.provider != ProviderType::None;
+    }
+
+    void CloudSyncEngine::notifyLocalSaved()
+    {
+        if (m_suppressLocalSave || !canRunNow()) {
+            return;
+        }
+        if (m_inFlight) {
+            m_pendingResync = true;
+            return;
+        }
+        m_debounceTimer.start(m_debounceMs);
+    }
+
+    void CloudSyncEngine::notifyVaultUnlocked()
+    {
+        m_unlocked = true;
+        if (!canRunNow()) {
+            return;
+        }
+        m_pollTimer.start(m_pollIntervalMs);
+        syncNow();
+    }
+
+    void CloudSyncEngine::notifyVaultLocked()
+    {
+        m_unlocked = false;
+        m_debounceTimer.stop();
+        m_pollTimer.stop();
+        m_backoffTimer.stop();
+        m_pendingResync = false;
+    }
+
+    void CloudSyncEngine::notifyWindowFocused()
+    {
+        if (!canRunNow() || m_inFlight) {
+            return;
+        }
+        if (m_lastCheckUtc.isValid() && m_lastCheckUtc.secsTo(QDateTime::currentDateTimeUtc()) < kFocusThrottleSecs) {
+            return;
+        }
+        syncNow();
+    }
+
+    void CloudSyncEngine::notifyNetworkOnline()
+    {
+        if (m_state == SyncState::OfflineQueued && canRunNow()) {
+            resetBackoff();
+            syncNow();
+        }
+    }
+
+    void CloudSyncEngine::syncNow()
+    {
+        if (!canRunNow()) {
+            return;
+        }
+        if (m_inFlight) {
+            m_pendingResync = true;
+            return;
+        }
+        if (m_editGuard && m_editGuard()) {
+            // Defer sync while user is actively editing an entry.
+            m_debounceTimer.start(qMax(1500, m_debounceMs));
+            return;
+        }
+
+        m_debounceTimer.stop();
+        m_backoffTimer.stop();
+        m_inFlight = true;
+        m_conflictRetryCount = 0;
+        m_lastCheckUtc = QDateTime::currentDateTimeUtc();
+        setState(SyncState::Checking);
+        beginSyncWithTokens();
+    }
+
+    void CloudSyncEngine::beginSyncWithTokens()
+    {
+        OAuthTokenSet tokens;
+        if (m_provider->requiresAuth()) {
+            if (!m_tokenStore) {
+                m_inFlight = false;
+                setState(SyncState::AuthExpired, tr("Credential store is unavailable."));
+                emit authExpired();
+                return;
+            }
+            auto loaded = m_tokenStore->loadTokens(m_profile.profileId);
+            if (!loaded.has_value()) {
+                m_inFlight = false;
+                setState(SyncState::AuthExpired, tr("No stored cloud credentials. Please sign in."));
+                emit authExpired();
+                return;
+            }
+            tokens = std::move(*loaded);
+
+            const bool isOAuth = m_profile.provider == ProviderType::GoogleDrive
+                                 || m_profile.provider == ProviderType::Dropbox
+                                 || m_profile.provider == ProviderType::OneDrive;
+            if (isOAuth && tokens.isAccessTokenExpired() && !tokens.refreshToken.isEmpty() && m_tokenRefresh) {
+                m_tokenRefresh(m_profile,
+                               tokens,
+                               [this](bool ok, const OAuthTokenSet& refreshed, const QString& err) {
+                                   if (!m_unlocked) {
+                                       m_inFlight = false;
+                                       return;
+                                   }
+                                   if (!ok) {
+                                       m_inFlight = false;
+                                       setState(SyncState::AuthExpired, err);
+                                       emit authExpired();
+                                       return;
+                                   }
+                                   if (m_tokenStore) {
+                                       m_tokenStore->saveTokens(m_profile.profileId, refreshed);
+                                   }
+                                   runSyncCycle(refreshed);
+                               });
+                return;
+            }
+        }
+        runSyncCycle(tokens);
+    }
+
+    void CloudSyncEngine::runSyncCycle(const OAuthTokenSet& tokens)
+    {
+        const QString localPath = !m_profile.localFilePath.isEmpty() ? m_profile.localFilePath : m_db->filePath();
+        QString hashErr;
+        const QByteArray localHash = computeFileSha256(localPath, &hashErr);
+        if (localHash.isEmpty()) {
+            m_inFlight = false;
+            setState(SyncState::Error, tr("Could not hash local vault file: %1").arg(hashErr));
+            return;
+        }
+
+        m_provider->fetchMetadata(m_profile, tokens, [this, tokens, localHash](const SyncResult& metaRes) {
+            if (!m_unlocked) {
+                m_inFlight = false;
+                return;
+            }
+            if (metaRes.authExpired) {
+                m_inFlight = false;
+                setState(SyncState::AuthExpired, metaRes.error);
+                emit authExpired();
+                return;
+            }
+            if (!metaRes.ok) {
+                m_inFlight = false;
+                if (metaRes.networkOffline) {
+                    setState(SyncState::OfflineQueued, metaRes.error);
+                    scheduleBackoffRetry();
+                } else {
+                    setState(SyncState::Error, metaRes.error);
+                }
+                return;
+            }
+
+            if (!metaRes.meta.fileId.isEmpty() && m_profile.remoteFileId != metaRes.meta.fileId) {
+                m_profile.remoteFileId = metaRes.meta.fileId;
+            }
+
+            // Case 1: Remote file does not exist yet -> initial upload.
+            if (metaRes.notFound || !metaRes.meta.exists) {
+                uploadLocalCiphertext(tokens, {}, localHash);
+                return;
+            }
+
+            const QString remoteRev = metaRes.meta.etagOrRev;
+            const bool remoteChanged = m_profile.lastSyncedRev.isEmpty() || remoteRev != m_profile.lastSyncedRev;
+            const bool localChanged = m_profile.lastSyncedHash.isEmpty() || localHash != m_profile.lastSyncedHash;
+
+            // Case 2: Both unchanged -> clean no-op.
+            if (!remoteChanged && !localChanged) {
+                resetBackoff();
+                m_profile.lastSyncedAtUtc = QDateTime::currentDateTimeUtc();
+                emit profileUpdated(m_profile);
+                m_inFlight = false;
+                setState(SyncState::Synced);
+                if (m_pendingResync) {
+                    m_pendingResync = false;
+                    syncNow();
+                }
+                return;
+            }
+
+            // Case 3: Only local changed -> upload with optimistic concurrency (If-Match / rev).
+            if (!remoteChanged && localChanged) {
+                uploadLocalCiphertext(tokens, remoteRev, localHash);
+                return;
+            }
+
+            // Case 4: Remote changed (fast-forward if local unchanged, else 3-way merge).
+            const bool fastForward = !localChanged && m_db && !m_db->isModified();
+            downloadAndMerge(tokens, metaRes.meta, fastForward);
+        });
+    }
+
+    void CloudSyncEngine::uploadLocalCiphertext(const OAuthTokenSet& tokens,
+                                                const QString& expectedRev,
+                                                const QByteArray& localHash)
+    {
+        const QString localPath = !m_profile.localFilePath.isEmpty() ? m_profile.localFilePath : m_db->filePath();
+        QFile file(localPath);
+        if (!file.open(QIODevice::ReadOnly)) {
+            m_inFlight = false;
+            setState(SyncState::Error, tr("Could not read local vault for upload: %1").arg(file.errorString()));
+            return;
+        }
+        const QByteArray ciphertext = file.readAll();
+        file.close();
+
+        setState(SyncState::Uploading);
+        m_provider->uploadFile(
+            m_profile,
+            tokens,
+            ciphertext,
+            expectedRev,
+            [this, tokens, localHash](const SyncResult& upRes) {
+                if (!m_unlocked) {
+                    m_inFlight = false;
+                    return;
+                }
+                if (upRes.authExpired) {
+                    m_inFlight = false;
+                    setState(SyncState::AuthExpired, upRes.error);
+                    emit authExpired();
+                    return;
+                }
+                if (upRes.conflict) {
+                    if (++m_conflictRetryCount <= kMaxConflictRetries) {
+                        // Remote changed while we were uploading -> re-run cycle to download + 3-way merge.
+                        runSyncCycle(tokens);
+                        return;
+                    }
+                    m_inFlight = false;
+                    setState(SyncState::ConflictNeedsUser,
+                             tr("Vault changed repeatedly on another device. Try syncing again."));
+                    return;
+                }
+                if (!upRes.ok) {
+                    m_inFlight = false;
+                    if (upRes.networkOffline) {
+                        setState(SyncState::OfflineQueued, upRes.error);
+                        scheduleBackoffRetry();
+                    } else {
+                        setState(SyncState::Error, upRes.error);
+                    }
+                    return;
+                }
+
+                resetBackoff();
+                if (!upRes.meta.fileId.isEmpty()) {
+                    m_profile.remoteFileId = upRes.meta.fileId;
+                }
+                if (!upRes.meta.etagOrRev.isEmpty()) {
+                    m_profile.lastSyncedRev = upRes.meta.etagOrRev;
+                }
+                m_profile.lastSyncedHash = localHash;
+                m_profile.lastSyncedAtUtc = QDateTime::currentDateTimeUtc();
+                emit profileUpdated(m_profile);
+
+                m_inFlight = false;
+                setState(SyncState::Synced);
+                if (m_pendingResync) {
+                    m_pendingResync = false;
+                    syncNow();
+                }
+            });
+    }
+
+    void CloudSyncEngine::downloadAndMerge(const OAuthTokenSet& tokens,
+                                           const RemoteFileMeta& remoteMeta,
+                                           bool fastForward)
+    {
+        setState(SyncState::Downloading);
+        m_provider->downloadFile(m_profile, tokens, [this, tokens, remoteMeta, fastForward](const SyncResult& dlRes) {
+            if (!m_unlocked) {
+                m_inFlight = false;
+                return;
+            }
+            if (dlRes.authExpired) {
+                m_inFlight = false;
+                setState(SyncState::AuthExpired, dlRes.error);
+                emit authExpired();
+                return;
+            }
+            if (!dlRes.ok || dlRes.data.isEmpty()) {
+                m_inFlight = false;
+                if (dlRes.networkOffline) {
+                    setState(SyncState::OfflineQueued, dlRes.error);
+                    scheduleBackoffRetry();
+                } else {
+                    setState(SyncState::Error, dlRes.error.isEmpty() ? tr("Downloaded vault was empty.") : dlRes.error);
+                }
+                return;
+            }
+
+            if (m_editGuard && m_editGuard()) {
+                m_inFlight = false;
+                m_pendingResync = true;
+                m_debounceTimer.start(qMax(1500, m_debounceMs));
+                return;
+            }
+
+            setState(SyncState::Merging);
+            int changeCount = 0;
+            QString mergeErr;
+            QString conflictCopyPath;
+            const bool mergedOk =
+                mergeDownloadedCiphertext(dlRes.data, fastForward, changeCount, mergeErr, conflictCopyPath);
+            if (!mergedOk) {
+                m_inFlight = false;
+                if (!conflictCopyPath.isEmpty()) {
+                    setState(SyncState::ConflictNeedsUser, mergeErr);
+                    emit conflictNeedsUser(conflictCopyPath, mergeErr);
+                } else {
+                    setState(SyncState::Error, mergeErr);
+                }
+                return;
+            }
+
+            const QString localPath = !m_profile.localFilePath.isEmpty() ? m_profile.localFilePath : m_db->filePath();
+            const QByteArray newLocalHash = computeFileSha256(localPath);
+            const QString effectiveRev =
+                !dlRes.meta.etagOrRev.isEmpty() ? dlRes.meta.etagOrRev : remoteMeta.etagOrRev;
+
+            if (changeCount > 0) {
+                emit mergeResolved(changeCount);
+            }
+
+            if (fastForward) {
+                resetBackoff();
+                m_profile.lastSyncedRev = effectiveRev;
+                m_profile.lastSyncedHash = newLocalHash;
+                m_profile.lastSyncedAtUtc = QDateTime::currentDateTimeUtc();
+                emit profileUpdated(m_profile);
+                m_inFlight = false;
+                setState(SyncState::Synced);
+                if (m_pendingResync) {
+                    m_pendingResync = false;
+                    syncNow();
+                }
+                return;
+            }
+
+            // Divergent 3-way merge produced a combined local file -> upload back with optimistic concurrency.
+            uploadLocalCiphertext(tokens, effectiveRev, newLocalHash);
+        });
+    }
+
+    bool CloudSyncEngine::mergeDownloadedCiphertext(const QByteArray& remoteCiphertext,
+                                                    bool fastForward,
+                                                    int& changeCountOut,
+                                                    QString& errorOut,
+                                                    QString& conflictCopyPathOut)
+    {
+        changeCountOut = 0;
+        errorOut.clear();
+        conflictCopyPathOut.clear();
+
+        if (!m_db || !m_db->isInitialized()) {
+            errorOut = tr("Vault is not open.");
+            return false;
+        }
+
+        const QString localPath = !m_profile.localFilePath.isEmpty() ? m_profile.localFilePath : m_db->filePath();
+        m_db->waitForPendingSaves();
+
+        // Write downloaded remote ciphertext into an isolated temporary directory (auto-removed on return).
+        QTemporaryDir tempDir;
+        if (!tempDir.isValid()) {
+            errorOut = tr("Could not create temporary directory for cloud sync.");
+            return false;
+        }
+        const QString tempRemotePath = tempDir.filePath(QStringLiteral("remote.kdbx"));
+        {
+            QFile tmp(tempRemotePath);
+            if (!tmp.open(QIODevice::WriteOnly) || tmp.write(remoteCiphertext) != remoteCiphertext.size()) {
+                errorOut = tr("Could not stage downloaded vault: %1").arg(tmp.errorString());
+                return false;
+            }
+            tmp.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+            tmp.close();
+        }
+
+        // Decrypt remote vault using the already-unlocked CompositeKey in RAM.
+        auto remoteDb = QSharedPointer<Database>::create();
+        remoteDb->markAsTemporaryDatabase();
+        const auto keyCopy = cloneCompositeKey(m_db->key());
+        QString openErr;
+        if (!remoteDb->open(tempRemotePath, keyCopy, &openErr)) {
+            // Remote vault could not be decrypted (e.g. master password changed on another device).
+            // Save a safe copy into .qafl-backups/ so the user can open or merge it manually.
+            const QString backupDir = BackupHistory::backupDirectoryFor(localPath);
+            QDir().mkpath(backupDir);
+            const QString stamp = QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss"));
+            const QString conflictPath = QDir(backupDir).filePath(
+                QStringLiteral("%1_cloud-conflict_%2.kdbx").arg(QFileInfo(localPath).completeBaseName(), stamp));
+            if (BackupHistory::verifiedCopy(tempRemotePath, conflictPath)) {
+                conflictCopyPathOut = conflictPath;
+            }
+            errorOut = tr("Could not unlock the remote vault with your current key: %1").arg(openErr);
+            return false;
+        }
+
+        // Safety net: ALWAYS create a SHA-256 verified pre-merge rolling local backup BEFORE mutating local state.
+        QString backupErr;
+        if (QFileInfo::exists(localPath)) {
+            const QString snap = BackupHistory::createSnapshot(localPath, true, m_retentionCount, &backupErr);
+            if (snap.isEmpty()) {
+                errorOut = tr("Aborted sync merge because pre-merge backup failed: %1").arg(backupErr);
+                return false;
+            }
+        }
+
+        if (m_mergeHook) {
+            m_suppressLocalSave = true;
+            const bool hookOk = m_mergeHook(remoteDb, changeCountOut, errorOut);
+            m_suppressLocalSave = false;
+            return hookOk;
+        }
+
+        // Default in-place entry-level timestamp merge using KeePassXC's Merger.
+        Merger merger(remoteDb.data(), m_db.data());
+        const auto changes = merger.merge();
+        changeCountOut = static_cast<int>(changes.size());
+
+        if (fastForward && changeCountOut == 0) {
+            // Identical logical content, but remote ciphertext had a new header/rev: still save or adopt.
+            QSaveFile out(localPath);
+            if (out.open(QIODevice::WriteOnly) && out.write(remoteCiphertext) == remoteCiphertext.size()
+                && out.commit()) {
+                return true;
+            }
+        }
+
+        QString saveErr;
+        m_suppressLocalSave = true;
+        const bool savedOk = m_db->save(Database::Atomic, {}, &saveErr);
+        m_suppressLocalSave = false;
+        if (!savedOk) {
+            errorOut = tr("Could not save merged vault locally: %1").arg(saveErr);
+            return false;
+        }
+        return true;
+    }
+
+    void CloudSyncEngine::scheduleBackoffRetry()
+    {
+        m_backoffTimer.start(m_backoffMs);
+        m_backoffMs = qMin(kMaxBackoffMs, m_backoffMs * 2);
+    }
+
+    void CloudSyncEngine::resetBackoff()
+    {
+        m_backoffMs = 30000;
+        m_backoffTimer.stop();
+    }
+} // namespace Qafl::Cloud

@@ -71,11 +71,11 @@ namespace Qafl::Home
             Q_DECLARE_TR_FUNCTIONS(Qafl::Home)
         };
 
-        constexpr int MaxColumnWidth = 880;
+        constexpr int MaxColumnWidth = 1040;
         constexpr int RecentRowHeight = 56;
         constexpr int TileIconSize = IconTheme::ListRowTileSize;
         constexpr int FavoriteTileHeight = 64;
-        constexpr int FavoriteMinWidth = 186;
+        constexpr int FavoriteMinWidth = 220;
         constexpr int FavoriteGap = 10;
         constexpr int RefreshDebounceMs = 150;
         constexpr int SafetyDebounceMs = 500;
@@ -255,35 +255,50 @@ namespace Qafl::Home
         }
         const auto* metadata = database->metadata();
         const bool protectTitle = !metadata || metadata->protectTitle();
-        QList<Entry*> entries;
-        for (auto* entry : database->rootGroup()->entriesRecursive()) {
+        struct RankedEntry
+        {
+            Entry* entry;
+            qsizetype order;
+            QDateTime access;
+            QDateTime modified;
+        };
+        QList<RankedEntry> entries;
+        const auto all = database->rootGroup()->entriesRecursive();
+        entries.reserve(all.size());
+        qsizetype idx = 0;
+        for (auto* entry : all) {
             if (!entry || entry->isRecycled()) {
                 continue;
             }
-            entries.append(entry);
+            const auto& ti = entry->timeInfo();
+            entries.append({entry, idx++, ti.lastAccessTime(), ti.lastModificationTime()});
         }
-        std::stable_sort(entries.begin(), entries.end(), [protectTitle](const Entry* a, const Entry* b) {
-            const auto aAccess = a->timeInfo().lastAccessTime();
-            const auto bAccess = b->timeInfo().lastAccessTime();
-            if (aAccess.isValid() != bAccess.isValid()) {
-                return aAccess.isValid();
+        const auto cmp = [protectTitle](const RankedEntry& a, const RankedEntry& b) {
+            if (a.access.isValid() != b.access.isValid()) {
+                return a.access.isValid();
             }
-            if (aAccess != bAccess) {
-                return aAccess > bAccess;
+            if (a.access != b.access) {
+                return a.access > b.access;
             }
-            const auto aMod = a->timeInfo().lastModificationTime();
-            const auto bMod = b->timeInfo().lastModificationTime();
-            if (aMod != bMod) {
-                return aMod > bMod;
+            if (a.modified != b.modified) {
+                return a.modified > b.modified;
             }
-            const QString aTitle = publicAttribute(a, EntryAttributes::TitleKey, protectTitle);
-            const QString bTitle = publicAttribute(b, EntryAttributes::TitleKey, protectTitle);
-            return QString::localeAwareCompare(aTitle, bTitle) < 0;
-        });
-        if (entries.size() > limit) {
-            entries = entries.mid(0, limit);
+            const QString aTitle = publicAttribute(a.entry, EntryAttributes::TitleKey, protectTitle);
+            const QString bTitle = publicAttribute(b.entry, EntryAttributes::TitleKey, protectTitle);
+            const int titleCmp = QString::localeAwareCompare(aTitle, bTitle);
+            if (titleCmp != 0) {
+                return titleCmp < 0;
+            }
+            return a.order < b.order;
+        };
+        const qsizetype keep = qMin<qsizetype>(entries.size(), limit);
+        std::partial_sort(entries.begin(), entries.begin() + keep, entries.end(), cmp);
+        QList<Entry*> result;
+        result.reserve(keep);
+        for (qsizetype i = 0; i < keep; ++i) {
+            result.append(entries[i].entry);
         }
-        return entries;
+        return result;
     }
 
     QList<Entry*> favoriteEntries(const QSharedPointer<Database>& database, int limit)
@@ -293,22 +308,35 @@ namespace Qafl::Home
         }
         const auto* metadata = database->metadata();
         const bool protectTitle = !metadata || metadata->protectTitle();
-        QList<Entry*> entries;
+        struct RankedFav
+        {
+            Entry* entry;
+            qsizetype order;
+            QString title;
+        };
+        QList<RankedFav> entries;
+        qsizetype idx = 0;
         for (auto* entry : database->rootGroup()->entriesRecursive()) {
             if (!entry || entry->isRecycled() || !Layout::isFavorite(entry)) {
                 continue;
             }
-            entries.append(entry);
+            entries.append({entry, idx++, publicAttribute(entry, EntryAttributes::TitleKey, protectTitle)});
         }
-        std::stable_sort(entries.begin(), entries.end(), [protectTitle](const Entry* a, const Entry* b) {
-            const QString aTitle = publicAttribute(a, EntryAttributes::TitleKey, protectTitle);
-            const QString bTitle = publicAttribute(b, EntryAttributes::TitleKey, protectTitle);
-            return QString::localeAwareCompare(aTitle, bTitle) < 0;
-        });
-        if (entries.size() > limit) {
-            entries = entries.mid(0, limit);
+        const auto cmp = [](const RankedFav& a, const RankedFav& b) {
+            const int titleCmp = QString::localeAwareCompare(a.title, b.title);
+            if (titleCmp != 0) {
+                return titleCmp < 0;
+            }
+            return a.order < b.order;
+        };
+        const qsizetype keep = qMin<qsizetype>(entries.size(), limit);
+        std::partial_sort(entries.begin(), entries.begin() + keep, entries.end(), cmp);
+        QList<Entry*> result;
+        result.reserve(keep);
+        for (qsizetype i = 0; i < keep; ++i) {
+            result.append(entries[i].entry);
         }
-        return entries;
+        return result;
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -405,38 +433,58 @@ namespace Qafl::Home
                 return;
             }
 
-            if (m_latticeSize != cornerRect.size()) {
-                m_latticeSize = cornerRect.size();
-                m_strokes = Onboarding::latticeStrokes(m_latticeSize);
-            }
-
             const auto colors = current();
-            const qreal opacity = isDark() ? 0.20 : 0.14;
+            const qreal dpr = devicePixelRatioF();
             const bool rtl = layoutDirection() == Qt::RightToLeft;
-            const QPointF origin = rtl ? QPointF(0.0, 0.0) : QPointF(cornerRect.width(), 0.0);
-            const qreal radius = qMax<qreal>(cornerRect.width(), cornerRect.height() * 1.4);
+            const bool dark = isDark();
 
-            QColor accent(colors.accent);
-            QRadialGradient fade(origin, radius);
-            accent.setAlphaF(opacity);
-            fade.setColorAt(0.0, accent);
-            accent.setAlphaF(opacity * 0.45);
-            fade.setColorAt(0.55, accent);
-            accent.setAlphaF(0.0);
-            fade.setColorAt(1.0, accent);
+            if (m_latticeCache.isNull() || m_latticeSize != cornerRect.size() || !qFuzzyCompare(m_latticeDpr, dpr)
+                || m_latticeAccent != colors.accent || m_latticeDark != dark || m_latticeRtl != rtl) {
+                m_latticeSize = cornerRect.size();
+                m_latticeDpr = dpr;
+                m_latticeAccent = colors.accent;
+                m_latticeDark = dark;
+                m_latticeRtl = rtl;
+
+                const QSize phys(qMax(1, qRound(m_latticeSize.width() * dpr)),
+                                 qMax(1, qRound(m_latticeSize.height() * dpr)));
+                QPixmap baked(phys);
+                baked.setDevicePixelRatio(dpr);
+                baked.fill(Qt::transparent);
+
+                const qreal opacity = dark ? 0.20 : 0.14;
+                const QPointF origin = rtl ? QPointF(0.0, 0.0) : QPointF(m_latticeSize.width(), 0.0);
+                const qreal radius = qMax<qreal>(m_latticeSize.width(), m_latticeSize.height() * 1.4);
+
+                QColor accent(colors.accent);
+                QRadialGradient fade(origin, radius);
+                accent.setAlphaF(opacity);
+                fade.setColorAt(0.0, accent);
+                accent.setAlphaF(opacity * 0.45);
+                fade.setColorAt(0.55, accent);
+                accent.setAlphaF(0.0);
+                fade.setColorAt(1.0, accent);
+
+                QPainter cachePainter(&baked);
+                cachePainter.setRenderHint(QPainter::Antialiasing);
+                cachePainter.fillPath(Onboarding::latticeStrokes(m_latticeSize), fade);
+                m_latticeCache = std::move(baked);
+            }
 
             QPainter painter(this);
             painter.setClipRegion(clip);
-            painter.translate(cornerRect.topLeft());
-            painter.setRenderHint(QPainter::Antialiasing);
-            painter.fillPath(m_strokes, fade);
+            painter.drawPixmap(cornerRect.topLeft(), m_latticeCache);
         }
 
     private:
         QLabel* m_date = nullptr;
         QLabel* m_label = nullptr;
+        QPixmap m_latticeCache;
         QSize m_latticeSize;
-        QPainterPath m_strokes;
+        qreal m_latticeDpr = 0.0;
+        QRgb m_latticeAccent = 0;
+        bool m_latticeDark = false;
+        bool m_latticeRtl = false;
     };
 
     class Widget::StatusChip final : public QAbstractButton

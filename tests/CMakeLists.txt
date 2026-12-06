@@ -203,6 +203,9 @@ if(KPXC_FEATURE_NETWORK)
 
     add_unit_test(NAME testicondownloader SOURCES TestIconDownloader.cpp 
         LIBS ${TEST_LIBRARIES})
+
+    add_unit_test(NAME testqaflcloudsync SOURCES cloud/TestQaflCloudSync.cpp cloud/TestQaflCloudSync.h
+        LIBS qafl_cloud ${TEST_LIBRARIES})
 endif()
 
 if(WITH_GUI_TESTS)

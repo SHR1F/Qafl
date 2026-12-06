@@ -38,6 +38,8 @@
 #include <QAction>
 #include <QApplication>
 #include <QCursor>
+#include <QDateTime>
+#include <QHash>
 #include <QHelpEvent>
 #include <QImage>
 #include <QKeyEvent>
@@ -47,12 +49,14 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPixmapCache>
 #include <QScopedValueRollback>
 #include <QSet>
 #include <QShortcut>
 #include <QSignalBlocker>
 #include <QStyledItemDelegate>
 #include <QTextLayout>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolTip>
 #include <QUrl>
@@ -61,6 +65,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <functional>
 #include <utility>
 #include <vector>
 
@@ -72,7 +77,7 @@ namespace
     constexpr int MaximumRecent = 8;
 
     enum class RowKind { Heading, Entry, Action, FooterAction };
-    enum class Command { None, SwitchStyle, Unlock, NewItemNamed, ShowAll, ToggleTheme, Language, Website, Choose2fa };
+    enum class Command { None, SwitchStyle, Unlock, NewItemNamed, ShowAll, ToggleTheme, Language, Website, Choose2fa, Zoom };
 
     int rowHeight(RowKind kind)
     {
@@ -286,20 +291,91 @@ namespace
 
     void drawTintedIcon(QPainter* painter, const QIcon& icon, const QRect& rect, const QColor& color)
     {
-        const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
-        QPixmap pm = icon.pixmap(rect.size(), dpr, QIcon::Normal);
-        if (pm.isNull()) {
+        if (icon.isNull() || rect.isEmpty()) {
             return;
         }
-        QImage tinted = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
-        {
-            QPainter tp(&tinted);
-            tp.setCompositionMode(QPainter::CompositionMode_SourceIn);
-            tp.fillRect(tinted.rect(), color);
+        const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+        const int physW = qMax(1, qRound(rect.width() * dpr));
+        const int physH = qMax(1, qRound(rect.height() * dpr));
+        const QString cacheKey = QStringLiteral("qafl-cp-icon:%1:%2x%3:%4")
+                                     .arg(icon.cacheKey())
+                                     .arg(physW)
+                                     .arg(physH)
+                                     .arg(color.rgba(), 0, 16);
+        QPixmap colored;
+        if (!QPixmapCache::find(cacheKey, &colored)) {
+            QPixmap pm = icon.pixmap(rect.size(), dpr, QIcon::Normal);
+            if (pm.isNull()) {
+                return;
+            }
+            QImage tinted = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+            {
+                QPainter tp(&tinted);
+                tp.setCompositionMode(QPainter::CompositionMode_SourceIn);
+                tp.fillRect(tinted.rect(), color);
+            }
+            colored = QPixmap::fromImage(tinted);
+            colored.setDevicePixelRatio(pm.devicePixelRatio());
+            QPixmapCache::insert(cacheKey, colored);
         }
-        QPixmap colored = QPixmap::fromImage(tinted);
-        colored.setDevicePixelRatio(pm.devicePixelRatio());
         painter->drawPixmap(rect, colored);
+    }
+
+    QString formatTotpCode(const QString& code)
+    {
+        if (code.size() == 6) {
+            return code.left(3) + QLatin1Char(' ') + code.mid(3);
+        }
+        if (code.size() == 8) {
+            return code.left(4) + QLatin1Char(' ') + code.mid(4);
+        }
+        return code;
+    }
+
+    void drawLiveTotpChip(QPainter* painter,
+                          const QRect& rect,
+                          const QString& code,
+                          int remainingSec,
+                          int stepSec,
+                          bool selected,
+                          const Qafl::Tokens& colors)
+    {
+        if (code.isEmpty() || rect.width() < 24) {
+            return;
+        }
+        const QString formatted = formatTotpCode(code);
+        const QFont monoFont = Qafl::Type::mono();
+        const bool urgent = remainingSec <= 5;
+        const QColor ringColor(selected ? colors.accentOn : (urgent ? colors.danger : colors.accent));
+        const QColor trackColor = selected ? QColor(255, 255, 255, 64) : QColor(colors.borderSubtle);
+        const QColor textColor(selected ? colors.accentOn : (urgent ? colors.danger : colors.textSecondary));
+
+        constexpr int RingSize = 12;
+        constexpr int PadX = 6;
+        constexpr int Gap = 5;
+        const QRectF pillRect(rect.left(), rect.center().y() - 10, rect.width(), 20);
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(selected ? QColor(255, 255, 255, 32) : QColor(colors.bgControl));
+        painter->drawRoundedRect(pillRect, 6.0, 6.0);
+
+        const QRectF ringRect(pillRect.left() + PadX, pillRect.center().y() - RingSize / 2.0, RingSize, RingSize);
+        painter->setBrush(Qt::NoBrush);
+        painter->setPen(QPen(trackColor, 1.8));
+        painter->drawEllipse(ringRect.adjusted(1.0, 1.0, -1.0, -1.0));
+
+        const qreal fraction = stepSec > 0 ? qBound(0.0, qreal(remainingSec) / qreal(stepSec), 1.0) : 1.0;
+        painter->setPen(QPen(ringColor, 1.8, Qt::SolidLine, Qt::RoundCap));
+        // Start at 12 o'clock (90 deg * 16) and sweep clockwise.
+        painter->drawArc(ringRect.adjusted(1.0, 1.0, -1.0, -1.0), 90 * 16, -qRound(fraction * 360.0 * 16.0));
+
+        const QRectF codeRect(ringRect.right() + Gap, pillRect.top(),
+                              pillRect.right() - PadX - (ringRect.right() + Gap), pillRect.height());
+        painter->setFont(monoFont);
+        painter->setPen(textColor);
+        painter->drawText(codeRect, Qt::AlignLeft | Qt::AlignVCenter, formatted);
+        painter->restore();
     }
 
     bool isPopoverShortcut(const QKeyEvent* event)
@@ -335,7 +411,11 @@ namespace
     class PaletteDelegate final : public QStyledItemDelegate
     {
     public:
-        using QStyledItemDelegate::QStyledItemDelegate;
+        explicit PaletteDelegate(QObject* parent, std::function<Entry*(const QModelIndex&)> entryResolver)
+            : QStyledItemDelegate(parent)
+            , m_entryResolver(std::move(entryResolver))
+        {
+        }
 
         QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex& index) const override
         {
@@ -435,8 +515,8 @@ namespace
             }
 
             QRect textRect = rect.adjusted(42, 0, -10, 0);
+            const int capabilities = kind == RowKind::Entry ? index.data(CopyCapabilitiesRole).toInt() : 0;
             if (kind == RowKind::Entry && (selected || hovered)) {
-                const int capabilities = index.data(CopyCapabilitiesRole).toInt();
                 const auto* view = static_cast<const QListView*>(parent());
                 const auto mouse = view->viewport()->mapFromGlobal(QCursor::pos());
                 for (const auto& action : quickActions) {
@@ -450,6 +530,24 @@ namespace
                     painter->drawRoundedRect(button.adjusted(0, 0, -1, -1), 6, 6);
                     drawTintedIcon(painter, icons()->icon(QLatin1String(action.icon)), button.adjusted(6, 6, -6, -6), primary);
                     textRect.adjust(0, 0, -32, 0);
+                }
+            }
+
+            // Paint live TOTP code + mini countdown ring directly from Entry* (never stored in model roles).
+            if (kind == RowKind::Entry && (capabilities & TotpCopy) && m_entryResolver) {
+                if (Entry* entry = m_entryResolver(index); entry && entry->hasValidTotp()) {
+                    const QString code = entry->totp();
+                    const auto settings = entry->totpSettings();
+                    const int step = (settings && settings->step > 0) ? int(settings->step) : 30;
+                    const qint64 nowSec = QDateTime::currentSecsSinceEpoch();
+                    const int remaining = step - int(nowSec % step);
+                    const int codeW = QFontMetrics(Qafl::Type::mono()).horizontalAdvance(formatTotpCode(code));
+                    const int chipW = 6 + 12 + 5 + codeW + 6;
+                    if (textRect.width() >= chipW + 120) {
+                        const QRect chipLogical(textRect.right() - chipW + 1, rect.top(), chipW, rect.height());
+                        drawLiveTotpChip(painter, visual(chipLogical), code, remaining, step, selected, colors);
+                        textRect.adjust(0, 0, -chipW - 8, 0);
+                    }
                 }
             }
 
@@ -543,6 +641,8 @@ namespace
             }
             layout.endLayout();
         }
+
+        std::function<Entry*(const QModelIndex&)> m_entryResolver;
     };
 } // namespace
 
@@ -553,6 +653,36 @@ namespace Qafl
         std::vector<SearchItem> entries;
         QSharedPointer<Totp::Settings> pastedTotp;
         bool choosingTotpTarget = false;
+        // Warm snapshot tracking: reused across palette opens until database modifies/locks/changes.
+        QPointer<DatabaseWidget> indexedWidget;
+        QPointer<Database> indexedDb;
+        bool dirty = true;
+        QList<QMetaObject::Connection> cacheConnections;
+        QHash<QByteArray, QPointer<QAction>> actionCache;
+        QPointer<QTimer> debounceTimer;
+        QPointer<QTimer> totpTimer;
+        QPersistentModelIndex hoveredIndex;
+        int hoveredQuickCap = 0;
+        bool userEditedInput = false;
+
+        void clearCacheConnections()
+        {
+            for (const auto& conn : cacheConnections) {
+                QObject::disconnect(conn);
+            }
+            cacheConnections.clear();
+        }
+
+        void invalidate(bool clearEntries)
+        {
+            dirty = true;
+            if (clearEntries) {
+                entries.clear();
+                indexedWidget.clear();
+                indexedDb.clear();
+                clearCacheConnections();
+            }
+        }
     };
 
     class QaflCommandPalette::Model final : public QAbstractListModel
@@ -630,11 +760,23 @@ namespace Qafl
             return m_rows.at(index.row());
         }
 
+        Entry* entryForIndex(const QModelIndex& index) const
+        {
+            return index.isValid() && index.row() < m_rows.size() ? m_rows.at(index.row()).entry.data() : nullptr;
+        }
+
         void replace(QList<Row> rows)
         {
             beginResetModel();
             m_rows = std::move(rows);
             endResetModel();
+        }
+
+        bool hasAnyTotpEntry() const
+        {
+            return std::any_of(m_rows.cbegin(), m_rows.cend(), [](const Row& r) {
+                return r.kind == RowKind::Entry && r.entry && r.entry->hasValidTotp();
+            });
         }
 
     private:
@@ -782,7 +924,34 @@ namespace Qafl
         m_results->setMouseTracking(true);
         m_results->viewport()->setAutoFillBackground(false);
         m_results->setModel(m_model);
-        m_results->setItemDelegate(new PaletteDelegate(m_results));
+        m_results->setItemDelegate(new PaletteDelegate(m_results, [this](const QModelIndex& idx) {
+            return m_model->entryForIndex(idx);
+        }));
+
+        auto* debounce = new QTimer(this);
+        debounce->setSingleShot(true);
+        debounce->setInterval(35);
+        connect(debounce, &QTimer::timeout, this, [this] {
+            if (isVisible()) {
+                updateResults();
+            }
+        });
+        m_snapshot->debounceTimer = debounce;
+
+        auto* totpTimer = new QTimer(this);
+        totpTimer->setInterval(1000);
+        connect(totpTimer, &QTimer::timeout, this, [this] {
+            if (!isVisible()) {
+                return;
+            }
+            for (int r = 0; r < m_model->rowCount(); ++r) {
+                const QModelIndex idx = m_model->index(r);
+                if (Entry* e = m_model->entryForIndex(idx); e && e->hasValidTotp()) {
+                    m_results->viewport()->update(m_results->visualRect(idx));
+                }
+            }
+        });
+        m_snapshot->totpTimer = totpTimer;
 
         auto* layout = new QVBoxLayout(m_card);
         layout->setContentsMargins(1, 7, 1, 7);
@@ -793,12 +962,13 @@ namespace Qafl
 
         hide();
 
-        connect(m_search, &QLineEdit::textChanged, this, &QaflCommandPalette::handleSearchInput);
         connect(m_search, &QLineEdit::textEdited, this, [this] {
+            m_snapshot->userEditedInput = true;
             if (isActive() && !m_suppressInput && !isVisible() && !m_search->text().isEmpty()) {
                 open();
             }
         });
+        connect(m_search, &QLineEdit::textChanged, this, &QaflCommandPalette::handleSearchInput);
         connect(m_results, &QListView::clicked, this, [this](const QModelIndex& index) {
             activateResult(index, Operation::Select);
         });
@@ -833,11 +1003,28 @@ namespace Qafl
         for (const auto& connection : m_databaseConnections) {
             disconnect(connection);
         }
+        if (m_snapshot) {
+            m_snapshot->clearCacheConnections();
+        }
     }
 
     QAction* QaflCommandPalette::action(const char* name) const
     {
-        return m_window ? m_window->findChild<QAction*>(QLatin1String(name)) : nullptr;
+        if (!m_window || !name) {
+            return nullptr;
+        }
+        const QByteArray key(name);
+        auto it = m_snapshot->actionCache.constFind(key);
+        if (it != m_snapshot->actionCache.constEnd()) {
+            if (!it.value().isNull()) {
+                return it.value().data();
+            }
+        }
+        auto* found = m_window->findChild<QAction*>(QLatin1String(name));
+        if (found) {
+            m_snapshot->actionCache.insert(key, found);
+        }
+        return found;
     }
 
     void QaflCommandPalette::toggleFromShortcut()
@@ -911,9 +1098,18 @@ namespace Qafl
             }
         }
         if (isVisible()) {
-            updateResults();
+            const bool fromUserEdit = std::exchange(m_snapshot->userEditedInput, false);
+            if (fromUserEdit && m_snapshot->entries.size() >= 200 && m_snapshot->debounceTimer) {
+                m_snapshot->debounceTimer->start();
+            } else {
+                if (m_snapshot->debounceTimer) {
+                    m_snapshot->debounceTimer->stop();
+                }
+                updateResults();
+            }
             return;
         }
+        m_snapshot->userEditedInput = false;
         if (!m_search->text().isEmpty() && m_search->hasFocus()) {
             open();
         }
@@ -982,10 +1178,38 @@ namespace Qafl
             };
             if (!database->isLocked()) {
                 const auto db = database->database();
-                indexGroup(db->rootGroup(), db->metadata(), m_snapshot->entries);
-                std::stable_sort(m_snapshot->entries.begin(), m_snapshot->entries.end(),
-                                 [](const SearchItem& a, const SearchItem& b) { return a.modified > b.modified; });
+                const bool cacheMatches = !m_snapshot->dirty && m_snapshot->indexedWidget == database
+                                          && m_snapshot->indexedDb == db.data();
+                if (!cacheMatches) {
+                    m_snapshot->clearCacheConnections();
+                    m_snapshot->entries.clear();
+                    indexGroup(db->rootGroup(), db->metadata(), m_snapshot->entries);
+                    std::stable_sort(m_snapshot->entries.begin(), m_snapshot->entries.end(),
+                                     [](const SearchItem& a, const SearchItem& b) { return a.modified > b.modified; });
+                    m_snapshot->indexedWidget = database;
+                    m_snapshot->indexedDb = db.data();
+                    m_snapshot->dirty = false;
+
+                    const auto markDirty = [this] { m_snapshot->dirty = true; };
+                    const auto clearOnLock = [this] { m_snapshot->invalidate(true); };
+                    m_snapshot->cacheConnections = {
+                        connect(database, &DatabaseWidget::databaseLocked, this, clearOnLock),
+                        connect(database, &DatabaseWidget::databaseLockRequested, this, clearOnLock),
+                        connect(database, &DatabaseWidget::databaseReplaced, this, clearOnLock),
+                        connect(database, &DatabaseWidget::databaseModified, this, markDirty),
+                        connect(db.data(), &ModifiableObject::modified, this, markDirty),
+                        connect(db.data(), &Database::databaseDiscarded, this, clearOnLock),
+                        connect(db.data(), &Database::groupAdded, this, markDirty),
+                        connect(db.data(), &Database::groupRemoved, this, markDirty),
+                        connect(db.data(), &Database::groupMoved, this, markDirty),
+                        connect(db->metadata(), &ModifiableObject::modified, this, markDirty),
+                    };
+                }
+            } else {
+                m_snapshot->invalidate(true);
             }
+        } else {
+            m_snapshot->invalidate(true);
         }
 
         m_results->setAccessibleName(tr("Quick search results"));
@@ -1019,14 +1243,25 @@ namespace Qafl
             qApp->removeEventFilter(this);
         }
         hide();
+        if (m_snapshot->debounceTimer) {
+            m_snapshot->debounceTimer->stop();
+        }
+        if (m_snapshot->totpTimer) {
+            m_snapshot->totpTimer->stop();
+        }
         for (const auto& connection : m_databaseConnections) {
             disconnect(connection);
         }
         m_databaseConnections.clear();
+        const bool wasLocked = !m_database || m_database->isLocked();
         m_database.clear();
-        m_snapshot->entries.clear();
+        if (wasLocked) {
+            m_snapshot->invalidate(true);
+        }
         m_snapshot->pastedTotp.clear();
         m_snapshot->choosingTotpTarget = false;
+        m_snapshot->hoveredIndex = QPersistentModelIndex();
+        m_snapshot->hoveredQuickCap = 0;
         m_pressedQuickAction = 0;
         m_pressedQuickIndex = QPersistentModelIndex();
         m_model->replace({});
@@ -1102,7 +1337,9 @@ namespace Qafl
             size_t order;
         };
         const QString rawQuery = m_search->text().trimmed();
-        const QString query = normalized(rawQuery);
+        const bool commandMode = !m_snapshot->pastedTotp && rawQuery.startsWith(QLatin1Char('>'));
+        const QString effectiveRaw = commandMode ? rawQuery.mid(1).trimmed() : rawQuery;
+        const QString query = normalized(effectiveRaw);
         QList<Row> rows;
         const auto addHeading = [&rows](const QString& name) {
             Row row;
@@ -1175,51 +1412,53 @@ namespace Qafl
         }
 
         int totalMatches = 0;
-        if (query.isEmpty()) {
-            for (const auto& item : entries) {
-                if (item.favorite) {
-                    if (rows.isEmpty()) {
-                        addHeading(tr("Favorites"));
-                    }
-                    addItem(item);
-                }
-            }
-            int recent = 0;
-            for (const auto& item : entries) {
-                if (!item.favorite) {
-                    if (recent++ == 0) {
-                        addHeading(tr("Recent"));
-                    }
-                    addItem(item);
-                    if (recent == MaximumRecent) {
-                        break;
+        if (!commandMode) {
+            if (query.isEmpty()) {
+                for (const auto& item : entries) {
+                    if (item.favorite) {
+                        if (rows.isEmpty()) {
+                            addHeading(tr("Favorites"));
+                        }
+                        addItem(item);
                     }
                 }
-            }
-        } else {
-            std::vector<Match> matches;
-            matches.reserve(entries.size());
-            for (size_t i = 0; i < entries.size(); ++i) {
-                const auto& item = entries[i];
-                const int title = fuzzyScore(item.titleKey, query);
-                int other = qMax(fuzzyScore(item.usernameKey, query), fuzzyScore(item.hostKey, query));
-                for (const auto& tag : item.tagKeys) {
-                    other = qMax(other, fuzzyScore(tag, query));
+                int recent = 0;
+                for (const auto& item : entries) {
+                    if (!item.favorite) {
+                        if (recent++ == 0) {
+                            addHeading(tr("Recent"));
+                        }
+                        addItem(item);
+                        if (recent == MaximumRecent) {
+                            break;
+                        }
+                    }
                 }
-                if (title != NoMatch || other != NoMatch) {
-                    matches.push_back({&item, qMax(title == NoMatch ? NoMatch : title + 12, other), i});
+            } else {
+                std::vector<Match> matches;
+                matches.reserve(entries.size());
+                for (size_t i = 0; i < entries.size(); ++i) {
+                    const auto& item = entries[i];
+                    const int title = fuzzyScore(item.titleKey, query);
+                    int other = qMax(fuzzyScore(item.usernameKey, query), fuzzyScore(item.hostKey, query));
+                    for (const auto& tag : item.tagKeys) {
+                        other = qMax(other, fuzzyScore(tag, query));
+                    }
+                    if (title != NoMatch || other != NoMatch) {
+                        matches.push_back({&item, qMax(title == NoMatch ? NoMatch : title + 12, other), i});
+                    }
                 }
-            }
-            totalMatches = static_cast<int>(matches.size());
-            const size_t shown = std::min<size_t>(matches.size(), MaximumQueryItems);
-            std::partial_sort(matches.begin(), matches.begin() + static_cast<std::ptrdiff_t>(shown), matches.end(),
-                              [](const Match& a, const Match& b) {
-                                  return a.score != b.score ? a.score > b.score : a.order < b.order;
-                              });
-            if (shown > 0) {
-                addHeading(tr("Items"));
-                for (size_t i = 0; i < shown; ++i) {
-                    addItem(*matches[i].item);
+                totalMatches = static_cast<int>(matches.size());
+                const size_t shown = std::min<size_t>(matches.size(), MaximumQueryItems);
+                std::partial_sort(matches.begin(), matches.begin() + static_cast<std::ptrdiff_t>(shown), matches.end(),
+                                  [](const Match& a, const Match& b) {
+                                      return a.score != b.score ? a.score > b.score : a.order < b.order;
+                                  });
+                if (shown > 0) {
+                    addHeading(tr("Items"));
+                    for (size_t i = 0; i < shown; ++i) {
+                        addItem(*matches[i].item);
+                    }
                 }
             }
         }
@@ -1242,37 +1481,63 @@ namespace Qafl
                 commands.append(std::move(row));
             }
         };
-        addAction(tr("New item"), "actionEntryNew");
-        addAction(tr("Lock vault"), "actionLockDatabase", {QStringLiteral("lock")});
-        addAction(tr("Password generator"), "actionPasswordGenerator", {QStringLiteral("gen")});
-        addAction(tr("Settings"), "actionSettings");
-        addAction(tr("Safety check"), "actionWatchtower", {QStringLiteral("safety"), QStringLiteral("watchtower")}, "shield-alert");
-        addAction(tr("Back up vault"), "actionDatabaseSaveBackup", {QStringLiteral("backup")});
-        addAction(tr("Emergency sheet…"), "actionEmergencySheet", {}, "document-export");
-        addAction(tr("Open vault"), "actionDatabaseOpen");
-        addAction(tr("Import…"), "actionImport", {}, "document-import");
-        addAction(tr("Keyboard shortcuts"), "actionKeyboardShortcuts", {QStringLiteral("shortcuts")},
+        addAction(tr("New item"), "actionEntryNew", {QStringLiteral("جديد"), QStringLiteral("عنصر جديد")});
+        addAction(tr("Lock vault"), "actionLockDatabase", {QStringLiteral("lock"), QStringLiteral("قفل"), QStringLiteral("قفل الخزنه")});
+        addAction(tr("Password generator"), "actionPasswordGenerator",
+                  {QStringLiteral("gen"), QStringLiteral("توليد"), QStringLiteral("كلمه مرور")});
+        addAction(tr("Settings"), "actionSettings", {QStringLiteral("الاعدادات"), QStringLiteral("اعدادات")});
+        addAction(tr("Safety check"), "actionWatchtower",
+                  {QStringLiteral("safety"), QStringLiteral("watchtower"), QStringLiteral("الامان"), QStringLiteral("فحص الامان")},
+                  "shield-alert");
+        addAction(tr("Back up vault"), "actionDatabaseSaveBackup",
+                  {QStringLiteral("backup"), QStringLiteral("back up now"), QStringLiteral("نسخ احتياطي"), QStringLiteral("نسخه احتياطيه")});
+        addAction(tr("Emergency sheet…"), "actionEmergencySheet",
+                  {QStringLiteral("طوارئ"), QStringLiteral("ورقه الطوارئ")}, "document-export");
+        addAction(tr("Open vault"), "actionDatabaseOpen", {QStringLiteral("فتح"), QStringLiteral("فتح خزنه")});
+        addAction(tr("Import…"), "actionImport", {QStringLiteral("استيراد")}, "document-import");
+        addAction(tr("Keyboard shortcuts"), "actionKeyboardShortcuts",
+                  {QStringLiteral("shortcuts"), QStringLiteral("اختصارات")},
                   "keyboard-shortcuts");
-        addAction(tr("Focus mode"), "qaflFocusMode", {QStringLiteral("focus"), QStringLiteral("zen"), QStringLiteral("hide sidebar")},
+        addAction(tr("Focus mode"), "qaflFocusMode",
+                  {QStringLiteral("focus"), QStringLiteral("zen"), QStringLiteral("hide sidebar"),
+                   QStringLiteral("تركيز"), QStringLiteral("وضع التركيز")},
                   "panel-left");
         addAction(tr("Allow screen capture"), "actionAllowScreenCapture",
-                  {QStringLiteral("screenshot"), QStringLiteral("capture"), QStringLiteral("privacy")},
+                  {QStringLiteral("screenshot"), QStringLiteral("capture"), QStringLiteral("privacy"),
+                   QStringLiteral("تصوير الشاشه")},
                   "monitor");
-        if (!query.isEmpty()) {
+        if (commandMode || !query.isEmpty()) {
+            const bool dark = kpxcApp->isDarkTheme();
             Row theme;
             theme.kind = RowKind::Action;
-            theme.title = kpxcApp->isDarkTheme() ? tr("Switch to light theme") : tr("Switch to dark theme");
-            theme.keywords = {QStringLiteral("theme")};
+            theme.title = dark ? tr("Switch to light theme") : tr("Switch to dark theme");
+            // Avoid matching "gh" (from "light") while in light mode.
+            theme.keywords = dark ? QStringList{QStringLiteral("theme"), QStringLiteral("light"), QStringLiteral("toggle dark mode"),
+                                                QStringLiteral("مظهر"), QStringLiteral("فاتح")}
+                                  : QStringList{QStringLiteral("theme"), QStringLiteral("dark"), QStringLiteral("toggle dark mode"),
+                                                QStringLiteral("مظهر"), QStringLiteral("داكن"), QStringLiteral("الوضع الليلي")};
             theme.icon = icons()->icon("preferences-desktop-icons");
             theme.command = Command::ToggleTheme;
             commands.append(std::move(theme));
+
+            const int zoomTarget = Settings::uiZoomPercent() == 110 ? 100 : 110;
+            Row zoom;
+            zoom.kind = RowKind::Action;
+            zoom.title = zoomTarget == 110 ? tr("Zoom 110%") : tr("Reset zoom to 100%");
+            zoom.keywords = {QStringLiteral("zoom"), QStringLiteral("110"), QStringLiteral("scale"),
+                             QStringLiteral("تكبير"), QStringLiteral("حجم")};
+            zoom.icon = icons()->icon(QStringLiteral("configure"));
+            zoom.command = Command::Zoom;
+            commands.append(std::move(zoom));
 
             Row language;
             language.kind = RowKind::Action;
             const bool isArabic = Settings::uiLocale().language() == QLocale::Arabic;
             language.title = isArabic ? tr("Switch to English") : tr("Switch to Arabic");
-            language.keywords = isArabic ? QStringList{QStringLiteral("english"), QStringLiteral("language")}
-                                         : QStringList{QStringLiteral("arabic"), QStringLiteral("language")};
+            language.keywords = isArabic ? QStringList{QStringLiteral("english"), QStringLiteral("language"),
+                                                       QStringLiteral("انجليزي"), QStringLiteral("لغه")}
+                                         : QStringList{QStringLiteral("arabic"), QStringLiteral("language"),
+                                                       QStringLiteral("عربي"), QStringLiteral("العربيه"), QStringLiteral("لغه")};
             language.icon = icons()->icon("configure");
             language.command = Command::Language;
             commands.append(std::move(language));
@@ -1282,6 +1547,7 @@ namespace Qafl
         style.title = Settings::listStyle() == Settings::ListStyle::Cards
             ? tr("Switch list style to Columns")
             : tr("Switch list style to Cards");
+        style.keywords = {QStringLiteral("بطاقات"), QStringLiteral("اعمده")};
         style.command = Command::SwitchStyle;
         style.icon = icons()->icon(QStringLiteral("list"));
         commands.append(std::move(style));
@@ -1291,6 +1557,7 @@ namespace Qafl
             Row unlock;
             unlock.kind = RowKind::Action;
             unlock.title = tr("Unlock vault");
+            unlock.keywords = {QStringLiteral("فتح القفل")};
             unlock.command = Command::Unlock;
             unlock.icon = icons()->icon(QStringLiteral("lock-open"));
             commands.prepend(std::move(unlock));
@@ -1299,14 +1566,14 @@ namespace Qafl
             const auto score = [&query](const Row& row) {
                 auto best = fuzzyScore(normalized(row.title), query);
                 for (const auto& keyword : row.keywords) {
-                    best = qMax(best, fuzzyScore(keyword, query));
+                    best = qMax(best, fuzzyScore(normalized(keyword), query));
                 }
                 return best;
             };
             commands.removeIf([&score](const Row& row) { return score(row) == NoMatch; });
             std::stable_sort(commands.begin(), commands.end(),
                              [&score](const Row& a, const Row& b) { return score(a) > score(b); });
-            if (auto* entryNew = action("actionEntryNew"); !websitePaste && entryNew && entryNew->isEnabled()) {
+            if (auto* entryNew = action("actionEntryNew"); !commandMode && !websitePaste && entryNew && entryNew->isEnabled()) {
                 Row createNamed;
                 createNamed.kind = RowKind::Action;
                 createNamed.title = tr("New item named “%1”").arg(rawQuery);
@@ -1351,6 +1618,15 @@ namespace Qafl
         m_hint->setVisible(!hint.isEmpty());
 
         m_model->replace(std::move(rows));
+        if (m_snapshot->totpTimer) {
+            if (m_model->hasAnyTotpEntry()) {
+                if (!m_snapshot->totpTimer->isActive()) {
+                    m_snapshot->totpTimer->start();
+                }
+            } else {
+                m_snapshot->totpTimer->stop();
+            }
+        }
         updateGeometryForWindow();
         moveSelection(1);
     }
@@ -1384,7 +1660,27 @@ namespace Qafl
         const auto type = event->type();
         if (object == m_results->viewport()) {
             if (type == QEvent::MouseMove) {
-                m_results->viewport()->update();
+                const auto* mouse = static_cast<QMouseEvent*>(event);
+                const QPoint point = mouse->position().toPoint();
+                const QModelIndex idx = m_results->indexAt(point);
+                const auto* quick = hitQuickAction(m_results, idx, point);
+                const int quickCap = quick ? int(quick->capability) : 0;
+                if (idx != m_snapshot->hoveredIndex || quickCap != m_snapshot->hoveredQuickCap) {
+                    if (m_snapshot->hoveredIndex.isValid()) {
+                        m_results->viewport()->update(m_results->visualRect(m_snapshot->hoveredIndex));
+                    }
+                    if (idx.isValid()) {
+                        m_results->viewport()->update(m_results->visualRect(idx));
+                    }
+                    m_snapshot->hoveredIndex = idx;
+                    m_snapshot->hoveredQuickCap = quickCap;
+                }
+            } else if (type == QEvent::Leave) {
+                if (m_snapshot->hoveredIndex.isValid()) {
+                    m_results->viewport()->update(m_results->visualRect(m_snapshot->hoveredIndex));
+                    m_snapshot->hoveredIndex = QPersistentModelIndex();
+                    m_snapshot->hoveredQuickCap = 0;
+                }
             } else if (type == QEvent::ToolTip) {
                 const auto* help = static_cast<QHelpEvent*>(event);
                 if (const auto* quick = hitQuickAction(m_results, m_results->indexAt(help->pos()), help->pos())) {
@@ -1593,6 +1889,10 @@ namespace Qafl
                 if (auto* theme = action(kpxcApp->isDarkTheme() ? "actionThemeLight" : "actionThemeDark")) {
                     theme->trigger();
                 }
+            } else if (row.command == Command::Zoom) {
+                const int target = Settings::uiZoomPercent() == 110 ? 100 : 110;
+                Settings::setUiZoomPercent(target);
+                Application::applyFontSize();
             } else if (row.command == Command::Language) {
                 const bool arabic = Settings::uiLocale().language() == QLocale::Arabic;
                 config()->set(Config::GUI_Language, arabic ? QStringLiteral("en_US") : QStringLiteral("ar"));

@@ -20,19 +20,24 @@
 
 #include "gui/styles/qafl/QaflSettings.h" // QAFL-HOOK: appearance settings
 #include "gui/styles/qafl/QaflDialogs.h" // QAFL-HOOK: application settings presentation
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: live Qafl/Classic state
 #include "gui/osutils/OSUtilsBase.h"
 #include "ui_ApplicationSettingsWidgetGeneral.h"
 #include "ui_ApplicationSettingsWidgetSecurity.h"
 #include <QDesktopServices>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QLabel>
+#include <QMetaObject>
 #include <QPushButton>
+#include <QScopedValueRollback>
 #include <QToolTip>
 
 #include "config-keepassx.h"
 
 #include "autotype/AutoType.h"
 #include "core/Translator.h"
+#include "gui/Application.h"
 #include "gui/GuiTools.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
@@ -317,7 +322,15 @@ ApplicationSettingsWidget::ApplicationSettingsWidget(QWidget* parent)
     m_generalUi->faviconTimeoutLabel->setVisible(false);
     m_generalUi->faviconTimeoutSpinBox->setVisible(false);
 #endif
-    if (Qafl::isActive()) Qafl::Dialogs::installSettings(this); // QAFL-HOOK: style the existing settings pages and categories
+    connect(&Qafl::Settings::changes(),
+            &Qafl::Settings::Changes::themeActiveChanged,
+            this,
+            &ApplicationSettingsWidget::refreshQaflPresentation);
+    if (Qafl::isActive()) {
+        wireInstantApply();
+        Qafl::Dialogs::installSettings(this); // QAFL-HOOK: style the existing settings pages and categories
+        m_qaflInstalled = true;
+    }
 }
 
 ApplicationSettingsWidget::~ApplicationSettingsWidget() = default;
@@ -332,6 +345,9 @@ void ApplicationSettingsWidget::addSettingsPage(ISettingsPage* page)
 
 void ApplicationSettingsWidget::loadSettings()
 {
+    const QScopedValueRollback<bool> loadingGuard(m_loadingSettings, true);
+    m_initialLanguage = config()->get(Config::GUI_Language).toString();
+
     if (config()->hasAccessError()) {
         showMessage(tr("Access error for config file %1").arg(config()->getFileName()), MessageWidget::Error);
     }
@@ -474,6 +490,197 @@ void ApplicationSettingsWidget::loadSettings()
     }
 
     setCurrentPage(0);
+    emit settingsLoaded();
+}
+
+void ApplicationSettingsWidget::flushExtraPages()
+{
+    if (config()->hasAccessError()) {
+        return;
+    }
+    for (const ExtraPage& page : asConst(m_extraPages)) {
+        page.saveSettings();
+    }
+}
+
+void ApplicationSettingsWidget::refreshQaflPresentation()
+{
+    if (Qafl::isActive()) {
+        if (!m_qaflInstalled) {
+            if (!findChild<QComboBox*>(QStringLiteral("qaflListStyle"))) {
+                Qafl::Settings::addAppearanceControls(m_generalUi->gridLayout_3);
+            }
+            wireInstantApply();
+            Qafl::Dialogs::installSettings(this);
+            m_qaflInstalled = true;
+            if (isVisible()) {
+                loadSettings();
+            }
+        }
+        if (auto* bb = findChild<QDialogButtonBox*>(QStringLiteral("buttonBox"))) {
+            bb->hide();
+        }
+    } else if (auto* bb = findChild<QDialogButtonBox*>(QStringLiteral("buttonBox"))) {
+        bb->show();
+    }
+}
+
+void ApplicationSettingsWidget::wireInstantApply()
+{
+    if (m_instantApplyWired) {
+        return;
+    }
+    m_instantApplyWired = true;
+
+    for (auto it = m_configWidgetMap.cbegin(); it != m_configWidgetMap.cend(); ++it) {
+        const Config::ConfigKey key = it.key();
+        QWidget* widget = it.value();
+        if (auto* button = qobject_cast<QAbstractButton*>(widget)) {
+            connect(button, &QAbstractButton::toggled, this, [this, key, widget] {
+                if (Qafl::isActive() && !m_loadingSettings) {
+                    saveConfigKey(key, widget, false);
+                }
+            });
+        } else if (auto* combo = qobject_cast<QComboBox*>(widget)) {
+            connect(combo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, key, widget] {
+                if (Qafl::isActive() && !m_loadingSettings) {
+                    saveConfigKey(key, widget, false);
+                }
+            });
+        } else if (auto* spin = qobject_cast<QSpinBox*>(widget)) {
+            connect(spin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this, key, widget] {
+                if (Qafl::isActive() && !m_loadingSettings) {
+                    saveConfigKey(key, widget, false);
+                }
+            });
+        } else if (auto* lineEdit = qobject_cast<QLineEdit*>(widget)) {
+            connect(lineEdit, &QLineEdit::editingFinished, this, [this, key, widget] {
+                if (Qafl::isActive() && !m_loadingSettings) {
+                    saveConfigKey(key, widget, false);
+                }
+            });
+        }
+    }
+
+    connect(m_generalUi->launchAtStartup, &QCheckBox::toggled, this, [this](bool checked) {
+        if (Qafl::isActive() && !m_loadingSettings) {
+#ifndef QT_DEBUG
+            osUtils->setLaunchAtStartup(checked);
+#else
+            Q_UNUSED(checked);
+#endif
+        }
+    });
+
+    if (autoType()->isAvailable()) {
+        const auto saveAutoType = [this] {
+            if (Qafl::isActive() && !m_loadingSettings) {
+                saveAutoTypeSettings(false);
+            }
+        };
+        connect(m_generalUi->autoTypeRetypeTimeSpinBox, QOverload<int>::of(&QSpinBox::valueChanged), this, saveAutoType);
+        connect(m_generalUi->autoTypeDelaySpinBox, QOverload<int>::of(&QSpinBox::valueChanged), this, saveAutoType);
+        connect(m_generalUi->autoTypeStartDelaySpinBox, QOverload<int>::of(&QSpinBox::valueChanged), this, saveAutoType);
+        connect(m_generalUi->autoTypePreferDesktopPortalsCheckBox, &QCheckBox::toggled, this, saveAutoType);
+        connect(m_generalUi->autoTypeShortcutWidget, &ShortcutWidget::shortcutChanged, this, saveAutoType);
+        connect(m_generalUi->autoTypeShortcutWidget, &ShortcutWidget::shortcutReset, this, saveAutoType);
+    }
+}
+
+void ApplicationSettingsWidget::saveConfigKey(Config::ConfigKey configKey, QWidget* widget, bool promptRestart)
+{
+    if (config()->hasAccessError() || config()->isManaged(configKey)) {
+        return;
+    }
+
+    // Custom logic for specific configurations
+    switch (configKey) {
+    case Config::GUI_Language: {
+        const auto language = qobject_cast<QComboBox*>(widget)->currentData().toString();
+        const bool changed = config()->get(Config::GUI_Language) != language;
+        config()->set(configKey, language);
+        if (promptRestart && changed) {
+            QTimer::singleShot(200, [] {
+                getMainWindow()->restartApp(
+                    tr("You must restart the application to set the new language. Would you like to restart now?"));
+            });
+        } else if (!promptRestart) {
+            emit languageChangePending(language != m_initialLanguage ? language : QString());
+        }
+        break;
+    }
+    case Config::GUI_ToolButtonStyle:
+    case Config::GUI_TrayIconAppearance: {
+        config()->set(configKey, qobject_cast<QComboBox*>(widget)->currentData().toString());
+        break;
+    }
+    case Config::GUI_FontSizeOffset: {
+        config()->set(configKey, qobject_cast<QComboBox*>(widget)->currentData().toInt());
+        if (!promptRestart && kpxcApp) {
+            kpxcApp->applyFontSize();
+        }
+        break;
+    }
+    case Config::UseDirectWriteSaves: {
+        config()->set(configKey, qobject_cast<QComboBox*>(widget)->currentIndex() == 1);
+        break;
+    }
+    default: {
+        if (QAbstractButton* checkBoxOrRadio = qobject_cast<QAbstractButton*>(widget)) {
+            bool valueBool = checkBoxOrRadio->isChecked() ^ m_configValueInverted.contains(configKey);
+            config()->set(configKey, valueBool);
+        } else if (QSpinBox* spinBox = qobject_cast<QSpinBox*>(widget)) {
+            config()->set(configKey, spinBox->value());
+        } else if (QComboBox* comboBox = qobject_cast<QComboBox*>(widget)) {
+            config()->set(configKey, comboBox->currentIndex());
+        } else if (QLineEdit* lineEdit = qobject_cast<QLineEdit*>(widget)) {
+            config()->set(configKey, lineEdit->text());
+        }
+        break;
+    }
+    }
+
+    if (configKey == Config::RememberLastDatabases && !config()->get(Config::RememberLastDatabases).toBool()) {
+        config()->remove(Config::LastDir);
+        config()->remove(Config::LastDatabases);
+        config()->remove(Config::LastActiveDatabase);
+    }
+    if (configKey == Config::RememberLastKeyFiles && !config()->get(Config::RememberLastKeyFiles).toBool()) {
+        config()->remove(Config::LastDir);
+        config()->remove(Config::LastKeyFiles);
+        config()->remove(Config::LastChallengeResponse);
+    }
+
+    if (!promptRestart) {
+        if (auto* mainWindow = qobject_cast<MainWindow*>(window())) {
+            QMetaObject::invokeMethod(mainWindow, "applySettingsChanges", Qt::DirectConnection);
+        }
+    }
+}
+
+void ApplicationSettingsWidget::saveAutoTypeSettings(bool promptRestart)
+{
+    if (!autoType()->isAvailable() || config()->hasAccessError()) {
+        return;
+    }
+    if (m_generalUi->autoTypeShortcutWidget->isVisible()) {
+        m_globalAutoTypeKey = m_generalUi->autoTypeShortcutWidget->key();
+        m_globalAutoTypeModifiers = m_generalUi->autoTypeShortcutWidget->modifiers();
+        config()->set(Config::GlobalAutoTypeKey, m_globalAutoTypeKey);
+        config()->set(Config::GlobalAutoTypeModifiers, static_cast<int>(m_globalAutoTypeModifiers));
+    }
+    config()->set(Config::GlobalAutoTypeRetypeTime, m_generalUi->autoTypeRetypeTimeSpinBox->value());
+    config()->set(Config::AutoTypeDelay, m_generalUi->autoTypeDelaySpinBox->value());
+    config()->set(Config::AutoTypeStartDelay, m_generalUi->autoTypeStartDelaySpinBox->value());
+
+    const auto preferDesktopPortals = m_generalUi->autoTypePreferDesktopPortalsCheckBox->isChecked();
+    const auto preferDesktopPortalsChanged =
+        config()->get(Config::AutoTypePreferDesktopPortals).toBool() != preferDesktopPortals;
+    if (preferDesktopPortalsChanged && promptRestart) {
+        getMainWindow()->displayGlobalMessage(
+            tr("Restart Qafl to apply the Auto-Type desktop portals preference."), MessageWidget::Information);
+    }
+    config()->set(Config::AutoTypePreferDesktopPortals, preferDesktopPortals);
 }
 
 void ApplicationSettingsWidget::saveSettings()
@@ -489,95 +696,17 @@ void ApplicationSettingsWidget::saveSettings()
 
     Qafl::Settings::saveAppearanceControls(m_generalUi->gridLayout_3); // QAFL-HOOK: apply the appearance controls
 
+    const bool promptRestart = !Qafl::isActive();
     // Iterate over the config-to-widget map
     for (auto it = m_configWidgetMap.cbegin(); it != m_configWidgetMap.cend(); ++it) {
-        Config::ConfigKey configKey = it.key();
-        QWidget* widget = it.value();
-
-        if (config()->isManaged(configKey)) {
-            continue;
-        }
-
-        // Custom logic for specific configurations
-        switch (configKey) {
-        case Config::GUI_Language: {
-            auto language = qobject_cast<QComboBox*>(widget)->currentData().toString();
-            if (config()->get(Config::GUI_Language) != language) {
-                QTimer::singleShot(200, [] {
-                    getMainWindow()->restartApp(
-                        tr("You must restart the application to set the new language. Would you like to restart now?"));
-                });
-            }
-            config()->set(configKey, language);
-            break;
-        }
-        case Config::GUI_ToolButtonStyle:
-        case Config::GUI_TrayIconAppearance: {
-            config()->set(configKey, qobject_cast<QComboBox*>(widget)->currentData().toString());
-            break;
-        }
-        case Config::GUI_FontSizeOffset: {
-            config()->set(configKey, qobject_cast<QComboBox*>(widget)->currentData().toInt());
-            break;
-        }
-        case Config::UseDirectWriteSaves: {
-            config()->set(configKey, qobject_cast<QComboBox*>(widget)->currentIndex() == 1);
-            break;
-        }
-        default: {
-            if (QAbstractButton* checkBoxOrRadio = qobject_cast<QAbstractButton*>(widget)) {
-                bool valueBool = checkBoxOrRadio->isChecked() ^ m_configValueInverted.contains(configKey);
-                config()->set(configKey, valueBool);
-            } else if (QSpinBox* spinBox = qobject_cast<QSpinBox*>(widget)) {
-                config()->set(configKey, spinBox->value());
-            } else if (QComboBox* comboBox = qobject_cast<QComboBox*>(widget)) {
-                config()->set(configKey, comboBox->currentIndex());
-            } else if (QLineEdit* lineEdit = qobject_cast<QLineEdit*>(widget)) {
-                config()->set(configKey, lineEdit->text());
-            }
-            break;
-        }
-        }
+        saveConfigKey(it.key(), it.value(), promptRestart);
     }
 
     // Handle auto-type settings
-    if (autoType()->isAvailable()) {
-        if (m_generalUi->autoTypeShortcutWidget->isVisible()) {
-            config()->set(Config::GlobalAutoTypeKey, m_generalUi->autoTypeShortcutWidget->key());
-            config()->set(Config::GlobalAutoTypeModifiers,
-                          static_cast<int>(m_generalUi->autoTypeShortcutWidget->modifiers()));
-        }
-        config()->set(Config::GlobalAutoTypeRetypeTime, m_generalUi->autoTypeRetypeTimeSpinBox->value());
-        config()->set(Config::AutoTypeDelay, m_generalUi->autoTypeDelaySpinBox->value());
-        config()->set(Config::AutoTypeStartDelay, m_generalUi->autoTypeStartDelaySpinBox->value());
-
-        const auto preferDesktopPortals = m_generalUi->autoTypePreferDesktopPortalsCheckBox->isChecked();
-        const auto preferDesktopPortalsChanged =
-            config()->get(Config::AutoTypePreferDesktopPortals).toBool() != preferDesktopPortals;
-        if (preferDesktopPortalsChanged) {
-            getMainWindow()->displayGlobalMessage(
-                tr("Restart Qafl to apply the Auto-Type desktop portals preference."), MessageWidget::Information);
-        }
-        config()->set(Config::AutoTypePreferDesktopPortals, preferDesktopPortals);
-    }
-
-    // Security: clear storage if related settings are disabled
-    if (!config()->get(Config::RememberLastDatabases).toBool()) {
-        config()->remove(Config::LastDir);
-        config()->remove(Config::LastDatabases);
-        config()->remove(Config::LastActiveDatabase);
-    }
-
-    if (!config()->get(Config::RememberLastKeyFiles).toBool()) {
-        config()->remove(Config::LastDir);
-        config()->remove(Config::LastKeyFiles);
-        config()->remove(Config::LastChallengeResponse);
-    }
+    saveAutoTypeSettings(promptRestart);
 
     // Save settings for additional pages
-    for (const ExtraPage& page : asConst(m_extraPages)) {
-        page.saveSettings();
-    }
+    flushExtraPages();
 }
 
 void ApplicationSettingsWidget::resetSettings()
@@ -649,6 +778,11 @@ void ApplicationSettingsWidget::exportSettings()
 
 void ApplicationSettingsWidget::reject()
 {
+    if (Qafl::isActive()) {
+        Qafl::Settings::saveAppearanceControls(m_generalUi->gridLayout_3);
+        flushExtraPages();
+        return;
+    }
     // register the old key again as it might have changed
     if (m_globalAutoTypeKey > 0 && m_globalAutoTypeModifiers > 0) {
         autoType()->registerGlobalShortcut(m_globalAutoTypeKey, m_globalAutoTypeModifiers);
@@ -758,5 +892,8 @@ void ApplicationSettingsWidget::selectBackupDirectory()
     if (!backupDirectory.isEmpty()) {
         m_generalUi->backupFilePath->setText(
             QDir(backupDirectory).filePath(config()->getDefault(Config::BackupFilePathPattern).toString()));
+        if (Qafl::isActive() && !m_loadingSettings) {
+            saveConfigKey(Config::BackupFilePathPattern, m_generalUi->backupFilePath, false);
+        }
     }
 }

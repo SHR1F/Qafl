@@ -33,8 +33,15 @@
 
 #include <QCheckBox>
 #include <QCloseEvent>
+#include <QCoreApplication>
 #include <QDesktopServices>
+#include <QEventLoop>
+#include <QFileInfo>
 #include <QFont>
+#include <QPromise>
+#include <QThread>
+
+#include <memory>
 
 namespace
 {
@@ -128,10 +135,17 @@ DatabaseOpenWidget::DatabaseOpenWidget(QWidget* parent)
     connect(m_ui->quickUnlockButton, &QPushButton::pressed, this, [this] { openDatabase(); });
     connect(m_ui->resetQuickUnlockButton, &QPushButton::pressed, this, [this] { resetQuickUnlock(); });
     m_ui->resetQuickUnlockButton->setShortcut(Qt::Key_Escape);
+    connect(&m_openWatcher, &QFutureWatcher<OpenResult>::finished, this, &DatabaseOpenWidget::onDatabaseOpenFinished);
     if (Qafl::isActive()) Qafl::Onboarding::installUnlock(this, *m_ui); // QAFL-HOOK: arrange the existing unlock controls
 }
 
-DatabaseOpenWidget::~DatabaseOpenWidget() = default;
+DatabaseOpenWidget::~DatabaseOpenWidget()
+{
+    m_openWatcher.disconnect(this);
+    if (m_openWatcher.isRunning()) {
+        m_openWatcher.cancel();
+    }
+}
 
 void DatabaseOpenWidget::toggleHardwareKeyComponent(bool state)
 {
@@ -212,7 +226,12 @@ bool DatabaseOpenWidget::event(QEvent* event)
 
         if (isVisible()) {
             m_hideTimer.stop();
-            pollHardwareKey();
+            // Avoid re-polling hardware keys (and spinning the 60 FPS indeterminate progress bar)
+            // on every WindowActivate when we already completed an initial poll for this unlock view.
+            // Device hotplug callbacks and manual refresh still trigger pollHardwareKey().
+            if (type == QEvent::Show || !m_hasPolledHardwareKey) {
+                pollHardwareKey();
+            }
         }
 
         ret = true;
@@ -297,6 +316,7 @@ void DatabaseOpenWidget::load(const QString& filename)
 void DatabaseOpenWidget::clearForms()
 {
     setUserInteractionLock(false);
+    m_hasPolledHardwareKey = false;
     m_ui->editPassword->setText("");
     m_ui->editPassword->setShowPassword(false);
     m_ui->keyFileLineEdit->clear();
@@ -330,30 +350,98 @@ void DatabaseOpenWidget::enterKey(const QString& pw, const QString& keyFile)
     m_ui->keyFileLineEdit->setText(keyFile);
     m_blockQuickUnlock = true;
     openDatabase();
+    if (m_openWatcher.isRunning()) {
+        QEventLoop waitLoop;
+        connect(this, &DatabaseOpenWidget::openOperationFinished, &waitLoop, &QEventLoop::quit);
+        waitLoop.exec(QEventLoop::ExcludeUserInputEvents);
+    }
 }
 
 void DatabaseOpenWidget::openDatabase()
 {
+    if (m_unlockingDatabase) {
+        return;
+    }
+
     // Cache this variable for future use then reset
-    bool blockQuickUnlock = m_blockQuickUnlock || isOnQuickUnlockScreen();
+    const bool blockQuickUnlock = m_blockQuickUnlock || isOnQuickUnlockScreen();
     m_blockQuickUnlock = false;
 
     setUserInteractionLock(true);
     m_ui->editPassword->setShowPassword(false);
     m_ui->messageWidget->hide();
-    QCoreApplication::processEvents();
 
     const auto databaseKey = buildDatabaseKey();
     if (!databaseKey) {
         setUserInteractionLock(false);
+        emit openOperationFinished();
         return;
     }
 
-    QString error;
-    m_db.reset(new Database());
-    bool ok = m_db->open(m_filename, databaseKey, &error);
+    // Fast-fail synchronously for missing/empty paths without spawning a worker thread.
+    if (m_filename.isEmpty() || !QFileInfo::exists(m_filename)) {
+        OpenResult result;
+        result.db.reset(new Database());
+        result.key = databaseKey;
+        result.blockQuickUnlock = blockQuickUnlock;
+        result.ok = result.db->open(m_filename, databaseKey, &result.error);
+        handleOpenResult(result);
+        return;
+    }
 
-    if (ok) {
+    // Construct Database on the GUI thread to keep Database::s_uuidMap thread-safe,
+    // then move it to a dedicated worker thread for Argon2id KDF & KDBX decryption.
+    auto db = QSharedPointer<Database>::create();
+    const QString filename = m_filename;
+    QThread* guiThread = QCoreApplication::instance()->thread();
+
+    auto promise = std::make_shared<QPromise<OpenResult>>();
+    QFuture<OpenResult> future = promise->future();
+    promise->start();
+
+    QThread* worker = QThread::create([promise, db, filename, databaseKey, blockQuickUnlock, guiThread]() mutable {
+        QString error;
+        const bool ok = db->open(filename, databaseKey, &error);
+        db->moveToThread(guiThread);
+        if (promise->isCanceled()) {
+            // Destroy Database back on the GUI thread if DatabaseOpenWidget was closed mid-unlock.
+            QMetaObject::invokeMethod(
+                QCoreApplication::instance(),
+                [db = std::move(db)]() mutable { db.reset(); },
+                Qt::QueuedConnection);
+            promise->finish();
+            return;
+        }
+        OpenResult result;
+        result.db = std::move(db);
+        result.key = databaseKey;
+        result.error = std::move(error);
+        result.ok = ok;
+        result.blockQuickUnlock = blockQuickUnlock;
+        promise->addResult(std::move(result));
+        promise->finish();
+    });
+    db->moveToThread(worker);
+    connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+    m_openWatcher.setFuture(future);
+    worker->start();
+}
+
+void DatabaseOpenWidget::onDatabaseOpenFinished()
+{
+    if (m_openWatcher.isCanceled() || m_openWatcher.future().resultCount() == 0) {
+        setUserInteractionLock(false);
+        emit openOperationFinished();
+        return;
+    }
+    handleOpenResult(m_openWatcher.result());
+}
+
+void DatabaseOpenWidget::handleOpenResult(const OpenResult& result)
+{
+    m_db = result.db;
+
+    if (result.ok) {
         // Warn user about minor version mismatch to halt loading if necessary
         if (m_db->hasMinorVersionMismatch()) {
             QScopedPointer<QMessageBox> msgBox(new QMessageBox(this));
@@ -370,24 +458,27 @@ void DatabaseOpenWidget::openDatabase()
             msgBox->layout()->setSizeConstraint(QLayout::SetMinimumSize);
             msgBox->exec();
             if (msgBox->clickedButton() != btn) {
+                QString error;
                 m_db.reset(new Database());
                 m_db->open(m_filename, nullptr, &error);
 
                 m_ui->messageWidget->showMessage(tr("Database unlock canceled."), MessageWidget::MessageType::Error);
                 setUserInteractionLock(false);
+                emit openOperationFinished();
                 return;
             }
         }
 
         // Save Quick Unlock credentials if available
-        if (!blockQuickUnlock && isQuickUnlockAvailable()) {
-            auto keyData = databaseKey->serialize();
+        if (!result.blockQuickUnlock && isQuickUnlockAvailable()) {
+            auto keyData = result.key->serialize();
             getQuickUnlock()->setKey(m_db->publicUuid(), keyData);
             m_ui->messageWidget->hideMessage();
         }
 
         emit dialogFinished(true);
         clearForms();
+        emit openOperationFinished();
     } else {
         if (!isOnQuickUnlockScreen() && m_ui->editPassword->text().isEmpty() && !m_retryUnlockWithEmptyPassword) {
             QScopedPointer<QMessageBox> msgBox(new QMessageBox(this));
@@ -414,9 +505,9 @@ void DatabaseOpenWidget::openDatabase()
 
         m_retryUnlockWithEmptyPassword = false;
         if (Qafl::isActive()) {
-            Qafl::Onboarding::showUnlockFailure(*m_ui, error); // QAFL-HOOK: calm wrong-password copy and visual feedback
+            Qafl::Onboarding::showUnlockFailure(*m_ui, result.error); // QAFL-HOOK: calm wrong-password copy and visual feedback
         } else {
-            m_ui->messageWidget->showMessage(error, MessageWidget::MessageType::Error);
+            m_ui->messageWidget->showMessage(result.error, MessageWidget::MessageType::Error);
         }
 
         if (!isOnQuickUnlockScreen()) {
@@ -424,6 +515,7 @@ void DatabaseOpenWidget::openDatabase()
             m_ui->editPassword->selectAll();
             m_ui->editPassword->setFocus();
         }
+        emit openOperationFinished();
     }
 }
 
@@ -560,6 +652,7 @@ void DatabaseOpenWidget::pollHardwareKey(bool manualTrigger, int delay)
     m_ui->refreshHardwareKeys->setEnabled(false);
     m_ui->noHardwareKeysFoundLabel->setVisible(false);
     m_pollingHardwareKey = true;
+    m_hasPolledHardwareKey = true;
     m_manualHardwareKeyRefresh = manualTrigger;
 
     QTimer::singleShot(delay, this, [] { YubiKey::instance()->findValidKeysAsync(); });

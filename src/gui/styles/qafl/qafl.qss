@@ -29,6 +29,15 @@ QRadioButton:disabled {
     color: palette(window-text);
 }
 
+QCheckBox[qaflToggleOnly="true"] {
+    spacing: 0px;
+    color: transparent;
+    min-width: 44px;
+    max-width: 44px;
+    min-height: 28px;
+    max-height: 28px;
+}
+
 QToolTip {
     color: palette(window-text);
     background-color: palette(tool-tip-base);
@@ -397,12 +406,14 @@ QAbstractButton[qaflDialogAction="primary"]#buttonCopy {
     padding: 0;
 }
 QListWidget[qaflSettingsCategories="true"] {
-    background: palette(window);
+    background: transparent;
     border: none;
+    outline: 0;
 }
 QListWidget#categoryList[qaflVaultSettingsCategories="true"] {
-    background: palette(window);
+    background: transparent;
     border: none;
+    outline: 0;
 }
 QToolButton[qaflHomeQuickAction="true"] {
     background: palette(base);
@@ -446,7 +457,6 @@ QGroupBox[qaflSettingsSection="true"] {
 }
 QGroupBox[qaflSettingsSection="true"]::title {
     subcontrol-origin: margin;
-    subcontrol-position: top left;
     background: transparent;
     color: palette(window-text);
     margin: 0;
@@ -461,14 +471,53 @@ QFrame[qaflSettingsDivider="true"] {
 QFrame[qaflSettingsCard="true"] {
     background: palette(base);
     border: 1px solid palette(mid);
-    border-radius: 10px;
+    border-radius: 8px;
+}
+QFrame[qaflSettingsSheet="true"] {
+    background: palette(base);
+    border: 1px solid palette(mid);
+    border-radius: 8px;
+}
+QWidget[qaflSettingsNav="true"] {
+    background: palette(alternate-base);
+    border-radius: 7px;
+}
+QScrollArea[qaflSettingsPage="true"] {
+    background: transparent;
+    border: none;
+}
+QScrollArea[qaflSettingsPage="true"] > QWidget > QWidget {
+    background: transparent;
+}
+QFrame[qaflSettingsCallout="info"] {
+    background: palette(alternate-base);
+    border: 1px solid palette(mid);
+    border-radius: 8px;
+}
+QFrame[qaflSettingsCallout="warning"] {
+    background: palette(bright-text);
+    border: 1px solid palette(mid);
+    border-radius: 8px;
 }
 QLineEdit#qaflSettingsSearch {
     background: palette(base);
     border: 1px solid palette(shadow);
-    border-radius: 8px;
+    border-radius: 6px;
     padding: 0 10px;
 }
 QLineEdit#qaflSettingsSearch:focus {
     border: ${focus.width}px solid palette(highlight);
+}
+QAbstractButton[qaflSettingsBack="true"] {
+    background: transparent;
+    color: palette(window-text);
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 4px 10px;
+}
+QAbstractButton[qaflSettingsBack="true"]:hover {
+    background: palette(midlight);
+}
+QAbstractButton[qaflSettingsBack="true"]:focus {
+    border: ${focus.border-width}px solid palette(highlight);
 }

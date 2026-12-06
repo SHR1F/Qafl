@@ -18,6 +18,7 @@
 #ifndef QAFL_PALETTE_H
 #define QAFL_PALETTE_H
 
+#include "QaflSettings.h"
 #include "QaflShell.h"
 #include "QaflTokens.h"
 
@@ -38,6 +39,7 @@ namespace Qafl
 {
     // Token set for the current theme.
     Tokens tokens(bool dark);
+    AccentTokens accentTokens(Settings::Accent accent, bool dark);
 
     // Resolve Qafl's tokens before Application updates the style and palette.
     void resolveTheme(QString& baseTheme);
@@ -58,6 +60,7 @@ namespace Qafl
     bool isActive();
     bool isDark();
     bool isHighContrast();
+    Settings::Accent activeAccent();
     quint64 themeGeneration();
     int focusRingWidth();
     qreal focusRingWidth(qreal standardWidth);

@@ -329,12 +329,12 @@ private slots:
             {"light", Neutrals::Warm,
              {0xF3EFE7, 0xF8F5EE, 0xFFFDF9, 0xFAF7F0, 0xFAF7F0, 0xFFFFFF, 0xEFEAE0, 0xE6DFD2,
               0xE8E1D5, 0xD3C8B6, 0x857B6C, 0x1B1814, 0x5B544A, 0x6B6357,
-              0x007866, 0x006354, 0xFFFFFF, 0xDDF1E9, 0x0A5C4E, 0xC6E6DA, 0x8F6D29},
+              0x097B60, 0x06634D, 0xFFFFFF, 0xDDF1E9, 0x0A5C4E, 0xCDE9DE, 0x8F6D29},
              0x5B544A, 0xA86C00},
             {"dark", Neutrals::Warm,
-             {0x081212, 0x0C1818, 0x112121, 0x152828, 0x152828, 0x182F2F, 0x1A3131, 0x213D3D,
+             {0x081212, 0x0C1818, 0x112121, 0x0E1D1D, 0x0E1D1D, 0x182F2F, 0x1A3131, 0x213D3D,
               0x1E2A2A, 0x2D4242, 0x6F837F, 0xECF3F1, 0x9BB3AE, 0x8FA39F,
-              0x2CC9A0, 0x4BD9B3, 0x04221A, 0x15392F, 0xA7F0D6, 0x174337, 0xD6B778},
+              0x3FBF94, 0x57D1A7, 0x04221A, 0x15392F, 0xA7F0D6, 0x174337, 0xD6B778},
              0xB4C7C3, 0xF5C451},
             {"light", Neutrals::Cool,
              {0xF6F7F7, 0xF9FAFA, 0xFFFFFF, 0xF9FAFA, 0xF9FAFA, 0xFFFFFF, 0xF0F2F3, 0xE7EAEC,
@@ -798,7 +798,7 @@ private slots:
         QStyleOptionViewItem option;
         option.initFrom(view);
         option.rect = QRect(0, 0, 300, delegate->sizeHint(option, index).height());
-        QCOMPARE(option.rect.height(), 56);
+        QCOMPARE(option.rect.height(), 58);
         QImage image(option.rect.size(), QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);
         QPainter painter(&image);
@@ -887,7 +887,7 @@ private slots:
         QVERIFY(view->uniformRowHeights());
         QVERIFY(view->header()->isHidden());
         const auto row = view->visualRect(view->indexFromEntry(sample));
-        QCOMPARE(row.height(), 56);
+        QCOMPARE(row.height(), 58);
         QCOMPARE(row.width(), view->viewport()->width());
         QCOMPARE(view->horizontalScrollBar()->maximum(), 0);
         const auto tagView = widget->findChild<QListView*>("tagView");
@@ -2833,7 +2833,7 @@ private slots:
         QTRY_VERIFY(preview->isVisible());
         const auto idx = view->indexFromEntry(withTotp);
         QVERIFY(idx.isValid());
-        QCOMPARE(view->visualRect(idx).height(), 56);
+        QCOMPARE(view->visualRect(idx).height(), 58);
         const auto* delegate = view->itemDelegateForIndex(idx);
         QVERIFY(delegate);
         {

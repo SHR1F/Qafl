@@ -219,6 +219,7 @@ private slots:
         more->click();
         passwordEdit(open)->setText("incorrect-fixture");
         open->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+        QTRY_VERIFY(!open->unlockingDatabase() && open->findChild<MessageWidget*>("messageWidget")->isVisible());
         QVERIFY(takeShot(window, "unlock-wrong-password-light.png"));
         QVERIFY(tabs->closeDatabaseTab(0));
         applyTheme("dark");
@@ -269,7 +270,7 @@ private slots:
         auto background = open.findChild<QWidget*>("qaflUnlockBackground");
         auto card = open.findChild<QWidget*>("formContainer");
         auto crest = open.findChild<QWidget*>("qaflUnlockCrest");
-        QTRY_COMPARE(card->width(), 440);
+        QTRY_COMPARE(card->width(), 420);
         const auto grab = [](QWidget* widget) {
             QCoreApplication::processEvents();
             return widget->grab().toImage().scaled(widget->size());
@@ -298,10 +299,12 @@ private slots:
         };
         QVERIFY(outsideHasPattern());
         const auto image = grab(background);
-        const auto inside = card->geometry().adjusted(1, 79, -1, 83 - card->height());
+        // Sample the blank gap below the crest inside the elevated .auth-card (32px top padding + 76px crest).
+        const int gapTop = crest->geometry().bottom() + 3;
+        const auto inside = card->geometry().adjusted(1, gapTop, -1, gapTop + 4 - card->height());
         for (int y = inside.top(); y <= inside.bottom(); ++y) {
             for (int x = inside.left(); x <= inside.right(); ++x) {
-                QCOMPARE(image.pixelColor(x, y), QColor(Qafl::current().bgWindow));
+                QCOMPARE(image.pixelColor(x, y), QColor(Qafl::current().bgSurface));
             }
         }
 
@@ -317,7 +320,7 @@ private slots:
         const auto cool = grab(crest);
         for (int y = 0; y < 5; ++y) {
             for (int x = 0; x < cool.width(); ++x) {
-                QCOMPARE(cool.pixelColor(x, y), QColor(Qafl::current().bgWindow));
+                QCOMPARE(cool.pixelColor(x, y), QColor(Qafl::current().bgSurface));
             }
         }
         Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
@@ -345,10 +348,12 @@ private slots:
             tabs->addDatabaseTab(m_fixture);
             auto open = tabs->currentDatabaseWidget()->findChild<DatabaseOpenWidget*>();
             QVERIFY(open->isVisible());
+            QTRY_VERIFY(open->findChild<QProgressBar*>("hardwareKeyProgress")->isHidden());
             QVERIFY(takeShot(window, "unlock-" + suffix + ".png"));
             if (suffix == "light") {
                 passwordEdit(open)->setText("wrong");
                 open->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+                QTRY_VERIFY(!open->unlockingDatabase() && open->findChild<MessageWidget*>("messageWidget")->isVisible());
                 QVERIFY(takeShot(window, "unlock-error-light.png"));
             }
             QVERIFY(tabs->closeDatabaseTab(0));
@@ -459,7 +464,7 @@ private slots:
         auto card = open->findChild<QWidget*>("formContainer");
         QVERIFY(card->isVisible());
         QVERIFY(card->property("qaflUnlockCard").toBool());
-        QCOMPARE(card->maximumWidth(), 440);
+        QCOMPARE(card->maximumWidth(), 420);
         auto headline = open->findChild<QLabel*>("labelHeadline");
         QCOMPARE(headline->text(), QString("NewDatabase"));
         QCOMPARE(headline->toolTip(), m_fixture);
@@ -477,9 +482,9 @@ private slots:
         verifyPasswordIsOnlyInExistingControls(open, edit, wrong);
         QSignalSpy finished(open, &DatabaseOpenWidget::dialogFinished);
         QTest::mouseClick(unlock, Qt::LeftButton);
+        QTRY_VERIFY(message->isVisible());
         QVERIFY(vault->isLocked());
         QCOMPARE(finished.count(), 0);
-        QVERIFY(message->isVisible());
         QCOMPARE(message->messageType(), MessageWidget::Error);
         QCOMPARE(message->text(),
                  QStringLiteral("That password didn't unlock NewDatabase. Check Caps Lock and keyboard language (EN/ع)."));
@@ -524,8 +529,8 @@ private slots:
         QVERIFY(eye && eye->isVisible());
         QVERIFY(another->isVisible() && another->isEnabled());
         QVERIFY(methods->isHidden());
-        QCOMPARE(card->width(), 440);
-        QTRY_COMPARE(unlock->width(), card->width());
+        QCOMPARE(card->width(), 420);
+        QTRY_COMPARE(unlock->width(), card->width() - 64);
         QCOMPARE(unlock->height(), 44);
         const std::array<QWidget*, 9> rows{crest, greeting, vaultName, path, label, edit, unlock, more, another};
         for (size_t i = 1; i < rows.size(); ++i) {
@@ -699,7 +704,7 @@ private slots:
         passwordEdit(arOpen)->setText("wrong-arabic-password");
         arBox->button(QDialogButtonBox::Ok)->click();
         auto arMessage = arOpen->findChild<MessageWidget*>("messageWidget");
-        QVERIFY(arMessage && arMessage->isVisible());
+        QTRY_VERIFY(arMessage && arMessage->isVisible());
         QVERIFY(arMessage->text().contains(QStringLiteral("NewDatabase")));
         QVERIFY(arMessage->text().contains(QStringLiteral("Caps Lock")));
         QVERIFY(arMessage->text().contains(QStringLiteral("(EN/ع)")));
@@ -745,13 +750,15 @@ private slots:
         QVERIFY(!card->graphicsEffect());
         passwordEdit(open)->setText("wrong");
         card->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
-        auto effect = card->graphicsEffect();
-        QVERIFY(effect && effect->isEnabled());
-        auto animation = effect->findChild<QAbstractAnimation*>();
+        QTRY_VERIFY(card->findChild<QObject*>("qaflUnlockMotion"));
+        QVERIFY(!card->graphicsEffect());
+        auto motion = card->findChild<QObject*>("qaflUnlockMotion");
+        auto animation = motion->findChild<QAbstractAnimation*>("qaflUnlockShake");
         QVERIFY(animation);
         QCOMPARE(animation->duration(), 200);
         open->hide();
-        QTRY_VERIFY(!card->graphicsEffect());
+        QTRY_VERIFY(!card->findChild<QObject*>("qaflUnlockMotion"));
+        QVERIFY(!card->graphicsEffect());
         QVERIFY(tabs->closeDatabaseTab(0));
     }
 

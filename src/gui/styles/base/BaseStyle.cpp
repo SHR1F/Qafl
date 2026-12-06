@@ -3927,7 +3927,8 @@ int BaseStyle::pixelMetric(PixelMetric metric, const QStyleOption* option, const
         break;
     case PM_IndicatorHeight:
     case PM_IndicatorWidth:
-        if (Qafl::isActive() && widget && widget->property("qaflToggleSwitch").toBool()) { // QAFL-HOOK: pill toggle switch sizing
+        if (Qafl::isActive() && widget
+            && (widget->property("qaflToggleSwitch").toBool() || widget->property("qaflToggleOnly").toBool())) { // QAFL-HOOK: pill toggle switch sizing
             return metric == PM_IndicatorWidth ? 36 : 20;
         }
         [[fallthrough]];
@@ -3968,6 +3969,10 @@ QSize BaseStyle::sizeFromContents(ContentsType type,
         auto btn = qstyleoption_cast<const QStyleOptionButton*>(option);
         if (!btn)
             break;
+        if (type == CT_CheckBox && Qafl::isActive() && widget && widget->property("qaflToggleOnly").toBool()) { // QAFL-HOOK: trailing-edge pill-only switch
+            const int pad = Qafl::focusRingWidth() + 2;
+            return {36 + pad * 2, 20 + pad * 2};
+        }
         bool isRadio = type == CT_RadioButton;
         int w = proxy()->pixelMetric(isRadio ? PM_ExclusiveIndicatorWidth : PM_IndicatorWidth, btn, widget);
         int h = proxy()->pixelMetric(isRadio ? PM_ExclusiveIndicatorHeight : PM_IndicatorHeight, btn, widget);
@@ -4595,6 +4600,11 @@ int BaseStyle::styleHint(StyleHint hint,
         return 1;
     case SH_Menu_SupportsSections:
         return 0;
+    case SH_LineEdit_PasswordCharacter:
+        if (Qafl::isActive()) { // QAFL-HOOK: crisp small bullet instead of oversized black circle
+            return 0x2022;
+        }
+        break;
 #ifndef Q_OS_MACOS
     case SH_MenuBar_AltKeyNavigation:
         return 1;

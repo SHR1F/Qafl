@@ -18,6 +18,7 @@
 #include "QaflMotion.h"
 
 #include "QaflPalette.h"
+#include "QaflSettings.h"
 #include "QaflType.h"
 
 #include <QAction>
@@ -264,27 +265,37 @@ namespace Qafl::Motion
             QWidget* const m_owner;
         };
 
-        class UnlockShake final : public QGraphicsEffect
+        class UnlockShake final : public QObject
         {
         public:
             explicit UnlockShake(QWidget* card)
-                : QGraphicsEffect(card)
+                : QObject(card)
                 , m_card(card)
                 , m_animation(new QVariantAnimation(this))
+                , m_basePos(card->pos())
             {
-                setObjectName("qaflUnlockMotion");
+                setObjectName(QStringLiteral("qaflUnlockMotion"));
+                m_animation->setObjectName(QStringLiteral("qaflUnlockShake"));
                 m_animation->setStartValue(0.0);
                 m_animation->setEndValue(1.0);
                 m_animation->setDuration(Duration::UnlockError);
                 connect(m_animation, &QVariantAnimation::valueChanged, this, [this] {
-                    if (enabled()) {
-                        update();
-                    } else {
+                    if (!m_card || !enabled()) {
                         finish();
+                        return;
                     }
+                    const auto progress = m_animation->currentValue().toReal();
+                    constexpr double ThreeCycles = 6 * 3.141592653589793;
+                    const int dx = qRound(8.0 * std::sin(progress * ThreeCycles) * (1.0 - progress));
+                    m_card->move(m_basePos.x() + dx, m_basePos.y());
                 });
                 connect(m_animation, &QVariantAnimation::finished, this, &UnlockShake::finish);
                 card->installEventFilter(this);
+            }
+
+            ~UnlockShake() override
+            {
+                restorePosition();
             }
 
             void start()
@@ -292,40 +303,51 @@ namespace Qafl::Motion
                 m_animation->start();
             }
 
+            void stopAndRestore()
+            {
+                m_animation->stop();
+                restorePosition();
+            }
+
         protected:
             bool eventFilter(QObject* watched, QEvent* event) override
             {
-                if (event->type() == QEvent::Hide) {
-                    finish();
+                if (watched == m_card) {
+                    if (event->type() == QEvent::Hide) {
+                        finish();
+                    } else if (event->type() == QEvent::Resize) {
+                        // Keep base Y synced if layout adjusts height during shake.
+                        m_basePos.setY(m_card->y());
+                    }
                 }
-                return QGraphicsEffect::eventFilter(watched, event);
-            }
-
-            QRectF boundingRectFor(const QRectF& source) const override
-            {
-                return source.adjusted(-8, 0, 8, 0);
-            }
-
-            void draw(QPainter* painter) override
-            {
-                const auto progress = m_animation->currentValue().toReal();
-                constexpr double ThreeCycles = 6 * 3.141592653589793;
-                painter->save();
-                painter->translate(8 * std::sin(progress * ThreeCycles) * (1 - progress), 0);
-                drawSource(painter);
-                painter->restore();
+                return QObject::eventFilter(watched, event);
             }
 
         private:
-            void finish()
+            void restorePosition()
             {
-                m_animation->stop();
-                setEnabled(false);
-                QTimer::singleShot(0, this, [this] { m_card->setGraphicsEffect(nullptr); });
+                if (m_card && !m_restored) {
+                    m_restored = true;
+                    m_card->move(m_basePos);
+                }
             }
 
-            QWidget* const m_card;
+            void finish()
+            {
+                if (m_finished) {
+                    return;
+                }
+                m_finished = true;
+                m_animation->stop();
+                restorePosition();
+                deleteLater();
+            }
+
+            QPointer<QWidget> m_card;
             QVariantAnimation* const m_animation;
+            QPoint m_basePos;
+            bool m_restored = false;
+            bool m_finished = false;
         };
     } // namespace
 
@@ -336,6 +358,9 @@ namespace Qafl::Motion
         }
         if (g_override.has_value()) {
             return *g_override;
+        }
+        if (Settings::hasReduceMotionOverride()) {
+            return !Settings::reduceMotion();
         }
         return !qEnvironmentVariableIsSet("QAFL_NO_MOTION") && systemAnimationsOn();
     }
@@ -379,11 +404,14 @@ namespace Qafl::Motion
 
     void shakeUnlockCard(QWidget* card)
     {
-        if (!enabled() || !card->isVisible()) {
+        if (!card || !enabled() || !card->isVisible()) {
             return;
         }
-        auto shake = new UnlockShake(card);
-        card->setGraphicsEffect(shake);
+        if (auto* existing = card->findChild<QObject*>(QStringLiteral("qaflUnlockMotion"), Qt::FindDirectChildrenOnly)) {
+            static_cast<UnlockShake*>(existing)->stopAndRestore();
+            delete existing;
+        }
+        auto* shake = new UnlockShake(card);
         shake->start();
     }
 

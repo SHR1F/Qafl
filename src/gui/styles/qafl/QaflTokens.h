@@ -30,6 +30,34 @@ namespace Qafl
         QRgb foreground;
     };
 
+    struct AccentTokens
+    {
+        QRgb accent;
+        QRgb accentHover;
+        QRgb accentOn;
+        QRgb accentSubtle;
+        QRgb accentSubtleText;
+        QRgb accentSelected;
+        QRgb chipBg;
+    };
+
+    // Index order matches Qafl::Settings::Accent: Teal, Blue, Indigo, Slate.
+    // All 16 combinations ({Warm Light, Cool Light, Night Dark, Cool Dark} x 4 accents)
+    // are verified by docs/design/contrast_check.py against WCAG 2.1 AA and CIE76 separation.
+    constexpr std::array<AccentTokens, 4> LightAccentPresets{{
+        {0x097B60, 0x06634D, 0xFFFFFF, 0xDDF1E9, 0x0A5C4E, 0xCDE9DE, 0xD6EEE6}, // Teal (default)
+        {0x1B5EB8, 0x154D99, 0xFFFFFF, 0xEFF6FE, 0x124385, 0xCDE2FB, 0xD6E8FC}, // Blue
+        {0x4A46B8, 0x3C389C, 0xFFFFFF, 0xF4F3FE, 0x36328E, 0xDCDCF9, 0xE0DFF9}, // Indigo
+        {0x435361, 0x34424E, 0xFFFFFF, 0xE4E9ED, 0x2C3843, 0xD8E0E6, 0xDEE4E9}, // Slate
+    }};
+
+    constexpr std::array<AccentTokens, 4> DarkAccentPresets{{
+        {0x3FBF94, 0x57D1A7, 0x04221A, 0x15392F, 0xA7F0D6, 0x174337, 0x1B4438}, // Teal (default)
+        {0x6BB0FF, 0x8CC3FF, 0x081E38, 0x122642, 0xBFE0FF, 0x1C3B5E, 0x1A3757}, // Blue
+        {0x9B96FF, 0xB3AFFF, 0x141142, 0x262352, 0xD5D3FF, 0x302C66, 0x2B285C}, // Indigo
+        {0x9EB3C4, 0xB6C8D6, 0x121B22, 0x24313B, 0xD2E0EB, 0x2D3D4A, 0x293844}, // Slate
+    }};
+
     // Qafl color tokens, named by role. MUST mirror docs/design/contrast_check.py,
     // which verifies every text/UI pair against WCAG 2.1 (DESIGN.md section 2).
     struct Tokens
@@ -119,8 +147,10 @@ namespace Qafl
         t.textSecondary = 0x5B544A;
         t.textSelectedSecondary = t.textSecondary;
         t.textPlaceholder = 0x6B6357;
-        t.accentHover = 0x006354;
+        t.accent = 0x097B60;
+        t.accentHover = 0x06634D;
         t.accentSubtle = 0xDDF1E9;
+        t.accentSelected = 0xCDE9DE;
         t.warningIcon = 0xA86C00;
         t.brass = 0x8F6D29;
         t.favoriteStar = t.brass;
@@ -133,7 +163,7 @@ namespace Qafl
         t.bgWindow = 0x081212;
         t.bgShell = 0x0C1818;
         t.bgSurface = 0x112121;
-        t.bgSurfaceAlt = 0x152828;
+        t.bgSurfaceAlt = 0x0E1D1D;
         t.bgSurface2 = t.bgSurfaceAlt;
         t.bgElevated = 0x182F2F;
         t.bgControl = 0x1A3131;
@@ -146,7 +176,8 @@ namespace Qafl
         t.textSecondary = 0x9BB3AE;
         t.textSelectedSecondary = 0xB4C7C3;
         t.textPlaceholder = 0x8FA39F;
-        t.accentHover = 0x4BD9B3;
+        t.accent = 0x3FBF94;
+        t.accentHover = 0x57D1A7;
         t.accentOn = 0x04221A;
         t.accentSubtle = 0x15392F;
         t.accentSelected = 0x174337;
