@@ -19,6 +19,7 @@
 
 #include "QaflPalette.h"
 #include "QaflTokens.h"
+#include "QaflType.h"
 #include "browser/BrowserService.h"
 #include "core/Database.h"
 #include "core/Entry.h"
@@ -390,10 +391,7 @@ namespace Qafl::EnrollTotp
 
         m_titleLabel = new QLabel(tr("Save 2FA code to your vault"), this);
         m_titleLabel->setWordWrap(true);
-        QFont titleFont = m_titleLabel->font();
-        titleFont.setPointSize(titleFont.pointSize() + 3);
-        titleFont.setWeight(QFont::DemiBold);
-        m_titleLabel->setFont(titleFont);
+        Qafl::Type::apply(m_titleLabel, Qafl::Type::title);
         root->addWidget(m_titleLabel);
 
         m_stateLabel = new QLabel(this);
@@ -459,10 +457,8 @@ namespace Qafl::EnrollTotp
         previewLayout->addWidget(previewHeading);
         m_previewCodeLabel = new QLabel(m_previewCard);
         m_previewCodeLabel->setObjectName(QStringLiteral("qaflEnrollTotpPreviewCode"));
-        QFont codeFont = m_previewCodeLabel->font();
-        codeFont.setPointSize(codeFont.pointSize() + 6);
-        codeFont.setWeight(QFont::Bold);
-        m_previewCodeLabel->setFont(codeFont);
+        m_previewCodeLabel->setLayoutDirection(Qt::LeftToRight);
+        Qafl::Type::apply(m_previewCodeLabel, Qafl::Type::verificationCode);
         previewLayout->addWidget(m_previewCodeLabel);
         m_previewCountdownLabel = new QLabel(m_previewCard);
         previewLayout->addWidget(m_previewCountdownLabel);

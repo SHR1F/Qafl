@@ -287,10 +287,9 @@ void Application::applyFontSize()
     auto newSize = g_OriginalFontSize + qBound(-2, config()->get(Config::GUI_FontSizeOffset).toInt(), 4);
     font.setPointSize(newSize);
     Qafl::Type::applyApplicationFont(font); // QAFL-HOOK: apply Qafl IBM Plex font cascade
-    if (font != QApplication::font()) { // QAFL-HOOK: avoid theme-switch font relayout when the font is unchanged
+    const bool fontChanged = (font != QApplication::font()) || (font != QApplication::font("QWidget"));
+    if (fontChanged) { // QAFL-HOOK: avoid theme-switch font relayout when the font is unchanged
         QApplication::setFont(font);
-    }
-    if (font != QApplication::font("QWidget")) {
         QApplication::setFont(font, "QWidget");
     }
 }
