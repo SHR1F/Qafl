@@ -1690,16 +1690,16 @@ namespace Qafl::SettingsPages
 
         auto* top = new QHBoxLayout();
         top->setContentsMargins(0, 0, 0, 0);
-        top->setSpacing(8);
+        top->setSpacing(12);
         spin->setLayoutDirection(Qt::LeftToRight);
         if (spin->accessibleName().isEmpty()) {
             spin->setAccessibleName(check->text());
         }
         check->setAccessibleDescription(description);
         spin->setAccessibleDescription(description);
-        top->addWidget(check);
-        top->addWidget(spin);
+        top->addWidget(check, 0, Qt::AlignVCenter);
         top->addStretch(1);
+        top->addWidget(spin, 0, Qt::AlignVCenter);
         rowLayout->addLayout(top);
 
         auto* captionRow = new QHBoxLayout();

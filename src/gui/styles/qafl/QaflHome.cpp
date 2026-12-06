@@ -39,6 +39,7 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QEvent>
 #include <QFrame>
 #include <QGridLayout>
@@ -55,9 +56,11 @@
 #include <QScrollArea>
 #include <QStyle>
 #include <QTextLayout>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <array>
 
 namespace Qafl::Home
 {
@@ -76,6 +79,22 @@ namespace Qafl::Home
         constexpr int FavoriteGap = 10;
         constexpr int RefreshDebounceMs = 150;
         constexpr int SafetyDebounceMs = 500;
+
+        struct QuickAction
+        {
+            const char* command;
+            const char* objectName;
+            const char* label;
+            const char* icon;
+        };
+
+        constexpr std::array<QuickAction, 4> QuickActions{{
+            {"actionEntryNew", "qaflHomeQuickNewItem", QT_TRANSLATE_NOOP("Qafl::Home", "New item"), "entry-new"},
+            {"actionPasswordGenerator", "qaflHomeQuickGenerate", QT_TRANSLATE_NOOP("Qafl::Home", "Generate password"),
+             "password-generator"},
+            {"actionImport", "qaflHomeQuickImport", QT_TRANSLATE_NOOP("Qafl::Home", "Import"), "document-import"},
+            {"actionSettings", "qaflHomeQuickSettings", QT_TRANSLATE_NOOP("Qafl::Home", "Settings"), "configure"},
+        }};
 
         bool hasRtl(QStringView text)
         {
@@ -295,7 +314,7 @@ namespace Qafl::Home
     // ---------------------------------------------------------------------------------------------------------------
     // Local presentation widgets
 
-    class Widget::CardFrame final : public QFrame
+    class Widget::CardFrame : public QFrame
     {
     public:
         explicit CardFrame(QWidget* parent)
@@ -326,9 +345,16 @@ namespace Qafl::Home
             setMinimumHeight(72);
             setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
-            auto* layout = new QHBoxLayout(this);
+            auto* layout = new QVBoxLayout(this);
             layout->setContentsMargins(0, 12, 0, 8);
-            layout->setSpacing(0);
+            layout->setSpacing(4);
+
+            m_date = new QLabel(this);
+            m_date->setObjectName(QStringLiteral("qaflHomeDate"));
+            m_date->setTextFormat(Qt::PlainText);
+            m_date->setProperty("qaflSecondary", true);
+            Type::apply(m_date, Type::caption);
+            layout->addWidget(m_date, 0, Qt::AlignLeading);
 
             m_label = new QLabel(this);
             m_label->setObjectName(QStringLiteral("qaflHomeGreeting"));
@@ -337,12 +363,13 @@ namespace Qafl::Home
             m_label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
             m_label->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
             Type::apply(m_label, Type::display);
-            layout->addWidget(m_label, 0, Qt::AlignLeading | Qt::AlignVCenter);
-            layout->addStretch(1);
+            layout->addWidget(m_label, 0, Qt::AlignLeading);
         }
 
-        void setGreeting(const QString& text)
+        void setGreeting(const QDateTime& now, const QString& name)
         {
+            m_date->setText(Settings::uiLocale().toString(now.date(), Text::tr("dddd, d MMMM")));
+            const auto text = greetingText(now.time(), name);
             m_label->setText(text);
             m_label->setAccessibleName(text);
             update();
@@ -372,7 +399,7 @@ namespace Qafl::Home
             const int cornerWidth = qMin(260, bounds.width() / 2);
             const QRect cornerRect = QStyle::visualRect(
                 layoutDirection(), bounds, QRect(bounds.width() - cornerWidth, 0, cornerWidth, bounds.height()));
-            const QRect textExclusion = m_label->geometry().adjusted(-24, -12, 24, 12);
+            const QRect textExclusion = m_label->geometry().united(m_date->geometry()).adjusted(-24, -12, 24, 12);
             const QRegion clip = QRegion(cornerRect).subtracted(textExclusion);
             if (clip.isEmpty()) {
                 return;
@@ -406,6 +433,7 @@ namespace Qafl::Home
         }
 
     private:
+        QLabel* m_date = nullptr;
         QLabel* m_label = nullptr;
         QSize m_latticeSize;
         QPainterPath m_strokes;
@@ -531,7 +559,7 @@ namespace Qafl::Home
         Tone m_tone = Tone::Neutral;
     };
 
-    class Widget::RecentRow final : public QWidget
+    class Widget::RecentRow final : public CardFrame
     {
     public:
         class ItemButton final : public QAbstractButton
@@ -669,16 +697,17 @@ namespace Qafl::Home
         };
 
         RecentRow(Entry* entry, bool autoTypeVisible, QWidget* parent)
-            : QWidget(parent)
+            : CardFrame(parent)
             , m_entry(entry)
             , m_item(new ItemButton(this))
             , m_fill(new HomePushButton(this))
         {
             setObjectName(QStringLiteral("qaflHomeRecentRow"));
             setFixedHeight(RecentRowHeight);
+            setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 
             auto* layout = new QHBoxLayout(this);
-            layout->setContentsMargins(0, 0, 10, 0);
+            layout->setContentsMargins(6, 0, 6, 0);
             layout->setSpacing(8);
             layout->addWidget(m_item, 1);
 
@@ -1058,22 +1087,21 @@ namespace Qafl::Home
         Type::apply(m_recentHeading, Type::subtitle);
         recentSectionLayout->addWidget(m_recentHeading);
 
-        m_recentCard = new CardFrame(recentSection);
-        m_recentCard->setObjectName(QStringLiteral("qaflHomeRecentCard"));
-        m_recentLayout = new QVBoxLayout(m_recentCard);
-        m_recentLayout->setContentsMargins(6, 6, 6, 6);
-        m_recentLayout->setSpacing(2);
+        m_recentGridHost = new QWidget(recentSection);
+        m_recentGridHost->setObjectName(QStringLiteral("qaflHomeRecentCard"));
+        m_recentLayout = new QGridLayout(m_recentGridHost);
+        m_recentLayout->setContentsMargins(0, 0, 0, 0);
+        m_recentLayout->setSpacing(FavoriteGap);
+        recentSectionLayout->addWidget(m_recentGridHost);
 
-        m_recentEmpty = new QLabel(m_recentCard);
+        m_recentEmpty = new QLabel(recentSection);
         m_recentEmpty->setObjectName(QStringLiteral("qaflHomeRecentEmpty"));
         m_recentEmpty->setTextFormat(Qt::PlainText);
         m_recentEmpty->setWordWrap(true);
         m_recentEmpty->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-        m_recentEmpty->setContentsMargins(12, 10, 12, 10);
         m_recentEmpty->setProperty("qaflSecondary", true);
         Type::apply(m_recentEmpty, Type::body);
-        m_recentLayout->addWidget(m_recentEmpty);
-        recentSectionLayout->addWidget(m_recentCard);
+        recentSectionLayout->addWidget(m_recentEmpty);
         col->addWidget(recentSection);
 
         // 6. Favorites section (up to 8 compact tiles in a grid).
@@ -1106,6 +1134,40 @@ namespace Qafl::Home
         Type::apply(m_favoritesEmpty, Type::body);
         favoritesSectionLayout->addWidget(m_favoritesEmpty);
         col->addWidget(favoritesSection);
+
+        auto* quickSection = new QWidget(m_column);
+        auto* quickLayout = new QVBoxLayout(quickSection);
+        quickLayout->setContentsMargins(0, 4, 0, 0);
+        quickLayout->setSpacing(8);
+        m_quickHeading = new QLabel(quickSection);
+        m_quickHeading->setObjectName(QStringLiteral("qaflHomeQuickHeading"));
+        Type::apply(m_quickHeading, Type::subtitle);
+        quickLayout->addWidget(m_quickHeading);
+        m_quickGrid = new QGridLayout;
+        m_quickGrid->setSpacing(FavoriteGap);
+        quickLayout->addLayout(m_quickGrid);
+        col->addWidget(quickSection);
+
+        for (const auto& quick : QuickActions) {
+            auto* tile = new QToolButton(quickSection);
+            tile->setObjectName(QLatin1String(quick.objectName));
+            tile->setProperty("qaflHomeQuickAction", true);
+            tile->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+            tile->setIconSize({20, 20});
+            tile->setMinimumHeight(FavoriteTileHeight);
+            tile->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+            tile->setFocusPolicy(Qt::StrongFocus);
+            Type::apply(tile, Type::controlLabelRegular);
+            tile->installEventFilter(this);
+            m_quickButtons.append(tile);
+
+            auto* action = window()->findChild<QAction*>(QLatin1String(quick.command));
+            tile->setEnabled(action && action->isEnabled());
+            if (action) {
+                connect(action, &QAction::changed, tile, [tile, action] { tile->setEnabled(action->isEnabled()); });
+                connect(tile, &QToolButton::clicked, action, &QAction::trigger);
+            }
+        }
         col->addStretch(1);
 
         for (QWidget* w : {static_cast<QWidget*>(m_nameEdit),
@@ -1172,6 +1234,7 @@ namespace Qafl::Home
             delete row;
         }
         m_recentRows.clear();
+        m_recentGridHost->hide();
         m_recentEmpty->show();
 
         for (auto* tile : m_favoriteTiles) {
@@ -1206,6 +1269,9 @@ namespace Qafl::Home
         for (auto* tile : m_favoriteTiles) {
             addIfFocusable(tile);
         }
+        for (auto* tile : m_quickButtons) {
+            addIfFocusable(tile);
+        }
     }
 
     void Widget::showEvent(QShowEvent* event)
@@ -1216,8 +1282,10 @@ namespace Qafl::Home
         if (m_dirty) {
             refresh();
         } else {
+            relayoutRecentRows();
             relayoutFavorites();
         }
+        relayoutQuickActions();
         ensureSafetyAnalysis();
     }
 
@@ -1231,7 +1299,9 @@ namespace Qafl::Home
     void Widget::resizeEvent(QResizeEvent* event)
     {
         QWidget::resizeEvent(event);
+        relayoutRecentRows();
         relayoutFavorites();
+        relayoutQuickActions();
     }
 
     void Widget::changeEvent(QEvent* event)
@@ -1263,6 +1333,9 @@ namespace Qafl::Home
         case QEvent::LayoutDirectionChange:
             update();
             break;
+        case QEvent::FontChange:
+            relayoutQuickActions();
+            break;
         default:
             break;
         }
@@ -1273,6 +1346,16 @@ namespace Qafl::Home
         if (event->type() == QEvent::FocusIn && m_scroll) {
             if (auto* child = qobject_cast<QWidget*>(watched)) {
                 m_scroll->ensureWidgetVisible(child, 16, 24);
+            }
+        }
+        if (event->type() == QEvent::KeyPress) {
+            auto* tile = qobject_cast<QToolButton*>(watched);
+            const auto* key = static_cast<QKeyEvent*>(event);
+            if (tile && (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter)) {
+                if (!key->isAutoRepeat()) {
+                    tile->click();
+                }
+                return true;
             }
         }
         return QWidget::eventFilter(watched, event);
@@ -1351,7 +1434,7 @@ namespace Qafl::Home
     void Widget::refreshGreetingAndPrompt()
     {
         const QString name = Settings::homeUserName();
-        m_greetingHeader->setGreeting(greetingText(Clock::currentDateTime().time(), name));
+        m_greetingHeader->setGreeting(Clock::currentDateTime(), name);
 
         const bool showPrompt = !Settings::homeNameAsked();
         m_nameCard->setVisible(showPrompt);
@@ -1390,6 +1473,14 @@ namespace Qafl::Home
         m_recentEmpty->setText(Text::tr("Items you use will appear here."));
         m_favoritesHeading->setText(Text::tr("Favorites"));
         m_favoritesEmpty->setText(Text::tr("Star an item to keep it here."));
+        m_quickHeading->setText(Text::tr("Quick actions"));
+        for (std::size_t i = 0; i < QuickActions.size(); ++i) {
+            auto* tile = m_quickButtons.at(i);
+            const auto label = Text::tr(QuickActions[i].label);
+            tile->setText(label);
+            tile->setAccessibleName(label);
+        }
+        relayoutQuickActions();
     }
 
     void Widget::refreshConfigChips()
@@ -1444,6 +1535,7 @@ namespace Qafl::Home
             delete row;
         }
         m_recentRows.clear();
+        m_recentColumns = 0;
 
         const auto database = (m_database && !m_database->isLocked()) ? m_database->database() : QSharedPointer<Database>();
         const auto entries = recentEntries(database, MaxRecentItems);
@@ -1453,7 +1545,7 @@ namespace Qafl::Home
         const bool autoTypeVisible = !autoTypeAction || autoTypeAction->isVisible();
 
         for (auto* entry : entries) {
-            auto* row = new RecentRow(entry, autoTypeVisible, m_recentCard);
+            auto* row = new RecentRow(entry, autoTypeVisible, m_recentGridHost);
             row->itemButton()->installEventFilter(this);
             row->fillButton()->installEventFilter(this);
             connect(row->itemButton(), &QAbstractButton::clicked, this, [this, ptr = QPointer<Entry>(entry)] {
@@ -1466,10 +1558,31 @@ namespace Qafl::Home
                     emit entryFillRequested(ptr.data());
                 }
             });
-            m_recentLayout->addWidget(row);
             m_recentRows.append(row);
         }
+        m_recentGridHost->setVisible(!m_recentRows.isEmpty());
         m_recentEmpty->setVisible(m_recentRows.isEmpty());
+        relayoutRecentRows();
+    }
+
+    void Widget::relayoutRecentRows()
+    {
+        if (m_recentRows.isEmpty()) {
+            return;
+        }
+        const int columns = width() - 56 >= 2 * 220 + FavoriteGap ? 2 : 1;
+        if (columns == m_recentColumns) {
+            return;
+        }
+        m_recentColumns = columns;
+        for (auto* row : m_recentRows) {
+            m_recentLayout->removeWidget(row);
+        }
+        m_recentLayout->setColumnStretch(0, 1);
+        m_recentLayout->setColumnStretch(1, columns == 2 ? 1 : 0);
+        for (int i = 0; i < m_recentRows.size(); ++i) {
+            m_recentLayout->addWidget(m_recentRows.at(i), i / columns, i % columns);
+        }
     }
 
     void Widget::rebuildFavoriteTiles()
@@ -1542,12 +1655,41 @@ namespace Qafl::Home
         for (auto* tile : m_favoriteTiles) {
             tile->refresh();
         }
+        for (std::size_t i = 0; i < QuickActions.size(); ++i) {
+            m_quickButtons.at(i)->setIcon(icons()->icon(QLatin1String(QuickActions[i].icon)));
+        }
+        relayoutQuickActions();
         m_greetingHeader->update();
         m_safetyCard->update();
         m_backupChip->update();
         m_totpChip->update();
         m_autoLockChip->update();
         update();
+    }
+
+    void Widget::relayoutQuickActions()
+    {
+        if (m_quickButtons.isEmpty()) {
+            return;
+        }
+        int tileWidth = 0;
+        for (auto* tile : m_quickButtons) {
+            tileWidth = qMax(tileWidth, tile->sizeHint().width());
+        }
+        const int available = width() - 56;
+        const int columns = available >= 4 * tileWidth + 3 * FavoriteGap ? 4
+                            : available >= 2 * tileWidth + FavoriteGap ? 2 : 1;
+        if (columns == m_quickColumns) {
+            return;
+        }
+        m_quickColumns = columns;
+        for (auto* tile : m_quickButtons) {
+            m_quickGrid->removeWidget(tile);
+        }
+        for (int i = 0; i < m_quickButtons.size(); ++i) {
+            m_quickGrid->setColumnStretch(i, i < columns ? 1 : 0);
+            m_quickGrid->addWidget(m_quickButtons.at(i), i / columns, i % columns);
+        }
     }
 
     void Widget::saveName()

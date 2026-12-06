@@ -18,13 +18,18 @@
 #ifndef QAFL_VAULTSETTINGS_H
 #define QAFL_VAULTSETTINGS_H
 
+class QColor;
+class Database;
 class DatabaseSettingsDialog;
+class QPushButton;
 class QStandardItem;
 class QString;
 
 namespace Qafl::VaultSettings
 {
     void install(DatabaseSettingsDialog* dialog);
+    void setHeading(DatabaseSettingsDialog* dialog, const Database& database);
+    void setPublicColorPreview(QPushButton* button, const QColor& color);
     void showSecurityPage(DatabaseSettingsDialog* dialog, int index);
     void showRemoteSection(DatabaseSettingsDialog* dialog);
     QStandardItem* storedBrowserKeyItem(const QString& value);

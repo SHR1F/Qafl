@@ -17,11 +17,13 @@
 
 #include "QaflVaultSettings.h"
 
+#include "QaflLanguage.h"
 #include "QaflSettingsPages.h"
 #include "QaflType.h"
 
 #include "core/Config.h"
 #include "core/Database.h"
+#include "core/Metadata.h"
 #include "core/Tools.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
@@ -55,8 +57,10 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QListWidget>
+#include <QPainter>
 #include <QPlainTextEdit>
 #include <QPointer>
+#include <QPixmap>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScrollArea>
@@ -179,7 +183,11 @@ namespace Qafl::VaultSettings
                 label->setBuddy(pickerButton);
                 top->addWidget(label, 1);
             }
-            pickerButton->setFixedSize(32, 32);
+            pickerButton->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+            pickerButton->setMinimumHeight(32);
+            pickerButton->setIconSize({18, 18});
+            pickerButton->setText(Text::tr("Choose…"));
+            Type::apply(pickerButton, Type::controlLabelRegular);
             pickerButton->setAccessibleDescription(description);
             top->addWidget(pickerButton, 0);
             if (clearButton) {
@@ -284,6 +292,9 @@ namespace Qafl::VaultSettings
                 m_dialog->installEventFilter(this);
 
                 configureCategoryList(m_categories);
+                m_categories->setProperty("qaflVaultSettingsCategories", true);
+                m_categories->setFrameShape(QFrame::NoFrame);
+                m_categories->viewport()->setAutoFillBackground(false);
                 buildPages();
                 updateSidebarWidth(m_categories);
             }
@@ -1384,6 +1395,40 @@ namespace Qafl::VaultSettings
         }
         SettingsPages::configureDialogChrome(dialog);
         new VaultSettingsController(dialog);
+    }
+
+    void setHeading(DatabaseSettingsDialog* dialog, const Database& database)
+    {
+        const auto canonicalPath = database.canonicalFilePath();
+        const auto path = canonicalPath.isEmpty() ? database.filePath() : canonicalPath;
+        const auto name = database.metadata()->name().trimmed();
+        const auto title = name.isEmpty() ? QFileInfo(path).completeBaseName() : name;
+        const auto displayName = dialog->isRightToLeft() ? isolateBidi(title) : title;
+        dialog->setHeadline(title.isEmpty() ? Text::tr("Vault settings")
+                                            : Text::tr("%1 · Vault settings").arg(displayName));
+        dialog->headlineLabel()->setToolTip(path);
+    }
+
+    void setPublicColorPreview(QPushButton* button, const QColor& color)
+    {
+        button->setStyleSheet({});
+        const qreal scale = button->devicePixelRatioF();
+        QPixmap swatch(qRound(18 * scale), qRound(18 * scale));
+        swatch.setDevicePixelRatio(scale);
+        swatch.fill(Qt::transparent);
+        {
+            QPainter painter(&swatch);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setPen(QColor(120, 130, 128));
+            if (color.isValid()) {
+                painter.setBrush(color);
+            }
+            painter.drawRoundedRect(QRectF(1.5, 1.5, 15, 15), 3, 3);
+            if (!color.isValid()) {
+                painter.drawLine(QPointF(4, 14), QPointF(14, 4));
+            }
+        }
+        button->setIcon(QIcon(swatch));
     }
 
     QStandardItem* storedBrowserKeyItem(const QString& value)

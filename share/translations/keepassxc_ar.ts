@@ -11812,6 +11812,18 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>فحص الأمان</translation>
     </message>
     <message>
+        <source>Recheck</source>
+        <translation>إعادة الفحص</translation>
+    </message>
+    <message>
+        <source>Vault scan complete.</source>
+        <translation>اكتمل فحص الخزنة.</translation>
+    </message>
+    <message>
+        <source>No issues found in this vault.</source>
+        <translation>لم يُعثر على مشكلات في هذه الخزنة.</translation>
+    </message>
+    <message>
         <source>Weak passwords</source>
         <translation>كلمات مرور ضعيفة</translation>
     </message>
@@ -14142,6 +14154,31 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>الرئيسية</translation>
     </message>
     <message>
+        <source>dddd, d MMMM</source>
+        <extracomment>Qt date format for the weekday, day, and month on Home.</extracomment>
+        <translation>dddd، d MMMM</translation>
+    </message>
+    <message>
+        <source>Quick actions</source>
+        <translation>إجراءات سريعة</translation>
+    </message>
+    <message>
+        <source>New item</source>
+        <translation>عنصر جديد</translation>
+    </message>
+    <message>
+        <source>Generate password</source>
+        <translation>إنشاء كلمة مرور</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>استيراد</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>الإعدادات</translation>
+    </message>
+    <message>
         <source>Untitled</source>
         <translation>بلا عنوان</translation>
     </message>
@@ -14386,6 +14423,18 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>General</source>
         <translation>عام</translation>
+    </message>
+    <message>
+        <source>Vault settings</source>
+        <translation>إعدادات الخزنة</translation>
+    </message>
+    <message>
+        <source>%1 · Vault settings</source>
+        <translation>%1 · إعدادات الخزنة</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>اختيار…</translation>
     </message>
     <message>
         <source>Security</source>

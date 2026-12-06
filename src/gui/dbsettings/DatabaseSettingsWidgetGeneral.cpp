@@ -28,8 +28,11 @@
 #include "core/Metadata.h"
 #include "gui/DatabaseIcons.h"
 #include "gui/IconModels.h"
+#include "gui/Icons.h"
 #include "gui/MessageBox.h"
 #include "gui/styles/qafl/QaflIcons.h" // QAFL-HOOK: live public icon button
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflVaultSettings.h"
 
 DatabaseSettingsWidgetGeneral::DatabaseSettingsWidgetGeneral(QWidget* parent)
     : DatabaseSettingsWidget(parent)
@@ -190,13 +193,13 @@ void DatabaseSettingsWidgetGeneral::pickPublicColor()
 void DatabaseSettingsWidgetGeneral::setupPublicColorButton(const QColor& color)
 {
     m_ui->dbPublicColorClearButton->setVisible(color.isValid());
-    if (color.isValid()) {
-        m_ui->dbPublicColorButton->setStyleSheet(QString("background-color:%1").arg(color.name()));
-        m_ui->dbPublicColorButton->setProperty("color", color.name());
+    auto* button = m_ui->dbPublicColorButton;
+    if (Qafl::isActive()) {
+        Qafl::VaultSettings::setPublicColorPreview(button, color);
     } else {
-        m_ui->dbPublicColorButton->setStyleSheet("");
-        m_ui->dbPublicColorButton->setProperty("color", {});
+        button->setStyleSheet(color.isValid() ? QStringLiteral("background-color:%1").arg(color.name()) : QString());
     }
+    button->setProperty("color", color.isValid() ? QVariant(color.name()) : QVariant());
 }
 
 void DatabaseSettingsWidgetGeneral::pickPublicIcon()
@@ -248,7 +251,8 @@ void DatabaseSettingsWidgetGeneral::setupPublicIconButton(int iconIndex)
         m_ui->dbPublicIconButton->setProperty("iconIndex", iconIndex);
         m_ui->dbPublicIconClearButton->setVisible(true);
     } else {
-        m_ui->dbPublicIconButton->setIcon(QIcon());
+        m_ui->dbPublicIconButton->setIcon(Qafl::isActive() ? icons()->icon(QStringLiteral("preferences-desktop-icons"))
+                                                         : QIcon());
         m_ui->dbPublicIconButton->setProperty("iconIndex", -1);
         m_ui->dbPublicIconClearButton->setVisible(false);
     }

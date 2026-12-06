@@ -34,6 +34,7 @@
 #include "core/Global.h"
 #include "gui/Icons.h"
 #include "gui/styles/qafl/QaflDialogs.h" // QAFL-HOOK: calm vault settings
+#include "gui/styles/qafl/QaflVaultSettings.h"
 
 #include <QScrollArea>
 
@@ -97,7 +98,11 @@ void DatabaseSettingsDialog::load(const QSharedPointer<Database>& db)
 {
     // Default to the main page on load
     setCurrentPage(0);
-    setHeadline(tr("Database Settings: %1").arg(db->canonicalFilePath()));
+    if (Qafl::isActive()) {
+        Qafl::VaultSettings::setHeading(this, *db);
+    } else {
+        setHeadline(tr("Database Settings: %1").arg(db->canonicalFilePath()));
+    }
 
     m_generalWidget->loadSettings(db);
     m_databaseKeyWidget->loadSettings(db);

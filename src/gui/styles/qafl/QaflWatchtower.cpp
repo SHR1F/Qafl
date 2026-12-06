@@ -240,6 +240,134 @@ namespace Qafl::Watchtower
             return result;
         }
 
+        struct IssueAppearance
+        {
+            const char* icon;
+            QRgb Tokens::*foreground;
+            QRgb Tokens::*background;
+        };
+
+        constexpr std::array<IssueAppearance, CategoryCount> IssueAppearances{{
+            {"password-copy", &Tokens::danger, &Tokens::bannerDanger},
+            {"shield-alert", &Tokens::danger, &Tokens::bannerDanger},
+            {"lock-open-alert", &Tokens::danger, &Tokens::bannerDanger},
+            {"entry-expire", &Tokens::warning, &Tokens::bannerWarning},
+            {"totp", &Tokens::warning, &Tokens::bannerWarning},
+            {"fingerprint", &Tokens::info, &Tokens::bannerInfo},
+            {"view-history", &Tokens::info, &Tokens::bannerInfo},
+            {"reports-exclude", &Tokens::textSecondary, &Tokens::bgControl},
+        }};
+
+        class IssueButton final : public QPushButton
+        {
+        public:
+            IssueButton(QWidget* parent, std::size_t issue)
+                : QPushButton(parent)
+                , m_appearance(IssueAppearances[issue])
+                , m_badge(new QWidget(this))
+                , m_countBadge(new QWidget(this))
+                , m_chevron(new QWidget(this))
+            {
+                setAutoDefault(false);
+                setCheckable(true);
+                setCursor(Qt::PointingHandCursor);
+                setAttribute(Qt::WA_Hover);
+                setAttribute(Qt::WA_LayoutUsesWidgetRect);
+                QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+                policy.setHeightForWidth(true);
+                setSizePolicy(policy);
+
+                auto* row = new QHBoxLayout(this);
+                row->setContentsMargins(10, 9, 10, 9);
+                row->setSpacing(8);
+                m_badge->setFixedSize(30, 30);
+                row->addWidget(m_badge, 0, Qt::AlignVCenter);
+
+                auto* words = new QVBoxLayout;
+                words->setSpacing(2);
+                auto* title = label(this, Text::tr(Issues[issue].title), Type::bodyStrong);
+                auto* description = label(this, Text::tr(Issues[issue].description), Type::caption);
+                description->setProperty("qaflSecondary", true);
+                words->addWidget(title);
+                words->addWidget(description);
+                row->addLayout(words, 1);
+
+                row->addWidget(m_countBadge, 0, Qt::AlignVCenter);
+                m_chevron->setFixedSize(14, 16);
+                row->addWidget(m_chevron, 0, Qt::AlignVCenter);
+                for (auto* child : {m_badge, m_countBadge, m_chevron, static_cast<QWidget*>(title),
+                                    static_cast<QWidget*>(description)}) {
+                    child->setAttribute(Qt::WA_TransparentForMouseEvents);
+                }
+            }
+
+            void setCount(int count)
+            {
+                m_count = formatNumber(count);
+                m_hasFindings = count > 0;
+                const QFontMetrics metrics(Type::captionStrong());
+                m_countBadge->setFixedSize(qMax(26, metrics.horizontalAdvance(m_count) + 12),
+                                           qMax(22, metrics.height() + 6));
+                update();
+            }
+
+            QSize sizeHint() const override
+            {
+                return {310, qMax(58, heightForWidth(310))};
+            }
+
+            QSize minimumSizeHint() const override
+            {
+                return {190, 58};
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto colors = current();
+                const QColor border(hasFocus() || isChecked() ? colors.accent : colors.borderSubtle);
+                const qreal borderWidth = hasFocus() ? focusRingWidth() : 1;
+                const qreal inset = borderWidth / 2;
+                const QColor surface(isDown() || isChecked() ? colors.accentSubtle
+                                     : underMouse() ? colors.bgControlHover : colors.bgSurface);
+
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setPen(QPen(border, borderWidth));
+                painter.setBrush(surface);
+                painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 10, 10);
+                painter.setPen(Qt::NoPen);
+
+                const QColor iconColor(colors.*m_appearance.foreground);
+                const QColor badgeColor(colors.*m_appearance.background);
+                const auto badge = m_badge->geometry();
+                painter.setBrush(badgeColor);
+                painter.drawRoundedRect(badge, 8, 8);
+                icons()->icon(QLatin1String(m_appearance.icon), true, iconColor)
+                    .paint(&painter, badge.adjusted(6, 6, -6, -6));
+
+                const QColor countColor(m_hasFindings ? iconColor : QColor(colors.textSecondary));
+                const auto countRect = m_countBadge->geometry();
+                painter.setBrush(m_hasFindings ? badgeColor : QColor(colors.bgControl));
+                painter.drawRoundedRect(countRect, countRect.height() / 2.0, countRect.height() / 2.0);
+                painter.setFont(Type::captionStrong());
+                painter.setPen(countColor);
+                painter.drawText(countRect, Qt::AlignCenter, m_count);
+
+                const auto* chevron = layoutDirection() == Qt::RightToLeft ? "chevron-left" : "chevron-right";
+                icons()->icon(QLatin1String(chevron), true, QColor(colors.textSecondary))
+                    .paint(&painter, m_chevron->geometry());
+            }
+
+        private:
+            IssueAppearance m_appearance;
+            QWidget* m_badge;
+            QWidget* m_countBadge;
+            QWidget* m_chevron;
+            QString m_count;
+            bool m_hasFindings = false;
+        };
+
         class Surface final : public QWidget
         {
         public:
@@ -254,8 +382,8 @@ namespace Qafl::Watchtower
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setPen(QColor(current().borderSubtle));
-                painter.setBrush(palette().brush(QPalette::Base));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 9, 9);
+                painter.setBrush(QColor(current().bgSurface));
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
             }
         };
 
@@ -914,7 +1042,12 @@ namespace Qafl::Watchtower
         }
     }
 
-    void Analysis::request()
+    bool Analysis::isRunning() const
+    {
+        return m_state->running;
+    }
+
+    void Analysis::request(bool refresh)
     {
         auto& state = *m_state;
         if (state.root != state.database->rootGroup()) {
@@ -923,7 +1056,7 @@ namespace Qafl::Watchtower
         } else if (state.revision != state.database->dirtyRevision()) {
             clear();
         }
-        if (state.root && !state.running && !state.report) {
+        if (state.root && !state.running && (refresh || !state.report)) {
             state.running = true;
             state.work.start(0);
         }
@@ -1271,14 +1404,22 @@ namespace Qafl::Watchtower
         m_scroll->setObjectName(QStringLiteral("qaflRadarScroll"));
         m_scroll->setWidgetResizable(true);
         m_scroll->setFrameShape(QFrame::NoFrame);
+        m_scroll->viewport()->setBackgroundRole(QPalette::Window);
         outer->addWidget(m_scroll);
-        auto* content = new QWidget;
+        auto* scrollBody = new QWidget;
+        auto* columns = new QHBoxLayout(scrollBody);
+        columns->setContentsMargins(16, 14, 16, 16);
+        auto* content = new QWidget(scrollBody);
+        content->setMaximumWidth(880);
+        columns->addStretch(1);
+        columns->addWidget(content, 100);
+        columns->addStretch(1);
         auto* page = new QVBoxLayout(content);
-        page->setContentsMargins(16, 14, 16, 16);
+        page->setContentsMargins(0, 0, 0, 0);
         page->setSpacing(12);
 
-        m_header = new QBoxLayout(QBoxLayout::LeftToRight);
-        m_header->setSpacing(12);
+        auto* header = new QHBoxLayout;
+        header->setSpacing(12);
         auto* words = new QVBoxLayout;
         words->setSpacing(2);
         words->addWidget(label(content, Text::tr("Safety Check"), Type::title));
@@ -1286,11 +1427,41 @@ namespace Qafl::Watchtower
         m_summary->setObjectName(QStringLiteral("qaflRadarSummary"));
         m_summary->setProperty("qaflSecondary", true);
         words->addWidget(m_summary);
-        m_header->addLayout(words, 1);
-        auto* reports = button(content, Text::tr("Advanced reports"), "qaflRadarAdvancedReports");
-        m_header->addWidget(reports, 0, Qt::AlignTrailing | Qt::AlignVCenter);
-        connect(reports, &QPushButton::clicked, this, &Widget::advancedReportsRequested);
-        page->addLayout(m_header);
+        header->addLayout(words, 1);
+        m_recheck = button(content, Text::tr("Recheck"), "qaflRadarRecheck");
+        m_recheck->setAccessibleName(m_recheck->text());
+        m_recheck->setProperty("qaflSecondaryButton", true);
+        m_recheck->setIcon(icons()->icon(QStringLiteral("refresh")));
+        header->addWidget(m_recheck, 0, Qt::AlignTrailing | Qt::AlignVCenter);
+        connect(m_recheck, &QPushButton::clicked, this, [this] {
+            if (m_analysis && m_loaded) {
+                m_analysis->request(true);
+                m_recheck->setEnabled(false);
+                m_summary->setText(Text::tr("Checking vault on this device…"));
+            }
+        });
+        page->addLayout(header);
+
+        m_cleanState = new QWidget(content);
+        m_cleanState->setObjectName(QStringLiteral("qaflRadarCleanState"));
+        auto* cleanLayout = new QVBoxLayout(m_cleanState);
+        cleanLayout->setContentsMargins(16, 24, 16, 24);
+        cleanLayout->setSpacing(6);
+        auto* cleanIcon = new QLabel(m_cleanState);
+        const auto refreshCleanIcon = [cleanIcon] {
+            cleanIcon->setPixmap(icons()->icon(QStringLiteral("security-high"), true, QColor(current().accent))
+                                    .pixmap(QSize(36, 36), cleanIcon->devicePixelRatioF()));
+        };
+        refreshCleanIcon();
+        cleanLayout->addWidget(cleanIcon, 0, Qt::AlignHCenter);
+        auto* cleanTitle = label(m_cleanState, Text::tr("Everything looks good"), Type::subtitle);
+        cleanTitle->setAlignment(Qt::AlignCenter);
+        cleanLayout->addWidget(cleanTitle);
+        auto* cleanDescription = label(m_cleanState, Text::tr("No issues found in this vault."));
+        cleanDescription->setProperty("qaflSecondary", true);
+        cleanDescription->setAlignment(Qt::AlignCenter);
+        cleanLayout->addWidget(cleanDescription);
+        page->addWidget(m_cleanState);
 
         auto* hero = card(content, "qaflRadarFixNext");
         m_hero = hero->parentWidget();
@@ -1329,49 +1500,34 @@ namespace Qafl::Watchtower
             m_list->setFocus();
         });
 
-        auto* survival = card(content, "qaflRadarSurvival");
-        survival->addWidget(label(survival->parentWidget(), Text::tr("Vault protection"), Type::bodyStrong));
-        m_survivalLayout = new QBoxLayout(QBoxLayout::LeftToRight);
-        m_survivalLayout->setSpacing(8);
-        m_encryption = label(survival->parentWidget());
-        m_encryption->setObjectName(QStringLiteral("qaflRadarEncryption"));
-        m_backup = button(survival->parentWidget(), {}, "qaflRadarBackup");
-        auto* emergency = button(survival->parentWidget(), Text::tr("Emergency recovery sheet"), "qaflRadarEmergency");
-        m_survivalLayout->addWidget(m_encryption, 1);
-        m_survivalLayout->addWidget(m_backup, 0, Qt::AlignLeading);
-        m_survivalLayout->addWidget(emergency, 0, Qt::AlignLeading);
-        survival->addLayout(m_survivalLayout);
-        page->addWidget(survival->parentWidget());
-        connect(m_backup, &QPushButton::clicked, this, &Widget::backupSettingsRequested);
-        connect(emergency, &QPushButton::clicked, this, &Widget::emergencySheetRequested);
-
-        m_split = new QBoxLayout(QBoxLayout::LeftToRight);
+        m_issues = new QWidget(content);
+        m_split = new QBoxLayout(QBoxLayout::LeftToRight, m_issues);
+        m_split->setContentsMargins(0, 0, 0, 0);
         m_split->setSpacing(12);
-        auto* railLayout = card(content, "qaflRadarCategories");
-        auto* rail = railLayout->parentWidget();
+        auto* rail = new QWidget(m_issues);
+        rail->setObjectName(QStringLiteral("qaflRadarCategories"));
         rail->setAccessibleName(Text::tr("Issue categories"));
+        auto* railLayout = new QVBoxLayout(rail);
+        railLayout->setContentsMargins(0, 0, 0, 0);
+        railLayout->setSpacing(6);
         railLayout->addWidget(label(rail, Text::tr("Issue categories"), Type::subtitle));
         for (std::size_t i = 0; i < Issues.size(); ++i) {
-            if (i == indexOf(Category::Reused)) {
-                railLayout->addWidget(label(rail, Text::tr("Fix first"), Type::captionStrong));
-            } else if (i == indexOf(Category::Expired)) {
-                railLayout->addWidget(label(rail, Text::tr("Soon"), Type::captionStrong));
-            } else if (i == indexOf(Category::Upgrades)) {
-                railLayout->addWidget(label(rail, Text::tr("Suggestions"), Type::captionStrong));
-            }
-            auto* issue = button(rail, {});
+            auto* issue = new IssueButton(rail, i);
             issue->setObjectName(QStringLiteral("qaflRadarCategory%1").arg(i));
-            issue->setCheckable(true);
             issue->installEventFilter(this);
             railLayout->addWidget(issue);
             m_categories[i] = issue;
             connect(issue, &QPushButton::clicked, this, [this, i](bool checked) {
                 const auto category = static_cast<Category>(i);
                 selectCategory(category == Category::Ignored && !checked ? Category::Reused : category);
+                if (m_loaded && m_split->direction() == QBoxLayout::TopToBottom) {
+                    m_scroll->ensureWidgetVisible(m_list->isVisible() ? static_cast<QWidget*>(m_list)
+                                                                      : m_detailHeading);
+                }
             });
         }
-        m_split->addWidget(rail, 0, Qt::AlignTop);
-        auto* details = card(content, "qaflRadarDetails");
+        m_split->addWidget(rail, 1, Qt::AlignTop);
+        auto* details = card(m_issues, "qaflRadarDetails");
         auto* detailSurface = details->parentWidget();
         m_detailHeading = label(detailSurface, {}, Type::subtitle);
         m_detailDescription = label(detailSurface);
@@ -1402,7 +1558,7 @@ namespace Qafl::Watchtower
         });
         details->addWidget(m_list);
         m_split->addWidget(detailSurface, 1);
-        page->addLayout(m_split);
+        page->addWidget(m_issues);
 
         auto* breach = card(content, "qaflWatchtowerBreachCard");
         auto* breachHeading = label(breach->parentWidget(), Text::tr("Breach check · optional, online"), Type::subtitle);
@@ -1425,8 +1581,31 @@ namespace Qafl::Watchtower
         breach->addWidget(m_breachButton, 0, Qt::AlignLeading);
         page->addWidget(breach->parentWidget());
         connect(m_breachButton, &QPushButton::clicked, this, &Widget::confirmBreachCheck);
+
+        auto* survival = card(content, "qaflRadarSurvival");
+        auto* protection = survival->parentWidget();
+        survival->addWidget(label(protection, Text::tr("Vault protection"), Type::subtitle));
+        m_encryption = label(protection);
+        m_encryption->setObjectName(QStringLiteral("qaflRadarEncryption"));
+        m_encryption->setProperty("qaflSecondary", true);
+        survival->addWidget(m_encryption);
+        m_survivalLayout = new QBoxLayout(QBoxLayout::LeftToRight);
+        m_survivalLayout->setSpacing(8);
+        m_backup = button(protection, {}, "qaflRadarBackup");
+        auto* emergency = button(protection, Text::tr("Emergency recovery sheet"), "qaflRadarEmergency");
+        auto* reports = button(protection, Text::tr("Advanced reports"), "qaflRadarAdvancedReports");
+        for (auto* action : {m_backup, emergency, reports}) {
+            m_survivalLayout->addWidget(action, 0, Qt::AlignLeading);
+        }
+        m_survivalLayout->addStretch(1);
+        survival->addLayout(m_survivalLayout);
+        page->addWidget(protection);
+        connect(m_backup, &QPushButton::clicked, this, &Widget::backupSettingsRequested);
+        connect(emergency, &QPushButton::clicked, this, &Widget::emergencySheetRequested);
+        connect(reports, &QPushButton::clicked, this, &Widget::advancedReportsRequested);
+
         page->addStretch();
-        m_scroll->setWidget(content);
+        m_scroll->setWidget(scrollBody);
         m_scroll->viewport()->installEventFilter(this);
 
         m_refresh.setSingleShot(true);
@@ -1438,16 +1617,20 @@ namespace Qafl::Watchtower
         });
         resetBreach();
         clearResults();
-        installThemeRefresh(this, [this] {
+        installThemeRefresh(this, [this, content, detailSurface, refreshCleanIcon] {
             if (m_list) {
                 m_list->viewport()->update();
             }
-            if (auto* contentWidget = m_scroll ? m_scroll->widget() : nullptr) {
-                contentWidget->update();
-                for (auto* child : contentWidget->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly)) {
-                    child->update();
-                }
+            content->update();
+            for (auto* child : content->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly)) {
+                child->update();
             }
+            detailSurface->update();
+            for (auto* category : m_categories) {
+                category->update();
+            }
+            refreshCleanIcon();
+            m_recheck->setIcon(icons()->icon(QStringLiteral("refresh")));
             if (auto* split = findChild<QLabel*>(QStringLiteral("qaflRadarBreachSplit"))) {
                 split->update();
             }
@@ -1656,7 +1839,6 @@ namespace Qafl::Watchtower
             const auto direction = m_scroll->width() < 610 ? QBoxLayout::TopToBottom
                                                                        : QBoxLayout::LeftToRight;
             m_split->setDirection(direction);
-            m_header->setDirection(direction);
             m_survivalLayout->setDirection(direction);
         }
         if (event->type() == QEvent::KeyPress) {
@@ -1782,8 +1964,10 @@ namespace Qafl::Watchtower
     {
         if (m_loaded && m_list->isVisible() && m_list->currentIndex().isValid()) {
             m_list->setFocus();
-        } else {
+        } else if (m_issues->isVisible()) {
             categoryFocus()->setFocus();
+        } else {
+            (m_recheck->isEnabled() ? m_recheck : m_backup)->setFocus();
         }
     }
 
@@ -1846,8 +2030,9 @@ namespace Qafl::Watchtower
         }
         for (std::size_t i = 0; i < Issues.size(); ++i) {
             const auto category = static_cast<Category>(i);
-            auto* issue = m_categories[i];
+            auto* issue = static_cast<IssueButton*>(m_categories[i]);
             const int count = m_report.count(category);
+            issue->setCount(count);
             issue->setText(Text::tr("%1 · %2").arg(Text::tr(Issues[i].title), formatNumber(count)));
             issue->setChecked(m_loaded && category == m_category);
             if (category == Category::Ignored) {
@@ -1861,8 +2046,19 @@ namespace Qafl::Watchtower
                 issue->setAccessibleDescription(Text::tr("Suggestions"));
             }
         }
-        m_summary->setText(m_loaded ? attentionText(m_report.uniqueAttention)
-                                    : Text::tr("Checking vault on this device…"));
+        const bool hasFindings = std::any_of(m_report.items.cbegin(),
+                                             m_report.items.cbegin() + indexOf(Category::Ignored),
+                                             [](const auto& items) { return !items.isEmpty(); });
+        const bool running = m_analysis && m_analysis->isRunning();
+        const bool clean = m_loaded && !hasFindings;
+        m_recheck->setEnabled(m_loaded && !running);
+        m_summary->setText(!m_loaded || running ? Text::tr("Checking vault on this device…")
+                           : clean             ? Text::tr("Vault scan complete.")
+                                               : attentionText(m_report.uniqueAttention));
+        m_cleanState->setVisible(clean);
+        if (m_loaded || !m_analysis) {
+            m_issues->setVisible(hasFindings || m_report.count(Category::Ignored) > 0);
+        }
         updateHero();
         populateDetails();
     }

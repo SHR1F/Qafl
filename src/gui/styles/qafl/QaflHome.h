@@ -35,6 +35,7 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 class QScrollArea;
+class QToolButton;
 class QVBoxLayout;
 
 namespace Qafl::Watchtower
@@ -100,7 +101,9 @@ namespace Qafl::Home
         void refreshSafetyDisplay();
         void rebuildRecentRows();
         void rebuildFavoriteTiles();
+        void relayoutRecentRows();
         void relayoutFavorites();
+        void relayoutQuickActions();
         void refreshTheme();
         void saveName();
         void dismissName();
@@ -113,7 +116,9 @@ namespace Qafl::Home
         bool m_hasSafetyResult = false;
         int m_attention = 0;
         int m_upgradeSuggestions = 0;
+        int m_recentColumns = 0;
         int m_favoriteColumns = 0;
+        int m_quickColumns = 0;
 
         QScrollArea* m_scroll = nullptr;
         QWidget* m_body = nullptr;
@@ -138,8 +143,8 @@ namespace Qafl::Home
         StatusChip* m_autoLockChip = nullptr;
 
         QLabel* m_recentHeading = nullptr;
-        CardFrame* m_recentCard = nullptr;
-        QVBoxLayout* m_recentLayout = nullptr;
+        QWidget* m_recentGridHost = nullptr;
+        QGridLayout* m_recentLayout = nullptr;
         QLabel* m_recentEmpty = nullptr;
         QList<RecentRow*> m_recentRows;
 
@@ -148,6 +153,10 @@ namespace Qafl::Home
         QGridLayout* m_favoritesGrid = nullptr;
         QLabel* m_favoritesEmpty = nullptr;
         QList<FavoriteTile*> m_favoriteTiles;
+
+        QLabel* m_quickHeading = nullptr;
+        QGridLayout* m_quickGrid = nullptr;
+        QList<QToolButton*> m_quickButtons;
     };
 
     bool isVisibleFor(const DatabaseWidget* database);

@@ -132,7 +132,9 @@ namespace Qafl::Watchtower
         ~Analysis() override;
 
         const Report* latest() const;
-        void request();
+        bool isRunning() const;
+        // An explicit refresh keeps the current report available while the same revision is rescanned.
+        void request(bool refresh = false);
         void clear();
 
     signals:
@@ -234,8 +236,9 @@ namespace Qafl::Watchtower
 
         QScrollArea* m_scroll;
         QBoxLayout* m_split = nullptr;
-        QBoxLayout* m_header;
         QBoxLayout* m_survivalLayout;
+        QWidget* m_issues;
+        QWidget* m_cleanState;
         QListView* m_list = nullptr;
         DetailModel* m_model;
         QLabel* m_detailHeading;
@@ -248,6 +251,7 @@ namespace Qafl::Watchtower
         int m_detailScroll = 0;
         int m_detailRow = -1;
         QLabel* m_summary;
+        QPushButton* m_recheck;
         QLabel* m_encryption;
         QPushButton* m_backup;
         QLabel* m_breachStatus;

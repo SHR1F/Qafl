@@ -3431,7 +3431,8 @@ private slots:
         // Build a vault with known weak + reused passwords and planted secret tokens.
         auto seedDb = makeVault("HomeRingVault", true);
         auto* root = seedDb->rootGroup();
-        auto* weakEntrySeed = addEntry(root, QStringLiteral("Weak Portal"), QStringLiteral("sam"), QStringLiteral("password"));
+        const QString weakSecret = QStringLiteral("qwerty123");
+        auto* weakEntrySeed = addEntry(root, QStringLiteral("Weak Portal"), QStringLiteral("sam"), weakSecret);
         weakEntrySeed->setNotes(notesSecret);
         auto* reusedA = addEntry(root, QStringLiteral("Shared Bank"), QStringLiteral("sam"), reusedSecret);
         reusedA->setNotes(notesSecret);
@@ -3505,7 +3506,7 @@ private slots:
         const QStringList homeTexts = collectWidgetTexts(homePage);
         QVERIFY(!homeTexts.isEmpty());
         for (const QString& text : homeTexts) {
-            for (const QString& secret : {reusedSecret, strongSecret, notesSecret, QStringLiteral("password")}) {
+            for (const QString& secret : {reusedSecret, strongSecret, notesSecret, weakSecret}) {
                 QVERIFY2(!text.contains(secret, Qt::CaseInsensitive),
                          qPrintable(QStringLiteral("Home Safety Check leaked %1 in %2").arg(secret, text)));
             }
