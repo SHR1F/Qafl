@@ -44,6 +44,7 @@
 #include "gui/group/GroupView.h"
 #include "gui/reports/ReportsDialog.h"
 #include "gui/styles/qafl/QaflCards.h"
+#include "gui/styles/qafl/QaflEdit.h"
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/styles/qafl/QaflLanguage.h"
 #include "gui/styles/qafl/QaflLayout.h"
@@ -2877,8 +2878,8 @@ private slots:
         QVERIFY(xOf(star) < xOf(fill));
         QVERIFY(xOf(fill) < xOf(edit));
         QVERIFY(xOf(edit) < xOf(more));
-        QVERIFY(fill->property("qaflSecondaryButton").toBool());
-        QVERIFY(edit->property("qaflPrimaryButton").toBool());
+        QVERIFY(fill->property("qaflPrimaryButton").toBool());
+        QVERIFY(edit->property("qaflSecondaryButton").toBool());
 
         // 3. Title block (60 px icon, 23 px DemiBold title) and bordered fields card (>= 44 px rows).
         QCOMPARE(icon->size(), QSize(60, 60));
@@ -3062,8 +3063,10 @@ private slots:
         fixture.cancel();
 
         widget->createEntry();
-        QVERIFY(upstream->isVisible());
-        QVERIFY(!fixture.card());
+        QTRY_VERIFY(fixture.card() && fixture.card()->isVisible());
+        QVERIFY(!upstream->isVisible());
+        Qafl::Edit::openFullEditor(widget);
+        QTRY_VERIFY(upstream->isVisible());
         auto* categories = upstream->findChild<QListWidget*>("categoryList");
         auto* actions = upstream->findChild<QDialogButtonBox*>("buttonBox");
         QVERIFY(categories && categories->property("qaflSettingsCategories").toBool());
