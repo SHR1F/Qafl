@@ -610,8 +610,32 @@ private slots:
             return entryIconPixmap(entry, IconSize::Large, &widget, DetailTileSize).toImage();
         };
         const auto brand = icon();
-        QVERIFY(hasPixelNear(brand, QColor(Qafl::current().accentSubtle)));
-        QVERIFY(hasPixelNear(brand, QColor(Qafl::current().accentSubtleText)));
+        QVERIFY(hasPixelNear(brand, QColor(QStringLiteral("#24292F"))));
+        QVERIFY(hasPixelNear(brand, QColor(QStringLiteral("#FFFFFF"))));
+
+        // Verify subdomain & short-domain brand matching, 4-color Google G, and Instagram gradient.
+        for (const auto& host : {QStringLiteral("web.telegram.org"), QStringLiteral("t.me")}) {
+            auto* tg = addEntry(*db, host);
+            const auto img = entryIconPixmap(tg, IconSize::Large, &widget, DetailTileSize).toImage();
+            QVERIFY(hasPixelNear(img, QColor(QStringLiteral("#26A5E4"))));
+            QVERIFY(hasPixelNear(img, QColor(QStringLiteral("#FFFFFF"))));
+        }
+        {
+            auto* gg = addEntry(*db, QStringLiteral("google.com"));
+            const auto img = entryIconPixmap(gg, IconSize::Large, &widget, DetailTileSize).toImage();
+            QVERIFY(hasPixelNear(img, QColor(QStringLiteral("#FFFFFF"))));
+            QVERIFY(hasPixelNear(img, QColor(QStringLiteral("#4285F4"))));
+            QVERIFY(hasPixelNear(img, QColor(QStringLiteral("#EA4335"))));
+            QVERIFY(hasPixelNear(img, QColor(QStringLiteral("#FBBC05"))));
+            QVERIFY(hasPixelNear(img, QColor(QStringLiteral("#34A853"))));
+        }
+        {
+            auto* ig = addEntry(*db, QStringLiteral("www.instagram.com"));
+            const auto img = entryIconPixmap(ig, IconSize::Large, &widget, DetailTileSize).toImage();
+            QVERIFY(hasPixelNear(img, QColor(QStringLiteral("#DD2A7B"))));
+            QVERIFY(hasPixelNear(img, QColor(QStringLiteral("#FFFFFF"))));
+        }
+
         Qafl::SiteLogos::backfillVault(&widget);
         QVERIFY(!widget.findChild<QProgressDialog*>("qaflSiteLogoBackfill"));
         QTest::qWait(1700);
@@ -642,6 +666,18 @@ private slots:
             }
             QCOMPARE(logoPixels, 20 * 24);
         }
+
+        // Full-bleed square app icons (>= 48px with opaque corners) clip directly to the rounded tile without a white frame.
+        const QColor appColor(24, 119, 242);
+        const auto fullBleedUuid = QUuid::createUuid();
+        db->metadata()->addCustomIcon(fullBleedUuid, makeSolidPng(64, 64, appColor));
+        entry->setIcon(fullBleedUuid);
+        const auto fullBleed = icon();
+        QCOMPARE(fullBleed.pixelColor(0, 0).alpha(), 0);
+        QVERIFY(hasPixelNear(fullBleed, appColor));
+        QCOMPARE(fullBleed.pixelColor(2, fullBleed.height() / 2), appColor);
+        QCOMPARE(fullBleed.pixelColor(fullBleed.rect().center()), appColor);
+
         QVERIFY(proxy.requests().isEmpty());
     }
 

@@ -1,122 +1,579 @@
-﻿{
-    "license":  "CC0-1.0",
-    "domains":  {
-                    "github.com":  "github",
-                    "gitlab.com":  "gitlab",
-                    "bitbucket.org":  "bitbucket",
-                    "google.com":  "google",
-                    "accounts.google.com":  "google",
-                    "gmail.com":  "gmail",
-                    "mail.google.com":  "gmail",
-                    "youtube.com":  "youtube",
-                    "drive.google.com":  "googledrive",
-                    "apple.com":  "apple",
-                    "icloud.com":  "icloud",
-                    "cloudflare.com":  "cloudflare",
-                    "vercel.com":  "vercel",
-                    "netlify.com":  "netlify",
-                    "digitalocean.com":  "digitalocean",
-                    "hetzner.com":  "hetzner",
-                    "linode.com":  "akamai",
-                    "discord.com":  "discord",
-                    "telegram.org":  "telegram",
-                    "whatsapp.com":  "whatsapp",
-                    "signal.org":  "signal",
-                    "zoom.us":  "zoom",
-                    "x.com":  "x",
-                    "twitter.com":  "x",
-                    "facebook.com":  "facebook",
-                    "instagram.com":  "instagram",
-                    "reddit.com":  "reddit",
-                    "tiktok.com":  "tiktok",
-                    "pinterest.com":  "pinterest",
-                    "snapchat.com":  "snapchat",
-                    "twitch.tv":  "twitch",
-                    "netflix.com":  "netflix",
-                    "spotify.com":  "spotify",
-                    "crunchyroll.com":  "crunchyroll",
-                    "soundcloud.com":  "soundcloud",
-                    "steam.com":  "steam",
-                    "steampowered.com":  "steam",
-                    "epicgames.com":  "epicgames",
-                    "playstation.com":  "playstation",
-                    "ea.com":  "ea",
-                    "ubisoft.com":  "ubisoft",
-                    "riotgames.com":  "riotgames",
-                    "roblox.com":  "roblox",
-                    "paypal.com":  "paypal",
-                    "stripe.com":  "stripe",
-                    "wise.com":  "wise",
-                    "revolut.com":  "revolut",
-                    "coinbase.com":  "coinbase",
-                    "binance.com":  "binance",
-                    "venmo.com":  "venmo",
-                    "cash.app":  "cashapp",
-                    "americanexpress.com":  "americanexpress",
-                    "visa.com":  "visa",
-                    "mastercard.com":  "mastercard",
-                    "proton.me":  "proton",
-                    "protonmail.com":  "protonmail",
-                    "tuta.com":  "tuta",
-                    "zoho.com":  "zoho",
-                    "gmx.net":  "gmx",
-                    "dropbox.com":  "dropbox",
-                    "box.com":  "box",
-                    "mega.nz":  "mega",
-                    "nextcloud.com":  "nextcloud",
-                    "notion.so":  "notion",
-                    "obsidian.md":  "obsidian",
-                    "figma.com":  "figma",
-                    "linear.app":  "linear",
-                    "jira.atlassian.com":  "jira",
-                    "atlassian.com":  "atlassian",
-                    "trello.com":  "trello",
-                    "asana.com":  "asana",
-                    "miro.com":  "miro",
-                    "claude.ai":  "anthropic",
-                    "anthropic.com":  "anthropic",
-                    "huggingface.co":  "huggingface",
-                    "docker.com":  "docker",
-                    "npmjs.com":  "npm",
-                    "pypi.org":  "pypi",
-                    "stackoverflow.com":  "stackoverflow",
-                    "jetbrains.com":  "jetbrains",
-                    "sentry.io":  "sentry",
-                    "datadoghq.com":  "datadog",
-                    "supabase.com":  "supabase",
-                    "firebase.google.com":  "firebase",
-                    "mongodb.com":  "mongodb",
-                    "tailscale.com":  "tailscale",
-                    "shopify.com":  "shopify",
-                    "ebay.com":  "ebay",
-                    "etsy.com":  "etsy",
-                    "aliexpress.com":  "aliexpress",
-                    "uber.com":  "uber",
-                    "airbnb.com":  "airbnb",
-                    "booking.com":  "bookingdotcom",
-                    "expedia.com":  "expedia",
-                    "doordash.com":  "doordash",
-                    "instacart.com":  "instacart",
-                    "wikipedia.org":  "wikipedia",
-                    "medium.com":  "medium",
-                    "substack.com":  "substack",
-                    "patreon.com":  "patreon",
-                    "coursera.org":  "coursera",
-                    "udemy.com":  "udemy",
-                    "duolingo.com":  "duolingo",
-                    "namecheap.com":  "namecheap",
-                    "godaddy.com":  "godaddy",
-                    "porkbun.com":  "porkbun",
-                    "gandi.net":  "gandi",
-                    "1password.com":  "1password",
-                    "bitwarden.com":  "bitwarden",
-                    "nordvpn.com":  "nordvpn",
-                    "mullvad.net":  "mullvad",
-                    "chase.com":  "chase",
-                    "bankofamerica.com":  "bankofamerica",
-                    "wellsfargo.com":  "wellsfargo",
-                    "hsbc.com":  "hsbc",
-                    "barclays.co.uk":  "barclays"
-                },
-    "version":  "16.39.0"
+{
+    "license": "CC0-1.0",
+    "domains": {
+        "github.com": "github",
+        "gitlab.com": "gitlab",
+        "bitbucket.org": "bitbucket",
+        "google.com": "google",
+        "accounts.google.com": "google",
+        "gmail.com": "gmail",
+        "mail.google.com": "gmail",
+        "youtube.com": "youtube",
+        "drive.google.com": "googledrive",
+        "apple.com": "apple",
+        "icloud.com": "icloud",
+        "cloudflare.com": "cloudflare",
+        "vercel.com": "vercel",
+        "netlify.com": "netlify",
+        "digitalocean.com": "digitalocean",
+        "hetzner.com": "hetzner",
+        "linode.com": "akamai",
+        "discord.com": "discord",
+        "telegram.org": "telegram",
+        "whatsapp.com": "whatsapp",
+        "signal.org": "signal",
+        "zoom.us": "zoom",
+        "x.com": "x",
+        "twitter.com": "x",
+        "facebook.com": "facebook",
+        "instagram.com": "instagram",
+        "reddit.com": "reddit",
+        "tiktok.com": "tiktok",
+        "pinterest.com": "pinterest",
+        "snapchat.com": "snapchat",
+        "twitch.tv": "twitch",
+        "netflix.com": "netflix",
+        "spotify.com": "spotify",
+        "crunchyroll.com": "crunchyroll",
+        "soundcloud.com": "soundcloud",
+        "steam.com": "steam",
+        "steampowered.com": "steam",
+        "epicgames.com": "epicgames",
+        "playstation.com": "playstation",
+        "ea.com": "ea",
+        "ubisoft.com": "ubisoft",
+        "riotgames.com": "riotgames",
+        "roblox.com": "roblox",
+        "paypal.com": "paypal",
+        "stripe.com": "stripe",
+        "wise.com": "wise",
+        "revolut.com": "revolut",
+        "coinbase.com": "coinbase",
+        "binance.com": "binance",
+        "venmo.com": "venmo",
+        "cash.app": "cashapp",
+        "americanexpress.com": "americanexpress",
+        "visa.com": "visa",
+        "mastercard.com": "mastercard",
+        "proton.me": "proton",
+        "protonmail.com": "protonmail",
+        "tuta.com": "tuta",
+        "zoho.com": "zoho",
+        "gmx.net": "gmx",
+        "dropbox.com": "dropbox",
+        "box.com": "box",
+        "mega.nz": "mega",
+        "nextcloud.com": "nextcloud",
+        "notion.so": "notion",
+        "obsidian.md": "obsidian",
+        "figma.com": "figma",
+        "linear.app": "linear",
+        "jira.atlassian.com": "jira",
+        "atlassian.com": "atlassian",
+        "trello.com": "trello",
+        "asana.com": "asana",
+        "miro.com": "miro",
+        "claude.ai": "anthropic",
+        "anthropic.com": "anthropic",
+        "huggingface.co": "huggingface",
+        "docker.com": "docker",
+        "npmjs.com": "npm",
+        "pypi.org": "pypi",
+        "stackoverflow.com": "stackoverflow",
+        "jetbrains.com": "jetbrains",
+        "sentry.io": "sentry",
+        "datadoghq.com": "datadog",
+        "supabase.com": "supabase",
+        "firebase.google.com": "firebase",
+        "mongodb.com": "mongodb",
+        "tailscale.com": "tailscale",
+        "shopify.com": "shopify",
+        "ebay.com": "ebay",
+        "etsy.com": "etsy",
+        "aliexpress.com": "aliexpress",
+        "uber.com": "uber",
+        "airbnb.com": "airbnb",
+        "booking.com": "bookingdotcom",
+        "expedia.com": "expedia",
+        "doordash.com": "doordash",
+        "instacart.com": "instacart",
+        "wikipedia.org": "wikipedia",
+        "medium.com": "medium",
+        "substack.com": "substack",
+        "patreon.com": "patreon",
+        "coursera.org": "coursera",
+        "udemy.com": "udemy",
+        "duolingo.com": "duolingo",
+        "namecheap.com": "namecheap",
+        "godaddy.com": "godaddy",
+        "porkbun.com": "porkbun",
+        "gandi.net": "gandi",
+        "1password.com": "1password",
+        "bitwarden.com": "bitwarden",
+        "nordvpn.com": "nordvpn",
+        "mullvad.net": "mullvad",
+        "chase.com": "chase",
+        "bankofamerica.com": "bankofamerica",
+        "wellsfargo.com": "wellsfargo",
+        "hsbc.com": "hsbc",
+        "barclays.co.uk": "barclays",
+        "t.me": "telegram",
+        "telegram.me": "telegram",
+        "wa.me": "whatsapp",
+        "fb.com": "facebook",
+        "youtu.be": "youtube",
+        "redd.it": "reddit",
+        "instagr.am": "instagram",
+        "discord.gg": "discord",
+        "gh.io": "github"
+    },
+    "version": "16.39.0",
+    "styles": {
+        "1password": [
+            "#0572EC",
+            "#FFFFFF"
+        ],
+        "airbnb": [
+            "#FF5A5F",
+            "#FFFFFF"
+        ],
+        "akamai": [
+            "#0096D6",
+            "#FFFFFF"
+        ],
+        "aliexpress": [
+            "#FF4747",
+            "#FFFFFF"
+        ],
+        "americanexpress": [
+            "#2E77BC",
+            "#FFFFFF"
+        ],
+        "anthropic": [
+            "#1F1E1D",
+            "#D97757"
+        ],
+        "apple": [
+            "#1D1D1F",
+            "#FFFFFF"
+        ],
+        "asana": [
+            "#F06A6A",
+            "#FFFFFF"
+        ],
+        "atlassian": [
+            "#0052CC",
+            "#FFFFFF"
+        ],
+        "bankofamerica": [
+            "#E31837",
+            "#FFFFFF"
+        ],
+        "barclays": [
+            "#00AEEF",
+            "#FFFFFF"
+        ],
+        "binance": [
+            "#F0B90B",
+            "#1E2026"
+        ],
+        "bitbucket": [
+            "#0052CC",
+            "#FFFFFF"
+        ],
+        "bitwarden": [
+            "#175DDC",
+            "#FFFFFF"
+        ],
+        "bookingdotcom": [
+            "#003580",
+            "#FFFFFF"
+        ],
+        "box": [
+            "#0061D5",
+            "#FFFFFF"
+        ],
+        "cashapp": [
+            "#00D632",
+            "#FFFFFF"
+        ],
+        "chase": [
+            "#117ACA",
+            "#FFFFFF"
+        ],
+        "cloudflare": [
+            "#F38020",
+            "#FFFFFF"
+        ],
+        "coinbase": [
+            "#0052FF",
+            "#FFFFFF"
+        ],
+        "coursera": [
+            "#0056D2",
+            "#FFFFFF"
+        ],
+        "crunchyroll": [
+            "#F47521",
+            "#FFFFFF"
+        ],
+        "datadog": [
+            "#632CA6",
+            "#FFFFFF"
+        ],
+        "digitalocean": [
+            "#0080FF",
+            "#FFFFFF"
+        ],
+        "discord": [
+            "#5865F2",
+            "#FFFFFF"
+        ],
+        "docker": [
+            "#2496ED",
+            "#FFFFFF"
+        ],
+        "doordash": [
+            "#FF3008",
+            "#FFFFFF"
+        ],
+        "dropbox": [
+            "#0061FF",
+            "#FFFFFF"
+        ],
+        "duolingo": [
+            "#58CC02",
+            "#FFFFFF"
+        ],
+        "ea": [
+            "#111111",
+            "#FF4747"
+        ],
+        "ebay": [
+            "#FFFFFF",
+            "#E53238"
+        ],
+        "epicgames": [
+            "#2A2A2A",
+            "#FFFFFF"
+        ],
+        "etsy": [
+            "#F1641E",
+            "#FFFFFF"
+        ],
+        "expedia": [
+            "#00355F",
+            "#FFCC00"
+        ],
+        "facebook": [
+            "#1877F2",
+            "#FFFFFF"
+        ],
+        "figma": [
+            "#1E1E1E",
+            "#FFFFFF"
+        ],
+        "firebase": [
+            "#1A2634",
+            "#FFCA28"
+        ],
+        "gandi": [
+            "#1F242D",
+            "#FFFFFF"
+        ],
+        "github": [
+            "#24292F",
+            "#FFFFFF"
+        ],
+        "gitlab": [
+            "#FC6D26",
+            "#FFFFFF"
+        ],
+        "gmail": [
+            "#FFFFFF",
+            "#EA4335"
+        ],
+        "gmx": [
+            "#1C449B",
+            "#FFFFFF"
+        ],
+        "godaddy": [
+            "#1BDBDB",
+            "#111111"
+        ],
+        "google": [
+            "#FFFFFF",
+            "#4285F4"
+        ],
+        "googledrive": [
+            "#FFFFFF",
+            "#34A853"
+        ],
+        "hetzner": [
+            "#D50C2D",
+            "#FFFFFF"
+        ],
+        "hsbc": [
+            "#DB0011",
+            "#FFFFFF"
+        ],
+        "huggingface": [
+            "#FFD21E",
+            "#1F1E1D"
+        ],
+        "icloud": [
+            "#3693F3",
+            "#FFFFFF"
+        ],
+        "instacart": [
+            "#43B02A",
+            "#FFFFFF"
+        ],
+        "instagram": [
+            "#F58529",
+            "#FFFFFF",
+            "#DD2A7B",
+            "#8134AF"
+        ],
+        "jetbrains": [
+            "#111111",
+            "#FFFFFF"
+        ],
+        "jira": [
+            "#0052CC",
+            "#FFFFFF"
+        ],
+        "linear": [
+            "#5E6AD2",
+            "#FFFFFF"
+        ],
+        "mastercard": [
+            "#1A1F24",
+            "#EB001B"
+        ],
+        "medium": [
+            "#12100E",
+            "#FFFFFF"
+        ],
+        "mega": [
+            "#D9272E",
+            "#FFFFFF"
+        ],
+        "miro": [
+            "#FFD02F",
+            "#050038"
+        ],
+        "mongodb": [
+            "#001E2B",
+            "#00ED64"
+        ],
+        "mullvad": [
+            "#192E45",
+            "#FFD524"
+        ],
+        "namecheap": [
+            "#DE3723",
+            "#FFFFFF"
+        ],
+        "netflix": [
+            "#141414",
+            "#E50914"
+        ],
+        "netlify": [
+            "#00C7B7",
+            "#0E1E25"
+        ],
+        "nextcloud": [
+            "#0082C9",
+            "#FFFFFF"
+        ],
+        "nordvpn": [
+            "#4687FF",
+            "#FFFFFF"
+        ],
+        "notion": [
+            "#FFFFFF",
+            "#191919"
+        ],
+        "npm": [
+            "#CB3837",
+            "#FFFFFF"
+        ],
+        "obsidian": [
+            "#483699",
+            "#FFFFFF"
+        ],
+        "patreon": [
+            "#181818",
+            "#FFFFFF"
+        ],
+        "paypal": [
+            "#003087",
+            "#FFFFFF"
+        ],
+        "pinterest": [
+            "#E60023",
+            "#FFFFFF"
+        ],
+        "playstation": [
+            "#003791",
+            "#FFFFFF"
+        ],
+        "porkbun": [
+            "#EF7878",
+            "#FFFFFF"
+        ],
+        "proton": [
+            "#6D4AFF",
+            "#FFFFFF"
+        ],
+        "protonmail": [
+            "#6D4AFF",
+            "#FFFFFF"
+        ],
+        "pypi": [
+            "#3775A9",
+            "#FFFFFF"
+        ],
+        "reddit": [
+            "#FF4500",
+            "#FFFFFF"
+        ],
+        "revolut": [
+            "#191C1F",
+            "#FFFFFF"
+        ],
+        "riotgames": [
+            "#D32936",
+            "#FFFFFF"
+        ],
+        "roblox": [
+            "#1E1F22",
+            "#FFFFFF"
+        ],
+        "sentry": [
+            "#362D59",
+            "#FFFFFF"
+        ],
+        "shopify": [
+            "#7AB55C",
+            "#FFFFFF"
+        ],
+        "signal": [
+            "#3A76F0",
+            "#FFFFFF"
+        ],
+        "snapchat": [
+            "#FFFC00",
+            "#111111"
+        ],
+        "soundcloud": [
+            "#FF5500",
+            "#FFFFFF"
+        ],
+        "spotify": [
+            "#1DB954",
+            "#FFFFFF"
+        ],
+        "stackoverflow": [
+            "#F48024",
+            "#FFFFFF"
+        ],
+        "steam": [
+            "#171A21",
+            "#FFFFFF"
+        ],
+        "stripe": [
+            "#635BFF",
+            "#FFFFFF"
+        ],
+        "substack": [
+            "#FF6719",
+            "#FFFFFF"
+        ],
+        "supabase": [
+            "#1C1C1C",
+            "#3ECF8E"
+        ],
+        "tailscale": [
+            "#242424",
+            "#FFFFFF"
+        ],
+        "telegram": [
+            "#26A5E4",
+            "#FFFFFF"
+        ],
+        "tiktok": [
+            "#111111",
+            "#FFFFFF"
+        ],
+        "trello": [
+            "#0052CC",
+            "#FFFFFF"
+        ],
+        "tuta": [
+            "#840010",
+            "#FFFFFF"
+        ],
+        "twitch": [
+            "#9146FF",
+            "#FFFFFF"
+        ],
+        "uber": [
+            "#111111",
+            "#FFFFFF"
+        ],
+        "ubisoft": [
+            "#111111",
+            "#FFFFFF"
+        ],
+        "udemy": [
+            "#A435F0",
+            "#FFFFFF"
+        ],
+        "venmo": [
+            "#008CFF",
+            "#FFFFFF"
+        ],
+        "vercel": [
+            "#111111",
+            "#FFFFFF"
+        ],
+        "visa": [
+            "#1A1F71",
+            "#FFFFFF"
+        ],
+        "wellsfargo": [
+            "#D71E28",
+            "#FFFFFF"
+        ],
+        "whatsapp": [
+            "#25D366",
+            "#FFFFFF"
+        ],
+        "wikipedia": [
+            "#FFFFFF",
+            "#1A1A1A"
+        ],
+        "wise": [
+            "#9FE870",
+            "#163300"
+        ],
+        "x": [
+            "#0F1419",
+            "#FFFFFF"
+        ],
+        "youtube": [
+            "#FF0000",
+            "#FFFFFF"
+        ],
+        "zoho": [
+            "#FFFFFF",
+            "#E42527"
+        ],
+        "zoom": [
+            "#0B5CFF",
+            "#FFFFFF"
+        ]
+    }
 }

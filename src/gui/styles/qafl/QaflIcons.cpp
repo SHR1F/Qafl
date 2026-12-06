@@ -43,6 +43,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
+#include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPaintDevice>
@@ -67,24 +68,50 @@ namespace
         return cache;
     }
 
-    QString brandSlug(const QUrl& origin)
+    const QJsonObject& brandCatalog()
     {
-        static const auto domains = [] {
+        static const auto catalog = [] {
             Qafl::IconTheme::name();
             QFile index(QStringLiteral(":/qafl/brands/brands/brands.json"));
             if (!index.open(QIODevice::ReadOnly)) {
                 return QJsonObject{};
             }
-            return QJsonDocument::fromJson(index.readAll()).object().value(QStringLiteral("domains")).toObject();
+            return QJsonDocument::fromJson(index.readAll()).object();
         }();
-        auto host = origin.host();
+        return catalog;
+    }
+
+    QString brandSlug(const QUrl& origin)
+    {
+        const auto domains = brandCatalog().value(QStringLiteral("domains")).toObject();
+        auto host = origin.host().toLower();
         if (host.startsWith(QLatin1String("www."))) {
             host.remove(0, 4);
         }
-        return domains.value(host).toString();
+        if (const auto exact = domains.value(host).toString(); !exact.isEmpty()) {
+            return exact;
+        }
+        // Match subdomains (e.g. web.telegram.org -> telegram.org, m.facebook.com -> facebook.com).
+        int dot = host.indexOf(QLatin1Char('.'));
+        while (dot > 0) {
+            const auto parent = host.mid(dot + 1);
+            if (!parent.contains(QLatin1Char('.'))) {
+                break;
+            }
+            if (const auto found = domains.value(parent).toString(); !found.isEmpty()) {
+                return found;
+            }
+            dot = host.indexOf(QLatin1Char('.'), dot + 1);
+        }
+        return {};
     }
 
-    void drawLogoPlate(QPainter& painter, const QRectF& rect, const QColor& fill, const QColor& border)
+    double relativeLuminance(const QColor& c)
+    {
+        return 0.2126 * c.redF() + 0.7152 * c.greenF() + 0.0722 * c.blueF();
+    }
+
+    void drawLogoPlate(QPainter& painter, const QRectF& rect, const QBrush& fill, const QColor& border)
     {
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setBrush(fill);
@@ -101,38 +128,85 @@ namespace
             return {};
         }
         const auto tokens = Qafl::current();
-        const auto key = QStringLiteral("qafl-brand/%1/%2/%3/%4/%5")
+        const bool dark = Qafl::isDark();
+        const auto key = QStringLiteral("qafl-brand-v2/%1/%2/%3/%4")
                              .arg(slug)
                              .arg(tileSize)
                              .arg(scale, 0, 'g', 17)
-                             .arg(tokens.accentSubtle)
-                             .arg(tokens.accentSubtleText);
+                             .arg(dark ? 1 : 0);
         QPixmap pixmap;
         if (QPixmapCache::find(key, &pixmap)) {
             return pixmap;
         }
 
+        const QString svgPath = QStringLiteral(":/qafl/brands/brands/%1.svg").arg(slug);
+        QFile svgFile(svgPath);
+        if (!svgFile.open(QIODevice::ReadOnly)) {
+            return {};
+        }
+        const QByteArray svgBytes = svgFile.readAll();
+        QSvgRenderer renderer(svgBytes);
+        if (!renderer.isValid()) {
+            return {};
+        }
+
+        const auto styleArr = brandCatalog().value(QStringLiteral("styles")).toObject().value(slug).toArray();
+        QColor bg(styleArr.size() >= 1 ? styleArr.at(0).toString() : QString());
+        QColor fg(styleArr.size() >= 2 ? styleArr.at(1).toString() : QString());
+        if (!bg.isValid()) {
+            bg = QColor(tokens.accentSubtle);
+        }
+        if (!fg.isValid()) {
+            fg = QColor(tokens.accentSubtleText);
+        }
+
         const int side = qMax(1, qRound(tileSize * scale));
+        const bool multiColorSvg = svgBytes.contains("fill=\"#");
+
         QImage mark(side, side, QImage::Format_ARGB32_Premultiplied);
         mark.fill(Qt::transparent);
         QPainter rendererPainter(&mark);
         rendererPainter.setRenderHint(QPainter::Antialiasing);
-        QSvgRenderer renderer(QStringLiteral(":/qafl/brands/brands/%1.svg").arg(slug));
-        if (!renderer.isValid()) {
-            return {};
-        }
-        const qreal inset = side * 0.21;
+        const qreal inset = side * 0.19;
         renderer.render(&rendererPainter, QRectF(inset, inset, side - 2 * inset, side - 2 * inset));
-        rendererPainter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-        rendererPainter.fillRect(mark.rect(), QColor(tokens.accentSubtleText));
+        if (!multiColorSvg) {
+            rendererPainter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            rendererPainter.fillRect(mark.rect(), fg);
+        }
         rendererPainter.end();
 
         pixmap = QPixmap(side, side);
         pixmap.setDevicePixelRatio(scale);
         pixmap.fill(Qt::transparent);
         mark.setDevicePixelRatio(scale);
+        const QRectF tileRect(QPointF(), pixmap.deviceIndependentSize());
+
+        QBrush plateBrush(bg);
+        if (styleArr.size() >= 3) {
+            QLinearGradient grad(tileRect.bottomLeft(), tileRect.topRight());
+            grad.setColorAt(0.0, bg);
+            const int stops = styleArr.size() - 2;
+            for (int i = 0; i < stops; ++i) {
+                const QColor stopColor(styleArr.at(i + 2).toString());
+                if (stopColor.isValid()) {
+                    grad.setColorAt(qreal(i + 1) / qreal(stops), stopColor);
+                }
+            }
+            plateBrush = QBrush(grad);
+        }
+
+        QColor border;
+        if (styleArr.size() < 3) {
+            const double bgLum = relativeLuminance(bg);
+            if (!dark && bgLum > 0.85) {
+                border = QColor(tokens.logoPlateBorder);
+            } else if (dark && bgLum < 0.12) {
+                border = QColor(tokens.borderSubtle);
+            }
+        }
+
         QPainter painter(&pixmap);
-        drawLogoPlate(painter, QRectF(QPointF(), pixmap.deviceIndependentSize()), QColor(tokens.accentSubtle), {});
+        drawLogoPlate(painter, tileRect, plateBrush, border);
         painter.drawImage(QPointF(), mark);
         painter.end();
         QPixmapCache::insert(key, pixmap);
@@ -170,6 +244,37 @@ namespace
         const QImage source = QImage::fromData(bytes);
         if (source.isNull()) {
             return {};
+        }
+
+        // Full-bleed square app icons (e.g. fetched apple-touch-icons >= 48px with opaque corners)
+        // clip directly to the rounded-square shape like 1Password, without an extra white frame.
+        const bool isSquareAppIcon = source.width() == source.height() && source.width() >= 48;
+        bool opaqueCorners = false;
+        if (isSquareAppIcon) {
+            const int maxX = source.width() - 1;
+            const int maxY = source.height() - 1;
+            opaqueCorners = source.pixelColor(0, 0).alpha() >= 240
+                            && source.pixelColor(maxX, 0).alpha() >= 240
+                            && source.pixelColor(0, maxY).alpha() >= 240
+                            && source.pixelColor(maxX, maxY).alpha() >= 240;
+        }
+        if (opaqueCorners) {
+            const QImage fullImage = source.scaled(side, side, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            QPixmap pixmap(side, side);
+            pixmap.setDevicePixelRatio(scale);
+            pixmap.fill(Qt::transparent);
+            const QRectF tileRect(QPointF(), pixmap.deviceIndependentSize());
+            QPainter painter(&pixmap);
+            painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+            QPainterPath clip;
+            const qreal radius = tileRect.width() * (14.0 / 60.0);
+            clip.addRoundedRect(tileRect, radius, radius);
+            painter.setClipPath(clip);
+            painter.scale(1.0 / scale, 1.0 / scale);
+            painter.drawImage(0, 0, fullImage);
+            painter.end();
+            cache.insert(key, new QPixmap(pixmap), qsizetype(side) * side * 4);
+            return pixmap;
         }
 
         const int contentSide = qMax(1, side - 2 * qMax(1, qRound(side * 0.12)));

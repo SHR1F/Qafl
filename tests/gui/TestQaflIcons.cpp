@@ -702,6 +702,83 @@ private slots:
         QVERIFY(hasPixelNear(darkRendered, QColor(tokens.logoPlate)));
         QVERIFY(hasPixelNear(lightRendered, QColor(tokens.bgElevated)));
     }
+
+    void testFullColorBrandGallery()
+    {
+        struct Sample {
+            const char* name;
+            const char* url;
+        };
+        const Sample samples[] = {
+            {"GitHub", "https://github.com"},
+            {"Telegram", "https://telegram.org"},
+            {"Google", "https://google.com"},
+            {"Facebook", "https://facebook.com"},
+            {"Instagram", "https://instagram.com"},
+            {"Claude", "https://claude.ai"},
+            {"Discord", "https://discord.com"},
+            {"Spotify", "https://spotify.com"},
+            {"WhatsApp", "https://whatsapp.com"},
+            {"Netflix", "https://netflix.com"},
+            {"YouTube", "https://youtube.com"},
+            {"Apple", "https://apple.com"},
+            {"Reddit", "https://reddit.com"},
+            {"X", "https://x.com"},
+            {"OpenRouter", "https://openrouter.ai"},
+            {"Payoneer", "https://payoneer.com"},
+        };
+
+        Database db;
+        QList<Entry*> entries;
+        for (const auto& s : samples) {
+            auto* e = new Entry;
+            e->setUuid(QUuid::createUuid());
+            e->setTitle(QString::fromLatin1(s.name));
+            e->setUrl(QString::fromLatin1(s.url));
+            e->setGroup(db.rootGroup());
+            entries.append(e);
+        }
+
+        const auto shotDir = qEnvironmentVariable("QAFL_SHOT_DIR");
+        const int cols = 4;
+        const int rows = (entries.size() + cols - 1) / cols;
+        const int cellW = 160;
+        const int cellH = 56;
+        const int pad = 16;
+
+        for (const bool dark : {false, true}) {
+            Qafl::setTheme(true, dark);
+            const auto tokens = Qafl::current();
+            QImage sheet(cols * cellW + pad * 2, rows * cellH + pad * 2, QImage::Format_ARGB32);
+            sheet.fill(QColor(tokens.bgWindow));
+            QPainter p(&sheet);
+            p.setRenderHint(QPainter::Antialiasing);
+            QFont font = qApp->font();
+            font.setPointSize(10);
+            font.setWeight(QFont::Medium);
+            p.setFont(font);
+
+            for (int i = 0; i < entries.size(); ++i) {
+                const QPixmap tile = Qafl::IconTheme::entryIconPixmap(
+                    entries[i], Default, nullptr, Qafl::IconTheme::ListRowTileSize);
+                QVERIFY(!tile.isNull());
+                const int col = i % cols;
+                const int row = i / cols;
+                const int x = pad + col * cellW;
+                const int y = pad + row * cellH;
+                p.drawPixmap(x, y + (cellH - Qafl::IconTheme::ListRowTileSize) / 2, tile);
+                p.setPen(QColor(tokens.textPrimary));
+                p.drawText(QRect(x + 48, y, cellW - 52, cellH), Qt::AlignVCenter | Qt::AlignLeft, entries[i]->title());
+            }
+            p.end();
+
+            if (!shotDir.isEmpty()) {
+                QVERIFY(QDir().mkpath(shotDir));
+                QVERIFY(sheet.save(QDir(shotDir).filePath(
+                    dark ? QStringLiteral("brand-gallery-dark.png") : QStringLiteral("brand-gallery-light.png"))));
+            }
+        }
+    }
 };
 
 int main(int argc, char* argv[])
