@@ -299,6 +299,90 @@ namespace Qafl::Painter
             p->drawPath(path);
         }
 
+        bool drawToggleSwitch(const QStyleOption* option, QPainter* p, const QWidget* widget)
+        {
+            const Tokens t = current();
+            const bool enabled = option->state & QStyle::State_Enabled;
+            const bool hover = enabled && (option->state & QStyle::State_MouseOver);
+            const bool checked = (option->state & QStyle::State_On) != 0;
+            const bool focus = enabled && keyboardFocus(option);
+            const bool rtl = option->direction == Qt::RightToLeft;
+
+            qreal progress = checked ? 1.0 : 0.0;
+            if (widget) {
+                const QVariant prop = widget->property("qaflToggleProgress");
+                if (prop.isValid()) {
+                    progress = qBound<qreal>(0.0, prop.toReal(), 1.0);
+                }
+            }
+
+            constexpr qreal trackW = 36.0;
+            constexpr qreal trackH = 20.0;
+            constexpr qreal trackRadius = trackH / 2.0;
+            constexpr qreal thumbInset = 2.0;
+            constexpr qreal thumbSize = trackH - thumbInset * 2.0;
+
+            QRectF track(0.0, 0.0, trackW, trackH);
+            track.moveCenter(QRectF(option->rect).center());
+
+            auto lerpColor = [](const QColor& a, const QColor& b, qreal f) {
+                return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * f,
+                                        a.greenF() + (b.greenF() - a.greenF()) * f,
+                                        a.blueF() + (b.blueF() - a.blueF()) * f,
+                                        a.alphaF() + (b.alphaF() - a.alphaF()) * f);
+            };
+
+            const QColor offTrack = c(!enabled ? t.bgControl : (hover ? t.borderInput : (isDark() ? t.bgControlHover : t.borderStrong)));
+            const QColor onTrack = c(!enabled ? t.borderStrong : (hover ? t.accentHover : t.accent));
+            const QColor trackFill = lerpColor(offTrack, onTrack, progress);
+
+            p->save();
+            p->setRenderHint(QPainter::Antialiasing);
+
+            p->setPen(Qt::NoPen);
+            p->setBrush(trackFill);
+            p->drawRoundedRect(track, trackRadius, trackRadius);
+
+            if (isHighContrast() || (progress < 0.5 && enabled)) {
+                const QColor border = c(isHighContrast() ? (checked ? t.accent : t.textPrimary)
+                                                         : (hover ? t.accent : t.borderStrong));
+                p->setPen(QPen(border, isHighContrast() ? 1.5 : 1.0));
+                p->setBrush(Qt::NoBrush);
+                p->drawRoundedRect(track.adjusted(0.5, 0.5, -0.5, -0.5), trackRadius - 0.5, trackRadius - 0.5);
+            }
+
+            const qreal travel = trackW - thumbSize - thumbInset * 2.0;
+            const qreal visualProgress = rtl ? (1.0 - progress) : progress;
+            const qreal thumbX = track.left() + thumbInset + travel * visualProgress;
+            const qreal thumbY = track.top() + thumbInset;
+            const QRectF thumbRect(thumbX, thumbY, thumbSize, thumbSize);
+
+            if (enabled && !isHighContrast()) {
+                p->setPen(Qt::NoPen);
+                p->setBrush(QColor(0, 0, 0, isDark() ? 72 : 30));
+                p->drawEllipse(thumbRect.translated(0.0, 0.8));
+            }
+            const QColor offThumb = isDark() ? c(enabled ? t.textSecondary : t.textDisabled)
+                                             : c(enabled ? t.bgElevated : t.bgSurface2);
+            const QColor onThumb = c(enabled ? t.accentOn : t.bgSurface2);
+            const QColor thumbFill = lerpColor(offThumb, onThumb, progress);
+            p->setPen(isHighContrast() ? QPen(c(t.textPrimary), 1.0) : Qt::NoPen);
+            p->setBrush(thumbFill);
+            p->drawEllipse(thumbRect);
+
+            if (focus) {
+                const int width = focusRingWidth();
+                const qreal extent = width + 1.0;
+                const QRectF focusRect = track.adjusted(-extent, -extent, extent, extent);
+                p->setPen(QPen(c(t.accent), width));
+                p->setBrush(Qt::NoBrush);
+                p->drawRoundedRect(focusRect, trackRadius + extent, trackRadius + extent);
+            }
+
+            p->restore();
+            return true;
+        }
+
         bool drawCheckBox(const QStyleOption* option, QPainter* p)
         {
             const Tokens t = current();
@@ -1049,6 +1133,9 @@ namespace Qafl::Painter
         case QStyle::PE_PanelLineEdit:
             return drawLineEditPanel(option, painter, widget);
         case QStyle::PE_IndicatorCheckBox:
+            if (widget && widget->property("qaflToggleSwitch").toBool()) {
+                return drawToggleSwitch(option, painter, widget);
+            }
             return drawCheckBox(option, painter);
         case QStyle::PE_IndicatorRadioButton:
             return drawRadio(option, painter);

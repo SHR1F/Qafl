@@ -19,6 +19,7 @@
 
 #include "QaflDialogs.h"
 #include "QaflLinks.h"
+#include "QaflMotion.h"
 #include "QaflPainter.h"
 #include "QaflPalette.h"
 #include "QaflSettings.h"
@@ -55,6 +56,7 @@
 #include <QMenu>
 #include <QMetaObject>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
@@ -66,9 +68,11 @@
 #include <QStyle>
 #include <QStyledItemDelegate>
 #include <QTabWidget>
+#include <QVariantAnimation>
 #include <QVBoxLayout>
 #include <QVector>
 
+#include <array>
 #include <memory>
 
 namespace Qafl::SettingsPages
@@ -217,8 +221,205 @@ namespace Qafl::SettingsPages
             mutable QHash<int, Heights> m_heights;
         };
 
-        void addOptionRow(Section& section, QWidget* row, bool indented)
+        class ToggleSwitchAnimator final : public QObject
         {
+        public:
+            explicit ToggleSwitchAnimator(QCheckBox* check)
+                : QObject(check)
+                , m_check(check)
+            {
+                m_check->setProperty("qaflToggleSwitch", true);
+                m_check->setProperty("qaflToggleProgress", m_check->isChecked() ? 1.0 : 0.0);
+                m_check->setCursor(Qt::PointingHandCursor);
+                connect(m_check, &QCheckBox::toggled, this, [this](bool checked) {
+                    const qreal target = checked ? 1.0 : 0.0;
+                    if (m_anim) {
+                        m_anim->stop();
+                        m_anim->deleteLater();
+                        m_anim = nullptr;
+                    }
+                    if (!Motion::enabled() || !m_check->isVisible()) {
+                        m_check->setProperty("qaflToggleProgress", target);
+                        m_check->update();
+                        return;
+                    }
+                    const qreal start = m_check->property("qaflToggleProgress").toReal();
+                    auto* anim = new QVariantAnimation(this);
+                    m_anim = anim;
+                    anim->setDuration(130);
+                    anim->setEasingCurve(QEasingCurve::OutCubic);
+                    anim->setStartValue(start);
+                    anim->setEndValue(target);
+                    connect(anim, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
+                        m_check->setProperty("qaflToggleProgress", value.toReal());
+                        m_check->update();
+                    });
+                    anim->start(QAbstractAnimation::DeleteWhenStopped);
+                });
+            }
+
+        private:
+            QCheckBox* const m_check;
+            QPointer<QVariantAnimation> m_anim;
+        };
+
+        void enableToggleSwitch(QAbstractButton* control)
+        {
+            if (auto* check = qobject_cast<QCheckBox*>(control)) {
+                if (!check->property("qaflToggleSwitch").toBool()) {
+                    new ToggleSwitchAnimator(check);
+                }
+            }
+        }
+
+        class ThemePreviewCard final : public QAbstractButton
+        {
+        public:
+            ThemePreviewCard(const char* objectName, const QString& mode, const QString& label, QWidget* parent)
+                : QAbstractButton(parent)
+                , m_mode(mode)
+            {
+                setObjectName(QLatin1String(objectName));
+                setText(label);
+                setAccessibleName(label);
+                setCheckable(true);
+                setFocusPolicy(Qt::StrongFocus);
+                setCursor(Qt::PointingHandCursor);
+                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                setMinimumHeight(96);
+                Type::apply(this, Type::captionStrong);
+                installThemeRefresh(this, [this] { update(); });
+            }
+
+            const QString& mode() const
+            {
+                return m_mode;
+            }
+
+            QSize sizeHint() const override
+            {
+                return {160, 96};
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto colors = current();
+                const bool active = isChecked();
+                const bool hover = isEnabled() && underMouse();
+
+                QPainter p(this);
+                p.setRenderHint(QPainter::Antialiasing);
+
+                const QRectF outer = QRectF(rect()).adjusted(1.0, 1.0, -1.0, -1.0);
+                p.setBrush(QColor(active ? colors.accentSubtle : (hover ? colors.bgSurface2 : colors.bgSurface)));
+                p.setPen(QPen(QColor(active ? colors.accent : (hover ? colors.borderStrong : colors.borderSubtle)),
+                              active ? 2.0 : 1.0));
+                p.drawRoundedRect(outer, 9.0, 9.0);
+
+                // Miniature window preview.
+                const QRectF mini(outer.left() + 8.0, outer.top() + 8.0, outer.width() - 16.0, 56.0);
+                QPainterPath clip;
+                clip.addRoundedRect(mini, 6.0, 6.0);
+                p.save();
+                p.setClipPath(clip);
+
+                const Tokens lightT = tokens(false);
+                const Tokens darkT = tokens(true);
+
+                auto drawMiniHalf = [&](const QRectF& area, const Tokens& tk) {
+                    p.save();
+                    p.setClipRect(area, Qt::IntersectClip);
+                    const qreal railW = mini.width() * 0.28;
+                    p.fillRect(mini, QColor(tk.bgSurface));
+                    p.fillRect(QRectF(mini.left(), mini.top(), railW, mini.height()), QColor(tk.bgWindow));
+                    p.fillRect(QRectF(mini.left() + railW, mini.top(), 1.0, mini.height()), QColor(tk.borderSubtle));
+                    // Tiny rail nav dots
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(QColor(tk.accent));
+                    p.drawRoundedRect(QRectF(mini.left() + 6.0, mini.top() + 9.0, railW - 12.0, 6.0), 3.0, 3.0);
+                    p.setBrush(QColor(tk.borderStrong));
+                    p.drawRoundedRect(QRectF(mini.left() + 6.0, mini.top() + 20.0, railW - 14.0, 5.0), 2.5, 2.5);
+                    p.drawRoundedRect(QRectF(mini.left() + 6.0, mini.top() + 30.0, railW - 16.0, 5.0), 2.5, 2.5);
+                    // Tiny content lines
+                    const qreal cx = mini.left() + railW + 9.0;
+                    const qreal cw = mini.width() - railW - 18.0;
+                    p.setBrush(QColor(tk.borderStrong));
+                    p.drawRoundedRect(QRectF(cx, mini.top() + 10.0, cw * 0.68, 6.0), 3.0, 3.0);
+                    p.setBrush(QColor(tk.borderSubtle));
+                    p.drawRoundedRect(QRectF(cx, mini.top() + 22.0, cw * 0.48, 5.0), 2.5, 2.5);
+                    p.setBrush(QColor(tk.accent));
+                    p.drawRoundedRect(QRectF(cx, mini.top() + 35.0, cw * 0.34, 8.0), 4.0, 4.0);
+                    p.restore();
+                };
+
+                if (m_mode == QLatin1String("light")) {
+                    drawMiniHalf(mini, lightT);
+                } else if (m_mode == QLatin1String("dark")) {
+                    drawMiniHalf(mini, darkT);
+                } else {
+                    const QRectF leftHalf(mini.left(), mini.top(), mini.width() * 0.5, mini.height());
+                    const QRectF rightHalf(mini.left() + mini.width() * 0.5, mini.top(), mini.width() * 0.5, mini.height());
+                    drawMiniHalf(leftHalf, lightT);
+                    drawMiniHalf(rightHalf, darkT);
+                    p.setPen(QPen(QColor(colors.borderStrong), 1.0));
+                    p.drawLine(QPointF(mini.center().x(), mini.top()), QPointF(mini.center().x(), mini.bottom()));
+                }
+                p.restore();
+
+                p.setPen(QPen(QColor(colors.borderSubtle), 1.0));
+                p.setBrush(Qt::NoBrush);
+                p.drawRoundedRect(mini, 6.0, 6.0);
+
+                // Active checkmark badge on top-trailing corner of mini preview.
+                if (active) {
+                    const qreal badge = 16.0;
+                    const qreal bx = isRightToLeft() ? (mini.left() + 5.0) : (mini.right() - badge - 5.0);
+                    const QRectF badgeRect(bx, mini.top() + 5.0, badge, badge);
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(QColor(colors.accent));
+                    p.drawEllipse(badgeRect);
+                    QPainterPath check;
+                    check.moveTo(badgeRect.left() + 4.2, badgeRect.top() + 8.3);
+                    check.lineTo(badgeRect.left() + 7.0, badgeRect.top() + 11.0);
+                    check.lineTo(badgeRect.left() + 12.0, badgeRect.top() + 5.4);
+                    p.setPen(QPen(QColor(colors.accentOn), 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                    p.setBrush(Qt::NoBrush);
+                    p.drawPath(check);
+                }
+
+                // Label below mini preview.
+                const QRectF labelRect(outer.left() + 6.0, mini.bottom() + 4.0, outer.width() - 12.0, outer.bottom() - mini.bottom() - 6.0);
+                p.setFont(font());
+                p.setPen(QColor(active ? colors.accentSubtleText : colors.textPrimary));
+                p.drawText(labelRect, Qt::AlignCenter | Qt::TextSingleLine, text());
+
+                if (hasFocus()) {
+                    const qreal ring = focusRingWidth(2.0);
+                    p.setPen(QPen(QColor(colors.accent), ring));
+                    p.setBrush(Qt::NoBrush);
+                    p.drawRoundedRect(QRectF(rect()).adjusted(ring / 2.0, ring / 2.0, -ring / 2.0, -ring / 2.0), 9.0, 9.0);
+                }
+            }
+
+        private:
+            QString m_mode;
+        };
+
+        void addOptionRow(Section& section, QWidget* row, bool indented, bool initiallyHidden = false)
+        {
+            row->setProperty("qaflSettingsRow", true);
+            row->setProperty("qaflBaseHidden", initiallyHidden);
+            if (!indented && section.optionsLayout->count() > 0) {
+                auto* divider = new QFrame(section.card ? static_cast<QWidget*>(section.card) : section.widget);
+                divider->setProperty("qaflSettingsDivider", true);
+                divider->setProperty("qaflDividerForRow", QVariant::fromValue<QObject*>(row));
+                divider->setFixedHeight(1);
+                if (initiallyHidden) {
+                    divider->hide();
+                }
+                section.optionsLayout->addWidget(divider);
+            }
             if (!indented) {
                 section.optionsLayout->addWidget(row);
                 return;
@@ -241,7 +442,7 @@ namespace Qafl::SettingsPages
             if (!pathEdit || !browseButton) {
                 return;
             }
-            auto* row = new QWidget(section.widget);
+            auto* row = new QWidget(section.card ? static_cast<QWidget*>(section.card) : section.widget);
             auto* rowLayout = new QVBoxLayout(row);
             rowLayout->setContentsMargins(0, 0, 0, 0);
             rowLayout->setSpacing(4);
@@ -282,6 +483,7 @@ namespace Qafl::SettingsPages
 
                 configureCategoryList(m_categories);
                 m_categories->setAccessibleName(QCoreApplication::translate("MainWindow", "Settings"));
+                installSearchField();
 
                 buildPages();
                 updateSidebarWidth(m_categories);
@@ -290,6 +492,9 @@ namespace Qafl::SettingsPages
 
             void openGeneralBackups()
             {
+                if (m_search && !m_search->text().isEmpty()) {
+                    m_search->clear();
+                }
                 m_categories->setCurrentRow(GeneralPage);
                 m_stack->setCurrentIndex(GeneralPage);
                 if (auto* target = m_generalScroll->findChild<QCheckBox*>("backupBeforeSaveCheckBox")) {
@@ -586,7 +791,46 @@ namespace Qafl::SettingsPages
                 // Section 1: Theme & palette
                 auto themeSection = addSection(page, Text::tr("Theme and palette"), "qaflSectionTheme");
 
-                auto* themeCombo = new QComboBox(themeSection.widget);
+                auto* previewRow = new QWidget(themeSection.card);
+                previewRow->setObjectName(QStringLiteral("qaflThemePreviewCards"));
+                auto* previewLayout = new QHBoxLayout(previewRow);
+                previewLayout->setContentsMargins(0, 2, 0, 4);
+                previewLayout->setSpacing(10);
+                auto* cardLight = new ThemePreviewCard("qaflThemeCardLight", QStringLiteral("light"), MainWindow::tr("Light"), previewRow);
+                cardLight->setAccessibleDescription(Text::tr("Use the light appearance."));
+                auto* cardDark = new ThemePreviewCard("qaflThemeCardDark", QStringLiteral("dark"), MainWindow::tr("Dark"), previewRow);
+                cardDark->setAccessibleDescription(Text::tr("Use the dark appearance."));
+                auto* cardAuto = new ThemePreviewCard("qaflThemeCardAuto", QStringLiteral("auto"), Text::tr("System"), previewRow);
+                cardAuto->setAccessibleDescription(Text::tr("Follow your system appearance."));
+                const std::array<ThemePreviewCard*, 3> themeCards{cardLight, cardDark, cardAuto};
+                for (auto* card : themeCards) {
+                    previewLayout->addWidget(card, 1);
+                    connect(card, &QAbstractButton::clicked, this, [mode = card->mode()] {
+                        Qafl::applyThemeMode(mode);
+                    });
+                    page.tabOrder.append(card);
+                }
+                auto syncThemeCards = [themeCards] {
+                    const auto mode = config()->get(Config::GUI_ApplicationTheme).toString();
+                    const bool noOverride = Settings::themeOverride() == Settings::ThemeOverride::None;
+                    for (auto* card : themeCards) {
+                        const QSignalBlocker blocker(card);
+                        card->setChecked(noOverride && card->mode() == mode);
+                        card->update();
+                    }
+                };
+                syncThemeCards();
+                connect(&Settings::changes(), &Settings::Changes::themeChanged, previewRow, syncThemeCards);
+                connect(&Settings::changes(), &Settings::Changes::themeOverrideChanged, previewRow, syncThemeCards);
+                connect(config(), &Config::changed, previewRow, [syncThemeCards](Config::ConfigKey key) {
+                    if (key == Config::GUI_ApplicationTheme) {
+                        syncThemeCards();
+                    }
+                });
+                addOptionRow(themeSection, previewRow, false);
+                ++themeSection.visibleOptions;
+
+                auto* themeCombo = new QComboBox(themeSection.card);
                 themeCombo->setObjectName(QStringLiteral("qaflTheme"));
                 auto* themeLabel = new QLabel(ApplicationSettingsWidget::tr("Theme:"), themeSection.widget);
                 themeLabel->setObjectName(QStringLiteral("qaflThemeLabel"));
@@ -1397,9 +1641,206 @@ namespace Qafl::SettingsPages
                 }
             }
 
+            void installSearchField()
+            {
+                if (!m_categories || !m_categories->parentWidget()) {
+                    return;
+                }
+                auto* railLayout = qobject_cast<QVBoxLayout*>(m_categories->parentWidget()->layout());
+                if (!railLayout) {
+                    return;
+                }
+                m_search = new QLineEdit(m_categories->parentWidget());
+                m_search->setObjectName(QStringLiteral("qaflSettingsSearch"));
+                const auto placeholder = Text::tr("Search settings...");
+                m_search->setPlaceholderText(placeholder);
+                m_search->setAccessibleName(placeholder);
+                m_search->setClearButtonEnabled(true);
+                m_search->setMinimumHeight(32);
+                Type::apply(m_search, Type::caption);
+                auto* searchWrap = new QWidget(m_categories->parentWidget());
+                auto* wrapLayout = new QVBoxLayout(searchWrap);
+                wrapLayout->setContentsMargins(4, 2, 4, 8);
+                wrapLayout->setSpacing(0);
+                wrapLayout->addWidget(m_search);
+                railLayout->insertWidget(0, searchWrap);
+                connect(m_search, &QLineEdit::textChanged, this, &SettingsController::applySearchFilter);
+            }
+
+            void applySearchFilter(const QString& rawQuery)
+            {
+                const QString query = rawQuery.trimmed().toCaseFolded();
+                const bool filtering = !query.isEmpty();
+
+                int firstMatchedPage = -1;
+                const int currentRow = m_categories->currentRow();
+                bool currentStillMatches = false;
+
+                for (int pageIdx = 0; pageIdx < m_stack->count() && pageIdx < m_categories->count(); ++pageIdx) {
+                    auto* pageWidget = m_stack->widget(pageIdx);
+                    auto* item = m_categories->item(pageIdx);
+                    bool pageMatches = !filtering;
+
+                    if (filtering && item && item->text().toCaseFolded().contains(query)) {
+                        pageMatches = true;
+                    }
+
+                    const auto sections = pageWidget->findChildren<QWidget*>();
+                    QList<QWidget*> sectionContainers;
+                    for (auto* w : sections) {
+                        if (w->property("qaflSettingsSectionContainer").toBool()) {
+                            sectionContainers.append(w);
+                        }
+                    }
+
+                    if (!sectionContainers.isEmpty()) {
+                        bool anySectionVisible = false;
+                        for (auto* sec : sectionContainers) {
+                            const bool baseHidden = sec->property("qaflBaseHidden").toBool();
+                            if (baseHidden) {
+                                continue;
+                            }
+                            if (!filtering) {
+                                sec->setVisible(true);
+                                for (auto* child : sec->findChildren<QWidget*>()) {
+                                    if (child->property("qaflSettingsRow").toBool()) {
+                                        child->setVisible(!child->property("qaflBaseHidden").toBool());
+                                    }
+                                }
+                                for (auto* div : sec->findChildren<QFrame*>()) {
+                                    if (div->property("qaflSettingsDivider").toBool()) {
+                                        if (auto* target = qobject_cast<QWidget*>(div->property("qaflDividerForRow").value<QObject*>())) {
+                                            div->setVisible(!target->property("qaflBaseHidden").toBool());
+                                        }
+                                    }
+                                }
+                                anySectionVisible = true;
+                                continue;
+                            }
+
+                            QString headingText;
+                            if (auto* heading = sec->findChild<QLabel*>(QStringLiteral("qaflSettingsSectionHeading"),
+                                                                        Qt::FindDirectChildrenOnly)) {
+                                headingText = heading->text().toCaseFolded();
+                            }
+                            const bool headingMatch = headingText.contains(query)
+                                                      || (item && item->text().toCaseFolded().contains(query));
+
+                            bool anyRowMatch = false;
+                            bool firstVisibleRowSeen = false;
+                            for (auto* child : sec->findChildren<QWidget*>()) {
+                                if (!child->property("qaflSettingsRow").toBool()) {
+                                    continue;
+                                }
+                                if (child->property("qaflBaseHidden").toBool()) {
+                                    child->setVisible(false);
+                                    continue;
+                                }
+                                bool rowMatch = headingMatch;
+                                if (!rowMatch) {
+                                    for (auto* btn : child->findChildren<QAbstractButton*>()) {
+                                        if (btn->text().toCaseFolded().contains(query)) {
+                                            rowMatch = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (!rowMatch) {
+                                    for (auto* lbl : child->findChildren<QLabel*>()) {
+                                        if (lbl->text().toCaseFolded().contains(query)) {
+                                            rowMatch = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                                child->setVisible(rowMatch);
+                                if (rowMatch) {
+                                    anyRowMatch = true;
+                                }
+                            }
+                            for (auto* div : sec->findChildren<QFrame*>()) {
+                                if (!div->property("qaflSettingsDivider").toBool()) {
+                                    continue;
+                                }
+                                auto* target = qobject_cast<QWidget*>(div->property("qaflDividerForRow").value<QObject*>());
+                                const bool showDiv = target && !target->isHidden() && firstVisibleRowSeen;
+                                div->setVisible(showDiv);
+                                if (target && !target->isHidden()) {
+                                    firstVisibleRowSeen = true;
+                                }
+                            }
+                            // Ensure first visible row never shows a leading divider above it.
+                            if (auto* card = sec->findChild<QFrame*>(QString{}, Qt::FindDirectChildrenOnly)) {
+                                bool seenRow = false;
+                                if (auto* lay = card->layout()) {
+                                    for (int i = 0; i < lay->count(); ++i) {
+                                        auto* w = lay->itemAt(i)->widget();
+                                        if (!w) {
+                                            if (auto* sub = lay->itemAt(i)->layout()) {
+                                                for (int j = 0; j < sub->count(); ++j) {
+                                                    if (auto* sw = sub->itemAt(j)->widget(); sw && !sw->isHidden()) {
+                                                        seenRow = true;
+                                                    }
+                                                }
+                                            }
+                                            continue;
+                                        }
+                                        if (w->property("qaflSettingsDivider").toBool()) {
+                                            auto* target = qobject_cast<QWidget*>(w->property("qaflDividerForRow").value<QObject*>());
+                                            w->setVisible(seenRow && target && !target->isHidden());
+                                        } else if (!w->isHidden()) {
+                                            seenRow = true;
+                                        }
+                                    }
+                                }
+                            }
+
+                            sec->setVisible(anyRowMatch);
+                            if (anyRowMatch) {
+                                anySectionVisible = true;
+                            }
+                        }
+                        pageMatches = anySectionVisible;
+                    } else if (filtering && !pageMatches) {
+                        for (auto* lbl : pageWidget->findChildren<QLabel*>()) {
+                            if (lbl->text().toCaseFolded().contains(query)) {
+                                pageMatches = true;
+                                break;
+                            }
+                        }
+                        if (!pageMatches) {
+                            for (auto* btn : pageWidget->findChildren<QAbstractButton*>()) {
+                                if (btn->text().toCaseFolded().contains(query)) {
+                                    pageMatches = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    if (item) {
+                        item->setHidden(filtering && !pageMatches);
+                    }
+                    if (pageMatches) {
+                        if (firstMatchedPage < 0) {
+                            firstMatchedPage = pageIdx;
+                        }
+                        if (pageIdx == currentRow) {
+                            currentStillMatches = true;
+                        }
+                    }
+                }
+
+                if (filtering && !currentStillMatches && firstMatchedPage >= 0) {
+                    m_categories->setCurrentRow(firstMatchedPage);
+                    m_stack->setCurrentIndex(firstMatchedPage);
+                }
+            }
+
             ApplicationSettingsWidget* const m_dialog;
             QListWidget* const m_categories;
             QStackedWidget* const m_stack;
+            QLineEdit* m_search = nullptr;
             QScrollArea* m_generalScroll = nullptr;
             QComboBox* m_neutrals = nullptr;
             QPointer<QLineEdit> m_shortcutWidget;
@@ -1562,12 +2003,12 @@ namespace Qafl::SettingsPages
         if (!list || !list->parentWidget()) {
             return;
         }
-        int sidebarWidth = 172;
+        int sidebarWidth = 192;
         const QFontMetrics fm = list->fontMetrics();
         for (int i = 0; i < list->count(); ++i) {
             sidebarWidth = qMax(sidebarWidth, fm.horizontalAdvance(list->item(i)->text()) + 56);
         }
-        list->parentWidget()->setFixedWidth(qMin(sidebarWidth, 220));
+        list->parentWidget()->setFixedWidth(qMin(sidebarWidth, 224));
         list->viewport()->update();
     }
 
@@ -1608,6 +2049,7 @@ namespace Qafl::SettingsPages
     {
         Section section;
         section.widget = new QWidget(page.column);
+        section.widget->setProperty("qaflSettingsSectionContainer", true);
         if (objectName) {
             section.widget->setObjectName(QLatin1String(objectName));
         }
@@ -1616,16 +2058,19 @@ namespace Qafl::SettingsPages
         outer->setSpacing(8);
 
         auto* heading = new QLabel(title, section.widget);
+        heading->setObjectName(QStringLiteral("qaflSettingsSectionHeading"));
         heading->setTextFormat(Qt::PlainText);
         heading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
         heading->setWordWrap(true);
         Type::apply(heading, Type::subtitle);
         outer->addWidget(heading);
 
-        section.optionsLayout = new QVBoxLayout();
-        section.optionsLayout->setContentsMargins(0, 0, 0, 0);
-        section.optionsLayout->setSpacing(OptionSpacing);
-        outer->addLayout(section.optionsLayout);
+        section.card = new QFrame(section.widget);
+        section.card->setProperty("qaflSettingsCard", true);
+        section.optionsLayout = new QVBoxLayout(section.card);
+        section.optionsLayout->setContentsMargins(16, 14, 16, 14);
+        section.optionsLayout->setSpacing(12);
+        outer->addWidget(section.card);
 
         page.layout->addWidget(section.widget);
         return section;
@@ -1634,6 +2079,7 @@ namespace Qafl::SettingsPages
     void finalizeSection(Section& section)
     {
         if (section.visibleOptions == 0) {
+            section.widget->setProperty("qaflBaseHidden", true);
             section.widget->hide();
         }
     }
@@ -1648,7 +2094,9 @@ namespace Qafl::SettingsPages
             return;
         }
         const bool hidden = control->isHidden();
-        auto* row = new QWidget(section.widget);
+        enableToggleSwitch(control);
+        const bool isSwitch = control->property("qaflToggleSwitch").toBool();
+        auto* row = new QWidget(section.card ? static_cast<QWidget*>(section.card) : section.widget);
         auto* rowLayout = new QVBoxLayout(row);
         rowLayout->setContentsMargins(0, 0, 0, 0);
         rowLayout->setSpacing(4);
@@ -1659,11 +2107,11 @@ namespace Qafl::SettingsPages
         auto* captionRow = new QHBoxLayout();
         captionRow->setContentsMargins(0, 0, 0, 0);
         captionRow->setSpacing(0);
-        captionRow->addSpacing(CheckboxTextIndent);
+        captionRow->addSpacing(isSwitch ? ToggleTextIndent : CheckboxTextIndent);
         captionRow->addWidget(makeCaption(row, description));
         rowLayout->addLayout(captionRow);
 
-        addOptionRow(section, row, indented);
+        addOptionRow(section, row, indented, hidden);
         if (hidden) {
             row->hide();
         } else {
@@ -1683,7 +2131,9 @@ namespace Qafl::SettingsPages
             return;
         }
         const bool hidden = check->isHidden() && spin->isHidden();
-        auto* row = new QWidget(section.widget);
+        enableToggleSwitch(check);
+        const bool isSwitch = check->property("qaflToggleSwitch").toBool();
+        auto* row = new QWidget(section.card ? static_cast<QWidget*>(section.card) : section.widget);
         auto* rowLayout = new QVBoxLayout(row);
         rowLayout->setContentsMargins(0, 0, 0, 0);
         rowLayout->setSpacing(4);
@@ -1705,11 +2155,11 @@ namespace Qafl::SettingsPages
         auto* captionRow = new QHBoxLayout();
         captionRow->setContentsMargins(0, 0, 0, 0);
         captionRow->setSpacing(0);
-        captionRow->addSpacing(CheckboxTextIndent);
+        captionRow->addSpacing(isSwitch ? ToggleTextIndent : CheckboxTextIndent);
         captionRow->addWidget(makeCaption(row, description));
         rowLayout->addLayout(captionRow);
 
-        addOptionRow(section, row, indented);
+        addOptionRow(section, row, indented, hidden);
         if (hidden) {
             row->hide();
         } else {
@@ -1731,7 +2181,7 @@ namespace Qafl::SettingsPages
             return;
         }
         const bool hidden = control->isHidden();
-        auto* row = new QWidget(section.widget);
+        auto* row = new QWidget(section.card ? static_cast<QWidget*>(section.card) : section.widget);
         auto* rowLayout = new QVBoxLayout(row);
         rowLayout->setContentsMargins(0, 0, 0, 0);
         rowLayout->setSpacing(4);
@@ -1755,7 +2205,7 @@ namespace Qafl::SettingsPages
         rowLayout->addLayout(top);
         rowLayout->addWidget(makeCaption(row, description));
 
-        addOptionRow(section, row, indented);
+        addOptionRow(section, row, indented, hidden);
         if (hidden) {
             row->hide();
         } else {

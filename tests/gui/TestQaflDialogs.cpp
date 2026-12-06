@@ -1904,6 +1904,7 @@ private slots:
         generatorShot("generator-light.png", false, false, Qt::LeftToRight);
         generatorShot("generator-passphrase-light.png", true, true, Qt::LeftToRight);
         settingsShot("settings-general-light.png", 0, Qt::LeftToRight);
+        settingsShot("settings-appearance-light.png", 1, Qt::LeftToRight);
         settingsShot("settings-advanced-light.png", 5, Qt::LeftToRight);
         vaultSettingsShot("vaultsettings-general-light.png", 0, Qt::LeftToRight);
         {
@@ -1923,6 +1924,7 @@ private slots:
         }
         applyTheme("dark");
         generatorShot("generator-dark.png", false, false, Qt::LeftToRight);
+        settingsShot("settings-appearance-dark.png", 1, Qt::LeftToRight);
         settingsShot("settings-security-dark.png", 2, Qt::LeftToRight);
         vaultSettingsShot("vaultsettings-security-dark.png", 1, Qt::LeftToRight);
         {

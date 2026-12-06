@@ -27,6 +27,7 @@ class ApplicationSettingsWidget;
 class EditWidget;
 class QAbstractButton;
 class QCheckBox;
+class QFrame;
 class QGroupBox;
 class QLabel;
 class QLayout;
@@ -44,6 +45,7 @@ namespace Qafl::SettingsPages
     constexpr int OptionSpacing = 14;
     constexpr int SubOptionIndent = 24;
     constexpr int CheckboxTextIndent = 24;
+    constexpr int ToggleTextIndent = 44;
     constexpr int ComboMinWidth = 180;
 
     struct CalmPage
@@ -58,6 +60,7 @@ namespace Qafl::SettingsPages
     struct Section
     {
         QWidget* widget = nullptr;
+        QFrame* card = nullptr;
         QVBoxLayout* optionsLayout = nullptr;
         int visibleOptions = 0;
     };

@@ -15151,6 +15151,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Remove website logos stored locally in the 30-day cache.</source>
         <translation>إزالة شعارات المواقع المحفوظة محليًا في ذاكرة التخزين لمدة 30 يومًا.</translation>
     </message>
+    <message>
+        <source>Search settings...</source>
+        <translation>ابحث في الإعدادات...</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Cards</name>

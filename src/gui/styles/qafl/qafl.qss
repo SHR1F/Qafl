@@ -458,3 +458,17 @@ QFrame[qaflSettingsDivider="true"] {
     min-height: 1px;
     max-height: 1px;
 }
+QFrame[qaflSettingsCard="true"] {
+    background: ${bg.surface};
+    border: 1px solid ${border.subtle};
+    border-radius: 10px;
+}
+QLineEdit#qaflSettingsSearch {
+    background: ${bg.surface};
+    border: 1px solid ${border.input};
+    border-radius: 8px;
+    padding: 0 10px;
+}
+QLineEdit#qaflSettingsSearch:focus {
+    border: ${focus.width}px solid ${accent.default};
+}

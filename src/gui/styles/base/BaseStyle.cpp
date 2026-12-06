@@ -3927,6 +3927,10 @@ int BaseStyle::pixelMetric(PixelMetric metric, const QStyleOption* option, const
         break;
     case PM_IndicatorHeight:
     case PM_IndicatorWidth:
+        if (Qafl::isActive() && widget && widget->property("qaflToggleSwitch").toBool()) { // QAFL-HOOK: pill toggle switch sizing
+            return metric == PM_IndicatorWidth ? 36 : 20;
+        }
+        [[fallthrough]];
     case PM_ExclusiveIndicatorHeight:
     case PM_ExclusiveIndicatorWidth:
         if (option)
