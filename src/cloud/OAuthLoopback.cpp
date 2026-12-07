@@ -173,7 +173,14 @@ namespace Qafl::Cloud
         }
 
         m_server = new QTcpServer(this);
-        if (!m_server->listen(QHostAddress::LocalHost, 0)) {
+        bool listening = false;
+        if (config.preferredLoopbackPort != 0) {
+            listening = m_server->listen(QHostAddress::LocalHost, config.preferredLoopbackPort);
+        }
+        if (!listening) {
+            listening = m_server->listen(QHostAddress::LocalHost, 0);
+        }
+        if (!listening) {
             if (errorOut) {
                 *errorOut = tr("Could not start local OAuth listener: %1").arg(m_server->errorString());
             }
@@ -188,6 +195,7 @@ namespace Qafl::Cloud
         m_config.clientSecret = config.clientSecret;
         m_config.scope = config.scope;
         m_config.extraAuthorizeParams = config.extraAuthorizeParams;
+        m_config.preferredLoopbackPort = config.preferredLoopbackPort;
 
         m_handledCallback = false;
         m_state = generateBase64UrlRandom(32);

@@ -70,6 +70,7 @@ namespace Qafl::Cloud
         cfg.clientSecret = customClientSecret;
         cfg.scope = QStringLiteral("files.metadata.read files.content.read files.content.write");
         cfg.extraAuthorizeParams = QStringLiteral("token_access_type=offline");
+        cfg.preferredLoopbackPort = 53682;
         return cfg;
     }
 

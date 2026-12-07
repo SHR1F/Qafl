@@ -40,6 +40,7 @@ namespace Qafl::Cloud
         QByteArray clientSecret; // Optional for desktop providers that require a public-app secret
         QString scope;
         QString extraAuthorizeParams; // Optional e.g. "access_type=offline&prompt=consent"
+        quint16 preferredLoopbackPort = 0; // Optional fixed 127.0.0.1 port (e.g. 53682 for Dropbox exact redirect URI)
 
         ~OAuthEndpointConfig()
         {

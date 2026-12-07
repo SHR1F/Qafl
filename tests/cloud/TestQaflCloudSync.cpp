@@ -460,8 +460,9 @@ void TestQaflCloudSync::googleDriveDropboxOneDriveMockContracts()
             QCOMPARE(res.meta.etagOrRev, QStringLiteral("rev_g1"));
         }
 
-        // Dropbox metadata + conflict detection
+        // Dropbox metadata + conflict detection + fixed 53682 loopback port for exact redirect URI
         {
+            QCOMPARE(DropboxProvider::oauthConfig().preferredLoopbackPort, static_cast<quint16>(53682));
             DropboxProvider dbx(&netMgr);
             SyncProfile p;
             p.provider = ProviderType::Dropbox;
