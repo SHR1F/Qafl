@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Google Search Console verification tag goes here -->
+  <title>Terms of Service — Qafl · قفل</title>
+  <meta name="description" content="Open-source GNU GPL-3.0 Terms of Service for Qafl desktop password and passkey manager.">
+  <link rel="icon" type="image/svg+xml" href="assets/qafl-logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand-link" href="index.html">
+        <img class="brand-mark" src="assets/qafl-logo.svg" alt="Qafl crest">
+        <span class="brand-title">
+          <span>Qafl</span>
+          <span class="brand-arabic" lang="ar">قفل</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html" aria-current="page">Terms</a>
+        <a href="https://github.com/SHR1F/Qafl" rel="noopener">GitHub</a>
+      </nav>
+
+      <div class="nav-controls">
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle color theme" title="Toggle Light / Dark theme">
+          <svg id="themeIconSun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="themeIconMoon" viewBox="0 0 24 24" aria-hidden="true" style="display:none">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="doc-hero">
+    <div class="container-narrow">
+      <span class="section-kicker">Open-Source License &amp; Terms</span>
+      <h1>Terms of Service</h1>
+      <p class="doc-meta">Effective date: December 2026 · License: GNU General Public License v3.0 (GPL-3.0)</p>
+    </div>
+  </section>
+
+  <main class="doc-body">
+    <div class="container-narrow">
+      <h2>1. Open-Source Software License</h2>
+      <p>
+        Qafl is free and open-source desktop software distributed under the terms of the
+        <a href="https://www.gnu.org/licenses/gpl-3.0.html" rel="noopener">GNU General Public License, version 3.0 (GPL-3.0)</a>
+        (and compatible GPL-2.0/3.0 components inherited from upstream KeePassXC).
+        You are free to use, study, modify, and redistribute Qafl in accordance with the GPL-3.0 license and the
+        <code>COPYING</code> file in the repository.
+      </p>
+
+      <h2>2. Zero-Knowledge Responsibility &amp; Backups</h2>
+      <p>
+        Because Qafl is an offline-first, zero-knowledge application with no central Qafl servers:
+      </p>
+      <ul>
+        <li><strong>Master Password Recovery:</strong> Neither Qafl nor its contributors have access to your master password, key files, or hardware keys. If you lose your master credentials without an Emergency Sheet or recovery backup, your encrypted <code>.kdbx</code> vault cannot be decrypted.</li>
+        <li><strong>Backups:</strong> You are solely responsible for maintaining backups of your vault files. Qafl provides rolling local backups, Emergency Sheet generation, and optional encrypted cloud sync to help protect against device loss.</li>
+      </ul>
+
+      <h2>3. Optional Third-Party Cloud Providers</h2>
+      <p>
+        If you choose to connect Google Drive, Dropbox, Microsoft OneDrive, or a WebDAV/Nextcloud server for encrypted vault synchronization, your use of those external storage services is governed by their respective terms of service and privacy policies. Qafl acts solely as a local client operating on your encrypted vault file.
+      </p>
+
+      <h2>4. Disclaimer of Warranty &amp; Limitation of Liability</h2>
+      <div class="callout">
+        <strong>Provided "As Is" Under GNU GPL-3.0</strong>
+        <p>
+          Qafl is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+          MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. To the maximum extent permitted by applicable law, the authors and
+          contributors shall not be liable for any direct, indirect, incidental, special, or consequential damages arising from
+          the use of, or inability to use, the software.
+        </p>
+      </div>
+
+      <h2>5. Upstream Attribution</h2>
+      <p>
+        Qafl builds upon the audited cryptographic, KDBX 4 database, browser integration, and passkey engine of
+        <a href="https://github.com/keepassxreboot/keepassxc" rel="noopener">KeePassXC</a>, and incorporates icon sets under their
+        respective open-source licenses (Lucide ISC, Feather MIT, and Simple Icons CC0) as documented in <code>COPYING</code>.
+      </p>
+
+      <h2>6. Changes &amp; Contact</h2>
+      <p>
+        Updates to these Terms are tracked transparently in the public Git history at
+        <a href="https://github.com/SHR1F/Qafl" rel="noopener">github.com/SHR1F/Qafl</a>.
+        Questions may be raised via <a href="https://github.com/SHR1F/Qafl/issues" rel="noopener">GitHub Issues</a>.
+      </p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <strong>Qafl · قفل</strong>
+        <span>Free and open-source software licensed under GNU GPL-3.0. Built on the audited KeePassXC core.</span>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Service</a>
+        <a href="https://github.com/SHR1F/Qafl" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const html = document.documentElement;
+      const btn = document.getElementById("themeToggle");
+      const sun = document.getElementById("themeIconSun");
+      const moon = document.getElementById("themeIconMoon");
+      function applyTheme(t) {
+        html.setAttribute("data-theme", t);
+        localStorage.setItem("qafl-site-theme", t);
+        sun.style.display = t === "dark" ? "block" : "none";
+        moon.style.display = t === "light" ? "block" : "none";
+      }
+      const saved = localStorage.getItem("qafl-site-theme");
+      const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+      applyTheme(saved || (prefersLight ? "light" : "dark"));
+      btn.addEventListener("click", function () {
+        applyTheme(html.getAttribute("data-theme") === "dark" ? "light" : "dark");
+      });
+    })();
+  </script>
+</body>
+</html>

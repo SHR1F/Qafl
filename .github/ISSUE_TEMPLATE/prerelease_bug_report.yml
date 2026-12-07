@@ -1,27 +1,34 @@
 name: Pre-Release Bug Report
-description: Report an issue with pre-release code (e.g. snapshot builds).
+description: Report an issue in a Qafl pre-release, beta, or CI test build (English or Arabic accepted).
 type: Bug
 labels: PRE-RELEASE BUG
-assignees: droidmonkey
 
 body:
   - type: checkboxes
     attributes:
       label: Have you searched for an existing issue?
       description: |
-        Use the issue search box to see if one already exists for the bug you encountered.
-        Also take a moment to review our pinned issues.
+        Search existing issues to see if this problem has already been reported.
+        For security vulnerabilities, please use GitHub Security Advisories instead of a public issue.
       options:
-      - label: Yes, I tried searching and reviewed the pinned issues
-        required: true
+        - label: Yes, I searched existing issues and this is not a security vulnerability
+          required: true
+
+  - type: input
+    id: build_ref
+    attributes:
+      label: Build Version or Commit SHA
+      description: Include the beta tag, MSI/ZIP filename, or short commit SHA from COMMIT.txt.
+      placeholder: "e.g., 0.1.0-beta.1 or 746bbc8"
+    validations:
+      required: true
 
   - type: textarea
     id: summary
     attributes:
       label: Brief Summary
       description: |
-        Provide an overview of the problem, include any information that may help us triage this issue.
-        Provide screenshots if possible, but do NOT show sensitive data (use View -> Allow Screen Capture).
+        Describe the problem (English or Arabic). Include screenshots if helpful, but NEVER include real passwords, tokens, or your personal database.
     validations:
       required: true
 
@@ -29,25 +36,26 @@ body:
     id: steps
     attributes:
       label: Steps to Reproduce
-      description: Provide a simple set of steps to reproduce this bug.
+      description: Provide clear steps to reproduce the issue.
       placeholder: |
-        1. 
-        2. 
-        3. 
+        1.
+        2.
+        3.
     validations:
       required: true
 
   - type: textarea
     id: expected_vs_actual
     attributes:
-      label: Expected Versus Actual Behavior
+      label: Expected vs. Actual Behavior
       description: Tell us what you expected to happen and what actually happened.
 
   - type: textarea
     id: debug_info
     attributes:
-      label: KeePassXC Debug Information
-      placeholder: "Paste the output of: Help -> About -> Debug Info"
+      label: Qafl Debug Information
+      description: Copy from Help -> About Qafl -> Debug Info (contains no passwords or vault contents).
+      placeholder: "Paste the output of: Help -> About Qafl -> Debug Info"
       render: Text
 
   - type: dropdown
@@ -56,30 +64,20 @@ body:
       label: Operating System
       description: Select your operating system.
       options:
-        - Windows
+        - Windows 11
+        - Windows 10
         - Linux
         - macOS
-        - Other (BSD, Haiku, etc)
-
-  - type: dropdown
-    id: desktop_env
-    attributes:
-      label: Linux Desktop Environment
-      description: If on Linux, please select your desktop environment.
-      options:
-        - Gnome
-        - KDE
-        - XFCE
-        - Mate / Cinnamon
-        - Sway
-        - i3
         - Other
 
   - type: dropdown
-    id: window_system
+    id: language_mode
     attributes:
-      label: Linux Windowing System
-      description: If on Linux, please select your windowing system.
+      label: UI Language / Theme
+      description: Optional — helps reproduce RTL or theme-specific issues.
       options:
-        - X11
-        - Wayland
+        - English (Warm Light)
+        - English (Night Dark)
+        - Arabic RTL (Warm Light)
+        - Arabic RTL (Night Dark)
+        - Other / System

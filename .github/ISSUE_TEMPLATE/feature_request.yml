@@ -1,34 +1,34 @@
 name: Feature Request
-description: Tell us about a new feature you want.
+description: Suggest a new feature or UX improvement for Qafl (English or Arabic accepted).
 type: Feature
 
 body:
   - type: checkboxes
     attributes:
       label: Have you searched for an existing feature request?
-      description: Use the issue search box to see if one already exists for the feature you want.
+      description: Use the issue search box to see if a similar request already exists.
       options:
-      - label: Yes, I tried searching
-        required: true
+        - label: Yes, I searched existing issues
+          required: true
 
   - type: textarea
     id: summary
     attributes:
       label: Brief Summary
       description: |
-        Provide an overview of the feature you are interested in adding.
-        Provide screenshots if possible, but do NOT show sensitive data (use View -> Allow Screen Capture).
+        Describe the feature or improvement you want (English or Arabic).
+        Include mockups or screenshots if helpful, without any sensitive personal data.
     validations:
       required: true
 
   - type: textarea
     id: example
     attributes:
-      label: Example
-      description: Provide an example of how this feature would be used.
+      label: Example Workflow
+      description: How would you use this feature day to day?
 
   - type: textarea
     id: context
     attributes:
       label: Context
-      description: Why does this feature matter to you? What unique circumstances do you have?
+      description: Why does this matter to you, or what problem does it solve?

@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Google Search Console verification tag goes here -->
+  <title>Qafl · قفل — Offline-First Zero-Knowledge Password Manager</title>
+  <meta name="description" content="Qafl is a fast, open-source, offline-first password and passkey manager built on the KDBX 4 vault format with native Arabic RTL, zero-knowledge cloud sync, and 111 offline brand icons.">
+  <link rel="icon" type="image/svg+xml" href="assets/qafl-logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand-link" href="index.html">
+        <img class="brand-mark" src="assets/qafl-logo.svg" alt="Qafl crest">
+        <span class="brand-title">
+          <span>Qafl</span>
+          <span class="brand-arabic" lang="ar">قفل</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#features" data-i18n="nav.features">Features</a>
+        <a href="#security" data-i18n="nav.security">Security</a>
+        <a href="#gallery" data-i18n="nav.gallery">Interface</a>
+        <a href="privacy.html" data-i18n="nav.privacy">Privacy Policy</a>
+        <a href="terms.html" data-i18n="nav.terms">Terms</a>
+      </nav>
+
+      <div class="nav-controls">
+        <button id="langToggle" class="pill-toggle" type="button" aria-label="Switch language">العربية</button>
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle color theme" title="Toggle Light / Dark theme">
+          <svg id="themeIconSun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="themeIconMoon" viewBox="0 0 24 24" aria-hidden="true" style="display:none">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="hero-header">
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span data-i18n="hero.eyebrow">Open Source · GPL-3.0 · KDBX 4 · Qt 6 Native Desktop</span>
+          </div>
+          <h1 data-i18n="hero.title">Your vault stays yours. Fast, calm, zero-knowledge.</h1>
+          <p class="hero-lead" data-i18n="hero.lead">
+            Qafl is an offline-first desktop password and passkey manager built on the audited KeePassXC KDBX 4 cryptographic core — engineered with a modern native interface, first-class Arabic RTL support, and optional end-to-end encrypted cloud sync.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/SHR1F/Qafl/releases" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span data-i18n="hero.download">Download Latest Release</span>
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/SHR1F/Qafl" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+              </svg>
+              <span data-i18n="hero.github">View on GitHub</span>
+            </a>
+          </div>
+          <div class="trust-strip">
+            <span class="trust-item">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span data-i18n="trust.noAccount">No Qafl account or server</span>
+            </span>
+            <span class="trust-item">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span data-i18n="trust.crypto">Argon2id + AES-256 / ChaCha20</span>
+            </span>
+            <span class="trust-item">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span data-i18n="trust.rtl">Native English &amp; Arabic RTL</span>
+            </span>
+            <span class="trust-item">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span data-i18n="trust.telemetry">Zero telemetry</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="showcase" aria-label="Application screenshots">
+          <div class="showcase-tabs" role="tablist" aria-label="Select application view">
+            <button class="showcase-tab" role="tab" aria-selected="true" data-shot="dark" data-i18n="tab.dark">Night Dark</button>
+            <button class="showcase-tab" role="tab" aria-selected="false" data-shot="light" data-i18n="tab.light">Warm Light</button>
+            <button class="showcase-tab" role="tab" aria-selected="false" data-shot="rtl" data-i18n="tab.rtl">Arabic RTL</button>
+            <button class="showcase-tab" role="tab" aria-selected="false" data-shot="settings" data-i18n="tab.settings">Appearance &amp; Zoom</button>
+            <button class="showcase-tab" role="tab" aria-selected="false" data-shot="brands" data-i18n="tab.brands">111 Brand Icons</button>
+          </div>
+          <div class="showcase-frame">
+            <img id="showcaseImg" src="assets/main-night-dark.png" alt="Qafl main vault interface in Night Dark theme" width="1200" height="760">
+            <p id="showcaseCaption" class="showcase-caption" data-i18n="cap.dark">
+              Night Dark three-pane vault with semantic color-coded folders, live Safety Check alerts, and calm secret masking.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="features.kicker">Crafted for daily speed</span>
+          <h2 data-i18n="features.title">Native desktop polish without trading away control</h2>
+          <p data-i18n="features.desc">
+            Every interaction in Qafl runs natively in C++20 and Qt 6 — instant startup, non-blocking unlock, and full ownership of your encrypted KDBX 4 file.
+          </p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            </div>
+            <h3 data-i18n="f1.title">Audited KDBX 4 Vault Core</h3>
+            <p data-i18n="f1.desc">
+              Built on KeePassXC's battle-tested Argon2id key derivation and AES-256 / ChaCha20 / Twofish encryption. Open your existing <code>.kdbx</code> vaults seamlessly or import from 1Password, Bitwarden, and CSV.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>
+            </div>
+            <h3 data-i18n="f2.title">Zero-Knowledge Hybrid Cloud Sync</h3>
+            <p data-i18n="f2.desc">
+              Choose Local only, Cloud + Local, or Cloud only. Sync your already-encrypted <code>.kdbx</code> file directly with Google Drive, Dropbox, OneDrive, WebDAV/Nextcloud, or synced folders with automatic three-way KDBX merge.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 14h3v3h-3zM20 14v7M14 20h3"></path></svg>
+            </div>
+            <h3 data-i18n="f3.title">Passkeys, Browser Hub &amp; Offline QR 2FA</h3>
+            <p data-i18n="f3.desc">
+              Manage WebAuthn passkeys and browser integrations from a dedicated hub. Enroll 2FA codes instantly with an offline ZXing screen auto-scanner that decodes <code>otpauth://</code> QR codes in RAM and wipes pixels immediately.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8M12 8v8"></path></svg>
+            </div>
+            <h3 data-i18n="f4.title">111 Full-Color Offline Brand Icons</h3>
+            <p data-i18n="f4.desc">
+              Recognize accounts at a glance with 111 curated full-color service logos bundled directly inside Qafl — zero external favicon requests required, with clean letter tiles for custom entries.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path><path d="m9 12 2 2 4-4"></path></svg>
+            </div>
+            <h3 data-i18n="f5.title">Built-In Safety Check &amp; Guided Rotate</h3>
+            <p data-i18n="f5.desc">
+              Spot weak, reused, expired, or 2FA-missing logins inside the Safety Check cockpit, then step through Guided Password Rotation with automatic history snapshots and optional k-anonymity breach checks.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h10M4 19h16"></path><circle cx="18" cy="12" r="2"></circle></svg>
+            </div>
+            <h3 data-i18n="f6.title">100% Arabic RTL &amp; Live Scaling</h3>
+            <p data-i18n="f6.desc">
+              Designed natively for both English LTR and Arabic RTL with directional mirroring and bidirectional secret isolation. Tune Warm/Cool palettes, 4 WCAG AA accents, Comfortable/Compact density, and 85%–150% live zoom.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="security" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="sec.kicker">Zero-knowledge by construction</span>
+          <h2 data-i18n="sec.title">No middleman server. Ever.</h2>
+          <p data-i18n="sec.desc">
+            Qafl talks only to the storage you explicitly connect. Your master password, key files, and unencrypted entries never leave your machine.
+          </p>
+        </div>
+
+        <div class="arch-grid">
+          <div class="arch-card">
+            <h3>
+              <span data-i18n="arch1.title">Local Cryptography First</span>
+              <span class="arch-badge" data-i18n="arch1.badge">Audited Core</span>
+            </h3>
+            <p data-i18n="arch1.desc">
+              Qafl preserves the upstream KeePassXC cryptographic and KDBX format layer untouched, enforced in CI by automated guardrails.
+            </p>
+            <ul class="arch-list">
+              <li data-i18n="arch1.li1">Argon2id / Argon2d key derivation runs off the UI thread so unlocking stays responsive.</li>
+              <li data-i18n="arch1.li2">OAuth sync tokens are sealed with Windows DPAPI / OS secure storage — never written to plaintext config files.</li>
+              <li data-i18n="arch1.li3">QR screen captures are decoded strictly offline in RAM and scrubbed to zero immediately after decoding.</li>
+            </ul>
+          </div>
+
+          <div class="arch-card">
+            <h3>
+              <span data-i18n="arch2.title">Least-Privilege Cloud Sync</span>
+              <span class="arch-badge" data-i18n="arch2.badge">User-Controlled</span>
+            </h3>
+            <p data-i18n="arch2.desc">
+              Cloud sync is completely optional and uploads only the opaque, already-encrypted <code>.kdbx</code> ciphertext to your personal cloud account.
+            </p>
+            <ul class="arch-list">
+              <li data-i18n="arch2.li1">Google Drive uses the narrow <code>drive.file</code> scope — Qafl can access only files it creates inside its <code>Qafl/</code> folder.</li>
+              <li data-i18n="arch2.li2">Supports Dropbox, Microsoft OneDrive, self-hosted WebDAV / Nextcloud, and local synced folders.</li>
+              <li data-i18n="arch2.li3">In Cloud-only mode, temporary encrypted cache files are overwritten and deleted whenever the vault locks or closes.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="gallery" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="gal.kicker">Built for both scripts</span>
+          <h2 data-i18n="gal.title">Every surface mirrored, localized, and verified</h2>
+          <p data-i18n="gal.desc">
+            From the lattice-patterned unlock card to the Home dashboard and 10-section instant-apply Settings, Arabic RTL is treated as a first-class native experience.
+          </p>
+        </div>
+
+        <div class="gallery-grid">
+          <figure class="gallery-item">
+            <img src="assets/unlock-rtl.png" alt="Qafl unlock screen in Arabic RTL" loading="lazy">
+            <figcaption>
+              <strong data-i18n="g1.title">Non-Blocking Unlock Card</strong>
+              <span data-i18n="g1.desc">Centered card over subtle geometric lattice with zero-lag password input and async Argon2id unlock.</span>
+            </figcaption>
+          </figure>
+          <figure class="gallery-item">
+            <img src="assets/home-ar.png" alt="Qafl Home dashboard in Arabic RTL" loading="lazy">
+            <figcaption>
+              <strong data-i18n="g2.title">Calm Home Overview</strong>
+              <span data-i18n="g2.desc">Quick access to favorites, recent entries, password generator, and Safety Check status at a glance.</span>
+            </figcaption>
+          </figure>
+          <figure class="gallery-item">
+            <img src="assets/settings-general-ar.png" alt="Qafl 10-section Settings in Arabic RTL" loading="lazy">
+            <figcaption>
+              <strong data-i18n="g3.title">Instant-Apply 10-Section Settings</strong>
+              <span data-i18n="g3.desc">Searchable, keyboard-accessible settings with centered RTL layout, trailing pill toggles, and hybrid cloud sync controls.</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <strong>Qafl · قفل</strong>
+        <span data-i18n="footer.copy">Free and open-source software licensed under GNU GPL-3.0. Built on the audited KeePassXC core.</span>
+      </div>
+      <div class="footer-links">
+        <a href="privacy.html" data-i18n="nav.privacy">Privacy Policy</a>
+        <a href="terms.html" data-i18n="nav.terms">Terms of Service</a>
+        <a href="https://github.com/SHR1F/Qafl" rel="noopener">GitHub</a>
+        <a href="https://github.com/SHR1F/Qafl/releases" rel="noopener" data-i18n="footer.releases">Releases</a>
+        <a href="https://github.com/keepassxreboot/keepassxc" rel="noopener" data-i18n="footer.upstream">KeePassXC Upstream</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const SHOTS = {
+        dark: {
+          src: "assets/main-night-dark.png",
+          alt: "Qafl main vault interface in Night Dark theme",
+          capKey: "cap.dark"
+        },
+        light: {
+          src: "assets/main-warm-light.png",
+          alt: "Qafl main vault interface in Warm Light theme",
+          capKey: "cap.light"
+        },
+        rtl: {
+          src: "assets/main-arabic-warm-light.png",
+          alt: "Qafl main vault interface in Arabic RTL Warm Light theme",
+          capKey: "cap.rtl"
+        },
+        settings: {
+          src: "assets/settings-appearance-dark.png",
+          alt: "Qafl Appearance settings with live theme, accent, density, and zoom controls",
+          capKey: "cap.settings"
+        },
+        brands: {
+          src: "assets/brand-gallery-dark.png",
+          alt: "Qafl built-in gallery of 111 full-color offline service brand icons",
+          capKey: "cap.brands"
+        }
+      };
+
+      const I18N = {
+        en: {
+          "nav.features": "Features",
+          "nav.security": "Security",
+          "nav.gallery": "Interface",
+          "nav.privacy": "Privacy Policy",
+          "nav.terms": "Terms",
+          "hero.eyebrow": "Open Source · GPL-3.0 · KDBX 4 · Qt 6 Native Desktop",
+          "hero.title": "Your vault stays yours. Fast, calm, zero-knowledge.",
+          "hero.lead": "Qafl is an offline-first desktop password and passkey manager built on the audited KeePassXC KDBX 4 cryptographic core — engineered with a modern native interface, first-class Arabic RTL support, and optional end-to-end encrypted cloud sync.",
+          "hero.download": "Download Latest Release",
+          "hero.github": "View on GitHub",
+          "trust.noAccount": "No Qafl account or server",
+          "trust.crypto": "Argon2id + AES-256 / ChaCha20",
+          "trust.rtl": "Native English & Arabic RTL",
+          "trust.telemetry": "Zero telemetry",
+          "tab.dark": "Night Dark",
+          "tab.light": "Warm Light",
+          "tab.rtl": "Arabic RTL",
+          "tab.settings": "Appearance & Zoom",
+          "tab.brands": "111 Brand Icons",
+          "cap.dark": "Night Dark three-pane vault with semantic color-coded folders, live Safety Check alerts, and calm secret masking.",
+          "cap.light": "Warm Sand light palette with crisp contrast, click-to-copy fields, and unified keyboard-first navigation.",
+          "cap.rtl": "Complete Arabic RTL interface with mirrored navigation, clean typography, and isolated LTR credentials.",
+          "cap.settings": "Instant-apply Appearance settings with Warm/Cool neutrals, 4 WCAG AA accent colors, density modes, and 85%–150% live zoom.",
+          "cap.brands": "111 curated full-color offline service logos bundled directly inside Qafl — zero external favicon pings needed.",
+          "features.kicker": "Crafted for daily speed",
+          "features.title": "Native desktop polish without trading away control",
+          "features.desc": "Every interaction in Qafl runs natively in C++20 and Qt 6 — instant startup, non-blocking unlock, and full ownership of your encrypted KDBX 4 file.",
+          "f1.title": "Audited KDBX 4 Vault Core",
+          "f1.desc": "Built on KeePassXC's battle-tested Argon2id key derivation and AES-256 / ChaCha20 / Twofish encryption. Open your existing .kdbx vaults seamlessly or import from 1Password, Bitwarden, and CSV.",
+          "f2.title": "Zero-Knowledge Hybrid Cloud Sync",
+          "f2.desc": "Choose Local only, Cloud + Local, or Cloud only. Sync your already-encrypted .kdbx file directly with Google Drive, Dropbox, OneDrive, WebDAV/Nextcloud, or synced folders with automatic three-way KDBX merge.",
+          "f3.title": "Passkeys, Browser Hub & Offline QR 2FA",
+          "f3.desc": "Manage WebAuthn passkeys and browser integrations from a dedicated hub. Enroll 2FA codes instantly with an offline ZXing screen auto-scanner that decodes otpauth:// QR codes in RAM and wipes pixels immediately.",
+          "f4.title": "111 Full-Color Offline Brand Icons",
+          "f4.desc": "Recognize accounts at a glance with 111 curated full-color service logos bundled directly inside Qafl — zero external favicon requests required, with clean letter tiles for custom entries.",
+          "f5.title": "Built-In Safety Check & Guided Rotate",
+          "f5.desc": "Spot weak, reused, expired, or 2FA-missing logins inside the Safety Check cockpit, then step through Guided Password Rotation with automatic history snapshots and optional k-anonymity breach checks.",
+          "f6.title": "100% Arabic RTL & Live Scaling",
+          "f6.desc": "Designed natively for both English LTR and Arabic RTL with directional mirroring and bidirectional secret isolation. Tune Warm/Cool palettes, 4 WCAG AA accents, Comfortable/Compact density, and 85%–150% live zoom.",
+          "sec.kicker": "Zero-knowledge by construction",
+          "sec.title": "No middleman server. Ever.",
+          "sec.desc": "Qafl talks only to the storage you explicitly connect. Your master password, key files, and unencrypted entries never leave your machine.",
+          "arch1.title": "Local Cryptography First",
+          "arch1.badge": "Audited Core",
+          "arch1.desc": "Qafl preserves the upstream KeePassXC cryptographic and KDBX format layer untouched, enforced in CI by automated guardrails.",
+          "arch1.li1": "Argon2id / Argon2d key derivation runs off the UI thread so unlocking stays responsive.",
+          "arch1.li2": "OAuth sync tokens are sealed with Windows DPAPI / OS secure storage — never written to plaintext config files.",
+          "arch1.li3": "QR screen captures are decoded strictly offline in RAM and scrubbed to zero immediately after decoding.",
+          "arch2.title": "Least-Privilege Cloud Sync",
+          "arch2.badge": "User-Controlled",
+          "arch2.desc": "Cloud sync is completely optional and uploads only the opaque, already-encrypted .kdbx ciphertext to your personal cloud account.",
+          "arch2.li1": "Google Drive uses the narrow drive.file scope — Qafl can access only files it creates inside its Qafl/ folder.",
+          "arch2.li2": "Supports Dropbox, Microsoft OneDrive, self-hosted WebDAV / Nextcloud, and local synced folders.",
+          "arch2.li3": "In Cloud-only mode, temporary encrypted cache files are overwritten and deleted whenever the vault locks or closes.",
+          "gal.kicker": "Built for both scripts",
+          "gal.title": "Every surface mirrored, localized, and verified",
+          "gal.desc": "From the lattice-patterned unlock card to the Home dashboard and 10-section instant-apply Settings, Arabic RTL is treated as a first-class native experience.",
+          "g1.title": "Non-Blocking Unlock Card",
+          "g1.desc": "Centered card over subtle geometric lattice with zero-lag password input and async Argon2id unlock.",
+          "g2.title": "Calm Home Overview",
+          "g2.desc": "Quick access to favorites, recent entries, password generator, and Safety Check status at a glance.",
+          "g3.title": "Instant-Apply 10-Section Settings",
+          "g3.desc": "Searchable, keyboard-accessible settings with centered RTL layout, trailing pill toggles, and hybrid cloud sync controls.",
+          "footer.copy": "Free and open-source software licensed under GNU GPL-3.0. Built on the audited KeePassXC core.",
+          "footer.releases": "Releases",
+          "footer.upstream": "KeePassXC Upstream"
+        },
+        ar: {
+          "nav.features": "المزايا",
+          "nav.security": "الأمان",
+          "nav.gallery": "الواجهة",
+          "nav.privacy": "سياسة الخصوصية",
+          "nav.terms": "الشروط",
+          "hero.eyebrow": "مفتوح المصدر · GPL-3.0 · KDBX 4 · تطبيق سطح مكتب Qt 6",
+          "hero.title": "خزنتك تبقى ملكك وحدك. سريعة، هادئة، وبمعرفة صفرية.",
+          "hero.lead": "قفل (Qafl) هو مدير كلمات مرور ومفاتيح مرور يعمل دون إنترنت أولاً، مبني على نواة التشفير المدقّقة KDBX 4 من KeePassXC — بواجهة سطح مكتب حديثة، ودعم أصيل كامل للغة العربية من اليمين إلى اليسار، ومزامنة سحابية مشفّرة اختيارياً من الطرف إلى الطرف.",
+          "hero.download": "تنزيل أحدث إصدار",
+          "hero.github": "عرض على GitHub",
+          "trust.noAccount": "لا حساب ولا خادم لقفل",
+          "trust.crypto": "تشفير Argon2id + AES-256 / ChaCha20",
+          "trust.rtl": "دعم أصيل للعربية RTL والإنجليزية",
+          "trust.telemetry": "بلا أي تتبّع أو إحصائيات",
+          "tab.dark": "الوضع الليلي",
+          "tab.light": "الوضع الدافئ",
+          "tab.rtl": "الواجهة العربية RTL",
+          "tab.settings": "المظهر والتكبير",
+          "tab.brands": "111 شعار خدمة",
+          "cap.dark": "واجهة الخزنة الليلية بثلاثة أجزاء مع مجلدات ملوّنة دلالياً، وفحص أمان مباشر، وإخفاء أنيق للأسرار.",
+          "cap.light": "لوحة الرمل الدافئ الفاتحة بتباين مريح، ونسخ بنقرة واحدة، وتنقّل سريع بلوحة المفاتيح.",
+          "cap.rtl": "واجهة عربية كاملة من اليمين إلى اليسار مع عكس الاتجاهات وعزل صحيح لأسماء المستخدمين والروابط.",
+          "cap.settings": "إعدادات مظهر فورية تشمل الألوان الدافئة والباردة، و4 ألوان تمييز متوافقة مع WCAG AA، وتكبير فوري من 85% إلى 150%.",
+          "cap.brands": "111 شعار خدمة ملوّن مدمج داخل قفل ويعمل دون إنترنت — دون إرسال أي طلبات خارجية لجلب الأيقونات.",
+          "features.kicker": "مصمّم لسرعة العمل اليومي",
+          "features.title": "جودة تطبيقات سطح المكتب الأصيلة دون التفريط بالتحكم",
+          "features.desc": "كل تفاعل في قفل يعمل بأداء أصيل بلغة C++20 وQt 6 — تشغيل فوري، وفتح خزنة دون تجميد الواجهة، وملكية كاملة لملف KDBX 4 المشفّر.",
+          "f1.title": "نواة تشفير KDBX 4 مدقّقة",
+          "f1.desc": "مبني على نواة KeePassXC الموثوقة باشتقاق مفاتيح Argon2id وتشفير AES-256 وChaCha20 وTwofish. افتح خزناتك الحالية فوراً أو استورد من 1Password وBitwarden وCSV.",
+          "f2.title": "مزامنة سحابية هجينة بمعرفة صفرية",
+          "f2.desc": "اختر الجهاز فقط، أو السحابة + الجهاز، أو السحابة فقط. زامن ملف KDBX المشفّر مباشرة مع Google Drive وDropbox وOneDrive وWebDAV/Nextcloud مع دمج ثلاثي تلقائي.",
+          "f3.title": "مفاتيح المرور والمتصفح ومسح QR دون إنترنت",
+          "f3.desc": "أدِر مفاتيح WebAuthn وتكامل المتصفح من مركز مخصص، وأضف رموز التحقق الثنائي فوراً عبر ماسح شاشة ZXing يعمل بالكامل في الذاكرة ويمسح الصور فور فك الرمز.",
+          "f4.title": "111 شعار خدمة ملوّن دون إنترنت",
+          "f4.desc": "تعرّف على حساباتك بلمحة بفضل 111 شعار خدمة ملوّن مدمج داخل التطبيق دون أي اتصالات خارجية، مع بطاقات حروف أنيقة للعناصر المخصصة.",
+          "f5.title": "فحص الأمان وتدوير كلمات المرور الموجّه",
+          "f5.desc": "اكتشف كلمات المرور الضعيفة أو المكررة أو المنتهية أو التي تفتقر للتحقق الثنائي، ثم حدّثها بخطوات موجّهة مع حفظ سجل الإصدارات وفحص التسريب الاختياري بخصوصية k-anonymity.",
+          "f6.title": "دعم عربي RTL كامل وتكبير فوري",
+          "f6.desc": "مصمّم أصلاً للعربية والإنجليزية مع عكس كامل للواجهة وعزل صحيح للنصوص التقنية. خصّص الألوان الدافئة والباردة، والكثافة المريحة أو المدمجة، والتكبير الفوري من 85% إلى 150%.",
+          "sec.kicker": "معرفة صفرية بالتصميم",
+          "sec.title": "لا خادم وسيط. أبداً.",
+          "sec.desc": "لا يتصل قفل إلا بالتخزين الذي تختاره صراحةً. كلمة المرور الرئيسية وملفات المفاتيح وعناصرك غير المشفّرة لا تغادر جهازك إطلاقاً.",
+          "arch1.title": "التشفير المحلي أولاً",
+          "arch1.badge": "نواة مدقّقة",
+          "arch1.desc": "يحافظ قفل على طبقة التشفير وتنسيق KDBX من KeePassXC دون تعديل، مع فحوصات آلية صارمة في كل بناء.",
+          "arch1.li1": "يجري اشتقاق مفاتيح Argon2id في خيط منفصل لتبقى الواجهة سلسة وسريعة الاستجابة.",
+          "arch1.li2": "تُحفظ رموز مصادقة OAuth محلياً عبر تشفير Windows DPAPI ولا تُكتب أبداً كنص صريح.",
+          "arch1.li3": "تُفك لقطات رموز QR في الذاكرة العشوائية دون إنترنت وتُمسح بالأصفار فور الانتهاء.",
+          "arch2.title": "مزامنة سحابية بأقل الصلاحيات",
+          "arch2.badge": "بتحكم المستخدم",
+          "arch2.desc": "المزامنة السحابية اختيارية بالكامل وترفع فقط ملف KDBX المشفّر مسبقاً إلى حسابك السحابي الشخصي.",
+          "arch2.li1": "يستخدم Google Drive النطاق الضيّق drive.file — لا يرى قفل إلا الملفات التي ينشئها داخل مجلد Qafl/ فقط.",
+          "arch2.li2": "يدعم Dropbox وMicrosoft OneDrive وخوادم WebDAV / Nextcloud الذاتية والمجلدات المتزامنة محلياً.",
+          "arch2.li3": "في وضع السحابة فقط، تُمسح النسخة المؤقتة المشفّرة وتُحذف بأمان فور قفل الخزنة أو إغلاق التطبيق.",
+          "gal.kicker": "مصمّم للغتين معاً",
+          "gal.title": "كل شاشة معكوسة ومترجمة ومختبرة بصرياً",
+          "gal.desc": "من بطاقة الفتح المزخرفة بنقش هندسي هادئ إلى الصفحة الرئيسية وإعدادات الأقسام العشرة الفورية، تحظى العربية بتجربة أصيلة متكاملة.",
+          "g1.title": "بطاقة فتح دون تجميد",
+          "g1.desc": "بطاقة متوسطة فوق نقش هندسي هادئ مع كتابة فورية بلا تأخير وفتح غير متزامن لخوارزمية Argon2id.",
+          "g2.title": "صفحة رئيسية هادئة",
+          "g2.desc": "وصول سريع للمفضلة وآخر العناصر ومولّد كلمات المرور وملخص حالة الأمان بلمحة واحدة.",
+          "g3.title": "إعدادات فورية من 10 أقسام",
+          "g3.desc": "إعدادات قابلة للبحث ومتوافقة مع لوحة المفاتيح بمحاذاة عربية متقنة ومفاتيح تبديل عصرية وإعدادات المزامنة الهجينة.",
+          "footer.copy": "برمجية حرة ومفتوحة المصدر بترخيص GNU GPL-3.0. مبنية على نواة KeePassXC المدقّقة.",
+          "footer.releases": "الإصدارات",
+          "footer.upstream": "مشروع KeePassXC الأصلي"
+        }
+      };
+
+      const html = document.documentElement;
+      const themeBtn = document.getElementById("themeToggle");
+      const sunIcon = document.getElementById("themeIconSun");
+      const moonIcon = document.getElementById("themeIconMoon");
+      const langBtn = document.getElementById("langToggle");
+      const showcaseImg = document.getElementById("showcaseImg");
+      const showcaseCap = document.getElementById("showcaseCaption");
+      const tabs = Array.from(document.querySelectorAll(".showcase-tab"));
+
+      let currentLang = localStorage.getItem("qafl-site-lang") || "en";
+      let currentShot = currentLang === "ar" ? "rtl" : "dark";
+
+      function applyTheme(theme) {
+        html.setAttribute("data-theme", theme);
+        localStorage.setItem("qafl-site-theme", theme);
+        sunIcon.style.display = theme === "dark" ? "block" : "none";
+        moonIcon.style.display = theme === "light" ? "block" : "none";
+      }
+
+      function applyShot(key) {
+        const shot = SHOTS[key] || SHOTS.dark;
+        currentShot = key;
+        showcaseImg.src = shot.src;
+        showcaseImg.alt = shot.alt;
+        showcaseCap.setAttribute("data-i18n", shot.capKey);
+        showcaseCap.textContent = I18N[currentLang][shot.capKey] || "";
+        tabs.forEach(function (tab) {
+          tab.setAttribute("aria-selected", tab.dataset.shot === key ? "true" : "false");
+        });
+      }
+
+      function applyLang(lang) {
+        currentLang = lang === "ar" ? "ar" : "en";
+        localStorage.setItem("qafl-site-lang", currentLang);
+        html.lang = currentLang;
+        html.dir = currentLang === "ar" ? "rtl" : "ltr";
+        langBtn.textContent = currentLang === "ar" ? "English" : "العربية";
+        document.querySelectorAll("[data-i18n]").forEach(function (el) {
+          const k = el.getAttribute("data-i18n");
+          if (I18N[currentLang][k]) {
+            el.textContent = I18N[currentLang][k];
+          }
+        });
+      }
+
+      const savedTheme = localStorage.getItem("qafl-site-theme");
+      const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+      applyTheme(savedTheme || (prefersLight ? "light" : "dark"));
+      applyLang(currentLang);
+      applyShot(currentShot);
+
+      themeBtn.addEventListener("click", function () {
+        const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+        if (currentShot === "dark" && next === "light") {
+          applyShot("light");
+        } else if (currentShot === "light" && next === "dark") {
+          applyShot("dark");
+        }
+      });
+
+      langBtn.addEventListener("click", function () {
+        const next = currentLang === "en" ? "ar" : "en";
+        applyLang(next);
+        if (next === "ar") {
+          applyShot("rtl");
+        } else if (currentShot === "rtl") {
+          applyShot(html.getAttribute("data-theme") === "light" ? "light" : "dark");
+        }
+      });
+
+      tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          applyShot(tab.dataset.shot);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

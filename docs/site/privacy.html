@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Google Search Console verification tag goes here -->
+  <title>Privacy Policy — Qafl · قفل</title>
+  <meta name="description" content="Privacy Policy for Qafl, an offline-first zero-knowledge desktop password manager, including Google API Services User Data Policy (Limited Use) disclosures.">
+  <link rel="icon" type="image/svg+xml" href="assets/qafl-logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand-link" href="index.html">
+        <img class="brand-mark" src="assets/qafl-logo.svg" alt="Qafl crest">
+        <span class="brand-title">
+          <span>Qafl</span>
+          <span class="brand-arabic" lang="ar">قفل</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="privacy.html" aria-current="page">Privacy Policy</a>
+        <a href="terms.html">Terms</a>
+        <a href="https://github.com/SHR1F/Qafl" rel="noopener">GitHub</a>
+      </nav>
+
+      <div class="nav-controls">
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle color theme" title="Toggle Light / Dark theme">
+          <svg id="themeIconSun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="themeIconMoon" viewBox="0 0 24 24" aria-hidden="true" style="display:none">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="doc-hero">
+    <div class="container-narrow">
+      <span class="section-kicker">Legal &amp; Data Protection</span>
+      <h1>Privacy Policy</h1>
+      <p class="doc-meta">Effective date: December 2026 · Application: Qafl (Desktop Password &amp; Passkey Manager) · Open Source (GPL-3.0)</p>
+    </div>
+  </section>
+
+  <main class="doc-body">
+    <div class="container-narrow">
+      <h2>1. Offline-First &amp; Zero-Knowledge Guarantee</h2>
+      <p>
+        Qafl is an open-source, offline-first desktop password and passkey manager built on the KDBX 4 encrypted vault format.
+        We do not operate Qafl user accounts, backend servers, analytics pipelines, advertising SDKs, or telemetry services.
+      </p>
+      <div class="callout">
+        <strong>Zero Data Collection by Qafl</strong>
+        <p>
+          Your master password, key files, recovery codes, passkeys, and decrypted vault entries remain strictly on your device.
+          Qafl never collects, sells, rents, or transmits personal data to the Qafl maintainers or any third-party analytics service.
+        </p>
+      </div>
+
+      <h2>2. Google Drive Integration &amp; Google API Services User Data Policy</h2>
+      <p>
+        Qafl includes an optional, user-initiated Cloud Sync feature that allows you to synchronize your encrypted <code>.kdbx</code> vault file directly between your device and your own Google Drive account.
+      </p>
+      <ul>
+        <li><strong>Scope Requested:</strong> Qafl requests only the narrow, non-sensitive scope <code>https://www.googleapis.com/auth/drive.file</code>. This restricts Qafl strictly to files that Qafl itself creates or opens with your explicit authorization inside your <code>Qafl/</code> folder on Google Drive. Qafl cannot list, read, modify, or delete any other files in your Google Drive.</li>
+        <li><strong>End-to-End Encrypted Content Only:</strong> Before any bytes are uploaded to Google Drive, your vault is encrypted locally on your device using KDBX 4 (Argon2id + AES-256 / ChaCha20 / Twofish). Google Drive receives only the opaque encrypted <code>.kdbx</code> file — never your master password or plaintext secrets.</li>
+        <li><strong>Local Token Storage:</strong> OAuth 2.0 access and refresh tokens returned by Google are stored exclusively on your local machine using OS-protected encryption (Windows DPAPI / OS secure keystore) and are never written to plaintext configuration files or transmitted to any server other than Google's official OAuth token endpoint (<code>https://oauth2.googleapis.com/token</code>).</li>
+        <li><strong>No Third-Party Sharing or AI Training:</strong> Qafl never transfers, shares, or discloses Google user data to third parties, advertisers, data brokers, or machine-learning / AI models.</li>
+      </ul>
+
+      <div class="callout">
+        <strong>Google API Services User Data Policy (Limited Use Disclosure)</strong>
+        <p>
+          Qafl's use and transfer to any other app of information received from Google APIs will adhere to the
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>,
+          including the Limited Use requirements.
+        </p>
+      </div>
+
+      <h2>3. Other Optional Cloud Sync Providers</h2>
+      <p>
+        If you explicitly connect another cloud provider or self-hosted server in <strong>Settings → Backups &amp; sync</strong>, Qafl communicates directly from your device to that provider using only the minimum permissions needed to read and write your encrypted <code>.kdbx</code> file:
+      </p>
+
+      <table class="scope-table">
+        <thead>
+          <tr>
+            <th>Provider</th>
+            <th>Permissions / Scopes</th>
+            <th>Purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Google Drive</strong></td>
+            <td><code>https://www.googleapis.com/auth/drive.file</code></td>
+            <td>Create, read, and update only your encrypted <code>.kdbx</code> vault inside the <code>Qafl/</code> folder.</td>
+          </tr>
+          <tr>
+            <td><strong>Dropbox</strong></td>
+            <td><code>files.metadata.read</code>, <code>files.content.read</code>, <code>files.content.write</code></td>
+            <td>Read metadata and sync your encrypted <code>.kdbx</code> vault inside the app-scoped folder.</td>
+          </tr>
+          <tr>
+            <td><strong>Microsoft OneDrive</strong></td>
+            <td><code>Files.ReadWrite</code>, <code>offline_access</code></td>
+            <td>Sync your encrypted <code>.kdbx</code> vault file in OneDrive and refresh tokens without re-signing in every session.</td>
+          </tr>
+          <tr>
+            <td><strong>WebDAV / Nextcloud</strong></td>
+            <td>User-supplied endpoint &amp; credentials</td>
+            <td>Direct HTTPS sync of your encrypted <code>.kdbx</code> vault with your own WebDAV server.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>
+        In <strong>Cloud only</strong> storage mode, Qafl stores an encrypted temporary cache of your vault under your local user application-data directory only while the vault is unlocked, and overwrites and deletes that temporary file when the vault locks or closes.
+      </p>
+
+      <h2>4. Optional Network Features (Off by Default)</h2>
+      <ul>
+        <li><strong>Website Logos:</strong> Qafl ships with 111 built-in full-color service logos offline. Fetching additional site favicons over the network is turned <strong>off by default</strong> and occurs only if you explicitly enable it or click a manual logo-fetch action.</li>
+        <li><strong>Have I Been Pwned (HIBP) Breach Check:</strong> If you manually trigger a password breach check, Qafl uses the k-anonymity API — sending only the first 5 characters of the password's SHA-1 hash over HTTPS and evaluating matches locally. Your full password and full hash are never transmitted.</li>
+        <li><strong>Offline 2FA QR Code Scanner:</strong> Screen, clipboard, and image QR scanning runs 100% locally via ZXing-C++. Captured pixels are held strictly in RAM, never written to disk, never uploaded, and zero-scrubbed immediately after decoding.</li>
+      </ul>
+
+      <h2>5. Data Retention, Revocation &amp; Deletion</h2>
+      <p>
+        Because Qafl stores all data locally on your device (and optionally inside your own cloud storage account), you retain complete control over retention and deletion at all times:
+      </p>
+      <ul>
+        <li><strong>Disconnect inside Qafl:</strong> Open <strong>Settings → Backups &amp; sync</strong> and disconnect your provider to immediately erase locally stored OAuth tokens from OS secure storage.</li>
+        <li><strong>Revoke Provider Access:</strong> You may revoke Qafl's access at any time from your
+          <a href="https://myaccount.google.com/permissions" rel="noopener">Google Account Permissions</a>,
+          <a href="https://www.dropbox.com/account/connected_apps" rel="noopener">Dropbox Connected Apps</a>, or
+          <a href="https://account.live.com/consent/Manage" rel="noopener">Microsoft Account Permissions</a>.
+        </li>
+        <li><strong>Delete Vault Files:</strong> Deleting your <code>.kdbx</code> file locally and in your cloud storage permanently removes all vault data.</li>
+      </ul>
+
+      <h2>6. Open-Source Verification &amp; Contact</h2>
+      <p>
+        Qafl's entire source code is publicly auditable under the GNU General Public License v3.0 at
+        <a href="https://github.com/SHR1F/Qafl" rel="noopener">github.com/SHR1F/Qafl</a>.
+      </p>
+      <p>
+        If you have questions about this Privacy Policy, OAuth scopes, or security practices, please open an issue at
+        <a href="https://github.com/SHR1F/Qafl/issues" rel="noopener">github.com/SHR1F/Qafl/issues</a>.
+      </p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <strong>Qafl · قفل</strong>
+        <span>Free and open-source software licensed under GNU GPL-3.0. Built on the audited KeePassXC core.</span>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Service</a>
+        <a href="https://github.com/SHR1F/Qafl" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const html = document.documentElement;
+      const btn = document.getElementById("themeToggle");
+      const sun = document.getElementById("themeIconSun");
+      const moon = document.getElementById("themeIconMoon");
+      function applyTheme(t) {
+        html.setAttribute("data-theme", t);
+        localStorage.setItem("qafl-site-theme", t);
+        sun.style.display = t === "dark" ? "block" : "none";
+        moon.style.display = t === "light" ? "block" : "none";
+      }
+      const saved = localStorage.getItem("qafl-site-theme");
+      const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+      applyTheme(saved || (prefersLight ? "light" : "dark"));
+      btn.addEventListener("click", function () {
+        applyTheme(html.getAttribute("data-theme") === "dark" ? "light" : "dark");
+      });
+    })();
+  </script>
+</body>
+</html>

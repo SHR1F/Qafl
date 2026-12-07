@@ -14,6 +14,19 @@ on:
         description: "Upload the test-build app zip (trusted runs only; never for PRs)"
         required: true
         type: boolean
+    secrets:
+      QAFL_GDRIVE_CLIENT_ID:
+        description: "Optional build-time Google Drive OAuth desktop Client ID"
+        required: false
+      QAFL_GDRIVE_CLIENT_SECRET:
+        description: "Optional build-time Google Drive OAuth desktop Client Secret"
+        required: false
+      QAFL_DROPBOX_CLIENT_ID:
+        description: "Optional build-time Dropbox OAuth desktop Client ID"
+        required: false
+      QAFL_ONEDRIVE_CLIENT_ID:
+        description: "Optional build-time OneDrive OAuth desktop Client ID"
+        required: false
 
 # No permissions here on purpose: the job inherits exactly what the calling job grants
 # (qafl-ci.yml: packages: read for PRs, packages: write only for trusted pushes).
@@ -93,22 +106,39 @@ jobs:
 
       - name: Configure (builds dependencies via vcpkg on cache miss)
         shell: pwsh
+        env:
+          QAFL_GDRIVE_CLIENT_ID: ${{ secrets.QAFL_GDRIVE_CLIENT_ID }}
+          QAFL_GDRIVE_CLIENT_SECRET: ${{ secrets.QAFL_GDRIVE_CLIENT_SECRET }}
+          QAFL_DROPBOX_CLIENT_ID: ${{ secrets.QAFL_DROPBOX_CLIENT_ID }}
+          QAFL_ONEDRIVE_CLIENT_ID: ${{ secrets.QAFL_ONEDRIVE_CLIENT_ID }}
         run: |
           # Release-only triplet has no debug libraries. Upstream cmake/FindQREncode.cmake requires a
           # debug "qrencoded" lib on MSVC; point it at the release lib (only used for Debug configs,
           # never for our RelWithDebInfo build). CI-only workaround, so upstream build files stay untouched.
           $qrRelease = "$PWD/build/vcpkg_installed/$env:QAFL_TRIPLET/lib/qrencode.lib"
-          cmake -S . -B build -G Ninja `
-            "-DQRENCODE_LIBRARY_DEBUG=$qrRelease" `
-            -DCMAKE_BUILD_TYPE=RelWithDebInfo `
-            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET="$env:QAFL_TRIPLET" `
-            -DVCPKG_HOST_TRIPLET="$env:QAFL_TRIPLET" `
-            "-DVCPKG_INSTALL_OPTIONS=--clean-after-build;--x-buildtrees-root=$env:QAFL_WORK/vb" `
-            -DWITH_BUILD_QT=ON `
-            -DWITH_TESTS=ON `
-            -DWITH_GUI_TESTS=ON `
-            -DKPXC_FEATURE_DOCS=OFF
+          $cmakeArgs = @(
+            '-S', '.',
+            '-B', 'build',
+            '-G', 'Ninja',
+            "-DQRENCODE_LIBRARY_DEBUG=$qrRelease",
+            '-DCMAKE_BUILD_TYPE=RelWithDebInfo',
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake",
+            "-DVCPKG_TARGET_TRIPLET=$env:QAFL_TRIPLET",
+            "-DVCPKG_HOST_TRIPLET=$env:QAFL_TRIPLET",
+            "-DVCPKG_INSTALL_OPTIONS=--clean-after-build;--x-buildtrees-root=$env:QAFL_WORK/vb",
+            '-DWITH_BUILD_QT=ON',
+            '-DWITH_TESTS=ON',
+            '-DWITH_GUI_TESTS=ON',
+            '-DKPXC_FEATURE_DOCS=OFF'
+          )
+          # Optional OAuth credentials for 1-click cloud sync (empty on fork PRs / untrusted runs).
+          foreach ($var in @('QAFL_GDRIVE_CLIENT_ID', 'QAFL_GDRIVE_CLIENT_SECRET', 'QAFL_DROPBOX_CLIENT_ID', 'QAFL_ONEDRIVE_CLIENT_ID')) {
+            $val = [Environment]::GetEnvironmentVariable($var)
+            if (-not [string]::IsNullOrWhiteSpace($val)) {
+              $cmakeArgs += "-D$var=$val"
+            }
+          }
+          & cmake @cmakeArgs
 
       - name: Disk after dependencies
         if: always()
@@ -211,7 +241,20 @@ jobs:
           $sha = '${{ github.sha }}'.Substring(0, 7)
           $stage = "$env:GITHUB_WORKSPACE\Qafl-TEST-BUILD-$sha"
           cmake --install build --prefix $stage
-          if (-not (Test-Path "$stage\Qafl.exe")) { throw "Qafl.exe missing from staged app" }
+          foreach ($req in @('Qafl.exe', 'keepassxc-proxy.exe', 'platforms\qwindows.dll')) {
+            if (-not (Test-Path (Join-Path $stage $req))) { throw "$req missing from staged app" }
+          }
+          $vcpkgBin = "build/vcpkg_installed/$env:QAFL_TRIPLET/bin"
+          if (Test-Path $vcpkgBin) {
+            if ((Get-ChildItem $vcpkgBin -Filter "*ZXing*.dll" -ErrorAction SilentlyContinue) -and
+                -not (Get-ChildItem $stage -Filter "*ZXing*.dll" -ErrorAction SilentlyContinue)) {
+              throw "ZXing runtime DLL present in vcpkg bin but missing from staged app"
+            }
+            if ((Get-ChildItem $vcpkgBin -Filter "*zint*.dll" -ErrorAction SilentlyContinue) -and
+                -not (Get-ChildItem $stage -Filter "*zint*.dll" -ErrorAction SilentlyContinue)) {
+              throw "zint runtime DLL present in vcpkg bin but missing from staged app"
+            }
+          }
           Copy-Item .github/qafl/TEST-BUILD-README.txt "$stage\TEST-BUILD-README-NOT-FOR-REAL-PASSWORDS.txt"
           Copy-Item share/demo.kdbx "$stage\demo.kdbx"
           "QAFL_STAGE=$stage" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
@@ -285,6 +328,7 @@ jobs:
           try {
             $folder = Split-Path -Leaf $env:QAFL_STAGE
             if (!$archive.GetEntry("$folder/.portable")) { throw 'Portable mode marker is missing from ZIP.' }
+            if (!$archive.GetEntry("$folder/keepassxc-proxy.exe")) { throw 'keepassxc-proxy.exe is missing from ZIP.' }
             $portableExe = $archive.GetEntry("$folder/Qafl.exe")
             if (!$portableExe) { throw 'Qafl.exe is missing from ZIP.' }
             $stream = $portableExe.Open()

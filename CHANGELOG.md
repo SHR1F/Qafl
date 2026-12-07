@@ -1,6 +1,17 @@
 # Changelog
 
-## 2.8.0-beta1 (2026-09-23)
+## Qafl Development Milestones (Built on KeePassXC 2.8.0-snapshot)
+
+### Highlights
+- **Zero-Lag Unlock & Performance Overhaul:** Moved Argon2id database unlock off the GUI thread, eliminated per-keystroke hidden-meter zxcvbn/QSS stalls on Unlock, cached DPR-aware Mashrabiya lattice backgrounds and favicons, and added 60 FPS motion-gated hover animations.
+- **Opus Desktop UI & Personalization:** Redesigned 3-pane workspace with Home, Safety Check, Pinned Searches, Browser & passkeys hub, unified color-coded arrowless folders, 111 built-in full-color offline brand icons, live Interface Zoom (`85%–150%`), `Comfortable`/`Compact` density modes, 4 WCAG AA Accent presets (`Teal`, `Blue`, `Indigo`, `Slate`), AAA High Contrast themes, crisp geometric masked password dots, and 10-section instant-apply Settings.
+- **100% Arabic (RTL) & Multi-Language Pipeline:** Completed 4,134 live Arabic translations (`scripts/i18n_audit.py` CI gate), fixed Windows `.qm` build sync, added LIFO `en_US` plural fallback for all 45 non-English catalogs, mirrored RTL directional icons (`panel-right`, `arrow-right`), balanced centered Settings layout with trailing-edge toggle switches, and isolated mixed LTR-in-RTL text.
+- **Zero-Knowledge Cloud Sync & Rolling Backups:** Added hybrid Local-first + Zero-Knowledge Cloud Sync (`Local only` | `Cloud + Local` | `Cloud only` storage modes), 1-click Synced Folder detection with Windows Cloud Files pin checks, WebDAV/Nextcloud, and OAuth 2.0 + PKCE (Google Drive `drive.file`, Dropbox, OneDrive) with Windows DPAPI token encryption, 3-way conflict-safe `Merger` sync, and rolling `.qafl-backups/` with non-destructive restore-as-copy.
+- **Browser & Passkeys Hub + Offline QR 2FA Auto-Scanner:** Bundled `keepassxc-proxy.exe` and transitive Windows runtime DLLs (`libZXing.dll`, `libzint.dll`), added a dedicated Browser & passkeys destination, and built an offline `ZXing`-powered QR 2FA scanner with instant multi-screen `otpauth://` auto-detection, phishing origin-mismatch warnings, and immediate RAM buffer scrubbing.
+
+---
+
+## Upstream KeePassXC 2.8.0-beta1 (2026-09-23)
 
 ### New Features
 - Add remote database synchronization and import using external tools [#7222, #10896, #11271]
