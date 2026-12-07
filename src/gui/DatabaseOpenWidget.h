@@ -24,6 +24,7 @@
 #include <QScopedPointer>
 #include <QSharedPointer>
 #include <QTimer>
+#include <QUuid>
 
 #include "gui/DialogyWidget.h"
 #include "gui/MessageWidget.h"
@@ -46,7 +47,7 @@ class DatabaseOpenWidget : public DialogyWidget
 public:
     explicit DatabaseOpenWidget(QWidget* parent = nullptr);
     ~DatabaseOpenWidget() override;
-    void load(const QString& filename);
+    void load(const QString& filename, bool deferCloudDownload = false, const QUuid& knownPublicUuid = QUuid());
     QString filename();
     void clearForms();
     void enterKey(const QString& pw, const QString& keyFile);
@@ -55,8 +56,12 @@ public:
     void showMessage(const QString& text, MessageWidget::MessageType type, int autoHideTimeout);
 
     // Quick Unlock helper functions
+    void setLastPublicUuid(const QUuid& uuid);
+    QUuid effectiveQuickUnlockUuid() const;
     bool canPerformQuickUnlock() const;
     bool isOnQuickUnlockScreen() const;
+    bool isQuickUnlockPromptActive() const;
+    void maybeAutoPromptQuickUnlock();
     void toggleQuickUnlockScreen();
     void triggerQuickUnlock();
     void resetQuickUnlock();
@@ -100,9 +105,20 @@ private:
 
     void handleOpenResult(const OpenResult& result);
     void refreshPublicHeaders();
+    void refreshQuickUnlockUi();
+    void startAsyncQuickUnlock();
+    void startDatabaseUnlockWithKey(const QSharedPointer<CompositeKey>& databaseKey, bool blockQuickUnlock);
     void ensureCloudOnlyVaultReady(bool unlockAfterDownload);
 
     QPointer<DeviceListener> m_deviceListener;
+    QUuid m_lastPublicUuid;
+    quint64 m_loadGeneration = 0;
+    QSharedPointer<CompositeKey> m_pendingUnlockKey;
+    bool m_publicHeadersLoaded = false;
+    bool m_pendingUnlockBlockQuickUnlock = false;
+    bool m_deferCloudDownload = false;
+    bool m_helloAutoPromptedForLoad = false;
+    bool m_awaitingQuickUnlock = false;
     bool m_pollingHardwareKey = false;
     bool m_hasPolledHardwareKey = false;
     bool m_manualHardwareKeyRefresh = false;

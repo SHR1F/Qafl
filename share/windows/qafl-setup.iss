@@ -51,11 +51,12 @@ CloseApplications=yes
 RestartApplications=yes
 CloseApplicationsFilter=*.exe
 LicenseFile={#RepoRoot}\LICENSE.GPL-2
-SetupIconFile={#RepoRoot}\share\windows\keepassxc.ico
+SetupIconFile={#RepoRoot}\docs\design\qafl-logo\qafl.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
 WizardStyle=modern
 WizardImageFile={#RepoRoot}\share\windows\qafl-nsis-wizard.bmp
+WizardSmallImageFile={#RepoRoot}\share\windows\qafl-inno-small.bmp
 OutputDir={#OutputDir}
 OutputBaseFilename=Qafl-Setup-{#MyAppVersion}-x64
 Compression=lzma2/ultra64
@@ -95,7 +96,7 @@ Source: "{#SourceDir}\share\*"; DestDir: "{app}\share"; Flags: ignoreversion rec
 Source: "{#RepoRoot}\COPYING"; DestDir: "{app}\share\licenses"; Flags: ignoreversion
 Source: "{#RepoRoot}\LICENSE.GPL-2"; DestDir: "{app}\share\licenses"; Flags: ignoreversion
 Source: "{#RepoRoot}\LICENSE.GPL-3"; DestDir: "{app}\share\licenses"; Flags: ignoreversion
-Source: "{#RepoRoot}\share\windows\keepassxc-kdbx.ico"; DestDir: "{app}\share\icons"; Flags: ignoreversion
+Source: "{#RepoRoot}\docs\design\qafl-logo\qafl-kdbx.ico"; DestDir: "{app}\share\icons"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
@@ -107,7 +108,7 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Root: HKA; Subkey: "Software\Classes\.kdbx"; ValueType: string; ValueName: ""; ValueData: "Qafl.KdbxFile"; Flags: uninsdeletevalue; Tasks: kdbxassoc
 Root: HKA; Subkey: "Software\Classes\.kdbx\OpenWithProgids"; ValueType: string; ValueName: "Qafl.KdbxFile"; ValueData: ""; Flags: uninsdeletevalue; Tasks: kdbxassoc
 Root: HKA; Subkey: "Software\Classes\Qafl.KdbxFile"; ValueType: string; ValueName: ""; ValueData: "Qafl Password Vault (.kdbx)"; Flags: uninsdeletekey; Tasks: kdbxassoc
-Root: HKA; Subkey: "Software\Classes\Qafl.KdbxFile\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\share\icons\keepassxc-kdbx.ico,0"; Tasks: kdbxassoc
+Root: HKA; Subkey: "Software\Classes\Qafl.KdbxFile\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\share\icons\qafl-kdbx.ico,0"; Tasks: kdbxassoc
 Root: HKA; Subkey: "Software\Classes\Qafl.KdbxFile\shell\open"; ValueType: string; ValueName: ""; ValueData: "Open with Qafl"; Tasks: kdbxassoc
 Root: HKA; Subkey: "Software\Classes\Qafl.KdbxFile\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Tasks: kdbxassoc
 

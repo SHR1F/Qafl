@@ -39,6 +39,7 @@ namespace Qafl::Onboarding
     void installWelcome(WelcomeWidget* welcome, QAction* create, QAction* open, QAction* import);
     void installUnlock(DatabaseOpenWidget* page, Ui::DatabaseOpenWidget& ui);
     void setUnlockTitle(Ui::DatabaseOpenWidget& ui, const QString& path, const QString& publicName);
+    void setUnlockQuickUnlockState(Ui::DatabaseOpenWidget& ui, bool helloAvailable, const QString& hintText = {});
     void showUnlockFailure(Ui::DatabaseOpenWidget& ui, const QString& error = {});
     void installEmptyState(DatabaseWidget* database, EntryView* view, QLabel* searchBanner);
     QPainterPath latticeStrokes(const QSize& size);

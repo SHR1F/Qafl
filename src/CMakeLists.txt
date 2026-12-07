@@ -320,10 +320,8 @@ if(WIN32)
     list(APPEND gui_SOURCES
             gui/osutils/winutils/DeviceListenerWin.cpp
             gui/osutils/winutils/ScreenLockListenerWin.cpp
-            gui/osutils/winutils/WinUtils.cpp)
-    if (WINSDK)
-        list(APPEND gui_SOURCES quickunlock/WindowsHello.cpp)
-    endif()
+            gui/osutils/winutils/WinUtils.cpp
+            quickunlock/WindowsHello.cpp) # QAFL-HOOK: cross-compiler Windows Hello (DPAPI + WinRT C-ABI)
 endif()
 
 add_subdirectory(browser)
@@ -449,10 +447,14 @@ if(UNIX AND NOT APPLE)
     endif()
 endif()
 if(WIN32)
-    target_link_libraries(keepassxc_gui Wtsapi32.lib Ws2_32.lib)
-    if (WINSDK)
-        target_link_libraries(keepassxc_gui WindowsApp.lib)
-    endif()
+    target_link_libraries(keepassxc_gui
+            Wtsapi32
+            Ws2_32
+            Crypt32
+            Secur32
+            Advapi32
+            Ole32
+            RuntimeObject)
 endif()
 
 # Main Executable Definition
@@ -484,7 +486,8 @@ if(WIN32)
     )
     list(APPEND WIN32_ResourceFiles "${CMAKE_SOURCE_DIR}/share/windows/icon.rc")
     set_property(SOURCE "${CMAKE_SOURCE_DIR}/share/windows/icon.rc" APPEND PROPERTY OBJECT_DEPENDS
-                 "${CMAKE_SOURCE_DIR}/docs/design/qafl-logo/qafl.ico")
+                 "${CMAKE_SOURCE_DIR}/docs/design/qafl-logo/qafl.ico"
+                 "${CMAKE_SOURCE_DIR}/docs/design/qafl-logo/qafl-kdbx.ico")
     target_sources(${PROGNAME} PUBLIC ${WIN32_ResourceFiles})
 
     # Deploy non-system runtime DLLs (e.g. libZXing.dll + transitive deps like libzint.dll)

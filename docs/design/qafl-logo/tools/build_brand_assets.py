@@ -119,26 +119,31 @@ WORDMARKS = {
     "qafl-wordmark-dark-arabic.svg": arabic_only(DARK_INK),
 }
 
-# ---------------------------------------------------------------- tray (monochrome, like Windows 11 system icons)
-def tray_locked(color):
-    """Solid tile with the ق cut out (real transparency, so it works on any taskbar colour)."""
-    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs>'
-            '<mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">'
-            '<rect width="256" height="256" fill="#FFFFFF"/>' + placed(qaf("#000000"), 8, 8, 240) +
-            f'</mask></defs><rect x="8" y="8" width="240" height="240" rx="56" fill="{color}" mask="url(#cut)"/></svg>\n')
-
-def tray_unlocked(color):
-    """Open tile outline with a solid ق. The outline is 16 units wide on a 16-unit grid, so it lands on
-    whole pixels at 16 and 32 px (one and two pixels wide) instead of blurring across two."""
+# ---------------------------------------------------------------- tray (emerald-teal ق tile + crisp lock badge)
+def tray_unlocked(dark_taskbar):
+    """Full emerald-teal ق app tile for the system tray, with a subtle mint rim on dark taskbars."""
+    rim = '<rect x="8" y="8" width="240" height="240" rx="56" fill="none" stroke="#2FC9A0" stroke-opacity=".42" stroke-width="6"/>' if dark_taskbar else ''
     return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">'
-            f'<rect x="8" y="8" width="240" height="240" rx="56" fill="none" stroke="{color}" stroke-width="16"/>'
-            + placed(qaf(color), 20, 20, 216) + '</svg>\n')
+            f'<rect x="8" y="8" width="240" height="240" rx="56" fill="{TEAL}"/>'
+            + rim + placed(qaf("#FFFFFF"), 8, 8, 240) + '</svg>\n')
+
+def tray_locked(dark_taskbar):
+    """Emerald-teal ق tile with a high-contrast warm-amber lock badge at bottom-right (crisp at 16–32 px)."""
+    rim = '<rect x="8" y="8" width="240" height="240" rx="56" fill="none" stroke="#2FC9A0" stroke-opacity=".42" stroke-width="6"/>' if dark_taskbar else ''
+    ring_color = "#0D1919" if dark_taskbar else "#FFFFFF"
+    badge = (f'<circle cx="196" cy="196" r="60" fill="{ring_color}"/>'
+             '<circle cx="196" cy="196" r="46" fill="#E8A317"/>'
+             '<path d="M180 192 v-9 a16 16 0 0 1 32 0 v9" fill="none" stroke="#1A1D1F" stroke-width="10" stroke-linecap="round"/>'
+             '<rect x="172" y="191" width="48" height="34" rx="8" fill="#1A1D1F"/>')
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">'
+            f'<rect x="8" y="8" width="240" height="240" rx="56" fill="{TEAL}"/>'
+            + rim + placed(qaf("#FFFFFF"), 8, 8, 240) + badge + '</svg>\n')
 
 TRAY = {
-    "qafl-tray-light-locked.svg": tray_locked("#FFFFFF"),
-    "qafl-tray-light-unlocked.svg": tray_unlocked("#FFFFFF"),
-    "qafl-tray-dark-locked.svg": tray_locked(MONO_DARK),
-    "qafl-tray-dark-unlocked.svg": tray_unlocked(MONO_DARK),
+    "qafl-tray-light-locked.svg": tray_locked(True),
+    "qafl-tray-light-unlocked.svg": tray_unlocked(True),
+    "qafl-tray-dark-locked.svg": tray_locked(False),
+    "qafl-tray-dark-unlocked.svg": tray_unlocked(False),
 }
 
 # ---------------------------------------------------------------- .kdbx document icon
@@ -203,10 +208,23 @@ WIX_BANNER = ('<svg xmlns="http://www.w3.org/2000/svg" width="493" height="58" v
               '<rect x="300" width="193" height="58" fill="url(#latL)" opacity=".28" mask="url(#fadeRMask)"/>'
               f'<rect x="440" y="11" width="36" height="36" rx="8.5" fill="{TEAL}"/>' + placed(qaf("#FFFFFF"), 440, 11, 36) +
               '</svg>\n')
-INSTALLER = {"wix-dialog.svg": WIX_DIALOG, "wix-banner.svg": WIX_BANNER, "nsis-wizard.svg": NSIS_WIZARD}
-BMP_OUT = {"wix-dialog.svg": ("qafl-wix-dialog.bmp", 493, 312),
-           "wix-banner.svg": ("qafl-wix-banner.bmp", 493, 58),
-           "nsis-wizard.svg": ("qafl-nsis-wizard.bmp", 164, 314)}
+# Inno Setup 6 interior header small bitmap: 55x55, white background with emerald-teal ق tile.
+INNO_SMALL = ('<svg xmlns="http://www.w3.org/2000/svg" width="55" height="55" viewBox="0 0 256 256">'
+              '<rect width="256" height="256" fill="#FFFFFF"/>'
+              f'<rect x="16" y="16" width="224" height="224" rx="50" fill="{TEAL}"/>'
+              + placed(qaf("#FFFFFF"), 16, 16, 224) + '</svg>\n')
+INSTALLER = {
+    "wix-dialog.svg": WIX_DIALOG,
+    "wix-banner.svg": WIX_BANNER,
+    "nsis-wizard.svg": NSIS_WIZARD,
+    "inno-small.svg": INNO_SMALL,
+}
+BMP_OUT = {
+    "wix-dialog.svg": ("qafl-wix-dialog.bmp", 493, 312),
+    "wix-banner.svg": ("qafl-wix-banner.bmp", 493, 58),
+    "nsis-wizard.svg": ("qafl-nsis-wizard.bmp", 164, 314),
+    "inno-small.svg": ("qafl-inno-small.bmp", 55, 55),
+}
 
 # ---------------------------------------------------------------- output
 def write(path, text):

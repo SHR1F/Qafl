@@ -3883,6 +3883,13 @@ namespace Qafl::Shell
                 }
             }
             if (!db->filePath().isEmpty()) {
+#ifdef KPXC_FEATURE_NETWORK
+                const QString cloudName =
+                    Qafl::Cloud::CloudSyncManager::instance()->displayNameForVaultPath(db->filePath()).trimmed();
+                if (!cloudName.isEmpty()) {
+                    return cloudName;
+                }
+#endif
                 const QString base = QFileInfo(db->filePath()).completeBaseName().trimmed();
                 if (!base.isEmpty()) {
                     return base;
@@ -4396,11 +4403,14 @@ namespace Qafl::Shell
             addIfPresent(menu, lockCurrent);
             addIfPresent(menu, lockAll);
             addIfPresent(menu, closeVault);
+            if (quit) {
+                quit->setText(QCoreApplication::translate("MainWindow", "Quit Qafl"));
+            }
             addIfPresent(menu, quit);
 
             new MoreMenuSync(
                 menu,
-                [newItemMenu = QPointer<QMenu>(newItemMenu), importMenu = QPointer<QMenu>(importMenu), overflowMenu = QPointer<QMenu>(overflowMenu), vaultMenu = QPointer<QMenu>(vaultMenu), sshMenu = QPointer<QMenu>(sshMenu), toolsMenu = QPointer<QMenu>(toolsMenu), focusMode = QPointer<QAction>(focusMode)
+                [newItemMenu = QPointer<QMenu>(newItemMenu), importMenu = QPointer<QMenu>(importMenu), overflowMenu = QPointer<QMenu>(overflowMenu), vaultMenu = QPointer<QMenu>(vaultMenu), sshMenu = QPointer<QMenu>(sshMenu), toolsMenu = QPointer<QMenu>(toolsMenu), focusMode = QPointer<QAction>(focusMode), quit = QPointer<QAction>(quit)
 #ifdef KPXC_FEATURE_NETWORK
                  , openFromCloud = QPointer<QAction>(openFromCloud)
 #endif
@@ -4425,6 +4435,9 @@ namespace Qafl::Shell
                     }
                     if (focusMode) {
                         focusMode->setText(Text::tr("Focus mode"));
+                    }
+                    if (quit) {
+                        quit->setText(QCoreApplication::translate("MainWindow", "Quit Qafl"));
                     }
 #ifdef KPXC_FEATURE_NETWORK
                     if (openFromCloud) {

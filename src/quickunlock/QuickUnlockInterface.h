@@ -18,22 +18,44 @@
 #ifndef KEEPASSXC_QUICKUNLOCKINTERFACE_H
 #define KEEPASSXC_QUICKUNLOCKINTERFACE_H
 
+#include <QByteArray>
+#include <QString>
 #include <QUuid>
+
+#include <functional>
 
 class QuickUnlockInterface
 {
     Q_DISABLE_COPY(QuickUnlockInterface)
 
 public:
+    enum class Outcome
+    {
+        Success,
+        UserCanceled,
+        Unavailable,
+        Expired,
+        Error,
+    };
+
+    using RequestKeyCallback = std::function<void(Outcome outcome, const QByteArray& key, const QString& error)>;
+
     QuickUnlockInterface() = default;
     virtual ~QuickUnlockInterface() = default;
 
     virtual bool isAvailable() const = 0;
     virtual QString errorString() const = 0;
+    virtual Outcome lastOutcome() const;
 
     virtual bool setKey(const QUuid& dbUuid, const QByteArray& key) = 0;
     virtual bool getKey(const QUuid& dbUuid, QByteArray& key) = 0;
     virtual bool hasKey(const QUuid& dbUuid) const = 0;
+    virtual bool needsMasterPasswordRefresh(const QUuid& dbUuid) const;
+
+    virtual void requestKeyAsync(const QUuid& dbUuid,
+                                 quintptr parentWindowId,
+                                 const QString& promptMessage,
+                                 RequestKeyCallback callback);
 
     virtual void reset(const QUuid& dbUuid) = 0;
     virtual void reset() = 0;

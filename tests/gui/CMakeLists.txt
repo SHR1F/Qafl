@@ -30,6 +30,9 @@ if(KPXC_FEATURE_NETWORK)
     add_unit_test(NAME testqaflsitelogos SOURCES TestQaflSiteLogos.cpp LIBS ${TEST_LIBRARIES})
     add_unit_test(NAME testqaflupdater SOURCES TestQaflUpdater.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: SHA-256 verified auto-updater tests
 endif()
+if(WIN32)
+    add_unit_test(NAME testqaflwindowshello SOURCES TestQaflWindowsHello.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: DPAPI session-bound Windows Hello & preset tests
+endif()
 add_unit_test(NAME testqafllayout SOURCES TestQaflLayout.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl layout test
 add_dependencies(testqafllayout translations) # QAFL-HOOK: exercise installed UI languages in layout tests
 add_unit_test(NAME testqafltypecards SOURCES TestQaflTypeCards.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl type-aware visual cards test

@@ -32,6 +32,10 @@
 
 #ifdef KPXC_FEATURE_NETWORK
 #include "cloud/CloudSyncManager.h"
+#include "cloud/DropboxProvider.h"
+#include "cloud/GoogleDriveProvider.h"
+#include "cloud/OAuthLoopback.h"
+#include "cloud/SyncedFolderProvider.h"
 #endif
 
 #include <QAbstractButton>
@@ -41,16 +45,25 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QEvent>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QFontMetrics>
 #include <QFormLayout>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QHostAddress>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPainter>
+#include <QPointer>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QScrollArea>
+#include <QSignalBlocker>
+#include <QStackedWidget>
+#include <QStandardPaths>
 #include <QStyle>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include <functional>
@@ -318,6 +331,28 @@ namespace Qafl
             return out;
         }
 
+        QString defaultVaultDirectory()
+        {
+            const QString docs = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+            const QString base = docs.isEmpty() ? QDir::homePath() : docs;
+            return QDir(base).filePath(QStringLiteral("Qafl"));
+        }
+
+        bool isRfc1918Host(const QString& host)
+        {
+            QHostAddress addr;
+            if (!addr.setAddress(host)) {
+                return false;
+            }
+            const quint32 ip = addr.toIPv4Address();
+            if (ip == 0) {
+                return false;
+            }
+            return ((ip & 0xFF000000u) == 0x0A000000u)
+                   || ((ip & 0xFFF00000u) == 0xAC100000u)
+                   || ((ip & 0xFFFF0000u) == 0xC0A80000u);
+        }
+
         // Step 1 storage selector: Local PC, Detected Sync Folder (1-click), or Connect Cloud Account.
         class StorageSection : public QWidget
         {
@@ -336,6 +371,7 @@ namespace Qafl
                 , m_wizard(wizard)
             {
                 setObjectName(QStringLiteral("qaflStorageSection"));
+                setProperty("qaflIsStorageSection", true);
                 auto* layout = new QVBoxLayout(this);
                 layout->setContentsMargins(0, 12, 0, 0);
                 layout->setSpacing(8);
@@ -346,7 +382,7 @@ namespace Qafl
                 layout->addWidget(title);
 
                 auto* intro = plainLabel(
-                    tr("Your encrypted vault is always saved locally first so it opens instantly offline."),
+                    tr("Choose whether to keep this vault on this PC only or sync it automatically to your cloud."),
                     true);
                 intro->setObjectName(QStringLiteral("qaflStorageIntro"));
                 Type::apply(intro, Type::caption);
@@ -391,6 +427,9 @@ namespace Qafl
                 folderWrapLayout->setSpacing(4);
                 m_folderCombo = new QComboBox(m_folderPickerWrap);
                 m_folderCombo->setObjectName(QStringLiteral("qaflStorageFolderCombo"));
+                m_folderCombo->setAccessibleName(tr("Detected sync folder"));
+                m_folderCombo->setAccessibleDescription(
+                    tr("Choose which desktop-synced folder will store your new encrypted vault."));
                 for (const auto& f : folders) {
                     m_folderCombo->addItem(
                         QStringLiteral("%1 — %2").arg(f.providerName, Qafl::isolateLtr(QDir::toNativeSeparators(f.rootPath))),
@@ -411,41 +450,308 @@ namespace Qafl
                 m_cloudPickerWrap = new QWidget(this);
                 m_cloudPickerWrap->setObjectName(QStringLiteral("qaflStorageCloudWrap"));
                 auto* cloudWrapLayout = new QVBoxLayout(m_cloudPickerWrap);
-                cloudWrapLayout->setContentsMargins(24, 0, 0, 4);
-                cloudWrapLayout->setSpacing(4);
+                cloudWrapLayout->setContentsMargins(24, 4, 0, 4);
+                cloudWrapLayout->setSpacing(8);
+
                 m_providerCombo = new QComboBox(m_cloudPickerWrap);
                 m_providerCombo->setObjectName(QStringLiteral("qaflStorageProviderCombo"));
+                m_providerCombo->setAccessibleName(tr("Cloud provider"));
+                m_providerCombo->setAccessibleDescription(
+                    tr("Choose Google Drive, Dropbox, or WebDAV / Nextcloud for zero-knowledge vault sync."));
                 m_providerCombo->addItem(tr("Google Drive"), QStringLiteral("gdrive"));
                 m_providerCombo->addItem(tr("Dropbox"), QStringLiteral("dropbox"));
                 m_providerCombo->addItem(tr("WebDAV / Nextcloud"), QStringLiteral("webdav"));
                 cloudWrapLayout->addWidget(m_providerCombo);
+
+#ifdef KPXC_FEATURE_NETWORK
+                // Cloud storage sub-mode: Cloud + Local (Recommended) vs Cloud only
+                auto* subModeGroup = new QButtonGroup(m_cloudPickerWrap);
+                m_cloudLocalRadio = new QRadioButton(tr("Cloud + Local (Recommended)"), m_cloudPickerWrap);
+                m_cloudLocalRadio->setObjectName(QStringLiteral("qaflNewVaultCloudLocalRadio"));
+                m_cloudLocalRadio->setChecked(true);
+                m_cloudLocalRadio->setAccessibleName(tr("Cloud + Local (Recommended)"));
+                m_cloudLocalRadio->setAccessibleDescription(
+                    tr("Save a local copy for instant offline access and sync automatically to your cloud."));
+                Type::apply(m_cloudLocalRadio, Type::body);
+
+                m_localDirWrap = new QWidget(m_cloudPickerWrap);
+                auto* localDirRow = new QHBoxLayout(m_localDirWrap);
+                localDirRow->setContentsMargins(22, 0, 0, 0);
+                localDirRow->setSpacing(6);
+                auto* localDirLabel = plainLabel(tr("Local folder"), true);
+                Type::apply(localDirLabel, Type::caption);
+                m_localDirEdit = new QLineEdit(QDir::toNativeSeparators(defaultVaultDirectory()), m_localDirWrap);
+                m_localDirEdit->setObjectName(QStringLiteral("qaflNewVaultLocalDirEdit"));
+                m_localDirEdit->setAccessibleName(tr("Local folder"));
+                m_localDirEdit->setAccessibleDescription(
+                    tr("Folder on this PC where Qafl saves your synced local vault copy."));
+                Qafl::setLtrText(m_localDirEdit);
+                auto* browseLocalBtn = new QPushButton(tr("Change…"), m_localDirWrap);
+                browseLocalBtn->setObjectName(QStringLiteral("qaflNewVaultBrowseLocalDir"));
+                browseLocalBtn->setProperty("qaflSecondaryButton", true);
+                browseLocalBtn->setAutoDefault(false);
+                browseLocalBtn->setAccessibleName(tr("Change local folder"));
+                browseLocalBtn->setAccessibleDescription(
+                    tr("Pick a different folder on this PC for your synced vault copy."));
+                localDirRow->addWidget(localDirLabel);
+                localDirRow->addWidget(m_localDirEdit, 1);
+                localDirRow->addWidget(browseLocalBtn);
+
+                m_cloudOnlyRadio = new QRadioButton(tr("Cloud only"), m_cloudPickerWrap);
+                m_cloudOnlyRadio->setObjectName(QStringLiteral("qaflNewVaultCloudOnlyRadio"));
+                m_cloudOnlyRadio->setAccessibleName(tr("Cloud only"));
+                m_cloudOnlyRadio->setAccessibleDescription(
+                    tr("Store this vault in your cloud and wipe temporary local cache whenever you lock or close."));
+                Type::apply(m_cloudOnlyRadio, Type::body);
+
+                auto* cloudOnlyHint = plainLabel(
+                    tr("No permanent local file is kept; temporary cache is wiped when you lock or close Qafl."),
+                    true);
+                cloudOnlyHint->setContentsMargins(22, 0, 0, 0);
+                Type::apply(cloudOnlyHint, Type::caption);
+
+                subModeGroup->addButton(m_cloudLocalRadio, 0);
+                subModeGroup->addButton(m_cloudOnlyRadio, 1);
+                cloudWrapLayout->addWidget(m_cloudLocalRadio);
+                cloudWrapLayout->addWidget(m_localDirWrap);
+                cloudWrapLayout->addWidget(m_cloudOnlyRadio);
+                cloudWrapLayout->addWidget(cloudOnlyHint);
+
+                connect(m_cloudLocalRadio, &QRadioButton::toggled, m_localDirWrap, &QWidget::setVisible);
+                connect(browseLocalBtn, &QPushButton::clicked, this, [this]() {
+                    const QString start = m_localDirEdit->text().trimmed().isEmpty()
+                                              ? defaultVaultDirectory()
+                                              : m_localDirEdit->text().trimmed();
+                    const QString picked = QFileDialog::getExistingDirectory(
+                        this,
+                        tr("Choose local folder for synced vault"),
+                        QFileInfo::exists(start) ? start : QDir::homePath());
+                    if (!picked.isEmpty()) {
+                        m_localDirEdit->setText(QDir::toNativeSeparators(picked));
+                    }
+                });
+
+                // Inline provider auth stack (Page 0: OAuth, Page 1: WebDAV)
+                m_authStack = new QStackedWidget(m_cloudPickerWrap);
+                m_authStack->setObjectName(QStringLiteral("qaflNewVaultAuthStack"));
+
+                auto* oauthPage = new QWidget(m_authStack);
+                auto* oauthLayout = new QVBoxLayout(oauthPage);
+                oauthLayout->setContentsMargins(0, 2, 0, 0);
+                oauthLayout->setSpacing(6);
+
+                m_oauthStatus = plainLabel({}, true);
+                m_oauthStatus->setObjectName(QStringLiteral("qaflNewVaultOAuthStatus"));
+                Type::apply(m_oauthStatus, Type::caption);
+                oauthLayout->addWidget(m_oauthStatus);
+
+                auto* oauthBtnRow = new QHBoxLayout();
+                oauthBtnRow->setContentsMargins(0, 0, 0, 0);
+                oauthBtnRow->setSpacing(8);
+                m_oauthSignInBtn = new QPushButton(tr("Sign in with browser…"), oauthPage);
+                m_oauthSignInBtn->setObjectName(QStringLiteral("qaflNewVaultOAuthSignIn"));
+                m_oauthSignInBtn->setProperty("qaflDialogAction", QStringLiteral("primary"));
+                m_oauthSignInBtn->setAutoDefault(false);
+                m_oauthSignInBtn->setAccessibleName(tr("Sign in with browser"));
+                m_oauthSignInBtn->setAccessibleDescription(
+                    tr("Connect your cloud account now via OAuth 2.0 + PKCE."));
+
+                m_oauthCancelBtn = new QPushButton(tr("Cancel sign-in"), oauthPage);
+                m_oauthCancelBtn->setObjectName(QStringLiteral("qaflNewVaultOAuthCancel"));
+                m_oauthCancelBtn->setProperty("qaflSecondaryButton", true);
+                m_oauthCancelBtn->setAutoDefault(false);
+                m_oauthCancelBtn->setAccessibleName(tr("Cancel sign-in"));
+                m_oauthCancelBtn->setAccessibleDescription(tr("Cancel the in-progress browser sign-in."));
+                m_oauthCancelBtn->hide();
+
+                m_oauthCustomToggle = new QPushButton(tr("Use custom OAuth app"), oauthPage);
+                m_oauthCustomToggle->setObjectName(QStringLiteral("qaflNewVaultOAuthCustomToggle"));
+                m_oauthCustomToggle->setProperty("qaflLinkButton", true);
+                m_oauthCustomToggle->setCheckable(true);
+                m_oauthCustomToggle->setAutoDefault(false);
+                m_oauthCustomToggle->setCursor(Qt::PointingHandCursor);
+                m_oauthCustomToggle->setAccessibleName(tr("Use custom OAuth app"));
+                m_oauthCustomToggle->setAccessibleDescription(
+                    tr("Configure a custom OAuth Desktop Client ID and Client Secret."));
+
+                oauthBtnRow->addWidget(m_oauthSignInBtn);
+                oauthBtnRow->addWidget(m_oauthCancelBtn);
+                oauthBtnRow->addStretch(1);
+                oauthBtnRow->addWidget(m_oauthCustomToggle);
+                oauthLayout->addLayout(oauthBtnRow);
+
+                m_oauthCustomWrap = new QWidget(oauthPage);
+                auto* customLayout = new QVBoxLayout(m_oauthCustomWrap);
+                customLayout->setContentsMargins(0, 2, 0, 0);
+                customLayout->setSpacing(6);
+                m_clientIdEdit = new QLineEdit(m_oauthCustomWrap);
+                m_clientIdEdit->setObjectName(QStringLiteral("qaflNewVaultClientId"));
+                m_clientIdEdit->setPlaceholderText(tr("Custom OAuth Desktop Client ID (optional if built in)"));
+                m_clientIdEdit->setAccessibleName(m_clientIdEdit->placeholderText());
+                m_clientIdEdit->setAccessibleDescription(
+                    tr("Optional OAuth Desktop Client ID for signing in to this cloud provider."));
+                Qafl::setLtrText(m_clientIdEdit);
+                m_clientSecretEdit = new QLineEdit(m_oauthCustomWrap);
+                m_clientSecretEdit->setObjectName(QStringLiteral("qaflNewVaultClientSecret"));
+                m_clientSecretEdit->setEchoMode(QLineEdit::Password);
+                m_clientSecretEdit->setPlaceholderText(
+                    tr("OAuth Desktop Client Secret (required by Google Desktop OAuth)"));
+                m_clientSecretEdit->setAccessibleName(m_clientSecretEdit->placeholderText());
+                m_clientSecretEdit->setAccessibleDescription(
+                    tr("Stored encrypted with Windows DPAPI and never written to qafl.ini."));
+                Qafl::setLtrText(m_clientSecretEdit);
+                customLayout->addWidget(m_clientIdEdit);
+                customLayout->addWidget(m_clientSecretEdit);
+                m_oauthCustomWrap->hide();
+                oauthLayout->addWidget(m_oauthCustomWrap);
+                connect(m_oauthCustomToggle, &QPushButton::toggled, m_oauthCustomWrap, &QWidget::setVisible);
+                m_authStack->addWidget(oauthPage);
+
+                auto* webdavPage = new QWidget(m_authStack);
+                auto* webdavLayout = new QVBoxLayout(webdavPage);
+                webdavLayout->setContentsMargins(0, 2, 0, 0);
+                webdavLayout->setSpacing(6);
+                m_webdavUrlEdit = new QLineEdit(webdavPage);
+                m_webdavUrlEdit->setObjectName(QStringLiteral("qaflNewVaultWebDavUrl"));
+                m_webdavUrlEdit->setPlaceholderText(
+                    QStringLiteral("https://cloud.example.com/remote.php/dav/files/user/Qafl/"));
+                m_webdavUrlEdit->setAccessibleName(tr("WebDAV folder URL"));
+                m_webdavUrlEdit->setAccessibleDescription(
+                    tr("HTTPS URL of the WebDAV or Nextcloud folder where your vault will sync."));
+                Qafl::setLtrText(m_webdavUrlEdit);
+                auto* webdavCredRow = new QHBoxLayout();
+                webdavCredRow->setContentsMargins(0, 0, 0, 0);
+                webdavCredRow->setSpacing(6);
+                m_webdavUserEdit = new QLineEdit(webdavPage);
+                m_webdavUserEdit->setObjectName(QStringLiteral("qaflNewVaultWebDavUser"));
+                m_webdavUserEdit->setPlaceholderText(tr("Username"));
+                m_webdavUserEdit->setAccessibleName(tr("Username"));
+                m_webdavUserEdit->setAccessibleDescription(tr("WebDAV account username."));
+                Qafl::setLtrText(m_webdavUserEdit);
+                m_webdavPassEdit = new QLineEdit(webdavPage);
+                m_webdavPassEdit->setObjectName(QStringLiteral("qaflNewVaultWebDavPass"));
+                m_webdavPassEdit->setEchoMode(QLineEdit::Password);
+                m_webdavPassEdit->setPlaceholderText(tr("App password"));
+                m_webdavPassEdit->setAccessibleName(tr("App password"));
+                m_webdavPassEdit->setAccessibleDescription(
+                    tr("WebDAV app password, stored encrypted with Windows DPAPI."));
+                Qafl::setLtrText(m_webdavPassEdit);
+                webdavCredRow->addWidget(m_webdavUserEdit, 1);
+                webdavCredRow->addWidget(m_webdavPassEdit, 1);
+                webdavLayout->addWidget(m_webdavUrlEdit);
+                webdavLayout->addLayout(webdavCredRow);
+                m_authStack->addWidget(webdavPage);
+
+                cloudWrapLayout->addWidget(m_authStack);
+
+                m_cloudFeedback = plainLabel({}, true);
+                m_cloudFeedback->setObjectName(QStringLiteral("qaflNewVaultCloudFeedback"));
+                Type::apply(m_cloudFeedback, Type::caption);
+                m_cloudFeedback->hide();
+                cloudWrapLayout->addWidget(m_cloudFeedback);
+
+                connect(m_oauthSignInBtn, &QPushButton::clicked, this, [this]() { startInlineOAuth(); });
+                connect(m_oauthCancelBtn, &QPushButton::clicked, this, [this]() { cancelInlineOAuth(); });
+                connect(m_webdavUrlEdit, &QLineEdit::textChanged, this, [this]() {
+                    const QUrl u(m_webdavUrlEdit->text().trimmed());
+                    if (!u.userInfo().isEmpty()) {
+                        setCloudFeedback(
+                            tr("Do not include username or password in the WebDAV URL; enter them in the fields below."));
+                    } else {
+                        setCloudFeedback({});
+                    }
+                    notifyReadyState();
+                });
+#else
                 auto* cloudNote = plainLabel(
-                    tr("Your vault is cached locally first with rolling local backups enabled automatically. "
-                       "Finish connecting in Settings under Backups & sync after saving."),
+                    tr("Network cloud sync is disabled in this build."),
                     true);
                 cloudNote->setObjectName(QStringLiteral("qaflStorageCloudNote"));
                 Type::apply(cloudNote, Type::caption);
                 cloudWrapLayout->addWidget(cloudNote);
+#endif
                 m_cloudPickerWrap->setVisible(false);
                 layout->addWidget(m_cloudPickerWrap);
 
-                const auto syncProperties = [this]() { updateWizardProperties(); };
+                const auto syncProperties = [this]() {
+                    updateWizardProperties();
+                    notifyReadyState();
+                };
                 connect(m_group, &QButtonGroup::idClicked, this, [this](int id) {
                     m_folderPickerWrap->setVisible(id == SyncFolder && m_folderCombo->count() > 0);
                     m_cloudPickerWrap->setVisible(id == CloudAccount);
+#ifdef KPXC_FEATURE_NETWORK
+                    if (id == CloudAccount) {
+                        refreshCloudProviderUi();
+                    } else {
+                        cancelInlineOAuth();
+                    }
+#endif
                     updateWizardProperties();
+                    notifyReadyState();
                     if (id != Local && m_onSyncSelected) {
                         m_onSyncSelected();
                     }
                 });
                 connect(m_folderCombo, &QComboBox::currentIndexChanged, this, syncProperties);
-                connect(m_providerCombo, &QComboBox::currentIndexChanged, this, syncProperties);
+                connect(m_providerCombo, &QComboBox::currentIndexChanged, this, [this]() {
+#ifdef KPXC_FEATURE_NETWORK
+                    refreshCloudProviderUi();
+#endif
+                    updateWizardProperties();
+                    notifyReadyState();
+                });
                 updateWizardProperties();
+            }
+
+            ~StorageSection() override
+            {
+#ifdef KPXC_FEATURE_NETWORK
+                cancelInlineOAuth();
+                m_oauthTokens.clear();
+                if (m_clientSecretEdit) {
+                    m_clientSecretEdit->clear();
+                }
+                if (m_webdavPassEdit) {
+                    m_webdavPassEdit->clear();
+                }
+#endif
             }
 
             void setOnSyncSelected(std::function<void()> cb)
             {
                 m_onSyncSelected = std::move(cb);
+            }
+
+            void setOnReadyChanged(std::function<void()> cb)
+            {
+                m_onReadyChanged = std::move(cb);
+            }
+
+            bool isReadyToContinue() const
+            {
+                const int mode = m_group->checkedId();
+                if (mode != CloudAccount) {
+                    return true;
+                }
+#ifdef KPXC_FEATURE_NETWORK
+                const auto kind = selectedCloudProvider();
+                if (kind == Qafl::Cloud::ProviderType::WebDav) {
+                    const QString raw = m_webdavUrlEdit ? m_webdavUrlEdit->text().trimmed() : QString();
+                    const QUrl u(raw);
+                    if (!u.isValid() || raw.isEmpty() || !u.userInfo().isEmpty()) {
+                        return false;
+                    }
+                    if (u.scheme().compare(QLatin1String("https"), Qt::CaseInsensitive) == 0) {
+                        return true;
+                    }
+                    return u.scheme().compare(QLatin1String("http"), Qt::CaseInsensitive) == 0
+                           && isRfc1918Host(u.host());
+                }
+                return m_hasOAuthTokens;
+#else
+                return false;
+#endif
             }
 
             void applyOnAccepted() const
@@ -462,7 +768,249 @@ namespace Qafl
                 }
             }
 
+#ifdef KPXC_FEATURE_NETWORK
+            Qafl::NewVault::CreationIntent buildIntent() const
+            {
+                Qafl::NewVault::CreationIntent intent;
+                const int mode = m_group->checkedId();
+                if (mode == SyncFolder) {
+                    const QString folderPath = m_folderCombo->currentData().toString();
+                    if (!folderPath.isEmpty()) {
+                        intent.storageMode = Qafl::Cloud::StorageMode::CloudAndLocal;
+                        intent.provider = Qafl::Cloud::ProviderType::SyncedFolder;
+                        const QString detected = Qafl::Cloud::SyncedFolderProvider::detectProviderForPath(folderPath);
+                        intent.displayProvider = detected.isEmpty() ? tr("Synced Folder") : detected;
+                        intent.localDirectory = QDir(folderPath).filePath(QStringLiteral("Qafl"));
+                    }
+                    return intent;
+                }
+                if (mode == CloudAccount) {
+                    const auto kind = selectedCloudProvider();
+                    intent.provider = kind;
+                    intent.displayProvider = Qafl::Cloud::providerDisplayName(kind);
+                    intent.storageMode = (m_cloudOnlyRadio && m_cloudOnlyRadio->isChecked())
+                                             ? Qafl::Cloud::StorageMode::CloudOnly
+                                             : Qafl::Cloud::StorageMode::CloudAndLocal;
+                    if (intent.storageMode == Qafl::Cloud::StorageMode::CloudAndLocal) {
+                        const QString customDir = m_localDirEdit ? m_localDirEdit->text().trimmed() : QString();
+                        intent.localDirectory = customDir.isEmpty() ? defaultVaultDirectory() : customDir;
+                    }
+                    if (kind == Qafl::Cloud::ProviderType::WebDav) {
+                        const QString raw = m_webdavUrlEdit ? m_webdavUrlEdit->text().trimmed() : QString();
+                        QUrl u(raw);
+                        if (!u.userInfo().isEmpty()) {
+                            u.setUserInfo(QString());
+                        }
+                        intent.remoteUrl = u.toString();
+                        intent.username = m_webdavUserEdit ? m_webdavUserEdit->text().trimmed() : QString();
+                        intent.allowInsecureLanHttp =
+                            u.scheme().compare(QLatin1String("http"), Qt::CaseInsensitive) == 0
+                            && isRfc1918Host(u.host());
+                        intent.tokens.password = m_webdavPassEdit ? m_webdavPassEdit->text().toUtf8() : QByteArray();
+                        intent.hasTokens = true;
+                    } else {
+                        intent.customClientId = m_activeCustomClientId;
+                        intent.tokens = m_oauthTokens;
+                        intent.hasTokens = m_hasOAuthTokens;
+                    }
+                }
+                return intent;
+            }
+#endif
+
         private:
+            void notifyReadyState()
+            {
+                if (m_onReadyChanged) {
+                    m_onReadyChanged();
+                }
+            }
+
+#ifdef KPXC_FEATURE_NETWORK
+            Qafl::Cloud::ProviderType selectedCloudProvider() const
+            {
+                const QString key = m_providerCombo->currentData().toString();
+                if (key == QLatin1String("dropbox")) {
+                    return Qafl::Cloud::ProviderType::Dropbox;
+                }
+                if (key == QLatin1String("webdav")) {
+                    return Qafl::Cloud::ProviderType::WebDav;
+                }
+                return Qafl::Cloud::ProviderType::GoogleDrive;
+            }
+
+            void setCloudFeedback(const QString& text)
+            {
+                if (!m_cloudFeedback) {
+                    return;
+                }
+                if (text.trimmed().isEmpty()) {
+                    m_cloudFeedback->clear();
+                    m_cloudFeedback->hide();
+                } else {
+                    m_cloudFeedback->setText(text);
+                    m_cloudFeedback->show();
+                }
+            }
+
+            void cancelInlineOAuth()
+            {
+                if (m_activeOAuth) {
+                    m_activeOAuth->cancel();
+                    m_activeOAuth->deleteLater();
+                    m_activeOAuth.clear();
+                }
+                if (m_oauthCancelBtn) {
+                    m_oauthCancelBtn->hide();
+                }
+                if (m_oauthSignInBtn) {
+                    m_oauthSignInBtn->setEnabled(true);
+                }
+            }
+
+            void refreshCloudProviderUi()
+            {
+                cancelInlineOAuth();
+                setCloudFeedback({});
+                m_oauthTokens.clear();
+                m_hasOAuthTokens = false;
+                m_activeCustomClientId.clear();
+
+                const auto kind = selectedCloudProvider();
+                if (kind == Qafl::Cloud::ProviderType::WebDav) {
+                    m_authStack->setCurrentIndex(1);
+                    return;
+                }
+                m_authStack->setCurrentIndex(0);
+
+                const QString name = Qafl::Cloud::providerDisplayName(kind);
+                bool hasBundledId = false;
+                if (kind == Qafl::Cloud::ProviderType::GoogleDrive) {
+                    hasBundledId = !Qafl::Cloud::GoogleDriveProvider::effectiveClientId().isEmpty();
+                } else if (kind == Qafl::Cloud::ProviderType::Dropbox) {
+                    hasBundledId = !Qafl::Cloud::DropboxProvider::effectiveClientId().isEmpty();
+                }
+                m_clientSecretEdit->setVisible(kind == Qafl::Cloud::ProviderType::GoogleDrive
+                                               || m_oauthCustomToggle->isChecked());
+                {
+                    const QSignalBlocker b(m_oauthCustomToggle);
+                    m_oauthCustomToggle->setChecked(!hasBundledId);
+                    m_oauthCustomWrap->setVisible(!hasBundledId);
+                }
+
+                QString reusedClientId;
+                const auto reused = Qafl::Cloud::CloudSyncManager::instance()->findReusableTokensForProvider(
+                    kind, &reusedClientId);
+                if (reused.has_value()) {
+                    m_oauthTokens = *reused;
+                    m_hasOAuthTokens = true;
+                    m_activeCustomClientId = reusedClientId;
+                    m_oauthStatus->setText(tr("Signed in with your saved %1 account — ready to create and sync.").arg(name));
+                    m_oauthSignInBtn->setText(tr("Switch %1 account…").arg(name));
+                    m_oauthSignInBtn->setProperty("qaflDialogAction", QVariant());
+                    m_oauthSignInBtn->setProperty("qaflSecondaryButton", true);
+                } else {
+                    m_oauthStatus->setText(
+                        tr("Sign in to %1 first so Qafl can create and sync your vault immediately.").arg(name));
+                    m_oauthSignInBtn->setText(tr("Sign in to %1…").arg(name));
+                    m_oauthSignInBtn->setProperty("qaflSecondaryButton", false);
+                    m_oauthSignInBtn->setProperty("qaflDialogAction", QStringLiteral("primary"));
+                }
+                repolish(m_oauthSignInBtn);
+            }
+
+            void startInlineOAuth()
+            {
+                const auto kind = selectedCloudProvider();
+                if (kind != Qafl::Cloud::ProviderType::GoogleDrive && kind != Qafl::Cloud::ProviderType::Dropbox) {
+                    return;
+                }
+                cancelInlineOAuth();
+
+                const QString customId = m_clientIdEdit->text().trimmed();
+                const QByteArray customSecret = m_clientSecretEdit->text().trimmed().toUtf8();
+                Qafl::Cloud::OAuthEndpointConfig cfg;
+                if (kind == Qafl::Cloud::ProviderType::GoogleDrive) {
+                    cfg = Qafl::Cloud::GoogleDriveProvider::oauthConfig(customId, customSecret);
+                } else {
+                    cfg = Qafl::Cloud::DropboxProvider::oauthConfig(customId, customSecret);
+                }
+                if (cfg.clientId.isEmpty()) {
+                    m_oauthCustomToggle->setChecked(true);
+                    setCloudFeedback(tr("Enter an OAuth Desktop Client ID above to sign in with %1.")
+                                         .arg(Qafl::Cloud::providerDisplayName(kind)));
+                    return;
+                }
+                if (kind == Qafl::Cloud::ProviderType::GoogleDrive && cfg.clientSecret.isEmpty()) {
+                    m_oauthCustomToggle->setChecked(true);
+                    setCloudFeedback(tr("Google Desktop OAuth requires both Client ID and Client Secret."));
+                    return;
+                }
+
+                auto* mgr = Qafl::Cloud::CloudSyncManager::instance();
+                auto* flow = new Qafl::Cloud::OAuthLoopback(mgr->networkAccessManager(), this);
+                m_activeOAuth = flow;
+                m_oauthSignInBtn->setEnabled(false);
+                m_oauthCancelBtn->show();
+
+                QPointer<StorageSection> self(this);
+                connect(flow,
+                        &Qafl::Cloud::OAuthLoopback::completed,
+                        this,
+                        [self, flow, kind, customId](const Qafl::Cloud::OAuthTokenSet& tokens) {
+                            if (!self) {
+                                return;
+                            }
+                            if (self->m_activeOAuth == flow) {
+                                self->m_activeOAuth.clear();
+                            }
+                            flow->deleteLater();
+                            self->m_oauthCancelBtn->hide();
+                            self->m_oauthSignInBtn->setEnabled(true);
+                            self->m_clientSecretEdit->clear();
+                            if (self->selectedCloudProvider() != kind) {
+                                return;
+                            }
+                            self->m_oauthTokens = tokens;
+                            self->m_hasOAuthTokens = true;
+                            self->m_activeCustomClientId = customId;
+                            const QString name = Qafl::Cloud::providerDisplayName(kind);
+                            self->m_oauthStatus->setText(
+                                tr("Signed in to %1 — ready to create and sync.").arg(name));
+                            self->m_oauthSignInBtn->setText(tr("Switch %1 account…").arg(name));
+                            self->m_oauthSignInBtn->setProperty("qaflDialogAction", QVariant());
+                            self->m_oauthSignInBtn->setProperty("qaflSecondaryButton", true);
+                            repolish(self->m_oauthSignInBtn);
+                            self->setCloudFeedback({});
+                            self->notifyReadyState();
+                        });
+                connect(flow, &Qafl::Cloud::OAuthLoopback::failed, this, [self, flow](const QString& err) {
+                    if (!self) {
+                        return;
+                    }
+                    if (self->m_activeOAuth == flow) {
+                        self->m_activeOAuth.clear();
+                    }
+                    flow->deleteLater();
+                    self->m_oauthCancelBtn->hide();
+                    self->m_oauthSignInBtn->setEnabled(true);
+                    self->setCloudFeedback(err);
+                    self->notifyReadyState();
+                });
+
+                QString startErr;
+                if (!flow->startAuthorization(cfg, &startErr)) {
+                    m_activeOAuth.clear();
+                    flow->deleteLater();
+                    m_oauthCancelBtn->hide();
+                    m_oauthSignInBtn->setEnabled(true);
+                    setCloudFeedback(startErr);
+                    return;
+                }
+                setCloudFeedback(tr("Waiting for browser sign-in… complete authorization in your browser."));
+            }
+#endif
+
             void updateWizardProperties()
             {
                 if (!m_wizard) {
@@ -493,7 +1041,30 @@ namespace Qafl
             QComboBox* m_folderCombo = nullptr;
             QWidget* m_cloudPickerWrap = nullptr;
             QComboBox* m_providerCombo = nullptr;
+#ifdef KPXC_FEATURE_NETWORK
+            QRadioButton* m_cloudLocalRadio = nullptr;
+            QRadioButton* m_cloudOnlyRadio = nullptr;
+            QWidget* m_localDirWrap = nullptr;
+            QLineEdit* m_localDirEdit = nullptr;
+            QStackedWidget* m_authStack = nullptr;
+            QLabel* m_oauthStatus = nullptr;
+            QPushButton* m_oauthSignInBtn = nullptr;
+            QPushButton* m_oauthCancelBtn = nullptr;
+            QPushButton* m_oauthCustomToggle = nullptr;
+            QWidget* m_oauthCustomWrap = nullptr;
+            QLineEdit* m_clientIdEdit = nullptr;
+            QLineEdit* m_clientSecretEdit = nullptr;
+            QLineEdit* m_webdavUrlEdit = nullptr;
+            QLineEdit* m_webdavUserEdit = nullptr;
+            QLineEdit* m_webdavPassEdit = nullptr;
+            QLabel* m_cloudFeedback = nullptr;
+            QPointer<Qafl::Cloud::OAuthLoopback> m_activeOAuth;
+            Qafl::Cloud::OAuthTokenSet m_oauthTokens;
+            bool m_hasOAuthTokens = false;
+            QString m_activeCustomClientId;
+#endif
             std::function<void()> m_onSyncSelected;
+            std::function<void()> m_onReadyChanged;
         };
 
         // Arranges the existing pages and buttons as three steps.
@@ -531,6 +1102,22 @@ namespace Qafl
                 auto backups = polishPasswordPage(password);
                 if (storage && backups) {
                     storage->setOnSyncSelected([backups] { backups->defaultOnForSyncedVault(); });
+                }
+                if (storage) {
+                    const auto syncNextEnabled = [this, name, storage]() {
+                        if (m_wizard->currentId() == NamePage) {
+                            if (auto* nextBtn = m_wizard->button(QWizard::NextButton)) {
+                                nextBtn->setEnabled(name->isComplete() && storage->isReadyToContinue());
+                            }
+                        }
+                    };
+                    storage->setOnReadyChanged(syncNextEnabled);
+                    connect(name, &QWizardPage::completeChanged, this, syncNextEnabled);
+                    connect(m_wizard, &QWizard::currentIdChanged, this, [syncNextEnabled](int id) {
+                        if (id == NamePage) {
+                            syncNextEnabled();
+                        }
+                    });
                 }
                 connect(m_wizard, &QWizard::currentIdChanged, password, [password](int id) {
                     if (id == PasswordPage) {
@@ -667,6 +1254,44 @@ namespace Qafl
 
     namespace NewVault
     {
+#ifdef KPXC_FEATURE_NETWORK
+        CreationIntent extractCreationIntent(NewDatabaseWizard* wizard)
+        {
+            if (!wizard) {
+                return {};
+            }
+            if (auto* w = wizard->findChild<QWidget*>(QStringLiteral("qaflStorageSection"));
+                w && w->property("qaflIsStorageSection").toBool()) {
+                return static_cast<StorageSection*>(w)->buildIntent();
+            }
+            return {};
+        }
+
+        QString buildUniqueVaultPath(const QString& directory, const QString& vaultName)
+        {
+            QString base = vaultName.trimmed();
+            for (const QChar bad : QStringLiteral("/\\:*?\"<>|")) {
+                base.replace(bad, QLatin1Char('_'));
+            }
+            while (base.endsWith(QLatin1Char('.')) || base.endsWith(QLatin1Char(' '))) {
+                base.chop(1);
+            }
+            if (base.isEmpty()) {
+                base = QStringLiteral("Passwords");
+            }
+            if (base.endsWith(QLatin1String(".kdbx"), Qt::CaseInsensitive)) {
+                base.chop(5);
+            }
+            const QDir dir(directory);
+            QString candidate = dir.filePath(base + QStringLiteral(".kdbx"));
+            int suffix = 2;
+            while (QFileInfo::exists(candidate)) {
+                candidate = dir.filePath(QStringLiteral("%1-%2.kdbx").arg(base).arg(suffix++));
+            }
+            return candidate;
+        }
+#endif
+
         void install(NewDatabaseWizard* wizard)
         {
             (new Flow(wizard))->install();

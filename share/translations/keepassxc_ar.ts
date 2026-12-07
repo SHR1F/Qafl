@@ -2000,6 +2000,22 @@ Are you sure you want to continue with this file?.</source>
         <source>Cloud-only vault requires an internet connection — %1</source>
         <translation>الخزنة السحابية فقط تتطلب اتصالًا بالإنترنت — %1</translation>
     </message>
+    <message>
+        <source>Cloud-only vault (%1) — downloads when you unlock</source>
+        <translation>خزنة سحابية فقط (%1) — تُنزَّل عند الفتح</translation>
+    </message>
+    <message>
+        <source>Enter your master password to refresh Windows Hello</source>
+        <translation>أدخل كلمة المرور الرئيسية لتجديد Windows Hello</translation>
+    </message>
+    <message>
+        <source>Unlock Qafl with Windows Hello</source>
+        <translation>فتح قفل باستخدام Windows Hello</translation>
+    </message>
+    <message>
+        <source>Unlock %1 with Windows Hello</source>
+        <translation>فتح %1 باستخدام Windows Hello</translation>
+    </message>
 </context>
 <context>
     <name>DatabaseSettingWidgetMetaData</name>
@@ -2875,6 +2891,22 @@ This is definitely a bug, please report it to the developers.</source>
         <source>%1 [Temporary]</source>
         <comment>Database tab name modifier</comment>
         <translation type="unfinished"/>
+    </message>
+    <message>
+        <source>Passwords</source>
+        <translation>كلمات المرور</translation>
+    </message>
+    <message>
+        <source>Cloud sync setup failed: %1</source>
+        <translation>فشل إعداد المزامنة السحابية: %1</translation>
+    </message>
+    <message>
+        <source>Could not save vault automatically: %1</source>
+        <translation>تعذّر حفظ الخزنة تلقائيًا: %1</translation>
+    </message>
+    <message>
+        <source>Invalid destination folder.</source>
+        <translation>مجلد الوجهة غير صالح.</translation>
     </message>
 </context>
 <context>
@@ -7112,6 +7144,22 @@ Are you sure you want to continue with this file?</source>
         <source>Review update</source>
         <translation>مراجعة التحديث</translation>
     </message>
+    <message>
+        <source>Open Qafl</source>
+        <translation>فتح قفل</translation>
+    </message>
+    <message>
+        <source>Hide Qafl</source>
+        <translation>إخفاء قفل</translation>
+    </message>
+    <message>
+        <source>Qafl is still running in the background</source>
+        <translation>لا يزال قفل يعمل في الخلفية</translation>
+    </message>
+    <message>
+        <source>Click the Qafl tray icon to reopen, or right-click and choose Quit Qafl to exit.</source>
+        <translation>انقر على أيقونة قفل في شريط النظام لإعادة الفتح، أو انقر بزر الفأرة الأيمن واختر «إنهاء قفل» للخروج.</translation>
+    </message>
 </context>
 <context>
     <name>ManageDatabase</name>
@@ -10144,6 +10192,82 @@ This option is deprecated, use --set-key-file instead.</source>
         <source>Could not create cloud cache directory.</source>
         <translation>تعذّر إنشاء مجلد التخزين المؤقت السحابي.</translation>
     </message>
+    <message>
+        <source>Windows Hello is not configured on this device.</source>
+        <translation>لم يتم إعداد Windows Hello على هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>Windows Hello is busy. Try again in a moment.</source>
+        <translation>Windows Hello مشغول حاليًا. حاول مجددًا بعد لحظة.</translation>
+    </message>
+    <message>
+        <source>Too many Windows Hello attempts. Enter your master password instead.</source>
+        <translation>محاولات كثيرة جدًا عبر Windows Hello. أدخل كلمة المرور الرئيسية بدلًا من ذلك.</translation>
+    </message>
+    <message>
+        <source>Windows Hello verification failed.</source>
+        <translation>فشل التحقق عبر Windows Hello.</translation>
+    </message>
+    <message>
+        <source>Could not initialize Windows Hello.</source>
+        <translation>تعذّرت تهيئة Windows Hello.</translation>
+    </message>
+    <message>
+        <source>Unlock Qafl with Windows Hello</source>
+        <translation>فتح قفل باستخدام Windows Hello</translation>
+    </message>
+    <message>
+        <source>Could not prepare Windows Hello prompt.</source>
+        <translation>تعذّر تجهيز نافذة التحقق لـ Windows Hello.</translation>
+    </message>
+    <message>
+        <source>Windows Hello is not available.</source>
+        <translation>Windows Hello غير متاح.</translation>
+    </message>
+    <message>
+        <source>Could not start Windows Hello verification.</source>
+        <translation>تعذّر بدء التحقق عبر Windows Hello.</translation>
+    </message>
+    <message>
+        <source>Could not identify the current Windows session.</source>
+        <translation>تعذّر التعرف على جلسة ويندوز الحالية.</translation>
+    </message>
+    <message>
+        <source>Failed to seal Quick Unlock key with Windows DPAPI.</source>
+        <translation>فشل تشفير مفتاح الفتح السريع عبر Windows DPAPI.</translation>
+    </message>
+    <message>
+        <source>Sealed Quick Unlock key exceeded size limits.</source>
+        <translation>تجاوز مفتاح الفتح السريع المشفّر الحد المسموح به للحجم.</translation>
+    </message>
+    <message>
+        <source>Failed to persist sealed Quick Unlock key.</source>
+        <translation>فشل حفظ مفتاح الفتح السريع المشفّر.</translation>
+    </message>
+    <message>
+        <source>Enter your master password to refresh Windows Hello.</source>
+        <translation>أدخل كلمة المرور الرئيسية لتجديد Windows Hello.</translation>
+    </message>
+    <message>
+        <source>Windows Hello key is not available for this session.</source>
+        <translation>مفتاح Windows Hello غير متاح لهذه الجلسة.</translation>
+    </message>
+    <message>
+        <source>Windows Hello session expired. Enter your master password.</source>
+        <translation>انتهت جلسة Windows Hello. أدخل كلمة المرور الرئيسية.</translation>
+    </message>
+    <message>
+        <source>Stored Windows Hello data is corrupted.</source>
+        <translation>بيانات Windows Hello المخزّنة تالفة.</translation>
+    </message>
+    <message>
+        <source>Stored Windows Hello data is invalid.</source>
+        <translation>بيانات Windows Hello المخزّنة غير صالحة.</translation>
+    </message>
+    <message>
+        <source>Stored Windows Hello data failed integrity verification.</source>
+        <translation>فشل التحقق من سلامة بيانات Windows Hello المخزّنة.</translation>
+    </message>
 </context>
 <context>
     <name>QtIOCompressor</name>
@@ -11815,6 +11939,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>or</source>
         <translation>أو</translation>
     </message>
+    <message>
+        <source>Unlock with Windows Hello</source>
+        <translation>الفتح باستخدام Windows Hello</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::EmptyState</name>
@@ -12000,6 +12128,178 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Your vault is cached locally first with rolling local backups enabled automatically. Finish connecting in Settings under Backups &amp; sync after saving.</source>
         <translation>تُحفظ خزنتك محليًا أولًا مع تفعيل النسخ الاحتياطي المحلي المتتابع تلقائيًا. أكمل الربط من الإعدادات ضمن «النسخ الاحتياطي والمزامنة» بعد الحفظ.</translation>
+    </message>
+    <message>
+        <source>Choose whether to keep this vault on this PC only or sync it automatically to your cloud.</source>
+        <translation>اختر حفظ هذه الخزنة على هذا الجهاز فقط أو مزامنتها تلقائيًا مع السحابة.</translation>
+    </message>
+    <message>
+        <source>Choose which desktop-synced folder will store your new encrypted vault.</source>
+        <translation>اختر مجلد المزامنة على سطح المكتب الذي سيحفظ خزنتك المشفّرة الجديدة.</translation>
+    </message>
+    <message>
+        <source>Cloud provider</source>
+        <translation>مزوّد السحابة</translation>
+    </message>
+    <message>
+        <source>Choose Google Drive, Dropbox, or WebDAV / Nextcloud for zero-knowledge vault sync.</source>
+        <translation>اختر Google Drive أو Dropbox أو WebDAV / Nextcloud للمزامنة بمعرفة صفرية.</translation>
+    </message>
+    <message>
+        <source>Cloud + Local (Recommended)</source>
+        <translation>السحابة + الجهاز (موصى به)</translation>
+    </message>
+    <message>
+        <source>Save a local copy for instant offline access and sync automatically to your cloud.</source>
+        <translation>احفظ نسخة محلية للوصول الفوري دون إنترنت وزامنها تلقائيًا مع السحابة.</translation>
+    </message>
+    <message>
+        <source>Local folder</source>
+        <translation>المجلد المحلي</translation>
+    </message>
+    <message>
+        <source>Folder on this PC where Qafl saves your synced local vault copy.</source>
+        <translation>المجلد على هذا الجهاز الذي يحفظ فيه قفل النسخة المحلية المتزامنة من الخزنة.</translation>
+    </message>
+    <message>
+        <source>Change…</source>
+        <translation>تغيير…</translation>
+    </message>
+    <message>
+        <source>Change local folder</source>
+        <translation>تغيير المجلد المحلي</translation>
+    </message>
+    <message>
+        <source>Pick a different folder on this PC for your synced vault copy.</source>
+        <translation>اختر مجلدًا مختلفًا على هذا الجهاز لحفظ النسخة المتزامنة من خزنتك.</translation>
+    </message>
+    <message>
+        <source>Cloud only</source>
+        <translation>السحابة فقط</translation>
+    </message>
+    <message>
+        <source>Store this vault in your cloud and wipe temporary local cache whenever you lock or close.</source>
+        <translation>احفظ هذه الخزنة في السحابة وامحُ النسخة المحلية المؤقتة كلما أقفلتها أو أغلقت التطبيق.</translation>
+    </message>
+    <message>
+        <source>No permanent local file is kept; temporary cache is wiped when you lock or close Qafl.</source>
+        <translation>لا يُحتفَظ بملف محلي دائم؛ تُمحى النسخة المؤقتة عند قفل الخزنة أو إغلاق قفل.</translation>
+    </message>
+    <message>
+        <source>Choose local folder for synced vault</source>
+        <translation>اختر مجلدًا محليًا للخزنة المتزامنة</translation>
+    </message>
+    <message>
+        <source>Sign in with browser…</source>
+        <translation>تسجيل الدخول عبر المتصفح…</translation>
+    </message>
+    <message>
+        <source>Sign in with browser</source>
+        <translation>تسجيل الدخول عبر المتصفح</translation>
+    </message>
+    <message>
+        <source>Connect your cloud account now via OAuth 2.0 + PKCE.</source>
+        <translation>اربط حسابك السحابي الآن عبر OAuth 2.0 + PKCE.</translation>
+    </message>
+    <message>
+        <source>Cancel sign-in</source>
+        <translation>إلغاء تسجيل الدخول</translation>
+    </message>
+    <message>
+        <source>Cancel the in-progress browser sign-in.</source>
+        <translation>إلغاء عملية تسجيل الدخول الجارية في المتصفح.</translation>
+    </message>
+    <message>
+        <source>Use custom OAuth app</source>
+        <translation>استخدام تطبيق OAuth مخصّص</translation>
+    </message>
+    <message>
+        <source>Configure a custom OAuth Desktop Client ID and Client Secret.</source>
+        <translation>أعدّ معرّف العميل وسر العميل لتطبيق OAuth مخصّص لسطح المكتب.</translation>
+    </message>
+    <message>
+        <source>Custom OAuth Desktop Client ID (optional if built in)</source>
+        <translation>معرّف عميل OAuth المخصّص لسطح المكتب (اختياري إن كان مدمجًا)</translation>
+    </message>
+    <message>
+        <source>Optional OAuth Desktop Client ID for signing in to this cloud provider.</source>
+        <translation>معرّف عميل OAuth اختياري لتسجيل الدخول إلى مزوّد السحابة هذا.</translation>
+    </message>
+    <message>
+        <source>OAuth Desktop Client Secret (required by Google Desktop OAuth)</source>
+        <translation>سر عميل OAuth لسطح المكتب (مطلوب لمصادقة Google لسطح المكتب)</translation>
+    </message>
+    <message>
+        <source>Stored encrypted with Windows DPAPI and never written to qafl.ini.</source>
+        <translation>يُحفظ مشفّرًا عبر Windows DPAPI ولا يُكتب أبدًا في qafl.ini.</translation>
+    </message>
+    <message>
+        <source>WebDAV folder URL</source>
+        <translation>رابط مجلد WebDAV</translation>
+    </message>
+    <message>
+        <source>HTTPS URL of the WebDAV or Nextcloud folder where your vault will sync.</source>
+        <translation>رابط HTTPS لمجلد WebDAV أو Nextcloud الذي ستتزامن معه خزنتك.</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>اسم المستخدم</translation>
+    </message>
+    <message>
+        <source>WebDAV account username.</source>
+        <translation>اسم مستخدم حساب WebDAV.</translation>
+    </message>
+    <message>
+        <source>App password</source>
+        <translation>كلمة مرور التطبيق</translation>
+    </message>
+    <message>
+        <source>WebDAV app password, stored encrypted with Windows DPAPI.</source>
+        <translation>كلمة مرور تطبيق WebDAV، تُحفظ مشفّرة عبر Windows DPAPI.</translation>
+    </message>
+    <message>
+        <source>Network cloud sync is disabled in this build.</source>
+        <translation>المزامنة السحابية عبر الشبكة معطّلة في هذا البناء.</translation>
+    </message>
+    <message>
+        <source>Synced Folder</source>
+        <translation>مجلد متزامن</translation>
+    </message>
+    <message>
+        <source>Signed in with your saved %1 account — ready to create and sync.</source>
+        <translation>تم تسجيل الدخول بحساب %1 المحفوظ — جاهز للإنشاء والمزامنة.</translation>
+    </message>
+    <message>
+        <source>Switch %1 account…</source>
+        <translation>تبديل حساب %1…</translation>
+    </message>
+    <message>
+        <source>Sign in to %1 first so Qafl can create and sync your vault immediately.</source>
+        <translation>سجّل الدخول إلى %1 أولًا ليتمكن قفل من إنشاء خزنتك ومزامنتها فورًا.</translation>
+    </message>
+    <message>
+        <source>Sign in to %1…</source>
+        <translation>تسجيل الدخول إلى %1…</translation>
+    </message>
+    <message>
+        <source>Enter an OAuth Desktop Client ID above to sign in with %1.</source>
+        <translation>أدخل معرّف عميل OAuth لسطح المكتب أعلاه لتسجيل الدخول إلى %1.</translation>
+    </message>
+    <message>
+        <source>Google Desktop OAuth requires both Client ID and Client Secret.</source>
+        <translation>يتطلب Google Desktop OAuth إدخال معرّف العميل وسر العميل معًا.</translation>
+    </message>
+    <message>
+        <source>Signed in to %1 — ready to create and sync.</source>
+        <translation>تم تسجيل الدخول إلى %1 — جاهز للإنشاء والمزامنة.</translation>
+    </message>
+    <message>
+        <source>Waiting for browser sign-in… complete authorization in your browser.</source>
+        <translation>بانتظار تسجيل الدخول في المتصفح… أكمل التفويض في متصفحك.</translation>
+    </message>
+    <message>
+        <source>Do not include username or password in the WebDAV URL; enter them in the fields below.</source>
+        <translation>لا تُضمّن اسم المستخدم أو كلمة المرور في رابط WebDAV؛ أدخلهما في الحقلين أدناه.</translation>
     </message>
 </context>
 <context>
@@ -15283,6 +15583,46 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <source>Check GitHub Releases for a newer SHA-256 verified version of Qafl.</source>
         <translation>التحقق من إصدارات GitHub بحثًا عن نسخة أحدث من قفل موثّقة ببصمة SHA-256.</translation>
     </message>
+    <message>
+        <source>Hide Qafl to the system tray when you close the window so browser autofill and cloud sync stay active. Choose Quit Qafl from the tray or menu to exit.</source>
+        <translation>إخفاء قفل في شريط النظام عند إغلاق النافذة ليبقى الملء التلقائي للمتصفح والمزامنة السحابية نشطَين. اختر «إنهاء قفل» من شريط النظام أو القائمة للخروج.</translation>
+    </message>
+    <message>
+        <source>Unlock and Windows Hello</source>
+        <translation>الفتح وWindows Hello</translation>
+    </message>
+    <message>
+        <source>Convenient</source>
+        <translation>مريح</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>متوازن</translation>
+    </message>
+    <message>
+        <source>Strict</source>
+        <translation>صارم</translation>
+    </message>
+    <message>
+        <source>Unlock policy</source>
+        <translation>سياسة الفتح</translation>
+    </message>
+    <message>
+        <source>Unlock with Windows Hello after closing or locking Qafl. Master password required only after PC reboot or Windows sign-out.</source>
+        <translation>الفتح عبر Windows Hello بعد إغلاق قفل أو قفله. تُطلب كلمة المرور الرئيسية فقط بعد إعادة تشغيل الجهاز أو تسجيل الخروج من ويندوز.</translation>
+    </message>
+    <message>
+        <source>Unlock with Windows Hello for quick access, and confirm your master password every 24 hours or after PC reboot.</source>
+        <translation>الفتح عبر Windows Hello للوصول السريع، مع تأكيد كلمة المرور الرئيسية كل 24 ساعة أو بعد إعادة تشغيل الجهاز.</translation>
+    </message>
+    <message>
+        <source>Always require your master password whenever a vault is locked or Qafl is reopened.</source>
+        <translation>طلب كلمة المرور الرئيسية دائمًا كلما أُقفلت الخزنة أو أُعيد فتح قفل.</translation>
+    </message>
+    <message>
+        <source>Windows Hello is not set up on this PC. Set up a PIN or fingerprint in Windows Settings to use Convenient or Balanced unlock.</source>
+        <translation>لم يتم إعداد Windows Hello على هذا الجهاز. أعدّ رمز PIN أو بصمة الإصبع من إعدادات ويندوز لاستخدام وضع الفتح المريح أو المتوازن.</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Import</name>
@@ -17648,6 +17988,18 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>Could not create local cloud cache directory.</source>
         <translation>تعذّر إنشاء مجلد التخزين المؤقت السحابي المحلي.</translation>
+    </message>
+    <message>
+        <source>%1 · Cloud only</source>
+        <translation>%1 · السحابة فقط</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>No cloud sync profile was found for this vault.</source>
+        <translation>لم يُعثر على ملف مزامنة سحابية لهذه الخزنة.</translation>
     </message>
 </context>
 <context>

@@ -19,6 +19,7 @@
 #define KEEPASSX_TESTQAFLCLOUDSYNC_H
 
 #include <QObject>
+#include <QTemporaryDir>
 
 class TestQaflCloudSync : public QObject
 {
@@ -40,6 +41,16 @@ private slots:
     void listVaultsAcrossProviders();
     void cloudOnlyReopenDownloadsWipedCache();
     void backupHistoryExcludesUnrelatedPrefixVaults();
+    void switchStorageModeMigratesRecentOpenedAndActiveConfigKeys();
+    void cloudAndLocalMissingFileAutoRecoversFromCloud();
+    void cloudOnlyFriendlyDisplayNameHidesUuidPath();
+    void cloudCreationSavesDirectlyAndRegistersProfile();
+    void cloudOnlyDetachKeepsFriendlyNameUntilReopen();
+    void cloudOnlyDetachPreservesUnsyncedCacheAndPurgesSynced();
+    void retiredCloudCachePathRedirectsAfterCloudToLocalMigration();
+
+private:
+    QTemporaryDir m_configDir;
 };
 
 #endif // KEEPASSX_TESTQAFLCLOUDSYNC_H

@@ -249,7 +249,9 @@ namespace Qafl::Cloud
     {
         QString profileId; // Stable UUID per vault-provider binding (also TokenStore key)
         QString vaultUuid;
+        QString vaultDisplayName; // Friendly vault name (hides UUID cache filenames in UI)
         QString localFilePath;
+        QString previousLocalPath; // Prior local path before storage-mode migration (for stale-link redirect)
         ProviderType provider = ProviderType::None;
         StorageMode storageMode = StorageMode::CloudAndLocal;
         QString displayProvider; // e.g., "OneDrive" for SyncedFolder or "Nextcloud" for WebDAV
@@ -269,7 +271,13 @@ namespace Qafl::Cloud
             QJsonObject obj;
             obj.insert(QStringLiteral("profileId"), profileId);
             obj.insert(QStringLiteral("vaultUuid"), vaultUuid);
+            if (!vaultDisplayName.isEmpty()) {
+                obj.insert(QStringLiteral("vaultDisplayName"), vaultDisplayName);
+            }
             obj.insert(QStringLiteral("localFilePath"), localFilePath);
+            if (!previousLocalPath.isEmpty()) {
+                obj.insert(QStringLiteral("previousLocalPath"), previousLocalPath);
+            }
             obj.insert(QStringLiteral("provider"), providerKey(provider));
             obj.insert(QStringLiteral("storageMode"), storageModeKey(storageMode));
             obj.insert(QStringLiteral("displayProvider"), displayProvider);
@@ -293,7 +301,9 @@ namespace Qafl::Cloud
             SyncProfile p;
             p.profileId = obj.value(QStringLiteral("profileId")).toString();
             p.vaultUuid = obj.value(QStringLiteral("vaultUuid")).toString();
+            p.vaultDisplayName = obj.value(QStringLiteral("vaultDisplayName")).toString();
             p.localFilePath = obj.value(QStringLiteral("localFilePath")).toString();
+            p.previousLocalPath = obj.value(QStringLiteral("previousLocalPath")).toString();
             p.provider = providerFromKey(obj.value(QStringLiteral("provider")).toString());
             p.displayProvider = obj.value(QStringLiteral("displayProvider")).toString();
             p.remotePath = obj.value(QStringLiteral("remotePath")).toString();

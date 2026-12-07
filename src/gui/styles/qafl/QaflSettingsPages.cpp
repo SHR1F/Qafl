@@ -42,6 +42,7 @@
 #include "gui/EditWidget.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
+#include "quickunlock/QuickUnlockInterface.h"
 #ifdef KPXC_FEATURE_NETWORK
 #include "QaflOpenFromCloud.h"
 #include "QaflUpdater.h"
@@ -1652,7 +1653,8 @@ namespace Qafl::SettingsPages
                     page,
                     startup,
                     findWidget<QCheckBox>(generalContents, "minimizeOnCloseCheckBox", generalWidget),
-                    Text::tr("Keep Qafl running in the background when you close the main window."),
+                    Text::tr("Hide Qafl to the system tray when you close the window so browser autofill and cloud "
+                             "sync stay active. Choose Quit Qafl from the tray or menu to exit."),
                     true);
                 addCheckOption(
                     page,
@@ -2025,6 +2027,86 @@ namespace Qafl::SettingsPages
                 auto page = createScrollPage(m_stack, "qaflSettingsSecurityScroll", "qaflSettingsSecurityPage");
                 makePageTitle(page, Text::tr("Security & privacy"));
 
+                auto unlockSec = addSection(page, Text::tr("Unlock and Windows Hello"), "qaflSectionUnlock");
+                m_unlockPresetSeg = new SettingsSegmented(unlockSec.card);
+                m_unlockPresetSeg->setObjectName(QStringLiteral("qaflUnlockPresetSegmented"));
+                auto* convenientBtn = m_unlockPresetSeg->addSegment(
+                    QStringLiteral("qaflUnlockPresetConvenient"),
+                    Text::tr("Convenient"),
+                    int(Settings::UnlockPreset::Convenient),
+                    unlockPresetDescription(Settings::UnlockPreset::Convenient));
+                auto* balancedBtn = m_unlockPresetSeg->addSegment(
+                    QStringLiteral("qaflUnlockPresetBalanced"),
+                    Text::tr("Balanced"),
+                    int(Settings::UnlockPreset::Balanced),
+                    unlockPresetDescription(Settings::UnlockPreset::Balanced));
+                auto* strictBtn = m_unlockPresetSeg->addSegment(
+                    QStringLiteral("qaflUnlockPresetStrict"),
+                    Text::tr("Strict"),
+                    int(Settings::UnlockPreset::Strict),
+                    unlockPresetDescription(Settings::UnlockPreset::Strict));
+
+                m_quickUnlockCheck = findWidget<QCheckBox>(securityWidget, "quickUnlockCheckBox");
+                const auto applyPresetChoice = [this](Settings::UnlockPreset preset) {
+                    if (preset != Settings::UnlockPreset::Strict) {
+                        m_lastBiometricPreset = preset;
+                    }
+                    Settings::setUnlockPreset(preset);
+                    if (m_quickUnlockCheck && !config()->isManaged(Config::Security_QuickUnlock)
+                        && getQuickUnlock()->isAvailable()) {
+                        const bool wantQuick = preset != Settings::UnlockPreset::Strict;
+                        if (m_quickUnlockCheck->isChecked() != wantQuick) {
+                            const QSignalBlocker blocker(m_quickUnlockCheck);
+                            m_quickUnlockCheck->setChecked(wantQuick);
+                        }
+                        config()->set(Config::Security_QuickUnlock, wantQuick);
+                    }
+                    syncUnlockPresetState();
+                };
+                connect(convenientBtn, &QToolButton::clicked, this, [applyPresetChoice] {
+                    applyPresetChoice(Settings::UnlockPreset::Convenient);
+                });
+                connect(balancedBtn, &QToolButton::clicked, this, [applyPresetChoice] {
+                    applyPresetChoice(Settings::UnlockPreset::Balanced);
+                });
+                connect(strictBtn, &QToolButton::clicked, this, [applyPresetChoice] {
+                    applyPresetChoice(Settings::UnlockPreset::Strict);
+                });
+                connect(&Settings::changes(), &Settings::Changes::unlockPresetChanged, m_unlockPresetSeg, [this] {
+                    syncUnlockPresetState();
+                });
+
+                auto* presetRow = addSettingsRow(
+                    page,
+                    unlockSec,
+                    Text::tr("Unlock policy"),
+                    unlockPresetDescription(Settings::unlockPreset()),
+                    m_unlockPresetSeg);
+                m_unlockPresetCaption = presetRow->findChild<QLabel*>(QStringLiteral("qaflRowDescription"));
+                page.tabOrder.append(convenientBtn);
+                page.tabOrder.append(balancedBtn);
+                page.tabOrder.append(strictBtn);
+
+                if (m_quickUnlockCheck) {
+                    connect(m_quickUnlockCheck, &QCheckBox::toggled, this, [this](bool checked) {
+                        if (!checked) {
+                            if (Settings::unlockPreset() != Settings::UnlockPreset::Strict) {
+                                Settings::setUnlockPreset(Settings::UnlockPreset::Strict);
+                            }
+                        } else if (Settings::unlockPreset() == Settings::UnlockPreset::Strict) {
+                            Settings::setUnlockPreset(m_lastBiometricPreset);
+                        }
+                        syncUnlockPresetState();
+                    });
+                }
+                addCheckOption(
+                    page,
+                    unlockSec,
+                    m_quickUnlockCheck,
+                    Text::tr("Unlock an already-opened vault with Windows Hello or Touch ID instead of retyping your master password."));
+                syncUnlockPresetState();
+                finalizeSection(unlockSec);
+
                 auto locking = addSection(page, Text::tr("Clipboard and locking"), "qaflSectionLocking");
                 addCheckSpinOption(
                     page,
@@ -2053,11 +2135,6 @@ namespace Qafl::SettingsPages
                     locking,
                     findWidget<QCheckBox>(securityWidget, "lockDatabaseMinimizeCheckBox"),
                     Text::tr("Lock open vaults whenever you minimize Qafl."));
-                addCheckOption(
-                    page,
-                    locking,
-                    findWidget<QCheckBox>(securityWidget, "quickUnlockCheckBox"),
-                    Text::tr("Unlock an already-opened vault with Windows Hello or Touch ID instead of retyping your master password."));
                 finalizeSection(locking);
 
                 auto privacy = addSection(page, Text::tr("Privacy and masking"), "qaflSectionPrivacy");
@@ -2732,16 +2809,19 @@ namespace Qafl::SettingsPages
                     auto* mgr = Qafl::Cloud::CloudSyncManager::instance();
                     const auto profile = mgr->profileForVault(vaultPath);
                     const auto* engine = mgr->engineForVault(vaultPath);
-                    const QString fileName = QFileInfo(vaultPath).fileName();
+                    const QString displayName = mgr->displayNameForVaultPath(vaultPath);
 
                     if (profile.has_value() && profile->enabled && profile->provider != Qafl::Cloud::ProviderType::None) {
                         *desiredMode = profile->storageMode;
                         storageModeSeg->setCurrentValue(static_cast<int>(profile->storageMode));
                         modeCaption->setText(modeDescription(profile->storageMode));
-                        const QString providerLabel = !profile->displayProvider.isEmpty()
-                                                          ? profile->displayProvider
-                                                          : Qafl::Cloud::providerDisplayName(profile->provider);
-                        statusTitle->setText(Text::tr("%1 · %2").arg(Qafl::isolateLtr(fileName), providerLabel));
+                        const QString locationLabel = mgr->displayLocationForVaultPath(vaultPath);
+                        const QString providerLabel = !locationLabel.isEmpty()
+                                                          ? locationLabel
+                                                          : (!profile->displayProvider.isEmpty()
+                                                                 ? profile->displayProvider
+                                                                 : Qafl::Cloud::providerDisplayName(profile->provider));
+                        statusTitle->setText(Text::tr("%1 · %2").arg(Qafl::isolateLtr(displayName), providerLabel));
                         const QString lastSyncStr = profile->lastSyncedAtUtc.isValid()
                                                         ? Text::tr("Last synced %1")
                                                               .arg(Qafl::formatDateTime(profile->lastSyncedAtUtc.toLocalTime()))
@@ -2758,7 +2838,7 @@ namespace Qafl::SettingsPages
                         storageModeSeg->setCurrentValue(static_cast<int>(Qafl::Cloud::StorageMode::LocalOnly));
                         modeCaption->setText(modeDescription(Qafl::Cloud::StorageMode::LocalOnly));
                         const QString autoFolder = Qafl::Cloud::SyncedFolderProvider::detectProviderForPath(vaultPath);
-                        statusTitle->setText(Qafl::isolateLtr(fileName));
+                        statusTitle->setText(Qafl::isolateLtr(displayName));
                         statusDetail->setText(
                             autoFolder.isEmpty()
                                 ? Text::tr("Stored locally on this PC. Choose a provider below to enable sync.")
@@ -2783,19 +2863,12 @@ namespace Qafl::SettingsPages
                     }
                 };
 
-                // Handle Storage Mode 3-segment switching cleanly without ever losing data.
-                const auto recordRecentVault = [](const QString& path) {
-                    if (path.isEmpty() || !config()->get(Config::RememberLastDatabases).toBool()) {
+                // Handle Storage Mode 3-segment switching cleanly without ever losing data or leaving stale paths.
+                const auto recordMigratedVault = [](const QString& oldPath, const QString& newPath) {
+                    if (newPath.isEmpty()) {
                         return;
                     }
-                    QStringList last = config()->get(Config::LastDatabases).toStringList();
-                    last.prepend(QDir::toNativeSeparators(path));
-                    last.removeDuplicates();
-                    const int maxCount = config()->get(Config::NumberOfRememberedLastDatabases).toInt();
-                    while (maxCount > 0 && last.size() > maxCount) {
-                        last.removeLast();
-                    }
-                    config()->set(Config::LastDatabases, last);
+                    Qafl::Cloud::CloudSyncManager::migrateConfigVaultPath(oldPath, newPath);
                 };
 
                 connect(storageModeSeg->buttonGroup(), &QButtonGroup::buttonClicked, cloudHost,
@@ -2805,7 +2878,7 @@ namespace Qafl::SettingsPages
                          modeCaption,
                          desiredMode,
                          modeDescription,
-                         recordRecentVault,
+                         recordMigratedVault,
                          refreshCloudPanel](QAbstractButton* btn) {
                             if (!btn) {
                                 return;
@@ -2823,6 +2896,8 @@ namespace Qafl::SettingsPages
                             const QString vaultPath = dw->database()->filePath();
                             auto* mgr = Qafl::Cloud::CloudSyncManager::instance();
                             const auto existing = mgr->profileForVault(vaultPath);
+                            const QString suggestedFileName =
+                                mgr->displayNameForVaultPath(vaultPath) + QStringLiteral(".kdbx");
 
                             if (target == Qafl::Cloud::StorageMode::LocalOnly) {
                                 if (!existing.has_value() || !existing->enabled) {
@@ -2834,7 +2909,7 @@ namespace Qafl::SettingsPages
                                     destPath = QFileDialog::getSaveFileName(
                                         cloudHost,
                                         Text::tr("Save permanent local copy of your vault"),
-                                        QDir::home().filePath(QFileInfo(vaultPath).fileName()),
+                                        QDir::home().filePath(suggestedFileName),
                                         Text::tr("KeePass 2 Database (*.kdbx)"));
                                     if (destPath.isEmpty()) {
                                         refreshCloudPanel();
@@ -2848,7 +2923,7 @@ namespace Qafl::SettingsPages
                                 } else {
                                     if (newPath != vaultPath) {
                                         dw->database()->setFilePath(newPath);
-                                        recordRecentVault(newPath);
+                                        recordMigratedVault(vaultPath, newPath);
                                     }
                                     cloudFeedback->setText(
                                         Text::tr("Switched to Local only. Your vault stays safely on this PC."));
@@ -2873,7 +2948,7 @@ namespace Qafl::SettingsPages
                                     destPath = QFileDialog::getSaveFileName(
                                         cloudHost,
                                         Text::tr("Choose where to keep your local vault copy"),
-                                        QDir::home().filePath(QFileInfo(vaultPath).fileName()),
+                                        QDir::home().filePath(suggestedFileName),
                                         Text::tr("KeePass 2 Database (*.kdbx)"));
                                     if (destPath.isEmpty()) {
                                         refreshCloudPanel();
@@ -2887,7 +2962,7 @@ namespace Qafl::SettingsPages
                                 } else {
                                     if (newPath != vaultPath) {
                                         dw->database()->setFilePath(newPath);
-                                        recordRecentVault(newPath);
+                                        recordMigratedVault(vaultPath, newPath);
                                     }
                                     cloudFeedback->setText(
                                         Text::tr("Switched to Cloud + Local. Offline access is enabled."));
@@ -2920,7 +2995,7 @@ namespace Qafl::SettingsPages
                             } else {
                                 if (cachePath != vaultPath) {
                                     dw->database()->setFilePath(cachePath);
-                                    recordRecentVault(cachePath);
+                                    recordMigratedVault(vaultPath, cachePath);
                                 }
                                 cloudFeedback->setText(
                                     Text::tr("Switched to Cloud only. Temporary local cache will be wiped on lock."));
@@ -4146,6 +4221,56 @@ namespace Qafl::SettingsPages
                 }
                 syncAccentState();
                 syncLanguageQuickSegment();
+                syncUnlockPresetState();
+            }
+
+            static QString unlockPresetDescription(Settings::UnlockPreset preset)
+            {
+                switch (preset) {
+                case Settings::UnlockPreset::Convenient:
+                    return Text::tr("Unlock with Windows Hello after closing or locking Qafl. Master password "
+                                    "required only after PC reboot or Windows sign-out.");
+                case Settings::UnlockPreset::Balanced:
+                    return Text::tr("Unlock with Windows Hello for quick access, and confirm your master password "
+                                    "every 24 hours or after PC reboot.");
+                case Settings::UnlockPreset::Strict:
+                    return Text::tr("Always require your master password whenever a vault is locked or Qafl is reopened.");
+                }
+                return {};
+            }
+
+            void syncUnlockPresetState()
+            {
+                if (!m_unlockPresetSeg) {
+                    return;
+                }
+                const bool bioAvailable = getQuickUnlock()->isAvailable();
+                const bool managed = config()->isManaged(Config::Security_QuickUnlock);
+                const bool managedOff = managed && !config()->get(Config::Security_QuickUnlock).toBool();
+                const bool allowBiometric = bioAvailable && !managedOff;
+                const Settings::UnlockPreset preset = allowBiometric ? Settings::unlockPreset() : Settings::UnlockPreset::Strict;
+                if (preset != Settings::UnlockPreset::Strict) {
+                    m_lastBiometricPreset = preset;
+                }
+                m_unlockPresetSeg->setCurrentValue(int(preset));
+                for (auto* btn : m_unlockPresetSeg->buttons()) {
+                    if (!btn) {
+                        continue;
+                    }
+                    const auto val = static_cast<Settings::UnlockPreset>(btn->property("qaflSegmentValue").toInt());
+                    if (val == Settings::UnlockPreset::Strict) {
+                        btn->setEnabled(!managed || managedOff);
+                    } else {
+                        btn->setEnabled(allowBiometric && !managed);
+                    }
+                }
+                if (m_unlockPresetCaption) {
+                    m_unlockPresetCaption->setText(
+                        bioAvailable
+                            ? unlockPresetDescription(preset)
+                            : Text::tr("Windows Hello is not set up on this PC. Set up a PIN or fingerprint in "
+                                       "Windows Settings to use Convenient or Balanced unlock."));
+                }
             }
 
             void syncAccentState()
@@ -4630,6 +4755,10 @@ namespace Qafl::SettingsPages
             QPointer<QCheckBox> m_reduceMotionCheck;
             QPointer<QCheckBox> m_focusRingsCheck;
             QPointer<SettingsSegmented> m_highContrastSeg;
+            QPointer<SettingsSegmented> m_unlockPresetSeg;
+            QPointer<QLabel> m_unlockPresetCaption;
+            QPointer<QCheckBox> m_quickUnlockCheck;
+            Settings::UnlockPreset m_lastBiometricPreset = Settings::UnlockPreset::Balanced;
             QPointer<QListWidget> m_backupList;
             QPointer<QPushButton> m_restoreBackupButton;
             QPointer<QFrame> m_cloudSyncSlot;

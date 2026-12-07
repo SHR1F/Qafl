@@ -25,6 +25,7 @@
 #include "QaflMotion.h"
 #ifdef KPXC_FEATURE_NETWORK
 #include "QaflOpenFromCloud.h"
+#include "cloud/CloudSyncManager.h"
 #endif
 #include "QaflPalette.h"
 #include "QaflSettings.h"
@@ -144,13 +145,34 @@ namespace Qafl
                 const auto style = row.widget ? row.widget->style() : QApplication::style();
                 style->drawControl(QStyle::CE_ItemViewItem, &row, painter, row.widget);
 
-                const QFileInfo file(index.data().toString());
+                const QString rawPath = index.data().toString();
+                const QFileInfo file(rawPath);
+                QString displayName = file.fileName();
+                QString displayLocation = QDir::toNativeSeparators(file.path());
+                bool nameIsPath = true;
+                bool locationIsPath = true;
+#ifdef KPXC_FEATURE_NETWORK
+                if (const auto* cloudMgr = Cloud::CloudSyncManager::instance()) {
+                    if (cloudMgr->profileForVault(rawPath).has_value()) {
+                        const QString friendlyName = cloudMgr->displayNameForVaultPath(rawPath);
+                        const QString friendlyLoc = cloudMgr->displayLocationForVaultPath(rawPath);
+                        if (!friendlyName.isEmpty()) {
+                            displayName = friendlyName;
+                            nameIsPath = false;
+                        }
+                        if (!friendlyLoc.isEmpty()) {
+                            displayLocation = friendlyLoc;
+                            locationIsPath = false;
+                        }
+                    }
+                }
+#endif
                 const auto bounds = row.rect.adjusted(12, 4, -12, -4);
                 const auto tokens = current();
                 painter->save();
                 painter->setFont(Type::bodyStrong());
                 painter->setPen(QColor::fromRgb(tokens.textPrimary));
-                const auto name = painter->fontMetrics().elidedText(file.fileName(), Qt::ElideMiddle, bounds.width());
+                const auto name = painter->fontMetrics().elidedText(displayName, Qt::ElideMiddle, bounds.width());
                 const auto flags = QStyle::visualAlignment(row.direction, Qt::AlignLeading) | Qt::AlignVCenter;
                 const auto captionFont = Type::caption();
                 const int titleHeight = painter->fontMetrics().height();
@@ -158,13 +180,13 @@ namespace Qafl
                 const int top = bounds.top() + (bounds.height() - titleHeight - captionHeight) / 2;
                 const QRect title(bounds.left(), top, bounds.width(), titleHeight);
                 const QRect folder(bounds.left(), title.bottom() + 1, bounds.width(), captionHeight);
-                painter->drawText(title, flags, isolateLtr(name));
+                painter->drawText(title, flags, nameIsPath ? isolateLtr(name) : isolateBidi(name));
                 painter->setFont(captionFont);
                 painter->setPen(QColor::fromRgb((row.state & QStyle::State_Selected) ? tokens.textSelectedSecondary
                                                                                   : tokens.textSecondary));
-                const auto path = QDir::toNativeSeparators(file.path());
-                painter->drawText(
-                    folder, flags, isolateLtr(painter->fontMetrics().elidedText(path, Qt::ElideMiddle, bounds.width())));
+                const auto elidedLoc =
+                    painter->fontMetrics().elidedText(displayLocation, Qt::ElideMiddle, bounds.width());
+                painter->drawText(folder, flags, locationIsPath ? isolateLtr(elidedLoc) : isolateBidi(elidedLoc));
                 painter->restore();
             }
         };
@@ -1224,20 +1246,53 @@ namespace Qafl
 
             static void setTitle(Ui::DatabaseOpenWidget& ui, const QString& path, const QString& publicName)
             {
-                const auto name = publicName.isEmpty() ? QFileInfo(path).completeBaseName() : publicName;
+                QString name = publicName.isEmpty() ? QFileInfo(path).completeBaseName() : publicName;
                 const auto nativePath = QDir::toNativeSeparators(path);
                 const auto fileName = QFileInfo(path).fileName();
-                const auto displayFile = fileName.isEmpty() ? nativePath : fileName;
+                QString displayFile = fileName.isEmpty() ? nativePath : fileName;
+                QString tooltipPath = nativePath;
+#ifdef KPXC_FEATURE_NETWORK
+                if (const auto* cloudMgr = Cloud::CloudSyncManager::instance()) {
+                    if (cloudMgr->profileForVault(path).has_value()) {
+                        const QString friendlyName = cloudMgr->displayNameForVaultPath(path);
+                        const QString friendlyLoc = cloudMgr->displayLocationForVaultPath(path);
+                        if (publicName.isEmpty() && !friendlyName.isEmpty()) {
+                            name = friendlyName;
+                        }
+                        if (!friendlyLoc.isEmpty()) {
+                            displayFile = friendlyLoc;
+                            tooltipPath = friendlyLoc;
+                        }
+                    }
+                }
+#endif
                 ui.labelHeadline->setText(name);
-                ui.labelHeadline->setToolTip(nativePath);
+                ui.labelHeadline->setToolTip(tooltipPath);
                 ui.fileNameLabel->setRawText(displayFile.isRightToLeft() ? QStringLiteral("\u200E") + displayFile
                                                                          : displayFile);
-                ui.fileNameLabel->setToolTip(nativePath);
+                ui.fileNameLabel->setToolTip(tooltipPath);
                 const auto more = ui.mainPage->findChild<QPushButton*>("qaflUnlockMore");
                 const bool remembered = config()->get(Config::RememberLastKeyFiles).toBool()
                     && (!config()->get(Config::LastKeyFiles).toHash().value(path).toString().isEmpty()
                         || config()->get(Config::LastChallengeResponse).toHash().contains(path));
                 more->setChecked(remembered);
+            }
+
+            static void setQuickUnlockState(Ui::DatabaseOpenWidget& ui, bool helloAvailable, const QString& hintText)
+            {
+                if (auto* edit = ui.editPassword->findChild<QLineEdit*>("passwordEdit")) {
+                    if (auto* helloAction = edit->findChild<QAction*>("qaflUnlockHelloAction")) {
+                        helloAction->setIcon(icons()->icon("fingerprint"));
+                        helloAction->setVisible(helloAvailable);
+                    }
+                    if (auto* helloBtn = edit->findChild<QToolButton*>("qaflUnlockHelloButton")) {
+                        helloBtn->setVisible(helloAvailable);
+                    }
+                }
+                if (auto* hint = ui.mainPage->findChild<QLabel*>("qaflUnlockHelloHint")) {
+                    hint->setText(hintText);
+                    hint->setVisible(!hintText.isEmpty());
+                }
             }
 
         private:
@@ -1401,7 +1456,35 @@ namespace Qafl
                         break;
                     }
                 }
+                auto* helloAction = new QAction(icons()->icon("fingerprint"), tr("Unlock with Windows Hello"), edit);
+                helloAction->setObjectName(QStringLiteral("qaflUnlockHelloAction"));
+                helloAction->setToolTip(tr("Unlock with Windows Hello"));
+                helloAction->setVisible(false);
+                edit->addAction(helloAction, QLineEdit::TrailingPosition);
+                QObject::connect(helloAction, &QAction::triggered, page, [page] { page->triggerQuickUnlock(); });
+                QToolButton* helloBtn = nullptr;
+                for (auto button : edit->findChildren<QToolButton*>(QString(), Qt::FindDirectChildrenOnly)) {
+                    if (button->defaultAction() == helloAction) {
+                        helloBtn = button;
+                        helloBtn->setObjectName(QStringLiteral("qaflUnlockHelloButton"));
+                        helloBtn->setFocusPolicy(Qt::TabFocus);
+                        helloBtn->setAccessibleName(tr("Unlock with Windows Hello"));
+                        helloBtn->setToolTip(tr("Unlock with Windows Hello"));
+                        helloBtn->setCursor(Qt::PointingHandCursor);
+                        helloBtn->setVisible(false);
+                        break;
+                    }
+                }
                 content->addWidget(ui.enterPasswordComponent);
+
+                auto* helloHint = plainLabel({}, true);
+                helloHint->setObjectName(QStringLiteral("qaflUnlockHelloHint"));
+                helloHint->setProperty("qaflSecondary", true);
+                helloHint->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+                Type::apply(helloHint, Type::caption);
+                helloHint->hide();
+                content->addSpacing(4);
+                content->addWidget(helloHint);
                 content->addSpacing(8);
 
                 auto unlock = ui.buttonBox->button(QDialogButtonBox::Ok);
@@ -1452,6 +1535,9 @@ namespace Qafl
                                           openAnother};
                 if (eye) {
                     focusOrder.insert(1, eye);
+                }
+                if (helloBtn) {
+                    focusOrder.insert(1, helloBtn);
                 }
                 for (qsizetype i = 1; i < focusOrder.size(); ++i) {
                     QWidget::setTabOrder(focusOrder[i - 1], focusOrder[i]);
@@ -1701,6 +1787,14 @@ namespace Qafl
             auto edit = ui.editPassword->findChild<QLineEdit*>("passwordEdit");
             edit->setProperty("qaflUnlockError", false);
             edit->update();
+        }
+
+        void setUnlockQuickUnlockState(Ui::DatabaseOpenWidget& ui, bool helloAvailable, const QString& hintText)
+        {
+            if (!ui.formContainer->property("qaflUnlockCard").toBool()) {
+                return;
+            }
+            UnlockCard::setQuickUnlockState(ui, helloAvailable, hintText);
         }
 
         void showUnlockFailure(Ui::DatabaseOpenWidget& ui, const QString& error)

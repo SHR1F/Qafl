@@ -290,6 +290,10 @@ MainWindow::MainWindow()
 
     m_inactivityTimer = new InactivityTimer(this);
     connect(m_inactivityTimer, SIGNAL(inactivityDetected()), this, SLOT(lockAllDatabases()));
+    if (Qafl::isActive()) {
+        Qafl::Settings::ensureBackgroundTrayDefaults();
+        m_ui->actionQuit->setText(tr("Quit Qafl"));
+    }
     applySettingsChanges();
 
     connect(m_ui->menuEntries, SIGNAL(aboutToShow()), SLOT(obtainContextFocusLock()));
@@ -738,6 +742,9 @@ MainWindow::MainWindow()
             &Qafl::Settings::Changes::themeActiveChanged,
             this,
             [this](bool active) {
+                if (m_ui && m_ui->actionQuit) {
+                    m_ui->actionQuit->setText(active ? tr("Quit Qafl") : tr("&Quit"));
+                }
                 if (active && m_ui && m_ui->settingsWidget) {
                     Qafl::SettingsPages::install(m_ui->settingsWidget);
                     if (m_ui->stackedWidget->currentIndex() == SettingsScreen) {
@@ -749,6 +756,9 @@ MainWindow::MainWindow()
 
 MainWindow::~MainWindow()
 {
+    if (g_MainWindow == this) {
+        g_MainWindow = nullptr;
+    }
 #ifdef KPXC_FEATURE_SSHAGENT
     sshAgent()->removeAllIdentities();
 #endif
@@ -761,20 +771,44 @@ void MainWindow::restoreConfigState()
 {
     if (config()->get(Config::OpenPreviousDatabasesOnStartup).toBool()) {
         const QStringList fileNames = config()->get(Config::LastOpenedDatabases).toStringList();
-        for (const QString& filename : fileNames) {
+        for (const QString& rawFilename : fileNames) {
+            QString filename = rawFilename;
+#ifdef KPXC_FEATURE_NETWORK
+            if (!filename.isEmpty()) {
+                filename = Qafl::Cloud::CloudSyncManager::instance()->resolveMigratedVaultPath(filename);
+            }
+#endif
             bool canOpen = !filename.isEmpty() && QFile::exists(filename);
 #ifdef KPXC_FEATURE_NETWORK
             if (!canOpen && !filename.isEmpty()) {
-                canOpen = Qafl::Cloud::CloudSyncManager::instance()->isCloudOnlyProfilePath(filename);
+                canOpen = Qafl::Cloud::CloudSyncManager::instance()->isCloudRecoverableProfilePath(filename);
             }
 #endif
             if (canOpen) {
                 openDatabase(filename);
             }
         }
-        auto lastActiveFile = config()->get(Config::LastActiveDatabase).toString();
+        QString lastActiveFile = config()->get(Config::LastActiveDatabase).toString();
         if (!lastActiveFile.isEmpty()) {
-            openDatabase(lastActiveFile);
+#ifdef KPXC_FEATURE_NETWORK
+            const QString resolvedActive =
+                Qafl::Cloud::CloudSyncManager::instance()->resolveMigratedVaultPath(lastActiveFile);
+            if (resolvedActive != lastActiveFile) {
+                lastActiveFile = resolvedActive;
+                config()->set(Config::LastActiveDatabase, lastActiveFile);
+            }
+#endif
+            bool canOpenActive = QFile::exists(lastActiveFile);
+#ifdef KPXC_FEATURE_NETWORK
+            if (!canOpenActive) {
+                canOpenActive = Qafl::Cloud::CloudSyncManager::instance()->isCloudRecoverableProfilePath(lastActiveFile);
+            }
+#endif
+            if (canOpenActive) {
+                openDatabase(lastActiveFile);
+            } else {
+                config()->remove(Config::LastActiveDatabase);
+            }
         }
     }
 }
@@ -1473,9 +1507,22 @@ void MainWindow::closeEvent(QCloseEvent* event)
     // request by the system's session manager.
     if (config()->get(Config::GUI_MinimizeOnClose).toBool() && !m_appExitCalled && !isHidden()
         && !qApp->isSavingSession()) {
-        event->ignore();
-        hideWindow();
-        return;
+        if (!Qafl::isActive() || QSystemTrayIcon::isSystemTrayAvailable()) {
+            if (Qafl::isActive() && !isTrayIconEnabled() && config()->get(Config::GUI_ShowTrayIcon).toBool()) {
+                updateTrayIcon();
+            }
+            if (!Qafl::isActive() || isTrayIconEnabled()) {
+                event->ignore();
+                hideWindow();
+                if (Qafl::isActive() && !QStandardPaths::isTestModeEnabled() && !Qafl::Settings::trayCloseHintShown()) {
+                    Qafl::Settings::setTrayCloseHintShown(true);
+                    displayDesktopNotification(
+                        tr("Click the Qafl tray icon to reopen, or right-click and choose Quit Qafl to exit."),
+                        tr("Qafl is still running in the background"));
+                }
+                return;
+            }
+        }
     }
 
     m_appExiting = saveLastDatabases();
@@ -1655,14 +1702,25 @@ void MainWindow::updateTrayIcon()
         if (!m_trayIcon) {
             m_trayIcon = new QSystemTrayIcon(this);
             auto* menu = new QMenu(this);
+            menu->setObjectName(QStringLiteral("qaflTrayMenu"));
 
-            auto* actionToggle = new QAction(tr("Toggle window"), menu);
+            auto* actionToggle = new QAction(Qafl::isActive() ? tr("Open Qafl") : tr("Toggle window"), menu);
+            actionToggle->setObjectName(QStringLiteral("qaflTrayToggleAction"));
             menu->addAction(actionToggle);
             actionToggle->setIcon(icons()->applicationIcon());
 
-            if (Qafl::isActive()) menu->addAction(m_ui->actionLockDatabase); // QAFL-HOOK: keep single-vault Lock available in the tray
+            if (Qafl::isActive()) {
+                connect(menu, &QMenu::aboutToShow, this, [this, actionToggle] {
+                    actionToggle->setText((isVisible() && !isMinimized()) ? tr("Hide Qafl") : tr("Open Qafl"));
+                });
+                menu->addSeparator();
+                menu->addAction(m_ui->actionLockDatabase); // QAFL-HOOK: keep single-vault Lock available in the tray
+            }
             menu->addAction(m_ui->actionLockAllDatabases);
 
+            if (Qafl::isActive()) {
+                menu->addSeparator();
+            }
 #ifdef Q_OS_MACOS
             auto actionQuit = new QAction(tr("Quit Qafl"), menu);
             connect(actionQuit, SIGNAL(triggered()), SLOT(appExit()));

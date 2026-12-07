@@ -37,10 +37,12 @@ namespace Qafl::Settings
     enum class OpenTo { Home, AllItems };
     enum class Accent { Teal, Blue, Indigo, Slate };
     enum class Density { Comfortable, Compact };
+    enum class UnlockPreset { Convenient, Balanced, Strict };
 
     constexpr int MinUiZoomPercent = 85;
     constexpr int DefaultUiZoomPercent = 100;
     constexpr int MaxUiZoomPercent = 150;
+    constexpr int BalancedReauthHours = 24;
 
     class Changes : public QObject
     {
@@ -68,6 +70,7 @@ namespace Qafl::Settings
         void accessibilityChanged();
         void folderIconsChanged();
         void pinnedSearchesChanged();
+        void unlockPresetChanged();
     };
 
     ListStyle listStyle();
@@ -127,6 +130,15 @@ namespace Qafl::Settings
     void setShowCustomFolderIcons(bool enabled);
     QStringList pinnedSearches();
     void setPinnedSearches(const QStringList& queries);
+
+    UnlockPreset unlockPreset();
+    void setUnlockPreset(UnlockPreset preset);
+    int balancedReauthHours();
+    void setBalancedReauthHours(int hours);
+
+    void ensureBackgroundTrayDefaults(bool forceForTest = false);
+    bool trayCloseHintShown();
+    void setTrayCloseHintShown(bool shown);
 
     void addAppearanceControls(QGridLayout* interfaceLayout);
     void loadAppearanceControls(QGridLayout* interfaceLayout);

@@ -22,6 +22,7 @@
 #include "core/Config.h"
 #include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
+#include "quickunlock/QuickUnlockInterface.h"
 #include "config-keepassx.h"
 
 #include <QCheckBox>
@@ -31,6 +32,7 @@
 #include <QGridLayout>
 #include <QLabel>
 #include <QSettings>
+#include <QStandardPaths>
 
 #include <algorithm>
 #include <memory>
@@ -61,6 +63,10 @@ namespace Qafl::Settings
         constexpr auto ReduceMotionKey = "Accessibility/ReduceMotion";
         constexpr auto AlwaysShowFocusRingsKey = "Accessibility/AlwaysShowFocusRings";
         constexpr auto PinnedSearchesKey = "Sidebar/PinnedSearches";
+        constexpr auto UnlockPresetKey = "Security/UnlockPreset";
+        constexpr auto BalancedReauthHoursKey = "Security/BalancedReauthHours";
+        constexpr auto BackgroundTrayDefaultAppliedKey = "MainWindow/BackgroundTrayDefaultApplied";
+        constexpr auto TrayCloseHintShownKey = "MainWindow/TrayCloseHintShown";
         constexpr auto ListStyleControl = "qaflListStyle";
         constexpr auto IconStyleControl = "qaflIconStyle";
         constexpr auto FontModeControl = "qaflFontMode";
@@ -566,6 +572,94 @@ namespace Qafl::Settings
         if (previous != queries) {
             emit changes().pinnedSearchesChanged();
         }
+    }
+
+    UnlockPreset unlockPreset()
+    {
+        const auto value = store().value(QLatin1String(UnlockPresetKey)).toString().trimmed().toLower();
+        if (value == QLatin1String("convenient")) {
+            return UnlockPreset::Convenient;
+        }
+        if (value == QLatin1String("strict")) {
+            return UnlockPreset::Strict;
+        }
+        return UnlockPreset::Balanced;
+    }
+
+    void setUnlockPreset(UnlockPreset preset)
+    {
+        const auto previous = unlockPreset();
+        const auto value = preset == UnlockPreset::Convenient ? QLatin1String("convenient")
+                           : preset == UnlockPreset::Strict   ? QLatin1String("strict")
+                                                              : QLatin1String("balanced");
+        store().setValue(QLatin1String(UnlockPresetKey), value);
+
+        if (preset == UnlockPreset::Strict) {
+            getQuickUnlock()->reset();
+            if (config() && !config()->isManaged(Config::Security_QuickUnlock)) {
+                config()->set(Config::Security_QuickUnlock, false);
+            }
+        } else if (config() && !config()->isManaged(Config::Security_QuickUnlock)) {
+            config()->set(Config::Security_QuickUnlock, true);
+        }
+
+        if (previous != preset) {
+            emit changes().unlockPresetChanged();
+        }
+    }
+
+    int balancedReauthHours()
+    {
+        bool ok = false;
+        const int hours = store().value(QLatin1String(BalancedReauthHoursKey), BalancedReauthHours).toInt(&ok);
+        return ok && hours >= 1 ? std::clamp(hours, 1, 720) : BalancedReauthHours;
+    }
+
+    void setBalancedReauthHours(int hours)
+    {
+        const int clamped = std::clamp(hours, 1, 720);
+        const int previous = balancedReauthHours();
+        store().setValue(QLatin1String(BalancedReauthHoursKey), clamped);
+        if (previous != clamped) {
+            emit changes().unlockPresetChanged();
+        }
+    }
+
+    void ensureBackgroundTrayDefaults(bool forceForTest)
+    {
+        if (!forceForTest
+            && (!isActive() || QStandardPaths::isTestModeEnabled() || qEnvironmentVariableIsSet("KPXC_CONFIG")
+                || qEnvironmentVariableIsSet("KPXC_CONFIG_LOCAL"))) {
+            return;
+        }
+        if (!config()) {
+            return;
+        }
+        auto& settings = store();
+        if (settings.value(QLatin1String(BackgroundTrayDefaultAppliedKey), false).toBool()) {
+            return;
+        }
+
+        QSettings rawConfig(config()->getFileName(), QSettings::IniFormat);
+        if (!config()->isManaged(Config::GUI_ShowTrayIcon)
+            && !rawConfig.contains(QStringLiteral("GUI/ShowTrayIcon"))) {
+            config()->set(Config::GUI_ShowTrayIcon, true);
+        }
+        if (!config()->isManaged(Config::GUI_MinimizeOnClose)
+            && !rawConfig.contains(QStringLiteral("GUI/MinimizeOnClose"))) {
+            config()->set(Config::GUI_MinimizeOnClose, true);
+        }
+        settings.setValue(QLatin1String(BackgroundTrayDefaultAppliedKey), true);
+    }
+
+    bool trayCloseHintShown()
+    {
+        return store().value(QLatin1String(TrayCloseHintShownKey), false).toBool();
+    }
+
+    void setTrayCloseHintShown(bool shown)
+    {
+        store().setValue(QLatin1String(TrayCloseHintShownKey), shown);
     }
 
     void addAppearanceControls(QGridLayout* interfaceLayout)

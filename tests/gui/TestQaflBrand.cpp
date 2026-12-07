@@ -904,6 +904,42 @@ private slots:
             QVERIFY2(!wix.hasError(), qPrintable(wix.errorString()));
         }
         QVERIFY(closeCommand && closeAction && startMenuFolder && qaflRegistry && desktopShortcut && progId);
+
+        // Inno Setup installer uses Qafl's emerald-teal icons everywhere (never legacy keepassxc*.ico).
+        const auto iss = QString::fromUtf8(readFile(base.filePath("share/windows/qafl-setup.iss")));
+        QVERIFY2(!iss.contains(QStringLiteral("keepassxc.ico"), Qt::CaseInsensitive),
+                 "qafl-setup.iss must not reference legacy keepassxc.ico");
+        QVERIFY2(!iss.contains(QStringLiteral("keepassxc-kdbx.ico"), Qt::CaseInsensitive),
+                 "qafl-setup.iss must not reference legacy keepassxc-kdbx.ico");
+        QVERIFY(iss.contains(QStringLiteral(R"(SetupIconFile={#RepoRoot}\docs\design\qafl-logo\qafl.ico)")));
+        QVERIFY(iss.contains(QStringLiteral(R"(WizardSmallImageFile={#RepoRoot}\share\windows\qafl-inno-small.bmp)")));
+        QVERIFY(iss.contains(QStringLiteral(R"(docs\design\qafl-logo\qafl-kdbx.ico)")));
+        QVERIFY(iss.contains(QStringLiteral(R"({app}\share\icons\qafl-kdbx.ico,0)")));
+
+        for (const auto* rel : {"docs/design/qafl-logo/qafl.ico", "docs/design/qafl-logo/qafl-kdbx.ico"}) {
+            const QFileInfo icoInfo(base.filePath(rel));
+            QVERIFY2(icoInfo.exists() && icoInfo.size() > 0, rel);
+        }
+        const QImage smallBmp(base.filePath("share/windows/qafl-inno-small.bmp"));
+        QVERIFY(!smallBmp.isNull());
+        QCOMPARE(smallBmp.size(), QSize(55, 55));
+
+        // System tray icons use Qafl's emerald-teal ق tile with clear locked vs unlocked distinction.
+        const QImage trayUnlocked = icons()->trayIcon(true).pixmap(32).toImage();
+        const QImage trayLocked = icons()->trayIcon(false).pixmap(32).toImage();
+        QVERIFY(!trayUnlocked.isNull() && !trayLocked.isNull());
+        QVERIFY(trayUnlocked != trayLocked);
+        bool foundTealPixel = false;
+        for (int y = 0; y < trayUnlocked.height() && !foundTealPixel; ++y) {
+            for (int x = 0; x < trayUnlocked.width(); ++x) {
+                const QColor px = trayUnlocked.pixelColor(x, y);
+                if (px.alpha() > 200 && px.green() > 100 && px.green() > px.red() * 2 && px.blue() > 70) {
+                    foundTealPixel = true;
+                    break;
+                }
+            }
+        }
+        QVERIFY2(foundTealPixel, "Tray icon must use Qafl's emerald-teal ق tile");
     }
 
     void importPrompt()

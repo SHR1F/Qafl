@@ -1,5 +1,6 @@
 /*
  *  Copyright (C) 2022 KeePassXC Team <team@keepassxc.org>
+ *  Copyright (C) 2026 Qafl contributors
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -20,26 +21,103 @@
 
 #include "QuickUnlockInterface.h"
 
-#include <QHash>
-#include <QObject>
+#include <QByteArray>
+#include <QString>
 
-class WindowsHello : public QuickUnlockInterface
+#include <functional>
+
+class WindowsHello final : public QuickUnlockInterface
 {
 public:
+    struct SessionIdentity
+    {
+        quint64 authLuid = 0;
+        quint64 logonTime = 0;
+        QByteArray logonSid;
+
+        bool isValid() const
+        {
+            return authLuid != 0 || logonTime != 0 || !logonSid.isEmpty();
+        }
+    };
+
+    using SessionProvider = std::function<SessionIdentity()>;
+    using ClockProvider = std::function<qint64()>;
+    using AvailabilityProvider = std::function<bool()>;
+    using ConsentCallback = std::function<void(Outcome outcome, const QString& error)>;
+    using ConsentProvider = std::function<void(quintptr parentWindowId, const QString& prompt, ConsentCallback done)>;
+
     WindowsHello() = default;
+    ~WindowsHello() override = default;
+
     bool isAvailable() const override;
     QString errorString() const override;
-    void reset() override;
+    Outcome lastOutcome() const override;
 
     bool setKey(const QUuid& dbUuid, const QByteArray& key) override;
     bool getKey(const QUuid& dbUuid, QByteArray& key) override;
     bool hasKey(const QUuid& dbUuid) const override;
+    bool needsMasterPasswordRefresh(const QUuid& dbUuid) const override;
+
+    void requestKeyAsync(const QUuid& dbUuid,
+                         quintptr parentWindowId,
+                         const QString& promptMessage,
+                         RequestKeyCallback callback) override;
+
     void reset(const QUuid& dbUuid) override;
+    void reset() override;
+
+    // Testability seams (used by TestQaflWindowsHello; never used in production).
+    void setStorageDirForTesting(const QString& dirPath);
+    void setSessionProviderForTesting(SessionProvider provider);
+    void setClockProviderForTesting(ClockProvider provider);
+    void setAvailabilityProviderForTesting(AvailabilityProvider provider);
+    void setConsentProviderForTesting(ConsentProvider provider);
+    QString sealedFilePathForTesting(const QUuid& dbUuid) const;
 
 private:
-    QString m_error;
-    QHash<QUuid, QByteArray> m_encryptedKeys;
-    Q_DISABLE_COPY(WindowsHello);
+    struct SealedFileHeader
+    {
+        QByteArray sessionTag;
+        qint64 masterUnlockEpoch = 0;
+        QByteArray dpapiCiphertext;
+    };
+
+    enum class LookupState
+    {
+        Missing,
+        Valid,
+        Expired,
+        StaleSession,
+    };
+
+    SessionIdentity currentSession() const;
+    qint64 currentEpochSeconds() const;
+    QString storageDirPath() const;
+    QString sealedFilePath(const QUuid& dbUuid) const;
+    bool isEnabledByPolicy() const;
+    bool isBalancedPresetActive() const;
+    qint64 balancedReauthSeconds() const;
+
+    QByteArray deriveSessionEntropy(const QUuid& dbUuid, const SessionIdentity& session) const;
+    QByteArray deriveSessionTag(const QByteArray& entropy) const;
+    bool readSealedFile(const QUuid& dbUuid, SealedFileHeader& out) const;
+    LookupState inspectSealedKey(const QUuid& dbUuid, SealedFileHeader* outHeader = nullptr) const;
+    bool unsealKey(const QUuid& dbUuid, QByteArray& keyOut, QString& errorOut, Outcome& outcomeOut) const;
+
+    mutable QString m_error;
+    mutable Outcome m_lastOutcome = Outcome::Success;
+    mutable bool m_availabilityCacheValid = false;
+    mutable bool m_cachedAvailable = false;
+    mutable qint64 m_availabilityCachedAt = 0;
+
+    QString m_storageDirOverride;
+    SessionProvider m_sessionProvider;
+    ClockProvider m_clockProvider;
+    AvailabilityProvider m_availabilityProvider;
+    ConsentProvider m_consentProvider;
+
+    Q_DISABLE_COPY(WindowsHello)
 };
 
 #endif // KEEPASSXC_WINDOWSHELLO_H

@@ -241,6 +241,12 @@ ApplicationSettingsWidget::ApplicationSettingsWidget(QWidget* parent)
     connect(m_generalUi->minimizeAfterUnlockCheckBox, SIGNAL(toggled(bool)), SLOT(minimizeAfterUnlockCheckBoxToggled(bool)));
     connect(m_generalUi->hideWindowOnCopyCheckBox, SIGNAL(toggled(bool)), SLOT(hideWindowOnCopyCheckBoxToggled(bool)));
     connect(m_generalUi->systrayShowCheckBox, SIGNAL(toggled(bool)), SLOT(systrayToggled(bool)));
+    connect(m_generalUi->minimizeOnCloseCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
+        if (Qafl::isActive() && checked && !m_generalUi->systrayShowCheckBox->isChecked()
+            && !config()->isManaged(Config::GUI_ShowTrayIcon)) {
+            m_generalUi->systrayShowCheckBox->setChecked(true);
+        }
+    });
     connect(m_generalUi->rememberLastDatabasesCheckBox, SIGNAL(toggled(bool)), SLOT(rememberDatabasesToggled(bool)));
     connect(m_generalUi->resetSettingsButton, SIGNAL(clicked()), SLOT(resetSettings()));
     connect(m_generalUi->importSettingsButton, SIGNAL(clicked()), SLOT(importSettings()));
@@ -484,6 +490,9 @@ void ApplicationSettingsWidget::loadSettings()
     minimizeAfterUnlockCheckBoxToggled(m_generalUi->minimizeAfterUnlockCheckBox->isChecked());
     hideWindowOnCopyCheckBoxToggled(m_generalUi->hideWindowOnCopyCheckBox->isChecked());
     showExpiredEntriesOnDatabaseUnlockToggled(m_generalUi->showExpiredEntriesOnDatabaseUnlockCheckBox->isChecked());
+    if (Qafl::isActive()) {
+        systrayToggled(m_generalUi->systrayShowCheckBox->isChecked());
+    }
 
     for (const ExtraPage& page : asConst(m_extraPages)) {
         page.loadSettings();
@@ -848,6 +857,12 @@ void ApplicationSettingsWidget::systrayToggled(bool checked)
     m_generalUi->trayIconAppearance->setEnabled(canChooseAppearance);
     m_generalUi->trayIconAppearanceLabel->setEnabled(canChooseAppearance);
     m_generalUi->systrayMinimizeToTrayCheckBox->setEnabled(checked && !config()->isManaged(Config::GUI_MinimizeToTray));
+    if (Qafl::isActive()) {
+        if (!checked && m_generalUi->minimizeOnCloseCheckBox->isChecked()
+            && !config()->isManaged(Config::GUI_MinimizeOnClose)) {
+            m_generalUi->minimizeOnCloseCheckBox->setChecked(false);
+        }
+    }
 }
 
 void ApplicationSettingsWidget::rememberDatabasesToggled(bool checked)

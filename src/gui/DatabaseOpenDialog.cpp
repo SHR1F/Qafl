@@ -21,6 +21,7 @@
 #include "DatabaseTabWidget.h"
 #include "DatabaseWidget.h"
 #include "GuiTools.h"
+#include "gui/styles/qafl/QaflPalette.h"
 
 #include <QFileInfo>
 #include <QLayout>
@@ -82,7 +83,12 @@ void DatabaseOpenDialog::showEvent(QShowEvent* event)
     GuiTools::centerWidgetOnActiveScreen(this);
 
     QTimer::singleShot(100, this, [this] {
-        if (m_view->isOnQuickUnlockScreen() && !m_view->unlockingDatabase()) {
+        if (m_view->unlockingDatabase() || m_view->isQuickUnlockPromptActive()) {
+            return;
+        }
+        if (Qafl::isActive()) {
+            m_view->maybeAutoPromptQuickUnlock();
+        } else if (m_view->isOnQuickUnlockScreen()) {
             m_view->triggerQuickUnlock();
         }
     });

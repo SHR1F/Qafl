@@ -21,7 +21,7 @@
 #if defined(Q_OS_MACOS)
 #include "TouchID.h"
 #define QUICKUNLOCK_IMPLEMENTATION TouchID
-#elif defined(Q_CC_MSVC)
+#elif defined(Q_OS_WIN)
 #include "WindowsHello.h"
 #define QUICKUNLOCK_IMPLEMENTATION WindowsHello
 #elif defined(Q_OS_LINUX)
@@ -39,6 +39,35 @@ QuickUnlockInterface* getQuickUnlock()
         quickUnlockInstance = new QUICKUNLOCK_IMPLEMENTATION();
     }
     return quickUnlockInstance;
+}
+
+QuickUnlockInterface::Outcome QuickUnlockInterface::lastOutcome() const
+{
+    return errorString().isEmpty() ? Outcome::Success : Outcome::Error;
+}
+
+bool QuickUnlockInterface::needsMasterPasswordRefresh(const QUuid& dbUuid) const
+{
+    Q_UNUSED(dbUuid)
+    return false;
+}
+
+void QuickUnlockInterface::requestKeyAsync(const QUuid& dbUuid,
+                                           quintptr parentWindowId,
+                                           const QString& promptMessage,
+                                           RequestKeyCallback callback)
+{
+    Q_UNUSED(parentWindowId)
+    Q_UNUSED(promptMessage)
+    if (!callback) {
+        return;
+    }
+    QByteArray key;
+    if (getKey(dbUuid, key)) {
+        callback(Outcome::Success, key, {});
+    } else {
+        callback(lastOutcome(), {}, errorString());
+    }
 }
 
 bool NoQuickUnlock::isAvailable() const

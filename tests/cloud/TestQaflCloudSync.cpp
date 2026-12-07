@@ -27,6 +27,7 @@
 #include "cloud/SyncedFolderProvider.h"
 #include "cloud/TokenStore.h"
 #include "cloud/WebDavProvider.h"
+#include "core/Config.h"
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/Group.h"
@@ -44,6 +45,7 @@
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -189,6 +191,9 @@ namespace
 
 void TestQaflCloudSync::initTestCase()
 {
+    QStandardPaths::setTestModeEnabled(true);
+    QVERIFY(m_configDir.isValid());
+    Config::createConfigFromFile(QDir(m_configDir.path()).filePath(QStringLiteral("test-cloud.ini")));
     QVERIFY(Crypto::init());
 }
 
@@ -1189,6 +1194,432 @@ void TestQaflCloudSync::backupHistoryExcludesUnrelatedPrefixVaults()
         QVERIFY(names.contains(QFileInfo(snap).fileName()));
         QVERIFY(!names.contains(QStringLiteral("Passwordscloud1.kdbx")));
         QVERIFY(!names.contains(QStringLiteral("Passwordscloud1_20261206-120000-000.kdbx")));
+    }
+
+void TestQaflCloudSync::switchStorageModeMigratesRecentOpenedAndActiveConfigKeys()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        const QString desktopVault = QDir(dir.path()).filePath(QStringLiteral("Passwords.kdbx"));
+        const QString remoteVault = QDir(dir.path()).filePath(QStringLiteral("remote.kdbx"));
+        const QString restoredVault = QDir(dir.path()).filePath(QStringLiteral("Restored.kdbx"));
+        createSavedVault(desktopVault, QStringLiteral("Migrate!1"), QStringLiteral("Item"));
+        QVERIFY(QFile::copy(desktopVault, remoteVault));
+
+        config()->set(Config::RememberLastDatabases, true);
+        config()->set(Config::LastDatabases, QStringList{QDir::toNativeSeparators(desktopVault)});
+        config()->set(Config::LastOpenedDatabases, QStringList{QDir::toNativeSeparators(desktopVault)});
+        config()->set(Config::LastActiveDatabase, QDir::toNativeSeparators(desktopVault));
+
+        CloudSyncManager mgr(nullptr, QDir(dir.path()).filePath(QStringLiteral("cfg")));
+        SyncProfile prof;
+        prof.profileId = QStringLiteral("migrate-prof-1");
+        prof.vaultDisplayName = QStringLiteral("Passwords");
+        prof.localFilePath = desktopVault;
+        prof.remotePath = remoteVault;
+        prof.provider = ProviderType::SyncedFolder;
+        prof.storageMode = StorageMode::CloudAndLocal;
+        prof.lastSyncedRev = QString::fromLatin1(computeFileSha256(remoteVault));
+        prof.lastSyncedAtUtc = QDateTime::currentDateTimeUtc();
+        prof.enabled = true;
+
+        QString err;
+        QVERIFY2(mgr.upsertProfile(prof, &err), qPrintable(err));
+
+        // Switch to CloudOnly -> migrates all three Config keys & records previousLocalPath.
+        const QString cachePath = mgr.switchStorageMode(desktopVault, StorageMode::CloudOnly, {}, &err);
+        QVERIFY2(!cachePath.isEmpty(), qPrintable(err));
+        const QString nativeCache = QDir::toNativeSeparators(cachePath);
+        const QString nativeDesktop = QDir::toNativeSeparators(desktopVault);
+
+        const QStringList lastDbs = config()->get(Config::LastDatabases).toStringList();
+        const QStringList openedDbs = config()->get(Config::LastOpenedDatabases).toStringList();
+        const QString activeDb = config()->get(Config::LastActiveDatabase).toString();
+        QVERIFY(lastDbs.contains(nativeCache));
+        QVERIFY(!lastDbs.contains(nativeDesktop));
+        QVERIFY(openedDbs.contains(nativeCache));
+        QVERIFY(!openedDbs.contains(nativeDesktop));
+        QCOMPARE(activeDb, nativeCache);
+
+        // Even if user deletes the old Desktop file and a legacy shortcut still points to it,
+        // resolveMigratedVaultPath redirects cleanly to the active CloudOnly cache path.
+        QVERIFY(QFile::remove(desktopVault));
+        QCOMPARE(mgr.resolveMigratedVaultPath(desktopVault), cachePath);
+
+        // Switch back to CloudAndLocal -> migrates all three Config keys again.
+        const QString backPath = mgr.switchStorageMode(cachePath, StorageMode::CloudAndLocal, restoredVault, &err);
+        QCOMPARE(backPath, restoredVault);
+        const QString nativeRestored = QDir::toNativeSeparators(restoredVault);
+        QVERIFY(config()->get(Config::LastDatabases).toStringList().contains(nativeRestored));
+        QVERIFY(!config()->get(Config::LastDatabases).toStringList().contains(nativeCache));
+        QCOMPARE(config()->get(Config::LastActiveDatabase).toString(), nativeRestored);
+    }
+
+void TestQaflCloudSync::cloudAndLocalMissingFileAutoRecoversFromCloud()
+    {
+#ifndef Q_OS_WIN
+        QSKIP("DPAPI token round-trip test runs on Windows.");
+#else
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+
+        const QString localPath = QDir(tmp.path()).filePath(QStringLiteral("DesktopVault.kdbx"));
+        createSavedVault(localPath, QStringLiteral("RecoverLocal!2"), QStringLiteral("RecoveredEntry"));
+        QFile f(localPath);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray encryptedBytes = f.readAll();
+        f.close();
+        QVERIFY(!encryptedBytes.isEmpty());
+
+        int dlHits = 0;
+        MockHttpServer gdriveApi([&](const HttpRequest& req) {
+            HttpResponse resp;
+            if (req.method == "GET" && req.path == "/drive/v3/files/drv_local_rec?alt=media") {
+                ++dlHits;
+                resp.headers.append({QByteArrayLiteral("Content-Type"), QByteArrayLiteral("application/octet-stream")});
+                resp.body = encryptedBytes;
+            } else if (req.method == "GET" && req.path.startsWith("/drive/v3/files/drv_local_rec")) {
+                resp.headers.append({QByteArrayLiteral("Content-Type"), QByteArrayLiteral("application/json")});
+                resp.body = QByteArrayLiteral(
+                                R"({"id":"drv_local_rec","name":"DesktopVault.kdbx","headRevisionId":"r1","trashed":false,"size":")")
+                            + QByteArray::number(encryptedBytes.size()) + QByteArrayLiteral(R"("})");
+            } else {
+                resp.status = 404;
+                resp.statusText = QByteArrayLiteral("Not Found");
+            }
+            return resp;
+        });
+        QVERIFY(gdriveApi.start());
+
+        QNetworkAccessManager netMgr;
+        CloudSyncManager mgr(&netMgr, QDir(tmp.path()).filePath(QStringLiteral("cfg")));
+
+        SyncProfile profile;
+        profile.profileId = QStringLiteral("cloud-local-recover-1");
+        profile.vaultDisplayName = QStringLiteral("DesktopVault");
+        profile.localFilePath = localPath;
+        profile.provider = ProviderType::GoogleDrive;
+        profile.storageMode = StorageMode::CloudAndLocal;
+        profile.displayProvider = QStringLiteral("Google Drive");
+        profile.remoteFileId = QStringLiteral("drv_local_rec");
+        profile.remotePath = QStringLiteral("Qafl/DesktopVault.kdbx");
+        profile.remoteUrl = gdriveApi.baseUrl().toString();
+        profile.enabled = true;
+
+        OAuthTokenSet tokens;
+        tokens.accessToken = QByteArrayLiteral("mock-recover-token");
+        QString err;
+        QVERIFY2(mgr.tokenStore()->saveTokens(profile.profileId, tokens, &err), qPrintable(err));
+        QVERIFY2(mgr.upsertProfile(profile, &err), qPrintable(err));
+
+        // User deletes the local file in CloudAndLocal mode: NOT CloudOnly, but still recoverable!
+        QVERIFY(QFile::remove(localPath));
+        QVERIFY(!QFileInfo::exists(localPath));
+        QVERIFY(!mgr.isCloudOnlyProfilePath(localPath));
+        QVERIFY(mgr.isCloudRecoverableProfilePath(localPath));
+
+        bool ok = false;
+        bool done = false;
+        QString dlErr;
+        {
+            QEventLoop loop;
+            QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+            mgr.ensureCloudVaultReady(localPath, [&](bool resOk, const QString& e) {
+                ok = resOk;
+                dlErr = e;
+                done = true;
+                loop.quit();
+            });
+            if (!done) {
+                loop.exec();
+            }
+        }
+        QVERIFY(done);
+        QVERIFY2(ok, qPrintable(dlErr));
+        QCOMPARE(dlHits, 1);
+        QVERIFY(QFileInfo::exists(localPath));
+
+        auto reopened = QSharedPointer<Database>::create();
+        QString openErr;
+        QVERIFY2(reopened->open(localPath, makeKey(QStringLiteral("RecoverLocal!2")), &openErr), qPrintable(openErr));
+        QCOMPARE(reopened->rootGroup()->entries().first()->title(), QStringLiteral("RecoveredEntry"));
+#endif
+    }
+
+void TestQaflCloudSync::cloudOnlyFriendlyDisplayNameHidesUuidPath()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString cfgDir = QDir(dir.path()).filePath(QStringLiteral("cfg"));
+
+        QString cachePath1;
+        QString cachePath2;
+        {
+            CloudSyncManager mgr(nullptr, cfgDir);
+            SyncProfile p1;
+            p1.profileId = QStringLiteral("550e8400-e29b-41d4-a716-446655440000");
+            p1.vaultDisplayName = QStringLiteral("Personal Vault");
+            p1.localFilePath = mgr.cloudCachePathForProfile(p1.profileId);
+            p1.previousLocalPath = QDir(dir.path()).filePath(QStringLiteral("OldPersonal.kdbx"));
+            p1.provider = ProviderType::GoogleDrive;
+            p1.storageMode = StorageMode::CloudOnly;
+            p1.displayProvider = QStringLiteral("Google Drive");
+            p1.remotePath = QStringLiteral("Qafl/Personal Vault.kdbx");
+            p1.enabled = true;
+            cachePath1 = p1.localFilePath;
+
+            SyncProfile p2;
+            p2.profileId = QStringLiteral("660e8400-e29b-41d4-a716-446655440001");
+            p2.localFilePath = mgr.cloudCachePathForProfile(p2.profileId);
+            p2.provider = ProviderType::Dropbox;
+            p2.storageMode = StorageMode::CloudOnly;
+            p2.displayProvider = QStringLiteral("Dropbox");
+            p2.remotePath = QStringLiteral("/Qafl/Work.kdbx");
+            p2.enabled = true;
+            cachePath2 = p2.localFilePath;
+
+            QString err;
+            QVERIFY2(mgr.upsertProfile(p1, &err), qPrintable(err));
+            QVERIFY2(mgr.upsertProfile(p2, &err), qPrintable(err));
+        }
+
+        // Reload fresh manager from cloud-sync.json to verify persistence.
+        CloudSyncManager reloaded(nullptr, cfgDir);
+        QCOMPARE(reloaded.displayNameForVaultPath(cachePath1), QStringLiteral("Personal Vault"));
+        const QString loc1 = reloaded.displayLocationForVaultPath(cachePath1);
+        QVERIFY(loc1.contains(QStringLiteral("Google Drive")));
+        QVERIFY(loc1.contains(QStringLiteral("Cloud only")));
+        QVERIFY(!loc1.contains(QStringLiteral("550e8400")));
+        QVERIFY(!loc1.contains(QStringLiteral("cloud-cache")));
+
+        // Fallback when vaultDisplayName is empty derives from remotePath, never the UUID filename.
+        QCOMPARE(reloaded.displayNameForVaultPath(cachePath2), QStringLiteral("Work"));
+        QCOMPARE(reloaded.resolveMigratedVaultPath(QDir(dir.path()).filePath(QStringLiteral("OldPersonal.kdbx"))),
+                 cachePath1);
+    }
+
+void TestQaflCloudSync::cloudCreationSavesDirectlyAndRegistersProfile()
+    {
+#ifndef Q_OS_WIN
+        QSKIP("DPAPI token round-trip test runs on Windows.");
+#else
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        bool uploaded = false;
+        MockHttpServer gdriveApi([&](const HttpRequest& req) {
+            HttpResponse resp;
+            resp.headers.append({QByteArrayLiteral("Content-Type"), QByteArrayLiteral("application/json")});
+            if (req.method == "GET" && req.path.startsWith("/drive/v3/files?")) {
+                const QString q = QUrlQuery(QUrl(QString::fromUtf8(req.path))).queryItemValue(
+                    QStringLiteral("q"), QUrl::FullyDecoded);
+                if (q.contains(QLatin1String("mimeType = 'application/vnd.google-apps.folder'"))) {
+                    resp.body = QByteArrayLiteral(R"({"files":[{"id":"fld_1"}]})");
+                } else {
+                    resp.body = QByteArrayLiteral(R"({"files":[]})");
+                }
+            } else if (req.method == "POST" && req.path.startsWith("/upload/drive/v3/files")) {
+                uploaded = true;
+                resp.body = QByteArrayLiteral(R"({"id":"drv_new_1","name":"Imported.kdbx","headRevisionId":"rev_1","size":"1234"})");
+            } else {
+                resp.status = 404;
+                resp.statusText = QByteArrayLiteral("Not Found");
+            }
+            return resp;
+        });
+        QVERIFY(gdriveApi.start());
+
+        QNetworkAccessManager netMgr;
+        CloudSyncManager mgr(&netMgr, QDir(dir.path()).filePath(QStringLiteral("cfg")));
+
+        const QString profileId = QStringLiteral("created-cloud-only-1");
+        const QString targetPath = mgr.cloudCachePathForProfile(profileId);
+        QVERIFY(QDir().mkpath(QFileInfo(targetPath).absolutePath()));
+
+        auto db = createSavedVault(targetPath, QStringLiteral("CreateCloud!1"), QStringLiteral("Imported1PasswordItem"));
+        db->metadata()->setName(QStringLiteral("Imported"));
+
+        SyncProfile profile;
+        profile.profileId = profileId;
+        profile.vaultUuid = db->uuid().toString(QUuid::WithoutBraces);
+        profile.vaultDisplayName = QStringLiteral("Imported");
+        profile.localFilePath = targetPath;
+        profile.provider = ProviderType::GoogleDrive;
+        profile.storageMode = StorageMode::CloudOnly;
+        profile.displayProvider = QStringLiteral("Google Drive");
+        profile.remotePath = QStringLiteral("Qafl/Imported.kdbx");
+        profile.remoteUrl = gdriveApi.baseUrl().toString();
+        profile.enabled = true;
+
+        OAuthTokenSet tokens;
+        tokens.accessToken = QByteArrayLiteral("fresh-oauth-token");
+        QString err;
+        QVERIFY2(mgr.tokenStore()->saveTokens(profile.profileId, tokens, &err), qPrintable(err));
+        QVERIFY2(mgr.upsertProfile(profile, &err), qPrintable(err));
+
+        // Profile immediately reports CloudOnly (never LocalOnly) and uploads on attach.
+        const auto savedProf = mgr.profileForVault(targetPath);
+        QVERIFY(savedProf.has_value());
+        QCOMPARE(savedProf->storageMode, StorageMode::CloudOnly);
+        QCOMPARE(savedProf->provider, ProviderType::GoogleDrive);
+
+        auto* engine = mgr.attachDatabase(db);
+        QVERIFY(engine != nullptr);
+        QEventLoop loop;
+        QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+        connect(engine, &CloudSyncEngine::stateChanged, &loop, [&](SyncState st, const QString&) {
+            if (st == SyncState::Synced || st == SyncState::Error) {
+                loop.quit();
+            }
+        });
+        engine->notifyVaultUnlocked();
+        if (!uploaded) {
+            loop.exec();
+        }
+        QVERIFY2(uploaded, qPrintable(engine->lastError()));
+        QCOMPARE(engine->state(), SyncState::Synced);
+#endif
+    }
+
+void TestQaflCloudSync::cloudOnlyDetachKeepsFriendlyNameUntilReopen()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        CloudSyncManager mgr(nullptr, QDir(dir.path()).filePath(QStringLiteral("cfg")));
+        const QString remoteVault = QDir(dir.path()).filePath(QStringLiteral("synced-remote.kdbx"));
+        createSavedVault(remoteVault, QStringLiteral("DeferLock!3"), QStringLiteral("Secret"));
+
+        const QString profileId = QStringLiteral("defer-lock-1");
+        const QString cachePath = mgr.cloudCachePathForProfile(profileId);
+        QVERIFY(QDir().mkpath(QFileInfo(cachePath).absolutePath()));
+        QVERIFY(QFile::copy(remoteVault, cachePath));
+
+        SyncProfile profile;
+        profile.profileId = profileId;
+        profile.vaultDisplayName = QStringLiteral("Family Vault");
+        profile.localFilePath = cachePath;
+        profile.remotePath = remoteVault;
+        profile.provider = ProviderType::SyncedFolder;
+        profile.storageMode = StorageMode::CloudOnly;
+        profile.displayProvider = QStringLiteral("OneDrive");
+        profile.lastSyncedRev = QString::fromLatin1(computeFileSha256(remoteVault));
+        profile.lastSyncedHash = computeFileSha256(remoteVault);
+        profile.lastSyncedAtUtc = QDateTime::currentDateTimeUtc();
+        profile.enabled = true;
+
+        QString err;
+        QVERIFY2(mgr.upsertProfile(profile, &err), qPrintable(err));
+
+        // Locking detaches and wipes temporary cache; friendly name and recoverability remain intact with zero disk file.
+        mgr.detachDatabase(cachePath);
+        QVERIFY(!QFileInfo::exists(cachePath));
+        QVERIFY(mgr.isCloudOnlyProfilePath(cachePath));
+        QVERIFY(mgr.isCloudRecoverableProfilePath(cachePath));
+        QCOMPARE(mgr.displayNameForVaultPath(cachePath), QStringLiteral("Family Vault"));
+
+        // Reopening later downloads the vault cleanly on demand.
+        bool ok = false;
+        bool done = false;
+        QString dlErr;
+        {
+            QEventLoop loop;
+            QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+            mgr.ensureCloudVaultReady(cachePath, [&](bool resOk, const QString& e) {
+                ok = resOk;
+                dlErr = e;
+                done = true;
+                loop.quit();
+            });
+            if (!done) {
+                loop.exec();
+            }
+        }
+        QVERIFY(done);
+        QVERIFY2(ok, qPrintable(dlErr));
+        QVERIFY(QFileInfo::exists(cachePath));
+    }
+
+void TestQaflCloudSync::cloudOnlyDetachPreservesUnsyncedCacheAndPurgesSynced()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        CloudSyncManager mgr(nullptr, QDir(dir.path()).filePath(QStringLiteral("cfg")));
+        const QString profileId = QStringLiteral("unsynced-cloud-only-1");
+        const QString cachePath = mgr.cloudCachePathForProfile(profileId);
+        QVERIFY(QDir().mkpath(QFileInfo(cachePath).absolutePath()));
+        createSavedVault(cachePath, QStringLiteral("KeepUnsynced!1"), QStringLiteral("NewEntry"));
+
+        // 1) Never-uploaded CloudOnly vault (empty lastSyncedRev/lastSyncedHash): MUST stay on disk on detach!
+        SyncProfile profile;
+        profile.profileId = profileId;
+        profile.vaultDisplayName = QStringLiteral("Unsynced");
+        profile.localFilePath = cachePath;
+        profile.remotePath = QStringLiteral("Qafl/Unsynced-unsynced.kdbx");
+        profile.provider = ProviderType::GoogleDrive;
+        profile.storageMode = StorageMode::CloudOnly;
+        profile.displayProvider = QStringLiteral("Google Drive");
+        profile.enabled = true;
+
+        QString err;
+        QVERIFY2(mgr.upsertProfile(profile, &err), qPrintable(err));
+        mgr.detachDatabase(cachePath);
+        QVERIFY2(QFileInfo::exists(cachePath), "Unsynced CloudOnly cache must NOT be wiped on detach");
+
+        // 2) Synced once, then edited locally (hash mismatch): MUST stay on disk on detach!
+        profile.lastSyncedRev = QStringLiteral("rev_1");
+        profile.lastSyncedHash = QByteArrayLiteral("0000000000000000000000000000000000000000000000000000000000000000");
+        profile.lastSyncedAtUtc = QDateTime::currentDateTimeUtc();
+        QVERIFY2(mgr.upsertProfile(profile, &err), qPrintable(err));
+        mgr.detachDatabase(cachePath);
+        QVERIFY2(QFileInfo::exists(cachePath), "Locally modified CloudOnly cache must NOT be wiped on detach");
+
+        // 3) Confirmed synced (lastSyncedRev non-empty + exact SHA-256 match): MUST be securely purged on detach!
+        profile.lastSyncedHash = computeFileSha256(cachePath);
+        QVERIFY2(mgr.upsertProfile(profile, &err), qPrintable(err));
+        mgr.detachDatabase(cachePath);
+        QVERIFY2(!QFileInfo::exists(cachePath), "Confirmed-synced CloudOnly cache should be scrubbed on detach");
+    }
+
+void TestQaflCloudSync::retiredCloudCachePathRedirectsAfterCloudToLocalMigration()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        const QString seedVault = QDir(dir.path()).filePath(QStringLiteral("Seed.kdbx"));
+        const QString remoteVault = QDir(dir.path()).filePath(QStringLiteral("Remote.kdbx"));
+        const QString permanentLocal = QDir(dir.path()).filePath(QStringLiteral("Permanent.kdbx"));
+        createSavedVault(seedVault, QStringLiteral("RetireCache!1"), QStringLiteral("Entry"));
+        QVERIFY(QFile::copy(seedVault, remoteVault));
+
+        CloudSyncManager mgr(nullptr, QDir(dir.path()).filePath(QStringLiteral("cfg")));
+        SyncProfile prof;
+        prof.profileId = QStringLiteral("retire-cache-1");
+        prof.vaultDisplayName = QStringLiteral("Seed");
+        prof.localFilePath = seedVault;
+        prof.remotePath = remoteVault;
+        prof.provider = ProviderType::SyncedFolder;
+        prof.storageMode = StorageMode::CloudAndLocal;
+        prof.lastSyncedRev = QString::fromLatin1(computeFileSha256(remoteVault));
+        prof.lastSyncedHash = computeFileSha256(remoteVault);
+        prof.lastSyncedAtUtc = QDateTime::currentDateTimeUtc();
+        prof.enabled = true;
+
+        QString err;
+        QVERIFY2(mgr.upsertProfile(prof, &err), qPrintable(err));
+
+        // Switch CloudAndLocal -> CloudOnly -> CloudAndLocal (retiring the old cloud-cache/<id>.kdbx path).
+        const QString retiredCachePath = mgr.switchStorageMode(seedVault, StorageMode::CloudOnly, {}, &err);
+        QVERIFY2(!retiredCachePath.isEmpty(), qPrintable(err));
+        const QString movedLocal = mgr.switchStorageMode(retiredCachePath, StorageMode::CloudAndLocal, permanentLocal, &err);
+        QCOMPARE(movedLocal, permanentLocal);
+        QVERIFY(!QFileInfo::exists(retiredCachePath));
+
+        // Retired cache path must NOT match profileForVault directly, and resolveMigratedVaultPath must redirect to permanentLocal!
+        QVERIFY(!mgr.profileForVault(retiredCachePath).has_value());
+        QCOMPARE(mgr.resolveMigratedVaultPath(retiredCachePath), permanentLocal);
     }
 
 QTEST_GUILESS_MAIN(TestQaflCloudSync)

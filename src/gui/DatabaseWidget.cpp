@@ -61,6 +61,7 @@
 #include "gui/styles/qafl/QaflEdit.h" // QAFL-HOOK: declare the in-place editor
 #include "gui/styles/qafl/QaflOnboarding.h" // QAFL-HOOK: card list empty state
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate the empty state on the Qafl theme
+#include "gui/styles/qafl/QaflSettings.h" // QAFL-HOOK: respect UnlockPreset on vault close
 #include "gui/styles/qafl/QaflShell.h" // QAFL-HOOK: restore the sidebar view when search is cleared
 #include "gui/tag/TagView.h"
 #include "gui/widgets/ElidedLabel.h"
@@ -2261,7 +2262,9 @@ void DatabaseWidget::closeEvent(QCloseEvent* event)
         return;
     }
 
-    m_databaseOpenWidget->resetQuickUnlock();
+    if (!Qafl::isActive() || Qafl::Settings::unlockPreset() == Qafl::Settings::UnlockPreset::Strict) {
+        m_databaseOpenWidget->resetQuickUnlock();
+    }
     event->accept();
 }
 
@@ -2419,9 +2422,11 @@ bool DatabaseWidget::lock()
 #endif
 
     if (Qafl::isActive()) Qafl::Edit::clear(this); // QAFL-HOOK: clear the edit card after lock is confirmed
+    const QUuid lockedUuid = m_db->publicUuid();
     endSearch();
     clearAllWidgets();
-    switchToOpenDatabase(m_db->filePath());
+    m_databaseOpenWidget->load(m_db->filePath(), true, lockedUuid);
+    setCurrentWidget(m_databaseOpenWidget);
 
     auto newDb = QSharedPointer<Database>::create(m_db->filePath());
     newDb->open(nullptr);

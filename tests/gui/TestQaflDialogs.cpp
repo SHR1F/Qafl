@@ -33,7 +33,12 @@
 #include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
 #include "gui/Clipboard.h"
+#include "gui/MainWindow.h"
 #include "gui/PasswordGeneratorWidget.h"
+#include "quickunlock/QuickUnlockInterface.h"
+#ifdef Q_OS_WIN
+#include "quickunlock/WindowsHello.h"
+#endif
 #include "gui/PasswordWidget.h"
 #include "gui/ShortcutSettingsPage.h"
 #include "gui/dbsettings/DatabaseSettingsDialog.h"
@@ -67,6 +72,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
@@ -80,6 +86,7 @@
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QStyleOptionGroupBox>
+#include <QSystemTrayIcon>
 #include <QTabWidget>
 #include <QTableView>
 #include <QTableWidget>
@@ -1259,6 +1266,99 @@ private slots:
         QVERIFY(emptyLbl->isVisible());
         search->clear();
         QVERIFY(!emptyLbl->isVisible());
+
+        // 8. Unlock Presets segmented control (Security & privacy page 2) + Tray bidirectional linkage.
+        settings.setCurrentPage(2);
+        QCoreApplication::processEvents();
+        auto* presetConvenient = settings.findChild<QToolButton*>("qaflUnlockPresetConvenient");
+        auto* presetBalanced = settings.findChild<QToolButton*>("qaflUnlockPresetBalanced");
+        auto* presetStrict = settings.findChild<QToolButton*>("qaflUnlockPresetStrict");
+        QVERIFY(presetConvenient && presetBalanced && presetStrict);
+        const auto prevPreset = Qafl::Settings::unlockPreset();
+        const bool prevQuickUnlock = config()->get(Config::Security_QuickUnlock).toBool();
+        const auto restoreUnlockPreset = qScopeGuard([&] {
+#ifdef Q_OS_WIN
+            if (auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock())) {
+                hello->setAvailabilityProviderForTesting({});
+            }
+#endif
+            config()->set(Config::Security_QuickUnlock, prevQuickUnlock);
+            Qafl::Settings::setUnlockPreset(prevPreset);
+        });
+        // In test mode with no mocked Windows Hello, biometric presets are disabled and Strict stays available.
+        QVERIFY(!presetConvenient->isEnabled());
+        QVERIFY(!presetBalanced->isEnabled());
+        QVERIFY(presetStrict->isEnabled());
+#ifdef Q_OS_WIN
+        if (auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock())) {
+            hello->setAvailabilityProviderForTesting([] { return true; });
+            Qafl::Settings::setUnlockPreset(Qafl::Settings::UnlockPreset::Balanced);
+            settings.loadSettings();
+            QCoreApplication::processEvents();
+            QCOMPARE(Qafl::Settings::unlockPreset(), Qafl::Settings::UnlockPreset::Balanced);
+            QVERIFY(presetConvenient->isEnabled() && presetBalanced->isEnabled() && presetStrict->isEnabled());
+            QVERIFY(presetBalanced->isChecked());
+
+            presetStrict->click();
+            QCOMPARE(Qafl::Settings::unlockPreset(), Qafl::Settings::UnlockPreset::Strict);
+            QVERIFY(!config()->get(Config::Security_QuickUnlock).toBool());
+
+            presetConvenient->click();
+            QCOMPARE(Qafl::Settings::unlockPreset(), Qafl::Settings::UnlockPreset::Convenient);
+            QVERIFY(config()->get(Config::Security_QuickUnlock).toBool());
+
+            presetBalanced->click();
+            QCOMPARE(Qafl::Settings::unlockPreset(), Qafl::Settings::UnlockPreset::Balanced);
+        }
+#endif
+
+        // Tray bidirectional linkage on General page 0.
+        settings.setCurrentPage(0);
+        QCoreApplication::processEvents();
+        auto* showTray = settings.findChild<QCheckBox*>("systrayShowCheckBox");
+        auto* closeToTray = settings.findChild<QCheckBox*>("minimizeOnCloseCheckBox");
+        QVERIFY(showTray && closeToTray);
+        showTray->setChecked(true);
+        QVERIFY(closeToTray->isEnabled());
+        closeToTray->setChecked(true);
+        showTray->setChecked(false);
+        QVERIFY(!closeToTray->isChecked());
+        QVERIFY(closeToTray->isEnabled());
+        closeToTray->click();
+        QVERIFY(closeToTray->isChecked());
+        QVERIFY(showTray->isChecked());
+    }
+
+    void mainWindowTrayMenuLabels()
+    {
+        QTemporaryFile fixture(QDir::temp().filePath("qafl-tray-menu-XXXXXX.ini"));
+        QVERIFY2(fixture.open(), qPrintable(fixture.errorString()));
+        const auto ini = QByteArray("[General]\nConfigVersion=2\n[GUI]\nApplicationTheme=light\nShowTrayIcon=true\n");
+        QCOMPARE(fixture.write(ini), ini.size());
+        fixture.close();
+        Config::createConfigFromFile(fixture.fileName(), fixture.fileName());
+        applyTheme("light");
+        const auto restoreCfg = qScopeGuard([&] {
+            Config::createConfigFromFile(m_configFile.fileName(), m_configFile.fileName());
+            applyTheme("light");
+        });
+
+        MainWindow window;
+        auto* quitAct = window.findChild<QAction*>("actionQuit");
+        QVERIFY(quitAct);
+        QCOMPARE(quitAct->text(), QStringLiteral("Quit Qafl"));
+
+        if (auto* trayMenu = window.findChild<QMenu*>("qaflTrayMenu")) {
+            auto* toggleAct = trayMenu->findChild<QAction*>("qaflTrayToggleAction");
+            QVERIFY(toggleAct);
+            emit trayMenu->aboutToShow();
+            QCOMPARE(toggleAct->text(), QStringLiteral("Open Qafl"));
+            window.show();
+            QCoreApplication::processEvents();
+            emit trayMenu->aboutToShow();
+            QCOMPARE(toggleAct->text(), QStringLiteral("Hide Qafl"));
+            window.hide();
+        }
     }
 
     void settingsFlatSections()

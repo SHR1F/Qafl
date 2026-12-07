@@ -290,7 +290,8 @@ void TestGuiBrowser::testAccessConfirmDialogRejection()
         const auto accessDialog = m_dbWidget->findChild<BrowserAccessControlDialog*>();
         QVERIFY(accessDialog->isVisible());
 
-        // Replace database
+        // Reload the fixture without prompting to keep incidental view-state changes.
+        m_db->markAsClean();
         QVERIFY(m_dbFile->copyFromFile(QString(KEEPASSX_TEST_DATA_DIR).append("/MergeDatabase.kdbx")));
         QApplication::processEvents();
         QTRY_VERIFY(m_db != m_dbWidget->database());
