@@ -18056,6 +18056,14 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>%1 ك.ب</translation>
     </message>
     <message>
+        <source>%1 MB/s</source>
+        <translation>%1 م.ب/ث</translation>
+    </message>
+    <message>
+        <source>%1 KB/s</source>
+        <translation>%1 ك.ب/ث</translation>
+    </message>
+    <message>
         <source>%1 MB</source>
         <translation>%1 م.ب</translation>
     </message>
@@ -18395,6 +18403,14 @@ Replace it with the encrypted copy from %3?</source>
         <translation>%1 ك.ب</translation>
     </message>
     <message>
+        <source>%1 MB/s</source>
+        <translation>%1 م.ب/ث</translation>
+    </message>
+    <message>
+        <source>%1 KB/s</source>
+        <translation>%1 ك.ب/ث</translation>
+    </message>
+    <message>
         <source>Invalid release metadata received from GitHub.</source>
         <translation>تم استلام بيانات إصدار غير صالحة من GitHub.</translation>
     </message>
@@ -18567,8 +18583,16 @@ Replace it with the encrypted copy from %3?</source>
         <translation>جارٍ تنزيل المُثبِّت… %1 من %2</translation>
     </message>
     <message>
+        <source>Downloading installer… %1 of %2 · %3</source>
+        <translation>جارٍ تنزيل المُثبِّت… %1 من %2 · %3</translation>
+    </message>
+    <message>
         <source>Downloading installer… %1</source>
         <translation>جارٍ تنزيل المُثبِّت… %1</translation>
+    </message>
+    <message>
+        <source>Downloading installer… %1 · %2</source>
+        <translation>جارٍ تنزيل المُثبِّت… %1 · %2</translation>
     </message>
     <message>
         <source>Verifying SHA-256 checksum…</source>

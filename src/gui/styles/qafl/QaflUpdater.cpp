@@ -48,9 +48,14 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTextBrowser>
+#include <QTimer>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <array>
+#include <atomic>
+#include <chrono>
+#include <limits>
 
 namespace Qafl::Updater
 {
@@ -61,10 +66,86 @@ namespace Qafl::Updater
             Q_DECLARE_TR_FUNCTIONS(Qafl::Updater)
         };
 
+        using namespace std::chrono_literals;
+
         constexpr int MaxRedirects = 5;
         constexpr qint64 MaxChecksumsBytes = 1024 * 1024; // 1 MiB safety cap
         constexpr qint64 MaxReleaseJsonBytes = 2 * 1024 * 1024; // 2 MiB safety cap
         constexpr qint64 HashChunkSize = 64 * 1024;
+        constexpr int DefaultMaxParallelDownloads = 32;
+        constexpr qint64 DefaultChunkSizeBytes = 256 * 1024;
+        constexpr int MaxChunkRetries = 4;
+        constexpr auto WorkerStallTimeout = 15s;
+        constexpr auto SingleStreamTimeout = 60s;
+        constexpr auto DefaultRequestTimeout = 30s;
+        constexpr auto TailHedgeInterval = 1s;
+        constexpr auto RetryBackoffDelay = 150ms;
+        constexpr qint64 HedgeHalfThresholdMs = 4000;
+        constexpr qint64 HedgeMaxThresholdMs = 8000;
+        constexpr qint64 ProgressThrottleMs = 100;
+
+        std::atomic<bool> g_allowLoopbackForTesting{false};
+        std::atomic<qint64> g_chunkSizeForTesting{0};
+        std::atomic<int> g_maxParallelForTesting{0};
+
+        qint64 effectiveChunkSize()
+        {
+            if (QStandardPaths::isTestModeEnabled()) {
+                const qint64 overrideSize = g_chunkSizeForTesting.load();
+                if (overrideSize > 0) {
+                    return std::clamp<qint64>(overrideSize, 1024, 8 * 1024 * 1024);
+                }
+            }
+            return DefaultChunkSizeBytes;
+        }
+
+        int effectiveMaxWorkers()
+        {
+            if (QStandardPaths::isTestModeEnabled()) {
+                const int overrideWorkers = g_maxParallelForTesting.load();
+                if (overrideWorkers > 0) {
+                    return std::clamp(overrideWorkers, 1, 64);
+                }
+            }
+            return DefaultMaxParallelDownloads;
+        }
+
+        bool isLoopbackTestingUrl(const QUrl& url)
+        {
+            if (!QStandardPaths::isTestModeEnabled() || !g_allowLoopbackForTesting.load()) {
+                return false;
+            }
+            if (!url.isValid() || url.isRelative() || !url.userInfo().isEmpty()) {
+                return false;
+            }
+            if (url.scheme().compare(QLatin1String("http"), Qt::CaseInsensitive) != 0) {
+                return false;
+            }
+            const QString host = url.host().toLower();
+            return host == QLatin1String("127.0.0.1") || host == QLatin1String("localhost")
+                   || host == QLatin1String("::1");
+        }
+
+        bool validateContentRangeHeader(const QByteArray& rawHeader,
+                                        qint64 expectedStart,
+                                        qint64 expectedEnd,
+                                        qint64 expectedTotal)
+        {
+            static const QRegularExpression re(QStringLiteral("^bytes\\s+(\\d+)-(\\d+)/(\\d+)$"),
+                                               QRegularExpression::CaseInsensitiveOption);
+            const QRegularExpressionMatch match = re.match(QString::fromLatin1(rawHeader).trimmed());
+            if (!match.hasMatch()) {
+                return false;
+            }
+            bool okStart = false;
+            bool okEnd = false;
+            bool okTotal = false;
+            const qint64 start = match.captured(1).toLongLong(&okStart);
+            const qint64 end = match.captured(2).toLongLong(&okEnd);
+            const qint64 total = match.captured(3).toLongLong(&okTotal);
+            return okStart && okEnd && okTotal && start == expectedStart && end == expectedEnd
+                   && total == expectedTotal;
+        }
 
         constexpr std::array<const char*, 5> AllowedHosts = {
             "api.github.com",
@@ -164,6 +245,19 @@ namespace Qafl::Updater
             return Text::tr("%1 KB").arg(QString::number(bytes / KiB, 'f', 0));
         }
 
+        QString formatSpeed(double bytesPerSec)
+        {
+            if (bytesPerSec < 1024.0) {
+                return {};
+            }
+            constexpr double MiB = 1024.0 * 1024.0;
+            constexpr double KiB = 1024.0;
+            if (bytesPerSec >= MiB) {
+                return Text::tr("%1 MB/s").arg(QString::number(bytesPerSec / MiB, 'f', 1));
+            }
+            return Text::tr("%1 KB/s").arg(QString::number(bytesPerSec / KiB, 'f', 0));
+        }
+
         QString sanitizeFileName(const QString& rawName)
         {
             const QString base = QFileInfo(rawName).fileName();
@@ -174,7 +268,9 @@ namespace Qafl::Updater
             return base;
         }
 
-        QNetworkRequest makeGitHubRequest(const QUrl& url, const QByteArray& acceptHeader)
+        QNetworkRequest makeGitHubRequest(const QUrl& url,
+                                          const QByteArray& acceptHeader,
+                                          std::chrono::milliseconds timeout = DefaultRequestTimeout)
         {
             QNetworkRequest request(url);
             request.setHeader(QNetworkRequest::UserAgentHeader,
@@ -184,7 +280,7 @@ namespace Qafl::Updater
             }
             // Enforce manual redirects so every hop is checked against isAllowedDownloadUrl().
             request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-            request.setTransferTimeout(30000);
+            request.setTransferTimeout(timeout);
             return request;
         }
     } // namespace
@@ -250,6 +346,9 @@ namespace Qafl::Updater
 
     bool isAllowedDownloadUrl(const QUrl& url)
     {
+        if (isLoopbackTestingUrl(url)) {
+            return true;
+        }
         if (!url.isValid() || url.isRelative()) {
             return false;
         }
@@ -269,6 +368,21 @@ namespace Qafl::Updater
             }
         }
         return false;
+    }
+
+    void setAllowLoopbackForTesting(bool allow)
+    {
+        g_allowLoopbackForTesting.store(allow);
+    }
+
+    void setChunkSizeForTesting(qint64 chunkSizeBytes)
+    {
+        g_chunkSizeForTesting.store(chunkSizeBytes);
+    }
+
+    void setMaxParallelDownloadsForTesting(int maxWorkers)
+    {
+        g_maxParallelForTesting.store(maxWorkers);
     }
 
     ReleaseInfo parseGitHubReleaseJson(const QByteArray& json, bool allowPrerelease, QString* errorOut)
@@ -481,6 +595,7 @@ namespace Qafl::Updater
     Manager::Manager(QObject* parent)
         : QObject(parent)
         , m_nam(new QNetworkAccessManager(this))
+        , m_hedgeTimer(new QTimer(this))
     {
         qRegisterMetaType<ReleaseInfo>("Qafl::Updater::ReleaseInfo");
         // Strictly reject any TLS certificate error (never call ignoreSslErrors()).
@@ -489,6 +604,8 @@ namespace Qafl::Updater
                 reply->abort();
             }
         });
+        m_hedgeTimer->setInterval(TailHedgeInterval);
+        connect(m_hedgeTimer, &QTimer::timeout, this, &Manager::scheduleTailHedgeCheck);
     }
 
     Manager::~Manager()
@@ -508,7 +625,7 @@ namespace Qafl::Updater
 
     bool Manager::isDownloading() const
     {
-        return !m_downloadReply.isNull();
+        return m_downloadInProgress || !m_downloadReply.isNull() || !m_workers.empty();
     }
 
     void Manager::checkForUpdates(bool manual)
@@ -532,15 +649,25 @@ namespace Qafl::Updater
 
     void Manager::downloadAndVerify(const ReleaseInfo& info)
     {
-        if (m_downloadReply) {
+        if (isDownloading()) {
             return;
         }
         if (!info.isValid() || !isAllowedDownloadUrl(info.installerUrl) || !isAllowedDownloadUrl(info.checksumsUrl)) {
             emit downloadFailed(Text::tr("Update source URL failed security validation."));
             return;
         }
+        ++m_downloadSessionId;
+        m_downloadInProgress = true;
         m_activeRelease = info;
+        m_resolvedInstallerUrl.clear();
         m_checksumsBytes.clear();
+        m_expectedTotalSize = 0;
+        m_committedBytes = 0;
+        m_lastEmittedProgress = -1;
+        m_completedChunks = 0;
+        m_reResolvedExpiredUrl = false;
+        m_chunks.clear();
+        abortAllWorkers();
         cleanupTempDownload(true);
 
         // Step 1: Fetch SHA256SUMS.txt before downloading the binary.
@@ -550,12 +677,22 @@ namespace Qafl::Updater
 
     void Manager::cancelDownload()
     {
+        ++m_downloadSessionId;
+        m_downloadInProgress = false;
         if (m_downloadReply) {
             m_downloadReply->disconnect(this);
             m_downloadReply->abort();
             m_downloadReply->deleteLater();
             m_downloadReply.clear();
         }
+        abortAllWorkers();
+        m_chunks.clear();
+        m_resolvedInstallerUrl.clear();
+        m_expectedTotalSize = 0;
+        m_committedBytes = 0;
+        m_lastEmittedProgress = -1;
+        m_completedChunks = 0;
+        m_reResolvedExpiredUrl = false;
         cleanupTempDownload(true);
         m_checksumsBytes.clear();
     }
@@ -588,18 +725,30 @@ namespace Qafl::Updater
                                             const QByteArray& acceptHeader,
                                             RequestKind kind)
     {
+        const quint64 sessionId = m_downloadSessionId;
         if (!isAllowedDownloadUrl(url)) {
             const QString err = Text::tr("Blocked redirect to an untrusted update server.");
             if (kind == RequestKind::Check) {
                 emit checkFailed(err, m_checkManual);
-            } else {
+            } else if (sessionId == m_downloadSessionId) {
+                m_downloadInProgress = false;
+                ++m_downloadSessionId;
+                abortAllWorkers();
+                m_chunks.clear();
                 cleanupTempDownload(true);
                 emit downloadFailed(err);
             }
             return;
         }
 
-        QNetworkReply* reply = m_nam->get(makeGitHubRequest(url, acceptHeader));
+        const auto timeout = (kind == RequestKind::Installer) ? SingleStreamTimeout : DefaultRequestTimeout;
+        QNetworkRequest request = makeGitHubRequest(url, acceptHeader, timeout);
+        if (kind == RequestKind::InstallerProbe || kind == RequestKind::Installer) {
+            request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+            request.setAttribute(QNetworkRequest::CacheSaveControlAttribute, false);
+        }
+
+        QNetworkReply* reply = (kind == RequestKind::InstallerProbe) ? m_nam->head(request) : m_nam->get(request);
         if (kind == RequestKind::Check) {
             m_checkReply = reply;
         } else {
@@ -610,42 +759,59 @@ namespace Qafl::Updater
             }
         }
 
-        connect(reply, &QNetworkReply::finished, this, [this, reply, redirectsLeft, acceptHeader, kind] {
-            const QVariant redirectAttr = reply->attribute(QNetworkRequest::RedirectionTargetAttribute);
-            if (redirectAttr.isValid() && reply->error() == QNetworkReply::NoError) {
-                const QUrl target = reply->url().resolved(redirectAttr.toUrl());
-                if (kind == RequestKind::Check) {
-                    m_checkReply.clear();
-                } else {
-                    m_downloadReply.clear();
-                    if (kind == RequestKind::Installer && m_downloadFile.isOpen()) {
-                        m_downloadFile.resize(0);
-                        m_downloadFile.seek(0);
+        connect(reply,
+                &QNetworkReply::finished,
+                this,
+                [this, reply, redirectsLeft, acceptHeader, kind, sessionId] {
+                    if (kind != RequestKind::Check && (sessionId != m_downloadSessionId || !m_downloadInProgress)) {
+                        if (m_downloadReply == reply) {
+                            m_downloadReply.clear();
+                        }
+                        reply->deleteLater();
+                        return;
                     }
-                }
-                reply->deleteLater();
-                if (redirectsLeft <= 0) {
-                    const QString err = Text::tr("Too many redirects while contacting GitHub.");
-                    if (kind == RequestKind::Check) {
-                        emit checkFailed(err, m_checkManual);
-                    } else {
-                        cleanupTempDownload(true);
-                        emit downloadFailed(err);
-                    }
-                    return;
-                }
-                startGetWithSafeRedirects(target, redirectsLeft - 1, acceptHeader, kind);
-                return;
-            }
 
-            if (kind == RequestKind::Check) {
-                handleCheckReply(reply);
-            } else if (kind == RequestKind::Checksums) {
-                handleChecksumsReply(reply);
-            } else {
-                handleInstallerFinished(reply);
-            }
-        });
+                    const QVariant redirectAttr = reply->attribute(QNetworkRequest::RedirectionTargetAttribute);
+                    if (redirectAttr.isValid() && reply->error() == QNetworkReply::NoError) {
+                        const QUrl target = reply->url().resolved(redirectAttr.toUrl());
+                        if (kind == RequestKind::Check) {
+                            m_checkReply.clear();
+                        } else {
+                            m_downloadReply.clear();
+                            if (kind == RequestKind::Installer && m_downloadFile.isOpen()) {
+                                m_downloadFile.resize(0);
+                                m_downloadFile.seek(0);
+                            }
+                        }
+                        reply->deleteLater();
+                        if (redirectsLeft <= 0) {
+                            const QString err = Text::tr("Too many redirects while contacting GitHub.");
+                            if (kind == RequestKind::Check) {
+                                emit checkFailed(err, m_checkManual);
+                            } else {
+                                m_downloadInProgress = false;
+                                ++m_downloadSessionId;
+                                abortAllWorkers();
+                                m_chunks.clear();
+                                cleanupTempDownload(true);
+                                emit downloadFailed(err);
+                            }
+                            return;
+                        }
+                        startGetWithSafeRedirects(target, redirectsLeft - 1, acceptHeader, kind);
+                        return;
+                    }
+
+                    if (kind == RequestKind::Check) {
+                        handleCheckReply(reply);
+                    } else if (kind == RequestKind::Checksums) {
+                        handleChecksumsReply(reply);
+                    } else if (kind == RequestKind::InstallerProbe) {
+                        handleInstallerProbeReply(reply, redirectsLeft);
+                    } else {
+                        handleInstallerFinished(reply);
+                    }
+                });
     }
 
     void Manager::handleCheckReply(QNetworkReply* reply)
@@ -704,12 +870,18 @@ namespace Qafl::Updater
         reply->deleteLater();
 
         if (error != QNetworkReply::NoError || data.isEmpty() || data.size() > MaxChecksumsBytes) {
+            m_downloadInProgress = false;
+            ++m_downloadSessionId;
+            cleanupTempDownload(true);
             emit downloadFailed(Text::tr("Could not download SHA256SUMS.txt for security verification."));
             return;
         }
 
         const QHash<QString, QString> sums = parseSha256Sums(data);
         if (!sums.contains(m_activeRelease.installerName)) {
+            m_downloadInProgress = false;
+            ++m_downloadSessionId;
+            cleanupTempDownload(true);
             emit downloadFailed(
                 Text::tr("SHA256SUMS.txt does not list a checksum for %1.").arg(m_activeRelease.installerName));
             return;
@@ -719,31 +891,544 @@ namespace Qafl::Updater
         const QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
         const QDir updatesDir(QDir(baseDir).filePath(QStringLiteral("updates")));
         if (!updatesDir.exists() && !updatesDir.mkpath(QStringLiteral("."))) {
+            m_downloadInProgress = false;
+            ++m_downloadSessionId;
+            cleanupTempDownload(true);
             emit downloadFailed(Text::tr("Could not create temporary update folder."));
             return;
         }
         const QString safeName = sanitizeFileName(m_activeRelease.installerName);
         if (safeName.isEmpty()) {
+            m_downloadInProgress = false;
+            ++m_downloadSessionId;
+            cleanupTempDownload(true);
             emit downloadFailed(Text::tr("Invalid installer filename."));
             return;
         }
         m_downloadFilePath = updatesDir.filePath(safeName);
         QFile::remove(m_downloadFilePath);
+
+        // Step 2: Probe redirects, total content length, and HTTP byte-range support via HEAD.
+        startGetWithSafeRedirects(m_activeRelease.installerUrl,
+                                  MaxRedirects,
+                                  QByteArrayLiteral("application/octet-stream"),
+                                  RequestKind::InstallerProbe);
+    }
+
+    void Manager::handleInstallerProbeReply(QNetworkReply* reply, int redirectsLeft)
+    {
+        m_downloadReply.clear();
+        const auto error = reply->error();
+        const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QUrl resolvedUrl = reply->url();
+        const qint64 contentLength = reply->header(QNetworkRequest::ContentLengthHeader).toLongLong();
+        const QByteArray acceptRanges = reply->rawHeader("Accept-Ranges").trimmed().toLower();
+        reply->deleteLater();
+
+        if (!m_downloadInProgress) {
+            return;
+        }
+
+        if (error == QNetworkReply::SslHandshakeFailedError) {
+            m_downloadInProgress = false;
+            ++m_downloadSessionId;
+            cleanupTempDownload(true);
+            emit downloadFailed(Text::tr("Download failed. Please check your connection and try again."));
+            return;
+        }
+
+        const qint64 chunkSize = effectiveChunkSize();
+        const bool supportsRanges = acceptRanges.contains("bytes") && !acceptRanges.contains("none");
+        if (error == QNetworkReply::NoError && statusCode >= 200 && statusCode < 300
+            && isAllowedDownloadUrl(resolvedUrl) && supportsRanges && contentLength >= chunkSize * 2) {
+            startParallelInstallerDownload(resolvedUrl, contentLength);
+            return;
+        }
+
+        const QUrl fallbackUrl = isAllowedDownloadUrl(resolvedUrl) ? resolvedUrl : m_activeRelease.installerUrl;
+        const int fallbackRedirects = isAllowedDownloadUrl(resolvedUrl) ? (std::max)(redirectsLeft, 1) : MaxRedirects;
+        startSingleStreamInstallerDownload(fallbackUrl, fallbackRedirects);
+    }
+
+    void Manager::startSingleStreamInstallerDownload(const QUrl& url, int redirectsLeft)
+    {
+        if (!m_downloadInProgress) {
+            return;
+        }
+        abortAllWorkers();
+        m_chunks.clear();
+        if (m_downloadFile.isOpen()) {
+            m_downloadFile.close();
+        }
+        QFile::remove(m_downloadFilePath);
         m_downloadFile.setFileName(m_downloadFilePath);
         if (!m_downloadFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            m_downloadInProgress = false;
+            ++m_downloadSessionId;
+            cleanupTempDownload(true);
             emit downloadFailed(Text::tr("Could not create temporary installer file."));
             return;
         }
 
-        startGetWithSafeRedirects(m_activeRelease.installerUrl,
-                                  MaxRedirects,
-                                  QByteArrayLiteral("application/octet-stream"),
-                                  RequestKind::Installer);
+        startGetWithSafeRedirects(
+            url, redirectsLeft, QByteArrayLiteral("application/octet-stream"), RequestKind::Installer);
+    }
+
+    void Manager::startParallelInstallerDownload(const QUrl& url, qint64 totalSize)
+    {
+        if (!m_downloadInProgress || totalSize <= 0 || !isAllowedDownloadUrl(url)) {
+            startSingleStreamInstallerDownload(url.isValid() ? url : m_activeRelease.installerUrl, MaxRedirects);
+            return;
+        }
+
+        if (m_downloadFile.isOpen()) {
+            m_downloadFile.close();
+        }
+        QFile::remove(m_downloadFilePath);
+        m_downloadFile.setFileName(m_downloadFilePath);
+        if (!m_downloadFile.open(QIODevice::ReadWrite | QIODevice::Truncate) || !m_downloadFile.resize(totalSize)) {
+            startSingleStreamInstallerDownload(url, MaxRedirects);
+            return;
+        }
+
+        m_resolvedInstallerUrl = url;
+        m_expectedTotalSize = totalSize;
+        m_committedBytes = 0;
+        m_lastEmittedProgress = -1;
+        m_completedChunks = 0;
+        m_reResolvedExpiredUrl = false;
+        m_chunks.clear();
+
+        const qint64 chunkSize = effectiveChunkSize();
+        for (qint64 offset = 0; offset < totalSize; offset += chunkSize) {
+            DownloadChunk chunk;
+            chunk.start = offset;
+            chunk.end = (std::min)(offset + chunkSize - 1, totalSize - 1);
+            m_chunks.push_back(chunk);
+        }
+
+        const int workerCount = (std::min)(effectiveMaxWorkers(), static_cast<int>(m_chunks.size()));
+        m_workers.resize(static_cast<size_t>(workerCount));
+        m_sessionClock.restart();
+        m_progressThrottle.restart();
+        emitParallelProgress(true);
+
+        const quint64 sessionId = m_downloadSessionId;
+        for (int i = 0; i < workerCount; ++i) {
+            m_workers[static_cast<size_t>(i)].nam = new QNetworkAccessManager(this);
+            connect(m_workers[static_cast<size_t>(i)].nam,
+                    &QNetworkAccessManager::sslErrors,
+                    this,
+                    [](QNetworkReply* reply, const QList<QSslError>&) {
+                        if (reply) {
+                            reply->abort();
+                        }
+                    });
+            assignNextChunkToWorker(i, sessionId);
+        }
+    }
+
+    void Manager::assignNextChunkToWorker(int workerIdx, quint64 sessionId)
+    {
+        if (sessionId != m_downloadSessionId || !m_downloadInProgress || workerIdx < 0
+            || workerIdx >= static_cast<int>(m_workers.size())) {
+            return;
+        }
+        if (m_completedChunks >= m_chunks.size()) {
+            finishAndVerifyDownloadedFile();
+            return;
+        }
+
+        QVector<int> inFlightCounts(m_chunks.size(), 0);
+        for (int i = 0; i < static_cast<int>(m_workers.size()); ++i) {
+            const ChunkWorker& w = m_workers[static_cast<size_t>(i)];
+            if (w.chunkIndex >= 0 && w.chunkIndex < m_chunks.size() && !w.reply.isNull()) {
+                inFlightCounts[w.chunkIndex] += 1;
+            }
+        }
+
+        int chosenIdx = -1;
+        for (int idx = 0; idx < m_chunks.size(); ++idx) {
+            if (!m_chunks[idx].done && inFlightCounts[idx] == 0) {
+                chosenIdx = idx;
+                break;
+            }
+        }
+
+        // Tail hedging: only when zero unclaimed chunks remain, allow at most 1 backup worker
+        // on a slow active chunk so a single throttled socket cannot hold back the final few KB.
+        if (chosenIdx < 0) {
+            const qint64 nowMs = m_sessionClock.elapsed();
+            qint64 leastReceived = (std::numeric_limits<qint64>::max)();
+            for (const ChunkWorker& other : m_workers) {
+                if (other.chunkIndex < 0 || other.chunkIndex >= m_chunks.size() || other.reply.isNull()
+                    || other.abortedByWinner) {
+                    continue;
+                }
+                const int idx = other.chunkIndex;
+                if (m_chunks[idx].done || inFlightCounts[idx] != 1) {
+                    continue;
+                }
+                const qint64 ageMs = nowMs - other.startedAtMs;
+                const bool slowTail =
+                    (ageMs >= HedgeHalfThresholdMs && other.receivedInChunk < (other.expectedInChunk / 2))
+                    || ageMs >= HedgeMaxThresholdMs;
+                if (slowTail && other.receivedInChunk < leastReceived) {
+                    leastReceived = other.receivedInChunk;
+                    chosenIdx = idx;
+                }
+            }
+        }
+
+        if (chosenIdx < 0) {
+            m_workers[static_cast<size_t>(workerIdx)].chunkIndex = -1;
+            if (m_hedgeTimer && !m_hedgeTimer->isActive()) {
+                m_hedgeTimer->start();
+            }
+            return;
+        }
+
+        startWorkerRequest(workerIdx, m_resolvedInstallerUrl, chosenIdx, MaxRedirects, sessionId);
+    }
+
+    void Manager::scheduleTailHedgeCheck()
+    {
+        if (!m_downloadInProgress || m_workers.empty() || m_completedChunks >= m_chunks.size()) {
+            if (m_hedgeTimer) {
+                m_hedgeTimer->stop();
+            }
+            return;
+        }
+
+        const quint64 sessionId = m_downloadSessionId;
+        for (int i = 0; i < static_cast<int>(m_workers.size()); ++i) {
+            if (sessionId != m_downloadSessionId || !m_downloadInProgress) {
+                return;
+            }
+            const ChunkWorker& w = m_workers[static_cast<size_t>(i)];
+            if (w.chunkIndex == -1 && w.reply.isNull()) {
+                assignNextChunkToWorker(i, sessionId);
+            }
+        }
+
+        bool anyIdle = false;
+        for (const ChunkWorker& w : m_workers) {
+            if (w.chunkIndex == -1 && w.reply.isNull()) {
+                anyIdle = true;
+                break;
+            }
+        }
+        if (!anyIdle && m_hedgeTimer) {
+            m_hedgeTimer->stop();
+        }
+    }
+
+    void Manager::startWorkerRequest(
+        int workerIdx, const QUrl& url, int chunkIdx, int redirectsLeft, quint64 sessionId)
+    {
+        if (sessionId != m_downloadSessionId || !m_downloadInProgress || workerIdx < 0
+            || workerIdx >= static_cast<int>(m_workers.size()) || chunkIdx < 0 || chunkIdx >= m_chunks.size()) {
+            return;
+        }
+
+        if (!isAllowedDownloadUrl(url)) {
+            m_downloadInProgress = false;
+            ++m_downloadSessionId;
+            abortAllWorkers();
+            m_chunks.clear();
+            cleanupTempDownload(true);
+            emit downloadFailed(Text::tr("Blocked redirect to an untrusted update server."));
+            return;
+        }
+
+        ChunkWorker& w = m_workers[static_cast<size_t>(workerIdx)];
+        if (!w.nam) {
+            return;
+        }
+
+        const DownloadChunk& chunk = m_chunks[chunkIdx];
+        QNetworkRequest request =
+            makeGitHubRequest(url, QByteArrayLiteral("application/octet-stream"), WorkerStallTimeout);
+        request.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
+        request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+        request.setAttribute(QNetworkRequest::CacheSaveControlAttribute, false);
+        request.setRawHeader(
+            "Range",
+            QByteArrayLiteral("bytes=") + QByteArray::number(chunk.start) + '-' + QByteArray::number(chunk.end));
+
+        w.chunkIndex = chunkIdx;
+        w.receivedInChunk = 0;
+        w.expectedInChunk = (chunk.end - chunk.start) + 1;
+        w.startedAtMs = m_sessionClock.elapsed();
+        w.buffer.clear();
+        w.buffer.reserve(static_cast<int>((std::min)(w.expectedInChunk, qint64{8 * 1024 * 1024})));
+        w.abortedByWinner = false;
+
+        QNetworkReply* reply = w.nam->get(request);
+        w.reply = reply;
+
+        connect(reply, &QNetworkReply::readyRead, this, [this, workerIdx, reply, sessionId] {
+            if (sessionId != m_downloadSessionId || !m_downloadInProgress || workerIdx < 0
+                || workerIdx >= static_cast<int>(m_workers.size())) {
+                return;
+            }
+            ChunkWorker& worker = m_workers[static_cast<size_t>(workerIdx)];
+            if (worker.abortedByWinner || worker.reply != reply || reply->error() != QNetworkReply::NoError) {
+                return;
+            }
+            if (reply->attribute(QNetworkRequest::RedirectionTargetAttribute).isValid()) {
+                return;
+            }
+
+            const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            if (statusCode == 200) {
+                // Server ignored the Range header and is streaming the full entity; fall back once.
+                const QUrl fallbackUrl =
+                    isAllowedDownloadUrl(m_resolvedInstallerUrl) ? m_resolvedInstallerUrl : m_activeRelease.installerUrl;
+                abortAllWorkers();
+                startSingleStreamInstallerDownload(fallbackUrl, MaxRedirects);
+                return;
+            }
+            if (statusCode != 206) {
+                return;
+            }
+
+            const QByteArray piece = reply->readAll();
+            if (piece.isEmpty()) {
+                return;
+            }
+            if (worker.buffer.size() + piece.size() > worker.expectedInChunk) {
+                reply->abort();
+                return;
+            }
+            worker.buffer.append(piece);
+            worker.receivedInChunk = worker.buffer.size();
+            emitParallelProgress(false);
+        });
+
+        connect(reply, &QNetworkReply::finished, this, [this, workerIdx, reply, redirectsLeft, sessionId] {
+            handleWorkerFinished(workerIdx, reply, redirectsLeft, sessionId);
+        });
+    }
+
+    void Manager::handleWorkerFinished(int workerIdx, QNetworkReply* reply, int redirectsLeft, quint64 sessionId)
+    {
+        if (sessionId != m_downloadSessionId || !m_downloadInProgress || workerIdx < 0
+            || workerIdx >= static_cast<int>(m_workers.size())) {
+            reply->deleteLater();
+            return;
+        }
+
+        ChunkWorker& w = m_workers[static_cast<size_t>(workerIdx)];
+        if (w.reply == reply) {
+            w.reply.clear();
+        }
+        const int chunkIdx = w.chunkIndex;
+        const bool wasAbortedByWinner = w.abortedByWinner;
+        const auto error = reply->error();
+        const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QVariant redirectAttr = reply->attribute(QNetworkRequest::RedirectionTargetAttribute);
+        const QUrl redirectTarget = redirectAttr.isValid() ? reply->url().resolved(redirectAttr.toUrl()) : QUrl();
+        const QByteArray contentRange = reply->rawHeader("Content-Range");
+        if (error == QNetworkReply::NoError && statusCode == 206 && !wasAbortedByWinner) {
+            const QByteArray tail = reply->readAll();
+            if (!tail.isEmpty() && w.buffer.size() + tail.size() <= w.expectedInChunk) {
+                w.buffer.append(tail);
+            } else if (!tail.isEmpty()) {
+                w.buffer.clear();
+            }
+        }
+        reply->deleteLater();
+
+        if (wasAbortedByWinner) {
+            w.abortedByWinner = false;
+            w.buffer.clear();
+            w.chunkIndex = -1;
+            assignNextChunkToWorker(workerIdx, sessionId);
+            return;
+        }
+
+        if (chunkIdx < 0 || chunkIdx >= m_chunks.size()) {
+            w.buffer.clear();
+            w.chunkIndex = -1;
+            assignNextChunkToWorker(workerIdx, sessionId);
+            return;
+        }
+
+        if (redirectAttr.isValid() && error == QNetworkReply::NoError) {
+            if (redirectsLeft <= 0 || !isAllowedDownloadUrl(redirectTarget)) {
+                m_downloadInProgress = false;
+                ++m_downloadSessionId;
+                abortAllWorkers();
+                m_chunks.clear();
+                cleanupTempDownload(true);
+                emit downloadFailed(redirectsLeft <= 0 ? Text::tr("Too many redirects while contacting GitHub.")
+                                                       : Text::tr("Blocked redirect to an untrusted update server."));
+                return;
+            }
+            startWorkerRequest(workerIdx, redirectTarget, chunkIdx, redirectsLeft - 1, sessionId);
+            return;
+        }
+
+        if (error == QNetworkReply::SslHandshakeFailedError) {
+            m_downloadInProgress = false;
+            ++m_downloadSessionId;
+            abortAllWorkers();
+            m_chunks.clear();
+            cleanupTempDownload(true);
+            emit downloadFailed(Text::tr("Download failed. Please check your connection and try again."));
+            return;
+        }
+
+        if (statusCode == 200) {
+            const QUrl fallbackUrl =
+                isAllowedDownloadUrl(m_resolvedInstallerUrl) ? m_resolvedInstallerUrl : m_activeRelease.installerUrl;
+            abortAllWorkers();
+            startSingleStreamInstallerDownload(fallbackUrl, MaxRedirects);
+            return;
+        }
+
+        DownloadChunk& chunk = m_chunks[chunkIdx];
+        if (chunk.done) {
+            w.buffer.clear();
+            w.chunkIndex = -1;
+            assignNextChunkToWorker(workerIdx, sessionId);
+            return;
+        }
+
+        const bool validPartial = error == QNetworkReply::NoError && statusCode == 206
+                                  && w.buffer.size() == w.expectedInChunk
+                                  && validateContentRangeHeader(contentRange, chunk.start, chunk.end, m_expectedTotalSize);
+
+        if (validPartial) {
+            if (!m_downloadFile.isOpen() || !m_downloadFile.seek(chunk.start)
+                || m_downloadFile.write(w.buffer) != w.buffer.size()) {
+                m_downloadInProgress = false;
+                ++m_downloadSessionId;
+                abortAllWorkers();
+                m_chunks.clear();
+                cleanupTempDownload(true);
+                emit downloadFailed(Text::tr("Failed writing installer to disk."));
+                return;
+            }
+
+            chunk.done = true;
+            m_committedBytes += w.buffer.size();
+            ++m_completedChunks;
+            w.buffer.clear();
+            w.chunkIndex = -1;
+
+            if (m_completedChunks >= m_chunks.size()) {
+                emitParallelProgress(true);
+                finishAndVerifyDownloadedFile();
+                return;
+            }
+
+            // Disconnect and abort any slower duplicate worker hedging this same chunk, then reassign it.
+            QVector<int> cancelledDupes;
+            for (int j = 0; j < static_cast<int>(m_workers.size()); ++j) {
+                if (j == workerIdx) {
+                    continue;
+                }
+                ChunkWorker& other = m_workers[static_cast<size_t>(j)];
+                if (other.chunkIndex == chunkIdx && other.reply) {
+                    other.reply->disconnect(this);
+                    other.reply->abort();
+                    other.reply->deleteLater();
+                    other.reply.clear();
+                    other.abortedByWinner = false;
+                    other.chunkIndex = -1;
+                    other.buffer.clear();
+                    cancelledDupes.push_back(j);
+                }
+            }
+
+            emitParallelProgress(false);
+            assignNextChunkToWorker(workerIdx, sessionId);
+            for (const int dupeIdx : cancelledDupes) {
+                if (sessionId != m_downloadSessionId || !m_downloadInProgress) {
+                    break;
+                }
+                assignNextChunkToWorker(dupeIdx, sessionId);
+            }
+            return;
+        }
+
+        // Chunk failed, timed out, or failed Content-Range validation.
+        w.buffer.clear();
+        w.chunkIndex = -1;
+
+        if (chunk.retries < MaxChunkRetries) {
+            ++chunk.retries;
+            QTimer::singleShot(RetryBackoffDelay, this, [this, workerIdx, sessionId] {
+                assignNextChunkToWorker(workerIdx, sessionId);
+            });
+            return;
+        }
+
+        m_downloadInProgress = false;
+        ++m_downloadSessionId;
+        abortAllWorkers();
+        m_chunks.clear();
+        cleanupTempDownload(true);
+        emit downloadFailed(Text::tr("Download failed. Please check your connection and try again."));
+    }
+
+    void Manager::emitParallelProgress(bool force)
+    {
+        if (!force && m_progressThrottle.isValid() && m_progressThrottle.elapsed() < ProgressThrottleMs) {
+            return;
+        }
+        m_progressThrottle.restart();
+
+        qint64 inFlightBytes = 0;
+        if (!m_chunks.isEmpty()) {
+            QVector<qint64> bestPerChunk(m_chunks.size(), 0);
+            for (const ChunkWorker& w : m_workers) {
+                if (w.chunkIndex >= 0 && w.chunkIndex < m_chunks.size() && !m_chunks[w.chunkIndex].done
+                    && !w.abortedByWinner) {
+                    bestPerChunk[w.chunkIndex] = (std::max)(bestPerChunk[w.chunkIndex], w.receivedInChunk);
+                }
+            }
+            for (const qint64 b : bestPerChunk) {
+                inFlightBytes += b;
+            }
+        }
+
+        qint64 totalReceived = (std::min)(m_expectedTotalSize, m_committedBytes + inFlightBytes);
+        totalReceived = (std::max)(totalReceived, m_lastEmittedProgress);
+        if (force || totalReceived > m_lastEmittedProgress) {
+            m_lastEmittedProgress = totalReceived;
+            emit downloadProgress(totalReceived, m_expectedTotalSize);
+        }
+    }
+
+    void Manager::abortAllWorkers()
+    {
+        if (m_hedgeTimer) {
+            m_hedgeTimer->stop();
+        }
+        for (ChunkWorker& worker : m_workers) {
+            if (worker.reply) {
+                worker.reply->disconnect(this);
+                worker.reply->abort();
+                worker.reply->deleteLater();
+                worker.reply.clear();
+            }
+            if (worker.nam) {
+                worker.nam->disconnect(this);
+                worker.nam->deleteLater();
+                worker.nam.clear();
+            }
+            worker.buffer.clear();
+            worker.chunkIndex = -1;
+        }
+        m_workers.clear();
     }
 
     void Manager::handleInstallerReadyRead()
     {
-        if (!m_downloadReply || !m_downloadFile.isOpen()) {
+        if (!m_downloadReply || !m_downloadFile.isOpen() || m_downloadReply->error() != QNetworkReply::NoError) {
             return;
         }
         // Only stream non-redirect response bodies to disk.
@@ -777,9 +1462,29 @@ namespace Qafl::Updater
         }
 
         if (error != QNetworkReply::NoError) {
+            m_downloadInProgress = false;
+            ++m_downloadSessionId;
             cleanupTempDownload(true);
             emit downloadFailed(Text::tr("Download failed. Please check your connection and try again."));
             return;
+        }
+
+        finishAndVerifyDownloadedFile();
+    }
+
+    void Manager::finishAndVerifyDownloadedFile()
+    {
+        if (!m_downloadInProgress) {
+            return;
+        }
+        m_downloadInProgress = false;
+        ++m_downloadSessionId;
+        abortAllWorkers();
+        m_chunks.clear();
+
+        if (m_downloadFile.isOpen()) {
+            m_downloadFile.flush();
+            m_downloadFile.close();
         }
 
         emit verifyingChecksum();
@@ -1102,6 +1807,7 @@ namespace Qafl::Updater
             return;
         }
         m_downloading = true;
+        m_downloadTimer.invalidate();
         updateControlStates(true);
         m_statusLabel->setText(Text::tr("Downloading SHA-256 checksums…"));
         m_statusLabel->show();
@@ -1115,14 +1821,35 @@ namespace Qafl::Updater
         if (!m_downloading) {
             return;
         }
+        if (!m_downloadTimer.isValid() && received > 0) {
+            m_downloadTimer.start();
+        }
+        QString speedText;
+        if (m_downloadTimer.isValid() && received > 0) {
+            const qint64 elapsedMs = m_downloadTimer.elapsed();
+            if (elapsedMs >= 500) {
+                const double bytesPerSec = (static_cast<double>(received) * 1000.0) / static_cast<double>(elapsedMs);
+                speedText = formatSpeed(bytesPerSec);
+            }
+        }
         if (total > 0) {
             m_progressBar->setRange(0, 100);
             m_progressBar->setValue(static_cast<int>((received * 100) / total));
-            m_statusLabel->setText(
-                Text::tr("Downloading installer… %1 of %2").arg(formatBytes(received), formatBytes(total)));
+            if (!speedText.isEmpty()) {
+                m_statusLabel->setText(Text::tr("Downloading installer… %1 of %2 · %3")
+                                           .arg(formatBytes(received), formatBytes(total), speedText));
+            } else {
+                m_statusLabel->setText(
+                    Text::tr("Downloading installer… %1 of %2").arg(formatBytes(received), formatBytes(total)));
+            }
         } else {
             m_progressBar->setRange(0, 0);
-            m_statusLabel->setText(Text::tr("Downloading installer… %1").arg(formatBytes(received)));
+            if (!speedText.isEmpty()) {
+                m_statusLabel->setText(
+                    Text::tr("Downloading installer… %1 · %2").arg(formatBytes(received), speedText));
+            } else {
+                m_statusLabel->setText(Text::tr("Downloading installer… %1").arg(formatBytes(received)));
+            }
         }
     }
 

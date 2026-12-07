@@ -19,14 +19,359 @@
 
 #include <QCryptographicHash>
 #include <QFile>
+#include <QHash>
+#include <QHostAddress>
+#include <QPointer>
+#include <QRegularExpression>
+#include <QSignalSpy>
+#include <QStandardPaths>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
+
+#include <algorithm>
+
+namespace
+{
+    class LocalHttpRangeServer final : public QTcpServer
+    {
+    public:
+        enum class Mode
+        {
+            Parallel206,
+            NoRangesFallback,
+            IgnoreRangeReturn200,
+            UnsafeRedirect,
+            TamperedChunk,
+            SlowDelayedChunks,
+            SlowFirstRangeChunkForHedge,
+        };
+
+        explicit LocalHttpRangeServer(const QByteArray& payload, const QString& installerName, Mode mode)
+            : m_payload(payload)
+            , m_installerName(installerName)
+            , m_mode(mode)
+        {
+            const QByteArray digest = QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex();
+            m_checksumsBody = digest + "  " + installerName.toUtf8() + "\n";
+
+            connect(this, &QTcpServer::newConnection, this, [this] {
+                while (QTcpSocket* sock = nextPendingConnection()) {
+                    m_activeSockets.insert(sock);
+                    m_maxConcurrentSockets = (std::max)(m_maxConcurrentSockets, static_cast<int>(m_activeSockets.size()));
+                    connect(sock, &QTcpSocket::readyRead, this, [this, sock] {
+                        handleSocketRead(sock);
+                    });
+                    connect(sock, &QTcpSocket::disconnected, this, [this, sock] {
+                        m_activeSockets.remove(sock);
+                        m_buffers.remove(sock);
+                        sock->deleteLater();
+                    });
+                }
+            });
+        }
+
+        ~LocalHttpRangeServer() override
+        {
+            for (QTcpSocket* sock : std::as_const(m_activeSockets)) {
+                sock->disconnect(this);
+                sock->close();
+                sock->deleteLater();
+            }
+            m_activeSockets.clear();
+            m_buffers.clear();
+        }
+
+        QUrl checksumsUrl() const
+        {
+            return QUrl(QStringLiteral("http://127.0.0.1:%1/SHA256SUMS.txt").arg(serverPort()));
+        }
+
+        QUrl installerUrl() const
+        {
+            return QUrl(QStringLiteral("http://127.0.0.1:%1/redirect-to-cdn/%2").arg(serverPort()).arg(m_installerName));
+        }
+
+        void setRetryFaultOffset(qint64 offset, int failures)
+        {
+            m_retryFaultOffset = offset;
+            m_retryFailuresRemaining = failures;
+        }
+
+        void setDropFaultOffset(qint64 offset, int drops)
+        {
+            m_dropFaultOffset = offset;
+            m_dropFailuresRemaining = drops;
+        }
+
+        void setTamperOffset(qint64 offset)
+        {
+            m_tamperOffset = offset;
+        }
+
+        int maxConcurrentSockets() const
+        {
+            return m_maxConcurrentSockets;
+        }
+
+        int rangeRequestsServed() const
+        {
+            return m_rangeRequestsServed;
+        }
+
+        int fullGetRequestsServed() const
+        {
+            return m_fullGetRequestsServed;
+        }
+
+    private:
+        void handleSocketRead(QTcpSocket* sock)
+        {
+            QByteArray& buf = m_buffers[sock];
+            buf.append(sock->readAll());
+
+            while (sock->state() == QAbstractSocket::ConnectedState) {
+                const int headerEnd = buf.indexOf("\r\n\r\n");
+                if (headerEnd < 0) {
+                    break;
+                }
+                const QByteArray rawHeaders = buf.left(headerEnd);
+                buf.remove(0, headerEnd + 4);
+
+                const QList<QByteArray> lines = rawHeaders.split('\n');
+                if (lines.isEmpty()) {
+                    sock->close();
+                    break;
+                }
+                const QList<QByteArray> reqParts = lines.first().trimmed().split(' ');
+                if (reqParts.size() < 2) {
+                    sock->close();
+                    break;
+                }
+                const QByteArray method = reqParts[0].trimmed().toUpper();
+                const QByteArray path = reqParts[1].trimmed();
+
+                qint64 rangeStart = -1;
+                qint64 rangeEnd = -1;
+                static const QRegularExpression rangeRe(QStringLiteral("^bytes=(\\d+)-(\\d+)$"),
+                                                        QRegularExpression::CaseInsensitiveOption);
+                for (int i = 1; i < lines.size(); ++i) {
+                    const QByteArray line = lines[i].trimmed();
+                    const int colon = line.indexOf(':');
+                    if (colon <= 0) {
+                        continue;
+                    }
+                    const QByteArray name = line.left(colon).trimmed().toLower();
+                    const QByteArray value = line.mid(colon + 1).trimmed();
+                    if (name == "range") {
+                        const auto m = rangeRe.match(QString::fromLatin1(value));
+                        if (m.hasMatch()) {
+                            rangeStart = m.captured(1).toLongLong();
+                            rangeEnd = m.captured(2).toLongLong();
+                        }
+                    }
+                }
+
+                dispatchRequest(sock, method, path, rangeStart, rangeEnd);
+            }
+        }
+
+        void dispatchRequest(QTcpSocket* sock,
+                             const QByteArray& method,
+                             const QByteArray& path,
+                             qint64 rangeStart,
+                             qint64 rangeEnd)
+        {
+            if (path == "/SHA256SUMS.txt") {
+                const QByteArray resp = "HTTP/1.1 200 OK\r\n"
+                                        "Content-Type: text/plain\r\n"
+                                        "Content-Length: "
+                                        + QByteArray::number(m_checksumsBody.size())
+                                        + "\r\n"
+                                          "Connection: keep-alive\r\n\r\n"
+                                        + m_checksumsBody;
+                sock->write(resp);
+                sock->flush();
+                return;
+            }
+
+            if (path.startsWith("/redirect-to-cdn/")) {
+                const QByteArray target =
+                    (m_mode == Mode::UnsafeRedirect)
+                        ? QByteArrayLiteral("https://evil.example/Qafl-Setup-1.2.1-x64.exe")
+                        : QByteArray("http://127.0.0.1:") + QByteArray::number(serverPort()) + "/cdn/"
+                              + m_installerName.toUtf8();
+                const QByteArray resp = "HTTP/1.1 302 Found\r\n"
+                                        "Location: "
+                                        + target
+                                        + "\r\n"
+                                          "Content-Length: 0\r\n"
+                                          "Connection: keep-alive\r\n\r\n";
+                sock->write(resp);
+                sock->flush();
+                return;
+            }
+
+            if (path.startsWith("/cdn/")) {
+                if (method == "HEAD") {
+                    QByteArray resp = "HTTP/1.1 200 OK\r\n"
+                                      "Content-Length: "
+                                      + QByteArray::number(m_payload.size()) + "\r\n";
+                    if (m_mode != Mode::NoRangesFallback) {
+                        resp += "Accept-Ranges: bytes\r\n";
+                    }
+                    resp += "Connection: keep-alive\r\n\r\n";
+                    sock->write(resp);
+                    sock->flush();
+                    return;
+                }
+
+                if (method == "GET" && rangeStart >= 0 && rangeEnd >= rangeStart && rangeEnd < m_payload.size()
+                    && m_mode != Mode::IgnoreRangeReturn200 && m_mode != Mode::NoRangesFallback) {
+                    if (m_retryFaultOffset >= 0 && rangeStart == m_retryFaultOffset && m_retryFailuresRemaining > 0) {
+                        --m_retryFailuresRemaining;
+                        const QByteArray err = "HTTP/1.1 503 Service Unavailable\r\n"
+                                               "Content-Length: 0\r\n"
+                                               "Connection: keep-alive\r\n\r\n";
+                        sock->write(err);
+                        sock->flush();
+                        return;
+                    }
+                    if (m_dropFaultOffset >= 0 && rangeStart == m_dropFaultOffset && m_dropFailuresRemaining > 0) {
+                        --m_dropFailuresRemaining;
+                        const qint64 len = (rangeEnd - rangeStart) + 1;
+                        const QByteArray partial = "HTTP/1.1 206 Partial Content\r\n"
+                                                   "Content-Range: bytes "
+                                                   + QByteArray::number(rangeStart) + "-" + QByteArray::number(rangeEnd)
+                                                   + "/" + QByteArray::number(m_payload.size())
+                                                   + "\r\n"
+                                                     "Content-Length: "
+                                                   + QByteArray::number(len)
+                                                   + "\r\n"
+                                                     "Connection: close\r\n\r\n"
+                                                   + m_payload.mid(static_cast<int>(rangeStart), 8);
+                        sock->write(partial);
+                        sock->flush();
+                        sock->disconnectFromHost();
+                        return;
+                    }
+
+                    ++m_rangeRequestsServed;
+                    QByteArray slice = m_payload.mid(static_cast<int>(rangeStart), static_cast<int>(rangeEnd - rangeStart + 1));
+                    if (m_mode == Mode::TamperedChunk && rangeStart == m_tamperOffset && !slice.isEmpty()) {
+                        slice[0] = static_cast<char>(slice[0] ^ 0xFF);
+                    }
+                    const QByteArray resp = "HTTP/1.1 206 Partial Content\r\n"
+                                            "Content-Range: bytes "
+                                            + QByteArray::number(rangeStart) + "-" + QByteArray::number(rangeEnd) + "/"
+                                            + QByteArray::number(m_payload.size())
+                                            + "\r\n"
+                                              "Content-Length: "
+                                            + QByteArray::number(slice.size())
+                                            + "\r\n"
+                                              "Connection: keep-alive\r\n\r\n"
+                                            + slice;
+
+                    const int delayMs = (m_mode == Mode::SlowDelayedChunks) ? 80 : 12;
+                    QPointer<QTcpSocket> weakSock(sock);
+                    if (m_mode == Mode::SlowFirstRangeChunkForHedge && rangeStart >= 0) {
+                        const int attempt = ++m_offsetHits[rangeStart];
+                        const int hedgedDelayMs = (attempt == 1) ? 9500 : 10;
+                        QTimer::singleShot(hedgedDelayMs, sock, [weakSock, resp] {
+                            if (weakSock && weakSock->state() == QAbstractSocket::ConnectedState) {
+                                weakSock->write(resp);
+                                weakSock->flush();
+                            }
+                        });
+                        return;
+                    }
+                    QTimer::singleShot(delayMs, sock, [weakSock, resp] {
+                        if (weakSock && weakSock->state() == QAbstractSocket::ConnectedState) {
+                            weakSock->write(resp);
+                            weakSock->flush();
+                        }
+                    });
+                    return;
+                }
+
+                // Full 200 OK response
+                ++m_fullGetRequestsServed;
+                const QByteArray resp = "HTTP/1.1 200 OK\r\n"
+                                        "Content-Length: "
+                                        + QByteArray::number(m_payload.size())
+                                        + "\r\n"
+                                          "Connection: close\r\n\r\n"
+                                        + m_payload;
+                sock->write(resp);
+                sock->flush();
+                sock->disconnectFromHost();
+                return;
+            }
+
+            sock->write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            sock->flush();
+            sock->disconnectFromHost();
+        }
+
+        QByteArray m_payload;
+        QByteArray m_checksumsBody;
+        QString m_installerName;
+        Mode m_mode;
+        QSet<QTcpSocket*> m_activeSockets;
+        QHash<QTcpSocket*, QByteArray> m_buffers;
+        QHash<qint64, int> m_offsetHits;
+        int m_maxConcurrentSockets = 0;
+        int m_rangeRequestsServed = 0;
+        int m_fullGetRequestsServed = 0;
+        qint64 m_retryFaultOffset = -1;
+        int m_retryFailuresRemaining = 0;
+        qint64 m_dropFaultOffset = -1;
+        int m_dropFailuresRemaining = 0;
+        qint64 m_tamperOffset = -1;
+    };
+
+    QByteArray makeDeterministicPayload(qsizetype size)
+    {
+        QByteArray data(size, Qt::Uninitialized);
+        for (qsizetype i = 0; i < size; ++i) {
+            data[i] = static_cast<char>((i * 131 + 17) & 0xFF);
+        }
+        return data;
+    }
+
+    Qafl::Updater::ReleaseInfo makeLocalRelease(const LocalHttpRangeServer& server, const QString& name, qint64 size)
+    {
+        Qafl::Updater::ReleaseInfo info;
+        info.version = QStringLiteral("1.2.1");
+        info.tagName = QStringLiteral("v1.2.1");
+        info.installerName = name;
+        info.installerSize = size;
+        info.installerUrl = server.installerUrl();
+        info.checksumsUrl = server.checksumsUrl();
+        info.htmlUrl = QUrl(QStringLiteral("https://github.com/SHR1F/Qafl/releases/tag/v1.2.1"));
+        return info;
+    }
+} // namespace
 
 class TestQaflUpdater : public QObject
 {
     Q_OBJECT
 
 private slots:
+    void initTestCase()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+    }
+
+    void cleanup()
+    {
+        Qafl::Updater::setAllowLoopbackForTesting(false);
+        Qafl::Updater::setChunkSizeForTesting(0);
+        Qafl::Updater::setMaxParallelDownloadsForTesting(0);
+    }
+
     void semverParsingAndComparison()
     {
         const auto v1 = Qafl::Updater::parseVersion(QStringLiteral("v1.2.3"));
@@ -196,6 +541,181 @@ private slots:
         QEvent palEvt(QEvent::PaletteChange);
         QCoreApplication::sendEvent(&dlg, &palEvt);
         QVERIFY(true);
+    }
+
+    void parallelRangeDownloadHandlesRetriesAndVerifiesSha256()
+    {
+        const QByteArray payload = makeDeterministicPayload(512 * 1024 + 137);
+        const QString installerName = QStringLiteral("Qafl-Setup-1.2.1-x64.exe");
+
+        LocalHttpRangeServer server(payload, installerName, LocalHttpRangeServer::Mode::Parallel206);
+        server.setRetryFaultOffset(64 * 1024, 2);
+        server.setDropFaultOffset(192 * 1024, 1);
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+
+        Qafl::Updater::setAllowLoopbackForTesting(true);
+        Qafl::Updater::setChunkSizeForTesting(32 * 1024);
+        Qafl::Updater::setMaxParallelDownloadsForTesting(8);
+
+        Qafl::Updater::Manager mgr;
+        QSignalSpy readySpy(&mgr, &Qafl::Updater::Manager::installerReady);
+        QSignalSpy failedSpy(&mgr, &Qafl::Updater::Manager::downloadFailed);
+        QSignalSpy progressSpy(&mgr, &Qafl::Updater::Manager::downloadProgress);
+
+        mgr.downloadAndVerify(makeLocalRelease(server, installerName, payload.size()));
+        QVERIFY(mgr.isDownloading());
+
+        QTRY_VERIFY_WITH_TIMEOUT(!readySpy.isEmpty() || !failedSpy.isEmpty(), 10000);
+        QVERIFY2(failedSpy.isEmpty(), qPrintable(failedSpy.isEmpty() ? QString() : failedSpy.first().first().toString()));
+        QCOMPARE(readySpy.size(), 1);
+        QVERIFY(!mgr.isDownloading());
+        QVERIFY(server.maxConcurrentSockets() >= 2);
+        QVERIFY(server.rangeRequestsServed() >= 17);
+        QCOMPARE(server.fullGetRequestsServed(), 0);
+        QVERIFY(!progressSpy.isEmpty());
+
+        const QString downloadedPath = readySpy.first().first().toString();
+        QFile f(downloadedPath);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), payload);
+        f.close();
+        QFile::remove(downloadedPath);
+    }
+
+    void fallsBackToSingleStreamWhenRangesUnsupportedOrIgnored()
+    {
+        const QByteArray payload = makeDeterministicPayload(160 * 1024 + 77);
+        const QString installerName = QStringLiteral("Qafl-Setup-1.2.1-x64.exe");
+
+        for (auto mode :
+             {LocalHttpRangeServer::Mode::NoRangesFallback, LocalHttpRangeServer::Mode::IgnoreRangeReturn200}) {
+            LocalHttpRangeServer server(payload, installerName, mode);
+            QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+
+            Qafl::Updater::setAllowLoopbackForTesting(true);
+            Qafl::Updater::setChunkSizeForTesting(32 * 1024);
+            Qafl::Updater::setMaxParallelDownloadsForTesting(4);
+
+            Qafl::Updater::Manager mgr;
+            QSignalSpy readySpy(&mgr, &Qafl::Updater::Manager::installerReady);
+            QSignalSpy failedSpy(&mgr, &Qafl::Updater::Manager::downloadFailed);
+
+            mgr.downloadAndVerify(makeLocalRelease(server, installerName, payload.size()));
+            QTRY_VERIFY_WITH_TIMEOUT(!readySpy.isEmpty() || !failedSpy.isEmpty(), 10000);
+            QCOMPARE(failedSpy.size(), 0);
+            QCOMPARE(readySpy.size(), 1);
+            QVERIFY(!mgr.isDownloading());
+            QVERIFY(server.fullGetRequestsServed() >= 1);
+
+            const QString downloadedPath = readySpy.first().first().toString();
+            QFile f(downloadedPath);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            QCOMPARE(f.readAll(), payload);
+            f.close();
+            QFile::remove(downloadedPath);
+        }
+    }
+
+    void tamperedChunkDeletesUnverifiedFileAndEmitsFailure()
+    {
+        const QByteArray payload = makeDeterministicPayload(192 * 1024);
+        const QString installerName = QStringLiteral("Qafl-Setup-1.2.1-x64.exe");
+
+        LocalHttpRangeServer server(payload, installerName, LocalHttpRangeServer::Mode::TamperedChunk);
+        server.setTamperOffset(64 * 1024);
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+
+        Qafl::Updater::setAllowLoopbackForTesting(true);
+        Qafl::Updater::setChunkSizeForTesting(32 * 1024);
+        Qafl::Updater::setMaxParallelDownloadsForTesting(4);
+
+        Qafl::Updater::Manager mgr;
+        QSignalSpy readySpy(&mgr, &Qafl::Updater::Manager::installerReady);
+        QSignalSpy failedSpy(&mgr, &Qafl::Updater::Manager::downloadFailed);
+
+        mgr.downloadAndVerify(makeLocalRelease(server, installerName, payload.size()));
+        QTRY_VERIFY_WITH_TIMEOUT(!readySpy.isEmpty() || !failedSpy.isEmpty(), 10000);
+        QCOMPARE(readySpy.size(), 0);
+        QCOMPARE(failedSpy.size(), 1);
+        QVERIFY(!mgr.isDownloading());
+
+        const QString updatesDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/updates";
+        QVERIFY(!QFile::exists(updatesDir + "/" + installerName));
+    }
+
+    void unsafeRedirectAndCancellationCleanUpState()
+    {
+        const QByteArray payload = makeDeterministicPayload(256 * 1024);
+        const QString installerName = QStringLiteral("Qafl-Setup-1.2.1-x64.exe");
+
+        {
+            LocalHttpRangeServer server(payload, installerName, LocalHttpRangeServer::Mode::UnsafeRedirect);
+            QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+
+            Qafl::Updater::setAllowLoopbackForTesting(true);
+            Qafl::Updater::setChunkSizeForTesting(32 * 1024);
+
+            Qafl::Updater::Manager mgr;
+            QSignalSpy failedSpy(&mgr, &Qafl::Updater::Manager::downloadFailed);
+            mgr.downloadAndVerify(makeLocalRelease(server, installerName, payload.size()));
+            QTRY_COMPARE_WITH_TIMEOUT(failedSpy.size(), 1, 5000);
+            QVERIFY(!mgr.isDownloading());
+        }
+
+        {
+            LocalHttpRangeServer server(payload, installerName, LocalHttpRangeServer::Mode::SlowDelayedChunks);
+            QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+
+            Qafl::Updater::setAllowLoopbackForTesting(true);
+            Qafl::Updater::setChunkSizeForTesting(32 * 1024);
+            Qafl::Updater::setMaxParallelDownloadsForTesting(4);
+
+            Qafl::Updater::Manager mgr;
+            mgr.downloadAndVerify(makeLocalRelease(server, installerName, payload.size()));
+            QVERIFY(mgr.isDownloading());
+            QTRY_VERIFY_WITH_TIMEOUT(server.maxConcurrentSockets() >= 2, 3000);
+            mgr.cancelDownload();
+            QVERIFY(!mgr.isDownloading());
+            QTest::qWait(120);
+            const QString updatesDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/updates";
+            QVERIFY(!QFile::exists(updatesDir + "/" + installerName));
+        }
+    }
+
+    void tailHedgedFinalChunkEmitsSignalsExactlyOnce()
+    {
+        // Only 2 chunks total with 4 workers -> hedging activates on the last chunk.
+        const QByteArray payload = makeDeterministicPayload(64 * 1024);
+        const QString installerName = QStringLiteral("Qafl-Setup-1.2.1-x64.exe");
+
+        LocalHttpRangeServer server(payload, installerName, LocalHttpRangeServer::Mode::SlowFirstRangeChunkForHedge);
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+
+        Qafl::Updater::setAllowLoopbackForTesting(true);
+        Qafl::Updater::setChunkSizeForTesting(32 * 1024);
+        Qafl::Updater::setMaxParallelDownloadsForTesting(4);
+
+        Qafl::Updater::Manager mgr;
+        QSignalSpy verifySpy(&mgr, &Qafl::Updater::Manager::verifyingChecksum);
+        QSignalSpy readySpy(&mgr, &Qafl::Updater::Manager::installerReady);
+        QSignalSpy failedSpy(&mgr, &Qafl::Updater::Manager::downloadFailed);
+
+        mgr.downloadAndVerify(makeLocalRelease(server, installerName, payload.size()));
+        QTRY_VERIFY_WITH_TIMEOUT(!readySpy.isEmpty() || !failedSpy.isEmpty(), 12000);
+        // Pump extra loop ticks to ensure no delayed secondary finish/failure arrives after installerReady.
+        QTest::qWait(150);
+
+        QCOMPARE(failedSpy.size(), 0);
+        QCOMPARE(verifySpy.size(), 1);
+        QCOMPARE(readySpy.size(), 1);
+        QVERIFY(!mgr.isDownloading());
+
+        const QString downloadedPath = readySpy.first().first().toString();
+        QFile f(downloadedPath);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), payload);
+        f.close();
+        QFile::remove(downloadedPath);
     }
 };
 

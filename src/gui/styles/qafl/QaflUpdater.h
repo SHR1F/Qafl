@@ -20,12 +20,16 @@
 
 #include <QByteArray>
 #include <QDialog>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QHash>
 #include <QObject>
 #include <QPointer>
 #include <QString>
 #include <QUrl>
+#include <QVector>
+
+#include <vector>
 
 class QLabel;
 class QNetworkAccessManager;
@@ -33,6 +37,7 @@ class QNetworkReply;
 class QProgressBar;
 class QPushButton;
 class QTextBrowser;
+class QTimer;
 
 namespace Qafl::Updater
 {
@@ -84,6 +89,11 @@ namespace Qafl::Updater
     QString skippedVersion();
     void setSkippedVersion(const QString& version);
 
+    // Testability seams (honored only when QStandardPaths::isTestModeEnabled() is true).
+    void setAllowLoopbackForTesting(bool allow);
+    void setChunkSizeForTesting(qint64 chunkSizeBytes);
+    void setMaxParallelDownloadsForTesting(int maxWorkers);
+
     class Manager final : public QObject
     {
         Q_OBJECT
@@ -119,7 +129,28 @@ namespace Qafl::Updater
         {
             Check,
             Checksums,
+            InstallerProbe,
             Installer,
+        };
+
+        struct DownloadChunk
+        {
+            qint64 start = 0;
+            qint64 end = 0;
+            int retries = 0;
+            bool done = false;
+        };
+
+        struct ChunkWorker
+        {
+            QPointer<QNetworkAccessManager> nam;
+            QPointer<QNetworkReply> reply;
+            int chunkIndex = -1;
+            qint64 receivedInChunk = 0;
+            qint64 expectedInChunk = 0;
+            qint64 startedAtMs = 0;
+            QByteArray buffer;
+            bool abortedByWinner = false;
         };
 
         void startGetWithSafeRedirects(const QUrl& url,
@@ -128,6 +159,16 @@ namespace Qafl::Updater
                                        RequestKind kind);
         void handleCheckReply(QNetworkReply* reply);
         void handleChecksumsReply(QNetworkReply* reply);
+        void handleInstallerProbeReply(QNetworkReply* reply, int redirectsLeft);
+        void startSingleStreamInstallerDownload(const QUrl& url, int redirectsLeft);
+        void startParallelInstallerDownload(const QUrl& url, qint64 totalSize);
+        void assignNextChunkToWorker(int workerIdx, quint64 sessionId);
+        void startWorkerRequest(int workerIdx, const QUrl& url, int chunkIdx, int redirectsLeft, quint64 sessionId);
+        void handleWorkerFinished(int workerIdx, QNetworkReply* reply, int redirectsLeft, quint64 sessionId);
+        void emitParallelProgress(bool force);
+        void scheduleTailHedgeCheck();
+        void abortAllWorkers();
+        void finishAndVerifyDownloadedFile();
         void handleInstallerReadyRead();
         void handleInstallerFinished(QNetworkReply* reply);
         void cleanupTempDownload(bool removeFile);
@@ -136,10 +177,23 @@ namespace Qafl::Updater
         QPointer<QNetworkReply> m_checkReply;
         QPointer<QNetworkReply> m_downloadReply;
         bool m_checkManual = false;
+        bool m_downloadInProgress = false;
+        quint64 m_downloadSessionId = 0;
         ReleaseInfo m_activeRelease;
+        QUrl m_resolvedInstallerUrl;
         QByteArray m_checksumsBytes;
         QFile m_downloadFile;
         QString m_downloadFilePath;
+        qint64 m_expectedTotalSize = 0;
+        qint64 m_committedBytes = 0;
+        qint64 m_lastEmittedProgress = -1;
+        int m_completedChunks = 0;
+        bool m_reResolvedExpiredUrl = false;
+        QElapsedTimer m_sessionClock;
+        QElapsedTimer m_progressThrottle;
+        QPointer<QTimer> m_hedgeTimer;
+        QVector<DownloadChunk> m_chunks;
+        std::vector<ChunkWorker> m_workers;
     };
 
     class UpdateDialog final : public QDialog
@@ -174,6 +228,7 @@ namespace Qafl::Updater
         ReleaseInfo m_release;
         bool m_downloading = false;
         bool m_applyingPalette = false;
+        QElapsedTimer m_downloadTimer;
 
         QLabel* m_iconLabel = nullptr;
         QLabel* m_titleLabel = nullptr;
