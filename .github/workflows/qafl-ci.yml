@@ -16,7 +16,7 @@ on:
       - develop        # upstream mirror branch; synced, never built by Qafl CI
   pull_request:
     branches:
-      - qafl-dev
+      - main
   workflow_dispatch:
 
 permissions: {}
@@ -66,6 +66,7 @@ jobs:
       contents: read
       packages: write
     uses: ./.github/workflows/qafl-build-windows.yml
+    secrets: inherit
     with:
       cache-access: readwrite
       publish-app: true    # test-build zip, 14-day retention, clearly labelled not for real passwords

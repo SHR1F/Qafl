@@ -1,8 +1,44 @@
 # Qafl guardrail allowlist: protected (non-UI) files that Qafl is explicitly approved to modify.
 # One repository-relative path per line. Each entry needs a dated approval note.
 # For pull requests this file is read from the BASE branch, so a PR cannot add itself here.
-#
-# (empty: no protected file has been modified yet)
-#
-# Approved 2026-11-27 for Phase 5 (coexistence), to be added when that change lands:
-#   src/core/Config.cpp  - Qafl config folder path + one-time KeePassXC settings import
+
+# Approved 2026-12-07: Browser Hub read-only telemetry & enroll-totp IPC hooks
+src/browser/BrowserAction.cpp
+src/browser/BrowserAction.h
+src/browser/BrowserHost.cpp
+src/browser/BrowserHost.h
+src/browser/BrowserMessageBuilder.cpp
+src/browser/BrowserMessageBuilder.h
+src/browser/BrowserService.cpp
+src/browser/BrowserService.h
+
+# Approved 2026-12-07: Async atomic save, Entry placeholder fast-path, lazy EntrySearcher, FileWatcher & en_US fallback Translator
+src/core/AutoTypeAssociations.h
+src/core/CustomData.h
+src/core/Database.cpp
+src/core/Database.h
+src/core/Entry.cpp
+src/core/Entry.h
+src/core/EntryAttachments.h
+src/core/EntryAttributes.h
+src/core/EntrySearcher.cpp
+src/core/EntrySearcher.h
+src/core/FileWatcher.cpp
+src/core/FileWatcher.h
+src/core/Group.cpp
+src/core/Group.h
+src/core/Metadata.h
+src/core/Translator.cpp
+
+# Approved 2026-12-07: Immutable SaveSnapshot serialization & YubiKey/CompositeKey support for background saveAsync()
+src/format/Kdbx3Writer.cpp
+src/format/Kdbx4Writer.cpp
+src/format/KdbxXmlWriter.cpp
+src/format/KeePass2RandomStream.cpp
+src/format/KeePass2RandomStream.h
+src/format/KeePass2Writer.cpp
+src/keys/ChallengeResponseKey.cpp
+src/keys/ChallengeResponseKey.h
+src/keys/CompositeKey.cpp
+src/keys/drivers/YubiKey.cpp
+src/keys/drivers/YubiKey.h
