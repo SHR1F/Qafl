@@ -47,7 +47,7 @@
 - **Browser & Passkeys Hub + Offline QR 2FA Auto-Scanner:** Native KeePassXC-Browser extension integration (encrypted local X25519 + XSalsa20-Poly1305 channel), live Passkey management, and offline `ZXing`-powered QR 2FA enrollment — auto-detects `otpauth://` QR codes straight off your screen, clipboard, or image file completely in RAM with immediate pixel-buffer scrubbing.
 - **Zero-Knowledge Hybrid Local + Cloud Sync & Rolling Backups:**
   - **Flexible Storage Modes:** Switch freely anytime between **Local only**, **Cloud + Local (Recommended)**, and **Cloud only** (encrypted temporary cache wiped on lock/close).
-  - **5 Sync Backends:** Instant 1-click Synced Folders (OneDrive, Dropbox, Google Drive for Desktop, iCloud Drive, Syncthing with Windows Cloud Files pin checks), WebDAV / Nextcloud, Google Drive (`drive.file` visible `Qafl/` folder), Dropbox, and OneDrive via OAuth 2.0 + PKCE with Windows DPAPI encrypted token storage.
+  - **4 Sync Backends:** Instant 1-click Synced Folders (local OneDrive, Dropbox, Google Drive for Desktop, iCloud Drive, and Syncthing desktop folders with Windows Cloud Files pin checks), direct Google Drive (`drive.file` visible `Qafl/` folder) and Dropbox via OAuth 2.0 + PKCE with Windows DPAPI encrypted token storage, and self-hosted WebDAV / Nextcloud.
   - **Conflict-Safe 3-Way Merging & Rolling Backups:** Every save writes atomically locally first, keeps rolling timestamped `.qafl-backups/` (with non-destructive *Restore as a copy*), and merges concurrent edits via entry-level timestamps without losing password history.
 
 ---

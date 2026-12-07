@@ -24,9 +24,6 @@ on:
       QAFL_DROPBOX_CLIENT_ID:
         description: "Optional build-time Dropbox OAuth desktop Client ID"
         required: false
-      QAFL_ONEDRIVE_CLIENT_ID:
-        description: "Optional build-time OneDrive OAuth desktop Client ID"
-        required: false
 
 # No permissions here on purpose: the job inherits exactly what the calling job grants
 # (qafl-ci.yml: packages: read for PRs, packages: write only for trusted pushes).
@@ -110,7 +107,6 @@ jobs:
           QAFL_GDRIVE_CLIENT_ID: ${{ secrets.QAFL_GDRIVE_CLIENT_ID }}
           QAFL_GDRIVE_CLIENT_SECRET: ${{ secrets.QAFL_GDRIVE_CLIENT_SECRET }}
           QAFL_DROPBOX_CLIENT_ID: ${{ secrets.QAFL_DROPBOX_CLIENT_ID }}
-          QAFL_ONEDRIVE_CLIENT_ID: ${{ secrets.QAFL_ONEDRIVE_CLIENT_ID }}
         run: |
           # Release-only triplet has no debug libraries. Upstream cmake/FindQREncode.cmake requires a
           # debug "qrencoded" lib on MSVC; point it at the release lib (only used for Debug configs,
@@ -132,7 +128,7 @@ jobs:
             '-DKPXC_FEATURE_DOCS=OFF'
           )
           # Optional OAuth credentials for 1-click cloud sync (empty on fork PRs / untrusted runs).
-          foreach ($var in @('QAFL_GDRIVE_CLIENT_ID', 'QAFL_GDRIVE_CLIENT_SECRET', 'QAFL_DROPBOX_CLIENT_ID', 'QAFL_ONEDRIVE_CLIENT_ID')) {
+          foreach ($var in @('QAFL_GDRIVE_CLIENT_ID', 'QAFL_GDRIVE_CLIENT_SECRET', 'QAFL_DROPBOX_CLIENT_ID')) {
             $val = [Environment]::GetEnvironmentVariable($var)
             if (-not [string]::IsNullOrWhiteSpace($val)) {
               $cmakeArgs += "-D$var=$val"

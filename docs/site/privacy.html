@@ -112,14 +112,14 @@
             <td>Read metadata and sync your encrypted <code>.kdbx</code> vault inside the app-scoped folder.</td>
           </tr>
           <tr>
-            <td><strong>Microsoft OneDrive</strong></td>
-            <td><code>Files.ReadWrite</code>, <code>offline_access</code></td>
-            <td>Sync your encrypted <code>.kdbx</code> vault file in OneDrive and refresh tokens without re-signing in every session.</td>
-          </tr>
-          <tr>
             <td><strong>WebDAV / Nextcloud</strong></td>
             <td>User-supplied endpoint &amp; credentials</td>
             <td>Direct HTTPS sync of your encrypted <code>.kdbx</code> vault with your own WebDAV server.</td>
+          </tr>
+          <tr>
+            <td><strong>Synced Folders (Local)</strong></td>
+            <td>No cloud OAuth or network scope</td>
+            <td>Reads and writes your encrypted <code>.kdbx</code> vault inside a local desktop folder synced by OneDrive, Google Drive, Dropbox, iCloud, or Syncthing.</td>
           </tr>
         </tbody>
       </table>
@@ -142,9 +142,8 @@
       <ul>
         <li><strong>Disconnect inside Qafl:</strong> Open <strong>Settings → Backups &amp; sync</strong> and disconnect your provider to immediately erase locally stored OAuth tokens from OS secure storage.</li>
         <li><strong>Revoke Provider Access:</strong> You may revoke Qafl's access at any time from your
-          <a href="https://myaccount.google.com/permissions" rel="noopener">Google Account Permissions</a>,
-          <a href="https://www.dropbox.com/account/connected_apps" rel="noopener">Dropbox Connected Apps</a>, or
-          <a href="https://account.live.com/consent/Manage" rel="noopener">Microsoft Account Permissions</a>.
+          <a href="https://myaccount.google.com/permissions" rel="noopener">Google Account Permissions</a> or
+          <a href="https://www.dropbox.com/account/connected_apps" rel="noopener">Dropbox Connected Apps</a>.
         </li>
         <li><strong>Delete Vault Files:</strong> Deleting your <code>.kdbx</code> file locally and in your cloud storage permanently removes all vault data.</li>
       </ul>

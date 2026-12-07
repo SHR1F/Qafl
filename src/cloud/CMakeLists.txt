@@ -17,7 +17,6 @@ if(KPXC_FEATURE_NETWORK)
     set(QAFL_GDRIVE_CLIENT_ID "" CACHE STRING "Optional build-time Google Drive OAuth desktop Client ID")
     set(QAFL_GDRIVE_CLIENT_SECRET "" CACHE STRING "Optional build-time Google Drive OAuth desktop Client Secret")
     set(QAFL_DROPBOX_CLIENT_ID "" CACHE STRING "Optional build-time Dropbox OAuth desktop Client ID")
-    set(QAFL_ONEDRIVE_CLIENT_ID "" CACHE STRING "Optional build-time OneDrive OAuth desktop Client ID")
     include("${CMAKE_SOURCE_DIR}/cmake/QaflOAuthConfig.cmake" OPTIONAL)
 
     set(cloud_SOURCES
@@ -28,7 +27,6 @@ if(KPXC_FEATURE_NETWORK)
             GoogleDriveProvider.cpp
             ICloudProvider.h
             OAuthLoopback.cpp
-            OneDriveProvider.cpp
             SyncedFolderProvider.cpp
             TokenStore.cpp
             WebDavProvider.cpp)
@@ -38,8 +36,7 @@ if(KPXC_FEATURE_NETWORK)
     target_compile_definitions(qafl_cloud PRIVATE
             QAFL_GDRIVE_CLIENT_ID="${QAFL_GDRIVE_CLIENT_ID}"
             QAFL_GDRIVE_CLIENT_SECRET="${QAFL_GDRIVE_CLIENT_SECRET}"
-            QAFL_DROPBOX_CLIENT_ID="${QAFL_DROPBOX_CLIENT_ID}"
-            QAFL_ONEDRIVE_CLIENT_ID="${QAFL_ONEDRIVE_CLIENT_ID}")
+            QAFL_DROPBOX_CLIENT_ID="${QAFL_DROPBOX_CLIENT_ID}")
     target_link_libraries(qafl_cloud
             PUBLIC
             keepassxc_core

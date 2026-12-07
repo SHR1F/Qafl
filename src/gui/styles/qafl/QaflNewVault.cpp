@@ -402,7 +402,7 @@ namespace Qafl
 
                 m_cloudBtn = new StorageChoiceCard(
                     tr("Connect cloud account"),
-                    tr("Zero-knowledge sync with Google Drive, Dropbox, OneDrive, or WebDAV / Nextcloud."),
+                    tr("Zero-knowledge sync with Google Drive, Dropbox, or WebDAV / Nextcloud."),
                     this);
                 m_cloudBtn->setObjectName(QStringLiteral("qaflStorageCloud"));
                 m_group->addButton(m_cloudBtn, CloudAccount);
@@ -417,7 +417,6 @@ namespace Qafl
                 m_providerCombo->setObjectName(QStringLiteral("qaflStorageProviderCombo"));
                 m_providerCombo->addItem(tr("Google Drive"), QStringLiteral("gdrive"));
                 m_providerCombo->addItem(tr("Dropbox"), QStringLiteral("dropbox"));
-                m_providerCombo->addItem(tr("OneDrive"), QStringLiteral("onedrive"));
                 m_providerCombo->addItem(tr("WebDAV / Nextcloud"), QStringLiteral("webdav"));
                 cloudWrapLayout->addWidget(m_providerCombo);
                 auto* cloudNote = plainLabel(

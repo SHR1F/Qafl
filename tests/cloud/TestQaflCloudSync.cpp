@@ -24,7 +24,6 @@
 #include "cloud/DropboxProvider.h"
 #include "cloud/GoogleDriveProvider.h"
 #include "cloud/OAuthLoopback.h"
-#include "cloud/OneDriveProvider.h"
 #include "cloud/SyncedFolderProvider.h"
 #include "cloud/TokenStore.h"
 #include "cloud/WebDavProvider.h"
@@ -486,26 +485,6 @@ void TestQaflCloudSync::googleDriveDropboxOneDriveMockContracts()
             });
             loop.exec();
             QVERIFY(upRes.conflict);
-        }
-
-        // OneDrive metadata + simple PUT
-        {
-            OneDriveProvider od(&netMgr);
-            SyncProfile p;
-            p.provider = ProviderType::OneDrive;
-            p.remoteUrl = api.baseUrl().toString();
-            p.remotePath = QStringLiteral("/Apps/Qafl/Vault.kdbx");
-
-            QEventLoop loop;
-            SyncResult res;
-            od.uploadFile(p, tokens, QByteArrayLiteral("od-cipher"), QStringLiteral("\"od-etag-1\""),
-                          [&](const SyncResult& r) {
-                              res = r;
-                              loop.quit();
-                          });
-            loop.exec();
-            QVERIFY2(res.ok, qPrintable(res.error));
-            QCOMPARE(res.meta.etagOrRev, QStringLiteral("\"od-etag-2\""));
         }
     }
 

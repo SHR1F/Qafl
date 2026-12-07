@@ -11950,8 +11950,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>ربط حساب سحابي</translation>
     </message>
     <message>
-        <source>Zero-knowledge sync with Google Drive, Dropbox, OneDrive, or WebDAV / Nextcloud.</source>
-        <translation>مزامنة بمعرفة صفرية مع Google Drive أو Dropbox أو OneDrive أو WebDAV / Nextcloud.</translation>
+        <source>Zero-knowledge sync with Google Drive, Dropbox, or WebDAV / Nextcloud.</source>
+        <translation>مزامنة بمعرفة صفرية مع Google Drive أو Dropbox أو WebDAV / Nextcloud.</translation>
     </message>
     <message>
         <source>Google Drive</source>

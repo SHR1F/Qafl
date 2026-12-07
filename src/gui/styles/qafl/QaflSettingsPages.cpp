@@ -47,7 +47,6 @@
 #include "cloud/DropboxProvider.h"
 #include "cloud/GoogleDriveProvider.h"
 #include "cloud/OAuthLoopback.h"
-#include "cloud/OneDriveProvider.h"
 #include "cloud/SyncedFolderProvider.h"
 #include "cloud/WebDavProvider.h"
 #endif
@@ -2405,7 +2404,6 @@ namespace Qafl::SettingsPages
                 providerCombo->addItem(Text::tr("Google Drive"),
                                        static_cast<int>(Qafl::Cloud::ProviderType::GoogleDrive));
                 providerCombo->addItem(Text::tr("Dropbox"), static_cast<int>(Qafl::Cloud::ProviderType::Dropbox));
-                providerCombo->addItem(Text::tr("OneDrive"), static_cast<int>(Qafl::Cloud::ProviderType::OneDrive));
                 providerCombo->addItem(Text::tr("WebDAV / Nextcloud"),
                                        static_cast<int>(Qafl::Cloud::ProviderType::WebDav));
                 pickerLabel->setBuddy(providerCombo);
@@ -2631,8 +2629,6 @@ namespace Qafl::SettingsPages
                             hasBundledId = !Qafl::Cloud::GoogleDriveProvider::effectiveClientId().isEmpty();
                         } else if (kind == Qafl::Cloud::ProviderType::Dropbox) {
                             hasBundledId = !Qafl::Cloud::DropboxProvider::effectiveClientId().isEmpty();
-                        } else if (kind == Qafl::Cloud::ProviderType::OneDrive) {
-                            hasBundledId = !Qafl::Cloud::OneDriveProvider::effectiveClientId().isEmpty();
                         }
                         clientSecretEdit->setVisible(kind == Qafl::Cloud::ProviderType::GoogleDrive
                                                      || oauthCredsToggle->isChecked());
@@ -3057,8 +3053,6 @@ namespace Qafl::SettingsPages
                                 cfg = Qafl::Cloud::GoogleDriveProvider::oauthConfig(customId, customSecret);
                             } else if (kind == Qafl::Cloud::ProviderType::Dropbox) {
                                 cfg = Qafl::Cloud::DropboxProvider::oauthConfig(customId, customSecret);
-                            } else if (kind == Qafl::Cloud::ProviderType::OneDrive) {
-                                cfg = Qafl::Cloud::OneDriveProvider::oauthConfig(customId, customSecret);
                             }
                             if (cfg.clientId.trimmed().isEmpty()) {
                                 oauthCredsToggle->setChecked(true);

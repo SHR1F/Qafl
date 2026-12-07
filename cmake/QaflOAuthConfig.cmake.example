@@ -9,7 +9,7 @@
 # When these variables are populated at build time, Settings -> Backups & sync
 # hides the Client ID / Client Secret fields behind a collapsed
 # "Use custom OAuth app" disclosure so end users see a single 1-click
-# "Sign in to Google Drive / Dropbox / OneDrive" button.
+# "Sign in to Google Drive / Dropbox" button.
 #
 # Google Cloud Console (Desktop app OAuth 2.0 Client):
 #   1. Enable "Google Drive API" in APIs & Services -> Library.
@@ -20,10 +20,5 @@ set(QAFL_GDRIVE_CLIENT_ID "" CACHE STRING "Build-time Google Drive OAuth desktop
 set(QAFL_GDRIVE_CLIENT_SECRET "" CACHE STRING "Build-time Google Drive OAuth desktop Client Secret" FORCE)
 
 # Dropbox App Console (Scoped access, Full Dropbox or App folder, PKCE public client):
-#   Redirect URI: http://127.0.0.1 (or configured loopback ports)
+#   Redirect URI: http://127.0.0.1:53682/callback
 set(QAFL_DROPBOX_CLIENT_ID "" CACHE STRING "Build-time Dropbox OAuth desktop Client ID" FORCE)
-
-# Microsoft Entra ID / Azure App Registration (Mobile and desktop applications):
-#   Redirect URI: http://127.0.0.1
-#   Scopes: Files.ReadWrite offline_access
-set(QAFL_ONEDRIVE_CLIENT_ID "" CACHE STRING "Build-time OneDrive OAuth desktop Client ID" FORCE)

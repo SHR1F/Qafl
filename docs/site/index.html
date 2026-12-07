@@ -139,7 +139,7 @@
             </div>
             <h3 data-i18n="f2.title">Zero-Knowledge Hybrid Cloud Sync</h3>
             <p data-i18n="f2.desc">
-              Choose Local only, Cloud + Local, or Cloud only. Sync your already-encrypted <code>.kdbx</code> file directly with Google Drive, Dropbox, OneDrive, WebDAV/Nextcloud, or synced folders with automatic three-way KDBX merge.
+              Choose Local only, Cloud + Local, or Cloud only. Sync your already-encrypted <code>.kdbx</code> file directly with Google Drive, Dropbox, WebDAV / Nextcloud, or local synced folders (OneDrive, Google Drive, Dropbox, iCloud) with automatic three-way KDBX merge.
             </p>
           </article>
 
@@ -222,7 +222,7 @@
             </p>
             <ul class="arch-list">
               <li data-i18n="arch2.li1">Google Drive uses the narrow <code>drive.file</code> scope — Qafl can access only files it creates inside its <code>Qafl/</code> folder.</li>
-              <li data-i18n="arch2.li2">Supports Dropbox, Microsoft OneDrive, self-hosted WebDAV / Nextcloud, and local synced folders.</li>
+              <li data-i18n="arch2.li2">Supports direct Dropbox OAuth, self-hosted WebDAV / Nextcloud, and local synced folders (OneDrive, Google Drive, Dropbox, iCloud).</li>
               <li data-i18n="arch2.li3">In Cloud-only mode, temporary encrypted cache files are overwritten and deleted whenever the vault locks or closes.</li>
             </ul>
           </div>
@@ -345,7 +345,7 @@
           "f1.title": "Audited KDBX 4 Vault Core",
           "f1.desc": "Built on KeePassXC's battle-tested Argon2id key derivation and AES-256 / ChaCha20 / Twofish encryption. Open your existing .kdbx vaults seamlessly or import from 1Password, Bitwarden, and CSV.",
           "f2.title": "Zero-Knowledge Hybrid Cloud Sync",
-          "f2.desc": "Choose Local only, Cloud + Local, or Cloud only. Sync your already-encrypted .kdbx file directly with Google Drive, Dropbox, OneDrive, WebDAV/Nextcloud, or synced folders with automatic three-way KDBX merge.",
+          "f2.desc": "Choose Local only, Cloud + Local, or Cloud only. Sync your already-encrypted .kdbx file directly with Google Drive, Dropbox, WebDAV / Nextcloud, or local synced folders (OneDrive, Google Drive, Dropbox, iCloud) with automatic three-way KDBX merge.",
           "f3.title": "Passkeys, Browser Hub & Offline QR 2FA",
           "f3.desc": "Manage WebAuthn passkeys and browser integrations from a dedicated hub. Enroll 2FA codes instantly with an offline ZXing screen auto-scanner that decodes otpauth:// QR codes in RAM and wipes pixels immediately.",
           "f4.title": "111 Full-Color Offline Brand Icons",
@@ -367,7 +367,7 @@
           "arch2.badge": "User-Controlled",
           "arch2.desc": "Cloud sync is completely optional and uploads only the opaque, already-encrypted .kdbx ciphertext to your personal cloud account.",
           "arch2.li1": "Google Drive uses the narrow drive.file scope — Qafl can access only files it creates inside its Qafl/ folder.",
-          "arch2.li2": "Supports Dropbox, Microsoft OneDrive, self-hosted WebDAV / Nextcloud, and local synced folders.",
+          "arch2.li2": "Supports direct Dropbox OAuth, self-hosted WebDAV / Nextcloud, and local synced folders (OneDrive, Google Drive, Dropbox, iCloud).",
           "arch2.li3": "In Cloud-only mode, temporary encrypted cache files are overwritten and deleted whenever the vault locks or closes.",
           "gal.kicker": "Built for both scripts",
           "gal.title": "Every surface mirrored, localized, and verified",
@@ -413,7 +413,7 @@
           "f1.title": "نواة تشفير KDBX 4 مدقّقة",
           "f1.desc": "مبني على نواة KeePassXC الموثوقة باشتقاق مفاتيح Argon2id وتشفير AES-256 وChaCha20 وTwofish. افتح خزناتك الحالية فوراً أو استورد من 1Password وBitwarden وCSV.",
           "f2.title": "مزامنة سحابية هجينة بمعرفة صفرية",
-          "f2.desc": "اختر الجهاز فقط، أو السحابة + الجهاز، أو السحابة فقط. زامن ملف KDBX المشفّر مباشرة مع Google Drive وDropbox وOneDrive وWebDAV/Nextcloud مع دمج ثلاثي تلقائي.",
+          "f2.desc": "اختر الجهاز فقط، أو السحابة + الجهاز، أو السحابة فقط. زامن ملف KDBX المشفّر مباشرة مع Google Drive وDropbox وخوادم WebDAV/Nextcloud أو مجلدات المزامنة المحلية (OneDrive وGoogle Drive وDropbox وiCloud) مع دمج ثلاثي تلقائي.",
           "f3.title": "مفاتيح المرور والمتصفح ومسح QR دون إنترنت",
           "f3.desc": "أدِر مفاتيح WebAuthn وتكامل المتصفح من مركز مخصص، وأضف رموز التحقق الثنائي فوراً عبر ماسح شاشة ZXing يعمل بالكامل في الذاكرة ويمسح الصور فور فك الرمز.",
           "f4.title": "111 شعار خدمة ملوّن دون إنترنت",
@@ -435,7 +435,7 @@
           "arch2.badge": "بتحكم المستخدم",
           "arch2.desc": "المزامنة السحابية اختيارية بالكامل وترفع فقط ملف KDBX المشفّر مسبقاً إلى حسابك السحابي الشخصي.",
           "arch2.li1": "يستخدم Google Drive النطاق الضيّق drive.file — لا يرى قفل إلا الملفات التي ينشئها داخل مجلد Qafl/ فقط.",
-          "arch2.li2": "يدعم Dropbox وMicrosoft OneDrive وخوادم WebDAV / Nextcloud الذاتية والمجلدات المتزامنة محلياً.",
+          "arch2.li2": "يدعم الربط المباشر مع Dropbox وخوادم WebDAV / Nextcloud الذاتية ومجلدات المزامنة المحلية (OneDrive وGoogle Drive وDropbox وiCloud).",
           "arch2.li3": "في وضع السحابة فقط، تُمسح النسخة المؤقتة المشفّرة وتُحذف بأمان فور قفل الخزنة أو إغلاق التطبيق.",
           "gal.kicker": "مصمّم للغتين معاً",
           "gal.title": "كل شاشة معكوسة ومترجمة ومختبرة بصرياً",

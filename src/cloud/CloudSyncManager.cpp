@@ -21,7 +21,6 @@
 #include "DropboxProvider.h"
 #include "GoogleDriveProvider.h"
 #include "OAuthLoopback.h"
-#include "OneDriveProvider.h"
 #include "SyncedFolderProvider.h"
 #include "WebDavProvider.h"
 
@@ -413,7 +412,6 @@ namespace Qafl::Cloud
         case ProviderType::Dropbox:
             return new DropboxProvider(m_netMgr, owner);
         case ProviderType::OneDrive:
-            return new OneDriveProvider(m_netMgr, owner);
         case ProviderType::None:
             return nullptr;
         }
@@ -464,8 +462,6 @@ namespace Qafl::Cloud
                     cfg = GoogleDriveProvider::oauthConfig(prof.customClientId, cur.clientSecret);
                 } else if (prof.provider == ProviderType::Dropbox) {
                     cfg = DropboxProvider::oauthConfig(prof.customClientId, cur.clientSecret);
-                } else if (prof.provider == ProviderType::OneDrive) {
-                    cfg = OneDriveProvider::oauthConfig(prof.customClientId, cur.clientSecret);
                 }
                 OAuthLoopback::refreshAccessToken(m_netMgr, cfg, cur.refreshToken, std::move(cb));
             });
