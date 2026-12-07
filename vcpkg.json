@@ -8,6 +8,7 @@
     "libqrencode",
     "readline",
     "zlib",
+    "zxing-cpp",
     {
       "name": "libusb",
       "platform": "linux | freebsd"

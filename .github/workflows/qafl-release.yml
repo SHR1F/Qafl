@@ -105,7 +105,6 @@ jobs:
           QAFL_GDRIVE_CLIENT_ID: ${{ secrets.QAFL_GDRIVE_CLIENT_ID }}
           QAFL_GDRIVE_CLIENT_SECRET: ${{ secrets.QAFL_GDRIVE_CLIENT_SECRET }}
           QAFL_DROPBOX_CLIENT_ID: ${{ secrets.QAFL_DROPBOX_CLIENT_ID }}
-          QAFL_ONEDRIVE_CLIENT_ID: ${{ secrets.QAFL_ONEDRIVE_CLIENT_ID }}
         run: |
           $qrRelease = "$PWD/build/vcpkg_installed/$env:QAFL_TRIPLET/lib/qrencode.lib"
           $cmakeArgs = @(
@@ -125,7 +124,7 @@ jobs:
             '-DWITH_GUI_TESTS=OFF',
             '-DKPXC_FEATURE_DOCS=OFF'
           )
-          foreach ($var in @('QAFL_GDRIVE_CLIENT_ID', 'QAFL_GDRIVE_CLIENT_SECRET', 'QAFL_DROPBOX_CLIENT_ID', 'QAFL_ONEDRIVE_CLIENT_ID')) {
+          foreach ($var in @('QAFL_GDRIVE_CLIENT_ID', 'QAFL_GDRIVE_CLIENT_SECRET', 'QAFL_DROPBOX_CLIENT_ID')) {
             $val = [Environment]::GetEnvironmentVariable($var)
             if (-not [string]::IsNullOrWhiteSpace($val)) {
               $cmakeArgs += "-D$var=$val"
