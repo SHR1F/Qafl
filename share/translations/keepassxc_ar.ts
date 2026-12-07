@@ -7104,6 +7104,14 @@ Are you sure you want to continue with this file?</source>
         <source>Zoom %1%</source>
         <translation>التكبير %1%</translation>
     </message>
+    <message>
+        <source>Qafl %1 is available</source>
+        <translation>الإصدار %1 من قفل متاح الآن</translation>
+    </message>
+    <message>
+        <source>Review update</source>
+        <translation>مراجعة التحديث</translation>
+    </message>
 </context>
 <context>
     <name>ManageDatabase</name>
@@ -15267,6 +15275,14 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <source>Download and open an encrypted .kdbx vault already stored in your cloud provider.</source>
         <translation>نزّل وافتح خزنة .kdbx مشفّرة مخزّنة بالفعل لدى مزوّد السحابة.</translation>
     </message>
+    <message>
+        <source>Check for updates</source>
+        <translation>التحقق من التحديثات</translation>
+    </message>
+    <message>
+        <source>Check GitHub Releases for a newer SHA-256 verified version of Qafl.</source>
+        <translation>التحقق من إصدارات GitHub بحثًا عن نسخة أحدث من قفل موثّقة ببصمة SHA-256.</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Import</name>
@@ -17978,6 +17994,205 @@ Replace it with the encrypted copy from %3?</source>
     <message>
         <source>Could not create destination folder for the vault.</source>
         <translation>تعذّر إنشاء مجلد الوجهة للخزنة.</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Updater</name>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 م.ب</translation>
+    </message>
+    <message>
+        <source>%1 KB</source>
+        <translation>%1 ك.ب</translation>
+    </message>
+    <message>
+        <source>Invalid release metadata received from GitHub.</source>
+        <translation>تم استلام بيانات إصدار غير صالحة من GitHub.</translation>
+    </message>
+    <message>
+        <source>Release is a draft.</source>
+        <translation>الإصدار مسودة غير منشورة.</translation>
+    </message>
+    <message>
+        <source>Release is a pre-release.</source>
+        <translation>الإصدار نسخة تجريبية أولية.</translation>
+    </message>
+    <message>
+        <source>Release version tag is invalid.</source>
+        <translation>وسم رقم الإصدار غير صالح.</translation>
+    </message>
+    <message>
+        <source>Release is missing a verified Windows installer or SHA256SUMS.txt.</source>
+        <translation>الإصدار يفتقد مُثبِّت ويندوز موثّقًا أو ملف SHA256SUMS.txt.</translation>
+    </message>
+    <message>
+        <source>Could not read downloaded installer for verification.</source>
+        <translation>تعذّرت قراءة المُثبِّت المُنزَّل للتحقق منه.</translation>
+    </message>
+    <message>
+        <source>Error while reading downloaded installer for verification.</source>
+        <translation>حدث خطأ أثناء قراءة المُثبِّت المُنزَّل للتحقق منه.</translation>
+    </message>
+    <message>
+        <source>Invalid installer filename.</source>
+        <translation>اسم ملف المُثبِّت غير صالح.</translation>
+    </message>
+    <message>
+        <source>SHA256SUMS.txt does not contain a checksum for %1.</source>
+        <translation>ملف SHA256SUMS.txt لا يحتوي على بصمة تحقق للملف %1.</translation>
+    </message>
+    <message>
+        <source>Security verification failed: the downloaded installer checksum does not match.</source>
+        <translation>فشل التحقق الأمني: بصمة التحقق للمُثبِّت المُنزَّل غير مطابقة.</translation>
+    </message>
+    <message>
+        <source>Update source URL failed security validation.</source>
+        <translation>فشل التحقق الأمني من رابط مصدر التحديث.</translation>
+    </message>
+    <message>
+        <source>Verified installer file could not be found.</source>
+        <translation>تعذّر العثور على ملف المُثبِّت الموثّق.</translation>
+    </message>
+    <message>
+        <source>Could not launch the Qafl installer.</source>
+        <translation>تعذّر تشغيل مُثبِّت قفل.</translation>
+    </message>
+    <message>
+        <source>Blocked redirect to an untrusted update server.</source>
+        <translation>تم حظر إعادة توجيه إلى خادم تحديث غير موثوق.</translation>
+    </message>
+    <message>
+        <source>Too many redirects while contacting GitHub.</source>
+        <translation>عدد كبير جدًا من عمليات إعادة التوجيه أثناء الاتصال بـ GitHub.</translation>
+    </message>
+    <message>
+        <source>Could not reach GitHub to check for updates.</source>
+        <translation>تعذّر الوصول إلى GitHub للتحقق من التحديثات.</translation>
+    </message>
+    <message>
+        <source>Release metadata exceeded maximum allowed size.</source>
+        <translation>تجاوزت بيانات الإصدار الحد الأقصى المسموح به للحجم.</translation>
+    </message>
+    <message>
+        <source>No compatible Windows release found.</source>
+        <translation>لم يُعثر على إصدار متوافق لنظام ويندوز.</translation>
+    </message>
+    <message>
+        <source>Could not download SHA256SUMS.txt for security verification.</source>
+        <translation>تعذّر تنزيل ملف SHA256SUMS.txt للتحقق الأمني.</translation>
+    </message>
+    <message>
+        <source>SHA256SUMS.txt does not list a checksum for %1.</source>
+        <translation>ملف SHA256SUMS.txt لا يدرج بصمة تحقق للملف %1.</translation>
+    </message>
+    <message>
+        <source>Could not create temporary update folder.</source>
+        <translation>تعذّر إنشاء مجلد التحديث المؤقت.</translation>
+    </message>
+    <message>
+        <source>Could not create temporary installer file.</source>
+        <translation>تعذّر إنشاء ملف المُثبِّت المؤقت.</translation>
+    </message>
+    <message>
+        <source>Failed writing installer to disk.</source>
+        <translation>فشل حفظ المُثبِّت على القرص.</translation>
+    </message>
+    <message>
+        <source>Download failed. Please check your connection and try again.</source>
+        <translation>فشل التنزيل. يُرجى التحقق من اتصالك والمحاولة مجددًا.</translation>
+    </message>
+    <message>
+        <source>Software update</source>
+        <translation>تحديث البرنامج</translation>
+    </message>
+    <message>
+        <source>Skip this version</source>
+        <translation>تخطّي هذا الإصدار</translation>
+    </message>
+    <message>
+        <source>Open releases page</source>
+        <translation>فتح صفحة الإصدارات</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>لاحقًا</translation>
+    </message>
+    <message>
+        <source>Download canceled.</source>
+        <translation>تم إلغاء التنزيل.</translation>
+    </message>
+    <message>
+        <source>Update now</source>
+        <translation>التحديث الآن</translation>
+    </message>
+    <message>
+        <source>Checking for updates…</source>
+        <translation>جارٍ التحقق من التحديثات…</translation>
+    </message>
+    <message>
+        <source>Current version: %1</source>
+        <translation>الإصدار الحالي: %1</translation>
+    </message>
+    <message>
+        <source>Connecting securely to GitHub Releases…</source>
+        <translation>جارٍ الاتصال الآمن بإصدارات GitHub…</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>Qafl %1 is available</source>
+        <translation>الإصدار %1 من قفل متاح الآن</translation>
+    </message>
+    <message>
+        <source>Installed: %1 · Latest: %2</source>
+        <translation>المُثبَّت: %1 · الأحدث: %2</translation>
+    </message>
+    <message>
+        <source>Includes the latest improvements, security updates, and fixes.</source>
+        <translation>يتضمن أحدث التحسينات والتحديثات الأمنية والإصلاحات.</translation>
+    </message>
+    <message>
+        <source>Verified via SHA-256 checksum from GitHub Releases before installation.</source>
+        <translation>مُوثَّق عبر بصمة SHA-256 من إصدارات GitHub قبل التثبيت.</translation>
+    </message>
+    <message>
+        <source>Qafl is up to date</source>
+        <translation>قفل محدّث إلى آخر إصدار</translation>
+    </message>
+    <message>
+        <source>You are already running the latest version of Qafl.</source>
+        <translation>أنت تستخدم بالفعل أحدث إصدار من قفل.</translation>
+    </message>
+    <message>
+        <source>Could not check for updates</source>
+        <translation>تعذّر التحقق من التحديثات</translation>
+    </message>
+    <message>
+        <source>Downloading SHA-256 checksums…</source>
+        <translation>جارٍ تنزيل بصمات SHA-256…</translation>
+    </message>
+    <message>
+        <source>Downloading installer… %1 of %2</source>
+        <translation>جارٍ تنزيل المُثبِّت… %1 من %2</translation>
+    </message>
+    <message>
+        <source>Downloading installer… %1</source>
+        <translation>جارٍ تنزيل المُثبِّت… %1</translation>
+    </message>
+    <message>
+        <source>Verifying SHA-256 checksum…</source>
+        <translation>جارٍ التحقق من بصمة SHA-256…</translation>
+    </message>
+    <message>
+        <source>Checksum verified. Starting installer…</source>
+        <translation>تم التحقق من البصمة بنجاح. جارٍ بدء المُثبِّت…</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
     </message>
 </context>
 </TS>

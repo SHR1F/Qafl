@@ -1,0 +1,270 @@
+# Official GitHub Release workflow for Qafl (Windows x64)
+# Builds Release Qafl.exe + keepassxc-proxy.exe + runtime DLLs, compiles Qafl-Setup-<version>-x64.exe
+# via Inno Setup 6, creates Qafl-<version>-win64-portable.zip, writes SHA256SUMS.txt, and publishes
+# all 3 assets to GitHub Releases.
+name: Qafl Windows Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without leading 'v' (e.g. 1.0.0 or 0.1.0-beta.2)"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark GitHub Release as pre-release"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  packages: read
+
+env:
+  VCPKG_COMMIT: 9fa95bf687fa6ae7f2da0673a8067e5fc1515c27
+  QAFL_TRIPLET: x64-windows-release
+  MIN_FREE_GB: 20
+
+jobs:
+  release-windows:
+    name: Build & Publish Windows x64 Release
+    runs-on: windows-latest
+    timeout-minutes: 360
+    steps:
+      - name: Resolve release version & tag
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $ver = '${{ inputs.version }}'.Trim().TrimStart('v', 'V')
+            if ($ver -notmatch '^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$') {
+              throw "Invalid version input: $ver"
+            }
+            $tag = "v$ver"
+            $isPre = '${{ inputs.prerelease }}' -eq 'true' -or ($ver -match '-')
+          } else {
+            $tag = $env:GITHUB_REF_NAME
+            $ver = $tag.TrimStart('v', 'V')
+            $isPre = ($ver -match '-')
+          }
+          "QAFL_RELEASE_TAG=$tag" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "QAFL_RELEASE_VER=$ver" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "QAFL_IS_PRERELEASE=$($isPre.ToString().ToLowerInvariant())" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Release tag=$tag version=$ver prerelease=$isPre"
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Disk space and work drive
+        shell: pwsh
+        run: |
+          $best = Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free } | Sort-Object Free -Descending | Select-Object -First 1
+          $freeGB = [math]::Round($best.Free / 1GB, 1)
+          Write-Host "Work drive: $($best.Name): with $freeGB GB free"
+          if ($freeGB -lt $env:MIN_FREE_GB) { throw "Only $freeGB GB free; need at least $env:MIN_FREE_GB GB" }
+          "QAFL_WORK=$($best.Name):\qw" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: MSVC developer environment
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * `
+                  -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "MSVC not found" }
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { "$($matches[1])=$($matches[2])" | Out-File $env:GITHUB_ENV -Append -Encoding utf8 }
+          }
+
+      - name: vcpkg (pinned)
+        shell: pwsh
+        run: |
+          $root = "$env:QAFL_WORK\vcpkg"
+          git clone --quiet https://github.com/microsoft/vcpkg.git $root
+          git -C $root checkout --quiet $env:VCPKG_COMMIT
+          & "$root\bootstrap-vcpkg.bat" -disableMetrics
+          "VCPKG_ROOT=$root" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: vcpkg binary cache (GitHub Packages, read)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          $feed = "https://nuget.pkg.github.com/$env:OWNER/index.json"
+          $nuget = (& "$env:VCPKG_ROOT\vcpkg.exe" fetch nuget) | Select-Object -Last 1
+          & $nuget sources add -Source $feed -Name QaflCache -UserName $env:OWNER -Password $env:GH_TOKEN -StorePasswordInClearText | Out-Null
+          "VCPKG_BINARY_SOURCES=clear;nuget,$feed,read" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Configure Release build
+        shell: pwsh
+        env:
+          QAFL_GDRIVE_CLIENT_ID: ${{ secrets.QAFL_GDRIVE_CLIENT_ID }}
+          QAFL_GDRIVE_CLIENT_SECRET: ${{ secrets.QAFL_GDRIVE_CLIENT_SECRET }}
+          QAFL_DROPBOX_CLIENT_ID: ${{ secrets.QAFL_DROPBOX_CLIENT_ID }}
+          QAFL_ONEDRIVE_CLIENT_ID: ${{ secrets.QAFL_ONEDRIVE_CLIENT_ID }}
+        run: |
+          $qrRelease = "$PWD/build/vcpkg_installed/$env:QAFL_TRIPLET/lib/qrencode.lib"
+          $cmakeArgs = @(
+            '-S', '.',
+            '-B', 'build',
+            '-G', 'Ninja',
+            "-DQRENCODE_LIBRARY_DEBUG=$qrRelease",
+            '-DCMAKE_BUILD_TYPE=Release',
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake",
+            "-DVCPKG_TARGET_TRIPLET=$env:QAFL_TRIPLET",
+            "-DVCPKG_HOST_TRIPLET=$env:QAFL_TRIPLET",
+            "-DVCPKG_INSTALL_OPTIONS=--clean-after-build;--x-buildtrees-root=$env:QAFL_WORK/vb",
+            "-DQAFL_VERSION=$env:QAFL_RELEASE_VER",
+            "-DQAFL_VERSION_DISPLAY=$env:QAFL_RELEASE_VER",
+            '-DWITH_BUILD_QT=ON',
+            '-DWITH_TESTS=OFF',
+            '-DWITH_GUI_TESTS=OFF',
+            '-DKPXC_FEATURE_DOCS=OFF'
+          )
+          foreach ($var in @('QAFL_GDRIVE_CLIENT_ID', 'QAFL_GDRIVE_CLIENT_SECRET', 'QAFL_DROPBOX_CLIENT_ID', 'QAFL_ONEDRIVE_CLIENT_ID')) {
+            $val = [Environment]::GetEnvironmentVariable($var)
+            if (-not [string]::IsNullOrWhiteSpace($val)) {
+              $cmakeArgs += "-D$var=$val"
+            }
+          }
+          & cmake @cmakeArgs
+          if ($LASTEXITCODE -ne 0) { throw "CMake configure failed." }
+
+      - name: Build Qafl, proxy & translations
+        shell: pwsh
+        run: |
+          cmake --build build --target Qafl keepassxc-proxy translations --parallel
+          if ($LASTEXITCODE -ne 0) { throw "Release build failed." }
+
+      - name: Stage Release bundle & verify runtime DLLs + translations
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:GITHUB_WORKSPACE "stage\Qafl-$env:QAFL_RELEASE_VER"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          cmake --install build --prefix $stage
+          if ($LASTEXITCODE -ne 0) { throw "cmake --install failed." }
+
+          # Ensure fresh compiled .qm files are synced into stage\share\translations.
+          $qmDst = Join-Path $stage "share\translations"
+          New-Item -ItemType Directory -Force $qmDst | Out-Null
+          Get-ChildItem "build\share\translations" -Filter "*.qm" -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item $_.FullName -Destination $qmDst -Force
+          }
+
+          # Verify required executables, Qt platform plugin, translations, and optional QR DLLs.
+          foreach ($req in @('Qafl.exe', 'keepassxc-proxy.exe', 'platforms\qwindows.dll', 'share\translations\keepassxc_ar.qm')) {
+            if (-not (Test-Path (Join-Path $stage $req))) { throw "Missing required staged file: $req" }
+          }
+          $vcpkgBin = "build\vcpkg_installed\$env:QAFL_TRIPLET\bin"
+          if (Test-Path $vcpkgBin) {
+            foreach ($pattern in @('*ZXing*.dll', '*zint*.dll')) {
+              $srcDlls = @(Get-ChildItem $vcpkgBin -Filter $pattern -ErrorAction SilentlyContinue)
+              foreach ($dll in $srcDlls) {
+                if (-not (Test-Path (Join-Path $stage $dll.Name))) {
+                  Copy-Item $dll.FullName -Destination $stage -Force
+                }
+              }
+            }
+          }
+
+          "QAFL_STAGE=$stage" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build Inno Setup installer (Qafl-Setup-x64.exe)
+        shell: pwsh
+        run: |
+          $iscc = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            $cmd = Get-Command iscc -ErrorAction SilentlyContinue
+            if ($cmd) { $iscc = $cmd.Source }
+          }
+          if (-not $iscc) { throw "Inno Setup 6 (ISCC.exe) not found on runner." }
+
+          $releaseDir = Join-Path $env:GITHUB_WORKSPACE "release-assets"
+          New-Item -ItemType Directory -Force $releaseDir | Out-Null
+
+          & $iscc `
+            "/DMyAppVersion=$env:QAFL_RELEASE_VER" `
+            "/DRepoRoot=$env:GITHUB_WORKSPACE" `
+            "/DSourceDir=$env:QAFL_STAGE" `
+            "/DOutputDir=$releaseDir" `
+            "share\windows\qafl-setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC.exe failed." }
+
+          $setupExe = Join-Path $releaseDir "Qafl-Setup-$env:QAFL_RELEASE_VER-x64.exe"
+          if (-not (Test-Path $setupExe)) { throw "Expected installer missing: $setupExe" }
+          "QAFL_RELEASE_DIR=$releaseDir" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build Portable ZIP & SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $portableStage = Join-Path $env:RUNNER_TEMP "Qafl-$env:QAFL_RELEASE_VER-win64-portable"
+          Copy-Item -Path $env:QAFL_STAGE -Destination $portableStage -Recurse -Force
+          New-Item -ItemType File -Path (Join-Path $portableStage ".portable") -Force | Out-Null
+
+          $zipName = "Qafl-$env:QAFL_RELEASE_VER-win64-portable.zip"
+          $zipPath = Join-Path $env:QAFL_RELEASE_DIR $zipName
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory($portableStage, $zipPath, 'Optimal', $true)
+
+          $setupName = "Qafl-Setup-$env:QAFL_RELEASE_VER-x64.exe"
+          $setupPath = Join-Path $env:QAFL_RELEASE_DIR $setupName
+          $sumsPath = Join-Path $env:QAFL_RELEASE_DIR "SHA256SUMS.txt"
+
+          $lines = @()
+          foreach ($pair in @(@($setupPath, $setupName), @($zipPath, $zipName))) {
+            $hash = (Get-FileHash -LiteralPath $pair[0] -Algorithm SHA256).Hash.ToLowerInvariant()
+            $lines += "$hash  $($pair[1])"
+          }
+          $lines -join "`n" | Set-Content -LiteralPath $sumsPath -Encoding ascii -NoNewline
+          "`n" | Add-Content -LiteralPath $sumsPath -Encoding ascii -NoNewline
+          Write-Host "Generated SHA256SUMS.txt:"
+          Get-Content -LiteralPath $sumsPath
+
+      - name: Upload Release Artifacts (workflow archive)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qafl-release-windows-${{ env.QAFL_RELEASE_VER }}
+          path: ${{ env.QAFL_RELEASE_DIR }}
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:QAFL_RELEASE_TAG
+          $ver = $env:QAFL_RELEASE_VER
+          $dir = $env:QAFL_RELEASE_DIR
+          $setup = Join-Path $dir "Qafl-Setup-$ver-x64.exe"
+          $zip = Join-Path $dir "Qafl-$ver-win64-portable.zip"
+          $sums = Join-Path $dir "SHA256SUMS.txt"
+
+          $exists = $true
+          try {
+            gh release view $tag | Out-Null
+          } catch {
+            $exists = $false
+          }
+
+          if ($exists) {
+            gh release upload $tag $setup $zip $sums --clobber
+          } else {
+            $args = @(
+              'release', 'create', $tag,
+              $setup, $zip, $sums,
+              '--title', "Qafl $ver",
+              '--generate-notes'
+            )
+            if ($env:QAFL_IS_PRERELEASE -eq 'true') {
+              $args += '--prerelease'
+            }
+            & gh @args
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Failed to publish GitHub Release $tag" }

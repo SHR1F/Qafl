@@ -28,6 +28,7 @@ add_unit_test(NAME testqaflunlockperf SOURCES TestQaflUnlockPerf.cpp LIBS ${TEST
 add_unit_test(NAME testqaflicons SOURCES TestQaflIcons.cpp LIBS ${TEST_LIBRARIES})
 if(KPXC_FEATURE_NETWORK)
     add_unit_test(NAME testqaflsitelogos SOURCES TestQaflSiteLogos.cpp LIBS ${TEST_LIBRARIES})
+    add_unit_test(NAME testqaflupdater SOURCES TestQaflUpdater.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: SHA-256 verified auto-updater tests
 endif()
 add_unit_test(NAME testqafllayout SOURCES TestQaflLayout.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl layout test
 add_dependencies(testqafllayout translations) # QAFL-HOOK: exercise installed UI languages in layout tests

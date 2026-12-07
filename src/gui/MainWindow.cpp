@@ -26,6 +26,7 @@
 #include <QList>
 #include <QMimeData>
 #include <QShortcut>
+#include <QStandardPaths>
 #include <QStatusBar>
 #include <QTimer>
 #include <QToolButton>
@@ -50,6 +51,7 @@
 #include "gui/entry/EntryView.h"
 #include "gui/styles/qafl/QaflCards.h" // QAFL-HOOK: count entries independently of date sections
 #include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: recognize the reserved Favorites tag
+#include "gui/styles/qafl/QaflLanguage.h" // QAFL-HOOK: LTR isolation for release versions
 #include "gui/styles/qafl/QaflCommandPalette.h" // QAFL-HOOK: in-app quick search
 #include "gui/styles/qafl/QaflEmergencySheet.h" // QAFL-HOOK: emergency sheet action
 #include "gui/styles/qafl/QaflLinks.h" // QAFL-HOOK: declare the Qafl issue tracker URL
@@ -68,6 +70,7 @@
 
 #ifdef KPXC_FEATURE_NETWORK
 #include "cloud/CloudSyncManager.h"
+#include "gui/styles/qafl/QaflUpdater.h" // QAFL-HOOK: SHA-256 verified in-app auto-updater
 #endif
 
 #ifdef KPXC_FEATURE_UPDATES
@@ -586,7 +589,34 @@ MainWindow::MainWindow()
     m_ui->actionCheckForUpdates->setVisible(false);
 #endif
 
-#ifndef KPXC_FEATURE_NETWORK
+#ifdef KPXC_FEATURE_NETWORK
+    // QAFL-HOOK: SHA-256 verified in-app auto-updater (Qafl theme only, silent startup check)
+    connect(Qafl::Updater::Manager::instance(),
+            &Qafl::Updater::Manager::updateAvailable,
+            this,
+            [this](const Qafl::Updater::ReleaseInfo& info, bool manual) {
+                if (manual || !Qafl::isActive()) {
+                    return;
+                }
+                Qafl::Motion::showActionToast(
+                    this,
+                    tr("Qafl %1 is available").arg(Qafl::isolateLtr(info.version)),
+                    tr("Review update"),
+                    [this, info] { Qafl::Updater::UpdateDialog::openForRelease(this, info); });
+            });
+    connect(Qafl::Updater::Manager::instance(),
+            &Qafl::Updater::Manager::requestAppQuitForUpdate,
+            this,
+            &MainWindow::appExit);
+    QTimer::singleShot(3000, this, [this] {
+        if (!Qafl::isActive() || QStandardPaths::isTestModeEnabled()
+            || qEnvironmentVariableIsSet("KPXC_CONFIG")
+            || !config()->get(Config::GUI_CheckForUpdates).toBool()) {
+            return;
+        }
+        Qafl::Updater::Manager::instance()->checkForUpdates(false);
+    });
+#else
     m_ui->actionGroupDownloadFavicons->setVisible(false);
     m_ui->actionEntryDownloadIcon->setVisible(false);
 #endif
@@ -1185,6 +1215,12 @@ void MainWindow::hasUpdateAvailable(bool hasUpdate, const QString& version, bool
 
 void MainWindow::showUpdateCheckDialog()
 {
+#ifdef KPXC_FEATURE_NETWORK
+    if (Qafl::isActive()) {
+        Qafl::Updater::UpdateDialog::openForCheck(this);
+        return;
+    }
+#endif
 #ifdef KPXC_FEATURE_UPDATES
     updateCheck()->checkForUpdates(true);
     auto* updateCheckDialog = new UpdateCheckDialog(this);

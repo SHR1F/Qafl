@@ -44,6 +44,7 @@
 #include "gui/MainWindow.h"
 #ifdef KPXC_FEATURE_NETWORK
 #include "QaflOpenFromCloud.h"
+#include "QaflUpdater.h"
 #include "cloud/CloudSyncManager.h"
 #include "cloud/DropboxProvider.h"
 #include "cloud/GoogleDriveProvider.h"
@@ -4001,7 +4002,18 @@ namespace Qafl::SettingsPages
 
                 auto* creditsRow = new QHBoxLayout();
                 creditsRow->setContentsMargins(0, 8, 0, 0);
-                creditsRow->setSpacing(0);
+                creditsRow->setSpacing(10);
+#ifdef KPXC_FEATURE_NETWORK
+                auto* checkUpdatesButton = new QPushButton(Text::tr("Check for updates"), container);
+                checkUpdatesButton->setObjectName(QStringLiteral("qaflSettingsCheckUpdates"));
+                checkUpdatesButton->setAccessibleName(Text::tr("Check for updates"));
+                checkUpdatesButton->setAccessibleDescription(
+                    Text::tr("Check GitHub Releases for a newer SHA-256 verified version of Qafl."));
+                connect(checkUpdatesButton, &QPushButton::clicked, this, [this] {
+                    Updater::UpdateDialog::openForCheck(m_dialog->window());
+                });
+                creditsRow->addWidget(checkUpdatesButton, 0);
+#endif
                 auto* creditsButton = new QPushButton(Text::tr("Credits and license…"), container);
                 creditsButton->setObjectName(QStringLiteral("qaflSettingsAboutDialogButton"));
                 creditsButton->setAccessibleName(Text::tr("Credits and license"));
