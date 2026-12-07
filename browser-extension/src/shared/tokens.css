@@ -1,0 +1,95 @@
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("fonts/IBMPlexSans-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("fonts/IBMPlexSans-SemiBold.ttf") format("truetype");
+  font-weight: 600 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  src: url("fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  src: url("fonts/IBMPlexSansArabic-SemiBold.ttf") format("truetype");
+  font-weight: 600 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/IBMPlexMono-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+
+:root, :host {
+  --font-sans: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  --font-mono: "IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --motion: 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-window: #F3EFE7;
+  --bg-shell: #F8F5EE;
+  --bg-surface: #FFFDF9;
+  --bg-surface-alt: #FAF7F0;
+  --bg-elevated: #FFFFFF;
+  --bg-control: #EFEAE0;
+  --bg-control-hover: #E6DFD2;
+  --border-subtle: #E8E1D5;
+  --border-strong: #D3C8B6;
+  --border-input: #857B6C;
+  --text-primary: #1B1814;
+  --text-secondary: #5B544A;
+  --text-placeholder: #6B6357;
+  --accent: #097B60;
+  --accent-hover: #06634D;
+  --accent-on: #FFFFFF;
+  --accent-subtle: #DDF1E9;
+  --accent-subtle-text: #0A5C4E;
+  --danger: #C23434;
+  --warning: #8F5B00;
+  --success: #0B7F63;
+  --pw-letter: #1B1814;
+  --pw-digit: #007866;
+  --pw-symbol: #B25600;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-window: #081212;
+  --bg-shell: #0C1818;
+  --bg-surface: #112121;
+  --bg-surface-alt: #0E1D1D;
+  --bg-elevated: #182F2F;
+  --bg-control: #1A3131;
+  --bg-control-hover: #213D3D;
+  --border-subtle: #1E2A2A;
+  --border-strong: #2D4242;
+  --border-input: #6F837F;
+  --text-primary: #ECF3F1;
+  --text-secondary: #9BB3AE;
+  --text-placeholder: #8FA39F;
+  --accent: #3FBF94;
+  --accent-hover: #57D1A7;
+  --accent-on: #04221A;
+  --accent-subtle: #15392F;
+  --accent-subtle-text: #A7F0D6;
+  --danger: #F87B7B;
+  --warning: #F5C451;
+  --success: #3FBF94;
+  --pw-letter: #ECF3F1;
+  --pw-digit: #4BD9B3;
+  --pw-symbol: #F5C451;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root, :host { --motion: 0ms; }
+}

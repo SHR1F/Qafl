@@ -41,6 +41,7 @@
 
 #include <QAbstractButton>
 #include <QCheckBox>
+#include <QDesktopServices>
 #include <QFileInfo>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -53,6 +54,7 @@
 #include <QShowEvent>
 #include <QSignalBlocker>
 #include <QStyle>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -360,7 +362,7 @@ namespace Qafl::BrowserHub
         };
         QList<BrowserEntry> browserEntries;
 #ifdef Q_OS_WIN
-        browserEntries.append({BrowserShared::CHROME, tr("Chrome / Brave / Vivaldi")});
+        browserEntries.append({BrowserShared::CHROME, tr("Chrome / Brave / Vivaldi / Opera")});
         browserEntries.append({BrowserShared::EDGE, tr("Microsoft Edge")});
         browserEntries.append({BrowserShared::FIREFOX, tr("Firefox / Tor")});
         browserEntries.append({BrowserShared::CHROMIUM, tr("Chromium")});
@@ -385,6 +387,43 @@ namespace Qafl::BrowserHub
         }
         browsersRow->addStretch(1);
         connLayout->addLayout(browsersRow);
+
+        connLayout->addWidget(makeHorizontalDivider(m_connectionCard));
+
+        // Qafl Browser extension companion guidance
+        auto* extRow = new QHBoxLayout();
+        extRow->setSpacing(12);
+        auto* extTextCol = new QVBoxLayout();
+        extTextCol->setSpacing(2);
+        auto* extTitle = new QLabel(tr("Qafl Browser extension"), m_connectionCard);
+        extTitle->setObjectName(QStringLiteral("qaflBrowserExtensionTitle"));
+        extTitle->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        Qafl::Type::apply(extTitle, Qafl::Type::bodyStrong);
+        extTextCol->addWidget(extTitle);
+
+        auto* extDesc = new QLabel(
+            tr("Install Qafl Browser for Chrome, Edge, Brave, Opera, Vivaldi, or Arc (load unpacked from the release "
+               "package in chrome://extensions). KeePassXC-Browser also remains supported."),
+            m_connectionCard);
+        extDesc->setObjectName(QStringLiteral("qaflBrowserExtensionDesc"));
+        extDesc->setWordWrap(true);
+        extDesc->setAlignment(Qt::AlignLeading | Qt::AlignTop);
+        Qafl::Type::apply(extDesc, Qafl::Type::caption);
+        m_secondaryLabels.append(extDesc);
+        extTextCol->addWidget(extDesc);
+        extRow->addLayout(extTextCol, 1);
+
+        auto* extLinkBtn = new QPushButton(tr("Get Qafl Browser…"), m_connectionCard);
+        extLinkBtn->setObjectName(QStringLiteral("qaflBrowserExtensionLinkBtn"));
+        extLinkBtn->setProperty("qaflDialogAction", QStringLiteral("secondary"));
+        extLinkBtn->setAccessibleName(tr("Get Qafl Browser"));
+        extLinkBtn->setAccessibleDescription(
+            tr("Open the latest Qafl release page to download the Qafl Browser extension."));
+        connect(extLinkBtn, &QPushButton::clicked, this, []() {
+            QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/SHR1F/Qafl/releases/latest")));
+        });
+        extRow->addWidget(extLinkBtn, 0, Qt::AlignVCenter);
+        connLayout->addLayout(extRow);
 
         auto* connFoot = new QHBoxLayout();
         connFoot->setSpacing(12);

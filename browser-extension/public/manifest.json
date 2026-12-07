@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "Qafl Browser",
+  "short_name": "Qafl",
+  "version": "1.2.0",
+  "description": "Fast, zero-knowledge password, 2FA, and passkey autofill for Qafl Desktop — Chrome, Edge, Brave, Opera, Vivaldi, and Arc.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsg0my50C4ocQgPBRm9XLomcOoAcThgS/41XZjRCSzrCplQy88pnYGm7SUOfcJBuGO9qSHrBY3sANEKqfqmp3IWwfMq+Tmwk8yMlENZva/XuqOju84sEXHzepz38VE/cBFv4J5zkU14+ruhfCe3w1UzEY1L2qw3UtjQYQ3FlZTfwX7xJMu2WVDK2yO4DaskQbkEe3+vQkFoXlzo92c7E6L3bJ0bUuCD8f2nVHebbZhyf1V2CYiQLQ5A4N4TJgCqqL0E5JC2zBSoRTRBUB/0W3QMoNaqaUOGnkBYrtUGZpkTUdHgklLcIp9RLsKqZg5aXppZRvwPp7m3eaecQXDuDa5QIDAQAB",
+  "permissions": ["nativeMessaging", "storage", "activeTab", "tabs", "scripting"],
+  "host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": {
+    "default_title": "Qafl Browser",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/qafl-16.png",
+      "32": "icons/qafl-32.png",
+      "48": "icons/qafl-48.png",
+      "128": "icons/qafl-128.png"
+    }
+  },
+  "icons": { "16": "icons/qafl-16.png", "32": "icons/qafl-32.png", "48": "icons/qafl-48.png", "128": "icons/qafl-128.png" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "content_scripts": [
+    {
+      "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["passkeys-main.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none';"
+  }
+}

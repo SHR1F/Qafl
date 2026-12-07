@@ -18,6 +18,7 @@
 #include "autotype/AutoType.h"
 #include "browser/BrowserService.h"
 #include "browser/BrowserSettings.h"
+#include "browser/NativeMessageInstaller.h"
 #include "config-keepassx-tests.h"
 #include "config-keepassx.h"
 #include "core/Config.h"
@@ -43,8 +44,17 @@
 #include <QAbstractButton>
 #include <QBuffer>
 #include <QCheckBox>
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QPainter>
+#include <QPushButton>
+#include <QScopeGuard>
+#include <QSettings>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QSvgRenderer>
 #include <QTemporaryDir>
 #include <QTest>
@@ -245,12 +255,69 @@ private slots:
         QCOMPARE(openSpy.first().first().value<Entry*>(), ghPasskey);
 
         // Master toggle controls BrowserSettings & BrowserService state.
+        auto* extBtn = hub.findChild<QPushButton*>(QStringLiteral("qaflBrowserExtensionLinkBtn"));
+        QVERIFY(extBtn);
+
         auto* masterToggle = hub.findChild<QCheckBox*>(QStringLiteral("qaflBrowserMasterToggle"));
         QVERIFY(masterToggle);
         masterToggle->setChecked(false);
         QVERIFY(!browserSettings()->isEnabled());
         QVERIFY(!browserService()->isEnabled());
         QCOMPARE(hub.statusPillText(), QStringLiteral("Off"));
+    }
+
+    void nativeMessagingAllowsQaflBrowserAndUpstreamIds()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        const QString prevLocation = browserSettings()->customBrowserLocation();
+        const int prevType = browserSettings()->customBrowserType();
+
+        NativeMessageInstaller installer;
+#ifdef Q_OS_WIN
+        const QString testTarget =
+            QStringLiteral("HKEY_CURRENT_USER\\Software\\QaflUnitTest\\NativeMessagingHosts\\org.keepassxc.keepassxc_browser");
+#else
+        QTemporaryDir customDir;
+        QVERIFY(customDir.isValid());
+        const QString testTarget = customDir.path();
+#endif
+        browserSettings()->setCustomBrowserType(BrowserShared::CHROME);
+        browserSettings()->setCustomBrowserLocation(testTarget);
+
+        const auto cleanup = qScopeGuard([&]() {
+            installer.setBrowserEnabled(BrowserShared::CUSTOM, false);
+#ifdef Q_OS_WIN
+            QSettings reg(QStringLiteral("HKEY_CURRENT_USER\\Software\\QaflUnitTest"), QSettings::NativeFormat);
+            reg.remove(QString());
+#endif
+            browserSettings()->setCustomBrowserType(prevType);
+            browserSettings()->setCustomBrowserLocation(prevLocation);
+        });
+
+        installer.setBrowserEnabled(BrowserShared::CUSTOM, true);
+
+#ifdef Q_OS_WIN
+        const QString jsonPath =
+            QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation))
+                .filePath(QStringLiteral("org.keepassxc.keepassxc_browser_custom.json"));
+#else
+        const QString jsonPath = QDir(testTarget).filePath(QStringLiteral("org.keepassxc.keepassxc_browser.json"));
+#endif
+        QFile f(jsonPath);
+        QVERIFY2(f.exists(), qPrintable(jsonPath));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+        f.close();
+        QVERIFY(doc.isObject());
+
+        const QJsonArray origins = doc.object().value(QStringLiteral("allowed_origins")).toArray();
+        QStringList originList;
+        for (const QJsonValue& v : origins) {
+            originList.append(v.toString());
+        }
+        QVERIFY(originList.contains(QStringLiteral("chrome-extension://gdnodhclpbldnmepjfikjbghfkcnkpnn/")));
+        QVERIFY(originList.contains(QStringLiteral("chrome-extension://pdffhmdngciaglkoonimfcmckehcpafo/")));
+        QVERIFY(originList.contains(QStringLiteral("chrome-extension://oboonakemofpalcgghocfoadofidjkkk/")));
     }
 
 private:

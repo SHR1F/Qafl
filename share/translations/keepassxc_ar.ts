@@ -2016,6 +2016,18 @@ Are you sure you want to continue with this file?.</source>
         <source>Unlock %1 with Windows Hello</source>
         <translation>فتح %1 باستخدام Windows Hello</translation>
     </message>
+    <message>
+        <source>Open from cloud…</source>
+        <translation>فتح من السحابة…</translation>
+    </message>
+    <message>
+        <source>Could not load cloud vault from %1 — %2</source>
+        <translation>تعذّر تحميل الخزنة السحابية من %1 — %2</translation>
+    </message>
+    <message>
+        <source>Could not load cloud vault — %1</source>
+        <translation>تعذّر تحميل الخزنة السحابية — %1</translation>
+    </message>
 </context>
 <context>
     <name>DatabaseSettingWidgetMetaData</name>
@@ -17470,6 +17482,30 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>2FA verification code saved to your vault.</source>
         <translation>تم حفظ رمز التحقق الثنائي في خزنتك.</translation>
+    </message>
+    <message>
+        <source>Chrome / Brave / Vivaldi / Opera</source>
+        <translation>Chrome / Brave / Vivaldi / Opera</translation>
+    </message>
+    <message>
+        <source>Qafl Browser extension</source>
+        <translation>إضافة متصفح قفل (Qafl Browser)</translation>
+    </message>
+    <message>
+        <source>Install Qafl Browser for Chrome, Edge, Brave, Opera, Vivaldi, or Arc (load unpacked from the release package in chrome://extensions). KeePassXC-Browser also remains supported.</source>
+        <translation>ثبّت إضافة Qafl Browser لمتصفحات Chrome وEdge وBrave وOpera وVivaldi وArc (اختر «تحميل إضافة غير محزّمة» من حزمة الإصدار في chrome://extensions). تبقى إضافة KeePassXC-Browser مدعومة أيضًا.</translation>
+    </message>
+    <message>
+        <source>Get Qafl Browser…</source>
+        <translation>الحصول على Qafl Browser…</translation>
+    </message>
+    <message>
+        <source>Get Qafl Browser</source>
+        <translation>الحصول على Qafl Browser</translation>
+    </message>
+    <message>
+        <source>Open the latest Qafl release page to download the Qafl Browser extension.</source>
+        <translation>فتح صفحة أحدث إصدار لقفل لتنزيل إضافة Qafl Browser.</translation>
     </message>
 </context>
 <context>

@@ -1,0 +1,19 @@
+import ts from 'typescript';
+
+export default {
+  // Use the installed TypeScript compiler in-process so the test runner also works with restricted process pipes.
+  esbuild: false,
+  resolve: { preserveSymlinks: true },
+  plugins: [{
+    name: 'qafl-test-typescript',
+    transform(source, id) {
+      if (!id.endsWith('.ts') || id.includes('/node_modules/')) return;
+      const { outputText, sourceMapText } = ts.transpileModule(source, {
+        fileName: id,
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, sourceMap: true },
+      });
+      return { code: outputText, map: sourceMapText ?? null };
+    },
+  }],
+  test: { pool: 'threads', maxWorkers: 2 },
+};

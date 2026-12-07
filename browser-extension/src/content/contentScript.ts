@@ -1,0 +1,363 @@
+import { defaults, request, siteUrl } from '../shared/messages';
+import type { FrameMessage, Listing, SaveDraft, ViewState } from '../shared/messages';
+import { darkScheme } from '../shared/ui';
+import { fieldsIn, fillValue, formKind, safeFormDestination, scopeFor, usable } from './formDetector';
+import { startPasskeyRelay } from './passkeyRelay';
+import { ShadowUi } from './shadowUi';
+
+interface FillData {
+  username?: string;
+  password?: string;
+  otp?: string;
+  autoSubmit?: boolean;
+}
+
+const trustedFrame = !!siteUrl(location.href) && window.origin === location.origin
+  && Array.from(location.ancestorOrigins).every(origin => origin === location.origin);
+
+if (trustedFrame) start();
+
+function start() {
+  let view: ViewState = { connection: 'disconnected', settings: defaults, vaultName: '', id: '' };
+  let field: HTMLInputElement | undefined;
+  let fieldVersion = 0;
+  let securityVersion = 0;
+  let lastUsername: { value: string; until: number } | undefined;
+  let userGesture: { scope: ParentNode; until: number } | undefined;
+  let autoSubmitting = false;
+  let warmedUrl = '';
+  let pendingSubmission: { scope: ParentNode; until: number } | undefined;
+  let pendingDraftCheck: ReturnType<typeof setTimeout> | undefined;
+  const fieldResize = new ResizeObserver(() => ui.position());
+
+  const ui = new ShadowUi(view, {
+    open: () => { if (ui.isOpen) ui.close(); else void showMatches(); },
+    unlock: () => {
+      void request<ViewState>({ type: 'unlock' }).then(state => {
+        update(state);
+        if (ui.isOpen) void showMatches();
+      }).catch(() => {});
+    },
+    fill: entry => fillLogin(entry.uuid),
+    generated: fillGenerated,
+    save: async draft => {
+      if (await request<boolean>({ ...draft, type: 'save' }) !== true) throw new Error('Save expired');
+    },
+    dismiss: async (draft, never) => {
+      await request({ type: never ? 'never' : 'dismiss', token: draft.token });
+    },
+  });
+
+  if (window === window.top) startPasskeyRelay();
+
+  function update(state: ViewState) {
+    const changed = view.connection !== state.connection || view.id !== state.id;
+    if (changed || view.settings.otp !== state.settings.otp) securityVersion++;
+    if (changed) {
+      warmedUrl = '';
+      if (state.connection !== 'connected') {
+        lastUsername = undefined;
+        if (view.connection === 'connected') ui.close();
+      }
+    }
+    view = state;
+    ui.update(view);
+    if (changed && view.connection === 'connected') {
+      scheduleWarm();
+      checkDraft();
+    }
+  }
+
+  async function showMatches() {
+    const input = field;
+    if (!input) return;
+    const kind = formKind(input);
+    if (!kind || (kind === 'otp' && !view.settings.otp)) return;
+    const version = fieldVersion;
+    ui.show(input, kind);
+    if (kind === 'new-password') return;
+    try {
+      const result = await request<Listing>({ type: 'matches' });
+      if (field !== input || fieldVersion !== version || !ui.isOpen || !usable(input)
+        || result.url !== siteUrl(location.href)?.href) return;
+      update(result.state);
+      if (ui.isOpen) ui.show(input, kind, result.entries.filter(entry => kind !== 'otp' || entry.hasOtp));
+    } catch {
+      if (field === input && fieldVersion === version && ui.isOpen) ui.show(input, kind, []);
+    }
+  }
+
+  function setField(input?: HTMLInputElement) {
+    if (input === field) return;
+    fieldResize.disconnect();
+    field = input;
+    fieldVersion++;
+    ui.anchor(field);
+    if (field) fieldResize.observe(field);
+  }
+
+  function currentTarget(generated: boolean) {
+    const candidate = deepActiveInput();
+    if (candidate && formKind(candidate) && usable(candidate)) return candidate;
+    if (field && usable(field) && formKind(field)) return field;
+    const inputs = [...document.querySelectorAll('input')];
+    if (generated) {
+      const candidates = inputs.filter(input => formKind(input) === 'new-password');
+      const groups = new Set(candidates.map(scopeFor));
+      if (groups.size === 1) return candidates[0];
+      if (groups.size > 1) return;
+    }
+    const primary = inputs.filter(input => formKind(input) === 'password');
+    if (primary.length === 1) return primary[0];
+    if (primary.length > 1) return;
+    const remaining = inputs.filter(input => ['username', 'otp'].includes(formKind(input) ?? ''));
+    if (!generated && remaining.length === 1) return remaining[0];
+  }
+
+  async function fillLogin(uuid: string) {
+    const input = currentTarget(false);
+    if (!input || !safeFormDestination(input)) return false;
+    const kind = formKind(input);
+    if (!kind || kind === 'new-password' || kind === 'otp' && !view.settings.otp) return false;
+    const version = fieldVersion;
+    const security = securityVersion;
+    const url = location.href;
+    const scope = scopeFor(input);
+    const valid = () => version === fieldVersion && security === securityVersion && location.href === url
+      && document.visibilityState !== 'hidden' && scopeFor(input) === scope && usable(input) && safeFormDestination(input);
+    try {
+      const reply = await request<FillData>({ type: 'fill', uuid, kind: kind === 'otp' ? 'otp' : 'login' });
+      if (!valid() || formKind(input) !== kind) return false;
+      if (kind === 'otp') return !!reply.otp && view.settings.otp && fillValue(input, reply.otp);
+      const fields = fieldsIn(scope, input);
+      let filled = false;
+      if (reply.username !== undefined && fields.username && safeFormDestination(fields.username)) {
+        filled = fillValue(fields.username, reply.username);
+        if (filled) rememberUsername(reply.username);
+      }
+      const password = fieldsIn(scope, input).password;
+      let filledPassword = false;
+      if (valid() && password && reply.password && safeFormDestination(password)) {
+        filledPassword = fillValue(password, reply.password);
+      }
+      if (filledPassword && valid() && reply.autoSubmit && view.settings.autoSubmit && password?.form
+        && password.form === input.form && password.form.method.toLowerCase() === 'post'
+        && !fields.newPasswords.length && !fields.otp) {
+        const form = password.form;
+        autoSubmitting = true;
+        try { HTMLFormElement.prototype.requestSubmit.call(form); }
+        finally { autoSubmitting = false; }
+      }
+      return filled || filledPassword;
+    } catch {
+      return false;
+    }
+  }
+
+  function fillGenerated(value: string) {
+    const input = currentTarget(true);
+    if (!input || !safeFormDestination(input)) return false;
+    const scope = scopeFor(input);
+    const fields = fieldsIn(scope, input);
+    const targets = fields.newPasswords.length ? fields.newPasswords
+      : (fields.password ? [fields.password] : []);
+    let filled = false;
+    for (const target of targets) {
+      if (scopeFor(input) !== scope || !usable(input) || scopeFor(target) !== scope || !safeFormDestination(target)) break;
+      filled = fillValue(target, value) || filled;
+    }
+    return filled;
+  }
+
+  function rememberUsername(value: string) {
+    if (value) lastUsername = { value, until: Date.now() + 120_000 };
+  }
+
+  function capture(scope: ParentNode, anchor?: HTMLInputElement) {
+    if (!view.settings.save || view.connection !== 'connected' || view.settings.neverAsk.includes(location.origin)) return;
+    const inputs = fieldsIn(scope, anchor);
+    const username = inputs.username?.value || (lastUsername && lastUsername.until > Date.now() ? lastUsername.value : '');
+    if (inputs.username?.value) rememberUsername(inputs.username.value);
+    const input = inputs.newPasswords[0] ?? inputs.password;
+    if (!input && inputs.username?.value && !inputs.otp && safeFormDestination(inputs.username)) {
+      void request({ type: 'rememberStep', username: inputs.username.value }).catch(() => {});
+    }
+    if (!input || !input.value || !safeFormDestination(input)
+      || inputs.newPasswords.some(candidate => candidate.value && candidate.value !== input.value)) return;
+    if (pendingSubmission?.scope === scope && pendingSubmission.until > Date.now()) return;
+    pendingSubmission = { scope, until: Date.now() + 700 };
+    const version = securityVersion;
+    void request<SaveDraft | null>({ type: 'submit', username, password: input.value })
+      .then(draft => {
+        if (draft && securityVersion === version && view.settings.save && !view.settings.neverAsk.includes(location.origin)) ui.showDraft(draft);
+      }).catch(() => {});
+  }
+
+  function checkDraft() {
+    clearTimeout(pendingDraftCheck);
+    if (!view.settings.save || view.connection !== 'connected' || view.settings.neverAsk.includes(location.origin)) return;
+    const version = securityVersion;
+    void request<SaveDraft | null>({ type: 'draft' }).then(draft => {
+      if (draft && version === securityVersion && view.settings.save) ui.showDraft(draft);
+    }).catch(() => {});
+  }
+
+  function deepActiveInput() {
+    let active = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    return active instanceof HTMLInputElement ? active : undefined;
+  }
+
+  function inputFrom(event: Event) {
+    return event.composedPath().find(node => node instanceof HTMLInputElement);
+  }
+
+  document.addEventListener('focusin', event => {
+    if (!event.isTrusted || ui.owns(event)) return;
+    const input = inputFrom(event);
+    const kind = input && formKind(input);
+    setField(kind && (kind !== 'otp' || view.settings.otp) ? input : undefined);
+    if (field) scheduleWarm();
+  }, true);
+  document.addEventListener('focusout', event => {
+    if (!event.isTrusted || ui.owns(event)) return;
+    queueMicrotask(() => {
+      if (!ui.isOpen && !deepActiveInput()) ui.anchor(undefined);
+    });
+  }, true);
+  document.addEventListener('pointerdown', event => {
+    if (!event.isTrusted || ui.owns(event)) return;
+    if (event.composedPath()[0] !== field) ui.close();
+  }, true);
+  document.addEventListener('input', event => {
+    if (!event.isTrusted || ui.owns(event)) return;
+    const input = inputFrom(event);
+    if (input && formKind(input) === 'username') rememberUsername(input.value);
+  }, true);
+
+  document.addEventListener('keydown', event => {
+    if (!event.isTrusted || ui.owns(event)) return;
+    if (ui.handleKey(event)) {
+      event.stopPropagation();
+      return;
+    }
+    const input = inputFrom(event);
+    if (!input) return;
+    if (event.key === 'ArrowDown' && event.altKey && input === field) {
+      event.preventDefault();
+      void showMatches();
+    }
+    if (event.key === 'Enter' && formKind(input)) {
+      const scope = scopeFor(input);
+      userGesture = { scope, until: Date.now() + 1500 };
+      // Form-less SPA sign-ins can be submitted from their keyboard handler.
+      if (!input.form) capture(scope, input);
+    }
+  }, true);
+
+  document.addEventListener('click', event => {
+    if (!event.isTrusted || ui.owns(event)) return;
+    const control = event.composedPath().find(node => node instanceof HTMLElement
+      && node.matches('button, input[type="submit"], [role="button"]')) as HTMLElement | undefined;
+    if (!control) return;
+    const form = control instanceof HTMLButtonElement || control instanceof HTMLInputElement ? control.form : null;
+    const submit = control instanceof HTMLButtonElement && control.type === 'submit' || control instanceof HTMLInputElement;
+    const text = [control.textContent, control.getAttribute('aria-label')].join(' ').trim();
+    const spaButton = /^(?:sign\s*in|log\s*in|sign\s*up|register|continue|next|submit|save password|change password|create account|دخول|تسجيل الدخول|متابعة|التالي|حفظ كلمة المرور)$/i.test(text);
+    if (!submit && !spaButton) return;
+    const root = control.getRootNode();
+    const scope = form ?? control.closest('[role="form"], fieldset') ?? (root as ParentNode);
+    userGesture = { scope, until: Date.now() + 1500 };
+    if (spaButton && (!form || !submit)) capture(scope, field);
+    if (form && submit && (!form.matches(':invalid') || form.noValidate
+      || (control instanceof HTMLButtonElement || control instanceof HTMLInputElement) && control.formNoValidate)) {
+      // Snapshot before a SPA can clear the form in its submit handler.
+      capture(scope, field);
+    }
+  }, true);
+
+  document.addEventListener('submit', event => {
+    if (event.isTrusted && !autoSubmitting && event.target instanceof HTMLFormElement && userGesture?.scope === event.target
+      && userGesture.until >= Date.now()) capture(event.target, field);
+  }, true);
+
+  chrome.runtime.onMessage.addListener((message: FrameMessage, sender, respond) => {
+    if (sender.id !== chrome.runtime.id || sender.tab || !message) return;
+    if (message.type === 'stateChanged') {
+      update(message.state);
+      return;
+    }
+    if (message.type === 'draftAvailable') {
+      checkDraft();
+      return;
+    }
+    if (message.expectedUrl !== siteUrl(location.href)?.href) return;
+    if (message.type === 'frameCheck') {
+      respond(true);
+      return;
+    }
+    if (message.type === 'frameGenerate') {
+      respond(window === window.top && fillGenerated(message.password));
+      return;
+    }
+    if (message.type === 'frameFill' && window === window.top) {
+      void fillLogin(message.uuid).then(respond);
+      return true;
+    }
+  });
+
+  const syncPosition = () => ui.position();
+  window.addEventListener('scroll', syncPosition, { passive: true, capture: true });
+  window.addEventListener('resize', syncPosition, { passive: true });
+  darkScheme().addEventListener('change', () => ui.update(view));
+  window.addEventListener('pagehide', () => {
+    securityVersion++;
+    lastUsername = undefined;
+    ui.clearDraft();
+    ui.close();
+  });
+  window.addEventListener('pageshow', () => {
+    void request<ViewState>({ type: 'state' }).then(update).catch(() => {});
+    checkDraft();
+    scheduleWarm();
+  });
+
+  let warmTimer: ReturnType<typeof setTimeout> | undefined;
+  function scheduleWarm() {
+    if (window !== window.top || view.connection !== 'connected' || document.visibilityState === 'hidden') return;
+    clearTimeout(warmTimer);
+    warmTimer = setTimeout(() => {
+      const url = siteUrl(location.href)?.href;
+      if (!url || url === warmedUrl) return;
+      const eligible = [...document.querySelectorAll('input')].some(input => {
+        const kind = formKind(input);
+        return kind === 'password' || kind === 'username' && input.autocomplete.endsWith('username')
+          || kind === 'otp' && view.settings.otp;
+      });
+      if (!eligible) return;
+      warmedUrl = url;
+      void request<Listing>({ type: 'matches' }).catch(() => {});
+    }, 160);
+  }
+
+  const observer = new MutationObserver(() => {
+    if (field && !field.isConnected) setField();
+    else if (field) ui.position();
+    scheduleWarm();
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      scheduleWarm();
+      pendingDraftCheck = setTimeout(checkDraft, 250);
+    } else ui.close();
+  });
+
+  const active = deepActiveInput();
+  if (active && formKind(active)) setField(active);
+  void request<ViewState>({ type: 'state' }).then(state => {
+    update(state);
+    checkDraft();
+    scheduleWarm();
+  }).catch(() => {});
+}

@@ -35,3 +35,7 @@ vcpkg_installed*/
 # Local build-time OAuth credentials (never commit secrets)
 cmake/QaflOAuthConfig.cmake
 
+# Qafl Browser extension build outputs & dependencies
+browser-extension/node_modules/
+browser-extension/dist/
+

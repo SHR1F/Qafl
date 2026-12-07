@@ -67,11 +67,14 @@ try {
     }
     Write-Host 'Installed Qafl produced its help output.'
 
+    # Explicit MinimizeOnClose=false so CloseMainWindow() exits cleanly instead of hiding to the Qafl background tray default.
+    $smokeGlobal = Join-Path $log 'smoke-global.ini'
+    "[GUI]`r`nMinimizeOnClose=false`r`n" | Set-Content -LiteralPath $smokeGlobal -Encoding ascii
     $probe = [Diagnostics.ProcessStartInfo]::new($exe)
     $probe.WorkingDirectory = $target
     $probe.UseShellExecute = $false
     $probe.ArgumentList.Add('--config')
-    $probe.ArgumentList.Add((Join-Path $log 'smoke-global.ini'))
+    $probe.ArgumentList.Add($smokeGlobal)
     $probe.ArgumentList.Add('--localconfig')
     $probe.ArgumentList.Add((Join-Path $log 'smoke-local.ini'))
     $app = [Diagnostics.Process]::Start($probe)

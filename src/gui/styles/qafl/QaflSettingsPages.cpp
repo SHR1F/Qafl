@@ -2779,7 +2779,9 @@ namespace Qafl::SettingsPages
                         modeCaption->setText(modeDescription(Qafl::Cloud::StorageMode::LocalOnly));
                         statusTitle->setText(Text::tr("No unlocked vault"));
                         statusDetail->setText(Text::tr("Open and unlock a saved vault to configure cloud sync."));
-                        statusPill->setText(Text::tr("Offline"));
+                        statusPill->clear();
+                        statusPill->setToolTip({});
+                        statusPill->hide();
                         syncNowBtn->setVisible(false);
                         disconnectBtn->setVisible(false);
                         quickFolderBanner->setVisible(false);
@@ -2830,6 +2832,7 @@ namespace Qafl::SettingsPages
                         statusDetail->setText(!syncErr.isEmpty() ? syncErr : lastSyncStr);
                         statusPill->setText(engine ? engine->statusSubtitle() : Text::tr("Connected"));
                         statusPill->setToolTip(!syncErr.isEmpty() ? syncErr : lastSyncStr);
+                        statusPill->setVisible(true);
                         syncNowBtn->setVisible(true);
                         syncNowBtn->setEnabled(engine != nullptr);
                         disconnectBtn->setVisible(true);
@@ -2846,6 +2849,8 @@ namespace Qafl::SettingsPages
                                            "cloud sync monitoring.")
                                       .arg(autoFolder));
                         statusPill->setText(autoFolder.isEmpty() ? Text::tr("Local only") : autoFolder);
+                        statusPill->setToolTip({});
+                        statusPill->setVisible(true);
                         syncNowBtn->setVisible(false);
                         disconnectBtn->setVisible(false);
                         if (!folders.isEmpty()) {

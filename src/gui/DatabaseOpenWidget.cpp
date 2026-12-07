@@ -22,6 +22,7 @@
 #include "config-keepassx.h"
 #ifdef KPXC_FEATURE_NETWORK
 #include "cloud/CloudSyncManager.h"
+#include "gui/styles/qafl/QaflOpenFromCloud.h" // QAFL-HOOK: open existing cloud vault from unlock error
 #endif
 #include "gui/FileDialog.h"
 #include "gui/Icons.h"
@@ -75,6 +76,8 @@ DatabaseOpenWidget::DatabaseOpenWidget(QWidget* parent)
     Qafl::IconTheme::watchPublicUnlockIcon(m_ui->dbIconLabel, m_db); // QAFL-HOOK: live public unlock icon
 
     m_ui->messageWidget->setHidden(true);
+    m_ui->messageWidget->setWordWrap(true);
+    m_ui->messageWidget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
 
     m_hideTimer.setInterval(clearFormsDelay);
     m_hideTimer.setSingleShot(true);
@@ -290,11 +293,14 @@ void DatabaseOpenWidget::load(const QString& filename, bool deferCloudDownload, 
 
     clearForms();
     m_downloadingCloudVault = false;
-    if (m_cloudRetryAction) {
-        m_ui->messageWidget->removeAction(m_cloudRetryAction);
-        m_cloudRetryAction->deleteLater();
-        m_cloudRetryAction.clear();
+    const auto existingActions = m_ui->messageWidget->actions();
+    for (QAction* act : existingActions) {
+        if (act == m_cloudRetryAction || act->property("qaflCloudMessageAction").toBool()) {
+            m_ui->messageWidget->removeAction(act);
+            act->deleteLater();
+        }
     }
+    m_cloudRetryAction.clear();
 
     m_filename = filename;
 
@@ -383,11 +389,14 @@ void DatabaseOpenWidget::ensureCloudOnlyVaultReady(bool unlockAfterDownload)
         return;
     }
 
-    if (m_cloudRetryAction) {
-        m_ui->messageWidget->removeAction(m_cloudRetryAction);
-        m_cloudRetryAction->deleteLater();
-        m_cloudRetryAction.clear();
+    const auto oldActions = m_ui->messageWidget->actions();
+    for (QAction* act : oldActions) {
+        if (act == m_cloudRetryAction || act->property("qaflCloudMessageAction").toBool()) {
+            m_ui->messageWidget->removeAction(act);
+            act->deleteLater();
+        }
     }
+    m_cloudRetryAction.clear();
 
     m_downloadingCloudVault = true;
     setUserInteractionLock(true);
@@ -399,56 +408,79 @@ void DatabaseOpenWidget::ensureCloudOnlyVaultReady(bool unlockAfterDownload)
         tr("Downloading encrypted vault from %1…").arg(displayProvider),
         MessageWidget::Information,
         MessageWidget::DisableAutoHide);
+    m_ui->messageWidget->updateGeometry();
+    m_ui->messageWidget->adjustSize();
 
     QPointer<DatabaseOpenWidget> self(this);
-    mgr->ensureCloudVaultReady(targetPath, [self, targetPath, unlockAfterDownload](bool ok, const QString& error) {
-        if (!self || self->m_filename != targetPath) {
-            return;
-        }
-        self->m_downloadingCloudVault = false;
-        self->m_deferCloudDownload = false;
-        if (ok) {
-            self->m_ui->messageWidget->hideMessage();
-            self->refreshPublicHeaders();
-            self->toggleQuickUnlockScreen();
-            if (unlockAfterDownload && self->m_pendingUnlockKey) {
-                auto key = self->m_pendingUnlockKey;
-                const bool blockQuick = self->m_pendingUnlockBlockQuickUnlock;
-                self->m_pendingUnlockKey.clear();
-                self->m_pendingUnlockBlockQuickUnlock = false;
-                self->setUserInteractionLock(false);
-                self->startDatabaseUnlockWithKey(key, blockQuick);
+    mgr->ensureCloudVaultReady(
+        targetPath, [self, targetPath, providerName, unlockAfterDownload](bool ok, const QString& error) {
+            if (!self || self->m_filename != targetPath) {
                 return;
             }
-            self->setUserInteractionLock(false);
-            if (unlockAfterDownload) {
-                self->openDatabase();
-            } else {
-                self->m_ui->editPassword->setFocus();
-                self->maybeAutoPromptQuickUnlock();
+            self->m_downloadingCloudVault = false;
+            self->m_deferCloudDownload = false;
+            if (ok) {
+                self->m_ui->messageWidget->hideMessage();
+                self->refreshPublicHeaders();
+                self->toggleQuickUnlockScreen();
+                if (unlockAfterDownload && self->m_pendingUnlockKey) {
+                    auto key = self->m_pendingUnlockKey;
+                    const bool blockQuick = self->m_pendingUnlockBlockQuickUnlock;
+                    self->m_pendingUnlockKey.clear();
+                    self->m_pendingUnlockBlockQuickUnlock = false;
+                    self->setUserInteractionLock(false);
+                    self->startDatabaseUnlockWithKey(key, blockQuick);
+                    return;
+                }
+                self->setUserInteractionLock(false);
+                if (unlockAfterDownload) {
+                    self->openDatabase();
+                } else {
+                    self->m_ui->editPassword->setFocus();
+                    self->maybeAutoPromptQuickUnlock();
+                }
+                return;
             }
-            return;
-        }
 
-        self->m_pendingUnlockKey.clear();
-        self->m_pendingUnlockBlockQuickUnlock = false;
-        self->setUserInteractionLock(false);
-        auto* retryAction = new QAction(tr("Retry"), self);
-        connect(retryAction, &QAction::triggered, self, [self, unlockAfterDownload]() {
-            if (self) {
-                self->ensureCloudOnlyVaultReady(unlockAfterDownload);
+            self->m_pendingUnlockKey.clear();
+            self->m_pendingUnlockBlockQuickUnlock = false;
+            self->setUserInteractionLock(false);
+
+            auto* retryAction = new QAction(tr("Retry"), self);
+            retryAction->setProperty("qaflCloudMessageAction", true);
+            connect(retryAction, &QAction::triggered, self, [self, unlockAfterDownload]() {
+                if (self) {
+                    self->ensureCloudOnlyVaultReady(unlockAfterDownload);
+                }
+            });
+            self->m_cloudRetryAction = retryAction;
+            self->m_ui->messageWidget->addAction(retryAction);
+
+            auto* openFromCloudAction = new QAction(tr("Open from cloud…"), self);
+            openFromCloudAction->setProperty("qaflCloudMessageAction", true);
+            connect(openFromCloudAction, &QAction::triggered, self, [self]() {
+                if (!self) {
+                    return;
+                }
+                const QString picked = Qafl::OpenFromCloud::promptAndDownloadVault(self->window());
+                if (!picked.isEmpty()) {
+                    if (auto* mw = qobject_cast<MainWindow*>(self->window())) {
+                        mw->openDatabase(picked);
+                    }
+                }
+            });
+            self->m_ui->messageWidget->addAction(openFromCloudAction);
+
+            const QString msg = !providerName.isEmpty()
+                                    ? tr("Could not load cloud vault from %1 — %2").arg(providerName, error)
+                                    : tr("Could not load cloud vault — %1").arg(error);
+            self->m_ui->messageWidget->showMessage(msg, MessageWidget::Error, MessageWidget::DisableAutoHide);
+            self->m_ui->messageWidget->updateGeometry();
+            self->m_ui->messageWidget->adjustSize();
+            if (unlockAfterDownload) {
+                emit self->openOperationFinished();
             }
         });
-        self->m_cloudRetryAction = retryAction;
-        self->m_ui->messageWidget->addAction(retryAction);
-        self->m_ui->messageWidget->showMessage(
-            tr("Cloud-only vault requires an internet connection — %1").arg(error),
-            MessageWidget::Error,
-            MessageWidget::DisableAutoHide);
-        if (unlockAfterDownload) {
-            emit self->openOperationFinished();
-        }
-    });
 #else
     Q_UNUSED(unlockAfterDownload)
 #endif

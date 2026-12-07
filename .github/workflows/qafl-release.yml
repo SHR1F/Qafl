@@ -1,7 +1,8 @@
 # Official GitHub Release workflow for Qafl (Windows x64)
 # Builds Release Qafl.exe + keepassxc-proxy.exe + runtime DLLs, compiles Qafl-Setup-<version>-x64.exe
-# via Inno Setup 6, creates Qafl-<version>-win64-portable.zip, writes SHA256SUMS.txt, and publishes
-# all 3 assets to GitHub Releases.
+# via Inno Setup 6, builds Qafl-Browser-<version>-chromium.zip (when browser-extension/ exists),
+# creates Qafl-<version>-win64-portable.zip, writes SHA256SUMS.txt, and publishes all assets to
+# GitHub Releases.
 name: Qafl Windows Release
 
 on:
@@ -129,6 +130,8 @@ jobs:
           QAFL_GDRIVE_CLIENT_SECRET: ${{ secrets.QAFL_GDRIVE_CLIENT_SECRET }}
           QAFL_DROPBOX_CLIENT_ID: ${{ secrets.QAFL_DROPBOX_CLIENT_ID }}
         run: |
+          $buildType = if ($env:QAFL_IS_PRERELEASE -eq 'true') { 'Snapshot' } else { 'Release' }
+          Write-Host "Configuring KEEPASSXC_BUILD_TYPE=$buildType"
           $qrRelease = "$PWD/build/vcpkg_installed/$env:QAFL_TRIPLET/lib/qrencode.lib"
           $cmakeArgs = @(
             '-S', '.',
@@ -136,6 +139,7 @@ jobs:
             '-G', 'Ninja',
             "-DQRENCODE_LIBRARY_DEBUG=$qrRelease",
             '-DCMAKE_BUILD_TYPE=Release',
+            "-DKEEPASSXC_BUILD_TYPE=$buildType",
             "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake",
             "-DVCPKG_TARGET_TRIPLET=$env:QAFL_TRIPLET",
             "-DVCPKG_HOST_TRIPLET=$env:QAFL_TRIPLET",
@@ -224,6 +228,50 @@ jobs:
           if (-not (Test-Path $setupExe)) { throw "Expected installer missing: $setupExe" }
           "QAFL_RELEASE_DIR=$releaseDir" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
+      - name: Setup Node.js (Qafl Browser extension)
+        if: hashFiles('browser-extension/package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build Qafl Browser extension (Chromium MV3)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "browser-extension\package.json")) {
+            Write-Host "browser-extension/package.json not present; skipping extension package."
+            exit 0
+          }
+          Push-Location "browser-extension"
+          try {
+            if (Test-Path "package-lock.json") {
+              npm ci
+            } else {
+              npm install
+            }
+            if ($LASTEXITCODE -ne 0) { throw "Browser extension npm install/ci failed." }
+            npm test
+            if ($LASTEXITCODE -ne 0) { throw "Browser extension tests failed." }
+            npm run build
+            if ($LASTEXITCODE -ne 0) { throw "Browser extension build failed." }
+          } finally {
+            Pop-Location
+          }
+          $distDir = Join-Path $env:GITHUB_WORKSPACE "browser-extension\dist"
+          if (-not (Test-Path (Join-Path $distDir "manifest.json"))) {
+            throw "Expected browser-extension/dist/manifest.json missing after build."
+          }
+          $extZipName = "Qafl-Browser-$env:QAFL_RELEASE_VER-chromium.zip"
+          $extZipPath = Join-Path $env:QAFL_RELEASE_DIR $extZipName
+          if (Test-Path -LiteralPath $extZipPath) {
+            Remove-Item -LiteralPath $extZipPath -Force
+          }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory($distDir, $extZipPath, 'Optimal', $false)
+          if (-not (Test-Path -LiteralPath $extZipPath)) {
+            throw "Expected extension ZIP missing: $extZipPath"
+          }
+          Write-Host "Built $extZipName"
+
       - name: Build Portable ZIP & SHA256SUMS.txt
         shell: pwsh
         run: |
@@ -237,13 +285,19 @@ jobs:
           [IO.Compression.ZipFile]::CreateFromDirectory($portableStage, $zipPath, 'Optimal', $true)
 
           $setupName = "Qafl-Setup-$env:QAFL_RELEASE_VER-x64.exe"
-          $setupPath = Join-Path $env:QAFL_RELEASE_DIR $setupName
+          $extZipName = "Qafl-Browser-$env:QAFL_RELEASE_VER-chromium.zip"
           $sumsPath = Join-Path $env:QAFL_RELEASE_DIR "SHA256SUMS.txt"
 
+          $assetNames = @($setupName, $zipName)
+          if (Test-Path -LiteralPath (Join-Path $env:QAFL_RELEASE_DIR $extZipName)) {
+            $assetNames += $extZipName
+          }
+
           $lines = @()
-          foreach ($pair in @(@($setupPath, $setupName), @($zipPath, $zipName))) {
-            $hash = (Get-FileHash -LiteralPath $pair[0] -Algorithm SHA256).Hash.ToLowerInvariant()
-            $lines += "$hash  $($pair[1])"
+          foreach ($name in $assetNames) {
+            $path = Join-Path $env:QAFL_RELEASE_DIR $name
+            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            $lines += "$hash  $name"
           }
           $lines -join "`n" | Set-Content -LiteralPath $sumsPath -Encoding ascii -NoNewline
           "`n" | Add-Content -LiteralPath $sumsPath -Encoding ascii -NoNewline
@@ -267,17 +321,22 @@ jobs:
           $dir = $env:QAFL_RELEASE_DIR
           $setup = Join-Path $dir "Qafl-Setup-$ver-x64.exe"
           $zip = Join-Path $dir "Qafl-$ver-win64-portable.zip"
+          $extZip = Join-Path $dir "Qafl-Browser-$ver-chromium.zip"
           $sums = Join-Path $dir "SHA256SUMS.txt"
+
+          $assets = @($setup, $zip)
+          if (Test-Path -LiteralPath $extZip) {
+            $assets += $extZip
+          }
+          $assets += $sums
 
           gh release view $tag 2>$null | Out-Null
           $exists = ($LASTEXITCODE -eq 0)
 
           if ($exists) {
-            gh release upload $tag $setup $zip $sums --clobber
+            & gh release upload $tag @assets --clobber
           } else {
-            $ghArgs = @(
-              'release', 'create', $tag,
-              $setup, $zip, $sums,
+            $ghArgs = @('release', 'create', $tag) + $assets + @(
               '--title', "Qafl $ver",
               '--generate-notes'
             )

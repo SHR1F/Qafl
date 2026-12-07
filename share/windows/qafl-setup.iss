@@ -73,7 +73,7 @@ Name: "kdbxassoc"; Description: "Associate .kdbx password vault files with Qafl"
 [Files]
 ; Core executables
 Source: "{#SourceDir}\Qafl.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\keepassxc-proxy.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\keepassxc-proxy.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace skipifsourcedoesntexist
 
 ; All deployed Qt6, ZXing, zint, Botan, and compiler runtime DLLs
 Source: "{#SourceDir}\*.dll"; DestDir: "{app}"; Flags: ignoreversion
@@ -114,3 +114,14 @@ Root: HKA; Subkey: "Software\Classes\Qafl.KdbxFile\shell\open\command"; ValueTyp
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Result := '';
+  // Browser native messaging hosts may keep keepassxc-proxy.exe locked during upgrades.
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM keepassxc-proxy.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(200);
+end;

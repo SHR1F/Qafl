@@ -915,6 +915,20 @@ private slots:
         QVERIFY(iss.contains(QStringLiteral(R"(WizardSmallImageFile={#RepoRoot}\share\windows\qafl-inno-small.bmp)")));
         QVERIFY(iss.contains(QStringLiteral(R"(docs\design\qafl-logo\qafl-kdbx.ico)")));
         QVERIFY(iss.contains(QStringLiteral(R"({app}\share\icons\qafl-kdbx.ico,0)")));
+        QVERIFY2(iss.contains(QStringLiteral("PrepareToInstall")),
+                 "qafl-setup.iss must define PrepareToInstall to stop locked proxy processes");
+        QVERIFY2(iss.contains(QStringLiteral("keepassxc-proxy.exe")),
+                 "qafl-setup.iss must deploy and stop keepassxc-proxy.exe");
+        QVERIFY2(iss.contains(QStringLiteral("restartreplace")),
+                 "qafl-setup.iss must mark keepassxc-proxy.exe with restartreplace");
+
+        // Release workflow configures stable releases with -DKEEPASSXC_BUILD_TYPE=Release (not Snapshot)
+        // and packages the Chromium MV3 browser extension when present.
+        const auto releaseWorkflow = QString::fromUtf8(readFile(base.filePath(".github/workflows/qafl-release.yml")));
+        QVERIFY2(releaseWorkflow.contains(QStringLiteral("-DKEEPASSXC_BUILD_TYPE=")),
+                 "qafl-release.yml must pass -DKEEPASSXC_BUILD_TYPE= to CMake");
+        QVERIFY2(releaseWorkflow.contains(QStringLiteral("Qafl-Browser-")),
+                 "qafl-release.yml must package Qafl-Browser Chromium extension archive");
 
         for (const auto* rel : {"docs/design/qafl-logo/qafl.ico", "docs/design/qafl-logo/qafl-kdbx.ico"}) {
             const QFileInfo icoInfo(base.filePath(rel));
