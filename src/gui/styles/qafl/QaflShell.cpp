@@ -3155,7 +3155,7 @@ namespace Qafl::Shell
             return groups ? dynamic_cast<Sidebar*>(groups->parentWidget()) : nullptr;
         }
 
-        constexpr int ThemeSwitcherCollapseWidth = 1040;
+        constexpr int ThemeSwitcherCollapseWidth = 980;
 
         QString activeThemeMode()
         {

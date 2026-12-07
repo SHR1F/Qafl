@@ -2643,6 +2643,7 @@ void TestGui::checkSaveDatabase()
     int i = 0;
     do {
         triggerAction("actionDatabaseSave");
+        QTRY_VERIFY_WITH_TIMEOUT(!m_db->isSaving(), 10000);
         if (!m_db->isModified()) {
             checkDatabase();
             return;

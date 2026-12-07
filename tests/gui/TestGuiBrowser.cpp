@@ -110,7 +110,9 @@ void TestGuiBrowser::init()
     QTest::keyClick(editPassword, Qt::Key_Enter);
 
     m_dbWidget = m_tabWidget->currentDatabaseWidget();
+    QTRY_VERIFY(!m_dbWidget->isLocked());
     m_db = m_dbWidget->database();
+    QApplication::processEvents();
 }
 
 // Every test ends with closing the temp database without saving

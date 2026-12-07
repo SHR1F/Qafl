@@ -1347,9 +1347,19 @@ namespace Qafl::SettingsPages
 
                 connect(m_dialog, &ApplicationSettingsWidget::settingsLoaded, this, [this] {
                     syncDynamicControls();
-                    refreshBackupsAsync();
+                    m_backupsDirty = true;
+                    if (m_stack && m_stack->currentIndex() == BackupsPage && m_dialog->isVisible()) {
+                        m_backupsDirty = false;
+                        refreshBackupsAsync();
+                    }
                     if (m_languageRestartBanner) {
                         m_languageRestartBanner->hide();
+                    }
+                });
+                connect(m_stack, &QStackedWidget::currentChanged, this, [this](int index) {
+                    if (index == BackupsPage && m_backupsDirty) {
+                        m_backupsDirty = false;
+                        refreshBackupsAsync();
                     }
                 });
                 connect(m_dialog, &ApplicationSettingsWidget::languageChangePending, this, [this](const QString& lang) {
@@ -1440,10 +1450,14 @@ namespace Qafl::SettingsPages
                     switch (event->type()) {
                     case QEvent::Show:
                         absorbExtraPages();
-                        reapplyTabOrders();
-                        syncDynamicControls();
-                        refreshBackupsAsync();
+                        if (m_stack && m_stack->currentIndex() == BackupsPage && m_backupsDirty) {
+                            m_backupsDirty = false;
+                            refreshBackupsAsync();
+                        }
                         refreshDoneButtonDirection();
+                        break;
+                    case QEvent::Hide:
+                        m_backupsDirty = true;
                         break;
                     case QEvent::FontChange:
                         updateSidebarWidth(m_categories);
@@ -4620,6 +4634,7 @@ namespace Qafl::SettingsPages
             QPointer<QPushButton> m_restoreBackupButton;
             QPointer<QFrame> m_cloudSyncSlot;
             quint64 m_backupScanGen = 0;
+            bool m_backupsDirty = true;
             QPointer<QLineEdit> m_shortcutWidget;
             QPointer<QPushButton> m_shortcutConfigureButton;
             QWidget* m_browserColumn = nullptr;
