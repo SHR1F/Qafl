@@ -173,6 +173,7 @@ namespace Qafl::Updater
 
         ReleaseInfo m_release;
         bool m_downloading = false;
+        bool m_applyingPalette = false;
 
         QLabel* m_iconLabel = nullptr;
         QLabel* m_titleLabel = nullptr;

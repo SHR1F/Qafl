@@ -172,6 +172,31 @@ private slots:
         // Missing file entry in SHA256SUMS.txt -> MUST fail verification!
         QVERIFY(!Qafl::Updater::verifyInstallerSha256(filePath, QStringLiteral("Qafl-Setup-9.9.9-x64.exe"), sums, &err));
     }
+
+    void updateDialogConstructsAndTransitionsCleanly()
+    {
+        Qafl::Updater::UpdateDialog dlg;
+        dlg.showChecking();
+
+        Qafl::Updater::ReleaseInfo info;
+        info.version = QStringLiteral("1.1.1");
+        info.tagName = QStringLiteral("v1.1.1");
+        info.releaseNotes = QStringLiteral("### Notes\n- Fixed updater dialog crash");
+        info.installerName = QStringLiteral("Qafl-Setup-1.1.1-x64.exe");
+        info.installerUrl = QUrl(QStringLiteral("https://github.com/SHR1F/Qafl/releases/download/v1.1.1/Qafl-Setup-1.1.1-x64.exe"));
+        info.checksumsUrl = QUrl(QStringLiteral("https://github.com/SHR1F/Qafl/releases/download/v1.1.1/SHA256SUMS.txt"));
+        info.htmlUrl = QUrl(QStringLiteral("https://github.com/SHR1F/Qafl/releases/tag/v1.1.1"));
+
+        dlg.showRelease(info);
+        dlg.showUpToDate();
+        dlg.showError(QStringLiteral("Network unreachable"));
+
+        QEvent styleEvt(QEvent::StyleChange);
+        QCoreApplication::sendEvent(&dlg, &styleEvt);
+        QEvent palEvt(QEvent::PaletteChange);
+        QCoreApplication::sendEvent(&dlg, &palEvt);
+        QVERIFY(true);
+    }
 };
 
 QTEST_MAIN(TestQaflUpdater)

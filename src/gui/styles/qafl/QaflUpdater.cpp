@@ -514,6 +514,9 @@ namespace Qafl::Updater
     void Manager::checkForUpdates(bool manual)
     {
         if (m_checkReply) {
+            if (manual) {
+                m_checkManual = true;
+            }
             return;
         }
         if (!manual && config()) {
@@ -828,7 +831,9 @@ namespace Qafl::Updater
 
         m_iconLabel = new QLabel(this);
         m_iconLabel->setFixedSize(48, 48);
-        m_iconLabel->setPixmap(icons()->applicationIcon().pixmap(QSize(48, 48), devicePixelRatioF()));
+        if (icons()) {
+            m_iconLabel->setPixmap(icons()->applicationIcon().pixmap(QSize(48, 48), devicePixelRatioF()));
+        }
         header->addWidget(m_iconLabel, 0, Qt::AlignTop);
 
         auto* headingCol = new QVBoxLayout();
@@ -1073,18 +1078,22 @@ namespace Qafl::Updater
 
     void UpdateDialog::applyPalette()
     {
-        if (!isActive()) {
+        if (!isActive() || m_applyingPalette) {
             return;
         }
+        m_applyingPalette = true;
         const auto colors = current();
         QPalette dlgPal = palette();
         dlgPal.setColor(QPalette::Window, QColor(colors.bgWindow));
         setPalette(dlgPal);
 
-        QPalette notesPal = m_notesView->palette();
-        notesPal.setColor(QPalette::Base, QColor(colors.bgSurface));
-        notesPal.setColor(QPalette::Text, QColor(colors.textPrimary));
-        m_notesView->setPalette(notesPal);
+        if (m_notesView) {
+            QPalette notesPal = m_notesView->palette();
+            notesPal.setColor(QPalette::Base, QColor(colors.bgSurface));
+            notesPal.setColor(QPalette::Text, QColor(colors.textPrimary));
+            m_notesView->setPalette(notesPal);
+        }
+        m_applyingPalette = false;
     }
 
     void UpdateDialog::startUpdateDownload()
