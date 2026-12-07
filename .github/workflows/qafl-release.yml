@@ -99,6 +99,29 @@ jobs:
           & $nuget sources add -Source $feed -Name QaflCache -UserName $env:OWNER -Password $env:GH_TOKEN -StorePasswordInClearText | Out-Null
           "VCPKG_BINARY_SOURCES=clear;nuget,$feed,read" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
+      - name: Build static ZXing-cpp (reader-only, offline QR scanning)
+        shell: pwsh
+        run: |
+          $zxSrc = "$env:QAFL_WORK\zxing-src"
+          $zxBuild = "$env:QAFL_WORK\zxing-build"
+          $zxInst = "$env:QAFL_WORK\zxing-install"
+          git clone --quiet --depth 1 --branch v3.1.1 https://github.com/zxing-cpp/zxing-cpp.git $zxSrc
+          cmake -S $zxSrc -B $zxBuild -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_INSTALL_PREFIX=$zxInst `
+            -DBUILD_SHARED_LIBS=OFF `
+            -DZXING_READERS=ON `
+            -DZXING_WRITERS=OFF `
+            -DZXING_EXAMPLES=OFF `
+            -DZXING_C_API=OFF `
+            -DZXING_UNIT_TESTS=OFF
+          if ($LASTEXITCODE -ne 0) { throw "ZXing-cpp configure failed." }
+          cmake --build $zxBuild --parallel
+          if ($LASTEXITCODE -ne 0) { throw "ZXing-cpp build failed." }
+          cmake --install $zxBuild
+          if ($LASTEXITCODE -ne 0) { throw "ZXing-cpp install failed." }
+          "QAFL_ZXING_DIR=$zxInst/lib/cmake/ZXing" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Configure Release build
         shell: pwsh
         env:
@@ -119,6 +142,7 @@ jobs:
             "-DVCPKG_INSTALL_OPTIONS=--clean-after-build;--x-buildtrees-root=$env:QAFL_WORK/vb",
             "-DQAFL_VERSION=$env:QAFL_RELEASE_VER",
             "-DQAFL_VERSION_DISPLAY=$env:QAFL_RELEASE_VER",
+            "-DZXing_DIR=$env:QAFL_ZXING_DIR",
             '-DWITH_BUILD_QT=ON',
             '-DWITH_TESTS=OFF',
             '-DWITH_GUI_TESTS=OFF',
