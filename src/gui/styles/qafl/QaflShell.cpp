@@ -1401,6 +1401,18 @@ namespace Qafl::Shell
                         painter->setPen(Qt::NoPen);
                         painter->setBrush(QColor(colors.accentSubtle));
                         painter->drawRoundedRect(pill, 8.0, 8.0);
+                        // Depth-0 root rows have no branch column when rootIsDecorated is false, so paint the
+                        // single leading accent bar here only when opt.rect contains the row's leading edge.
+                        const bool rtl = opt.direction == Qt::RightToLeft;
+                        const bool hasLeadingEdge = rtl ? (rect.right() >= viewportW - 8) : (rect.left() <= 7);
+                        if (hasLeadingEdge) {
+                            const int barX = rtl ? fullRow.right() - 4 - 3 + 1 : fullRow.left() + 4;
+                            const int barH = (std::max)(10, fullRow.height() - 16);
+                            painter->setBrush(QColor(colors.accent));
+                            painter->drawRoundedRect(QRectF(barX, fullRow.top() + (fullRow.height() - barH) / 2.0, 3.0, barH),
+                                                     1.5,
+                                                     1.5);
+                        }
                     } else {
                         const bool dark = isDark();
                         const bool highContrast = Settings::themeOverride() != Settings::ThemeOverride::None;
@@ -1422,10 +1434,10 @@ namespace Qafl::Shell
                     painter->restore();
                 }
 
-                // Distinctive 22x22 semantic tinted folder badge (or custom folder icon when enabled).
+                // Distinctive 22x22 semantic tinted folder badge aligned flush with top nav icons.
                 const int badgeSide = Metrics::s(22);
                 const int glyphSide = Metrics::s(13);
-                const int iconLeading = rect.left() + 4;
+                const int iconLeading = rect.left() + 11;
                 const QRect badgeRect =
                     visual(QRect(iconLeading, rect.top() + (rect.height() - badgeSide) / 2, badgeSide, badgeSide));
                 const bool useCleanLucide =
@@ -1860,10 +1872,16 @@ namespace Qafl::Shell
                 m_foldersHeader->setFixedHeight(RowHeight);
                 Type::apply(m_foldersHeader, Type::subtitle);
                 m_groups->setProperty("qaflShellFolders", true);
-                m_groups->setIndentation(16);
+                const auto applyFolderTreeStyle = [this](bool active) {
+                    m_groups->setRootIsDecorated(!active);
+                    m_groups->setIndentation(active ? Metrics::s(16) : 20);
+                };
+                applyFolderTreeStyle(isActive());
+                connect(&Settings::changes(), &Settings::Changes::themeActiveChanged, this, applyFolderTreeStyle);
                 auto* folderHover = new FolderHoverAnimator(m_groups);
                 m_groups->setItemDelegate(new FolderDelegate(m_groups, folderHover));
                 m_groups->installEventFilter(this);
+                m_groups->viewport()->installEventFilter(this);
 
                 auto* layout = new QVBoxLayout(this);
                 layout->setContentsMargins(0, 4, 0, 0);
@@ -1945,6 +1963,10 @@ namespace Qafl::Shell
                     }
                 });
                 connect(m_groups, &QAbstractItemView::clicked, this, [this](const QModelIndex& clicked) {
+                    const QPersistentModelIndex prevSelected = m_groupBeforePress;
+                    const bool wasSuppressed = m_wasSuppressedBeforePress;
+                    m_groupBeforePress = QPersistentModelIndex();
+                    m_wasSuppressedBeforePress = false;
                     m_sidebarQuery.clear();
                     if (!m_suppressLeaveHome) {
                         hideHome();
@@ -1953,6 +1975,14 @@ namespace Qafl::Shell
                     if (clicked == m_groups->currentIndex() && m_database->isSearchActive()
                         && !config()->get(Config::SearchLimitGroup).toBool()) {
                         m_database->endSearch();
+                    }
+                    // Click-anywhere-on-folder expand/collapse (no left disclosure arrow needed).
+                    if (isActive() && m_groups->model() && m_groups->model()->hasChildren(clicked)) {
+                        if (!m_groups->isExpanded(clicked)) {
+                            m_groups->expand(clicked);
+                        } else if (prevSelected == clicked && !wasSuppressed) {
+                            m_groups->collapse(clicked);
+                        }
                     }
                 });
                 connect(m_groups, &QAbstractItemView::activated, this, [this](const QModelIndex&) {
@@ -2145,6 +2175,9 @@ namespace Qafl::Shell
                         }
                     }
                     m_foldersHeader->setFixedHeight(Metrics::sidebarRowHeight());
+                    if (isActive()) {
+                        m_groups->setIndentation(Metrics::s(16));
+                    }
                     m_groups->doItemsLayout();
                     m_groups->viewport()->update();
                     update();
@@ -2740,6 +2773,13 @@ namespace Qafl::Shell
                     && (event->type() == QEvent::ShowToParent || event->type() == QEvent::HideToParent)) {
                     updateEmptyNotice();
                 }
+                if (watched == m_groups->viewport() && event->type() == QEvent::MouseButtonPress) {
+                    const auto* mouseEvent = static_cast<QMouseEvent*>(event);
+                    if (mouseEvent->button() == Qt::LeftButton) {
+                        m_groupBeforePress = m_groups->currentIndex();
+                        m_wasSuppressedBeforePress = m_groups->property("qaflShellSuppressSelection").toBool();
+                    }
+                }
                 if (watched == m_groups && event->type() == QEvent::KeyPress) {
                     const auto* keyEvent = static_cast<QKeyEvent*>(event);
                     if (keyEvent->key() == Qt::Key_Up && keyEvent->modifiers() == Qt::NoModifier) {
@@ -3101,6 +3141,8 @@ namespace Qafl::Shell
             bool m_suppressLeaveHome = false;
             QString m_sidebarQuery;
             QPersistentModelIndex m_hiddenRecycleIndex;
+            QPersistentModelIndex m_groupBeforePress;
+            bool m_wasSuppressedBeforePress = false;
         };
 
         Sidebar* sidebarFor(const DatabaseWidget* database)

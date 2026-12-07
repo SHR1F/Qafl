@@ -2466,7 +2466,7 @@ namespace Qafl::SettingsPages
                 oauthCancelBtn->setAccessibleDescription(Text::tr("Cancel the in-progress browser sign-in."));
                 oauthCancelBtn->hide();
 
-                auto* oauthCredsToggle = new QPushButton(Text::tr("OAuth app credentials"), oauthPage);
+                auto* oauthCredsToggle = new QPushButton(Text::tr("Use custom OAuth app"), oauthPage);
                 oauthCredsToggle->setObjectName(QStringLiteral("qaflCloudOAuthCredsToggle"));
                 oauthCredsToggle->setProperty("qaflLinkButton", true);
                 oauthCredsToggle->setCheckable(true);
@@ -2734,8 +2734,10 @@ namespace Qafl::SettingsPages
                                                         ? Text::tr("Last synced %1")
                                                               .arg(Qafl::formatDateTime(profile->lastSyncedAtUtc.toLocalTime()))
                                                         : Text::tr("Ready to sync");
-                        statusDetail->setText(engine && !engine->lastError().isEmpty() ? engine->lastError() : lastSyncStr);
+                        const QString syncErr = engine ? engine->lastError().trimmed() : QString();
+                        statusDetail->setText(!syncErr.isEmpty() ? syncErr : lastSyncStr);
                         statusPill->setText(engine ? engine->statusSubtitle() : Text::tr("Connected"));
+                        statusPill->setToolTip(!syncErr.isEmpty() ? syncErr : lastSyncStr);
                         syncNowBtn->setVisible(true);
                         syncNowBtn->setEnabled(engine != nullptr);
                         disconnectBtn->setVisible(true);

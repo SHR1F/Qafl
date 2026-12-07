@@ -800,4 +800,136 @@ void TestQaflCloudSync::storageModeSwitchingAndCloudOnlyCacheWipe()
         QVERIFY(QFileInfo::exists(localVault));
     }
 
+void TestQaflCloudSync::googleDriveFullLifecycleAndErrorSurfacing()
+    {
+        bool folderCreated = false;
+        bool fileCreated = false;
+        bool patchHadIfMatch = false;
+        bool simulateDisabledApi = false;
+        QByteArray storedCiphertext;
+        QByteArray currentRev = QByteArrayLiteral("rev_1");
+
+        MockHttpServer api([&](const HttpRequest& req) {
+            HttpResponse resp;
+            resp.headers.append({QByteArrayLiteral("Content-Type"), QByteArrayLiteral("application/json")});
+            if (simulateDisabledApi) {
+                resp.status = 403;
+                resp.statusText = QByteArrayLiteral("Forbidden");
+                resp.body = QByteArrayLiteral(
+                    R"({"error":{"code":403,"message":"Google Drive API has not been used in project 123 or it is disabled.","errors":[{"reason":"accessNotConfigured"}]}})");
+                return resp;
+            }
+            if (req.method == "GET" && req.path.startsWith("/drive/v3/files?")) {
+                if (req.path.contains("google-apps.folder")) {
+                    resp.body = folderCreated ? QByteArrayLiteral(R"({"files":[{"id":"fld_qafl"}]})")
+                                              : QByteArrayLiteral(R"({"files":[]})");
+                } else {
+                    resp.body = fileCreated
+                                    ? (QByteArrayLiteral(R"({"files":[{"id":"drv_file_1","name":"Vault.kdbx","headRevisionId":")")
+                                       + currentRev + QByteArrayLiteral(R"(","size":")")
+                                       + QByteArray::number(storedCiphertext.size()) + QByteArrayLiteral(R"("}]})"))
+                                    : QByteArrayLiteral(R"({"files":[]})");
+                }
+            } else if (req.method == "POST" && req.path.startsWith("/drive/v3/files")) {
+                folderCreated = true;
+                resp.body = QByteArrayLiteral(R"({"id":"fld_qafl"})");
+            } else if (req.method == "POST" && req.path.startsWith("/upload/drive/v3/files")) {
+                fileCreated = true;
+                storedCiphertext = QByteArrayLiteral("kdbx-v1-bytes");
+                currentRev = QByteArrayLiteral("rev_1");
+                resp.body = QByteArrayLiteral(
+                    R"({"id":"drv_file_1","name":"Vault.kdbx","headRevisionId":"rev_1","size":"13"})");
+            } else if (req.method == "GET" && req.path.startsWith("/drive/v3/files/drv_file_1")
+                       && req.path.contains("alt=media")) {
+                resp.headers.clear();
+                resp.headers.append({QByteArrayLiteral("Content-Type"), QByteArrayLiteral("application/octet-stream")});
+                resp.body = storedCiphertext;
+            } else if (req.method == "GET" && req.path.startsWith("/drive/v3/files/drv_file_1")) {
+                resp.body = QByteArrayLiteral(R"({"id":"drv_file_1","name":"Vault.kdbx","headRevisionId":")")
+                            + currentRev + QByteArrayLiteral(R"(","size":")")
+                            + QByteArray::number(storedCiphertext.size()) + QByteArrayLiteral(R"("})");
+            } else if (req.method == "PATCH" && req.path.startsWith("/upload/drive/v3/files/drv_file_1")) {
+                if (req.headers.contains("if-match")) {
+                    patchHadIfMatch = true;
+                    resp.status = 412;
+                    resp.statusText = QByteArrayLiteral("Precondition Failed");
+                    resp.body = QByteArrayLiteral(R"({"error":{"code":412,"message":"If-Match not supported"}})");
+                    return resp;
+                }
+                storedCiphertext = req.body;
+                currentRev = QByteArrayLiteral("rev_2");
+                resp.body = QByteArrayLiteral(R"({"id":"drv_file_1","name":"Vault.kdbx","headRevisionId":"rev_2","size":")")
+                            + QByteArray::number(storedCiphertext.size()) + QByteArrayLiteral(R"("})");
+            } else {
+                resp.status = 404;
+                resp.statusText = QByteArrayLiteral("Not Found");
+            }
+            return resp;
+        });
+        QVERIFY(api.start());
+
+        QNetworkAccessManager netMgr;
+        GoogleDriveProvider gdrive(&netMgr);
+        OAuthTokenSet tokens;
+        tokens.accessToken = QByteArrayLiteral("mock-gdrive-bearer");
+
+        SyncProfile p;
+        p.provider = ProviderType::GoogleDrive;
+        p.remoteUrl = api.baseUrl().toString();
+        p.remotePath = QStringLiteral("Qafl/Vault.kdbx");
+
+        const auto runOp = [&](std::function<void(SyncCallback)> fn) {
+            QEventLoop loop;
+            SyncResult res;
+            fn([&](const SyncResult& r) {
+                res = r;
+                loop.quit();
+            });
+            loop.exec();
+            return res;
+        };
+
+        // 1) Initial stat -> not found (not an error!).
+        const SyncResult stat1 = runOp([&](SyncCallback cb) { gdrive.fetchMetadata(p, tokens, std::move(cb)); });
+        QVERIFY2(stat1.ok, qPrintable(stat1.error));
+        QVERIFY(stat1.notFound);
+
+        // 2) Initial upload -> creates Qafl folder + POST multipart upload.
+        const SyncResult up1 = runOp([&](SyncCallback cb) {
+            gdrive.uploadFile(p, tokens, QByteArrayLiteral("kdbx-v1-bytes"), {}, std::move(cb));
+        });
+        QVERIFY2(up1.ok, qPrintable(up1.error));
+        QVERIFY(folderCreated);
+        QVERIFY(fileCreated);
+        QCOMPARE(up1.meta.fileId, QStringLiteral("drv_file_1"));
+        QCOMPARE(up1.meta.etagOrRev, QStringLiteral("rev_1"));
+        p.remoteFileId = up1.meta.fileId;
+
+        // 3) Stat hit -> rev_1.
+        const SyncResult stat2 = runOp([&](SyncCallback cb) { gdrive.fetchMetadata(p, tokens, std::move(cb)); });
+        QVERIFY2(stat2.ok, qPrintable(stat2.error));
+        QVERIFY(!stat2.notFound);
+        QCOMPARE(stat2.meta.etagOrRev, QStringLiteral("rev_1"));
+
+        // 4) Update upload -> PATCH without If-Match header -> rev_2.
+        const SyncResult up2 = runOp([&](SyncCallback cb) {
+            gdrive.uploadFile(p, tokens, QByteArrayLiteral("kdbx-v2-updated-bytes"), QStringLiteral("rev_1"), std::move(cb));
+        });
+        QVERIFY2(up2.ok, qPrintable(up2.error));
+        QVERIFY(!patchHadIfMatch);
+        QCOMPARE(up2.meta.etagOrRev, QStringLiteral("rev_2"));
+
+        // 5) Download returns updated bytes.
+        const SyncResult dl = runOp([&](SyncCallback cb) { gdrive.downloadFile(p, tokens, std::move(cb)); });
+        QVERIFY2(dl.ok, qPrintable(dl.error));
+        QCOMPARE(dl.data, QByteArrayLiteral("kdbx-v2-updated-bytes"));
+
+        // 6) Google API 403 JSON error message is surfaced verbatim for the user.
+        simulateDisabledApi = true;
+        const SyncResult errRes = runOp([&](SyncCallback cb) { gdrive.fetchMetadata(p, tokens, std::move(cb)); });
+        QVERIFY(!errRes.ok);
+        QVERIFY(errRes.error.contains(QStringLiteral("Google Drive API has not been used")));
+        QVERIFY(errRes.error.contains(QStringLiteral("accessNotConfigured")));
+    }
+
 QTEST_GUILESS_MAIN(TestQaflCloudSync)

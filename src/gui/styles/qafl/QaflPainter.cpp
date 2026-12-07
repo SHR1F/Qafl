@@ -598,16 +598,18 @@ namespace Qafl::Painter
         {
             bool selected = option->state & QStyle::State_Selected;
             bool hovered = false;
+            bool hideBranchChevron = false;
             if (const auto view = sidebarView(widget)) {
-                if (view->property("qaflShellFolders").toBool()
-                    && view->property("qaflShellSuppressSelection").toBool()) {
+                const bool shellFolders = view->property("qaflShellFolders").toBool();
+                hideBranchChevron = shellFolders;
+                if (shellFolders && view->property("qaflShellSuppressSelection").toBool()) {
                     selected = false;
                 }
                 hovered = itemHover(option, view, selected);
-                // Paint under the chevron in the same branch rectangle that Qt uses for the arrow.
+                // Paint the unified row pill seamlessly across indented subfolder branch columns.
                 drawSidebarPill(option, p, view, selected, hovered);
             }
-            if (!(option->state & QStyle::State_Children)) {
+            if (hideBranchChevron || !(option->state & QStyle::State_Children)) {
                 return;
             }
 

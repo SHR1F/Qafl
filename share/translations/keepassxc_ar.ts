@@ -15219,6 +15219,10 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <source>Waiting for browser sign-in… complete authorization in your browser.</source>
         <translation>بانتظار تسجيل الدخول عبر المتصفح… أكمل التفويض في متصفحك.</translation>
     </message>
+    <message>
+        <source>Use custom OAuth app</source>
+        <translation>استخدام تطبيق OAuth مخصص</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Import</name>
@@ -17322,6 +17326,14 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>Could not create Qafl folder on Google Drive (HTTP %1).</source>
         <translation>تعذّر إنشاء مجلد قفل في Google Drive (HTTP %1).</translation>
+    </message>
+    <message>
+        <source>Could not inspect Google Drive Qafl folder (HTTP %1): %2</source>
+        <translation>تعذّر فحص مجلد قفل في Google Drive (HTTP %1): %2</translation>
+    </message>
+    <message>
+        <source>Could not create Qafl folder on Google Drive (HTTP %1): %2</source>
+        <translation>تعذّر إنشاء مجلد قفل في Google Drive (HTTP %1): %2</translation>
     </message>
     <message>
         <source>Google Drive upload failed (HTTP %1): %2</source>

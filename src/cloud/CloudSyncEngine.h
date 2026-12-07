@@ -144,6 +144,7 @@ namespace Qafl::Cloud
         bool m_inFlight = false;
         bool m_pendingResync = false;
         bool m_suppressLocalSave = false;
+        bool m_refreshedThisCycle = false;
         bool m_unlocked = true;
     };
 } // namespace Qafl::Cloud

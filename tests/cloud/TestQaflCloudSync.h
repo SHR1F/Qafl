@@ -36,6 +36,7 @@ private slots:
     void relativeBackupPathResolvesBesideVault();
     void oauthLoopbackChunkedTcpAndClientSecret();
     void storageModeSwitchingAndCloudOnlyCacheWipe();
+    void googleDriveFullLifecycleAndErrorSurfacing();
 };
 
 #endif // KEEPASSX_TESTQAFLCLOUDSYNC_H

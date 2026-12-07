@@ -283,6 +283,7 @@ namespace Qafl::Cloud
         m_backoffTimer.stop();
         m_inFlight = true;
         m_conflictRetryCount = 0;
+        m_refreshedThisCycle = false;
         m_lastCheckUtc = QDateTime::currentDateTimeUtc();
         setState(SyncState::Checking);
         beginSyncWithTokens();
@@ -352,6 +353,31 @@ namespace Qafl::Cloud
                 return;
             }
             if (metaRes.authExpired) {
+                const bool isOAuth = m_profile.provider == ProviderType::GoogleDrive
+                                     || m_profile.provider == ProviderType::Dropbox
+                                     || m_profile.provider == ProviderType::OneDrive;
+                if (isOAuth && !m_refreshedThisCycle && !tokens.refreshToken.isEmpty() && m_tokenRefresh) {
+                    m_refreshedThisCycle = true;
+                    m_tokenRefresh(m_profile,
+                                   tokens,
+                                   [this](bool ok, const OAuthTokenSet& refreshed, const QString& err) {
+                                       if (!m_unlocked) {
+                                           m_inFlight = false;
+                                           return;
+                                       }
+                                       if (!ok) {
+                                           m_inFlight = false;
+                                           setState(SyncState::AuthExpired, err);
+                                           emit authExpired();
+                                           return;
+                                       }
+                                       if (m_tokenStore) {
+                                           m_tokenStore->saveTokens(m_profile.profileId, refreshed);
+                                       }
+                                       runSyncCycle(refreshed);
+                                   });
+                    return;
+                }
                 m_inFlight = false;
                 setState(SyncState::AuthExpired, metaRes.error);
                 emit authExpired();

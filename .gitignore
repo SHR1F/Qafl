@@ -32,3 +32,6 @@ out/
 # vcpkg
 vcpkg_installed*/
 
+# Local build-time OAuth credentials (never commit secrets)
+cmake/QaflOAuthConfig.cmake
+

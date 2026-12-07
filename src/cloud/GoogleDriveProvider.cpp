@@ -46,6 +46,43 @@ namespace Qafl::Cloud
             value.replace(QLatin1Char('\''), QStringLiteral("\\'"));
             return value;
         }
+
+        QString extractGoogleApiError(const QByteArray& payload, const QString& fallback)
+        {
+            const QJsonDocument doc = QJsonDocument::fromJson(payload);
+            if (doc.isObject()) {
+                const QJsonObject root = doc.object();
+                const QJsonValue errVal = root.value(QStringLiteral("error"));
+                if (errVal.isObject()) {
+                    const QJsonObject errObj = errVal.toObject();
+                    const QString message = errObj.value(QStringLiteral("message")).toString().trimmed();
+                    const QJsonArray errors = errObj.value(QStringLiteral("errors")).toArray();
+                    QString reason;
+                    if (!errors.isEmpty() && errors.first().isObject()) {
+                        reason = errors.first().toObject().value(QStringLiteral("reason")).toString().trimmed();
+                    }
+                    if (!message.isEmpty() && !reason.isEmpty() && !message.contains(reason, Qt::CaseInsensitive)) {
+                        return QStringLiteral("%1 (%2)").arg(message, reason);
+                    }
+                    if (!message.isEmpty()) {
+                        return message;
+                    }
+                    if (!reason.isEmpty()) {
+                        return reason;
+                    }
+                } else if (errVal.isString()) {
+                    const QString desc = root.value(QStringLiteral("error_description")).toString().trimmed();
+                    const QString code = errVal.toString().trimmed();
+                    if (!desc.isEmpty()) {
+                        return QStringLiteral("%1: %2").arg(code, desc);
+                    }
+                    if (!code.isEmpty()) {
+                        return code;
+                    }
+                }
+            }
+            return fallback;
+        }
     } // namespace
 
     GoogleDriveProvider::GoogleDriveProvider(QNetworkAccessManager* netMgr, QObject* parent)
@@ -177,6 +214,7 @@ namespace Qafl::Cloud
             reply->deleteLater();
             SyncResult res;
             res.httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const QByteArray payload = reply->readAll();
             if (res.httpStatus == 401) {
                 res.authExpired = true;
                 res.error = tr("Google Drive session expired. Please sign in again.");
@@ -184,7 +222,9 @@ namespace Qafl::Cloud
                 res.ok = true;
             } else {
                 res.networkOffline = isNetworkOfflineError(reply->error());
-                res.error = tr("Google Drive check failed (HTTP %1): %2").arg(res.httpStatus).arg(reply->errorString());
+                res.error = tr("Google Drive check failed (HTTP %1): %2")
+                                .arg(res.httpStatus)
+                                .arg(extractGoogleApiError(payload, reply->errorString()));
             }
             if (cb) {
                 cb(res);
@@ -233,7 +273,7 @@ namespace Qafl::Cloud
                     res.networkOffline = isNetworkOfflineError(reply->error());
                     res.error = tr("Google Drive metadata request failed (HTTP %1): %2")
                                     .arg(res.httpStatus)
-                                    .arg(reply->errorString());
+                                    .arg(extractGoogleApiError(payload, reply->errorString()));
                 }
                 if (cb) {
                     cb(res);
@@ -248,7 +288,9 @@ namespace Qafl::Cloud
         url.setPath(QStringLiteral("/drive/v3/files"));
         QUrlQuery q;
         q.addQueryItem(QStringLiteral("q"),
-                       QStringLiteral("name = '%1' and trashed = false").arg(fileName));
+                       QStringLiteral("name = '%1' and mimeType != 'application/vnd.google-apps.folder' and trashed = false")
+                           .arg(fileName));
+        q.addQueryItem(QStringLiteral("spaces"), QStringLiteral("drive"));
         q.addQueryItem(QStringLiteral("fields"),
                        QStringLiteral("files(id,name,modifiedTime,size,sha256Checksum,md5Checksum,headRevisionId,version)"));
         q.addQueryItem(QStringLiteral("pageSize"), QStringLiteral("1"));
@@ -279,7 +321,7 @@ namespace Qafl::Cloud
                 res.networkOffline = isNetworkOfflineError(reply->error());
                 res.error = tr("Google Drive file lookup failed (HTTP %1): %2")
                                 .arg(res.httpStatus)
-                                .arg(reply->errorString());
+                                .arg(extractGoogleApiError(payload, reply->errorString()));
             }
             if (cb) {
                 cb(res);
@@ -352,7 +394,7 @@ namespace Qafl::Cloud
                     res.networkOffline = isNetworkOfflineError(reply->error());
                     res.error = tr("Google Drive download failed (HTTP %1): %2")
                                     .arg(res.httpStatus)
-                                    .arg(reply->errorString());
+                                    .arg(extractGoogleApiError(reply->readAll(), reply->errorString()));
                 }
                 if (cb) {
                     cb(res);
@@ -371,6 +413,7 @@ namespace Qafl::Cloud
         QUrlQuery q;
         q.addQueryItem(QStringLiteral("q"),
                        QStringLiteral("name = 'Qafl' and mimeType = 'application/vnd.google-apps.folder' and trashed = false"));
+        q.addQueryItem(QStringLiteral("spaces"), QStringLiteral("drive"));
         q.addQueryItem(QStringLiteral("fields"), QStringLiteral("files(id)"));
         q.addQueryItem(QStringLiteral("pageSize"), QStringLiteral("1"));
         url.setQuery(q);
@@ -384,6 +427,7 @@ namespace Qafl::Cloud
             reply->deleteLater();
             SyncResult errRes;
             errRes.httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const QByteArray payload = reply->readAll();
             if (errRes.httpStatus == 401) {
                 errRes.authExpired = true;
                 errRes.error = tr("Google Drive authorization expired.");
@@ -392,12 +436,14 @@ namespace Qafl::Cloud
             }
             if (reply->error() != QNetworkReply::NoError || errRes.httpStatus < 200 || errRes.httpStatus >= 300) {
                 errRes.networkOffline = isNetworkOfflineError(reply->error());
-                errRes.error = tr("Could not inspect Google Drive Qafl folder (HTTP %1).").arg(errRes.httpStatus);
+                errRes.error = tr("Could not inspect Google Drive Qafl folder (HTTP %1): %2")
+                                   .arg(errRes.httpStatus)
+                                   .arg(extractGoogleApiError(payload, reply->errorString()));
                 cb(false, {}, errRes);
                 return;
             }
             const QJsonArray files =
-                QJsonDocument::fromJson(reply->readAll()).object().value(QStringLiteral("files")).toArray();
+                QJsonDocument::fromJson(payload).object().value(QStringLiteral("files")).toArray();
             if (!files.isEmpty()) {
                 cb(true, files.first().toObject().value(QStringLiteral("id")).toString(), {});
                 return;
@@ -424,14 +470,17 @@ namespace Qafl::Cloud
                 createReply->deleteLater();
                 SyncResult res;
                 res.httpStatus = createReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                const QByteArray createPayload = createReply->readAll();
                 if (createReply->error() == QNetworkReply::NoError && res.httpStatus >= 200 && res.httpStatus < 300) {
                     const QString folderId =
-                        QJsonDocument::fromJson(createReply->readAll()).object().value(QStringLiteral("id")).toString();
+                        QJsonDocument::fromJson(createPayload).object().value(QStringLiteral("id")).toString();
                     cb(!folderId.isEmpty(), folderId, res);
                 } else {
                     res.authExpired = (res.httpStatus == 401);
                     res.networkOffline = isNetworkOfflineError(createReply->error());
-                    res.error = tr("Could not create Qafl folder on Google Drive (HTTP %1).").arg(res.httpStatus);
+                    res.error = tr("Could not create Qafl folder on Google Drive (HTTP %1): %2")
+                                    .arg(res.httpStatus)
+                                    .arg(extractGoogleApiError(createPayload, createReply->errorString()));
                     cb(false, {}, res);
                 }
             });
@@ -483,20 +532,22 @@ namespace Qafl::Cloud
                     reply->deleteLater();
                     SyncResult res;
                     res.httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                    const QByteArray payload = reply->readAll();
                     if (res.httpStatus == 401) {
                         res.authExpired = true;
                         res.error = tr("Google Drive authorization expired.");
                     } else if (reply->error() == QNetworkReply::NoError && res.httpStatus >= 200
                                && res.httpStatus < 300) {
                         res.ok = true;
-                        res.meta = parseFileObject(QJsonDocument::fromJson(reply->readAll()).object(), remotePath);
+                        res.meta = parseFileObject(QJsonDocument::fromJson(payload).object(), remotePath);
                         if (res.meta.contentHash.isEmpty()) {
                             res.meta.contentHash = sha;
                         }
                     } else {
                         res.networkOffline = isNetworkOfflineError(reply->error());
-                        res.error =
-                            tr("Google Drive upload failed (HTTP %1): %2").arg(res.httpStatus).arg(reply->errorString());
+                        res.error = tr("Google Drive upload failed (HTTP %1): %2")
+                                        .arg(res.httpStatus)
+                                        .arg(extractGoogleApiError(payload, reply->errorString()));
                     }
                     if (cb) {
                         cb(res);
@@ -523,9 +574,10 @@ namespace Qafl::Cloud
         req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/octet-stream"));
         req.setTransferTimeout(60000);
         applyBearerAuth(req, tokens);
-        if (!expectedRev.trimmed().isEmpty()) {
-            req.setRawHeader(QByteArrayLiteral("If-Match"), expectedRev.trimmed().toUtf8());
-        }
+        // Note: Google Drive v3 does not accept HTTP If-Match headers on PATCH uploadType=media
+        // (headRevisionId is not an HTTP ETag; sending If-Match causes HTTP 400/412). Optimistic
+        // concurrency is enforced explicitly in uploadFile() via resolveFileId() right before PATCH.
+        Q_UNUSED(expectedRev)
 
         const QByteArray sha = QCryptographicHash::hash(ciphertext, QCryptographicHash::Sha256).toHex();
         QNetworkReply* reply = m_netMgr->sendCustomRequest(req, QByteArrayLiteral("PATCH"), ciphertext);
@@ -536,6 +588,7 @@ namespace Qafl::Cloud
                     reply->deleteLater();
                     SyncResult res;
                     res.httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                    const QByteArray payload = reply->readAll();
                     if (res.httpStatus == 412 || res.httpStatus == 409) {
                         res.conflict = true;
                         res.error = tr("Google Drive vault changed on another device.");
@@ -545,14 +598,15 @@ namespace Qafl::Cloud
                     } else if (reply->error() == QNetworkReply::NoError && res.httpStatus >= 200
                                && res.httpStatus < 300) {
                         res.ok = true;
-                        res.meta = parseFileObject(QJsonDocument::fromJson(reply->readAll()).object(), remotePath);
+                        res.meta = parseFileObject(QJsonDocument::fromJson(payload).object(), remotePath);
                         if (res.meta.contentHash.isEmpty()) {
                             res.meta.contentHash = sha;
                         }
                     } else {
                         res.networkOffline = isNetworkOfflineError(reply->error());
-                        res.error =
-                            tr("Google Drive update failed (HTTP %1): %2").arg(res.httpStatus).arg(reply->errorString());
+                        res.error = tr("Google Drive update failed (HTTP %1): %2")
+                                        .arg(res.httpStatus)
+                                        .arg(extractGoogleApiError(payload, reply->errorString()));
                     }
                     if (cb) {
                         cb(res);
