@@ -56,6 +56,7 @@ public:
     void showMessage(const QString& text, MessageWidget::MessageType type, int autoHideTimeout);
 
     // Quick Unlock helper functions
+    static QUuid existingPublicUuid(const Database* db);
     void setLastPublicUuid(const QUuid& uuid);
     QUuid effectiveQuickUnlockUuid() const;
     bool canPerformQuickUnlock() const;

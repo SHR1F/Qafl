@@ -22,10 +22,12 @@
 #include "crypto/kdf/AesKdf.h"
 #include "gui/Application.h"
 #include "gui/DatabaseOpenWidget.h"
+#include "gui/DatabaseWidget.h"
 #include "gui/MessageWidget.h"
 #include "gui/PasswordWidget.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflSettings.h"
+#include "keeshare/KeeShare.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 #include "quickunlock/WindowsHello.h"
@@ -100,6 +102,7 @@ private slots:
         config()->set(Config::UpdateCheckMessageShown, true);
         config()->set(Config::Messages_HidePreReleaseWarning, KEEPASSXC_VERSION);
         Application::bootstrap(QStringLiteral("en_US"));
+        KeeShare::init(this);
         kpxcApp->applyTheme();
         Qafl::setTheme(true, false);
     }
@@ -589,6 +592,47 @@ private slots:
         widget.load(missingCloudCachePath, true, knownUuid);
         QCOMPARE(widget.effectiveQuickUnlockUuid(), knownUuid);
         QVERIFY(widget.canPerformQuickUnlock());
+    }
+
+    void unlockAndLockWithoutQuickUnlockLeavesLegacyKdbx4Clean()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString vaultPath = dir.filePath(QStringLiteral("no-public-uuid.kdbx"));
+
+        // Save a KDBX 4 vault WITHOUT calling publicUuid() (so KPXC_PUBLIC_UUID is absent).
+        auto seed = QSharedPointer<Database>::create();
+        auto kdf = QSharedPointer<AesKdf>::create();
+        kdf->setRounds(1);
+        QVERIFY(seed->changeKdf(kdf));
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("clean-vault-pass")));
+        QVERIFY(seed->setKey(key, false, false));
+        QString saveErr;
+        QVERIFY2(seed->saveAs(vaultPath, Database::Atomic, {}, &saveErr), qPrintable(saveErr));
+        QVERIFY(!seed->publicCustomData().contains(QStringLiteral("KPXC_PUBLIC_UUID")));
+
+        auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock());
+        QVERIFY(hello);
+        const auto cleanup = qScopeGuard([hello] {
+            hello->setAvailabilityProviderForTesting({});
+            config()->set(Config::AutoSaveOnExit, true);
+        });
+        hello->setAvailabilityProviderForTesting([] { return false; });
+        config()->set(Config::AutoSaveOnExit, false);
+
+        DatabaseWidget widget(vaultPath);
+        widget.performUnlockDatabase(QStringLiteral("clean-vault-pass"));
+        QVERIFY(!widget.isLocked());
+        QVERIFY(widget.database());
+        QVERIFY(!widget.database()->isModified());
+        QVERIFY(DatabaseOpenWidget::existingPublicUuid(widget.database().data()).isNull());
+        QVERIFY(!widget.database()->isModified());
+        QVERIFY(!widget.database()->publicCustomData().contains(QStringLiteral("KPXC_PUBLIC_UUID")));
+
+        // Locking when AutoSaveOnExit is false must NOT pop a Save Changes dialog or hang.
+        QVERIFY(widget.lock());
+        QVERIFY(widget.isLocked());
     }
 };
 

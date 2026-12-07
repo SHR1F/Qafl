@@ -2422,7 +2422,7 @@ bool DatabaseWidget::lock()
 #endif
 
     if (Qafl::isActive()) Qafl::Edit::clear(this); // QAFL-HOOK: clear the edit card after lock is confirmed
-    const QUuid lockedUuid = m_db->publicUuid();
+    const QUuid lockedUuid = DatabaseOpenWidget::existingPublicUuid(m_db.data());
     endSearch();
     clearAllWidgets();
     m_databaseOpenWidget->load(m_db->filePath(), true, lockedUuid);

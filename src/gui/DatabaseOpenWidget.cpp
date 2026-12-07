@@ -24,6 +24,8 @@
 #include "cloud/CloudSyncManager.h"
 #include "gui/styles/qafl/QaflOpenFromCloud.h" // QAFL-HOOK: open existing cloud vault from unlock error
 #endif
+#include "core/Database.h"
+#include "format/KeePass2.h"
 #include "gui/FileDialog.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
@@ -41,6 +43,7 @@
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QEventLoop>
 #include <QFileInfo>
@@ -342,8 +345,9 @@ void DatabaseOpenWidget::refreshPublicHeaders()
         QString error;
         m_db->open(m_filename, nullptr, &error);
         m_publicHeadersLoaded = true;
-        if (!m_db->publicUuid().isNull()) {
-            m_lastPublicUuid = m_db->publicUuid();
+        const QUuid existingUuid = existingPublicUuid(m_db.data());
+        if (!existingUuid.isNull()) {
+            m_lastPublicUuid = existingUuid;
         }
     }
 
@@ -673,14 +677,20 @@ void DatabaseOpenWidget::handleOpenResult(const OpenResult& result)
             }
         }
 
-        // Save Quick Unlock credentials silently if available (never re-prompts after master password)
-        if (!m_db->publicUuid().isNull()) {
-            m_lastPublicUuid = m_db->publicUuid();
-        }
+        // Seal Quick Unlock only when active; otherwise inspect existing UUID read-only so unmodified vaults stay clean.
         if (!result.blockQuickUnlock && isQuickUnlockAvailable()) {
-            auto keyData = result.key->serialize();
-            getQuickUnlock()->setKey(m_db->publicUuid(), keyData);
+            const QUuid uuid = m_db->publicUuid();
+            if (!uuid.isNull()) {
+                m_lastPublicUuid = uuid;
+                auto keyData = result.key->serialize();
+                getQuickUnlock()->setKey(uuid, keyData);
+            }
             m_ui->messageWidget->hideMessage();
+        } else {
+            const QUuid existingUuid = existingPublicUuid(m_db.data());
+            if (!existingUuid.isNull()) {
+                m_lastPublicUuid = existingUuid;
+            }
         }
 
         emit dialogFinished(true);
@@ -909,6 +919,26 @@ void DatabaseOpenWidget::setUserInteractionLock(bool state)
     m_unlockingDatabase = state;
 }
 
+QUuid DatabaseOpenWidget::existingPublicUuid(const Database* db)
+{
+    if (!db) {
+        return {};
+    }
+    if (db->formatVersion() < KeePass2::FILE_VERSION_4) {
+        if (db->formatVersion() == 0 && db->filePath().isEmpty()) {
+            return {};
+        }
+        QCryptographicHash hasher(QCryptographicHash::Sha256);
+        hasher.addData(db->filePath().toUtf8());
+        return QUuid::fromRfc4122(hasher.result().left(16));
+    }
+    const auto& customData = db->publicCustomData();
+    if (!customData.contains(QStringLiteral("KPXC_PUBLIC_UUID"))) {
+        return {};
+    }
+    return QUuid::fromRfc4122(customData.value(QStringLiteral("KPXC_PUBLIC_UUID")).toByteArray());
+}
+
 void DatabaseOpenWidget::setLastPublicUuid(const QUuid& uuid)
 {
     m_lastPublicUuid = uuid;
@@ -916,8 +946,11 @@ void DatabaseOpenWidget::setLastPublicUuid(const QUuid& uuid)
 
 QUuid DatabaseOpenWidget::effectiveQuickUnlockUuid() const
 {
-    if (m_publicHeadersLoaded && !m_db.isNull() && !m_db->publicUuid().isNull()) {
-        return m_db->publicUuid();
+    if (m_publicHeadersLoaded && !m_db.isNull()) {
+        const QUuid existingUuid = existingPublicUuid(m_db.data());
+        if (!existingUuid.isNull()) {
+            return existingUuid;
+        }
     }
     return m_lastPublicUuid;
 }
