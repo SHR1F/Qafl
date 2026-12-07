@@ -2316,7 +2316,8 @@ void TestCli::testYubiKeyOption()
     YubiKeySlot pKey(0, 0);
     for (auto key : keys) {
         if (YubiKey::instance()->testChallenge(key, &wouldBlock) && !wouldBlock) {
-            YubiKey::instance()->challenge(key, challenge, response);
+            QString challengeError;
+            YubiKey::instance()->challenge(key, challenge, response, challengeError);
             if (std::memcmp(response.data(), expected.data(), expected.size()) == 0) {
                 pKey = key;
                 break;

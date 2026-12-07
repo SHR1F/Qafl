@@ -157,10 +157,10 @@ jobs:
           & cmake @cmakeArgs
           if ($LASTEXITCODE -ne 0) { throw "CMake configure failed." }
 
-      - name: Build Qafl, proxy & translations
+      - name: Build Qafl, CLI, proxy & translations
         shell: pwsh
         run: |
-          cmake --build build --target Qafl keepassxc-proxy translations --parallel
+          cmake --build build --parallel
           if ($LASTEXITCODE -ne 0) { throw "Release build failed." }
 
       - name: Stage Release bundle & verify runtime DLLs + translations
@@ -269,25 +269,21 @@ jobs:
           $zip = Join-Path $dir "Qafl-$ver-win64-portable.zip"
           $sums = Join-Path $dir "SHA256SUMS.txt"
 
-          $exists = $true
-          try {
-            gh release view $tag | Out-Null
-          } catch {
-            $exists = $false
-          }
+          gh release view $tag 2>$null | Out-Null
+          $exists = ($LASTEXITCODE -eq 0)
 
           if ($exists) {
             gh release upload $tag $setup $zip $sums --clobber
           } else {
-            $args = @(
+            $ghArgs = @(
               'release', 'create', $tag,
               $setup, $zip, $sums,
               '--title', "Qafl $ver",
               '--generate-notes'
             )
             if ($env:QAFL_IS_PRERELEASE -eq 'true') {
-              $args += '--prerelease'
+              $ghArgs += '--prerelease'
             }
-            & gh @args
+            & gh @ghArgs
           }
           if ($LASTEXITCODE -ne 0) { throw "Failed to publish GitHub Release $tag" }
