@@ -19,6 +19,10 @@
 #include "DatabaseOpenWidget.h"
 #include "ui_DatabaseOpenWidget.h"
 
+#include "config-keepassx.h"
+#ifdef KPXC_FEATURE_NETWORK
+#include "cloud/CloudSyncManager.h"
+#endif
 #include "gui/FileDialog.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
@@ -31,6 +35,7 @@
 #include "keys/drivers/YubiKeyInterfaceUSB.h"
 #include "quickunlock/QuickUnlockInterface.h"
 
+#include <QAction>
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QCoreApplication>
@@ -264,41 +269,16 @@ void DatabaseOpenWidget::showMessage(const QString& text, MessageWidget::Message
 void DatabaseOpenWidget::load(const QString& filename)
 {
     clearForms();
+    m_downloadingCloudVault = false;
+    if (m_cloudRetryAction) {
+        m_ui->messageWidget->removeAction(m_cloudRetryAction);
+        m_cloudRetryAction->deleteLater();
+        m_cloudRetryAction.clear();
+    }
 
     m_filename = filename;
 
-    // Read public headers
-    QString error;
-    m_db.reset(new Database());
-    m_db->open(m_filename, nullptr, &error);
-
-    m_ui->fileNameLabel->setRawText(m_filename);
-
-    // Set the public name if defined
-    auto label = tr("Unlock Qafl Database");
-    if (!m_db->publicName().isEmpty()) {
-        label.append(QString(": %1").arg(m_db->publicName()));
-    }
-    m_ui->labelHeadline->setText(label);
-    if (Qafl::isActive()) Qafl::Onboarding::setUnlockTitle(*m_ui, m_filename, m_db->publicName()); // QAFL-HOOK: display the public vault name and path
-
-    // Apply the public color to the central unlock stack if defined
-    auto color = m_db->publicColor();
-    if (!color.isEmpty()) {
-        m_ui->centralStack->setStyleSheet(QString("QStackedWidget {border: 4px solid %1}").arg(color));
-    } else {
-        m_ui->centralStack->setStyleSheet("");
-    }
-
-    // Show the database icon if defined
-    auto iconIndex = m_db->publicIcon();
-    if (iconIndex >= 0 && iconIndex < databaseIcons()->count()) {
-        m_ui->dbIconLabel->setPixmap(databaseIcons()->icon(iconIndex, IconSize::Large));
-        m_ui->dbIconLabel->setVisible(true);
-    } else {
-        m_ui->dbIconLabel->setPixmap({});
-        m_ui->dbIconLabel->setVisible(false);
-    }
+    refreshPublicHeaders();
 
     if (config()->get(Config::RememberLastKeyFiles).toBool()) {
         auto lastKeyFiles = config()->get(Config::LastKeyFiles).toHash();
@@ -311,6 +291,119 @@ void DatabaseOpenWidget::load(const QString& filename)
 
     // Do initial auto-poll
     pollHardwareKey();
+
+#ifdef KPXC_FEATURE_NETWORK
+    if (!m_filename.isEmpty() && !QFileInfo::exists(m_filename)
+        && Qafl::Cloud::CloudSyncManager::instance()->isCloudOnlyProfilePath(m_filename)) {
+        ensureCloudOnlyVaultReady(false);
+    }
+#endif
+}
+
+void DatabaseOpenWidget::refreshPublicHeaders()
+{
+    // Read public headers
+    QString error;
+    m_db.reset(new Database());
+    m_db->open(m_filename, nullptr, &error);
+
+    m_ui->fileNameLabel->setRawText(m_filename);
+
+    // Set the public name if defined
+    auto label = tr("Unlock Qafl Database");
+    if (!m_db->publicName().isEmpty()) {
+        label.append(QStringLiteral(": %1").arg(m_db->publicName()));
+    }
+    m_ui->labelHeadline->setText(label);
+    if (Qafl::isActive()) {
+        Qafl::Onboarding::setUnlockTitle(*m_ui, m_filename, m_db->publicName()); // QAFL-HOOK: display the public vault name and path
+    }
+
+    // Apply the public color to the central unlock stack if defined
+    auto color = m_db->publicColor();
+    if (!color.isEmpty()) {
+        m_ui->centralStack->setStyleSheet(QStringLiteral("QStackedWidget {border: 4px solid %1}").arg(color));
+    } else {
+        m_ui->centralStack->setStyleSheet(QString());
+    }
+
+    // Show the database icon if defined
+    auto iconIndex = m_db->publicIcon();
+    if (iconIndex >= 0 && iconIndex < databaseIcons()->count()) {
+        m_ui->dbIconLabel->setPixmap(databaseIcons()->icon(iconIndex, IconSize::Large));
+        m_ui->dbIconLabel->setVisible(true);
+    } else {
+        m_ui->dbIconLabel->setPixmap({});
+        m_ui->dbIconLabel->setVisible(false);
+    }
+}
+
+void DatabaseOpenWidget::ensureCloudOnlyVaultReady(bool unlockAfterDownload)
+{
+#ifdef KPXC_FEATURE_NETWORK
+    if (m_downloadingCloudVault || m_filename.isEmpty()) {
+        return;
+    }
+    auto* mgr = Qafl::Cloud::CloudSyncManager::instance();
+    if (!mgr->isCloudOnlyProfilePath(m_filename)) {
+        return;
+    }
+
+    if (m_cloudRetryAction) {
+        m_ui->messageWidget->removeAction(m_cloudRetryAction);
+        m_cloudRetryAction->deleteLater();
+        m_cloudRetryAction.clear();
+    }
+
+    m_downloadingCloudVault = true;
+    setUserInteractionLock(true);
+
+    const QString targetPath = m_filename;
+    const QString providerName = mgr->providerDisplayNameForPath(targetPath);
+    const QString displayProvider = providerName.isEmpty() ? tr("cloud") : providerName;
+    m_ui->messageWidget->showMessage(
+        tr("Downloading encrypted vault from %1…").arg(displayProvider),
+        MessageWidget::Information,
+        MessageWidget::DisableAutoHide);
+
+    QPointer<DatabaseOpenWidget> self(this);
+    mgr->ensureCloudOnlyCacheReady(targetPath, [self, targetPath, unlockAfterDownload](bool ok, const QString& error) {
+        if (!self || self->m_filename != targetPath) {
+            return;
+        }
+        self->m_downloadingCloudVault = false;
+        if (ok) {
+            self->m_ui->messageWidget->hideMessage();
+            self->refreshPublicHeaders();
+            self->setUserInteractionLock(false);
+            if (unlockAfterDownload) {
+                self->openDatabase();
+            } else {
+                self->m_ui->editPassword->setFocus();
+            }
+            return;
+        }
+
+        self->setUserInteractionLock(false);
+        auto* retryAction = new QAction(tr("Retry"), self);
+        connect(retryAction, &QAction::triggered, self, [self, unlockAfterDownload]() {
+            if (self) {
+                self->ensureCloudOnlyVaultReady(unlockAfterDownload);
+            }
+        });
+        self->m_cloudRetryAction = retryAction;
+        self->m_ui->messageWidget->addAction(retryAction);
+        self->m_ui->messageWidget->showMessage(
+            tr("Cloud-only vault requires an internet connection — %1").arg(error),
+            MessageWidget::Error,
+            MessageWidget::DisableAutoHide);
+        if (unlockAfterDownload) {
+            emit self->openOperationFinished();
+        }
+    });
+#else
+    Q_UNUSED(unlockAfterDownload)
+#endif
 }
 
 void DatabaseOpenWidget::clearForms()
@@ -378,8 +471,16 @@ void DatabaseOpenWidget::openDatabase()
         return;
     }
 
-    // Fast-fail synchronously for missing/empty paths without spawning a worker thread.
+    // Fast-fail synchronously for missing/empty paths without spawning a worker thread,
+    // unless this is a CloudOnly vault whose ephemeral cache was wiped on lock/close.
     if (m_filename.isEmpty() || !QFileInfo::exists(m_filename)) {
+#ifdef KPXC_FEATURE_NETWORK
+        if (!m_filename.isEmpty() && Qafl::Cloud::CloudSyncManager::instance()->isCloudOnlyProfilePath(m_filename)) {
+            setUserInteractionLock(false);
+            ensureCloudOnlyVaultReady(true);
+            return;
+        }
+#endif
         OpenResult result;
         result.db.reset(new Database());
         result.key = databaseKey;

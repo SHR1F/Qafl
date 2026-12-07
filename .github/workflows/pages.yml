@@ -3,8 +3,8 @@ name: Deploy Qafl Website to GitHub Pages
 on:
   push:
     branches:
-      - qafl-opus
       - main
+      - qafl-opus
       - qafl-dev
     paths:
       - "docs/site/**"

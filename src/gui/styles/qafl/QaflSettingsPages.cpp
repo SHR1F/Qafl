@@ -43,6 +43,7 @@
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
 #ifdef KPXC_FEATURE_NETWORK
+#include "QaflOpenFromCloud.h"
 #include "cloud/CloudSyncManager.h"
 #include "cloud/DropboxProvider.h"
 #include "cloud/GoogleDriveProvider.h"
@@ -2768,6 +2769,20 @@ namespace Qafl::SettingsPages
                 };
 
                 // Handle Storage Mode 3-segment switching cleanly without ever losing data.
+                const auto recordRecentVault = [](const QString& path) {
+                    if (path.isEmpty() || !config()->get(Config::RememberLastDatabases).toBool()) {
+                        return;
+                    }
+                    QStringList last = config()->get(Config::LastDatabases).toStringList();
+                    last.prepend(QDir::toNativeSeparators(path));
+                    last.removeDuplicates();
+                    const int maxCount = config()->get(Config::NumberOfRememberedLastDatabases).toInt();
+                    while (maxCount > 0 && last.size() > maxCount) {
+                        last.removeLast();
+                    }
+                    config()->set(Config::LastDatabases, last);
+                };
+
                 connect(storageModeSeg->buttonGroup(), &QButtonGroup::buttonClicked, cloudHost,
                         [cloudHost,
                          activeVaultWidget,
@@ -2775,6 +2790,7 @@ namespace Qafl::SettingsPages
                          modeCaption,
                          desiredMode,
                          modeDescription,
+                         recordRecentVault,
                          refreshCloudPanel](QAbstractButton* btn) {
                             if (!btn) {
                                 return;
@@ -2817,6 +2833,7 @@ namespace Qafl::SettingsPages
                                 } else {
                                     if (newPath != vaultPath) {
                                         dw->database()->setFilePath(newPath);
+                                        recordRecentVault(newPath);
                                     }
                                     cloudFeedback->setText(
                                         Text::tr("Switched to Local only. Your vault stays safely on this PC."));
@@ -2855,6 +2872,7 @@ namespace Qafl::SettingsPages
                                 } else {
                                     if (newPath != vaultPath) {
                                         dw->database()->setFilePath(newPath);
+                                        recordRecentVault(newPath);
                                     }
                                     cloudFeedback->setText(
                                         Text::tr("Switched to Cloud + Local. Offline access is enabled."));
@@ -2887,6 +2905,7 @@ namespace Qafl::SettingsPages
                             } else {
                                 if (cachePath != vaultPath) {
                                     dw->database()->setFilePath(cachePath);
+                                    recordRecentVault(cachePath);
                                 }
                                 cloudFeedback->setText(
                                     Text::tr("Switched to Cloud only. Temporary local cache will be wiped on lock."));
@@ -3172,6 +3191,32 @@ namespace Qafl::SettingsPages
 
                 addOptionRow(syncSection, cloudHost, false);
                 ++syncSection.visibleOptions;
+
+                auto* openFromCloudBtn = new QPushButton(Text::tr("Open vault from cloud…"), syncSection.card);
+                openFromCloudBtn->setObjectName(QStringLiteral("qaflSettingsOpenFromCloudButton"));
+                openFromCloudBtn->setProperty("qaflSecondaryButton", true);
+                openFromCloudBtn->setAutoDefault(false);
+                openFromCloudBtn->setAccessibleName(Text::tr("Open vault from cloud"));
+                openFromCloudBtn->setAccessibleDescription(
+                    Text::tr("Sign in to Google Drive, Dropbox, WebDAV, or a synced folder and open an existing .kdbx vault."));
+                connect(openFromCloudBtn, &QPushButton::clicked, this, [this] {
+                    const QString path = Qafl::OpenFromCloud::promptAndDownloadVault(m_dialog);
+                    if (path.isEmpty()) {
+                        return;
+                    }
+                    if (auto* mw = qobject_cast<MainWindow*>(m_dialog->window())) {
+                        m_dialog->flushExtraPages();
+                        emit m_dialog->rejected();
+                        mw->openDatabase(path);
+                    }
+                });
+                addSettingsRow(
+                    page,
+                    syncSection,
+                    Text::tr("Open an existing cloud vault"),
+                    Text::tr("Download and open an encrypted .kdbx vault already stored in your cloud provider."),
+                    openFromCloudBtn);
+                page.tabOrder.append(openFromCloudBtn);
 #endif
                 auto* syncNote = makeCaption(
                     syncSection.card,
@@ -4178,23 +4223,59 @@ namespace Qafl::SettingsPages
                 watcher->setFuture(QtConcurrent::run([vaultPath, pattern]() -> QVector<BackupEntry> {
                     QVector<BackupEntry> results;
                     const QFileInfo vaultInfo(vaultPath);
+                    const QString vaultAbs = vaultInfo.absoluteFilePath();
                     QSet<QString> seenPaths;
                     const QString resolvedPattern = Tools::substituteBackupFilePath(pattern, vaultPath);
-                    QList<QDir> dirs{vaultInfo.dir()};
+                    const QString resolvedPatternAbs =
+                        resolvedPattern.isEmpty() ? QString() : QFileInfo(resolvedPattern).absoluteFilePath();
+
+                    QList<QPair<QDir, bool>> dirs;
+                    const QDir rollingDir(vaultInfo.dir().filePath(QStringLiteral(".qafl-backups")));
+                    if (rollingDir.exists()) {
+                        dirs.append({rollingDir, true});
+                    }
+                    dirs.append({vaultInfo.dir(), false});
                     if (!resolvedPattern.isEmpty()) {
                         const QFileInfo patternInfo(resolvedPattern);
-                        if (patternInfo.dir().exists() && !dirs.contains(patternInfo.dir())) {
-                            dirs.append(patternInfo.dir());
+                        if (patternInfo.dir().exists() && patternInfo.dir() != vaultInfo.dir()
+                            && patternInfo.dir() != rollingDir) {
+                            dirs.append({patternInfo.dir(), false});
                         }
                     }
+
                     const QString basePrefix = vaultInfo.completeBaseName();
-                    for (const QDir& dir : dirs) {
+                    const auto isGenuineBackup = [&basePrefix, &resolvedPatternAbs](const QFileInfo& candidate,
+                                                                                    bool inRollingDir) -> bool {
+                        const QString abs = candidate.absoluteFilePath();
+                        if (!resolvedPatternAbs.isEmpty() && abs.compare(resolvedPatternAbs, Qt::CaseInsensitive) == 0) {
+                            return true;
+                        }
+                        const QString name = candidate.fileName();
+                        if (!name.endsWith(QLatin1String(".kdbx"), Qt::CaseInsensitive)) {
+                            return false;
+                        }
+                        if (name.compare(basePrefix + QStringLiteral(".kdbx"), Qt::CaseInsensitive) == 0) {
+                            return false;
+                        }
+                        if (inRollingDir) {
+                            return name.startsWith(basePrefix + QLatin1Char('_'), Qt::CaseInsensitive);
+                        }
+                        if (name.compare(basePrefix + QStringLiteral(".old.kdbx"), Qt::CaseInsensitive) == 0) {
+                            return true;
+                        }
+                        return name.startsWith(basePrefix + QLatin1Char('_'), Qt::CaseInsensitive)
+                               || name.startsWith(basePrefix + QLatin1Char('.'), Qt::CaseInsensitive)
+                               || name.startsWith(basePrefix + QStringLiteral("-backup"), Qt::CaseInsensitive)
+                               || name.startsWith(basePrefix + QStringLiteral("-restored-copy-"), Qt::CaseInsensitive);
+                    };
+
+                    for (const auto& [dir, inRollingDir] : dirs) {
                         for (const QFileInfo& candidate :
-                             dir.entryInfoList({basePrefix + QStringLiteral("*.kdbx")},
+                             dir.entryInfoList({QStringLiteral("*.kdbx")},
                                                QDir::Files | QDir::Readable,
                                                QDir::Time)) {
                             const QString abs = candidate.absoluteFilePath();
-                            if (abs != vaultInfo.absoluteFilePath() && !seenPaths.contains(abs)) {
+                            if (abs != vaultAbs && !seenPaths.contains(abs) && isGenuineBackup(candidate, inRollingDir)) {
                                 seenPaths.insert(abs);
                                 results.append({candidate.fileName(), abs, candidate.lastModified(), candidate.size()});
                             }

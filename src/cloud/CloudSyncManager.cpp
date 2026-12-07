@@ -27,6 +27,7 @@
 #include "core/Database.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -103,6 +104,274 @@ namespace Qafl::Cloud
         const QString cacheDir = QDir::fromNativeSeparators(QFileInfo(cloudCacheDirectory()).absoluteFilePath()).toLower();
         const QString normFile = QDir::fromNativeSeparators(QFileInfo(filePath).absoluteFilePath()).toLower();
         return normFile.startsWith(cacheDir + QLatin1Char('/'));
+    }
+
+    bool CloudSyncManager::isCloudOnlyProfilePath(const QString& filePath) const
+    {
+        const auto profile = profileForVault(filePath);
+        return profile.has_value() && profile->enabled && profile->storageMode == StorageMode::CloudOnly
+               && profile->provider != ProviderType::None;
+    }
+
+    QString CloudSyncManager::providerDisplayNameForPath(const QString& filePath) const
+    {
+        const auto profile = profileForVault(filePath);
+        if (!profile.has_value()) {
+            return {};
+        }
+        return !profile->displayProvider.trimmed().isEmpty() ? profile->displayProvider.trimmed()
+                                                             : providerDisplayName(profile->provider);
+    }
+
+    QNetworkAccessManager* CloudSyncManager::networkAccessManager() const
+    {
+        return m_netMgr.data();
+    }
+
+    std::optional<OAuthTokenSet> CloudSyncManager::findReusableTokensForProvider(ProviderType type,
+                                                                                 QString* customClientIdOut,
+                                                                                 QString* sourceProfileIdOut) const
+    {
+        if (type != ProviderType::GoogleDrive && type != ProviderType::Dropbox) {
+            return std::nullopt;
+        }
+        for (auto it = m_profilesByVault.cbegin(); it != m_profilesByVault.cend(); ++it) {
+            const SyncProfile& p = it.value();
+            if (p.provider != type || p.profileId.trimmed().isEmpty()) {
+                continue;
+            }
+            const auto loaded = m_tokenStore.loadTokens(p.profileId);
+            if (loaded.has_value() && (!loaded->accessToken.isEmpty() || !loaded->refreshToken.isEmpty())) {
+                if (customClientIdOut) {
+                    *customClientIdOut = p.customClientId;
+                }
+                if (sourceProfileIdOut) {
+                    *sourceProfileIdOut = p.profileId;
+                }
+                return loaded;
+            }
+        }
+        return std::nullopt;
+    }
+
+    void CloudSyncManager::ensureCloudOnlyCacheReady(const QString& localPath,
+                                                     std::function<void(bool ok, const QString& error)> cb)
+    {
+        const auto profileOpt = profileForVault(localPath);
+        if (!profileOpt.has_value() || !profileOpt->enabled || profileOpt->storageMode != StorageMode::CloudOnly
+            || profileOpt->provider == ProviderType::None) {
+            if (cb) {
+                cb(false, tr("No cloud-only sync profile was found for this vault."));
+            }
+            return;
+        }
+
+        const QFileInfo existingInfo(localPath);
+        if (existingInfo.exists() && existingInfo.isFile() && existingInfo.size() > 0) {
+            if (cb) {
+                cb(true, {});
+            }
+            return;
+        }
+
+        const SyncProfile prof = *profileOpt;
+        const QString providerLabel =
+            !prof.displayProvider.trimmed().isEmpty() ? prof.displayProvider.trimmed() : providerDisplayName(prof.provider);
+
+        auto* provider = createProvider(prof.provider, this);
+        if (!provider) {
+            if (cb) {
+                cb(false, tr("Cloud provider %1 is unavailable.").arg(providerLabel));
+            }
+            return;
+        }
+
+        OAuthTokenSet initialTokens;
+        if (provider->requiresAuth()) {
+            QString tokErr;
+            const auto loaded = m_tokenStore.loadTokens(prof.profileId, &tokErr);
+            if (!loaded.has_value()) {
+                provider->deleteLater();
+                if (cb) {
+                    cb(false,
+                       tokErr.isEmpty() ? tr("Sign in to %1 to download this vault.").arg(providerLabel) : tokErr);
+                }
+                return;
+            }
+            initialTokens = *loaded;
+        }
+
+        auto runDownload = std::make_shared<std::function<void(OAuthTokenSet, bool)>>();
+        QPointer<CloudSyncManager> self(this);
+        QPointer<ICloudProvider> provPtr(provider);
+
+        *runDownload = [self, provPtr, prof, localPath, providerLabel, runDownload, cb](OAuthTokenSet tokens,
+                                                                                        bool allowRefresh) mutable {
+            auto releaseSelfCycle = [runDownload]() {
+                if (runDownload) {
+                    *runDownload = {};
+                }
+            };
+            if (!self || !provPtr) {
+                releaseSelfCycle();
+                if (cb) {
+                    cb(false, tr("Cloud sync manager shut down before download completed."));
+                }
+                return;
+            }
+
+            const bool canRefresh = allowRefresh && !tokens.refreshToken.isEmpty()
+                                    && (prof.provider == ProviderType::GoogleDrive || prof.provider == ProviderType::Dropbox);
+            if (provPtr->requiresAuth() && canRefresh && tokens.isAccessTokenExpired()) {
+                OAuthEndpointConfig cfg;
+                if (prof.provider == ProviderType::GoogleDrive) {
+                    cfg = GoogleDriveProvider::oauthConfig(prof.customClientId, tokens.clientSecret);
+                } else {
+                    cfg = DropboxProvider::oauthConfig(prof.customClientId, tokens.clientSecret);
+                }
+                OAuthLoopback::refreshAccessToken(
+                    self->m_netMgr,
+                    cfg,
+                    tokens.refreshToken,
+                    [self, provPtr, prof, tokens, runDownload, releaseSelfCycle, cb](bool ok,
+                                                                                     const OAuthTokenSet& refreshed,
+                                                                                     const QString& refreshErr) mutable {
+                        if (!self || !provPtr) {
+                            releaseSelfCycle();
+                            if (cb) {
+                                cb(false, tr("Cloud sync manager shut down during sign-in refresh."));
+                            }
+                            return;
+                        }
+                        if (!ok) {
+                            provPtr->deleteLater();
+                            releaseSelfCycle();
+                            if (cb) {
+                                cb(false,
+                                   refreshErr.isEmpty() ? tr("Cloud session expired. Please sign in again.")
+                                                        : refreshErr);
+                            }
+                            return;
+                        }
+                        OAuthTokenSet merged = refreshed;
+                        if (merged.refreshToken.isEmpty()) {
+                            merged.refreshToken = tokens.refreshToken;
+                        }
+                        if (merged.clientSecret.isEmpty()) {
+                            merged.clientSecret = tokens.clientSecret;
+                        }
+                        self->m_tokenStore.saveTokens(prof.profileId, merged);
+                        (*runDownload)(std::move(merged), false);
+                    });
+                return;
+            }
+
+            provPtr->downloadFile(
+                prof,
+                tokens,
+                [self, provPtr, prof, localPath, providerLabel, tokens, canRefresh, runDownload, releaseSelfCycle, cb](
+                    const SyncResult& res) mutable {
+                    if (!self) {
+                        if (provPtr) {
+                            provPtr->deleteLater();
+                        }
+                        releaseSelfCycle();
+                        return;
+                    }
+                    if (res.authExpired && canRefresh && provPtr) {
+                        OAuthEndpointConfig cfg;
+                        if (prof.provider == ProviderType::GoogleDrive) {
+                            cfg = GoogleDriveProvider::oauthConfig(prof.customClientId, tokens.clientSecret);
+                        } else {
+                            cfg = DropboxProvider::oauthConfig(prof.customClientId, tokens.clientSecret);
+                        }
+                        OAuthLoopback::refreshAccessToken(
+                            self->m_netMgr,
+                            cfg,
+                            tokens.refreshToken,
+                            [self, provPtr, prof, tokens, origErr = res.error, runDownload, releaseSelfCycle, cb](
+                                bool ok, const OAuthTokenSet& refreshed, const QString& refreshErr) mutable {
+                                if (!self || !provPtr) {
+                                    releaseSelfCycle();
+                                    return;
+                                }
+                                if (!ok) {
+                                    provPtr->deleteLater();
+                                    releaseSelfCycle();
+                                    if (cb) {
+                                        cb(false, !refreshErr.isEmpty() ? refreshErr : origErr);
+                                    }
+                                    return;
+                                }
+                                OAuthTokenSet merged = refreshed;
+                                if (merged.refreshToken.isEmpty()) {
+                                    merged.refreshToken = tokens.refreshToken;
+                                }
+                                if (merged.clientSecret.isEmpty()) {
+                                    merged.clientSecret = tokens.clientSecret;
+                                }
+                                self->m_tokenStore.saveTokens(prof.profileId, merged);
+                                (*runDownload)(std::move(merged), false);
+                            });
+                        return;
+                    }
+
+                    if (provPtr) {
+                        provPtr->deleteLater();
+                    }
+                    releaseSelfCycle();
+
+                    if (!res.ok || res.data.isEmpty()) {
+                        if (cb) {
+                            const QString err = !res.error.isEmpty()
+                                                    ? res.error
+                                                    : tr("Could not download encrypted vault from %1.").arg(providerLabel);
+                            cb(false, err);
+                        }
+                        return;
+                    }
+
+                    const QFileInfo destInfo(localPath);
+                    if (!QDir().mkpath(destInfo.absolutePath())) {
+                        if (cb) {
+                            cb(false, tr("Could not create local cloud cache directory."));
+                        }
+                        return;
+                    }
+
+                    QSaveFile out(localPath);
+                    if (!out.open(QIODevice::WriteOnly)) {
+                        if (cb) {
+                            cb(false, out.errorString());
+                        }
+                        return;
+                    }
+                    out.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+                    if (out.write(res.data) != res.data.size() || !out.commit()) {
+                        if (cb) {
+                            cb(false, out.errorString());
+                        }
+                        return;
+                    }
+
+                    SyncProfile updated = prof;
+                    if (!res.meta.fileId.isEmpty()) {
+                        updated.remoteFileId = res.meta.fileId;
+                    }
+                    if (!res.meta.etagOrRev.isEmpty()) {
+                        updated.lastSyncedRev = res.meta.etagOrRev;
+                    }
+                    updated.lastSyncedHash = QCryptographicHash::hash(res.data, QCryptographicHash::Sha256).toHex();
+                    updated.lastSyncedAtUtc = QDateTime::currentDateTimeUtc();
+                    self->upsertProfile(updated);
+
+                    if (cb) {
+                        cb(true, {});
+                    }
+                });
+        };
+
+        (*runDownload)(std::move(initialTokens), true);
     }
 
     bool CloudSyncManager::scrubAndRemoveFile(const QString& filePath)
@@ -337,10 +606,18 @@ namespace Qafl::Cloud
     {
         const QString key = normalizedVaultKey(vaultFilePath);
         auto it = m_profilesByVault.constFind(key);
-        if (it == m_profilesByVault.cend()) {
-            return std::nullopt;
+        if (it != m_profilesByVault.cend()) {
+            return it.value();
         }
-        return it.value();
+        if (isCloudCachePath(vaultFilePath)) {
+            const QString targetName = QFileInfo(vaultFilePath).fileName().toLower();
+            for (auto pit = m_profilesByVault.cbegin(); pit != m_profilesByVault.cend(); ++pit) {
+                if (QFileInfo(cloudCachePathForProfile(pit.value().profileId)).fileName().toLower() == targetName) {
+                    return pit.value();
+                }
+            }
+        }
+        return std::nullopt;
     }
 
     QList<SyncProfile> CloudSyncManager::allProfiles() const
@@ -361,6 +638,14 @@ namespace Qafl::Cloud
             }
             return false;
         }
+        // Keep profileId -> vault path 1:1 (remove stale key if this profile moved paths).
+        for (auto it = m_profilesByVault.begin(); it != m_profilesByVault.end();) {
+            if (it.value().profileId == copy.profileId && it.key() != key) {
+                it = m_profilesByVault.erase(it);
+            } else {
+                ++it;
+            }
+        }
         m_profilesByVault.insert(key, copy);
         const bool saved = saveProfiles(errorOut);
         if (auto engine = m_enginesByVault.value(key)) {
@@ -373,29 +658,33 @@ namespace Qafl::Cloud
 
     bool CloudSyncManager::removeProfile(const QString& profileId, bool deleteTokens, QString* errorOut)
     {
-        QString removedKey;
-        QString removedVaultPath;
-        for (auto it = m_profilesByVault.cbegin(); it != m_profilesByVault.cend(); ++it) {
+        QList<QPair<QString, QString>> removedEntries;
+        for (auto it = m_profilesByVault.begin(); it != m_profilesByVault.end();) {
             if (it.value().profileId == profileId) {
-                removedKey = it.key();
-                removedVaultPath = it.value().localFilePath;
-                break;
+                removedEntries.append({it.key(), it.value().localFilePath});
+                it = m_profilesByVault.erase(it);
+            } else {
+                ++it;
             }
         }
-        if (removedKey.isEmpty()) {
+        if (removedEntries.isEmpty()) {
             return true;
         }
-        m_profilesByVault.remove(removedKey);
         if (deleteTokens) {
             m_tokenStore.removeTokens(profileId);
         }
-        if (auto engine = m_enginesByVault.value(removedKey)) {
-            SyncProfile empty;
-            empty.localFilePath = removedVaultPath;
-            engine->setProfile(empty);
+        for (const auto& [removedKey, removedVaultPath] : removedEntries) {
+            if (auto engine = m_enginesByVault.value(removedKey)) {
+                SyncProfile empty;
+                empty.localFilePath = removedVaultPath;
+                engine->setProfile(empty);
+            }
         }
         const bool saved = saveProfiles(errorOut);
-        emit profileChanged(removedVaultPath);
+        for (const auto& [removedKey, removedVaultPath] : removedEntries) {
+            Q_UNUSED(removedKey)
+            emit profileChanged(removedVaultPath);
+        }
         return saved;
     }
 

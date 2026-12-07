@@ -53,6 +53,7 @@ namespace Qafl::Cloud
                         const QByteArray& ciphertext,
                         const QString& expectedRev,
                         SyncCallback cb) override;
+        void listVaults(const SyncProfile& profile, const OAuthTokenSet& tokens, ListVaultsCallback cb) override;
 
         static OAuthEndpointConfig oauthConfig(const QString& customClientId = {},
                                                const QByteArray& customClientSecret = {});

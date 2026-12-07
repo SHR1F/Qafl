@@ -1984,6 +1984,22 @@ Are you sure you want to continue with this file?.</source>
         <source>I have a key file</source>
         <translation>لديّ ملف مفتاح</translation>
     </message>
+    <message>
+        <source>cloud</source>
+        <translation>السحابة</translation>
+    </message>
+    <message>
+        <source>Downloading encrypted vault from %1…</source>
+        <translation>جارٍ تنزيل الخزنة المشفّرة من %1…</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>إعادة المحاولة</translation>
+    </message>
+    <message>
+        <source>Cloud-only vault requires an internet connection — %1</source>
+        <translation>الخزنة السحابية فقط تتطلب اتصالًا بالإنترنت — %1</translation>
+    </message>
 </context>
 <context>
     <name>DatabaseSettingWidgetMetaData</name>
@@ -11720,6 +11736,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>More import options…</source>
         <translation>خيارات استيراد أخرى…</translation>
     </message>
+    <message>
+        <source>Open a vault from Google Drive or Dropbox</source>
+        <translation>فتح خزنة من Google Drive أو Dropbox</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::UnlockCard</name>
@@ -13381,6 +13401,10 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Import QR image…</source>
         <translation>استيراد صورة رمز QR…</translation>
+    </message>
+    <message>
+        <source>Open from cloud…</source>
+        <translation>فتح من السحابة…</translation>
     </message>
 </context>
 <context>
@@ -15222,6 +15246,26 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>Use custom OAuth app</source>
         <translation>استخدام تطبيق OAuth مخصص</translation>
+    </message>
+    <message>
+        <source>Open vault from cloud…</source>
+        <translation>فتح خزنة من السحابة…</translation>
+    </message>
+    <message>
+        <source>Open vault from cloud</source>
+        <translation>فتح خزنة من السحابة</translation>
+    </message>
+    <message>
+        <source>Sign in to Google Drive, Dropbox, WebDAV, or a synced folder and open an existing .kdbx vault.</source>
+        <translation>سجّل الدخول إلى Google Drive أو Dropbox أو WebDAV أو مجلد متزامن لفتح خزنة .kdbx موجودة.</translation>
+    </message>
+    <message>
+        <source>Open an existing cloud vault</source>
+        <translation>فتح خزنة سحابية موجودة</translation>
+    </message>
+    <message>
+        <source>Download and open an encrypted .kdbx vault already stored in your cloud provider.</source>
+        <translation>نزّل وافتح خزنة .kdbx مشفّرة مخزّنة بالفعل لدى مزوّد السحابة.</translation>
     </message>
 </context>
 <context>
@@ -17280,6 +17324,10 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <source>Dropbox upload failed (HTTP %1): %2</source>
         <translation>فشل الرفع إلى Dropbox (HTTP %1): %2</translation>
     </message>
+    <message>
+        <source>Could not list Dropbox vaults (HTTP %1): %2</source>
+        <translation>تعذّر جلب قائمة خزنات Dropbox (HTTP %1): %2</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Cloud::GoogleDriveProvider</name>
@@ -17350,6 +17398,14 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>Google Drive vault revision changed before upload.</source>
         <translation>تغيّر إصدار الخزنة في Google Drive قبل الرفع.</translation>
+    </message>
+    <message>
+        <source>Google Drive authorization expired. Please sign in again.</source>
+        <translation>انتهت صلاحية تفويض Google Drive. يُرجى تسجيل الدخول مجددًا.</translation>
+    </message>
+    <message>
+        <source>Could not list Google Drive vaults (HTTP %1): %2</source>
+        <translation>تعذّر جلب قائمة خزنات Google Drive (HTTP %1): %2</translation>
     </message>
 </context>
 <context>
@@ -17530,6 +17586,398 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>WebDAV upload failed (HTTP %1): %2</source>
         <translation>فشل الرفع إلى WebDAV (HTTP %1): %2</translation>
+    </message>
+    <message>
+        <source>Could not list WebDAV vaults (HTTP %1): %2</source>
+        <translation>تعذّر جلب قائمة خزنات WebDAV (HTTP %1): %2</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Shell::Text</name>
+    <message>
+        <source>Open from cloud…</source>
+        <translation>فتح من السحابة…</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Cloud::CloudSyncManager</name>
+    <message>
+        <source>No cloud-only sync profile was found for this vault.</source>
+        <translation>لم يُعثر على ملف مزامنة سحابية فقط لهذه الخزنة.</translation>
+    </message>
+    <message>
+        <source>Cloud provider %1 is unavailable.</source>
+        <translation>مزوّد السحابة %1 غير متاح.</translation>
+    </message>
+    <message>
+        <source>Sign in to %1 to download this vault.</source>
+        <translation>سجّل الدخول إلى %1 لتنزيل هذه الخزنة.</translation>
+    </message>
+    <message>
+        <source>Cloud sync manager shut down before download completed.</source>
+        <translation>توقف مدير المزامنة السحابية قبل اكتمال التنزيل.</translation>
+    </message>
+    <message>
+        <source>Cloud sync manager shut down during sign-in refresh.</source>
+        <translation>توقف مدير المزامنة السحابية أثناء تجديد تسجيل الدخول.</translation>
+    </message>
+    <message>
+        <source>Cloud session expired. Please sign in again.</source>
+        <translation>انتهت صلاحية الجلسة السحابية. يُرجى تسجيل الدخول مجددًا.</translation>
+    </message>
+    <message>
+        <source>Could not download encrypted vault from %1.</source>
+        <translation>تعذّر تنزيل الخزنة المشفّرة من %1.</translation>
+    </message>
+    <message>
+        <source>Could not create local cloud cache directory.</source>
+        <translation>تعذّر إنشاء مجلد التخزين المؤقت السحابي المحلي.</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Cloud::ICloudProvider</name>
+    <message>
+        <source>Listing remote vaults is not supported by this provider.</source>
+        <translation>عرض قائمة الخزنات البعيدة غير مدعوم لدى هذا المزوّد.</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::OpenFromCloud</name>
+    <message>
+        <source>%1 B</source>
+        <translation>%1 بايت</translation>
+    </message>
+    <message>
+        <source>%1 KB</source>
+        <translation>%1 ك.ب</translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 م.ب</translation>
+    </message>
+    <message>
+        <source>Open vault from cloud</source>
+        <translation>فتح خزنة من السحابة</translation>
+    </message>
+    <message>
+        <source>Browse encrypted .kdbx vaults stored in your cloud provider and open one directly in Qafl.</source>
+        <translation>تصفّح خزنات .kdbx المشفّرة المحفوظة لدى مزوّد السحابة وافتح إحداها مباشرة في قفل.</translation>
+    </message>
+    <message>
+        <source>Cloud provider</source>
+        <translation>مزوّد السحابة</translation>
+    </message>
+    <message>
+        <source>Choose which cloud provider holds your encrypted .kdbx vault.</source>
+        <translation>اختر مزوّد السحابة الذي يحتوي على خزنة .kdbx المشفّرة.</translation>
+    </message>
+    <message>
+        <source>Google Drive</source>
+        <translation>Google Drive</translation>
+    </message>
+    <message>
+        <source>Dropbox</source>
+        <translation>Dropbox</translation>
+    </message>
+    <message>
+        <source>WebDAV / Nextcloud</source>
+        <translation>WebDAV / Nextcloud</translation>
+    </message>
+    <message>
+        <source>Synced folder</source>
+        <translation>مجلد متزامن</translation>
+    </message>
+    <message>
+        <source>Synced Folder</source>
+        <translation>مجلد متزامن</translation>
+    </message>
+    <message>
+        <source>Sign in with browser…</source>
+        <translation>تسجيل الدخول عبر المتصفح…</translation>
+    </message>
+    <message>
+        <source>Sign in with browser</source>
+        <translation>تسجيل الدخول عبر المتصفح</translation>
+    </message>
+    <message>
+        <source>Sign in through your default browser using OAuth 2.0 + PKCE.</source>
+        <translation>سجّل الدخول عبر متصفحك الافتراضي باستخدام OAuth 2.0 + PKCE.</translation>
+    </message>
+    <message>
+        <source>Cancel sign-in</source>
+        <translation>إلغاء تسجيل الدخول</translation>
+    </message>
+    <message>
+        <source>Cancel the in-progress browser sign-in.</source>
+        <translation>إلغاء عملية تسجيل الدخول الجارية في المتصفح.</translation>
+    </message>
+    <message>
+        <source>Use custom OAuth app</source>
+        <translation>استخدام تطبيق OAuth مخصّص</translation>
+    </message>
+    <message>
+        <source>Enter a custom OAuth Desktop Client ID and Client Secret.</source>
+        <translation>أدخل معرّف العميل والسر المخصّصين لتطبيق OAuth لسطح المكتب.</translation>
+    </message>
+    <message>
+        <source>Custom OAuth Desktop Client ID (optional if built in)</source>
+        <translation>معرّف عميل OAuth المخصّص لسطح المكتب (اختياري إن كان مدمجًا)</translation>
+    </message>
+    <message>
+        <source>Optional OAuth Desktop Client ID for signing in to this cloud provider.</source>
+        <translation>معرّف عميل OAuth اختياري لتسجيل الدخول إلى مزوّد السحابة هذا.</translation>
+    </message>
+    <message>
+        <source>OAuth Desktop Client Secret (required by Google Desktop OAuth)</source>
+        <translation>سر عميل OAuth لسطح المكتب (مطلوب لمصادقة Google لسطح المكتب)</translation>
+    </message>
+    <message>
+        <source>Stored encrypted with Windows DPAPI and never written to qafl.ini.</source>
+        <translation>يُحفظ مشفّرًا عبر Windows DPAPI ولا يُكتب أبدًا في qafl.ini.</translation>
+    </message>
+    <message>
+        <source>WebDAV folder URL</source>
+        <translation>رابط مجلد WebDAV</translation>
+    </message>
+    <message>
+        <source>Enter the HTTPS URL of the WebDAV or Nextcloud folder containing your .kdbx vaults.</source>
+        <translation>أدخل رابط HTTPS لمجلد WebDAV أو Nextcloud الذي يحتوي على خزنات .kdbx.</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>اسم المستخدم</translation>
+    </message>
+    <message>
+        <source>WebDAV account username.</source>
+        <translation>اسم مستخدم حساب WebDAV.</translation>
+    </message>
+    <message>
+        <source>App password</source>
+        <translation>كلمة مرور التطبيق</translation>
+    </message>
+    <message>
+        <source>WebDAV app password, stored encrypted with Windows DPAPI.</source>
+        <translation>كلمة مرور تطبيق WebDAV، تُحفظ مشفّرة عبر Windows DPAPI.</translation>
+    </message>
+    <message>
+        <source>List vaults</source>
+        <translation>عرض الخزنات</translation>
+    </message>
+    <message>
+        <source>Connect to the WebDAV server and list available .kdbx vaults.</source>
+        <translation>الاتصال بخادم WebDAV وعرض خزنات .kdbx المتاحة.</translation>
+    </message>
+    <message>
+        <source>Choose a detected cloud-synced folder to scan for .kdbx vaults.</source>
+        <translation>اختر مجلدًا متزامنًا مكتشفًا للبحث فيه عن خزنات .kdbx.</translation>
+    </message>
+    <message>
+        <source>Browse folder…</source>
+        <translation>استعراض مجلد…</translation>
+    </message>
+    <message>
+        <source>Browse folder</source>
+        <translation>استعراض مجلد</translation>
+    </message>
+    <message>
+        <source>Pick any local synced folder to scan for .kdbx vaults.</source>
+        <translation>اختر أي مجلد محلي متزامن للبحث فيه عن خزنات .kdbx.</translation>
+    </message>
+    <message>
+        <source>Encrypted vaults</source>
+        <translation>الخزنات المشفّرة</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>تحديث</translation>
+    </message>
+    <message>
+        <source>Refresh vault list</source>
+        <translation>تحديث قائمة الخزنات</translation>
+    </message>
+    <message>
+        <source>Reload the list of .kdbx vaults from the selected cloud provider.</source>
+        <translation>إعادة تحميل قائمة خزنات .kdbx من مزوّد السحابة المحدّد.</translation>
+    </message>
+    <message>
+        <source>Select the encrypted .kdbx vault you want to open.</source>
+        <translation>اختر خزنة .kdbx المشفّرة التي تريد فتحها.</translation>
+    </message>
+    <message>
+        <source>Storage mode on this PC</source>
+        <translation>وضع التخزين على هذا الجهاز</translation>
+    </message>
+    <message>
+        <source>Cloud + Local (Recommended)</source>
+        <translation>السحابة + الجهاز (موصى به)</translation>
+    </message>
+    <message>
+        <source>Keep an offline local copy and sync changes automatically to your cloud.</source>
+        <translation>احتفظ بنسخة محلية تعمل دون اتصال وزامن التغييرات تلقائيًا مع السحابة.</translation>
+    </message>
+    <message>
+        <source>Local folder</source>
+        <translation>المجلد المحلي</translation>
+    </message>
+    <message>
+        <source>Folder on this PC where Qafl saves your synced local vault copy.</source>
+        <translation>المجلد على هذا الجهاز الذي يحفظ فيه قفل النسخة المحلية المتزامنة من الخزنة.</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>استعراض…</translation>
+    </message>
+    <message>
+        <source>Browse local folder</source>
+        <translation>استعراض المجلد المحلي</translation>
+    </message>
+    <message>
+        <source>Choose a local folder for your synced vault copy.</source>
+        <translation>اختر مجلدًا محليًا للنسخة المتزامنة من خزنتك.</translation>
+    </message>
+    <message>
+        <source>Cloud only</source>
+        <translation>السحابة فقط</translation>
+    </message>
+    <message>
+        <source>Use a temporary encrypted cache while open and securely wipe it on lock or close.</source>
+        <translation>استخدم نسخة مؤقتة مشفّرة أثناء فتح الخزنة وامحها بأمان عند القفل أو الإغلاق.</translation>
+    </message>
+    <message>
+        <source>Temporary local cache is securely wiped whenever you lock or close the vault. Requires internet access to reopen.</source>
+        <translation>تُمحى النسخة المحلية المؤقتة بأمان كلما أقفلت الخزنة أو أغلقتها. يتطلب إعادة فتحها اتصالًا بالإنترنت.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Close without opening a cloud vault.</source>
+        <translation>إغلاق دون فتح خزنة سحابية.</translation>
+    </message>
+    <message>
+        <source>Download &amp; Open</source>
+        <translation>تنزيل وفتح</translation>
+    </message>
+    <message>
+        <source>Download the selected encrypted vault and open it in Qafl.</source>
+        <translation>تنزيل الخزنة المشفّرة المحدّدة وفتحها في قفل.</translation>
+    </message>
+    <message>
+        <source>All detected cloud folders</source>
+        <translation>جميع مجلدات السحابة المكتشفة</translation>
+    </message>
+    <message>
+        <source>No synced folder detected — choose Browse folder…</source>
+        <translation>لم يُكتشف مجلد متزامن — اختر استعراض مجلد…</translation>
+    </message>
+    <message>
+        <source>Choose synced folder</source>
+        <translation>اختر مجلدًا متزامنًا</translation>
+    </message>
+    <message>
+        <source>Choose local folder for synced vault</source>
+        <translation>اختر مجلدًا محليًا للخزنة المتزامنة</translation>
+    </message>
+    <message>
+        <source>Open vault</source>
+        <translation>فتح خزنة</translation>
+    </message>
+    <message>
+        <source>Enter your WebDAV folder URL and click List vaults.</source>
+        <translation>أدخل رابط مجلد WebDAV ثم اضغط عرض الخزنات.</translation>
+    </message>
+    <message>
+        <source>Using your saved %1 sign-in.</source>
+        <translation>استخدام تسجيل الدخول المحفوظ لحساب %1.</translation>
+    </message>
+    <message>
+        <source>Switch %1 account…</source>
+        <translation>تبديل حساب %1…</translation>
+    </message>
+    <message>
+        <source>Sign in through your default browser using OAuth 2.0 + PKCE. Tokens are stored encrypted with Windows DPAPI.</source>
+        <translation>سجّل الدخول عبر متصفحك الافتراضي باستخدام OAuth 2.0 + PKCE. تُحفظ الرموز مشفّرة عبر Windows DPAPI.</translation>
+    </message>
+    <message>
+        <source>Sign in to %1…</source>
+        <translation>تسجيل الدخول إلى %1…</translation>
+    </message>
+    <message>
+        <source>Sign in to %1 to browse your encrypted vaults.</source>
+        <translation>سجّل الدخول إلى %1 لتصفّح خزناتك المشفّرة.</translation>
+    </message>
+    <message>
+        <source>Enter an OAuth Desktop Client ID above to sign in with %1.</source>
+        <translation>أدخل معرّف عميل OAuth لسطح المكتب أعلاه لتسجيل الدخول إلى %1.</translation>
+    </message>
+    <message>
+        <source>Google Desktop OAuth requires both Client ID and Client Secret.</source>
+        <translation>يتطلب Google Desktop OAuth إدخال معرّف العميل وسر العميل معًا.</translation>
+    </message>
+    <message>
+        <source>Signed in to %1.</source>
+        <translation>تم تسجيل الدخول إلى %1.</translation>
+    </message>
+    <message>
+        <source>Waiting for browser sign-in… complete authorization in your browser.</source>
+        <translation>بانتظار تسجيل الدخول في المتصفح… أكمل التفويض في متصفحك.</translation>
+    </message>
+    <message>
+        <source>Enter a valid WebDAV folder URL.</source>
+        <translation>أدخل رابط مجلد WebDAV صالحًا.</translation>
+    </message>
+    <message>
+        <source>WebDAV requires HTTPS for public servers.</source>
+        <translation>يتطلب WebDAV استخدام HTTPS للخوادم العامة.</translation>
+    </message>
+    <message>
+        <source>Selected cloud provider is unavailable.</source>
+        <translation>مزوّد السحابة المحدّد غير متاح.</translation>
+    </message>
+    <message>
+        <source>Loading vaults…</source>
+        <translation>جارٍ تحميل الخزنات…</translation>
+    </message>
+    <message>
+        <source>Session expired. Sign in to %1 again.</source>
+        <translation>انتهت صلاحية الجلسة. سجّل الدخول إلى %1 مجددًا.</translation>
+    </message>
+    <message>
+        <source>Could not load vaults.</source>
+        <translation>تعذّر تحميل الخزنات.</translation>
+    </message>
+    <message>
+        <source>No .kdbx vaults found in Qafl/ yet.</source>
+        <translation>لم يُعثر على خزنات .kdbx في مجلد Qafl/ بعد.</translation>
+    </message>
+    <message>
+        <source>Selected vault file no longer exists.</source>
+        <translation>ملف الخزنة المحدّد لم يعد موجودًا.</translation>
+    </message>
+    <message>
+        <source>Replace existing local vault?</source>
+        <translation>استبدال الخزنة المحلية الموجودة؟</translation>
+    </message>
+    <message>
+        <source>A file named %1 already exists in %2.
+
+Replace it with the encrypted copy from %3?</source>
+        <translation>يوجد ملف باسم %1 بالفعل في %2.
+
+هل تريد استبداله بالنسخة المشفّرة من %3؟</translation>
+    </message>
+    <message>
+        <source>Downloading encrypted vault from %1…</source>
+        <translation>جارٍ تنزيل الخزنة المشفّرة من %1…</translation>
+    </message>
+    <message>
+        <source>Could not download encrypted vault from %1.</source>
+        <translation>تعذّر تنزيل الخزنة المشفّرة من %1.</translation>
+    </message>
+    <message>
+        <source>Could not create destination folder for the vault.</source>
+        <translation>تعذّر إنشاء مجلد الوجهة للخزنة.</translation>
     </message>
 </context>
 </TS>

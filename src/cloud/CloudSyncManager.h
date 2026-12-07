@@ -58,6 +58,14 @@ namespace Qafl::Cloud
         QString cloudCacheDirectory() const;
         QString cloudCachePathForProfile(const QString& profileId) const;
         bool isCloudCachePath(const QString& filePath) const;
+        bool isCloudOnlyProfilePath(const QString& filePath) const;
+        QString providerDisplayNameForPath(const QString& filePath) const;
+        QNetworkAccessManager* networkAccessManager() const;
+        std::optional<OAuthTokenSet> findReusableTokensForProvider(ProviderType type,
+                                                                   QString* customClientIdOut = nullptr,
+                                                                   QString* sourceProfileIdOut = nullptr) const;
+        void ensureCloudOnlyCacheReady(const QString& localPath,
+                                       std::function<void(bool ok, const QString& error)> cb);
         static bool scrubAndRemoveFile(const QString& filePath);
         TokenStore* tokenStore();
         const TokenStore* tokenStore() const;

@@ -66,6 +66,10 @@
 #include "keeshare/SettingsPageKeeShare.h"
 #include "keys/drivers/YubiKey.h"
 
+#ifdef KPXC_FEATURE_NETWORK
+#include "cloud/CloudSyncManager.h"
+#endif
+
 #ifdef KPXC_FEATURE_UPDATES
 #include "gui/UpdateCheckDialog.h"
 #include "networking/UpdateChecker.h"
@@ -728,7 +732,13 @@ void MainWindow::restoreConfigState()
     if (config()->get(Config::OpenPreviousDatabasesOnStartup).toBool()) {
         const QStringList fileNames = config()->get(Config::LastOpenedDatabases).toStringList();
         for (const QString& filename : fileNames) {
-            if (!filename.isEmpty() && QFile::exists(filename)) {
+            bool canOpen = !filename.isEmpty() && QFile::exists(filename);
+#ifdef KPXC_FEATURE_NETWORK
+            if (!canOpen && !filename.isEmpty()) {
+                canOpen = Qafl::Cloud::CloudSyncManager::instance()->isCloudOnlyProfilePath(filename);
+            }
+#endif
+            if (canOpen) {
                 openDatabase(filename);
             }
         }

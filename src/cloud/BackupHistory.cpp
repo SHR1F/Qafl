@@ -170,22 +170,41 @@ namespace Qafl::Cloud
         const QString base = vaultInfo.completeBaseName();
         const QString vaultAbs = vaultInfo.absoluteFilePath();
 
-        QList<QDir> dirs;
+        QList<QPair<QDir, bool>> dirs;
         const QDir rollingDir(backupDirectoryFor(vaultFilePath));
         if (rollingDir.exists()) {
-            dirs.append(rollingDir);
+            dirs.append({rollingDir, true});
         }
         if (vaultInfo.dir().exists()) {
-            dirs.append(vaultInfo.dir());
+            dirs.append({vaultInfo.dir(), false});
         }
 
+        const auto isGenuineBackupName = [&base](const QString& fileName, bool inRollingDir) -> bool {
+            if (!fileName.endsWith(QLatin1String(".kdbx"), Qt::CaseInsensitive)) {
+                return false;
+            }
+            if (fileName.compare(base + QStringLiteral(".kdbx"), Qt::CaseInsensitive) == 0) {
+                return false;
+            }
+            if (inRollingDir) {
+                return fileName.startsWith(base + QLatin1Char('_'), Qt::CaseInsensitive);
+            }
+            if (fileName.compare(base + QStringLiteral(".old.kdbx"), Qt::CaseInsensitive) == 0) {
+                return true;
+            }
+            return fileName.startsWith(base + QLatin1Char('_'), Qt::CaseInsensitive)
+                   || fileName.startsWith(base + QLatin1Char('.'), Qt::CaseInsensitive)
+                   || fileName.startsWith(base + QStringLiteral("-backup"), Qt::CaseInsensitive)
+                   || fileName.startsWith(base + QStringLiteral("-restored-copy-"), Qt::CaseInsensitive);
+        };
+
         QSet<QString> seen;
-        for (const QDir& dir : dirs) {
+        for (const auto& [dir, inRollingDir] : dirs) {
             const QFileInfoList files =
-                dir.entryInfoList({base + QStringLiteral("*.kdbx")}, QDir::Files | QDir::Readable, QDir::Time);
+                dir.entryInfoList({QStringLiteral("*.kdbx")}, QDir::Files | QDir::Readable, QDir::Time);
             for (const QFileInfo& fi : files) {
                 const QString abs = fi.absoluteFilePath();
-                if (abs == vaultAbs || seen.contains(abs)) {
+                if (abs == vaultAbs || seen.contains(abs) || !isGenuineBackupName(fi.fileName(), inRollingDir)) {
                     continue;
                 }
                 seen.insert(abs);

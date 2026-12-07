@@ -125,6 +125,16 @@ namespace Qafl::Cloud
                                 const QByteArray& ciphertext,
                                 const QString& expectedRev,
                                 SyncCallback cb) = 0;
+        virtual void listVaults(const SyncProfile& profile, const OAuthTokenSet& tokens, ListVaultsCallback cb)
+        {
+            Q_UNUSED(profile);
+            Q_UNUSED(tokens);
+            if (cb) {
+                ListVaultsResult res;
+                res.error = tr("Listing remote vaults is not supported by this provider.");
+                cb(res);
+            }
+        }
     };
 } // namespace Qafl::Cloud
 

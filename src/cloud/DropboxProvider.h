@@ -53,12 +53,19 @@ namespace Qafl::Cloud
                         const QByteArray& ciphertext,
                         const QString& expectedRev,
                         SyncCallback cb) override;
+        void listVaults(const SyncProfile& profile, const OAuthTokenSet& tokens, ListVaultsCallback cb) override;
 
         static OAuthEndpointConfig oauthConfig(const QString& customClientId = {},
                                                const QByteArray& customClientSecret = {});
         static QString effectiveClientId(const QString& customClientId = {});
 
     private:
+        void listFolder(const SyncProfile& profile,
+                        const OAuthTokenSet& tokens,
+                        const QString& folderPath,
+                        bool recursive,
+                        bool allowRootFallback,
+                        ListVaultsCallback cb);
         static QUrl rpcBase(const SyncProfile& profile);
         static QUrl contentBase(const SyncProfile& profile);
         static QString normalizedDropboxPath(const SyncProfile& profile);

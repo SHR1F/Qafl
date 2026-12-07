@@ -339,7 +339,28 @@ namespace Qafl::Cloud
         QByteArray data;
     };
 
+    struct RemoteVaultInfo
+    {
+        QString fileId;
+        QString fileName;
+        QString remotePath;
+        qint64 sizeBytes = 0;
+        QDateTime modifiedAtUtc;
+        QString etagOrRev;
+    };
+
+    struct ListVaultsResult
+    {
+        bool ok = false;
+        bool authExpired = false;
+        bool networkOffline = false;
+        int httpStatus = 0;
+        QString error;
+        QList<RemoteVaultInfo> vaults;
+    };
+
     using SyncCallback = std::function<void(const SyncResult&)>;
+    using ListVaultsCallback = std::function<void(const ListVaultsResult&)>;
 } // namespace Qafl::Cloud
 
 Q_DECLARE_METATYPE(Qafl::Cloud::ProviderType)

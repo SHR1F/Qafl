@@ -19,11 +19,14 @@
 
 #include <QCryptographicHash>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+
+#include <algorithm>
 
 #ifndef QAFL_DROPBOX_CLIENT_ID
 #define QAFL_DROPBOX_CLIENT_ID ""
@@ -341,5 +344,111 @@ namespace Qafl::Cloud
                 cb(res);
             }
         });
+    }
+
+    void DropboxProvider::listVaults(const SyncProfile& profile, const OAuthTokenSet& tokens, ListVaultsCallback cb)
+    {
+        listFolder(profile, tokens, QStringLiteral("/Qafl"), false, true, std::move(cb));
+    }
+
+    void DropboxProvider::listFolder(const SyncProfile& profile,
+                                     const OAuthTokenSet& tokens,
+                                     const QString& folderPath,
+                                     bool recursive,
+                                     bool allowRootFallback,
+                                     ListVaultsCallback cb)
+    {
+        if (!m_netMgr) {
+            if (cb) {
+                ListVaultsResult res;
+                res.error = tr("Network manager is unavailable.");
+                cb(res);
+            }
+            return;
+        }
+
+        QUrl url = rpcBase(profile);
+        url.setPath(QStringLiteral("/2/files/list_folder"));
+
+        QNetworkRequest req(url);
+        req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+        req.setTransferTimeout(25000);
+        applyBearerAuth(req, tokens);
+
+        const QJsonObject payload{
+            {QStringLiteral("path"), folderPath},
+            {QStringLiteral("recursive"), recursive},
+            {QStringLiteral("include_deleted"), false},
+        };
+        QNetworkReply* reply = m_netMgr->post(req, QJsonDocument(payload).toJson(QJsonDocument::Compact));
+        connect(reply,
+                &QNetworkReply::finished,
+                this,
+                [this, reply, profile, tokens, allowRootFallback, cb = std::move(cb)]() mutable {
+                    reply->deleteLater();
+                    ListVaultsResult res;
+                    res.httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                    const QByteArray body = reply->readAll();
+                    if (res.httpStatus == 401) {
+                        res.authExpired = true;
+                        res.error = tr("Dropbox authorization expired. Please sign in again.");
+                        if (cb) {
+                            cb(res);
+                        }
+                        return;
+                    }
+                    if (res.httpStatus == 409 && body.contains("not_found")) {
+                        if (allowRootFallback) {
+                            listFolder(profile, tokens, QString(), true, false, std::move(cb));
+                            return;
+                        }
+                        res.ok = true;
+                        if (cb) {
+                            cb(res);
+                        }
+                        return;
+                    }
+                    if (reply->error() == QNetworkReply::NoError && res.httpStatus >= 200 && res.httpStatus < 300) {
+                        const QJsonArray entries =
+                            QJsonDocument::fromJson(body).object().value(QStringLiteral("entries")).toArray();
+                        for (const QJsonValue& val : entries) {
+                            const QJsonObject obj = val.toObject();
+                            if (obj.value(QStringLiteral(".tag")).toString() != QLatin1String("file")) {
+                                continue;
+                            }
+                            const QString name = obj.value(QStringLiteral("name")).toString().trimmed();
+                            if (!name.endsWith(QLatin1String(".kdbx"), Qt::CaseInsensitive)) {
+                                continue;
+                            }
+                            const RemoteFileMeta meta = parseMetadataObject(obj, QStringLiteral("/Qafl/") + name);
+                            RemoteVaultInfo info;
+                            info.fileId = meta.fileId;
+                            info.fileName = name;
+                            info.remotePath = meta.remotePath;
+                            info.sizeBytes = meta.sizeBytes;
+                            info.modifiedAtUtc = meta.modifiedAtUtc;
+                            info.etagOrRev = meta.etagOrRev;
+                            res.vaults.append(info);
+                        }
+                        if (res.vaults.isEmpty() && allowRootFallback) {
+                            listFolder(profile, tokens, QString(), true, false, std::move(cb));
+                            return;
+                        }
+                        std::sort(res.vaults.begin(),
+                                  res.vaults.end(),
+                                  [](const RemoteVaultInfo& a, const RemoteVaultInfo& b) {
+                                      return a.modifiedAtUtc > b.modifiedAtUtc;
+                                  });
+                        res.ok = true;
+                    } else {
+                        res.networkOffline = isNetworkOfflineError(reply->error());
+                        res.error = tr("Could not list Dropbox vaults (HTTP %1): %2")
+                                        .arg(res.httpStatus)
+                                        .arg(reply->errorString());
+                    }
+                    if (cb) {
+                        cb(res);
+                    }
+                });
     }
 } // namespace Qafl::Cloud

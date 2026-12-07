@@ -669,4 +669,72 @@ namespace Qafl::Cloud
                     });
             });
     }
+
+    void GoogleDriveProvider::listVaults(const SyncProfile& profile, const OAuthTokenSet& tokens, ListVaultsCallback cb)
+    {
+        if (!m_netMgr) {
+            if (cb) {
+                ListVaultsResult res;
+                res.error = tr("Network manager is unavailable.");
+                cb(res);
+            }
+            return;
+        }
+
+        QUrl url = apiBase(profile);
+        url.setPath(QStringLiteral("/drive/v3/files"));
+        QUrlQuery q;
+        q.addQueryItem(QStringLiteral("q"),
+                       QStringLiteral("name contains '.kdbx' and mimeType != 'application/vnd.google-apps.folder' "
+                                      "and trashed = false"));
+        q.addQueryItem(QStringLiteral("spaces"), QStringLiteral("drive"));
+        q.addQueryItem(QStringLiteral("fields"),
+                       QStringLiteral("files(id,name,modifiedTime,size,headRevisionId,version,md5Checksum)"));
+        q.addQueryItem(QStringLiteral("orderBy"), QStringLiteral("modifiedTime desc"));
+        q.addQueryItem(QStringLiteral("pageSize"), QStringLiteral("50"));
+        url.setQuery(q);
+
+        QNetworkRequest req(url);
+        req.setTransferTimeout(25000);
+        applyBearerAuth(req, tokens);
+
+        QNetworkReply* reply = m_netMgr->get(req);
+        connect(reply, &QNetworkReply::finished, this, [reply, cb = std::move(cb)]() {
+            reply->deleteLater();
+            ListVaultsResult res;
+            res.httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const QByteArray payload = reply->readAll();
+            if (res.httpStatus == 401) {
+                res.authExpired = true;
+                res.error = tr("Google Drive authorization expired. Please sign in again.");
+            } else if (reply->error() == QNetworkReply::NoError && res.httpStatus >= 200 && res.httpStatus < 300) {
+                res.ok = true;
+                const QJsonArray files = QJsonDocument::fromJson(payload).object().value(QStringLiteral("files")).toArray();
+                for (const QJsonValue& val : files) {
+                    const QJsonObject obj = val.toObject();
+                    const QString name = obj.value(QStringLiteral("name")).toString().trimmed();
+                    if (!name.endsWith(QLatin1String(".kdbx"), Qt::CaseInsensitive)) {
+                        continue;
+                    }
+                    const RemoteFileMeta meta = parseFileObject(obj, QStringLiteral("/Qafl/") + name);
+                    RemoteVaultInfo info;
+                    info.fileId = meta.fileId;
+                    info.fileName = name;
+                    info.remotePath = meta.remotePath;
+                    info.sizeBytes = meta.sizeBytes;
+                    info.modifiedAtUtc = meta.modifiedAtUtc;
+                    info.etagOrRev = meta.etagOrRev;
+                    res.vaults.append(info);
+                }
+            } else {
+                res.networkOffline = isNetworkOfflineError(reply->error());
+                res.error = tr("Could not list Google Drive vaults (HTTP %1): %2")
+                                .arg(res.httpStatus)
+                                .arg(extractGoogleApiError(payload, reply->errorString()));
+            }
+            if (cb) {
+                cb(res);
+            }
+        });
+    }
 } // namespace Qafl::Cloud

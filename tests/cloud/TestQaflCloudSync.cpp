@@ -48,6 +48,7 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QUrlQuery>
 
 using namespace Qafl::Cloud;
@@ -910,6 +911,284 @@ void TestQaflCloudSync::googleDriveFullLifecycleAndErrorSurfacing()
         QVERIFY(!errRes.ok);
         QVERIFY(errRes.error.contains(QStringLiteral("Google Drive API has not been used")));
         QVERIFY(errRes.error.contains(QStringLiteral("accessNotConfigured")));
+    }
+
+void TestQaflCloudSync::listVaultsAcrossProviders()
+    {
+        // 1) Google Drive listVaults filters to .kdbx files.
+        MockHttpServer gdriveApi([](const HttpRequest& req) {
+            HttpResponse resp;
+            resp.headers.append({QByteArrayLiteral("Content-Type"), QByteArrayLiteral("application/json")});
+            if (req.method == "GET" && req.path.startsWith("/drive/v3/files")) {
+                resp.body = QByteArrayLiteral(
+                    R"({"files":[)"
+                    R"({"id":"gd_1","name":"Personal.kdbx","size":"4096","headRevisionId":"r1","modifiedTime":"2026-12-06T12:00:00Z"},)"
+                    R"({"id":"gd_2","name":"Notes.txt","size":"120","headRevisionId":"r2","modifiedTime":"2026-12-06T11:00:00Z"},)"
+                    R"({"id":"gd_3","name":"Work.kdbx","size":"8192","headRevisionId":"r3","modifiedTime":"2026-12-05T10:00:00Z"})"
+                    R"(]})");
+            } else {
+                resp.status = 404;
+                resp.statusText = QByteArrayLiteral("Not Found");
+            }
+            return resp;
+        });
+        QVERIFY(gdriveApi.start());
+
+        QNetworkAccessManager netMgr;
+        GoogleDriveProvider gdrive(&netMgr);
+        OAuthTokenSet tokens;
+        tokens.accessToken = QByteArrayLiteral("mock-token");
+        SyncProfile gdProf;
+        gdProf.provider = ProviderType::GoogleDrive;
+        gdProf.remoteUrl = gdriveApi.baseUrl().toString();
+
+        const auto runList = [](std::function<void(ListVaultsCallback)> fn) {
+            ListVaultsResult out;
+            bool done = false;
+            QEventLoop loop;
+            QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+            fn([&](const ListVaultsResult& r) {
+                out = r;
+                done = true;
+                loop.quit();
+            });
+            if (!done) {
+                loop.exec();
+            }
+            if (!done) {
+                out.ok = false;
+                out.error = QStringLiteral("listVaults timed out");
+            }
+            return out;
+        };
+
+        const ListVaultsResult gdRes = runList([&](ListVaultsCallback cb) {
+            gdrive.listVaults(gdProf, tokens, std::move(cb));
+        });
+        QVERIFY2(gdRes.ok, qPrintable(gdRes.error));
+        QCOMPARE(gdRes.vaults.size(), 2);
+        QCOMPARE(gdRes.vaults.at(0).fileId, QStringLiteral("gd_1"));
+        QCOMPARE(gdRes.vaults.at(0).fileName, QStringLiteral("Personal.kdbx"));
+        QCOMPARE(gdRes.vaults.at(1).fileName, QStringLiteral("Work.kdbx"));
+
+        // 2) Dropbox listVaults falls back from missing /Qafl folder to root recursive listing.
+        bool triedQafl = false;
+        bool triedRoot = false;
+        MockHttpServer dbxApi([&](const HttpRequest& req) {
+            HttpResponse resp;
+            resp.headers.append({QByteArrayLiteral("Content-Type"), QByteArrayLiteral("application/json")});
+            if (req.method == "POST" && req.path == "/2/files/list_folder") {
+                const QJsonObject body = QJsonDocument::fromJson(req.body).object();
+                const QString path = body.value(QStringLiteral("path")).toString();
+                if (path == QLatin1String("/Qafl")) {
+                    triedQafl = true;
+                    resp.status = 409;
+                    resp.statusText = QByteArrayLiteral("Conflict");
+                    resp.body = QByteArrayLiteral(R"({"error_summary":"path/not_found/.."})");
+                } else {
+                    triedRoot = true;
+                    resp.body = QByteArrayLiteral(
+                        R"({"entries":[)"
+                        R"({".tag":"folder","name":"Backups","path_display":"/Backups"},)"
+                        R"({".tag":"file","id":"id:dbx1","name":"Home.kdbx","path_display":"/Home.kdbx","rev":"revA","size":2048,"server_modified":"2026-12-06T15:00:00Z"},)"
+                        R"({".tag":"file","id":"id:dbx2","name":"readme.md","path_display":"/readme.md","rev":"revB","size":50,"server_modified":"2026-12-06T16:00:00Z"})"
+                        R"(]})");
+                }
+            }
+            return resp;
+        });
+        QVERIFY(dbxApi.start());
+
+        DropboxProvider dbx(&netMgr);
+        SyncProfile dbxProf;
+        dbxProf.provider = ProviderType::Dropbox;
+        dbxProf.remoteUrl = dbxApi.baseUrl().toString();
+
+        const ListVaultsResult dbxRes = runList([&](ListVaultsCallback cb) {
+            dbx.listVaults(dbxProf, tokens, std::move(cb));
+        });
+        QVERIFY2(dbxRes.ok, qPrintable(dbxRes.error));
+        QVERIFY(triedQafl);
+        QVERIFY(triedRoot);
+        QCOMPARE(dbxRes.vaults.size(), 1);
+        QCOMPARE(dbxRes.vaults.at(0).fileName, QStringLiteral("Home.kdbx"));
+        QCOMPARE(dbxRes.vaults.at(0).remotePath, QStringLiteral("/Home.kdbx"));
+
+        // 3) SyncedFolder listVaults scans root + Qafl/ and skips backup files.
+        QTemporaryDir syncDir;
+        QVERIFY(syncDir.isValid());
+        QVERIFY(QDir(syncDir.path()).mkpath(QStringLiteral("Qafl")));
+        const auto touchFile = [](const QString& path) {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("kdbx");
+            f.close();
+        };
+        touchFile(QDir(syncDir.path()).filePath(QStringLiteral("RootVault.kdbx")));
+        touchFile(QDir(syncDir.path()).filePath(QStringLiteral("RootVault.old.kdbx")));
+        touchFile(QDir(syncDir.path()).filePath(QStringLiteral("Qafl/Mobile.kdbx")));
+        touchFile(QDir(syncDir.path()).filePath(QStringLiteral("Qafl/Mobile_pre-merge_20261206.kdbx")));
+
+        SyncedFolderProvider synced;
+        SyncProfile sfProf;
+        sfProf.provider = ProviderType::SyncedFolder;
+        sfProf.remotePath = syncDir.path();
+
+        const ListVaultsResult sfRes = runList([&](ListVaultsCallback cb) {
+            synced.listVaults(sfProf, {}, std::move(cb));
+        });
+        QVERIFY2(sfRes.ok, qPrintable(sfRes.error));
+        QCOMPARE(sfRes.vaults.size(), 2);
+        QStringList sfNames;
+        for (const auto& v : sfRes.vaults) {
+            sfNames.append(v.fileName);
+        }
+        QVERIFY(sfNames.contains(QStringLiteral("RootVault.kdbx")));
+        QVERIFY(sfNames.contains(QStringLiteral("Mobile.kdbx")));
+    }
+
+void TestQaflCloudSync::cloudOnlyReopenDownloadsWipedCache()
+    {
+#ifndef Q_OS_WIN
+        QSKIP("DPAPI token round-trip test runs on Windows.");
+#else
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+
+        const QString seedPath = QDir(tmp.path()).filePath(QStringLiteral("CloudSeed.kdbx"));
+        auto seedDb = createSavedVault(seedPath, QStringLiteral("CloudOnlyPass!9"), QStringLiteral("CloudEntry"));
+        QFile seedFile(seedPath);
+        QVERIFY(seedFile.open(QIODevice::ReadOnly));
+        const QByteArray encryptedVaultBytes = seedFile.readAll();
+        seedFile.close();
+        QVERIFY(!encryptedVaultBytes.isEmpty());
+
+        int downloadCount = 0;
+        MockHttpServer gdriveApi([&](const HttpRequest& req) {
+            HttpResponse resp;
+            if (req.method == "GET" && req.path == "/drive/v3/files/drv_cloud_only?alt=media") {
+                ++downloadCount;
+                resp.headers.append({QByteArrayLiteral("Content-Type"), QByteArrayLiteral("application/octet-stream")});
+                resp.body = encryptedVaultBytes;
+            } else if (req.method == "GET" && req.path.startsWith("/drive/v3/files/drv_cloud_only")) {
+                resp.headers.append({QByteArrayLiteral("Content-Type"), QByteArrayLiteral("application/json")});
+                resp.body = QByteArrayLiteral(
+                                R"({"id":"drv_cloud_only","name":"CloudSeed.kdbx","headRevisionId":"rev_1","trashed":false,"size":")")
+                            + QByteArray::number(encryptedVaultBytes.size()) + QByteArrayLiteral(R"("})");
+            } else {
+                resp.status = 404;
+                resp.statusText = QByteArrayLiteral("Not Found");
+            }
+            return resp;
+        });
+        QVERIFY(gdriveApi.start());
+
+        QNetworkAccessManager netMgr;
+        CloudSyncManager mgr(&netMgr, QDir(tmp.path()).filePath(QStringLiteral("cfg")));
+
+        SyncProfile profile;
+        profile.profileId = QStringLiteral("cloud-only-reopen-1");
+        profile.localFilePath = seedPath;
+        profile.provider = ProviderType::GoogleDrive;
+        profile.storageMode = StorageMode::CloudAndLocal;
+        profile.displayProvider = QStringLiteral("Google Drive");
+        profile.remoteFileId = QStringLiteral("drv_cloud_only");
+        profile.remotePath = QStringLiteral("/Qafl/CloudSeed.kdbx");
+        profile.remoteUrl = gdriveApi.baseUrl().toString();
+        profile.lastSyncedRev = QStringLiteral("rev_1");
+        profile.lastSyncedAtUtc = QDateTime::currentDateTimeUtc();
+        profile.enabled = true;
+
+        OAuthTokenSet tokens;
+        tokens.accessToken = QByteArrayLiteral("valid-gdrive-token");
+        tokens.refreshToken = QByteArrayLiteral("valid-gdrive-refresh");
+        QString err;
+        QVERIFY2(mgr.tokenStore()->saveTokens(profile.profileId, tokens, &err), qPrintable(err));
+        QVERIFY2(mgr.upsertProfile(profile, &err), qPrintable(err));
+
+        // Reusable token lookup finds the Google Drive account automatically.
+        const auto reused = mgr.findReusableTokensForProvider(ProviderType::GoogleDrive);
+        QVERIFY(reused.has_value());
+        QCOMPARE(reused->accessToken, tokens.accessToken);
+
+        // Switch to CloudOnly -> moves active path into ephemeral cloud-cache.
+        const QString cachePath = mgr.switchStorageMode(seedPath, StorageMode::CloudOnly, {}, &err);
+        QVERIFY2(!cachePath.isEmpty(), qPrintable(err));
+        QVERIFY(QFileInfo::exists(cachePath));
+        QVERIFY(mgr.isCloudOnlyProfilePath(cachePath));
+        QCOMPARE(mgr.providerDisplayNameForPath(cachePath), QStringLiteral("Google Drive"));
+
+        // Detaching on lock/close securely wipes the temporary cache file.
+        seedDb->setFilePath(cachePath);
+        mgr.attachDatabase(seedDb);
+        mgr.detachDatabase(cachePath);
+        QVERIFY(!QFileInfo::exists(cachePath));
+
+        // Reopen triggers ensureCloudOnlyCacheReady -> downloads encrypted .kdbx from Google Drive.
+        bool readyOk = false;
+        bool readyDone = false;
+        QString readyErr;
+        {
+            QEventLoop loop;
+            QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+            mgr.ensureCloudOnlyCacheReady(cachePath, [&](bool ok, const QString& e) {
+                readyOk = ok;
+                readyErr = e;
+                readyDone = true;
+                loop.quit();
+            });
+            if (!readyDone) {
+                loop.exec();
+            }
+        }
+        QVERIFY(readyDone);
+        QVERIFY2(readyOk, qPrintable(readyErr));
+        QCOMPARE(downloadCount, 1);
+        QVERIFY(QFileInfo::exists(cachePath));
+
+        // Downloaded ciphertext unlocks cleanly with the master password and preserves vault data.
+        auto reopened = QSharedPointer<Database>::create();
+        QString openErr;
+        QVERIFY2(reopened->open(cachePath, makeKey(QStringLiteral("CloudOnlyPass!9")), &openErr), qPrintable(openErr));
+        QCOMPARE(reopened->rootGroup()->entries().size(), 1);
+        QCOMPARE(reopened->rootGroup()->entries().first()->title(), QStringLiteral("CloudEntry"));
+#endif
+    }
+
+void TestQaflCloudSync::backupHistoryExcludesUnrelatedPrefixVaults()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        const QString mainVault = QDir(dir.path()).filePath(QStringLiteral("Passwords.kdbx"));
+        createSavedVault(mainVault, QStringLiteral("BackupFilter!1"), QStringLiteral("Main"));
+
+        // Unrelated active vault sharing the "Passwords" prefix must NOT be listed as a backup!
+        const QString unrelatedVault = QDir(dir.path()).filePath(QStringLiteral("Passwordscloud1.kdbx"));
+        createSavedVault(unrelatedVault, QStringLiteral("BackupFilter!1"), QStringLiteral("Other"));
+
+        // Genuine .old.kdbx and .qafl-backups snapshot MUST be listed.
+        const QString oldBackup = QDir(dir.path()).filePath(QStringLiteral("Passwords.old.kdbx"));
+        QVERIFY(QFile::copy(mainVault, oldBackup));
+        QString snapErr;
+        const QString snap = BackupHistory::createSnapshot(mainVault, false, 10, &snapErr);
+        QVERIFY2(!snap.isEmpty(), qPrintable(snapErr));
+
+        // Unrelated snapshot inside .qafl-backups must NOT be listed.
+        const QString otherSnap = QDir(BackupHistory::backupDirectoryFor(mainVault))
+                                      .filePath(QStringLiteral("Passwordscloud1_20261206-120000-000.kdbx"));
+        QVERIFY(QFile::copy(unrelatedVault, otherSnap));
+
+        const auto backups = BackupHistory::listBackups(mainVault, 10);
+        QStringList names;
+        for (const auto& b : backups) {
+            names.append(b.fileName);
+        }
+        QCOMPARE(backups.size(), 2);
+        QVERIFY(names.contains(QStringLiteral("Passwords.old.kdbx")));
+        QVERIFY(names.contains(QFileInfo(snap).fileName()));
+        QVERIFY(!names.contains(QStringLiteral("Passwordscloud1.kdbx")));
+        QVERIFY(!names.contains(QStringLiteral("Passwordscloud1_20261206-120000-000.kdbx")));
     }
 
 QTEST_GUILESS_MAIN(TestQaflCloudSync)

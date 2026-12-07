@@ -19,11 +19,14 @@
 
 #include <QBuffer>
 #include <QCryptographicHash>
+#include <QFileInfo>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QScopeGuard>
 #include <QXmlStreamReader>
+
+#include <algorithm>
 
 namespace Qafl::Cloud
 {
@@ -446,5 +449,128 @@ namespace Qafl::Cloud
                         cb(res);
                     }
                 });
+    }
+
+    void WebDavProvider::listVaults(const SyncProfile& profile, const OAuthTokenSet& tokens, ListVaultsCallback cb)
+    {
+        if (!m_netMgr) {
+            if (cb) {
+                ListVaultsResult res;
+                res.error = tr("Network manager is unavailable.");
+                cb(res);
+            }
+            return;
+        }
+        const QUrl dirUrl(profile.remoteUrl.trimmed());
+        if (!isSafeHttpsEndpoint(dirUrl, profile.allowInsecureLanHttp, false)) {
+            if (cb) {
+                ListVaultsResult res;
+                res.error = tr("WebDAV requires HTTPS (or explicit LAN HTTP opt-in for private networks).");
+                cb(res);
+            }
+            return;
+        }
+
+        QNetworkRequest req(dirUrl);
+        req.setRawHeader(QByteArrayLiteral("Depth"), QByteArrayLiteral("1"));
+        req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/xml; charset=utf-8"));
+        req.setTransferTimeout(25000);
+        applyAuthHeader(req, profile, tokens);
+
+        auto* body = new QBuffer();
+        body->setData(kPropfindBody);
+        body->open(QIODevice::ReadOnly);
+
+        QNetworkReply* reply = m_netMgr->sendCustomRequest(req, QByteArrayLiteral("PROPFIND"), body);
+        body->setParent(reply);
+
+        connect(reply, &QNetworkReply::finished, this, [reply, dirUrl, cb = std::move(cb)]() {
+            reply->deleteLater();
+            ListVaultsResult res;
+            res.httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const QByteArray payload = reply->readAll();
+            if (res.httpStatus == 401 || res.httpStatus == 403) {
+                res.authExpired = true;
+                res.error = tr("WebDAV authentication failed (HTTP %1).").arg(res.httpStatus);
+            } else if (res.httpStatus == 207 || res.httpStatus == 200) {
+                res.ok = true;
+                QXmlStreamReader reader(payload);
+                bool inResponse = false;
+                bool inPropstat = false;
+                bool okPropstat = false;
+                QString curHref;
+                QString curEtag;
+                qint64 curSize = 0;
+                QDateTime curModified;
+                while (!reader.atEnd()) {
+                    reader.readNext();
+                    if (reader.isStartElement()) {
+                        const QString local = reader.name().toString().toLower();
+                        if (local == QLatin1String("response")) {
+                            inResponse = true;
+                            inPropstat = false;
+                            okPropstat = false;
+                            curHref.clear();
+                            curEtag.clear();
+                            curSize = 0;
+                            curModified = {};
+                        } else if (inResponse && local == QLatin1String("href")) {
+                            curHref = reader.readElementText().trimmed();
+                        } else if (inResponse && local == QLatin1String("propstat")) {
+                            inPropstat = true;
+                            okPropstat = true;
+                        } else if (inPropstat && local == QLatin1String("status")) {
+                            if (!reader.readElementText().contains(QLatin1String(" 200 "))) {
+                                okPropstat = false;
+                            }
+                        } else if (okPropstat && local == QLatin1String("getetag")) {
+                            curEtag = normalizeEtag(reader.readElementText());
+                        } else if (okPropstat && local == QLatin1String("getcontentlength")) {
+                            curSize = reader.readElementText().trimmed().toLongLong();
+                        } else if (okPropstat && local == QLatin1String("getlastmodified")) {
+                            const QString text = reader.readElementText().trimmed();
+                            QDateTime dt = QDateTime::fromString(text, Qt::RFC2822Date);
+                            if (!dt.isValid()) {
+                                dt = QDateTime::fromString(text, Qt::ISODate);
+                            }
+                            curModified = dt.toUTC();
+                        }
+                    } else if (reader.isEndElement()) {
+                        const QString local = reader.name().toString().toLower();
+                        if (local == QLatin1String("propstat")) {
+                            inPropstat = false;
+                            okPropstat = false;
+                        } else if (local == QLatin1String("response") && inResponse) {
+                            inResponse = false;
+                            const QUrl hrefUrl = dirUrl.resolved(QUrl(curHref));
+                            const QString decodedPath = QUrl::fromPercentEncoding(hrefUrl.path().toUtf8());
+                            const QString fileName = QFileInfo(decodedPath).fileName();
+                            if (fileName.endsWith(QLatin1String(".kdbx"), Qt::CaseInsensitive)) {
+                                RemoteVaultInfo info;
+                                info.fileName = fileName;
+                                info.remotePath = fileName;
+                                info.sizeBytes = curSize;
+                                info.modifiedAtUtc = curModified;
+                                info.etagOrRev = curEtag;
+                                res.vaults.append(info);
+                            }
+                        }
+                    }
+                }
+                std::sort(res.vaults.begin(),
+                          res.vaults.end(),
+                          [](const RemoteVaultInfo& a, const RemoteVaultInfo& b) {
+                              return a.modifiedAtUtc > b.modifiedAtUtc;
+                          });
+            } else {
+                res.networkOffline = isNetworkOfflineError(reply->error());
+                res.error = tr("Could not list WebDAV vaults (HTTP %1): %2")
+                                .arg(res.httpStatus)
+                                .arg(reply->errorString());
+            }
+            if (cb) {
+                cb(res);
+            }
+        });
     }
 } // namespace Qafl::Cloud

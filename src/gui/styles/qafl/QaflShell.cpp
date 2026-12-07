@@ -11,6 +11,7 @@
 #endif
 #include "QaflQrScanner.h"
 #ifdef KPXC_FEATURE_NETWORK
+#include "QaflOpenFromCloud.h"
 #include "cloud/CloudSyncManager.h"
 #endif
 #include "QaflHome.h"
@@ -3853,6 +3854,18 @@ namespace Qafl::Shell
                     menu->addSeparator();
                 }
                 addVaultCommand(menu, command(window, "actionDatabaseOpen"), Text::tr("Open vault…"));
+#ifdef KPXC_FEATURE_NETWORK
+                auto* openCloudItem = menu->addAction(IconTheme::outlineIcon(QStringLiteral("cloud")),
+                                                      Text::tr("Open from cloud…"));
+                openCloudItem->setObjectName(QStringLiteral("qaflVaultMenuOpenFromCloud"));
+                QObject::connect(openCloudItem, &QAction::triggered, window, [window] {
+                    const QString path = Qafl::OpenFromCloud::promptAndDownloadVault(window);
+                    if (!path.isEmpty()) {
+                        showDatabasesPage(window);
+                        window->openDatabase(path);
+                    }
+                });
+#endif
                 addVaultCommand(menu, command(window, "actionDatabaseNew"), Text::tr("New vault…"));
             });
         }
@@ -4218,6 +4231,18 @@ namespace Qafl::Shell
             // Group 2 (Vault): New/Open vault, Back up now, Restore backup as copy, Vault settings, Settings
             addIfPresent(menu, recordAction(command(window, "actionDatabaseNew")));
             addIfPresent(menu, recordAction(command(window, "actionDatabaseOpen")));
+#ifdef KPXC_FEATURE_NETWORK
+            auto* openFromCloud = menu->addAction(IconTheme::outlineIcon(QStringLiteral("cloud")),
+                                                  Text::tr("Open from cloud…"));
+            openFromCloud->setObjectName(QStringLiteral("qaflOpenFromCloud"));
+            QObject::connect(openFromCloud, &QAction::triggered, window, [window] {
+                const QString path = Qafl::OpenFromCloud::promptAndDownloadVault(window);
+                if (!path.isEmpty()) {
+                    showDatabasesPage(window);
+                    window->openDatabase(path);
+                }
+            });
+#endif
             addIfPresent(menu, recordAction(command(window, "actionDatabaseSaveBackup")));
             auto* restoreBackupCopy = menu->addAction(icons()->icon(QStringLiteral("entry-restore")),
                                                       Text::tr("Restore a backup as a copy…"));
@@ -4375,7 +4400,11 @@ namespace Qafl::Shell
 
             new MoreMenuSync(
                 menu,
-                [newItemMenu = QPointer<QMenu>(newItemMenu), importMenu = QPointer<QMenu>(importMenu), overflowMenu = QPointer<QMenu>(overflowMenu), vaultMenu = QPointer<QMenu>(vaultMenu), sshMenu = QPointer<QMenu>(sshMenu), toolsMenu = QPointer<QMenu>(toolsMenu), focusMode = QPointer<QAction>(focusMode)] {
+                [newItemMenu = QPointer<QMenu>(newItemMenu), importMenu = QPointer<QMenu>(importMenu), overflowMenu = QPointer<QMenu>(overflowMenu), vaultMenu = QPointer<QMenu>(vaultMenu), sshMenu = QPointer<QMenu>(sshMenu), toolsMenu = QPointer<QMenu>(toolsMenu), focusMode = QPointer<QAction>(focusMode)
+#ifdef KPXC_FEATURE_NETWORK
+                 , openFromCloud = QPointer<QAction>(openFromCloud)
+#endif
+                ] {
                     if (newItemMenu) {
                         newItemMenu->setTitle(Text::tr("New item"));
                     }
@@ -4397,10 +4426,16 @@ namespace Qafl::Shell
                     if (focusMode) {
                         focusMode->setText(Text::tr("Focus mode"));
                     }
+#ifdef KPXC_FEATURE_NETWORK
+                    if (openFromCloud) {
+                        openFromCloud->setText(Text::tr("Open from cloud…"));
+                    }
+#endif
                 },
                 [newItemMenu = QPointer<QMenu>(newItemMenu), importMenu = QPointer<QMenu>(importMenu), exportMenu = QPointer<QMenu>(exportMenu), helpMenu = QPointer<QMenu>(helpMenu), overflowMenu = QPointer<QMenu>(overflowMenu), vaultMenu = QPointer<QMenu>(vaultMenu), recentMenu = QPointer<QMenu>(recentMenu), remoteSyncMenu = QPointer<QMenu>(remoteSyncMenu), sshMenu = QPointer<QMenu>(sshMenu), viewMenu = QPointer<QMenu>(viewMenu), entriesMenu = QPointer<QMenu>(entriesMenu), groupsMenu = QPointer<QMenu>(groupsMenu), toolsMenu = QPointer<QMenu>(toolsMenu), focusMode = QPointer<QAction>(focusMode), restoreBackupCopy = QPointer<QAction>(restoreBackupCopy)
 #ifdef KPXC_FEATURE_NETWORK
                  , getLogos = QPointer<QAction>(getLogos)
+                 , openFromCloud = QPointer<QAction>(openFromCloud)
 #endif
                 ] {
                     if (newItemMenu) {
@@ -4418,6 +4453,9 @@ namespace Qafl::Shell
 #ifdef KPXC_FEATURE_NETWORK
                     if (getLogos) {
                         getLogos->setIcon(icons()->icon(QStringLiteral("favicon-download")));
+                    }
+                    if (openFromCloud) {
+                        openFromCloud->setIcon(IconTheme::outlineIcon(QStringLiteral("cloud")));
                     }
 #endif
                     if (helpMenu) {

@@ -353,6 +353,7 @@ if(KPXC_FEATURE_NETWORK)
             gui/UpdateCheckDialog.cpp
             gui/IconDownloader.cpp
             gui/IconDownloaderDialog.cpp
+            gui/styles/qafl/QaflOpenFromCloud.cpp # QAFL-HOOK: open existing vault from cloud
             gui/styles/qafl/QaflSiteLogos.cpp) # QAFL-HOOK: Qafl automatic site logos
 endif()
 

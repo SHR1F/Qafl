@@ -31,6 +31,7 @@
 
 class CompositeKey;
 class Database;
+class QAction;
 class QFile;
 
 namespace Ui
@@ -98,6 +99,8 @@ private:
     };
 
     void handleOpenResult(const OpenResult& result);
+    void refreshPublicHeaders();
+    void ensureCloudOnlyVaultReady(bool unlockAfterDownload);
 
     QPointer<DeviceListener> m_deviceListener;
     bool m_pollingHardwareKey = false;
@@ -105,7 +108,9 @@ private:
     bool m_manualHardwareKeyRefresh = false;
     bool m_blockQuickUnlock = false;
     bool m_unlockingDatabase = false;
+    bool m_downloadingCloudVault = false;
     bool m_triedToQuit = false;
+    QPointer<QAction> m_cloudRetryAction;
     QTimer m_hideTimer;
     QTimer m_hideNoHardwareKeysFoundTimer;
     QFutureWatcher<OpenResult> m_openWatcher;

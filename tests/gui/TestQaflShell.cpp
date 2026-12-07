@@ -743,7 +743,11 @@ private slots:
 
         // Opus App Menu layout with Appearance row + Items/Vault/Help sections + Power tools + Session controls:
         const auto topActions = moreMenu->actions();
+#ifdef KPXC_FEATURE_NETWORK
+        QCOMPARE(topActions.size(), 24);
+#else
         QCOMPARE(topActions.size(), 23);
+#endif
         QList<QAction*> nonSeparators;
         QList<int> separatorIndexes;
         for (int i = 0; i < topActions.size(); ++i) {
@@ -753,8 +757,13 @@ private slots:
                 nonSeparators.append(topActions.at(i));
             }
         }
+#ifdef KPXC_FEATURE_NETWORK
+        QCOMPARE(nonSeparators.size(), 19);
+        QCOMPARE(separatorIndexes, (QList<int>{1, 6, 14, 17, 19}));
+#else
         QCOMPARE(nonSeparators.size(), 18);
         QCOMPARE(separatorIndexes, (QList<int>{1, 6, 13, 16, 18}));
+#endif
 
         const auto itemId = [](const QAction* action) {
             return action->menu() ? action->menu()->objectName() : action->objectName();
@@ -767,6 +776,9 @@ private slots:
             QStringLiteral("menuExport"),
             QStringLiteral("actionDatabaseNew"),
             QStringLiteral("actionDatabaseOpen"),
+#ifdef KPXC_FEATURE_NETWORK
+            QStringLiteral("qaflOpenFromCloud"),
+#endif
             QStringLiteral("actionDatabaseSaveBackup"),
             QStringLiteral("qaflRestoreBackupAsCopy"),
             QStringLiteral("actionDatabaseSettings"),
@@ -799,7 +811,7 @@ private slots:
         QVERIFY(exportMenu && !exportMenu->icon().isNull());
 
         // Power tools ▸ (containing Vault ▸, Help ▸, Watchtower, Emergency sheet, etc.).
-        auto* overflowMenu = nonSeparators.at(13)->menu();
+        auto* overflowMenu = window.findChild<QMenu*>("qaflMoreOverflowMenu");
         QVERIFY(overflowMenu && !overflowMenu->icon().isNull());
         QMenu* helpMenu = window.findChild<QMenu*>("menuHelp");
         QVERIFY(helpMenu && !helpMenu->icon().isNull());
@@ -1079,13 +1091,22 @@ private slots:
         vaultMenu->popup(switcher->mapToGlobal(QPoint(0, switcher->height())));
         QCoreApplication::processEvents();
         const auto actions = vaultMenu->actions();
+#ifdef KPXC_FEATURE_NETWORK
+        QCOMPARE(actions.size(), 6);
+#else
         QCOMPARE(actions.size(), 5);
+#endif
         QVERIFY(window.findChild<QAction*>("actionLockAllDatabases")->isVisible());
         QVERIFY(actions.at(0)->isCheckable() && !actions.at(0)->isChecked());
         QVERIFY(actions.at(1)->isCheckable() && actions.at(1)->isChecked());
         QVERIFY(actions.at(2)->isSeparator());
         QVERIFY(actions.at(3)->text().startsWith(QStringLiteral("Open vault")));
+#ifdef KPXC_FEATURE_NETWORK
+        QCOMPARE(actions.at(4)->objectName(), QStringLiteral("qaflVaultMenuOpenFromCloud"));
+        QVERIFY(actions.at(5)->text().startsWith(QStringLiteral("New vault")));
+#else
         QVERIFY(actions.at(4)->text().startsWith(QStringLiteral("New vault")));
+#endif
 
         actions.at(0)->trigger();
         vaultMenu->hide();

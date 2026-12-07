@@ -25,6 +25,8 @@
 #include <QSaveFile>
 #include <QSet>
 
+#include <algorithm>
+
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -361,5 +363,68 @@ namespace Qafl::Cloud
         Q_UNUSED(filePath)
 #endif
         return status;
+    }
+
+    void SyncedFolderProvider::listVaults(const SyncProfile& profile, const OAuthTokenSet&, ListVaultsCallback cb)
+    {
+        ListVaultsResult res;
+        res.ok = true;
+
+        QStringList scanDirs;
+        if (!profile.remotePath.trimmed().isEmpty()) {
+            const QFileInfo fi(profile.remotePath.trimmed());
+            if (fi.exists() && fi.isDir()) {
+                scanDirs.append(fi.absoluteFilePath());
+                const QString qaflChild = QDir(fi.absoluteFilePath()).filePath(QStringLiteral("Qafl"));
+                if (QFileInfo::exists(qaflChild)) {
+                    scanDirs.append(qaflChild);
+                }
+            }
+        } else {
+            const auto detected = detectSyncFolders();
+            for (const auto& folder : detected) {
+                scanDirs.append(folder.rootPath);
+                const QString qaflChild = QDir(folder.rootPath).filePath(QStringLiteral("Qafl"));
+                if (QFileInfo::exists(qaflChild)) {
+                    scanDirs.append(qaflChild);
+                }
+            }
+        }
+
+        QSet<QString> seen;
+        for (const QString& dirPath : scanDirs) {
+            const QDir dir(dirPath);
+            if (!dir.exists()) {
+                continue;
+            }
+            const QFileInfoList files =
+                dir.entryInfoList({QStringLiteral("*.kdbx")}, QDir::Files | QDir::Readable, QDir::Time);
+            for (const QFileInfo& fi : files) {
+                const QString name = fi.fileName();
+                if (name.endsWith(QLatin1String(".old.kdbx"), Qt::CaseInsensitive)
+                    || name.contains(QLatin1String("_pre-merge_"), Qt::CaseInsensitive)) {
+                    continue;
+                }
+                const QString canonical = QDir::fromNativeSeparators(fi.canonicalFilePath()).toLower();
+                if (canonical.isEmpty() || seen.contains(canonical)) {
+                    continue;
+                }
+                seen.insert(canonical);
+                RemoteVaultInfo info;
+                info.fileName = name;
+                info.remotePath = fi.absoluteFilePath();
+                info.sizeBytes = fi.size();
+                info.modifiedAtUtc = fi.lastModified().toUTC();
+                res.vaults.append(info);
+            }
+        }
+
+        std::sort(res.vaults.begin(), res.vaults.end(), [](const RemoteVaultInfo& a, const RemoteVaultInfo& b) {
+            return a.modifiedAtUtc > b.modifiedAtUtc;
+        });
+
+        if (cb) {
+            cb(res);
+        }
     }
 } // namespace Qafl::Cloud

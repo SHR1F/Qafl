@@ -16,11 +16,16 @@
  */
 
 #include "QaflOnboarding.h"
+#include "config-keepassx.h"
 
+#include "QaflIcons.h"
 #include "QaflLanguage.h"
 #include "QaflCards.h"
 #include "QaflLayout.h"
 #include "QaflMotion.h"
+#ifdef KPXC_FEATURE_NETWORK
+#include "QaflOpenFromCloud.h"
+#endif
 #include "QaflPalette.h"
 #include "QaflSettings.h"
 #include "QaflType.h"
@@ -370,6 +375,30 @@ namespace Qafl
                 choices->addCard(importCard);
                 content->addWidget(choices);
 
+#ifdef KPXC_FEATURE_NETWORK
+                auto* openCloud = new QPushButton(tr("Open a vault from Google Drive or Dropbox"), column);
+                openCloud->setObjectName(QStringLiteral("qaflWelcomeOpenCloud"));
+                openCloud->setAccessibleName(openCloud->text());
+                openCloud->setIcon(IconTheme::outlineIcon(QStringLiteral("cloud")));
+                openCloud->setIconSize({16, 16});
+                openCloud->setProperty("qaflLinkButton", true);
+                openCloud->setCursor(Qt::PointingHandCursor);
+                openCloud->setAutoDefault(false);
+                Type::apply(openCloud, Type::body);
+                installThemeRefresh(openCloud, [openCloud = QPointer<QPushButton>(openCloud)] {
+                    if (openCloud) {
+                        openCloud->setIcon(IconTheme::outlineIcon(QStringLiteral("cloud")));
+                    }
+                });
+                QObject::connect(openCloud, &QPushButton::clicked, welcome, [welcome] {
+                    const QString path = Qafl::OpenFromCloud::promptAndDownloadVault(welcome->window());
+                    if (!path.isEmpty()) {
+                        emit welcome->openDatabaseFile(path);
+                    }
+                });
+                content->addWidget(openCloud, 0, Qt::AlignHCenter);
+#endif
+
                 // The upstream import button stays reachable (and keeps its connections) as a small link row.
                 auto moreImport = welcome->findChild<QPushButton*>("buttonImport");
                 moreImport->setParent(column);
@@ -415,7 +444,12 @@ namespace Qafl
                 updateRecents();
                 QWidget::setTabOrder(createCard, openCard);
                 QWidget::setTabOrder(openCard, importCard);
+#ifdef KPXC_FEATURE_NETWORK
+                QWidget::setTabOrder(importCard, openCloud);
+                QWidget::setTabOrder(openCloud, moreImport);
+#else
                 QWidget::setTabOrder(importCard, moreImport);
+#endif
                 QWidget::setTabOrder(moreImport, recentList);
             }
 

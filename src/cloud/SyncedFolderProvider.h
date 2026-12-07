@@ -62,6 +62,7 @@ namespace Qafl::Cloud
                         const QByteArray& ciphertext,
                         const QString& expectedRev,
                         SyncCallback cb) override;
+        void listVaults(const SyncProfile& profile, const OAuthTokenSet& tokens, ListVaultsCallback cb) override;
 
         static QList<DetectedSyncFolder> detectSyncFolders();
         static QString detectProviderForPath(const QString& filePath);
