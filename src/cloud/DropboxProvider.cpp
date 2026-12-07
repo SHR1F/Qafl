@@ -60,12 +60,14 @@ namespace Qafl::Cloud
         return QString::fromLatin1(QAFL_DROPBOX_CLIENT_ID);
     }
 
-    OAuthEndpointConfig DropboxProvider::oauthConfig(const QString& customClientId)
+    OAuthEndpointConfig DropboxProvider::oauthConfig(const QString& customClientId,
+                                                     const QByteArray& customClientSecret)
     {
         OAuthEndpointConfig cfg;
         cfg.authorizeUrl = QUrl(QStringLiteral("https://www.dropbox.com/oauth2/authorize"));
         cfg.tokenUrl = QUrl(QStringLiteral("https://api.dropboxapi.com/oauth2/token"));
         cfg.clientId = effectiveClientId(customClientId);
+        cfg.clientSecret = customClientSecret;
         cfg.scope = QStringLiteral("files.metadata.read files.content.read files.content.write");
         cfg.extraAuthorizeParams = QStringLiteral("token_access_type=offline");
         return cfg;

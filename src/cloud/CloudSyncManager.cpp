@@ -17,6 +17,7 @@
 
 #include "CloudSyncManager.h"
 
+#include "BackupHistory.h"
 #include "DropboxProvider.h"
 #include "GoogleDriveProvider.h"
 #include "OAuthLoopback.h"
@@ -38,6 +39,8 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QUuid>
+
+#include <algorithm>
 
 namespace Qafl::Cloud
 {
@@ -78,6 +81,157 @@ namespace Qafl::Cloud
     QString CloudSyncManager::profilesFilePath() const
     {
         return QDir(m_configDir).filePath(QStringLiteral("cloud-sync.json"));
+    }
+
+    QString CloudSyncManager::cloudCacheDirectory() const
+    {
+        return QDir(m_configDir).filePath(QStringLiteral("cloud-cache"));
+    }
+
+    QString CloudSyncManager::cloudCachePathForProfile(const QString& profileId) const
+    {
+        const QString safeId = profileId.trimmed().isEmpty()
+                                   ? QUuid::createUuid().toString(QUuid::WithoutBraces)
+                                   : profileId.trimmed();
+        return QDir(cloudCacheDirectory()).filePath(safeId + QStringLiteral(".kdbx"));
+    }
+
+    bool CloudSyncManager::isCloudCachePath(const QString& filePath) const
+    {
+        if (filePath.trimmed().isEmpty()) {
+            return false;
+        }
+        const QString cacheDir = QDir::fromNativeSeparators(QFileInfo(cloudCacheDirectory()).absoluteFilePath()).toLower();
+        const QString normFile = QDir::fromNativeSeparators(QFileInfo(filePath).absoluteFilePath()).toLower();
+        return normFile.startsWith(cacheDir + QLatin1Char('/'));
+    }
+
+    bool CloudSyncManager::scrubAndRemoveFile(const QString& filePath)
+    {
+        if (filePath.trimmed().isEmpty() || !QFileInfo::exists(filePath)) {
+            return true;
+        }
+        QFile file(filePath);
+        const qint64 sz = file.size();
+        if (sz > 0 && file.open(QIODevice::ReadWrite)) {
+            QByteArray zeros(64 * 1024, '\0');
+            qint64 remaining = sz;
+            while (remaining > 0) {
+                const qint64 chunk = (std::min)(remaining, static_cast<qint64>(zeros.size()));
+                if (file.write(zeros.constData(), chunk) != chunk) {
+                    break;
+                }
+                remaining -= chunk;
+            }
+            file.flush();
+            file.close();
+        }
+        return QFile::remove(filePath);
+    }
+
+    QString CloudSyncManager::switchStorageMode(const QString& vaultFilePath,
+                                                StorageMode targetMode,
+                                                const QString& permanentLocalPath,
+                                                QString* errorOut)
+    {
+        if (vaultFilePath.trimmed().isEmpty()) {
+            if (errorOut) {
+                *errorOut = QObject::tr("Vault file path is empty.");
+            }
+            return {};
+        }
+
+        const auto existing = profileForVault(vaultFilePath);
+        if (targetMode == StorageMode::LocalOnly) {
+            QString finalPath = vaultFilePath;
+            if (isCloudCachePath(vaultFilePath)) {
+                if (permanentLocalPath.trimmed().isEmpty()) {
+                    if (errorOut) {
+                        *errorOut = QObject::tr("Choose a local file location before switching to Local only.");
+                    }
+                    return {};
+                }
+                if (!BackupHistory::verifiedCopy(vaultFilePath, permanentLocalPath, errorOut)) {
+                    return {};
+                }
+                finalPath = permanentLocalPath;
+            }
+            if (existing.has_value()) {
+                removeProfile(existing->profileId, true, errorOut);
+            }
+            if (isCloudCachePath(vaultFilePath) && vaultFilePath != finalPath) {
+                scrubAndRemoveFile(vaultFilePath);
+            }
+            return finalPath;
+        }
+
+        if (!existing.has_value() || existing->provider == ProviderType::None) {
+            if (errorOut) {
+                *errorOut = QObject::tr("Connect a cloud provider first.");
+            }
+            return {};
+        }
+
+        SyncProfile updated = *existing;
+        updated.storageMode = targetMode;
+        updated.enabled = true;
+
+        if (targetMode == StorageMode::CloudAndLocal) {
+            QString finalPath = vaultFilePath;
+            if (isCloudCachePath(vaultFilePath)) {
+                if (permanentLocalPath.trimmed().isEmpty()) {
+                    if (errorOut) {
+                        *errorOut = QObject::tr("Choose where to save your permanent local copy.");
+                    }
+                    return {};
+                }
+                if (!BackupHistory::verifiedCopy(vaultFilePath, permanentLocalPath, errorOut)) {
+                    return {};
+                }
+                finalPath = permanentLocalPath;
+            }
+            const QString oldKey = normalizedVaultKey(vaultFilePath);
+            if (finalPath != vaultFilePath) {
+                m_profilesByVault.remove(oldKey);
+                updated.localFilePath = finalPath;
+            }
+            if (!upsertProfile(updated, errorOut)) {
+                return {};
+            }
+            if (isCloudCachePath(vaultFilePath) && vaultFilePath != finalPath) {
+                scrubAndRemoveFile(vaultFilePath);
+            }
+            return finalPath;
+        }
+
+        // targetMode == StorageMode::CloudOnly
+        if (updated.lastSyncedAtUtc.isNull() && updated.lastSyncedRev.isEmpty()) {
+            if (errorOut) {
+                *errorOut = QObject::tr("Complete at least one cloud sync before switching to Cloud only.");
+            }
+            return {};
+        }
+        const QString cachePath = cloudCachePathForProfile(updated.profileId);
+        if (!QDir().mkpath(cloudCacheDirectory())) {
+            if (errorOut) {
+                *errorOut = QObject::tr("Could not create cloud cache directory.");
+            }
+            return {};
+        }
+        if (QFileInfo::exists(vaultFilePath) && vaultFilePath != cachePath) {
+            if (!BackupHistory::verifiedCopy(vaultFilePath, cachePath, errorOut)) {
+                return {};
+            }
+        }
+        const QString oldKey = normalizedVaultKey(vaultFilePath);
+        if (cachePath != vaultFilePath) {
+            m_profilesByVault.remove(oldKey);
+            updated.localFilePath = cachePath;
+        }
+        if (!upsertProfile(updated, errorOut)) {
+            return {};
+        }
+        return cachePath;
     }
 
     TokenStore* CloudSyncManager::tokenStore()
@@ -307,11 +461,11 @@ namespace Qafl::Cloud
                    std::function<void(bool, const OAuthTokenSet&, const QString&)> cb) {
                 OAuthEndpointConfig cfg;
                 if (prof.provider == ProviderType::GoogleDrive) {
-                    cfg = GoogleDriveProvider::oauthConfig(prof.customClientId);
+                    cfg = GoogleDriveProvider::oauthConfig(prof.customClientId, cur.clientSecret);
                 } else if (prof.provider == ProviderType::Dropbox) {
-                    cfg = DropboxProvider::oauthConfig(prof.customClientId);
+                    cfg = DropboxProvider::oauthConfig(prof.customClientId, cur.clientSecret);
                 } else if (prof.provider == ProviderType::OneDrive) {
-                    cfg = OneDriveProvider::oauthConfig(prof.customClientId);
+                    cfg = OneDriveProvider::oauthConfig(prof.customClientId, cur.clientSecret);
                 }
                 OAuthLoopback::refreshAccessToken(m_netMgr, cfg, cur.refreshToken, std::move(cb));
             });
@@ -347,9 +501,13 @@ namespace Qafl::Cloud
     void CloudSyncManager::detachDatabase(const QString& vaultFilePath)
     {
         const QString key = normalizedVaultKey(vaultFilePath);
+        const auto profile = profileForVault(vaultFilePath);
         if (auto engine = m_enginesByVault.take(key)) {
             engine->notifyVaultLocked();
             engine->deleteLater();
+        }
+        if (profile.has_value() && profile->storageMode == StorageMode::CloudOnly && isCloudCachePath(vaultFilePath)) {
+            scrubAndRemoveFile(vaultFilePath);
         }
     }
 

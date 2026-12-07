@@ -542,11 +542,23 @@ namespace Qafl::Layout
                     QPainter painter(this);
                     painter.setRenderHint(QPainter::Antialiasing, true);
                     const auto colors = current();
-                    QColor fill(colors.bgControlHover);
-                    fill.setAlphaF(fill.alphaF() * m_hoverT);
+                    const bool dark = isDark();
+                    const bool highContrast = Settings::themeOverride() != Settings::ThemeOverride::None;
+                    const QRectF washRect = QRectF(rect()).adjusted(2.0, 2.0, -2.0, -2.0);
+                    const QColor lift = dark ? QColor(255, 255, 255, qRound(10.0 * m_hoverT))
+                                             : QColor(0, 0, 0, qRound(7.0 * m_hoverT));
+                    QColor tint(colors.accent);
+                    tint.setAlpha(qRound((dark ? 22.0 : 18.0) * m_hoverT));
                     painter.setPen(Qt::NoPen);
-                    painter.setBrush(fill);
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(2.0, 2.0, -2.0, -2.0), 6.0, 6.0);
+                    painter.setBrush(lift);
+                    painter.drawRoundedRect(washRect, 6.0, 6.0);
+                    painter.setBrush(tint);
+                    painter.drawRoundedRect(washRect, 6.0, 6.0);
+                    QColor stroke(highContrast ? colors.borderStrong : colors.accent);
+                    stroke.setAlpha(qRound((highContrast ? 180.0 : (dark ? 45.0 : 40.0)) * m_hoverT));
+                    painter.setPen(QPen(stroke, 1.0));
+                    painter.setBrush(Qt::NoBrush);
+                    painter.drawRoundedRect(washRect.adjusted(0.5, 0.5, -0.5, -0.5), 6.0, 6.0);
                 }
                 QWidget::paintEvent(event);
             }

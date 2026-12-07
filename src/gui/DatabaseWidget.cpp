@@ -2901,7 +2901,7 @@ QString DatabaseWidget::backupFilePath(const QString& fileName)
     const QFileInfo info(fileName);
     auto path = Tools::substituteBackupFilePath(pattern, info.absoluteFilePath());
     if (!path.isEmpty() && QDir::isRelativePath(path)) {
-        path = QDir::cleanPath(info.absoluteFilePath() + QDir::separator() + path);
+        path = QDir::cleanPath(info.absolutePath() + QDir::separator() + path);
     }
     return path;
 }

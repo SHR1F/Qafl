@@ -564,17 +564,24 @@ namespace Qafl::Painter
             const qreal radius = shellFolders ? 8.0 : RadiusControl;
             if (selected) {
                 fillRounded(p, pillRect, radius, c(shellFolders ? t.accentSubtle : t.accentSelected));
+            } else if (shellFolders) {
+                const bool dark = isDark();
+                const bool highContrast = Settings::themeOverride() != Settings::ThemeOverride::None;
+                const QColor lift = dark ? QColor(255, 255, 255, qRound(12.0 * hoverT))
+                                         : QColor(0, 0, 0, qRound(8.0 * hoverT));
+                QColor tint = c(t.accent);
+                tint.setAlpha(qRound((dark ? 26.0 : 20.0) * hoverT));
+                fillRounded(p, pillRect, radius, lift);
+                fillRounded(p, pillRect, radius, tint);
+                QColor stroke = c(highContrast ? t.borderStrong : t.accent);
+                stroke.setAlpha(qRound((highContrast ? 210.0 : (dark ? 55.0 : 48.0)) * hoverT));
+                p->setPen(QPen(stroke, 1.0));
+                p->setBrush(Qt::NoBrush);
+                p->drawRoundedRect(pillRect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
             } else {
-                QColor fill = c(shellFolders ? t.bgControlHover : t.bgSurface2);
+                QColor fill = c(t.bgSurface2);
                 fill.setAlphaF(fill.alphaF() * hoverT);
                 fillRounded(p, pillRect, radius, fill);
-                if (shellFolders) {
-                    QColor stroke = c(t.borderSubtle);
-                    stroke.setAlphaF(0.7 * hoverT);
-                    p->setPen(QPen(stroke, 1.0));
-                    p->setBrush(Qt::NoBrush);
-                    p->drawRoundedRect(pillRect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
-                }
             }
             if (shellFolders && selected) {
                 const bool rtl = option->direction == Qt::RightToLeft;

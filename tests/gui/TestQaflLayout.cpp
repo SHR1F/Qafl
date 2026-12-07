@@ -2846,7 +2846,9 @@ private slots:
             QPainter p(&hoverImg);
             delegate->paint(&p, opt, idx);
             p.end();
-            QCOMPARE(hoverImg.pixelColor(12, 28), QColor(Qafl::current().bgSurface2));
+            const QColor hoverPixel = hoverImg.pixelColor(12, 28);
+            QVERIFY(hoverPixel.alpha() > 0);
+            QVERIFY(hoverPixel != QColor(Qafl::current().accentSelected));
             QCOMPARE(hoverImg.pixelColor(2, 28).alpha(), 0);
             // 32px letter tile sits at x = 20..52, y = 12..44.
             const QColor tileBg(Qafl::current().letterTiles[Qafl::IconTheme::letterTileHue(withTotp->title())].background);

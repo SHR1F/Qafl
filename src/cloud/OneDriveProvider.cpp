@@ -60,12 +60,14 @@ namespace Qafl::Cloud
         return QString::fromLatin1(QAFL_ONEDRIVE_CLIENT_ID);
     }
 
-    OAuthEndpointConfig OneDriveProvider::oauthConfig(const QString& customClientId)
+    OAuthEndpointConfig OneDriveProvider::oauthConfig(const QString& customClientId,
+                                                      const QByteArray& customClientSecret)
     {
         OAuthEndpointConfig cfg;
         cfg.authorizeUrl = QUrl(QStringLiteral("https://login.microsoftonline.com/common/oauth2/v2.0/authorize"));
         cfg.tokenUrl = QUrl(QStringLiteral("https://login.microsoftonline.com/common/oauth2/v2.0/token"));
         cfg.clientId = effectiveClientId(customClientId);
+        cfg.clientSecret = customClientSecret;
         cfg.scope = QStringLiteral("Files.ReadWrite offline_access");
         return cfg;
     }

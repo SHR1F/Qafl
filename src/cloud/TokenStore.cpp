@@ -264,6 +264,7 @@ namespace Qafl::Cloud
         entry.insert(QStringLiteral("accessToken"), QString::fromLatin1(tokens.accessToken.toBase64()));
         entry.insert(QStringLiteral("refreshToken"), QString::fromLatin1(tokens.refreshToken.toBase64()));
         entry.insert(QStringLiteral("password"), QString::fromLatin1(tokens.password.toBase64()));
+        entry.insert(QStringLiteral("clientSecret"), QString::fromLatin1(tokens.clientSecret.toBase64()));
         entry.insert(QStringLiteral("tokenType"), tokens.tokenType);
         entry.insert(QStringLiteral("scope"), tokens.scope);
         if (tokens.expiresAtUtc.isValid()) {
@@ -291,6 +292,7 @@ namespace Qafl::Cloud
         tokens.accessToken = QByteArray::fromBase64(entry.value(QStringLiteral("accessToken")).toString().toLatin1());
         tokens.refreshToken = QByteArray::fromBase64(entry.value(QStringLiteral("refreshToken")).toString().toLatin1());
         tokens.password = QByteArray::fromBase64(entry.value(QStringLiteral("password")).toString().toLatin1());
+        tokens.clientSecret = QByteArray::fromBase64(entry.value(QStringLiteral("clientSecret")).toString().toLatin1());
         tokens.tokenType = entry.value(QStringLiteral("tokenType")).toString(QStringLiteral("Bearer"));
         tokens.scope = entry.value(QStringLiteral("scope")).toString();
         const QString exp = entry.value(QStringLiteral("expiresAtUtc")).toString();

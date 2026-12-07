@@ -63,6 +63,7 @@
 #include <QDir>
 #include <QEvent>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
 #include <QFutureWatcher>
@@ -79,6 +80,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
+#include <QMessageBox>
 #include <QMetaObject>
 #include <QMouseEvent>
 #ifdef KPXC_FEATURE_NETWORK
@@ -89,6 +91,7 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QResizeEvent>
+#include <QScopeGuard>
 #include <QScrollArea>
 #include <QSet>
 #include <QSignalBlocker>
@@ -2282,7 +2285,45 @@ namespace Qafl::SettingsPages
                 cloudLayout->setContentsMargins(0, 0, 0, 0);
                 cloudLayout->setSpacing(12);
 
-                // Active vault status row
+                const QString privacyNoteText =
+                    Text::tr("Zero-knowledge sync: only your encrypted KDBX 4 vault file is uploaded. Cloud "
+                             "providers cannot read your passwords, and KeePassDX or Strongbox on mobile can open "
+                             "the same vault.");
+
+                // 1) Top Storage Mode 3-segment selector: Local only | Cloud + Local | Cloud only
+                auto* modeRow = new QHBoxLayout();
+                modeRow->setContentsMargins(0, 0, 0, 0);
+                modeRow->setSpacing(10);
+                auto* modeLabel = new QLabel(Text::tr("Storage mode"), cloudHost);
+                modeLabel->setTextFormat(Qt::PlainText);
+                Type::apply(modeLabel, Type::bodyStrong);
+                auto* storageModeSeg = new SettingsSegmented(cloudHost);
+                storageModeSeg->setObjectName(QStringLiteral("qaflCloudStorageModeSeg"));
+                storageModeSeg->addSegment(
+                    QStringLiteral("qaflCloudModeLocal"),
+                    Text::tr("Local only"),
+                    static_cast<int>(Qafl::Cloud::StorageMode::LocalOnly),
+                    Text::tr("Keep this vault strictly on this PC with no cloud sync."));
+                storageModeSeg->addSegment(
+                    QStringLiteral("qaflCloudModeCloudLocal"),
+                    Text::tr("Cloud + Local"),
+                    static_cast<int>(Qafl::Cloud::StorageMode::CloudAndLocal),
+                    Text::tr("Recommended: instant local vault plus automatic zero-knowledge cloud sync."));
+                storageModeSeg->addSegment(
+                    QStringLiteral("qaflCloudModeCloudOnly"),
+                    Text::tr("Cloud only"),
+                    static_cast<int>(Qafl::Cloud::StorageMode::CloudOnly),
+                    Text::tr("Keep this vault in your cloud provider and wipe temporary local cache on lock."));
+                modeRow->addWidget(modeLabel);
+                modeRow->addStretch(1);
+                modeRow->addWidget(storageModeSeg);
+                cloudLayout->addLayout(modeRow);
+
+                auto* modeCaption = makeCaption(cloudHost, {});
+                modeCaption->setObjectName(QStringLiteral("qaflCloudModeCaption"));
+                cloudLayout->addWidget(modeCaption);
+
+                // 2) Active vault status row
                 auto* statusRow = new QHBoxLayout();
                 statusRow->setContentsMargins(0, 0, 0, 0);
                 statusRow->setSpacing(10);
@@ -2306,11 +2347,6 @@ namespace Qafl::SettingsPages
                 statusPill->setContentsMargins(8, 2, 8, 2);
                 Type::apply(statusPill, Type::badge);
 
-                const QString privacyNoteText =
-                    Text::tr("Zero-knowledge sync: only your encrypted KDBX 4 vault file is uploaded. Cloud "
-                             "providers cannot read your passwords, and KeePassDX or Strongbox on mobile can open "
-                             "the same vault.");
-
                 auto* syncNowBtn = new QPushButton(Text::tr("Sync now"), cloudHost);
                 syncNowBtn->setObjectName(QStringLiteral("qaflCloudSyncNowButton"));
                 syncNowBtn->setProperty("qaflDialogAction", QStringLiteral("primary"));
@@ -2328,14 +2364,39 @@ namespace Qafl::SettingsPages
                 statusRow->addWidget(disconnectBtn, 0, Qt::AlignVCenter);
                 cloudLayout->addLayout(statusRow);
 
-                // Provider selector
+                // 3) 1-Click Instant Detected Synced Folder Banner (zero OAuth setup!)
+                auto* quickFolderBanner = new QWidget(cloudHost);
+                quickFolderBanner->setObjectName(QStringLiteral("qaflCloudQuickFolderBanner"));
+                auto* quickFolderRow = new QHBoxLayout(quickFolderBanner);
+                quickFolderRow->setContentsMargins(0, 0, 0, 0);
+                quickFolderRow->setSpacing(8);
+                auto* quickFolderLabel = makeCaption(quickFolderBanner, {});
+                quickFolderLabel->setObjectName(QStringLiteral("qaflCloudQuickFolderLabel"));
+                auto* quickFolderBtn = new QPushButton(quickFolderBanner);
+                quickFolderBtn->setObjectName(QStringLiteral("qaflCloudQuickFolderButton"));
+                quickFolderBtn->setProperty("qaflDialogAction", QStringLiteral("primary"));
+                quickFolderBtn->setAutoDefault(false);
+                quickFolderBtn->setAccessibleDescription(
+                    Text::tr("Detected on this PC — instant sync with no sign-in setup required."));
+                quickFolderRow->addWidget(quickFolderLabel, 1);
+                quickFolderRow->addWidget(quickFolderBtn, 0, Qt::AlignVCenter);
+                quickFolderBanner->hide();
+                cloudLayout->addWidget(quickFolderBanner);
+
+                // 4) Provider selector + setup stack
+                auto* providerWrap = new QWidget(cloudHost);
+                providerWrap->setObjectName(QStringLiteral("qaflCloudProviderWrap"));
+                auto* providerWrapLayout = new QVBoxLayout(providerWrap);
+                providerWrapLayout->setContentsMargins(0, 0, 0, 0);
+                providerWrapLayout->setSpacing(10);
+
                 auto* pickerRow = new QHBoxLayout();
                 pickerRow->setContentsMargins(0, 0, 0, 0);
                 pickerRow->setSpacing(8);
-                auto* pickerLabel = new QLabel(Text::tr("Sync provider"), cloudHost);
+                auto* pickerLabel = new QLabel(Text::tr("Sync provider"), providerWrap);
                 pickerLabel->setTextFormat(Qt::PlainText);
                 Type::apply(pickerLabel, Type::bodyStrong);
-                auto* providerCombo = new QComboBox(cloudHost);
+                auto* providerCombo = new QComboBox(providerWrap);
                 providerCombo->setObjectName(QStringLiteral("qaflCloudProviderCombo"));
                 providerCombo->setAccessibleName(pickerLabel->text());
                 providerCombo->setAccessibleDescription(privacyNoteText);
@@ -2350,9 +2411,9 @@ namespace Qafl::SettingsPages
                 pickerLabel->setBuddy(providerCombo);
                 pickerRow->addWidget(pickerLabel);
                 pickerRow->addWidget(providerCombo, 1);
-                cloudLayout->addLayout(pickerRow);
+                providerWrapLayout->addLayout(pickerRow);
 
-                auto* providerStack = new QStackedWidget(cloudHost);
+                auto* providerStack = new QStackedWidget(providerWrap);
                 providerStack->setObjectName(QStringLiteral("qaflCloudProviderStack"));
 
                 // Page 0: Synced Folder (zero-OAuth)
@@ -2388,24 +2449,71 @@ namespace Qafl::SettingsPages
                     oauthPage,
                     Text::tr("Signs in through your default browser using OAuth 2.0 + PKCE. Tokens are stored "
                              "encrypted with your OS keychain (Windows DPAPI)."));
-                auto* clientIdEdit = new QLineEdit(oauthPage);
-                clientIdEdit->setObjectName(QStringLiteral("qaflCloudOAuthClientId"));
-                clientIdEdit->setPlaceholderText(Text::tr("Custom OAuth Desktop Client ID (optional if built in)"));
-                clientIdEdit->setAccessibleName(clientIdEdit->placeholderText());
-                clientIdEdit->setAccessibleDescription(oauthInfo->text());
-                Qafl::setLtrText(clientIdEdit);
+
+                auto* oauthActionRow = new QHBoxLayout();
+                oauthActionRow->setContentsMargins(0, 0, 0, 0);
+                oauthActionRow->setSpacing(8);
                 auto* oauthSignInBtn = new QPushButton(Text::tr("Sign in with browser…"), oauthPage);
                 oauthSignInBtn->setObjectName(QStringLiteral("qaflCloudOAuthSignInButton"));
                 oauthSignInBtn->setProperty("qaflDialogAction", QStringLiteral("primary"));
                 oauthSignInBtn->setAutoDefault(false);
                 oauthSignInBtn->setAccessibleDescription(oauthInfo->text());
-                auto* oauthRow = new QHBoxLayout();
-                oauthRow->setContentsMargins(0, 0, 0, 0);
-                oauthRow->setSpacing(8);
-                oauthRow->addWidget(clientIdEdit, 1);
-                oauthRow->addWidget(oauthSignInBtn);
+
+                auto* oauthCancelBtn = new QPushButton(Text::tr("Cancel sign-in"), oauthPage);
+                oauthCancelBtn->setObjectName(QStringLiteral("qaflCloudOAuthCancelButton"));
+                oauthCancelBtn->setProperty("qaflSecondaryButton", true);
+                oauthCancelBtn->setAutoDefault(false);
+                oauthCancelBtn->setAccessibleDescription(Text::tr("Cancel the in-progress browser sign-in."));
+                oauthCancelBtn->hide();
+
+                auto* oauthCredsToggle = new QPushButton(Text::tr("OAuth app credentials"), oauthPage);
+                oauthCredsToggle->setObjectName(QStringLiteral("qaflCloudOAuthCredsToggle"));
+                oauthCredsToggle->setProperty("qaflLinkButton", true);
+                oauthCredsToggle->setCheckable(true);
+                oauthCredsToggle->setAutoDefault(false);
+                oauthCredsToggle->setCursor(Qt::PointingHandCursor);
+                oauthCredsToggle->setAccessibleDescription(
+                    Text::tr("Configure a custom OAuth Desktop Client ID and Client Secret for this provider."));
+
+                oauthActionRow->addWidget(oauthSignInBtn);
+                oauthActionRow->addWidget(oauthCancelBtn);
+                oauthActionRow->addStretch(1);
+                oauthActionRow->addWidget(oauthCredsToggle);
+
+                auto* oauthCredsWrap = new QWidget(oauthPage);
+                oauthCredsWrap->setObjectName(QStringLiteral("qaflCloudOAuthCredsWrap"));
+                auto* oauthCredsLayout = new QVBoxLayout(oauthCredsWrap);
+                oauthCredsLayout->setContentsMargins(0, 4, 0, 0);
+                oauthCredsLayout->setSpacing(6);
+                auto* clientIdEdit = new QLineEdit(oauthCredsWrap);
+                clientIdEdit->setObjectName(QStringLiteral("qaflCloudOAuthClientId"));
+                clientIdEdit->setPlaceholderText(Text::tr("Custom OAuth Desktop Client ID (optional if built in)"));
+                clientIdEdit->setAccessibleName(clientIdEdit->placeholderText());
+                clientIdEdit->setAccessibleDescription(oauthInfo->text());
+                Qafl::setLtrText(clientIdEdit);
+                auto* clientSecretEdit = new QLineEdit(oauthCredsWrap);
+                clientSecretEdit->setObjectName(QStringLiteral("qaflCloudOAuthClientSecret"));
+                clientSecretEdit->setEchoMode(QLineEdit::Password);
+                clientSecretEdit->setPlaceholderText(
+                    Text::tr("OAuth Desktop Client Secret (required by Google Desktop OAuth)"));
+                clientSecretEdit->setAccessibleName(clientSecretEdit->placeholderText());
+                clientSecretEdit->setAccessibleDescription(
+                    Text::tr("Stored encrypted with Windows DPAPI and never saved in plaintext configuration files."));
+                Qafl::setLtrText(clientSecretEdit);
+                auto* oauthCredsHint = makeCaption(
+                    oauthCredsWrap,
+                    Text::tr("Google Desktop OAuth requires both Client ID and Client Secret. Credentials are "
+                             "stored encrypted with Windows DPAPI and never written to qafl.ini."));
+                oauthCredsLayout->addWidget(clientIdEdit);
+                oauthCredsLayout->addWidget(clientSecretEdit);
+                oauthCredsLayout->addWidget(oauthCredsHint);
+                oauthCredsWrap->hide();
+
+                connect(oauthCredsToggle, &QPushButton::toggled, oauthCredsWrap, &QWidget::setVisible);
+
                 oauthLayout->addWidget(oauthInfo);
-                oauthLayout->addLayout(oauthRow);
+                oauthLayout->addLayout(oauthActionRow);
+                oauthLayout->addWidget(oauthCredsWrap);
                 providerStack->addWidget(oauthPage);
 
                 // Page 2: WebDAV / Nextcloud
@@ -2447,7 +2555,8 @@ namespace Qafl::SettingsPages
                 webdavLayout->addLayout(webdavCredRow);
                 providerStack->addWidget(webdavPage);
 
-                cloudLayout->addWidget(providerStack);
+                providerWrapLayout->addWidget(providerStack);
+                cloudLayout->addWidget(providerWrap);
 
                 auto* cloudFeedback = makeCaption(cloudHost, {});
                 cloudFeedback->setObjectName(QStringLiteral("qaflCloudFeedback"));
@@ -2458,22 +2567,56 @@ namespace Qafl::SettingsPages
                 privacyNote->setObjectName(QStringLiteral("qaflCloudSyncPrivacyNote"));
                 cloudLayout->addWidget(privacyNote);
 
+                // Keep active OAuthLoopback owned by CloudSyncManager (app-lifetime) so closing or switching
+                // Settings while signing in in the browser never aborts the loopback listener!
                 auto activeOAuth = std::make_shared<QPointer<Qafl::Cloud::OAuthLoopback>>();
-                auto* oauthNetMgr = new QNetworkAccessManager(cloudHost);
+                auto desiredMode = std::make_shared<Qafl::Cloud::StorageMode>(Qafl::Cloud::StorageMode::CloudAndLocal);
+                auto* syncMgrForNet = Qafl::Cloud::CloudSyncManager::instance();
+                auto* oauthNetMgr = syncMgrForNet->findChild<QNetworkAccessManager*>(QStringLiteral("qaflCloudOAuthNetMgr"));
+                if (!oauthNetMgr) {
+                    oauthNetMgr = new QNetworkAccessManager(syncMgrForNet);
+                    oauthNetMgr->setObjectName(QStringLiteral("qaflCloudOAuthNetMgr"));
+                }
 
-                const auto activeVaultPath = [this]() -> QString {
+                const auto activeVaultWidget = [this]() -> DatabaseWidget* {
                     if (auto* mw = qobject_cast<MainWindow*>(m_dialog->window())) {
                         if (auto* tabs = mw->findChild<DatabaseTabWidget*>(QStringLiteral("tabWidget"))) {
                             if (auto* dw = tabs->currentDatabaseWidget();
                                 dw && !dw->isLocked() && dw->database() && !dw->database()->filePath().isEmpty()) {
-                                return dw->database()->filePath();
+                                return dw;
                             }
                         }
+                    }
+                    return nullptr;
+                };
+
+                const auto activeVaultPath = [activeVaultWidget]() -> QString {
+                    if (auto* dw = activeVaultWidget()) {
+                        return dw->database()->filePath();
                     }
                     return {};
                 };
 
-                const auto updateProviderStack = [providerCombo, providerStack, oauthSignInBtn]() {
+                const auto modeDescription = [](Qafl::Cloud::StorageMode mode) -> QString {
+                    switch (mode) {
+                    case Qafl::Cloud::StorageMode::LocalOnly:
+                        return Text::tr("Local only: your vault stays strictly on this PC with no cloud sync.");
+                    case Qafl::Cloud::StorageMode::CloudAndLocal:
+                        return Text::tr("Cloud + Local (Recommended): instant offline local copy plus automatic "
+                                        "zero-knowledge cloud sync.");
+                    case Qafl::Cloud::StorageMode::CloudOnly:
+                        return Text::tr("Cloud only: vault stays in your cloud provider; temporary local cache is "
+                                        "securely wiped whenever you lock or close the vault.");
+                    }
+                    return {};
+                };
+
+                const auto updateProviderStack = [providerCombo,
+                                                  providerStack,
+                                                  oauthSignInBtn,
+                                                  oauthCredsToggle,
+                                                  oauthCredsWrap,
+                                                  clientSecretEdit]() {
                     const auto kind = static_cast<Qafl::Cloud::ProviderType>(providerCombo->currentData().toInt());
                     if (kind == Qafl::Cloud::ProviderType::SyncedFolder) {
                         providerStack->setCurrentIndex(0);
@@ -2483,30 +2626,54 @@ namespace Qafl::SettingsPages
                         providerStack->setCurrentIndex(1);
                         oauthSignInBtn->setText(
                             Text::tr("Sign in to %1…").arg(Qafl::Cloud::providerDisplayName(kind)));
+                        bool hasBundledId = false;
+                        if (kind == Qafl::Cloud::ProviderType::GoogleDrive) {
+                            hasBundledId = !Qafl::Cloud::GoogleDriveProvider::effectiveClientId().isEmpty();
+                        } else if (kind == Qafl::Cloud::ProviderType::Dropbox) {
+                            hasBundledId = !Qafl::Cloud::DropboxProvider::effectiveClientId().isEmpty();
+                        } else if (kind == Qafl::Cloud::ProviderType::OneDrive) {
+                            hasBundledId = !Qafl::Cloud::OneDriveProvider::effectiveClientId().isEmpty();
+                        }
+                        clientSecretEdit->setVisible(kind == Qafl::Cloud::ProviderType::GoogleDrive
+                                                     || oauthCredsToggle->isChecked());
+                        const QSignalBlocker b(oauthCredsToggle);
+                        oauthCredsToggle->setChecked(!hasBundledId);
+                        oauthCredsWrap->setVisible(!hasBundledId);
                     }
                 };
                 connect(providerCombo, &QComboBox::currentIndexChanged, cloudHost, updateProviderStack);
                 updateProviderStack();
 
                 const auto refreshCloudPanel = [activeVaultPath,
+                                                storageModeSeg,
+                                                modeCaption,
                                                 statusTitle,
                                                 statusDetail,
                                                 statusPill,
                                                 syncNowBtn,
                                                 disconnectBtn,
+                                                quickFolderBanner,
+                                                quickFolderLabel,
+                                                quickFolderBtn,
                                                 folderCombo,
                                                 folderPinNote,
                                                 connectFolderBtn,
                                                 oauthSignInBtn,
-                                                connectWebDavBtn]() {
+                                                oauthCancelBtn,
+                                                connectWebDavBtn,
+                                                activeOAuth,
+                                                desiredMode,
+                                                modeDescription]() {
                     const QString vaultPath = activeVaultPath();
                     const bool hasVault = !vaultPath.isEmpty();
+                    const bool oauthBusy = (*activeOAuth != nullptr);
+                    oauthCancelBtn->setVisible(oauthBusy);
 
                     // Populate detected folders
+                    const auto folders = Qafl::Cloud::CloudSyncManager::detectCloudFolders();
                     {
                         const QSignalBlocker b(folderCombo);
                         folderCombo->clear();
-                        const auto folders = Qafl::Cloud::CloudSyncManager::detectCloudFolders();
                         for (const auto& f : folders) {
                             folderCombo->addItem(
                                 QStringLiteral("%1 — %2")
@@ -2519,11 +2686,14 @@ namespace Qafl::SettingsPages
                     }
 
                     if (!hasVault) {
+                        storageModeSeg->setCurrentValue(static_cast<int>(Qafl::Cloud::StorageMode::LocalOnly));
+                        modeCaption->setText(modeDescription(Qafl::Cloud::StorageMode::LocalOnly));
                         statusTitle->setText(Text::tr("No unlocked vault"));
                         statusDetail->setText(Text::tr("Open and unlock a saved vault to configure cloud sync."));
                         statusPill->setText(Text::tr("Offline"));
                         syncNowBtn->setVisible(false);
                         disconnectBtn->setVisible(false);
+                        quickFolderBanner->setVisible(false);
                         connectFolderBtn->setEnabled(false);
                         oauthSignInBtn->setEnabled(false);
                         connectWebDavBtn->setEnabled(false);
@@ -2544,7 +2714,7 @@ namespace Qafl::SettingsPages
                     }
 
                     connectFolderBtn->setEnabled(!folderCombo->currentData().toString().isEmpty());
-                    oauthSignInBtn->setEnabled(true);
+                    oauthSignInBtn->setEnabled(!oauthBusy);
                     connectWebDavBtn->setEnabled(true);
 
                     auto* mgr = Qafl::Cloud::CloudSyncManager::instance();
@@ -2553,6 +2723,9 @@ namespace Qafl::SettingsPages
                     const QString fileName = QFileInfo(vaultPath).fileName();
 
                     if (profile.has_value() && profile->enabled && profile->provider != Qafl::Cloud::ProviderType::None) {
+                        *desiredMode = profile->storageMode;
+                        storageModeSeg->setCurrentValue(static_cast<int>(profile->storageMode));
+                        modeCaption->setText(modeDescription(profile->storageMode));
                         const QString providerLabel = !profile->displayProvider.isEmpty()
                                                           ? profile->displayProvider
                                                           : Qafl::Cloud::providerDisplayName(profile->provider);
@@ -2566,7 +2739,10 @@ namespace Qafl::SettingsPages
                         syncNowBtn->setVisible(true);
                         syncNowBtn->setEnabled(engine != nullptr);
                         disconnectBtn->setVisible(true);
+                        quickFolderBanner->setVisible(false);
                     } else {
+                        storageModeSeg->setCurrentValue(static_cast<int>(Qafl::Cloud::StorageMode::LocalOnly));
+                        modeCaption->setText(modeDescription(Qafl::Cloud::StorageMode::LocalOnly));
                         const QString autoFolder = Qafl::Cloud::SyncedFolderProvider::detectProviderForPath(vaultPath);
                         statusTitle->setText(Qafl::isolateLtr(fileName));
                         statusDetail->setText(
@@ -2578,8 +2754,176 @@ namespace Qafl::SettingsPages
                         statusPill->setText(autoFolder.isEmpty() ? Text::tr("Local only") : autoFolder);
                         syncNowBtn->setVisible(false);
                         disconnectBtn->setVisible(false);
+                        if (!folders.isEmpty()) {
+                            const auto& first = folders.constFirst();
+                            quickFolderLabel->setText(
+                                Text::tr("Detected %1 on this PC — instant sync with no sign-in setup needed.")
+                                    .arg(first.providerName));
+                            quickFolderBtn->setText(Text::tr("Connect %1").arg(first.providerName));
+                            quickFolderBtn->setProperty("qaflQuickFolderPath", first.rootPath);
+                            quickFolderBtn->setProperty("qaflQuickFolderName", first.providerName);
+                            quickFolderBanner->setVisible(true);
+                        } else {
+                            quickFolderBanner->setVisible(false);
+                        }
                     }
                 };
+
+                // Handle Storage Mode 3-segment switching cleanly without ever losing data.
+                connect(storageModeSeg->buttonGroup(), &QButtonGroup::buttonClicked, cloudHost,
+                        [cloudHost,
+                         activeVaultWidget,
+                         cloudFeedback,
+                         modeCaption,
+                         desiredMode,
+                         modeDescription,
+                         refreshCloudPanel](QAbstractButton* btn) {
+                            if (!btn) {
+                                return;
+                            }
+                            const auto target =
+                                static_cast<Qafl::Cloud::StorageMode>(btn->property("qaflSegmentValue").toInt());
+                            *desiredMode = target;
+                            modeCaption->setText(modeDescription(target));
+
+                            auto* dw = activeVaultWidget();
+                            if (!dw) {
+                                refreshCloudPanel();
+                                return;
+                            }
+                            const QString vaultPath = dw->database()->filePath();
+                            auto* mgr = Qafl::Cloud::CloudSyncManager::instance();
+                            const auto existing = mgr->profileForVault(vaultPath);
+
+                            if (target == Qafl::Cloud::StorageMode::LocalOnly) {
+                                if (!existing.has_value() || !existing->enabled) {
+                                    refreshCloudPanel();
+                                    return;
+                                }
+                                QString destPath;
+                                if (mgr->isCloudCachePath(vaultPath)) {
+                                    destPath = QFileDialog::getSaveFileName(
+                                        cloudHost,
+                                        Text::tr("Save permanent local copy of your vault"),
+                                        QDir::home().filePath(QFileInfo(vaultPath).fileName()),
+                                        Text::tr("KeePass 2 Database (*.kdbx)"));
+                                    if (destPath.isEmpty()) {
+                                        refreshCloudPanel();
+                                        return;
+                                    }
+                                }
+                                QString err;
+                                const QString newPath = mgr->switchStorageMode(vaultPath, target, destPath, &err);
+                                if (newPath.isEmpty()) {
+                                    cloudFeedback->setText(err);
+                                } else {
+                                    if (newPath != vaultPath) {
+                                        dw->database()->setFilePath(newPath);
+                                    }
+                                    cloudFeedback->setText(
+                                        Text::tr("Switched to Local only. Your vault stays safely on this PC."));
+                                }
+                                cloudFeedback->show();
+                                refreshCloudPanel();
+                                return;
+                            }
+
+                            if (!existing.has_value() || !existing->enabled) {
+                                cloudFeedback->setText(
+                                    Text::tr("Connect a cloud provider below to enable %1.")
+                                        .arg(target == Qafl::Cloud::StorageMode::CloudOnly ? Text::tr("Cloud only")
+                                                                                           : Text::tr("Cloud + Local")));
+                                cloudFeedback->show();
+                                return;
+                            }
+
+                            if (target == Qafl::Cloud::StorageMode::CloudAndLocal) {
+                                QString destPath;
+                                if (mgr->isCloudCachePath(vaultPath)) {
+                                    destPath = QFileDialog::getSaveFileName(
+                                        cloudHost,
+                                        Text::tr("Choose where to keep your local vault copy"),
+                                        QDir::home().filePath(QFileInfo(vaultPath).fileName()),
+                                        Text::tr("KeePass 2 Database (*.kdbx)"));
+                                    if (destPath.isEmpty()) {
+                                        refreshCloudPanel();
+                                        return;
+                                    }
+                                }
+                                QString err;
+                                const QString newPath = mgr->switchStorageMode(vaultPath, target, destPath, &err);
+                                if (newPath.isEmpty()) {
+                                    cloudFeedback->setText(err);
+                                } else {
+                                    if (newPath != vaultPath) {
+                                        dw->database()->setFilePath(newPath);
+                                    }
+                                    cloudFeedback->setText(
+                                        Text::tr("Switched to Cloud + Local. Offline access is enabled."));
+                                }
+                                cloudFeedback->show();
+                                refreshCloudPanel();
+                                return;
+                            }
+
+                            // CloudOnly: verify remote sync exists and ask confirmation before detaching permanent local copy.
+                            const auto answer = QMessageBox::question(
+                                cloudHost,
+                                Text::tr("Switch to Cloud only?"),
+                                Text::tr("In Cloud only mode, Qafl uses a temporary encrypted cache while the vault "
+                                         "is open and securely wipes that cache when you lock or close the vault. "
+                                         "You will need internet access to unlock next time.\n\n"
+                                         "Your existing file at %1 will not be deleted automatically until you remove "
+                                         "it yourself. Continue?")
+                                    .arg(Qafl::isolateLtr(QDir::toNativeSeparators(vaultPath))),
+                                QMessageBox::Yes | QMessageBox::Cancel,
+                                QMessageBox::Cancel);
+                            if (answer != QMessageBox::Yes) {
+                                refreshCloudPanel();
+                                return;
+                            }
+                            QString err;
+                            const QString cachePath = mgr->switchStorageMode(vaultPath, target, {}, &err);
+                            if (cachePath.isEmpty()) {
+                                cloudFeedback->setText(err);
+                            } else {
+                                if (cachePath != vaultPath) {
+                                    dw->database()->setFilePath(cachePath);
+                                }
+                                cloudFeedback->setText(
+                                    Text::tr("Switched to Cloud only. Temporary local cache will be wiped on lock."));
+                            }
+                            cloudFeedback->show();
+                            refreshCloudPanel();
+                        });
+
+                connect(quickFolderBtn, &QPushButton::clicked, cloudHost,
+                        [activeVaultPath, quickFolderBtn, desiredMode, cloudFeedback, refreshCloudPanel]() {
+                            const QString vaultPath = activeVaultPath();
+                            const QString folderPath = quickFolderBtn->property("qaflQuickFolderPath").toString();
+                            const QString folderName = quickFolderBtn->property("qaflQuickFolderName").toString();
+                            if (vaultPath.isEmpty() || folderPath.isEmpty()) {
+                                return;
+                            }
+                            Qafl::Cloud::SyncProfile profile;
+                            profile.profileId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+                            profile.localFilePath = vaultPath;
+                            profile.provider = Qafl::Cloud::ProviderType::SyncedFolder;
+                            profile.storageMode = (*desiredMode == Qafl::Cloud::StorageMode::LocalOnly)
+                                                      ? Qafl::Cloud::StorageMode::CloudAndLocal
+                                                      : *desiredMode;
+                            profile.displayProvider = folderName.isEmpty() ? Text::tr("Synced Folder") : folderName;
+                            profile.remotePath = QDir(folderPath).filePath(QFileInfo(vaultPath).fileName());
+                            profile.enabled = true;
+                            QString err;
+                            if (Qafl::Cloud::CloudSyncManager::instance()->upsertProfile(profile, &err)) {
+                                cloudFeedback->setText(Text::tr("Connected to %1.").arg(profile.displayProvider));
+                            } else {
+                                cloudFeedback->setText(err);
+                            }
+                            cloudFeedback->show();
+                            refreshCloudPanel();
+                        });
 
                 connect(syncNowBtn, &QPushButton::clicked, cloudHost, [activeVaultPath, cloudFeedback]() {
                     const QString vaultPath = activeVaultPath();
@@ -2606,7 +2950,7 @@ namespace Qafl::SettingsPages
                 });
 
                 connect(connectFolderBtn, &QPushButton::clicked, cloudHost,
-                        [activeVaultPath, folderCombo, cloudFeedback, refreshCloudPanel]() {
+                        [activeVaultPath, folderCombo, desiredMode, cloudFeedback, refreshCloudPanel]() {
                             const QString vaultPath = activeVaultPath();
                             const QString folderPath = folderCombo->currentData().toString();
                             if (vaultPath.isEmpty() || folderPath.isEmpty()) {
@@ -2616,6 +2960,9 @@ namespace Qafl::SettingsPages
                             profile.profileId = QUuid::createUuid().toString(QUuid::WithoutBraces);
                             profile.localFilePath = vaultPath;
                             profile.provider = Qafl::Cloud::ProviderType::SyncedFolder;
+                            profile.storageMode = (*desiredMode == Qafl::Cloud::StorageMode::LocalOnly)
+                                                      ? Qafl::Cloud::StorageMode::CloudAndLocal
+                                                      : *desiredMode;
                             const QString detected = Qafl::Cloud::SyncedFolderProvider::detectProviderForPath(folderPath);
                             profile.displayProvider = detected.isEmpty() ? Text::tr("Synced Folder") : detected;
                             profile.remotePath = QDir(folderPath).filePath(QFileInfo(vaultPath).fileName());
@@ -2631,7 +2978,7 @@ namespace Qafl::SettingsPages
                         });
 
                 connect(connectWebDavBtn, &QPushButton::clicked, cloudHost,
-                        [activeVaultPath, webdavUrlEdit, webdavUserEdit, webdavPassEdit, cloudFeedback, refreshCloudPanel]() {
+                        [activeVaultPath, webdavUrlEdit, webdavUserEdit, webdavPassEdit, desiredMode, cloudFeedback, refreshCloudPanel]() {
                             const QString vaultPath = activeVaultPath();
                             const QUrl url(webdavUrlEdit->text().trimmed());
                             if (vaultPath.isEmpty() || !url.isValid()
@@ -2644,6 +2991,9 @@ namespace Qafl::SettingsPages
                             profile.profileId = QUuid::createUuid().toString(QUuid::WithoutBraces);
                             profile.localFilePath = vaultPath;
                             profile.provider = Qafl::Cloud::ProviderType::WebDav;
+                            profile.storageMode = (*desiredMode == Qafl::Cloud::StorageMode::LocalOnly)
+                                                      ? Qafl::Cloud::StorageMode::CloudAndLocal
+                                                      : *desiredMode;
                             profile.displayProvider = QStringLiteral("WebDAV");
                             profile.remoteUrl = url.toString();
                             profile.remotePath = QFileInfo(vaultPath).fileName();
@@ -2666,14 +3016,29 @@ namespace Qafl::SettingsPages
                             refreshCloudPanel();
                         });
 
+                connect(oauthCancelBtn, &QPushButton::clicked, cloudHost,
+                        [activeOAuth, cloudFeedback, refreshCloudPanel]() {
+                            if (*activeOAuth) {
+                                (*activeOAuth)->cancel();
+                                (*activeOAuth)->deleteLater();
+                                activeOAuth->clear();
+                            }
+                            cloudFeedback->setText(Text::tr("Browser sign-in canceled."));
+                            cloudFeedback->show();
+                            refreshCloudPanel();
+                        });
+
                 connect(oauthSignInBtn, &QPushButton::clicked, cloudHost,
                         [activeVaultPath,
                          providerCombo,
                          clientIdEdit,
+                         clientSecretEdit,
+                         oauthCredsToggle,
                          cloudFeedback,
                          cloudHost,
                          oauthNetMgr,
                          activeOAuth,
+                         desiredMode,
                          refreshCloudPanel]() {
                             const QString vaultPath = activeVaultPath();
                             if (vaultPath.isEmpty()) {
@@ -2682,15 +3047,19 @@ namespace Qafl::SettingsPages
                             const auto kind =
                                 static_cast<Qafl::Cloud::ProviderType>(providerCombo->currentData().toInt());
                             const QString customId = clientIdEdit->text().trimmed();
+                            QByteArray customSecret = clientSecretEdit->text().trimmed().toUtf8();
+                            const auto wipeCustomSecret = qScopeGuard([&customSecret] { Qafl::Cloud::scrubBytes(customSecret); });
+
                             Qafl::Cloud::OAuthEndpointConfig cfg;
                             if (kind == Qafl::Cloud::ProviderType::GoogleDrive) {
-                                cfg = Qafl::Cloud::GoogleDriveProvider::oauthConfig(customId);
+                                cfg = Qafl::Cloud::GoogleDriveProvider::oauthConfig(customId, customSecret);
                             } else if (kind == Qafl::Cloud::ProviderType::Dropbox) {
-                                cfg = Qafl::Cloud::DropboxProvider::oauthConfig(customId);
+                                cfg = Qafl::Cloud::DropboxProvider::oauthConfig(customId, customSecret);
                             } else if (kind == Qafl::Cloud::ProviderType::OneDrive) {
-                                cfg = Qafl::Cloud::OneDriveProvider::oauthConfig(customId);
+                                cfg = Qafl::Cloud::OneDriveProvider::oauthConfig(customId, customSecret);
                             }
                             if (cfg.clientId.trimmed().isEmpty()) {
+                                oauthCredsToggle->setChecked(true);
                                 cloudFeedback->setText(
                                     Text::tr("This build does not bundle a %1 Client ID. Enter a custom OAuth "
                                              "Desktop Client ID above, or use Synced folder / WebDAV.")
@@ -2698,53 +3067,98 @@ namespace Qafl::SettingsPages
                                 cloudFeedback->show();
                                 return;
                             }
+                            if (kind == Qafl::Cloud::ProviderType::GoogleDrive && cfg.clientSecret.isEmpty()) {
+                                oauthCredsToggle->setChecked(true);
+                                cloudFeedback->setText(
+                                    Text::tr("Google Desktop OAuth requires a Client Secret alongside the Client ID. "
+                                             "Paste it under OAuth app credentials above."));
+                                cloudFeedback->show();
+                                return;
+                            }
 
                             if (*activeOAuth) {
                                 (*activeOAuth)->cancel();
                                 (*activeOAuth)->deleteLater();
+                                activeOAuth->clear();
                             }
-                            auto* flow = new Qafl::Cloud::OAuthLoopback(oauthNetMgr, cloudHost);
+
+                            auto* mgr = Qafl::Cloud::CloudSyncManager::instance();
+                            auto* flow = new Qafl::Cloud::OAuthLoopback(oauthNetMgr, mgr);
                             *activeOAuth = flow;
-                            connect(flow, &Qafl::Cloud::OAuthLoopback::completed, cloudHost,
-                                    [vaultPath, kind, customId, cloudFeedback, flow, refreshCloudPanel](
-                                        const Qafl::Cloud::OAuthTokenSet& tokens) {
+                            const auto chosenMode = (*desiredMode == Qafl::Cloud::StorageMode::LocalOnly)
+                                                        ? Qafl::Cloud::StorageMode::CloudAndLocal
+                                                        : *desiredMode;
+
+                            connect(flow, &Qafl::Cloud::OAuthLoopback::completed, mgr,
+                                    [vaultPath,
+                                     kind,
+                                     customId,
+                                     chosenMode,
+                                     flow,
+                                     activeOAuth,
+                                     feedbackPtr = QPointer<QLabel>(cloudFeedback),
+                                     secretEditPtr = QPointer<QLineEdit>(clientSecretEdit),
+                                     hostPtr = QPointer<QWidget>(cloudHost),
+                                     refreshCloudPanel](const Qafl::Cloud::OAuthTokenSet& tokens) {
+                                        if (*activeOAuth == flow) {
+                                            activeOAuth->clear();
+                                        }
+                                        if (secretEditPtr) {
+                                            secretEditPtr->clear();
+                                        }
                                         Qafl::Cloud::SyncProfile profile;
                                         profile.profileId = QUuid::createUuid().toString(QUuid::WithoutBraces);
                                         profile.localFilePath = vaultPath;
                                         profile.provider = kind;
+                                        profile.storageMode = chosenMode;
                                         profile.displayProvider = Qafl::Cloud::providerDisplayName(kind);
                                         profile.remotePath = QStringLiteral("Qafl/") + QFileInfo(vaultPath).fileName();
                                         profile.customClientId = customId;
                                         profile.enabled = true;
-                                        auto* mgr = Qafl::Cloud::CloudSyncManager::instance();
+                                        auto* syncMgr = Qafl::Cloud::CloudSyncManager::instance();
                                         QString err;
-                                        if (!mgr->tokenStore()->saveTokens(profile.profileId, tokens, &err)
-                                            || !mgr->upsertProfile(profile, &err)) {
-                                            cloudFeedback->setText(err);
-                                        } else {
-                                            cloudFeedback->setText(
-                                                Text::tr("Connected to %1.").arg(profile.displayProvider));
+                                        const bool saved = syncMgr->tokenStore()->saveTokens(profile.profileId, tokens, &err)
+                                                           && syncMgr->upsertProfile(profile, &err);
+                                        if (feedbackPtr) {
+                                            feedbackPtr->setText(
+                                                saved ? Text::tr("Connected to %1.").arg(profile.displayProvider) : err);
+                                            feedbackPtr->show();
                                         }
-                                        cloudFeedback->show();
-                                        refreshCloudPanel();
+                                        if (hostPtr) {
+                                            refreshCloudPanel();
+                                        }
                                         flow->deleteLater();
                                     });
-                            connect(flow, &Qafl::Cloud::OAuthLoopback::failed, cloudHost,
-                                    [cloudFeedback, flow](const QString& err) {
-                                        cloudFeedback->setText(err);
-                                        cloudFeedback->show();
+                            connect(flow, &Qafl::Cloud::OAuthLoopback::failed, mgr,
+                                    [flow,
+                                     activeOAuth,
+                                     feedbackPtr = QPointer<QLabel>(cloudFeedback),
+                                     hostPtr = QPointer<QWidget>(cloudHost),
+                                     refreshCloudPanel](const QString& err) {
+                                        if (*activeOAuth == flow) {
+                                            activeOAuth->clear();
+                                        }
+                                        if (feedbackPtr) {
+                                            feedbackPtr->setText(err);
+                                            feedbackPtr->show();
+                                        }
+                                        if (hostPtr) {
+                                            refreshCloudPanel();
+                                        }
                                         flow->deleteLater();
                                     });
                             QString startErr;
                             if (!flow->startAuthorization(cfg, &startErr)) {
+                                activeOAuth->clear();
                                 cloudFeedback->setText(startErr);
                                 cloudFeedback->show();
                                 flow->deleteLater();
                             } else {
                                 cloudFeedback->setText(
-                                    Text::tr("Opened browser to sign in. Complete authorization in your browser…"));
+                                    Text::tr("Waiting for browser sign-in… complete authorization in your browser."));
                                 cloudFeedback->show();
                             }
+                            refreshCloudPanel();
                         });
 
                 connect(Qafl::Cloud::CloudSyncManager::instance(),

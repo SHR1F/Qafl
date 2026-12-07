@@ -33,6 +33,8 @@
 #include <QTcpSocket>
 #include <QUrlQuery>
 
+#include <memory>
+
 namespace Qafl::Cloud
 {
     namespace
@@ -55,6 +57,48 @@ namespace Qafl::Cloud
             resp.append("\r\n\r\n");
             resp.append(bodyHtml);
             return resp;
+        }
+
+        void sendHttpAndClose(QTcpSocket* socket, const QByteArray& response)
+        {
+            if (!socket) {
+                return;
+            }
+            socket->write(response);
+            socket->flush();
+            const auto finishClose = [sock = QPointer<QTcpSocket>(socket)]() {
+                if (!sock) {
+                    return;
+                }
+                if (sock->state() != QAbstractSocket::UnconnectedState) {
+                    sock->disconnectFromHost();
+                }
+            };
+            if (socket->bytesToWrite() == 0) {
+                QTimer::singleShot(120, socket, finishClose);
+            } else {
+                QObject::connect(socket, &QTcpSocket::bytesWritten, socket, [socket, finishClose](qint64) {
+                    if (socket->bytesToWrite() == 0) {
+                        QTimer::singleShot(80, socket, finishClose);
+                    }
+                });
+                QTimer::singleShot(2000, socket, finishClose);
+            }
+        }
+
+        QString extractOAuthErrorDetail(const QByteArray& payload)
+        {
+            const QJsonDocument doc = QJsonDocument::fromJson(payload);
+            if (!doc.isObject()) {
+                return {};
+            }
+            const QJsonObject obj = doc.object();
+            const QString code = obj.value(QStringLiteral("error")).toString().trimmed();
+            const QString desc = obj.value(QStringLiteral("error_description")).toString().trimmed();
+            if (!code.isEmpty() && !desc.isEmpty()) {
+                return QStringLiteral("%1: %2").arg(code, desc);
+            }
+            return !desc.isEmpty() ? desc : code;
         }
     } // namespace
 
@@ -254,115 +298,153 @@ namespace Qafl::Cloud
 
     void OAuthLoopback::onNewConnection()
     {
-        if (!m_server) {
-            return;
+        while (m_server && m_server->hasPendingConnections()) {
+            QTcpSocket* socket = m_server->nextPendingConnection();
+            if (!socket) {
+                continue;
+            }
+
+            // Detach socket from m_server so closing/deleting m_server never aborts the active HTTP response.
+            socket->setParent(this);
+
+            // Reject non-loopback peers defensively.
+            if (!socket->peerAddress().isLoopback()) {
+                socket->abort();
+                socket->deleteLater();
+                continue;
+            }
+
+            auto buffer = std::make_shared<QByteArray>();
+            auto responded = std::make_shared<bool>(false);
+            connect(socket, &QTcpSocket::readyRead, this, [this, socket, buffer, responded]() {
+                if (*responded) {
+                    return;
+                }
+                if (m_handledCallback) {
+                    *responded = true;
+                    sendHttpAndClose(socket,
+                                     makeHttpHtmlResponse(
+                                         200,
+                                         QByteArrayLiteral("OK"),
+                                         QByteArrayLiteral("<!doctype html><html><body style=\"font-family:system-ui,sans-serif;padding:24px\">"
+                                                           "<h2>Connected to Qafl</h2>"
+                                                           "<p>You can close this tab and return to Qafl.</p></body></html>")));
+                    return;
+                }
+                buffer->append(socket->read(16384));
+                if (buffer->size() > 16384) {
+                    *responded = true;
+                    sendHttpAndClose(socket,
+                                     makeHttpHtmlResponse(
+                                         413,
+                                         QByteArrayLiteral("Payload Too Large"),
+                                         QByteArrayLiteral("<html><body>Request too large.</body></html>")));
+                    return;
+                }
+                // Wait for the full HTTP header block (\r\n\r\n) so chunked browser requests never cause TCP RST.
+                const qsizetype headerEnd = buffer->indexOf("\r\n\r\n");
+                if (headerEnd < 0) {
+                    return;
+                }
+                const qsizetype lineEnd = buffer->indexOf("\r\n");
+                if (lineEnd < 0) {
+                    return;
+                }
+
+                const QByteArray requestLine = buffer->left(lineEnd);
+                const QList<QByteArray> parts = requestLine.split(' ');
+                if (parts.size() < 2 || parts.at(0) != "GET") {
+                    *responded = true;
+                    sendHttpAndClose(socket,
+                                     makeHttpHtmlResponse(
+                                         405,
+                                         QByteArrayLiteral("Method Not Allowed"),
+                                         QByteArrayLiteral("<html><body>Method not allowed.</body></html>")));
+                    return;
+                }
+
+                const QUrl targetUrl(QStringLiteral("http://127.0.0.1") + QString::fromLatin1(parts.at(1)));
+                const QString reqPath = targetUrl.path();
+                if (reqPath == QLatin1String("/favicon.ico")) {
+                    *responded = true;
+                    sendHttpAndClose(socket,
+                                     QByteArrayLiteral("HTTP/1.1 204 No Content\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"));
+                    return;
+                }
+                if (reqPath != QLatin1String("/callback") && reqPath != QLatin1String("/")) {
+                    // Ignore extraneous browser probes without tearing down the callback listener.
+                    *responded = true;
+                    sendHttpAndClose(socket,
+                                     makeHttpHtmlResponse(
+                                         404,
+                                         QByteArrayLiteral("Not Found"),
+                                         QByteArrayLiteral("<html><body>Not found.</body></html>")));
+                    return;
+                }
+
+                // Single-request teardown on the actual /callback route (socket stays alive detached from m_server).
+                *responded = true;
+                m_handledCallback = true;
+                m_timeoutTimer.stop();
+                shutdownServer();
+
+                const QUrlQuery query(targetUrl);
+                const QString oauthErr = query.queryItemValue(QStringLiteral("error"), QUrl::FullyDecoded);
+                const QByteArray returnedState =
+                    query.queryItemValue(QStringLiteral("state"), QUrl::FullyDecoded).toLatin1();
+                QByteArray code = query.queryItemValue(QStringLiteral("code"), QUrl::FullyDecoded).toLatin1();
+                const auto wipeCode = qScopeGuard([&code] { scrubBytes(code); });
+
+                if (!oauthErr.isEmpty()) {
+                    sendHttpAndClose(socket,
+                                     makeHttpHtmlResponse(
+                                         200,
+                                         QByteArrayLiteral("OK"),
+                                         QByteArrayLiteral("<!doctype html><html><body style=\"font-family:system-ui,sans-serif;padding:24px\">"
+                                                           "<h2>Authorization canceled</h2>"
+                                                           "<p>You can close this tab and return to Qafl.</p></body></html>")));
+                    wipeEphemeralSecrets();
+                    emit failed(tr("Cloud sign-in was declined: %1").arg(oauthErr));
+                    return;
+                }
+
+                if (m_state.isEmpty() || !constantTimeEqual(returnedState, m_state)) {
+                    sendHttpAndClose(socket,
+                                     makeHttpHtmlResponse(
+                                         400,
+                                         QByteArrayLiteral("Bad Request"),
+                                         QByteArrayLiteral("<!doctype html><html><body style=\"font-family:system-ui,sans-serif;padding:24px\">"
+                                                           "<h2>Invalid sign-in state</h2>"
+                                                           "<p>Please restart sign-in from Qafl.</p></body></html>")));
+                    wipeEphemeralSecrets();
+                    emit failed(tr("OAuth state verification failed."));
+                    return;
+                }
+
+                if (code.isEmpty()) {
+                    sendHttpAndClose(socket,
+                                     makeHttpHtmlResponse(
+                                         400,
+                                         QByteArrayLiteral("Bad Request"),
+                                         QByteArrayLiteral("<!doctype html><html><body style=\"font-family:system-ui,sans-serif;padding:24px\">"
+                                                           "<h2>Missing authorization code</h2></body></html>")));
+                    wipeEphemeralSecrets();
+                    emit failed(tr("OAuth provider did not return an authorization code."));
+                    return;
+                }
+
+                sendHttpAndClose(socket,
+                                 makeHttpHtmlResponse(
+                                     200,
+                                     QByteArrayLiteral("OK"),
+                                     QByteArrayLiteral("<!doctype html><html><body style=\"font-family:system-ui,sans-serif;padding:32px;max-width:480px;margin:auto\">"
+                                                       "<h2>Connected to Qafl</h2>"
+                                                       "<p>Sign-in succeeded. You can close this tab and return to Qafl.</p></body></html>")));
+
+                exchangeCodeForTokens(code);
+            });
+            connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
         }
-        QTcpSocket* socket = m_server->nextPendingConnection();
-        if (!socket) {
-            return;
-        }
-
-        // Reject non-loopback peers defensively.
-        if (!socket->peerAddress().isLoopback()) {
-            socket->abort();
-            socket->deleteLater();
-            return;
-        }
-
-        auto buffer = QSharedPointer<QByteArray>::create();
-        connect(socket, &QTcpSocket::readyRead, this, [this, socket, buffer]() {
-            if (m_handledCallback) {
-                socket->disconnectFromHost();
-                return;
-            }
-            buffer->append(socket->read(16384));
-            if (buffer->size() > 16384) {
-                socket->write(makeHttpHtmlResponse(
-                    413, QByteArrayLiteral("Payload Too Large"), QByteArrayLiteral("<html><body>Request too large.</body></html>")));
-                socket->disconnectFromHost();
-                return;
-            }
-            const qsizetype lineEnd = buffer->indexOf("\r\n");
-            if (lineEnd < 0) {
-                return;
-            }
-
-            const QByteArray requestLine = buffer->left(lineEnd);
-            const QList<QByteArray> parts = requestLine.split(' ');
-            if (parts.size() < 2 || parts.at(0) != "GET") {
-                socket->write(makeHttpHtmlResponse(
-                    405, QByteArrayLiteral("Method Not Allowed"), QByteArrayLiteral("<html><body>Method not allowed.</body></html>")));
-                socket->disconnectFromHost();
-                return;
-            }
-
-            const QUrl targetUrl(QStringLiteral("http://127.0.0.1") + QString::fromLatin1(parts.at(1)));
-            if (targetUrl.path() != QLatin1String("/callback")) {
-                // Ignore browser favicon.ico probes without tearing down the callback listener.
-                socket->write(makeHttpHtmlResponse(
-                    404, QByteArrayLiteral("Not Found"), QByteArrayLiteral("<html><body>Not found.</body></html>")));
-                socket->disconnectFromHost();
-                return;
-            }
-
-            // Single-request teardown on the actual /callback route.
-            m_handledCallback = true;
-            m_timeoutTimer.stop();
-            shutdownServer();
-
-            const QUrlQuery query(targetUrl);
-            const QString oauthErr = query.queryItemValue(QStringLiteral("error"), QUrl::FullyDecoded);
-            const QByteArray returnedState =
-                query.queryItemValue(QStringLiteral("state"), QUrl::FullyDecoded).toLatin1();
-            QByteArray code = query.queryItemValue(QStringLiteral("code"), QUrl::FullyDecoded).toLatin1();
-            const auto wipeCode = qScopeGuard([&code] { scrubBytes(code); });
-
-            if (!oauthErr.isEmpty()) {
-                socket->write(makeHttpHtmlResponse(
-                    200,
-                    QByteArrayLiteral("OK"),
-                    QByteArrayLiteral("<!doctype html><html><body><h2>Authorization canceled</h2>"
-                                      "<p>You can close this tab and return to Qafl.</p></body></html>")));
-                socket->disconnectFromHost();
-                wipeEphemeralSecrets();
-                emit failed(tr("Cloud sign-in was declined: %1").arg(oauthErr));
-                return;
-            }
-
-            if (m_state.isEmpty() || !constantTimeEqual(returnedState, m_state)) {
-                socket->write(makeHttpHtmlResponse(
-                    400,
-                    QByteArrayLiteral("Bad Request"),
-                    QByteArrayLiteral("<!doctype html><html><body><h2>Invalid sign-in state</h2>"
-                                      "<p>Please restart sign-in from Qafl.</p></body></html>")));
-                socket->disconnectFromHost();
-                wipeEphemeralSecrets();
-                emit failed(tr("OAuth state verification failed."));
-                return;
-            }
-
-            if (code.isEmpty()) {
-                socket->write(makeHttpHtmlResponse(
-                    400,
-                    QByteArrayLiteral("Bad Request"),
-                    QByteArrayLiteral("<!doctype html><html><body><h2>Missing authorization code</h2></body></html>")));
-                socket->disconnectFromHost();
-                wipeEphemeralSecrets();
-                emit failed(tr("OAuth provider did not return an authorization code."));
-                return;
-            }
-
-            socket->write(makeHttpHtmlResponse(
-                200,
-                QByteArrayLiteral("OK"),
-                QByteArrayLiteral("<!doctype html><html><body style=\"font-family:system-ui,sans-serif;padding:24px\">"
-                                  "<h2>Connected to Qafl</h2>"
-                                  "<p>You can close this tab and return to Qafl.</p></body></html>")));
-            socket->disconnectFromHost();
-
-            exchangeCodeForTokens(code);
-        });
-        connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
     }
 
     void OAuthLoopback::exchangeCodeForTokens(const QByteArray& code)
@@ -397,11 +479,15 @@ namespace Qafl::Cloud
             QByteArray payload = reply->readAll();
             const auto wipePayload = qScopeGuard([&payload] { scrubBytes(payload); });
             const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            QByteArray savedSecret = m_config.clientSecret;
+            const auto wipeSavedSecret = qScopeGuard([&savedSecret] { scrubBytes(savedSecret); });
 
             wipeEphemeralSecrets();
 
             if (reply->error() != QNetworkReply::NoError || status < 200 || status >= 300) {
-                emit failed(tr("Token exchange failed (HTTP %1): %2").arg(status).arg(reply->errorString()));
+                const QString oauthDetail = extractOAuthErrorDetail(payload);
+                const QString msg = oauthDetail.isEmpty() ? reply->errorString() : oauthDetail;
+                emit failed(tr("Token exchange failed (HTTP %1): %2").arg(status).arg(msg));
                 return;
             }
 
@@ -411,6 +497,7 @@ namespace Qafl::Cloud
                 emit failed(parseErr);
                 return;
             }
+            tokens.clientSecret = savedSecret;
             emit completed(tokens);
         });
     }
@@ -445,33 +532,39 @@ namespace Qafl::Cloud
         req.setTransferTimeout(30000);
 
         QNetworkReply* reply = netMgr->post(req, body);
-        QObject::connect(reply, &QNetworkReply::finished, reply, [reply, refreshToken, cb = std::move(cb)]() {
-            reply->deleteLater();
-            QByteArray payload = reply->readAll();
-            const auto wipePayload = qScopeGuard([&payload] { scrubBytes(payload); });
-            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        QByteArray savedSecret = config.clientSecret;
+        QObject::connect(
+            reply, &QNetworkReply::finished, reply, [reply, refreshToken, savedSecret, cb = std::move(cb)]() mutable {
+                reply->deleteLater();
+                const auto wipeSavedSecret = qScopeGuard([&savedSecret] { scrubBytes(savedSecret); });
+                QByteArray payload = reply->readAll();
+                const auto wipePayload = qScopeGuard([&payload] { scrubBytes(payload); });
+                const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 
-            if (reply->error() != QNetworkReply::NoError || status < 200 || status >= 300) {
-                if (cb) {
-                    cb(false,
-                       {},
-                       QObject::tr("Token refresh failed (HTTP %1): %2").arg(status).arg(reply->errorString()));
+                if (reply->error() != QNetworkReply::NoError || status < 200 || status >= 300) {
+                    const QString oauthDetail = extractOAuthErrorDetail(payload);
+                    const QString msg = oauthDetail.isEmpty() ? reply->errorString() : oauthDetail;
+                    if (cb) {
+                        cb(false,
+                           {},
+                           QObject::tr("Token refresh failed (HTTP %1): %2").arg(status).arg(msg));
+                    }
+                    return;
                 }
-                return;
-            }
 
-            OAuthTokenSet tokens;
-            QString parseErr;
-            if (!parseTokenResponse(payload, refreshToken, tokens, parseErr)) {
-                if (cb) {
-                    cb(false, {}, parseErr);
+                OAuthTokenSet tokens;
+                QString parseErr;
+                if (!parseTokenResponse(payload, refreshToken, tokens, parseErr)) {
+                    if (cb) {
+                        cb(false, {}, parseErr);
+                    }
+                    return;
                 }
-                return;
-            }
-            if (cb) {
-                cb(true, tokens, {});
-            }
-        });
+                tokens.clientSecret = savedSecret;
+                if (cb) {
+                    cb(true, tokens, {});
+                }
+            });
     }
 
     bool OAuthLoopback::parseTokenResponse(const QByteArray& body,

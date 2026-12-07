@@ -55,6 +55,10 @@ namespace Qafl::Cloud
         static CloudSyncManager* instance();
 
         QString profilesFilePath() const;
+        QString cloudCacheDirectory() const;
+        QString cloudCachePathForProfile(const QString& profileId) const;
+        bool isCloudCachePath(const QString& filePath) const;
+        static bool scrubAndRemoveFile(const QString& filePath);
         TokenStore* tokenStore();
         const TokenStore* tokenStore() const;
 
@@ -65,6 +69,10 @@ namespace Qafl::Cloud
         QList<SyncProfile> allProfiles() const;
         bool upsertProfile(const SyncProfile& profile, QString* errorOut = nullptr);
         bool removeProfile(const QString& profileId, bool deleteTokens = true, QString* errorOut = nullptr);
+        QString switchStorageMode(const QString& vaultFilePath,
+                                  StorageMode targetMode,
+                                  const QString& permanentLocalPath = {},
+                                  QString* errorOut = nullptr);
 
         CloudSyncEngine* attachDatabase(const QSharedPointer<Database>& db,
                                         CloudSyncEngine::EditGuardCallback editGuard = {},

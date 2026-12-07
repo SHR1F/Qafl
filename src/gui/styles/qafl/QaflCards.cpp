@@ -812,13 +812,19 @@ namespace Qafl::Cards
                         painter->setBrush(QColor(tokens.accent));
                         painter->drawRoundedRect(QRectF(bar), 1.5, 1.5);
                     } else {
-                        QColor fill(tokens.bgSurface2);
-                        fill.setAlphaF(fill.alphaF() * hoverT);
+                        const bool dark = isDark();
+                        const bool highContrast = Settings::themeOverride() != Settings::ThemeOverride::None;
+                        const QColor lift = dark ? QColor(255, 255, 255, qRound(14.0 * hoverT))
+                                                 : QColor(0, 0, 0, qRound(10.0 * hoverT));
+                        QColor tint(tokens.accent);
+                        tint.setAlpha(qRound((dark ? 30.0 : 22.0) * hoverT));
                         painter->setPen(Qt::NoPen);
-                        painter->setBrush(fill);
+                        painter->setBrush(lift);
                         painter->drawRoundedRect(pill, RowRadius, RowRadius);
-                        QColor stroke(tokens.borderSubtle);
-                        stroke.setAlphaF(0.75 * hoverT);
+                        painter->setBrush(tint);
+                        painter->drawRoundedRect(pill, RowRadius, RowRadius);
+                        QColor stroke(highContrast ? tokens.borderStrong : tokens.accent);
+                        stroke.setAlpha(qRound((highContrast ? 220.0 : (dark ? 65.0 : 55.0)) * hoverT));
                         painter->setPen(QPen(stroke, 1.0));
                         painter->setBrush(Qt::NoBrush);
                         painter->drawRoundedRect(pill.adjusted(0.5, 0.5, -0.5, -0.5), RowRadius, RowRadius);

@@ -10100,6 +10100,26 @@ This option is deprecated, use --set-key-file instead.</source>
         <source>OAuth response did not include an access token.</source>
         <translation>لم تتضمن استجابة OAuth رمز وصول.</translation>
     </message>
+    <message>
+        <source>Choose a local file location before switching to Local only.</source>
+        <translation>اختر موقع ملف محلي قبل التبديل إلى «الجهاز فقط».</translation>
+    </message>
+    <message>
+        <source>Connect a cloud provider first.</source>
+        <translation>اربط مزوّد سحابة أولًا.</translation>
+    </message>
+    <message>
+        <source>Choose where to save your permanent local copy.</source>
+        <translation>اختر مكان حفظ نسختك المحلية الدائمة.</translation>
+    </message>
+    <message>
+        <source>Complete at least one cloud sync before switching to Cloud only.</source>
+        <translation>أكمل مزامنة سحابية واحدة على الأقل قبل التبديل إلى «السحابة فقط».</translation>
+    </message>
+    <message>
+        <source>Could not create cloud cache directory.</source>
+        <translation>تعذّر إنشاء مجلد التخزين المؤقت السحابي.</translation>
+    </message>
 </context>
 <context>
     <name>QtIOCompressor</name>
@@ -15071,6 +15091,134 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>No matching settings</source>
         <translation>لا توجد إعدادات مطابقة</translation>
     </message>
+    <message>
+        <source>Storage mode</source>
+        <translation>وضع التخزين</translation>
+    </message>
+    <message>
+        <source>Keep this vault strictly on this PC with no cloud sync.</source>
+        <translation>إبقاء هذه الخزنة على هذا الجهاز فقط دون مزامنة سحابية.</translation>
+    </message>
+    <message>
+        <source>Cloud + Local</source>
+        <translation>السحابة + الجهاز</translation>
+    </message>
+    <message>
+        <source>Recommended: instant local vault plus automatic zero-knowledge cloud sync.</source>
+        <translation>موصى به: خزنة محلية فورية مع مزامنة سحابية تلقائية بمعرفة صفرية.</translation>
+    </message>
+    <message>
+        <source>Cloud only</source>
+        <translation>السحابة فقط</translation>
+    </message>
+    <message>
+        <source>Keep this vault in your cloud provider and wipe temporary local cache on lock.</source>
+        <translation>إبقاء هذه الخزنة لدى مزوّد السحابة ومحو النسخة المؤقتة المحلية عند القفل.</translation>
+    </message>
+    <message>
+        <source>Detected on this PC — instant sync with no sign-in setup required.</source>
+        <translation>مكتشف على هذا الجهاز — مزامنة فورية دون الحاجة لإعداد تسجيل الدخول.</translation>
+    </message>
+    <message>
+        <source>Cancel sign-in</source>
+        <translation>إلغاء تسجيل الدخول</translation>
+    </message>
+    <message>
+        <source>Cancel the in-progress browser sign-in.</source>
+        <translation>إلغاء عملية تسجيل الدخول الجارية عبر المتصفح.</translation>
+    </message>
+    <message>
+        <source>OAuth app credentials</source>
+        <translation>بيانات اعتماد تطبيق OAuth</translation>
+    </message>
+    <message>
+        <source>Configure a custom OAuth Desktop Client ID and Client Secret for this provider.</source>
+        <translation>إعداد معرّف عميل OAuth لسطح المكتب وسر العميل المخصص لهذا المزوّد.</translation>
+    </message>
+    <message>
+        <source>OAuth Desktop Client Secret (required by Google Desktop OAuth)</source>
+        <translation>سر عميل OAuth لسطح المكتب (مطلوب لـ Google Desktop OAuth)</translation>
+    </message>
+    <message>
+        <source>Stored encrypted with Windows DPAPI and never saved in plaintext configuration files.</source>
+        <translation>يُحفظ مشفّرًا عبر Windows DPAPI ولا يُكتب أبدًا كنص عادي في ملفات الإعدادات.</translation>
+    </message>
+    <message>
+        <source>Google Desktop OAuth requires both Client ID and Client Secret. Credentials are stored encrypted with Windows DPAPI and never written to qafl.ini.</source>
+        <translation>يتطلب Google Desktop OAuth كلًا من معرّف العميل وسر العميل. تُحفظ بيانات الاعتماد مشفّرة عبر Windows DPAPI ولا تُكتب أبدًا في qafl.ini.</translation>
+    </message>
+    <message>
+        <source>Local only: your vault stays strictly on this PC with no cloud sync.</source>
+        <translation>الجهاز فقط: تبقى خزنتك على هذا الجهاز فقط دون مزامنة سحابية.</translation>
+    </message>
+    <message>
+        <source>Cloud + Local (Recommended): instant offline local copy plus automatic zero-knowledge cloud sync.</source>
+        <translation>السحابة + الجهاز (موصى به): نسخة محلية فورية دون اتصال مع مزامنة سحابية تلقائية بمعرفة صفرية.</translation>
+    </message>
+    <message>
+        <source>Cloud only: vault stays in your cloud provider; temporary local cache is securely wiped whenever you lock or close the vault.</source>
+        <translation>السحابة فقط: تبقى الخزنة لدى مزوّد السحابة؛ وتُمحى النسخة المؤقتة المحلية بشكل آمن كلما أقفلت الخزنة أو أغلقتها.</translation>
+    </message>
+    <message>
+        <source>Detected %1 on this PC — instant sync with no sign-in setup needed.</source>
+        <translation>تم اكتشاف %1 على هذا الجهاز — مزامنة فورية دون الحاجة لإعداد تسجيل الدخول.</translation>
+    </message>
+    <message>
+        <source>Connect %1</source>
+        <translation>ربط %1</translation>
+    </message>
+    <message>
+        <source>Save permanent local copy of your vault</source>
+        <translation>حفظ نسخة محلية دائمة من خزنتك</translation>
+    </message>
+    <message>
+        <source>KeePass 2 Database (*.kdbx)</source>
+        <translation>قاعدة بيانات KeePass 2 (*.kdbx)</translation>
+    </message>
+    <message>
+        <source>Switched to Local only. Your vault stays safely on this PC.</source>
+        <translation>تم التبديل إلى «الجهاز فقط». تبقى خزنتك محفوظة بأمان على هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>Connect a cloud provider below to enable %1.</source>
+        <translation>اربط مزوّد سحابة أدناه لتفعيل وضع «%1».</translation>
+    </message>
+    <message>
+        <source>Choose where to keep your local vault copy</source>
+        <translation>اختر مكان حفظ النسخة المحلية من خزنتك</translation>
+    </message>
+    <message>
+        <source>Switched to Cloud + Local. Offline access is enabled.</source>
+        <translation>تم التبديل إلى «السحابة + الجهاز». الوصول دون اتصال مفعّل الآن.</translation>
+    </message>
+    <message>
+        <source>Switch to Cloud only?</source>
+        <translation>هل تريد التبديل إلى «السحابة فقط»؟</translation>
+    </message>
+    <message>
+        <source>In Cloud only mode, Qafl uses a temporary encrypted cache while the vault is open and securely wipes that cache when you lock or close the vault. You will need internet access to unlock next time.
+
+Your existing file at %1 will not be deleted automatically until you remove it yourself. Continue?</source>
+        <translation>في وضع «السحابة فقط»، يستخدم قفل نسخة مؤقتة مشفّرة أثناء فتح الخزنة ويمحوها بأمان عند قفل الخزنة أو إغلاقها. ستحتاج إلى اتصال بالإنترنت لفتحها في المرة القادمة.
+
+لن يُحذف ملفك الحالي في %1 تلقائيًا حتى تحذفه بنفسك. هل تريد المتابعة؟</translation>
+    </message>
+    <message>
+        <source>Switched to Cloud only. Temporary local cache will be wiped on lock.</source>
+        <translation>تم التبديل إلى «السحابة فقط». ستُمحى النسخة المؤقتة المحلية عند القفل.</translation>
+    </message>
+    <message>
+        <source>Browser sign-in canceled.</source>
+        <translation>تم إلغاء تسجيل الدخول عبر المتصفح.</translation>
+    </message>
+    <message>
+        <source>Google Desktop OAuth requires a Client Secret alongside the Client ID. Paste it under OAuth app credentials above.</source>
+        <translation>يتطلب Google Desktop OAuth إدخال سر العميل إلى جانب معرّف العميل. الصقه ضمن «بيانات اعتماد تطبيق OAuth» أعلاه.</translation>
+    </message>
+    <message>
+        <source>Waiting for browser sign-in… complete authorization in your browser.</source>
+        <translation>بانتظار تسجيل الدخول عبر المتصفح… أكمل التفويض في متصفحك.</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Import</name>
@@ -17080,6 +17228,10 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Could not save merged vault locally: %1</source>
         <translation>تعذّر حفظ الخزنة المدمجة محليًا: %1</translation>
+    </message>
+    <message>
+        <source>%1 · Cloud only</source>
+        <translation>%1 · السحابة فقط</translation>
     </message>
 </context>
 <context>

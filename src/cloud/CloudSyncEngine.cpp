@@ -34,6 +34,8 @@
 #include <QScopeGuard>
 #include <QTemporaryDir>
 
+#include <algorithm>
+
 namespace Qafl::Cloud
 {
     namespace
@@ -177,17 +179,22 @@ namespace Qafl::Cloud
         case SyncState::Error:
             return tr("Sync error · %1").arg(providerLabel);
         case SyncState::Synced: {
+            const QString labelWithMode =
+                m_profile.storageMode == StorageMode::CloudOnly
+                    ? tr("%1 · Cloud only").arg(providerLabel)
+                    : providerLabel;
             if (!m_profile.lastSyncedAtUtc.isValid()) {
-                return tr("Synced · %1").arg(providerLabel);
+                return tr("Synced · %1").arg(labelWithMode);
             }
-            const qint64 secs = qMax<qint64>(0, m_profile.lastSyncedAtUtc.secsTo(QDateTime::currentDateTimeUtc()));
+            const qint64 secs =
+                (std::max)(static_cast<qint64>(0), m_profile.lastSyncedAtUtc.secsTo(QDateTime::currentDateTimeUtc()));
             if (secs < 60) {
-                return tr("Synced · %1 · just now").arg(providerLabel);
+                return tr("Synced · %1 · just now").arg(labelWithMode);
             }
             if (secs < 3600) {
-                return tr("Synced · %1 · %2m ago").arg(providerLabel).arg(secs / 60);
+                return tr("Synced · %1 · %2m ago").arg(labelWithMode).arg(secs / 60);
             }
-            return tr("Synced · %1 · %2h ago").arg(providerLabel).arg(secs / 3600);
+            return tr("Synced · %1 · %2h ago").arg(labelWithMode).arg(secs / 3600);
         }
         }
         return {};

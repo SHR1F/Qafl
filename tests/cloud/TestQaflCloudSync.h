@@ -33,6 +33,9 @@ private slots:
     void threeWayMergeConflictAndPreMergeBackup();
     void backupHistoryRetentionAndRestoreCopy();
     void syncedFolderPathDetection();
+    void relativeBackupPathResolvesBesideVault();
+    void oauthLoopbackChunkedTcpAndClientSecret();
+    void storageModeSwitchingAndCloudOnlyCacheWipe();
 };
 
 #endif // KEEPASSX_TESTQAFLCLOUDSYNC_H

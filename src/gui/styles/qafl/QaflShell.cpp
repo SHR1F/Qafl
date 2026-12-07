@@ -660,20 +660,36 @@ namespace Qafl::Shell
                 const bool collapsed = width() <= 72;
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
-                painter.setPen(hasFocus() ? QPen(QColor(colors.accent), focusRingWidth(1.5)) : QPen(Qt::NoPen));
                 if (isChecked()) {
+                    painter.setPen(hasFocus() ? QPen(QColor(colors.accent), focusRingWidth(1.5)) : QPen(Qt::NoPen));
                     painter.setBrush(QColor(colors.accentSubtle));
+                    painter.drawRoundedRect(pill, 8, 8);
                 } else {
-                    const qreal h = qMax(m_hover.value(), underMouse() && !Motion::enabled() ? 1.0 : 0.0);
-                    if (h > 0.001) {
-                        QColor hoverBg(colors.bgControlHover);
-                        hoverBg.setAlphaF(hoverBg.alphaF() * h);
-                        painter.setBrush(hoverBg);
-                    } else {
-                        painter.setBrush(Qt::transparent);
+                    const qreal h = (std::max)(m_hover.value(), underMouse() && !Motion::enabled() ? 1.0 : 0.0);
+                    if (h > 0.005) {
+                        const bool dark = isDark();
+                        const bool highContrast = Settings::themeOverride() != Settings::ThemeOverride::None;
+                        const QColor lift = dark ? QColor(255, 255, 255, qRound(12.0 * h))
+                                                 : QColor(0, 0, 0, qRound(8.0 * h));
+                        QColor tint(colors.accent);
+                        tint.setAlpha(qRound((dark ? 26.0 : 20.0) * h));
+                        painter.setPen(Qt::NoPen);
+                        painter.setBrush(lift);
+                        painter.drawRoundedRect(QRectF(pill), 8.0, 8.0);
+                        painter.setBrush(tint);
+                        painter.drawRoundedRect(QRectF(pill), 8.0, 8.0);
+                        QColor stroke(highContrast ? colors.borderStrong : colors.accent);
+                        stroke.setAlpha(qRound((highContrast ? 210.0 : (dark ? 55.0 : 48.0)) * h));
+                        painter.setPen(QPen(stroke, 1.0));
+                        painter.setBrush(Qt::NoBrush);
+                        painter.drawRoundedRect(QRectF(pill).adjusted(0.5, 0.5, -0.5, -0.5), 8.0, 8.0);
+                    }
+                    if (hasFocus()) {
+                        painter.setPen(QPen(QColor(colors.accent), focusRingWidth(1.5)));
+                        painter.setBrush(Qt::NoBrush);
+                        painter.drawRoundedRect(pill, 8, 8);
                     }
                 }
-                painter.drawRoundedRect(pill, 8, 8);
                 if (isChecked()) {
                     painter.setPen(Qt::NoPen);
                     painter.setBrush(QColor(colors.accent));
@@ -1386,13 +1402,19 @@ namespace Qafl::Shell
                         painter->setBrush(QColor(colors.accentSubtle));
                         painter->drawRoundedRect(pill, 8.0, 8.0);
                     } else {
-                        QColor fill(colors.bgControlHover);
-                        fill.setAlphaF(fill.alphaF() * hoverT);
+                        const bool dark = isDark();
+                        const bool highContrast = Settings::themeOverride() != Settings::ThemeOverride::None;
+                        const QColor lift = dark ? QColor(255, 255, 255, qRound(12.0 * hoverT))
+                                                 : QColor(0, 0, 0, qRound(8.0 * hoverT));
+                        QColor tint(colors.accent);
+                        tint.setAlpha(qRound((dark ? 26.0 : 20.0) * hoverT));
                         painter->setPen(Qt::NoPen);
-                        painter->setBrush(fill);
+                        painter->setBrush(lift);
                         painter->drawRoundedRect(pill, 8.0, 8.0);
-                        QColor stroke(colors.borderSubtle);
-                        stroke.setAlphaF(0.7 * hoverT);
+                        painter->setBrush(tint);
+                        painter->drawRoundedRect(pill, 8.0, 8.0);
+                        QColor stroke(highContrast ? colors.borderStrong : colors.accent);
+                        stroke.setAlpha(qRound((highContrast ? 210.0 : (dark ? 55.0 : 48.0)) * hoverT));
                         painter->setPen(QPen(stroke, 1.0));
                         painter->setBrush(Qt::NoBrush);
                         painter->drawRoundedRect(pill.adjusted(0.5, 0.5, -0.5, -0.5), 8.0, 8.0);

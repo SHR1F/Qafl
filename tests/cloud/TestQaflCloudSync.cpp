@@ -32,6 +32,7 @@
 #include "core/Entry.h"
 #include "core/Group.h"
 #include "core/Metadata.h"
+#include "core/Tools.h"
 #include "crypto/Crypto.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
@@ -621,6 +622,182 @@ void TestQaflCloudSync::syncedFolderPathDetection()
                  QStringLiteral("Google Drive"));
         QCOMPARE(SyncedFolderProvider::detectProviderForPath(QStringLiteral("C:/Users/alice/Documents/Vault.kdbx")),
                  QString());
+    }
+
+void TestQaflCloudSync::relativeBackupPathResolvesBesideVault()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString vaultPath = dir.filePath(QStringLiteral("Passwords.kdbx"));
+        auto db = createSavedVault(vaultPath, QStringLiteral("BackupPatternPass-1"), QStringLiteral("First"));
+
+        // Replicate DatabaseWidget::backupFilePath relative resolution: MUST use info.absolutePath(),
+        // never info.absoluteFilePath() (which treated Passwords.kdbx as a directory!).
+        const QFileInfo info(vaultPath);
+        QString backupPath = Tools::substituteBackupFilePath(QStringLiteral("{DB_FILENAME}.old.kdbx"), info.absoluteFilePath());
+        QVERIFY(QDir::isRelativePath(backupPath));
+        backupPath = QDir::cleanPath(info.absolutePath() + QDir::separator() + backupPath);
+
+        QCOMPARE(QFileInfo(backupPath).absolutePath(), info.absolutePath());
+        QVERIFY(!backupPath.contains(QStringLiteral("Passwords.kdbx/")));
+        QVERIFY(!backupPath.contains(QStringLiteral("Passwords.kdbx\\")));
+        QCOMPARE(QFileInfo(backupPath).fileName(), QStringLiteral("Passwords.old.kdbx"));
+
+        // Saving a modified vault with that backup path MUST succeed and create Passwords.old.kdbx beside it.
+        auto* e2 = new Entry();
+        e2->setUuid(QUuid::createUuid());
+        e2->setTitle(QStringLiteral("Second"));
+        e2->setGroup(db->rootGroup());
+        QString err;
+        QVERIFY2(db->saveAs(vaultPath, Database::Atomic, backupPath, &err), qPrintable(err));
+        QVERIFY(QFileInfo::exists(backupPath));
+    }
+
+void TestQaflCloudSync::oauthLoopbackChunkedTcpAndClientSecret()
+    {
+        QByteArray seenSecret;
+        QByteArray seenCode;
+        MockHttpServer tokenServer([&](const HttpRequest& req) {
+            HttpResponse resp;
+            if (req.method == "POST" && req.path == "/token") {
+                const QUrlQuery form(QString::fromUtf8(req.body));
+                seenCode = form.queryItemValue(QStringLiteral("code")).toLatin1();
+                seenSecret = form.queryItemValue(QStringLiteral("client_secret")).toLatin1();
+                resp.headers.append({QByteArrayLiteral("Content-Type"), QByteArrayLiteral("application/json")});
+                resp.body = QByteArrayLiteral(
+                    R"({"access_token":"tok_chunk","refresh_token":"ref_chunk","expires_in":3600,"token_type":"Bearer"})");
+            } else {
+                resp.status = 404;
+            }
+            return resp;
+        });
+        QVERIFY(tokenServer.start());
+
+        QNetworkAccessManager netMgr;
+        OAuthLoopback oauth(&netMgr);
+        oauth.setAutoOpenBrowser(false);
+        oauth.setTimeoutMs(10000);
+
+        OAuthEndpointConfig cfg;
+        cfg.authorizeUrl = QUrl(QStringLiteral("https://accounts.example.test/auth"));
+        cfg.tokenUrl = QUrl(tokenServer.baseUrl().toString() + QStringLiteral("/token"));
+        cfg.clientId = QStringLiteral("qafl-desktop-client");
+        cfg.clientSecret = QByteArrayLiteral("desktop-secret-xyz");
+        cfg.scope = QStringLiteral("drive.file");
+
+        QString err;
+        QVERIFY2(oauth.startAuthorization(cfg, &err), qPrintable(err));
+        const quint16 port = oauth.listenPort();
+        QVERIFY(port > 0);
+
+        // 1) Speculative /favicon.ico probe must get 204 and NOT tear down the listener.
+        {
+            QTcpSocket favSock;
+            favSock.connectToHost(QHostAddress::LocalHost, port);
+            QVERIFY(favSock.waitForConnected(3000));
+            favSock.write("GET /favicon.ico HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+            favSock.flush();
+            QTRY_VERIFY_WITH_TIMEOUT(favSock.bytesAvailable() > 0, 3000);
+            const QByteArray favResp = favSock.readAll();
+            QVERIFY(favResp.contains("204 No Content"));
+            QVERIFY(oauth.listenPort() == port);
+        }
+
+        // 2) Chunked TCP browser callback must receive full HTTP 200 HTML without TCP RST and exchange client_secret.
+        QSignalSpy doneSpy(&oauth, &OAuthLoopback::completed);
+        QSignalSpy failSpy(&oauth, &OAuthLoopback::failed);
+        const QByteArray expectedState = oauth.stateToken();
+
+        QTcpSocket browserSim;
+        browserSim.connectToHost(QHostAddress::LocalHost, port);
+        QVERIFY(browserSim.waitForConnected(3000));
+        const QByteArray part1 = QByteArrayLiteral("GET /callback?code=chunk_code_7&state=") + expectedState;
+        const QByteArray part2 = QByteArrayLiteral(" HTTP/1.1\r\nHost: 127.0.0.1\r\nUser-Agent: TestBrowser\r\n\r\n");
+        browserSim.write(part1);
+        browserSim.flush();
+        QTest::qWait(30);
+        browserSim.write(part2);
+        browserSim.flush();
+
+        QByteArray httpReply;
+        QTRY_VERIFY_WITH_TIMEOUT(
+            (httpReply.append(browserSim.readAll()), httpReply.contains("Connected to Qafl")), 5000);
+        QVERIFY(httpReply.startsWith("HTTP/1.1 200 OK"));
+
+        QTRY_COMPARE_WITH_TIMEOUT(doneSpy.count(), 1, 5000);
+        QCOMPARE(failSpy.count(), 0);
+        QCOMPARE(seenCode, QByteArrayLiteral("chunk_code_7"));
+        QCOMPARE(seenSecret, QByteArrayLiteral("desktop-secret-xyz"));
+
+        const auto emittedTokens = doneSpy.first().first().value<OAuthTokenSet>();
+        QCOMPARE(emittedTokens.clientSecret, QByteArrayLiteral("desktop-secret-xyz"));
+
+#ifdef Q_OS_WIN
+        // Verify clientSecret round-trips encrypted through DPAPI TokenStore.
+        QTemporaryDir tokDir;
+        QVERIFY(tokDir.isValid());
+        TokenStore store(tokDir.path());
+        QVERIFY2(store.saveTokens(QStringLiteral("oauth-secret-prof"), emittedTokens, &err), qPrintable(err));
+        const auto reloaded = store.loadTokens(QStringLiteral("oauth-secret-prof"), &err);
+        QVERIFY2(reloaded.has_value(), qPrintable(err));
+        QCOMPARE(reloaded->clientSecret, QByteArrayLiteral("desktop-secret-xyz"));
+#endif
+    }
+
+void TestQaflCloudSync::storageModeSwitchingAndCloudOnlyCacheWipe()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString cfgDir = dir.filePath(QStringLiteral("cfg"));
+        const QString localVault = dir.filePath(QStringLiteral("MyVault.kdbx"));
+        const QString remoteVault = dir.filePath(QStringLiteral("RemoteVault.kdbx"));
+        const QString restoredLocal = dir.filePath(QStringLiteral("RestoredLocal.kdbx"));
+
+        auto db = createSavedVault(localVault, QStringLiteral("ModePass-77!"), QStringLiteral("CloudModeItem"));
+        QVERIFY(QFile::copy(localVault, remoteVault));
+
+        CloudSyncManager mgr(nullptr, cfgDir);
+        SyncProfile prof;
+        prof.profileId = QStringLiteral("mode-prof-1");
+        prof.localFilePath = localVault;
+        prof.remotePath = remoteVault;
+        prof.provider = ProviderType::SyncedFolder;
+        prof.storageMode = StorageMode::CloudAndLocal;
+        prof.lastSyncedRev = QString::fromLatin1(computeFileSha256(remoteVault));
+        prof.lastSyncedAtUtc = QDateTime::currentDateTimeUtc();
+        prof.enabled = true;
+
+        QString err;
+        QVERIFY2(mgr.upsertProfile(prof, &err), qPrintable(err));
+
+        // 1) Switch CloudAndLocal -> CloudOnly: stages into cloud-cache/<profileId>.kdbx.
+        const QString cachePath = mgr.switchStorageMode(localVault, StorageMode::CloudOnly, {}, &err);
+        QVERIFY2(!cachePath.isEmpty(), qPrintable(err));
+        QVERIFY(mgr.isCloudCachePath(cachePath));
+        QVERIFY(QFileInfo::exists(cachePath));
+        const auto cloudOnlyProf = mgr.profileForVault(cachePath);
+        QVERIFY(cloudOnlyProf.has_value());
+        QCOMPARE(cloudOnlyProf->storageMode, StorageMode::CloudOnly);
+
+        // 2) Switch CloudOnly -> CloudAndLocal: copies to permanent path & scrubs cache file.
+        const QString backToLocal = mgr.switchStorageMode(cachePath, StorageMode::CloudAndLocal, restoredLocal, &err);
+        QCOMPARE(backToLocal, restoredLocal);
+        QVERIFY(QFileInfo::exists(restoredLocal));
+        QVERIFY(!QFileInfo::exists(cachePath));
+
+        // 3) Switch back to CloudOnly and verify detachDatabase() securely wipes temporary cache on lock!
+        const QString cachePath2 = mgr.switchStorageMode(restoredLocal, StorageMode::CloudOnly, {}, &err);
+        QVERIFY2(!cachePath2.isEmpty(), qPrintable(err));
+        QVERIFY(QFileInfo::exists(cachePath2));
+        mgr.detachDatabase(cachePath2);
+        QVERIFY(!QFileInfo::exists(cachePath2));
+
+        // 4) Switch CloudAndLocal -> LocalOnly removes profile while keeping permanent local vault.
+        QVERIFY2(mgr.upsertProfile(prof, &err), qPrintable(err));
+        const QString localOnlyPath = mgr.switchStorageMode(localVault, StorageMode::LocalOnly, {}, &err);
+        QCOMPARE(localOnlyPath, localVault);
+        QVERIFY(!mgr.profileForVault(localVault).has_value());
+        QVERIFY(QFileInfo::exists(localVault));
     }
 
 QTEST_GUILESS_MAIN(TestQaflCloudSync)

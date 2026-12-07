@@ -54,7 +54,8 @@ namespace Qafl::Cloud
                         const QString& expectedRev,
                         SyncCallback cb) override;
 
-        static OAuthEndpointConfig oauthConfig(const QString& customClientId = {});
+        static OAuthEndpointConfig oauthConfig(const QString& customClientId = {},
+                                               const QByteArray& customClientSecret = {});
         static QString effectiveClientId(const QString& customClientId = {});
 
     private:

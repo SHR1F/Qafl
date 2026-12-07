@@ -43,6 +43,13 @@ namespace Qafl::Cloud
         OneDrive
     };
 
+    enum class StorageMode
+    {
+        LocalOnly = 0,
+        CloudAndLocal,
+        CloudOnly
+    };
+
     enum class SyncState
     {
         Disconnected = 0,
@@ -163,12 +170,41 @@ namespace Qafl::Cloud
         return QStringLiteral("Local");
     }
 
+    inline QString storageModeKey(StorageMode mode)
+    {
+        switch (mode) {
+        case StorageMode::LocalOnly:
+            return QStringLiteral("local-only");
+        case StorageMode::CloudAndLocal:
+            return QStringLiteral("cloud-and-local");
+        case StorageMode::CloudOnly:
+            return QStringLiteral("cloud-only");
+        }
+        return QStringLiteral("local-only");
+    }
+
+    inline StorageMode storageModeFromKey(const QString& key, bool fallbackEnabled = false)
+    {
+        const QString lower = key.trimmed().toLower();
+        if (lower == QLatin1String("cloud-only")) {
+            return StorageMode::CloudOnly;
+        }
+        if (lower == QLatin1String("cloud-and-local")) {
+            return StorageMode::CloudAndLocal;
+        }
+        if (lower == QLatin1String("local-only")) {
+            return StorageMode::LocalOnly;
+        }
+        return fallbackEnabled ? StorageMode::CloudAndLocal : StorageMode::LocalOnly;
+    }
+
     // Secrets are stored exclusively in TokenStore (OS DPAPI/Keychain), never in SyncProfile or qafl.ini.
     struct OAuthTokenSet
     {
         QByteArray accessToken;
         QByteArray refreshToken;
         QByteArray password; // WebDAV app password / basic auth secret
+        QByteArray clientSecret; // Optional user-supplied Desktop OAuth client_secret (e.g. Google Drive)
         QString tokenType = QStringLiteral("Bearer");
         QString scope;
         QDateTime expiresAtUtc;
@@ -189,6 +225,7 @@ namespace Qafl::Cloud
             scrubBytes(accessToken);
             scrubBytes(refreshToken);
             scrubBytes(password);
+            scrubBytes(clientSecret);
             tokenType.clear();
             scope.clear();
             expiresAtUtc = {};
@@ -214,6 +251,7 @@ namespace Qafl::Cloud
         QString vaultUuid;
         QString localFilePath;
         ProviderType provider = ProviderType::None;
+        StorageMode storageMode = StorageMode::CloudAndLocal;
         QString displayProvider; // e.g., "OneDrive" for SyncedFolder or "Nextcloud" for WebDAV
         QString remotePath; // e.g., "/Qafl/Personal.kdbx" or "/Apps/Qafl/Personal.kdbx"
         QString remoteFileId; // Google Drive fileId / OneDrive itemId
@@ -233,6 +271,7 @@ namespace Qafl::Cloud
             obj.insert(QStringLiteral("vaultUuid"), vaultUuid);
             obj.insert(QStringLiteral("localFilePath"), localFilePath);
             obj.insert(QStringLiteral("provider"), providerKey(provider));
+            obj.insert(QStringLiteral("storageMode"), storageModeKey(storageMode));
             obj.insert(QStringLiteral("displayProvider"), displayProvider);
             obj.insert(QStringLiteral("remotePath"), remotePath);
             obj.insert(QStringLiteral("remoteFileId"), remoteFileId);
@@ -270,6 +309,8 @@ namespace Qafl::Cloud
                 p.lastSyncedAtUtc = QDateTime::fromString(ts, Qt::ISODate);
             }
             p.enabled = obj.value(QStringLiteral("enabled")).toBool(false);
+            p.storageMode =
+                storageModeFromKey(obj.value(QStringLiteral("storageMode")).toString(), p.enabled && p.provider != ProviderType::None);
             return p;
         }
     };
@@ -302,6 +343,8 @@ namespace Qafl::Cloud
 } // namespace Qafl::Cloud
 
 Q_DECLARE_METATYPE(Qafl::Cloud::ProviderType)
+Q_DECLARE_METATYPE(Qafl::Cloud::StorageMode)
 Q_DECLARE_METATYPE(Qafl::Cloud::SyncState)
+Q_DECLARE_METATYPE(Qafl::Cloud::OAuthTokenSet)
 
 #endif // QAFL_CLOUDSYNCTYPES_H
