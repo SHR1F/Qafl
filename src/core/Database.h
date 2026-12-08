@@ -23,6 +23,7 @@
 #include <QHash>
 #include <QPointer>
 #include <QTimer>
+#include <atomic>
 #include <memory>
 
 #include "config-keepassx.h"
@@ -93,6 +94,7 @@ public:
                 QString* error = nullptr);
     bool saveCopy(const QString& filePath, QString* error = nullptr);
     bool saveAsync(SaveAction action = Atomic, const QString& backupFilePath = {});
+    bool flushKeyChange(SaveAction action = Atomic, const QString& backupFilePath = {}, QString* error = nullptr);
     bool waitForPendingSaves(QString* error = nullptr);
     bool flushPendingSave(SaveAction action = Atomic, const QString& backupFilePath = {}, QString* error = nullptr);
     quint64 dirtyRevision() const;
@@ -105,11 +107,13 @@ public:
     bool hasMinorVersionMismatch() const;
 
     void releaseData();
+    void discardPendingSave();
 
     bool isInitialized() const;
     bool isModified() const;
     bool hasNonDataChanges() const;
     bool isSaving() const;
+    bool keySavePending() const;
 
     QUuid publicUuid();
     QUuid uuid() const;
@@ -185,6 +189,7 @@ public slots:
     void markNonDataChange();
 
 signals:
+    void backupFailed(const QString& filePath, const QString& error);
     void filePathChanged(const QString& oldPath, const QString& newPath);
     void groupDataChanged(Group* group);
     void groupAboutToAdd(Group* group, int index);
@@ -218,17 +223,33 @@ private:
         QString backupFilePath;
     };
     struct SaveSnapshot;
-    struct SaveResult;
+    struct SaveResult
+    {
+        SaveState state = SaveState::Failed;
+        QString error;
+        bool backupFailed = false;
+        QString backupError;
+        QString realPath;
+        QByteArray hash;
+        quint32 formatVersion = 0;
+        QSharedPointer<Kdf> kdf;
+        std::unique_ptr<PasswordKey> masterSeed;
+        std::unique_ptr<PasswordKey> transformedKey;
+        std::unique_ptr<PasswordKey> challengeKey;
+    };
 
     std::unique_ptr<const SaveSnapshot> createSaveSnapshot() const;
     bool startSave(const SaveRequest& request, bool background, bool copy = false);
     bool finishSave(QFutureWatcher<SaveResult>* watcher, bool followUp, QString* error = nullptr);
     void notifySaveState(SaveState state, const QString& error = {});
     bool saveSynchronously(const SaveRequest& request, QString* error, bool copy = false);
+    void waitForWatcher(QFutureWatcher<SaveResult>* watcher);
+    void releaseData(bool destroying);
     static SaveResult writeSnapshot(std::unique_ptr<const SaveSnapshot> data,
                                     const SaveRequest& request,
                                     const QString& sourcePath,
                                     const QByteArray& expectedHash,
+                                    std::shared_ptr<std::atomic_bool> cancelled,
                                     bool copy);
     bool writeDatabase(QIODevice* device, QString* error);
     static bool backupDatabase(const QString& filePath, const QString& destinationFilePath, QString& error);
@@ -296,9 +317,12 @@ private:
     QTimer m_modifiedTimer;
     QPointer<FileWatcher> m_fileWatcher;
     QFutureWatcher<SaveResult>* m_saveWatcher = nullptr;
+    std::shared_ptr<std::atomic_bool> m_saveCancelled;
     SaveRequest m_saveRequest;
     SaveState m_saveState = SaveState::Saved;
     QString m_saveError;
+    bool m_waitingForSave = false;
+    bool m_keyChangePending = false;
     quint64 m_dirtyRevision = 0;
     quint64 m_queuedRevision = 0;
     quint64 m_committedRevision = 0;

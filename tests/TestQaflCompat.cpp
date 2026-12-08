@@ -1276,18 +1276,10 @@ void TestQaflCompat::testKdbx41PreviousParentGroup()
     QVERIFY(restored);
     QVERIFY(restored->isRecycled());
 
-    // Known bug B1: the snapshot materializes groups without a Database
-    // back-pointer (m_db), so previousParentGroup() returns null on the
-    // worker thread, kdbxVersionRequired() never raises the version to
-    // 4.1, and the entry is written without PreviousParentGroup. The
-    // combined assertion below is the correct expected behaviour; it is
-    // expected to fail until B1 is fixed. Remove the QEXPECT_FAIL line
-    // (and the version check) once the fix lands.
-    QEXPECT_FAIL("", "B1: snapshot loses PreviousParentGroup", Continue);
-    QVERIFY2(version == KeePass2::FILE_VERSION_4_1 && restored->previousParentGroupUuid() == general->uuid()
-                 && restored->previousParentGroup() != nullptr
-                 && restored->previousParentGroup()->uuid() == general->uuid(),
-             "Expected KDBX 4.1 with PreviousParentGroup preserved");
+    QCOMPARE(version, KeePass2::FILE_VERSION_4_1);
+    QCOMPARE(restored->previousParentGroupUuid(), general->uuid());
+    QVERIFY(restored->previousParentGroup() != nullptr);
+    QCOMPARE(restored->previousParentGroup()->uuid(), general->uuid());
 }
 
 void TestQaflCompat::testSaveWhileEditing()
