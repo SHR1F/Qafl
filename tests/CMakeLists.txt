@@ -161,6 +161,9 @@ add_unit_test(NAME testasyncsave SOURCES TestAsyncSave.cpp
         LIBS ${TEST_LIBRARIES})
 set_property(TEST testasyncsave APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+add_unit_test(NAME testqaflcompat SOURCES TestQaflCompat.cpp util/QaflBenchVault.cpp mock/MockChallengeResponseKey.cpp
+        LIBS testsupport ${TEST_LIBRARIES})
+
 add_unit_test(NAME testtools SOURCES TestTools.cpp
         LIBS testsupport ${TEST_LIBRARIES})
 
