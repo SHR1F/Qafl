@@ -353,7 +353,8 @@ if(KPXC_FEATURE_NETWORK)
             gui/IconDownloaderDialog.cpp
             gui/styles/qafl/QaflOpenFromCloud.cpp # QAFL-HOOK: open existing vault from cloud
             gui/styles/qafl/QaflSiteLogos.cpp # QAFL-HOOK: Qafl automatic site logos
-            gui/styles/qafl/QaflUpdater.cpp) # QAFL-HOOK: SHA-256 verified in-app auto-updater
+            gui/styles/qafl/QaflUpdater.cpp          # QAFL-HOOK: SHA-256 verified in-app auto-updater
+            gui/styles/qafl/QaflReleaseSignature.cpp) # QAFL-HOOK: Ed25519 release signature verification
 endif()
 
 add_subdirectory(cli)

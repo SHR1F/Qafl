@@ -16,9 +16,17 @@
  */
 
 #include "gui/styles/qafl/QaflUpdater.h"
+#include "gui/styles/qafl/QaflReleaseKey.h"
+#include "gui/styles/qafl/QaflReleaseSignature.h"
+
+#include <botan/auto_rng.h>
+#include <botan/ed25519.h>
+#include <botan/pubkey.h>
 
 #include <QCryptographicHash>
 #include <QFile>
+#include <QLabel>
+#include <QPushButton>
 #include <QHash>
 #include <QHostAddress>
 #include <QPointer>
@@ -339,6 +347,32 @@ namespace
             data[i] = static_cast<char>((i * 131 + 17) & 0xFF);
         }
         return data;
+    }
+
+    struct TestEd25519Vector
+    {
+        QByteArray sums;
+        QByteArray signatureBase64;
+        QByteArray publicKeyBase64;
+    };
+
+    TestEd25519Vector makeSignedSums(const QByteArray& sums)
+    {
+        Botan::AutoSeeded_RNG rng;
+        Botan::Ed25519_PrivateKey privateKey(rng);
+        const auto rawPublic = privateKey.raw_public_key_bits();
+        Botan::PK_Signer signer(privateKey, rng, "Pure");
+        signer.update(reinterpret_cast<const uint8_t*>(sums.constData()), static_cast<size_t>(sums.size()));
+        const std::vector<uint8_t> signature = signer.signature(rng);
+        TestEd25519Vector out;
+        out.sums = sums;
+        out.signatureBase64 =
+            QByteArray::fromRawData(reinterpret_cast<const char*>(signature.data()), static_cast<qsizetype>(signature.size()))
+                .toBase64();
+        out.publicKeyBase64 =
+            QByteArray::fromRawData(reinterpret_cast<const char*>(rawPublic.data()), static_cast<qsizetype>(rawPublic.size()))
+                .toBase64();
+        return out;
     }
 
     Qafl::Updater::ReleaseInfo makeLocalRelease(const LocalHttpRangeServer& server, const QString& name, qint64 size)
@@ -716,6 +750,118 @@ private slots:
         QCOMPARE(f.readAll(), payload);
         f.close();
         QFile::remove(downloadedPath);
+    }
+
+    void releaseSignatureValidAccepted()
+    {
+        const QByteArray sums = QByteArrayLiteral("abc123  Qafl-Setup-1.0.0-x64.exe\n");
+        const TestEd25519Vector vec = makeSignedSums(sums);
+        QString err;
+        QVERIFY2(Qafl::Updater::verifySumsSignature(vec.sums, vec.signatureBase64, {vec.publicKeyBase64}, &err),
+                 qPrintable(err));
+        QVERIFY(err.isEmpty());
+    }
+
+    void releaseSignatureTamperedSumsRejected()
+    {
+        const QByteArray sums = QByteArrayLiteral("abc123  Qafl-Setup-1.0.0-x64.exe\n");
+        const TestEd25519Vector vec = makeSignedSums(sums);
+        QByteArray tampered = vec.sums;
+        tampered[0] = static_cast<char>(tampered[0] ^ 0xFF);
+        QString err;
+        QVERIFY(!Qafl::Updater::verifySumsSignature(tampered, vec.signatureBase64, {vec.publicKeyBase64}, &err));
+        QVERIFY(!err.isEmpty());
+    }
+
+    void releaseSignatureFlippedSignatureByteRejected()
+    {
+        const QByteArray sums = QByteArrayLiteral("abc123  Qafl-Setup-1.0.0-x64.exe\n");
+        const TestEd25519Vector vec = makeSignedSums(sums);
+        QByteArray rawSig = QByteArray::fromBase64(vec.signatureBase64);
+        QCOMPARE(rawSig.size(), 64);
+        rawSig[0] = static_cast<char>(rawSig[0] ^ 0xFF);
+        const QByteArray flippedBase64 = rawSig.toBase64();
+        QString err;
+        QVERIFY(!Qafl::Updater::verifySumsSignature(vec.sums, flippedBase64, {vec.publicKeyBase64}, &err));
+        QVERIFY(!err.isEmpty());
+    }
+
+    void releaseSignatureWrongKeyRejected()
+    {
+        const QByteArray sums = QByteArrayLiteral("abc123  Qafl-Setup-1.0.0-x64.exe\n");
+        const TestEd25519Vector vec = makeSignedSums(sums);
+        const TestEd25519Vector other = makeSignedSums(QByteArrayLiteral("different sums\n"));
+        QString err;
+        QVERIFY(!Qafl::Updater::verifySumsSignature(vec.sums, vec.signatureBase64, {other.publicKeyBase64}, &err));
+        QVERIFY(!err.isEmpty());
+    }
+
+    void releaseSignatureMissingEmptyAndGarbageRejected()
+    {
+        const QByteArray sums = QByteArrayLiteral("abc123  Qafl-Setup-1.0.0-x64.exe\n");
+        const TestEd25519Vector vec = makeSignedSums(sums);
+        QString err;
+        QVERIFY(!Qafl::Updater::verifySumsSignature(vec.sums, {}, {vec.publicKeyBase64}, &err));
+        QVERIFY(!err.isEmpty());
+        QVERIFY(!Qafl::Updater::verifySumsSignature(vec.sums, QByteArrayLiteral("   "), {vec.publicKeyBase64}, &err));
+        QVERIFY(!Qafl::Updater::verifySumsSignature(vec.sums,
+                                                     QByteArrayLiteral("!!!not-base64!!!"),
+                                                     {vec.publicKeyBase64},
+                                                     &err));
+        QVERIFY(!Qafl::Updater::verifySumsSignature(vec.sums,
+                                                     QByteArrayLiteral("AAAA"),
+                                                     {vec.publicKeyBase64},
+                                                     &err));
+        QVERIFY(!Qafl::Updater::verifySumsSignature(vec.sums, vec.signatureBase64, {}, &err));
+        QVERIFY(!Qafl::Updater::verifySumsSignature({}, vec.signatureBase64, {vec.publicKeyBase64}, &err));
+    }
+
+    void releaseSignatureSecondKeyInListAccepted()
+    {
+        const QByteArray sums = QByteArrayLiteral("abc123  Qafl-Setup-1.0.0-x64.exe\n");
+        const TestEd25519Vector vec = makeSignedSums(sums);
+        const TestEd25519Vector other = makeSignedSums(QByteArrayLiteral("different sums\n"));
+        QString err;
+        QVERIFY2(Qafl::Updater::verifySumsSignature(
+                     vec.sums, vec.signatureBase64, {other.publicKeyBase64, vec.publicKeyBase64}, &err),
+                 qPrintable(err));
+    }
+
+    void releaseSignatureUnconfiguredKeyRefusesAutomaticInstall()
+    {
+        QVERIFY(!Qafl::Updater::kReleaseKeyConfigured);
+        QVERIFY(!Qafl::Updater::mayInstallAutomatically(false, true));
+        QVERIFY(!Qafl::Updater::mayInstallAutomatically(false, false));
+        QVERIFY(!Qafl::Updater::mayInstallAutomatically(true, false));
+        QVERIFY(Qafl::Updater::mayInstallAutomatically(true, true));
+
+        Qafl::Updater::UpdateDialog dlg;
+        dlg.show();
+        Qafl::Updater::ReleaseInfo info;
+        info.version = QStringLiteral("9.9.9");
+        info.tagName = QStringLiteral("v9.9.9");
+        info.installerName = QStringLiteral("Qafl-Setup-9.9.9-x64.exe");
+        info.installerUrl =
+            QUrl(QStringLiteral("https://github.com/SHR1F/Qafl/releases/download/v9.9.9/Qafl-Setup-9.9.9-x64.exe"));
+        info.checksumsUrl = QUrl(QStringLiteral("https://github.com/SHR1F/Qafl/releases/download/v9.9.9/SHA256SUMS.txt"));
+        info.htmlUrl = QUrl(QStringLiteral("https://github.com/SHR1F/Qafl/releases/tag/v9.9.9"));
+        dlg.showUnverifiedRelease(info);
+        QVERIFY(dlg.isVisible());
+        const auto* primary = dlg.findChild<QPushButton*>(QStringLiteral("qaflUpdateNow"));
+        QVERIFY(primary);
+        QVERIFY(primary->isHidden());
+        const auto* webButton = dlg.findChild<QPushButton*>(QStringLiteral("qaflUpdateWeb"));
+        QVERIFY(webButton);
+        QVERIFY(webButton->isVisible());
+        QCOMPARE(webButton->text(), QStringLiteral("Open release page"));
+        const auto* status = dlg.findChild<QLabel*>(QStringLiteral("qaflUpdateStatus"));
+        QVERIFY(status);
+        QVERIFY(status->text().contains(QStringLiteral("could not be verified")));
+
+        // The startUpdateDownload path is gated by the same decision in the dialog.
+        const auto* primaryAfter = dlg.findChild<QPushButton*>(QStringLiteral("qaflUpdateNow"));
+        QVERIFY(primaryAfter);
+        QVERIFY(primaryAfter->isHidden());
     }
 };
 

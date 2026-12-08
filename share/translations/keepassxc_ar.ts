@@ -18606,5 +18606,13 @@ Replace it with the encrypted copy from %3?</source>
         <source>Cancel</source>
         <translation>إلغاء</translation>
     </message>
+    <message>
+        <source>This update could not be verified, so Qafl will not install it automatically.</source>
+        <translation>تعذّر التحقق من هذا التحديث، لذا لن يُثبِّته قفل تلقائيًا.</translation>
+    </message>
+    <message>
+        <source>Open release page</source>
+        <translation>فتح صفحة الإصدار</translation>
+    </message>
 </context>
 </TS>

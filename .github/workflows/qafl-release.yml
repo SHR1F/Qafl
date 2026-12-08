@@ -361,6 +361,63 @@ jobs:
           Write-Host "Generated SHA256SUMS.txt:"
           Get-Content -LiteralPath $sumsPath
 
+      - name: Sign SHA256SUMS.txt (Ed25519)
+        shell: pwsh
+        env:
+          QAFL_RELEASE_SIGNING_KEY: ${{ secrets.QAFL_RELEASE_SIGNING_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:QAFL_RELEASE_SIGNING_KEY)) {
+            throw "QAFL_RELEASE_SIGNING_KEY secret is empty; refusing to publish an unsigned release."
+          }
+          $sumsPath = Join-Path $env:QAFL_RELEASE_DIR "SHA256SUMS.txt"
+          if (-not (Test-Path -LiteralPath $sumsPath)) { throw "SHA256SUMS.txt missing before signing." }
+          $keyPath = Join-Path $env:RUNNER_TEMP "qafl-release-signing-key.pem"
+          $pubPath = Join-Path $env:RUNNER_TEMP "qafl-release-signing-pub.pem"
+          $sigBin = Join-Path $env:RUNNER_TEMP "SHA256SUMS.txt.sig.bin"
+          try {
+            [System.IO.File]::WriteAllText($keyPath, $env:QAFL_RELEASE_SIGNING_KEY, [System.Text.Encoding]::ASCII)
+            $openssl = Get-Command openssl -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $openssl) { throw "openssl not found on runner." }
+            $osslVersion = & $openssl.Source version
+            if ($osslVersion -notmatch '^OpenSSL [3-9]\.') { throw "OpenSSL 3+ required for Ed25519 -rawin, found: $osslVersion" }
+            & $openssl.Source pkeyutl -sign -rawin -inkey $keyPath -in $sumsPath -out $sigBin
+            if ($LASTEXITCODE -ne 0) { throw "openssl signing failed." }
+            $sigBytes = [System.IO.File]::ReadAllBytes($sigBin)
+            if ($sigBytes.Length -ne 64) { throw "Ed25519 signature must be 64 bytes, got $($sigBytes.Length)." }
+            $sigB64 = [System.Convert]::ToBase64String($sigBytes)
+            $sigPath = Join-Path $env:QAFL_RELEASE_DIR "SHA256SUMS.txt.sig"
+            [System.IO.File]::WriteAllText($sigPath, $sigB64, [System.Text.Encoding]::ASCII)
+            # Verify against the public key(s) PINNED IN THE APP, not one derived from the secret:
+            # a mismatched secret would otherwise ship a release every updater rejects.
+            $keyHeader = Get-Content -Raw "src/gui/styles/qafl/QaflReleaseKey.h"
+            if ($keyHeader -notmatch 'kReleaseKeyConfigured\s*=\s*true') {
+              throw "QaflReleaseKey.h has no configured release key (kReleaseKeyConfigured is not true)."
+            }
+            $arrayBody = [regex]::Match($keyHeader, 'kPinnedReleasePublicKeys\[\]\s*=\s*\{(?<body>[^}]*)\}').Groups['body'].Value
+            $pinned = [regex]::Matches($arrayBody, '"(?<k>[A-Za-z0-9+/=]{44})"') | ForEach-Object { $_.Groups['k'].Value }
+            if (-not $pinned) { throw "No pinned release public keys found in QaflReleaseKey.h." }
+            $sigCheck = Join-Path $env:RUNNER_TEMP "SHA256SUMS.txt.verify.bin"
+            [System.IO.File]::WriteAllBytes($sigCheck, $sigBytes)
+            $derPrefix = [byte[]](0x30,0x2a,0x30,0x05,0x06,0x03,0x2b,0x65,0x70,0x03,0x21,0x00)
+            $matched = $false
+            foreach ($k in $pinned) {
+              $raw = [System.Convert]::FromBase64String($k)
+              if ($raw.Length -ne 32) { continue }
+              $pem = "-----BEGIN PUBLIC KEY-----`n" + [System.Convert]::ToBase64String($derPrefix + $raw) + "`n-----END PUBLIC KEY-----`n"
+              [System.IO.File]::WriteAllText($pubPath, $pem, [System.Text.Encoding]::ASCII)
+              & $openssl.Source pkeyutl -verify -rawin -pubin -inkey $pubPath -in $sumsPath -sigfile $sigCheck *> $null
+              if ($LASTEXITCODE -eq 0) { $matched = $true; break }
+            }
+            if (-not $matched) { throw "Signature does not verify against any key pinned in QaflReleaseKey.h (wrong QAFL_RELEASE_SIGNING_KEY?)." }
+            Write-Host "Signed SHA256SUMS.txt -> SHA256SUMS.txt.sig (verified against the pinned app key)."
+          } finally {
+            if (Test-Path -LiteralPath $keyPath) { Remove-Item -LiteralPath $keyPath -Force -ErrorAction SilentlyContinue }
+            if (Test-Path -LiteralPath $pubPath) { Remove-Item -LiteralPath $pubPath -Force -ErrorAction SilentlyContinue }
+            if (Test-Path -LiteralPath $sigBin) { Remove-Item -LiteralPath $sigBin -Force -ErrorAction SilentlyContinue }
+            $sigCheckPath = Join-Path $env:RUNNER_TEMP "SHA256SUMS.txt.verify.bin"
+            if (Test-Path -LiteralPath $sigCheckPath) { Remove-Item -LiteralPath $sigCheckPath -Force -ErrorAction SilentlyContinue }
+          }
+
       - name: Upload Release Artifacts (workflow archive)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -381,11 +438,15 @@ jobs:
           $extZip = Join-Path $dir "Qafl-Browser-$ver-chromium.zip"
           $sums = Join-Path $dir "SHA256SUMS.txt"
 
+          $sumsSig = Join-Path $dir "SHA256SUMS.txt.sig"
+          if (-not (Test-Path -LiteralPath $sumsSig)) { throw "SHA256SUMS.txt.sig missing; refusing to publish unsigned release." }
+
           $assets = @($setup, $zip)
           if (Test-Path -LiteralPath $extZip) {
             $assets += $extZip
           }
           $assets += $sums
+          $assets += $sumsSig
 
           gh release view $tag 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) {

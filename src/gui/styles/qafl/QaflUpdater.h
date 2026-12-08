@@ -63,6 +63,7 @@ namespace Qafl::Updater
         QString installerName;
         qint64 installerSize = 0;
         QUrl checksumsUrl;
+        QUrl checksumsSignatureUrl;
         bool draft = false;
         bool prerelease = false;
 
@@ -84,6 +85,9 @@ namespace Qafl::Updater
                                const QString& expectedFileName,
                                const QByteArray& sha256SumsData,
                                QString* errorOut = nullptr);
+    // Automatic install is only allowed when a release key is configured and
+    // the signature over SHA256SUMS.txt verifies against a pinned key.
+    bool mayInstallAutomatically(bool releaseKeyConfigured, bool signatureValid);
 
     QString currentAppVersion();
     QString skippedVersion();
@@ -129,6 +133,7 @@ namespace Qafl::Updater
         {
             Check,
             Checksums,
+            ChecksumsSignature,
             InstallerProbe,
             Installer,
         };
@@ -159,6 +164,9 @@ namespace Qafl::Updater
                                        RequestKind kind);
         void handleCheckReply(QNetworkReply* reply);
         void handleChecksumsReply(QNetworkReply* reply);
+        void handleChecksumsSignatureReply(QNetworkReply* reply);
+        void failUnverifiedUpdate();
+        void beginInstallerDownload();
         void handleInstallerProbeReply(QNetworkReply* reply, int redirectsLeft);
         void startSingleStreamInstallerDownload(const QUrl& url, int redirectsLeft);
         void startParallelInstallerDownload(const QUrl& url, qint64 totalSize);
@@ -182,6 +190,8 @@ namespace Qafl::Updater
         ReleaseInfo m_activeRelease;
         QUrl m_resolvedInstallerUrl;
         QByteArray m_checksumsBytes;
+        QByteArray m_checksumsSignatureBytes;
+        bool m_checksumsSignaturePending = false;
         QFile m_downloadFile;
         QString m_downloadFilePath;
         qint64 m_expectedTotalSize = 0;
@@ -206,6 +216,7 @@ namespace Qafl::Updater
 
         void showChecking();
         void showRelease(const ReleaseInfo& info);
+        void showUnverifiedRelease(const ReleaseInfo& info);
         void showUpToDate();
         void showError(const QString& message);
 
@@ -223,9 +234,11 @@ namespace Qafl::Updater
         void onVerifyingChecksum();
         void onInstallerReady(const QString& path, const ReleaseInfo& info);
         void onDownloadFailed(const QString& error);
+        void onAutomaticInstallRefused();
         void updateControlStates(bool busy);
 
         ReleaseInfo m_release;
+        bool m_unverifiedUpdate = false;
         bool m_downloading = false;
         bool m_applyingPalette = false;
         QElapsedTimer m_downloadTimer;
