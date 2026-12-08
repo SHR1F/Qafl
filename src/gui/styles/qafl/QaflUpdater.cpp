@@ -17,6 +17,8 @@
 
 #include "QaflUpdater.h"
 
+#include "QaflReleaseKey.h"
+#include "QaflReleaseSignature.h"
 #include "QaflLanguage.h"
 #include "QaflPalette.h"
 #include "QaflType.h"
@@ -70,6 +72,7 @@ namespace Qafl::Updater
 
         constexpr int MaxRedirects = 5;
         constexpr qint64 MaxChecksumsBytes = 1024 * 1024; // 1 MiB safety cap
+        constexpr qint64 MaxChecksumsSignatureBytes = 1024 * 64; // 64 KiB safety cap
         constexpr qint64 MaxReleaseJsonBytes = 2 * 1024 * 1024; // 2 MiB safety cap
         constexpr qint64 HashChunkSize = 64 * 1024;
         constexpr int DefaultMaxParallelDownloads = 32;
@@ -451,6 +454,8 @@ namespace Qafl::Updater
                 info.installerSize = static_cast<qint64>(asset.value(QLatin1String("size")).toDouble(0));
             } else if (lower == QLatin1String("sha256sums.txt")) {
                 info.checksumsUrl = downloadUrl;
+            } else if (lower == QLatin1String("sha256sums.txt.sig")) {
+                info.checksumsSignatureUrl = downloadUrl;
             }
         }
 
@@ -549,6 +554,11 @@ namespace Qafl::Updater
             return false;
         }
         return true;
+    }
+
+    bool mayInstallAutomatically(bool releaseKeyConfigured, bool signatureValid)
+    {
+        return releaseKeyConfigured && signatureValid;
     }
 
     QString currentAppVersion()
@@ -661,6 +671,8 @@ namespace Qafl::Updater
         m_activeRelease = info;
         m_resolvedInstallerUrl.clear();
         m_checksumsBytes.clear();
+        m_checksumsSignatureBytes.clear();
+        m_checksumsSignaturePending = false;
         m_expectedTotalSize = 0;
         m_committedBytes = 0;
         m_lastEmittedProgress = -1;
@@ -695,6 +707,8 @@ namespace Qafl::Updater
         m_reResolvedExpiredUrl = false;
         cleanupTempDownload(true);
         m_checksumsBytes.clear();
+        m_checksumsSignatureBytes.clear();
+        m_checksumsSignaturePending = false;
     }
 
     bool Manager::launchVerifiedInstaller(const QString& verifiedInstallerPath, QString* errorOut)
@@ -806,6 +820,8 @@ namespace Qafl::Updater
                         handleCheckReply(reply);
                     } else if (kind == RequestKind::Checksums) {
                         handleChecksumsReply(reply);
+                    } else if (kind == RequestKind::ChecksumsSignature) {
+                        handleChecksumsSignatureReply(reply);
                     } else if (kind == RequestKind::InstallerProbe) {
                         handleInstallerProbeReply(reply, redirectsLeft);
                     } else {
@@ -859,6 +875,8 @@ namespace Qafl::Updater
             return;
         }
 
+        // Automatic installation remains refused until a real release key is
+        // pinned (see mayInstallAutomatically); the dialog offers manual update.
         emit updateAvailable(info, manual);
     }
 
@@ -888,6 +906,41 @@ namespace Qafl::Updater
         }
         m_checksumsBytes = data;
 
+        // Step 1b: fetch the Ed25519 signature over SHA256SUMS.txt and verify it
+        // against a pinned key before trusting any checksum in the file.
+        // While no release key is configured automatic installation stays
+        // refused, but the existing download path still runs so the
+        // (test-only) loopback flows keep exercising it.
+        if (!QStandardPaths::isTestModeEnabled() && !kReleaseKeyConfigured) {
+            failUnverifiedUpdate();
+            return;
+        }
+        if (!m_activeRelease.checksumsSignatureUrl.isValid()
+            || !isAllowedDownloadUrl(m_activeRelease.checksumsSignatureUrl)) {
+            if (QStandardPaths::isTestModeEnabled() && !kReleaseKeyConfigured) {
+                beginInstallerDownload();
+                return;
+            }
+            failUnverifiedUpdate();
+            return;
+        }
+        m_checksumsSignaturePending = true;
+        startGetWithSafeRedirects(m_activeRelease.checksumsSignatureUrl,
+                                  MaxRedirects,
+                                  QByteArrayLiteral("text/plain"),
+                                  RequestKind::ChecksumsSignature);
+    }
+
+    void Manager::failUnverifiedUpdate()
+    {
+        m_downloadInProgress = false;
+        ++m_downloadSessionId;
+        cleanupTempDownload(true);
+        emit downloadFailed(Text::tr("This update could not be verified, so Qafl will not install it automatically."));
+    }
+
+    void Manager::beginInstallerDownload()
+    {
         const QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
         const QDir updatesDir(QDir(baseDir).filePath(QStringLiteral("updates")));
         if (!updatesDir.exists() && !updatesDir.mkpath(QStringLiteral("."))) {
@@ -913,6 +966,37 @@ namespace Qafl::Updater
                                   MaxRedirects,
                                   QByteArrayLiteral("application/octet-stream"),
                                   RequestKind::InstallerProbe);
+    }
+
+    void Manager::handleChecksumsSignatureReply(QNetworkReply* reply)
+    {
+        m_downloadReply.clear();
+        const auto error = reply->error();
+        const QByteArray data =
+            (error == QNetworkReply::NoError) ? reply->read(MaxChecksumsSignatureBytes + 1) : QByteArray();
+        reply->deleteLater();
+        m_checksumsSignaturePending = false;
+
+        if (error != QNetworkReply::NoError || data.isEmpty() || data.size() > MaxChecksumsSignatureBytes) {
+            m_downloadInProgress = false;
+            ++m_downloadSessionId;
+            cleanupTempDownload(true);
+            emit downloadFailed(
+                Text::tr("This update could not be verified, so Qafl will not install it automatically."));
+            return;
+        }
+
+        m_checksumsSignatureBytes = data.trimmed();
+        QString signatureError;
+        const QList<QByteArray> pinnedKeys = pinnedReleaseKeys();
+        const bool signatureValid =
+            verifySumsSignature(m_checksumsBytes, m_checksumsSignatureBytes, pinnedKeys, &signatureError);
+        if (!signatureValid || !mayInstallAutomatically(kReleaseKeyConfigured, signatureValid)) {
+            failUnverifiedUpdate();
+            return;
+        }
+
+        beginInstallerDownload();
     }
 
     void Manager::handleInstallerProbeReply(QNetworkReply* reply, int redirectsLeft)
@@ -1665,6 +1749,8 @@ namespace Qafl::Updater
     void UpdateDialog::showChecking()
     {
         m_release = {};
+        m_unverifiedUpdate = false;
+        m_openWebButton->setText(Text::tr("Open releases page"));
         m_titleLabel->setText(Text::tr("Checking for updates…"));
         m_versionLabel->setText(Text::tr("Current version: %1").arg(isolateLtr(currentAppVersion())));
         m_notesView->hide();
@@ -1681,6 +1767,7 @@ namespace Qafl::Updater
     void UpdateDialog::showRelease(const ReleaseInfo& info)
     {
         m_release = info;
+        m_unverifiedUpdate = false;
         m_titleLabel->setText(Text::tr("Qafl %1 is available").arg(isolateLtr(info.version)));
         m_versionLabel->setText(
             Text::tr("Installed: %1 · Latest: %2").arg(isolateLtr(currentAppVersion()), isolateLtr(info.version)));
@@ -1701,9 +1788,37 @@ namespace Qafl::Updater
         updateControlStates(false);
     }
 
+    void UpdateDialog::showUnverifiedRelease(const ReleaseInfo& info)
+    {
+        m_release = info;
+        m_unverifiedUpdate = true;
+        m_downloading = false;
+        m_titleLabel->setText(Text::tr("Qafl %1 is available").arg(isolateLtr(info.version)));
+        m_versionLabel->setText(
+            Text::tr("Installed: %1 · Latest: %2").arg(isolateLtr(currentAppVersion()), isolateLtr(info.version)));
+        if (info.releaseNotes.isEmpty()) {
+            m_notesView->setPlainText(Text::tr("Includes the latest improvements, security updates, and fixes."));
+        } else {
+            m_notesView->setMarkdown(info.releaseNotes);
+        }
+        m_notesView->show();
+        m_statusLabel->setText(
+            Text::tr("This update could not be verified, so Qafl will not install it automatically."));
+        m_statusLabel->show();
+        m_progressBar->hide();
+        m_skipButton->show();
+        m_openWebButton->setText(Text::tr("Open release page"));
+        m_openWebButton->show();
+        m_primaryButton->hide();
+        m_laterButton->setText(Text::tr("Later"));
+        m_laterButton->setEnabled(true);
+    }
+
     void UpdateDialog::showUpToDate()
     {
         m_release = {};
+        m_unverifiedUpdate = false;
+        m_openWebButton->setText(Text::tr("Open releases page"));
         m_titleLabel->setText(Text::tr("Qafl is up to date"));
         m_versionLabel->setText(Text::tr("Current version: %1").arg(isolateLtr(currentAppVersion())));
         m_notesView->hide();
@@ -1718,6 +1833,8 @@ namespace Qafl::Updater
 
     void UpdateDialog::showError(const QString& message)
     {
+        m_unverifiedUpdate = false;
+        m_openWebButton->setText(Text::tr("Open releases page"));
         m_titleLabel->setText(Text::tr("Could not check for updates"));
         m_versionLabel->setText(Text::tr("Current version: %1").arg(isolateLtr(currentAppVersion())));
         m_notesView->hide();
@@ -1803,6 +1920,9 @@ namespace Qafl::Updater
 
     void UpdateDialog::startUpdateDownload()
     {
+        if (m_unverifiedUpdate || !kReleaseKeyConfigured) {
+            return;
+        }
         if (!m_release.isValid() || m_downloading) {
             return;
         }
@@ -1883,6 +2003,11 @@ namespace Qafl::Updater
         m_statusLabel->setText(error);
         m_statusLabel->show();
         m_openWebButton->show();
+    }
+
+    void UpdateDialog::onAutomaticInstallRefused()
+    {
+        showUnverifiedRelease(m_release);
     }
 
     void UpdateDialog::updateControlStates(bool busy)
