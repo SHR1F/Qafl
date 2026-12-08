@@ -15,6 +15,9 @@ src/browser/BrowserService.h
 # Approved 2026-12-07: Authorize Qafl Browser Chromium MV3 extension ID alongside KeePassXC-Browser
 src/browser/NativeMessageInstaller.cpp
 
+# Approved 2026-12-09 (Qafl 2.0 plan, B8): register the com.qafl.browser native host beside the legacy one
+src/browser/NativeMessageInstaller.h
+
 # Approved 2026-12-07: Async atomic save, Entry placeholder fast-path, lazy EntrySearcher, FileWatcher & en_US fallback Translator
 src/core/AutoTypeAssociations.h
 src/core/CustomData.h
