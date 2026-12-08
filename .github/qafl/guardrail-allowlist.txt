@@ -45,3 +45,16 @@ src/keys/ChallengeResponseKey.h
 src/keys/CompositeKey.cpp
 src/keys/drivers/YubiKey.cpp
 src/keys/drivers/YubiKey.h
+
+# Approved 2026-12-08 (Qafl 2.0 plan): src/streams and src/quickunlock become protected.
+# Existing stream changes audited: buffer zeroing and partial-hash support only; bytes on disk unchanged.
+src/streams/HashedBlockStream.cpp
+src/streams/HashingStream.cpp
+src/streams/HashingStream.h
+src/streams/HmacBlockStream.cpp
+src/streams/SymmetricCipherStream.cpp
+# Windows Hello quick unlock, being re-bound to a Hello signature (finding S1).
+src/quickunlock/QuickUnlockInterface.cpp
+src/quickunlock/QuickUnlockInterface.h
+src/quickunlock/WindowsHello.cpp
+src/quickunlock/WindowsHello.h
