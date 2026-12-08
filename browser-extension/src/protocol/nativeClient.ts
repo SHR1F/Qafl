@@ -1,8 +1,24 @@
+// Copyright (C) 2026 Qafl contributors
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
 import nacl from 'tweetnacl';
 import { base64, fromBase64, incrementNonceLE, isObject, newKeyPair, openReply, randomNonce, seal } from './crypto';
 import type { JsonObject } from './crypto';
 
-export const NATIVE_HOST = 'org.keepassxc.keepassxc_browser';
+export const NATIVE_HOST = 'com.qafl.browser';
+export const LEGACY_NATIVE_HOST = 'org.keepassxc.keepassxc_browser';
 export type NativeEvent = 'database-locked' | 'database-unlocked' | 'disconnected';
 type Envelope = Record<string, string>;
 type NativePort = Pick<chrome.runtime.Port, 'postMessage' | 'disconnect' | 'onMessage' | 'onDisconnect'>;
@@ -14,8 +30,16 @@ export class NativeError extends Error {
   }
 }
 
+class HostNotFoundError extends Error {
+  constructor() {
+    super('Specified native messaging host not found');
+    this.name = 'HostNotFoundError';
+  }
+}
+
 interface Session {
   port: NativePort;
+  host: string;
   clientID: string;
   keys: ReturnType<typeof newKeyPair>;
   peer?: Uint8Array;
@@ -34,10 +58,11 @@ export class NativeClient {
   private pending?: Pending;
   private tail: Promise<unknown> = Promise.resolve();
   private generation = 0;
+  private preferredHost = NATIVE_HOST;
 
   constructor(
     private readonly onEvent: (event: NativeEvent) => void,
-    private readonly connect = (): NativePort => chrome.runtime.connectNative(NATIVE_HOST),
+    private readonly connect: (host: string) => NativePort = host => chrome.runtime.connectNative(host),
   ) {}
 
   request(action: string, fields: JsonObject = {}, triggerUnlock = false): Promise<JsonObject> {
@@ -62,7 +87,9 @@ export class NativeClient {
         }
         return openReply(reply.message, reply.nonce, nonce, session.peer, session.keys.secretKey);
       } catch (error) {
-        if (!(error instanceof NativeError) || error.code === 4) this.disconnect();
+        if (error instanceof HostNotFoundError) {
+          // Already retried with the legacy host inside handshake(); surface as a plain failure.
+        } else if (!(error instanceof NativeError) || error.code === 4) this.disconnect();
         throw error;
       }
     });
@@ -76,21 +103,74 @@ export class NativeClient {
 
   private async handshake(): Promise<Session> {
     if (this.session) return this.session;
-    const port = this.connect();
-    const session: Session = { port, clientID: base64(randomNonce()), keys: newKeyPair() };
-    this.session = session;
-    port.onMessage.addListener((message: unknown) => this.receive(session, message));
-    port.onDisconnect.addListener(() => {
+    const order = this.preferredHost === NATIVE_HOST ? [NATIVE_HOST, LEGACY_NATIVE_HOST] : [LEGACY_NATIVE_HOST, NATIVE_HOST];
+    let lastError: unknown;
+    for (const host of order) {
+      try {
+        const session = await this.tryHandshake(host);
+        this.preferredHost = host;
+        return session;
+      } catch (error) {
+        lastError = error;
+        if (!(error instanceof HostNotFoundError)) throw error;
+        if (this.session) this.close(this.session, false);
+      }
+    }
+    throw lastError instanceof HostNotFoundError ? new Error('Specified native messaging host not found') : lastError;
+  }
+
+  private async tryHandshake(host: string): Promise<Session> {
+    const port = this.connect(host);
+    const session: Session = { port, host, clientID: base64(randomNonce()), keys: newKeyPair() };
+    let firstReply = false;
+    let disconnected = false;
+    let rejectPending: ((error: Error) => void) | undefined;
+    const onDisconnect = () => {
       // Read lastError inside the callback to acknowledge Chromium's port error.
-      void globalThis.chrome?.runtime.lastError;
+      const lastError = (globalThis.chrome?.runtime as { lastError?: { message?: string } } | undefined)?.lastError;
+      disconnected = true;
+      const missing = !firstReply && /not found/i.test(lastError?.message ?? '');
+      if (missing) {
+        // Fail the pending handshake immediately so the caller can fall back
+        // without waiting for the exchange timer.
+        session.keys.secretKey.fill(0);
+        rejectPending?.(new HostNotFoundError());
+        return;
+      }
       this.close(session, true);
+    };
+    this.session = session;
+    port.onMessage.addListener((message: unknown) => {
+      firstReply = true;
+      this.receive(session, message);
     });
+    port.onDisconnect.addListener(onDisconnect);
+    if (disconnected) throw new HostNotFoundError();
 
     const nonce = randomNonce();
-    const reply = await this.exchange(session, {
-      action: 'change-public-keys', publicKey: base64(session.keys.publicKey), nonce: base64(nonce),
-      clientID: session.clientID,
+    const exchangePromise = new Promise<JsonObject>((resolve, reject) => {
+      rejectPending = reject;
+      const timer = setTimeout(() => this.close(session, false), 90_000);
+      this.pending = { session, action: 'change-public-keys', resolve, reject, timer };
     });
+    try {
+      port.postMessage({
+        action: 'change-public-keys', publicKey: base64(session.keys.publicKey),
+        nonce: base64(nonce), clientID: session.clientID,
+      });
+    } catch {
+      this.close(session, false);
+    }
+    let reply: JsonObject;
+    try {
+      reply = await exchangePromise;
+    } catch (error) {
+      if (error instanceof HostNotFoundError
+        || error instanceof Error && error.message === 'Native port disconnected') {
+        throw new HostNotFoundError();
+      }
+      throw error;
+    }
     if (reply.success !== 'true' || reply.nonce !== base64(incrementNonceLE(nonce)) || typeof reply.publicKey !== 'string') {
       throw new Error('Invalid key exchange reply');
     }

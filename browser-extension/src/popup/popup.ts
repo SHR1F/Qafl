@@ -1,7 +1,7 @@
 import { defaultGenerator, generatePassword } from '../shared/generator';
 import { defaults, request } from '../shared/messages';
 import type { FrameMessage, Listing, LoginSummary, Settings, ViewState } from '../shared/messages';
-import { appearance, avatar, button, copyText, darkScheme, icon, localizer, node, otpSeconds, passwordPreview, statusDot } from '../shared/ui';
+import { appearance, avatar, button, clipboardClearSeconds, copyText, darkScheme, icon, localizer, node, otpSeconds, passwordPreview, statusDot } from '../shared/ui';
 
 const toolbar = document.querySelector<HTMLElement>('#toolbar')!;
 const tabs = document.querySelector<HTMLElement>('#tabs')!;
@@ -216,8 +216,9 @@ function loginRow(entry: LoginSummary, ticks: ((seconds: number) => void)[]) {
           window.close();
         } else {
           const value = await request<string>({ type, ...stamp });
-          await copyText(value);
-          notice(t('copied'));
+          await copyText(value, view.settings);
+          const seconds = clipboardClearSeconds(view.settings);
+          notice(t('copied') + ' · ' + (seconds > 0 ? t('clipboardClear', { seconds }) : t('clipboardNever')));
           const original = control.firstElementChild;
           if (original) {
             const check = icon('check');
@@ -306,8 +307,9 @@ function renderGenerator() {
   copy.addEventListener('click', async event => {
     if (!event.isTrusted) return;
     try {
-      await copyText(generated.password);
-      notice(t('copied'));
+      await copyText(generated.password, view.settings);
+      const seconds = clipboardClearSeconds(view.settings);
+      notice(t('copied') + ' · ' + (seconds > 0 ? t('clipboardClear', { seconds }) : t('clipboardNever')));
     } catch {
       notice(t('error'), true);
     }

@@ -12,30 +12,19 @@
   background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 6px;
 }
 .badge .status-dot { width: 6px; height: 6px; position: absolute; inset-inline-end: 1px; bottom: 1px; }
-.panel, .save-card {
+.menu-frame {
+  pointer-events: auto; position: fixed; border: 1px solid var(--border-strong);
+  border-radius: 10px; background: var(--bg-surface);
+  box-shadow: 0 12px 34px #0003, 0 2px 8px #0002;
+}
+.save-card {
   pointer-events: auto; position: fixed; background: var(--bg-surface);
   border: 1px solid var(--border-strong); border-radius: 10px;
   box-shadow: 0 12px 34px #0003, 0 2px 8px #0002;
 }
-.panel { max-height: min(300px, calc(100vh - 16px)); overflow: auto; padding: 6px; }
-.panel-header, .save-header { display: flex; align-items: center; gap: 8px; }
-.panel-header { padding: 6px 6px 8px; border-bottom: 1px solid var(--border-subtle); }
-.panel-header strong, .save-header strong { font-size: 13px; flex: 1; min-width: 0; }
-.panel-header strong, .entry strong, .entry small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.panel-header .icon-button { min-height: 24px; width: 24px; }
-.entry {
-  display: flex; width: 100%; gap: 8px; text-align: start; justify-content: start; padding: 6px;
-  margin-top: 3px; min-height: 42px; background: transparent;
-}
-.entry:hover, .entry[data-active="true"] { background: var(--accent-subtle); color: var(--accent-subtle-text); }
-.actions button[data-active="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
-.entry-info { flex: 1; min-width: 0; display: grid; }
-.entry small { color: var(--text-secondary); font-size: 11px; text-align: start; }
-.otp { background: var(--accent-subtle); color: var(--accent-subtle-text); border-radius: 20px; font-size: 11px; padding: 3px 7px; }
-.panel p, .save-card p { margin: 5px 0; color: var(--text-secondary); }
-.panel-body { padding: 7px; }
-.panel-footer { padding: 5px 7px 2px; font-size: 11px; color: var(--text-secondary); }
-.preview { padding: 9px; margin: 8px 0; background: var(--bg-surface-alt); border: 1px solid var(--border-subtle); border-radius: 7px; }
+.save-header { display: flex; align-items: center; gap: 8px; }
+.save-header strong { font-size: 13px; flex: 1; min-width: 0; }
+.save-card p { margin: 5px 0; color: var(--text-secondary); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .save-card {
   inset-block-start: 16px; inset-inline-end: 16px; width: min(348px, calc(100vw - 32px));
