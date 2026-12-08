@@ -150,8 +150,15 @@ void FileWatcher::checkFileChanged()
                                });
 }
 
+QMutex& FileWatcher::fileReplaceMutex()
+{
+    static QMutex mutex;
+    return mutex;
+}
+
 QByteArray FileWatcher::calculateChecksum(const QString& path, int size, const QByteArray& fallback)
 {
+    const QMutexLocker locker(&fileReplaceMutex());
     QFile file(path);
     if (!path.isEmpty() && file.open(QFile::ReadOnly)) {
         QCryptographicHash hash(QCryptographicHash::Sha256);

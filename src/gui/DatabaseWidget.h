@@ -144,6 +144,7 @@ public:
 
 signals:
     // relayed Database signals
+    void backupFailed(const QString& filePath, const QString& error);
     void databaseFilePathChanged(const QString& oldPath, const QString& newPath);
     void databaseModified();
     void databaseNonDataChanged();
