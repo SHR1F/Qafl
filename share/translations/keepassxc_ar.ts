@@ -10280,6 +10280,14 @@ This option is deprecated, use --set-key-file instead.</source>
         <source>Stored Windows Hello data failed integrity verification.</source>
         <translation>فشل التحقق من سلامة بيانات Windows Hello المخزّنة.</translation>
     </message>
+    <message>
+        <source>Failed to encrypt Quick Unlock key.</source>
+        <translation>فشل تشفير مفتاح الفتح السريع.</translation>
+    </message>
+    <message>
+        <source>Windows Hello signing is not deterministic on this device. Quick Unlock cannot be enabled.</source>
+        <translation>توقيع Windows Hello غير حتمي على هذا الجهاز. لا يمكن تفعيل الفتح السريع.</translation>
+    </message>
 </context>
 <context>
     <name>QtIOCompressor</name>

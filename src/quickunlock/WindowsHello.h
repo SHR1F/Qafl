@@ -4,8 +4,7 @@
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 2 or (at your option)
- *  version 3 of the License.
+ *  version 2 of the License, or (at your option) any later version.
  *
  *  This program is distributed in the hope that it will be useful,
  *  but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -25,6 +24,9 @@
 #include <QString>
 
 #include <functional>
+#include <memory>
+#include <optional>
+#include <utility>
 
 class WindowsHello final : public QuickUnlockInterface
 {
@@ -41,11 +43,28 @@ public:
         }
     };
 
+    // Injectable Hello signer: signs the challenge (32 bytes) and returns the signature.
+    // A nullopt return means signing failed or was canceled. The real implementation uses
+    // KeyCredentialManager RequestSignAsync, whose prompt IS the user consent, so no
+    // separate UserConsentVerifier prompt is shown.
+    struct SignResult
+    {
+        bool ok = false;
+        bool userCanceled = false;
+        QByteArray signature;
+        QString error;
+    };
+
     using SessionProvider = std::function<SessionIdentity()>;
     using ClockProvider = std::function<qint64()>;
     using AvailabilityProvider = std::function<bool()>;
     using ConsentCallback = std::function<void(Outcome outcome, const QString& error)>;
     using ConsentProvider = std::function<void(quintptr parentWindowId, const QString& prompt, ConsentCallback done)>;
+    using Signer = std::function<SignResult(const QByteArray& challenge)>;
+    // Kept for source compatibility with existing test call sites; production code no
+    // longer prompts via UserConsentVerifier (signing already prompts). Tests configure
+    // consent through the signer instead.
+    using ConsentOutcomeProvider = ConsentProvider;
 
     WindowsHello() = default;
     ~WindowsHello() override = default;
@@ -73,14 +92,17 @@ public:
     void setClockProviderForTesting(ClockProvider provider);
     void setAvailabilityProviderForTesting(AvailabilityProvider provider);
     void setConsentProviderForTesting(ConsentProvider provider);
+    void setSignerForTesting(Signer signer);
     QString sealedFilePathForTesting(const QUuid& dbUuid) const;
 
 private:
-    struct SealedFileHeader
+    struct BlobHeader
     {
-        QByteArray sessionTag;
         qint64 masterUnlockEpoch = 0;
-        QByteArray dpapiCiphertext;
+        QByteArray sessionTag;
+        QByteArray challenge;
+        QByteArray nonce;
+        QByteArray ciphertext;
     };
 
     enum class LookupState
@@ -89,6 +111,7 @@ private:
         Valid,
         Expired,
         StaleSession,
+        LegacyFormat,
     };
 
     SessionIdentity currentSession() const;
@@ -101,9 +124,26 @@ private:
 
     QByteArray deriveSessionEntropy(const QUuid& dbUuid, const SessionIdentity& session) const;
     QByteArray deriveSessionTag(const QByteArray& entropy) const;
-    bool readSealedFile(const QUuid& dbUuid, SealedFileHeader& out) const;
-    LookupState inspectSealedKey(const QUuid& dbUuid, SealedFileHeader* outHeader = nullptr) const;
+    QByteArray deriveWrappingKey(const QByteArray& signature, const QUuid& dbUuid) const;
+    bool readBlob(const QUuid& dbUuid, BlobHeader& out) const;
+    LookupState inspectSealedKey(const QUuid& dbUuid, BlobHeader* outHeader = nullptr) const;
     bool unsealKey(const QUuid& dbUuid, QByteArray& keyOut, QString& errorOut, Outcome& outcomeOut) const;
+    static QByteArray blobAssociatedData(const QUuid& dbUuid,
+                                         qint64 masterUnlockEpoch,
+                                         const QByteArray& sessionTag,
+                                         const QByteArray& challenge);
+    bool encryptWithWrappingKey(const QByteArray& wrappingKey,
+                                const QByteArray& associatedData,
+                                const QByteArray& nonce,
+                                const QByteArray& plaintext,
+                                QByteArray& ciphertextOut) const;
+    bool decryptWithWrappingKey(const QByteArray& wrappingKey,
+                                const QByteArray& associatedData,
+                                const QByteArray& nonce,
+                                const QByteArray& ciphertext,
+                                QByteArray& plaintextOut) const;
+    SignResult signChallenge(const QByteArray& challenge) const;
+    void secureDeleteFile(const QString& path) const;
 
     mutable QString m_error;
     mutable Outcome m_lastOutcome = Outcome::Success;
@@ -116,6 +156,7 @@ private:
     ClockProvider m_clockProvider;
     AvailabilityProvider m_availabilityProvider;
     ConsentProvider m_consentProvider;
+    Signer m_signer;
 
     Q_DISABLE_COPY(WindowsHello)
 };
