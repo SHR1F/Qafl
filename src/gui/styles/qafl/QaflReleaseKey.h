@@ -29,18 +29,16 @@ namespace Qafl::Updater
     // corresponding to the QAFL_RELEASE_SIGNING_KEY secret used by the release
     // workflow to sign SHA256SUMS.txt into SHA256SUMS.txt.sig.
     //
-    // PLACEHOLDER -- NOT CONFIGURED: the owner must replace the entry below with
-    // the real base64 raw public key, then set kReleaseKeyConfigured to true.
-    // While kReleaseKeyConfigured is false the updater refuses automatic
-    // installation and offers a manual update from the release page instead.
+    // To rotate keys: add the new key here, ship a release signed with the OLD key,
+    // then switch the QAFL_RELEASE_SIGNING_KEY secret to the new key. If
+    // kReleaseKeyConfigured is false the updater refuses automatic installation.
     inline constexpr const char* kPinnedReleasePublicKeys[] = {
-        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", // PLACEHOLDER -- replace me
+        "In1OnUAwtI+++WkD3pC4gS2fJcecG+aDIFHZjAy5NLs=", // Qafl release key #1 (2026-12-09)
     };
 
-    inline constexpr bool kReleaseKeyConfigured = false; // owner: set to true after pasting the real key
+    inline constexpr bool kReleaseKeyConfigured = true;
 
-    // The keys the updater trusts. Empty until a real key is configured, so the
-    // placeholder above can never verify anything.
+    // The keys the updater trusts (empty when kReleaseKeyConfigured is false).
     inline QList<QByteArray> pinnedReleaseKeys()
     {
         QList<QByteArray> keys;

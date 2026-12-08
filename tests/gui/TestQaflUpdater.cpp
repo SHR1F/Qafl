@@ -43,6 +43,34 @@
 
 namespace
 {
+    // One Ed25519 key pair for the whole run; its public key is installed as the
+    // trusted release key in initTestCase, and the local server signs with it.
+    struct TestReleaseKey
+    {
+        Botan::AutoSeeded_RNG rng;
+        Botan::Ed25519_PrivateKey privateKey{rng};
+
+        QByteArray publicKeyBase64()
+        {
+            const auto raw = privateKey.raw_public_key_bits();
+            return QByteArray(reinterpret_cast<const char*>(raw.data()), static_cast<qsizetype>(raw.size())).toBase64();
+        }
+
+        QByteArray signBase64(const QByteArray& data)
+        {
+            Botan::PK_Signer signer(privateKey, rng, "Pure");
+            signer.update(reinterpret_cast<const uint8_t*>(data.constData()), static_cast<size_t>(data.size()));
+            const std::vector<uint8_t> sig = signer.signature(rng);
+            return QByteArray(reinterpret_cast<const char*>(sig.data()), static_cast<qsizetype>(sig.size())).toBase64();
+        }
+    };
+
+    TestReleaseKey& testReleaseKey()
+    {
+        static TestReleaseKey key;
+        return key;
+    }
+
     class LocalHttpRangeServer final : public QTcpServer
     {
     public:
@@ -64,6 +92,7 @@ namespace
         {
             const QByteArray digest = QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex();
             m_checksumsBody = digest + "  " + installerName.toUtf8() + "\n";
+            m_signatureBody = testReleaseKey().signBase64(m_checksumsBody);
 
             connect(this, &QTcpServer::newConnection, this, [this] {
                 while (QTcpSocket* sock = nextPendingConnection()) {
@@ -95,6 +124,17 @@ namespace
         QUrl checksumsUrl() const
         {
             return QUrl(QStringLiteral("http://127.0.0.1:%1/SHA256SUMS.txt").arg(serverPort()));
+        }
+
+        QUrl checksumsSignatureUrl() const
+        {
+            return QUrl(QStringLiteral("http://127.0.0.1:%1/SHA256SUMS.txt.sig").arg(serverPort()));
+        }
+
+        // Empty body = respond 404 (signature missing from the release).
+        void setSignatureBody(const QByteArray& body)
+        {
+            m_signatureBody = body;
         }
 
         QUrl installerUrl() const
@@ -192,6 +232,23 @@ namespace
                              qint64 rangeStart,
                              qint64 rangeEnd)
         {
+            if (path == "/SHA256SUMS.txt.sig") {
+                const QByteArray resp = m_signatureBody.isEmpty()
+                                            ? QByteArrayLiteral("HTTP/1.1 404 Not Found\r\n"
+                                                                "Content-Length: 0\r\n"
+                                                                "Connection: keep-alive\r\n\r\n")
+                                            : "HTTP/1.1 200 OK\r\n"
+                                              "Content-Type: text/plain\r\n"
+                                              "Content-Length: "
+                                                  + QByteArray::number(m_signatureBody.size())
+                                                  + "\r\n"
+                                                    "Connection: keep-alive\r\n\r\n"
+                                                  + m_signatureBody;
+                sock->write(resp);
+                sock->flush();
+                return;
+            }
+
             if (path == "/SHA256SUMS.txt") {
                 const QByteArray resp = "HTTP/1.1 200 OK\r\n"
                                         "Content-Type: text/plain\r\n"
@@ -325,6 +382,7 @@ namespace
 
         QByteArray m_payload;
         QByteArray m_checksumsBody;
+        QByteArray m_signatureBody;
         QString m_installerName;
         Mode m_mode;
         QSet<QTcpSocket*> m_activeSockets;
@@ -384,6 +442,7 @@ namespace
         info.installerSize = size;
         info.installerUrl = server.installerUrl();
         info.checksumsUrl = server.checksumsUrl();
+        info.checksumsSignatureUrl = server.checksumsSignatureUrl();
         info.htmlUrl = QUrl(QStringLiteral("https://github.com/SHR1F/Qafl/releases/tag/v1.2.1"));
         return info;
     }
@@ -397,6 +456,7 @@ private slots:
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(true);
+        Qafl::Updater::setTrustedReleaseKeysForTesting({testReleaseKey().publicKeyBase64()});
     }
 
     void cleanup()
@@ -829,7 +889,6 @@ private slots:
 
     void releaseSignatureUnconfiguredKeyRefusesAutomaticInstall()
     {
-        QVERIFY(!Qafl::Updater::kReleaseKeyConfigured);
         QVERIFY(!Qafl::Updater::mayInstallAutomatically(false, true));
         QVERIFY(!Qafl::Updater::mayInstallAutomatically(false, false));
         QVERIFY(!Qafl::Updater::mayInstallAutomatically(true, false));
@@ -862,6 +921,33 @@ private slots:
         const auto* primaryAfter = dlg.findChild<QPushButton*>(QStringLiteral("qaflUpdateNow"));
         QVERIFY(primaryAfter);
         QVERIFY(primaryAfter->isHidden());
+    }
+
+    void signedDownloadRefusedForWrongKeyOrMissingSignature()
+    {
+        const QByteArray payload = makeDeterministicPayload(96 * 1024 + 5);
+        const QString installerName = QStringLiteral("Qafl-Setup-1.2.1-x64.exe");
+        Qafl::Updater::setAllowLoopbackForTesting(true);
+        Qafl::Updater::setChunkSizeForTesting(32 * 1024);
+
+        const QByteArray otherKeySignature = makeSignedSums(QByteArrayLiteral("unrelated")).signatureBase64;
+        for (const QByteArray& signatureBody : {otherKeySignature, QByteArray()}) {
+            LocalHttpRangeServer server(payload, installerName, LocalHttpRangeServer::Mode::Parallel206);
+            server.setSignatureBody(signatureBody);
+            QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+
+            Qafl::Updater::Manager mgr;
+            QSignalSpy readySpy(&mgr, &Qafl::Updater::Manager::installerReady);
+            QSignalSpy failedSpy(&mgr, &Qafl::Updater::Manager::downloadFailed);
+            mgr.downloadAndVerify(makeLocalRelease(server, installerName, payload.size()));
+
+            QTRY_VERIFY_WITH_TIMEOUT(!readySpy.isEmpty() || !failedSpy.isEmpty(), 10000);
+            QVERIFY(readySpy.isEmpty());
+            QVERIFY(failedSpy.first().first().toString().contains(QStringLiteral("could not be verified")));
+            // The installer itself must never have been requested.
+            QCOMPARE(server.rangeRequestsServed(), 0);
+            QCOMPARE(server.fullGetRequestsServed(), 0);
+        }
     }
 };
 

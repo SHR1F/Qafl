@@ -90,6 +90,7 @@ namespace Qafl::Updater
         std::atomic<bool> g_allowLoopbackForTesting{false};
         std::atomic<qint64> g_chunkSizeForTesting{0};
         std::atomic<int> g_maxParallelForTesting{0};
+        QList<QByteArray> g_trustedReleaseKeysForTesting; // GUI thread only
 
         qint64 effectiveChunkSize()
         {
@@ -381,6 +382,24 @@ namespace Qafl::Updater
     void setChunkSizeForTesting(qint64 chunkSizeBytes)
     {
         g_chunkSizeForTesting.store(chunkSizeBytes);
+    }
+
+    void setTrustedReleaseKeysForTesting(const QList<QByteArray>& keysBase64)
+    {
+        g_trustedReleaseKeysForTesting = keysBase64;
+    }
+
+    QList<QByteArray> trustedReleaseKeys()
+    {
+        if (QStandardPaths::isTestModeEnabled() && !g_trustedReleaseKeysForTesting.isEmpty()) {
+            return g_trustedReleaseKeysForTesting;
+        }
+        return pinnedReleaseKeys();
+    }
+
+    bool releaseKeyConfigured()
+    {
+        return !trustedReleaseKeys().isEmpty();
     }
 
     void setMaxParallelDownloadsForTesting(int maxWorkers)
@@ -908,19 +927,8 @@ namespace Qafl::Updater
 
         // Step 1b: fetch the Ed25519 signature over SHA256SUMS.txt and verify it
         // against a pinned key before trusting any checksum in the file.
-        // While no release key is configured automatic installation stays
-        // refused, but the existing download path still runs so the
-        // (test-only) loopback flows keep exercising it.
-        if (!QStandardPaths::isTestModeEnabled() && !kReleaseKeyConfigured) {
-            failUnverifiedUpdate();
-            return;
-        }
-        if (!m_activeRelease.checksumsSignatureUrl.isValid()
+        if (!releaseKeyConfigured() || !m_activeRelease.checksumsSignatureUrl.isValid()
             || !isAllowedDownloadUrl(m_activeRelease.checksumsSignatureUrl)) {
-            if (QStandardPaths::isTestModeEnabled() && !kReleaseKeyConfigured) {
-                beginInstallerDownload();
-                return;
-            }
             failUnverifiedUpdate();
             return;
         }
@@ -988,10 +996,10 @@ namespace Qafl::Updater
 
         m_checksumsSignatureBytes = data.trimmed();
         QString signatureError;
-        const QList<QByteArray> pinnedKeys = pinnedReleaseKeys();
+        const QList<QByteArray> trustedKeys = trustedReleaseKeys();
         const bool signatureValid =
-            verifySumsSignature(m_checksumsBytes, m_checksumsSignatureBytes, pinnedKeys, &signatureError);
-        if (!signatureValid || !mayInstallAutomatically(kReleaseKeyConfigured, signatureValid)) {
+            verifySumsSignature(m_checksumsBytes, m_checksumsSignatureBytes, trustedKeys, &signatureError);
+        if (!mayInstallAutomatically(!trustedKeys.isEmpty(), signatureValid)) {
             failUnverifiedUpdate();
             return;
         }
@@ -1920,7 +1928,7 @@ namespace Qafl::Updater
 
     void UpdateDialog::startUpdateDownload()
     {
-        if (m_unverifiedUpdate || !kReleaseKeyConfigured) {
+        if (m_unverifiedUpdate || !releaseKeyConfigured()) {
             return;
         }
         if (!m_release.isValid() || m_downloading) {

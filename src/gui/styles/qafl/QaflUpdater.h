@@ -23,6 +23,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QHash>
+#include <QList>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -88,6 +89,10 @@ namespace Qafl::Updater
     // Automatic install is only allowed when a release key is configured and
     // the signature over SHA256SUMS.txt verifies against a pinned key.
     bool mayInstallAutomatically(bool releaseKeyConfigured, bool signatureValid);
+    // Release public keys the updater trusts right now (the pinned keys; in test
+    // mode, keys installed with setTrustedReleaseKeysForTesting replace them).
+    QList<QByteArray> trustedReleaseKeys();
+    bool releaseKeyConfigured();
 
     QString currentAppVersion();
     QString skippedVersion();
@@ -97,6 +102,7 @@ namespace Qafl::Updater
     void setAllowLoopbackForTesting(bool allow);
     void setChunkSizeForTesting(qint64 chunkSizeBytes);
     void setMaxParallelDownloadsForTesting(int maxWorkers);
+    void setTrustedReleaseKeysForTesting(const QList<QByteArray>& keysBase64);
 
     class Manager final : public QObject
     {
