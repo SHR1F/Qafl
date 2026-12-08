@@ -36,12 +36,28 @@ public:
     QString getInstalledProxyPath() const;
     void updateBinaryPaths();
 
+    // Builds the native messaging manifest for a host name. The Qafl host
+    // (com.qafl.browser) is restricted to the Qafl extension origin only;
+    // the legacy host keeps its existing allowed origins for the official
+    // KeePassXC-Browser extension. Exposed for tests.
+    static QString qaflManifestPath(const QString& legacyManifestPath);
+    static QJsonObject buildHostManifest(const QString& hostName,
+                                         const QString& proxyPath,
+                                         bool firefoxBased,
+                                         const QString& customExtensionId = {});
+
 private:
     QString getTargetPath(BrowserShared::SupportedBrowsers browser) const;
+    QString getQaflTargetPath(BrowserShared::SupportedBrowsers browser) const;
     QString getBrowserName(BrowserShared::SupportedBrowsers browser) const;
     QString getNativeMessagePath(BrowserShared::SupportedBrowsers browser) const;
+    QString getQaflNativeMessagePath(BrowserShared::SupportedBrowsers browser) const;
     QJsonObject constructFile(BrowserShared::SupportedBrowsers browser);
-    bool createNativeMessageFile(BrowserShared::SupportedBrowsers browser);
+    QJsonObject constructQaflFile(BrowserShared::SupportedBrowsers browser);
+    bool createNativeMessageFile(BrowserShared::SupportedBrowsers browser, const QString& hostName);
+    bool createQaflNativeMessageFile(BrowserShared::SupportedBrowsers browser);
+
+    friend class TestBrowser;
 
     Q_DISABLE_COPY(NativeMessageInstaller);
 };

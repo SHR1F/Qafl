@@ -1,18 +1,56 @@
+// Copyright (C) 2026 Qafl contributors
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
 import themeCss from '../shared/tokens.css';
 import sharedCss from '../shared/ui.css';
 import shadowCss from './shadow.css';
-import { generatePassword, defaultGenerator } from '../shared/generator';
-import type { LoginSummary, SaveDraft, ViewState } from '../shared/messages';
-import { appearance, avatar, button, copyText, icon, localizer, node, otpSeconds, passwordPreview, statusDot } from '../shared/ui';
+import type { SaveDraft, ViewState } from '../shared/messages';
+import { appearance, button, icon, localizer, node, statusDot } from '../shared/ui';
 import type { FieldKind } from './formDetector';
+import { authorizeMenuClick } from './visibility';
+import type { MenuGate } from './visibility';
+
+export type MenuAction =
+  | { token: string; action: 'fill'; uuid: string; isTrusted: boolean }
+  | { token: string; action: 'generated'; password: string; isTrusted: boolean };
 
 interface Callbacks {
   open: () => void;
   unlock: () => void;
-  fill: (entry: LoginSummary) => Promise<boolean>;
+  fill: (uuid: string) => Promise<boolean>;
   generated: (value: string) => boolean;
+  registerMenu: (token: string, kind: FieldKind) => Promise<void>;
+  dismissMenu: (token: string) => void;
   save: (draft: SaveDraft) => Promise<void>;
   dismiss: (draft: SaveDraft, never: boolean) => Promise<void>;
+}
+
+interface OpenMenu extends MenuGate {
+  token: string;
+  field: HTMLInputElement;
+  kind: FieldKind;
+  iframe: HTMLIFrameElement;
+  observer?: IntersectionObserver;
+  tracked: boolean;
+  intersectionVisible?: boolean;
+}
+
+function menuToken(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 export class ShadowUi {
@@ -20,20 +58,13 @@ export class ShadowUi {
   private shadow = this.host.attachShadow({ mode: 'closed' });
   private layer = node('div', 'layer');
   private badge = button('', undefined, 'badge');
-  private panel = node('section', 'panel');
   private card = node('section', 'save-card');
   private field?: HTMLInputElement;
-  private buttons: HTMLButtonElement[] = [];
-  private activations: (() => void)[] = [];
-  private selected = -1;
-  private popover: { field: HTMLInputElement; kind: FieldKind; entries?: LoginSummary[] } | undefined;
-  private generated = '';
+  private menu?: OpenMenu;
   private draft?: SaveDraft;
   private timeout?: ReturnType<typeof setTimeout>;
-  private ticker?: ReturnType<typeof setInterval>;
   private passwordInput?: HTMLInputElement;
   private view: ViewState;
-  private trayBusy = false;
 
   constructor(view: ViewState, private readonly callbacks: Callbacks) {
     this.view = view;
@@ -41,14 +72,14 @@ export class ShadowUi {
     // Font files are extension pages only. The page-facing UI uses locally available system fonts.
     styles.replaceSync(themeCss.replace(/@font-face\s*\{[^}]*\}/g, '') + sharedCss + shadowCss);
     this.shadow.adoptedStyleSheets = [styles];
-    this.badge.hidden = this.panel.hidden = this.card.hidden = true;
+    this.badge.hidden = this.card.hidden = true;
     this.badge.setAttribute('aria-haspopup', 'dialog');
-    this.panel.setAttribute('role', 'dialog');
     this.card.setAttribute('role', 'dialog');
-    this.layer.append(this.badge, this.panel, this.card);
+    this.layer.append(this.badge, this.card);
     this.shadow.append(this.layer);
     document.documentElement.append(this.host);
     this.badge.addEventListener('pointerdown', event => event.preventDefault());
+    // The badge only opens the extension-origin iframe menu. It never fills.
     this.badge.addEventListener('click', event => {
       if (event.isTrusted) this.callbacks.open();
     });
@@ -59,22 +90,19 @@ export class ShadowUi {
   }
 
   update(view: ViewState) {
-    const changed = this.view.settings.language !== view.settings.language || this.view.connection !== view.connection;
     this.view = view;
     appearance(this.layer, view.settings);
     const t = localizer(view.settings);
     this.badge.setAttribute('aria-label', t('openQafl'));
     this.badge.title = t(view.connection);
     this.badge.replaceChildren(icon('crest', 17), statusDot(view.connection));
-    this.panel.setAttribute('aria-label', t('openQafl'));
-    if (changed && this.popover) this.renderPanel();
     if (!view.settings.save || view.connection !== 'connected' || view.settings.neverAsk.includes(location.origin)) this.clearDraft();
     this.position();
   }
 
   anchor(field?: HTMLInputElement) {
     this.field = field;
-    if (field !== this.popover?.field) this.close();
+    if (field !== this.menu?.field) this.close();
     this.position();
   }
 
@@ -96,18 +124,20 @@ export class ShadowUi {
     const inset = outside ? -27 : Math.min(10, Math.max(3, edge - 26));
     this.badge.style.left = (rtlField ? rect.left + inset : rect.right - 24 - inset) + 'px';
     this.badge.style.top = (rect.top + (rect.height - 24) / 2) + 'px';
-    if (!this.panel.hidden) {
+    if (this.menu) {
       const width = Math.min(innerWidth - 16, Math.max(272, Math.min(rect.width, 340)));
+      const height = Math.min(320, innerHeight - 16);
       const rtlUi = this.view.settings.language === 'ar';
       const left = Math.max(8, Math.min(innerWidth - width - 8, rtlUi ? rect.right - width : rect.left));
-      this.panel.style.width = width + 'px';
-      this.panel.style.left = left + 'px';
-      const height = this.panel.offsetHeight;
       const below = rect.bottom + 4;
       const above = rect.top - height - 4;
       const top = below + height <= innerHeight - 8 ? below
         : above >= 8 ? above : Math.max(8, Math.min(below, innerHeight - height - 8));
-      this.panel.style.top = top + 'px';
+      const frame = this.menu.iframe;
+      frame.style.width = width + 'px';
+      frame.style.height = height + 'px';
+      frame.style.left = left + 'px';
+      frame.style.top = top + 'px';
     }
   }
 
@@ -116,48 +146,117 @@ export class ShadowUi {
   }
 
   get isOpen() {
-    return !!this.popover;
+    return !!this.menu;
   }
 
-  show(field: HTMLInputElement, kind: FieldKind, entries?: LoginSummary[]) {
-    if (this.popover?.field !== field) this.generated = '';
-    this.popover = { field, kind, entries };
-    this.renderPanel();
+  async openMenu(field: HTMLInputElement, kind: FieldKind): Promise<boolean> {
+    this.close();
+    const token = menuToken();
+    try {
+      await this.callbacks.registerMenu(token, kind);
+    } catch {
+      return false;
+    }
+    const iframe = document.createElement('iframe');
+    iframe.className = 'menu-frame';
+    iframe.title = localizer(this.view.settings)('openQafl');
+    iframe.src = chrome.runtime.getURL('menu.html') + '#token=' + token;
+    this.layer.append(iframe);
+    const menu: OpenMenu = {
+      token, field, kind, iframe, visibleAt: Date.now(), intersectionTracked: false, tracked: false,
+    };
+    this.menu = menu;
+    this.trackIntersection(menu);
+    this.badge.setAttribute('aria-expanded', 'true');
+    this.field = field;
+    this.position();
+    return true;
   }
 
   close() {
-    this.popover = undefined;
-    this.generated = '';
-    this.panel.hidden = true;
-    this.panel.replaceChildren();
-    this.buttons = [];
-    this.activations = [];
+    const menu = this.menu;
+    if (!menu) return;
+    this.menu = undefined;
+    menu.observer?.disconnect();
+    menu.iframe.remove();
     this.badge.setAttribute('aria-expanded', 'false');
-    clearInterval(this.ticker);
+    this.callbacks.dismissMenu(menu.token);
   }
 
   handleKey(event: KeyboardEvent): boolean {
     if (!event.isTrusted) return false;
-    if (event.key === 'Escape' && this.popover) {
+    if (event.key === 'Escape' && this.menu) {
       this.close();
       event.preventDefault();
       return true;
     }
-    if (!this.popover || !this.buttons.length) return false;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      this.selected = this.selected < 0 && event.key === 'ArrowUp' ? this.buttons.length - 1
-        : (this.selected + (event.key === 'ArrowDown' ? 1 : -1) + this.buttons.length) % this.buttons.length;
-      this.buttons.forEach((item, index) => item.dataset.active = String(index === this.selected));
-      this.buttons[this.selected].scrollIntoView({ block: 'nearest' });
-      event.preventDefault();
-      return true;
-    }
-    if (event.key === 'Enter' && this.selected >= 0) {
-      this.activations[this.selected]?.();
-      event.preventDefault();
-      return true;
-    }
     return false;
+  }
+
+  /** Relayed click from the iframe menu. Honoured only if every gate passes. */
+  handleMenuAction(message: MenuAction): boolean {
+    const menu = this.menu;
+    if (!menu) return false;
+    const decision = authorizeMenuClick(
+      {
+        token: menu.token, visibleAt: menu.visibleAt, iframe: menu.iframe,
+        intersectionTracked: menu.tracked, intersectionVisible: menu.intersectionVisible,
+      },
+      { token: message.token, isTrusted: message.isTrusted },
+    );
+    if (!decision.allowed) {
+      if (decision.closeMenu) this.close();
+      return false;
+    }
+    if (message.action === 'fill') void this.fillSelected(message.uuid);
+    else if (message.action === 'generated') this.fillGenerated(message.password);
+    return true;
+  }
+
+  handleMenuControl(token: string, control: 'dismiss' | 'unlock') {
+    if (!this.menu || token !== this.menu.token) return;
+    if (control === 'dismiss') this.close();
+    else this.callbacks.unlock();
+  }
+
+  private async fillSelected(uuid: string) {
+    let filled = false;
+    try {
+      filled = await this.callbacks.fill(uuid);
+    } catch {
+      filled = false;
+    }
+    this.close();
+    void filled;
+  }
+
+  private fillGenerated(password: string) {
+    this.callbacks.generated(password);
+    this.close();
+  }
+
+  private trackIntersection(menu: OpenMenu) {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const report = (entries: IntersectionObserverEntry[]) => {
+      for (const entry of entries) {
+        if (entry.target === menu.iframe) {
+          menu.intersectionVisible = (entry as IntersectionObserverEntry & { isVisible?: boolean }).isVisible
+            ?? entry.isIntersecting;
+        }
+      }
+    };
+    try {
+      const options = { threshold: [0, 0.5, 1], trackVisibility: true, delay: 100 } as Record<string, unknown>;
+      menu.observer = new IntersectionObserver(report, options as IntersectionObserverInit);
+      menu.tracked = true;
+    } catch {
+      try {
+        menu.observer = new IntersectionObserver(report, { threshold: [0, 0.5, 1] });
+      } catch {
+        menu.observer = undefined;
+      }
+    }
+    menu.observer?.observe(menu.iframe);
   }
 
   showDraft(draft: SaveDraft) {
@@ -238,111 +337,5 @@ export class ShadowUi {
     this.draft = undefined;
     this.card.replaceChildren();
     this.card.hidden = true;
-  }
-
-  private async fill(entry: LoginSummary) {
-    if (this.trayBusy) return;
-    this.trayBusy = true;
-    try {
-      if (await this.callbacks.fill(entry)) this.close();
-      else {
-        const footer = this.panel.querySelector('[role="status"]');
-        if (footer) footer.textContent = localizer(this.view.settings)('fillError');
-      }
-    } finally {
-      this.trayBusy = false;
-    }
-  }
-
-  private renderPanel() {
-    if (!this.popover) return;
-    clearInterval(this.ticker);
-    const { field, kind, entries } = this.popover;
-    const t = localizer(this.view.settings);
-    const close = button(t('dismiss'), 'x', 'ghost icon-button', true);
-    close.addEventListener('click', event => { if (event.isTrusted) this.close(); });
-    const title = kind === 'new-password' ? t('strongPassword') : location.host;
-    this.panel.replaceChildren(node('div', 'panel-header', icon('crest', 20), node('strong', kind === 'new-password' ? '' : 'tech', title), close));
-    const footer = node('div', 'panel-footer');
-    footer.setAttribute('role', 'status');
-    this.selected = -1;
-    this.buttons = [];
-    this.activations = [];
-
-    if (kind === 'new-password') {
-      this.generated ||= generatePassword(defaultGenerator).password;
-      const preview = node('div', 'preview', passwordPreview(this.generated));
-      const fill = button(t('fill'), 'arrow', 'primary');
-      const copy = button(t('copy'), 'copy');
-      const refresh = button(t('regenerate'), 'refresh', 'ghost icon-button', true);
-      const fillPassword = () => {
-        if (this.callbacks.generated(this.generated)) this.close();
-        else footer.textContent = t('fillError');
-      };
-      const copyPassword = async () => {
-        try {
-          await copyText(this.generated);
-          footer.textContent = t('copied');
-        } catch {
-          footer.textContent = t('error');
-        }
-      };
-      const regenerate = () => {
-        this.generated = generatePassword(defaultGenerator).password;
-        preview.replaceChildren(passwordPreview(this.generated));
-        footer.textContent = '';
-      };
-      this.buttons.push(fill, copy, refresh);
-      this.activations.push(fillPassword, () => { void copyPassword(); }, regenerate);
-      this.buttons.forEach((control, index) => control.addEventListener('click', event => {
-        if (event.isTrusted) this.activations[index]?.();
-      }));
-      this.panel.append(node('div', 'panel-body', preview, node('div', 'actions', fill, copy, refresh)));
-    } else if (this.view.connection !== 'connected') {
-      const status = this.view.connection;
-      const hint = status === 'locked' ? 'lockedHint' : status === 'unpaired' ? 'unpairedHint' : 'disconnectedHint';
-      const body = node('div', 'panel-body', node('strong', '', t(status)), node('p', '', t(hint)));
-      if (status === 'locked') {
-        const unlock = button(t('unlock'), 'unlock', 'primary');
-        unlock.addEventListener('click', event => { if (event.isTrusted) this.callbacks.unlock(); });
-        body.append(unlock);
-      }
-      this.panel.append(body);
-    } else if (!entries?.length) {
-      this.panel.append(node('div', 'panel-body', node('p', '', t(entries ? 'unavailable' : 'finding'))));
-    } else {
-      const otpNodes: HTMLElement[] = [];
-      for (const entry of entries) {
-        const row = button('', undefined, 'entry');
-        row.append(avatar(entry.title), node('span', 'entry-info', node('strong', '', entry.title || entry.username),
-          node('small', 'tech', entry.username)));
-        if (entry.hasOtp && this.view.settings.otp) {
-          const otp = node('span', 'otp tech');
-          row.append(otp);
-          otpNodes.push(otp);
-        }
-        row.addEventListener('click', event => { if (event.isTrusted) void this.fill(entry); });
-        this.buttons.push(row);
-        this.activations.push(() => { void this.fill(entry); });
-        this.panel.append(row);
-      }
-      if (otpNodes.length) {
-        const tick = () => {
-          const seconds = otpSeconds();
-          for (const otp of otpNodes) {
-            otp.textContent = '2FA · ' + seconds + 's';
-            otp.title = t('otpCountdown', { seconds });
-          }
-        };
-        tick();
-        this.ticker = setInterval(tick, 1000);
-      }
-      footer.textContent = t('keyboard');
-    }
-    this.panel.append(footer);
-    this.panel.hidden = false;
-    this.badge.setAttribute('aria-expanded', 'true');
-    this.field = field;
-    this.position();
   }
 }

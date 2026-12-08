@@ -2,6 +2,7 @@ import { defaults, request } from '../shared/messages';
 import type { FrameMessage, Language, Settings, Theme, ViewState } from '../shared/messages';
 import type { MessageKey } from '../shared/i18n';
 import { appearance, button, darkScheme, icon, localizer, node, statusDot } from '../shared/ui';
+import type { ClipboardClear } from '../shared/messages';
 
 const main = document.querySelector<HTMLElement>('#settings')!;
 const feedback = document.querySelector<HTMLElement>('#feedback')!;
@@ -107,6 +108,23 @@ function render() {
 
   const themes: [Theme, MessageKey][] = [['system', 'system'], ['light', 'light'], ['dark', 'dark']];
   const languages: [Language, MessageKey][] = [['en', 'english'], ['ar', 'arabic']];
+  const clearRow = (() => {
+    const label = node('label', '', t('clipboardClearTitle'));
+    const select = node('select');
+    label.htmlFor = select.id = 'clipboardClear';
+    select.disabled = working;
+    for (const [value, name] of [[10, 'clearIn10'], [30, 'clearIn30'], [60, 'clearIn60'], [0, 'clearNever']] as const) {
+      const option = node('option', '', t(name));
+      option.value = String(value);
+      select.append(option);
+    }
+    select.value = String(view.settings.clipboardClear);
+    select.addEventListener('change', () => {
+      const value = Number(select.value) as ClipboardClear;
+      preferences({ clipboardClear: value }, 'clipboardClear');
+    });
+    return node('div', 'row', label, select);
+  })();
   const exclusions = view.settings.neverAsk.map((site, index) => {
     const remove = button(t('remove'), 'x', 'ghost');
     remove.id = 'remove-' + index;
@@ -128,7 +146,7 @@ function render() {
     card(t('connection'), 'link', pairingRow),
     card(t('appearance'), 'settings', select('theme', themes), select('language', languages)),
     card(t('autofill'), 'key', toggle('inline', 'inlineIcon'), toggle('save', 'saveLogins'),
-      toggle('otp', 'otp'), toggle('passkeys', 'passkeys'), toggle('autoSubmit', 'autoSubmit', 'autoSubmitHint')),
+      toggle('otp', 'otp'), toggle('passkeys', 'passkeys'), toggle('autoSubmit', 'autoSubmit', 'autoSubmitHint'), clearRow),
     never,
   );
 }

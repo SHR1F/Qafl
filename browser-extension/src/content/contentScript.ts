@@ -4,6 +4,7 @@ import { darkScheme } from '../shared/ui';
 import { fieldsIn, fillValue, formKind, safeFormDestination, scopeFor, usable } from './formDetector';
 import { startPasskeyRelay } from './passkeyRelay';
 import { ShadowUi } from './shadowUi';
+import type { MenuAction } from './shadowUi';
 
 interface FillData {
   username?: string;
@@ -31,15 +32,21 @@ function start() {
   const fieldResize = new ResizeObserver(() => ui.position());
 
   const ui = new ShadowUi(view, {
-    open: () => { if (ui.isOpen) ui.close(); else void showMatches(); },
+    open: () => { if (ui.isOpen) ui.close(); else void openMenu(); },
     unlock: () => {
       void request<ViewState>({ type: 'unlock' }).then(state => {
         update(state);
-        if (ui.isOpen) void showMatches();
+        if (ui.isOpen) void openMenu();
       }).catch(() => {});
     },
-    fill: entry => fillLogin(entry.uuid),
+    fill: uuid => fillLogin(uuid),
     generated: fillGenerated,
+    registerMenu: async (token, kind) => {
+      await request<boolean>({ type: 'menuOpen', token, kind });
+    },
+    dismissMenu: token => {
+      void request({ type: 'menuDismiss', token }).catch(() => {});
+    },
     save: async draft => {
       if (await request<boolean>({ ...draft, type: 'save' }) !== true) throw new Error('Save expired');
     },
@@ -68,23 +75,36 @@ function start() {
     }
   }
 
-  async function showMatches() {
+  async function openMenu() {
     const input = field;
     if (!input) return;
     const kind = formKind(input);
     if (!kind || (kind === 'otp' && !view.settings.otp)) return;
-    const version = fieldVersion;
-    ui.show(input, kind);
-    if (kind === 'new-password') return;
-    try {
-      const result = await request<Listing>({ type: 'matches' });
-      if (field !== input || fieldVersion !== version || !ui.isOpen || !usable(input)
-        || result.url !== siteUrl(location.href)?.href) return;
-      update(result.state);
-      if (ui.isOpen) ui.show(input, kind, result.entries.filter(entry => kind !== 'otp' || entry.hasOtp));
-    } catch {
-      if (field === input && fieldVersion === version && ui.isOpen) ui.show(input, kind, []);
+    // Warm the listing while the iframe loads; the menu itself fetches its
+    // own copy from the service worker keyed by the menu token.
+    void request<Listing>({ type: 'matches' }).then(result => update(result.state)).catch(() => {});
+    if (!usable(input)) return;
+    await ui.openMenu(input, kind);
+  }
+
+  function handleMenuMessage(message: FrameMessage): boolean {
+    if (message.type === 'menuSelect') {
+      return ui.handleMenuAction({
+        token: message.token, action: 'fill', uuid: message.uuid,
+        isTrusted: message.isTrusted,
+      } satisfies MenuAction);
     }
+    if (message.type === 'menuGenerated') {
+      return ui.handleMenuAction({
+        token: message.token, action: 'generated', password: message.password,
+        isTrusted: message.isTrusted,
+      } satisfies MenuAction);
+    }
+    if (message.type === 'menuControl') {
+      ui.handleMenuControl(message.token, message.control);
+      return true;
+    }
+    return false;
   }
 
   function setField(input?: HTMLInputElement) {
@@ -245,7 +265,7 @@ function start() {
     if (!input) return;
     if (event.key === 'ArrowDown' && event.altKey && input === field) {
       event.preventDefault();
-      void showMatches();
+      void openMenu();
     }
     if (event.key === 'Enter' && formKind(input)) {
       const scope = scopeFor(input);
@@ -289,6 +309,10 @@ function start() {
     }
     if (message.type === 'draftAvailable') {
       checkDraft();
+      return;
+    }
+    if (message.type === 'menuSelect' || message.type === 'menuGenerated' || message.type === 'menuControl') {
+      respond(handleMenuMessage(message));
       return;
     }
     if (message.expectedUrl !== siteUrl(location.href)?.href) return;

@@ -23,6 +23,7 @@
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -37,7 +38,10 @@ using namespace BrowserShared;
 namespace
 {
     const QString HOST_NAME = QStringLiteral("org.keepassxc.keepassxc_browser");
+    const QString QAFL_HOST_NAME = QStringLiteral("com.qafl.browser");
     const QStringList ALLOWED_EXTENSIONS = QStringList() << QStringLiteral("keepassxc-browser@keepassxc.org");
+    const QStringList QAFL_ALLOWED_ORIGINS =
+        QStringList() << QStringLiteral("chrome-extension://gdnodhclpbldnmepjfikjbghfkcnkpnn/");
     const QStringList ALLOWED_ORIGINS = QStringList()
                                         << QStringLiteral("chrome-extension://pdffhmdngciaglkoonimfcmckehcpafo/")
                                         << QStringLiteral("chrome-extension://oboonakemofpalcgghocfoadofidjkkk/")
@@ -64,6 +68,17 @@ namespace
     const QString TARGET_DIR_BRAVE = TARGET_DIR_CHROME;
     const QString TARGET_DIR_EDGE = QStringLiteral(
         "HKEY_CURRENT_USER\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\org.keepassxc.keepassxc_browser");
+    const QString QAFL_TARGET_DIR_CHROME = QStringLiteral(
+        "HKEY_CURRENT_USER\\Software\\Google\\Chrome\\NativeMessagingHosts\\com.qafl.browser");
+    const QString QAFL_TARGET_DIR_CHROMIUM =
+        QStringLiteral("HKEY_CURRENT_USER\\Software\\Chromium\\NativeMessagingHosts\\com.qafl.browser");
+    const QString QAFL_TARGET_DIR_FIREFOX =
+        QStringLiteral("HKEY_CURRENT_USER\\Software\\Mozilla\\NativeMessagingHosts\\com.qafl.browser");
+    const QString QAFL_TARGET_DIR_VIVALDI = QAFL_TARGET_DIR_CHROME;
+    const QString QAFL_TARGET_DIR_TOR_BROWSER = QAFL_TARGET_DIR_FIREFOX;
+    const QString QAFL_TARGET_DIR_BRAVE = QAFL_TARGET_DIR_CHROME;
+    const QString QAFL_TARGET_DIR_EDGE = QStringLiteral(
+        "HKEY_CURRENT_USER\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.qafl.browser");
 #else
     const QString TARGET_DIR_CHROME = QStringLiteral("/google-chrome/NativeMessagingHosts");
     const QString TARGET_DIR_CHROMIUM = QStringLiteral("/chromium/NativeMessagingHosts");
@@ -102,12 +117,16 @@ void NativeMessageInstaller::setBrowserEnabled(SupportedBrowsers browser, bool e
 {
     if (enabled) {
 #ifdef Q_OS_WIN
-        // Create a registry key
+        // Create registry keys for both the legacy and Qafl host names
         QSettings settings(getTargetPath(browser), QSettings::NativeFormat);
         settings.setValue("Default", getNativeMessagePath(browser));
+        QSettings qaflSettings(getQaflTargetPath(browser), QSettings::NativeFormat);
+        qaflSettings.setValue("Default", getQaflNativeMessagePath(browser));
 #endif
-        // Always create the script file
-        if (!createNativeMessageFile(browser)) {
+        // Always create the script files
+        const bool legacyOk = createNativeMessageFile(browser, HOST_NAME);
+        const bool qaflOk = createQaflNativeMessageFile(browser);
+        if (!legacyOk || !qaflOk) {
             QMessageBox::critical(
                 nullptr,
                 QObject::tr("Browser Plugin Failure"),
@@ -115,13 +134,15 @@ void NativeMessageInstaller::setBrowserEnabled(SupportedBrowsers browser, bool e
                 QMessageBox::Ok);
         }
     } else {
-        // Remove the script file
-        const QString fileName = getNativeMessagePath(browser);
-        QFile::remove(fileName);
+        // Remove the script files
+        QFile::remove(getNativeMessagePath(browser));
+        QFile::remove(getQaflNativeMessagePath(browser));
 #ifdef Q_OS_WIN
-        // Remove the registry entry
+        // Remove the registry entries
         QSettings settings(getTargetPath(browser), QSettings::NativeFormat);
         settings.remove("Default");
+        QSettings qaflSettings(getQaflTargetPath(browser), QSettings::NativeFormat);
+        qaflSettings.remove("Default");
 #endif
     }
 }
@@ -166,6 +187,34 @@ QString NativeMessageInstaller::getTargetPath(SupportedBrowsers browser) const
     default:
         return {};
     }
+}
+
+QString NativeMessageInstaller::getQaflTargetPath(SupportedBrowsers browser) const
+{
+#ifdef Q_OS_WIN
+    switch (browser) {
+    case SupportedBrowsers::CHROME:
+        return QAFL_TARGET_DIR_CHROME;
+    case SupportedBrowsers::CHROMIUM:
+        return QAFL_TARGET_DIR_CHROMIUM;
+    case SupportedBrowsers::FIREFOX:
+        return QAFL_TARGET_DIR_FIREFOX;
+    case SupportedBrowsers::VIVALDI:
+        return QAFL_TARGET_DIR_VIVALDI;
+    case SupportedBrowsers::TOR_BROWSER:
+        return QAFL_TARGET_DIR_TOR_BROWSER;
+    case SupportedBrowsers::BRAVE:
+        return QAFL_TARGET_DIR_BRAVE;
+    case SupportedBrowsers::EDGE:
+        return QAFL_TARGET_DIR_EDGE;
+    case SupportedBrowsers::CUSTOM:
+        return browserSettings()->customBrowserLocation();
+    default:
+        return {};
+    }
+#else
+    return getTargetPath(browser);
+#endif
 }
 
 /**
@@ -254,6 +303,23 @@ QString NativeMessageInstaller::getNativeMessagePath(SupportedBrowsers browser) 
     return QStringLiteral("%1%2/%3.json").arg(basePath, getTargetPath(browser), HOST_NAME);
 }
 
+QString NativeMessageInstaller::getQaflNativeMessagePath(SupportedBrowsers browser) const
+{
+    return qaflManifestPath(getNativeMessagePath(browser));
+}
+
+/**
+ * The Qafl manifest sits beside the legacy one, named after the Qafl host.
+ * Only the file name is rewritten: on Windows it is "<host>_<browser>.json", elsewhere "<host>.json".
+ */
+QString NativeMessageInstaller::qaflManifestPath(const QString& legacyManifestPath)
+{
+    const QFileInfo legacy(legacyManifestPath);
+    QString fileName = legacy.fileName();
+    fileName.replace(HOST_NAME, QAFL_HOST_NAME);
+    return QStringLiteral("%1/%2").arg(legacy.path(), fileName);
+}
+
 #ifdef KEEPASSXC_DIST_FLATPAK
 /** Constructs a host accessible proxy path for use with flatpak
  *
@@ -325,36 +391,76 @@ QString NativeMessageInstaller::getInstalledProxyPath() const
  * @param location Custom proxy location
  * @return script The JSON script file
  */
-QJsonObject NativeMessageInstaller::constructFile(SupportedBrowsers browser)
+QJsonObject NativeMessageInstaller::buildHostManifest(const QString& hostName,
+                                                       const QString& proxyPath,
+                                                       bool firefoxBased,
+                                                       const QString& customExtensionId)
 {
     QJsonObject script;
-    script["name"] = HOST_NAME;
+    script["name"] = hostName;
     script["description"] = QStringLiteral("KeePassXC integration with native messaging support");
-    script["path"] = getProxyPath();
+    script["path"] = proxyPath;
     script["type"] = QStringLiteral("stdio");
 
     QJsonArray arr;
-    if (browser == SupportedBrowsers::FIREFOX || browser == SupportedBrowsers::TOR_BROWSER
-        || (browser == SupportedBrowsers::CUSTOM
-            && browserSettings()->customBrowserType() == SupportedBrowsers::FIREFOX)) {
+    if (firefoxBased) {
         for (const QString& extension : ALLOWED_EXTENSIONS) {
             arr.append(extension);
         }
         script["allowed_extensions"] = arr;
+    } else if (hostName == QAFL_HOST_NAME) {
+        for (const QString& origin : QAFL_ALLOWED_ORIGINS) {
+            arr.append(origin);
+        }
+#ifdef QT_DEBUG
+        if (!customExtensionId.isEmpty()) {
+            arr.append(QString("chrome-extension://%1/").arg(customExtensionId));
+        }
+#else
+        Q_UNUSED(customExtensionId)
+#endif
+        script["allowed_origins"] = arr;
     } else {
         for (const QString& origin : ALLOWED_ORIGINS) {
             arr.append(origin);
         }
 #ifdef QT_DEBUG
-        auto customId = browserSettings()->customExtensionId();
-        if (!customId.isEmpty()) {
-            arr.append(QString("chrome-extension://%1/").arg(customId));
+        if (!customExtensionId.isEmpty()) {
+            arr.append(QString("chrome-extension://%1/").arg(customExtensionId));
         }
+#else
+        Q_UNUSED(customExtensionId)
 #endif
         script["allowed_origins"] = arr;
     }
 
     return script;
+}
+
+QJsonObject NativeMessageInstaller::constructFile(SupportedBrowsers browser)
+{
+    const bool firefoxBased = browser == SupportedBrowsers::FIREFOX || browser == SupportedBrowsers::TOR_BROWSER
+        || (browser == SupportedBrowsers::CUSTOM
+            && browserSettings()->customBrowserType() == SupportedBrowsers::FIREFOX);
+#ifdef QT_DEBUG
+    const QString customId = browserSettings()->customExtensionId();
+#else
+    const QString customId;
+#endif
+    return buildHostManifest(HOST_NAME, getProxyPath(), firefoxBased, customId);
+}
+
+QJsonObject NativeMessageInstaller::constructQaflFile(SupportedBrowsers browser)
+{
+    const bool firefoxBased = browser == SupportedBrowsers::FIREFOX || browser == SupportedBrowsers::TOR_BROWSER
+        || (browser == SupportedBrowsers::CUSTOM
+            && browserSettings()->customBrowserType() == SupportedBrowsers::FIREFOX);
+#ifdef QT_DEBUG
+    const QString customId = browserSettings()->customExtensionId();
+#else
+    const QString customId;
+#endif
+    return buildHostManifest(QAFL_HOST_NAME, getProxyPath(), firefoxBased, customId);
 }
 
 /**
@@ -364,9 +470,11 @@ QJsonObject NativeMessageInstaller::constructFile(SupportedBrowsers browser)
  * @param script JSON native messaging script object
  * @return bool Write succeeds
  */
-bool NativeMessageInstaller::createNativeMessageFile(SupportedBrowsers browser)
+bool NativeMessageInstaller::createNativeMessageFile(SupportedBrowsers browser, const QString& hostName)
 {
-    auto path = getNativeMessagePath(browser);
+    const bool qafl = hostName == QAFL_HOST_NAME;
+    auto path = qafl ? getQaflNativeMessagePath(browser) : getNativeMessagePath(browser);
+    const QJsonObject expected = qafl ? constructQaflFile(browser) : constructFile(browser);
 
     // Make the parent directory path if necessary
     QDir().mkpath(QFileInfo(path).absolutePath());
@@ -381,7 +489,7 @@ bool NativeMessageInstaller::createNativeMessageFile(SupportedBrowsers browser)
 
         // We failed to write to `scriptFile`, but we can read it, so we assume that it's a read-only file.
         // Consider success if the read-only file already contains the content we would have written.
-        QJsonDocument expectedDoc(constructFile(browser));
+        QJsonDocument expectedDoc(expected);
         QJsonDocument actualDoc = QJsonDocument::fromJson(scriptFile.readAll());
 
         if (expectedDoc != actualDoc) {
@@ -390,7 +498,7 @@ bool NativeMessageInstaller::createNativeMessageFile(SupportedBrowsers browser)
             return false;
         }
     } else {
-        QJsonDocument doc(constructFile(browser));
+        QJsonDocument doc(expected);
         if (scriptFile.write(doc.toJson()) < 0) {
             qWarning() << "Browser Plugin: Failed to write native message file at " << scriptFile.fileName();
             qWarning() << scriptFile.errorString();
@@ -399,4 +507,9 @@ bool NativeMessageInstaller::createNativeMessageFile(SupportedBrowsers browser)
     }
 
     return true;
+}
+
+bool NativeMessageInstaller::createQaflNativeMessageFile(SupportedBrowsers browser)
+{
+    return createNativeMessageFile(browser, QAFL_HOST_NAME);
 }

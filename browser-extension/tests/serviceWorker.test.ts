@@ -78,6 +78,33 @@ afterEach(() => {
 });
 
 describe('service worker trust boundaries', () => {
+  it('serves the inline menu only to our own menu page, in the tab the token was issued for', async () => {
+    const { send } = await activateWorker();
+    const token = 'ab'.repeat(16);
+    expect(await send({ type: 'menuOpen', token, kind: 'password' })).toEqual({ ok: true, value: true });
+    // use_dynamic_url: the menu page reports a per-session dynamic origin, not getURL('').
+    const menuPage: chrome.runtime.MessageSender = {
+      id: 'fixture', frameId: 3, url: `chrome-extension://dynamic-session-id/menu.html#token=${token}`,
+      origin: 'chrome-extension://dynamic-session-id', tab: { id: 42, url: target } as chrome.tabs.Tab,
+    };
+    const rejectedSenders: chrome.runtime.MessageSender[] = [
+      sender,                                                            // the web page's content script
+      { ...menuPage, tab: { id: 7, url: target } as chrome.tabs.Tab },   // our page, but another tab
+      { ...menuPage, url: 'chrome-extension://dynamic-session-id/popup.html' },
+      { ...menuPage, id: 'another-extension' },
+    ];
+    for (const from of rejectedSenders) {
+      // Dropped by the router (undefined) or refused by the handler ({ ok: false }): never served.
+      expect((await send({ type: 'menuRequest', token }, from) as { ok?: boolean } | undefined)?.ok).not.toBe(true);
+    }
+    const listing = await send({ type: 'menuRequest', token }, menuPage) as { ok: boolean; value: { kind: string } };
+    expect(listing.ok).toBe(true);
+    expect(listing.value.kind).toBe('password');
+    expect(JSON.stringify(listing)).not.toContain(fixture.login.password);
+    expect((await send({ type: 'menuRequest', token: 'cd'.repeat(16) }, menuPage) as { ok?: boolean } | undefined)?.ok)
+      .not.toBe(true);
+  });
+
   it('scopes login lookup to the trusted sender and only shows summaries', async () => {
     const { send, badge, storage } = await activateWorker();
     const result = await send({ type: 'matches', url: 'https://another.example' });

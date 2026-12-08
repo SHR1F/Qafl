@@ -1,9 +1,9 @@
 import nacl from 'tweetnacl';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Vault } from '../src/background/vault';
 import { base64, fromBase64, incrementNonceLE, newKeyPair, seal } from '../src/protocol/crypto';
 import type { JsonObject } from '../src/protocol/crypto';
-import { NativeClient } from '../src/protocol/nativeClient';
+import { LEGACY_NATIVE_HOST, NATIVE_HOST, NativeClient } from '../src/protocol/nativeClient';
 import type { Pairing } from '../src/shared/messages';
 
 const record = { uuid: '63f4b46b375c43b78000eb13316ba7cb', name: 'Site', login: 'alice', password: 'fixture-secret', totp: '654321' };
@@ -20,8 +20,10 @@ function desktop() {
     error?: { action: string; code: number };
   }> = [];
   const inner: JsonObject[] = [];
+  const attemptedHosts: string[] = [];
 
-  const connect = () => {
+  const connect = (host?: string) => {
+    attemptedHosts.push(host ?? '');
     const server = newKeyPair();
     const messages: JsonObject[] = [];
     let client: Uint8Array | undefined;
@@ -121,8 +123,12 @@ function desktop() {
     } as unknown as chrome.runtime.Port;
   };
 
-  return { connect, sessions, inner };
+  return { connect, sessions, inner, attemptedHosts };
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('native host and vault state', () => {
   it('pairs, revalidates on worker wake, handles all actions, and starts a new encrypted session on disconnect', async () => {
@@ -176,6 +182,34 @@ describe('native host and vault state', () => {
     await vault.refresh(true);
     expect(vault.connection).toBe('connected');
     expect(mock.sessions[0].messages.filter(message => message.action === 'get-databasehash').at(-1)).toMatchObject({ triggerUnlock: 'true' });
+  });
+
+  it('prefers the Qafl host name and remembers the working host', async () => {
+    const mock = desktop();
+    const client = new NativeClient(() => {}, mock.connect);
+    await client.request('get-databasehash');
+    expect(mock.attemptedHosts).toEqual([NATIVE_HOST]);
+    mock.sessions[0].drop();
+    await client.request('get-databasehash');
+    expect(mock.attemptedHosts).toEqual([NATIVE_HOST, NATIVE_HOST]);
+  });
+
+  it('falls back to the legacy host name once when the Qafl host is missing', async () => {
+    const mock = desktop();
+    vi.stubGlobal('chrome', { runtime: { lastError: { message: 'Specified native messaging host not found' } } });
+    const missing = {
+      onMessage: { addListener: () => {} },
+      onDisconnect: { addListener: (listener: () => void) => { queueMicrotask(listener); } },
+      disconnect: () => {},
+      postMessage: () => {},
+    } as unknown as chrome.runtime.Port;
+    const connect = (host: string) => host === NATIVE_HOST ? missing : mock.connect(host);
+    const client = new NativeClient(() => {}, connect);
+    await client.request('get-databasehash');
+    expect(mock.attemptedHosts).toEqual([LEGACY_NATIVE_HOST]);
+    mock.sessions[0].drop();
+    await client.request('get-databasehash');
+    expect(mock.attemptedHosts).toEqual([LEGACY_NATIVE_HOST, LEGACY_NATIVE_HOST]);
   });
 
   it('rejects queued actions on explicit disconnect and removes the persisted pairing', async () => {

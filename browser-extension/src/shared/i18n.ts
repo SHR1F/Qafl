@@ -30,6 +30,9 @@ export const en = {
   unavailable: 'No saved login is available on this page.', keyboard: 'Use arrow keys to select and Enter to fill.',
   otpCountdown: '2FA refreshes in {seconds}s', openQafl: 'Open Qafl autofill',
   saveSuccess: 'Login saved', working: 'Working…',
+  clipboardClear: 'Clipboard clears in {seconds} s', clipboardNever: 'Clipboard never auto-clears',
+  clipboardClearTitle: 'Auto-clear clipboard', clearIn10: 'After 10 seconds', clearIn30: 'After 30 seconds',
+  clearIn60: 'After 60 seconds', clearNever: 'Never',
 };
 
 export const ar: Record<keyof typeof en, string> = {
@@ -62,6 +65,9 @@ export const ar: Record<keyof typeof en, string> = {
   unavailable: 'لا توجد بيانات دخول محفوظة لهذه الصفحة.', keyboard: 'استخدم مفاتيح الأسهم للاختيار وEnter للتعبئة.',
   otpCountdown: 'يتجدد رمز التحقق خلال {seconds} ث', openQafl: 'فتح قائمة التعبئة من قفل',
   saveSuccess: 'تم حفظ بيانات الدخول', working: 'جارٍ التنفيذ…',
+  clipboardClear: 'سيتم مسح الحافظة بعد {seconds} ث', clipboardNever: 'لا يتم مسح الحافظة تلقائيًا أبدًا',
+  clipboardClearTitle: 'مسح الحافظة تلقائيًا', clearIn10: 'بعد 10 ثوانٍ', clearIn30: 'بعد 30 ثانية',
+  clearIn60: 'بعد 60 ثانية', clearNever: 'أبدًا',
 };
 
 export type MessageKey = keyof typeof en;
