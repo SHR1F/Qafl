@@ -42,9 +42,26 @@ jobs:
       - name: Run guardrails
         shell: bash
         env:
-          # PRs: read the allowlist from the trusted base branch, never from the PR head.
-          ALLOWLIST_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD' }}
-        run: bash .github/qafl/guardrails.sh "$ALLOWLIST_REF"
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        # The allowlist is never read from the commits being checked:
+        # - PRs: from the trusted base branch.
+        # - Pushes: from the commit before the push, so a push cannot approve its own exception.
+        #   An allowlist change must land in an earlier, separate push (or PR) first.
+        # - New branches and manual runs: from origin/main.
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            ref="origin/$BASE_REF"
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$PUSH_BEFORE" ] \
+               && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] \
+               && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+            ref="$PUSH_BEFORE"
+          else
+            ref="origin/main"
+          fi
+          echo "Reading guardrail allowlist from: $ref"
+          bash .github/qafl/guardrails.sh "$ref"
 
   build-pr:
     name: Windows build + tests (PR, read-only cache)
