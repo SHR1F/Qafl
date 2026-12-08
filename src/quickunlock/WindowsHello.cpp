@@ -40,6 +40,7 @@
 #include <botan/secmem.h>
 
 #include <atomic>
+#include <type_traits>
 #include <cstring>
 #include <memory>
 #include <vector>
@@ -105,11 +106,18 @@ namespace QaflWinRtAbi
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
 #endif
+    // COM vtable layout: IUnknown's three slots, then Invoke in slot 3. A COM interface must NOT declare a
+    // virtual destructor: GCC would place two destructor entries in slot 3 and 4, so Windows would call the
+    // destructor where it expects Invoke (and Release would later free the object a second time).
     template <typename TResult> struct IAsyncOpCompletedHandler : public IUnknown
     {
-        virtual ~IAsyncOpCompletedHandler() = default;
         virtual HRESULT STDMETHODCALLTYPE Invoke(IAsyncOp<TResult>* asyncInfo, AsyncStatus asyncStatus) = 0;
+
+    protected:
+        ~IAsyncOpCompletedHandler() = default;
     };
+    static_assert(!std::has_virtual_destructor<IAsyncOpCompletedHandler<int>>::value,
+                  "COM interfaces must not have a virtual destructor (it would shift Invoke in the vtable)");
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
 #endif
