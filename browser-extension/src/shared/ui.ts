@@ -106,10 +106,17 @@ export function statusDot(status: string) {
   return dot;
 }
 
-export async function copyText(value: string) {
+export async function copyText(value: string, settings?: Settings) {
   // Clipboard writes from an inactive or unfocused document are subject to Chromium's policy.
   await navigator.clipboard.writeText(value);
+  if (settings) {
+    const { scheduleClipboardClear, clipboardClearSeconds } = await import('./clipboard');
+    const seconds = clipboardClearSeconds(settings);
+    if (seconds > 0) await scheduleClipboardClear(value, seconds).catch(() => {});
+  }
 }
+
+export { clipboardClearSeconds } from './clipboard';
 
 export function otpSeconds(now = Date.now()) {
   return 30 - Math.floor(now / 1000) % 30;

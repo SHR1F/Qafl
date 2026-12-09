@@ -2,7 +2,15 @@
 # Builds Release Qafl.exe + keepassxc-proxy.exe + runtime DLLs, compiles Qafl-Setup-<version>-x64.exe
 # via Inno Setup 6, builds Qafl-Browser-<version>-chromium.zip (when browser-extension/ exists),
 # creates Qafl-<version>-win64-portable.zip, writes SHA256SUMS.txt, and publishes all assets to
-# GitHub Releases.
+# a DRAFT GitHub Release. The owner reviews the draft and publishes it by hand; the in-app updater
+# only sees published releases.
+#
+# Release safety:
+# - ci-gate: refuses to release a commit unless the "Qafl CI" workflow (full core + GUI test suite on
+#   the same MSVC/vcpkg toolchain) has succeeded on that exact commit. Push the commit to a branch
+#   and wait for green CI before tagging it.
+# - The Inno Setup installer that ships is installed, launched and uninstalled before publishing.
+# - Existing releases are never modified (no --clobber); delete a broken draft by hand instead.
 name: Qafl Windows Release
 
 on:
@@ -21,9 +29,7 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: write
-  packages: read
+permissions: {}
 
 env:
   VCPKG_COMMIT: 9fa95bf687fa6ae7f2da0673a8067e5fc1515c27
@@ -31,10 +37,34 @@ env:
   MIN_FREE_GB: 20
 
 jobs:
+  ci-gate:
+    name: Require green Qafl CI on this commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Check Qafl CI result for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          ok=$(gh api "repos/$REPO/actions/workflows/qafl-ci.yml/runs?head_sha=$SHA&status=success&per_page=1" --jq '.total_count')
+          if [ "${ok:-0}" -lt 1 ]; then
+            echo "::error::No successful 'Qafl CI' run for $SHA. Push this commit to a branch, wait for green CI, then tag it."
+            exit 1
+          fi
+          echo "Qafl CI passed on $SHA"
+
   release-windows:
     name: Build & Publish Windows x64 Release
+    needs: ci-gate
     runs-on: windows-latest
     timeout-minutes: 360
+    permissions:
+      contents: write
+      packages: read
     steps:
       - name: Resolve release version & tag
         shell: pwsh
@@ -228,9 +258,36 @@ jobs:
           if (-not (Test-Path $setupExe)) { throw "Expected installer missing: $setupExe" }
           "QAFL_RELEASE_DIR=$releaseDir" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
+      - name: Smoke-test the shipped installer (install, launch, uninstall)
+        shell: pwsh
+        run: |
+          $setupExe = Join-Path $env:QAFL_RELEASE_DIR "Qafl-Setup-$env:QAFL_RELEASE_VER-x64.exe"
+          $dir = Join-Path $env:RUNNER_TEMP "qafl-smoke-install"
+          $log = Join-Path $env:RUNNER_TEMP "qafl-smoke-install.log"
+          $p = Start-Process -FilePath $setupExe -PassThru -Wait -ArgumentList @(
+            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=`"$dir`"", "/LOG=`"$log`"")
+          if ($p.ExitCode -ne 0) { Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 40; throw "Installer exited with $($p.ExitCode)" }
+
+          foreach ($req in @('Qafl.exe', 'keepassxc-proxy.exe', 'platforms\qwindows.dll', 'share\translations\keepassxc_ar.qm')) {
+            if (-not (Test-Path (Join-Path $dir $req))) { throw "Installed copy is missing: $req" }
+          }
+
+          # Launch the installed app with --version: it must start (all DLLs resolve) and exit cleanly.
+          $app = Start-Process -FilePath (Join-Path $dir 'Qafl.exe') -ArgumentList '--version' -PassThru
+          if (-not $app.WaitForExit(60000)) { $app.Kill(); throw "Installed Qafl.exe --version did not exit within 60 s" }
+          if ($app.ExitCode -ne 0) { throw "Installed Qafl.exe --version exited with $($app.ExitCode)" }
+
+          $uninst = Get-ChildItem $dir -Filter 'unins*.exe' | Select-Object -First 1
+          if (-not $uninst) { throw "Uninstaller not found in $dir" }
+          $u = Start-Process -FilePath $uninst.FullName -PassThru -Wait -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
+          if ($u.ExitCode -ne 0) { throw "Uninstaller exited with $($u.ExitCode)" }
+          Start-Sleep -Seconds 3
+          if (Test-Path (Join-Path $dir 'Qafl.exe')) { throw "Uninstall left Qafl.exe behind" }
+          Write-Host "Installer smoke test passed."
+
       - name: Setup Node.js (Qafl Browser extension)
         if: hashFiles('browser-extension/package.json') != ''
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '20'
 
@@ -304,6 +361,63 @@ jobs:
           Write-Host "Generated SHA256SUMS.txt:"
           Get-Content -LiteralPath $sumsPath
 
+      - name: Sign SHA256SUMS.txt (Ed25519)
+        shell: pwsh
+        env:
+          QAFL_RELEASE_SIGNING_KEY: ${{ secrets.QAFL_RELEASE_SIGNING_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:QAFL_RELEASE_SIGNING_KEY)) {
+            throw "QAFL_RELEASE_SIGNING_KEY secret is empty; refusing to publish an unsigned release."
+          }
+          $sumsPath = Join-Path $env:QAFL_RELEASE_DIR "SHA256SUMS.txt"
+          if (-not (Test-Path -LiteralPath $sumsPath)) { throw "SHA256SUMS.txt missing before signing." }
+          $keyPath = Join-Path $env:RUNNER_TEMP "qafl-release-signing-key.pem"
+          $pubPath = Join-Path $env:RUNNER_TEMP "qafl-release-signing-pub.pem"
+          $sigBin = Join-Path $env:RUNNER_TEMP "SHA256SUMS.txt.sig.bin"
+          try {
+            [System.IO.File]::WriteAllText($keyPath, $env:QAFL_RELEASE_SIGNING_KEY, [System.Text.Encoding]::ASCII)
+            $openssl = Get-Command openssl -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $openssl) { throw "openssl not found on runner." }
+            $osslVersion = & $openssl.Source version
+            if ($osslVersion -notmatch '^OpenSSL [3-9]\.') { throw "OpenSSL 3+ required for Ed25519 -rawin, found: $osslVersion" }
+            & $openssl.Source pkeyutl -sign -rawin -inkey $keyPath -in $sumsPath -out $sigBin
+            if ($LASTEXITCODE -ne 0) { throw "openssl signing failed." }
+            $sigBytes = [System.IO.File]::ReadAllBytes($sigBin)
+            if ($sigBytes.Length -ne 64) { throw "Ed25519 signature must be 64 bytes, got $($sigBytes.Length)." }
+            $sigB64 = [System.Convert]::ToBase64String($sigBytes)
+            $sigPath = Join-Path $env:QAFL_RELEASE_DIR "SHA256SUMS.txt.sig"
+            [System.IO.File]::WriteAllText($sigPath, $sigB64, [System.Text.Encoding]::ASCII)
+            # Verify against the public key(s) PINNED IN THE APP, not one derived from the secret:
+            # a mismatched secret would otherwise ship a release every updater rejects.
+            $keyHeader = Get-Content -Raw "src/gui/styles/qafl/QaflReleaseKey.h"
+            if ($keyHeader -notmatch 'kReleaseKeyConfigured\s*=\s*true') {
+              throw "QaflReleaseKey.h has no configured release key (kReleaseKeyConfigured is not true)."
+            }
+            $arrayBody = [regex]::Match($keyHeader, 'kPinnedReleasePublicKeys\[\]\s*=\s*\{(?<body>[^}]*)\}').Groups['body'].Value
+            $pinned = [regex]::Matches($arrayBody, '"(?<k>[A-Za-z0-9+/=]{44})"') | ForEach-Object { $_.Groups['k'].Value }
+            if (-not $pinned) { throw "No pinned release public keys found in QaflReleaseKey.h." }
+            $sigCheck = Join-Path $env:RUNNER_TEMP "SHA256SUMS.txt.verify.bin"
+            [System.IO.File]::WriteAllBytes($sigCheck, $sigBytes)
+            $derPrefix = [byte[]](0x30,0x2a,0x30,0x05,0x06,0x03,0x2b,0x65,0x70,0x03,0x21,0x00)
+            $matched = $false
+            foreach ($k in $pinned) {
+              $raw = [System.Convert]::FromBase64String($k)
+              if ($raw.Length -ne 32) { continue }
+              $pem = "-----BEGIN PUBLIC KEY-----`n" + [System.Convert]::ToBase64String($derPrefix + $raw) + "`n-----END PUBLIC KEY-----`n"
+              [System.IO.File]::WriteAllText($pubPath, $pem, [System.Text.Encoding]::ASCII)
+              & $openssl.Source pkeyutl -verify -rawin -pubin -inkey $pubPath -in $sumsPath -sigfile $sigCheck *> $null
+              if ($LASTEXITCODE -eq 0) { $matched = $true; break }
+            }
+            if (-not $matched) { throw "Signature does not verify against any key pinned in QaflReleaseKey.h (wrong QAFL_RELEASE_SIGNING_KEY?)." }
+            Write-Host "Signed SHA256SUMS.txt -> SHA256SUMS.txt.sig (verified against the pinned app key)."
+          } finally {
+            if (Test-Path -LiteralPath $keyPath) { Remove-Item -LiteralPath $keyPath -Force -ErrorAction SilentlyContinue }
+            if (Test-Path -LiteralPath $pubPath) { Remove-Item -LiteralPath $pubPath -Force -ErrorAction SilentlyContinue }
+            if (Test-Path -LiteralPath $sigBin) { Remove-Item -LiteralPath $sigBin -Force -ErrorAction SilentlyContinue }
+            $sigCheckPath = Join-Path $env:RUNNER_TEMP "SHA256SUMS.txt.verify.bin"
+            if (Test-Path -LiteralPath $sigCheckPath) { Remove-Item -LiteralPath $sigCheckPath -Force -ErrorAction SilentlyContinue }
+          }
+
       - name: Upload Release Artifacts (workflow archive)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -324,25 +438,31 @@ jobs:
           $extZip = Join-Path $dir "Qafl-Browser-$ver-chromium.zip"
           $sums = Join-Path $dir "SHA256SUMS.txt"
 
+          $sumsSig = Join-Path $dir "SHA256SUMS.txt.sig"
+          if (-not (Test-Path -LiteralPath $sumsSig)) { throw "SHA256SUMS.txt.sig missing; refusing to publish unsigned release." }
+
           $assets = @($setup, $zip)
           if (Test-Path -LiteralPath $extZip) {
             $assets += $extZip
           }
           $assets += $sums
+          $assets += $sumsSig
 
           gh release view $tag 2>$null | Out-Null
-          $exists = ($LASTEXITCODE -eq 0)
-
-          if ($exists) {
-            & gh release upload $tag @assets --clobber
-          } else {
-            $ghArgs = @('release', 'create', $tag) + $assets + @(
-              '--title', "Qafl $ver",
-              '--generate-notes'
-            )
-            if ($env:QAFL_IS_PRERELEASE -eq 'true') {
-              $ghArgs += '--prerelease'
-            }
-            & gh @ghArgs
+          if ($LASTEXITCODE -eq 0) {
+            throw "Release $tag already exists. Releases are never overwritten; delete the draft by hand or bump the version."
           }
-          if ($LASTEXITCODE -ne 0) { throw "Failed to publish GitHub Release $tag" }
+
+          # Always a draft: the owner reviews it and publishes it by hand.
+          $ghArgs = @('release', 'create', $tag) + $assets + @(
+            '--title', "Qafl $ver",
+            '--generate-notes',
+            '--draft',
+            '--verify-tag'
+          )
+          if ($env:QAFL_IS_PRERELEASE -eq 'true') {
+            $ghArgs += '--prerelease'
+          }
+          & gh @ghArgs
+          if ($LASTEXITCODE -ne 0) { throw "Failed to create draft GitHub Release $tag" }
+          Write-Host "Draft release $tag created. Review and publish it on GitHub."

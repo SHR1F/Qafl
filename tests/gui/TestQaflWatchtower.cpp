@@ -766,6 +766,9 @@ private slots:
         cancelDraftPrompt.stop();
         QVERIFY(prompted && vault->isEntryEditActive() && !page->isVisible());
         vault->findChild<QPushButton*>("qaflEditCancel")->click();
+        QCoreApplication::processEvents();
+        m_window->activateWindow();
+        QCoreApplication::processEvents();
 
         auto* search = m_window->findChild<QLineEdit*>("searchEdit");
         QVERIFY(search);

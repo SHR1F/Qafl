@@ -34,6 +34,7 @@
 #include "gui/MessageWidget.h"
 #include "keeshare/KeeShare.h"
 #include "keys/ChallengeResponseKey.h"
+#include "mock/MockQueuedChallengeResponseKey.h"
 
 #include <atomic>
 
@@ -47,6 +48,8 @@ public:
         QSemaphore resume;
     };
 
+public:
+    SaveChallenge() = default;
     explicit SaveChallenge(QSharedPointer<Gate> gate)
         : m_gate(std::move(gate))
     {
@@ -59,7 +62,7 @@ public:
 
     bool challenge(const QByteArray& seed) override
     {
-        if (m_gate->armed.exchange(false)) {
+        if (m_gate && m_gate->armed.exchange(false)) {
             m_gate->entered.release();
             if (!m_gate->resume.tryAcquire(1, 10000)) {
                 setError(QStringLiteral("Timed out waiting for the test to release the snapshot"));
@@ -73,6 +76,11 @@ public:
     QByteArray rawKey() const override
     {
         return m_response;
+    }
+
+    const QSharedPointer<Gate>& gate() const
+    {
+        return m_gate;
     }
 
 private:
@@ -193,7 +201,8 @@ private slots:
         QVERIFY(db->committedRevision() < db->dirtyRevision());
         gate->resume.release();
 
-        QVERIFY(db->waitForPendingSaves());
+        QString saveError;
+        QVERIFY2(db->waitForPendingSaves(&saveError), qPrintable(saveError));
         QCOMPARE(db->committedRevision(), db->dirtyRevision());
         QCOMPARE(states.size(), 3); // Initial write, one follow-up, then Saved
         QCOMPARE(saved.size(), 1);
@@ -243,25 +252,166 @@ private slots:
         const auto impossibleBackup = path + "/backup.kdbx";
 
         QSignalSpy state(db.data(), &Database::saveStateChanged);
+        QSignalSpy backupSpy(db.data(), &Database::backupFailed);
         QVERIFY(db->saveAsync(Database::Atomic, impossibleBackup));
         QString error;
-        QVERIFY(!db->waitForPendingSaves(&error));
-        QCOMPARE(state.constLast().at(0).value<Database::SaveState>(), Database::SaveState::Failed);
-        QVERIFY(error.contains(impossibleBackup));
-        QVERIFY(db->isModified());
-        QVERIFY(!db->save(Database::Atomic, impossibleBackup, &error));
-        QVERIFY(error.contains(impossibleBackup));
+        QVERIFY2(db->waitForPendingSaves(&error), qPrintable(error));
+        QCOMPARE(state.constLast().at(0).value<Database::SaveState>(), Database::SaveState::Saved);
+        QCOMPARE(backupSpy.size(), 1);
+        QCOMPARE(backupSpy.constFirst().at(0).toString(), impossibleBackup);
+        QVERIFY(!backupSpy.constFirst().at(1).toString().isEmpty());
+        QVERIFY(!db->isModified());
 
         Database reopened;
         QVERIFY(reopened.open(path, db->key()));
-        QCOMPARE(reopened.rootGroup()->entries().constFirst()->notes(), QString("previous revision"));
+        QCOMPARE(reopened.rootGroup()->entries().constFirst()->notes(), QString("pending revision"));
 
-        const auto backup = dir.filePath("backups/vault.kdbx");
-        QVERIFY2(db->save(Database::Atomic, backup, &error), qPrintable(error));
-        QVERIFY(reopened.open(backup, db->key()));
-        QCOMPARE(reopened.rootGroup()->entries().constFirst()->notes(), QString("previous revision"));
+        QVERIFY2(db->save(Database::Atomic, impossibleBackup, &error), qPrintable(error));
         QVERIFY(reopened.open(path, db->key()));
         QCOMPARE(reopened.rootGroup()->entries().constFirst()->notes(), QString("pending revision"));
+    }
+
+    void previousParentGroupVersion()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        auto db = createDatabase();
+        QVERIFY(db);
+        auto* entry = addEntry(*db);
+        entry->setNotes("to be recycled");
+        db->recycleEntry(entry);
+        QVERIFY(entry->previousParentGroupUuid() == db->rootGroup()->uuid());
+        const auto path = dir.filePath("vault.kdbx");
+        QString error;
+        QVERIFY2(db->saveAs(path, Database::Atomic, {}, &error), qPrintable(error));
+        Database reopened;
+        QVERIFY(reopened.open(path, db->key()));
+        QCOMPARE(reopened.formatVersion(), KeePass2::FILE_VERSION_4_1);
+        const auto* restored = reopened.rootGroup()->findEntryByUuid(entry->uuid());
+        QVERIFY(restored);
+        QCOMPARE(restored->previousParentGroupUuid(), db->rootGroup()->uuid());
+    }
+
+    void queuedChallengeDoesNotDeadlock()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QSemaphore delivered;
+        auto* notifier = new MockTouchNotifier();
+        const auto notifierGuard = qScopeGuard([notifier] { delete notifier; });
+        auto receiver = new MockTouchReceiver(&delivered);
+        const auto receiverGuard = qScopeGuard([receiver] { delete receiver; });
+        connect(notifier, &MockTouchNotifier::touchRequested, receiver, &MockTouchReceiver::onTouchRequested,
+                Qt::QueuedConnection);
+        std::atomic_bool armed = false;
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("queued-challenge")));
+        {
+            auto cr = QSharedPointer<MockQueuedChallengeResponseKey>::create(notifier, receiver, &delivered, &armed);
+            key->addChallengeResponseKey(cr);
+        }
+        auto db = QSharedPointer<Database>::create();
+        db->setKdf(KeePass2::uuidToKdf(KeePass2::KDF_AES_KDBX4));
+        db->kdf()->setRounds(1);
+        QVERIFY(db->setKey(key));
+        auto* entry = new Entry();
+        entry->setUuid(QUuid::createUuid());
+        entry->setTitle(QStringLiteral("entry"));
+        entry->setGroup(db->rootGroup());
+        const auto path = dir.filePath("vault.kdbx");
+        db->setFilePath(path);
+        armed = true;
+        QString error;
+        QVERIFY2(db->save(Database::Atomic, {}, &error), qPrintable(error));
+        QVERIFY(db->waitForPendingSaves(&error));
+        Database reopened;
+        QVERIFY(reopened.open(path, key));
+        QVERIFY(reopened.rootGroup()->findEntryByUuid(entry->uuid()));
+    }
+
+    void keyChangeFlushesWithNewKey()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto gate = QSharedPointer<SaveChallenge::Gate>::create();
+        auto db = createDatabase(KeePass2::KDF_AES_KDBX4, gate);
+        QVERIFY(db);
+        const auto path = dir.filePath("vault.kdbx");
+        QVERIFY(db->saveAs(path));
+        auto* entry = addEntry(*db);
+        entry->setNotes("key change test");
+        gate->armed = true;
+        QVERIFY(db->saveAsync());
+        const auto release = qScopeGuard([&] { gate->resume.release(); });
+        QVERIFY(gate->entered.tryAcquire(1, 5000));
+        auto newKey = QSharedPointer<CompositeKey>::create();
+        newKey->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("new-master-key")));
+        newKey->addChallengeResponseKey(QSharedPointer<SaveChallenge>::create(gate));
+        QVERIFY(db->setKey(newKey));
+        QVERIFY(db->keySavePending());
+        gate->resume.release();
+        QString error;
+        QVERIFY2(db->flushKeyChange(Database::Atomic, {}, &error), qPrintable(error));
+        QVERIFY(!db->keySavePending());
+        QVERIFY(!db->isModified());
+        Database reopened;
+        QVERIFY(reopened.open(path, newKey));
+        QCOMPARE(reopened.rootGroup()->entries().size(), 1);
+    }
+
+    void keyChangeFailureKeepsModified()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        auto db = createDatabase();
+        QVERIFY(db);
+        const auto path = dir.filePath("vault.kdbx");
+        QVERIFY(db->saveAs(path));
+        auto* entry = addEntry(*db);
+        entry->setNotes("keep me");
+        auto newKey = QSharedPointer<CompositeKey>::create();
+        newKey->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("unflushed-key")));
+        QVERIFY(db->setKey(newKey));
+        db->setFilePath(dir.filePath("missing/vault.kdbx"));
+        QString error;
+        QVERIFY(!db->flushKeyChange(Database::Atomic, {}, &error));
+        QVERIFY(db->isModified());
+        QVERIFY(db->keySavePending());
+        db->setFilePath(path);
+        QVERIFY2(db->flushKeyChange(Database::Atomic, {}, &error), qPrintable(error));
+        Database reopened;
+        QVERIFY(reopened.open(path, newKey));
+    }
+
+    void discardCancelsInFlightSave()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto gate = QSharedPointer<SaveChallenge::Gate>::create();
+        auto db = createDatabase(KeePass2::KDF_AES_KDBX4, gate);
+        QVERIFY(db);
+        const auto path = dir.filePath("vault.kdbx");
+        auto* entry = addEntry(*db);
+        entry->setNotes("committed");
+        QVERIFY(db->saveAs(path, Database::TempFile));
+        QFile committedFile(path);
+        QVERIFY(committedFile.open(QIODevice::ReadOnly));
+        const auto committedBytes = committedFile.readAll();
+        committedFile.close();
+        entry->setNotes("discard this edit");
+        gate->armed = true;
+        QVERIFY(db->saveAsync(Database::TempFile));
+        const auto release = qScopeGuard([&] { gate->resume.release(); });
+        QVERIFY(gate->entered.tryAcquire(1, 5000));
+        db->discardPendingSave();
+        gate->resume.release();
+        QString error;
+        QVERIFY2(!db->waitForPendingSaves(&error), qPrintable(error));
+        db->releaseData();
+        QFile afterFile(path);
+        QVERIFY(afterFile.open(QIODevice::ReadOnly));
+        QCOMPARE(afterFile.readAll(), committedBytes);
+        afterFile.close();
     }
 
     void externalChangeBeforeCommit()
@@ -345,23 +495,19 @@ private slots:
 
         entry->setNotes("recover me");
         QSignalSpy states(&widget, &DatabaseWidget::saveStateChanged);
+        QSignalSpy backupSpy(&widget, &DatabaseWidget::backupFailed);
         QVERIFY(widget.save());
         QTRY_COMPARE(states.size(), 2);
-        QCOMPARE(states.constLast().at(0).value<DatabaseWidget::SaveState>(), DatabaseWidget::SaveState::Failed);
+        // B2: a backup failure is a non-fatal warning; the save itself succeeds.
+        QVERIFY2(states.constLast().at(0).value<DatabaseWidget::SaveState>() == DatabaseWidget::SaveState::Saved,
+                 qPrintable(states.constLast().at(2).toString()));
+        QCOMPARE(backupSpy.size(), 1);
         QVERIFY(widget.isEnabled());
-        const auto copyPath = dir.filePath("copy.kdbx");
-        fileDialog()->setNextFileName(copyPath);
-        banner->actions().at(1)->trigger();
-        QCOMPARE(db->filePath(), path);
-        QVERIFY(db->isModified());
-        Database copy;
-        QVERIFY(copy.open(copyPath, db->key()));
-        QCOMPARE(copy.rootGroup()->entries().constFirst()->notes(), QString("recover me"));
-
-        config()->set(Config::BackupBeforeSave, false);
-        banner->actions().at(0)->trigger();
-        QTRY_VERIFY(!db->isModified());
-        QCOMPARE(states.constLast().at(0).value<DatabaseWidget::SaveState>(), DatabaseWidget::SaveState::Saved);
+        QVERIFY(!banner->text().isEmpty());
+        QVERIFY(!db->isModified());
+        Database reopened;
+        QVERIFY(reopened.open(path, db->key()));
+        QCOMPARE(reopened.rootGroup()->entries().constFirst()->notes(), QString("recover me"));
     }
 
     void lockOrClose_data()

@@ -187,6 +187,123 @@ namespace
         Q_ASSERT(saved);
         return db;
     }
+
+    // Minimal in-memory ICloudProvider for engine-level sync-cycle tests. fetchMetadata and
+    // downloadFile report a canned remote blob; downloadFile first invokes onDownload (if set)
+    // to simulate local edits landing while the download is in flight, then completes
+    // synchronously. uploadFile records the uploaded ciphertext and returns uploadRev.
+    class MockSyncProvider final : public ICloudProvider
+    {
+    public:
+        explicit MockSyncProvider(QObject* parent = nullptr)
+            : ICloudProvider(parent)
+        {
+        }
+
+        ProviderType type() const override
+        {
+            return ProviderType::SyncedFolder;
+        }
+        QString providerName() const override
+        {
+            return QStringLiteral("Mock Sync");
+        }
+        bool requiresAuth() const override
+        {
+            return false;
+        }
+
+        void testConnection(const SyncProfile&, const OAuthTokenSet&, SyncCallback cb) override
+        {
+            SyncResult res;
+            res.ok = true;
+            res.meta = meta;
+            if (cb) {
+                cb(res);
+            }
+        }
+        void fetchMetadata(const SyncProfile&, const OAuthTokenSet&, SyncCallback cb) override
+        {
+            SyncResult res;
+            res.ok = true;
+            res.meta = meta;
+            if (cb) {
+                cb(res);
+            }
+        }
+        void downloadFile(const SyncProfile&, const OAuthTokenSet&, SyncCallback cb) override
+        {
+            if (onDownload) {
+                onDownload();
+            }
+            SyncResult res;
+            res.ok = true;
+            res.data = remoteCiphertext;
+            res.meta = meta;
+            if (cb) {
+                cb(res);
+            }
+        }
+        void uploadFile(const SyncProfile&,
+                        const OAuthTokenSet&,
+                        const QByteArray& ciphertext,
+                        const QString& expectedRev,
+                        SyncCallback cb) override
+        {
+            ++uploadCalls;
+            lastUploadedCiphertext = ciphertext;
+            lastExpectedRev = expectedRev;
+            SyncResult res;
+            res.ok = true;
+            res.meta = meta;
+            res.meta.etagOrRev = uploadRev;
+            if (cb) {
+                cb(res);
+            }
+        }
+
+        RemoteFileMeta meta;
+        QByteArray remoteCiphertext;
+        QString uploadRev = QStringLiteral("rev-up-1");
+        int uploadCalls = 0;
+        QByteArray lastUploadedCiphertext;
+        QString lastExpectedRev;
+        std::function<void()> onDownload;
+    };
+
+    QByteArray readAllBytes(const QString& path)
+    {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            return {};
+        }
+        return file.readAll();
+    }
+
+    bool writeAllBytes(const QString& path, const QByteArray& data)
+    {
+        QFile file(path);
+        return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
+    }
+
+    bool vaultFileContainsEntry(const QString& path, const QString& password, const QUuid& uuid)
+    {
+        auto db = QSharedPointer<Database>::create();
+        QString err;
+        if (!db->open(path, makeKey(password), &err)) {
+            return false;
+        }
+        return db->rootGroup()->findEntryByUuid(uuid) != nullptr;
+    }
+
+    Entry* addEntryWithUuid(Database* db, const QUuid& uuid, const QString& title)
+    {
+        auto* entry = new Entry();
+        entry->setUuid(uuid);
+        entry->setTitle(title);
+        entry->setGroup(db->rootGroup());
+        return entry;
+    }
 } // namespace
 
 void TestQaflCloudSync::initTestCase()
@@ -1620,6 +1737,147 @@ void TestQaflCloudSync::retiredCloudCachePathRedirectsAfterCloudToLocalMigration
         // Retired cache path must NOT match profileForVault directly, and resolveMigratedVaultPath must redirect to permanentLocal!
         QVERIFY(!mgr.profileForVault(retiredCachePath).has_value());
         QCOMPARE(mgr.resolveMigratedVaultPath(retiredCachePath), permanentLocal);
+    }
+
+void TestQaflCloudSync::fastForwardNeverLosesLocalEdits()
+    {
+        // Shared setup: local vault and "remote" vault start byte-identical (one BaseEntry).
+        // The profile reports lastSyncedHash/rev of the base bytes, while the mock reports a
+        // newer remote rev whose ciphertext is the remote file's bytes (also containing only
+        // BaseEntry). That forces the Case-4 fast-forward path unless a local edit intervenes.
+        const QString password = QStringLiteral("FfRacePass-42!");
+
+        struct Outcome
+        {
+            QByteArray localBytes;
+            QByteArray servedRemoteBytes;
+            QByteArray uploadedBytes;
+            int uploadCalls = 0;
+            QString lastExpectedRev;
+            QString lastSyncedRev;
+            QByteArray lastSyncedHash;
+            SyncState state = SyncState::Error;
+            QString stateError;
+            bool inMemoryHasEntry = false;
+            bool localFileHasEntryBeforeSync = false;
+            bool setupOk = false;
+        };
+
+        const auto runScenario = [&](bool saveLocalEdit, bool addLocalEdit, const QUuid& localUuid) -> Outcome {
+            Outcome out;
+            QTemporaryDir dir;
+            if (!dir.isValid()) {
+                return out;
+            }
+            const QString localPath = dir.filePath(QStringLiteral("LocalFf.kdbx"));
+            const QString remotePath = dir.filePath(QStringLiteral("RemoteFf.kdbx"));
+
+            auto localDb = createSavedVault(localPath, password, QStringLiteral("BaseEntry"));
+            if (!QFile::copy(localPath, remotePath)) {
+                return out;
+            }
+            const QByteArray baseHash = computeFileSha256(localPath);
+            const QByteArray remoteCiphertext = readAllBytes(remotePath);
+            if (remoteCiphertext.isEmpty()) {
+                return out;
+            }
+            out.setupOk = true;
+
+            MockSyncProvider provider;
+            provider.remoteCiphertext = remoteCiphertext;
+            provider.meta.exists = true;
+            provider.meta.etagOrRev = QStringLiteral("rev-remote-2");
+            provider.meta.fileId = QStringLiteral("mock-file-1");
+
+            CloudSyncEngine engine(localDb, &provider, nullptr);
+            SyncProfile profile;
+            profile.profileId = QStringLiteral("ff-race-test");
+            profile.localFilePath = localPath;
+            profile.remotePath = remotePath;
+            profile.provider = ProviderType::SyncedFolder;
+            profile.lastSyncedRev = QString::fromLatin1(baseHash);
+            profile.lastSyncedHash = baseHash;
+            profile.enabled = true;
+            engine.setProfile(profile);
+
+            if (addLocalEdit) {
+                provider.onDownload = [&]() {
+                    addEntryWithUuid(localDb.data(), localUuid, QStringLiteral("LocalRaceEntry"));
+                    if (saveLocalEdit) {
+                        QString err;
+                        const bool saved = localDb->save(Database::Atomic, {}, &err);
+                        Q_ASSERT(saved);
+                    }
+                };
+            }
+
+            engine.syncNow();
+
+            out.servedRemoteBytes = remoteCiphertext;
+            out.localBytes = readAllBytes(localPath);
+            out.uploadedBytes = provider.lastUploadedCiphertext;
+            out.uploadCalls = provider.uploadCalls;
+            out.lastExpectedRev = provider.lastExpectedRev;
+            out.lastSyncedRev = engine.profile().lastSyncedRev;
+            out.lastSyncedHash = engine.profile().lastSyncedHash;
+            out.state = engine.state();
+            out.stateError = engine.lastError();
+            out.inMemoryHasEntry = localDb->rootGroup()->findEntryByUuid(localUuid) != nullptr;
+            out.localFileHasEntryBeforeSync = vaultFileContainsEntry(localPath, password, localUuid);
+            return out;
+        };
+
+        // (a) Normal fast-forward (no local change): adopt remote bytes, update rev, no upload.
+        {
+            const auto out = runScenario(false, false, QUuid());
+            QVERIFY(out.setupOk);
+            QVERIFY2(out.state == SyncState::Synced, qPrintable(out.stateError));
+            QCOMPARE(out.uploadCalls, 0);
+            // Local file is byte-identical to the remote ciphertext the mock served
+            // (captured in uploadedBytes' sibling field via the scenario's served blob).
+            QCOMPARE(out.localBytes, out.servedRemoteBytes);
+            QCOMPARE(QCryptographicHash::hash(out.localBytes, QCryptographicHash::Sha256).toHex(), out.lastSyncedHash);
+            QCOMPARE(out.lastSyncedRev, QStringLiteral("rev-remote-2"));
+            QVERIFY(!out.inMemoryHasEntry);
+        }
+
+        // (b) Local entry added AND saved to disk while download is in flight.
+        {
+            const QUuid localUuid = QUuid::createUuid();
+            const auto out = runScenario(true, true, localUuid);
+            QVERIFY(out.setupOk);
+            QVERIFY2(out.state == SyncState::Synced, qPrintable(out.stateError));
+            QVERIFY(out.inMemoryHasEntry);
+            QVERIFY2(out.localFileHasEntryBeforeSync, "local entry should be on disk after sync");
+            QCOMPARE(out.lastExpectedRev, QStringLiteral("rev-remote-2"));
+            QVERIFY(out.uploadCalls >= 1);
+            // Uploaded file must contain the local-only entry.
+            QTemporaryDir uploadDir;
+            QVERIFY(uploadDir.isValid());
+            const QString uploadPath = uploadDir.filePath(QStringLiteral("Uploaded.kdbx"));
+            QVERIFY(writeAllBytes(uploadPath, out.uploadedBytes));
+            QVERIFY2(vaultFileContainsEntry(uploadPath, password, localUuid),
+                     "uploaded ciphertext must contain the local entry");
+        }
+
+        // (c) Local entry added but NOT saved (db modified) while download is in flight.
+        {
+            const QUuid localUuid = QUuid::createUuid();
+            const auto out = runScenario(false, true, localUuid);
+            QVERIFY(out.setupOk);
+            QVERIFY2(out.state == SyncState::Synced, qPrintable(out.stateError));
+            // Remote ciphertext must NOT have been adopted over the unsaved edit.
+            QVERIFY(out.inMemoryHasEntry);
+            QVERIFY2(out.localFileHasEntryBeforeSync, "local entry should be persisted after sync");
+            QCOMPARE(out.lastExpectedRev, QStringLiteral("rev-remote-2"));
+            QVERIFY(out.uploadCalls >= 1);
+            QTemporaryDir uploadDir;
+            QVERIFY(uploadDir.isValid());
+            const QString uploadPath = uploadDir.filePath(QStringLiteral("Uploaded.kdbx"));
+            QVERIFY(writeAllBytes(uploadPath, out.uploadedBytes));
+            QVERIFY2(vaultFileContainsEntry(uploadPath, password, localUuid),
+                     "uploaded ciphertext must contain the local entry");
+        }
     }
 
 QTEST_GUILESS_MAIN(TestQaflCloudSync)

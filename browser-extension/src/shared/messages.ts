@@ -2,6 +2,8 @@ export type Connection = 'disconnected' | 'unpaired' | 'locked' | 'connected';
 export type Theme = 'system' | 'light' | 'dark';
 export type Language = 'en' | 'ar';
 
+export type ClipboardClear = 0 | 10 | 30 | 60;
+
 export const defaults = {
   theme: 'system' as Theme,
   language: 'en' as Language,
@@ -10,6 +12,7 @@ export const defaults = {
   otp: true,
   passkeys: true,
   autoSubmit: false,
+  clipboardClear: 30 as ClipboardClear,
   neverAsk: [] as string[],
 };
 export type Settings = typeof defaults;
@@ -69,6 +72,13 @@ export type RuntimeRequest =
   | { type: 'rememberStep'; username: string }
   | { type: 'save'; token: string; title: string; username: string; password: string }
   | (Signal<'dismiss' | 'never'> & { token: string })
+  | { type: 'menuOpen'; token: string; kind: FieldKindName }
+  | { type: 'menuRequest'; token: string }
+  | { type: 'menuSelect'; token: string; uuid: string; isTrusted?: boolean }
+  | { type: 'menuGenerated'; token: string; password: string; isTrusted?: boolean }
+  | { type: 'menuDismiss'; token: string }
+  | { type: 'menuUnlock'; token: string; isTrusted?: boolean }
+  | { type: 'armClipboardClear'; hash: string }
   | { type: 'passkey'; action: 'passkeys-get' | 'passkeys-register'; publicKey: Record<string, unknown> };
 
 export type FrameMessage =
@@ -76,7 +86,17 @@ export type FrameMessage =
   | { type: 'draftAvailable' }
   | { type: 'frameCheck'; expectedUrl: string }
   | { type: 'frameFill'; expectedUrl: string; uuid: string }
-  | { type: 'frameGenerate'; expectedUrl: string; password: string };
+  | { type: 'frameGenerate'; expectedUrl: string; password: string }
+  | { type: 'menuSelect'; token: string; uuid: string; isTrusted: boolean }
+  | { type: 'menuGenerated'; token: string; password: string; isTrusted: boolean }
+  | { type: 'menuControl'; token: string; control: 'dismiss' | 'unlock' };
+
+/** Data handed to the inline menu iframe over chrome.runtime messaging. */
+export interface MenuListing extends Listing {
+  kind: FieldKindName;
+}
+
+export type FieldKindName = 'username' | 'password' | 'new-password' | 'otp';
 
 export async function request<T>(message: RuntimeRequest): Promise<T> {
   const reply = await chrome.runtime.sendMessage(message) as { ok: boolean; value: T } | undefined;
@@ -110,6 +130,7 @@ export function safeSettings(value: unknown): Settings {
     otp: typeof input.otp === 'boolean' ? input.otp : defaults.otp,
     passkeys: typeof input.passkeys === 'boolean' ? input.passkeys : defaults.passkeys,
     autoSubmit: input.autoSubmit === true,
+    clipboardClear: [0, 10, 30, 60].includes(input.clipboardClear as ClipboardClear) ? input.clipboardClear! : defaults.clipboardClear,
     neverAsk: Array.isArray(input.neverAsk)
       ? [...new Set(input.neverAsk.flatMap(origin => typeof origin === 'string' && siteUrl(origin)?.origin === origin ? [origin] : []))]
       : [],

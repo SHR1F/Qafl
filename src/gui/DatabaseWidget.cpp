@@ -240,7 +240,24 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
     connect(m_historyEditEntryWidget, SIGNAL(editFinished(bool)), SLOT(switchBackToEntryEdit()));
     connect(m_editGroupWidget, SIGNAL(editFinished(bool)), SLOT(switchToMainView(bool)));
     connect(m_reportsDialog, SIGNAL(editFinished(bool)), SLOT(switchToMainView(bool)));
-    connect(m_databaseSettingDialog, SIGNAL(editFinished(bool)), SLOT(switchToMainView(bool)));
+    connect(m_databaseSettingDialog, &DatabaseSettingsDialog::editFinished, this, [this](bool accepted) {
+        if (accepted && m_db->keySavePending()) {
+            QString error;
+            const bool ok = m_db->flushKeyChange(saveAction(), backupFilePath(m_db->filePath()), &error);
+            if (!ok) {
+                switchToMainView(false);
+                showMessage(tr("Writing the database failed: %1").arg(error),
+                            MessageWidget::Error,
+                            true,
+                            MessageWidget::LongAutoHideTimeout);
+                return;
+            }
+            // The synchronous flush marks the database clean before the delayed databaseModified signal fires,
+            // so pick up remote-sync settings edited in the same dialog here.
+            refreshRemoteSettings();
+        }
+        switchToMainView(accepted);
+    });
     connect(m_databaseOpenWidget, SIGNAL(dialogFinished(bool)), SLOT(loadDatabase(bool)));
     connect(this, SIGNAL(currentChanged(int)), SLOT(emitCurrentModeChanged()));
     connect(this, SIGNAL(requestGlobalAutoType(const QString&)), parent, SLOT(performGlobalAutoType(const QString&)));
@@ -1436,6 +1453,16 @@ void DatabaseWidget::connectDatabaseSignals()
     connect(m_db.data(), &Database::groupDataChanged, this, groupPathsChanged);
     connect(m_db.data(), &Database::groupMoved, this, groupPathsChanged);
     connect(m_db.data(), &Database::databaseSaved, this, &DatabaseWidget::databaseSaved);
+    connect(m_db.data(), &Database::backupFailed, this, &DatabaseWidget::backupFailed);
+    connect(m_db.data(), &Database::backupFailed, this, [this](const QString&, const QString& error) {
+        if (!m_db) {
+            return;
+        }
+        m_saveMessageWidget->showMessage(
+            tr("Backup failed; the database was still saved. %1").arg(error),
+            MessageWidget::Warning,
+            MessageWidget::LongAutoHideTimeout);
+    });
     connect(m_db.data(), &Database::saveStateChanged, this, &DatabaseWidget::onSaveStateChanged);
     connect(m_db.data(), &Database::databaseFileChanged, this, &DatabaseWidget::reloadDatabaseFile);
     connect(m_db.data(), &Database::databaseNonDataChanged, this, &DatabaseWidget::databaseNonDataChanged);
@@ -2119,14 +2146,19 @@ void DatabaseWidget::onGroupChanged()
     emit groupChanged();
 }
 
-void DatabaseWidget::onDatabaseModified()
+void DatabaseWidget::refreshRemoteSettings()
 {
-    refreshSearch();
     const auto remoteProgramSettings = m_db->metadata()->customData()->value(CustomData::RemoteProgramSettings);
     if (m_remoteProgramSettings != remoteProgramSettings) {
         m_remoteProgramSettings = remoteProgramSettings;
         m_remoteSettings->loadSettings();
     }
+}
+
+void DatabaseWidget::onDatabaseModified()
+{
+    refreshSearch();
+    refreshRemoteSettings();
     if (m_conflictPending && !isEntryEditActive() && !isGroupEditActive()) {
         reloadDatabaseFile(true);
         return;
@@ -2394,6 +2426,9 @@ bool DatabaseWidget::lock()
                                                  message,
                                                  MessageBox::Save | MessageBox::Discard | MessageBox::Cancel,
                                                  MessageBox::Save);
+        if (result == MessageBox::Discard) {
+            m_db->discardPendingSave();
+        }
         if (result == MessageBox::Cancel || (result == MessageBox::Save && !flush())) {
             m_attemptingLock = false;
             return false;

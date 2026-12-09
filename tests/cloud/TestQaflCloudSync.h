@@ -48,6 +48,7 @@ private slots:
     void cloudOnlyDetachKeepsFriendlyNameUntilReopen();
     void cloudOnlyDetachPreservesUnsyncedCacheAndPurgesSynced();
     void retiredCloudCachePathRedirectsAfterCloudToLocalMigration();
+    void fastForwardNeverLosesLocalEdits();
 
 private:
     QTemporaryDir m_configDir;

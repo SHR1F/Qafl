@@ -2711,6 +2711,15 @@ namespace Qafl::Layout
                         m_ui->verticalLayout_3->removeWidget(m_editor);
                     }
                     m_preview->setVisible(!m_previewWasHidden);
+                    // Closing the inline editor must not strand focus on the removed
+                    // editor or deactivate the main window; hand focus back to the
+                    // entry view so shortcuts (e.g. Ctrl+K) keep working.
+                    if (auto* database = databaseWidget(m_preview)) {
+                        if (auto* view = database->entryView()) {
+                            m_preview->window()->activateWindow();
+                            view->setFocus(Qt::OtherFocusReason);
+                        }
+                    }
                 }
                 m_editor = editor;
                 syncHeaderActions(m_entry);
@@ -3371,6 +3380,48 @@ namespace Qafl::Layout
 
             void refreshCardsSections(const Entry* entry)
             {
+                // Below-the-fold cards (recovery codes, attachments, history) rebuild
+                // widgets on every selection. Defer them to the next event-loop turn;
+                // a rapid re-selection supersedes the pending entry. The synchronous
+                // section visibility below still reflects the new entry immediately.
+                // Never leave another entry's recovery codes, history or attachment rows on screen (or clickable)
+                // while the deferred rebuild is pending: clear them now; only the rebuild is deferred.
+                if (m_deferredShownEntry.data() != entry) {
+                    m_deferredShownEntry.clear();
+                    clearRecoveryState();
+                    if (m_recoveryBlock) {
+                        m_recoveryBlock->hide();
+                    }
+                    if (m_historyCard) {
+                        m_historyCard->hide();
+                    }
+                    for (auto* rows : {m_historyListLayout, m_attachmentsRowsLayout}) {
+                        while (rows) {
+                            auto* item = rows->takeAt(0);
+                            if (!item) {
+                                break;
+                            }
+                            delete item->widget();
+                            delete item;
+                        }
+                    }
+                }
+                m_deferredEntry = entry;
+                ++m_deferredGeneration;
+                const auto generation = m_deferredGeneration;
+                QPointer<PreviewCard> guard(this);
+                QMetaObject::invokeMethod(
+                    m_preview,
+                    [guard, generation] {
+                        if (!guard || guard->m_deferredGeneration != generation) {
+                            return;
+                        }
+                        const auto* deferred = guard->m_deferredEntry.data();
+                        if (deferred && guard->m_active && guard->m_entry.data() == deferred) {
+                            guard->refreshDeferredSections(deferred);
+                        }
+                    },
+                    Qt::QueuedConnection);
                 if (m_typeCards) {
                     m_typeCards->setEntry(entry, databaseWidget(m_preview));
                 }
@@ -3440,14 +3491,18 @@ namespace Qafl::Layout
                 const auto handled = TypeCards::handledCustomAttributes(entry);
                 m_handledAttributes = QSet<QString>(handled.cbegin(), handled.cend());
                 m_handledAttributes.insert(QLatin1String(Watchtower::RecoveryCodesAttribute));
-                refreshRecoveryCard(entry);
                 const bool hasAttachments = !entry->attachments()->isEmpty();
                 const bool hasAutoType = !entry->defaultAutoTypeSequence().isEmpty()
                                          || !entry->autoTypeAssociations()->getAll().isEmpty();
                 syncAttributesDeduplication();
                 m_attachmentsBlock->setVisible(hasAttachments);
-                refreshAttachmentsCard(entry);
-                refreshHistoryCard(entry);
+                if (m_attachmentsCard) {
+                    // Card visibility is synchronous; only its rows are deferred.
+                    m_attachmentsCard->setVisible(hasAttachments);
+                    if (hasAttachments) {
+                        m_attachmentsCard->setCountText(QString::number(entry->attachments()->keys().size()));
+                    }
+                }
                 m_autotypeBlock->setVisible(hasAutoType);
                 if (m_advancedCard) {
                     const bool hasCustomAttrs = !m_attributesBlock->isHidden();
@@ -3472,6 +3527,14 @@ namespace Qafl::Layout
 
                 refreshTimestamps();
                 refreshFooterMeta(entry);
+            }
+
+            void refreshDeferredSections(const Entry* entry)
+            {
+                m_deferredShownEntry = entry;
+                refreshRecoveryCard(entry);
+                refreshAttachmentsCard(entry);
+                refreshHistoryCard(entry);
             }
 
             void refreshAttachmentsCard(const Entry* entry)
@@ -3707,22 +3770,36 @@ namespace Qafl::Layout
                 constexpr int MaxNotesHeight = 480;
                 const auto notes = m_ui->entryNotesTextEdit;
                 if (!m_active) {
-                    notes->setMinimumHeight(0);
-                    notes->setMaximumHeight(QWIDGETSIZE_MAX);
-                    notes->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+                    if (notes->minimumHeight() != 0) {
+                        notes->setMinimumHeight(0);
+                    }
+                    if (notes->maximumHeight() != QWIDGETSIZE_MAX) {
+                        notes->setMaximumHeight(QWIDGETSIZE_MAX);
+                    }
+                    if (notes->verticalScrollBarPolicy() != Qt::ScrollBarAsNeeded) {
+                        notes->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+                    }
                     return;
                 }
                 auto* doc = notes->document();
                 if (doc->isEmpty()) {
-                    notes->setMinimumHeight(0);
-                    notes->setMaximumHeight(0);
-                    notes->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+                    if (notes->minimumHeight() != 0) {
+                        notes->setMinimumHeight(0);
+                    }
+                    if (notes->maximumHeight() != 0) {
+                        notes->setMaximumHeight(0);
+                    }
+                    if (notes->verticalScrollBarPolicy() != Qt::ScrollBarAlwaysOff) {
+                        notes->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+                    }
                     return;
                 }
                 {
                     const QSignalBlocker blockEdit(notes);
                     const QSignalBlocker blockDoc(doc);
-                    doc->setDocumentMargin(4.0);
+                    if (qFuzzyCompare(doc->documentMargin(), 4.0) == false) {
+                        doc->setDocumentMargin(4.0);
+                    }
                     QTextCursor cursor(doc);
                     cursor.select(QTextCursor::Document);
                     QTextBlockFormat fmt = cursor.blockFormat();
@@ -3735,12 +3812,21 @@ namespace Qafl::Layout
                 const int availW = notes->viewport()->width() > 60
                                        ? notes->viewport()->width()
                                        : (m_notesCard && m_notesCard->width() > 60 ? m_notesCard->width() - 36 : 360);
-                doc->setTextWidth(availW);
+                if (qAbs(doc->textWidth() - availW) > 0.5) {
+                    doc->setTextWidth(static_cast<qreal>(availW));
+                }
                 const int docH = static_cast<int>(std::ceil(doc->size().height())) + 14;
                 const int targetH = std::clamp(docH, MinNotesHeight, MaxNotesHeight);
-                notes->setMinimumHeight(targetH);
-                notes->setMaximumHeight(targetH);
-                notes->setVerticalScrollBarPolicy(docH > MaxNotesHeight ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+                if (notes->minimumHeight() != targetH) {
+                    notes->setMinimumHeight(targetH);
+                }
+                if (notes->maximumHeight() != targetH) {
+                    notes->setMaximumHeight(targetH);
+                }
+                const auto policy = docH > MaxNotesHeight ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff;
+                if (notes->verticalScrollBarPolicy() != policy) {
+                    notes->setVerticalScrollBarPolicy(policy);
+                }
             }
 
             void alignText()
@@ -4234,6 +4320,9 @@ namespace Qafl::Layout
             const QString m_originalUrlTitle;
             QHash<QLabel*, Qt::Alignment> m_labelAlignments;
             QSet<QString> m_handledAttributes;
+            QPointer<const Entry> m_deferredEntry;
+            QPointer<const Entry> m_deferredShownEntry;
+            quint64 m_deferredGeneration = 0;
             QString m_title;
             QString m_fullTitle;
             QStringList m_pathParts;

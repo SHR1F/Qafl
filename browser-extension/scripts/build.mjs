@@ -13,7 +13,10 @@ const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
 const derivedId = createHash('sha256').update(Buffer.from(manifest.key, 'base64')).digest('hex')
   .slice(0, 32).replace(/[0-9a-f]/g, digit => String.fromCharCode(97 + Number.parseInt(digit, 16)));
 if (derivedId !== expectedId) throw new Error('Unexpected Chromium ID ' + derivedId);
-if ('web_accessible_resources' in manifest) throw new Error('Unexpected page-accessible resources');
+const war = manifest.web_accessible_resources?.[0];
+if (!war || war.use_dynamic_url !== true || !war.resources?.includes('menu.html')) {
+  throw new Error('Unexpected web-accessible resources');
+}
 
 await mkdir(dist, { recursive: true });
 const require = createRequire(import.meta.url);
@@ -23,15 +26,19 @@ const esbuild = process.env.ESBUILD_BINARY_PATH
   || requireFromEsbuild.resolve('@esbuild/' + process.platform + '-' + process.arch + '/' + binaryName);
 const entries = [
   ['src/background/serviceWorker.ts', 'background.js', 'esm'],
+  ['src/background/offscreen.ts', 'offscreen.js', 'esm'],
   ['src/content/contentScript.ts', 'content.js', 'iife'],
   ['src/content/passkeysMain.ts', 'passkeys-main.js', 'iife'],
   ['src/popup/popup.ts', 'popup.js', 'esm'],
   ['src/options/options.ts', 'options.js', 'esm'],
+  ['src/inline/menu.ts', 'menu.js', 'esm'],
 ];
 const copies = [
   ['public/manifest.json', 'manifest.json'],
   ['src/popup/popup.html', 'popup.html'], ['src/popup/popup.css', 'popup.css'],
   ['src/options/options.html', 'options.html'], ['src/options/options.css', 'options.css'],
+  ['src/inline/menu.html', 'menu.html'], ['src/inline/menu.css', 'menu.css'],
+  ['src/background/offscreen.html', 'offscreen.html'],
   ['src/shared/tokens.css', 'tokens.css'], ['src/shared/ui.css', 'ui.css'],
   ['public/icons', 'icons'], ['public/fonts', 'fonts'],
 ];

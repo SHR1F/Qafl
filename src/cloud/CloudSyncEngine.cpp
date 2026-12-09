@@ -430,7 +430,7 @@ namespace Qafl::Cloud
 
             // Case 4: Remote changed (fast-forward if local unchanged, else 3-way merge).
             const bool fastForward = !localChanged && m_db && !m_db->isModified();
-            downloadAndMerge(tokens, metaRes.meta, fastForward);
+            downloadAndMerge(tokens, metaRes.meta, fastForward, localHash);
         });
     }
 
@@ -509,86 +509,147 @@ namespace Qafl::Cloud
 
     void CloudSyncEngine::downloadAndMerge(const OAuthTokenSet& tokens,
                                            const RemoteFileMeta& remoteMeta,
-                                           bool fastForward)
+                                           bool fastForward,
+                                           const QByteArray& decisionLocalHash)
     {
         setState(SyncState::Downloading);
-        m_provider->downloadFile(m_profile, tokens, [this, tokens, remoteMeta, fastForward](const SyncResult& dlRes) {
-            if (!m_unlocked) {
-                m_inFlight = false;
-                return;
-            }
-            if (dlRes.authExpired) {
-                m_inFlight = false;
-                setState(SyncState::AuthExpired, dlRes.error);
-                emit authExpired();
-                return;
-            }
-            if (!dlRes.ok || dlRes.data.isEmpty()) {
-                m_inFlight = false;
-                if (dlRes.networkOffline) {
-                    setState(SyncState::OfflineQueued, dlRes.error);
-                    scheduleBackoffRetry();
-                } else {
-                    setState(SyncState::Error, dlRes.error.isEmpty() ? tr("Downloaded vault was empty.") : dlRes.error);
-                }
-                return;
-            }
+        m_provider->downloadFile(m_profile,
+                                 tokens,
+                                 [this, tokens, remoteMeta, fastForward, decisionLocalHash](const SyncResult& dlRes) {
+                                     if (!m_unlocked) {
+                                         m_inFlight = false;
+                                         return;
+                                     }
+                                     if (dlRes.authExpired) {
+                                         m_inFlight = false;
+                                         setState(SyncState::AuthExpired, dlRes.error);
+                                         emit authExpired();
+                                         return;
+                                     }
+                                     if (!dlRes.ok || dlRes.data.isEmpty()) {
+                                         m_inFlight = false;
+                                         if (dlRes.networkOffline) {
+                                             setState(SyncState::OfflineQueued, dlRes.error);
+                                             scheduleBackoffRetry();
+                                         } else {
+                                             setState(SyncState::Error,
+                                                      dlRes.error.isEmpty() ? tr("Downloaded vault was empty.")
+                                                                          : dlRes.error);
+                                         }
+                                         return;
+                                     }
 
-            if (m_editGuard && m_editGuard()) {
-                m_inFlight = false;
-                m_pendingResync = true;
-                m_debounceTimer.start(qMax(1500, m_debounceMs));
-                return;
-            }
+                                     if (m_editGuard && m_editGuard()) {
+                                         m_inFlight = false;
+                                         m_pendingResync = true;
+                                         m_debounceTimer.start(qMax(1500, m_debounceMs));
+                                         return;
+                                     }
 
-            setState(SyncState::Merging);
-            int changeCount = 0;
-            QString mergeErr;
-            QString conflictCopyPath;
-            const bool mergedOk =
-                mergeDownloadedCiphertext(dlRes.data, fastForward, changeCount, mergeErr, conflictCopyPath);
-            if (!mergedOk) {
-                m_inFlight = false;
-                if (!conflictCopyPath.isEmpty()) {
-                    setState(SyncState::ConflictNeedsUser, mergeErr);
-                    emit conflictNeedsUser(conflictCopyPath, mergeErr);
-                } else {
-                    setState(SyncState::Error, mergeErr);
-                }
-                return;
-            }
+                                     // Re-validate the fast-forward decision taken before the async download:
+                                     // a local edit + autosave during the download must not be treated as
+                                     // "no local changes" (Merger reporting 0 changes only means the remote
+                                     // has nothing new for local, not that local has nothing new).
+                                     const QString localPath =
+                                         !m_profile.localFilePath.isEmpty() ? m_profile.localFilePath
+                                                                          : m_db->filePath();
+                                     bool effectiveFastForward = fastForward;
+                                     if (effectiveFastForward) {
+                                         m_db->waitForPendingSaves();
+                                         // The wait runs a local event loop: the vault may have locked.
+                                         if (!m_unlocked || !m_db) {
+                                             m_inFlight = false;
+                                             return;
+                                         }
+                                         const QByteArray currentLocalHash = computeFileSha256(localPath);
+                                         if (m_db->isModified() || currentLocalHash.isEmpty()
+                                             || currentLocalHash != decisionLocalHash) {
+                                             effectiveFastForward = false;
+                                         }
+                                     }
 
-            const QString localPath = !m_profile.localFilePath.isEmpty() ? m_profile.localFilePath : m_db->filePath();
-            const QByteArray newLocalHash = computeFileSha256(localPath);
-            const QString effectiveRev =
-                !dlRes.meta.etagOrRev.isEmpty() ? dlRes.meta.etagOrRev : remoteMeta.etagOrRev;
+                                     setState(SyncState::Merging);
+                                     int changeCount = 0;
+                                     QString mergeErr;
+                                     QString conflictCopyPath;
+                                     bool mergeFastForward = effectiveFastForward;
+                                     const bool mergedOk = mergeDownloadedCiphertext(dlRes.data,
+                                                                                     mergeFastForward,
+                                                                                     decisionLocalHash,
+                                                                                     changeCount,
+                                                                                     mergeErr,
+                                                                                     conflictCopyPath);
+                                     effectiveFastForward = mergeFastForward;
+                                     if (!mergedOk) {
+                                         m_inFlight = false;
+                                         if (!conflictCopyPath.isEmpty()) {
+                                             setState(SyncState::ConflictNeedsUser, mergeErr);
+                                             emit conflictNeedsUser(conflictCopyPath, mergeErr);
+                                         } else {
+                                             setState(SyncState::Error, mergeErr);
+                                         }
+                                         return;
+                                     }
 
-            if (changeCount > 0) {
-                emit mergeResolved(changeCount);
-            }
+                                     const QString effectiveRev =
+                                         !dlRes.meta.etagOrRev.isEmpty() ? dlRes.meta.etagOrRev : remoteMeta.etagOrRev;
 
-            if (fastForward) {
-                resetBackoff();
-                m_profile.lastSyncedRev = effectiveRev;
-                m_profile.lastSyncedHash = newLocalHash;
-                m_profile.lastSyncedAtUtc = QDateTime::currentDateTimeUtc();
-                emit profileUpdated(m_profile);
-                m_inFlight = false;
-                setState(SyncState::Synced);
-                if (m_pendingResync) {
-                    m_pendingResync = false;
-                    syncNow();
-                }
-                return;
-            }
+                                     if (changeCount > 0) {
+                                         emit mergeResolved(changeCount);
+                                     }
 
-            // Divergent 3-way merge produced a combined local file -> upload back with optimistic concurrency.
-            uploadLocalCiphertext(tokens, effectiveRev, newLocalHash);
-        });
+                                     if (effectiveFastForward) {
+                                         // A local edit could have landed while merging (e.g. from the merge
+                                         // hook) after the pre-merge re-validation; never mark such state as
+                                         // synced without uploading it. Capture isModified() before waiting
+                                         // for pending saves: an autosave completing during the wait would
+                                         // otherwise make the database look clean with edited on-disk bytes.
+                                         const bool modifiedBeforeWait = m_db->isModified();
+                                         m_db->waitForPendingSaves();
+                                         if (!m_unlocked || !m_db) {
+                                             m_inFlight = false;
+                                             return;
+                                         }
+                                         const QByteArray newLocalHash = computeFileSha256(localPath);
+                                         if (modifiedBeforeWait || m_db->isModified() || newLocalHash.isEmpty()) {
+                                             if (m_db->isModified()) {
+                                                 QString saveErr;
+                                                 m_suppressLocalSave = true;
+                                                 const bool savedOk = m_db->save(Database::Atomic, {}, &saveErr);
+                                                 m_suppressLocalSave = false;
+                                                 if (!savedOk) {
+                                                     m_inFlight = false;
+                                                     setState(SyncState::Error,
+                                                              tr("Could not save merged vault locally: %1").arg(saveErr));
+                                                     return;
+                                                 }
+                                             }
+                                             uploadLocalCiphertext(tokens, effectiveRev, computeFileSha256(localPath));
+                                             return;
+                                         }
+                                         resetBackoff();
+                                         m_profile.lastSyncedRev = effectiveRev;
+                                         m_profile.lastSyncedHash = newLocalHash;
+                                         m_profile.lastSyncedAtUtc = QDateTime::currentDateTimeUtc();
+                                         emit profileUpdated(m_profile);
+                                         m_inFlight = false;
+                                         setState(SyncState::Synced);
+                                         if (m_pendingResync) {
+                                             m_pendingResync = false;
+                                             syncNow();
+                                         }
+                                         return;
+                                     }
+
+                                     // Divergent 3-way merge produced a combined local file -> upload back with optimistic concurrency.
+                                     const QByteArray newLocalHash = computeFileSha256(localPath);
+                                     uploadLocalCiphertext(tokens, effectiveRev, newLocalHash);
+                                 });
     }
 
     bool CloudSyncEngine::mergeDownloadedCiphertext(const QByteArray& remoteCiphertext,
-                                                    bool fastForward,
+                                                    bool& fastForwardIo,
+                                                    const QByteArray& decisionLocalHash,
                                                     int& changeCountOut,
                                                     QString& errorOut,
                                                     QString& conflictCopyPathOut)
@@ -604,6 +665,23 @@ namespace Qafl::Cloud
 
         const QString localPath = !m_profile.localFilePath.isEmpty() ? m_profile.localFilePath : m_db->filePath();
         m_db->waitForPendingSaves();
+        // The wait runs a local event loop: never merge into a vault that locked meanwhile.
+        if (!m_unlocked || !m_db->isInitialized()) {
+            errorOut = tr("Vault locked during sync.");
+            return false;
+        }
+
+        // A pending autosave may have completed after downloadAndMerge re-validated the
+        // fast-forward decision (waitForPendingSaves above blocks until it finishes), so
+        // validate again here: the local file must still be exactly the decision-time bytes
+        // and the database must be clean for remote ciphertext adoption to be safe.
+        bool& effectiveFastForward = fastForwardIo;
+        if (effectiveFastForward) {
+            const QByteArray currentLocalHash = computeFileSha256(localPath);
+            if (m_db->isModified() || currentLocalHash.isEmpty() || currentLocalHash != decisionLocalHash) {
+                effectiveFastForward = false;
+            }
+        }
 
         // Write downloaded remote ciphertext into an isolated temporary directory (auto-removed on return).
         QTemporaryDir tempDir;
@@ -656,7 +734,32 @@ namespace Qafl::Cloud
             m_suppressLocalSave = true;
             const bool hookOk = m_mergeHook(remoteDb, changeCountOut, errorOut);
             m_suppressLocalSave = false;
-            return hookOk;
+            if (!hookOk) {
+                return false;
+            }
+            // The hook owns persisting the merged result (the GUI hook saves when it merged
+            // changes or the database is modified). Re-validate the fast-forward here too:
+            // if local state changed while merging, downgrade so the caller uploads the
+            // merged file instead of recording it as synced (effectiveFastForward is an
+            // in/out parameter shared with downloadAndMerge).
+            if (effectiveFastForward) {
+                m_db->waitForPendingSaves();
+                const QByteArray currentLocalHash = computeFileSha256(localPath);
+                if (m_db->isModified() || currentLocalHash.isEmpty() || currentLocalHash != decisionLocalHash) {
+                    effectiveFastForward = false;
+                    if (m_db->isModified()) {
+                        QString saveErr;
+                        m_suppressLocalSave = true;
+                        const bool savedOk = m_db->save(Database::Atomic, {}, &saveErr);
+                        m_suppressLocalSave = false;
+                        if (!savedOk) {
+                            errorOut = tr("Could not save merged vault locally: %1").arg(saveErr);
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
         }
 
         // Default in-place entry-level timestamp merge using KeePassXC's Merger.
@@ -664,12 +767,21 @@ namespace Qafl::Cloud
         const auto changes = merger.merge();
         changeCountOut = static_cast<int>(changes.size());
 
-        if (fastForward && changeCountOut == 0) {
+        if (effectiveFastForward && changeCountOut == 0) {
             // Identical logical content, but remote ciphertext had a new header/rev: still save or adopt.
-            QSaveFile out(localPath);
-            if (out.open(QIODevice::WriteOnly) && out.write(remoteCiphertext) == remoteCiphertext.size()
-                && out.commit()) {
-                return true;
+            // Adopt the remote ciphertext byte-for-byte only on a re-validated fast-forward:
+            // no unsaved modifications and the on-disk bytes are still the decision-time bytes.
+            m_db->waitForPendingSaves();
+            const QByteArray currentLocalHash = computeFileSha256(localPath);
+            if (!m_db->isModified() && !currentLocalHash.isEmpty() && currentLocalHash == decisionLocalHash) {
+                QSaveFile out(localPath);
+                if (out.open(QIODevice::WriteOnly) && out.write(remoteCiphertext) == remoteCiphertext.size()
+                    && out.commit()) {
+                    // The merge reported 0 changes, so the in-memory database already
+                    // matches the remote ciphertext being adopted; no reload needed.
+                    return true;
+                }
+                // Fall through to m_db->save() below if the atomic write failed.
             }
         }
 

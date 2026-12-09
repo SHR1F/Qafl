@@ -20,11 +20,13 @@
 #include "browser/BrowserHost.h"
 #include "browser/BrowserMessageBuilder.h"
 #include "browser/BrowserSettings.h"
+#include "browser/NativeMessageInstaller.h"
 #include "core/Group.h"
 #include "core/Tools.h"
 #include "crypto/Crypto.h"
 #include "gui/UrlTools.h"
 
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QTest>
 
@@ -1377,4 +1379,43 @@ void TestBrowser::testBrowserHostCoalescedMessaging()
     result = browserHost.parseSocketData(fragmented7, 0);
     QVERIFY(result.length() == 1);
     QCOMPARE(result.first(), secondOriginalMessage);
+}
+
+void TestBrowser::testNativeMessageInstallerHosts()
+{
+    const QString proxy = QStringLiteral("/path/to/keepassxc-proxy");
+
+    // Legacy host: existing allowed origins unchanged (official extension still uses it).
+    const auto legacy = NativeMessageInstaller::buildHostManifest(QStringLiteral("org.keepassxc.keepassxc_browser"), proxy, false);
+    QCOMPARE(legacy["name"].toString(), QStringLiteral("org.keepassxc.keepassxc_browser"));
+    QCOMPARE(legacy["path"].toString(), proxy);
+    QCOMPARE(legacy["type"].toString(), QStringLiteral("stdio"));
+    const QJsonArray legacyOrigins = legacy["allowed_origins"].toArray();
+    QVERIFY(legacyOrigins.contains(QJsonValue(QStringLiteral("chrome-extension://pdffhmdngciaglkoonimfcmckehcpafo/"))));
+    QVERIFY(legacyOrigins.contains(QJsonValue(QStringLiteral("chrome-extension://oboonakemofpalcgghocfoadofidjkkk/"))));
+    QVERIFY(legacyOrigins.contains(QJsonValue(QStringLiteral("chrome-extension://gdnodhclpbldnmepjfikjbghfkcnkpnn/"))));
+
+    // Qafl host: same proxy, but the Qafl extension origin only.
+    const auto qafl = NativeMessageInstaller::buildHostManifest(QStringLiteral("com.qafl.browser"), proxy, false);
+    QCOMPARE(qafl["name"].toString(), QStringLiteral("com.qafl.browser"));
+    QCOMPARE(qafl["path"].toString(), proxy);
+    QCOMPARE(qafl["type"].toString(), QStringLiteral("stdio"));
+    const QJsonArray qaflOrigins = qafl["allowed_origins"].toArray();
+    QCOMPARE(qaflOrigins.size(), 1);
+    QCOMPARE(qaflOrigins.first().toString(), QStringLiteral("chrome-extension://gdnodhclpbldnmepjfikjbghfkcnkpnn/"));
+
+    // Firefox-based browsers use allowed_extensions on both hosts.
+    const auto legacyFirefox = NativeMessageInstaller::buildHostManifest(QStringLiteral("org.keepassxc.keepassxc_browser"), proxy, true);
+    QVERIFY(legacyFirefox.contains(QStringLiteral("allowed_extensions")));
+    const auto qaflFirefox = NativeMessageInstaller::buildHostManifest(QStringLiteral("com.qafl.browser"), proxy, true);
+    QVERIFY(qaflFirefox.contains(QStringLiteral("allowed_extensions")));
+    QCOMPARE(qaflFirefox["allowed_extensions"].toArray().size(), 1);
+
+    // Both manifests must live side by side: never the same file (Windows names carry a browser suffix).
+    QCOMPARE(NativeMessageInstaller::qaflManifestPath(
+                 QStringLiteral("C:/Users/u/AppData/Local/Qafl/org.keepassxc.keepassxc_browser_chrome.json")),
+             QStringLiteral("C:/Users/u/AppData/Local/Qafl/com.qafl.browser_chrome.json"));
+    QCOMPARE(NativeMessageInstaller::qaflManifestPath(
+                 QStringLiteral("/home/u/.config/google-chrome/NativeMessagingHosts/org.keepassxc.keepassxc_browser.json")),
+             QStringLiteral("/home/u/.config/google-chrome/NativeMessagingHosts/com.qafl.browser.json"));
 }

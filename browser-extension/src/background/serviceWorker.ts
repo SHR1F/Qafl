@@ -1,10 +1,12 @@
 import { base64url, isObject, randomNonce } from '../protocol/crypto';
 import { defaults, safeSettings, siteUrl } from '../shared/messages';
 import type {
-  FrameMessage, Listing, Login, LoginSummary, Pairing, RuntimeRequest, SaveDraft, Settings, ViewState,
+  FieldKindName, FrameMessage, Listing, Login, LoginSummary, MenuListing, Pairing, RuntimeRequest,
+  SaveDraft, Settings, ViewState,
 } from '../shared/messages';
 import { Vault } from './vault';
 import { validPublicKey } from '../content/webauthn';
+import { armOffscreenClear, clipboardClearSeconds } from '../shared/clipboard';
 
 interface Context {
   url: URL;
@@ -27,7 +29,15 @@ let publication = 0;
 let preferencesWrite: Promise<void> = Promise.resolve();
 let reconnect: Promise<void> | undefined;
 let attemptedAt = -Infinity;
+interface MenuSession {
+  context: Context;
+  kind: FieldKindName;
+  expires: number;
+  timer: ReturnType<typeof setTimeout>;
+}
+
 const drafts = new Map<string, PendingSave>();
+const menus = new Map<string, MenuSession>();
 const steps = new Map<string, { origin: string; username: string; timer: ReturnType<typeof setTimeout> }>();
 const badgedTabs = new Set<number>();
 const browsing = new Map<number, number>();
@@ -67,6 +77,7 @@ function onVaultChange(invalidate: boolean) {
     revision++;
     for (const key of drafts.keys()) dropDraft(key);
     for (const key of steps.keys()) dropStep(key);
+    for (const key of menus.keys()) dropMenu(key);
     lookups.clear();
     for (const tabId of badgedTabs) void setBadge(tabId, 0);
   }
@@ -123,6 +134,22 @@ function dropStep(key: string) {
   const step = steps.get(key);
   if (step) clearTimeout(step.timer);
   steps.delete(key);
+}
+
+function dropMenu(token: string) {
+  const entry = menus.get(token);
+  if (entry) clearTimeout(entry.timer);
+  menus.delete(token);
+}
+
+function menuFor(token: string): MenuSession | undefined {
+  const entry = menus.get(token);
+  if (!entry) return;
+  if (entry.expires <= Date.now()) {
+    dropMenu(token);
+    return;
+  }
+  return entry;
 }
 
 function sameContext(now: Context | undefined, before: Context) {
@@ -196,6 +223,74 @@ async function saveSettings(patch: Partial<Settings>) {
   return state();
 }
 
+async function menuListing(session: MenuSession): Promise<MenuListing> {
+  const base = await listing(session.context);
+  return { ...base, kind: session.kind };
+}
+
+// True only for our own extension page at `path`. Checked by extension id and path, not by URL prefix,
+// because web-accessible pages with use_dynamic_url load from a per-session dynamic origin.
+function isOwnPage(sender: chrome.runtime.MessageSender, path: string): boolean {
+  if (sender.id !== chrome.runtime.id || !sender.url) return false;
+  try {
+    const url = new URL(sender.url);
+    return url.protocol === 'chrome-extension:' && url.pathname === path;
+  } catch {
+    return false;
+  }
+}
+
+async function menuRequest(message: RuntimeRequest, sender: chrome.runtime.MessageSender): Promise<unknown> {
+  if (!isOwnPage(sender, '/menu.html')) {
+    throw new Error('Request rejected');
+  }
+  if (message.type === 'menuDismiss') {
+    dropMenu((message as { token: string }).token);
+    return true;
+  }
+  const session = menuFor((message as { token: string }).token);
+  // The token is bound to the tab it was issued for: the menu iframe must live in that tab.
+  if (!session || sender.tab?.id !== session.context.tabId) throw new Error('Request rejected');
+  switch (message.type) {
+    case 'menuRequest':
+      await refresh();
+      return menuListing(session);
+    case 'menuSelect': {
+      if (!bounded(message.uuid, 128)) throw new Error('Request rejected');
+      const entry = (await matches(session.context)).find(item => item.uuid === message.uuid);
+      if (!entry) throw new Error('Request rejected');
+      const sent = await chrome.tabs.sendMessage(session.context.tabId, {
+        type: 'menuSelect', token: (message as { token: string }).token,
+        uuid: message.uuid, isTrusted: message.isTrusted === true,
+      } satisfies FrameMessage, { frameId: session.context.frameId, documentId: session.context.documentId })
+        .catch(() => false);
+      // A too-early click is ignored by the page and the menu stays open, so keep its token unless the click was used.
+      if (sent === true) dropMenu((message as { token: string }).token);
+      return sent === true;
+    }
+    case 'menuGenerated': {
+      if (!bounded(message.password, 64) || message.password.length < 8) throw new Error('Request rejected');
+      const sent = await chrome.tabs.sendMessage(session.context.tabId, {
+        type: 'menuGenerated', token: (message as { token: string }).token,
+        password: message.password, isTrusted: message.isTrusted === true,
+      } satisfies FrameMessage, { frameId: session.context.frameId, documentId: session.context.documentId })
+        .catch(() => false);
+      if (sent === true) dropMenu((message as { token: string }).token);
+      return sent === true;
+    }
+    case 'menuUnlock': {
+      if (message.isTrusted !== true) throw new Error('Request rejected');
+      dropMenu((message as { token: string }).token);
+      const sent = await chrome.tabs.sendMessage(session.context.tabId, {
+        type: 'menuControl', token: (message as { token: string }).token, control: 'unlock',
+      } satisfies FrameMessage, { frameId: session.context.frameId, documentId: session.context.documentId })
+        .catch(() => false);
+      return sent === true;
+    }
+  }
+  throw new Error('Request rejected');
+}
+
 async function contentRequest(message: RuntimeRequest, context: Context): Promise<unknown> {
   const epoch = revision;
   const key = contextKey(context);
@@ -208,6 +303,21 @@ async function contentRequest(message: RuntimeRequest, context: Context): Promis
       return state();
     case 'matches':
       return listing(context);
+    case 'menuOpen': {
+      if (!/^[0-9a-f]{32}$/.test(message.token)
+        || !['username', 'password', 'new-password', 'otp'].includes(message.kind)) break;
+      for (const [token, session] of menus) {
+        if (session.context.tabId === context.tabId) dropMenu(token);
+      }
+      menus.set(message.token, {
+        context, kind: message.kind, expires: Date.now() + 120_000,
+        timer: setTimeout(() => dropMenu(message.token), 120_000),
+      });
+      return true;
+    }
+    case 'menuDismiss':
+      dropMenu(message.token);
+      return true;
     case 'rememberStep':
       if (!settings.save || settings.neverAsk.includes(context.url.origin) || vault.connection !== 'connected'
         || !bounded(message.username, 2048) || !message.username) break;
@@ -300,7 +410,13 @@ async function contentRequest(message: RuntimeRequest, context: Context): Promis
   throw new Error('Request rejected');
 }
 
-async function pageRequest(message: RuntimeRequest, popup: boolean): Promise<unknown> {
+async function pageRequest(message: RuntimeRequest, popup: boolean, sender: chrome.runtime.MessageSender): Promise<unknown> {
+  if (message.type === 'armClipboardClear') {
+    const seconds = clipboardClearSeconds(settings);
+    if (seconds <= 0) return false;
+    return armOffscreenClear(message.hash, seconds * 1000);
+  }
+  if (message.type.startsWith('menu')) return menuRequest(message, sender);
   switch (message.type) {
     case 'state': await refresh(); return state();
     case 'retry': await refresh(true); return state();
@@ -353,8 +469,10 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, sender, respond) 
   const context = frameContext(sender);
   const popup = sender.url === extension + 'popup.html' && sender.origin === extension.slice(0, -1);
   const options = sender.url === extension + 'options.html' && sender.origin === extension.slice(0, -1);
-  if (!context && !popup && !options) return;
-  void ready.then(() => context ? contentRequest(message, context) : pageRequest(message, popup))
+  const menu = isOwnPage(sender, '/menu.html');
+  const offscreen = isOwnPage(sender, '/offscreen.html') && sender.origin === extension.slice(0, -1);
+  if (!context && !popup && !options && !menu && !offscreen) return;
+  void ready.then(() => context ? contentRequest(message, context) : pageRequest(message, popup, sender))
     .then(value => respond({ ok: true, value }), () => respond({ ok: false }));
   return true;
 });
@@ -369,6 +487,9 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
     if (change.url) for (const [key, step] of steps) {
       if (key.startsWith(tabId + ':') && siteUrl(change.url)?.origin !== step.origin) dropStep(key);
     }
+    if (change.url) for (const [token, session] of menus) {
+      if (session.context.tabId === tabId && siteUrl(change.url)?.origin !== session.context.url.origin) dropMenu(token);
+    }
   }
 });
 
@@ -377,4 +498,5 @@ chrome.tabs.onRemoved.addListener(tabId => {
   badgedTabs.delete(tabId);
   for (const [key, pending] of drafts) if (pending.context.tabId === tabId) dropDraft(key);
   for (const key of steps.keys()) if (key.startsWith(tabId + ':')) dropStep(key);
+  for (const [token, session] of menus) if (session.context.tabId === tabId) dropMenu(token);
 });

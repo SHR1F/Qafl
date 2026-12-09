@@ -19,6 +19,7 @@
 #define KEEPASSXC_FILEWATCHER_H
 
 #include <QFileSystemWatcher>
+#include <QMutex>
 #include <QTimer>
 
 class FileWatcher : public QObject
@@ -26,6 +27,9 @@ class FileWatcher : public QObject
     Q_OBJECT
 
 public:
+    // Held while a watcher reads a database file and while a save replaces one. On Windows an open read handle
+    // makes the replacing rename fail with "Access is denied", so the two must not overlap.
+    static QMutex& fileReplaceMutex();
     explicit FileWatcher(QObject* parent = nullptr);
     ~FileWatcher() override;
 

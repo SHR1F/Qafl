@@ -6,15 +6,16 @@
 # upstream. Upstream's own changes (brought in by sync merges) are part of the merge-base and are
 # therefore never flagged, so no branch-name exception is needed (and none exists to be abused).
 #
-# Approved exceptions live in .github/qafl/guardrail-allowlist.txt. For pull requests the allowlist
-# is read from the BASE branch (trusted), never from the PR head, so a PR cannot allowlist itself.
+# Approved exceptions live in .github/qafl/guardrail-allowlist.txt. The allowlist is always read from a
+# trusted ref outside the change being checked (PR base branch, or the commit before a push; see
+# qafl-ci.yml), so a change can never allowlist itself.
 #
-# Usage: guardrails.sh [<trusted-ref-for-allowlist>]   (default: HEAD)
+# Usage: guardrails.sh <trusted-ref-for-allowlist>
 set -euo pipefail
 
-PROTECTED=(src/crypto src/format src/keys src/core src/browser src/fdosecrets src/sshagent)
+PROTECTED=(src/crypto src/format src/keys src/streams src/quickunlock src/core src/browser src/fdosecrets src/sshagent)
 ALLOWLIST_PATH=.github/qafl/guardrail-allowlist.txt
-ALLOWLIST_REF="${1:-HEAD}"
+ALLOWLIST_REF="${1:?usage: guardrails.sh <trusted-ref-for-allowlist>}"
 UPSTREAM_URL=https://github.com/keepassxreboot/keepassxc.git
 UPSTREAM_REF=refs/remotes/qafl-upstream/develop
 

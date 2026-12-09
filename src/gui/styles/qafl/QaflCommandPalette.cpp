@@ -980,6 +980,16 @@ namespace Qafl
             }
             if (focused && focused != m_search && !m_search->isAncestorOf(focused)
                 && focused != this && !isAncestorOf(focused)) {
+                // The palette popover is a Tool window that does not accept focus; the
+                // search field keeps focus while it is open. A change to another widget
+                // inside the main window (e.g. the Safety page taking focus) must not
+                // dismiss it — only a change outside the main window should.
+                if (m_window && focused->window() == m_window) {
+                    if (m_search->isVisible() && m_search->isEnabled()) {
+                        m_search->setFocus(Qt::OtherFocusReason);
+                    }
+                    return;
+                }
                 dismissWith(DismissReason::KeepWindowActive);
             }
         });
@@ -1173,8 +1183,7 @@ namespace Qafl
                 connect(database, &DatabaseWidget::databaseLockRequested, this, &QaflCommandPalette::dismiss),
                 connect(database, &DatabaseWidget::databaseLocked, this, &QaflCommandPalette::dismiss),
                 connect(database, &DatabaseWidget::databaseReplaced, this, &QaflCommandPalette::dismiss),
-                connect(database, &DatabaseWidget::databaseModified, this, &QaflCommandPalette::dismiss),
-                connect(database, &DatabaseWidget::currentModeChanged, this, &QaflCommandPalette::dismiss)
+                connect(database, &DatabaseWidget::databaseModified, this, &QaflCommandPalette::dismiss)
             };
             if (!database->isLocked()) {
                 const auto db = database->database();

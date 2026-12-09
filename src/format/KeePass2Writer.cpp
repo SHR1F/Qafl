@@ -72,7 +72,7 @@ quint32 KeePass2Writer::kdbxVersionRequired(Database const* db, bool ignoreCurre
         if (!group->tags().isEmpty()) {
             VERSION_MAX(version, KeePass2::FILE_VERSION_4_1)
         }
-        if (group->previousParentGroup()) {
+        if (group->previousParentGroup() || !group->previousParentGroupUuid().isNull()) {
             VERSION_MAX(version, KeePass2::FILE_VERSION_4_1)
         }
 
@@ -84,7 +84,7 @@ quint32 KeePass2Writer::kdbxVersionRequired(Database const* db, bool ignoreCurre
             if (entry->excludeFromReports()) {
                 VERSION_MAX(version, KeePass2::FILE_VERSION_4_1)
             }
-            if (entry->previousParentGroup()) {
+            if (entry->previousParentGroup() || !entry->previousParentGroupUuid().isNull()) {
                 VERSION_MAX(version, KeePass2::FILE_VERSION_4_1)
             }
 

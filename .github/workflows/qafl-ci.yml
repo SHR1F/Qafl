@@ -42,9 +42,60 @@ jobs:
       - name: Run guardrails
         shell: bash
         env:
-          # PRs: read the allowlist from the trusted base branch, never from the PR head.
-          ALLOWLIST_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD' }}
-        run: bash .github/qafl/guardrails.sh "$ALLOWLIST_REF"
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        # The allowlist is never read from the commits being checked:
+        # - PRs: from the trusted base branch.
+        # - Pushes: from the commit before the push, so a push cannot approve its own exception.
+        #   An allowlist change must land in an earlier, separate push (or PR) first.
+        # - New branches and manual runs: from origin/main.
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            ref="origin/$BASE_REF"
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$PUSH_BEFORE" ] \
+               && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] \
+               && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+            ref="$PUSH_BEFORE"
+          else
+            ref="origin/main"
+          fi
+          echo "Reading guardrail allowlist from: $ref"
+          bash .github/qafl/guardrails.sh "$ref"
+
+  extension:
+    name: Browser extension (typecheck, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: browser-extension
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: browser-extension/package-lock.json
+
+      - name: Install (lockfile, no scripts)
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build and verify bundle
+        run: npm run build
 
   build-pr:
     name: Windows build + tests (PR, read-only cache)
