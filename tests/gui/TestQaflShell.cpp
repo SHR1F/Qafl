@@ -4439,7 +4439,9 @@ private slots:
         QVERIFY(foldersHeader->isHidden());
         QVERIFY(groupView->isHidden());
         QVERIFY(tagsSection->isHidden());
-        QCOMPARE(settings->y(), footerY);
+        // The footer stays pinned to the sidebar bottom in every rail mode.
+        QCOMPARE(settings->geometry().bottom(), sidebar->contentsRect().bottom());
+        QVERIFY(settings->y() <= footerY);
 
         tabTags->click();
         QCoreApplication::processEvents();
@@ -4452,7 +4454,8 @@ private slots:
         QTRY_VERIFY(tagsSection->isVisible());
         QVERIFY(tagsSection->geometry().bottom() < recycle->geometry().top());
         QVERIFY(recycle->geometry().bottom() < settings->geometry().top());
-        QCOMPARE(settings->y(), footerY);
+        QCOMPARE(settings->geometry().bottom(), sidebar->contentsRect().bottom());
+        QVERIFY(settings->y() <= footerY);
 
         tabTags->click();
         QCoreApplication::processEvents();
