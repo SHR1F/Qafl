@@ -141,9 +141,22 @@ set(gui_SOURCES
         gui/qafl/vault/QaflNewVault.cpp # QAFL-HOOK: Qafl new-vault steps and automatic backups
         gui/qafl/entry/QaflEmergencySheet.cpp # QAFL-HOOK: Qafl emergency sheet
         gui/qafl/safety/QaflWatchtower.cpp # QAFL-HOOK: Qafl Watchtower page
+        gui/qafl/safety/QaflWatchtowerAnalysis.cpp # QAFL-HOOK: Qafl Watchtower analysis
+        gui/qafl/safety/QaflWatchtowerBreach.cpp # QAFL-HOOK: Qafl Watchtower breach check
         gui/qafl/safety/QaflSafetySummary.cpp # QAFL-HOOK: Qafl account safety summary
         gui/styles/qafl/QaflDialogs.cpp # QAFL-HOOK: Qafl generator and application settings
         gui/qafl/settings/QaflSettingsPages.cpp # QAFL-HOOK: Qafl 7-page application settings
+        gui/qafl/settings/QaflSettingsController.cpp # QAFL-HOOK: Qafl application settings controller
+        gui/qafl/settings/QaflSettingsGeneralPage.cpp # QAFL-HOOK: Qafl application settings general page
+        gui/qafl/settings/QaflSettingsAppearancePage.cpp # QAFL-HOOK: Qafl application settings appearance page
+        gui/qafl/settings/QaflSettingsSecurityPage.cpp # QAFL-HOOK: Qafl application settings security page
+        gui/qafl/settings/QaflSettingsSiteLogosPage.cpp # QAFL-HOOK: Qafl application settings site logos page
+        gui/qafl/settings/QaflSettingsBrowserPage.cpp # QAFL-HOOK: Qafl application settings browser page
+        gui/qafl/settings/QaflSettingsBackupsPage.cpp # QAFL-HOOK: Qafl application settings backups page
+        gui/qafl/settings/QaflSettingsImportExportPage.cpp # QAFL-HOOK: Qafl application settings import and export page
+        gui/qafl/settings/QaflSettingsLanguagePage.cpp # QAFL-HOOK: Qafl application settings language page
+        gui/qafl/settings/QaflSettingsAccessibilityPage.cpp # QAFL-HOOK: Qafl application settings accessibility page
+        gui/qafl/settings/QaflSettingsAdvancedPage.cpp # QAFL-HOOK: Qafl application settings advanced page
         gui/qafl/vault/QaflVaultSettings.cpp # QAFL-HOOK: Qafl calm vault settings
         gui/qafl/vault/QaflImport.cpp # QAFL-HOOK: Qafl calm import wizard
         gui/AboutDialog.cpp
