@@ -63,6 +63,9 @@ jobs:
           echo "Reading guardrail allowlist from: $ref"
           bash .github/qafl/guardrails.sh "$ref"
 
+      - name: Translation audit (Arabic and English catalogs)
+        run: python3 -X utf8 -I scripts/i18n_audit.py
+
   extension:
     name: Browser extension (typecheck, tests, build)
     runs-on: ubuntu-latest
