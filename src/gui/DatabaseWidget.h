@@ -311,6 +311,13 @@ private slots:
 
 private:
     int addChildWidget(QWidget* w);
+    void insertLazyWidget(QWidget* widget, QWidget* placeholder);
+    EditEntryWidget* editEntryWidget();
+    EditEntryWidget* historyEditEntryWidget();
+    EditGroupWidget* editGroupWidget();
+    EntryPreviewWidget* previewWidget();
+    ReportsDialog* reportsDialog();
+    DatabaseSettingsDialog* databaseSettingsDialog();
     void runSearch(const QString& searchtext, bool refreshing);
     void processAutoOpen();
     void openDatabaseFromEntry(const Entry* entry, bool inBackground = true);
@@ -341,6 +348,13 @@ private:
     QPointer<EditEntryWidget> m_historyEditEntryWidget;
     QPointer<ReportsDialog> m_reportsDialog;
     QPointer<DatabaseSettingsDialog> m_databaseSettingDialog;
+    QPointer<QWidget> m_editEntryPlaceholder;
+    QPointer<QWidget> m_editGroupPlaceholder;
+    QPointer<QWidget> m_historyEditEntryPlaceholder;
+    QPointer<QWidget> m_reportsPlaceholder;
+    QPointer<QWidget> m_databaseSettingsPlaceholder;
+    bool m_previewInserted = false;
+    bool m_databaseSettingsInserted = false;
     QPointer<DatabaseOpenWidget> m_databaseOpenWidget;
     QPointer<GroupView> m_groupView;
     QPointer<TagView> m_tagView;

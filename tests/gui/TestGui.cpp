@@ -793,13 +793,12 @@ void TestGui::testSearchEditEntry()
 {
     // Regression test for Issue #1447 -- Uses example from issue description
 
-    // Find buttons for group creation
+    // Add groups "Good" and "Bad"
+    m_dbWidget->createGroup();
+    // QAFL-HOOK: grab the lazily built group editor after its first use
     auto* editGroupWidget = m_dbWidget->findChild<EditGroupWidget*>("editGroupWidget");
     auto* nameEdit = editGroupWidget->findChild<QLineEdit*>("editName");
     auto* editGroupWidgetButtonBox = editGroupWidget->findChild<QDialogButtonBox*>("buttonBox");
-
-    // Add groups "Good" and "Bad"
-    m_dbWidget->createGroup();
     QTest::keyClicks(nameEdit, "Good");
     QTest::mouseClick(editGroupWidgetButtonBox->button(QDialogButtonBox::Ok), Qt::LeftButton);
     m_dbWidget->groupView()->setCurrentGroup(m_db->rootGroup()); // Makes "Good" and "Bad" on the same level
@@ -811,14 +810,15 @@ void TestGui::testSearchEditEntry()
     // Find buttons for entry creation
     auto* toolBar = m_mainWindow->findChild<QToolBar*>("toolBar");
     QWidget* entryNewWidget = toolBar->widgetForAction(m_mainWindow->findChild<QAction*>("actionEntryNew"));
-    auto* editEntryWidget = m_dbWidget->findChild<EditEntryWidget*>("editEntryWidget");
-    auto* titleEdit = editEntryWidget->findChild<QLineEdit*>("titleEdit");
-    auto* editEntryWidgetButtonBox = editEntryWidget->findChild<QDialogButtonBox*>("buttonBox");
 
     // Create "Doggy" in "Good"
     Group* goodGroup = m_dbWidget->currentGroup()->findChildByName(QString("Good"));
     m_dbWidget->groupView()->setCurrentGroup(goodGroup);
     QTest::mouseClick(entryNewWidget, Qt::LeftButton);
+    // QAFL-HOOK: grab the lazily built entry editor after its first use
+    auto* editEntryWidget = m_dbWidget->findChild<EditEntryWidget*>("editEntryWidget");
+    auto* titleEdit = editEntryWidget->findChild<QLineEdit*>("titleEdit");
+    auto* editEntryWidgetButtonBox = editEntryWidget->findChild<QDialogButtonBox*>("buttonBox");
     QTest::keyClicks(titleEdit, "Doggy");
     QTest::mouseClick(editEntryWidgetButtonBox->button(QDialogButtonBox::Ok), Qt::LeftButton);
     // Select "Bad" group in groupView
@@ -2048,15 +2048,15 @@ void TestGui::testDragAndDropKdbxFiles()
 
 void TestGui::testSortGroups()
 {
-    auto* editGroupWidget = m_dbWidget->findChild<EditGroupWidget*>("editGroupWidget");
-    auto* nameEdit = editGroupWidget->findChild<QLineEdit*>("editName");
-    auto* editGroupWidgetButtonBox = editGroupWidget->findChild<QDialogButtonBox*>("buttonBox");
-
     // Create some sub-groups
     Group* rootGroup = m_db->rootGroup();
     Group* internetGroup = rootGroup->findGroupByPath("Internet");
     m_dbWidget->groupView()->setCurrentGroup(internetGroup);
     m_dbWidget->createGroup();
+    // QAFL-HOOK: grab the lazily built group editor after its first use
+    auto* editGroupWidget = m_dbWidget->findChild<EditGroupWidget*>("editGroupWidget");
+    auto* nameEdit = editGroupWidget->findChild<QLineEdit*>("editName");
+    auto* editGroupWidgetButtonBox = editGroupWidget->findChild<QDialogButtonBox*>("buttonBox");
     QTest::keyClicks(nameEdit, "Google");
     QTest::mouseClick(editGroupWidgetButtonBox->button(QDialogButtonBox::Ok), Qt::LeftButton);
     m_dbWidget->groupView()->setCurrentGroup(internetGroup);
@@ -2596,13 +2596,14 @@ void TestGui::addCannedEntries()
     // Find buttons
     auto* toolBar = m_mainWindow->findChild<QToolBar*>("toolBar");
     QWidget* entryNewWidget = toolBar->widgetForAction(m_mainWindow->findChild<QAction*>("actionEntryNew"));
+
+    // Add entry "test" and confirm added
+    QTest::mouseClick(entryNewWidget, Qt::LeftButton);
+    // QAFL-HOOK: grab the lazily built entry editor after its first use
     auto* editEntryWidget = m_dbWidget->findChild<EditEntryWidget*>("editEntryWidget");
     auto* titleEdit = editEntryWidget->findChild<QLineEdit*>("titleEdit");
     auto* passwordEdit =
         editEntryWidget->findChild<PasswordWidget*>("passwordEdit")->findChild<QLineEdit*>("passwordEdit");
-
-    // Add entry "test" and confirm added
-    QTest::mouseClick(entryNewWidget, Qt::LeftButton);
     QTest::keyClicks(titleEdit, "test");
     auto* editEntryWidgetTagsEdit = editEntryWidget->findChild<TagsEdit*>("tagsList");
     editEntryWidgetTagsEdit->tags(QStringList() << "testTag");
