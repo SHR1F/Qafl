@@ -13,32 +13,52 @@ export interface FormFields {
   otpGroup?: HTMLInputElement[];
 }
 
-export function usable(input: HTMLInputElement): boolean {
+function passesUsable(input: HTMLInputElement, minWidth: number, minHeight: number): boolean {
   if (!input.isConnected || input.disabled || input.readOnly || input.matches(':disabled')
     || input.closest('[hidden], [inert], [aria-hidden="true"]') || input.type === 'hidden') return false;
   const size = input.getBoundingClientRect();
-  if (size.width < 110 || size.height < 22) return false;
+  if (size.width < minWidth || size.height < minHeight) return false;
   const computed = input.ownerDocument.defaultView?.getComputedStyle(input);
   return !!computed && computed.visibility === 'visible' && computed.display !== 'none'
     && computed.opacity !== '0' && (input.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) ?? true);
 }
 
-function structurallyUsable(input: HTMLInputElement): boolean {
+export function usable(input: HTMLInputElement): boolean {
+  return passesUsable(input, 110, 22);
+}
+
+/**
+ * Like usable(), but for a member of a detected split one-time-code group:
+ * real code boxes are about 40-56 px wide. Use only for group members;
+ * every other check (connected, enabled, visible, on screen) is identical.
+ */
+export function usableOtpBox(input: HTMLInputElement): boolean {
+  return passesUsable(input, 20, 20);
+}
+
+function structurallyUsable(input: HTMLInputElement, minWidth = 110, minHeight = 22): boolean {
   if (!input.isConnected || input.disabled || input.readOnly || input.type === 'hidden'
     || input.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
   const size = input.getBoundingClientRect();
-  return size.width >= 110 && size.height >= 22;
+  return size.width >= minWidth && size.height >= minHeight;
+}
+
+function structurallyUsableInput(input: HTMLInputElement): boolean {
+  return structurallyUsable(input) || (isOtpBox(input) && structurallyUsable(input, 20, 20));
 }
 
 function inOtpGroup(input: HTMLInputElement): boolean {
-  // Probe only: full usable() (computed style) is rechecked by fieldsIn and by
-  // fillValue/fillOtpGroup before anything is written.
+  // Probe only: full usable()/usableOtpBox() (computed style) is rechecked by
+  // fieldsIn and by fillValue/fillOtpGroup before anything is written.
   const inputs = collectInputs(input.getRootNode() as ParentNode);
-  return findOtpGroups(inputs, structurallyUsable).some(group => group.includes(input));
+  return findOtpGroups(inputs, structurallyUsableInput).some(group => group.includes(input));
 }
 
 export function fieldKind(input: HTMLInputElement): FieldKind | undefined {
-  if (!usable(input)) return;
+  if (!usable(input)) {
+    if (usableOtpBox(input) && isOtpBox(input) && inOtpGroup(input)) return 'otp';
+    return;
+  }
   const scored = classifyField(input);
   if (scored?.kind === 'otp') return 'otp';
   if (isOtpBox(input) && inOtpGroup(input)) return 'otp';
@@ -105,13 +125,18 @@ export function fieldsIn(scope: ParentNode, anchor?: HTMLInputElement): FormFiel
   }
   const index = (input: HTMLInputElement) => inputs.indexOf(input);
   const usableByInput = new Map<HTMLInputElement, boolean>();
+  const otpBoxUsableByInput = new Map<HTMLInputElement, boolean>();
   const scoredByInput = new Map<HTMLInputElement, FieldScore>();
   for (const input of inputs) {
     const ok = usable(input);
     usableByInput.set(input, ok);
+    // usableOtpBox is consulted only for candidate code boxes here; a box
+    // joins a group only when this full check (visibility included) passes.
+    if (isOtpBox(input)) otpBoxUsableByInput.set(input, usableOtpBox(input));
     if (ok) scoredByInput.set(input, scoreField(input));
   }
-  const groups = findOtpGroups(inputs, input => usableByInput.get(input) ?? false);
+  const groups = findOtpGroups(inputs, input =>
+    (usableByInput.get(input) ?? false) || (otpBoxUsableByInput.get(input) ?? false));
   const otpGroup = groups[0];
   const grouped = new Set(otpGroup ?? []);
   const kindOf = (input: HTMLInputElement): FieldKind | undefined =>
@@ -184,17 +209,18 @@ export function fieldsIn(scope: ParentNode, anchor?: HTMLInputElement): FormFiel
 }
 
 export function formKind(input: HTMLInputElement): FieldKind | undefined {
-  if (!usable(input)) return;
   const group = fieldsIn(scopeFor(input), input);
+  // A small code box counts only as a member of a detected group (fieldsIn
+  // has already applied usableOtpBox to every member).
   if (group.otpGroup?.includes(input)) return 'otp';
+  if (!usable(input)) return;
   if (group.newPasswords.includes(input)) return 'new-password';
   if (group.password === input) return 'password';
   if (group.username === input) return 'username';
   if (group.otp === input) return 'otp';
 }
 
-export function fillValue(input: HTMLInputElement, value: string): boolean {
-  if (!usable(input)) return false;
+function setInputValue(input: HTMLInputElement, value: string): boolean {
   const view = input.ownerDocument.defaultView;
   const setter = view && Object.getOwnPropertyDescriptor(view.HTMLInputElement.prototype, 'value')?.set;
   if (!setter || !view) return false;
@@ -204,11 +230,25 @@ export function fillValue(input: HTMLInputElement, value: string): boolean {
   return true;
 }
 
+export function fillValue(input: HTMLInputElement, value: string): boolean {
+  if (!usable(input)) return false;
+  return setInputValue(input, value);
+}
+
 export function fillOtpGroup(inputs: HTMLInputElement[], code: string): boolean {
   if (!inputs.length || code.length !== inputs.length) return false;
-  if (inputs.some(input => !usable(input))) return false;
+  // Every box must pass the group-member check before anything is written,
+  // so a group with a hidden/disabled box is not filled at all.
+  if (inputs.some(input => !usableOtpBox(input))) return false;
   let filled = true;
-  inputs.forEach((input, position) => { filled = fillValue(input, code[position]) && filled; });
+  for (const [position, input] of inputs.entries()) {
+    // Recheck per box: an earlier input/change handler may have hidden this
+    // one. Stop rather than fill later boxes with shifted characters.
+    if (!usableOtpBox(input) || !setInputValue(input, code[position])) {
+      filled = false;
+      break;
+    }
+  }
   return filled;
 }
 

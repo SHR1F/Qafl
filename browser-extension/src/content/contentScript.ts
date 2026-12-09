@@ -1,7 +1,8 @@
 import { defaults, request, siteUrl } from '../shared/messages';
 import type { FrameMessage, Listing, SaveDraft, ViewState } from '../shared/messages';
 import { darkScheme } from '../shared/ui';
-import { fieldsIn, fillValue, formKind, safeFormDestination, scopeFor, usable } from './formDetector';
+import { LoginOutcomeTracker, captureErrorSnapshot } from './detect/submitOutcome';
+import { fieldsIn, fillOtpGroup, fillValue, formKind, safeFormDestination, scopeFor, usable, usableOtpBox } from './formDetector';
 import { startPasskeyRelay } from './passkeyRelay';
 import { ShadowUi } from './shadowUi';
 import type { MenuAction } from './shadowUi';
@@ -13,8 +14,19 @@ interface FillData {
   autoSubmit?: boolean;
 }
 
-const trustedFrame = !!siteUrl(location.href) && window.origin === location.origin
-  && Array.from(location.ancestorOrigins).every(origin => origin === location.origin);
+const ancestorOrigins = Array.from(location.ancestorOrigins ?? []);
+const sameOriginFrame = ancestorOrigins.every(origin => origin === location.origin);
+/**
+ * Cross-origin frame: allowed only on a real https: origin. An opaque
+ * origin ('null', e.g. a sandboxed frame) and any ancestor without a real
+ * site origin are refused; data:/blob:/about: frames never pass siteUrl()
+ * (and the manifest does not inject there in the first place).
+ */
+const crossOriginFrame = !sameOriginFrame && location.protocol === 'https:'
+  && location.origin.startsWith('https://')
+  && ancestorOrigins.length > 0 && ancestorOrigins.every(origin => !!siteUrl(origin));
+const trustedFrame = !!siteUrl(location.href) && location.origin !== 'null'
+  && window.origin === location.origin && (sameOriginFrame || crossOriginFrame);
 
 if (trustedFrame) start();
 
@@ -28,6 +40,7 @@ function start() {
   let autoSubmitting = false;
   let warmedUrl = '';
   let pendingSubmission: { scope: ParentNode; until: number } | undefined;
+  let pendingOutcome: LoginOutcomeTracker | undefined;
   let pendingDraftCheck: ReturnType<typeof setTimeout> | undefined;
   const fieldResize = new ResizeObserver(() => ui.position());
 
@@ -64,6 +77,8 @@ function start() {
       warmedUrl = '';
       if (state.connection !== 'connected') {
         lastUsername = undefined;
+        pendingOutcome?.cancel();
+        pendingOutcome = undefined;
         if (view.connection === 'connected') ui.close();
       }
     }
@@ -75,6 +90,17 @@ function start() {
     }
   }
 
+  /** The detected split-code group containing this input, rechecked now. */
+  function groupedOtpGroup(input: HTMLInputElement) {
+    const group = fieldsIn(scopeFor(input), input).otpGroup;
+    return group?.includes(input) && group.every(box => usableOtpBox(box)) ? group : undefined;
+  }
+
+  /** usable(), plus group members: small code boxes count only inside their group. */
+  function usableField(input: HTMLInputElement) {
+    return usable(input) || (!!groupedOtpGroup(input) && usableOtpBox(input));
+  }
+
   async function openMenu() {
     const input = field;
     if (!input) return;
@@ -83,7 +109,7 @@ function start() {
     // Warm the listing while the iframe loads; the menu itself fetches its
     // own copy from the service worker keyed by the menu token.
     void request<Listing>({ type: 'matches' }).then(result => update(result.state)).catch(() => {});
-    if (!usable(input)) return;
+    if (!usableField(input)) return;
     await ui.openMenu(input, kind);
   }
 
@@ -118,8 +144,8 @@ function start() {
 
   function currentTarget(generated: boolean) {
     const candidate = deepActiveInput();
-    if (candidate && formKind(candidate) && usable(candidate)) return candidate;
-    if (field && usable(field) && formKind(field)) return field;
+    if (candidate && formKind(candidate) && usableField(candidate)) return candidate;
+    if (field && usableField(field) && formKind(field)) return field;
     const inputs = [...document.querySelectorAll('input')];
     if (generated) {
       const candidates = inputs.filter(input => formKind(input) === 'new-password');
@@ -144,11 +170,15 @@ function start() {
     const url = location.href;
     const scope = scopeFor(input);
     const valid = () => version === fieldVersion && security === securityVersion && location.href === url
-      && document.visibilityState !== 'hidden' && scopeFor(input) === scope && usable(input) && safeFormDestination(input);
+      && document.visibilityState !== 'hidden' && scopeFor(input) === scope && usableField(input) && safeFormDestination(input);
     try {
       const reply = await request<FillData>({ type: 'fill', uuid, kind: kind === 'otp' ? 'otp' : 'login' });
       if (!valid() || formKind(input) !== kind) return false;
-      if (kind === 'otp') return !!reply.otp && view.settings.otp && fillValue(input, reply.otp);
+      if (kind === 'otp') {
+        if (!reply.otp || !view.settings.otp) return false;
+        const group = groupedOtpGroup(input);
+        return group ? fillOtpGroup(group, reply.otp) : fillValue(input, reply.otp);
+      }
       const fields = fieldsIn(scope, input);
       let filled = false;
       if (reply.username !== undefined && fields.username && safeFormDestination(fields.username)) {
@@ -160,7 +190,7 @@ function start() {
       if (valid() && password && reply.password && safeFormDestination(password)) {
         filledPassword = fillValue(password, reply.password);
       }
-      if (filledPassword && valid() && reply.autoSubmit && view.settings.autoSubmit && password?.form
+      if (filledPassword && valid() && reply.autoSubmit && view.settings.autoSubmit && !crossOriginFrame && password?.form
         && password.form === input.form && password.form.method.toLowerCase() === 'post'
         && !fields.newPasswords.length && !fields.otp) {
         const form = password.form;
@@ -207,14 +237,50 @@ function start() {
     if (pendingSubmission?.scope === scope && pendingSubmission.until > Date.now()) return;
     pendingSubmission = { scope, until: Date.now() + 700 };
     const version = securityVersion;
+    // Snapshot errors synchronously, before the page's own submit handler
+    // runs. The draft is still created exactly as before, but the prompt is
+    // held by the tracker until the login shows a success signal (form or
+    // password removed/hidden, no new error) within 5 s; a navigation needs
+    // no signal here because the next page asks for the draft itself.
+    pendingOutcome?.cancel();
+    const loginFields = [inputs.username, inputs.password, ...inputs.newPasswords, inputs.otp]
+      .filter((candidate): candidate is HTMLInputElement => !!candidate);
+    const outcome = new LoginOutcomeTracker({
+      root: document, scope, password: input, fields: loginFields,
+      snapshot: captureErrorSnapshot(document, loginFields),
+      canShow: () => securityVersion === version && view.settings.save
+        && view.connection === 'connected' && !view.settings.neverAsk.includes(location.origin),
+      show: draft => {
+        if (pendingOutcome === outcome) pendingOutcome = undefined;
+        ui.showDraft(draft);
+      },
+      dismiss: draft => {
+        if (pendingOutcome === outcome) pendingOutcome = undefined;
+        void request({ type: 'dismiss', token: draft.token }).catch(() => {});
+      },
+    });
+    pendingOutcome = outcome;
+    outcome.begin();
     void request<SaveDraft | null>({ type: 'submit', username, password: input.value })
       .then(draft => {
-        if (draft && securityVersion === version && view.settings.save && !view.settings.neverAsk.includes(location.origin)) ui.showDraft(draft);
-      }).catch(() => {});
+        if (draft) outcome.setDraft(draft);
+        else {
+          outcome.cancel();
+          if (pendingOutcome === outcome) pendingOutcome = undefined;
+        }
+      })
+      .catch(() => {
+        outcome.cancel();
+        if (pendingOutcome === outcome) pendingOutcome = undefined;
+      });
   }
 
   function checkDraft() {
     clearTimeout(pendingDraftCheck);
+    // A submit in this document is still being judged: the tracker shows or
+    // drops its draft. After a navigation this is a fresh document with no
+    // tracker, so the held draft is offered here as before.
+    if (pendingOutcome) return;
     if (!view.settings.save || view.connection !== 'connected' || view.settings.neverAsk.includes(location.origin)) return;
     const version = securityVersion;
     void request<SaveDraft | null>({ type: 'draft' }).then(draft => {
@@ -321,10 +387,16 @@ function start() {
       return;
     }
     if (message.type === 'frameGenerate') {
-      respond(window === window.top && fillGenerated(message.password));
+      // Same-origin frames may be targeted by the service worker; a
+      // cross-origin frame never fills from a worker-sent message.
+      respond(!crossOriginFrame && fillGenerated(message.password));
       return;
     }
-    if (message.type === 'frameFill' && window === window.top) {
+    if (message.type === 'frameFill') {
+      if (crossOriginFrame) {
+        respond(false);
+        return;
+      }
       void fillLogin(message.uuid).then(respond);
       return true;
     }
@@ -337,6 +409,10 @@ function start() {
   window.addEventListener('pagehide', () => {
     securityVersion++;
     lastUsername = undefined;
+    // Stop watching only: a navigating login keeps its draft in the service
+    // worker for the next page to offer.
+    pendingOutcome?.cancel();
+    pendingOutcome = undefined;
     ui.clearDraft();
     ui.close();
   });

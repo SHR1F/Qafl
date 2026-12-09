@@ -118,11 +118,10 @@ describe('service worker trust boundaries', () => {
     expect(storage).not.toHaveBeenCalled();
   });
 
-  it('rejects opaque origins, cross-origin frames, non-web URLs and popup operations from content', async () => {
+  it('rejects opaque origins, non-web URLs and popup operations from content', async () => {
     const { send } = await activateWorker();
     for (const from of [
       { ...sender, origin: 'null' },
-      { ...sender, frameId: 1, origin: 'https://other.example', url: 'https://other.example' },
       { ...sender, documentLifecycle: 'prerender' as const },
       { ...sender, origin: 'file://', url: 'file:///plain.html' },
       { ...sender, origin: 'http://site.example', url: 'http://site.example/sign-in' },
