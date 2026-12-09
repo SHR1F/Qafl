@@ -182,7 +182,7 @@ namespace Qafl::SettingsPages
                 p.setBrush(QColor(active ? colors.accentSubtle : (hover ? colors.bgSurface2 : colors.bgSurface)));
                 p.setPen(QPen(QColor(active ? colors.accent : (hover ? colors.borderStrong : colors.borderSubtle)),
                               active ? 2.0 : 1.0));
-                p.drawRoundedRect(outer, 9.0, 9.0);
+                p.drawRoundedRect(outer, Metrics::sf(9.0), Metrics::sf(9.0));
 
                 const qreal miniH = outer.height() - 36.0;
                 const QRectF mini(outer.left() + 8.0, outer.top() + 8.0, outer.width() - 16.0, qMax<qreal>(44.0, miniH));
@@ -206,10 +206,13 @@ namespace Qafl::SettingsPages
 
                     p.setPen(Qt::NoPen);
                     p.setBrush(QColor(tk.accent));
-                    p.drawRoundedRect(QRectF(railX + 6.0, mini.top() + 9.0, railW - 12.0, 6.0), 3.0, 3.0);
+                    p.drawRoundedRect(
+                        QRectF(railX + 6.0, mini.top() + 9.0, railW - 12.0, 6.0), Metrics::sf(3.0), Metrics::sf(3.0));
                     p.setBrush(QColor(tk.borderStrong));
-                    p.drawRoundedRect(QRectF(railX + 6.0, mini.top() + 20.0, railW - 14.0, 5.0), 2.5, 2.5);
-                    p.drawRoundedRect(QRectF(railX + 6.0, mini.top() + 30.0, railW - 16.0, 5.0), 2.5, 2.5);
+                    p.drawRoundedRect(
+                        QRectF(railX + 6.0, mini.top() + 20.0, railW - 14.0, 5.0), Metrics::sf(2.5), Metrics::sf(2.5));
+                    p.drawRoundedRect(
+                        QRectF(railX + 6.0, mini.top() + 30.0, railW - 16.0, 5.0), Metrics::sf(2.5), Metrics::sf(2.5));
 
                     const qreal cw = mini.width() - railW - 18.0;
                     const qreal contentLeft = rtl ? (mini.left() + 9.0) : (mini.left() + railW + 9.0);
@@ -219,11 +222,13 @@ namespace Qafl::SettingsPages
                         return QRectF(x, mini.top() + y, w, h);
                     };
                     p.setBrush(QColor(tk.borderStrong));
-                    p.drawRoundedRect(lineRect(10.0, 0.68, 6.0), 3.0, 3.0);
+                    p.drawRoundedRect(lineRect(10.0, 0.68, 6.0), Metrics::sf(3.0), Metrics::sf(3.0));
                     p.setBrush(QColor(tk.borderSubtle));
-                    p.drawRoundedRect(lineRect(22.0, 0.48, 5.0), 2.5, 2.5);
+                    p.drawRoundedRect(lineRect(22.0, 0.48, 5.0), Metrics::sf(2.5), Metrics::sf(2.5));
                     p.setBrush(QColor(tk.accent));
-                    p.drawRoundedRect(lineRect(34.0, 0.34, 8.0), 4.0, 4.0);
+                    p.drawRoundedRect(lineRect(34.0, 0.34, 8.0),
+                                      Metrics::sf(Metrics::RadiusSmall),
+                                      Metrics::sf(Metrics::RadiusSmall));
                     p.restore();
                 };
 
@@ -243,7 +248,7 @@ namespace Qafl::SettingsPages
 
                 p.setPen(QPen(QColor(colors.borderSubtle), 1.0));
                 p.setBrush(Qt::NoBrush);
-                p.drawRoundedRect(mini, 6.0, 6.0);
+                p.drawRoundedRect(mini, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
 
                 if (active) {
                     const qreal badge = 16.0;
@@ -270,7 +275,9 @@ namespace Qafl::SettingsPages
                     const qreal ring = focusRingWidth(2.0);
                     p.setPen(QPen(QColor(colors.accent), ring));
                     p.setBrush(Qt::NoBrush);
-                    p.drawRoundedRect(QRectF(rect()).adjusted(ring / 2.0, ring / 2.0, -ring / 2.0, -ring / 2.0), 9.0, 9.0);
+                    p.drawRoundedRect(QRectF(rect()).adjusted(ring / 2.0, ring / 2.0, -ring / 2.0, -ring / 2.0),
+                                      Metrics::sf(9.0),
+                                      Metrics::sf(9.0));
                 }
             }
 
@@ -292,8 +299,8 @@ namespace Qafl::SettingsPages
                 auto* previewRow = new QWidget(themeSection.card);
                 previewRow->setObjectName(QStringLiteral("qaflThemePreviewCards"));
                 auto* previewLayout = new QHBoxLayout(previewRow);
-                previewLayout->setContentsMargins(0, 4, 0, 4);
-                previewLayout->setSpacing(10);
+                previewLayout->setContentsMargins(Metrics::margins(0, 4));
+                previewLayout->setSpacing(Metrics::s(10));
                 auto* cardLight = new ThemePreviewCard("qaflThemeCardLight", QStringLiteral("light"), MainWindow::tr("Light"), previewRow);
                 cardLight->setAccessibleDescription(Text::tr("Use the light appearance."));
                 auto* cardDark = new ThemePreviewCard("qaflThemeCardDark", QStringLiteral("dark"), MainWindow::tr("Dark"), previewRow);
@@ -402,7 +409,7 @@ namespace Qafl::SettingsPages
                 swatchWrap->setObjectName(QStringLiteral("qaflAccentSwatches"));
                 auto* swatchLayout = new QHBoxLayout(swatchWrap);
                 swatchLayout->setContentsMargins(0, 0, 0, 0);
-                swatchLayout->setSpacing(6);
+                swatchLayout->setSpacing(Metrics::s(6));
                 auto* swatchGroup = new QButtonGroup(swatchWrap);
                 swatchGroup->setExclusive(true);
                 struct SwatchSpec

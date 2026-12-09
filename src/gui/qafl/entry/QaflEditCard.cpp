@@ -4,6 +4,7 @@
  */
 
 #include "gui/qafl/entry/QaflEditCard_p.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/qafl/shell/QaflLanguage.h"
@@ -88,10 +89,10 @@ namespace Qafl::Edit::detail
         m_bar = new QWidget(this);
         m_bar->setObjectName("qaflEditingBar");
         auto* barLayout = new QHBoxLayout(m_bar);
-        barLayout->setContentsMargins(16, 8, 16, 8);
-        barLayout->setSpacing(6);
+        barLayout->setContentsMargins(Metrics::margins(16, 8));
+        barLayout->setSpacing(Metrics::s(6));
         auto* headingLayout = new QVBoxLayout;
-        headingLayout->setSpacing(2);
+        headingLayout->setSpacing(Metrics::s(2));
         auto* heading = new QLabel(
             m_create ? tr("New %1").arg(NewItem::typeName(detectedType)) : tr("Editing"),
             m_bar);
@@ -132,8 +133,11 @@ namespace Qafl::Edit::detail
         m_bodyWidget->setAutoFillBackground(true);
         m_scroll->setWidget(m_bodyWidget);
         m_body = new QVBoxLayout(m_bodyWidget);
-        m_body->setContentsMargins(24, 16, 24, 24);
-        m_body->setSpacing(16);
+        m_body->setContentsMargins(Metrics::s(Metrics::Space6),
+                                   Metrics::s(Metrics::Space4),
+                                   Metrics::s(Metrics::Space6),
+                                   Metrics::s(Metrics::Space6));
+        m_body->setSpacing(Metrics::s(Metrics::Space4));
 
         // Prepare field hosts so each item type shows only meaningful typed controls.
         m_websiteFieldHost = new QWidget(m_bodyWidget);
@@ -149,7 +153,7 @@ namespace Qafl::Edit::detail
         const QString titleLabel = isCard ? tr("Card name") : (isWifi ? tr("Wi-Fi name") : tr("Title"));
         m_title = standardField(titleLabel, "qaflEditTitle", EntryAttributes::TitleKey);
         Type::apply(m_title, Type::detailTitle);
-        m_title->setMinimumHeight(48);
+        m_title->setMinimumHeight(Metrics::s(48));
 
         m_usernameFieldHost = new QWidget(m_bodyWidget);
         auto* usernameHostLayout = new QVBoxLayout(m_usernameFieldHost);
@@ -164,7 +168,7 @@ namespace Qafl::Edit::detail
         passwordHostLayout->setContentsMargins(0, 0, 0, 0);
         auto* passwordGroup = new QVBoxLayout;
         passwordGroup->setContentsMargins(0, 0, 0, 0);
-        passwordGroup->setSpacing(6);
+        passwordGroup->setSpacing(Metrics::s(6));
         const QString passwordLabel = isWifi ? tr("Passphrase") : (isApiKey ? tr("Secret / Token") : tr("Password"));
         m_password = line(passwordLabel, "qaflEditPassword", entry->password(), true, m_passwordFieldHost);
         Type::apply(m_password, Type::fieldValueMono);
@@ -185,7 +189,7 @@ namespace Qafl::Edit::detail
 
         auto* strengthRow = new QHBoxLayout;
         strengthRow->setContentsMargins(0, 0, 0, 0);
-        strengthRow->setSpacing(8);
+        strengthRow->setSpacing(Metrics::s(Metrics::Space2));
         m_strength = new StrengthBar(m_passwordFieldHost);
         m_strength->setAccessibleName(tr("Password strength"));
         m_strengthLabel = new QLabel(m_passwordFieldHost);
@@ -244,7 +248,7 @@ namespace Qafl::Edit::detail
         m_attributesHost = new QWidget(m_bodyWidget);
         m_attributes = new QVBoxLayout(m_attributesHost);
         m_attributes->setContentsMargins(0, 0, 0, 0);
-        m_attributes->setSpacing(16);
+        m_attributes->setSpacing(Metrics::s(Metrics::Space4));
         m_attributesHost->hide();
         if (!isLogin) {
             m_body->addWidget(m_attributesHost);
@@ -255,7 +259,7 @@ namespace Qafl::Edit::detail
             addRecoverySection();
         }
 
-        addNotes(isNote ? 120 : 54);
+        addNotes(isNote ? Metrics::s(120) : Metrics::s(54));
 
         auto* tagsRow = new QHBoxLayout;
         tagsRow->setContentsMargins(0, 0, 0, 0);
@@ -360,7 +364,7 @@ namespace Qafl::Edit::detail
         more->setTextInteractionFlags(Qt::LinksAccessibleByKeyboard | Qt::LinksAccessibleByMouse);
         more->setFocusPolicy(Qt::StrongFocus);
         more->setWordWrap(true);
-        more->setMinimumHeight(28);
+        more->setMinimumHeight(Metrics::s(28));
         m_body->addWidget(more);
         m_body->addStretch(1);
         applyColors();
@@ -644,7 +648,7 @@ namespace Qafl::Edit::detail
         edit->setAccessibleName(label);
         edit->setText(text);
         edit->setCursorPosition(0);
-        edit->setMinimumHeight(36);
+        edit->setMinimumHeight(Metrics::s(36));
         if (ltr) {
             edit->setLayoutDirection(Qt::LeftToRight);
             edit->setAlignment(Qt::AlignLeft);
@@ -688,7 +692,7 @@ namespace Qafl::Edit::detail
     {
         auto* layout = new QVBoxLayout;
         layout->setContentsMargins(0, 0, 0, 0);
-        layout->setSpacing(4);
+        layout->setSpacing(Metrics::s(Metrics::Space1));
         auto* label = new QLabel(text, value->parentWidget());
         label->setProperty("qaflEditFieldLabel", true);
         label->setTextFormat(Qt::PlainText);

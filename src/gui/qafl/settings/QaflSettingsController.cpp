@@ -622,8 +622,8 @@ namespace Qafl::SettingsPages
 
                 auto* headerWrap = new QWidget(m_categories->parentWidget());
                 auto* headerLayout = new QVBoxLayout(headerWrap);
-                headerLayout->setContentsMargins(4, 4, 4, 4);
-                headerLayout->setSpacing(6);
+                headerLayout->setContentsMargins(Metrics::margins(4, 4));
+                headerLayout->setSpacing(Metrics::s(6));
                 headerLayout->addWidget(m_doneBtn, 0, Qt::AlignLeading);
 
                 m_search = new QLineEdit(headerWrap);
@@ -644,7 +644,7 @@ namespace Qafl::SettingsPages
                 m_searchEmptyLabel->setProperty("qaflSecondary", true);
                 m_searchEmptyLabel->setAlignment(Qt::AlignCenter);
                 m_searchEmptyLabel->setWordWrap(true);
-                m_searchEmptyLabel->setContentsMargins(8, 16, 8, 16);
+                m_searchEmptyLabel->setContentsMargins(Metrics::margins(8, 16));
                 Type::apply(m_searchEmptyLabel, Type::caption);
                 m_searchEmptyLabel->hide();
                 railLayout->addWidget(m_searchEmptyLabel);

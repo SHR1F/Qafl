@@ -16,6 +16,7 @@
  */
 
 #include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/settings/QaflSettings.h"
@@ -102,7 +103,7 @@ namespace Qafl::Motion
                 setAttribute(Qt::WA_TransparentForMouseEvents);
                 setAttribute(Qt::WA_TranslucentBackground);
                 setTextFormat(Qt::PlainText);
-                setContentsMargins(14, 8, 14, 8);
+                setContentsMargins(Metrics::margins(14, 8));
                 m_timeout.setSingleShot(true);
                 connect(&m_timeout, &QTimer::timeout, this, [this] {
                     if (isVisible()) {
@@ -150,7 +151,9 @@ namespace Qafl::Motion
                     painter.setRenderHint(QPainter::Antialiasing);
                     painter.setPen(QColor(tokens.borderSubtle));
                     painter.setBrush(QColor(tokens.bgElevated));
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                                            Metrics::sf(Metrics::RadiusContainer),
+                                            Metrics::sf(Metrics::RadiusContainer));
                 }
                 QLabel::paintEvent(event);
             }
@@ -160,7 +163,7 @@ namespace Qafl::Motion
             {
                 const auto parent = parentWidget();
                 const auto x = parent->isRightToLeft() ? 16 : parent->width() - width() - 16;
-                move(parent->mapToGlobal(QPoint(x, parent->height() - height() - 24)));
+                move(parent->mapToGlobal(QPoint(x, parent->height() - height() - Metrics::s(24))));
             }
 
             QTimer m_timeout;
@@ -175,11 +178,14 @@ namespace Qafl::Motion
             {
                 setObjectName(QStringLiteral("qaflActionToast"));
                 auto* row = new QHBoxLayout(this);
-                row->setContentsMargins(14, 8, 8, 8);
+                row->setContentsMargins(Metrics::s(14),
+                                        Metrics::s(Metrics::Space2),
+                                        Metrics::s(Metrics::Space2),
+                                        Metrics::s(Metrics::Space2));
                 auto* label = new QLabel(message, this);
                 label->setTextFormat(Qt::PlainText);
                 label->setWordWrap(true);
-                label->setMaximumWidth(320);
+                label->setMaximumWidth(Metrics::s(320));
                 Type::apply(label, Type::body);
                 row->addWidget(label);
 
@@ -251,14 +257,16 @@ namespace Qafl::Motion
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setPen(QColor(colors.borderSubtle));
                 painter.setBrush(QColor(colors.bgElevated));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                                        Metrics::sf(Metrics::RadiusContainer),
+                                        Metrics::sf(Metrics::RadiusContainer));
             }
 
         private:
             void position()
             {
                 const auto* window = parentWidget();
-                move(window->isRightToLeft() ? 16 : qMax(0, window->width() - width() - 16),
+                move(window->isRightToLeft() ? Metrics::s(16) : qMax(0, window->width() - width() - Metrics::s(16)),
                      qMax(0, window->height() - height() - 32));
             }
 

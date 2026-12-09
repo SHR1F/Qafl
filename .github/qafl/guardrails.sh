@@ -49,6 +49,10 @@ fi
 "${PYTHON:-python3}" -I docs/design/contrast_check.py > /tmp/contrast.txt || { cat /tmp/contrast.txt; echo "::error::contrast_check.py failed"; fail=1; }
 tail -1 /tmp/contrast.txt
 
+# Metrics tokens: no new unscaled size literals in Qafl layout calls.
+"${PYTHON:-python3}" -I scripts/check_qafl_metrics.py > /tmp/metrics.txt 2>&1 || { cat /tmp/metrics.txt; echo "::error::check_qafl_metrics.py failed"; fail=1; }
+tail -1 /tmp/metrics.txt
+
 if [ "$fail" -ne 0 ]; then
     echo "Guardrails FAILED"
     exit 1

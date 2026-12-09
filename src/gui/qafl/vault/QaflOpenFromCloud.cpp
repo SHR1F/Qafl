@@ -16,6 +16,7 @@
  */
 
 #include "gui/qafl/vault/QaflOpenFromCloud.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflPainter.h"
@@ -116,11 +117,11 @@ namespace Qafl::OpenFromCloud
                 setObjectName(QStringLiteral("qaflOpenFromCloudDialog"));
                 setWindowTitle(Text::tr("Open vault from cloud"));
                 setModal(true);
-                setMinimumWidth(560);
+                setMinimumWidth(Metrics::s(560));
 
                 auto* root = new QVBoxLayout(this);
-                root->setContentsMargins(24, 20, 24, 20);
-                root->setSpacing(14);
+                root->setContentsMargins(Metrics::margins(24, 20));
+                root->setSpacing(Metrics::s(14));
 
                 auto* titleLabel = new QLabel(Text::tr("Open vault from cloud"), this);
                 titleLabel->setObjectName(QStringLiteral("qaflOpenCloudTitle"));
@@ -143,7 +144,7 @@ namespace Qafl::OpenFromCloud
                 // 1) Provider selector
                 auto* providerRow = new QHBoxLayout();
                 providerRow->setContentsMargins(0, 0, 0, 0);
-                providerRow->setSpacing(10);
+                providerRow->setSpacing(Metrics::s(10));
                 auto* providerLabel = new QLabel(Text::tr("Cloud provider"), this);
                 providerLabel->setTextFormat(Qt::PlainText);
                 Qafl::Type::apply(providerLabel, Qafl::Type::bodyStrong);
@@ -174,7 +175,7 @@ namespace Qafl::OpenFromCloud
                 auto* oauthPage = new QWidget(m_providerStack);
                 auto* oauthLayout = new QVBoxLayout(oauthPage);
                 oauthLayout->setContentsMargins(0, 0, 0, 0);
-                oauthLayout->setSpacing(8);
+                oauthLayout->setSpacing(Metrics::s(Metrics::Space2));
 
                 m_oauthStatus = new QLabel(oauthPage);
                 m_oauthStatus->setObjectName(QStringLiteral("qaflOpenCloudOAuthStatus"));
@@ -186,7 +187,7 @@ namespace Qafl::OpenFromCloud
 
                 auto* oauthBtnRow = new QHBoxLayout();
                 oauthBtnRow->setContentsMargins(0, 0, 0, 0);
-                oauthBtnRow->setSpacing(8);
+                oauthBtnRow->setSpacing(Metrics::s(Metrics::Space2));
 
                 m_oauthSignInBtn = new QPushButton(Text::tr("Sign in with browser…"), oauthPage);
                 m_oauthSignInBtn->setObjectName(QStringLiteral("qaflOpenCloudSignInButton"));
@@ -223,8 +224,8 @@ namespace Qafl::OpenFromCloud
 
                 m_oauthCustomWrap = new QWidget(oauthPage);
                 auto* customLayout = new QVBoxLayout(m_oauthCustomWrap);
-                customLayout->setContentsMargins(0, 4, 0, 0);
-                customLayout->setSpacing(6);
+                customLayout->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
+                customLayout->setSpacing(Metrics::s(6));
 
                 m_clientIdEdit = new QLineEdit(m_oauthCustomWrap);
                 m_clientIdEdit->setObjectName(QStringLiteral("qaflOpenCloudClientId"));
@@ -256,7 +257,7 @@ namespace Qafl::OpenFromCloud
                 auto* webdavPage = new QWidget(m_providerStack);
                 auto* webdavLayout = new QVBoxLayout(webdavPage);
                 webdavLayout->setContentsMargins(0, 0, 0, 0);
-                webdavLayout->setSpacing(8);
+                webdavLayout->setSpacing(Metrics::s(Metrics::Space2));
 
                 m_webdavUrlEdit = new QLineEdit(webdavPage);
                 m_webdavUrlEdit->setObjectName(QStringLiteral("qaflOpenCloudWebDavUrl"));
@@ -269,7 +270,7 @@ namespace Qafl::OpenFromCloud
 
                 auto* webdavCredRow = new QHBoxLayout();
                 webdavCredRow->setContentsMargins(0, 0, 0, 0);
-                webdavCredRow->setSpacing(8);
+                webdavCredRow->setSpacing(Metrics::s(Metrics::Space2));
 
                 m_webdavUserEdit = new QLineEdit(webdavPage);
                 m_webdavUserEdit->setObjectName(QStringLiteral("qaflOpenCloudWebDavUser"));
@@ -307,7 +308,7 @@ namespace Qafl::OpenFromCloud
                 auto* folderPage = new QWidget(m_providerStack);
                 auto* folderLayout = new QHBoxLayout(folderPage);
                 folderLayout->setContentsMargins(0, 0, 0, 0);
-                folderLayout->setSpacing(8);
+                folderLayout->setSpacing(Metrics::s(Metrics::Space2));
 
                 m_folderCombo = new QComboBox(folderPage);
                 m_folderCombo->setObjectName(QStringLiteral("qaflOpenCloudFolderCombo"));
@@ -332,7 +333,7 @@ namespace Qafl::OpenFromCloud
                 // 2) Vault list
                 auto* listHeaderRow = new QHBoxLayout();
                 listHeaderRow->setContentsMargins(0, 0, 0, 0);
-                listHeaderRow->setSpacing(8);
+                listHeaderRow->setSpacing(Metrics::s(Metrics::Space2));
 
                 auto* listLabel = new QLabel(Text::tr("Encrypted vaults"), this);
                 listLabel->setTextFormat(Qt::PlainText);
@@ -354,7 +355,7 @@ namespace Qafl::OpenFromCloud
                 m_vaultList = new QListWidget(this);
                 m_vaultList->setObjectName(QStringLiteral("qaflOpenCloudVaultList"));
                 m_vaultList->setSelectionMode(QAbstractItemView::SingleSelection);
-                m_vaultList->setMinimumHeight(140);
+                m_vaultList->setMinimumHeight(Metrics::s(140));
                 m_vaultList->setAccessibleName(Text::tr("Encrypted vaults"));
                 m_vaultList->setAccessibleDescription(
                     Text::tr("Select the encrypted .kdbx vault you want to open."));
@@ -365,8 +366,8 @@ namespace Qafl::OpenFromCloud
                 m_storageBox = new QWidget(this);
                 m_storageBox->setObjectName(QStringLiteral("qaflOpenCloudStorageBox"));
                 auto* storageLayout = new QVBoxLayout(m_storageBox);
-                storageLayout->setContentsMargins(0, 4, 0, 0);
-                storageLayout->setSpacing(6);
+                storageLayout->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
+                storageLayout->setSpacing(Metrics::s(6));
 
                 auto* storageHeading = new QLabel(Text::tr("Storage mode on this PC"), m_storageBox);
                 storageHeading->setTextFormat(Qt::PlainText);
@@ -384,8 +385,8 @@ namespace Qafl::OpenFromCloud
 
                 m_destRowWrap = new QWidget(m_storageBox);
                 auto* destRow = new QHBoxLayout(m_destRowWrap);
-                destRow->setContentsMargins(24, 0, 0, 2);
-                destRow->setSpacing(8);
+                destRow->setContentsMargins(Metrics::s(Metrics::Space6), 0, 0, Metrics::s(2));
+                destRow->setSpacing(Metrics::s(Metrics::Space2));
 
                 auto* destLabel = new QLabel(Text::tr("Local folder"), m_destRowWrap);
                 destLabel->setTextFormat(Qt::PlainText);
@@ -425,7 +426,7 @@ namespace Qafl::OpenFromCloud
                 cloudOnlyHint->setTextFormat(Qt::PlainText);
                 cloudOnlyHint->setWordWrap(true);
                 cloudOnlyHint->setProperty("qaflSecondary", true);
-                cloudOnlyHint->setContentsMargins(24, 0, 0, 0);
+                cloudOnlyHint->setContentsMargins(Metrics::s(Metrics::Space6), 0, 0, 0);
                 Qafl::Type::apply(cloudOnlyHint, Qafl::Type::caption);
 
                 modeGroup->addButton(m_modeCloudLocal, static_cast<int>(Qafl::Cloud::StorageMode::CloudAndLocal));
@@ -449,8 +450,8 @@ namespace Qafl::OpenFromCloud
 
                 // Footer buttons
                 auto* footerRow = new QHBoxLayout();
-                footerRow->setContentsMargins(0, 4, 0, 0);
-                footerRow->setSpacing(10);
+                footerRow->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
+                footerRow->setSpacing(Metrics::s(10));
 
                 m_cancelBtn = new QPushButton(Text::tr("Cancel"), this);
                 m_cancelBtn->setObjectName(QStringLiteral("qaflOpenCloudCancelButton"));

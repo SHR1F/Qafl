@@ -5,11 +5,12 @@
 
 #pragma once
 
-#include "gui/styles/qafl/QaflPalette.h"
+#include "core/Totp.h"
 #include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/tag/TagsEdit.h"
-#include "core/Totp.h"
 
 #include <QCoreApplication>
 #include <QDialog>
@@ -95,8 +96,8 @@ namespace Qafl::Edit::detail
             setModal(true);
 
             auto* layout = new QVBoxLayout(this);
-            layout->setContentsMargins(24, 20, 24, 20);
-            layout->setSpacing(12);
+            layout->setContentsMargins(Metrics::margins(24, 20));
+            layout->setSpacing(Metrics::s(Metrics::Space3));
 
             auto* titleLabel = new QLabel(question, this);
             titleLabel->setObjectName(QStringLiteral("qaflEditUnsavedTitle"));
@@ -118,7 +119,7 @@ namespace Qafl::Edit::detail
 
             auto* actions = new QHBoxLayout;
             actions->setContentsMargins(0, 0, 0, 0);
-            actions->setSpacing(8);
+            actions->setSpacing(Metrics::s(Metrics::Space2));
             actions->addStretch(1);
 
             auto* keep = new QPushButton(QCoreApplication::translate("Qafl::Edit::Card", "Keep editing"), this);
@@ -153,7 +154,7 @@ namespace Qafl::Edit::detail
             actions->addWidget(save);
             layout->addLayout(actions);
 
-            setMinimumWidth(360);
+            setMinimumWidth(Metrics::s(360));
         }
 
         Choice choice() const
@@ -169,7 +170,8 @@ namespace Qafl::Edit::detail
             const auto colors = current();
             painter.setBrush(QColor(colors.bgSurface));
             painter.setPen(QPen(QColor(colors.borderStrong), 1.0));
-            painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10.0, 10.0);
+            painter.drawRoundedRect(
+                QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(10.0), Metrics::sf(10.0));
         }
 
     private:
@@ -195,8 +197,8 @@ namespace Qafl::Edit::detail
             , m_iconFactory(std::move(iconFactory))
         {
             setAutoRaise(true);
-            setFixedSize(32, 32);
-            setIconSize({16, 16});
+            setFixedSize(Metrics::s(32), Metrics::s(32));
+            setIconSize(Metrics::size(16, 16));
             setFocusPolicy(Qt::TabFocus);
             setToolButtonStyle(Qt::ToolButtonIconOnly);
             setProperty("qaflGhostToggle", true);
@@ -344,7 +346,7 @@ namespace Qafl::Edit::detail
             setObjectName(QStringLiteral("qaflEditStrength"));
             setRange(0, 4);
             setTextVisible(false);
-            setFixedHeight(4);
+            setFixedHeight(Metrics::s(4));
             setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         }
 
@@ -392,8 +394,8 @@ namespace Qafl::Edit::detail
             : TagsEdit(parent)
         {
             setObjectName(QStringLiteral("qaflEditTags"));
-            setMinimumHeight(36);
-            setMaximumHeight(74);
+            setMinimumHeight(Metrics::s(36));
+            setMaximumHeight(Metrics::s(74));
             applyFrameStyle();
             installThemeRefresh(this, [this] { applyFrameStyle(); viewport()->update(); });
         }

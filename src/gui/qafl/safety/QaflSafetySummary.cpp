@@ -16,6 +16,7 @@
  */
 
 #include "gui/qafl/safety/QaflSafetySummary.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflType.h"
 
@@ -654,7 +655,10 @@ namespace Qafl::SafetySummary
                 return index >= 0 && index < m_items.size() ? m_items.takeAt(index) : nullptr;
             }
             bool hasHeightForWidth() const override { return true; }
-            int heightForWidth(int width) const override { return arrange(QRect(0, 0, width, 0), false); }
+            int heightForWidth(int width) const override
+            {
+                return arrange(QRect(0, 0, width, 0), false);
+            }
             QSize sizeHint() const override { return minimumSize(); }
             QSize minimumSize() const override
             {
@@ -687,16 +691,16 @@ namespace Qafl::SafetySummary
                     const int width = item->sizeHint().width();
                     if (x > 0 && x + width > rect.width()) {
                         x = 0;
-                        y += Height + Gap;
+                        y += Metrics::s(Height) + Metrics::s(Gap);
                     }
                     if (place) {
-                        const QRect cell(rect.x() + x, rect.y() + y, width, Height);
+                        const QRect cell(rect.x() + x, rect.y() + y, width, Metrics::s(Height));
                         item->setGeometry(QStyle::visualRect(parentWidget()->layoutDirection(), rect, cell));
                     }
-                    x += width + Gap;
+                    x += width + Metrics::s(Gap);
                     any = true;
                 }
-                return any ? y + Height : 0;
+                return any ? y + Metrics::s(Height) : 0;
             }
 
             QList<QLayoutItem*> m_items;
@@ -837,15 +841,15 @@ namespace Qafl::SafetySummary
             setObjectName(QStringLiteral("qaflNeedsAttention"));
             auto column = new QVBoxLayout(this);
             column->setContentsMargins(0, 0, 0, 0);
-            column->setSpacing(6);
+            column->setSpacing(Metrics::s(6));
             m_banner->setObjectName(QStringLiteral("qaflAttentionBanner"));
             auto bannerRow = new QHBoxLayout(m_banner);
-            bannerRow->setContentsMargins(14, 12, 14, 12);
-            bannerRow->setSpacing(8);
-            m_icon->setFixedSize(16, 16);
+            bannerRow->setContentsMargins(Metrics::margins(14, 12));
+            bannerRow->setSpacing(Metrics::s(Metrics::Space2));
+            m_icon->setFixedSize(Metrics::s(16), Metrics::s(16));
             bannerRow->addWidget(m_icon, 0, Qt::AlignTop);
             auto copy = new QVBoxLayout;
-            copy->setSpacing(2);
+            copy->setSpacing(Metrics::s(2));
             m_title->setObjectName(QStringLiteral("qaflAttentionTitle"));
             m_explanation->setObjectName(QStringLiteral("qaflAttentionExplanation"));
             Type::apply(m_title, Type::bodyStrong);
@@ -861,7 +865,7 @@ namespace Qafl::SafetySummary
             m_actionButton->setProperty("qaflSecondaryButton", true);
             m_actionButton->setAutoDefault(false);
             m_actionButton->setFocusPolicy(Qt::TabFocus);
-            m_actionButton->setFixedHeight(28);
+            m_actionButton->setFixedHeight(Metrics::s(28));
             Type::apply(m_actionButton, Type::controlLabelRegular);
             connect(m_actionButton, &QPushButton::clicked, this, [this] {
                 if (m_bannerAction != Action::None && m_onAction) {
@@ -877,12 +881,12 @@ namespace Qafl::SafetySummary
             for (auto& chip : m_chips) {
                 chip.frame = new ClickableChip(m_chipHost, m_onAction);
                 chip.frame->setObjectName(QStringLiteral("qaflAttentionChip"));
-                chip.frame->setFixedHeight(24);
+                chip.frame->setFixedHeight(Metrics::s(24));
                 auto row = new QHBoxLayout(chip.frame);
-                row->setContentsMargins(8, 0, 8, 0);
-                row->setSpacing(4);
+                row->setContentsMargins(Metrics::margins(8, 0));
+                row->setSpacing(Metrics::s(Metrics::Space1));
                 chip.icon = new QLabel(chip.frame);
-                chip.icon->setFixedSize(12, 12);
+                chip.icon->setFixedSize(Metrics::s(12), Metrics::s(12));
                 chip.label = new QLabel(chip.frame);
                 chip.label->setTextFormat(Qt::PlainText);
                 Type::apply(chip.label, Type::caption);
@@ -955,7 +959,7 @@ namespace Qafl::SafetySummary
                 return 0;
             }
             showProblems(problems, colors, true);
-            const int width = qMax(1, parentWidget()->contentsRect().width() - 32);
+            const int width = qMax(1, parentWidget()->contentsRect().width() - Metrics::s(32));
             return layout()->hasHeightForWidth() ? layout()->totalHeightForWidth(width) : sizeHint().height();
         }
 
@@ -984,7 +988,7 @@ namespace Qafl::SafetySummary
         explicit Dot(QWidget* parent)
             : QWidget(parent)
         {
-            setFixedSize(DotCell, DotCell);
+            setFixedSize(Metrics::s(DotCell), Metrics::s(DotCell));
             setAttribute(Qt::WA_TransparentForMouseEvents);
         }
 
@@ -1020,7 +1024,7 @@ namespace Qafl::SafetySummary
             setObjectName(QStringLiteral("qaflSafetyRow"));
             auto layout = new QHBoxLayout(this);
             layout->setContentsMargins(0, 0, 0, 0);
-            layout->setSpacing(8);
+            layout->setSpacing(Metrics::s(Metrics::Space2));
             m_dot->setObjectName(QStringLiteral("qaflSafetyDot"));
             m_label->setObjectName(QStringLiteral("qaflSafetyText"));
             m_label->setTextInteractionFlags(Qt::NoTextInteraction);
@@ -1060,7 +1064,7 @@ namespace Qafl::SafetySummary
                 : QWidget(parent)
             {
                 setObjectName(QStringLiteral("qaflStrengthRing"));
-                setFixedSize(12, 12);
+                setFixedSize(Metrics::s(12), Metrics::s(12));
                 setAttribute(Qt::WA_TransparentForMouseEvents);
             }
 
@@ -1079,7 +1083,8 @@ namespace Qafl::SafetySummary
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setBrush(Qt::NoBrush);
                 painter.setPen(QPen(m_color, 2.4));
-                const QRectF circle = QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5);
+                const QRectF circle =
+                    QRectF(rect()).adjusted(Metrics::sf(1.5), Metrics::sf(1.5), Metrics::sf(-1.5), Metrics::sf(-1.5));
                 painter.drawEllipse(circle);
             }
 
@@ -1098,7 +1103,7 @@ namespace Qafl::SafetySummary
             setObjectName(QStringLiteral("qaflStrengthIndicator"));
             auto* layout = new QHBoxLayout(this);
             layout->setContentsMargins(0, 0, 0, 0);
-            layout->setSpacing(6);
+            layout->setSpacing(Metrics::s(6));
             m_label->setObjectName(QStringLiteral("qaflStrengthBadge"));
             m_label->setTextFormat(Qt::PlainText);
             m_label->setAlignment(Qt::AlignVCenter | Qt::AlignLeading);
@@ -1107,9 +1112,9 @@ namespace Qafl::SafetySummary
             layout->addWidget(m_ring, 0, Qt::AlignVCenter);
 
             m_reusePill->setObjectName(QStringLiteral("qaflReusePill"));
-            m_reusePill->setFixedHeight(20);
+            m_reusePill->setFixedHeight(Metrics::s(20));
             auto* pillLayout = new QHBoxLayout(m_reusePill);
-            pillLayout->setContentsMargins(7, 0, 7, 0);
+            pillLayout->setContentsMargins(Metrics::margins(7, 0));
             pillLayout->setSpacing(0);
             m_reuseLabel->setObjectName(QStringLiteral("qaflReusePillLabel"));
             m_reuseLabel->setTextFormat(Qt::PlainText);
@@ -1173,7 +1178,7 @@ namespace Qafl::SafetySummary
         setObjectName(QStringLiteral("qaflSafetySummary"));
         auto layout = new QVBoxLayout(this);
         layout->setContentsMargins(0, 0, 0, 0);
-        layout->setSpacing(RowGap);
+        layout->setSpacing(Metrics::s(RowGap));
 
         m_title->setObjectName(QStringLiteral("qaflSafetyTitle"));
         Type::apply(m_title, Type::fieldLabel);

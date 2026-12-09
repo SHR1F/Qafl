@@ -16,6 +16,7 @@
  */
 
 #include "gui/qafl/shell/QaflCockpit.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -77,7 +78,7 @@ namespace Qafl::Cockpit
                 : QWidget(parent)
                 , m_color(color)
             {
-                setFixedSize(8, 8);
+                setFixedSize(Metrics::s(8), Metrics::s(8));
             }
 
             void setColor(QRgb color)
@@ -111,12 +112,13 @@ namespace Qafl::Cockpit
             {
                 setObjectName(QStringLiteral("qaflLargeTypeTile"));
                 setLayoutDirection(Qt::LeftToRight);
-                setFixedSize(48, 58);
+                setFixedSize(Metrics::s(48), Metrics::s(58));
                 setFrameShape(QFrame::NoFrame);
 
                 auto* layout = new QVBoxLayout(this);
-                layout->setContentsMargins(4, 5, 4, 6);
-                layout->setSpacing(2);
+                layout->setContentsMargins(
+                    Metrics::s(Metrics::Space1), Metrics::s(5), Metrics::s(Metrics::Space1), Metrics::s(6));
+                layout->setSpacing(Metrics::s(2));
 
                 m_indexLabel->setObjectName(QStringLiteral("qaflLargeTypeIndex"));
                 m_indexLabel->setTextFormat(Qt::PlainText);
@@ -164,7 +166,9 @@ namespace Qafl::Cockpit
                 const auto colors = current();
                 painter.setBrush(QColor(colors.bgSurface));
                 painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8.0, 8.0);
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                                        Metrics::sf(Metrics::RadiusContainer),
+                                        Metrics::sf(Metrics::RadiusContainer));
             }
 
         private:
@@ -186,16 +190,16 @@ namespace Qafl::Cockpit
                 setAttribute(Qt::WA_TranslucentBackground, false);
 
                 auto* root = new QVBoxLayout(this);
-                root->setContentsMargins(20, 18, 20, 18);
-                root->setSpacing(12);
+                root->setContentsMargins(Metrics::margins(20, 18));
+                root->setSpacing(Metrics::s(Metrics::Space3));
 
                 auto* header = new QHBoxLayout;
                 header->setContentsMargins(0, 0, 0, 0);
-                header->setSpacing(12);
+                header->setSpacing(Metrics::s(Metrics::Space3));
 
                 auto* titleCol = new QVBoxLayout;
                 titleCol->setContentsMargins(0, 0, 0, 0);
-                titleCol->setSpacing(2);
+                titleCol->setSpacing(Metrics::s(2));
 
                 m_titleLabel = new QLabel(title.isEmpty() ? Text::tr("Large Type") : title, this);
                 m_titleLabel->setObjectName(QStringLiteral("qaflLargeTypeTitle"));
@@ -216,8 +220,8 @@ namespace Qafl::Cockpit
                 m_closeButton = new QToolButton(this);
                 m_closeButton->setObjectName(QStringLiteral("qaflLargeTypeClose"));
                 m_closeButton->setAutoRaise(true);
-                m_closeButton->setFixedSize(28, 28);
-                m_closeButton->setIconSize({16, 16});
+                m_closeButton->setFixedSize(Metrics::s(28), Metrics::s(28));
+                m_closeButton->setIconSize(Metrics::size(16, 16));
                 m_closeButton->setToolTip(Text::tr("Close"));
                 m_closeButton->setAccessibleName(Text::tr("Close"));
                 connect(m_closeButton, &QToolButton::clicked, this, &LargeTypeDialog::wipeAndClose);
@@ -227,11 +231,11 @@ namespace Qafl::Cockpit
                 // Legend for syntax colors
                 auto* legend = new QHBoxLayout;
                 legend->setContentsMargins(0, 0, 0, 0);
-                legend->setSpacing(14);
+                legend->setSpacing(Metrics::s(14));
                 const auto addLegend = [this, legend](const QString& text, LegendDot*& dotOut, QLabel*& labelOut) {
                     auto* pair = new QHBoxLayout;
                     pair->setContentsMargins(0, 0, 0, 0);
-                    pair->setSpacing(5);
+                    pair->setSpacing(Metrics::s(5));
                     dotOut = new LegendDot(0, this);
                     labelOut = new QLabel(text, this);
                     labelOut->setTextFormat(Qt::PlainText);
@@ -254,8 +258,8 @@ namespace Qafl::Cockpit
                 auto* gridHost = new QWidget(scroll);
                 gridHost->setLayoutDirection(Qt::LeftToRight);
                 auto* grid = new QGridLayout(gridHost);
-                grid->setContentsMargins(0, 4, 0, 4);
-                grid->setSpacing(8);
+                grid->setContentsMargins(Metrics::margins(0, 4));
+                grid->setSpacing(Metrics::s(Metrics::Space2));
 
                 const int columns = qBound(1, secret.size() <= 16 ? 8 : 10, qMax(1, secret.size()));
                 m_tiles.reserve(secret.size());
@@ -266,13 +270,14 @@ namespace Qafl::Cockpit
                 }
                 scroll->setWidget(gridHost);
                 const int rows = (secret.size() + columns - 1) / columns;
-                const int gridWidth = columns * 48 + qMax(0, columns - 1) * 8 + 8;
-                const int gridHeight = qMin(rows, 5) * 58 + qMax(0, qMin(rows, 5) - 1) * 8 + 12;
-                scroll->setMinimumSize(qMin(gridWidth, 560), qMin(gridHeight, 340));
+                const int gridWidth = columns * Metrics::s(48) + qMax(0, columns - 1) * Metrics::s(8) + Metrics::s(8);
+                const int gridHeight =
+                    qMin(rows, 5) * Metrics::s(58) + qMax(0, qMin(rows, 5) - 1) * Metrics::s(8) + Metrics::s(12);
+                scroll->setMinimumSize(qMin(gridWidth, Metrics::s(560)), qMin(gridHeight, Metrics::s(340)));
                 root->addWidget(scroll, 1);
 
                 auto* footer = new QHBoxLayout;
-                footer->setContentsMargins(0, 4, 0, 0);
+                footer->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
                 auto* hint = new QLabel(Text::tr("Press Esc to close"), this);
                 hint->setTextFormat(Qt::PlainText);
                 Type::apply(hint, Type::caption);
@@ -342,7 +347,8 @@ namespace Qafl::Cockpit
                 const auto colors = current();
                 painter.setBrush(QColor(colors.bgElevated));
                 painter.setPen(QPen(QColor(colors.borderStrong), 1.0));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 14.0, 14.0);
+                painter.drawRoundedRect(
+                    QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(14.0), Metrics::sf(14.0));
             }
 
         private:
@@ -396,7 +402,7 @@ namespace Qafl::Cockpit
             StepBadge(const QString& number, QWidget* parent)
                 : QLabel(number, parent)
             {
-                setFixedSize(20, 20);
+                setFixedSize(Metrics::s(20), Metrics::s(20));
                 setAlignment(Qt::AlignCenter);
                 setTextFormat(Qt::PlainText);
                 Type::apply(this, Type::captionStrong);
@@ -434,7 +440,9 @@ namespace Qafl::Cockpit
                 const auto colors = current();
                 painter.setBrush(QColor(colors.bgElevated));
                 painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8.0, 8.0);
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                                        Metrics::sf(Metrics::RadiusContainer),
+                                        Metrics::sf(Metrics::RadiusContainer));
             }
         };
 
@@ -510,7 +518,7 @@ namespace Qafl::Cockpit
         setAutoRaise(false);
         setFocusPolicy(Qt::TabFocus);
         setCursor(Qt::PointingHandCursor);
-        setFixedHeight(28);
+        setFixedHeight(Metrics::s(28));
         setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         Type::apply(this, Type::captionStrong);
         hide();
@@ -542,8 +550,8 @@ namespace Qafl::Cockpit
 
     QSize ClipboardCountdownButton::sizeHint() const
     {
-        const int w = fontMetrics().horizontalAdvance(text()) + 22;
-        return {qMax(80, w), 28};
+        const int w = fontMetrics().horizontalAdvance(text()) + Metrics::s(22);
+        return {qMax(Metrics::s(80), w), Metrics::s(28)};
     }
 
     QSize ClipboardCountdownButton::minimumSizeHint() const
@@ -632,15 +640,15 @@ namespace Qafl::Cockpit
         setFrameShape(QFrame::NoFrame);
 
         auto* root = new QVBoxLayout(this);
-        root->setContentsMargins(16, 14, 16, 14);
-        root->setSpacing(10);
+        root->setContentsMargins(Metrics::margins(16, 14));
+        root->setSpacing(Metrics::s(10));
 
         // Header
         auto* header = new QHBoxLayout;
         header->setContentsMargins(0, 0, 0, 0);
-        header->setSpacing(8);
+        header->setSpacing(Metrics::s(Metrics::Space2));
         m_icon = new QLabel(this);
-        m_icon->setFixedSize(16, 16);
+        m_icon->setFixedSize(Metrics::s(16), Metrics::s(16));
         m_heading = new QLabel(Text::tr("Guided Password Rotation"), this);
         m_heading->setObjectName(QStringLiteral("qaflRotateHeading"));
         m_heading->setTextFormat(Qt::PlainText);
@@ -660,7 +668,7 @@ namespace Qafl::Cockpit
         const auto addStepHeader = [this, root](const QString& num, const QString& label) {
             auto* row = new QHBoxLayout;
             row->setContentsMargins(0, 0, 0, 0);
-            row->setSpacing(8);
+            row->setSpacing(Metrics::s(Metrics::Space2));
             auto* badge = new StepBadge(num, this);
             badge->setProperty("qaflStepBadge", true);
             auto* desc = new QLabel(label, this);
@@ -676,8 +684,8 @@ namespace Qafl::Cockpit
         // Step 1: Open website + Copy current password
         addStepHeader(QStringLiteral("1"), Text::tr("Open website & copy your current password"));
         auto* step1Row = new QHBoxLayout;
-        step1Row->setContentsMargins(28, 0, 0, 0);
-        step1Row->setSpacing(8);
+        step1Row->setContentsMargins(Metrics::s(28), 0, 0, 0);
+        step1Row->setSpacing(Metrics::s(Metrics::Space2));
 
         const QString storedUrl = entry ? entry->url() : QString();
         const auto directory = Watchtower::siteForWebsite(storedUrl);
@@ -726,12 +734,12 @@ namespace Qafl::Cockpit
         // Step 2: Staged new password + Regenerate + Copy new password
         addStepHeader(QStringLiteral("2"), Text::tr("Copy the staged new password (not saved yet)"));
         auto* step2Col = new QVBoxLayout;
-        step2Col->setContentsMargins(28, 0, 0, 0);
-        step2Col->setSpacing(6);
+        step2Col->setContentsMargins(Metrics::s(28), 0, 0, 0);
+        step2Col->setSpacing(Metrics::s(6));
 
         m_stagedBox = new StagedBox(this);
         auto* stagedBoxLayout = new QHBoxLayout(m_stagedBox);
-        stagedBoxLayout->setContentsMargins(10, 8, 10, 8);
+        stagedBoxLayout->setContentsMargins(Metrics::margins(10, 8));
         m_stagedLabel = new QLabel(m_stagedBox);
         m_stagedLabel->setObjectName(QStringLiteral("qaflRotateStaged"));
         m_stagedLabel->setLayoutDirection(Qt::LeftToRight);
@@ -743,7 +751,7 @@ namespace Qafl::Cockpit
 
         auto* step2Actions = new QHBoxLayout;
         step2Actions->setContentsMargins(0, 0, 0, 0);
-        step2Actions->setSpacing(8);
+        step2Actions->setSpacing(Metrics::s(Metrics::Space2));
         m_regenerate = new QPushButton(Text::tr("Regenerate"), this);
         m_regenerate->setObjectName(QStringLiteral("qaflRotateRegenerate"));
         m_regenerate->setProperty("qaflSecondaryButton", true);
@@ -772,8 +780,8 @@ namespace Qafl::Cockpit
         // Step 3: Site accepted · Save
         addStepHeader(QStringLiteral("3"), Text::tr("Confirm after the website accepts the new password"));
         auto* step3Row = new QHBoxLayout;
-        step3Row->setContentsMargins(28, 0, 0, 0);
-        step3Row->setSpacing(8);
+        step3Row->setContentsMargins(Metrics::s(28), 0, 0, 0);
+        step3Row->setSpacing(Metrics::s(Metrics::Space2));
 
         m_save = new QPushButton(Text::tr("Site accepted · Save"), this);
         m_save->setObjectName(QStringLiteral("qaflRotateSave"));
@@ -843,7 +851,8 @@ namespace Qafl::Cockpit
         const auto colors = current();
         painter.setBrush(QColor(colors.bgSurfaceAlt));
         painter.setPen(QPen(QColor(colors.accent), 1.5));
-        painter.drawRoundedRect(QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75), 10.0, 10.0);
+        painter.drawRoundedRect(
+            QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75), Metrics::sf(10.0), Metrics::sf(10.0));
     }
 
     void GuidedRotationBar::hideEvent(QHideEvent* event)

@@ -148,8 +148,8 @@ namespace Qafl::Layout
         preview->setSizePolicy(preview->sizePolicy().horizontalPolicy(), QSizePolicy::Ignored);
         ui->stackedWidget->setFrameShape(QFrame::NoFrame);
         for (auto page : {ui->pageEntry, ui->pageGroup}) {
-            page->layout()->setContentsMargins(16, 16, 16, 16);
-            page->layout()->setSpacing(4);
+            page->layout()->setContentsMargins(Metrics::margins(16, 16));
+            page->layout()->setSpacing(Metrics::s(Metrics::Space1));
         }
         for (auto layout : {ui->entryHorizontalLayout, ui->groupHorizontalLayout, ui->horizontalLayout_8}) {
             layout->setContentsMargins(0, 0, 0, 0);
@@ -181,7 +181,8 @@ namespace Qafl::Layout
             notes->setMinimumHeight(notes->fontMetrics().height());
         }
         for (auto tab : {ui->entryGeneralTab, ui->groupGeneralTab, ui->entryAdvancedTab}) {
-            tab->layout()->setContentsMargins(8, 4, 8, 0);
+            tab->layout()->setContentsMargins(
+                Metrics::s(Metrics::Space2), Metrics::s(Metrics::Space1), Metrics::s(Metrics::Space2), 0);
         }
         ui->entryTabWidget->setTabText(ui->entryTabWidget->indexOf(ui->entryAutotypeTab),
                                        QObject::tr("Auto-Type") /* existing translated string */);
@@ -200,7 +201,7 @@ namespace Qafl::Layout
 
         for (auto button : {ui->entryCloseButton, ui->groupCloseButton}) {
             button->setAutoRaise(true);
-            button->setFixedSize(28, 28);
+            button->setFixedSize(Metrics::s(28), Metrics::s(28));
             const auto refreshIcon = [button] { button->setIcon(icons()->icon("dialog-close")); };
             refreshIcon();
             installThemeRefresh(button, refreshIcon);

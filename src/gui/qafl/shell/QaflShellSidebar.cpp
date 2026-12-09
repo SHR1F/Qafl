@@ -165,11 +165,12 @@ namespace Qafl::Shell
             m_pinnedSection = new QWidget(this);
             m_pinnedSection->setObjectName(QStringLiteral("qaflPinnedSection"));
             auto* pinnedLayout = new QVBoxLayout(m_pinnedSection);
-            pinnedLayout->setContentsMargins(0, 6, 0, 2);
+            pinnedLayout->setContentsMargins(0, Metrics::s(6), 0, Metrics::s(2));
             pinnedLayout->setSpacing(0);
             auto* pinnedHeaderRow = new QHBoxLayout;
-            pinnedHeaderRow->setContentsMargins(12, 2, 8, 2);
-            pinnedHeaderRow->setSpacing(4);
+            pinnedHeaderRow->setContentsMargins(
+                Metrics::s(Metrics::Space3), Metrics::s(2), Metrics::s(Metrics::Space2), Metrics::s(2));
+            pinnedHeaderRow->setSpacing(Metrics::s(Metrics::Space1));
             m_pinnedHeader = new QLabel(Text::tr("Pinned searches"), m_pinnedSection);
             m_pinnedHeader->setObjectName(QStringLiteral("qaflPinnedHeader"));
             m_pinnedHeader->setProperty("qaflSecondary", true);
@@ -210,8 +211,9 @@ namespace Qafl::Shell
             m_browseHeaderRow = new QWidget(this);
             m_browseHeaderRow->setObjectName(QStringLiteral("qaflBrowseHeaderRow"));
             auto* browseHeaderLayout = new QHBoxLayout(m_browseHeaderRow);
-            browseHeaderLayout->setContentsMargins(12, 8, 8, 2);
-            browseHeaderLayout->setSpacing(4);
+            browseHeaderLayout->setContentsMargins(
+                Metrics::s(Metrics::Space3), Metrics::s(Metrics::Space2), Metrics::s(Metrics::Space2), Metrics::s(2));
+            browseHeaderLayout->setSpacing(Metrics::s(Metrics::Space1));
             m_browseHeader = new QLabel(Text::tr("Browse by"), m_browseHeaderRow);
             m_browseHeader->setObjectName(QStringLiteral("qaflBrowseHeader"));
             m_browseHeader->setProperty("qaflSecondary", true);
@@ -222,8 +224,8 @@ namespace Qafl::Shell
             m_newFolderBtn->setAutoRaise(true);
             m_newFolderBtn->setCursor(Qt::PointingHandCursor);
             m_newFolderBtn->setFocusPolicy(Qt::StrongFocus);
-            m_newFolderBtn->setFixedSize(24, 24);
-            m_newFolderBtn->setIconSize({14, 14});
+            m_newFolderBtn->setFixedSize(Metrics::s(24), Metrics::s(24));
+            m_newFolderBtn->setIconSize(Metrics::size(14, 14));
             m_newFolderBtn->setIcon(icons()->icon(QStringLiteral("group-new")));
             m_newFolderBtn->setToolTip(Text::tr("New folder"));
             m_newFolderBtn->setAccessibleName(Text::tr("New folder"));
@@ -241,8 +243,8 @@ namespace Qafl::Shell
             m_railCollapse->setAutoRaise(true);
             m_railCollapse->setFocusPolicy(Qt::StrongFocus);
             m_railCollapse->setCursor(Qt::PointingHandCursor);
-            m_railCollapse->setFixedSize(24, 24);
-            m_railCollapse->setIconSize({14, 14});
+            m_railCollapse->setFixedSize(Metrics::s(24), Metrics::s(24));
+            m_railCollapse->setIconSize(Metrics::size(14, 14));
             m_railCollapse->setIcon(icons()->icon(panelIconName(this)));
             m_railCollapse->setToolTip(tooltip(Text::tr("Collapse sidebar"), QKeySequence(QStringLiteral("Ctrl+\\"))));
             m_railCollapse->setAccessibleName(Text::tr("Collapse sidebar"));
@@ -255,14 +257,15 @@ namespace Qafl::Shell
             m_railRow = new QWidget(this);
             m_railRow->setObjectName(QStringLiteral("qaflRailControls"));
             auto* railRowLayout = new QHBoxLayout(m_railRow);
-            railRowLayout->setContentsMargins(8, 2, 8, 4);
+            railRowLayout->setContentsMargins(
+                Metrics::s(Metrics::Space2), Metrics::s(2), Metrics::s(Metrics::Space2), Metrics::s(Metrics::Space1));
             railRowLayout->setSpacing(0);
 
             m_railTabs = new SegmentedTrack(m_railRow);
             m_railTabs->setObjectName(QStringLiteral("qaflRailTabs"));
             auto* tabsLayout = new QHBoxLayout(m_railTabs);
-            tabsLayout->setContentsMargins(2, 2, 2, 2);
-            tabsLayout->setSpacing(2);
+            tabsLayout->setContentsMargins(Metrics::margins(2, 2));
+            tabsLayout->setSpacing(Metrics::s(2));
             m_railTabFolders = new RailTabButton("qaflRailTabFolders", Text::tr("Folders"), m_railTabs);
             m_railTabTypes = new RailTabButton("qaflRailTabTypes", Text::tr("Types"), m_railTabs);
             m_railTabTags = new RailTabButton("qaflRailTabTags", Text::tr("Tags"), m_railTabs);
@@ -305,7 +308,7 @@ namespace Qafl::Shell
 
             m_emptyNotice->setObjectName(QStringLiteral("qaflRailEmptyNotice"));
             m_emptyNotice->setProperty("qaflSecondary", true);
-            m_emptyNotice->setContentsMargins(14, 8, 14, 8);
+            m_emptyNotice->setContentsMargins(Metrics::margins(14, 8));
             m_emptyNotice->setWordWrap(true);
             Type::apply(m_emptyNotice, Type::caption);
             m_emptyNotice->hide();
@@ -453,8 +456,9 @@ namespace Qafl::Shell
             m_foldersHeader->setObjectName(QStringLiteral("qaflFoldersHeader"));
             m_foldersHeader->setProperty("qaflSecondary", true);
             m_foldersHeader->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-            m_foldersHeader->setContentsMargins(12, 8, 12, 0);
-            m_foldersHeader->setFixedHeight(RowHeight);
+            m_foldersHeader->setContentsMargins(
+                Metrics::s(Metrics::Space3), Metrics::s(Metrics::Space2), Metrics::s(Metrics::Space3), 0);
+            m_foldersHeader->setFixedHeight(Metrics::s(RowHeight));
             Type::apply(m_foldersHeader, Type::subtitle);
             m_groups->setProperty("qaflShellFolders", true);
             const auto applyFolderTreeStyle = [this](bool active) {
@@ -469,7 +473,7 @@ namespace Qafl::Shell
             m_groups->viewport()->installEventFilter(this);
 
             auto* layout = new QVBoxLayout(this);
-            layout->setContentsMargins(0, 4, 0, 0);
+            layout->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
             layout->setSpacing(0);
             layout->addWidget(m_home);
             layout->addWidget(m_all);

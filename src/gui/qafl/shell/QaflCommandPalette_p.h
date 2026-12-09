@@ -11,6 +11,7 @@
 #define QAFL_COMMAND_PALETTE_P_H
 
 #include "gui/qafl/shell/QaflCommandPalette.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflCards.h"
 #include "gui/qafl/home/QaflHome.h"
@@ -88,15 +89,15 @@ namespace Qafl
     {
         switch (kind) {
         case RowKind::Heading:
-            return qMax(26, QFontMetrics(Qafl::Type::caption()).height() + 10);
+            return qMax(Metrics::s(26), QFontMetrics(Qafl::Type::caption()).height() + Metrics::s(10));
         case RowKind::Entry:
-            return qMax(40, QFontMetrics(Qafl::Type::bodyStrong()).height() + 16);
+            return qMax(Metrics::s(40), QFontMetrics(Qafl::Type::bodyStrong()).height() + Metrics::s(16));
         case RowKind::Action:
-            return qMax(36, QFontMetrics(Qafl::Type::body()).height() + 14);
+            return qMax(Metrics::s(36), QFontMetrics(Qafl::Type::body()).height() + Metrics::s(14));
         case RowKind::FooterAction:
-            return qMax(40, QFontMetrics(Qafl::Type::caption()).height() + 22);
+            return qMax(Metrics::s(40), QFontMetrics(Qafl::Type::caption()).height() + Metrics::s(22));
         }
-        return 40;
+        return Metrics::s(40);
     }
 
     struct Row
@@ -145,7 +146,7 @@ namespace Qafl
         if (!index.isValid()) {
             return nullptr;
         }
-        const auto rect = view->visualRect(index).adjusted(6, 1, -6, -1);
+        const auto rect = view->visualRect(index).adjusted(Metrics::s(6), 1, Metrics::s(-6), -1);
         const int capabilities = index.data(CopyCapabilitiesRole).toInt();
         for (const auto& action : quickActions) {
             if ((capabilities & action.capability)
@@ -363,7 +364,7 @@ namespace Qafl
         painter->setRenderHint(QPainter::Antialiasing);
         painter->setPen(Qt::NoPen);
         painter->setBrush(selected ? QColor(255, 255, 255, 32) : QColor(colors.bgControl));
-        painter->drawRoundedRect(pillRect, 6.0, 6.0);
+        painter->drawRoundedRect(pillRect, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
 
         const QRectF ringRect(pillRect.left() + PadX, pillRect.center().y() - RingSize / 2.0, RingSize, RingSize);
         painter->setBrush(Qt::NoBrush);

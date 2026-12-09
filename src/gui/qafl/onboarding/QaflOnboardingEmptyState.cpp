@@ -15,9 +15,10 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "config-keepassx.h"
 #include "gui/qafl/onboarding/QaflOnboarding.h"
 #include "gui/qafl/onboarding/QaflOnboarding_p.h"
-#include "config-keepassx.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/qafl/shell/QaflLanguage.h"
@@ -108,11 +109,11 @@ namespace Qafl
                 setObjectName("qaflEmptyState");
                 hide();
                 auto layout = new QVBoxLayout(this);
-                layout->setContentsMargins(16, 6, 16, 6);
-                layout->setSpacing(8);
+                layout->setContentsMargins(Metrics::margins(16, 6));
+                layout->setSpacing(Metrics::s(Metrics::Space2));
                 layout->addStretch();
                 m_icon = new QLabel(this);
-                m_icon->setPixmap(icons()->icon("document-new").pixmap(QSize(32, 32), devicePixelRatioF()));
+                m_icon->setPixmap(icons()->icon("document-new").pixmap(Metrics::size(32, 32), devicePixelRatioF()));
                 layout->addWidget(m_icon, 0, Qt::AlignHCenter);
                 m_title = plainLabel(tr("Your vault is empty"), true);
                 m_title->setObjectName("qaflEmptyTitle");
@@ -131,7 +132,7 @@ namespace Qafl
                 QWidget::setTabOrder(m_create, m_import);
                 m_clear = new PageButton(QCoreApplication::translate("TagModel", "Clear Search"), this);
                 m_clear->setObjectName("qaflEmptyClearSearch");
-                m_clear->setMinimumHeight(34);
+                m_clear->setMinimumHeight(Metrics::s(34));
                 layout->addWidget(m_clear, 0, Qt::AlignHCenter);
                 connect(m_clear, &QPushButton::clicked, this, [this] {
                     if (auto search = window()->findChild<SearchWidget*>()) {
@@ -163,7 +164,7 @@ namespace Qafl
             {
                 QWidget::changeEvent(event);
                 if (m_icon && (event->type() == QEvent::PaletteChange || event->type() == QEvent::StyleChange)) {
-                    m_icon->setPixmap(icons()->icon("document-new").pixmap(QSize(32, 32), devicePixelRatioF()));
+                    m_icon->setPixmap(icons()->icon("document-new").pixmap(Metrics::size(32, 32), devicePixelRatioF()));
                 }
             }
 
@@ -181,7 +182,7 @@ namespace Qafl
             {
                 auto button = new PageButton(title, this);
                 button->setObjectName(name);
-                button->setMinimumHeight(34);
+                button->setMinimumHeight(Metrics::s(34));
                 button->setCursor(Qt::PointingHandCursor);
                 connect(button, &QPushButton::clicked, this, [this, actionName] {
                     if (auto action = window()->findChild<QAction*>(actionName)) {

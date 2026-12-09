@@ -17,6 +17,7 @@
 
 #include "gui/qafl/entry/QaflTypeCards.h"
 #include "gui/qafl/entry/QaflTypeCards_p.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/qafl/shell/QaflCockpit.h"
 #include "gui/qafl/home/QaflNewItem.h"
@@ -79,7 +80,7 @@ namespace Qafl::TypeCards
     {
         setObjectName(QStringLiteral("qaflTypeCardsHost"));
         auto* root = new QVBoxLayout(this);
-        root->setContentsMargins(0, 0, 0, 10);
+        root->setContentsMargins(0, 0, 0, Metrics::s(10));
         root->setSpacing(0);
         root->addWidget(m_stack);
 
@@ -104,7 +105,7 @@ namespace Qafl::TypeCards
         m_cardPage->setObjectName(QStringLiteral("qaflPaymentCardPage"));
         auto* layout = new QVBoxLayout(m_cardPage);
         layout->setContentsMargins(0, 0, 0, 0);
-        layout->setSpacing(12);
+        layout->setSpacing(Metrics::s(Metrics::Space3));
 
         m_cardVisual = new PaymentCardVisual(m_cardPage);
         layout->addWidget(m_cardVisual);
@@ -171,7 +172,7 @@ namespace Qafl::TypeCards
         m_wifiPage->setObjectName(QStringLiteral("qaflWifiCardPage"));
         auto* pageLayout = new QVBoxLayout(m_wifiPage);
         pageLayout->setContentsMargins(0, 0, 0, 0);
-        pageLayout->setSpacing(10);
+        pageLayout->setSpacing(Metrics::s(10));
 
         m_wifiSurface = new SurfaceCard(m_wifiPage);
         auto* surfaceLayout = new QVBoxLayout(m_wifiSurface);
@@ -181,12 +182,12 @@ namespace Qafl::TypeCards
         // SSID + security badge header row
         auto* headerWrap = new QWidget(m_wifiSurface);
         auto* headerLayout = new QHBoxLayout(headerWrap);
-        headerLayout->setContentsMargins(16, 10, 16, 10);
-        headerLayout->setSpacing(10);
+        headerLayout->setContentsMargins(Metrics::margins(16, 10));
+        headerLayout->setSpacing(Metrics::s(10));
 
         auto* ssidCol = new QVBoxLayout;
         ssidCol->setContentsMargins(0, 0, 0, 0);
-        ssidCol->setSpacing(2);
+        ssidCol->setSpacing(Metrics::s(2));
 
         m_wifiSsidTitle = new QLabel(Text::tr("Network name (SSID)"), headerWrap);
         m_wifiSsidTitle->setTextFormat(Qt::PlainText);
@@ -225,12 +226,12 @@ namespace Qafl::TypeCards
         m_wifiPassWrap = new QWidget(m_wifiSurface);
         m_wifiPassWrap->setObjectName(QStringLiteral("qaflWifiPasswordRow"));
         auto* passLayout = new QHBoxLayout(m_wifiPassWrap);
-        passLayout->setContentsMargins(16, 8, 16, 8);
-        passLayout->setSpacing(10);
+        passLayout->setContentsMargins(Metrics::margins(16, 8));
+        passLayout->setSpacing(Metrics::s(10));
 
         auto* passCol = new QVBoxLayout;
         passCol->setContentsMargins(0, 0, 0, 0);
-        passCol->setSpacing(2);
+        passCol->setSpacing(Metrics::s(2));
 
         m_wifiPassTitle = new QLabel(Text::tr("Passphrase"), m_wifiPassWrap);
         m_wifiPassTitle->setTextFormat(Qt::PlainText);
@@ -280,8 +281,8 @@ namespace Qafl::TypeCards
         // Action strip (Show QR code + Large type)
         auto* actionsWrap = new QWidget(m_wifiSurface);
         auto* actionsLayout = new QHBoxLayout(actionsWrap);
-        actionsLayout->setContentsMargins(16, 10, 16, 10);
-        actionsLayout->setSpacing(8);
+        actionsLayout->setContentsMargins(Metrics::margins(16, 10));
+        actionsLayout->setSpacing(Metrics::s(Metrics::Space2));
 
         m_wifiQrToggle = new QToolButton(actionsWrap);
         m_wifiQrToggle->setObjectName(QStringLiteral("qaflWifiQrToggleButton"));
@@ -310,15 +311,15 @@ namespace Qafl::TypeCards
         // Offline QR plate (hidden until user clicks "Show QR code")
         m_wifiQrPlate = new QrPlate(m_wifiPage);
         auto* plateLayout = new QVBoxLayout(m_wifiQrPlate);
-        plateLayout->setContentsMargins(14, 14, 14, 10);
-        plateLayout->setSpacing(8);
+        plateLayout->setContentsMargins(Metrics::s(14), Metrics::s(14), Metrics::s(14), Metrics::s(10));
+        plateLayout->setSpacing(Metrics::s(Metrics::Space2));
 
         // Dedicated fixed square container so SquareSvgWidget::resizeEvent stays within bounds
         auto* qrCanvas = new QWidget(m_wifiQrPlate);
-        qrCanvas->setFixedSize(168, 168);
+        qrCanvas->setFixedSize(Metrics::s(168), Metrics::s(168));
         m_wifiQrWidget = new SquareSvgWidget(qrCanvas);
         m_wifiQrWidget->setObjectName(QStringLiteral("qaflWifiQrWidget"));
-        m_wifiQrWidget->setGeometry(0, 0, 168, 168);
+        m_wifiQrWidget->setGeometry(0, 0, Metrics::s(168), Metrics::s(168));
         plateLayout->addWidget(qrCanvas, 0, Qt::AlignHCenter);
 
         m_wifiQrCaption = new QLabel(Text::tr("Scan to join \u00b7 offline"), m_wifiQrPlate);
@@ -351,14 +352,14 @@ namespace Qafl::TypeCards
         // Header row: Key ID + optional Expiry badge + Copy Key ID
         m_apiHeaderRow = new QWidget(m_apiSurface);
         m_apiHeaderRow->setObjectName(QStringLiteral("qaflApiKeyIdRow"));
-        m_apiHeaderRow->setMinimumHeight(44);
+        m_apiHeaderRow->setMinimumHeight(Metrics::s(44));
         auto* headerLayout = new QHBoxLayout(m_apiHeaderRow);
-        headerLayout->setContentsMargins(16, 8, 16, 8);
-        headerLayout->setSpacing(10);
+        headerLayout->setContentsMargins(Metrics::margins(16, 8));
+        headerLayout->setSpacing(Metrics::s(10));
 
         auto* keyCol = new QVBoxLayout;
         keyCol->setContentsMargins(0, 0, 0, 0);
-        keyCol->setSpacing(2);
+        keyCol->setSpacing(Metrics::s(2));
 
         m_apiKeyIdTitle = new QLabel(Text::tr("Key ID"), m_apiHeaderRow);
         m_apiKeyIdTitle->setTextFormat(Qt::PlainText);
@@ -405,14 +406,14 @@ namespace Qafl::TypeCards
         // .env snippet row (preview ALWAYS masked; Copy copies real snippet via Clipboard)
         m_apiEnvRow = new QWidget(m_apiSurface);
         m_apiEnvRow->setObjectName(QStringLiteral("qaflApiEnvRow"));
-        m_apiEnvRow->setMinimumHeight(44);
+        m_apiEnvRow->setMinimumHeight(Metrics::s(44));
         auto* envLayout = new QHBoxLayout(m_apiEnvRow);
-        envLayout->setContentsMargins(16, 8, 16, 8);
-        envLayout->setSpacing(10);
+        envLayout->setContentsMargins(Metrics::margins(16, 8));
+        envLayout->setSpacing(Metrics::s(10));
 
         auto* envCol = new QVBoxLayout;
         envCol->setContentsMargins(0, 0, 0, 0);
-        envCol->setSpacing(2);
+        envCol->setSpacing(Metrics::s(2));
 
         m_apiEnvTitle = new QLabel(Text::tr(".env snippet"), m_apiEnvRow);
         m_apiEnvTitle->setTextFormat(Qt::PlainText);

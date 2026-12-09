@@ -65,8 +65,8 @@ namespace Qafl::SettingsPages::detail
                 , m_layout(new QHBoxLayout(this))
             {
                 m_group->setExclusive(true);
-                m_layout->setContentsMargins(3, 3, 3, 3);
-                m_layout->setSpacing(2);
+                m_layout->setContentsMargins(Metrics::margins(3, 3));
+                m_layout->setSpacing(Metrics::s(2));
                 setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
                 setMinimumHeight(Metrics::s(32));
                 installThemeRefresh(this, [this] { update(); });
@@ -131,14 +131,14 @@ namespace Qafl::SettingsPages::detail
                 const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
                 p.setBrush(QColor(t.bgControl));
                 p.setPen(QPen(QColor(t.borderSubtle), 1.0));
-                p.drawRoundedRect(r, 7.0, 7.0);
+                p.drawRoundedRect(r, Metrics::sf(7.0), Metrics::sf(7.0));
 
                 for (auto* btn : m_buttons) {
                     if (btn->isChecked() && btn->isVisible()) {
                         const QRectF pill = QRectF(btn->geometry()).adjusted(0.5, 0.5, -0.5, -0.5);
                         p.setBrush(QColor(t.bgSurface));
                         p.setPen(QPen(QColor(t.borderStrong), 1.0));
-                        p.drawRoundedRect(pill, 5.0, 5.0);
+                        p.drawRoundedRect(pill, Metrics::sf(5.0), Metrics::sf(5.0));
                         break;
                     }
                 }
@@ -169,7 +169,7 @@ namespace Qafl::SettingsPages::detail
                 setCheckable(true);
                 setFocusPolicy(Qt::StrongFocus);
                 setCursor(Qt::PointingHandCursor);
-                setFixedSize(32, 32);
+                setFixedSize(Metrics::s(32), Metrics::s(32));
                 installThemeRefresh(this, [this] { update(); });
             }
 
@@ -189,14 +189,16 @@ namespace Qafl::SettingsPages::detail
                 QPainter p(this);
                 p.setRenderHint(QPainter::Antialiasing);
 
-                const QRectF outer = QRectF(rect()).adjusted(2.0, 2.0, -2.0, -2.0);
+                const QRectF outer =
+                    QRectF(rect()).adjusted(Metrics::sf(2.0), Metrics::sf(2.0), Metrics::sf(-2.0), Metrics::sf(-2.0));
                 if (active || hasFocus()) {
                     p.setPen(QPen(QColor(hasFocus() ? colors.accent : colors.textPrimary), focusRingWidth(2.0)));
                     p.setBrush(Qt::NoBrush);
                     p.drawEllipse(outer);
                 }
 
-                const QRectF dot = outer.adjusted(3.0, 3.0, -3.0, -3.0);
+                const QRectF dot =
+                    outer.adjusted(Metrics::sf(3.0), Metrics::sf(3.0), Metrics::sf(-3.0), Metrics::sf(-3.0));
                 QColor fill(hover ? preset.accentHover : preset.accent);
                 if (!isEnabled()) {
                     fill.setAlpha(110);
@@ -232,7 +234,7 @@ namespace Qafl::SettingsPages::detail
                 setLayoutDirection(Qt::LeftToRight);
                 auto* row = new QHBoxLayout(this);
                 row->setContentsMargins(0, 0, 0, 0);
-                row->setSpacing(6);
+                row->setSpacing(Metrics::s(6));
 
                 m_minus = new QToolButton(this);
                 m_minus->setObjectName(prefix + QStringLiteral("OutButton"));
@@ -250,8 +252,8 @@ namespace Qafl::SettingsPages::detail
                 m_slider->setSingleStep(5);
                 m_slider->setPageStep(10);
                 m_slider->setTickPosition(QSlider::NoTicks);
-                m_slider->setMinimumWidth(132);
-                m_slider->setMaximumWidth(168);
+                m_slider->setMinimumWidth(Metrics::s(132));
+                m_slider->setMaximumWidth(Metrics::s(168));
                 m_slider->setProperty("qaflGeneratorSlider", true);
                 m_slider->setProperty("qaflSliderRtl", false);
                 m_slider->setAccessibleName(Text::tr("Interface zoom"));
@@ -270,7 +272,7 @@ namespace Qafl::SettingsPages::detail
                 m_value = new QLabel(this);
                 m_value->setObjectName(prefix + QStringLiteral("ValueLabel"));
                 m_value->setAlignment(Qt::AlignCenter);
-                m_value->setMinimumWidth(44);
+                m_value->setMinimumWidth(Metrics::s(44));
                 Type::apply(m_value, Type::captionStrong);
 
                 m_reset = new QPushButton(Text::tr("Reset"), this);

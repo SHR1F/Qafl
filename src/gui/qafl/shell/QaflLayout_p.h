@@ -233,7 +233,8 @@ namespace Qafl::Layout
                 const auto colors = current();
                 painter.setBrush(QColor(colors.bgElevated));
                 painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10.0, 10.0);
+                painter.drawRoundedRect(
+                    QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(10.0), Metrics::sf(10.0));
             }
         };
 
@@ -279,7 +280,8 @@ namespace Qafl::Layout
                 const auto colors = current();
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(QColor(colors.accentSubtle));
-                painter.drawRoundedRect(QRectF(rect()), 8.0, 8.0);
+                painter.drawRoundedRect(
+                    QRectF(rect()), Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
                 const int iconSide = Metrics::s(18);
                 const QRect iconRect((width() - iconSide) / 2, (height() - iconSide) / 2, iconSide, iconSide);
                 icons()->icon(QStringLiteral("passkey"), true, QColor(colors.accent)).paint(&painter, iconRect);
@@ -301,7 +303,7 @@ namespace Qafl::Layout
                 setObjectName(QLatin1String(name));
                 setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
                 auto* outer = new QVBoxLayout(this);
-                outer->setContentsMargins(0, 12, 0, 0);
+                outer->setContentsMargins(0, Metrics::s(Metrics::Space3), 0, 0);
                 outer->setSpacing(0);
 
                 m_frame = new FieldsCard(this);
@@ -315,11 +317,12 @@ namespace Qafl::Layout
                 m_header->setMinimumHeight(Metrics::s(38));
                 m_header->installEventFilter(this);
                 auto* hLayout = new QHBoxLayout(m_header);
-                hLayout->setContentsMargins(16, 6, 12, 6);
-                hLayout->setSpacing(8);
+                hLayout->setContentsMargins(
+                    Metrics::s(Metrics::Space4), Metrics::s(6), Metrics::s(Metrics::Space3), Metrics::s(6));
+                hLayout->setSpacing(Metrics::s(Metrics::Space2));
 
                 m_icon = new QLabel(m_header);
-                m_icon->setFixedSize(16, 16);
+                m_icon->setFixedSize(Metrics::s(16), Metrics::s(16));
                 m_title = new QLabel(title, m_header);
                 m_title->setTextFormat(Qt::PlainText);
                 m_title->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
@@ -332,13 +335,13 @@ namespace Qafl::Layout
 
                 m_headerActions = new QHBoxLayout;
                 m_headerActions->setContentsMargins(0, 0, 0, 0);
-                m_headerActions->setSpacing(4);
+                m_headerActions->setSpacing(Metrics::s(Metrics::Space1));
 
                 m_chevron = new QToolButton(m_header);
                 m_chevron->setAutoRaise(true);
                 m_chevron->setCheckable(false);
                 m_chevron->setCursor(Qt::PointingHandCursor);
-                m_chevron->setFixedSize(24, 24);
+                m_chevron->setFixedSize(Metrics::s(24), Metrics::s(24));
                 m_chevron->setFocusPolicy(Qt::TabFocus);
                 connect(m_chevron, &QToolButton::clicked, this, [this] { setExpanded(!m_expanded); });
 
@@ -356,8 +359,11 @@ namespace Qafl::Layout
 
                 m_body = new QWidget(m_frame);
                 m_bodyLayout = new QVBoxLayout(m_body);
-                m_bodyLayout->setContentsMargins(16, 12, 16, 14);
-                m_bodyLayout->setSpacing(8);
+                m_bodyLayout->setContentsMargins(Metrics::s(Metrics::Space4),
+                                                 Metrics::s(Metrics::Space3),
+                                                 Metrics::s(Metrics::Space4),
+                                                 Metrics::s(14));
+                m_bodyLayout->setSpacing(Metrics::s(Metrics::Space2));
                 m_body->setVisible(m_expanded);
                 frameLayout->addWidget(m_body);
 
@@ -461,7 +467,7 @@ namespace Qafl::Layout
                                                         : (rtl ? QStringLiteral("chevron-left")
                                                                : QStringLiteral("chevron-right"));
                     m_chevron->setIcon(icons()->icon(chevName, true, secColor));
-                    m_chevron->setIconSize({14, 14});
+                    m_chevron->setIconSize(Metrics::size(14, 14));
                 }
             }
 
@@ -547,21 +553,26 @@ namespace Qafl::Layout
                     const auto colors = current();
                     const bool dark = isDark();
                     const bool highContrast = Settings::themeOverride() != Settings::ThemeOverride::None;
-                    const QRectF washRect = QRectF(rect()).adjusted(2.0, 2.0, -2.0, -2.0);
+                    const QRectF washRect = QRectF(rect()).adjusted(
+                        Metrics::sf(2.0), Metrics::sf(2.0), Metrics::sf(-2.0), Metrics::sf(-2.0));
                     const QColor lift = dark ? QColor(255, 255, 255, qRound(10.0 * m_hoverT))
                                              : QColor(0, 0, 0, qRound(7.0 * m_hoverT));
                     QColor tint(colors.accent);
                     tint.setAlpha(qRound((dark ? 22.0 : 18.0) * m_hoverT));
                     painter.setPen(Qt::NoPen);
                     painter.setBrush(lift);
-                    painter.drawRoundedRect(washRect, 6.0, 6.0);
+                    painter.drawRoundedRect(
+                        washRect, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
                     painter.setBrush(tint);
-                    painter.drawRoundedRect(washRect, 6.0, 6.0);
+                    painter.drawRoundedRect(
+                        washRect, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
                     QColor stroke(highContrast ? colors.borderStrong : colors.accent);
                     stroke.setAlpha(qRound((highContrast ? 180.0 : (dark ? 45.0 : 40.0)) * m_hoverT));
                     painter.setPen(QPen(stroke, 1.0));
                     painter.setBrush(Qt::NoBrush);
-                    painter.drawRoundedRect(washRect.adjusted(0.5, 0.5, -0.5, -0.5), 6.0, 6.0);
+                    painter.drawRoundedRect(washRect.adjusted(0.5, 0.5, -0.5, -0.5),
+                                            Metrics::sf(Metrics::RadiusControl),
+                                            Metrics::sf(Metrics::RadiusControl));
                 }
                 QWidget::paintEvent(event);
             }
@@ -655,7 +666,9 @@ namespace Qafl::Layout
                                                  : (rowHover ? QColor(colors.accent) : QColor(colors.borderStrong));
                     painter.setBrush(bg);
                     painter.setPen(QPen(border, 1.0));
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 6.0, 6.0);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                                            Metrics::sf(Metrics::RadiusControl),
+                                            Metrics::sf(Metrics::RadiusControl));
                 }
                 QToolButton::paintEvent(event);
             }
@@ -673,8 +686,8 @@ namespace Qafl::Layout
                 setObjectName(QStringLiteral("qaflPasskeyBadge"));
                 setTextFormat(Qt::PlainText);
                 setAlignment(Qt::AlignCenter);
-                setFixedHeight(22);
-                setContentsMargins(8, 0, 8, 0);
+                setFixedHeight(Metrics::s(22));
+                setContentsMargins(Metrics::margins(8, 0));
                 Type::apply(this, Type::captionStrong);
             }
 
@@ -687,7 +700,7 @@ namespace Qafl::Layout
                     const auto colors = current();
                     painter.setPen(Qt::NoPen);
                     painter.setBrush(QColor(colors.bannerSuccess));
-                    painter.drawRoundedRect(QRectF(rect()), 11.0, 11.0);
+                    painter.drawRoundedRect(QRectF(rect()), Metrics::sf(11.0), Metrics::sf(11.0));
                 }
                 QLabel::paintEvent(event);
             }
@@ -703,7 +716,7 @@ namespace Qafl::Layout
                 setChecked(false);
                 setAutoRaise(true);
                 setFocusPolicy(Qt::TabFocus);
-                setMinimumHeight(28);
+                setMinimumHeight(Metrics::s(28));
                 setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
                 Type::apply(this, Type::metaText);
             }
@@ -714,8 +727,9 @@ namespace Qafl::Layout
                 constexpr int ChevronBox = 14;
                 constexpr int Gap = 6;
                 constexpr int TrailingPad = 8;
-                const int width = LeadingPad + ChevronBox + Gap + fontMetrics().horizontalAdvance(text()) + TrailingPad;
-                return {width, qMax(minimumHeight(), fontMetrics().height() + 8)};
+                const int width = Metrics::s(LeadingPad) + Metrics::s(ChevronBox) + Metrics::s(Gap)
+                                  + fontMetrics().horizontalAdvance(text()) + Metrics::s(TrailingPad);
+                return {width, qMax(minimumHeight(), fontMetrics().height() + Metrics::s(8))};
             }
 
             QSize minimumSizeHint() const override
@@ -746,17 +760,18 @@ namespace Qafl::Layout
                 if (hasFocus()) {
                     painter.setPen(QPen(QColor(colors.accent), focusRingWidth(1.5)));
                 }
-                painter.drawRoundedRect(pill, 6, 6);
+                painter.drawRoundedRect(pill, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
 
                 QStyleOption branch;
                 branch.initFrom(this);
                 branch.state |= QStyle::State_Children;
                 branch.state.setFlag(QStyle::State_Open, isChecked());
-                branch.rect = QStyle::visualRect(layoutDirection(), rect(), QRect(6, 0, 14, height()));
+                branch.rect =
+                    QStyle::visualRect(layoutDirection(), rect(), QRect(Metrics::s(6), 0, Metrics::s(14), height()));
                 Painter::drawPrimitive(QStyle::PE_IndicatorBranch, &branch, &painter, this);
 
                 painter.setPen(QColor(isEnabled() ? colors.textSecondary : colors.textDisabled));
-                const QRect labelRect = rect().adjusted(26, 0, -8, 0);
+                const QRect labelRect = rect().adjusted(Metrics::s(26), 0, Metrics::s(-8), 0);
                 const QString label = painter.fontMetrics().elidedText(text(), Qt::ElideRight, labelRect.width());
                 painter.drawText(QStyle::visualRect(layoutDirection(), rect(), labelRect),
                                  QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
@@ -978,7 +993,7 @@ namespace Qafl::Layout
                 setAccessibleName(title);
                 setCheckable(true);
                 setFocusPolicy(Qt::StrongFocus);
-                setMinimumHeight(28);
+                setMinimumHeight(Metrics::s(28));
                 setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
                 Type::apply(this, Type::subtitle);
             }
@@ -986,7 +1001,7 @@ namespace Qafl::Layout
             QSize sizeHint() const override
             {
                 auto size = QToolButton::sizeHint();
-                size.setHeight(qMax(minimumHeight(), fontMetrics().height() + 8));
+                size.setHeight(qMax(minimumHeight(), fontMetrics().height() + Metrics::s(8)));
                 return size;
             }
 
@@ -1009,23 +1024,24 @@ namespace Qafl::Layout
                 painter.setRenderHint(QPainter::Antialiasing);
                 const auto colors = current();
                 const qreal inset = isHighContrast() && hasFocus() ? 0.5 : 0.0;
-                const auto pill = QRectF(rect()).adjusted(4, 1 + inset, -4, -1 - inset);
+                const auto pill = QRectF(rect()).adjusted(Metrics::sf(4), 1 + inset, Metrics::sf(-4), -1 - inset);
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(isEnabled() && underMouse() ? QColor(colors.bgControlHover) : Qt::transparent);
                 if (hasFocus()) {
                     painter.setPen(QPen(QColor(colors.accent), focusRingWidth(1.0)));
                 }
-                painter.drawRoundedRect(pill, 6, 6);
+                painter.drawRoundedRect(pill, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
 
                 QStyleOption branch;
                 branch.initFrom(this);
                 branch.state |= QStyle::State_Children;
                 branch.state.setFlag(QStyle::State_Open, isChecked());
-                branch.rect = QStyle::visualRect(layoutDirection(), rect(), QRect(8, 0, 16, height()));
+                branch.rect =
+                    QStyle::visualRect(layoutDirection(), rect(), QRect(Metrics::s(8), 0, Metrics::s(16), height()));
                 Painter::drawPrimitive(QStyle::PE_IndicatorBranch, &branch, &painter, this);
 
                 painter.setPen(QColor(isEnabled() ? colors.textSecondary : colors.textDisabled));
-                const auto labelRect = rect().adjusted(28, 0, -8, 0);
+                const auto labelRect = rect().adjusted(Metrics::s(28), 0, Metrics::s(-8), 0);
                 const auto label = painter.fontMetrics().elidedText(text(), Qt::ElideRight, labelRect.width());
                 painter.drawText(QStyle::visualRect(layoutDirection(), rect(), labelRect),
                                  QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
@@ -1055,15 +1071,15 @@ namespace Qafl::Layout
             auto* header = new TagsHeader(QCoreApplication::translate("Qafl::Shell", "Tags"), section);
             delete section->layout()->replaceWidget(title, header);
             delete title;
-            section->layout()->setContentsMargins(0, 0, 0, 4);
+            section->layout()->setContentsMargins(0, 0, 0, Metrics::s(Metrics::Space1));
             section->layout()->setSpacing(0);
             splitter->setCollapsible(1, false);
             splitter->handle(1)->setEnabled(false);
 
             const auto addSearches = [section, database, tags](const char* name, const char* label) {
                 auto* heading = new QLabel(QCoreApplication::translate("Qafl::Shell", label), section);
-                heading->setContentsMargins(12, 0, 12, 0);
-                heading->setFixedHeight(28);
+                heading->setContentsMargins(Metrics::margins(12, 0));
+                heading->setFixedHeight(Metrics::s(28));
                 Type::apply(heading, Type::subtitle);
                 auto* searches = new TagView(section);
                 searches->setObjectName(QLatin1String(name));
@@ -1132,8 +1148,9 @@ namespace Qafl::Layout
 
                 // Allocate scrolling lists in whole rows so the lower edge never bisects a row.
                 const bool tagsOnly = splitter->property("qaflRailMode").toString() == QLatin1String("tags");
-                const int budgetHeight = tagsOnly ? qMax(180, sidebarHeight - 240) : (sidebarHeight * 2 / 5);
-                int available = qMax(0, (budgetHeight - headingHeight - 4) / RowHeight);
+                const int budgetHeight =
+                    tagsOnly ? qMax(Metrics::s(180), sidebarHeight - Metrics::s(240)) : (sidebarHeight * 2 / 5);
+                int available = qMax(0, (budgetHeight - headingHeight - Metrics::s(4)) / Metrics::s(RowHeight));
                 for (size_t i = 0; i < views.size(); ++i) {
                     if (counts[i]) {
                         ++visibleRows[i];
@@ -1157,13 +1174,13 @@ namespace Qafl::Layout
                 for (size_t i = 0; i < views.size(); ++i) {
                     views[i]->setVisible(visibleRows[i] > 0);
                     if (visibleRows[i]) {
-                        views[i]->setFixedHeight(visibleRows[i] * RowHeight);
-                        height += visibleRows[i] * RowHeight;
+                        views[i]->setFixedHeight(static_cast<int>(visibleRows[i]) * Metrics::s(RowHeight));
+                        height += static_cast<int>(visibleRows[i]) * Metrics::s(RowHeight);
                     }
                 }
                 section->setVisible(height > 0);
                 if (height > 0) {
-                    const int target = height + 4;
+                    const int target = height + Metrics::s(4);
                     section->setFixedHeight(target);
                     if (sidebarHeight > 0 && splitter->count() >= 2) {
                         splitter->setSizes({qMax(1, sidebarHeight - target), target});
@@ -1176,7 +1193,7 @@ namespace Qafl::Layout
                 list->setItemDelegate(new SidebarSearchDelegate(list));
                 list->setUniformItemSizes(true);
                 list->setContentsMargins(0, 0, 0, 0);
-                list->setIconSize({16, 16});
+                list->setIconSize(Metrics::size(16, 16));
                 list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
                 list->setVerticalScrollMode(QAbstractItemView::ScrollPerItem);
                 QObject::connect(list->model(), &QAbstractItemModel::modelReset, section, updateHeight);
@@ -1211,15 +1228,15 @@ namespace Qafl::Layout
             title->setSizePolicy(QSizePolicy::Ignored, title->sizePolicy().verticalPolicy());
             Type::apply(title, Type::title);
             // The preview sets the entry or group pixmap on each refresh. Scale the display only.
-            icon->setFixedSize(24, 24);
+            icon->setFixedSize(Metrics::s(24), Metrics::s(24));
             icon->setScaledContents(true);
         }
 
         inline void polishPreviewAction(QToolButton* button)
         {
             button->setAutoRaise(true);
-            button->setFixedSize(24, 24);
-            button->setIconSize({16, 16});
+            button->setFixedSize(Metrics::s(24), Metrics::s(24));
+            button->setIconSize(Metrics::size(16, 16));
         }
 
         inline QToolButton* addCopyButton(QHBoxLayout* row,
@@ -1294,8 +1311,8 @@ namespace Qafl::Layout
                 setAutoDefault(false);
                 setDefault(false);
                 setFocusPolicy(Qt::TabFocus);
-                setFixedHeight(32);
-                setIconSize({16, 16});
+                setFixedHeight(Metrics::s(32));
+                setIconSize(Metrics::size(16, 16));
                 setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
                 Type::apply(this, Type::bodyStrong);
                 refreshText();
@@ -1321,7 +1338,7 @@ namespace Qafl::Layout
                 m_cardsMode = cards;
                 setProperty("qaflPrimaryButton", true);
                 setProperty("qaflSecondaryButton", false);
-                setIconSize(cards ? QSize(15, 15) : QSize(16, 16));
+                setIconSize(cards ? Metrics::size(15, 15) : Metrics::size(16, 16));
                 Type::apply(this, Type::bodyStrong);
                 refreshIcon();
                 updateGeometry();
@@ -1350,8 +1367,8 @@ namespace Qafl::Layout
                 constexpr int HorizontalPadding = 10;
                 constexpr int IconGap = 5;
                 const int textWidth = fontMetrics().horizontalAdvance(text());
-                const int iconWidth = icon().isNull() ? 0 : iconSize().width() + IconGap;
-                return {HorizontalPadding * 2 + iconWidth + textWidth, 32};
+                const int iconWidth = icon().isNull() ? 0 : iconSize().width() + Metrics::s(IconGap);
+                return {Metrics::s(HorizontalPadding) * 2 + iconWidth + textWidth, Metrics::s(32)};
             }
 
             QSize minimumSizeHint() const override
@@ -1474,8 +1491,8 @@ namespace Qafl::Layout
                 setAutoDefault(false);
                 setDefault(false);
                 setFocusPolicy(Qt::TabFocus);
-                setFixedHeight(32);
-                setIconSize({15, 15});
+                setFixedHeight(Metrics::s(32));
+                setIconSize(Metrics::size(15, 15));
                 setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
                 Type::apply(this, Type::controlLabelRegular);
                 refreshIcon();
@@ -1500,8 +1517,8 @@ namespace Qafl::Layout
                 constexpr int HorizontalPadding = 10;
                 constexpr int IconGap = 5;
                 const int textWidth = fontMetrics().horizontalAdvance(text());
-                const int iconWidth = icon().isNull() ? 0 : iconSize().width() + IconGap;
-                return {HorizontalPadding * 2 + iconWidth + textWidth, 32};
+                const int iconWidth = icon().isNull() ? 0 : iconSize().width() + Metrics::s(IconGap);
+                return {Metrics::s(HorizontalPadding) * 2 + iconWidth + textWidth, Metrics::s(32)};
             }
 
             QSize minimumSizeHint() const override
@@ -1622,7 +1639,7 @@ namespace Qafl::Layout
                 }
 
                 m_body = new QVBoxLayout;
-                m_body->setSpacing(12);
+                m_body->setSpacing(Metrics::s(Metrics::Space3));
                 m_grid->addLayout(m_body, 0, 0, 1, m_grid->columnCount());
                 if (m_top) {
                     m_body->addWidget(m_top);
@@ -1632,7 +1649,7 @@ namespace Qafl::Layout
                         m_body->addWidget(m_section);
                     }
                     auto pair = new QVBoxLayout;
-                    pair->setSpacing(4);
+                    pair->setSpacing(Metrics::s(Metrics::Space1));
                     m_body->addLayout(pair);
                     pair->addItem(itemFor(field.label));
                     if (field.valueRow) {

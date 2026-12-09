@@ -142,21 +142,21 @@ namespace Qafl::SettingsPages
                 setObjectName(QStringLiteral("qaflOfflineLogoLab"));
                 auto* root = new QVBoxLayout(this);
                 root->setContentsMargins(0, 0, 0, 0);
-                root->setSpacing(10);
+                root->setSpacing(Metrics::s(10));
 
                 auto* inputRow = new QHBoxLayout();
                 inputRow->setContentsMargins(0, 0, 0, 0);
-                inputRow->setSpacing(12);
+                inputRow->setSpacing(Metrics::s(Metrics::Space3));
 
                 m_preview = new QLabel(this);
                 m_preview->setObjectName(QStringLiteral("qaflLogoLabPreview"));
-                m_preview->setFixedSize(40, 40);
+                m_preview->setFixedSize(Metrics::s(40), Metrics::s(40));
                 m_preview->setAlignment(Qt::AlignCenter);
                 inputRow->addWidget(m_preview, 0, Qt::AlignTop);
 
                 auto* inputCol = new QVBoxLayout();
                 inputCol->setContentsMargins(0, 0, 0, 0);
-                inputCol->setSpacing(6);
+                inputCol->setSpacing(Metrics::s(6));
 
                 m_input = new QLineEdit(this);
                 m_input->setObjectName(QStringLiteral("qaflLogoLabInput"));
@@ -171,7 +171,7 @@ namespace Qafl::SettingsPages
 
                 auto* chipsRow = new QHBoxLayout();
                 chipsRow->setContentsMargins(0, 0, 0, 0);
-                chipsRow->setSpacing(6);
+                chipsRow->setSpacing(Metrics::s(6));
                 const std::array<const char*, 5> examples{
                     "https://gist.github.com/alex",
                     "https://mail.google.com",

@@ -16,6 +16,7 @@
  */
 
 #include "gui/styles/qafl/QaflPainter.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/Icons.h"
@@ -334,11 +335,11 @@ namespace Qafl::Painter
                 }
             }
 
-            constexpr qreal trackW = 36.0;
-            constexpr qreal trackH = 20.0;
-            constexpr qreal trackRadius = trackH / 2.0;
-            constexpr qreal thumbInset = 2.0;
-            constexpr qreal thumbSize = trackH - thumbInset * 2.0;
+            const qreal trackW = Metrics::sf(36.0);
+            const qreal trackH = Metrics::sf(20.0);
+            const qreal trackRadius = trackH / 2.0;
+            const qreal thumbInset = Metrics::sf(2.0);
+            const qreal thumbSize = trackH - thumbInset * 2.0;
 
             QRectF track(0.0, 0.0, trackW, trackH);
             track.moveCenter(QRectF(option->rect).center());
@@ -574,7 +575,7 @@ namespace Qafl::Painter
                 p->setClipRect(option->rect, Qt::IntersectClip);
             }
             p->setRenderHint(QPainter::Antialiasing);
-            const QRectF pillRect = QRectF(row).adjusted(4.0, 1.0, -4.0, -1.0);
+            const QRectF pillRect = QRectF(row).adjusted(Metrics::sf(4.0), 1.0, Metrics::sf(-4.0), -1.0);
             const qreal radius = shellFolders ? 8.0 : RadiusControl;
             if (selected) {
                 fillRounded(p, pillRect, radius, c(shellFolders ? t.accentSubtle : t.accentSelected));
@@ -721,7 +722,8 @@ namespace Qafl::Painter
             p->fillRect(item->rect, c(t.bgWindow));
             if (enabled && (item->state & (QStyle::State_Selected | QStyle::State_Sunken | QStyle::State_MouseOver))) {
                 p->setRenderHint(QPainter::Antialiasing);
-                fillRounded(p, item->rect.adjusted(0, 2, 0, -2), RadiusControl, c(t.bgControlHover));
+                fillRounded(
+                    p, item->rect.adjusted(0, Metrics::s(2), 0, Metrics::s(-2)), RadiusControl, c(t.bgControlHover));
             }
             int alignment = Qt::AlignCenter | Qt::TextShowMnemonic | Qt::TextSingleLine;
             if (widget) {
@@ -791,7 +793,7 @@ namespace Qafl::Painter
             p->setRenderHint(QPainter::Antialiasing);
             if (hover) {
                 // Soft hover pill, kept clear of the page border that the tabs overlap.
-                QRect pill = option->rect.adjusted(2, 2, -2, -2);
+                QRect pill = option->rect.adjusted(Metrics::s(2), Metrics::s(2), Metrics::s(-2), Metrics::s(-2));
                 pill = pill.marginsRemoved(QMargins(inner == Qt::LeftEdge ? 2 : 0,
                                                     inner == Qt::TopEdge ? 2 : 0,
                                                     inner == Qt::RightEdge ? 2 : 0,
@@ -801,7 +803,8 @@ namespace Qafl::Painter
             if (selected) {
                 // 2px accent underline on the page border, inset from the tab's sides.
                 QRect line = edgeStrip(option->rect, inner, 2);
-                line = vertical ? line.adjusted(0, 4, 0, -4) : line.adjusted(4, 0, -4, 0);
+                line = vertical ? line.adjusted(0, Metrics::s(4), 0, Metrics::s(-4))
+                                : line.adjusted(Metrics::s(4), 0, Metrics::s(-4), 0);
                 fillRounded(p, QRectF(line), 1.0, c(t.accent));
             }
             p->restore();
@@ -1049,7 +1052,11 @@ namespace Qafl::Painter
                         return;
                     }
                     const QColor pillColor = c((hover && sunken) ? t.accentSubtle : t.bgControlHover);
-                    fillRounded(p, QRectF(rect).adjusted(2.0, 2.0, -2.0, -2.0), RadiusSmall, pillColor);
+                    fillRounded(
+                        p,
+                        QRectF(rect).adjusted(Metrics::sf(2.0), Metrics::sf(2.0), Metrics::sf(-2.0), Metrics::sf(-2.0)),
+                        RadiusSmall,
+                        pillColor);
                 };
                 if (hover || sunken) {
                     paintStepPill(upRect, upActive, upCanStep);
@@ -1078,8 +1085,12 @@ namespace Qafl::Painter
                     drawCross(upRect, true, glyphColor(upActive, upCanStep));
                     drawCross(downRect, false, glyphColor(downActive, downCanStep));
                 } else {
-                    drawHairlineChevron(p, QRectF(upRect).adjusted(1, 2, -1, 0), -1, glyphColor(upActive, upCanStep));
-                    drawHairlineChevron(p, QRectF(downRect).adjusted(1, 0, -1, -2), 1, glyphColor(downActive, downCanStep));
+                    drawHairlineChevron(
+                        p, QRectF(upRect).adjusted(1, Metrics::sf(2), -1, 0), -1, glyphColor(upActive, upCanStep));
+                    drawHairlineChevron(p,
+                                        QRectF(downRect).adjusted(1, 0, -1, Metrics::sf(-2)),
+                                        1,
+                                        glyphColor(downActive, downCanStep));
                 }
             }
 
@@ -1133,7 +1144,11 @@ namespace Qafl::Painter
                 if (arrowRect.isValid()) {
                     if (combo->editable && (hover || sunken)) {
                         const QColor pill = c(sunken ? t.accentSubtle : t.bgControlHover);
-                        fillRounded(p, QRectF(arrowRect).adjusted(2.0, 2.0, -2.0, -2.0), RadiusSmall, pill);
+                        fillRounded(p,
+                                    QRectF(arrowRect).adjusted(
+                                        Metrics::sf(2.0), Metrics::sf(2.0), Metrics::sf(-2.0), Metrics::sf(-2.0)),
+                                    RadiusSmall,
+                                    pill);
                     }
                     const QColor arrowColor = c(!enabled ? t.textDisabled : (hover || sunken ? t.textPrimary : t.textSecondary));
                     drawHairlineChevron(p, QRectF(arrowRect), 1, arrowColor);

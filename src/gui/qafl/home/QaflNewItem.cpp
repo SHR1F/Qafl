@@ -4,6 +4,7 @@
  */
 
 #include "gui/qafl/home/QaflNewItem.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPainter.h"
@@ -127,7 +128,8 @@ namespace Qafl::NewItem
                 setCursor(Qt::PointingHandCursor);
                 Type::apply(this, tile ? Type::captionStrong : Type::body);
                 setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-                setFixedHeight(m_tile ? TileSize + 20 + fontMetrics().height() : qMax(32, fontMetrics().height() + 12));
+                setFixedHeight(m_tile ? Metrics::s(TileSize) + Metrics::s(20) + fontMetrics().height()
+                                      : qMax(Metrics::s(32), fontMetrics().height() + Metrics::s(12)));
             }
 
             void setSelected(bool selected)
@@ -173,7 +175,9 @@ namespace Qafl::NewItem
                     const qreal inset = width / 2.0;
                     painter.setPen(QPen(QColor(colors.accent), width));
                     painter.setBrush(QColor(colors.accentSubtle));
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 8, 8);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset),
+                                            Metrics::sf(Metrics::RadiusContainer),
+                                            Metrics::sf(Metrics::RadiusContainer));
                 } else if (isDown() || isChecked() || hoverAlpha > 0.001) {
                     painter.setPen(Qt::NoPen);
                     QColor bg(colors.bgControl);
@@ -181,7 +185,9 @@ namespace Qafl::NewItem
                         bg.setAlphaF(bg.alphaF() * hoverAlpha);
                     }
                     painter.setBrush(bg);
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                                            Metrics::sf(Metrics::RadiusContainer),
+                                            Metrics::sf(Metrics::RadiusContainer));
                 }
 
                 QRect textRect;
@@ -190,12 +196,12 @@ namespace Qafl::NewItem
                     const QRect tileRect((width() - TileSize) / 2, 7, TileSize, TileSize);
                     painter.setPen(Qt::NoPen);
                     painter.setBrush(QColor(tileColors.background));
-                    painter.drawRoundedRect(tileRect, 9, 9);
-                    iconRect = tileRect.adjusted(10, 10, -10, -10);
-                    textRect = rect().adjusted(3, TileSize + 11, -3, -4);
+                    painter.drawRoundedRect(tileRect, Metrics::sf(9), Metrics::sf(9));
+                    iconRect = tileRect.adjusted(Metrics::s(10), Metrics::s(10), Metrics::s(-10), Metrics::s(-10));
+                    textRect = rect().adjusted(Metrics::s(3), TileSize + 11, Metrics::s(-3), Metrics::s(-4));
                 } else {
-                    iconRect = visual(QRect(9, (height() - 16) / 2, 16, 16));
-                    textRect = visual(rect().adjusted(34, 0, -8, 0));
+                    iconRect = visual(QRect(Metrics::s(9), (height() - 16) / 2, Metrics::s(16), Metrics::s(16)));
+                    textRect = visual(rect().adjusted(Metrics::s(34), 0, Metrics::s(-8), 0));
                 }
 
                 const auto foreground = m_tile ? tileColors.foreground
@@ -254,24 +260,27 @@ namespace Qafl::NewItem
                 setObjectName(QStringLiteral("qaflNewItemPicker"));
                 setAttribute(Qt::WA_TranslucentBackground);
                 m_card->setObjectName(QStringLiteral("qaflNewItemCard"));
-                m_card->setFixedWidth(CardWidth);
+                m_card->setFixedWidth(Metrics::s(CardWidth));
                 m_heading->setObjectName(QStringLiteral("qaflNewItemHeading"));
                 Type::apply(m_heading, Type::subtitle);
                 m_search->setObjectName(QStringLiteral("qaflNewItemSearch"));
-                m_search->setMinimumHeight(34);
+                m_search->setMinimumHeight(Metrics::s(34));
                 Type::apply(m_search, Type::body);
                 Type::apply(m_empty, Type::body);
                 m_more->setCheckable(true);
                 m_importRow->setLinkStyle();
 
                 auto* layout = new QVBoxLayout(m_card);
-                layout->setContentsMargins(16, 16, 16, 10);
-                layout->setSpacing(8);
+                layout->setContentsMargins(Metrics::s(Metrics::Space4),
+                                           Metrics::s(Metrics::Space4),
+                                           Metrics::s(Metrics::Space4),
+                                           Metrics::s(10));
+                layout->setSpacing(Metrics::s(Metrics::Space2));
                 layout->addWidget(m_heading);
                 layout->addWidget(m_search);
                 layout->addWidget(m_website);
                 layout->addLayout(m_grid);
-                m_grid->setSpacing(4);
+                m_grid->setSpacing(Metrics::s(Metrics::Space1));
                 for (int col = 0; col < Columns; ++col) {
                     m_grid->setColumnStretch(col, 1);
                 }
@@ -397,7 +406,8 @@ namespace Qafl::NewItem
                 }
                 const int cardHeight = layout ? layout->sizeHint().height() : m_card->sizeHint().height();
                 if (const auto* screen = m_anchor->screen()) {
-                    const QRect bounds = screen->availableGeometry().adjusted(8, 8, -8, -8);
+                    const QRect bounds = screen->availableGeometry().adjusted(
+                        Metrics::s(8), Metrics::s(8), Metrics::s(-8), Metrics::s(-8));
                     // Only clamp when the anchor itself lies inside the available area.
                     // On the offscreen test platform the virtual screen is smaller than
                     // the window, so clamping would detach the card from its anchor.

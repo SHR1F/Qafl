@@ -17,6 +17,7 @@
 
 #include "gui/qafl/updater/QaflUpdater.h"
 #include "gui/qafl/updater/QaflUpdater_p.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/qafl/updater/QaflReleaseKey.h"
 #include "gui/qafl/updater/QaflReleaseSignature.h"
@@ -108,27 +109,28 @@ namespace Qafl::Updater
         setAttribute(Qt::WA_DeleteOnClose);
         setWindowFlags(Qt::Dialog | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
         setWindowTitle(Text::tr("Software update"));
-        setMinimumWidth(480);
-        resize(520, 420);
+        setMinimumWidth(Metrics::s(480));
+        resize(Metrics::s(520), Metrics::s(420));
 
         auto* root = new QVBoxLayout(this);
-        root->setContentsMargins(24, 24, 24, 20);
-        root->setSpacing(14);
+        root->setContentsMargins(
+            Metrics::s(Metrics::Space6), Metrics::s(Metrics::Space6), Metrics::s(Metrics::Space6), Metrics::s(20));
+        root->setSpacing(Metrics::s(14));
 
         auto* header = new QHBoxLayout();
         header->setContentsMargins(0, 0, 0, 0);
-        header->setSpacing(14);
+        header->setSpacing(Metrics::s(14));
 
         m_iconLabel = new QLabel(this);
-        m_iconLabel->setFixedSize(48, 48);
+        m_iconLabel->setFixedSize(Metrics::s(48), Metrics::s(48));
         if (icons()) {
-            m_iconLabel->setPixmap(icons()->applicationIcon().pixmap(QSize(48, 48), devicePixelRatioF()));
+            m_iconLabel->setPixmap(icons()->applicationIcon().pixmap(Metrics::size(48, 48), devicePixelRatioF()));
         }
         header->addWidget(m_iconLabel, 0, Qt::AlignTop);
 
         auto* headingCol = new QVBoxLayout();
-        headingCol->setContentsMargins(0, 2, 0, 0);
-        headingCol->setSpacing(4);
+        headingCol->setContentsMargins(0, Metrics::s(2), 0, 0);
+        headingCol->setSpacing(Metrics::s(Metrics::Space1));
 
         m_titleLabel = new QLabel(this);
         m_titleLabel->setObjectName(QStringLiteral("qaflUpdateTitle"));
@@ -169,13 +171,13 @@ namespace Qafl::Updater
         m_progressBar = new QProgressBar(this);
         m_progressBar->setObjectName(QStringLiteral("qaflUpdateProgress"));
         m_progressBar->setTextVisible(false);
-        m_progressBar->setFixedHeight(6);
+        m_progressBar->setFixedHeight(Metrics::s(6));
         m_progressBar->hide();
         root->addWidget(m_progressBar);
 
         auto* actions = new QHBoxLayout();
-        actions->setContentsMargins(0, 4, 0, 0);
-        actions->setSpacing(8);
+        actions->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
+        actions->setSpacing(Metrics::s(Metrics::Space2));
 
         m_skipButton = new QPushButton(Text::tr("Skip this version"), this);
         m_skipButton->setObjectName(QStringLiteral("qaflUpdateSkip"));

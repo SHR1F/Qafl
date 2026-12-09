@@ -16,6 +16,7 @@
  */
 
 #include "gui/qafl/vault/QaflNewVault.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflPainter.h"
@@ -99,7 +100,7 @@ namespace Qafl
             explicit NoteIcon(QWidget* parent)
                 : QLabel(parent)
             {
-                setFixedSize(20, 20);
+                setFixedSize(Metrics::s(20), Metrics::s(20));
                 setAlignment(Qt::AlignCenter);
                 refresh();
             }
@@ -116,7 +117,7 @@ namespace Qafl
         private:
             void refresh()
             {
-                setPixmap(icons()->icon("dialog-information").pixmap(QSize(16, 16), devicePixelRatioF()));
+                setPixmap(icons()->icon("dialog-information").pixmap(Metrics::size(16, 16), devicePixelRatioF()));
             }
         };
 
@@ -132,8 +133,8 @@ namespace Qafl
             {
                 setObjectName("qaflBackupSection");
                 auto layout = new QVBoxLayout(this);
-                layout->setContentsMargins(0, 4, 0, 0);
-                layout->setSpacing(8);
+                layout->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
+                layout->setSpacing(Metrics::s(Metrics::Space2));
                 auto title = plainLabel(tr("Automatic backups"));
                 title->setObjectName("qaflBackupTitle");
                 Type::apply(title, Type::subtitle);
@@ -141,7 +142,7 @@ namespace Qafl
                 layout->addWidget(plainLabel(tr("Qafl can keep a safety copy of your vault every time you save."), true));
                 m_check = new QCheckBox(tr("Keep a backup copy each time I save (recommended)"), this);
                 m_check->setObjectName("qaflBackupCheck");
-                m_check->setMinimumHeight(28);
+                m_check->setMinimumHeight(Metrics::s(28));
                 layout->addWidget(m_check);
                 auto where = plainLabel({}, true);
                 where->setObjectName("qaflBackupWhere");
@@ -199,7 +200,7 @@ namespace Qafl
                 setFocusPolicy(Qt::StrongFocus);
                 setCursor(Qt::PointingHandCursor);
                 setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-                setMinimumHeight(60);
+                setMinimumHeight(Metrics::s(60));
                 setText(title);
                 setAccessibleName(subtitle.isEmpty() ? title : QStringLiteral("%1 — %2").arg(title, subtitle));
                 Qafl::installThemeRefresh(this, [this] { update(); });
@@ -209,8 +210,10 @@ namespace Qafl
             {
                 const QFontMetrics titleFm(Type::bodyStrong());
                 const QFontMetrics subFm(Type::caption());
-                const int w = qMax(360, qMax(titleFm.horizontalAdvance(m_title), subFm.horizontalAdvance(m_subtitle)) + 64);
-                const int h = qMax(60, titleFm.height() + subFm.height() + 26);
+                const int w = qMax(Metrics::s(360),
+                                   qMax(titleFm.horizontalAdvance(m_title), subFm.horizontalAdvance(m_subtitle))
+                                       + Metrics::s(64));
+                const int h = qMax(Metrics::s(60), titleFm.height() + subFm.height() + Metrics::s(26));
                 return {w, h};
             }
 
@@ -234,13 +237,15 @@ namespace Qafl
                 const QRectF cardRect = QRectF(rect()).adjusted(penW, penW, -penW, -penW);
                 painter.setBrush(fill);
                 painter.setPen(QPen(border, penW));
-                painter.drawRoundedRect(cardRect, 8.0, 8.0);
+                painter.drawRoundedRect(
+                    cardRect, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
 
                 if (hasFocus()) {
                     const qreal ring = Qafl::focusRingWidth(1.5);
                     painter.setBrush(Qt::NoBrush);
                     painter.setPen(QPen(QColor(tok.accent), ring));
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(ring, ring, -ring, -ring), 9.0, 9.0);
+                    painter.drawRoundedRect(
+                        QRectF(rect()).adjusted(ring, ring, -ring, -ring), Metrics::sf(9.0), Metrics::sf(9.0));
                 }
 
                 const auto visual = [this](const QRect& r) { return QStyle::visualRect(layoutDirection(), rect(), r); };
@@ -249,11 +254,13 @@ namespace Qafl
                 const QRect radioRect = visual(QRect(pad, (height() - radioSize) / 2, radioSize, radioSize));
                 painter.setBrush(checked ? QColor(tok.accent) : Qt::NoBrush);
                 painter.setPen(QPen(QColor(enabled ? (checked ? tok.accent : tok.borderStrong) : tok.textDisabled), 1.5));
-                painter.drawEllipse(QRectF(radioRect).adjusted(0.75, 0.75, -0.75, -0.75));
+                painter.drawEllipse(QRectF(radioRect).adjusted(
+                    Metrics::sf(0.75), Metrics::sf(0.75), Metrics::sf(-0.75), Metrics::sf(-0.75)));
                 if (checked) {
                     painter.setPen(Qt::NoPen);
                     painter.setBrush(QColor(tok.accentOn));
-                    painter.drawEllipse(QRectF(radioRect).adjusted(5.0, 5.0, -5.0, -5.0));
+                    painter.drawEllipse(QRectF(radioRect).adjusted(
+                        Metrics::sf(5.0), Metrics::sf(5.0), Metrics::sf(-5.0), Metrics::sf(-5.0)));
                 }
 
                 const int textX = pad + radioSize + 12;
@@ -366,8 +373,8 @@ namespace Qafl
                 setObjectName(QStringLiteral("qaflStorageSection"));
                 setProperty("qaflIsStorageSection", true);
                 auto* layout = new QVBoxLayout(this);
-                layout->setContentsMargins(0, 12, 0, 0);
-                layout->setSpacing(8);
+                layout->setContentsMargins(0, Metrics::s(Metrics::Space3), 0, 0);
+                layout->setSpacing(Metrics::s(Metrics::Space2));
 
                 auto* title = plainLabel(tr("Where to keep your vault"));
                 title->setObjectName(QStringLiteral("qaflStorageTitle"));
@@ -416,8 +423,8 @@ namespace Qafl
                 m_folderPickerWrap = new QWidget(this);
                 m_folderPickerWrap->setObjectName(QStringLiteral("qaflStorageFolderWrap"));
                 auto* folderWrapLayout = new QVBoxLayout(m_folderPickerWrap);
-                folderWrapLayout->setContentsMargins(24, 0, 0, 4);
-                folderWrapLayout->setSpacing(4);
+                folderWrapLayout->setContentsMargins(Metrics::s(Metrics::Space6), 0, 0, Metrics::s(Metrics::Space1));
+                folderWrapLayout->setSpacing(Metrics::s(Metrics::Space1));
                 m_folderCombo = new QComboBox(m_folderPickerWrap);
                 m_folderCombo->setObjectName(QStringLiteral("qaflStorageFolderCombo"));
                 m_folderCombo->setAccessibleName(tr("Detected sync folder"));
@@ -443,8 +450,9 @@ namespace Qafl
                 m_cloudPickerWrap = new QWidget(this);
                 m_cloudPickerWrap->setObjectName(QStringLiteral("qaflStorageCloudWrap"));
                 auto* cloudWrapLayout = new QVBoxLayout(m_cloudPickerWrap);
-                cloudWrapLayout->setContentsMargins(24, 4, 0, 4);
-                cloudWrapLayout->setSpacing(8);
+                cloudWrapLayout->setContentsMargins(
+                    Metrics::s(Metrics::Space6), Metrics::s(Metrics::Space1), 0, Metrics::s(Metrics::Space1));
+                cloudWrapLayout->setSpacing(Metrics::s(Metrics::Space2));
 
                 m_providerCombo = new QComboBox(m_cloudPickerWrap);
                 m_providerCombo->setObjectName(QStringLiteral("qaflStorageProviderCombo"));
@@ -469,8 +477,8 @@ namespace Qafl
 
                 m_localDirWrap = new QWidget(m_cloudPickerWrap);
                 auto* localDirRow = new QHBoxLayout(m_localDirWrap);
-                localDirRow->setContentsMargins(22, 0, 0, 0);
-                localDirRow->setSpacing(6);
+                localDirRow->setContentsMargins(Metrics::s(22), 0, 0, 0);
+                localDirRow->setSpacing(Metrics::s(6));
                 auto* localDirLabel = plainLabel(tr("Local folder"), true);
                 Type::apply(localDirLabel, Type::caption);
                 m_localDirEdit = new QLineEdit(QDir::toNativeSeparators(defaultVaultDirectory()), m_localDirWrap);
@@ -500,7 +508,7 @@ namespace Qafl
                 auto* cloudOnlyHint = plainLabel(
                     tr("No permanent local file is kept; temporary cache is wiped when you lock or close Qafl."),
                     true);
-                cloudOnlyHint->setContentsMargins(22, 0, 0, 0);
+                cloudOnlyHint->setContentsMargins(Metrics::s(22), 0, 0, 0);
                 Type::apply(cloudOnlyHint, Type::caption);
 
                 subModeGroup->addButton(m_cloudLocalRadio, 0);
@@ -530,8 +538,8 @@ namespace Qafl
 
                 auto* oauthPage = new QWidget(m_authStack);
                 auto* oauthLayout = new QVBoxLayout(oauthPage);
-                oauthLayout->setContentsMargins(0, 2, 0, 0);
-                oauthLayout->setSpacing(6);
+                oauthLayout->setContentsMargins(0, Metrics::s(2), 0, 0);
+                oauthLayout->setSpacing(Metrics::s(6));
 
                 m_oauthStatus = plainLabel({}, true);
                 m_oauthStatus->setObjectName(QStringLiteral("qaflNewVaultOAuthStatus"));
@@ -540,7 +548,7 @@ namespace Qafl
 
                 auto* oauthBtnRow = new QHBoxLayout();
                 oauthBtnRow->setContentsMargins(0, 0, 0, 0);
-                oauthBtnRow->setSpacing(8);
+                oauthBtnRow->setSpacing(Metrics::s(Metrics::Space2));
                 m_oauthSignInBtn = new QPushButton(tr("Sign in with browser…"), oauthPage);
                 m_oauthSignInBtn->setObjectName(QStringLiteral("qaflNewVaultOAuthSignIn"));
                 m_oauthSignInBtn->setProperty("qaflDialogAction", QStringLiteral("primary"));
@@ -575,8 +583,8 @@ namespace Qafl
 
                 m_oauthCustomWrap = new QWidget(oauthPage);
                 auto* customLayout = new QVBoxLayout(m_oauthCustomWrap);
-                customLayout->setContentsMargins(0, 2, 0, 0);
-                customLayout->setSpacing(6);
+                customLayout->setContentsMargins(0, Metrics::s(2), 0, 0);
+                customLayout->setSpacing(Metrics::s(6));
                 m_clientIdEdit = new QLineEdit(m_oauthCustomWrap);
                 m_clientIdEdit->setObjectName(QStringLiteral("qaflNewVaultClientId"));
                 m_clientIdEdit->setPlaceholderText(tr("Custom OAuth Desktop Client ID (optional if built in)"));
@@ -602,8 +610,8 @@ namespace Qafl
 
                 auto* webdavPage = new QWidget(m_authStack);
                 auto* webdavLayout = new QVBoxLayout(webdavPage);
-                webdavLayout->setContentsMargins(0, 2, 0, 0);
-                webdavLayout->setSpacing(6);
+                webdavLayout->setContentsMargins(0, Metrics::s(2), 0, 0);
+                webdavLayout->setSpacing(Metrics::s(6));
                 m_webdavUrlEdit = new QLineEdit(webdavPage);
                 m_webdavUrlEdit->setObjectName(QStringLiteral("qaflNewVaultWebDavUrl"));
                 m_webdavUrlEdit->setPlaceholderText(
@@ -614,7 +622,7 @@ namespace Qafl
                 Qafl::setLtrText(m_webdavUrlEdit);
                 auto* webdavCredRow = new QHBoxLayout();
                 webdavCredRow->setContentsMargins(0, 0, 0, 0);
-                webdavCredRow->setSpacing(6);
+                webdavCredRow->setSpacing(Metrics::s(6));
                 m_webdavUserEdit = new QLineEdit(webdavPage);
                 m_webdavUserEdit->setObjectName(QStringLiteral("qaflNewVaultWebDavUser"));
                 m_webdavUserEdit->setPlaceholderText(tr("Username"));
@@ -1078,7 +1086,7 @@ namespace Qafl
                 m_wizard->setPixmap(QWizard::BackgroundPixmap, QPixmap());
                 // The sidebar-and-frame layout of the Mac style wastes a third of the width.
                 m_wizard->setWizardStyle(QWizard::ClassicStyle);
-                m_wizard->setMinimumSize(620, 680);
+                m_wizard->setMinimumSize(Metrics::s(620), Metrics::s(680));
 
                 auto name = page(NamePage);
                 addHeader(name, tr("Step %1 of %2").arg(1).arg(StepCount), tr("Name your vault"),
@@ -1153,8 +1161,8 @@ namespace Qafl
                 auto header = new QWidget(page);
                 header->setObjectName("qaflNewVaultHeader");
                 auto layout = new QVBoxLayout(header);
-                layout->setContentsMargins(0, 0, 0, 8);
-                layout->setSpacing(4);
+                layout->setContentsMargins(0, 0, 0, Metrics::s(Metrics::Space2));
+                layout->setSpacing(Metrics::s(Metrics::Space1));
                 auto stepLabel = plainLabel(step, true);
                 stepLabel->setObjectName("qaflStepLabel");
                 Type::apply(stepLabel, Type::caption);
@@ -1179,15 +1187,15 @@ namespace Qafl
                 widget->setMinimumWidth(0);
                 auto nameEdit = widget->findChild<QLineEdit*>("databaseName");
                 auto descriptionEdit = widget->findChild<QLineEdit*>("databaseDescription");
-                nameEdit->setMinimumHeight(InputHeight);
-                descriptionEdit->setMinimumHeight(InputHeight);
+                nameEdit->setMinimumHeight(Metrics::s(InputHeight));
+                descriptionEdit->setMinimumHeight(Metrics::s(InputHeight));
                 auto nameLabel = widget->findChild<QLabel*>("databaseNameLabel");
                 auto descriptionLabel = widget->findChild<QLabel*>("databaseDescriptionLabel");
                 nameLabel->setText(tr("Vault name"));
                 descriptionLabel->setText(tr("Description (optional)"));
                 descriptionLabel->setProperty("qaflSecondary", true);
                 Qafl::repolish(descriptionLabel);
-                descriptionLabel->setContentsMargins(0, 12, 0, 0);
+                descriptionLabel->setContentsMargins(0, Metrics::s(Metrics::Space3), 0, 0);
                 auto* storage = new StorageSection(m_wizard, widget);
                 if (auto form = qobject_cast<QFormLayout*>(widget->layout())) {
                     form->setRowWrapPolicy(QFormLayout::WrapAllRows);
@@ -1220,14 +1228,14 @@ namespace Qafl
                 note->setProperty("qaflNote", "info");
                 note->setAttribute(Qt::WA_StyledBackground, true);
                 auto row = new QHBoxLayout(note);
-                row->setContentsMargins(12, 10, 12, 10);
-                row->setSpacing(10);
+                row->setContentsMargins(Metrics::margins(12, 10));
+                row->setSpacing(Metrics::s(10));
                 row->addWidget(new NoteIcon(note), 0, Qt::AlignTop);
                 auto text = plainLabel(tr("Qafl cannot recover this password. Write it down and keep it somewhere safe."));
                 text->setObjectName("qaflPasswordNoteText");
                 row->addWidget(text, 1);
                 if (auto layout = qobject_cast<QVBoxLayout*>(widget->layout())) {
-                    layout->setSpacing(16);
+                    layout->setSpacing(Metrics::s(Metrics::Space4));
                     layout->setContentsMargins(0, 0, 0, 0);
                     layout->insertWidget(1, note);
                     if (auto toggle = widget->findChild<QPushButton*>("additionalKeyOptionsToggle")) {
