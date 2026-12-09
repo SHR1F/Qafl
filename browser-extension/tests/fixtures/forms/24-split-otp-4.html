@@ -1,0 +1,11 @@
+<form action="/verify" method="post">
+  <p>Enter the 4-digit code</p>
+  <div>
+    <input id="f1" type="text" maxlength="1" inputmode="numeric" autocomplete="one-time-code" aria-label="Digit 1">
+    <input id="f2" type="text" maxlength="1" inputmode="numeric" aria-label="Digit 2">
+    <input id="f3" type="text" maxlength="1" inputmode="numeric" aria-label="Digit 3">
+    <input id="f4" type="text" maxlength="1" inputmode="numeric" aria-label="Digit 4">
+  </div>
+  <button type="submit">Verify</button>
+</form>
+<script type="application/json" id="expected">{"username":null,"password":null,"newPasswords":[],"otp":"f1","otpGroup":["f1","f2","f3","f4"],"kinds":{"f1":"otp","f2":"otp","f3":"otp","f4":"otp"}}</script>
