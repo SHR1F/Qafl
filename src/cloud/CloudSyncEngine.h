@@ -110,9 +110,13 @@ namespace Qafl::Cloud
         void uploadLocalCiphertext(const OAuthTokenSet& tokens,
                                    const QString& expectedRev,
                                    const QByteArray& localHash);
-        void downloadAndMerge(const OAuthTokenSet& tokens, const RemoteFileMeta& remoteMeta, bool fastForward);
+        void downloadAndMerge(const OAuthTokenSet& tokens,
+                              const RemoteFileMeta& remoteMeta,
+                              bool fastForward,
+                              const QByteArray& decisionLocalHash);
         bool mergeDownloadedCiphertext(const QByteArray& remoteCiphertext,
-                                       bool fastForward,
+                                       bool& fastForwardIo,
+                                       const QByteArray& decisionLocalHash,
                                        int& changeCountOut,
                                        QString& errorOut,
                                        QString& conflictCopyPathOut);
