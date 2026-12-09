@@ -2,6 +2,7 @@ CMakeLists.txt.*
 build*/
 cmake-build-*/
 release*/
+!docs/releases/
 .idea/
 *.iml
 *.kdev4

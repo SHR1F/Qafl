@@ -1,6 +1,30 @@
 # Changelog
 
-## Qafl Development Milestones (Built on KeePassXC 2.8.0-snapshot)
+All notable changes to Qafl are listed here. Full release notes with download verification steps live in
+[`docs/releases/`](docs/releases/). Versions follow [Semantic Versioning](https://semver.org/).
+
+## [1.2.1] - 2026-12-09
+
+Security and stability release. [Release notes](docs/releases/v1.2.1.md)
+
+### Security
+- Updates are installed only with a valid Ed25519 signature from the pinned Qafl release key.
+- Windows Hello quick unlock is bound to a Hello signature (requires setting quick unlock up again).
+- Browser extension: clickjack-resistant fill menu, clipboard auto-clear, dedicated `com.qafl.browser` native host.
+- Releases require green CI on the tagged commit, run the test suite, smoke-test the shipped installer, and publish as drafts.
+
+### Fixed
+- Cloud sync keeps edits made during a download instead of overwriting them.
+- Saving retries when another program briefly locks the vault file; a failed backup copy is a warning, not a save failure.
+- Master key changes are saved immediately; Discard on close cancels an in-flight save; hardware-key prompts show during saves.
+- KDBX 4.1 previous-parent-group data is preserved; opening a vault no longer marks it modified.
+- Remote sync settings apply immediately; stale entry details no longer linger after selection; three layout regressions.
+
+### Improved
+- Entry selection about 2x faster in large vaults; parallel update downloads.
+- New KeePassXC compatibility test suite and browser-extension checks in CI.
+
+## Qafl 1.0 – 1.2.0: development milestones (built on KeePassXC 2.8.0-snapshot)
 
 ### Highlights
 - **Zero-Lag Unlock & Performance Overhaul:** Moved Argon2id database unlock off the GUI thread, eliminated per-keystroke hidden-meter zxcvbn/QSS stalls on Unlock, cached DPR-aware Mashrabiya lattice backgrounds and favicons, and added 60 FPS motion-gated hover animations.
