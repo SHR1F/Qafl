@@ -90,6 +90,7 @@ namespace Qafl::SettingsPages::detail
             };
 
             void clearSearchIfActive();
+            void ensurePagesBuilt();
             void buildPages();
             void recordTabOrder(const QVector<QWidget*>& order);
             void reapplyTabOrders();
@@ -184,6 +185,7 @@ namespace Qafl::SettingsPages::detail
             QPointer<QLabel> m_aboutLinks;
             bool m_absorbQueued = false;
             bool m_absorbing = false;
+            bool m_pagesBuilt = false;
         };
 } // namespace Qafl::SettingsPages::detail
 

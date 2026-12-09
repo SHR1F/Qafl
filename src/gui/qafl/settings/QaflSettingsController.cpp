@@ -25,6 +25,7 @@
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/entry/QaflSiteLogos.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -159,12 +160,15 @@ namespace Qafl::SettingsPages
                 }
 
                 installSearchAndDoneChrome();
-                buildPages();
-                buildSearchIndex();
-                updateSidebarWidth(m_categories);
-                refreshRichText();
+                // The 7 pages are built on first show (ensurePagesBuilt): building them in the
+                // constructor made every cold start pay for settings nobody has opened yet. The
+                // Show event runs before the first paint, so the swap is never visible.
 
                 connect(m_dialog, &ApplicationSettingsWidget::settingsLoaded, this, [this] {
+                    // loadSettings() never runs during cold-start construction, so building
+                    // here keeps the deferral while making a loaded-but-never-shown settings
+                    // widget (tests, theme switches while Settings is open) fully populated.
+                    ensurePagesBuilt();
                     syncDynamicControls();
                     m_backupsDirty = true;
                     if (m_stack && m_stack->currentIndex() == BackupsPage && m_dialog->isVisible()) {
@@ -210,6 +214,7 @@ namespace Qafl::SettingsPages
 
             void SettingsController::openBackups()
             {
+                ensurePagesBuilt();
                 clearSearchIfActive();
                 m_categories->setCurrentRow(BackupsPage);
                 m_stack->setCurrentIndex(BackupsPage);
@@ -223,6 +228,7 @@ namespace Qafl::SettingsPages
 
             void SettingsController::openSectionById(const QString& sectionId)
             {
+                ensurePagesBuilt();
                 static const QHash<QString, int> map{
                     {QStringLiteral("general"), GeneralPage},
                     {QStringLiteral("appearance"), AppearancePage},
@@ -267,6 +273,7 @@ namespace Qafl::SettingsPages
                 if (watched == m_dialog) {
                     switch (event->type()) {
                     case QEvent::Show:
+                        ensurePagesBuilt();
                         absorbExtraPages();
                         if (m_stack && m_stack->currentIndex() == BackupsPage && m_backupsDirty) {
                             m_backupsDirty = false;
@@ -300,6 +307,27 @@ namespace Qafl::SettingsPages
                     m_search->clear();
                     applySearchFilter(QString());
                 }
+            }
+
+            void SettingsController::ensurePagesBuilt()
+            {
+                if (m_pagesBuilt) {
+                    return;
+                }
+                m_pagesBuilt = true;
+                {
+                    const Qafl::Trace::Scope trace("cold-settings-buildpages");
+                    buildPages();
+                }
+                {
+                    const Qafl::Trace::Scope trace("cold-settings-searchindex");
+                    buildSearchIndex();
+                }
+                updateSidebarWidth(m_categories);
+                refreshRichText();
+                // loadSettings() may already have run before the first show; catch the dynamic
+                // controls up now that they exist.
+                syncDynamicControls();
             }
 
             void SettingsController::buildPages()

@@ -20,6 +20,7 @@
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/settings/QaflSettingsPages.h"
 #include "gui/styles/qafl/QaflPainter.h"
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/styles/qafl/QaflType.h"
 
 #include "core/Config.h"
@@ -299,12 +300,24 @@ namespace Qafl::VaultSettings
                 m_categories->setProperty("qaflVaultSettingsCategories", true);
                 m_categories->setFrameShape(QFrame::NoFrame);
                 m_categories->viewport()->setAutoFillBackground(false);
+                // Pages build on first show (ensurePagesBuilt): every DatabaseWidget constructs
+                // a DatabaseSettingsDialog, and building its pages at cold start cost ~70 ms
+                // for a dialog nobody has opened yet. Show runs before the first paint.
+            }
+
+            void ensurePagesBuilt()
+            {
+                if (m_pagesBuilt) {
+                    return;
+                }
+                m_pagesBuilt = true;
                 buildPages();
                 updateSidebarWidth(m_categories);
             }
 
             void showSecurityPage(int index)
             {
+                ensurePagesBuilt();
                 const int target = (index == 1 && m_encryptionPageIndex >= 0) ? m_encryptionPageIndex
                                                                               : m_securityPageIndex;
                 if (target >= 0) {
@@ -314,6 +327,7 @@ namespace Qafl::VaultSettings
 
             void showRemoteSection()
             {
+                ensurePagesBuilt();
                 if (m_maintenancePageIndex >= 0) {
                     m_dialog->setCurrentPage(m_maintenancePageIndex);
                     if (m_maintenanceScroll && m_remoteSectionWidget) {
@@ -328,6 +342,7 @@ namespace Qafl::VaultSettings
                 if (watched == m_dialog) {
                     switch (event->type()) {
                     case QEvent::Show:
+                        ensurePagesBuilt();
                         for (const auto& sync : m_credentialSyncCallbacks) {
                             sync();
                         }
@@ -1423,11 +1438,13 @@ namespace Qafl::VaultSettings
             QVector<CredentialEntry> m_credentials;
             QVector<std::function<void()>> m_credentialSyncCallbacks;
             QVector<QPointer<QWidget>> m_polishedRoots;
+            bool m_pagesBuilt = false;
         };
     } // namespace
 
     void install(DatabaseSettingsDialog* dialog)
     {
+        const Qafl::Trace::Scope trace("cold-vaultsettings-install");
         if (!dialog) {
             return;
         }

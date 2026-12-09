@@ -37,6 +37,7 @@
 #include "gui/qafl/entry/QaflSiteLogos.h"
 #include "gui/qafl/settings/QaflSettingsPages.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "core/Config.h"
 #include "core/Database.h"
@@ -207,8 +208,11 @@ namespace Qafl::Shell
 
     void install(MainWindow* window, DatabaseTabWidget* tabs)
     {
-        Menus::install(window, tabs);
-        Shortcuts::install(window);
+        {
+            const Qafl::Trace::Scope trace("cold-shell-menus-shortcuts");
+            Menus::install(window, tabs);
+            Shortcuts::install(window);
+        }
 #ifdef KPXC_FEATURE_BROWSER
         EnrollTotp::install(); // QAFL-HOOK: browser TOTP enrollment IPC
 #endif
@@ -459,7 +463,10 @@ namespace Qafl::Shell
         installThemeRefresh(more, updateMoreIcon);
         more->setAccessibleName(Text::tr("More"));
         more->setToolTip(Text::tr("More"));
-        installMore(window, tabs, more);
+        {
+            const Qafl::Trace::Scope trace("cold-shell-more-menu");
+            installMore(window, tabs, more);
+        }
         toolbar->addWidget(more);
         more->setIconSize({TopBarIconSize, TopBarIconSize});
         const auto focusOrder = toolbarFocusOrder(window);
@@ -486,12 +493,40 @@ namespace Qafl::Shell
         auto* autoTypeAction = command(window, "actionEntryAutoType");
         auto* searchEdit = search ? search->findChild<QLineEdit*>(QStringLiteral("searchEdit")) : nullptr;
         const auto addSidebar = [tabs, safety, settingsAction, autoTypeAction, searchEdit, applyFocusToVault](DatabaseWidget* database) {
+            if (!database || sidebarFor(database)) {
+                return;
+            }
             new Sidebar(database, tabs, safety, settingsAction, autoTypeAction, searchEdit);
             applyFocusToVault(database);
         };
-        QObject::connect(tabs, &DatabaseTabWidget::databaseOpened, tabs, addSidebar);
+        // Cold start shows the locked unlock screen first: the sidebar lives in the hidden main
+        // view, so for a locked vault defer its construction until the first unlock. An already
+        // unlocked vault (in-memory databases in tests, a vault restored open) keeps the immediate
+        // construction. The databaseUnlocked slot runs synchronously during the unlock, before
+        // the main view's next paint, so nothing visible changes.
+        const auto ensureSidebar = [addSidebar](DatabaseWidget* database) {
+            if (!database || sidebarFor(database)) {
+                return;
+            }
+            if (database->isLocked()) {
+                const QPointer<DatabaseWidget> vaultPtr(database);
+                QObject::connect(database, &DatabaseWidget::databaseUnlocked, database, [vaultPtr, addSidebar] {
+                    if (vaultPtr) {
+                        addSidebar(vaultPtr);
+                        // The sidebar was created during this very emission, so its own
+                        // databaseUnlocked connection missed it: run its unlock handling now.
+                        if (auto* sidebar = sidebarFor(vaultPtr)) {
+                            sidebar->onDatabaseUnlocked();
+                        }
+                    }
+                });
+                return;
+            }
+            addSidebar(database);
+        };
+        QObject::connect(tabs, &DatabaseTabWidget::databaseOpened, tabs, ensureSidebar);
         for (int index = 0; index < tabs->count(); ++index) {
-            addSidebar(tabs->databaseWidgetFromIndex(index));
+            ensureSidebar(tabs->databaseWidgetFromIndex(index));
         }
 
         if (auto* sb = window->statusBar()) {

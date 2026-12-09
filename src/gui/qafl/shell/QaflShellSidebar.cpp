@@ -33,6 +33,7 @@
 #include "gui/qafl/entry/QaflEdit.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/entry/QaflSiteLogos.h"
 #include "gui/qafl/settings/QaflSettingsPages.h"
@@ -147,6 +148,7 @@ namespace Qafl::Shell
             , m_browserBtn(new SidebarButton("qaflBrowserPasskeys", Text::tr("Browser & passkeys"), icons()->icon("passkey"), this))
             , m_settingsBtn(new SidebarButton("qaflRailSettings", Text::tr("Settings"), icons()->icon("configure"), this))
         {
+            const Qafl::Trace::Scope trace("cold-sidebar-ctor");
             m_safety->setWarningBadge(true);
             auto* splitter = qobject_cast<QSplitter*>(m_groups->parentWidget());
             auto* mainSplitter = splitter ? qobject_cast<QSplitter*>(splitter->parentWidget()) : nullptr;
@@ -327,8 +329,14 @@ namespace Qafl::Shell
                 sheetFrameLayout->addWidget(m_contentStack, 1);
                 sheetHostLayout->addWidget(sheetFrame, 1);
                 mainSplitter->replaceWidget(1, sheetHost);
-                m_homePage = new Home::Widget(database, m_contentStack);
-                m_safetyPage = new Watchtower::Widget(m_contentStack);
+                {
+                    const Qafl::Trace::Scope trace("cold-sidebar-homepage");
+                    m_homePage = new Home::Widget(database, m_contentStack);
+                }
+                {
+                    const Qafl::Trace::Scope trace("cold-sidebar-safetypage");
+                    m_safetyPage = new Watchtower::Widget(m_contentStack);
+                }
                 if (auto* layout = qobject_cast<QVBoxLayout*>(m_listPane->layout())) {
                     m_returnBar = createSafetyReturnBar(m_listPane, &m_returnContext);
                     layout->insertWidget(0, m_returnBar);
@@ -347,7 +355,11 @@ namespace Qafl::Shell
                 browserHostLayout->addWidget(m_browserPlaceholder, 1);
                 m_contentStack->addWidget(m_browserPageHost);
 #ifdef KPXC_FEATURE_BROWSER
-                auto* browserHub = new BrowserHub::Widget(database, m_browserPageHost);
+                BrowserHub::Widget* browserHub = nullptr;
+                {
+                    const Qafl::Trace::Scope trace("cold-sidebar-browserhub");
+                    browserHub = new BrowserHub::Widget(database, m_browserPageHost);
+                }
                 setBrowserHubWidget(browserHub);
                 connect(browserHub, &BrowserHub::Widget::entryOpenRequested, this, [this](Entry* entry) {
                     if (!entry || !entry->group() || !m_database || m_database->isLocked()) {
@@ -676,22 +688,7 @@ namespace Qafl::Shell
                 refresh();
             });
             connect(database, &DatabaseWidget::databaseReplaced, this, &Sidebar::refreshCategoriesNow);
-            connect(database, &DatabaseWidget::databaseUnlocked, this, [this, searchEdit] {
-                bindSafetyAnalysis();
-                if (!m_database->isLocked() && !m_database->isSearchActive()) {
-                    if (Settings::openTo() == Settings::OpenTo::Home) {
-                        showHome();
-                    } else {
-                        hideHome();
-                        if (searchEdit && searchEdit->hasFocus()) {
-                            m_database->entryView()->setFocus();
-                        }
-                        activateSearch(QStringLiteral("*"));
-                    }
-                }
-                refreshCategoriesNow();
-                refresh();
-            });
+            connect(database, &DatabaseWidget::databaseUnlocked, this, [this] { onDatabaseUnlocked(); });
             connect(database, &DatabaseWidget::databaseLocked, this, [this] {
                 clearSafety();
                 m_sidebarQuery.clear();

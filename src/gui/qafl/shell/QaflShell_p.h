@@ -1599,6 +1599,8 @@ namespace Qafl::Shell
 
             void bindSafetyAnalysis();
 
+            void onDatabaseUnlocked();
+
             void setSafetyAttention(int count);
 
             QWidget* createSafetyReturnBar(QWidget* parent, QLabel** context);

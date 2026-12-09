@@ -30,6 +30,7 @@
 #endif
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "ui_DatabaseOpenWidget.h"
@@ -1160,6 +1161,7 @@ namespace Qafl
     {
         void installUnlock(DatabaseOpenWidget* page, Ui::DatabaseOpenWidget& ui)
         {
+            const Qafl::Trace::Scope trace("cold-onboarding-unlock");
             UnlockCard::install(page, ui);
         }
 

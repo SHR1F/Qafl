@@ -21,6 +21,7 @@
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/qafl/entry/QaflQrScanner.h"
 #include "gui/styles/qafl/QaflTokens.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -192,6 +193,7 @@ namespace Qafl::BrowserHub
         : QWidget(parent)
         , m_database(database)
     {
+        const Qafl::Trace::Scope trace("cold-browserhub-widget");
         setObjectName(QStringLiteral("qaflBrowserHubPage"));
         buildUi();
         connectDatabaseSignals();
