@@ -15,17 +15,17 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflHome.h"
+#include "gui/qafl/home/QaflHome.h"
 
-#include "QaflIcons.h"
-#include "QaflLanguage.h"
-#include "QaflLayout.h"
-#include "QaflOnboarding.h"
-#include "QaflPalette.h"
-#include "QaflSettings.h"
-#include "QaflShell.h"
-#include "QaflType.h"
-#include "QaflWatchtower.h"
+#include "gui/styles/qafl/QaflIcons.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/qafl/shell/QaflLayout.h"
+#include "gui/qafl/onboarding/QaflOnboarding.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/qafl/settings/QaflSettings.h"
+#include "gui/qafl/shell/QaflShell.h"
+#include "gui/styles/qafl/QaflType.h"
+#include "gui/qafl/safety/QaflWatchtower.h"
 #include "core/Clock.h"
 #include "core/Config.h"
 #include "core/Database.h"

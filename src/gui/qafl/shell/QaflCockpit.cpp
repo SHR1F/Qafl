@@ -15,11 +15,11 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflCockpit.h"
+#include "gui/qafl/shell/QaflCockpit.h"
 
-#include "QaflPalette.h"
-#include "QaflType.h"
-#include "QaflWatchtower.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflType.h"
+#include "gui/qafl/safety/QaflWatchtower.h"
 #include "core/Entry.h"
 #include "core/PasswordGenerator.h"
 #include "gui/Clipboard.h"

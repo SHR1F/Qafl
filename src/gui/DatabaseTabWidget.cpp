@@ -26,7 +26,7 @@
 #include "config-keepassx.h"
 #ifdef KPXC_FEATURE_NETWORK
 #include "cloud/CloudSyncManager.h"
-#include "gui/styles/qafl/QaflNewVault.h"
+#include "gui/qafl/vault/QaflNewVault.h"
 #endif
 #include "core/Merger.h"
 #include "core/Metadata.h"

@@ -20,7 +20,7 @@
 #include "core/Config.h"
 #include "crypto/Random.h"
 #include "gui/styles/qafl/QaflPalette.h"
-#include "gui/styles/qafl/QaflSettings.h"
+#include "gui/qafl/settings/QaflSettings.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>

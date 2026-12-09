@@ -15,11 +15,11 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflVaultSettings.h"
+#include "gui/qafl/vault/QaflVaultSettings.h"
 
-#include "QaflLanguage.h"
-#include "QaflSettingsPages.h"
-#include "QaflType.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/qafl/settings/QaflSettingsPages.h"
+#include "gui/styles/qafl/QaflType.h"
 
 #include "core/Config.h"
 #include "core/Database.h"

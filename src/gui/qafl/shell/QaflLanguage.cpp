@@ -3,7 +3,7 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-#include "QaflLanguage.h"
+#include "gui/qafl/shell/QaflLanguage.h"
 
 #include <QDate>
 #include <QDateTime>

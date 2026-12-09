@@ -3,7 +3,7 @@
  *  SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-#include "QaflSettingsImport.h"
+#include "gui/qafl/vault/QaflSettingsImport.h"
 
 #include "core/Config.h"
 

@@ -66,10 +66,10 @@
 #include "gui/entry/AutoTypeAssociationsModel.h"
 #include "gui/entry/EntryAttributesModel.h"
 #include "gui/entry/EntryHistoryModel.h"
-#include "gui/styles/qafl/QaflEdit.h" // QAFL-HOOK: shared full-editor styling
-#include "gui/styles/qafl/QaflLanguage.h" // QAFL-HOOK: bidi title formatting
-#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: omit item type metadata from Advanced fields
-#include "gui/styles/qafl/QaflNewItem.h" // QAFL-HOOK: declare the reserved type attribute
+#include "gui/qafl/entry/QaflEdit.h" // QAFL-HOOK: shared full-editor styling
+#include "gui/qafl/shell/QaflLanguage.h" // QAFL-HOOK: bidi title formatting
+#include "gui/qafl/shell/QaflLayout.h" // QAFL-HOOK: omit item type metadata from Advanced fields
+#include "gui/qafl/home/QaflNewItem.h" // QAFL-HOOK: declare the reserved type attribute
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: guard Qafl-only presentation
 
 namespace

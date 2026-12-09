@@ -37,9 +37,9 @@
 #include "gui/MainWindow.h"
 #include "gui/reports/ReportsDialog.h"
 #include "gui/reports/ReportsWidgetHibp.h"
-#include "gui/styles/qafl/QaflCommandPalette.h"
-#include "gui/styles/qafl/QaflNewItem.h"
-#include "gui/styles/qafl/QaflWatchtower.h"
+#include "gui/qafl/shell/QaflCommandPalette.h"
+#include "gui/qafl/home/QaflNewItem.h"
+#include "gui/qafl/safety/QaflWatchtower.h"
 
 #include <QAbstractButton>
 #include <QAbstractItemModel>

@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-#include "QaflNewItem.h"
+#include "gui/qafl/home/QaflNewItem.h"
 
-#include "QaflMotion.h"
-#include "QaflPainter.h"
-#include "QaflPalette.h"
-#include "QaflType.h"
+#include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflPainter.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflType.h"
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"

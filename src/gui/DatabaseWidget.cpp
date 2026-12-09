@@ -55,14 +55,14 @@
 #include "gui/group/EditGroupWidget.h"
 #include "gui/group/GroupView.h"
 #include "gui/reports/ReportsDialog.h"
-#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout
+#include "gui/qafl/shell/QaflLayout.h" // QAFL-HOOK: Qafl layout
 #include "gui/styles/qafl/QaflMotion.h" // QAFL-HOOK: recycle undo toast
-#include "gui/styles/qafl/QaflNewItem.h" // QAFL-HOOK: New item template
-#include "gui/styles/qafl/QaflEdit.h" // QAFL-HOOK: declare the in-place editor
-#include "gui/styles/qafl/QaflOnboarding.h" // QAFL-HOOK: card list empty state
+#include "gui/qafl/home/QaflNewItem.h" // QAFL-HOOK: New item template
+#include "gui/qafl/entry/QaflEdit.h" // QAFL-HOOK: declare the in-place editor
+#include "gui/qafl/onboarding/QaflOnboarding.h" // QAFL-HOOK: card list empty state
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate the empty state on the Qafl theme
-#include "gui/styles/qafl/QaflSettings.h" // QAFL-HOOK: respect UnlockPreset on vault close
-#include "gui/styles/qafl/QaflShell.h" // QAFL-HOOK: restore the sidebar view when search is cleared
+#include "gui/qafl/settings/QaflSettings.h" // QAFL-HOOK: respect UnlockPreset on vault close
+#include "gui/qafl/shell/QaflShell.h" // QAFL-HOOK: restore the sidebar view when search is cleared
 #include "gui/tag/TagView.h"
 #include "gui/widgets/ElidedLabel.h"
 #include "keeshare/KeeShare.h"

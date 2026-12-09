@@ -15,10 +15,10 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflSettings.h"
+#include "gui/qafl/settings/QaflSettings.h"
 
-#include "QaflIcons.h"
-#include "QaflPalette.h"
+#include "gui/styles/qafl/QaflIcons.h"
+#include "gui/styles/qafl/QaflPalette.h"
 #include "core/Config.h"
 #include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"

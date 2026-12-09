@@ -15,11 +15,11 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflQrScanner.h"
+#include "gui/qafl/entry/QaflQrScanner.h"
 
-#include "QaflPalette.h"
-#include "QaflTokens.h"
-#include "QaflType.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTokens.h"
+#include "gui/styles/qafl/QaflType.h"
 
 #include <botan/mem_ops.h>
 

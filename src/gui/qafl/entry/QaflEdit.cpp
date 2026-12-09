@@ -3,17 +3,17 @@
  *  SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-#include "QaflEdit.h"
+#include "gui/qafl/entry/QaflEdit.h"
 
-#include "QaflIcons.h"
-#include "QaflLanguage.h"
-#include "QaflLayout.h"
-#include "QaflNewItem.h"
-#include "QaflPalette.h"
-#include "QaflSettingsPages.h"
-#include "QaflType.h"
-#include "QaflTypeCards.h"
-#include "QaflWatchtower.h"
+#include "gui/styles/qafl/QaflIcons.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/qafl/shell/QaflLayout.h"
+#include "gui/qafl/home/QaflNewItem.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/qafl/settings/QaflSettingsPages.h"
+#include "gui/styles/qafl/QaflType.h"
+#include "gui/qafl/entry/QaflTypeCards.h"
+#include "gui/qafl/safety/QaflWatchtower.h"
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/PasswordHealth.h"

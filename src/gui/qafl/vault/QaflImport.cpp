@@ -15,12 +15,12 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflImport.h"
+#include "gui/qafl/vault/QaflImport.h"
 
-#include "QaflLanguage.h"
-#include "QaflIcons.h"
-#include "QaflPalette.h"
-#include "QaflType.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/styles/qafl/QaflIcons.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflType.h"
 
 #include "gui/Icons.h"
 #include "gui/PasswordWidget.h"

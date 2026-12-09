@@ -18,11 +18,11 @@
 #include "gui/DatabaseWidget.h"
 #include "gui/MainWindow.h"
 #include "gui/entry/EntryView.h"
-#include "gui/styles/qafl/QaflLanguage.h"
+#include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflMenus.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPalette.h"
-#include "gui/styles/qafl/QaflSettings.h"
+#include "gui/qafl/settings/QaflSettings.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 

@@ -15,12 +15,12 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflShortcuts.h"
+#include "gui/qafl/shell/QaflShortcuts.h"
 
-#include "QaflCommandPalette.h"
-#include "QaflPainter.h"
-#include "QaflPalette.h"
-#include "QaflType.h"
+#include "gui/qafl/shell/QaflCommandPalette.h"
+#include "gui/styles/qafl/QaflPainter.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflType.h"
 #include "gui/ActionCollection.h"
 #include "gui/MainWindow.h"
 #include "gui/SearchWidget.h"

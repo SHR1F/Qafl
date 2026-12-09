@@ -15,19 +15,19 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflSettingsPages.h"
+#include "gui/qafl/settings/QaflSettingsPages.h"
 
-#include "QaflDialogs.h"
-#include "QaflIcons.h"
-#include "QaflLanguage.h"
-#include "QaflLinks.h"
-#include "QaflMetrics.h"
-#include "QaflMotion.h"
-#include "QaflPainter.h"
-#include "QaflPalette.h"
-#include "QaflSettings.h"
-#include "QaflSiteLogos.h"
-#include "QaflType.h"
+#include "gui/styles/qafl/QaflDialogs.h"
+#include "gui/styles/qafl/QaflIcons.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/qafl/shell/QaflLinks.h"
+#include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflPainter.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/qafl/settings/QaflSettings.h"
+#include "gui/qafl/entry/QaflSiteLogos.h"
+#include "gui/styles/qafl/QaflType.h"
 
 #include "autotype/AutoType.h"
 #include "config-keepassx.h"
@@ -44,8 +44,8 @@
 #include "gui/MainWindow.h"
 #include "quickunlock/QuickUnlockInterface.h"
 #ifdef KPXC_FEATURE_NETWORK
-#include "QaflOpenFromCloud.h"
-#include "QaflUpdater.h"
+#include "gui/qafl/vault/QaflOpenFromCloud.h"
+#include "gui/qafl/updater/QaflUpdater.h"
 #include "cloud/CloudSyncManager.h"
 #include "cloud/DropboxProvider.h"
 #include "cloud/GoogleDriveProvider.h"

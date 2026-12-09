@@ -15,10 +15,10 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflType.h"
+#include "gui/styles/qafl/QaflType.h"
 
-#include "QaflPalette.h"
-#include "QaflSettings.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/qafl/settings/QaflSettings.h"
 
 #include <QApplication>
 #include <QEvent>

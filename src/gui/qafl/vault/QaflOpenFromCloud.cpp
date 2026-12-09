@@ -15,10 +15,10 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflOpenFromCloud.h"
+#include "gui/qafl/vault/QaflOpenFromCloud.h"
 
-#include "QaflLanguage.h"
-#include "QaflType.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/styles/qafl/QaflType.h"
 
 #include "cloud/CloudSyncManager.h"
 #include "cloud/CloudSyncTypes.h"

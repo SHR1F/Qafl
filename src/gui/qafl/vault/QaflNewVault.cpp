@@ -15,12 +15,12 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflNewVault.h"
+#include "gui/qafl/vault/QaflNewVault.h"
 
-#include "QaflLanguage.h"
-#include "QaflPalette.h"
-#include "QaflTokens.h"
-#include "QaflType.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTokens.h"
+#include "gui/styles/qafl/QaflType.h"
 
 #include "core/Config.h"
 #include "gui/FileDialog.h"

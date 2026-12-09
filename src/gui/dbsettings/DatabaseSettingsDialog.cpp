@@ -34,7 +34,7 @@
 #include "core/Global.h"
 #include "gui/Icons.h"
 #include "gui/styles/qafl/QaflDialogs.h" // QAFL-HOOK: calm vault settings
-#include "gui/styles/qafl/QaflVaultSettings.h"
+#include "gui/qafl/vault/QaflVaultSettings.h"
 
 #include <QScrollArea>
 

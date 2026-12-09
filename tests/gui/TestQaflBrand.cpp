@@ -10,12 +10,12 @@
 #include "gui/DatabaseOpenDialog.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
-#include "gui/styles/qafl/QaflLanguage.h"
-#include "gui/styles/qafl/QaflLinks.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/qafl/shell/QaflLinks.h"
 #include "gui/styles/qafl/QaflPalette.h"
-#include "gui/styles/qafl/QaflSettings.h"
-#include "gui/styles/qafl/QaflSettingsImport.h"
-#include "gui/styles/qafl/QaflWatchtower.h"
+#include "gui/qafl/settings/QaflSettings.h"
+#include "gui/qafl/vault/QaflSettingsImport.h"
+#include "gui/qafl/safety/QaflWatchtower.h"
 
 #include <QAbstractButton>
 #include <QAction>

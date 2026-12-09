@@ -22,8 +22,8 @@
 #include "gui/PasswordWidget.h"
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupView.h"
-#include "gui/styles/qafl/QaflCommandPalette.h"
-#include "gui/styles/qafl/QaflSettings.h"
+#include "gui/qafl/shell/QaflCommandPalette.h"
+#include "gui/qafl/settings/QaflSettings.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 

@@ -24,7 +24,7 @@
 
 #include "TagsEdit.h"
 #include "gui/MainWindow.h"
-#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: details card tag geometry
+#include "gui/qafl/shell/QaflLayout.h" // QAFL-HOOK: details card tag geometry
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl tag chip color
 #include <QAbstractItemView>
 #include <QApplication>

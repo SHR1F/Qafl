@@ -50,18 +50,18 @@
 #include "gui/ShortcutSettingsPage.h"
 #include "gui/entry/EntryView.h"
 #include "gui/styles/qafl/QaflCards.h" // QAFL-HOOK: count entries independently of date sections
-#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: recognize the reserved Favorites tag
-#include "gui/styles/qafl/QaflLanguage.h" // QAFL-HOOK: LTR isolation for release versions
-#include "gui/styles/qafl/QaflCommandPalette.h" // QAFL-HOOK: in-app quick search
-#include "gui/styles/qafl/QaflEmergencySheet.h" // QAFL-HOOK: emergency sheet action
-#include "gui/styles/qafl/QaflLinks.h" // QAFL-HOOK: declare the Qafl issue tracker URL
+#include "gui/qafl/shell/QaflLayout.h" // QAFL-HOOK: recognize the reserved Favorites tag
+#include "gui/qafl/shell/QaflLanguage.h" // QAFL-HOOK: LTR isolation for release versions
+#include "gui/qafl/shell/QaflCommandPalette.h" // QAFL-HOOK: in-app quick search
+#include "gui/qafl/entry/QaflEmergencySheet.h" // QAFL-HOOK: emergency sheet action
+#include "gui/qafl/shell/QaflLinks.h" // QAFL-HOOK: declare the Qafl issue tracker URL
 #include "gui/styles/qafl/QaflMotion.h" // QAFL-HOOK: interface zoom toast feedback
-#include "gui/styles/qafl/QaflWatchtower.h" // QAFL-HOOK: Watchtower action
-#include "gui/styles/qafl/QaflOnboarding.h" // QAFL-HOOK: welcome cards
+#include "gui/qafl/safety/QaflWatchtower.h" // QAFL-HOOK: Watchtower action
+#include "gui/qafl/onboarding/QaflOnboarding.h" // QAFL-HOOK: welcome cards
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme guard
-#include "gui/styles/qafl/QaflSettings.h" // QAFL-HOOK: sync theme actions on live switch
-#include "gui/styles/qafl/QaflSettingsPages.h" // QAFL-HOOK: install modern settings on live theme switch
-#include "gui/styles/qafl/QaflEdit.h" // QAFL-HOOK: declare the in-place edit navigation guard
+#include "gui/qafl/settings/QaflSettings.h" // QAFL-HOOK: sync theme actions on live switch
+#include "gui/qafl/settings/QaflSettingsPages.h" // QAFL-HOOK: install modern settings on live theme switch
+#include "gui/qafl/entry/QaflEdit.h" // QAFL-HOOK: declare the in-place edit navigation guard
 #include "gui/osutils/OSUtils.h"
 #include "gui/remote/RemoteSettings.h"
 #include "keeshare/KeeShare.h"
@@ -70,7 +70,7 @@
 
 #ifdef KPXC_FEATURE_NETWORK
 #include "cloud/CloudSyncManager.h"
-#include "gui/styles/qafl/QaflUpdater.h" // QAFL-HOOK: SHA-256 verified in-app auto-updater
+#include "gui/qafl/updater/QaflUpdater.h" // QAFL-HOOK: SHA-256 verified in-app auto-updater
 #endif
 
 #ifdef KPXC_FEATURE_UPDATES

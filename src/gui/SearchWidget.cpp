@@ -27,7 +27,7 @@
 
 #include "core/SignalMultiplexer.h"
 #include "gui/Icons.h"
-#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: identify sidebar queries
+#include "gui/qafl/shell/QaflLayout.h" // QAFL-HOOK: identify sidebar queries
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme guard
 #include "gui/widgets/PopupHelpWidget.h"
 

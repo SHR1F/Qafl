@@ -15,13 +15,13 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflUpdater.h"
+#include "gui/qafl/updater/QaflUpdater.h"
 
-#include "QaflReleaseKey.h"
-#include "QaflReleaseSignature.h"
-#include "QaflLanguage.h"
-#include "QaflPalette.h"
-#include "QaflType.h"
+#include "gui/qafl/updater/QaflReleaseKey.h"
+#include "gui/qafl/updater/QaflReleaseSignature.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflType.h"
 
 #include "config-keepassx.h"
 #include "core/Clock.h"

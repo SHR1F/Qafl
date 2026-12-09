@@ -27,7 +27,7 @@
 #include "core/Metadata.h"
 #include "gui/MessageBox.h"
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: detect active Qafl theme
-#include "gui/styles/qafl/QaflVaultSettings.h" // QAFL-HOOK: mask stored browser keys
+#include "gui/qafl/vault/QaflVaultSettings.h" // QAFL-HOOK: mask stored browser keys
 
 DatabaseSettingsWidgetBrowser::DatabaseSettingsWidgetBrowser(QWidget* parent)
     : DatabaseSettingsWidget(parent)

@@ -15,21 +15,21 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflOnboarding.h"
+#include "gui/qafl/onboarding/QaflOnboarding.h"
 #include "config-keepassx.h"
 
-#include "QaflIcons.h"
-#include "QaflLanguage.h"
-#include "QaflCards.h"
-#include "QaflLayout.h"
-#include "QaflMotion.h"
+#include "gui/styles/qafl/QaflIcons.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/styles/qafl/QaflCards.h"
+#include "gui/qafl/shell/QaflLayout.h"
+#include "gui/styles/qafl/QaflMotion.h"
 #ifdef KPXC_FEATURE_NETWORK
-#include "QaflOpenFromCloud.h"
+#include "gui/qafl/vault/QaflOpenFromCloud.h"
 #include "cloud/CloudSyncManager.h"
 #endif
-#include "QaflPalette.h"
-#include "QaflSettings.h"
-#include "QaflType.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/qafl/settings/QaflSettings.h"
+#include "gui/styles/qafl/QaflType.h"
 #include "ui_DatabaseOpenWidget.h"
 
 #include "core/Config.h"

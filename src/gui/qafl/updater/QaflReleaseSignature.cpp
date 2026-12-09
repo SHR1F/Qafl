@@ -15,7 +15,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflReleaseSignature.h"
+#include "gui/qafl/updater/QaflReleaseSignature.h"
 
 #include "config-keepassx.h"
 

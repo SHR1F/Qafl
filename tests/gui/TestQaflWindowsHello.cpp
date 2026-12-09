@@ -26,7 +26,7 @@
 #include "gui/MessageWidget.h"
 #include "gui/PasswordWidget.h"
 #include "gui/styles/qafl/QaflPalette.h"
-#include "gui/styles/qafl/QaflSettings.h"
+#include "gui/qafl/settings/QaflSettings.h"
 #include "keeshare/KeeShare.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"

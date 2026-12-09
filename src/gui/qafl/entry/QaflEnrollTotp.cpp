@@ -15,11 +15,11 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflEnrollTotp.h"
+#include "gui/qafl/entry/QaflEnrollTotp.h"
 
-#include "QaflPalette.h"
-#include "QaflTokens.h"
-#include "QaflType.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTokens.h"
+#include "gui/styles/qafl/QaflType.h"
 #include "browser/BrowserService.h"
 #include "core/Database.h"
 #include "core/Entry.h"

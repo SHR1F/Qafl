@@ -15,14 +15,14 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflSafetySummary.h"
+#include "gui/qafl/safety/QaflSafetySummary.h"
 
-#include "QaflType.h"
+#include "gui/styles/qafl/QaflType.h"
 
-#include "QaflLanguage.h"
-#include "QaflPalette.h"
-#include "QaflSettings.h"
-#include "QaflWatchtower.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/qafl/settings/QaflSettings.h"
+#include "gui/qafl/safety/QaflWatchtower.h"
 
 #include "core/Database.h"
 #include "core/Entry.h"

@@ -15,13 +15,13 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflTypeCards.h"
+#include "gui/qafl/entry/QaflTypeCards.h"
 
-#include "QaflCockpit.h"
-#include "QaflNewItem.h"
-#include "QaflPalette.h"
-#include "QaflSettings.h"
-#include "QaflType.h"
+#include "gui/qafl/shell/QaflCockpit.h"
+#include "gui/qafl/home/QaflNewItem.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/qafl/settings/QaflSettings.h"
+#include "gui/styles/qafl/QaflType.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"
 #include "core/TimeInfo.h"

@@ -15,15 +15,15 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflBrowserHub.h"
+#include "gui/qafl/settings/QaflBrowserHub.h"
 
-#include "QaflEnrollTotp.h"
-#include "QaflIcons.h"
-#include "QaflLanguage.h"
-#include "QaflPalette.h"
-#include "QaflQrScanner.h"
-#include "QaflTokens.h"
-#include "QaflType.h"
+#include "gui/qafl/entry/QaflEnrollTotp.h"
+#include "gui/styles/qafl/QaflIcons.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/qafl/entry/QaflQrScanner.h"
+#include "gui/styles/qafl/QaflTokens.h"
+#include "gui/styles/qafl/QaflType.h"
 
 #include "browser/BrowserService.h"
 #include "browser/BrowserSettings.h"

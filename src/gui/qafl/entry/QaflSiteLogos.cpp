@@ -19,12 +19,12 @@
 
 #ifdef KPXC_FEATURE_NETWORK
 
-#include "QaflSiteLogos.h"
+#include "gui/qafl/entry/QaflSiteLogos.h"
 
-#include "QaflIcons.h"
-#include "QaflMotion.h"
-#include "QaflPalette.h"
-#include "QaflSettings.h"
+#include "gui/styles/qafl/QaflIcons.h"
+#include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/qafl/settings/QaflSettings.h"
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/Group.h"

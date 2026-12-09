@@ -22,7 +22,7 @@
 #include <QCoreApplication>
 
 #include "gui/styles/qafl/QaflCards.h" // QAFL-HOOK: card list state guard
-#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: splitter state guard
+#include "gui/qafl/shell/QaflLayout.h" // QAFL-HOOK: splitter state guard
 
 DatabaseWidgetStateSync::DatabaseWidgetStateSync(QObject* parent)
     : QObject(parent)
