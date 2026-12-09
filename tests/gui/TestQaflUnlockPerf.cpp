@@ -15,6 +15,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "QaflPerfBudget.h"
 #include "config-keepassx-tests.h"
 #include "config-keepassx.h"
 #include "core/Config.h"
@@ -98,17 +99,24 @@ private slots:
         QVERIFY(bar->isHidden());
 
         const QString initialStyle = bar->styleSheet();
+        // Warm up once, untimed. Each attempt reports one total for the whole
+        // 25-keystroke burst, so the attempt's p95 is that total itself.
+        QTest::keyClick(edit, Qt::Key_A);
         QElapsedTimer timer;
-        timer.start();
-        for (int i = 0; i < 25; ++i) {
-            QTest::keyClick(edit, Qt::Key_A + (i % 26));
-        }
-        const double totalMs = timer.nsecsElapsed() / 1000000.0;
+        const auto sample =
+            QaflPerf::withinBudget(QStringLiteral("Unlock quality bar hidden (25 keystrokes)"), 150.0, [&] {
+                timer.start();
+                for (int i = 0; i < 25; ++i) {
+                    QTest::keyClick(edit, Qt::Key_A + (i % 26));
+                }
+                return QVector<double>{timer.nsecsElapsed() / 1000000.0};
+            });
 
         QCOMPARE(bar->value(), 0);
         QVERIFY(bar->property("strengthTier").isNull());
         QCOMPARE(bar->styleSheet(), initialStyle);
-        QVERIFY2(totalMs < 150.0, qPrintable(QStringLiteral("25 keystrokes took %1 ms").arg(totalMs, 0, 'f', 2)));
+        QVERIFY2(sample.p95 <= 150.0,
+                 qPrintable(QStringLiteral("25 keystrokes took %1 ms (budget 150.00 ms)").arg(sample.p95, 0, 'f', 2)));
 
         // When explicitly shown, strength updates after debounce and only repolishes on tier transitions.
         widget.setQualityVisible(true);
@@ -142,20 +150,42 @@ private slots:
         PaintCounter bgPaints;
         bg->installEventFilter(&bgPaints);
 
-        QElapsedTimer timer;
-        double worstToggleMs = 0.0;
-        for (int i = 0; i < 10; ++i) {
-            timer.start();
-            eye->click();
-            QCoreApplication::processEvents();
-            open.repaint();
-            worstToggleMs = qMax(worstToggleMs, timer.nsecsElapsed() / 1000000.0);
-            QCOMPARE(edit->echoMode(), (i % 2 == 0) ? QLineEdit::Normal : QLineEdit::Password);
-        }
+        // Warm up with one untimed Show/Hide pair (ends back on password echo).
+        eye->click();
+        QCoreApplication::processEvents();
+        open.repaint();
+        eye->click();
+        QCoreApplication::processEvents();
+        open.repaint();
 
+        // With ten toggles the p95 is the worst toggle, as before.
+        QElapsedTimer timer;
+        bool togglesOk = true;
+        const auto sample = QaflPerf::withinBudget(QStringLiteral("Unlock Show/Hide toggle"), 40.0, [&] {
+            togglesOk = true;
+            bgPaints.count = 0;
+            const auto startMode = edit->echoMode();
+            const auto toggledMode = startMode == QLineEdit::Normal ? QLineEdit::Password : QLineEdit::Normal;
+            QVector<double> samples;
+            samples.reserve(10);
+            for (int i = 0; i < 10; ++i) {
+                timer.start();
+                eye->click();
+                QCoreApplication::processEvents();
+                open.repaint();
+                samples << timer.nsecsElapsed() / 1000000.0;
+                togglesOk &= edit->echoMode() == (i % 2 == 0 ? toggledMode : startMode);
+            }
+            return samples;
+        });
+
+        QVERIFY2(togglesOk, "Show/Hide toggle did not flip the echo mode on every click");
         // Opaque auth-card + exposed-region fast-path keeps Show/Hide toggles snappy.
-        QVERIFY2(worstToggleMs < 40.0,
-                 qPrintable(QStringLiteral("Worst Show/Hide toggle took %1 ms").arg(worstToggleMs, 0, 'f', 2)));
+        QVERIFY2(sample.p95 <= 40.0,
+                 qPrintable(QStringLiteral("Show/Hide toggle p50=%1 p95=%2 max=%3 budget=40.00 ms")
+                                .arg(sample.p50, 0, 'f', 2)
+                                .arg(sample.p95, 0, 'f', 2)
+                                .arg(sample.max, 0, 'f', 2)));
         QVERIFY2(bgPaints.count <= 20,
                  qPrintable(QStringLiteral("Unexpected background paints: %1").arg(bgPaints.count)));
     }

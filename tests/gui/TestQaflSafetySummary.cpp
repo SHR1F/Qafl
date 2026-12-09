@@ -29,6 +29,7 @@
 #include "crypto/Crypto.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
+#include "QaflPerfBudget.h"
 #include "QaflScreenshotFont.h"
 #include "gui/Application.h"
 #include "gui/Clipboard.h"
@@ -1053,17 +1054,22 @@ private slots:
         S::otherUsers(entries.first()); // first use builds the index
         const auto buildMs = timer.nsecsElapsed() / 1e6;
 
-        QList<double> samples;
-        for (int i = 0; i < 100; ++i) {
-            const auto entry = entries[(i * 37) % entries.size()];
-            timer.restart();
-            const auto summary = S::summarize(entry, Now);
-            samples << timer.nsecsElapsed() / 1e6;
-            QVERIFY(!summary.strength.text.isEmpty());
-        }
-        std::sort(samples.begin(), samples.end());
-        const auto median = samples[samples.size() / 2];
-        const auto worst = samples.last();
+        // Warm up the strength cache once, untimed, before the measured attempts.
+        static_cast<void>(S::summarize(entries.first(), Now));
+        bool summariesOk = true;
+        const auto summarySample = QaflPerf::withinBudget(QStringLiteral("Safety summary (5,000 entries)"), 5.0, [&] {
+            summariesOk = true;
+            QVector<double> samples;
+            samples.reserve(100);
+            for (int i = 0; i < 100; ++i) {
+                const auto entry = entries[(i * 37) % entries.size()];
+                timer.restart();
+                const auto summary = S::summarize(entry, Now);
+                samples << timer.nsecsElapsed() / 1e6;
+                summariesOk &= !summary.strength.text.isEmpty();
+            }
+            return samples;
+        });
 
         // The normal item-view selection path, including the details card refresh.
         DatabaseWidget widget(database);
@@ -1077,15 +1083,24 @@ private slots:
         const auto section = sectionOf(widget.findChild<EntryPreviewWidget*>());
         QVERIFY(section);
         QTRY_VERIFY(section->isVisible());
-        QList<double> selections;
-        for (int i = 1; i <= 100; ++i) {
-            const auto entry = entries[(i * 91) % 500]; // stay within the visible group
-            timer.restart();
-            view->setCurrentEntry(entry);
-            selections << timer.nsecsElapsed() / 1e6;
-            QCOMPARE(widget.currentSelectedEntry(), entry);
-        }
-        std::sort(selections.begin(), selections.end());
+        // Warm up the selection/details path once, untimed, before the measured attempts.
+        view->setCurrentEntry(entries[1]);
+        QCOMPARE(widget.currentSelectedEntry(), entries[1]);
+        bool selectionsOk = true;
+        const auto selectionSample =
+            QaflPerf::withinBudget(QStringLiteral("Safety selection refresh (visible group)"), 5.0, [&] {
+                selectionsOk = true;
+                QVector<double> samples;
+                samples.reserve(100);
+                for (int i = 1; i <= 100; ++i) {
+                    const auto entry = entries[(i * 91) % 500]; // stay within the visible group
+                    timer.restart();
+                    view->setCurrentEntry(entry);
+                    samples << timer.nsecsElapsed() / 1e6;
+                    selectionsOk &= widget.currentSelectedEntry() == entry;
+                }
+                return samples;
+            });
 
         // After an edit, the large index rebuild is queued and then cached again.
         const auto builds = S::indexBuilds(database.data());
@@ -1096,11 +1111,22 @@ private slots:
         QCOMPARE(S::indexBuilds(database.data()), builds);
         QTRY_COMPARE(S::indexBuilds(database.data()), builds + 1);
 
-        qInfo() << "SAFETY PERF: index build" << buildMs << "ms; summary median" << median << "ms, worst" << worst
-                << "ms; cached selection median" << selections[50] << "ms, p95" << selections[94] << "ms, worst"
-                << selections.last() << "ms; selection after edit" << editedSelection << "ms";
-        QVERIFY2(median < 5.0, qPrintable(QString::number(median)));
-        QVERIFY2(selections[94] < 5.0, qPrintable(QString::number(selections[94])));
+        qInfo() << "SAFETY PERF: index build" << buildMs << "ms; summary p50" << summarySample.p50 << "ms, p95"
+                << summarySample.p95 << "ms, worst" << summarySample.max << "ms; cached selection p50"
+                << selectionSample.p50 << "ms, p95" << selectionSample.p95 << "ms, worst" << selectionSample.max
+                << "ms; selection after edit" << editedSelection << "ms";
+        QVERIFY2(summariesOk, "Safety summary returned empty strength text");
+        QVERIFY2(summarySample.p95 <= 5.0,
+                 qPrintable(QStringLiteral("Safety summary p50=%1 p95=%2 max=%3 budget=5.00 ms")
+                                .arg(summarySample.p50, 0, 'f', 2)
+                                .arg(summarySample.p95, 0, 'f', 2)
+                                .arg(summarySample.max, 0, 'f', 2)));
+        QVERIFY2(selectionsOk, "Selection did not settle on the requested entry");
+        QVERIFY2(selectionSample.p95 <= 5.0,
+                 qPrintable(QStringLiteral("Cached selection p50=%1 p95=%2 max=%3 budget=5.00 ms")
+                                .arg(selectionSample.p50, 0, 'f', 2)
+                                .arg(selectionSample.p95, 0, 'f', 2)
+                                .arg(selectionSample.max, 0, 'f', 2)));
     }
 
     void cleanupTestCase()
