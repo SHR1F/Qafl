@@ -28,6 +28,7 @@
 #include "gui/qafl/vault/QaflOpenFromCloud.h"
 #include "cloud/CloudSyncManager.h"
 #endif
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -867,8 +868,7 @@ namespace Qafl
                 button->setProperty("qaflLinkButton", true);
                 button->setProperty("qaflUnlockLink", true);
                 button->setCursor(Qt::PointingHandCursor);
-                button->style()->unpolish(button);
-                button->style()->polish(button);
+                Qafl::repolish(button);
             }
 
             static QHBoxLayout* keyRow(QVBoxLayout* layout, QLabel* label, const QString& text, const QString& icon)

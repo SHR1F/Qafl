@@ -79,7 +79,6 @@ namespace Qafl::SettingsPages
     }
 
     QString ltrIsolate(const QString& text);
-    void repolish(QWidget* widget);
     void styleProperty(QWidget* widget, const char* name, const QVariant& value);
     QLabel* makeCaption(QWidget* parent, const QString& text);
     void pruneEmptySubLayouts(QLayout* layout);

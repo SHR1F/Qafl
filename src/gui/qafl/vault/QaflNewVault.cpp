@@ -18,6 +18,7 @@
 #include "gui/qafl/vault/QaflNewVault.h"
 
 #include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflTokens.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -89,14 +90,6 @@ namespace Qafl
                 label->setProperty("qaflSecondary", true);
             }
             return label;
-        }
-
-        // Dynamic properties only reach the stylesheet when the widget is polished again.
-        void repolish(QWidget* widget)
-        {
-            widget->style()->unpolish(widget);
-            widget->style()->polish(widget);
-            widget->update();
         }
 
         // The information icon follows the palette when the theme changes.
@@ -916,7 +909,7 @@ namespace Qafl
                     m_oauthSignInBtn->setProperty("qaflSecondaryButton", false);
                     m_oauthSignInBtn->setProperty("qaflDialogAction", QStringLiteral("primary"));
                 }
-                repolish(m_oauthSignInBtn);
+                Qafl::repolish(m_oauthSignInBtn);
             }
 
             void startInlineOAuth()
@@ -980,7 +973,7 @@ namespace Qafl
                             self->m_oauthSignInBtn->setText(tr("Switch %1 account…").arg(name));
                             self->m_oauthSignInBtn->setProperty("qaflDialogAction", QVariant());
                             self->m_oauthSignInBtn->setProperty("qaflSecondaryButton", true);
-                            repolish(self->m_oauthSignInBtn);
+                            Qafl::repolish(self->m_oauthSignInBtn);
                             self->setCloudFeedback({});
                             self->notifyReadyState();
                         });
@@ -1193,7 +1186,7 @@ namespace Qafl
                 nameLabel->setText(tr("Vault name"));
                 descriptionLabel->setText(tr("Description (optional)"));
                 descriptionLabel->setProperty("qaflSecondary", true);
-                repolish(descriptionLabel);
+                Qafl::repolish(descriptionLabel);
                 descriptionLabel->setContentsMargins(0, 12, 0, 0);
                 auto* storage = new StorageSection(m_wizard, widget);
                 if (auto form = qobject_cast<QFormLayout*>(widget->layout())) {
@@ -1218,7 +1211,7 @@ namespace Qafl
                     toggle->setProperty("qaflLinkButton", true);
                     toggle->setCursor(Qt::PointingHandCursor);
                     toggle->setAutoDefault(false);
-                    repolish(toggle);
+                    Qafl::repolish(toggle);
                 }
 
                 auto backups = new BackupSection(widget);

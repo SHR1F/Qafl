@@ -19,6 +19,7 @@
 
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/styles/qafl/QaflMenus.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "core/Config.h"
 #include "gui/Application.h"
@@ -100,9 +101,24 @@ namespace Qafl
                 return;
             }
             widget->setProperty("qaflPalGen", g_themeGeneration);
-            widget->style()->unpolish(widget);
-            widget->style()->polish(widget);
-            widget->update();
+            Qafl::repolish(widget);
+        }
+
+        // Only these widgets need an explicit repolish on a theme change. Everything else
+        // repaints correctly from the palette change alone: custom painters read the current
+        // tokens at paint time, and ThemeRefresh callbacks re-apply baked-color stylesheets.
+        // Repolishing every visible widget used to dominate the theme-switch time.
+        bool needsThemeRepolish(const QWidget* widget)
+        {
+            if (widget->isWindow() || !widget->styleSheet().isEmpty()) {
+                return true;
+            }
+            for (const auto& name : widget->dynamicPropertyNames()) {
+                if (name != "qaflPalGen" && name.startsWith("qafl")) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         class LazyThemeRepolish final : public QObject
@@ -160,6 +176,13 @@ namespace Qafl
             bool eventFilter(QObject*, QEvent* event) override
             {
                 switch (event->type()) {
+                case QEvent::Show:
+                    // A refresh deferred while the widget was hidden runs now, before the
+                    // first paint after the show, so the widget still paints in the new theme.
+                    if (m_deferred) {
+                        refresh();
+                    }
+                    break;
                 case QEvent::StyleChange:
                 case QEvent::ThemeChange:
                 case QEvent::PaletteChange:
@@ -187,6 +210,17 @@ namespace Qafl
                 if (m_refreshing) {
                     return;
                 }
+                // Hidden widgets (closed dialogs, inactive stacked pages, unused message
+                // banners) do not need a refresh now: defer it to the Show event, which is
+                // delivered before the first paint. This keeps theme switches from paying
+                // for off-screen stylesheet rebuilds they would only repeat when shown.
+                if (auto* host = qobject_cast<QWidget*>(parent())) {
+                    if (!host->isVisible()) {
+                        m_deferred = true;
+                        return;
+                    }
+                }
+                m_deferred = false;
                 const QScopedValueRollback guard(m_refreshing, true);
                 const auto currentCallbacks = callbacks;
                 for (const auto& callback : currentCallbacks) {
@@ -197,6 +231,7 @@ namespace Qafl
             quint64 m_generation = 0;
             bool m_refreshing = false;
             bool m_eventPending = false;
+            bool m_deferred = false;
         };
 
         QString readStyleSheet(const QString& resource)
@@ -529,6 +564,8 @@ namespace Qafl
                 qApp->setStyleSheet(sheet);
             }
             if (oldPalette != palette) {
+                // Both sets are load-bearing: widgets that captured the "QWidget" class
+                // palette (e.g. the sidebar) do not follow the application palette alone.
                 qApp->setPalette(palette);
                 qApp->setPalette(palette, "QWidget");
                 QCoreApplication::sendPostedEvents(nullptr, QEvent::ApplicationPaletteChange);
@@ -594,9 +631,14 @@ namespace Qafl
                         }
                     }
                     if (widget->isVisible() && widget->style()) {
+                        // Application::applyTheme wraps this in ThemeApplyScope, which disables
+                        // updates on top-level windows until the switch completes, so the
+                        // repolishes above are batched into a single repaint per top-level.
+                        const bool themeRepolish = needsThemeRepolish(widget);
                         widget->setProperty("qaflPalGen", nextGen);
-                        widget->style()->unpolish(widget);
-                        widget->style()->polish(widget);
+                        if (themeRepolish) {
+                            Qafl::repolish(widget);
+                        }
                     }
                 }
             }

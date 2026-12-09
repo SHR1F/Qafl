@@ -33,6 +33,7 @@
 #include "gui/Icons.h"
 #include "gui/styles/StateColorPalette.h"
 #include "gui/styles/qafl/QaflIcons.h" // QAFL-HOOK: main-window entry letter tiles
+#include "gui/styles/qafl/QaflTrace.h" // QAFL-HOOK: entry-list model-reset trace scope
 #ifdef Q_OS_MACOS
 #include "gui/osutils/macutils/MacUtils.h"
 #endif
@@ -62,6 +63,7 @@ QModelIndex EntryModel::indexFromEntry(Entry* entry) const
 
 void EntryModel::setGroup(Group* group)
 {
+    const Qafl::Trace::Scope trace("entry-list-model-reset"); // QAFL-HOOK: entry-list model-reset trace scope
     if (!group || group == m_group) {
         return;
     }
@@ -82,6 +84,7 @@ void EntryModel::setGroup(Group* group)
 
 void EntryModel::setEntries(const QList<Entry*>& entries)
 {
+    const Qafl::Trace::Scope trace("entry-list-model-reset"); // QAFL-HOOK: entry-list model-reset trace scope
     QSet<const Group*> groups;
     for (const auto* entry : entries) {
         if (const auto* group = entry->group()) {

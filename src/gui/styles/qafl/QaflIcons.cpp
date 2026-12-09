@@ -129,11 +129,36 @@ namespace
         }
         const auto tokens = Qafl::current();
         const bool dark = Qafl::isDark();
-        const auto key = QStringLiteral("qafl-brand-v2/%1/%2/%3/%4")
+        // The plate colors depend on the active tokens (accent/neutrals fallbacks and the
+        // border), not only on dark/light, so they must be part of the cache key. This
+        // keeps cached brand tiles correct across theme changes without a global
+        // QPixmapCache clear in Application::applyTheme.
+        const auto styleArr = brandCatalog().value(QStringLiteral("styles")).toObject().value(slug).toArray();
+        QColor bg(styleArr.size() >= 1 ? styleArr.at(0).toString() : QString());
+        QColor fg(styleArr.size() >= 2 ? styleArr.at(1).toString() : QString());
+        if (!bg.isValid()) {
+            bg = QColor(tokens.accentSubtle);
+        }
+        if (!fg.isValid()) {
+            fg = QColor(tokens.accentSubtleText);
+        }
+        QColor border;
+        if (styleArr.size() < 3) {
+            const double bgLum = relativeLuminance(bg);
+            if (!dark && bgLum > 0.85) {
+                border = QColor(tokens.logoPlateBorder);
+            } else if (dark && bgLum < 0.12) {
+                border = QColor(tokens.borderSubtle);
+            }
+        }
+        const auto key = QStringLiteral("qafl-brand-v2/%1/%2/%3/%4/%5/%6/%7")
                              .arg(slug)
                              .arg(tileSize)
                              .arg(scale, 0, 'g', 17)
-                             .arg(dark ? 1 : 0);
+                             .arg(dark ? 1 : 0)
+                             .arg(static_cast<quint32>(bg.rgba()), 8, 16, QLatin1Char('0'))
+                             .arg(static_cast<quint32>(fg.rgba()), 8, 16, QLatin1Char('0'))
+                             .arg(static_cast<quint32>(border.rgba()), 8, 16, QLatin1Char('0'));
         QPixmap pixmap;
         if (QPixmapCache::find(key, &pixmap)) {
             return pixmap;
@@ -148,16 +173,6 @@ namespace
         QSvgRenderer renderer(svgBytes);
         if (!renderer.isValid()) {
             return {};
-        }
-
-        const auto styleArr = brandCatalog().value(QStringLiteral("styles")).toObject().value(slug).toArray();
-        QColor bg(styleArr.size() >= 1 ? styleArr.at(0).toString() : QString());
-        QColor fg(styleArr.size() >= 2 ? styleArr.at(1).toString() : QString());
-        if (!bg.isValid()) {
-            bg = QColor(tokens.accentSubtle);
-        }
-        if (!fg.isValid()) {
-            fg = QColor(tokens.accentSubtleText);
         }
 
         const int side = qMax(1, qRound(tileSize * scale));
@@ -193,16 +208,6 @@ namespace
                 }
             }
             plateBrush = QBrush(grad);
-        }
-
-        QColor border;
-        if (styleArr.size() < 3) {
-            const double bgLum = relativeLuminance(bg);
-            if (!dark && bgLum > 0.85) {
-                border = QColor(tokens.logoPlateBorder);
-            } else if (dark && bgLum < 0.12) {
-                border = QColor(tokens.borderSubtle);
-            }
         }
 
         QPainter painter(&pixmap);

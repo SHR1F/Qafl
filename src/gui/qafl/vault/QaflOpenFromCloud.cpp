@@ -18,6 +18,7 @@
 #include "gui/qafl/vault/QaflOpenFromCloud.h"
 
 #include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflType.h"
 
 #include "cloud/CloudSyncManager.h"
@@ -687,8 +688,7 @@ namespace Qafl::OpenFromCloud
                     m_oauthSignInBtn->setProperty("qaflDialogAction", QStringLiteral("primary"));
                     setListPlaceholder(Text::tr("Sign in to %1 to browse your encrypted vaults.").arg(name));
                 }
-                m_oauthSignInBtn->style()->unpolish(m_oauthSignInBtn);
-                m_oauthSignInBtn->style()->polish(m_oauthSignInBtn);
+                Qafl::repolish(m_oauthSignInBtn);
             }
 
             void cancelOAuthSignIn()

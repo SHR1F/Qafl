@@ -42,8 +42,22 @@
 #include <QToolBar>
 #include <QToolButton>
 #include <QTreeView>
+#include <QWidget>
 
 #include <cmath>
+
+namespace Qafl
+{
+    void repolish(QWidget* widget)
+    {
+        if (!widget || !widget->style()) {
+            return;
+        }
+        widget->style()->unpolish(widget);
+        widget->style()->polish(widget);
+        widget->update();
+    }
+} // namespace Qafl
 
 namespace Qafl::Painter
 {

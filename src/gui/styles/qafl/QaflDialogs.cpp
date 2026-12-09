@@ -19,6 +19,7 @@
 
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflLinks.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/qafl/settings/QaflSettingsPages.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/qafl/vault/QaflVaultSettings.h"
@@ -93,17 +94,10 @@ namespace Qafl::Dialogs
             label->setPalette(palette);
         }
 
-        void repolish(QWidget* widget)
-        {
-            widget->style()->unpolish(widget);
-            widget->style()->polish(widget);
-            widget->update();
-        }
-
         void styleProperty(QWidget* widget, const char* name, const QVariant& value)
         {
             widget->setProperty(name, value);
-            repolish(widget);
+            Qafl::repolish(widget);
         }
 
         class GeneratorSectionTitle : public QObject

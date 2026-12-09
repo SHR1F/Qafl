@@ -41,11 +41,13 @@
 #include "gui/group/GroupView.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/shell/QaflShell.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
 #include "gui/widgets/ElidedLabel.h"
+#include "util/QaflBenchVault.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
@@ -56,6 +58,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QImage>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
@@ -225,6 +228,218 @@ private slots:
         config()->set(Config::AutoSaveAfterEveryChange, false);
         Application::bootstrap("en_US");
         Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
+    }
+
+    // The theme tests run first in this process: the tests below leak hidden
+    // MainWindows (see the crash note in coldStartReport), and each leaked window
+    // would add its widgets to every application's stylesheet/palette broadcast,
+    // inflating the measured switch time with windows a real run never has.
+    void themeSwitch10k()
+    {
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+        Qafl::Settings::setFetchSiteLogos(false);
+        Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title);
+        Qafl::Settings::setOpenTo(Qafl::Settings::OpenTo::AllItems);
+
+        auto database = makeBenchVault(10000, 1);
+        QCOMPARE(database->rootGroup()->entriesRecursive().size(), 10000);
+
+        auto* window = new MainWindow;
+        auto* tabs = window->findChild<DatabaseTabWidget*>("tabWidget");
+        QVERIFY(tabs);
+        auto* vault = new DatabaseWidget(database, tabs);
+        tabs->addDatabaseTab(vault);
+        const auto cleanup = qScopeGuard([&] {
+            window->hide();
+            database->markAsClean();
+            tabs->closeDatabaseTab(0);
+            drainEvents();
+        });
+        window->resize(1160, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        drainEvents();
+
+        auto* all = vault->findChild<QToolButton*>("qaflAllItems");
+        auto* entries = vault->entryView();
+        QVERIFY(all && entries);
+        all->click();
+        drainEvents();
+        QCOMPARE(entries->model()->rowCount(), 10000);
+        const auto first = entries->entryFromIndex(entries->model()->index(0, EntryModel::Title));
+        QVERIFY(first);
+        entries->setCurrentEntry(first);
+        drainEvents();
+        window->repaint();
+
+        const auto applyTheme = [](const QString& theme) {
+            config()->set(Config::GUI_ApplicationTheme, theme);
+            kpxcApp->applyTheme();
+        };
+        // Warm up one full round trip so first-switch icon/tile caches are not measured.
+        applyTheme(QStringLiteral("dark"));
+        drainEvents();
+        window->repaint();
+        applyTheme(QStringLiteral("light"));
+        drainEvents();
+        window->repaint();
+
+        bool themesOk = true;
+        const auto sample = QaflPerf::withinBudget(QStringLiteral("Theme switch (10,000 entries)"), 100.0, [&] {
+            QVector<double> samples;
+            samples.reserve(20);
+            for (int i = 0; i < 20; ++i) {
+                const QString theme = i % 2 == 0 ? QStringLiteral("dark") : QStringLiteral("light");
+                QElapsedTimer timer;
+                timer.start();
+                applyTheme(theme);
+                drainEvents();
+                window->repaint();
+                samples.append(timer.nsecsElapsed() / 1000000.0);
+                if (kpxcApp->isDarkTheme() != (theme == QLatin1String("dark"))) {
+                    themesOk = false;
+                }
+            }
+            return samples;
+        });
+        qInfo().noquote() << QStringLiteral("Theme switch (10,000 entries): p50 %1 ms, p95 %2 ms, max %3 ms")
+                                 .arg(sample.p50, 0, 'f', 2)
+                                 .arg(sample.p95, 0, 'f', 2)
+                                 .arg(sample.max, 0, 'f', 2);
+        QVERIFY(themesOk);
+        QVERIFY(Qafl::isActive() && !Qafl::isDark());
+        QCOMPARE(entries->model()->rowCount(), 10000);
+        QVERIFY2(sample.p95 <= 100.0,
+                 qPrintable(QStringLiteral("Theme switch p50=%1 p95=%2 max=%3 budget=100.00 ms")
+                                .arg(sample.p50, 0, 'f', 2)
+                                .arg(sample.p95, 0, 'f', 2)
+                                .arg(sample.max, 0, 'f', 2)));
+    }
+
+    void themeRoundTripPixelIdentical()
+    {
+        Qafl::Motion::setEnabledOverride(false);
+        const auto restoreMotion = qScopeGuard([] { Qafl::Motion::setEnabledOverride(std::nullopt); });
+        // The idle-lock countdown pill text changes every minute and the screen-capture warning
+        // banner can appear asynchronously; both would differ between grabs for non-theme reasons.
+        const bool hadIdleLock = config()->get(Config::Security_LockDatabaseIdle).toBool();
+        config()->set(Config::Security_LockDatabaseIdle, false);
+        const auto restoreIdleLock =
+            qScopeGuard([hadIdleLock] { config()->set(Config::Security_LockDatabaseIdle, hadIdleLock); });
+
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+        Qafl::Settings::setFetchSiteLogos(false);
+        Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title);
+        Qafl::Settings::setOpenTo(Qafl::Settings::OpenTo::AllItems);
+
+        auto database = makeBenchVault(24, 7);
+        // Pick an entry without a live TOTP code so the preview cannot change between grabs.
+        Entry* selected = nullptr;
+        for (auto* entry : database->rootGroup()->entriesRecursive()) {
+            if (!entry->hasTotp()) {
+                selected = entry;
+                break;
+            }
+        }
+        QVERIFY(selected);
+
+        auto* window = new MainWindow;
+        auto* tabs = window->findChild<DatabaseTabWidget*>("tabWidget");
+        QVERIFY(tabs);
+        auto* vault = new DatabaseWidget(database, tabs);
+        tabs->addDatabaseTab(vault);
+        const auto cleanup = qScopeGuard([&] {
+            window->hide();
+            database->markAsClean();
+            tabs->closeDatabaseTab(0);
+            drainEvents();
+        });
+        window->setAllowScreenCapture(true);
+        window->resize(1160, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        drainEvents();
+
+        auto* all = vault->findChild<QToolButton*>("qaflAllItems");
+        auto* entries = vault->entryView();
+        QVERIFY(all && entries);
+        all->click();
+        drainEvents();
+        entries->setCurrentEntry(selected);
+        drainEvents();
+        QTest::qWait(200);
+        drainEvents();
+        window->repaint();
+
+        const auto grabImage = [&] { return window->grab().toImage().convertToFormat(QImage::Format_ARGB32); };
+        const QImage freshLight = grabImage();
+        QVERIFY(!freshLight.isNull());
+
+        const auto applyTheme = [](const QString& theme) {
+            config()->set(Config::GUI_ApplicationTheme, theme);
+            kpxcApp->applyTheme();
+        };
+        applyTheme(QStringLiteral("dark"));
+        drainEvents();
+        window->repaint();
+        const QImage dark = grabImage();
+        QVERIFY(!dark.isNull());
+        QCOMPARE(dark.size(), freshLight.size());
+
+        applyTheme(QStringLiteral("light"));
+        drainEvents();
+        window->repaint();
+        const QImage roundTrip = grabImage();
+        QVERIFY(!roundTrip.isNull());
+        QCOMPARE(roundTrip.size(), freshLight.size());
+
+        const auto countDifferingPixels = [](const QImage& a, const QImage& b, QRect* boundingBox = nullptr) {
+            int differing = 0;
+            QRect box;
+            for (int y = 0; y < a.height(); ++y) {
+                const auto* rowA = reinterpret_cast<const quint32*>(a.constScanLine(y));
+                const auto* rowB = reinterpret_cast<const quint32*>(b.constScanLine(y));
+                for (int x = 0; x < a.width(); ++x) {
+                    if (rowA[x] != rowB[x]) {
+                        ++differing;
+                        box |= QRect(x, y, 1, 1);
+                    }
+                }
+            }
+            if (boundingBox) {
+                *boundingBox = box;
+            }
+            return differing;
+        };
+        if (qEnvironmentVariableIsSet("QAFL_PIXEL_DEBUG_DIR")) {
+            const QDir debugDir(qEnvironmentVariable("QAFL_PIXEL_DEBUG_DIR"));
+            QDir().mkpath(debugDir.absolutePath());
+            QVERIFY(freshLight.save(debugDir.filePath(QStringLiteral("fresh-light.png"))));
+            QVERIFY(dark.save(debugDir.filePath(QStringLiteral("dark.png"))));
+            QVERIFY(roundTrip.save(debugDir.filePath(QStringLiteral("round-trip.png"))));
+        }
+        const int darkDiffering = countDifferingPixels(freshLight, dark);
+        QRect differingBox;
+        const int differing = countDifferingPixels(freshLight, roundTrip, &differingBox);
+        qInfo().noquote() << QStringLiteral(
+                                 "Theme round-trip pixels: dark differs in %1 px, light->dark->light differs in %2 px "
+                                 "of %3 (diff bbox %4,%5 %6x%7)")
+                                 .arg(darkDiffering)
+                                 .arg(differing)
+                                 .arg(freshLight.width() * freshLight.height())
+                                 .arg(differingBox.x())
+                                 .arg(differingBox.y())
+                                 .arg(differingBox.width())
+                                 .arg(differingBox.height());
+        QVERIFY2(darkDiffering > 0, "Dark grab must differ from the fresh light grab (sanity check)");
+        QVERIFY2(differing == 0,
+                 qPrintable(QStringLiteral("Light->dark->light grab differs from fresh light grab in %1 pixels "
+                                           "(budget: 0)")
+                                .arg(differing)));
     }
 
     void interactions()
@@ -881,6 +1096,259 @@ private slots:
                  qPrintable(QStringLiteral("Safety Check first open median: %1 ms").arg(safetyOpenMedian)));
         QVERIFY2(safetyCategoryMedian < 30.0,
                  qPrintable(QStringLiteral("Safety Check category switch median: %1 ms").arg(safetyCategoryMedian)));
+    }
+
+    void searchKeystroke10k()
+    {
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+        Qafl::Settings::setFetchSiteLogos(false);
+        Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title);
+        Qafl::Settings::setOpenTo(Qafl::Settings::OpenTo::AllItems);
+
+        auto database = makeBenchVault(10000, 1);
+        QCOMPARE(database->rootGroup()->entriesRecursive().size(), 10000);
+
+        auto* window = new MainWindow;
+        auto* tabs = window->findChild<DatabaseTabWidget*>("tabWidget");
+        QVERIFY(tabs);
+        auto* vault = new DatabaseWidget(database, tabs);
+        tabs->addDatabaseTab(vault);
+        const auto cleanup = qScopeGuard([&] {
+            window->hide();
+            database->markAsClean();
+            tabs->closeDatabaseTab(0);
+            drainEvents();
+        });
+        window->resize(1160, 800);
+        window->show();
+        window->activateWindow();
+        QApplication::setActiveWindow(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        drainEvents();
+
+        auto* search = window->findChild<QLineEdit*>("searchEdit");
+        auto* palette = window->findChild<QWidget*>("qaflCommandPalette");
+        QVERIFY(search && palette);
+        auto* results = palette->findChild<QListView*>("qaflCommandResults");
+        QVERIFY(results && results->model());
+
+        // Typing opens the palette and builds its snapshot; that warm-up is not measured.
+        search->setFocus();
+        drainEvents();
+        QTest::keyClick(search, Qt::Key_A, Qt::NoModifier, 0);
+        drainEvents();
+        QVERIFY(palette->isVisible());
+
+        const QStringList queries{QStringLiteral("account"),
+                                  QStringLiteral("login"),
+                                  QStringLiteral("alice@example"),
+                                  QStringLiteral("service backup"),
+                                  QStringLiteral("tag-3"),
+                                  QStringLiteral("prod"),
+                                  QStringLiteral("staging"),
+                                  QStringLiteral("zz-no-match-zz"),
+                                  QStringLiteral("example.com"),
+                                  QStringLiteral("secondary 42")};
+        for (const auto& query : queries) {
+            search->setText(query);
+        }
+        search->setText(QStringLiteral("account"));
+        drainEvents();
+        QVERIFY(results->model()->rowCount() > 1);
+
+        bool paletteOk = true;
+        const auto sample = QaflPerf::withinBudget(QStringLiteral("Search keystroke (10,000 entries)"), 8.0, [&] {
+            QVector<double> samples;
+            samples.reserve(5 * queries.size());
+            for (int repeat = 0; repeat < 5; ++repeat) {
+                for (const auto& query : queries) {
+                    QElapsedTimer timer;
+                    timer.start();
+                    // setText drives the same textChanged -> palette filter path a keystroke
+                    // takes, synchronously (typed input is optionally debounced by 35 ms).
+                    search->setText(query);
+                    palette->repaint();
+                    samples.append(timer.nsecsElapsed() / 1000000.0);
+                    if (!palette->isVisible()) {
+                        paletteOk = false;
+                    }
+                }
+            }
+            return samples;
+        });
+        qInfo().noquote() << QStringLiteral("Search keystroke (10,000 entries): p50 %1 ms, p95 %2 ms, max %3 ms")
+                                 .arg(sample.p50, 0, 'f', 2)
+                                 .arg(sample.p95, 0, 'f', 2)
+                                 .arg(sample.max, 0, 'f', 2);
+        QVERIFY(paletteOk);
+        search->setText(QStringLiteral("account"));
+        drainEvents();
+        QVERIFY(results->model()->rowCount() > 1);
+        QVERIFY2(sample.p95 <= 8.0,
+                 qPrintable(QStringLiteral("Search keystroke p50=%1 p95=%2 max=%3 budget=8.00 ms")
+                                .arg(sample.p50, 0, 'f', 2)
+                                .arg(sample.p95, 0, 'f', 2)
+                                .arg(sample.max, 0, 'f', 2)));
+    }
+
+    void unlockToList10k()
+    {
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+        Qafl::Settings::setFetchSiteLogos(false);
+        Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title);
+        Qafl::Settings::setOpenTo(Qafl::Settings::OpenTo::AllItems);
+
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        const QString vaultPath = tempDir.filePath(QStringLiteral("bench10k.kdbx"));
+        {
+            QFile file(vaultPath);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            const auto fixture = makeBenchVault(10000, 1);
+            QCOMPARE(fixture->rootGroup()->entriesRecursive().size(), 10000);
+            KeePass2Writer writer;
+            QVERIFY2(writer.writeDatabase(&file, fixture.data()), qPrintable(writer.errorString()));
+        }
+
+        auto* window = new MainWindow;
+        auto* tabs = window->findChild<DatabaseTabWidget*>("tabWidget");
+        QVERIFY(tabs);
+        auto* vault = new DatabaseWidget(vaultPath, tabs);
+        tabs->addDatabaseTab(vault);
+        const auto cleanup = qScopeGuard([&] {
+            window->hide();
+            tabs->closeDatabaseTab(0);
+            drainEvents();
+        });
+        window->resize(1160, 800);
+        window->show();
+        window->activateWindow();
+        QApplication::setActiveWindow(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(vault->isLocked());
+        drainEvents();
+
+        auto* entries = vault->entryView();
+        QVERIFY(entries);
+        FirstPaint paint;
+        entries->viewport()->installEventFilter(&paint);
+
+        // The budget starts when unlock has finished (after KDF/decrypt, at the
+        // databaseUnlocked signal) and ends at the first entry-list paint. The expensive
+        // decrypt/parse and model-reset work before that signal is traced separately
+        // ([qafl-trace] database-unlock / entry-list-model-reset) and is not part of this budget.
+        QElapsedTimer unlockTimer;
+        double signalMs = -1;
+        const auto unlockSignal = connect(vault, &DatabaseWidget::databaseUnlocked, [&] {
+            if (signalMs < 0) {
+                signalMs = unlockTimer.nsecsElapsed() / 1000000.0;
+            }
+        });
+        const auto disconnectGuard = qScopeGuard([&] { disconnect(unlockSignal); });
+
+        const auto unlockSample = [&] {
+            paint.start();
+            unlockTimer.start();
+            signalMs = -1;
+            vault->performUnlockDatabase(QStringLiteral("bench-password"));
+            for (int attempt = 0; attempt < 500 && paint.milliseconds < 0; ++attempt) {
+                QTest::qWait(10);
+            }
+            if (paint.milliseconds < 0 || signalMs < 0 || vault->isLocked() || entries->model()->rowCount() != 10000) {
+                return -1.0;
+            }
+            return qMax(0.0, paint.milliseconds - signalMs);
+        };
+        // Warm up one unlock/lock cycle (first unlock builds icon and layout caches).
+        QVERIFY(unlockSample() >= 0);
+        QVERIFY(vault->lock());
+        drainEvents();
+
+        bool cyclesOk = true;
+        const auto sample =
+            QaflPerf::withinBudget(QStringLiteral("Unlock to entry list paint (10,000 entries)"), 50.0, [&] {
+                QVector<double> samples;
+                samples.reserve(10);
+                for (int i = 0; i < 10; ++i) {
+                    drainEvents();
+                    const double ms = unlockSample();
+                    samples.append(ms >= 0 ? ms : 10000.0);
+                    cyclesOk &= ms >= 0;
+                    if (!vault->lock()) {
+                        cyclesOk = false;
+                    }
+                    drainEvents();
+                }
+                return samples;
+            });
+        qInfo().noquote() << QStringLiteral(
+                                 "Unlock to entry list paint (10,000 entries): p50 %1 ms, p95 %2 ms, max %3 ms")
+                                 .arg(sample.p50, 0, 'f', 2)
+                                 .arg(sample.p95, 0, 'f', 2)
+                                 .arg(sample.max, 0, 'f', 2);
+        QVERIFY(cyclesOk);
+        QVERIFY2(sample.p95 <= 50.0,
+                 qPrintable(QStringLiteral("Unlock to list paint p50=%1 p95=%2 max=%3 budget=50.00 ms")
+                                .arg(sample.p50, 0, 'f', 2)
+                                .arg(sample.p95, 0, 'f', 2)
+                                .arg(sample.max, 0, 'f', 2)));
+    }
+
+    // Report-only (budget 300 ms, no assertion): a real process cold start cannot be
+    // measured from inside an already-running test application, and must never be
+    // measured by launching the GUI binary. This measures the in-process equivalent:
+    // MainWindow + locked DatabaseWidget construction until the unlock screen is
+    // exposed and painted. Process start, plugin loading and Application::bootstrap
+    // (already done in initTestCase) are excluded, so the number is a lower bound.
+    void coldStartReport()
+    {
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        const QString vaultPath = tempDir.filePath(QStringLiteral("coldstart.kdbx"));
+        {
+            QFile file(vaultPath);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            const auto fixture = makeBenchVault(10, 1);
+            KeePass2Writer writer;
+            QVERIFY2(writer.writeDatabase(&file, fixture.data()), qPrintable(writer.errorString()));
+        }
+
+        QVector<double> samples;
+        for (int sample = 0; sample < 3; ++sample) {
+            QElapsedTimer timer;
+            timer.start();
+            auto* window = new MainWindow;
+            auto* tabs = window->findChild<DatabaseTabWidget*>("tabWidget");
+            QVERIFY(tabs);
+            auto* vault = new DatabaseWidget(vaultPath, tabs);
+            tabs->addDatabaseTab(vault);
+            window->resize(1160, 800);
+            window->show();
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            drainEvents();
+            window->repaint();
+            samples.append(timer.nsecsElapsed() / 1000000.0);
+            QVERIFY(vault->isLocked());
+            window->hide();
+            tabs->closeDatabaseTab(0);
+            drainEvents();
+            // No delete window: MainWindow teardown here crashes in QAction shortcut
+            // handling (same reason the other tests in this file only hide it).
+        }
+        std::sort(samples.begin(), samples.end());
+        qInfo().noquote() << QStringLiteral("Cold start to unlock shown (in-process, report-only, "
+                                            "budget 300 ms): min %1 ms, median %2 ms, max %3 ms (3 samples)")
+                                 .arg(samples.first(), 0, 'f', 2)
+                                 .arg(samples.at(1), 0, 'f', 2)
+                                 .arg(samples.last(), 0, 'f', 2);
+        QVERIFY(samples.first() > 0);
     }
 
     void screenshots()
