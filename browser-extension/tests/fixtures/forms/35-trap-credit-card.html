@@ -1,0 +1,8 @@
+<form action="/pay" method="post">
+  <label for="f1">Cardholder name</label><input id="f1" type="text" autocomplete="cc-name">
+  <label for="f2">Card number</label><input id="f2" type="text" autocomplete="cc-number" inputmode="numeric">
+  <label for="f3">Expiry date</label><input id="f3" type="text" autocomplete="cc-exp">
+  <label for="f4">Security code</label><input id="f4" type="text" autocomplete="cc-csc" maxlength="3" inputmode="numeric">
+  <button type="submit">Pay</button>
+</form>
+<script type="application/json" id="expected">{"username":null,"password":null,"newPasswords":[],"otp":null,"otpGroup":null,"kinds":{"f1":null,"f2":null,"f3":null,"f4":null}}</script>

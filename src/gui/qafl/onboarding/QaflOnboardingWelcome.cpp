@@ -28,6 +28,7 @@
 #include "gui/qafl/vault/QaflOpenFromCloud.h"
 #include "cloud/CloudSyncManager.h"
 #endif
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -388,8 +389,7 @@ namespace Qafl
                 moreImport->setText(tr("More import options…"));
                 moreImport->setProperty("qaflLinkButton", true);
                 moreImport->setCursor(Qt::PointingHandCursor);
-                moreImport->style()->unpolish(moreImport);
-                moreImport->style()->polish(moreImport);
+                Qafl::repolish(moreImport);
                 content->addWidget(moreImport, 0, Qt::AlignHCenter);
 
                 auto recents = new QWidget(column);

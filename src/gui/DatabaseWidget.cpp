@@ -61,6 +61,7 @@
 #include "gui/qafl/entry/QaflEdit.h" // QAFL-HOOK: declare the in-place editor
 #include "gui/qafl/onboarding/QaflOnboarding.h" // QAFL-HOOK: card list empty state
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate the empty state on the Qafl theme
+#include "gui/styles/qafl/QaflTrace.h" // QAFL-HOOK: search/unlock trace scopes
 #include "gui/qafl/settings/QaflSettings.h" // QAFL-HOOK: respect UnlockPreset on vault close
 #include "gui/qafl/shell/QaflShell.h" // QAFL-HOOK: restore the sidebar view when search is cleared
 #include "gui/tag/TagView.h"
@@ -1479,6 +1480,7 @@ void DatabaseWidget::connectDatabaseSignals()
 
 void DatabaseWidget::loadDatabase(bool accepted)
 {
+    const Qafl::Trace::Scope trace("database-unlock"); // QAFL-HOOK: database-unlock trace scope
     auto* openWidget = qobject_cast<DatabaseOpenWidget*>(sender());
     Q_ASSERT(openWidget);
     if (!openWidget) {
@@ -1751,6 +1753,7 @@ void DatabaseWidget::detachCloudSync(const QString& vaultFilePath)
  */
 void DatabaseWidget::unlockDatabase(bool accepted)
 {
+    const Qafl::Trace::Scope trace("database-unlock"); // QAFL-HOOK: database-unlock trace scope
     auto* senderDialog = qobject_cast<DatabaseOpenDialog*>(sender());
 
     if (!accepted) {
@@ -2022,6 +2025,7 @@ void DatabaseWidget::search(const QString& searchtext)
 
 void DatabaseWidget::runSearch(const QString& searchtext, bool refreshing)
 {
+    const Qafl::Trace::Scope trace("search-filter-apply"); // QAFL-HOOK: search-filter trace scope
     if (Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before changing search results
     if (searchtext.isEmpty()) {
         if (Qafl::isActive() && Qafl::Shell::restoreSidebarSearch(this)) return; // QAFL-HOOK: keep or restore the sidebar view on empty search

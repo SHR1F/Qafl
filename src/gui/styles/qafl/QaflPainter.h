@@ -27,6 +27,12 @@
 class QPainter;
 class QWidget;
 
+namespace Qafl
+{
+    // Unpolish + polish + update. Dynamic properties only reach the stylesheet after a repolish.
+    void repolish(QWidget* widget);
+} // namespace Qafl
+
 namespace Qafl::Painter
 {
     // Insets around the visible card reserve space for its painted shadow.

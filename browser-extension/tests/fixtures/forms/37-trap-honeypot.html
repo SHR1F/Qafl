@@ -1,0 +1,8 @@
+<form action="/login" method="post">
+  <input id="f1" type="hidden" name="website" value="">
+  <input id="f2" type="text" name="companyWebsite" style="display:none" value="">
+  <label for="f3">Username</label><input id="f3" type="text" autocomplete="username">
+  <label for="f4">Password</label><input id="f4" type="password" autocomplete="current-password">
+  <button type="submit">Sign in</button>
+</form>
+<script type="application/json" id="expected">{"username":"f3","password":"f4","newPasswords":[],"otp":null,"otpGroup":null,"kinds":{"f1":null,"f2":null,"f3":"username","f4":"password"}}</script>

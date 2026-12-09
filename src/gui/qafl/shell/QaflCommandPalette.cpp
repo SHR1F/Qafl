@@ -18,6 +18,7 @@
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/qafl/entry/QaflEdit.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/shell/QaflShell.h"
@@ -537,6 +538,7 @@ namespace Qafl
 
     void QaflCommandPalette::updateResults()
     {
+        const Qafl::Trace::Scope trace("palette-search-apply");
         struct Match
         {
             const SearchItem* item;
