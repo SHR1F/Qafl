@@ -33,6 +33,10 @@ export const en = {
   clipboardClear: 'Clipboard clears in {seconds} s', clipboardNever: 'Clipboard never auto-clears',
   clipboardClearTitle: 'Auto-clear clipboard', clearIn10: 'After 10 seconds', clearIn30: 'After 30 seconds',
   clearIn60: 'After 60 seconds', clearNever: 'Never',
+  copyUsername: 'Copy username', cancel: 'Cancel', saveNewLogin: 'Save a new login for this site',
+  shortcuts: 'Keyboard shortcuts', shortcutOpenPopup: 'Open the Qafl popup',
+  shortcutFillLogin: 'Fill the best matching login', shortcutGeneratePassword: 'Open the password generator',
+  shortcutNotSet: 'Not set', manageShortcuts: 'Open browser shortcut settings',
 };
 
 export const ar: Record<keyof typeof en, string> = {
@@ -68,6 +72,10 @@ export const ar: Record<keyof typeof en, string> = {
   clipboardClear: 'سيتم مسح الحافظة بعد {seconds} ث', clipboardNever: 'لا يتم مسح الحافظة تلقائيًا أبدًا',
   clipboardClearTitle: 'مسح الحافظة تلقائيًا', clearIn10: 'بعد 10 ثوانٍ', clearIn30: 'بعد 30 ثانية',
   clearIn60: 'بعد 60 ثانية', clearNever: 'أبدًا',
+  copyUsername: 'نسخ اسم المستخدم', cancel: 'إلغاء', saveNewLogin: 'حفظ بيانات دخول جديدة لهذا الموقع',
+  shortcuts: 'اختصارات لوحة المفاتيح', shortcutOpenPopup: 'فتح نافذة قفل المنبثقة',
+  shortcutFillLogin: 'تعبئة بيانات الدخول الأكثر مطابقة', shortcutGeneratePassword: 'فتح مولّد كلمات المرور',
+  shortcutNotSet: 'غير معيّن', manageShortcuts: 'فتح إعدادات اختصارات المتصفح',
 };
 
 export type MessageKey = keyof typeof en;
