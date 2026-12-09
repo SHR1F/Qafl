@@ -18,8 +18,8 @@
 #ifndef QAFL_METRICS_H
 #define QAFL_METRICS_H
 
-#include "QaflPalette.h"
-#include "QaflSettings.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/qafl/settings/QaflSettings.h"
 
 #include <QtGlobal>
 

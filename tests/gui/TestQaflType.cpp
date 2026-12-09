@@ -18,7 +18,7 @@
 #include "core/Config.h"
 #include "gui/Application.h"
 #include "gui/styles/qafl/QaflPalette.h"
-#include "gui/styles/qafl/QaflSettings.h"
+#include "gui/qafl/settings/QaflSettings.h"
 #include "gui/styles/qafl/QaflType.h"
 
 #include <QDir>
@@ -180,29 +180,33 @@ private slots:
 
     void noLocalFontOverrides()
     {
-        const QDir root(QStringLiteral(QAFL_SOURCE_DIR "/src/gui/styles/qafl"));
-        QVERIFY(root.exists());
+        const QDir stylesRoot(QStringLiteral(QAFL_SOURCE_DIR "/src/gui/styles/qafl"));
+        const QDir featureRoot(QStringLiteral(QAFL_SOURCE_DIR "/src/gui/qafl"));
+        QVERIFY(stylesRoot.exists());
+        QVERIFY(featureRoot.exists());
         const QRegularExpression override(QStringLiteral(
             R"(\b(?:setPointSize\w*|setPixelSize|setBold|setWeight|setFontWeight)\b|\bfont\s*-\s*(?:size|weight)\s*:)"),
             QRegularExpression::CaseInsensitiveOption);
-        QDirIterator iter(root.absolutePath(), QDir::Files, QDirIterator::Subdirectories);
         QStringList violations;
         int scanned = 0;
-        while (iter.hasNext()) {
-            const auto path = iter.next();
-            if (path == root.filePath(QStringLiteral("QaflType.cpp"))) {
-                continue;
+        for (const auto& root : {stylesRoot, featureRoot}) {
+            QDirIterator iter(root.absolutePath(), QDir::Files, QDirIterator::Subdirectories);
+            while (iter.hasNext()) {
+                const auto path = iter.next();
+                if (path == stylesRoot.filePath(QStringLiteral("QaflType.cpp"))) {
+                    continue;
+                }
+                QFile file(path);
+                QVERIFY2(file.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(path));
+                const auto source = QString::fromUtf8(file.readAll());
+                auto matches = override.globalMatch(source);
+                while (matches.hasNext()) {
+                    const auto match = matches.next();
+                    const auto line = source.first(match.capturedStart()).count(QLatin1Char('\n')) + 1;
+                    violations.append(QStringLiteral("%1:%2").arg(root.relativeFilePath(path)).arg(line));
+                }
+                ++scanned;
             }
-            QFile file(path);
-            QVERIFY2(file.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(path));
-            const auto source = QString::fromUtf8(file.readAll());
-            auto matches = override.globalMatch(source);
-            while (matches.hasNext()) {
-                const auto match = matches.next();
-                const auto line = source.first(match.capturedStart()).count(QLatin1Char('\n')) + 1;
-                violations.append(QStringLiteral("%1:%2").arg(root.relativeFilePath(path)).arg(line));
-            }
-            ++scanned;
         }
         QVERIFY(scanned > 0);
         QVERIFY2(violations.isEmpty(), qPrintable(violations.join(QLatin1Char('\n'))));

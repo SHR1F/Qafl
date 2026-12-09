@@ -31,12 +31,14 @@ EN_CATALOG = TRANSLATIONS_DIR / "keepassxc_en.ts"
 QAFL_SOURCE_GLOBS = (
     "src/gui/styles/qafl/*.cpp",
     "src/gui/styles/qafl/*.h",
+    "src/gui/qafl/*/*.cpp",
+    "src/gui/qafl/*/*.h",
     "src/cloud/*.cpp",
     "src/cloud/*.h",
     "src/core/Translator.cpp",
 )
 
-# Files outside src/gui/styles/qafl/ whose %n plural keys should also exist in keepassxc_en.ts.
+# Files outside src/gui/styles/qafl/ and src/gui/qafl/ whose %n plural keys should also exist in keepassxc_en.ts.
 EXTRA_PLURAL_FILES = (
     "src/gui/DatabaseWidget.cpp",
 )

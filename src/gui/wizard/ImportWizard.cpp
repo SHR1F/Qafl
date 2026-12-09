@@ -21,7 +21,7 @@
 
 #include "core/Global.h"
 #include "core/Group.h"
-#include "gui/styles/qafl/QaflImport.h" // QAFL-HOOK: three-step Qafl import wizard
+#include "gui/qafl/vault/QaflImport.h" // QAFL-HOOK: three-step Qafl import wizard
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme state
 
 #include <QFrame>

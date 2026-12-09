@@ -18,7 +18,7 @@
 
 #include "ApplicationSettingsWidget.h"
 
-#include "gui/styles/qafl/QaflSettings.h" // QAFL-HOOK: appearance settings
+#include "gui/qafl/settings/QaflSettings.h" // QAFL-HOOK: appearance settings
 #include "gui/styles/qafl/QaflDialogs.h" // QAFL-HOOK: application settings presentation
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: live Qafl/Classic state
 #include "gui/osutils/OSUtilsBase.h"

@@ -21,7 +21,7 @@
 #include "core/Metadata.h"
 #include "gui/Icons.h"
 #include "gui/MessageBox.h"
-#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: sidebar favorites
+#include "gui/qafl/shell/QaflLayout.h" // QAFL-HOOK: sidebar favorites
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate reserved tag presentation
 
 #include <QApplication>

@@ -32,7 +32,7 @@
 #include "gui/MessageBox.h"
 #include "gui/styles/qafl/QaflIcons.h" // QAFL-HOOK: live public icon button
 #include "gui/styles/qafl/QaflPalette.h"
-#include "gui/styles/qafl/QaflVaultSettings.h"
+#include "gui/qafl/vault/QaflVaultSettings.h"
 
 DatabaseSettingsWidgetGeneral::DatabaseSettingsWidgetGeneral(QWidget* parent)
     : DatabaseSettingsWidget(parent)

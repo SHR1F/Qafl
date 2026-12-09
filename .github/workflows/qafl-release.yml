@@ -397,7 +397,7 @@ jobs:
             [System.IO.File]::WriteAllText($sigPath, $sigB64, [System.Text.Encoding]::ASCII)
             # Verify against the public key(s) PINNED IN THE APP, not one derived from the secret:
             # a mismatched secret would otherwise ship a release every updater rejects.
-            $keyHeader = Get-Content -Raw "src/gui/styles/qafl/QaflReleaseKey.h"
+            $keyHeader = Get-Content -Raw "src/gui/qafl/updater/QaflReleaseKey.h"
             if ($keyHeader -notmatch 'kReleaseKeyConfigured\s*=\s*true') {
               throw "QaflReleaseKey.h has no configured release key (kReleaseKeyConfigured is not true)."
             }

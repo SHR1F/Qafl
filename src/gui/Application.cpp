@@ -26,9 +26,9 @@
 #include "gui/MessageBox.h"
 #include "gui/osutils/OSUtils.h"
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme state
-#include "gui/styles/qafl/QaflSettings.h" // QAFL-HOOK: Qafl neutrals state
+#include "gui/qafl/settings/QaflSettings.h" // QAFL-HOOK: Qafl neutrals state
 #include "gui/styles/qafl/QaflType.h"
-#include "gui/styles/qafl/QaflSettingsImport.h" // QAFL-HOOK: first-run settings import
+#include "gui/qafl/vault/QaflSettingsImport.h" // QAFL-HOOK: first-run settings import
 
 #include <QFileInfo>
 #include <QFileOpenEvent>

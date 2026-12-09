@@ -25,9 +25,9 @@
 #include "core/Totp.h"
 #include "gui/Font.h"
 #include "gui/Icons.h"
-#include "gui/styles/qafl/QaflCockpit.h" // QAFL-HOOK: syntax-colored revealed passwords
-#include "gui/styles/qafl/QaflLanguage.h" // QAFL-HOOK: isolated Latin-digit dates
-#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: Qafl layout
+#include "gui/qafl/shell/QaflCockpit.h" // QAFL-HOOK: syntax-colored revealed passwords
+#include "gui/qafl/shell/QaflLanguage.h" // QAFL-HOOK: isolated Latin-digit dates
+#include "gui/qafl/shell/QaflLayout.h" // QAFL-HOOK: Qafl layout
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate cleanup on the Qafl theme
 #include "gui/styles/qafl/QaflSecretDots.h" // QAFL-HOOK: crisp geometric password dots
 #include "keeshare/KeeShare.h"

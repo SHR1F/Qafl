@@ -3,15 +3,15 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-#include "QaflMenus.h"
+#include "gui/styles/qafl/QaflMenus.h"
 
-#include "QaflMotion.h"
-#include "QaflLinks.h"
-#include "QaflPalette.h"
-#include "QaflSettings.h"
-#include "QaflSiteLogos.h"
-#include "QaflType.h"
-#include "QaflWatchtower.h"
+#include "gui/styles/qafl/QaflMotion.h"
+#include "gui/qafl/shell/QaflLinks.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/qafl/settings/QaflSettings.h"
+#include "gui/qafl/entry/QaflSiteLogos.h"
+#include "gui/styles/qafl/QaflType.h"
+#include "gui/qafl/safety/QaflWatchtower.h"
 #include "core/Clock.h"
 #include "core/Config.h"
 #include "core/Entry.h"

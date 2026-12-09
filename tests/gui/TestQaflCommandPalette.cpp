@@ -14,6 +14,7 @@
 #include "core/Translator.h"
 #include "core/Totp.h"
 #include "crypto/Crypto.h"
+#include "QaflPerfBudget.h"
 #include "QaflScreenshotFont.h"
 #include "gui/Application.h"
 #include "gui/Clipboard.h"
@@ -22,8 +23,8 @@
 #include "gui/PasswordWidget.h"
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupView.h"
-#include "gui/styles/qafl/QaflCommandPalette.h"
-#include "gui/styles/qafl/QaflSettings.h"
+#include "gui/qafl/shell/QaflCommandPalette.h"
+#include "gui/qafl/settings/QaflSettings.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
@@ -674,29 +675,38 @@ private slots:
         auto input = search();
         const QStringList queries{"c", "ce", "ced", "cedr", "c", "a", "ac", "acm", "m", "st", "sto",
                                   "work", "wsp", "web", "z", "zz", "Cedar Cl", ""};
-        QList<qint64> samples;
-        for (int repeat = 0; repeat < 6; ++repeat) {
-            for (const auto& query : queries) {
-                QElapsedTimer timer;
-                timer.start();
-                input->setText(query);
-                const auto duration = timer.nsecsElapsed();
-                if (repeat > 0) {
-                    samples.append(duration);
-                }
-                if (query == "c") {
-                    QCOMPARE(itemTitles().size(), 6);
-                    QVERIFY(titles().contains(QStringLiteral("Show all 5000 matching items")));
-                }
-            }
+        // Warm up with one untimed pass over every query, then measure five repeats.
+        for (const auto& query : queries) {
+            input->setText(query);
         }
+        bool queriesOk = true;
+        const auto sample =
+            QaflPerf::withinBudget(QStringLiteral("Command palette keystroke (5,000 entries)"), 16.0, [&, this] {
+                queriesOk = true;
+                QVector<double> samples;
+                samples.reserve(5 * queries.size());
+                for (int repeat = 0; repeat < 5; ++repeat) {
+                    for (const auto& query : queries) {
+                        QElapsedTimer timer;
+                        timer.start();
+                        input->setText(query);
+                        samples.append(timer.nsecsElapsed() / 1000000.0);
+                        if (query == "c") {
+                            queriesOk &= itemTitles().size() == 6
+                                         && titles().contains(QStringLiteral("Show all 5000 matching items"));
+                        }
+                    }
+                }
+                return samples;
+            });
         QVERIFY(palette()->isVisible());
-        std::sort(samples.begin(), samples.end());
-        const auto medianMs = samples.at(samples.size() / 2) / 1000000.0;
-        const auto worstMs = samples.last() / 1000000.0;
-        qInfo("5,000 entries, %lld keystroke samples, median %.3f ms, max %.3f ms",
-              static_cast<long long>(samples.size()), medianMs, worstMs);
-        QVERIFY(medianMs < 16.0);
+        QVERIFY2(queriesOk, "Palette results for query \"c\" were wrong during measurement");
+        qInfo("5,000 entries, keystroke p50 %.3f ms, p95 %.3f ms, max %.3f ms", sample.p50, sample.p95, sample.max);
+        QVERIFY2(sample.p95 <= 16.0,
+                 qPrintable(QStringLiteral("Command palette keystroke p50=%1 p95=%2 max=%3 budget=16.00 ms")
+                                .arg(sample.p50, 0, 'f', 2)
+                                .arg(sample.p95, 0, 'f', 2)
+                                .arg(sample.max, 0, 'f', 2)));
     }
 
     void rtlPopoverMirroring()

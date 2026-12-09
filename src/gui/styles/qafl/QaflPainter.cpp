@@ -15,9 +15,9 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflPainter.h"
+#include "gui/styles/qafl/QaflPainter.h"
 
-#include "QaflPalette.h"
+#include "gui/styles/qafl/QaflPalette.h"
 #include "gui/Icons.h"
 #include "gui/entry/EntryView.h"
 #include "gui/tag/TagModel.h"

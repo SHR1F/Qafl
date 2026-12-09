@@ -18,9 +18,9 @@
 #ifndef QAFL_PALETTE_H
 #define QAFL_PALETTE_H
 
-#include "QaflSettings.h"
-#include "QaflShell.h"
-#include "QaflTokens.h"
+#include "gui/qafl/settings/QaflSettings.h"
+#include "gui/qafl/shell/QaflShell.h"
+#include "gui/styles/qafl/QaflTokens.h"
 
 #include <QBrush>
 #include <QPalette>

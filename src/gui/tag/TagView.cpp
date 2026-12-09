@@ -26,7 +26,7 @@
 #include "gui/Icons.h"
 #include "gui/MessageBox.h"
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate sidebar defaults
-#include "gui/styles/qafl/QaflLayout.h" // QAFL-HOOK: protect the reserved Favorites tag during rename
+#include "gui/qafl/shell/QaflLayout.h" // QAFL-HOOK: protect the reserved Favorites tag during rename
 
 #include <QInputDialog>
 #include <QMenu>

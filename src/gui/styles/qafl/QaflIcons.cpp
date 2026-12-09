@@ -15,12 +15,12 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflIcons.h"
+#include "gui/styles/qafl/QaflIcons.h"
 
-#include "QaflNewItem.h"
-#include "QaflPalette.h"
-#include "QaflSettings.h"
-#include "QaflType.h"
+#include "gui/qafl/home/QaflNewItem.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/qafl/settings/QaflSettings.h"
+#include "gui/styles/qafl/QaflType.h"
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"

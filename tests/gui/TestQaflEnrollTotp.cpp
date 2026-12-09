@@ -32,7 +32,7 @@
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/MainWindow.h"
-#include "gui/styles/qafl/QaflEnrollTotp.h"
+#include "gui/qafl/entry/QaflEnrollTotp.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"

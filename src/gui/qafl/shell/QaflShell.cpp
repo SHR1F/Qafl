@@ -1,0 +1,639 @@
+/*
+ * Copyright (C) 2026 Qafl contributors
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+
+#include "gui/qafl/shell/QaflShell.h"
+#include "gui/qafl/shell/QaflShell_p.h"
+#include "config-keepassx.h"
+#ifdef KPXC_FEATURE_BROWSER
+#include "gui/qafl/settings/QaflBrowserHub.h"
+#include "gui/qafl/entry/QaflEnrollTotp.h"
+#endif
+#include "gui/qafl/entry/QaflQrScanner.h"
+#ifdef KPXC_FEATURE_NETWORK
+#include "gui/qafl/vault/QaflOpenFromCloud.h"
+#include "cloud/CloudSyncManager.h"
+#endif
+#include "gui/qafl/home/QaflHome.h"
+#include "gui/styles/qafl/QaflMenus.h"
+#include "gui/qafl/shell/QaflShortcuts.h"
+
+#include "gui/styles/qafl/QaflCards.h"
+#include "gui/qafl/shell/QaflCockpit.h"
+#include "gui/qafl/shell/QaflCommandPalette.h"
+#include "gui/qafl/entry/QaflEmergencySheet.h"
+#include "gui/styles/qafl/QaflIcons.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/qafl/shell/QaflLayout.h"
+#include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflMotion.h"
+#include "gui/qafl/home/QaflNewItem.h"
+#include "gui/qafl/entry/QaflEdit.h"
+#include "gui/styles/qafl/QaflPainter.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/qafl/settings/QaflSettings.h"
+#include "gui/qafl/entry/QaflSiteLogos.h"
+#include "gui/qafl/settings/QaflSettingsPages.h"
+#include "gui/qafl/safety/QaflWatchtower.h"
+#include "gui/styles/qafl/QaflType.h"
+#include "core/Config.h"
+#include "core/Database.h"
+#include "core/Entry.h"
+#include "core/InactivityTimer.h"
+#include "core/Metadata.h"
+#include "core/Tools.h"
+#include "gui/ApplicationSettingsWidget.h"
+#include "gui/Clipboard.h"
+#include "gui/DatabaseTabWidget.h"
+#include "gui/DatabaseWidget.h"
+#include "gui/EntryPreviewWidget.h"
+#include "gui/Icons.h"
+#include "gui/MainWindow.h"
+#include "gui/SearchWidget.h"
+#include "gui/entry/EntryView.h"
+#include "gui/group/GroupModel.h"
+#include "gui/group/GroupView.h"
+#include "gui/tag/TagView.h"
+
+#include <QAction>
+#include <QActionGroup>
+#include <QApplication>
+#include <QButtonGroup>
+#include <QCoreApplication>
+#include <QCursor>
+#include <QDir>
+#include <QEasingCurve>
+#include <QElapsedTimer>
+#include <QEvent>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QFocusEvent>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QIconEngine>
+#include <QImage>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
+#include <QMenuBar>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPersistentModelIndex>
+#include <QPixmapCache>
+#include <QPushButton>
+#include <QPointer>
+#include <QScopedValueRollback>
+#include <QSet>
+#include <QSettings>
+#include <QShortcut>
+#include <QSplitter>
+#include <QStackedWidget>
+#include <QStatusBar>
+#include <QStyleOption>
+#include <QStyledItemDelegate>
+#include <QTabBar>
+#include <QTimer>
+#include <QToolBar>
+#include <QToolButton>
+#include <QWidgetAction>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <functional>
+#include <numeric>
+
+namespace Qafl::Shell
+{
+    namespace
+    {
+        struct Text
+        {
+            Q_DECLARE_TR_FUNCTIONS(Qafl::Shell)
+        };
+    }
+} // namespace Qafl::Shell
+
+namespace Qafl::Shell
+{
+    using detail::ButtonHeight;
+    using detail::EllipsisIconEngine;
+    using detail::NewItemButton;
+    using detail::NewItemIconSize;
+    using detail::Sidebar;
+    using detail::ThemeSwitcher;
+    using detail::TopBarHeight;
+    using detail::TopBarIconSize;
+    using detail::VaultSwitcherButton;
+    using detail::bindButton;
+    using detail::command;
+    using detail::countdownMinutes;
+    using detail::installMore;
+    using detail::installSearch;
+    using detail::installVaultSwitcher;
+    using detail::sidebarFor;
+    using detail::toolbarButton;
+    using detail::toolbarFocusOrder;
+
+    namespace
+    {
+        class SearchVisibility final : public QObject
+        {
+        public:
+            SearchVisibility(DatabaseTabWidget* tabs,
+                             QToolBar* toolbar,
+                             QAction* searchItem,
+                             QAction* spacerItem,
+                             QWidget* palette)
+                : QObject(searchItem)
+                , m_tabs(tabs)
+                , m_toolbar(toolbar)
+                , m_searchItem(searchItem)
+                , m_spacerItem(spacerItem)
+            {
+                if (palette) {
+                    palette->installEventFilter(this);
+                }
+                connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, this, &SearchVisibility::refresh);
+                connect(tabs, &DatabaseTabWidget::databaseLocked, this, &SearchVisibility::refresh);
+                connect(tabs, &DatabaseTabWidget::databaseUnlocked, this, &SearchVisibility::refresh);
+                connect(&Settings::changes(), &Settings::Changes::themeActiveChanged, this, &SearchVisibility::refresh);
+                refresh();
+            }
+
+        protected:
+            bool eventFilter(QObject*, QEvent* event) override
+            {
+                if (event->type() == QEvent::Show || event->type() == QEvent::Hide) {
+                    // The palette uses the toolbar field for input and positioning.
+                    m_paletteOpen = event->type() == QEvent::Show;
+                    refresh();
+                }
+                return false;
+            }
+
+        private:
+            void refresh()
+            {
+                const auto* vault = m_tabs->currentDatabaseWidget();
+                const bool visible = !isActive() || m_paletteOpen || (vault && !vault->isLocked());
+                const bool showSpacer = !visible && isActive();
+                bool changed = false;
+                if (visible != m_searchItem->isVisible()) {
+                    m_searchItem->setVisible(visible);
+                    changed = true;
+                }
+                if (m_spacerItem && showSpacer != m_spacerItem->isVisible()) {
+                    m_spacerItem->setVisible(showSpacer);
+                    changed = true;
+                }
+                if (changed) {
+                    // A shortcut can focus and use the field before the next layout event.
+                    m_toolbar->layout()->activate();
+                }
+            }
+
+            DatabaseTabWidget* const m_tabs;
+            QToolBar* const m_toolbar;
+            QAction* const m_searchItem;
+            QAction* const m_spacerItem;
+            bool m_paletteOpen = false;
+        };
+    } // namespace
+
+    void install(MainWindow* window, DatabaseTabWidget* tabs)
+    {
+        Menus::install(window, tabs);
+        Shortcuts::install(window);
+#ifdef KPXC_FEATURE_BROWSER
+        EnrollTotp::install(); // QAFL-HOOK: browser TOTP enrollment IPC
+#endif
+        auto* toolbar = window->findChild<QToolBar*>(QStringLiteral("toolBar"));
+        auto* search = toolbar->findChild<SearchWidget*>();
+        toolbar->setFixedHeight(TopBarHeight);
+        toolbar->setIconSize({TopBarIconSize, TopBarIconSize});
+        toolbar->setContentsMargins(14, 1, 14, 1);
+        if (auto* toolbarLayout = toolbar->layout()) {
+            toolbarLayout->setSpacing(12);
+        }
+
+        QAction* searchItem = nullptr;
+        for (auto* action : toolbar->actions()) {
+            if (toolbar->widgetForAction(action) == search) {
+                searchItem = action;
+            } else {
+                if (!action->isSeparator()) {
+                    // Preserve their window shortcut association when removing their toolbar buttons.
+                    window->addAction(action);
+                }
+                toolbar->removeAction(action);
+            }
+        }
+
+        class ToolbarSpacer final : public QWidget
+        {
+        public:
+            explicit ToolbarSpacer(QWidget* parent)
+                : QWidget(parent)
+            {
+                setObjectName(QStringLiteral("qaflToolbarSpacer"));
+                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+                setAttribute(Qt::WA_TransparentForMouseEvents);
+            }
+
+            QSize sizeHint() const override
+            {
+                return {1, 1};
+            }
+        };
+
+        auto* switcher = new VaultSwitcherButton(toolbar);
+        installVaultSwitcher(window, tabs, switcher);
+        toolbar->insertWidget(searchItem, switcher);
+        installSearch(tabs, search);
+        auto* toolbarSpacer = new ToolbarSpacer(toolbar);
+        auto* spacerItem = toolbar->addWidget(toolbarSpacer);
+        new SearchVisibility(tabs, toolbar, searchItem, spacerItem, window->findChild<QWidget*>(QStringLiteral("qaflCommandPalette")));
+
+        auto* add = new NewItemButton(toolbar);
+        auto* newEntry = command(window, "actionEntryNew");
+        add->bind(newEntry);
+        auto* addItem = toolbar->addWidget(add);
+        add->setIconSize({NewItemIconSize, NewItemIconSize});
+        NewItem::install(add, newEntry, command(window, "actionImport"));
+
+        auto* themeSwitcher = new ThemeSwitcher(toolbar);
+        toolbar->addWidget(themeSwitcher);
+
+        auto* lock = toolbarButton(toolbar, "qaflLock", Text::tr("Lock"));
+        lock->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        lock->setFixedHeight(Metrics::buttonHeight());
+        lock->setMinimumWidth(0);
+        lock->setMaximumWidth(QWIDGETSIZE_MAX);
+        bindButton(lock, command(window, "actionLockDatabase"), Text::tr("Lock"), true);
+        auto* lockItem = toolbar->addWidget(lock);
+        lock->setIconSize({TopBarIconSize, TopBarIconSize});
+
+        auto* pill = toolbarButton(toolbar, "qaflLockCountdown", Text::tr("Lock vault"));
+        pill->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        pill->setToolTip(Text::tr("Lock vault now"));
+        pill->setFixedHeight(Metrics::buttonHeight());
+        auto* pillItem = toolbar->addWidget(pill);
+        auto* lockAction = command(window, "actionLockDatabase");
+        QObject::connect(pill, &QToolButton::clicked, lockAction, &QAction::trigger);
+        auto* inactivity = window->findChild<InactivityTimer*>();
+        const QPointer<QTimer> idleTimer = inactivity ? inactivity->findChild<QTimer*>() : nullptr;
+        auto* countdownUpdate = new QTimer(pill);
+        const auto updateCountdown = [tabs, addItem, lockItem, pill, pillItem, idleTimer, lockAction, countdownUpdate] {
+            const auto* vault = tabs->currentDatabaseWidget();
+            const bool unlocked = isActive() && vault && !vault->isLocked();
+            addItem->setVisible(unlocked);
+            lockItem->setVisible(unlocked);
+            const int remaining = idleTimer ? idleTimer->remainingTime() : -1;
+            const bool idleLockEnabled = config()->get(Config::Security_LockDatabaseIdle).toBool();
+            const bool show = unlocked && remaining >= 0 && idleLockEnabled;
+            if (show) {
+                const int minutes = countdownMinutes(remaining);
+                const auto label = minutes ? Text::tr("%1m").arg(minutes) : Text::tr("< 1m");
+                const auto description = formatLockCountdown(remaining);
+                if (pill->text() != label || pill->accessibleName() != description) {
+                    pill->setText(label);
+                    pill->setToolTip(description);
+                    pill->setAccessibleName(description);
+                }
+                pill->setEnabled(lockAction->isEnabled());
+            }
+            pillItem->setVisible(show);
+            // State-driven refresh cadence: 0 Hz when locked/disabled, 5s when >=2m left, 1s when <2m.
+            if (!unlocked || !idleLockEnabled || !idleTimer) {
+                if (countdownUpdate->isActive()) {
+                    countdownUpdate->stop();
+                }
+            } else {
+                const int desiredInterval = (remaining >= 0 && remaining < 120000) ? 1000 : 5000;
+                if (!countdownUpdate->isActive() || countdownUpdate->interval() != desiredInterval) {
+                    countdownUpdate->start(desiredInterval);
+                }
+            }
+        };
+        QObject::connect(countdownUpdate, &QTimer::timeout, pill, updateCountdown);
+        QObject::connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, pill, updateCountdown);
+        QObject::connect(tabs, &DatabaseTabWidget::databaseLocked, pill, updateCountdown);
+        QObject::connect(tabs, &DatabaseTabWidget::databaseUnlocked, pill, updateCountdown);
+        QObject::connect(config(), &Config::changed, pill, [updateCountdown](Config::ConfigKey key) {
+            if (key == Config::Security_LockDatabaseIdle || key == Config::Security_LockDatabaseIdleSeconds) {
+                updateCountdown();
+            }
+        });
+        QObject::connect(tabs, &QTabWidget::tabCloseRequested, pill, [pill, updateCountdown](int) {
+            QTimer::singleShot(0, pill, updateCountdown);
+        });
+        QObject::connect(lockAction, &QAction::changed, pill, updateCountdown);
+        updateCountdown();
+
+        auto* focusMode = new QAction(Text::tr("Focus mode"), window);
+        focusMode->setObjectName(QStringLiteral("qaflFocusMode"));
+        focusMode->setCheckable(true);
+        focusMode->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F));
+        focusMode->setShortcutContext(Qt::WindowShortcut);
+        focusMode->setIcon(icons()->icon(QStringLiteral("panel-left")));
+        window->addAction(focusMode);
+
+        auto* scanQrAction = new QAction(Text::tr("Scan 2FA QR code…"), window);
+        scanQrAction->setObjectName(QStringLiteral("qaflActionScanQr"));
+        scanQrAction->setIcon(icons()->icon(QStringLiteral("qrcode")));
+        installThemeRefresh(window, [scanQrAction = QPointer<QAction>(scanQrAction)] {
+            if (scanQrAction) {
+                scanQrAction->setIcon(icons()->icon(QStringLiteral("qrcode")));
+            }
+        });
+        window->addAction(scanQrAction);
+        QObject::connect(scanQrAction, &QAction::triggered, window, [window, tabs, scanQrAction] {
+            const QPointer<QLineEdit> otpTarget =
+                qobject_cast<QLineEdit*>(scanQrAction->property("qaflOtpTarget").value<QObject*>());
+            scanQrAction->setProperty("qaflOtpTarget", QVariant());
+
+            const auto applyPayload = [window, tabs, otpTarget](const QString& payload) {
+                if (payload.trimmed().isEmpty()) {
+                    return;
+                }
+                if (otpTarget) {
+                    otpTarget->setText(payload);
+                    emit otpTarget->textEdited(payload);
+                    Motion::showToast(window, Text::tr("2FA QR code scanned"));
+                    return;
+                }
+#ifdef KPXC_FEATURE_BROWSER
+                if (auto* current = tabs->currentDatabaseWidget(); current && !current->isLocked()) {
+                    if (EnrollTotp::enrollFromUri(window, current, payload)) {
+                        Motion::showToast(window, Text::tr("2FA verification code saved"));
+                    }
+                }
+#else
+                Q_UNUSED(tabs)
+                Motion::showToast(window, Text::tr("2FA QR code decoded"));
+#endif
+            };
+
+            QMenu qrMenu(window);
+            qrMenu.setObjectName(QStringLiteral("qaflQrScanMenu"));
+            const bool canDecode = QrScanner::isDecoderAvailable();
+            auto* screenAct = qrMenu.addAction(icons()->icon(QStringLiteral("monitor")),
+                                               Text::tr("Scan QR from screen"));
+            auto* clipAct = qrMenu.addAction(icons()->icon(QStringLiteral("clipboard-text")),
+                                             Text::tr("Read QR from clipboard"));
+            auto* fileAct = qrMenu.addAction(icons()->icon(QStringLiteral("document-open")),
+                                             Text::tr("Import QR image…"));
+            screenAct->setEnabled(canDecode);
+            clipAct->setEnabled(canDecode);
+            fileAct->setEnabled(canDecode);
+
+            QAction* chosen = qrMenu.exec(QCursor::pos());
+            if (!chosen) {
+                return;
+            }
+            if (chosen == screenAct) {
+                auto* overlay = new QrScanner::ScreenSnipOverlay();
+                QObject::connect(overlay, &QrScanner::ScreenSnipOverlay::qrDecoded, window,
+                                 [overlay, applyPayload](const QString& payload) {
+                                     applyPayload(payload);
+                                     overlay->deleteLater();
+                                 });
+                QObject::connect(overlay, &QrScanner::ScreenSnipOverlay::scanFailed, window,
+                                 [window, overlay](const QString& err) {
+                                     Motion::showToast(window, err);
+                                     overlay->deleteLater();
+                                 });
+                QObject::connect(overlay, &QrScanner::ScreenSnipOverlay::canceled, overlay, &QObject::deleteLater);
+                overlay->startCapture();
+            } else if (chosen == clipAct) {
+                const auto res = QrScanner::scanFromClipboard();
+                if (res.ok) {
+                    applyPayload(res.payload);
+                } else if (!res.error.isEmpty()) {
+                    Motion::showToast(window, res.error);
+                }
+            } else if (chosen == fileAct) {
+                const auto res = QrScanner::scanFromFile(window);
+                if (res.ok) {
+                    applyPayload(res.payload);
+                } else if (!res.error.isEmpty()) {
+                    Motion::showToast(window, res.error);
+                }
+            }
+        });
+        const auto applyFocusToVault = [focusMode](DatabaseWidget* db) {
+            if (!db) {
+                return;
+            }
+            if (auto* sidebar = sidebarFor(db); sidebar && sidebar->parentWidget()) {
+                sidebar->parentWidget()->setVisible(!focusMode->isChecked() && !config()->get(Config::GUI_HideGroupPanel).toBool());
+            }
+        };
+        QObject::connect(focusMode, &QAction::toggled, window, [tabs, applyFocusToVault](bool) {
+            for (int index = 0; index < tabs->count(); ++index) {
+                applyFocusToVault(tabs->databaseWidgetFromIndex(index));
+            }
+        });
+        if (auto* showPanelAction = command(window, "actionShowGroupPanel")) {
+            QObject::connect(showPanelAction, &QAction::toggled, focusMode, [focusMode](bool) {
+                if (focusMode->isChecked()) {
+                    const QSignalBlocker blocker(focusMode);
+                    focusMode->setChecked(false);
+                }
+            });
+        }
+
+        auto* more = toolbarButton(toolbar, "qaflMore", Text::tr("More"));
+        more->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        more->setFixedSize(ButtonHeight, ButtonHeight);
+        const auto updateMoreIcon = [more] {
+            QIcon icon = icons()->icon(QStringLiteral("ellipsis"));
+            more->setIcon(icon.isNull() ? QIcon(new EllipsisIconEngine()) : icon);
+        };
+        updateMoreIcon();
+        installThemeRefresh(more, updateMoreIcon);
+        more->setAccessibleName(Text::tr("More"));
+        more->setToolTip(Text::tr("More"));
+        installMore(window, tabs, more);
+        toolbar->addWidget(more);
+        more->setIconSize({TopBarIconSize, TopBarIconSize});
+        const auto focusOrder = toolbarFocusOrder(window);
+        for (qsizetype i = 1; i < focusOrder.size(); ++i) {
+            QWidget::setTabOrder(focusOrder[i - 1], focusOrder[i]);
+        }
+
+        auto* tabBar = tabs->findChild<QTabBar*>(QString{}, Qt::FindDirectChildrenOnly);
+        auto* separator = window->findChild<QWidget*>(QStringLiteral("toolbarSeparator"));
+        const auto hideTabBar = [tabs, tabBar, separator] {
+            if (tabBar) {
+                tabBar->hide();
+            }
+            tabs->setFocusProxy(nullptr);
+            tabs->setFocusPolicy(Qt::NoFocus);
+            if (separator && tabs->count() > 0) {
+                separator->setVisible(true);
+            }
+        };
+        QObject::connect(tabs, &DatabaseTabWidget::tabVisibilityChanged, tabs, hideTabBar);
+        hideTabBar();
+        auto* safety = command(window, "actionWatchtower");
+        auto* settingsAction = command(window, "actionSettings");
+        auto* autoTypeAction = command(window, "actionEntryAutoType");
+        auto* searchEdit = search ? search->findChild<QLineEdit*>(QStringLiteral("searchEdit")) : nullptr;
+        const auto addSidebar = [tabs, safety, settingsAction, autoTypeAction, searchEdit, applyFocusToVault](DatabaseWidget* database) {
+            new Sidebar(database, tabs, safety, settingsAction, autoTypeAction, searchEdit);
+            applyFocusToVault(database);
+        };
+        QObject::connect(tabs, &DatabaseTabWidget::databaseOpened, tabs, addSidebar);
+        for (int index = 0; index < tabs->count(); ++index) {
+            addSidebar(tabs->databaseWidgetFromIndex(index));
+        }
+
+        if (auto* sb = window->statusBar()) {
+            sb->setVisible(!isActive());
+            installThemeRefresh(sb, [sb] { sb->setVisible(!isActive()); });
+        }
+
+#ifndef Q_OS_MACOS
+        // Hide the legacy menubar once on first launch without forcing a synchronous config()->sync() disk flush.
+        if (!config()->isManaged(Config::GUI_HideMenubar) && !config()->get(Config::GUI_HideMenubar).toBool()) {
+            QSettings preferences(config()->getFileName(), QSettings::IniFormat);
+            if (!preferences.contains(QStringLiteral("GUI/HideMenubar"))) {
+                if (auto* showMenubar = command(window, "actionShowMenubar")) {
+                    showMenubar->setChecked(false);
+                }
+            }
+        }
+#endif
+    }
+
+    bool moveFocus(MainWindow* window, DatabaseWidget* database, bool next)
+    {
+        const auto order = toolbarFocusOrder(window);
+        auto* focused = QApplication::focusWidget();
+        const auto index = order.indexOf(focused);
+        if (index < 0 && (!focused || !database->isAncestorOf(focused))) {
+            return false;
+        }
+
+        const int step = next ? 1 : -1;
+        const auto reason = next ? Qt::TabFocusReason : Qt::BacktabFocusReason;
+        auto i = index >= 0 ? index + step : (next ? 0 : order.size() - 1);
+        for (; i >= 0 && i < order.size(); i += step) {
+            auto* control = order[i];
+            if (control->isVisible() && control->isEnabled()) {
+                control->setFocus(reason);
+                return true;
+            }
+        }
+        if (index >= 0) {
+            database->setFocus(reason);
+            return true;
+        }
+        return false;
+    }
+
+    void insertSidebarInFocusOrder(QList<QWidget*>& sequence, QWidget* groupView)
+    {
+        // Sidebar is a local QWidget subclass with no Qt meta-object of its own.
+        if (auto* sidebar = dynamic_cast<Sidebar*>(groupView->parentWidget())) {
+            sidebar->insertFocusOrder(sequence);
+        }
+    }
+
+    bool isHomeVisible(const DatabaseWidget* database)
+    {
+        const auto* sidebar = sidebarFor(database);
+        return sidebar && sidebar->isHomeVisible();
+    }
+
+    void hideHome(DatabaseWidget* database)
+    {
+        if (auto* sidebar = sidebarFor(database)) {
+            sidebar->hideHome();
+        }
+    }
+
+    void showSafety(DatabaseWidget* database)
+    {
+        if (isActive()) {
+            if (auto* sidebar = sidebarFor(database)) {
+                sidebar->showSafety();
+            }
+        }
+    }
+
+    bool restoreSidebarSearch(DatabaseWidget* database)
+    {
+        if (auto* sidebar = sidebarFor(database); sidebar && sidebar->restoreSidebarSearch()) {
+            return true;
+        }
+        return Layout::isSidebarQuery(database->getCurrentSearch());
+    }
+
+    QString sidebarSearchTitle(const QString& query)
+    {
+        if (query == u"*") {
+            return Text::tr("All items");
+        }
+        if (Layout::isFavoritesQuery(query)) {
+            return Text::tr("Favorites");
+        }
+        const auto* type = Layout::typeFromQuery(query);
+        return type ? NewItem::typeName(*type) : QString();
+    }
+
+    void refreshCategoriesNow(DatabaseWidget* database)
+    {
+        if (auto* sidebar = sidebarFor(database)) {
+            sidebar->refreshCategoriesNow();
+        }
+    }
+
+    QString formatLockCountdown(int remainingMs)
+    {
+        const int minutes = countdownMinutes(remainingMs);
+        return minutes ? Text::tr("Locks in %n min", nullptr, minutes) : Text::tr("Locks in under a minute");
+    }
+
+    void setCloudSyncStatus(DatabaseWidget* database, const QString& subtitle, int statusKind)
+    {
+        if (!database || QCoreApplication::closingDown()) {
+            return;
+        }
+        database->setProperty("qaflCloudSyncSubtitle", subtitle);
+        database->setProperty("qaflCloudSyncKind", statusKind);
+        if (auto* top = database->window(); top && top != database) {
+            if (auto* switcher = top->findChild<QToolButton*>(QStringLiteral("qaflVaultSwitcher"))) {
+                // Trigger a lightweight vault-label refresh if this database is active.
+                if (auto* tabs = top->findChild<DatabaseTabWidget*>()) {
+                    if (tabs->currentDatabaseWidget() == database) {
+                        emit tabs->tabNameChanged();
+                    }
+                }
+                switcher->update();
+            }
+        }
+    }
+
+    void setBrowserHubWidget(DatabaseWidget* database, QWidget* hubWidget)
+    {
+        if (auto* sidebar = sidebarFor(database)) {
+            sidebar->setBrowserHubWidget(hubWidget);
+        }
+    }
+
+    void showBrowserHub(DatabaseWidget* database)
+    {
+        if (isActive()) {
+            if (auto* sidebar = sidebarFor(database)) {
+                sidebar->showBrowserHub();
+            }
+        }
+    }
+} // namespace Qafl::Shell
