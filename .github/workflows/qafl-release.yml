@@ -454,9 +454,12 @@ jobs:
           }
 
           # Always a draft: the owner reviews it and publishes it by hand.
+          # Hand-written notes (docs/releases/TEMPLATE.md layout) win; fall back to generated notes.
+          $notesFile = "docs/releases/v$ver.md"
+          $notesArgs = if (Test-Path -LiteralPath $notesFile) { @('--notes-file', $notesFile) } else { @('--generate-notes') }
           $ghArgs = @('release', 'create', $tag) + $assets + @(
-            '--title', "Qafl $ver",
-            '--generate-notes',
+            '--title', "Qafl $ver"
+          ) + $notesArgs + @(
             '--draft',
             '--verify-tag'
           )
