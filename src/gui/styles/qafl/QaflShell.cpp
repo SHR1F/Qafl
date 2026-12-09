@@ -2471,6 +2471,15 @@ namespace Qafl::Shell
                     // QaflLayout uses these properties to size the tag and saved-search lists.
                     m_splitter->setProperty("qaflRailMode", showTags ? QStringLiteral("tags") : QString());
                     m_tagsSection->setProperty("qaflRailHidden", !showTags);
+                    if (!showTags) {
+                        // The tags sizing pass pins a fixed height; release it so the
+                        // hidden section stops reserving space above the footer.
+                        if (m_tagsSection->minimumHeight() != 0
+                            || m_tagsSection->maximumHeight() != QWIDGETSIZE_MAX) {
+                            m_tagsSection->setMinimumHeight(0);
+                            m_tagsSection->setMaximumHeight(QWIDGETSIZE_MAX);
+                        }
+                    }
                 }
                 updateEmptyNotice();
                 m_fillSpacer->setVisible(!showFolders);
