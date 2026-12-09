@@ -78,6 +78,7 @@
 #include <QHash>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLayout>
 #include <QLineEdit>
 #include <QListView>
 #include <QLocale>
@@ -86,6 +87,7 @@
 #include <QMenuBar>
 #include <QPainter>
 #include <QPushButton>
+#include <QResizeEvent>
 #include <QScopeGuard>
 #include <QSet>
 #include <QSettings>
@@ -3581,6 +3583,164 @@ private slots:
             QCOMPARE(arHeading->layoutDirection(), Qt::RightToLeft);
             QVERIFY(arOpenSafety->mapTo(&arWindow, QPoint(0, 0)).x() < arHeading->mapTo(&arWindow, QPoint(0, 0)).x());
         }
+    }
+
+    void testHomeAndPreviewResizeSweep()
+    {
+        // Regression test for the stack-overflow resize loop seen on Windows CI: a
+        // widgetResizable scroll body was resized alternately between two sizes because
+        // its minimum width depended on its current width (preview password-row buttons
+        // switching text/icon-only). Count body resizes per layout pass over a size sweep;
+        // the counter breaks the recursion (by swallowing the resize) so a failure is
+        // reported cleanly instead of overflowing the stack.
+        const auto clock = FixedClock::install(Clock::datetime(2026, 6, 18, 10, 0, 0));
+        const auto restoreZoom = qScopeGuard([] { Qafl::Settings::setUiZoomPercent(100); });
+        Q_UNUSED(restoreZoom);
+
+        auto seedDb = makeVault("HomeSweepVault", true);
+        auto* root = seedDb->rootGroup();
+        addEntry(root, QStringLiteral("Weak Portal"), QStringLiteral("sam"), QStringLiteral("qwerty123"));
+        addEntry(root, QStringLiteral("Shared Bank"), QStringLiteral("sam"), QStringLiteral("TKNringReusedPw71#Zq9!mK4$"));
+        addEntry(root, QStringLiteral("Shared Backup"), QStringLiteral("sam"), QStringLiteral("TKNringReusedPw71#Zq9!mK4$"));
+        addEntry(root, QStringLiteral("Strong Cloud"), QStringLiteral("sam"), QStringLiteral("TKNringStrongPw93#vR2!xW8$"));
+        addEntry(root, QStringLiteral("Strong Mail"), QStringLiteral("sam"), QStringLiteral("TKNringMailPw47#hJ5!nC9$"));
+        const QString vaultPath = m_configDir.filePath("home-sweep.kdbx");
+        QVERIFY(seedDb->saveAs(vaultPath));
+
+        struct ResizeCounter final : public QObject
+        {
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (bodies.contains(watched) && event->type() == QEvent::Resize) {
+                    ++count;
+                    if (sizes.size() < 40) {
+                        sizes.append(static_cast<QResizeEvent*>(event)->size());
+                    }
+                    if (count > limit) {
+                        tripped = true;
+                        return true;
+                    }
+                }
+                return QObject::eventFilter(watched, event);
+            }
+            void reset()
+            {
+                count = 0;
+                tripped = false;
+                sizes.clear();
+            }
+            QList<QObject*> bodies;
+            int count = 0;
+            int limit = 20;
+            bool tripped = false;
+            QList<QSize> sizes;
+        };
+        ResizeCounter counter;
+
+        const auto unlockAndCollectBodies = [&counter, &vaultPath](DatabaseTabWidget* tabs,
+                                                                  DatabaseWidget*& dbWidgetOut) {
+            auto* dbWidget = new DatabaseWidget(vaultPath, tabs);
+            tabs->addDatabaseTab(dbWidget);
+            QCoreApplication::processEvents();
+            dbWidget->performUnlockDatabase(QStringLiteral("shell-test"));
+            dbWidgetOut = dbWidget;
+            counter.bodies.clear();
+            for (const auto* name : {"qaflHomeBody", "entryGeneralWidget", "groupGeneralWidget"}) {
+                if (auto* body = dbWidget->findChild<QWidget*>(QLatin1String(name))) {
+                    counter.bodies.append(body);
+                    body->installEventFilter(&counter);
+                }
+            }
+            counter.reset();
+            auto* homePage = dbWidget->findChild<QWidget*>("qaflHomePage");
+            auto* summary = homePage ? homePage->findChild<QLabel*>("qaflHomeSafetySummary") : nullptr;
+            for (int i = 0; summary && i < 200 && summary->text() == QStringLiteral("Checking vault on this device…");
+                 ++i) {
+                QCoreApplication::processEvents();
+                QTest::qWait(5);
+            }
+            QCoreApplication::processEvents();
+        };
+
+        QString firstFailure;
+        for (const int zoom : {100, 125, 150}) {
+            Qafl::Settings::setUiZoomPercent(zoom);
+            auto& window = createWindow();
+            const auto hideWindow = qScopeGuard([&] { window.hide(); });
+            Q_UNUSED(hideWindow);
+            window.resize(1280, 800);
+            window.show();
+            QCoreApplication::processEvents();
+            auto* tabs = window.findChild<DatabaseTabWidget*>("tabWidget");
+            QVERIFY(tabs);
+
+            DatabaseWidget* dbWidget = nullptr;
+            unlockAndCollectBodies(tabs, dbWidget);
+            QVERIFY(dbWidget && !dbWidget->isLocked());
+            QVERIFY(!counter.bodies.isEmpty());
+
+            const int widthStep = zoom == 100 ? 25 : 50;
+            const int heightStep = zoom == 100 ? 25 : 50;
+            for (int w = 900; w <= 1600 && firstFailure.isEmpty(); w += widthStep) {
+                for (int h = 500; h <= 1000; h += heightStep) {
+                    counter.reset();
+                    window.resize(w, h);
+                    QCoreApplication::processEvents();
+                    QCoreApplication::processEvents();
+                    if (counter.tripped || counter.count > counter.limit) {
+                        QStringList sizeTexts;
+                        for (const auto& countedSize : counter.sizes) {
+                            sizeTexts.append(
+                                QStringLiteral("%1x%2").arg(countedSize.width()).arg(countedSize.height()));
+                        }
+                        firstFailure = QStringLiteral("zoom=%1 w=%2 h=%3 resizes=%4 sizes=%5")
+                                           .arg(zoom)
+                                           .arg(w)
+                                           .arg(h)
+                                           .arg(counter.count)
+                                           .arg(sizeTexts.join(QLatin1Char(',')));
+                        for (auto* watched : counter.bodies) {
+                            if (auto* body = qobject_cast<QWidget*>(watched)) {
+                                if (body->layout()) {
+                                    body->layout()->activate();
+                                }
+                            }
+                        }
+                        QCoreApplication::processEvents();
+                        break;
+                    }
+                }
+            }
+            if (!firstFailure.isEmpty()) {
+                break;
+            }
+
+            // Also unlock fresh (locked tab, window shown) at the sizes where the
+            // original crash reproduced, not only resize an unlocked window.
+            if (zoom == 100) {
+                for (const auto size : {QSize(1000, 600), QSize(1100, 700), QSize(900, 900)}) {
+                    counter.bodies.clear();
+                    delete dbWidget;
+                    dbWidget = nullptr;
+                    QCoreApplication::processEvents();
+                    window.resize(size);
+                    window.show();
+                    QCoreApplication::processEvents();
+                    unlockAndCollectBodies(tabs, dbWidget);
+                    QVERIFY(dbWidget && !dbWidget->isLocked());
+                    if (counter.tripped || counter.count > counter.limit) {
+                        firstFailure = QStringLiteral("unlock zoom=%1 w=%2 h=%3 resizes=%4")
+                                           .arg(zoom)
+                                           .arg(size.width())
+                                           .arg(size.height())
+                                           .arg(counter.count);
+                        break;
+                    }
+                }
+            }
+            window.hide();
+        }
+        QVERIFY2(firstFailure.isEmpty(), qPrintable(firstFailure));
     }
 
     void testKeyboardShortcutsOverlay()
