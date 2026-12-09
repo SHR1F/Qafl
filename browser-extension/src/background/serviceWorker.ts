@@ -223,6 +223,30 @@ async function saveSettings(patch: Partial<Settings>) {
   return state();
 }
 
+async function fillBestLogin() {
+  await refresh();
+  if (vault.connection !== 'connected') return;
+  const context = await activeContext();
+  if (!context) return;
+  const epoch = revision;
+  const entry = (await matches(context).catch(() => []))[0];
+  if (!entry || epoch !== revision || !sameContext(await activeContext(), context)) return;
+  // Same frameFill path as the popup: the content script still applies its
+  // origin, visibility, field and safe-destination checks before filling.
+  await chrome.tabs.sendMessage(context.tabId, {
+    type: 'frameFill', expectedUrl: context.url.href, uuid: entry.uuid,
+  } satisfies FrameMessage, { frameId: context.frameId }).catch(() => false);
+}
+
+async function openGeneratorPopup() {
+  await chrome.storage.local.set({ popupView: 'generator' });
+  try {
+    await chrome.action.openPopup();
+  } catch {
+    // The popup still opens on its generator view next time it is shown.
+  }
+}
+
 async function menuListing(session: MenuSession): Promise<MenuListing> {
   const base = await listing(session.context);
   return { ...base, kind: session.kind };
@@ -436,6 +460,23 @@ async function pageRequest(message: RuntimeRequest, popup: boolean, sender: chro
   }
   if (!popup) throw new Error('Popup only');
   const context = await activeContext();
+  if (message.type === 'save') {
+    // Popup-initiated save on the active site. There is no content-script draft,
+    // so the token is empty; the bounds and vault call mirror the draft save.
+    if (!context || !settings.save || settings.neverAsk.includes(context.url.origin)
+      || !bounded(message.username, 2048) || !bounded(message.password, 4096) || !message.password
+      || !bounded(message.title, 2048)) throw new Error('Request rejected');
+    await refresh();
+    if (vault.connection !== 'connected') throw new Error('Request rejected');
+    const epoch = revision;
+    const entries = await matches(context).catch(() => null);
+    if (!entries || epoch !== revision || !sameContext(await activeContext(), context)
+      || !settings.save || settings.neverAsk.includes(context.url.origin)) throw new Error('Request rejected');
+    if (!entries.some(item => item.username === message.username && item.password === message.password)) {
+      await vault.save(context.url.href, message.username, message.password);
+    }
+    return true;
+  }
   if (message.type === 'matches') {
     await refresh();
     return listing(context);
@@ -491,6 +532,12 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
       if (session.context.tabId === tabId && siteUrl(change.url)?.origin !== session.context.url.origin) dropMenu(token);
     }
   }
+});
+
+chrome.commands?.onCommand.addListener(command => {
+  if (command === 'fill-login') void ready.then(fillBestLogin).catch(() => {});
+  else if (command === 'generate-password') void ready.then(openGeneratorPopup).catch(() => {});
+  // _execute_action is handled by the browser, which opens the action popup.
 });
 
 chrome.tabs.onRemoved.addListener(tabId => {

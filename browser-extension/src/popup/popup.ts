@@ -2,6 +2,7 @@ import { defaultGenerator, generatePassword } from '../shared/generator';
 import { defaults, request } from '../shared/messages';
 import type { FrameMessage, Listing, LoginSummary, Settings, ViewState } from '../shared/messages';
 import { appearance, avatar, button, clipboardClearSeconds, copyText, darkScheme, icon, localizer, node, otpSeconds, passwordPreview, statusDot } from '../shared/ui';
+import { clampSelected, escapeAction, filterLogins, moveSelected, popupShortcut } from './navigation';
 
 const toolbar = document.querySelector<HTMLElement>('#toolbar')!;
 const tabs = document.querySelector<HTMLElement>('#tabs')!;
@@ -14,13 +15,36 @@ let loading = true;
 let busy = false;
 let refreshVersion = 0;
 let query = '';
+let selected = 0;
+let currentRows: LoginSummary[] = [];
+let updateResults: (() => void) | undefined;
+let pendingFocus = true;
+let siteTitle = '';
+let showSaveForm = false;
+let saveTitle = '';
+let saveUsername = '';
+let savePassword = '';
+let filling = false;
 let otpTimer: ReturnType<typeof setInterval> | undefined;
 let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
 const generatorOptions = { ...defaultGenerator };
 let generated = generatePassword(generatorOptions);
 const t = localizerForView;
-render();
-void refresh();
+void start();
+
+async function start() {
+  try {
+    const stored = await chrome.storage?.local.get('popupView');
+    if (stored?.popupView === 'generator') {
+      tab = 'generator';
+      await chrome.storage?.local.remove?.('popupView');
+    }
+  } catch {
+    // Opening on the logins view is the default.
+  }
+  render();
+  await refresh();
+}
 
 function localizerForView(...args: Parameters<ReturnType<typeof localizer>>) {
   return localizer(view.settings)(...args);
@@ -39,8 +63,18 @@ async function refresh() {
   try {
     const result = await request<Listing>({ type: 'matches' });
     if (version !== refreshVersion) return;
+    if (result.url !== listing.url) {
+      showSaveForm = false;
+      savePassword = '';
+    }
     listing = result;
     view = result.state;
+    try {
+      const page = listing.tabId === undefined ? undefined : await chrome.tabs?.get?.(listing.tabId);
+      if (version === refreshVersion) siteTitle = page?.title || listing.host;
+    } catch {
+      if (version === refreshVersion) siteTitle = listing.host;
+    }
   } catch {
     if (version === refreshVersion) listing = { entries: [], url: '', host: '', state: view };
   } finally {
@@ -82,6 +116,7 @@ function changeTab(value: 'logins' | 'generator', focus = false) {
 }
 
 function render() {
+  const activeId = document.activeElement instanceof HTMLElement ? document.activeElement.id : '';
   clearInterval(otpTimer);
   appearance(document.documentElement, view.settings);
   document.title = t('brand');
@@ -89,21 +124,25 @@ function render() {
   const identity = node('div', 'identity', node('strong', '', view.vaultName || t('brand')),
     node('small', '', statusDot(status), loading ? t('loading') : t(status)));
   const lock = button(t(status === 'locked' ? 'unlock' : 'lock'), status === 'locked' ? 'unlock' : 'lock', 'ghost icon-button', true);
+  lock.id = 'toolbar-lock';
   lock.disabled = busy || !['connected', 'locked'].includes(status);
   lock.addEventListener('click', event => { if (event.isTrusted) void connectionAction(status === 'locked' ? 'unlock' : 'lock'); });
   const theme = button(t('theme') + ' · ' + t(view.settings.theme), document.documentElement.dataset.theme === 'dark' ? 'moon' : 'sun',
     'ghost icon-button', true);
+  theme.id = 'toolbar-theme';
   theme.addEventListener('click', event => {
     if (!event.isTrusted) return;
     const current = view.settings.theme;
     void setPreferences({ theme: current === 'system' ? 'light' : current === 'light' ? 'dark' : 'system' });
   });
   const language = button(view.settings.language === 'en' ? 'EN' : 'ع', undefined, 'ghost icon-button language');
+  language.id = 'toolbar-language';
   language.setAttribute('aria-label', t('language'));
   language.addEventListener('click', event => {
     if (event.isTrusted) void setPreferences({ language: view.settings.language === 'en' ? 'ar' : 'en' });
   });
   const settings = button(t('settings'), 'settings', 'ghost icon-button', true);
+  settings.id = 'toolbar-settings';
   settings.addEventListener('click', event => { if (event.isTrusted) void chrome.runtime.openOptionsPage(); });
   toolbar.replaceChildren(icon('crest', 24), identity, node('div', 'toolbar-actions', lock, theme, language, settings));
   tabs.setAttribute('aria-label', t('brand'));
@@ -128,6 +167,41 @@ function render() {
   panel.setAttribute('aria-labelledby', 'tab-' + tab);
   if (tab === 'logins') renderLogins();
   else renderGenerator();
+  if (activeId && document.getElementById(activeId)) {
+    pendingFocus = false;
+    document.getElementById(activeId)?.focus();
+  }
+}
+
+function focusDefault() {
+  if (loading || busy || !pendingFocus) return;
+  pendingFocus = false;
+  if (tab === 'generator') {
+    document.getElementById('generator-copy')?.focus();
+    return;
+  }
+  if (view.connection !== 'connected') {
+    document.getElementById('connection-action')?.focus();
+    return;
+  }
+  const search = document.getElementById('search') as HTMLInputElement | null;
+  if (search && !search.disabled) {
+    search.focus();
+    return;
+  }
+  (document.getElementById('save-new') ?? panel.querySelector<HTMLElement>('button.primary'))?.focus();
+}
+
+function paintSelection(scroll = false) {
+  const rows = [...panel.querySelectorAll<HTMLElement>('.login[data-index]')];
+  rows.forEach((row, index) => {
+    const active = index === selected;
+    row.dataset.active = String(active);
+    row.setAttribute('aria-selected', String(active));
+    if (active && scroll) row.scrollIntoView?.({ block: 'nearest' });
+  });
+  const search = panel.querySelector<HTMLInputElement>('#search');
+  if (search) search.setAttribute('aria-activedescendant', selected >= 0 ? rows[selected]?.id ?? '' : '');
 }
 
 function emptyState(title: string, description: string, graphic: 'lock' | 'key' | 'link' | 'globe', action?: HTMLButtonElement) {
@@ -147,16 +221,27 @@ function renderLogins() {
   search.spellcheck = false;
   search.autocomplete = 'off';
   search.disabled = view.connection !== 'connected' || !listing.entries.length;
+  search.setAttribute('role', 'combobox');
+  search.setAttribute('aria-expanded', 'true');
+  search.setAttribute('aria-controls', 'matches');
+  search.setAttribute('aria-autocomplete', 'list');
+  search.setAttribute('aria-describedby', 'keyboard-hint');
   const shortcut = node('kbd', '', '/');
   shortcut.setAttribute('aria-hidden', 'true');
   const results = node('div', 'matches');
+  results.id = 'matches';
+  results.setAttribute('role', 'listbox');
+  results.setAttribute('aria-label', t('logins'));
   const site = node('div', 'site');
   const count = node('span', 'tech');
   if (listing.host) site.append(node('div', 'host', icon('globe'), node('span', 'tech', listing.host)), count);
   else site.hidden = true;
-  panel.replaceChildren(node('label', 'search', icon('search'), search, shortcut), site, results);
+  const hint = node('span', 'visually-hidden', t('keyboard'));
+  hint.id = 'keyboard-hint';
+  panel.replaceChildren(node('label', 'search', icon('search'), search, shortcut, hint), site, results, saveAreaElement());
   const update = () => {
     clearInterval(otpTimer);
+    currentRows = [];
     const { connection } = view;
     if (loading || busy) {
       results.replaceChildren(emptyState(t(loading ? 'loading' : 'working'), '', 'link'));
@@ -165,38 +250,153 @@ function renderLogins() {
     if (connection !== 'connected') {
       const action = connection === 'locked' ? 'unlock' : connection === 'unpaired' ? 'pair' : 'retry';
       const control = button(t(action), action === 'unlock' ? 'unlock' : action === 'pair' ? 'link' : 'refresh', 'primary');
+      control.id = 'connection-action';
       control.addEventListener('click', event => { if (event.isTrusted) void connectionAction(action); });
       results.replaceChildren(emptyState(t(connection), t(connection === 'locked' ? 'lockedHint'
         : connection === 'unpaired' ? 'unpairedHint' : 'disconnectedHint'), connection === 'locked' ? 'lock' : 'link', control));
+      focusDefault();
       return;
     }
     if (!listing.host) {
       results.replaceChildren(emptyState(t('unsupported'), '', 'globe'));
+      focusDefault();
       return;
     }
-    const q = query.trim().toLocaleLowerCase();
-    const rows = listing.entries.filter(entry => (entry.title + '\n' + entry.username).toLocaleLowerCase().includes(q));
+    const rows = filterLogins(listing.entries, query);
+    selected = clampSelected(selected, rows.length);
+    currentRows = rows;
     count.textContent = String(rows.length);
     if (!rows.length) {
       const action = button(t('generate'), 'key', 'primary');
       action.addEventListener('click', event => { if (event.isTrusted) changeTab('generator'); });
-      results.replaceChildren(q ? emptyState(t('noResults'), '', 'key')
+      results.replaceChildren(query.trim() ? emptyState(t('noResults'), '', 'key')
         : emptyState(t('empty'), view.settings.save ? t('emptyHint') : '', 'key', action));
+      focusDefault();
       return;
     }
     const ticks: ((seconds: number) => void)[] = [];
-    results.replaceChildren(...rows.map(entry => loginRow(entry, ticks)));
+    results.replaceChildren(...rows.map((entry, index) => loginRow(entry, ticks, index)));
+    paintSelection();
     if (ticks.length) {
       const tick = () => ticks.forEach(updateTick => updateTick(otpSeconds()));
       tick();
       otpTimer = setInterval(tick, 1000);
     }
+    focusDefault();
   };
-  search.addEventListener('input', () => { query = search.value; update(); });
+  updateResults = update;
+  search.addEventListener('input', () => { query = search.value; selected = 0; update(); });
   update();
 }
 
-function loginRow(entry: LoginSummary, ticks: ((seconds: number) => void)[]) {
+function saveAreaElement() {
+  if (view.connection !== 'connected' || !listing.host || !view.settings.save || tab !== 'logins') return node('div');
+  if (!showSaveForm) {
+    const action = button(t('saveNewLogin'), 'key', 'ghost save-new');
+    action.id = 'save-new';
+    action.addEventListener('click', event => { if (event.isTrusted) openSaveForm(); });
+    return action;
+  }
+  const title = node('input');
+  title.id = 'save-title';
+  title.value = saveTitle;
+  const username = node('input');
+  username.id = 'save-username';
+  username.value = saveUsername;
+  const password = node('input');
+  password.id = 'save-password';
+  password.type = 'password';
+  password.value = savePassword;
+  for (const input of [title, username, password]) {
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+  }
+  title.maxLength = 2048;
+  username.maxLength = 2048;
+  password.maxLength = 4096;
+  title.addEventListener('input', () => { saveTitle = title.value; });
+  username.addEventListener('input', () => { saveUsername = username.value; });
+  password.addEventListener('input', () => { savePassword = password.value; });
+  const save = button(t('save'), undefined, 'primary');
+  save.id = 'save-submit';
+  save.addEventListener('click', event => { if (event.isTrusted) void submitSaveForm(); });
+  const cancel = button(t('cancel'), undefined, 'ghost');
+  cancel.id = 'save-cancel';
+  cancel.addEventListener('click', event => { if (event.isTrusted) closeSaveForm(); });
+  const form = node('section', 'save-form',
+    node('label', '', t('loginTitle'), title),
+    node('label', '', t('username'), username),
+    node('label', '', t('password'), password),
+    node('div', 'save-form-actions', save, cancel));
+  form.id = 'save-form';
+  return form;
+}
+
+function openSaveForm() {
+  saveTitle = siteTitle || listing.host;
+  saveUsername = '';
+  savePassword = '';
+  showSaveForm = true;
+  render();
+  document.getElementById('save-username')?.focus();
+}
+
+function closeSaveForm(focusSearch = false) {
+  showSaveForm = false;
+  savePassword = '';
+  render();
+  const search = document.getElementById('search') as HTMLInputElement | null;
+  const target = focusSearch && search && !search.disabled
+    ? search : document.getElementById('save-new') ?? search;
+  target?.focus();
+}
+
+async function submitSaveForm() {
+  if (!savePassword) {
+    notice(t('error'), true);
+    return;
+  }
+  try {
+    // No content-script draft exists for a popup save; the service worker
+    // validates this popup-only save against the active site before saving.
+    await request<boolean>({ type: 'save', token: '', title: saveTitle, username: saveUsername, password: savePassword });
+    showSaveForm = false;
+    savePassword = '';
+    notice(t('saveSuccess'));
+    await refresh();
+    const search = document.getElementById('search') as HTMLInputElement | null;
+    if (search && !search.disabled) search.focus();
+    else document.getElementById('save-new')?.focus();
+  } catch {
+    notice(t('error'), true);
+  }
+}
+
+async function fillEntry(entry: LoginSummary) {
+  if (filling) return;
+  filling = true;
+  try {
+    await request({ type: 'popupFill', uuid: entry.uuid, expectedUrl: listing.url, tabId: listing.tabId });
+    window.close();
+  } catch {
+    filling = false;
+    notice(t('fillError'), true);
+  }
+}
+
+async function copyEntryPassword(entry: LoginSummary) {
+  const value = await request<string>({ type: 'copyPassword', uuid: entry.uuid, expectedUrl: listing.url, tabId: listing.tabId });
+  await copyText(value, view.settings);
+  const seconds = clipboardClearSeconds(view.settings);
+  notice(t('copied') + ' · ' + (seconds > 0 ? t('clipboardClear', { seconds }) : t('clipboardNever')));
+}
+
+async function copyEntryUsername(entry: LoginSummary) {
+  await copyText(entry.username);
+  notice(t('copied'));
+}
+
+function loginRow(entry: LoginSummary, ticks: ((seconds: number) => void)[], index: number) {
   const username = node('small', 'tech', entry.username);
   if (entry.expired) {
     username.classList.add('expiring');
@@ -205,6 +405,16 @@ function loginRow(entry: LoginSummary, ticks: ((seconds: number) => void)[]) {
   const fill = button(t('fill'), undefined, 'primary');
   const copy = button(t('copyPassword'), 'copy', 'ghost icon-button', true);
   const otp = button(t('copyOtp'), 'clock', 'ghost icon-button countdown', true);
+  // Rows are navigated with the arrow keys; their actions stay click targets
+  // without filling the Tab order ahead of Save and the Generator tab.
+  for (const control of [fill, copy, otp]) control.tabIndex = -1;
+  const hints = node('span', 'hints');
+  hints.setAttribute('aria-hidden', 'true');
+  hints.append(
+    node('span', '', node('kbd', '', 'Enter'), ' ' + t('fill')),
+    node('span', '', node('kbd', '', 'Ctrl+C'), ' ' + t('copyPassword')),
+    node('span', '', node('kbd', '', 'Ctrl+B'), ' ' + t('copyUsername')),
+  );
   const stamp = { uuid: entry.uuid, expectedUrl: listing.url, tabId: listing.tabId };
   const run = (control: HTMLButtonElement, type: 'popupFill' | 'copyPassword' | 'copyOtp') => {
     control.addEventListener('click', async event => {
@@ -212,13 +422,16 @@ function loginRow(entry: LoginSummary, ticks: ((seconds: number) => void)[]) {
       control.disabled = true;
       try {
         if (type === 'popupFill') {
-          await request({ type, ...stamp });
-          window.close();
+          await fillEntry(entry);
+        } else if (type === 'copyPassword') {
+          await copyEntryPassword(entry);
         } else {
           const value = await request<string>({ type, ...stamp });
           await copyText(value, view.settings);
           const seconds = clipboardClearSeconds(view.settings);
           notice(t('copied') + ' · ' + (seconds > 0 ? t('clipboardClear', { seconds }) : t('clipboardNever')));
+        }
+        if (type !== 'popupFill') {
           const original = control.firstElementChild;
           if (original) {
             const check = icon('check');
@@ -256,7 +469,17 @@ function loginRow(entry: LoginSummary, ticks: ((seconds: number) => void)[]) {
     run(otp, 'copyOtp');
     actions.append(otp);
   }
-  return node('article', 'login', avatar(entry.title), node('div', 'details', node('strong', '', entry.title || entry.username), username), actions);
+  const row = node('article', 'login', avatar(entry.title),
+    node('div', 'details', node('strong', '', entry.title || entry.username), username, hints), actions);
+  row.id = 'login-option-' + index;
+  row.dataset.index = String(index);
+  row.dataset.uuid = entry.uuid;
+  row.dataset.active = String(index === selected);
+  row.tabIndex = -1;
+  row.setAttribute('role', 'option');
+  row.setAttribute('aria-selected', String(index === selected));
+  row.addEventListener('click', () => { selected = index; paintSelection(); });
+  return row;
 }
 
 function renderGenerator() {
@@ -292,6 +515,7 @@ function renderGenerator() {
     return toggle;
   });
   const copy = button(t('copy'), 'copy', 'primary');
+  copy.id = 'generator-copy';
   const fill = button(t('fillPage'), 'arrow');
   const refresh = button(t('regenerate'), 'refresh', 'ghost icon-button', true);
   fill.disabled = !listing.url;
@@ -344,14 +568,94 @@ function renderGenerator() {
     bar.replaceChildren(...Array.from({ length: 5 }, (_, index) => node('span', index < generated.strength ? 'active' : '')));
   }
   update();
+  focusDefault();
 }
 
+panel.addEventListener('focusin', event => {
+  const row = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('.login[data-index]') : null;
+  if (!row) return;
+  const index = Number(row.dataset.index);
+  if (Number.isInteger(index) && index !== selected) {
+    selected = index;
+    paintSelection();
+  }
+});
+
 document.addEventListener('keydown', event => {
-  if (event.key !== '/' || tab !== 'logins' || event.target instanceof HTMLInputElement || event.altKey || event.ctrlKey || event.metaKey) return;
-  const search = document.querySelector<HTMLInputElement>('#search');
-  if (search && !search.disabled) {
+  const target = event.target instanceof HTMLElement ? event.target : null;
+  const inField = !!target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+  if (event.key === '/' && tab === 'logins' && !inField && !event.altKey && !event.ctrlKey && !event.metaKey) {
+    const search = document.querySelector<HTMLInputElement>('#search');
+    if (search && !search.disabled) {
+      event.preventDefault();
+      search.focus();
+    }
+    return;
+  }
+  if (event.key === 'Escape') {
     event.preventDefault();
-    search.focus();
+    if (tab !== 'logins') {
+      window.close();
+      return;
+    }
+    if (showSaveForm) {
+      closeSaveForm(true);
+      return;
+    }
+    if (escapeAction(query) === 'clear') {
+      query = '';
+      selected = 0;
+      const search = document.querySelector<HTMLInputElement>('#search');
+      if (search) {
+        search.value = '';
+        search.focus();
+      }
+      updateResults?.();
+      document.querySelector<HTMLInputElement>('#search')?.focus();
+      return;
+    }
+    window.close();
+    return;
+  }
+  if (tab !== 'logins' || loading || busy || view.connection !== 'connected') return;
+  const inSaveForm = !!target?.closest('#save-form');
+  if (inSaveForm) {
+    if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      void submitSaveForm();
+    }
+    return;
+  }
+  if (event.key === 'Enter' && target?.closest('#save-new')) {
+    event.preventDefault();
+    openSaveForm();
+    return;
+  }
+  if (target?.closest('#tabs, header')) return;
+  const entry = currentRows[selected];
+  const shortcut = popupShortcut(event);
+  if (shortcut === 'moveDown' || shortcut === 'moveUp') {
+    if (!currentRows.length) return;
+    event.preventDefault();
+    selected = moveSelected(selected, currentRows.length, shortcut === 'moveDown' ? 1 : -1);
+    paintSelection(true);
+    document.querySelector<HTMLInputElement>('#search')?.focus();
+    return;
+  }
+  if (!entry) return;
+  if (shortcut === 'copyPassword') {
+    event.preventDefault();
+    void copyEntryPassword(entry).catch(() => notice(t('error'), true));
+    return;
+  }
+  if (shortcut === 'copyUsername') {
+    event.preventDefault();
+    void copyEntryUsername(entry).catch(() => notice(t('error'), true));
+    return;
+  }
+  if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && !event.altKey && !target?.closest('button, a')) {
+    event.preventDefault();
+    void fillEntry(entry);
   }
 });
 darkScheme().addEventListener('change', render);

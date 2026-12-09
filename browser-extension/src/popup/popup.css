@@ -34,10 +34,24 @@ body { background: var(--bg-window); color: var(--text-primary); font: 13px/1.4 
 .host span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .matches { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; overflow: auto; }
 .login {
-  display: flex; align-items: center; gap: 8px; flex: none; height: 52px; padding: 6px 7px;
+  display: flex; align-items: center; gap: 8px; flex: none; min-height: 52px; padding: 6px 7px;
   background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 8px;
 }
 .login:hover { border-color: var(--border-strong); }
+.login[data-active="true"], .login:focus-visible, .login:focus-within {
+  border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent);
+}
+.hints { display: none; gap: 8px; flex-wrap: wrap; color: var(--text-secondary); font-size: 10px; }
+.login[data-active="true"] .hints, .login:focus-within .hints { display: flex; }
+.hints kbd { font: 10px var(--font-mono); border-radius: 4px; background: var(--bg-control); padding: 1px 4px; }
+.save-new { flex: none; margin-top: 8px; align-self: flex-start; }
+.save-form {
+  flex: none; display: grid; gap: 8px; margin-top: 8px; padding: 10px;
+  background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 10px;
+}
+.save-form label { display: grid; gap: 4px; font-weight: 600; }
+.save-form input { width: 100%; }
+.save-form-actions { display: flex; gap: 6px; }
 .details { flex: 1; min-width: 0; display: grid; }
 .details > * { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .details small { color: var(--text-secondary); text-align: start; }
