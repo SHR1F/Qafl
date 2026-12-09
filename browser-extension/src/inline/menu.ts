@@ -73,7 +73,20 @@ function render(listing: MenuListing) {
   header.append(close);
   entriesEl.append(header);
 
-  if (kind === 'new-password') {
+  if (listing.confirmation) {
+    // Cross-origin frame: confirm before any login is listed. Neither button
+    // joins the keyboard list and Fill is never focused by default, so an
+    // Enter keypress cannot fill from this screen.
+    const fill = button(t('fill'), 'arrow', 'primary');
+    const cancel = button(t('cancel'), undefined, 'ghost');
+    fill.addEventListener('click', event => { if (event.isTrusted) void confirmFill(event.isTrusted); });
+    cancel.addEventListener('click', event => { if (event.isTrusted) dismiss(); });
+    entriesEl.append(node('div', 'panel-body',
+      node('p', '', t('crossOriginConfirm', {
+        frameOrigin: listing.confirmation.frameOrigin, topOrigin: listing.confirmation.topOrigin,
+      })),
+      node('div', 'actions', fill, cancel)));
+  } else if (kind === 'new-password') {
     generated ||= generatePassword(defaultGenerator).password;
     const preview = node('div', 'preview', passwordPreview(generated));
     const fill = button(t('fill'), 'arrow', 'primary');
@@ -139,6 +152,16 @@ async function copyGenerated() {
     await copyText(generated, settings());
     const seconds = clipboardClearSeconds(settings());
     statusEl.textContent = t('copied') + ' · ' + (seconds > 0 ? t('clipboardClear', { seconds }) : t('clipboardNever'));
+  } catch {
+    statusEl.textContent = t('error');
+    statusEl.classList.add('error');
+  }
+}
+
+async function confirmFill(isTrusted: boolean) {
+  try {
+    if (await request<boolean>({ type: 'menuConfirm', token, isTrusted }) !== true) throw new Error('Not confirmed');
+    await load();
   } catch {
     statusEl.textContent = t('error');
     statusEl.classList.add('error');
