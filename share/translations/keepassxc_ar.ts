@@ -17594,6 +17594,10 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>محلي</translation>
     </message>
     <message>
+        <source>Vault locked during sync.</source>
+        <translation>قُفلت الخزنة أثناء المزامنة.</translation>
+    </message>
+    <message>
         <source>Syncing…</source>
         <translation>جارٍ المزامنة…</translation>
     </message>
