@@ -16,6 +16,8 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <optional>
+
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFile>
@@ -32,6 +34,7 @@
 #include "gui/MessageBox.h"
 #include "gui/osutils/OSUtils.h"
 #include "gui/qafl/shell/QaflLanguage.h" // QAFL-HOOK: layout direction from the UI language
+#include "gui/styles/qafl/QaflTrace.h" // QAFL-HOOK: app-start trace scope
 
 #if defined(WITH_ASAN) && defined(WITH_LSAN)
 #include <sanitizer/lsan_interface.h>
@@ -53,6 +56,8 @@ Q_IMPORT_PLUGIN(QXcbIntegrationPlugin)
 
 int main(int argc, char** argv)
 {
+    std::optional<Qafl::Trace::Scope> startupTrace; // QAFL-HOOK: app-start trace scope
+    startupTrace.emplace("app-start-to-unlock-shown");
     QT_REQUIRE_VERSION(argc, argv, QT_VERSION_STR)
 
 #ifdef Q_OS_WIN
@@ -231,6 +236,7 @@ int main(int argc, char** argv)
         mainWindow.bringToFront();
         Application::processEvents();
     }
+    startupTrace.reset(); // QAFL-HOOK: unlock widget shown, app-start trace scope ends
 
     int exitCode = Application::exec();
 

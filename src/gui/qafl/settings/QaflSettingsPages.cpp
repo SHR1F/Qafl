@@ -399,7 +399,7 @@ namespace Qafl::SettingsPages
                 if (pillOnly) {
                     check->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
                 }
-                repolish(check);
+                Qafl::repolish(check);
             }
         }
 
@@ -503,17 +503,10 @@ namespace Qafl::SettingsPages
         return QChar(0x2066) + text + QChar(0x2069);
     }
 
-    void repolish(QWidget* widget)
-    {
-        widget->style()->unpolish(widget);
-        widget->style()->polish(widget);
-        widget->update();
-    }
-
     void styleProperty(QWidget* widget, const char* name, const QVariant& value)
     {
         widget->setProperty(name, value);
-        repolish(widget);
+        Qafl::repolish(widget);
     }
 
     QLabel* makeCaption(QWidget* parent, const QString& text)

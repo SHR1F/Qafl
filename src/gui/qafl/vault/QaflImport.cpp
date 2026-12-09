@@ -19,6 +19,7 @@
 
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflIcons.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflType.h"
 
@@ -110,13 +111,6 @@ namespace Qafl::Import
                 label->setProperty("qaflSecondary", true);
             }
             return label;
-        }
-
-        void repolish(QWidget* widget)
-        {
-            widget->style()->unpolish(widget);
-            widget->style()->polish(widget);
-            widget->update();
         }
 
         QString isolateLtr(const QString& text)
@@ -737,13 +731,13 @@ namespace Qafl::Import
                 for (const auto id : {QWizard::NextButton, QWizard::FinishButton}) {
                     if (auto* btn = m_wizard->button(id)) {
                         btn->setProperty("qaflPrimaryButton", true);
-                        repolish(btn);
+                        Qafl::repolish(btn);
                     }
                 }
                 for (const auto id : {QWizard::BackButton, QWizard::CancelButton}) {
                     if (auto* btn = m_wizard->button(id)) {
                         btn->setProperty("qaflSecondaryButton", true);
-                        repolish(btn);
+                        Qafl::repolish(btn);
                     }
                 }
             }
@@ -1187,7 +1181,7 @@ namespace Qafl::Import
                 if (previewBox) {
                     previewBox->setTitle({});
                     previewBox->setProperty("qaflFlatGroup", true);
-                    repolish(previewBox);
+                    Qafl::repolish(previewBox);
                 }
 
                 // Ensure every CSV column combo has an accessible name matching its field label.
@@ -1263,7 +1257,7 @@ namespace Qafl::Import
                     toggle->setAutoDefault(false);
                     toggle->setProperty("qaflLinkButton", true);
                     toggle->setCursor(Qt::PointingHandCursor);
-                    repolish(toggle);
+                    Qafl::repolish(toggle);
 
                     QObject::connect(toggle, &QPushButton::toggled, csv, [columnBox, encodingBox](bool shown) {
                         columnBox->setVisible(shown);

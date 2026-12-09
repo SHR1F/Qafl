@@ -21,7 +21,7 @@ add_unit_test(NAME testguipixmaps SOURCES TestGuiPixmaps.cpp LIBS ${TEST_LIBRARI
 add_unit_test(NAME testqaflnewvaultdefaults SOURCES TestQaflNewVaultDefaults.cpp ../util/TemporaryFile.cpp LIBS ${TEST_LIBRARIES})
 # Qafl: motion engine (DESIGN.md section 14).
 add_unit_test(NAME testqaflmotion SOURCES TestQaflMotion.cpp LIBS ${TEST_LIBRARIES})
-add_unit_test(NAME testqaflperf SOURCES TestQaflPerf.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: measure Qafl interaction latency
+add_unit_test(NAME testqaflperf SOURCES TestQaflPerf.cpp ../util/QaflBenchVault.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: measure Qafl interaction latency
 set_tests_properties(testqaflperf PROPERTIES RUN_SERIAL TRUE) # QAFL-HOOK: isolate timing and native focus
 add_unit_test(NAME testqaflunlockperf SOURCES TestQaflUnlockPerf.cpp LIBS ${TEST_LIBRARIES} Qt6::Concurrent) # QAFL-HOOK: async unlock & performance regression tests
 # Qafl: icon theme (DESIGN.md section 6).

@@ -19,6 +19,7 @@
 
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/settings/QaflSettingsPages.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflType.h"
 
 #include "core/Config.h"
@@ -272,7 +273,7 @@ namespace Qafl::VaultSettings
                         label->setAlignment(Qt::AlignLeading | Qt::AlignTop);
                         label->setProperty("qaflSecondary", true);
                         Type::apply(label, Type::caption);
-                        repolish(label);
+                        Qafl::repolish(label);
                     }
                 }
             } else if (qobject_cast<YubiKeyEditWidget*>(comp)) {
@@ -487,7 +488,7 @@ namespace Qafl::VaultSettings
                     warningLabel->setAlignment(Qt::AlignLeading | Qt::AlignTop);
                     warningLabel->setProperty("qaflSecondary", true);
                     Type::apply(warningLabel, Type::caption);
-                    repolish(warningLabel);
+                    Qafl::repolish(warningLabel);
                     publicMeta.optionsLayout->addWidget(warningLabel);
                 }
                 addLineEditOption(page,
@@ -992,7 +993,7 @@ namespace Qafl::VaultSettings
                     cannotChange->setAlignment(Qt::AlignLeading | Qt::AlignTop);
                     cannotChange->setProperty("qaflSecondary", true);
                     Type::apply(cannotChange, Type::caption);
-                    repolish(cannotChange);
+                    Qafl::repolish(cannotChange);
                     format.optionsLayout->addWidget(cannotChange);
                 }
                 finalizeSection(format);
@@ -1049,14 +1050,14 @@ namespace Qafl::VaultSettings
                                 bound->setLayoutDirection(Qt::LeftToRight);
                                 bound->setProperty("qaflSecondary", true);
                                 Type::apply(bound, Type::caption);
-                                repolish(bound);
+                                Qafl::repolish(bound);
                             }
                         }
                         if (auto* basicHelp = basicTab->findChild<QLabel*>("label_2")) {
                             basicHelp->setAlignment(Qt::AlignLeading | Qt::AlignTop);
                             basicHelp->setProperty("qaflSecondary", true);
                             Type::apply(basicHelp, Type::caption);
-                            repolish(basicHelp);
+                            Qafl::repolish(basicHelp);
                         }
                     }
 

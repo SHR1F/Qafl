@@ -26,6 +26,7 @@
 #include "gui/MessageBox.h"
 #include "gui/osutils/OSUtils.h"
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme state
+#include "gui/styles/qafl/QaflTrace.h" // QAFL-HOOK: theme-apply trace scope
 #include "gui/qafl/settings/QaflSettings.h" // QAFL-HOOK: Qafl neutrals state
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/qafl/vault/QaflSettingsImport.h" // QAFL-HOOK: first-run settings import
@@ -36,7 +37,6 @@
 #include <QLocalSocket>
 #include <QLockFile>
 #include <QMessageBox>
-#include <QPixmapCache>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSocketNotifier>
@@ -215,6 +215,7 @@ void Application::bootstrap(const QString& uiLanguage)
 
 void Application::applyTheme()
 {
+    const Qafl::Trace::Scope trace("theme-apply"); // QAFL-HOOK: theme-apply trace scope
     const Qafl::ThemeApplyScope themeApply; // QAFL-HOOK: refresh mounted widgets after the transition
     [[maybe_unused]] static const auto defaultStyleName = style()->name();
     static bool hasQaflStyle = false;
@@ -227,19 +228,13 @@ void Application::applyTheme()
         }
 #endif
     }
-    const bool wasActive = Qafl::isActive();
-    const bool wasDark = Qafl::isDark();
-    const bool wasHighContrast = Qafl::isHighContrast();
-    const auto wasNeutrals = Qafl::Settings::neutrals();
-    const auto wasAccent = Qafl::activeAccent();
     Qafl::resolveTheme(appTheme); // QAFL-HOOK: resolve tokens before installing the application palette
-    const bool visualChanged = wasActive != Qafl::isActive() || wasDark != Qafl::isDark()
-                               || wasHighContrast != Qafl::isHighContrast()
-                               || wasNeutrals != Qafl::Settings::neutrals()
-                               || wasAccent != Qafl::activeAccent();
-    if (visualChanged || !hasQaflStyle) {
-        QPixmapCache::clear();
-    }
+    // No QPixmapCache::clear() here: every themed pixmap in this codebase keys its cache
+    // entry by the colors it was rendered with (QaflIcons brand/outline/star tiles, the
+    // adaptive icon engine, tinted tool-button/sidebar/command-palette icons, safety
+    // summary icons), so a palette or accent change misses naturally, while
+    // theme-independent pixmaps stay cached instead of being re-rendered on the next
+    // paint. Letter tiles use a separate cache and are cleared in Qafl::notifyThemeApplied.
     if (Qafl::isActive()) { // QAFL-HOOK: reuse the Qafl style across palette changes
         m_darkTheme = Qafl::isDark();
         Qafl::applyApplicationStyle();
