@@ -273,9 +273,17 @@ jobs:
           }
 
           # Launch the installed app with --version: it must start (all DLLs resolve) and exit cleanly.
-          $app = Start-Process -FilePath (Join-Path $dir 'Qafl.exe') -ArgumentList '--version' -PassThru
+          # Qt shows --version in a modal message box for a GUI app without a console, which would block
+          # forever on a runner; this variable makes it print to stdout instead.
+          $env:QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES = '1'
+          $verOut = Join-Path $env:RUNNER_TEMP 'qafl-version.txt'
+          $app = Start-Process -FilePath (Join-Path $dir 'Qafl.exe') -ArgumentList '--version' -PassThru -RedirectStandardOutput $verOut
+          $null = $app.Handle  # keep the handle so ExitCode is available after exit
           if (-not $app.WaitForExit(60000)) { $app.Kill(); throw "Installed Qafl.exe --version did not exit within 60 s" }
           if ($app.ExitCode -ne 0) { throw "Installed Qafl.exe --version exited with $($app.ExitCode)" }
+          $verText = (Get-Content -Raw $verOut -ErrorAction SilentlyContinue)
+          if (-not $verText -or $verText -notmatch 'Qafl') { throw "Installed Qafl.exe --version printed no version: '$verText'" }
+          Write-Host "Installed app reports: $($verText.Trim())"
 
           $uninst = Get-ChildItem $dir -Filter 'unins*.exe' | Select-Object -First 1
           if (-not $uninst) { throw "Uninstaller not found in $dir" }
