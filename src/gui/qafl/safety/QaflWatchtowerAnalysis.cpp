@@ -244,6 +244,9 @@ namespace Qafl::Watchtower
                 bool fair = false;
             };
 
+            /// Sorts the entries of a detached vault snapshot into the Safety check categories (reused, weak,
+            /// expired, expiring, old, upgrades) and records how long the result stays valid. Works only on the
+            /// snapshot, never on live database objects, so it can run on a worker thread.
             AnalysisResult analyzeSnapshot(Snapshot& snapshot,
                                            const std::atomic<quint64>* generation = nullptr,
                                            quint64 revision = 0)

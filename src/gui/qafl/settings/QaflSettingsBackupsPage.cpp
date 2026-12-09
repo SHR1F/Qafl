@@ -195,6 +195,8 @@ namespace Qafl::SettingsPages
 
     namespace detail
     {
+            /// Builds the Backups & sync page: automatic backups, recent backups with non-destructive restore,
+            /// and the cloud sync and storage mode options.
             void SettingsController::buildBackupsPage(QWidget* generalWidget, QWidget* generalContents)
             {
                 auto page = createScrollPage(m_stack, "qaflSettingsBackupsScroll", "qaflSettingsBackupsPage");
@@ -1228,6 +1230,7 @@ namespace Qafl::SettingsPages
                 registerPage(Text::tr("Backups & sync"), "document-save", page.scroll);
             }
 
+            /// Rescans the backup folder off the GUI thread and refreshes the backup list when the scan finishes.
             void SettingsController::refreshBackupsAsync()
             {
                 if (!m_backupList || !m_restoreBackupButton) {

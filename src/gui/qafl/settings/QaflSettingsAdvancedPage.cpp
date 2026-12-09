@@ -450,6 +450,7 @@ namespace Qafl::SettingsPages
                 showAdvancedSubPage(2, title);
             }
 
+            /// Builds the Auto-Type section of the Advanced page from the existing Auto-Type settings widgets.
             QWidget* SettingsController::buildAutoTypeSubPage(QWidget* generalWidget, QWidget* parent)
             {
                 auto* container = new QWidget(parent);
@@ -620,6 +621,7 @@ namespace Qafl::SettingsPages
                 return container;
             }
 
+            /// Builds the About section: the Qafl version and the KeePassXC version it is based on.
             QWidget* SettingsController::buildAboutSubPage(QWidget* parent)
             {
                 auto* container = new QWidget(parent);

@@ -279,6 +279,7 @@ namespace Qafl::Watchtower
         }
     } // namespace
 
+    /// Creates the Safety check page: summary, finding categories and the findings list.
     Widget::Widget(QWidget* parent)
         : QWidget(parent)
         , m_scroll(new QScrollArea(this))
@@ -603,6 +604,8 @@ namespace Qafl::Watchtower
         }
     }
 
+    /// Routes clicks on a finding row's actions (open, guided update, security settings) to the entry,
+    /// re-checking that the entry is still valid and visible before acting.
     bool Widget::eventFilter(QObject* watched, QEvent* event)
     {
         if (m_list && (watched == m_list || watched == m_list->viewport())) {

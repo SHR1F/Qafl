@@ -355,6 +355,9 @@ namespace Qafl
             }
         }
         const auto* layout = m_card->layout();
+        if (!layout) {
+            return;
+        }
         const auto margins = layout->contentsMargins();
         const int contentWidth = qMax(0, cardWidth - margins.left() - margins.right());
         const int hintHeight = m_hint->isHidden() ? 0 : m_hint->heightForWidth(contentWidth) + layout->spacing();

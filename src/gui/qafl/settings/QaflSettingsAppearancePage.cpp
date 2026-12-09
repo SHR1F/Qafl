@@ -167,6 +167,7 @@ namespace Qafl::SettingsPages
             }
 
         protected:
+            /// Paints a miniature preview of the theme in its accent colour, with rounded corners.
             void paintEvent(QPaintEvent*) override
             {
                 const auto colors = current();

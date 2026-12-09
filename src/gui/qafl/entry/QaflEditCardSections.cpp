@@ -328,6 +328,7 @@ namespace Qafl::Edit::detail
                                     : m_notes->toPlainText();
     }
 
+    /// Adds one custom field row (key, value, protection toggle) to the editor.
     void Card::addAttribute(const QString& key, const QString& value, bool protect, bool newField, bool useSecurityCombo)
     {
         auto* widget = new QWidget(m_attributesHost);

@@ -134,15 +134,20 @@ namespace Qafl::SettingsPages
         {
             QString out;
             out.reserve(text.size());
-            for (int i = 0; i < text.size(); ++i) {
+            int i = 0;
+            while (i < text.size()) {
                 if (text.at(i) == QLatin1Char('&')) {
+                    // "&&" is a literal ampersand; a single "&" only marks a mnemonic and is dropped.
                     if (i + 1 < text.size() && text.at(i + 1) == QLatin1Char('&')) {
                         out.append(QLatin1Char('&'));
+                        i += 2;
+                    } else {
                         ++i;
                     }
                     continue;
                 }
                 out.append(text.at(i));
+                ++i;
             }
             return out;
         }

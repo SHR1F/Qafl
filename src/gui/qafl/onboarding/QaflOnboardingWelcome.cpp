@@ -264,6 +264,8 @@ namespace Qafl
             Q_DECLARE_TR_FUNCTIONS(Qafl::WelcomePage)
 
         public:
+            /// Replaces the stock welcome screen content with the Qafl welcome page, wiring its buttons
+            /// to the existing create, open and import actions.
             static void install(WelcomeWidget* welcome, QAction* create, QAction* open, QAction* import)
             {
                 auto logo = welcome->findChild<QLabel*>("iconLabel");

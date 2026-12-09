@@ -150,6 +150,8 @@ namespace Qafl::SettingsPages
                 return {};
             }
 
+            /// Builds the Security & privacy page: the unlock policy presets (Convenient, Balanced, Strict),
+            /// Windows Hello unlock and the related options, bound to the existing application settings widgets.
             void SettingsController::buildSecurityPage(QWidget* securityWidget)
             {
                 auto page = createScrollPage(m_stack, "qaflSettingsSecurityScroll", "qaflSettingsSecurityPage");

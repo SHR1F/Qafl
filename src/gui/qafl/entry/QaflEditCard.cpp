@@ -49,6 +49,7 @@ namespace Qafl::Edit::detail
         };
     }
 
+    /// Creates the in-place entry editor for one entry, with its sections, validation and save/discard handling.
     Card::Card(DatabaseWidget* database,
                QWidget* host,
                Entry* entry,
