@@ -1,0 +1,1034 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "gui/qafl/shell/QaflLayout.h"
+#include "gui/qafl/shell/QaflLayout_p.h"
+
+#include "config-keepassx.h"
+#include "gui/styles/qafl/QaflCards.h"
+#include "gui/qafl/shell/QaflCockpit.h"
+#include "gui/qafl/entry/QaflEdit.h"
+#ifdef KPXC_FEATURE_BROWSER
+#include "gui/qafl/entry/QaflEnrollTotp.h"
+#endif
+#include "gui/qafl/home/QaflHome.h"
+#include "gui/styles/qafl/QaflIcons.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflMotion.h"
+#include "gui/qafl/home/QaflNewItem.h"
+#include "gui/styles/qafl/QaflPainter.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/qafl/entry/QaflQrScanner.h"
+#include "gui/qafl/safety/QaflSafetySummary.h"
+#include "gui/qafl/settings/QaflSettings.h"
+#include "gui/qafl/shell/QaflShell.h"
+#include "gui/qafl/entry/QaflSiteLogos.h"
+#include "gui/styles/qafl/QaflType.h"
+#include "gui/qafl/entry/QaflTypeCards.h"
+#include "gui/qafl/safety/QaflWatchtower.h"
+#include "core/Database.h"
+#include "core/Entry.h"
+#include "core/EntryAttributes.h"
+#include "core/EntrySearcher.h"
+#include "core/Group.h"
+#include "core/Metadata.h"
+#include "core/Totp.h"
+#include "gui/Clipboard.h"
+#include "gui/DatabaseWidget.h"
+#include "gui/EntryPreviewWidget.h"
+#include "gui/Icons.h"
+#include "gui/entry/EntryView.h"
+#include "gui/group/GroupModel.h"
+#include "gui/group/GroupView.h"
+#include "gui/tag/TagModel.h"
+#include "gui/tag/TagView.h"
+#include "ui_EntryPreviewWidget.h"
+
+#include <QAbstractItemModel>
+#include <QAbstractItemView>
+#include <QAction>
+#include <QApplication>
+#include <QCheckBox>
+#include <QDateTime>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QEasingCurve>
+#include <QElapsedTimer>
+#include <QEvent>
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QFrame>
+#include <QGridLayout>
+#include <QHash>
+#include <QHeaderView>
+#include <QIconEngine>
+#include <QKeyEvent>
+#include <QLineEdit>
+#include <QListView>
+#include <QLocale>
+#include <QMenu>
+#include <QMouseEvent>
+#include <QMimeData>
+#include <QPainter>
+#include <QPushButton>
+#include <QRegularExpressionValidator>
+#include <QScreen>
+#include <QScopedValueRollback>
+#include <QSet>
+#include <QTimer>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QStyleOption>
+#include <QStyledItemDelegate>
+#include <QStackedWidget>
+#include <QTabBar>
+#include <QTabWidget>
+#include <QTextBlockFormat>
+#include <QTextCursor>
+#include <QTextEdit>
+#include <QSplitter>
+#include <QToolButton>
+#include <QTreeView>
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <array>
+#include <functional>
+#include <iterator>
+#include <memory>
+#include <vector>
+#include <utility>
+
+namespace Qafl::Layout
+{
+    namespace detail
+    {
+        PreviewCard::PreviewCard(EntryPreviewWidget* preview,
+                    Ui::EntryPreviewWidget* ui,
+                    QHBoxLayout* urlRow,
+                    const QPointer<Entry>& entry,
+                    const bool& locked)
+            : QObject(preview)
+            , m_preview(preview)
+            , m_ui(ui)
+            , m_urlRow(urlRow)
+            , m_entry(entry)
+            , m_fill(addFillButton(preview, ui))
+            , m_openSite(new DetailsActionButton(ui->pageEntry, "qaflOpenSiteButton", "external-link"))
+            , m_edit(new DetailsActionButton(ui->pageEntry, "qaflEditButton", "entry-edit"))
+            , m_favorite(addFavoriteButton(preview, ui, entry))
+            , m_more(new QToolButton(ui->pageEntry))
+            , m_copyUsername(addCopyButton(ui->horizontalLayout_6, ui->entryUsernameLabel, "qaflCopyUsername",
+                                           EntryPreviewWidget::tr("Copy username"), &DatabaseWidget::copyUsername))
+            , m_copyPassword(addCopyButton(ui->horizontalLayout_7, ui->entryPasswordLabel, "qaflCopyPassword",
+                                           EntryPreviewWidget::tr("Copy password"), &DatabaseWidget::copyPassword))
+            , m_copyUrl(addCopyButton(urlRow, ui->entryUrlLabel, "qaflCopyUrl",
+                                     EntryPreviewWidget::tr("Copy URL"), &DatabaseWidget::copyURL))
+            , m_groupFields(ui->gridLayout_2,
+                            {{ui->groupSearchingTitleLabel, ui->groupSearchingLabel},
+                             {ui->groupAutotypeTitleLabel, ui->groupAutotypeLabel},
+                             {ui->groupExpirationTitleLabel, ui->groupExpirationLabel},
+                             {ui->groupNotesTitleLabel, nullptr, ui->horizontalLayout_4}})
+            , m_usernameAlignment(ui->entryUsernameLabel->alignment())
+            , m_originalUrlTitle(ui->entryUrlTitleLabel->text())
+        {
+            m_groupFields.rememberLabelAlignments(m_labelAlignments);
+            for (QLabel* label : QList<QLabel*>{ui->entryTitleLabel,
+                                                ui->groupTitleLabel,
+                                                ui->entryUsernameTitleLabel,
+                                                ui->entryPasswordTitleLabel,
+                                                ui->entryPasswordLabel,
+                                                ui->entryUrlTitleLabel,
+                                                ui->entryUrlLabel,
+                                                ui->entryNotesTitleLabel,
+                                                ui->entryTagsTitleLabel,
+                                                ui->entryExpirationTitleLabel,
+                                                ui->entryExpirationLabel,
+                                                ui->attributesTitleLabel,
+                                                ui->attachmentsTitleLabel,
+                                                ui->entrySequenceTitleLabel,
+                                                ui->entrySequenceLabel}) {
+                m_labelAlignments.insert(label, label->alignment());
+            }
+
+            // The Cards action bar sits under the hero, with item controls on the trailing edge.
+            m_topBar = new QWidget(ui->pageEntry);
+            m_topBar->setObjectName(QStringLiteral("qaflDetailsTopBar"));
+            m_topBar->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+            m_topBarLayout = new QGridLayout(m_topBar);
+            m_topBarLayout->setContentsMargins(0, 0, 0, 12);
+            m_topBarLayout->setHorizontalSpacing(6);
+            m_topBarLayout->setVerticalSpacing(4);
+            m_topBarLayout->setColumnStretch(1, 1);
+            m_topBarActionsHost = new QWidget(m_topBar);
+            m_topBarActions = new QHBoxLayout(m_topBarActionsHost);
+            m_topBarActions->setContentsMargins(0, 0, 0, 0);
+            m_topBarActions->setSpacing(4);
+            m_topBarActions->addWidget(m_openSite);
+            m_topBarActions->addWidget(m_edit);
+            m_trailingActionsHost = new QWidget(m_topBar);
+            m_trailingActions = new QHBoxLayout(m_trailingActionsHost);
+            m_trailingActions->setContentsMargins(0, 0, 0, 0);
+            m_trailingActions->setSpacing(4);
+            m_clipboardCountdown = new Cockpit::ClipboardCountdownButton(m_trailingActionsHost);
+            m_trailingActions->addWidget(m_clipboardCountdown, 0, Qt::AlignVCenter);
+            if (auto* database = databaseWidget(preview)) {
+                connect(database, &DatabaseWidget::databaseLockRequested, m_clipboardCountdown,
+                        &Cockpit::ClipboardCountdownButton::clearCountdown);
+                connect(database, &DatabaseWidget::databaseLocked, m_clipboardCountdown,
+                        &Cockpit::ClipboardCountdownButton::clearCountdown);
+            }
+            m_restore = new QPushButton(m_topBarActionsHost);
+            m_restore->setObjectName(QStringLiteral("qaflRestoreButton"));
+            m_restore->setProperty("qaflPrimaryButton", true);
+            m_restore->setAutoDefault(false);
+            m_restore->setFixedHeight(32);
+            m_restore->setIcon(icons()->icon("entry-restore"));
+            Type::apply(m_restore, Type::bodyStrong);
+            m_topBarActions->addWidget(m_restore);
+            m_restore->hide();
+            connect(m_restore, &QPushButton::clicked, this, [this] {
+                if (auto* database = databaseWidget(m_preview); database && Edit::allowLeaving(database)) {
+                    restoreRecycledEntry(database, m_entry);
+                }
+            });
+            m_topBarLayout->addWidget(m_topBarActionsHost, 0, 0, Qt::AlignLeading);
+            m_topBarLayout->addWidget(m_trailingActionsHost, 0, 2, Qt::AlignTrailing);
+            new WidgetObserver(m_topBar, [this](QEvent::Type event) {
+                if (event == QEvent::Resize || event == QEvent::Show || event == QEvent::LayoutRequest) {
+                    arrangeHeaderActions();
+                }
+            });
+            m_topBar->hide();
+
+            connect(m_openSite, &QPushButton::clicked, this, [this] {
+                if (auto* database = databaseWidget(m_preview);
+                    isActive() && m_active && database && m_entry && !m_entry->isRecycled()
+                    && !m_entry->url().isEmpty()) {
+                    database->openUrlForEntry(m_entry);
+                }
+            });
+            connect(m_edit, &QPushButton::clicked, this, [this] {
+                if (!isActive() || !m_active || !canEditEntry(m_preview, m_entry)) {
+                    return;
+                }
+                auto* database = databaseWidget(m_preview);
+                const QPointer<Entry> entry = m_entry;
+                if (database->currentSelectedEntry() != entry) {
+                    database->entryView()->setCurrentEntry(entry);
+                }
+                if (entry && database->currentSelectedEntry() != entry && entry->group()) {
+                    database->groupView()->setCurrentGroup(entry->group());
+                    database->entryView()->setCurrentEntry(entry);
+                }
+                if (entry && database->currentSelectedEntry() == entry) {
+                    database->switchToEntryEdit();
+                }
+            });
+
+            m_more->setObjectName(QStringLiteral("qaflItemMoreButton"));
+            m_more->setAutoRaise(true);
+            m_more->setToolButtonStyle(Qt::ToolButtonIconOnly);
+            m_more->setFixedSize(28, 28);
+            m_more->setIconSize({18, 18});
+            m_more->setIcon(QIcon(new ItemMoreIconEngine()));
+            m_more->setFocusPolicy(Qt::TabFocus);
+            m_more->hide();
+            connect(m_more, &QToolButton::clicked, this, [this] {
+                if (!isActive()) {
+                    return;
+                }
+                if (auto* database = databaseWidget(m_preview)) {
+                    const auto anchor = m_more->mapToGlobal(
+                        m_more->isRightToLeft() ? m_more->rect().bottomRight() : m_more->rect().bottomLeft());
+                    emit database->entryContextMenuRequested(anchor);
+                }
+            });
+            new WidgetObserver(preview, [this](QEvent::Type event) {
+                if (event == QEvent::ParentChange || event == QEvent::Show) {
+                    syncHeaderActions(m_entry);
+                }
+            });
+
+            // Unified scrollable body container (Cards mode), created once and reused across selections.
+            m_cardsContainer = new QWidget(ui->entryGeneralWidget);
+            m_cardsContainer->setObjectName(QStringLiteral("qaflDetailsBody"));
+            m_cardsBody = new QVBoxLayout(m_cardsContainer);
+            m_cardsBody->setContentsMargins(24, 14, 24, 18);
+            m_cardsBody->setSpacing(0);
+
+            // Title and metadata share the hero alongside the entry tile.
+            m_titleWidget = new QWidget(m_cardsContainer);
+            m_titleWidget->setObjectName(QStringLiteral("qaflTitleBlock"));
+            m_titleLayout = new QHBoxLayout(m_titleWidget);
+            m_titleLayout->setContentsMargins(0, 0, 0, 12);
+            m_titleLayout->setSpacing(16);
+            m_heroText = new QVBoxLayout;
+            m_heroText->setSpacing(3);
+            auto* metadata = new QWidget(m_titleWidget);
+            auto* metadataLayout = new QHBoxLayout(metadata);
+            metadataLayout->setContentsMargins(0, 0, 0, 0);
+            metadataLayout->setSpacing(6);
+            m_itemType = new QLabel(metadata);
+            m_itemType->setTextFormat(Qt::PlainText);
+            Type::apply(m_itemType, Type::metaText);
+            setColor(m_itemType, &Tokens::textSecondary, {QPalette::WindowText});
+            metadataLayout->addWidget(m_itemType);
+            m_folderIcon = new QLabel(metadata);
+            m_folderIcon->setObjectName(QStringLiteral("qaflBreadcrumbIcon"));
+            m_folderIcon->setFixedSize(14, 14);
+            metadataLayout->addWidget(m_folderIcon);
+            m_groupPath = new ElidedLabel(metadata);
+            m_groupPath->setObjectName(QStringLiteral("qaflEntryGroupPath"));
+            m_groupPath->setTextFormat(Qt::PlainText);
+            m_groupPath->setElideMode(Qt::ElideRight);
+            m_groupPath->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+            Type::apply(m_groupPath, Type::metaText);
+            setColor(m_groupPath, &Tokens::textSecondary, {QPalette::WindowText});
+            new WidgetObserver(m_groupPath, [path = m_groupPath](QEvent::Type event) {
+                if (event == QEvent::FontChange || event == QEvent::Show) {
+                    QMetaObject::invokeMethod(path, "updateElidedText");
+                }
+            });
+            metadataLayout->addWidget(m_groupPath, 1);
+            m_heroText->addWidget(metadata);
+            m_tagsBlock = new QWidget(m_titleWidget);
+            m_tagsBlock->setObjectName(QStringLiteral("qaflTagsBlock"));
+            m_tagsLayout = new QVBoxLayout(m_tagsBlock);
+            m_tagsLayout->setContentsMargins(0, 0, 0, 0);
+            m_tagsBlock->hide();
+            m_heroText->addWidget(m_tagsBlock);
+            m_titleLayout->addLayout(m_heroText, 1);
+            m_cardsBody->addWidget(m_titleWidget);
+            m_cardsBody->addWidget(m_topBar);
+
+            // Inline 3-step Guided Password Rotation container pinned above fields card when active.
+            m_rotationWrap = new QWidget(m_cardsContainer);
+            m_rotationWrap->setObjectName(QStringLiteral("qaflRotationWrap"));
+            m_rotationLayout = new QVBoxLayout(m_rotationWrap);
+            m_rotationLayout->setContentsMargins(0, 0, 0, 12);
+            m_rotationLayout->setSpacing(0);
+            m_rotationWrap->hide();
+            m_cardsBody->addWidget(m_rotationWrap);
+
+            // Type-aware visual card host (Payment Card, Wi-Fi QR, API Key, non-login templates).
+            m_typeCards = new TypeCards::VisualHost(m_cardsContainer);
+            m_cardsBody->addWidget(m_typeCards);
+
+            // Bordered fields card (10px radius, bg.elevated, 1px border.subtle)
+            m_fieldsCard = new FieldsCard(m_cardsContainer);
+            auto* fieldsLayout = new QVBoxLayout(m_fieldsCard);
+            fieldsLayout->setContentsMargins(0, 0, 0, 0);
+            fieldsLayout->setSpacing(0);
+
+            auto* usernameHoverRow = new HoverCopyRow(m_fieldsCard);
+            usernameHoverRow->setCopyButton(m_copyUsername);
+            m_usernameRow = usernameHoverRow;
+            m_usernameRow->setObjectName(QStringLiteral("qaflUsernameRow"));
+            m_usernameRow->setMinimumHeight(Metrics::detailFieldMinHeight());
+            auto* usernameRowLayout = new QHBoxLayout(m_usernameRow);
+            usernameRowLayout->setContentsMargins(16, 7, 14, 7);
+            usernameRowLayout->setSpacing(12);
+            m_usernameCol = new QVBoxLayout;
+            m_usernameCol->setContentsMargins(0, 0, 0, 0);
+            m_usernameCol->setSpacing(2);
+            m_usernameActions = new QHBoxLayout;
+            m_usernameActions->setContentsMargins(0, 0, 0, 0);
+            m_usernameActions->setSpacing(4);
+            usernameRowLayout->addLayout(m_usernameCol, 1);
+            usernameRowLayout->addLayout(m_usernameActions);
+            fieldsLayout->addWidget(m_usernameRow);
+
+            m_dividerAfterUsername = new HairlineDivider(m_fieldsCard);
+            fieldsLayout->addWidget(m_dividerAfterUsername);
+
+            auto* passwordHoverRow = new HoverCopyRow(m_fieldsCard);
+            passwordHoverRow->setCopyButton(m_copyPassword);
+            m_passwordRow = passwordHoverRow;
+            m_passwordRow->setObjectName(QStringLiteral("qaflPasswordRow"));
+            m_passwordRow->setMinimumHeight(Metrics::detailFieldMinHeight());
+            auto* passwordRowLayout = new QHBoxLayout(m_passwordRow);
+            passwordRowLayout->setContentsMargins(16, 7, 14, 7);
+            passwordRowLayout->setSpacing(12);
+            m_passwordCol = new QVBoxLayout;
+            m_passwordCol->setContentsMargins(0, 0, 0, 0);
+            m_passwordCol->setSpacing(3);
+            m_passwordHeaderRow = new QHBoxLayout;
+            m_passwordHeaderRow->setContentsMargins(0, 0, 0, 0);
+            m_passwordHeaderRow->setSpacing(6);
+            m_passwordBadgeSlot = new QHBoxLayout;
+            m_passwordBadgeSlot->setContentsMargins(0, 0, 0, 0);
+            m_passwordBadgeSlot->setSpacing(0);
+            m_passwordHeaderRow->addLayout(m_passwordBadgeSlot);
+            m_passwordHeaderRow->addStretch(1);
+            m_passwordActions = new QHBoxLayout;
+            m_passwordActions->setContentsMargins(0, 0, 0, 0);
+            m_passwordActions->setSpacing(4);
+            m_largeTypePassword = new QToolButton(m_passwordRow);
+            m_largeTypePassword->setObjectName(QStringLiteral("qaflLargeTypePassword"));
+            m_largeTypePassword->setAutoRaise(true);
+            m_largeTypePassword->setFocusPolicy(Qt::TabFocus);
+            m_largeTypePassword->setFixedSize(28, 28);
+            m_largeTypePassword->setIconSize({16, 16});
+            m_largeTypePassword->hide();
+            connect(m_largeTypePassword, &QToolButton::clicked, this, [this] {
+                if (!m_active || !m_entry) {
+                    return;
+                }
+                const QString secret = m_entry->resolveMultiplePlaceholders(m_entry->password());
+                if (!secret.isEmpty()) {
+                    Cockpit::showLargeType(m_preview, m_title, secret, databaseWidget(m_preview));
+                }
+            });
+            passwordRowLayout->addLayout(m_passwordCol, 1);
+            passwordRowLayout->addLayout(m_passwordActions);
+            fieldsLayout->addWidget(m_passwordRow);
+            new WidgetObserver(m_passwordRow, [this](QEvent::Type event) {
+                if (event == QEvent::Resize || event == QEvent::Show) {
+                    updatePasswordActionChips();
+                }
+            });
+            connect(m_ui->togglePasswordButton, &QAbstractButton::toggled, this, [this](bool) {
+                updatePasswordActionChips();
+            });
+
+            m_dividerBeforeWebsite = new HairlineDivider(m_fieldsCard);
+            fieldsLayout->addWidget(m_dividerBeforeWebsite);
+            auto* websiteHoverRow = new HoverCopyRow(m_fieldsCard);
+            websiteHoverRow->setCopyButton(m_copyUrl);
+            m_websiteBlock = websiteHoverRow;
+            m_websiteBlock->setObjectName(QStringLiteral("qaflWebsiteBlock"));
+            m_websiteBlock->setMinimumHeight(Metrics::detailFieldMinHeight());
+            m_websiteLayout = new QVBoxLayout(m_websiteBlock);
+            m_websiteLayout->setContentsMargins(16, 7, 14, 7);
+            m_websiteLayout->setSpacing(2);
+            fieldsLayout->addWidget(m_websiteBlock);
+            m_cardsBody->addWidget(m_fieldsCard);
+
+            m_verificationBlock = new QWidget(m_cardsContainer);
+            auto* verificationWrap = new QVBoxLayout(m_verificationBlock);
+            verificationWrap->setContentsMargins(0, 12, 0, 0);
+            auto* verificationCard = new FieldsCard(m_verificationBlock);
+            verificationCard->setObjectName(QStringLiteral("qaflVerificationCard"));
+            verificationWrap->addWidget(verificationCard);
+            auto* verificationLayout = new QVBoxLayout(verificationCard);
+            verificationLayout->setContentsMargins(0, 0, 0, 0);
+            verificationLayout->setSpacing(0);
+            m_verificationBlock->hide();
+            m_cardsBody->addWidget(m_verificationBlock);
+
+            m_totpRow = new QWidget(verificationCard);
+            m_totpRow->setObjectName(QStringLiteral("qaflTotpRow"));
+            m_totpRow->setMinimumHeight(Metrics::detailFieldMinHeight());
+            auto* totpRowLayout = new QHBoxLayout(m_totpRow);
+            totpRowLayout->setContentsMargins(16, 10, 14, 10);
+            totpRowLayout->setSpacing(12);
+            m_totpCol = new QVBoxLayout;
+            m_totpCol->setContentsMargins(0, 0, 0, 0);
+            m_totpCol->setSpacing(2);
+            m_totpTitleLabel = new QLabel(m_totpRow);
+            m_totpTitleLabel->setObjectName(QStringLiteral("qaflTotpTitleLabel"));
+            m_totpTitleLabel->setTextFormat(Qt::PlainText);
+            Type::apply(m_totpTitleLabel, Type::fieldLabel);
+            setColor(m_totpTitleLabel, &Tokens::textSecondary, {QPalette::WindowText});
+            m_totpCol->addWidget(m_totpTitleLabel);
+            m_totpActions = new QHBoxLayout;
+            m_totpActions->setContentsMargins(0, 0, 0, 0);
+            m_totpActions->setSpacing(6);
+            totpRowLayout->addLayout(m_totpCol, 1);
+            totpRowLayout->addLayout(m_totpActions);
+            m_totpRow->hide();
+            verificationLayout->addWidget(m_totpRow);
+
+            // Standalone calm "No verification code saved" callout for Login items without TOTP.
+            m_noTotpRow = new QWidget(verificationCard);
+            m_noTotpRow->setObjectName(QStringLiteral("qaflNoTotpRow"));
+            m_noTotpRow->setMinimumHeight(Metrics::detailFieldMinHeight());
+            auto* noTotpLayout = new QHBoxLayout(m_noTotpRow);
+            noTotpLayout->setContentsMargins(16, 7, 14, 7);
+            noTotpLayout->setSpacing(12);
+            m_noTotpIcon = new QLabel(m_noTotpRow);
+            m_noTotpIcon->setFixedSize(20, 20);
+            auto* noTotpCol = new QVBoxLayout;
+            noTotpCol->setContentsMargins(0, 0, 0, 0);
+            noTotpCol->setSpacing(2);
+            m_noTotpTitle = new QLabel(EntryPreviewWidget::tr("No verification code saved"), m_noTotpRow);
+            m_noTotpTitle->setObjectName(QStringLiteral("qaflNoTotpTitle"));
+            m_noTotpTitle->setTextFormat(Qt::PlainText);
+            Type::apply(m_noTotpTitle, Type::bodyStrong);
+            setColor(m_noTotpTitle, &Tokens::textPrimary, {QPalette::WindowText});
+            m_noTotpSubtitle = new QLabel(
+                EntryPreviewWidget::tr("Add a one-time code to sign in faster and protect this account."),
+                m_noTotpRow);
+            m_noTotpSubtitle->setTextFormat(Qt::PlainText);
+            m_noTotpSubtitle->setWordWrap(true);
+            Type::apply(m_noTotpSubtitle, Type::caption);
+            setColor(m_noTotpSubtitle, &Tokens::textSecondary, {QPalette::WindowText});
+            noTotpCol->addWidget(m_noTotpTitle);
+            noTotpCol->addWidget(m_noTotpSubtitle);
+            m_noTotpSetupBtn = new QPushButton(EntryPreviewWidget::tr("Set up code"), m_noTotpRow);
+            m_noTotpSetupBtn->setObjectName(QStringLiteral("qaflNoTotpSetupBtn"));
+            m_noTotpSetupBtn->setProperty("qaflSecondaryButton", true);
+            m_noTotpSetupBtn->setAutoDefault(false);
+            m_noTotpSetupBtn->setFixedHeight(Metrics::buttonHeightSmall());
+            Type::apply(m_noTotpSetupBtn, Type::controlLabel);
+            connect(m_noTotpSetupBtn, &QPushButton::clicked, this, [this] {
+                auto* database = databaseWidget(m_preview);
+                if (!database || !m_entry || !canEditEntries(database) || database->currentSelectedEntry() != m_entry) {
+                    return;
+                }
+                const auto applyScannedPayload = [this, database](const QString& payload) {
+                    if (payload.trimmed().isEmpty() || !database || database->isLocked()) {
+                        return;
+                    }
+#ifdef KPXC_FEATURE_BROWSER
+                    if (EnrollTotp::enrollFromUri(m_preview, database, payload)) {
+                        Motion::showToast(m_preview->window(), EntryPreviewWidget::tr("2FA verification code saved"));
+                        if (m_entry) {
+                            setEntry(m_entry);
+                        }
+                    }
+#else
+                    if (Entry* editable = database->currentSelectedEntry(); editable && editable == m_entry) {
+                        const auto parsed = Totp::parseSettings(payload);
+                        if (parsed && !parsed->key.isEmpty()) {
+                            editable->setTotp(parsed);
+                            Motion::showToast(m_preview->window(), EntryPreviewWidget::tr("2FA verification code saved"));
+                            setEntry(m_entry);
+                            return;
+                        }
+                    }
+                    database->setupTotp();
+#endif
+                };
+
+                QMenu menu(m_noTotpSetupBtn);
+                menu.setObjectName(QStringLiteral("qaflNoTotpSetupMenu"));
+                const bool canDecode = QrScanner::isDecoderAvailable();
+                auto* screenAct = menu.addAction(icons()->icon(QStringLiteral("monitor")),
+                                                 EntryPreviewWidget::tr("Scan QR from screen"));
+                auto* clipAct = menu.addAction(icons()->icon(QStringLiteral("clipboard-text")),
+                                               EntryPreviewWidget::tr("Read QR from clipboard"));
+                auto* fileAct = menu.addAction(icons()->icon(QStringLiteral("document-open")),
+                                               EntryPreviewWidget::tr("Import QR image…"));
+                menu.addSeparator();
+                auto* manualAct = menu.addAction(icons()->icon(QStringLiteral("totp-edit")),
+                                                 EntryPreviewWidget::tr("Enter setup key manually"));
+                screenAct->setEnabled(canDecode);
+                clipAct->setEnabled(canDecode);
+                fileAct->setEnabled(canDecode);
+
+                const QPoint anchor = m_noTotpSetupBtn->layoutDirection() == Qt::RightToLeft
+                                          ? m_noTotpSetupBtn->mapToGlobal(m_noTotpSetupBtn->rect().bottomRight())
+                                          : m_noTotpSetupBtn->mapToGlobal(m_noTotpSetupBtn->rect().bottomLeft());
+                QAction* chosen = menu.exec(anchor);
+                if (!chosen) {
+                    return;
+                }
+                if (chosen == manualAct) {
+                    database->setupTotp();
+                } else if (chosen == screenAct) {
+                    auto* overlay = new QrScanner::ScreenSnipOverlay();
+                    connect(overlay, &QrScanner::ScreenSnipOverlay::qrDecoded, this,
+                            [overlay, applyScannedPayload](const QString& payload) {
+                                applyScannedPayload(payload);
+                                overlay->deleteLater();
+                            });
+                    connect(overlay, &QrScanner::ScreenSnipOverlay::scanFailed, this,
+                            [this, overlay](const QString& err) {
+                                Motion::showToast(m_preview->window(), err);
+                                overlay->deleteLater();
+                            });
+                    connect(overlay, &QrScanner::ScreenSnipOverlay::canceled, overlay, &QObject::deleteLater);
+                    overlay->startCapture();
+                } else if (chosen == clipAct) {
+                    const auto res = QrScanner::scanFromClipboard();
+                    if (res.ok) {
+                        applyScannedPayload(res.payload);
+                    } else if (!res.error.isEmpty()) {
+                        Motion::showToast(m_preview->window(), res.error);
+                    }
+                } else if (chosen == fileAct) {
+                    const auto res = QrScanner::scanFromFile(m_preview);
+                    if (res.ok) {
+                        applyScannedPayload(res.payload);
+                    } else if (!res.error.isEmpty()) {
+                        Motion::showToast(m_preview->window(), res.error);
+                    }
+                }
+            });
+            noTotpLayout->addWidget(m_noTotpIcon, 0, Qt::AlignVCenter);
+            noTotpLayout->addLayout(noTotpCol, 1);
+            noTotpLayout->addWidget(m_noTotpSetupBtn, 0, Qt::AlignVCenter);
+            m_noTotpRow->hide();
+            verificationLayout->addWidget(m_noTotpRow);
+
+            m_dividerBeforePasskey = new HairlineDivider(verificationCard);
+            m_dividerBeforePasskey->hide();
+            verificationLayout->addWidget(m_dividerBeforePasskey);
+
+            m_passkeyRow = new QWidget(verificationCard);
+            m_passkeyRow->setObjectName(QStringLiteral("qaflPasskeyRow"));
+            m_passkeyRow->setMinimumHeight(Metrics::detailFieldMinHeight());
+            auto* passkeyRowLayout = new QHBoxLayout(m_passkeyRow);
+            passkeyRowLayout->setContentsMargins(16, 10, 14, 10);
+            passkeyRowLayout->setSpacing(12);
+            m_passkeyPlate = new PasskeyPlate(m_passkeyRow);
+            auto* passkeyCol = new QVBoxLayout;
+            passkeyCol->setContentsMargins(0, 0, 0, 0);
+            passkeyCol->setSpacing(2);
+            m_passkeyTitleLabel = new QLabel(m_passkeyRow);
+            m_passkeyTitleLabel->setObjectName(QStringLiteral("qaflPasskeyTitleLabel"));
+            m_passkeyTitleLabel->setTextFormat(Qt::PlainText);
+            Type::apply(m_passkeyTitleLabel, Type::fieldLabel);
+            setColor(m_passkeyTitleLabel, &Tokens::textSecondary, {QPalette::WindowText});
+            m_passkeyDetailLabel = new QLabel(m_passkeyRow);
+            m_passkeyDetailLabel->setObjectName(QStringLiteral("qaflPasskeyDetailLabel"));
+            m_passkeyDetailLabel->setTextFormat(Qt::PlainText);
+            m_passkeyDetailLabel->setLayoutDirection(Qt::LeftToRight);
+            Type::apply(m_passkeyDetailLabel, Type::fieldValue);
+            setColor(m_passkeyDetailLabel, &Tokens::textPrimary, {QPalette::WindowText});
+            m_passkeySubtitleLabel = new QLabel(m_passkeyRow);
+            m_passkeySubtitleLabel->setObjectName(QStringLiteral("qaflPasskeySubtitleLabel"));
+            m_passkeySubtitleLabel->setTextFormat(Qt::PlainText);
+            m_passkeySubtitleLabel->setWordWrap(true);
+            Type::apply(m_passkeySubtitleLabel, Type::caption);
+            setColor(m_passkeySubtitleLabel, &Tokens::textSecondary, {QPalette::WindowText});
+            passkeyCol->addWidget(m_passkeyTitleLabel);
+            passkeyCol->addWidget(m_passkeyDetailLabel);
+            passkeyCol->addWidget(m_passkeySubtitleLabel);
+            m_passkeyBadge = new PasskeyBadge(m_passkeyRow);
+            setColor(m_passkeyBadge, &Tokens::successText, {QPalette::WindowText});
+            passkeyRowLayout->addWidget(m_passkeyPlate, 0, Qt::AlignVCenter);
+            passkeyRowLayout->addLayout(passkeyCol, 1);
+            passkeyRowLayout->addWidget(m_passkeyBadge, 0, Qt::AlignVCenter);
+            m_passkeyRow->hide();
+            verificationLayout->addWidget(m_passkeyRow);
+
+            m_linkedLoginPill = new QPushButton(m_cardsContainer);
+            m_linkedLoginPill->setObjectName(QStringLiteral("qaflLinkedLoginPill"));
+            m_linkedLoginPill->setProperty("qaflSoftButton", true);
+            m_linkedLoginPill->setAutoDefault(false);
+            m_linkedLoginPill->setCursor(Qt::PointingHandCursor);
+            Type::apply(m_linkedLoginPill, Type::captionStrong);
+            m_linkedLoginPill->setVisible(false);
+            m_cardsBody->addWidget(m_linkedLoginPill, 0, Qt::AlignLeading);
+            connect(m_linkedLoginPill, &QPushButton::clicked, this, [this] {
+                auto* database = databaseWidget(m_preview);
+                if (!database || !database->database() || m_linkedTargetUuid.isNull()) {
+                    return;
+                }
+                if (Entry* target = database->database()->rootGroup()->findEntryByUuid(m_linkedTargetUuid)) {
+                    database->entryView()->setCurrentEntry(target);
+                }
+            });
+
+            m_recoveryBlock = new QWidget(m_cardsContainer);
+            m_recoveryBlock->setObjectName(QStringLiteral("qaflRecoveryBlock"));
+            auto* recoveryWrapLayout = new QVBoxLayout(m_recoveryBlock);
+            recoveryWrapLayout->setContentsMargins(0, 12, 0, 0);
+            recoveryWrapLayout->setSpacing(0);
+            auto* recoveryCard = new FieldsCard(m_recoveryBlock);
+            recoveryCard->setObjectName(QStringLiteral("qaflRecoveryCard"));
+            auto* recoveryCardLayout = new QVBoxLayout(recoveryCard);
+            recoveryCardLayout->setContentsMargins(16, 12, 16, 12);
+            recoveryCardLayout->setSpacing(8);
+            auto* recoveryHeader = new QHBoxLayout;
+            recoveryHeader->setContentsMargins(0, 0, 0, 0);
+            recoveryHeader->setSpacing(8);
+            m_recoveryTitleLabel = new QLabel(recoveryCard);
+            m_recoveryTitleLabel->setObjectName(QStringLiteral("qaflRecoveryTitleLabel"));
+            m_recoveryTitleLabel->setTextFormat(Qt::PlainText);
+            Type::apply(m_recoveryTitleLabel, Type::fieldLabel);
+            setColor(m_recoveryTitleLabel, &Tokens::textSecondary, {QPalette::WindowText});
+            m_recoveryCountLabel = new QLabel(recoveryCard);
+            m_recoveryCountLabel->setObjectName(QStringLiteral("qaflRecoveryCount"));
+            m_recoveryCountLabel->setTextFormat(Qt::PlainText);
+            Type::apply(m_recoveryCountLabel, Type::captionStrong);
+            m_recoveryReveal = new QToolButton(recoveryCard);
+            m_recoveryReveal->setObjectName(QStringLiteral("qaflRecoveryReveal"));
+            m_recoveryReveal->setCheckable(true);
+            m_recoveryReveal->setAutoRaise(true);
+            m_recoveryReveal->setFocusPolicy(Qt::TabFocus);
+            m_recoveryReveal->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+            m_recoveryReveal->setFixedHeight(26);
+            m_recoveryReveal->setIconSize({15, 15});
+            Type::apply(m_recoveryReveal, Type::metaText);
+            m_recoveryCopyNext = new QToolButton(recoveryCard);
+            m_recoveryCopyNext->setObjectName(QStringLiteral("qaflRecoveryCopyNext"));
+            m_recoveryCopyNext->setAutoRaise(true);
+            m_recoveryCopyNext->setFocusPolicy(Qt::TabFocus);
+            m_recoveryCopyNext->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+            m_recoveryCopyNext->setFixedHeight(26);
+            m_recoveryCopyNext->setIconSize({15, 15});
+            Type::apply(m_recoveryCopyNext, Type::metaText);
+            recoveryHeader->addWidget(m_recoveryTitleLabel);
+            recoveryHeader->addWidget(m_recoveryCountLabel);
+            recoveryHeader->addStretch(1);
+            recoveryHeader->addWidget(m_recoveryReveal, 0, Qt::AlignVCenter);
+            recoveryHeader->addWidget(m_recoveryCopyNext, 0, Qt::AlignVCenter);
+            recoveryCardLayout->addLayout(recoveryHeader);
+            m_recoveryListContainer = new QWidget(recoveryCard);
+            m_recoveryListLayout = new QVBoxLayout(m_recoveryListContainer);
+            m_recoveryListLayout->setContentsMargins(0, 2, 0, 0);
+            m_recoveryListLayout->setSpacing(6);
+            recoveryCardLayout->addWidget(m_recoveryListContainer);
+            recoveryWrapLayout->addWidget(recoveryCard);
+            m_recoveryBlock->hide();
+            m_cardsBody->addWidget(m_recoveryBlock);
+
+            connect(m_recoveryReveal, &QAbstractButton::toggled, this, [this](bool) {
+                updateRecoveryRevealText();
+                rebuildRecoveryRows();
+            });
+            connect(m_recoveryCopyNext, &QAbstractButton::clicked, this, [this] {
+                for (const auto& item : m_recoveryItems) {
+                    if (!item.used && !item.code.trimmed().isEmpty()) {
+                        clipboard()->setText(item.code.trimmed());
+                        break;
+                    }
+                }
+            });
+
+            m_totp = new Cards::TotpPreview(preview,
+                                            {ui->entryHorizontalLayout,
+                                             ui->verticalLayout_2,
+                                             ui->entryTotpLabel,
+                                             ui->entryTotpProgress,
+                                             ui->entryTotpButton,
+                                             m_totpRow,
+                                             m_totpCol,
+                                             m_totpActions,
+                                             [this](bool visible) {
+                                                 m_totpVisible = visible;
+                                                 updateFieldsCardVisibility();
+                                             }},
+                                            locked);
+
+            // Collapsible Notes card (open by default when non-empty, header Copy button, auto-sizing body).
+            m_notesCard = new CollapsibleCard("qaflNotesCard",
+                                              QStringLiteral("document-edit"),
+                                              EntryPreviewWidget::tr("Notes"),
+                                              m_cardsContainer,
+                                              true);
+            auto* copyNotesBtn = new CopyActionButton(m_notesCard);
+            copyNotesBtn->setObjectName(QStringLiteral("qaflCopyNotes"));
+            copyNotesBtn->setQuietStyle(true);
+            copyNotesBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+            copyNotesBtn->setText(EntryPreviewWidget::tr("Copy"));
+            copyNotesBtn->setFixedHeight(Metrics::buttonHeightSmall());
+            copyNotesBtn->setIconSize({14, 14});
+            copyNotesBtn->setIcon(icons()->icon(QStringLiteral("attributes-copy"), true, QColor(current().textSecondary)));
+            connect(copyNotesBtn, &QToolButton::clicked, this, [this, copyNotesBtn] {
+                if (!m_entry) {
+                    return;
+                }
+                const QString text = m_entry->resolveMultiplePlaceholders(m_entry->notes());
+                if (!text.isEmpty()) {
+                    clipboard()->setText(text);
+                    copyNotesBtn->setProperty("qaflCopied", true);
+                    copyNotesBtn->setText(EntryPreviewWidget::tr("Copied"));
+                    copyNotesBtn->setIcon(icons()->icon(QStringLiteral("dialog-ok"), true, QColor(current().success)));
+                    QPointer<CopyActionButton> guard(copyNotesBtn);
+                    QTimer::singleShot(1400, this, [guard] {
+                        if (guard) {
+                            guard->setProperty("qaflCopied", false);
+                            guard->setText(EntryPreviewWidget::tr("Copy"));
+                            guard->setIcon(icons()->icon(QStringLiteral("attributes-copy"),
+                                                         true,
+                                                         QColor(current().textSecondary)));
+                            guard->update();
+                        }
+                    });
+                }
+            });
+            m_notesCard->headerActions()->addWidget(copyNotesBtn);
+            m_notesBlock = new QWidget(m_notesCard);
+            m_notesBlock->setObjectName(QStringLiteral("qaflNotesBlock"));
+            m_notesLayout = new QVBoxLayout(m_notesBlock);
+            m_notesLayout->setContentsMargins(0, 0, 0, 0);
+            m_notesLayout->setSpacing(2);
+            m_notesCard->bodyLayout()->addWidget(m_notesBlock);
+            m_cardsBody->addWidget(m_notesCard);
+            new WidgetObserver(m_notesCard, [this](QEvent::Type event) {
+                if (event == QEvent::Resize || event == QEvent::Show) {
+                    updateEntryNotesHeight();
+                }
+            });
+
+            const auto syncWrap = [](QWidget* child, QWidget* wrap) {
+                wrap->setVisible(!child->isHidden());
+                new WidgetObserver(child, [child, wrap](QEvent::Type event) {
+                    if (event == QEvent::ShowToParent || event == QEvent::HideToParent || event == QEvent::Show
+                        || event == QEvent::Hide) {
+                        wrap->setVisible(!child->isHidden());
+                    }
+                });
+            };
+
+            m_safety = new SafetySummary::Section(m_cardsContainer, m_passwordBadgeSlot);
+            connect(m_safety, &SafetySummary::Section::rotatePasswordRequested, this, &PreviewCard::startGuidedRotation);
+            connect(m_safety, &SafetySummary::Section::moveNoteSecretRequested, this, &PreviewCard::moveDetectedNoteSecret);
+            connect(m_safety, &SafetySummary::Section::setupTotpRequested, this, [this] {
+                if (auto* database = databaseWidget(m_preview);
+                    database && m_entry && canEditEntries(database) && database->currentSelectedEntry() == m_entry) {
+                    database->setupTotp();
+                }
+            });
+            connect(m_safety, &SafetySummary::Section::historyRequested, this, [this] {
+                if (auto* database = databaseWidget(m_preview);
+                    database && m_entry && canEditEntries(database) && !m_entry->historyItems().isEmpty()) {
+                    Edit::openFullEditor(database, EditEntryWidget::Page::History);
+                }
+            });
+            m_attentionWrap = new QWidget(m_cardsContainer);
+            m_attentionWrap->setObjectName(QStringLiteral("qaflAttentionWrap"));
+            auto* attentionLayout = new QVBoxLayout(m_attentionWrap);
+            attentionLayout->setContentsMargins(0, 0, 0, 14);
+            attentionLayout->setSpacing(0);
+            attentionLayout->addWidget(m_safety->attention());
+            syncWrap(m_safety->attention(), m_attentionWrap);
+            m_cardsBody->insertWidget(m_cardsBody->indexOf(m_topBar) + 1, m_attentionWrap);
+
+            m_safetyWrap = new QWidget(m_cardsContainer);
+            m_safetyWrap->setObjectName(QStringLiteral("qaflSafetyWrap"));
+            auto* safetyLayout = new QVBoxLayout(m_safetyWrap);
+            safetyLayout->setContentsMargins(4, 14, 4, 0);
+            safetyLayout->setSpacing(0);
+            safetyLayout->addWidget(m_safety);
+            syncWrap(m_safety, m_safetyWrap);
+            m_cardsBody->addWidget(m_safetyWrap);
+
+            // Collapsed "Last edited <date>" disclosure expanding Created / Modified / Expires.
+            m_timestampsBlock = new QWidget(m_cardsContainer);
+            m_timestampsBlock->setObjectName(QStringLiteral("qaflTimestampsBlock"));
+            auto* tsLayout = new QVBoxLayout(m_timestampsBlock);
+            tsLayout->setContentsMargins(4, 12, 4, 2);
+            tsLayout->setSpacing(6);
+            m_lastEditedToggle = new DisclosureButton(m_timestampsBlock);
+            m_lastEditedToggle->setObjectName(QStringLiteral("qaflLastEditedToggle"));
+            tsLayout->addWidget(m_lastEditedToggle, 0, Qt::AlignLeading);
+
+            m_timestampsDetails = new QWidget(m_timestampsBlock);
+            m_timestampsDetails->setObjectName(QStringLiteral("qaflTimestampsDetails"));
+            m_timestampsGrid = new QGridLayout(m_timestampsDetails);
+            m_timestampsGrid->setContentsMargins(20, 0, 0, 0);
+            m_timestampsGrid->setHorizontalSpacing(12);
+            m_timestampsGrid->setVerticalSpacing(4);
+            m_timestampsGrid->setColumnStretch(1, 1);
+            m_createdTitleLabel = new QLabel(m_timestampsDetails);
+            m_createdTitleLabel->setObjectName(QStringLiteral("qaflCreatedTitleLabel"));
+            m_createdTitleLabel->setTextFormat(Qt::PlainText);
+            Type::apply(m_createdTitleLabel, Type::fieldLabel);
+            setColor(m_createdTitleLabel, &Tokens::textSecondary, {QPalette::WindowText});
+            m_createdValueLabel = new QLabel(m_timestampsDetails);
+            m_createdValueLabel->setObjectName(QStringLiteral("qaflCreatedLabel"));
+            m_createdValueLabel->setTextFormat(Qt::PlainText);
+            Type::apply(m_createdValueLabel, Type::metaText);
+            setColor(m_createdValueLabel, &Tokens::textSecondary, {QPalette::WindowText});
+            m_modifiedTitleLabel = new QLabel(m_timestampsDetails);
+            m_modifiedTitleLabel->setObjectName(QStringLiteral("qaflModifiedTitleLabel"));
+            m_modifiedTitleLabel->setTextFormat(Qt::PlainText);
+            Type::apply(m_modifiedTitleLabel, Type::fieldLabel);
+            setColor(m_modifiedTitleLabel, &Tokens::textSecondary, {QPalette::WindowText});
+            m_modifiedValueLabel = new QLabel(m_timestampsDetails);
+            m_modifiedValueLabel->setObjectName(QStringLiteral("qaflModifiedLabel"));
+            m_modifiedValueLabel->setTextFormat(Qt::PlainText);
+            Type::apply(m_modifiedValueLabel, Type::metaText);
+            setColor(m_modifiedValueLabel, &Tokens::textSecondary, {QPalette::WindowText});
+            m_timestampsGrid->addWidget(m_createdTitleLabel, 0, 0);
+            m_timestampsGrid->addWidget(m_createdValueLabel, 0, 1);
+            m_timestampsGrid->addWidget(m_modifiedTitleLabel, 1, 0);
+            m_timestampsGrid->addWidget(m_modifiedValueLabel, 1, 1);
+            m_timestampsDetails->hide();
+            tsLayout->addWidget(m_timestampsDetails);
+            connect(m_lastEditedToggle, &QToolButton::toggled, this, [this](bool expanded) {
+                m_timestampsDetails->setVisible(expanded);
+                refreshTimestamps();
+            });
+            m_cardsBody->addWidget(m_timestampsBlock);
+
+            // Collapsible Attachments card (clean rows + Save as… + Add file).
+            m_attachmentsCard = new CollapsibleCard("qaflAttachmentsCard",
+                                                    QStringLiteral("paperclip"),
+                                                    EntryPreviewWidget::tr("Attachments"),
+                                                    m_cardsContainer,
+                                                    true);
+            m_attachmentsBlock = new QWidget(m_attachmentsCard);
+            m_attachmentsBlock->setObjectName(QStringLiteral("qaflAttachmentsBlock"));
+            m_attachmentsLayout = new QVBoxLayout(m_attachmentsBlock);
+            m_attachmentsLayout->setContentsMargins(0, 0, 0, 0);
+            m_attachmentsLayout->setSpacing(6);
+            m_attachmentsRowsHost = new QWidget(m_attachmentsBlock);
+            m_attachmentsRowsLayout = new QVBoxLayout(m_attachmentsRowsHost);
+            m_attachmentsRowsLayout->setContentsMargins(0, 0, 0, 0);
+            m_attachmentsRowsLayout->setSpacing(6);
+            m_attachmentsLayout->addWidget(m_attachmentsRowsHost);
+            m_addAttachmentBtn = new QPushButton(EntryPreviewWidget::tr("+ Add file"), m_attachmentsCard);
+            m_addAttachmentBtn->setObjectName(QStringLiteral("qaflAddAttachmentButton"));
+            m_addAttachmentBtn->setProperty("qaflSecondaryButton", true);
+            m_addAttachmentBtn->setAutoDefault(false);
+            m_addAttachmentBtn->setFixedHeight(Metrics::buttonHeightSmall());
+            Type::apply(m_addAttachmentBtn, Type::captionStrong);
+            connect(m_addAttachmentBtn, &QPushButton::clicked, this, [this] {
+                if (auto* database = databaseWidget(m_preview); database && m_entry && canEditEntry(m_preview, m_entry)) {
+                    Edit::openFullEditor(database, EditEntryWidget::Page::Advanced);
+                }
+            });
+            m_attachmentsCard->headerActions()->addWidget(m_addAttachmentBtn);
+            m_attachmentsCard->bodyLayout()->addWidget(m_attachmentsBlock);
+            m_attachmentsCard->hide();
+            m_cardsBody->addWidget(m_attachmentsCard);
+
+            // Collapsible Item History card (inline timeline + Restore this version).
+            m_historyCard = new CollapsibleCard("qaflHistoryCard",
+                                                QStringLiteral("view-history"),
+                                                EntryPreviewWidget::tr("Item history"),
+                                                m_cardsContainer,
+                                                false);
+            m_historyListHost = new QWidget(m_historyCard);
+            m_historyListLayout = new QVBoxLayout(m_historyListHost);
+            m_historyListLayout->setContentsMargins(0, 0, 0, 0);
+            m_historyListLayout->setSpacing(8);
+            m_historyCard->bodyLayout()->addWidget(m_historyListHost);
+            m_historyCard->hide();
+            m_cardsBody->addWidget(m_historyCard);
+
+            // Collapsible Advanced Item Properties card (collapsed by default unless unhandled custom fields exist).
+            m_advancedCard = new CollapsibleCard("qaflAdvancedCard",
+                                                 QStringLiteral("hammer-wrench"),
+                                                 EntryPreviewWidget::tr("Advanced item properties"),
+                                                 m_cardsContainer,
+                                                 false);
+            m_attributesBlock = new QWidget(m_advancedCard);
+            m_attributesBlock->setObjectName(QStringLiteral("qaflAttributesBlock"));
+            m_attributesLayout = new QVBoxLayout(m_attributesBlock);
+            m_attributesLayout->setContentsMargins(0, 0, 0, 0);
+            m_attributesLayout->setSpacing(4);
+            m_attributesBlock->hide();
+            m_advancedCard->bodyLayout()->addWidget(m_attributesBlock);
+
+            m_autotypeBlock = new QWidget(m_advancedCard);
+            m_autotypeBlock->setObjectName(QStringLiteral("qaflAutotypeBlock"));
+            m_autotypeLayout = new QVBoxLayout(m_autotypeBlock);
+            m_autotypeLayout->setContentsMargins(0, 4, 0, 0);
+            m_autotypeLayout->setSpacing(4);
+            m_autotypeBlock->hide();
+            m_advancedCard->bodyLayout()->addWidget(m_autotypeBlock);
+
+            auto* advancedActionsRow = new QHBoxLayout;
+            advancedActionsRow->setContentsMargins(0, 4, 0, 0);
+            advancedActionsRow->setSpacing(8);
+            m_changeLogoBtn = new QPushButton(EntryPreviewWidget::tr("Change logo…"), m_advancedCard);
+            m_changeLogoBtn->setObjectName(QStringLiteral("qaflChangeLogoButton"));
+            m_changeLogoBtn->setProperty("qaflSecondaryButton", true);
+            m_changeLogoBtn->setAutoDefault(false);
+            m_changeLogoBtn->setFixedHeight(Metrics::buttonHeightSmall());
+            Type::apply(m_changeLogoBtn, Type::captionStrong);
+            connect(m_changeLogoBtn, &QPushButton::clicked, this, [this] {
+                if (auto* database = databaseWidget(m_preview); database && m_entry && canEditEntry(m_preview, m_entry)) {
+                    Edit::openFullEditor(database, EditEntryWidget::Page::Icon);
+                }
+            });
+            m_openClassicBtn = new QPushButton(EntryPreviewWidget::tr("Open in classic editor"), m_advancedCard);
+            m_openClassicBtn->setObjectName(QStringLiteral("qaflOpenClassicEditorButton"));
+            m_openClassicBtn->setProperty("qaflSecondaryButton", true);
+            m_openClassicBtn->setAutoDefault(false);
+            m_openClassicBtn->setFixedHeight(Metrics::buttonHeightSmall());
+            Type::apply(m_openClassicBtn, Type::captionStrong);
+            connect(m_openClassicBtn, &QPushButton::clicked, this, [this] {
+                if (auto* database = databaseWidget(m_preview); database && m_entry && canEditEntry(m_preview, m_entry)) {
+                    Edit::openFullEditor(database, EditEntryWidget::Page::Main);
+                }
+            });
+            advancedActionsRow->addWidget(m_changeLogoBtn, 0);
+            advancedActionsRow->addWidget(m_openClassicBtn, 0);
+            advancedActionsRow->addStretch(1);
+            m_advancedCard->bodyLayout()->addLayout(advancedActionsRow);
+            m_cardsBody->addWidget(m_advancedCard);
+
+            // Clean footer meta line ("Edited <date> · Logo: <source>").
+            m_footerMetaLabel = new QLabel(m_cardsContainer);
+            m_footerMetaLabel->setObjectName(QStringLiteral("qaflFooterMeta"));
+            m_footerMetaLabel->setTextFormat(Qt::PlainText);
+            m_footerMetaLabel->setContentsMargins(4, 6, 4, 0);
+            Type::apply(m_footerMetaLabel, Type::caption);
+            setColor(m_footerMetaLabel, &Tokens::textSecondary, {QPalette::WindowText});
+            m_cardsBody->addWidget(m_footerMetaLabel);
+
+            for (auto* btn : {m_ui->togglePasswordButton, m_largeTypePassword, m_copyPassword, m_copyUsername, m_copyUrl}) {
+                if (btn) {
+                    Type::apply(btn, Type::metaText);
+                }
+            }
+
+            // Keyboard-first detail navigation (c=copy password, r=reveal, l=large type, e=edit).
+            m_cardsContainer->installEventFilter(this);
+
+            const auto refreshDetailMetrics = [this] {
+                const int rowH = Metrics::detailFieldMinHeight();
+                for (auto* row : {m_usernameRow, m_passwordRow, m_websiteBlock, m_totpRow, m_noTotpRow, m_passkeyRow}) {
+                    if (row) {
+                        row->setMinimumHeight(rowH);
+                    }
+                }
+                updatePasswordActionChips();
+            };
+            connect(&Settings::changes(), &Settings::Changes::uiZoomChanged, this, refreshDetailMetrics);
+            connect(&Settings::changes(), &Settings::Changes::densityChanged, this, refreshDetailMetrics);
+
+            m_cardsBody->addStretch(1);
+            m_cardsContainer->hide();
+
+            connect(ui->entryNotesTextEdit, &QTextEdit::textChanged, this, &PreviewCard::updateEntryNotesHeight);
+            connect(ui->entryUsernameLabel, &QLineEdit::textChanged, this, [this](const QString& text) {
+                if (m_active) {
+                    m_ui->entryUsernameLabel->setLayoutDirection(hasRtl(text) ? Qt::RightToLeft : Qt::LeftToRight);
+                }
+            });
+            connect(ui->entryTabWidget, &QTabWidget::currentChanged, this, [this](int index) {
+                if (m_active && index != 0) {
+                    m_ui->entryTabWidget->setCurrentIndex(0);
+                }
+            });
+            m_attributesTable = ui->entryAttributesTable;
+            if (auto* attrModel = ui->entryAttributesTable->model()) {
+                const auto syncRows = [this] { syncAttributesDeduplication(); };
+                connect(attrModel, &QAbstractItemModel::modelReset, this, syncRows, Qt::QueuedConnection);
+                connect(attrModel, &QAbstractItemModel::rowsInserted, this, syncRows, Qt::QueuedConnection);
+                connect(attrModel, &QAbstractItemModel::rowsRemoved, this, syncRows, Qt::QueuedConnection);
+                connect(attrModel, &QAbstractItemModel::dataChanged, this, syncRows, Qt::QueuedConnection);
+            }
+            preview->installEventFilter(this);
+            installThemeRefresh(preview, [this] {
+                applyColors();
+                if (isActive()) {
+                    refreshStaticIcons();
+                    if (m_entry && m_ui->togglePasswordButton->isChecked()) {
+                        QMetaObject::invokeMethod(m_preview, "setPasswordVisible", Q_ARG(bool, true));
+                    }
+                }
+                m_preview->update();
+            });
+            refreshStaticText();
+            refreshStaticIcons();
+        }
+    } // namespace detail
+} // namespace Qafl::Layout

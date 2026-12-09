@@ -22,7 +22,7 @@
 
 #include "core/Global.h"
 #include "core/Group.h"
-#include "gui/styles/qafl/QaflNewVault.h" // QAFL-HOOK: three-step Qafl wizard
+#include "gui/qafl/vault/QaflNewVault.h" // QAFL-HOOK: three-step Qafl wizard
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme state
 
 #include <QFrame>

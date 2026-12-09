@@ -30,9 +30,9 @@
 #include "gui/IconModels.h"
 #include "gui/Icons.h"
 #include "gui/styles/qafl/QaflIcons.h"
-#include "gui/styles/qafl/QaflLayout.h"
+#include "gui/qafl/shell/QaflLayout.h"
 #include "gui/styles/qafl/QaflPalette.h"
-#include "gui/styles/qafl/QaflSettings.h"
+#include "gui/qafl/settings/QaflSettings.h"
 
 #include <QApplication>
 #include <QBuffer>

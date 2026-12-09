@@ -18,7 +18,7 @@
 #ifndef QAFL_DIALOGS_H
 #define QAFL_DIALOGS_H
 
-#include "QaflPalette.h"
+#include "gui/styles/qafl/QaflPalette.h"
 #include "core/PasswordHealth.h"
 
 class AboutDialog;

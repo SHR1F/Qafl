@@ -33,7 +33,7 @@
 #include "core/Global.h"
 #include "core/Group.h"
 #include "gui/styles/qafl/QaflPalette.h"    // QAFL-HOOK: Watchtower page
-#include "gui/styles/qafl/QaflWatchtower.h"  // QAFL-HOOK: Watchtower page
+#include "gui/qafl/safety/QaflWatchtower.h"  // QAFL-HOOK: Watchtower page
 
 class ReportsDialog::ExtraPage
 {

@@ -22,7 +22,7 @@
 #include "config-keepassx.h"
 #ifdef KPXC_FEATURE_NETWORK
 #include "cloud/CloudSyncManager.h"
-#include "gui/styles/qafl/QaflOpenFromCloud.h" // QAFL-HOOK: open existing cloud vault from unlock error
+#include "gui/qafl/vault/QaflOpenFromCloud.h" // QAFL-HOOK: open existing cloud vault from unlock error
 #endif
 #include "core/Database.h"
 #include "format/KeePass2.h"
@@ -31,9 +31,9 @@
 #include "gui/MainWindow.h"
 #include "gui/MessageBox.h"
 #include "gui/styles/qafl/QaflIcons.h" // QAFL-HOOK: live public unlock icon
-#include "gui/styles/qafl/QaflOnboarding.h" // QAFL-HOOK: unlock presentation
+#include "gui/qafl/onboarding/QaflOnboarding.h" // QAFL-HOOK: unlock presentation
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate unlock presentation on the Qafl theme
-#include "gui/styles/qafl/QaflSettings.h" // QAFL-HOOK: UnlockPreset policy & live refresh
+#include "gui/qafl/settings/QaflSettings.h" // QAFL-HOOK: UnlockPreset policy & live refresh
 #include "keys/ChallengeResponseKey.h"
 #include "keys/FileKey.h"
 #include "keys/drivers/YubiKeyInterfaceUSB.h"

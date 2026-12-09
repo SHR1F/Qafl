@@ -18,9 +18,9 @@
 #ifndef QAFL_SECRET_DOTS_H
 #define QAFL_SECRET_DOTS_H
 
-#include "QaflMetrics.h"
-#include "QaflPalette.h"
-#include "QaflSettings.h"
+#include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/qafl/settings/QaflSettings.h"
 
 #include <QColor>
 #include <QCoreApplication>

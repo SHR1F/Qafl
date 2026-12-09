@@ -37,11 +37,11 @@
 #include "gui/MainWindow.h"
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupView.h"
-#include "gui/styles/qafl/QaflLanguage.h"
+#include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflPalette.h"
-#include "gui/styles/qafl/QaflSafetySummary.h"
-#include "gui/styles/qafl/QaflSettings.h"
-#include "gui/styles/qafl/QaflWatchtower.h"
+#include "gui/qafl/safety/QaflSafetySummary.h"
+#include "gui/qafl/settings/QaflSettings.h"
+#include "gui/qafl/safety/QaflWatchtower.h"
 
 #include <QAbstractButton>
 #include <QAbstractItemView>

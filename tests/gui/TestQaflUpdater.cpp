@@ -15,9 +15,9 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "gui/styles/qafl/QaflUpdater.h"
-#include "gui/styles/qafl/QaflReleaseKey.h"
-#include "gui/styles/qafl/QaflReleaseSignature.h"
+#include "gui/qafl/updater/QaflUpdater.h"
+#include "gui/qafl/updater/QaflReleaseKey.h"
+#include "gui/qafl/updater/QaflReleaseSignature.h"
 
 #include <botan/auto_rng.h>
 #include <botan/ed25519.h>

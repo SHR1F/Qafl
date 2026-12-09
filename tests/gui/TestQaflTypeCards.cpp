@@ -29,10 +29,10 @@
 #include "gui/EntryPreviewWidget.h"
 #include "gui/MainWindow.h"
 #include "gui/SquareSvgWidget.h"
-#include "gui/styles/qafl/QaflNewItem.h"
+#include "gui/qafl/home/QaflNewItem.h"
 #include "gui/styles/qafl/QaflPalette.h"
-#include "gui/styles/qafl/QaflSettings.h"
-#include "gui/styles/qafl/QaflTypeCards.h"
+#include "gui/qafl/settings/QaflSettings.h"
+#include "gui/qafl/entry/QaflTypeCards.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 

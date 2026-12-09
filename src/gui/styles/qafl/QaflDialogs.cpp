@@ -15,13 +15,13 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "QaflDialogs.h"
+#include "gui/styles/qafl/QaflDialogs.h"
 
-#include "QaflLanguage.h"
-#include "QaflLinks.h"
-#include "QaflSettingsPages.h"
-#include "QaflType.h"
-#include "QaflVaultSettings.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/qafl/shell/QaflLinks.h"
+#include "gui/qafl/settings/QaflSettingsPages.h"
+#include "gui/styles/qafl/QaflType.h"
+#include "gui/qafl/vault/QaflVaultSettings.h"
 
 #include "config-keepassx.h"
 #include "gui/AboutDialog.h"
