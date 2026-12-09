@@ -434,6 +434,8 @@ bool Database::open(const QString& filePath, QSharedPointer<const CompositeKey> 
     dbFile.close();
 
     markAsClean();
+    // setKey() above counts the load as a key change (no key -> key); the key on disk is the one just used.
+    m_keyChangePending = false;
 
     emit databaseOpened();
     m_fileWatcher->start(canonicalFilePath(), 30, 1, m_fileBlockHash);

@@ -3396,8 +3396,11 @@ namespace Qafl::Layout
                         m_historyCard->hide();
                     }
                     for (auto* rows : {m_historyListLayout, m_attachmentsRowsLayout}) {
-                        while (rows && rows->count() > 0) {
+                        while (rows) {
                             auto* item = rows->takeAt(0);
+                            if (!item) {
+                                break;
+                            }
                             delete item->widget();
                             delete item;
                         }

@@ -252,6 +252,9 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
                             MessageWidget::LongAutoHideTimeout);
                 return;
             }
+            // The synchronous flush marks the database clean before the delayed databaseModified signal fires,
+            // so pick up remote-sync settings edited in the same dialog here.
+            refreshRemoteSettings();
         }
         switchToMainView(accepted);
     });
@@ -2143,14 +2146,19 @@ void DatabaseWidget::onGroupChanged()
     emit groupChanged();
 }
 
-void DatabaseWidget::onDatabaseModified()
+void DatabaseWidget::refreshRemoteSettings()
 {
-    refreshSearch();
     const auto remoteProgramSettings = m_db->metadata()->customData()->value(CustomData::RemoteProgramSettings);
     if (m_remoteProgramSettings != remoteProgramSettings) {
         m_remoteProgramSettings = remoteProgramSettings;
         m_remoteSettings->loadSettings();
     }
+}
+
+void DatabaseWidget::onDatabaseModified()
+{
+    refreshSearch();
+    refreshRemoteSettings();
     if (m_conflictPending && !isEntryEditActive() && !isGroupEditActive()) {
         reloadDatabaseFile(true);
         return;
