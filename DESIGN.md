@@ -571,7 +571,7 @@ Qafl has to feel instant. These budgets are measured on a 10,000-item vault (5,0
 | Theme switch | under 100 ms | from Qafl 1.3 |
 | Safety summary refresh (5,000 items) | p95 under 5 ms | yes |
 | Scrolling | no frame over 16 ms | not yet |
-| Cold start to the unlock screen | under 300 ms | reported only |
+| Cold start to the unlock screen | under 300 ms | enforced < 600 ms in-process (CI: 1,200 ms); ~160 ms measured idle |
 
 - Key derivation time is the user's security setting and is never counted against a budget.
 - Expensive work (logo decoding, Safety analysis, backup scans) runs off the GUI thread on a snapshot, never on live database objects.
