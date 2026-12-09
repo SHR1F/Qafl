@@ -32,13 +32,19 @@
 #include "format/KeePass2Writer.h"
 #include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
+#include "gui/DatabaseOpenDialog.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
 #include "gui/MainWindow.h"
+#include "gui/dbsettings/DatabaseSettingsDialog.h"
+#include "gui/entry/EditEntryWidget.h"
 #include "gui/entry/EntryModel.h"
 #include "gui/entry/EntryView.h"
+#include "gui/group/EditGroupWidget.h"
 #include "gui/group/GroupView.h"
+#include "gui/reports/ReportsDialog.h"
+#include "gui/qafl/entry/QaflEdit.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflTrace.h"
@@ -163,6 +169,108 @@ namespace
             QCoreApplication::processEvents();
             QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
         } while (dispatcher->processEvents(QEventLoop::AllEvents));
+    }
+
+    QSharedPointer<Database> makeSmallVault()
+    {
+        auto database = QSharedPointer<Database>::create();
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create(FixtureKey));
+        database->setKey(key, false, false, false);
+        auto kdf = QSharedPointer<AesKdf>::create();
+        kdf->setRounds(1);
+        database->setKdf(kdf);
+        database->metadata()->setName("Small vault");
+        auto* root = database->rootGroup();
+        root->setName("Small vault");
+
+        const auto makeEntry = [&root](const QString& title, const QString& username) {
+            auto* entry = new Entry;
+            entry->setUuid(QUuid::createUuid());
+            entry->setTitle(title);
+            entry->setUsername(QStringLiteral("%1@example.invalid").arg(username));
+            entry->setPassword(QStringLiteral("fixture-%1-Zk4!qP9").arg(username));
+            entry->setUrl(QStringLiteral("https://example.invalid/%1").arg(username));
+            entry->setGroup(root);
+            return entry;
+        };
+        auto* alpha = makeEntry(QStringLiteral("Alpha entry"), QStringLiteral("alpha"));
+        alpha->beginUpdate();
+        alpha->setNotes(QStringLiteral("Alpha history notes"));
+        alpha->endUpdate();
+        makeEntry(QStringLiteral("Beta ZebraNeedle"), QStringLiteral("beta"));
+        makeEntry(QStringLiteral("Gamma ZebraNeedle"), QStringLiteral("gamma"));
+        database->markAsClean();
+        return database;
+    }
+
+    QString writeSmallVault(const QTemporaryDir& tempDir)
+    {
+        const QString path = tempDir.filePath(QStringLiteral("small.kdbx"));
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly)) {
+            return {};
+        }
+        KeePass2Writer writer;
+        if (!writer.writeDatabase(&file, makeSmallVault().data())) {
+            return {};
+        }
+        return path;
+    }
+
+    Entry* smallVaultEntry(DatabaseWidget* vault, const QString& title)
+    {
+        for (auto* entry : vault->database()->rootGroup()->entries()) {
+            if (entry->title() == title) {
+                return entry;
+            }
+        }
+        return nullptr;
+    }
+
+    struct VaultWindowFixture
+    {
+        MainWindow* window = nullptr;
+        QPointer<DatabaseTabWidget> tabs;
+        QPointer<DatabaseWidget> vault;
+
+        void cleanup()
+        {
+            if (!window) {
+                return;
+            }
+            window->hide();
+            if (vault && vault->database()) {
+                if (!vault->isLocked()) {
+                    vault->switchToMainView(false);
+                }
+                vault->database()->markAsClean();
+            }
+            if (tabs && tabs->count() > 0) {
+                tabs->closeDatabaseTab(0);
+            }
+            drainEvents();
+            delete window;
+            window = nullptr;
+            vault = nullptr;
+            tabs = nullptr;
+            drainEvents();
+        }
+    };
+
+    VaultWindowFixture makeLockedWindow(const QString& filePath)
+    {
+        VaultWindowFixture fixture;
+        fixture.window = new MainWindow;
+        fixture.tabs = fixture.window->findChild<DatabaseTabWidget*>("tabWidget");
+        fixture.vault = new DatabaseWidget(filePath, fixture.tabs);
+        fixture.tabs->addDatabaseTab(fixture.vault);
+        fixture.window->resize(1160, 800);
+        fixture.window->show();
+        const bool exposed = QTest::qWaitForWindowExposed(fixture.window);
+        Q_UNUSED(exposed);
+        drainEvents();
+        return fixture;
     }
 
     template <typename Action> void measure(QWidget& window, QList<double>& samples, Action action)
@@ -297,7 +405,7 @@ private slots:
         buildOnce();
         cyclesOk = true;
 
-        constexpr double BudgetMs = 600.0;
+        constexpr double BudgetMs = 300.0;
         const auto sample = QaflPerf::withinBudget(QStringLiteral("Cold start to unlock shown (in-process)"), BudgetMs, [&] {
             QVector<double> samples;
             samples.reserve(7);
@@ -317,6 +425,363 @@ private slots:
                                 .arg(sample.p95, 0, 'f', 2)
                                 .arg(sample.max, 0, 'f', 2)
                                 .arg(BudgetMs, 0, 'f', 2)));
+    }
+
+    void lazyLockUnlockAgain()
+    {
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+        drainEvents();
+
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        const QString path = writeSmallVault(tempDir);
+        QVERIFY(!path.isEmpty());
+
+        auto fixture = makeLockedWindow(path);
+        const auto cleanup = qScopeGuard([&fixture] { fixture.cleanup(); });
+        DatabaseWidget* vault = fixture.vault;
+        QVERIFY(vault);
+        QVERIFY(vault->isLocked());
+        QCOMPARE(vault->count(), 7);
+        QVERIFY(!vault->findChild<EditEntryWidget*>(QStringLiteral("editEntryWidget")));
+        QVERIFY(!vault->findChild<EditEntryWidget*>(QStringLiteral("editEntryHistoryWidget")));
+        QVERIFY(!vault->findChild<EditGroupWidget*>(QStringLiteral("editGroupWidget")));
+        QVERIFY(!vault->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget")));
+        QVERIFY(!vault->findChild<ReportsDialog*>(QStringLiteral("reportsDialog")));
+        QVERIFY(!vault->findChild<DatabaseSettingsDialog*>(QStringLiteral("databaseSettingsDialog")));
+
+        vault->performUnlockDatabase(FixtureKey);
+        drainEvents();
+        QVERIFY(!vault->isLocked());
+        QCOMPARE(vault->currentMode(), DatabaseWidget::Mode::ViewMode);
+        QCOMPARE(vault->count(), 7);
+        auto* preview = vault->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget"));
+        QVERIFY(preview);
+
+        auto* alpha = smallVaultEntry(vault, QStringLiteral("Alpha entry"));
+        QVERIFY(alpha);
+        if (auto* all = vault->findChild<QToolButton*>(QStringLiteral("qaflAllItems"))) {
+            all->click();
+            drainEvents();
+        }
+        vault->entryView()->setCurrentEntry(alpha);
+        drainEvents();
+        QCOMPARE(vault->currentSelectedEntry(), alpha);
+        QVERIFY(preview->isVisible());
+
+        QVERIFY(vault->lock());
+        drainEvents();
+        QVERIFY(vault->isLocked());
+
+        vault->performUnlockDatabase(FixtureKey);
+        drainEvents();
+        QVERIFY(!vault->isLocked());
+        QCOMPARE(vault->currentMode(), DatabaseWidget::Mode::ViewMode);
+        QVERIFY(vault->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget")));
+        // Locking released the first unlocked database, so fetch the entry again.
+        auto* alphaAgain = smallVaultEntry(vault, QStringLiteral("Alpha entry"));
+        QVERIFY(alphaAgain);
+        vault->entryView()->setCurrentEntry(alphaAgain);
+        drainEvents();
+        QCOMPARE(vault->currentSelectedEntry(), alphaAgain);
+    }
+
+    void lazyEditorRightAfterUnlock()
+    {
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("classic"));
+        kpxcApp->applyTheme();
+        drainEvents();
+
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        const QString path = writeSmallVault(tempDir);
+        QVERIFY(!path.isEmpty());
+
+        auto fixture = makeLockedWindow(path);
+        const auto cleanup = qScopeGuard([&fixture] { fixture.cleanup(); });
+        DatabaseWidget* vault = fixture.vault;
+        QVERIFY(vault && vault->isLocked());
+        QVERIFY(!vault->findChild<EditEntryWidget*>(QStringLiteral("editEntryWidget")));
+
+        vault->performUnlockDatabase(FixtureKey);
+        drainEvents();
+        QVERIFY(!vault->isLocked());
+
+        auto* alpha = smallVaultEntry(vault, QStringLiteral("Alpha entry"));
+        QVERIFY(alpha);
+        vault->entryView()->setCurrentEntry(alpha);
+        drainEvents();
+        vault->switchToEntryEdit();
+        drainEvents();
+
+        QCOMPARE(vault->currentMode(), DatabaseWidget::Mode::EditEntryMode);
+        auto* editor = vault->findChild<EditEntryWidget*>(QStringLiteral("editEntryWidget"));
+        QVERIFY(editor && editor->isVisible());
+        QCOMPARE(editor->currentEntry(), alpha);
+        auto* header = editor->findChild<QLabel*>(QStringLiteral("headerLabel"));
+        QVERIFY(header && header->text().contains(QStringLiteral("Alpha entry")));
+
+        QVERIFY(!alpha->historyItems().isEmpty());
+        auto* historyEntry = alpha->historyItems().first();
+        QVERIFY(QMetaObject::invokeMethod(
+            editor, "historyEntryActivated", Qt::DirectConnection, Q_ARG(Entry*, historyEntry)));
+        drainEvents();
+        auto* historyEditor = vault->findChild<EditEntryWidget*>(QStringLiteral("editEntryHistoryWidget"));
+        QVERIFY(historyEditor && historyEditor->isVisible());
+        QCOMPARE(historyEditor->currentEntry(), historyEntry);
+
+        QVERIFY(QMetaObject::invokeMethod(historyEditor, "editFinished", Qt::DirectConnection, Q_ARG(bool, false)));
+        drainEvents();
+        QVERIFY(editor->isVisible());
+
+        QVERIFY(QMetaObject::invokeMethod(editor, "editFinished", Qt::DirectConnection, Q_ARG(bool, false)));
+        drainEvents();
+        QCOMPARE(vault->currentMode(), DatabaseWidget::Mode::ViewMode);
+
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+        drainEvents();
+    }
+
+    void lazyAlreadyUnlockedVault()
+    {
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("classic"));
+        kpxcApp->applyTheme();
+        drainEvents();
+
+        VaultWindowFixture fixture;
+        fixture.window = new MainWindow;
+        fixture.tabs = fixture.window->findChild<DatabaseTabWidget*>("tabWidget");
+        fixture.vault = new DatabaseWidget(makeSmallVault(), fixture.tabs);
+        fixture.tabs->addDatabaseTab(fixture.vault);
+        const auto cleanup = qScopeGuard([&fixture] { fixture.cleanup(); });
+        fixture.window->resize(1160, 800);
+        fixture.window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(fixture.window));
+        drainEvents();
+
+        DatabaseWidget* vault = fixture.vault;
+        QVERIFY(vault);
+        QVERIFY(!vault->isLocked());
+        QCOMPARE(vault->currentMode(), DatabaseWidget::Mode::ViewMode);
+        QCOMPARE(vault->count(), 7);
+        QVERIFY(vault->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget")));
+
+        auto* alpha = smallVaultEntry(vault, QStringLiteral("Alpha entry"));
+        QVERIFY(alpha);
+        vault->entryView()->setCurrentEntry(alpha);
+        drainEvents();
+        vault->switchToEntryEdit();
+        drainEvents();
+        auto* editor = vault->findChild<EditEntryWidget*>(QStringLiteral("editEntryWidget"));
+        QVERIFY(editor && editor->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(editor, "editFinished", Qt::DirectConnection, Q_ARG(bool, false)));
+        drainEvents();
+        QCOMPARE(vault->currentMode(), DatabaseWidget::Mode::ViewMode);
+
+        vault->switchToDatabaseReports();
+        drainEvents();
+        QCOMPARE(vault->currentMode(), DatabaseWidget::Mode::ReportsMode);
+        auto* reports = vault->findChild<ReportsDialog*>(QStringLiteral("reportsDialog"));
+        QVERIFY(reports && reports->isVisible());
+        vault->switchToMainView();
+        drainEvents();
+
+        vault->switchToDatabaseSettings();
+        drainEvents();
+        QCOMPARE(vault->currentMode(), DatabaseWidget::Mode::DatabaseSettingsMode);
+        auto* settings = vault->findChild<DatabaseSettingsDialog*>(QStringLiteral("databaseSettingsDialog"));
+        QVERIFY(settings && settings->isVisible());
+        vault->switchToMainView();
+        drainEvents();
+
+        vault->switchToDatabaseSecurity();
+        drainEvents();
+        QCOMPARE(vault->currentMode(), DatabaseWidget::Mode::DatabaseSettingsMode);
+        vault->switchToMainView();
+        drainEvents();
+
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+        drainEvents();
+    }
+
+    void lazyCloseTabBeforeFirstUnlock()
+    {
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+        drainEvents();
+
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        const QString path = writeSmallVault(tempDir);
+        QVERIFY(!path.isEmpty());
+
+        auto fixture = makeLockedWindow(path);
+        const auto cleanup = qScopeGuard([&fixture] { fixture.cleanup(); });
+        DatabaseWidget* vault = fixture.vault;
+        QVERIFY(vault && fixture.tabs);
+        QVERIFY(vault->isLocked());
+        QVERIFY(!vault->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget")));
+        QVERIFY(!vault->findChild<EditEntryWidget*>(QStringLiteral("editEntryWidget")));
+
+        QPointer<DatabaseWidget> vaultPtr(fixture.vault);
+        QVERIFY(fixture.tabs->closeDatabaseTab(0));
+        drainEvents();
+        QCOMPARE(fixture.tabs->count(), 0);
+        QVERIFY(vaultPtr.isNull());
+    }
+
+    void lazyAutoTypeAndBrowserUnlockThenEditor()
+    {
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("classic"));
+        kpxcApp->applyTheme();
+        drainEvents();
+
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        const QString path = writeSmallVault(tempDir);
+        QVERIFY(!path.isEmpty());
+
+        auto fixture = makeLockedWindow(path);
+        const auto cleanup = qScopeGuard([&fixture] { fixture.cleanup(); });
+        DatabaseWidget* vault = fixture.vault;
+        QVERIFY(vault && fixture.tabs);
+        QVERIFY(vault->isLocked());
+
+        // Auto-Type against a locked vault asks for an unlock dialog first.
+        fixture.tabs->performGlobalAutoType(QStringLiteral("Alpha entry"));
+        drainEvents();
+        auto* dialog = fixture.tabs->findChild<DatabaseOpenDialog*>();
+        QVERIFY(dialog && dialog->isVisible());
+        QVERIFY(vault->isLocked());
+        QVERIFY(!vault->findChild<EditEntryWidget*>(QStringLiteral("editEntryWidget")));
+        dialog->reject();
+        drainEvents();
+        QVERIFY(vault->isLocked());
+
+        // The browser integration unlock path opens the same dialog with the Browser intent.
+        fixture.tabs->performBrowserUnlock();
+        drainEvents();
+        QVERIFY(dialog && dialog->isVisible());
+        auto* passwordEdit = dialog->findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
+        QVERIFY(passwordEdit);
+        passwordEdit->setFocus();
+        QTest::keyClicks(passwordEdit, FixtureKey);
+        QTest::keyClick(passwordEdit, Qt::Key_Enter);
+        drainEvents();
+        QTRY_VERIFY(!vault->isLocked());
+        QCOMPARE(vault->currentMode(), DatabaseWidget::Mode::ViewMode);
+
+        // Asking for the entry editor right after the browser unlock builds it on demand.
+        auto* alpha = smallVaultEntry(vault, QStringLiteral("Alpha entry"));
+        QVERIFY(alpha);
+        vault->entryView()->setCurrentEntry(alpha);
+        drainEvents();
+        vault->switchToEntryEdit();
+        drainEvents();
+        auto* editor = vault->findChild<EditEntryWidget*>(QStringLiteral("editEntryWidget"));
+        QVERIFY(editor && editor->isVisible());
+        QCOMPARE(editor->currentEntry(), alpha);
+        QVERIFY(QMetaObject::invokeMethod(editor, "editFinished", Qt::DirectConnection, Q_ARG(bool, false)));
+        drainEvents();
+        QCOMPARE(vault->currentMode(), DatabaseWidget::Mode::ViewMode);
+
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+        drainEvents();
+    }
+
+    void lazySearchImmediatelyAfterUnlock()
+    {
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+        drainEvents();
+
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        const QString path = writeSmallVault(tempDir);
+        QVERIFY(!path.isEmpty());
+
+        auto fixture = makeLockedWindow(path);
+        const auto cleanup = qScopeGuard([&fixture] { fixture.cleanup(); });
+        DatabaseWidget* vault = fixture.vault;
+        QVERIFY(vault && vault->isLocked());
+
+        vault->performUnlockDatabase(FixtureKey);
+        drainEvents();
+        QVERIFY(!vault->isLocked());
+        QVERIFY(vault->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget")));
+
+        vault->search(QStringLiteral("ZebraNeedle"));
+        drainEvents();
+        QVERIFY(vault->isSearchActive());
+        int matches = 0;
+        auto* model = vault->entryView()->model();
+        QVERIFY(model);
+        for (int row = 0; row < model->rowCount(); ++row) {
+            if (vault->entryView()->entryFromIndex(model->index(row, EntryModel::Title))) {
+                ++matches;
+            }
+        }
+        QCOMPARE(matches, 2);
+
+        vault->search(QStringLiteral(""));
+        drainEvents();
+        QVERIFY(!vault->isSearchActive());
+        QCOMPARE(vault->currentMode(), DatabaseWidget::Mode::ViewMode);
+    }
+
+    void lazyThemeSwitchBeforeFirstUnlock()
+    {
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("classic"));
+        kpxcApp->applyTheme();
+        drainEvents();
+
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        const QString path = writeSmallVault(tempDir);
+        QVERIFY(!path.isEmpty());
+
+        auto fixture = makeLockedWindow(path);
+        const auto cleanup = qScopeGuard([&fixture] { fixture.cleanup(); });
+        DatabaseWidget* vault = fixture.vault;
+        QVERIFY(vault && vault->isLocked());
+        QVERIFY(!vault->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget")));
+
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("dark"));
+        kpxcApp->applyTheme();
+        drainEvents();
+        QVERIFY(Qafl::isActive() && Qafl::isDark() && kpxcApp->isDarkTheme());
+        // The theme switch must not force the lazy widgets into existence.
+        QVERIFY(!vault->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget")));
+        QVERIFY(!vault->findChild<EditEntryWidget*>(QStringLiteral("editEntryWidget")));
+
+        vault->performUnlockDatabase(FixtureKey);
+        drainEvents();
+        QVERIFY(!vault->isLocked());
+        auto* preview = vault->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget"));
+        QVERIFY(preview);
+
+        auto* alpha = smallVaultEntry(vault, QStringLiteral("Alpha entry"));
+        QVERIFY(alpha);
+        vault->entryView()->setCurrentEntry(alpha);
+        drainEvents();
+        QVERIFY(preview->isVisible());
+
+        // The in-place editor host lives in the preview card, which is only built when
+        // the preview is polished under the Qafl theme active at its creation.
+        vault->switchToEntryEdit();
+        drainEvents();
+        QVERIFY(Qafl::Edit::isEditing(vault));
+        Qafl::Edit::clear(vault);
+        drainEvents();
+        QVERIFY(!Qafl::Edit::isEditing(vault));
+
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+        drainEvents();
     }
 
     // Every test in this file deletes its MainWindow (ActionCollection drops destroyed

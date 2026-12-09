@@ -1883,8 +1883,9 @@ private slots:
         auto* picker = button->findChild<QWidget*>("qaflNewItemPicker");
         auto* search = picker->findChild<QLineEdit*>("qaflNewItemSearch");
         auto* more = picker->findChild<QAbstractButton*>("qaflNewItemMore");
-        auto* legacyEditor = database->findChild<EditEntryWidget*>("editEntryWidget");
-        QVERIFY(button && picker && search && more && legacyEditor);
+        // The full upstream editor is built lazily on first use, so it may not exist yet.
+        const auto legacyEditorWidget = [database] { return database->findChild<EditEntryWidget*>("editEntryWidget"); };
+        QVERIFY(button && picker && search && more);
         const auto count = db->rootGroup()->entries().size();
 
         auto cancelInlineCreate = [&] {
@@ -1928,7 +1929,7 @@ private slots:
             QVERIFY(!picker->isVisible());
             auto* card = database->findChild<QWidget*>("qaflEditCard");
             QVERIFY2(card && card->isVisible(), type.id);
-            QVERIFY(!legacyEditor->isVisible());
+            QVERIFY(!legacyEditorWidget() || !legacyEditorWidget()->isVisible());
 
             if (QByteArray(type.id) == "login") {
                 QCOMPARE(card->findChild<QLineEdit*>("qaflEditUsername")->text(), QStringLiteral("default-user"));
@@ -1987,7 +1988,8 @@ private slots:
         auto* moreLink = draftCard->findChild<QLabel*>("qaflEditMore");
         QVERIFY(moreLink && moreLink->isVisible());
         QMetaObject::invokeMethod(moreLink, "linkActivated", Q_ARG(QString, QStringLiteral("editor")));
-        QTRY_VERIFY(legacyEditor->isVisible());
+        QTRY_VERIFY(legacyEditorWidget() && legacyEditorWidget()->isVisible());
+        auto* legacyEditor = legacyEditorWidget();
         QCOMPARE(legacyEditor->currentEntry()->title(), QStringLiteral("Travel Passport"));
         QCOMPARE(legacyEditor->currentEntry()->attributes()->value("Qafl type"), QStringLiteral("passport"));
         cancelEntryEditor(legacyEditor);
