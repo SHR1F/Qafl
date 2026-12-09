@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "gui/styles/qafl/QaflMetrics.h"
 #include <QAction>
 #include <QKeyEvent>
 #include <QLabel>
@@ -52,7 +53,7 @@ namespace Qafl::detail
             QPushButton::changeEvent(event);
             if ((event->type() == QEvent::PaletteChange || event->type() == QEvent::StyleChange) && m_iconLabel
                 && m_action) {
-                m_iconLabel->setPixmap(m_action->icon().pixmap(QSize(24, 24), devicePixelRatioF()));
+                m_iconLabel->setPixmap(m_action->icon().pixmap(Metrics::size(24, 24), devicePixelRatioF()));
             }
         }
 

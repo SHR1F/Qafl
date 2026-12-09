@@ -9,6 +9,7 @@
 
 #include "gui/qafl/shell/QaflCommandPalette.h"
 #include "gui/qafl/shell/QaflCommandPalette_p.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflCards.h"
 #include "gui/qafl/home/QaflHome.h"
@@ -100,7 +101,8 @@ namespace
             const auto title = index.data().toString();
 
             if (kind == RowKind::Heading) {
-                const QRect rect = option.rect.adjusted(16, 2, -16, 0);
+                const QRect rect =
+                    option.rect.adjusted(Qafl::Metrics::s(16), Qafl::Metrics::s(2), Qafl::Metrics::s(-16), 0);
                 drawText(painter, QStyle::visualRect(option.direction, option.rect, rect), title,
                          Qafl::Type::caption(), QColor(colors.textSecondary), option.direction);
                 painter->restore();
@@ -115,22 +117,24 @@ namespace
                 painter->setBrush(QColor(colors.borderSubtle));
                 painter->drawRect(QRect(option.rect.left() + 1, option.rect.top() + 2, option.rect.width() - 2, 1));
 
-                const QRect rect = option.rect.adjusted(6, 5, -6, -1);
+                const QRect rect =
+                    option.rect.adjusted(Qafl::Metrics::s(6), Qafl::Metrics::s(5), Qafl::Metrics::s(-6), -1);
                 const auto visual = [&option, &rect](const QRect& logical) {
                     return QStyle::visualRect(option.direction, rect, logical);
                 };
                 if (selected || hovered) {
                     painter->setPen(Qt::NoPen);
                     painter->setBrush(QColor(selected ? colors.accent : colors.bgControlHover));
-                    painter->drawRoundedRect(rect, 7, 7);
+                    painter->drawRoundedRect(rect, Qafl::Metrics::sf(7), Qafl::Metrics::sf(7));
                 }
                 const QColor fg(selected ? colors.accentOn : colors.textSecondary);
-                const QRect iconRect = visual(QRect(rect.left() + 10, rect.center().y() - 7, 14, 14));
+                const QRect iconRect =
+                    visual(QRect(rect.left() + 10, rect.center().y() - 7, Qafl::Metrics::s(14), Qafl::Metrics::s(14)));
                 drawTintedIcon(painter, index.data(Qt::DecorationRole).value<QIcon>(), iconRect, fg);
 
                 const auto font = Qafl::Type::caption();
                 const auto hint = index.data(HintRole).toString();
-                QRect labelRect = rect.adjusted(32, 0, -10, 0);
+                QRect labelRect = rect.adjusted(Qafl::Metrics::s(32), 0, Qafl::Metrics::s(-10), 0);
                 if (!hint.isEmpty()) {
                     const int labelNeed = QFontMetrics(font).horizontalAdvance(title) + 12;
                     const int availableForHint = labelRect.width() - labelNeed;
@@ -146,14 +150,14 @@ namespace
                 return;
             }
 
-            const QRect rect = option.rect.adjusted(6, 1, -6, -1);
+            const QRect rect = option.rect.adjusted(Qafl::Metrics::s(6), 1, Qafl::Metrics::s(-6), -1);
             const auto visual = [&option, &rect](const QRect& logical) {
                 return QStyle::visualRect(option.direction, rect, logical);
             };
             if (selected || hovered) {
                 painter->setPen(Qt::NoPen);
                 painter->setBrush(QColor(selected ? colors.accent : colors.bgControlHover));
-                painter->drawRoundedRect(rect, 7, 7);
+                painter->drawRoundedRect(rect, Qafl::Metrics::sf(7), Qafl::Metrics::sf(7));
             }
 
             const QColor primary(selected ? colors.accentOn : colors.textPrimary);
@@ -172,7 +176,8 @@ namespace
                     painter->drawPixmap(area, pixmap);
                 }
             } else {
-                const auto area = visual(iconSlot).adjusted(3, 3, -3, -3);
+                const auto area = visual(iconSlot).adjusted(
+                    Qafl::Metrics::s(3), Qafl::Metrics::s(3), Qafl::Metrics::s(-3), Qafl::Metrics::s(-3));
                 const auto icon = decoration.value<QIcon>();
                 if (selected) {
                     drawTintedIcon(painter, icon, area, QColor(colors.accentOn));
@@ -181,7 +186,7 @@ namespace
                 }
             }
 
-            QRect textRect = rect.adjusted(42, 0, -10, 0);
+            QRect textRect = rect.adjusted(Qafl::Metrics::s(42), 0, Qafl::Metrics::s(-10), 0);
             const int capabilities = kind == RowKind::Entry ? index.data(CopyCapabilitiesRole).toInt() : 0;
             if (kind == RowKind::Entry && (selected || hovered)) {
                 const auto* view = static_cast<const QListView*>(parent());
@@ -194,8 +199,15 @@ namespace
                     painter->setPen(QPen(primary));
                     painter->setBrush(button.contains(mouse) ? QColor(selected ? colors.accentHover : colors.bgSurface)
                                                             : Qt::NoBrush);
-                    painter->drawRoundedRect(button.adjusted(0, 0, -1, -1), 6, 6);
-                    drawTintedIcon(painter, icons()->icon(QLatin1String(action.icon)), button.adjusted(6, 6, -6, -6), primary);
+                    painter->drawRoundedRect(button.adjusted(0, 0, -1, -1),
+                                             Qafl::Metrics::sf(Qafl::Metrics::RadiusControl),
+                                             Qafl::Metrics::sf(Qafl::Metrics::RadiusControl));
+                    drawTintedIcon(
+                        painter,
+                        icons()->icon(QLatin1String(action.icon)),
+                        button.adjusted(
+                            Qafl::Metrics::s(6), Qafl::Metrics::s(6), Qafl::Metrics::s(-6), Qafl::Metrics::s(-6)),
+                        primary);
                     textRect.adjust(0, 0, -32, 0);
                 }
             }
@@ -454,8 +466,8 @@ namespace Qafl
         m_snapshot->totpTimer = totpTimer;
 
         auto* layout = new QVBoxLayout(m_card);
-        layout->setContentsMargins(1, 7, 1, 7);
-        layout->setSpacing(2);
+        layout->setContentsMargins(Qafl::Metrics::margins(1, 7));
+        layout->setSpacing(Qafl::Metrics::s(2));
         layout->addWidget(m_hint);
         layout->addWidget(m_results);
         layout->addWidget(m_footer);

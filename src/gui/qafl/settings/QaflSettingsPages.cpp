@@ -186,8 +186,9 @@ namespace Qafl::SettingsPages
             {
                 if (auto* lay = layout()) {
                     const int avail = width();
-                    const int target = qMin(m_maxColumnWidth, qMax(0, avail - m_minPadding * 2));
-                    const int side = qMax(m_minPadding, (avail - target) / 2);
+                    const int target =
+                        qMin(Metrics::s(m_maxColumnWidth), qMax(0, avail - Metrics::s(m_minPadding) * 2));
+                    const int side = qMax(Metrics::s(m_minPadding), (avail - target) / 2);
                     const auto m = lay->contentsMargins();
                     if (m.left() != side || m.right() != side) {
                         lay->setContentsMargins(side, m.top(), side, m.bottom());
@@ -242,7 +243,7 @@ namespace Qafl::SettingsPages
                     item.rect,
                     QRect(item.rect.left() + 14, item.rect.center().y() - iconSide / 2, iconSide, iconSide));
                 const auto textRect = QStyle::visualRect(
-                    item.direction, item.rect, item.rect.adjusted(14 + iconSide + 10, 0, -12, 0));
+                    item.direction, item.rect, item.rect.adjusted(14 + iconSide + 10, 0, Metrics::s(-12), 0));
                 painter->save();
                 painter->setFont(selected ? Type::sidebarLabelStrong() : Type::sidebarLabel());
                 painter->setPen(QColor(enabled ? t.textPrimary : t.textDisabled));
@@ -270,7 +271,9 @@ namespace Qafl::SettingsPages
                     painter->setPen(QPen(QColor(t.accent), focusRingWidth(1.0)));
                     painter->setBrush(Qt::NoBrush);
                     const int extraInset = isHighContrast() ? 1 : 0;
-                    painter->drawRoundedRect(item.rect.adjusted(4, 1 + extraInset, -5, -2 - extraInset), 6, 6);
+                    painter->drawRoundedRect(item.rect.adjusted(4, 1 + extraInset, -5, -2 - extraInset),
+                                             Metrics::sf(Metrics::RadiusControl),
+                                             Metrics::sf(Metrics::RadiusControl));
                 }
                 painter->restore();
             }
@@ -337,7 +340,7 @@ namespace Qafl::SettingsPages
                 if (m_pillOnly) {
                     m_check->setProperty("qaflToggleOnly", true);
                     m_check->setAttribute(Qt::WA_Hover, true);
-                    m_check->setFixedSize(44, 28);
+                    m_check->setFixedSize(Metrics::s(44), Metrics::s(28));
                     m_check->installEventFilter(this);
                 }
                 m_check->setProperty("qaflToggleProgress", m_check->isChecked() ? 1.0 : 0.0);
@@ -399,7 +402,7 @@ namespace Qafl::SettingsPages
                     new ToggleSwitchAnimator(check, pillOnly);
                 } else if (pillOnly) {
                     check->setProperty("qaflToggleOnly", true);
-                    check->setFixedSize(44, 28);
+                    check->setFixedSize(Metrics::s(44), Metrics::s(28));
                 }
                 if (pillOnly) {
                     check->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -557,7 +560,7 @@ namespace Qafl::SettingsPages
                 ? group->style()->pixelMetric(QStyle::PM_IndicatorHeight, nullptr, group)
                 : 0;
             const int headingHeight = qMax(titleHeight, indicatorHeight);
-            layout->setContentsMargins(0, headingHeight > 0 ? headingHeight + 8 : 0, 0, 0);
+            layout->setContentsMargins(0, headingHeight > 0 ? headingHeight + Metrics::s(8) : 0, 0, 0);
         }
     }
 
@@ -597,11 +600,11 @@ namespace Qafl::SettingsPages
             return;
         }
         if (auto* layout = dialog->layout()) {
-            layout->setContentsMargins(16, 12, 16, 12);
-            layout->setSpacing(10);
+            layout->setContentsMargins(Metrics::margins(16, 12));
+            layout->setSpacing(Metrics::s(10));
         }
         if (auto* columns = dialog->findChild<QHBoxLayout*>(QStringLiteral("horizontalLayout"))) {
-            columns->setSpacing(12);
+            columns->setSpacing(Metrics::s(Metrics::Space3));
             columns->setStretch(1, 1);
         }
         auto* headline = dialog->headlineLabel();
@@ -664,17 +667,18 @@ namespace Qafl::SettingsPages
         auto* centeredHost = new CenteredPageHost(ColumnMaxWidth, HorizontalPadding, page.scroll);
         page.host = centeredHost;
         auto* hostLayout = new QVBoxLayout(page.host);
-        hostLayout->setContentsMargins(HorizontalPadding, 16, HorizontalPadding, 40);
+        hostLayout->setContentsMargins(
+            Metrics::s(HorizontalPadding), Metrics::s(Metrics::Space4), Metrics::s(HorizontalPadding), Metrics::s(40));
         hostLayout->setSpacing(0);
 
         page.column = new QWidget(page.host);
         page.column->setObjectName(QLatin1String(columnName));
-        page.column->setMinimumWidth(ColumnMinWidth);
-        page.column->setMaximumWidth(ColumnMaxWidth);
+        page.column->setMinimumWidth(Metrics::s(ColumnMinWidth));
+        page.column->setMaximumWidth(Metrics::s(ColumnMaxWidth));
         page.column->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         page.layout = new PageColumnLayout(page.column);
         page.layout->setContentsMargins(0, 0, 0, 0);
-        page.layout->setSpacing(SectionSpacing);
+        page.layout->setSpacing(Metrics::s(SectionSpacing));
 
         hostLayout->addWidget(page.column);
         hostLayout->addStretch(1);
@@ -692,7 +696,7 @@ namespace Qafl::SettingsPages
         }
         auto* outer = new QVBoxLayout(section.widget);
         outer->setContentsMargins(0, 0, 0, 0);
-        outer->setSpacing(8);
+        outer->setSpacing(Metrics::s(Metrics::Space2));
 
         auto* heading = new QLabel(title, section.widget);
         heading->setObjectName(QStringLiteral("qaflSettingsSectionHeading"));
@@ -705,7 +709,7 @@ namespace Qafl::SettingsPages
         section.card = new QFrame(section.widget);
         section.card->setProperty("qaflSettingsCard", true);
         section.optionsLayout = new QVBoxLayout(section.card);
-        section.optionsLayout->setContentsMargins(16, 8, 16, 8);
+        section.optionsLayout->setContentsMargins(Metrics::margins(16, 8));
         section.optionsLayout->setSpacing(0);
         outer->addWidget(section.card);
 
@@ -734,11 +738,11 @@ namespace Qafl::SettingsPages
         auto* hLayout = new QHBoxLayout(row);
         const int vPad = Metrics::d(8, 5);
         hLayout->setContentsMargins(0, vPad, 0, vPad);
-        hLayout->setSpacing(16);
+        hLayout->setSpacing(Metrics::s(Metrics::Space4));
 
         auto* textCol = new QVBoxLayout();
         textCol->setContentsMargins(0, 0, 0, 0);
-        textCol->setSpacing(2);
+        textCol->setSpacing(Metrics::s(2));
 
         auto* titleLabel = new QLabel(title, row);
         titleLabel->setObjectName(QStringLiteral("qaflRowTitle"));
@@ -793,8 +797,8 @@ namespace Qafl::SettingsPages
         } else {
             auto* row = new QWidget(section.card ? static_cast<QWidget*>(section.card) : section.widget);
             auto* rowLayout = new QVBoxLayout(row);
-            rowLayout->setContentsMargins(0, 6, 0, 6);
-            rowLayout->setSpacing(4);
+            rowLayout->setContentsMargins(Metrics::margins(0, 6));
+            rowLayout->setSpacing(Metrics::s(Metrics::Space1));
             rowLayout->addWidget(control);
             if (!description.isEmpty()) {
                 auto* captionRow = new QHBoxLayout();
@@ -839,7 +843,7 @@ namespace Qafl::SettingsPages
         auto* trailing = new QWidget(section.card ? static_cast<QWidget*>(section.card) : section.widget);
         auto* trailingLayout = new QHBoxLayout(trailing);
         trailingLayout->setContentsMargins(0, 0, 0, 0);
-        trailingLayout->setSpacing(10);
+        trailingLayout->setSpacing(Metrics::s(10));
         trailingLayout->addWidget(check, 0, Qt::AlignVCenter);
         trailingLayout->addWidget(spin, 0, Qt::AlignVCenter);
 
@@ -872,11 +876,11 @@ namespace Qafl::SettingsPages
         auto* hLayout = new QHBoxLayout(row);
         const int vPad = Metrics::d(8, 5);
         hLayout->setContentsMargins(0, vPad, 0, vPad);
-        hLayout->setSpacing(16);
+        hLayout->setSpacing(Metrics::s(Metrics::Space4));
 
         auto* textCol = new QVBoxLayout();
         textCol->setContentsMargins(0, 0, 0, 0);
-        textCol->setSpacing(2);
+        textCol->setSpacing(Metrics::s(2));
         if (label) {
             label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
             label->setWordWrap(true);
@@ -893,7 +897,7 @@ namespace Qafl::SettingsPages
         hLayout->addLayout(textCol, 1);
 
         if (auto* combo = qobject_cast<QComboBox*>(control)) {
-            combo->setMinimumWidth(qMax(combo->minimumWidth(), ComboMinWidth));
+            combo->setMinimumWidth(qMax(combo->minimumWidth(), Metrics::s(ComboMinWidth)));
         }
         if (forceLtr) {
             control->setLayoutDirection(Qt::LeftToRight);

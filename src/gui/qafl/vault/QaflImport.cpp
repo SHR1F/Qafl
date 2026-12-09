@@ -16,6 +16,7 @@
  */
 
 #include "gui/qafl/vault/QaflImport.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflIcons.h"
@@ -280,7 +281,7 @@ namespace Qafl::Import
             explicit WarningIcon(QWidget* parent)
                 : QLabel(parent)
             {
-                setFixedSize(20, 20);
+                setFixedSize(Metrics::s(20), Metrics::s(20));
                 setAlignment(Qt::AlignCenter);
                 refresh();
             }
@@ -297,8 +298,9 @@ namespace Qafl::Import
         private:
             void refresh()
             {
-                setPixmap(icons()->icon(QStringLiteral("dialog-warning"), true, QColor(current().warningIcon))
-                              .pixmap(QSize(16, 16), devicePixelRatioF()));
+                setPixmap(icons()
+                              ->icon(QStringLiteral("dialog-warning"), true, QColor(current().warningIcon))
+                              .pixmap(Metrics::size(16, 16), devicePixelRatioF()));
             }
         };
 
@@ -326,14 +328,14 @@ namespace Qafl::Import
                 setCheckable(true);
                 setCursor(Qt::PointingHandCursor);
                 setFocusPolicy(Qt::StrongFocus);
-                setFixedHeight(TileHeight);
+                setFixedHeight(Metrics::s(TileHeight));
                 setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
                 setAttribute(Qt::WA_Hover, true);
             }
 
             QSize sizeHint() const override
             {
-                return {260, TileHeight};
+                return {Metrics::s(260), Metrics::s(TileHeight)};
             }
 
         protected:
@@ -397,7 +399,8 @@ namespace Qafl::Import
                     return QStyle::visualRect(layoutDirection(), rect(), logical);
                 };
 
-                const QRect iconRect = visual(QRect(14, (height() - TileIconSize) / 2, TileIconSize, TileIconSize));
+                const QRect iconRect =
+                    visual(QRect(Metrics::s(14), (height() - TileIconSize) / 2, TileIconSize, TileIconSize));
                 if (m_spec.isBrand) {
                     const QString letters = m_spec.explicitLetters
                         ? QString::fromLatin1(m_spec.explicitLetters)
@@ -408,14 +411,15 @@ namespace Qafl::Import
                 } else {
                     painter.setPen(Qt::NoPen);
                     painter.setBrush(QColor(selected ? t.accentSelected : t.bgControl));
-                    painter.drawRoundedRect(QRectF(iconRect), 9.0, 9.0);
+                    painter.drawRoundedRect(QRectF(iconRect), Metrics::sf(9.0), Metrics::sf(9.0));
                     const QColor iconColor(selected ? t.accentSubtleText : t.textPrimary);
                     const QIcon icon = icons()->icon(QLatin1String(m_spec.fallbackIcon), true, iconColor);
                     const QRect glyphRect(iconRect.center().x() - 9, iconRect.center().y() - 9, 18, 18);
                     icon.paint(&painter, glyphRect, Qt::AlignCenter);
                 }
 
-                const QRect textBounds = visual(QRect(62, 10, qMax(0, width() - 76), height() - 20));
+                const QRect textBounds =
+                    visual(QRect(Metrics::s(62), Metrics::s(10), qMax(0, width() - 76), height() - 20));
                 const QFont titleFont = Type::bodyStrong();
                 const QFont subFont = Type::caption();
                 const int titleH = QFontMetrics(titleFont).height();
@@ -499,8 +503,8 @@ namespace Qafl::Import
             h.root = new QWidget(parent);
             h.root->setObjectName(QStringLiteral("qaflImportHeader"));
             auto* layout = new QVBoxLayout(h.root);
-            layout->setContentsMargins(0, 0, 0, 8);
-            layout->setSpacing(4);
+            layout->setContentsMargins(0, 0, 0, Metrics::s(Metrics::Space2));
+            layout->setSpacing(Metrics::s(Metrics::Space1));
 
             h.step = plainLabel(Text::tr("Step %1 of %2").arg(stepNumber).arg(StepCount), true);
             h.step->setObjectName(QStringLiteral("qaflStepLabel"));
@@ -543,7 +547,7 @@ namespace Qafl::Import
 
                 auto* root = new QVBoxLayout(this);
                 root->setContentsMargins(0, 0, 0, 0);
-                root->setSpacing(12);
+                root->setSpacing(Metrics::s(Metrics::Space3));
 
                 const auto header = createHeader(this,
                                                  1,
@@ -562,7 +566,7 @@ namespace Qafl::Import
                 container->setObjectName(QStringLiteral("qaflImportTileGrid"));
                 container->setAccessibleName(Text::tr("Source app"));
                 auto* grid = new QGridLayout(container);
-                grid->setContentsMargins(2, 2, 2, 2);
+                grid->setContentsMargins(Metrics::margins(2, 2));
                 grid->setHorizontalSpacing(10);
                 grid->setVerticalSpacing(10);
                 grid->setColumnStretch(0, 1);
@@ -691,7 +695,7 @@ namespace Qafl::Import
                 m_wizard->setPixmap(QWizard::BackgroundPixmap, QPixmap());
                 m_wizard->setWizardStyle(QWizard::ClassicStyle);
                 m_wizard->setOption(QWizard::NoBackButtonOnStartPage, true);
-                m_wizard->setMinimumSize(640, 680);
+                m_wizard->setMinimumSize(Metrics::s(640), Metrics::s(680));
 
                 // Re-order pages as 0: Source, 1: Select (export + file), 2: Review.
                 m_wizard->removePage(0);
@@ -753,7 +757,7 @@ namespace Qafl::Import
 
                 auto* pageLayout = qobject_cast<QVBoxLayout*>(m_selectPage->layout());
                 if (pageLayout) {
-                    pageLayout->setSpacing(12);
+                    pageLayout->setSpacing(Metrics::s(Metrics::Space3));
                     for (int i = 0; i < pageLayout->count(); ++i) {
                         if (auto* spacer = pageLayout->itemAt(i)->spacerItem();
                             spacer && spacer->sizeHint().height() == 10) {
@@ -768,39 +772,39 @@ namespace Qafl::Import
                     inputFields->setMinimumWidth(0);
                     if (auto* form = qobject_cast<QFormLayout*>(inputFields->layout())) {
                         form->setRowWrapPolicy(QFormLayout::WrapAllRows);
-                        form->setContentsMargins(0, 4, 0, 0);
+                        form->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
                         form->setVerticalSpacing(8);
                     }
                 }
 
                 if (auto* edit = m_selectPage->findChild<QLineEdit*>(QStringLiteral("importFileEdit"))) {
-                    edit->setMinimumHeight(InputHeight);
+                    edit->setMinimumHeight(Metrics::s(InputHeight));
                     edit->setLayoutDirection(Qt::LeftToRight);
                     edit->setAccessibleName(Text::tr("Import file"));
                 }
                 if (auto* btn = m_selectPage->findChild<QPushButton*>(QStringLiteral("importFileButton"))) {
-                    btn->setMinimumHeight(InputHeight);
+                    btn->setMinimumHeight(Metrics::s(InputHeight));
                     btn->setAccessibleName(Text::tr("Browse for import file"));
                 }
                 if (auto* pw = m_selectPage->findChild<PasswordWidget*>(QStringLiteral("passwordEdit"))) {
                     if (auto* line = pw->findChild<QLineEdit*>(QStringLiteral("passwordEdit"))) {
-                        line->setMinimumHeight(InputHeight);
+                        line->setMinimumHeight(Metrics::s(InputHeight));
                         setLtrText(line);
                         Type::apply(line, Type::mono);
                         line->setAccessibleName(Text::tr("Password"));
                     }
                 }
                 if (auto* edit = m_selectPage->findChild<QLineEdit*>(QStringLiteral("keyFileEdit"))) {
-                    edit->setMinimumHeight(InputHeight);
+                    edit->setMinimumHeight(Metrics::s(InputHeight));
                     edit->setLayoutDirection(Qt::LeftToRight);
                     edit->setAccessibleName(Text::tr("Key file"));
                 }
                 if (auto* btn = m_selectPage->findChild<QPushButton*>(QStringLiteral("keyFileButton"))) {
-                    btn->setMinimumHeight(InputHeight);
+                    btn->setMinimumHeight(Metrics::s(InputHeight));
                     btn->setAccessibleName(Text::tr("Browse for key file"));
                 }
                 if (auto* edit = m_selectPage->findChild<QLineEdit*>(QStringLiteral("downloadCommand"))) {
-                    edit->setMinimumHeight(InputHeight);
+                    edit->setMinimumHeight(Metrics::s(InputHeight));
                     edit->setLayoutDirection(Qt::LeftToRight);
                     edit->setAccessibleName(Text::tr("Download command"));
                 }
@@ -828,8 +832,8 @@ namespace Qafl::Import
                 m_warningNote->setProperty("qaflNote", QStringLiteral("warning"));
                 m_warningNote->setAttribute(Qt::WA_StyledBackground, true);
                 auto* row = new QHBoxLayout(m_warningNote);
-                row->setContentsMargins(12, 10, 12, 10);
-                row->setSpacing(10);
+                row->setContentsMargins(Metrics::margins(12, 10));
+                row->setSpacing(Metrics::s(10));
                 row->addWidget(new WarningIcon(m_warningNote), 0, Qt::AlignTop);
                 auto* text = plainLabel(Text::tr("Export files are not encrypted. Delete the file after importing."));
                 text->setObjectName(QStringLiteral("qaflImportWarningText"));
@@ -920,7 +924,7 @@ namespace Qafl::Import
 
             static void styleReviewTable(QTableView* table)
             {
-                table->setMinimumSize(0, 180);
+                table->setMinimumSize(0, Metrics::s(180));
                 table->setFrameShape(QFrame::NoFrame);
                 table->setShowGrid(false);
                 table->setAlternatingRowColors(false);
@@ -964,8 +968,8 @@ namespace Qafl::Import
                 auto* section = new QWidget(parent);
                 section->setObjectName(QStringLiteral("qaflDestinationSection"));
                 auto* layout = new QVBoxLayout(section);
-                layout->setContentsMargins(0, 8, 0, 0);
-                layout->setSpacing(6);
+                layout->setContentsMargins(0, Metrics::s(Metrics::Space2), 0, 0);
+                layout->setSpacing(Metrics::s(6));
 
                 auto* heading = plainLabel(Text::tr("Import into"));
                 heading->setObjectName(QStringLiteral("qaflDestinationTitle"));
@@ -978,7 +982,7 @@ namespace Qafl::Import
 
                 auto* existingRow = new QHBoxLayout;
                 existingRow->setContentsMargins(0, 0, 0, 0);
-                existingRow->setSpacing(8);
+                existingRow->setSpacing(Metrics::s(Metrics::Space2));
                 auto* existingRadio = new QRadioButton(Text::tr("Current vault:"), section);
                 existingRadio->setObjectName(QStringLiteral("qaflDestExistingRadio"));
                 existingRadio->setAccessibleName(Text::tr("Current vault"));
@@ -990,7 +994,7 @@ namespace Qafl::Import
                 auto* existingCombo = new QComboBox(section);
                 existingCombo->setObjectName(QStringLiteral("qaflDestExistingCombo"));
                 existingCombo->setAccessibleName(Text::tr("Destination vault and folder"));
-                existingCombo->setMinimumHeight(InputHeight);
+                existingCombo->setMinimumHeight(Metrics::s(InputHeight));
                 for (int i = 0; i < srcCombo->count(); ++i) {
                     if (srcCombo->itemText(i).isEmpty() && !srcCombo->itemData(i).isValid()) {
                         existingCombo->insertSeparator(existingCombo->count());
@@ -1086,7 +1090,7 @@ namespace Qafl::Import
                     return;
                 }
                 pageLayout->setContentsMargins(0, 0, 0, 0);
-                pageLayout->setSpacing(10);
+                pageLayout->setSpacing(Metrics::s(10));
 
                 const auto header = createHeader(m_reviewPage,
                                                  3,
@@ -1096,7 +1100,7 @@ namespace Qafl::Import
 
                 auto* countRow = new QHBoxLayout;
                 countRow->setContentsMargins(0, 0, 0, 0);
-                countRow->setSpacing(8);
+                countRow->setSpacing(Metrics::s(Metrics::Space2));
                 auto* countLabel = plainLabel({}, false);
                 countLabel->setObjectName(QStringLiteral("qaflImportCountLabel"));
                 Type::apply(countLabel, Type::bodyStrong);
@@ -1265,7 +1269,7 @@ namespace Qafl::Import
                     });
 
                     if (auto* csvLayout = qobject_cast<QVBoxLayout*>(csv->layout())) {
-                        csvLayout->setSpacing(8);
+                        csvLayout->setSpacing(Metrics::s(Metrics::Space2));
                         csvLayout->insertWidget(0, toggle, 0, Qt::AlignLeading);
                     }
                 }

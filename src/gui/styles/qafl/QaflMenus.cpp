@@ -4,6 +4,7 @@
  */
 
 #include "gui/styles/qafl/QaflMenus.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/qafl/shell/QaflLinks.h"
@@ -367,7 +368,7 @@ namespace Qafl::Menus
             explicit CodeRing(QWidget* parent)
                 : QWidget(parent)
             {
-                setFixedSize(14, 14);
+                setFixedSize(Metrics::s(14), Metrics::s(14));
             }
 
             void setRemaining(uint seconds, uint period)
@@ -402,14 +403,14 @@ namespace Qafl::Menus
                 setObjectName("qaflMenuInfo");
                 setAttribute(Qt::WA_TransparentForMouseEvents);
                 auto* layout = new QVBoxLayout(this);
-                layout->setContentsMargins(12, 6, 12, 6);
-                layout->setSpacing(2);
+                layout->setContentsMargins(Metrics::margins(12, 6));
+                layout->setSpacing(Metrics::s(2));
                 m_password = caption(this, "qaflMenuPassword");
                 layout->addWidget(m_password);
                 m_codeRow = new QWidget(this);
                 auto* codeLayout = new QHBoxLayout(m_codeRow);
                 codeLayout->setContentsMargins(0, 0, 0, 0);
-                codeLayout->setSpacing(5);
+                codeLayout->setSpacing(Metrics::s(5));
                 m_ring = new CodeRing(m_codeRow);
                 m_code = caption(m_codeRow, "qaflMenuCode");
                 codeLayout->addWidget(m_ring);
@@ -520,8 +521,8 @@ namespace Qafl::Menus
                 setObjectName("qaflMenuFilter");
                 setAttribute(Qt::WA_TransparentForMouseEvents);
                 auto* layout = new QHBoxLayout(this);
-                layout->setContentsMargins(10, 2, 10, 2);
-                layout->setSpacing(8);
+                layout->setContentsMargins(Metrics::margins(10, 2));
+                layout->setSpacing(Metrics::s(Metrics::Space2));
                 m_query = new QLineEdit(this);
                 m_query->setObjectName("qaflMenuFilterText");
                 m_query->setReadOnly(true);
@@ -533,7 +534,7 @@ namespace Qafl::Menus
                 layout->addWidget(m_query, 1);
                 m_count = caption(this, "qaflMenuFilterCount");
                 layout->addWidget(m_count);
-                setFixedHeight(RowHeight);
+                setFixedHeight(Metrics::s(RowHeight));
             }
 
             void updateQuery(const QString& query, int matches, int total)
@@ -1151,9 +1152,10 @@ namespace Qafl::Menus
                     if (const auto* item = qstyleoption_cast<const QStyleOptionMenuItem*>(option)) {
                         if (item->menuItemType == QStyleOptionMenuItem::Separator) {
                             return item->text.isEmpty() && item->icon.isNull()
-                                       ? QSize(1, 9)
-                                       : QSize(QFontMetrics(Type::captionStrong()).horizontalAdvance(item->text) + 24,
-                                               SectionHeight);
+                                       ? Metrics::size(1, 9)
+                                       : QSize(QFontMetrics(Type::captionStrong()).horizontalAdvance(item->text)
+                                                   + Metrics::s(24),
+                                               Metrics::s(SectionHeight));
                         }
                         const QAction* action = nullptr;
                         const auto* menu = qobject_cast<const QMenu*>(widget);
@@ -1170,10 +1172,11 @@ namespace Qafl::Menus
                         const int shortcutWidth = item->text.contains(u'\t')
                             ? QFontMetrics(Type::caption()).horizontalAdvance(item->text.section(u'\t', 1))
                             : 0;
-                        const int shortcutGap = shortcutWidth > 0 ? 16 : 0;
-                        return QSize(qMax(contents.width(), textWidth) + 24 + IconColumn + ArrowColumn + shortcutGap
+                        const int shortcutGap = shortcutWidth > 0 ? Metrics::s(16) : 0;
+                        return QSize(qMax(contents.width(), textWidth) + Metrics::s(24) + Metrics::s(IconColumn)
+                                         + Metrics::s(ArrowColumn) + shortcutGap
                                          + qMax(0, shortcutWidth - item->reservedShortcutWidth),
-                                     RowHeight);
+                                     Metrics::s(RowHeight));
                     }
                 }
                 return QCommonStyle::sizeFromContents(type, option, contents, widget);
@@ -1243,8 +1246,12 @@ namespace Qafl::Menus
                                           QColor(colors.borderStrong));
                     } else {
                         painter->setPen(QColor(colors.textSecondary));
-                        drawLabel(painter, visual(rect.adjusted(12, 0, -12, 0)), {item->text}, Type::captionStrong(),
-                                  direction, {});
+                        drawLabel(painter,
+                                  visual(rect.adjusted(Metrics::s(12), 0, Metrics::s(-12), 0)),
+                                  {item->text},
+                                  Type::captionStrong(),
+                                  direction,
+                                  {});
                     }
                     painter->restore();
                     return;

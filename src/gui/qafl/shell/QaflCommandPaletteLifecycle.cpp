@@ -342,7 +342,7 @@ namespace Qafl
         if (!m_window || !m_search) {
             return;
         }
-        const int cardWidth = qMax(240, m_search->width());
+        const int cardWidth = qMax(Metrics::s(240), m_search->width());
         m_card->resize(cardWidth, m_card->height());
 
         int bodyHeight = 0;
@@ -364,9 +364,9 @@ namespace Qafl
         const int footerHeight = m_footer->isHidden() ? 0 : m_footer->heightForWidth(contentWidth) + layout->spacing();
         const int chrome = margins.top() + margins.bottom() + hintHeight + footerHeight;
 
-        const QPoint fieldBottomLeft = m_search->mapToGlobal(QPoint(0, m_search->height() + 4));
+        const QPoint fieldBottomLeft = m_search->mapToGlobal(QPoint(0, m_search->height() + Metrics::s(4)));
         const int windowBottom = m_window->mapToGlobal(QPoint(0, m_window->height())).y();
-        const int maxCardHeight = qMax(120, windowBottom - fieldBottomLeft.y() - 12);
+        const int maxCardHeight = qMax(Metrics::s(120), windowBottom - fieldBottomLeft.y() - Metrics::s(12));
         const int resultsHeight = qMin(bodyHeight, qMax(0, maxCardHeight - chrome));
         m_results->setFixedHeight(resultsHeight);
 

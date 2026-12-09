@@ -16,12 +16,13 @@
  */
 
 #include "gui/qafl/safety/QaflWatchtower.h"
-#include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/home/QaflNewItem.h"
+#include "gui/qafl/settings/QaflSettingsPages.h"
+#include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/qafl/shell/QaflShell.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflTrace.h"
-#include "gui/qafl/settings/QaflSettingsPages.h"
-#include "gui/qafl/shell/QaflShell.h"
 #include "gui/styles/qafl/QaflType.h"
 
 #include "core/Config.h"
@@ -160,13 +161,13 @@ namespace Qafl::Watchtower
                 setSizePolicy(policy);
 
                 auto* row = new QHBoxLayout(this);
-                row->setContentsMargins(10, 9, 10, 9);
-                row->setSpacing(8);
-                m_badge->setFixedSize(30, 30);
+                row->setContentsMargins(Metrics::margins(10, 9));
+                row->setSpacing(Metrics::s(Metrics::Space2));
+                m_badge->setFixedSize(Metrics::s(30), Metrics::s(30));
                 row->addWidget(m_badge, 0, Qt::AlignVCenter);
 
                 auto* words = new QVBoxLayout;
-                words->setSpacing(2);
+                words->setSpacing(Metrics::s(2));
                 auto* title = label(this, Text::tr(Issues[issue].title), Type::bodyStrong);
                 auto* description = label(this, Text::tr(Issues[issue].description), Type::caption);
                 description->setProperty("qaflSecondary", true);
@@ -175,7 +176,7 @@ namespace Qafl::Watchtower
                 row->addLayout(words, 1);
 
                 row->addWidget(m_countBadge, 0, Qt::AlignVCenter);
-                m_chevron->setFixedSize(14, 16);
+                m_chevron->setFixedSize(Metrics::s(14), Metrics::s(16));
                 row->addWidget(m_chevron, 0, Qt::AlignVCenter);
                 for (auto* child : {m_badge, m_countBadge, m_chevron, static_cast<QWidget*>(title),
                                     static_cast<QWidget*>(description)}) {
@@ -188,19 +189,19 @@ namespace Qafl::Watchtower
                 m_count = formatNumber(count);
                 m_hasFindings = count > 0;
                 const QFontMetrics metrics(Type::captionStrong());
-                m_countBadge->setFixedSize(qMax(26, metrics.horizontalAdvance(m_count) + 12),
-                                           qMax(22, metrics.height() + 6));
+                m_countBadge->setFixedSize(qMax(Metrics::s(26), metrics.horizontalAdvance(m_count) + Metrics::s(12)),
+                                           qMax(Metrics::s(22), metrics.height() + Metrics::s(6)));
                 update();
             }
 
             QSize sizeHint() const override
             {
-                return {310, qMax(58, heightForWidth(310))};
+                return {Metrics::s(310), qMax(Metrics::s(58), heightForWidth(Metrics::s(310)))};
             }
 
             QSize minimumSizeHint() const override
             {
-                return {190, 58};
+                return {Metrics::s(190), Metrics::s(58)};
             }
 
         protected:
@@ -217,16 +218,19 @@ namespace Qafl::Watchtower
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setPen(QPen(border, borderWidth));
                 painter.setBrush(surface);
-                painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 10, 10);
+                painter.drawRoundedRect(
+                    QRectF(rect()).adjusted(inset, inset, -inset, -inset), Metrics::sf(10), Metrics::sf(10));
                 painter.setPen(Qt::NoPen);
 
                 const QColor iconColor(colors.*m_appearance.foreground);
                 const QColor badgeColor(colors.*m_appearance.background);
                 const auto badge = m_badge->geometry();
                 painter.setBrush(badgeColor);
-                painter.drawRoundedRect(badge, 8, 8);
-                icons()->icon(QLatin1String(m_appearance.icon), true, iconColor)
-                    .paint(&painter, badge.adjusted(6, 6, -6, -6));
+                painter.drawRoundedRect(
+                    badge, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
+                icons()
+                    ->icon(QLatin1String(m_appearance.icon), true, iconColor)
+                    .paint(&painter, badge.adjusted(Metrics::s(6), Metrics::s(6), Metrics::s(-6), Metrics::s(-6)));
 
                 const QColor countColor(m_hasFindings ? iconColor : QColor(colors.textSecondary));
                 const auto countRect = m_countBadge->geometry();
@@ -265,7 +269,8 @@ namespace Qafl::Watchtower
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setPen(QColor(current().borderSubtle));
                 painter.setBrush(QColor(current().bgSurface));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
+                painter.drawRoundedRect(
+                    QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(10), Metrics::sf(10));
             }
         };
 
@@ -274,8 +279,8 @@ namespace Qafl::Watchtower
             auto* frame = new Surface(parent);
             frame->setObjectName(QLatin1String(name));
             auto* layout = new QVBoxLayout(frame);
-            layout->setContentsMargins(14, 12, 14, 12);
-            layout->setSpacing(7);
+            layout->setContentsMargins(Metrics::margins(14, 12));
+            layout->setSpacing(Metrics::s(7));
             return layout;
         }
     } // namespace
@@ -297,20 +302,21 @@ namespace Qafl::Watchtower
         outer->addWidget(m_scroll);
         auto* scrollBody = new QWidget;
         auto* columns = new QHBoxLayout(scrollBody);
-        columns->setContentsMargins(16, 14, 16, 16);
+        columns->setContentsMargins(
+            Metrics::s(Metrics::Space4), Metrics::s(14), Metrics::s(Metrics::Space4), Metrics::s(Metrics::Space4));
         auto* content = new QWidget(scrollBody);
-        content->setMaximumWidth(880);
+        content->setMaximumWidth(Metrics::s(880));
         columns->addStretch(1);
         columns->addWidget(content, 100);
         columns->addStretch(1);
         auto* page = new QVBoxLayout(content);
         page->setContentsMargins(0, 0, 0, 0);
-        page->setSpacing(12);
+        page->setSpacing(Metrics::s(Metrics::Space3));
 
         auto* header = new QHBoxLayout;
-        header->setSpacing(12);
+        header->setSpacing(Metrics::s(Metrics::Space3));
         auto* words = new QVBoxLayout;
-        words->setSpacing(2);
+        words->setSpacing(Metrics::s(2));
         words->addWidget(label(content, Text::tr("Safety Check"), Type::title));
         m_summary = label(content);
         m_summary->setObjectName(QStringLiteral("qaflRadarSummary"));
@@ -334,12 +340,13 @@ namespace Qafl::Watchtower
         m_cleanState = new QWidget(content);
         m_cleanState->setObjectName(QStringLiteral("qaflRadarCleanState"));
         auto* cleanLayout = new QVBoxLayout(m_cleanState);
-        cleanLayout->setContentsMargins(16, 24, 16, 24);
-        cleanLayout->setSpacing(6);
+        cleanLayout->setContentsMargins(Metrics::margins(16, 24));
+        cleanLayout->setSpacing(Metrics::s(6));
         auto* cleanIcon = new QLabel(m_cleanState);
         const auto refreshCleanIcon = [cleanIcon] {
-            cleanIcon->setPixmap(icons()->icon(QStringLiteral("security-high"), true, QColor(current().accent))
-                                    .pixmap(QSize(36, 36), cleanIcon->devicePixelRatioF()));
+            cleanIcon->setPixmap(icons()
+                                     ->icon(QStringLiteral("security-high"), true, QColor(current().accent))
+                                     .pixmap(Metrics::size(36, 36), cleanIcon->devicePixelRatioF()));
         };
         refreshCleanIcon();
         cleanLayout->addWidget(cleanIcon, 0, Qt::AlignHCenter);
@@ -392,13 +399,13 @@ namespace Qafl::Watchtower
         m_issues = new QWidget(content);
         m_split = new QBoxLayout(QBoxLayout::LeftToRight, m_issues);
         m_split->setContentsMargins(0, 0, 0, 0);
-        m_split->setSpacing(12);
+        m_split->setSpacing(Metrics::s(Metrics::Space3));
         auto* rail = new QWidget(m_issues);
         rail->setObjectName(QStringLiteral("qaflRadarCategories"));
         rail->setAccessibleName(Text::tr("Issue categories"));
         auto* railLayout = new QVBoxLayout(rail);
         railLayout->setContentsMargins(0, 0, 0, 0);
-        railLayout->setSpacing(6);
+        railLayout->setSpacing(Metrics::s(6));
         railLayout->addWidget(label(rail, Text::tr("Issue categories"), Type::subtitle));
         for (std::size_t i = 0; i < Issues.size(); ++i) {
             auto* issue = new IssueButton(rail, i);
@@ -428,7 +435,7 @@ namespace Qafl::Watchtower
         m_list->setAccessibleDescription(Text::tr("Use the arrow keys to move between items and actions. "
                                                   "Press Enter or Space to activate an action."));
         m_list->setFrameShape(QFrame::NoFrame);
-        m_list->setMinimumHeight(290);
+        m_list->setMinimumHeight(Metrics::s(290));
         m_list->setUniformItemSizes(true);
         m_list->setLayoutMode(QListView::Batched);
         m_list->setBatchSize(128);
@@ -479,7 +486,7 @@ namespace Qafl::Watchtower
         m_encryption->setProperty("qaflSecondary", true);
         survival->addWidget(m_encryption);
         m_survivalLayout = new QBoxLayout(QBoxLayout::LeftToRight);
-        m_survivalLayout->setSpacing(8);
+        m_survivalLayout->setSpacing(Metrics::s(Metrics::Space2));
         m_backup = button(protection, {}, "qaflRadarBackup");
         auto* emergency = button(protection, Text::tr("Emergency recovery sheet"), "qaflRadarEmergency");
         auto* reports = button(protection, Text::tr("Advanced reports"), "qaflRadarAdvancedReports");

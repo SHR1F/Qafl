@@ -230,7 +230,9 @@ namespace Qafl::Shell
                 painter.setFont(Type::caption());
                 painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
                 painter.setBrush(QColor(underMouse() ? colors.bgControlHover : colors.bgControl));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 4.0, 4.0);
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                                        Metrics::sf(Metrics::RadiusSmall),
+                                        Metrics::sf(Metrics::RadiusSmall));
                 painter.setPen(QColor(colors.textSecondary));
                 painter.drawText(rect(), Qt::AlignCenter, label);
             }
@@ -273,7 +275,7 @@ namespace Qafl::Shell
         void installSearch(DatabaseTabWidget* tabs, SearchWidget* search)
         {
             auto* edit = search->findChild<QLineEdit*>(QStringLiteral("searchEdit"));
-            edit->setFixedHeight(SearchHeight);
+            edit->setFixedHeight(Metrics::s(SearchHeight));
             search->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
             if (auto* helpAction = search->findChild<QAction*>(QStringLiteral("helpIcon"))) {
@@ -290,7 +292,7 @@ namespace Qafl::Shell
             layout->setContentsMargins(0, 0, 0, 0);
             auto* field = new QWidget(search);
             field->setObjectName(QStringLiteral("qaflSearchField"));
-            field->setMaximumWidth(SearchWidth);
+            field->setMaximumWidth(Metrics::s(SearchWidth));
             auto* fieldLayout = new QHBoxLayout(field);
             fieldLayout->setContentsMargins(0, 0, 0, 0);
             fieldLayout->setSpacing(0);

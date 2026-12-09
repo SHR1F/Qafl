@@ -18,6 +18,7 @@
 #pragma once
 
 #include "gui/qafl/home/QaflHome.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/qafl/shell/QaflLanguage.h"
@@ -240,7 +241,8 @@ namespace Qafl::Home
             const auto colors = current();
             painter.setBrush(QColor(colors.bgSurface));
             painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-            painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10.0, 10.0);
+            painter.drawRoundedRect(
+                QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(10.0), Metrics::sf(10.0));
         }
     };
 
@@ -251,12 +253,12 @@ namespace Qafl::Home
             : QWidget(parent)
         {
             setObjectName(QStringLiteral("qaflHomeGreetingHeader"));
-            setMinimumHeight(72);
+            setMinimumHeight(Metrics::s(72));
             setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
             auto* layout = new QVBoxLayout(this);
-            layout->setContentsMargins(0, 12, 0, 8);
-            layout->setSpacing(4);
+            layout->setContentsMargins(0, Metrics::s(Metrics::Space3), 0, Metrics::s(Metrics::Space2));
+            layout->setSpacing(Metrics::s(Metrics::Space1));
 
             m_date = new QLabel(this);
             m_date->setObjectName(QStringLiteral("qaflHomeDate"));
@@ -308,7 +310,9 @@ namespace Qafl::Home
             const int cornerWidth = qMin(260, bounds.width() / 2);
             const QRect cornerRect = QStyle::visualRect(
                 layoutDirection(), bounds, QRect(bounds.width() - cornerWidth, 0, cornerWidth, bounds.height()));
-            const QRect textExclusion = m_label->geometry().united(m_date->geometry()).adjusted(-24, -12, 24, 12);
+            const QRect textExclusion = m_label->geometry()
+                                            .united(m_date->geometry())
+                                            .adjusted(Metrics::s(-24), Metrics::s(-12), Metrics::s(24), Metrics::s(12));
             const QRegion clip = QRegion(cornerRect).subtracted(textExclusion);
             if (clip.isEmpty()) {
                 return;
@@ -386,7 +390,7 @@ namespace Qafl::Home
             setCursor(Qt::PointingHandCursor);
             setFocusPolicy(Qt::StrongFocus);
             setAttribute(Qt::WA_Hover);
-            setFixedHeight(38);
+            setFixedHeight(Metrics::s(38));
             setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
             Type::apply(this, Type::controlLabelRegular);
         }
@@ -405,12 +409,12 @@ namespace Qafl::Home
         QSize sizeHint() const override
         {
             const int textW = QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(text());
-            return {12 + 16 + 8 + textW + 12, 38};
+            return {Metrics::s(12) + Metrics::s(16) + Metrics::s(8) + textW + Metrics::s(12), Metrics::s(38)};
         }
 
         QSize minimumSizeHint() const override
         {
-            return {110, 38};
+            return {Metrics::s(110), Metrics::s(38)};
         }
 
     protected:
@@ -450,7 +454,9 @@ namespace Qafl::Home
             const qreal inset = borderWidth / 2.0;
             painter.setBrush(bg);
             painter.setPen(QPen(border, borderWidth));
-            painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 8.0, 8.0);
+            painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset),
+                                    Metrics::sf(Metrics::RadiusContainer),
+                                    Metrics::sf(Metrics::RadiusContainer));
 
             const auto visual = [this](const QRect& logical) {
                 return QStyle::visualRect(layoutDirection(), rect(), logical);
@@ -473,7 +479,8 @@ namespace Qafl::Home
                 painter.drawPixmap(iconRect, pm);
             }
 
-            const QRect textRect = visual(QRect(Pad + IconSide + Gap, 0, qMax(0, width() - Pad * 2 - IconSide - Gap), height()));
+            const QRect textRect =
+                visual(QRect(Pad + IconSide + Gap, 0, qMax(0, width() - Pad * 2 - IconSide - Gap), height()));
             drawSingleLine(&painter,
                            textRect,
                            text(),
@@ -501,7 +508,7 @@ namespace Qafl::Home
                 setCursor(Qt::PointingHandCursor);
                 setFocusPolicy(Qt::StrongFocus);
                 setAttribute(Qt::WA_Hover);
-                setFixedHeight(RecentRowHeight);
+                setFixedHeight(Metrics::s(RecentRowHeight));
                 setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
             }
 
@@ -557,18 +564,22 @@ namespace Qafl::Home
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
                 const auto colors = current();
-                const QRectF pill = QRectF(rect()).adjusted(2.0, 2.0, -2.0, -2.0);
+                const QRectF pill =
+                    QRectF(rect()).adjusted(Metrics::sf(2.0), Metrics::sf(2.0), Metrics::sf(-2.0), Metrics::sf(-2.0));
                 if (isDown() || underMouse()) {
                     painter.setPen(Qt::NoPen);
                     painter.setBrush(QColor(isDown() ? colors.accentSubtle : colors.bgControlHover));
-                    painter.drawRoundedRect(pill, 8.0, 8.0);
+                    painter.drawRoundedRect(
+                        pill, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
                 }
                 if (hasFocus()) {
                     const qreal width = focusRingWidth(1.5);
                     const qreal inset = width / 2.0;
                     painter.setPen(QPen(QColor(colors.accent), width));
                     painter.setBrush(Qt::NoBrush);
-                    painter.drawRoundedRect(pill.adjusted(inset, inset, -inset, -inset), 8.0, 8.0);
+                    painter.drawRoundedRect(pill.adjusted(inset, inset, -inset, -inset),
+                                            Metrics::sf(Metrics::RadiusContainer),
+                                            Metrics::sf(Metrics::RadiusContainer));
                 }
 
                 const auto visual = [this](const QRect& logical) {
@@ -632,12 +643,12 @@ namespace Qafl::Home
             , m_fill(new HomePushButton(this))
         {
             setObjectName(QStringLiteral("qaflHomeRecentRow"));
-            setFixedHeight(RecentRowHeight);
+            setFixedHeight(Metrics::s(RecentRowHeight));
             setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 
             auto* layout = new QHBoxLayout(this);
-            layout->setContentsMargins(6, 0, 6, 0);
-            layout->setSpacing(8);
+            layout->setContentsMargins(Metrics::margins(6, 0));
+            layout->setSpacing(Metrics::s(Metrics::Space2));
             layout->addWidget(m_item, 1);
 
             m_fill->setObjectName(QStringLiteral("qaflHomeRecentFill"));
@@ -645,8 +656,8 @@ namespace Qafl::Home
             m_fill->setAutoDefault(false);
             m_fill->setDefault(false);
             m_fill->setFocusPolicy(Qt::StrongFocus);
-            m_fill->setFixedHeight(32);
-            m_fill->setIconSize({15, 15});
+            m_fill->setFixedHeight(Metrics::s(32));
+            m_fill->setIconSize(Metrics::size(15, 15));
             m_fill->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
             Type::apply(m_fill, Type::controlLabelRegular);
             layout->addWidget(m_fill, 0, Qt::AlignVCenter);
@@ -663,8 +674,9 @@ namespace Qafl::Home
             m_fill->setAccessibleName(QCoreApplication::translate("Qafl::Home", "Fill %1").arg(info.title));
             m_fill->setToolTip(fillLabel);
             m_fill->setIcon(icons()->icon(QStringLiteral("auto-type"), true, QColor(current().textPrimary)));
-            const int minWidth = QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(fillLabel) + 40;
-            m_fill->setMinimumWidth(qMax(68, minWidth));
+            const int minWidth =
+                QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(fillLabel) + Metrics::s(40);
+            m_fill->setMinimumWidth(qMax(Metrics::s(68), minWidth));
             m_fill->setVisible(autoTypeVisible);
             m_fill->setEnabled(autoTypeVisible && info.autoTypeAllowed);
         }
@@ -701,8 +713,8 @@ namespace Qafl::Home
             setCursor(Qt::PointingHandCursor);
             setFocusPolicy(Qt::StrongFocus);
             setAttribute(Qt::WA_Hover);
-            setMinimumWidth(FavoriteMinWidth);
-            setFixedHeight(FavoriteTileHeight);
+            setMinimumWidth(Metrics::s(FavoriteMinWidth));
+            setFixedHeight(Metrics::s(FavoriteTileHeight));
             setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
             refresh();
         }
@@ -729,7 +741,7 @@ namespace Qafl::Home
 
         QSize sizeHint() const override
         {
-            return {200, FavoriteTileHeight};
+            return {Metrics::s(200), Metrics::s(FavoriteTileHeight)};
         }
 
     protected:
@@ -769,7 +781,8 @@ namespace Qafl::Home
             const qreal inset = borderWidth / 2.0;
             painter.setBrush(bg);
             painter.setPen(QPen(border, borderWidth));
-            painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 10.0, 10.0);
+            painter.drawRoundedRect(
+                QRectF(rect()).adjusted(inset, inset, -inset, -inset), Metrics::sf(10.0), Metrics::sf(10.0));
 
             const auto visual = [this](const QRect& logical) {
                 return QStyle::visualRect(layoutDirection(), rect(), logical);
@@ -791,7 +804,7 @@ namespace Qafl::Home
                 painter.restore();
             }
 
-            const QRect starRect = visual(QRect(width() - Pad - StarSide, 12, StarSide, StarSide));
+            const QRect starRect = visual(QRect(width() - Pad - StarSide, Metrics::s(12), StarSide, StarSide));
             IconTheme::favoriteStar(true).paint(&painter, starRect);
 
             const int textLeading = Pad + TileIconSize + Gap;

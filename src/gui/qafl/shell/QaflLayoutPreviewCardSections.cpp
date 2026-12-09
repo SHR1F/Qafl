@@ -357,10 +357,10 @@ namespace Qafl::Layout
                 const QByteArray data = attachments->value(key);
                 auto* row = new QWidget(m_attachmentsRowsHost);
                 auto* rowLayout = new QHBoxLayout(row);
-                rowLayout->setContentsMargins(0, 2, 0, 2);
-                rowLayout->setSpacing(8);
+                rowLayout->setContentsMargins(Metrics::margins(0, 2));
+                rowLayout->setSpacing(Metrics::s(Metrics::Space2));
                 auto* iconLbl = new QLabel(row);
-                iconLbl->setFixedSize(16, 16);
+                iconLbl->setFixedSize(Metrics::s(16), Metrics::s(16));
                 iconLbl->setPixmap(
                     icons()->icon(QStringLiteral("paperclip"), true, QColor(colors.textSecondary))
                         .pixmap({16, 16}, m_preview->devicePixelRatioF()));
@@ -453,8 +453,8 @@ namespace Qafl::Layout
                 }
                 auto* row = new QWidget(m_historyListHost);
                 auto* rowLayout = new QHBoxLayout(row);
-                rowLayout->setContentsMargins(0, 2, 0, 2);
-                rowLayout->setSpacing(10);
+                rowLayout->setContentsMargins(Metrics::margins(0, 2));
+                rowLayout->setSpacing(Metrics::s(10));
                 auto* textCol = new QVBoxLayout;
                 textCol->setContentsMargins(0, 0, 0, 0);
                 textCol->setSpacing(1);
@@ -584,7 +584,7 @@ namespace Qafl::Layout
                 const QSignalBlocker blockEdit(notes);
                 const QSignalBlocker blockDoc(doc);
                 if (qFuzzyCompare(doc->documentMargin(), 4.0) == false) {
-                    doc->setDocumentMargin(4.0);
+                    doc->setDocumentMargin(Metrics::sf(4.0));
                 }
                 QTextCursor cursor(doc);
                 cursor.select(QTextCursor::Document);
@@ -601,15 +601,15 @@ namespace Qafl::Layout
             if (qAbs(doc->textWidth() - availW) > 0.5) {
                 doc->setTextWidth(static_cast<qreal>(availW));
             }
-            const int docH = static_cast<int>(std::ceil(doc->size().height())) + 14;
-            const int targetH = std::clamp(docH, MinNotesHeight, MaxNotesHeight);
+            const int docH = static_cast<int>(std::ceil(doc->size().height())) + Metrics::s(14);
+            const int targetH = std::clamp(docH, Metrics::s(MinNotesHeight), Metrics::s(MaxNotesHeight));
             if (notes->minimumHeight() != targetH) {
                 notes->setMinimumHeight(targetH);
             }
             if (notes->maximumHeight() != targetH) {
                 notes->setMaximumHeight(targetH);
             }
-            const auto policy = docH > MaxNotesHeight ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff;
+            const auto policy = docH > Metrics::s(MaxNotesHeight) ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff;
             if (notes->verticalScrollBarPolicy() != policy) {
                 notes->setVerticalScrollBarPolicy(policy);
             }

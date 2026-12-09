@@ -16,6 +16,7 @@
  */
 
 #include "gui/styles/qafl/QaflDialogs.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflLinks.h"
@@ -68,9 +69,9 @@ namespace Qafl::Dialogs
                 : QLabel(parent)
             {
                 setObjectName("qaflAboutCrest");
-                setFixedSize(76, 76);
+                setFixedSize(Metrics::s(76), Metrics::s(76));
                 setAlignment(Qt::AlignCenter);
-                setPixmap(QIcon(":/qafl-brand/qafl-app.svg").pixmap(QSize(56, 56), devicePixelRatioF()));
+                setPixmap(QIcon(":/qafl-brand/qafl-app.svg").pixmap(Metrics::size(56, 56), devicePixelRatioF()));
             }
 
         protected:
@@ -80,7 +81,7 @@ namespace Qafl::Dialogs
                     QPainter painter(this);
                     painter.setRenderHint(QPainter::Antialiasing);
                     painter.setPen(QPen(QColor(current().brass), 1.5));
-                    painter.drawRoundedRect(QRectF(1, 1, 74, 74), 19.25, 19.25);
+                    painter.drawRoundedRect(QRectF(1, 1, 74, 74), Metrics::sf(19.25), Metrics::sf(19.25));
                 }
                 QLabel::paintEvent(event);
             }
@@ -142,7 +143,7 @@ namespace Qafl::Dialogs
                 : QObject(meter)
                 , m_meter(meter)
             {
-                meter->setFixedHeight(6);
+                meter->setFixedHeight(Metrics::s(6));
                 meter->installEventFilter(this);
             }
 
@@ -201,9 +202,9 @@ namespace Qafl::Dialogs
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(QColor(t.bgControlHover));
-                painter.drawRoundedRect(track, 3, 3);
+                painter.drawRoundedRect(track, Metrics::sf(3), Metrics::sf(3));
                 painter.setBrush(QColor(color));
-                painter.drawRoundedRect(chunk, 3, 3);
+                painter.drawRoundedRect(chunk, Metrics::sf(3), Metrics::sf(3));
                 return true;
             }
 
@@ -258,7 +259,7 @@ namespace Qafl::Dialogs
                     // The upstream tab widget sizes to the largest page, including controls
                     // that are currently hidden. Leave just the active page's preferred height.
                     m_tabs->setMaximumHeight(page->layout()->sizeHint().height() + m_tabs->tabBar()->sizeHint().height()
-                                             + 4);
+                                             + Metrics::s(4));
                 }
             }
 
@@ -372,15 +373,15 @@ namespace Qafl::Dialogs
         scroll->setWidget(background);
 
         auto* outer = new QVBoxLayout(background);
-        outer->setContentsMargins(24, 22, 24, 22);
+        outer->setContentsMargins(Metrics::margins(24, 22));
         auto* column = new QWidget(background);
-        column->setMaximumWidth(470);
+        column->setMaximumWidth(Metrics::s(470));
         outer->addWidget(column);
         outer->addStretch();
 
         auto* content = new QVBoxLayout(column);
         content->setContentsMargins(0, 0, 0, 0);
-        content->setSpacing(8);
+        content->setSpacing(Metrics::s(Metrics::Space2));
         content->addWidget(new AboutCrest(column), 0, Qt::AlignHCenter);
 
         const bool rtl = about->layoutDirection() == Qt::RightToLeft;
@@ -434,7 +435,7 @@ namespace Qafl::Dialogs
             Type::body,
             t.textPrimary);
         story->setAlignment(Qt::AlignCenter);
-        story->setMaximumWidth(420);
+        story->setMaximumWidth(Metrics::s(420));
         content->removeWidget(story);
         auto* storyRow = new QHBoxLayout;
         storyRow->addStretch();
@@ -500,14 +501,14 @@ namespace Qafl::Dialogs
                 close->setText(QCoreApplication::translate("Qafl::Dialogs", "Close"));
             }
         }
-        about->resize(552, 660);
+        about->resize(Metrics::s(552), Metrics::s(660));
     }
 
     void installGenerator(PasswordGeneratorWidget* generator)
     {
         auto root = generator->layout();
-        root->setContentsMargins(24, 24, 24, 24);
-        root->setSpacing(16);
+        root->setContentsMargins(Metrics::margins(24, 24));
+        root->setSpacing(Metrics::s(Metrics::Space4));
 
         auto field = generator->findChild<PasswordWidget*>("editNewPassword");
         auto line = field->findChild<QLineEdit*>("passwordEdit");
@@ -523,7 +524,7 @@ namespace Qafl::Dialogs
         fieldLayout->addWidget(meter, 1, 0, 1, 3);
         fieldLayout->removeItem(stats);
         fieldLayout->addLayout(stats, 2, 0, 1, 3);
-        stats->setSpacing(12);
+        stats->setSpacing(Metrics::s(Metrics::Space3));
         for (int i = 0; i < stats->count(); ++i) {
             auto item = stats->itemAt(i);
             if (auto label = qobject_cast<QLabel*>(item->widget())) {
@@ -537,7 +538,7 @@ namespace Qafl::Dialogs
         }
 
         field->setMinimumWidth(0);
-        field->setFixedHeight(48);
+        field->setFixedHeight(Metrics::s(48));
         field->setAttribute(Qt::WA_StyledBackground);
         styleProperty(field, "qaflGeneratorField", true);
         line->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
@@ -549,7 +550,7 @@ namespace Qafl::Dialogs
             auto button = generator->findChild<QPushButton*>(name);
             button->setAccessibleName(button->accessibleDescription());
             styleProperty(button, "qaflDialogAction", "ghost");
-            button->setFixedSize(36, 36);
+            button->setFixedSize(Metrics::s(36), Metrics::s(36));
         }
         if (auto* entropy = generator->findChild<QLabel*>("entropyLabel")) {
             entropy->hide();
@@ -576,8 +577,8 @@ namespace Qafl::Dialogs
         styleProperty(tabs, "qaflGeneratorTabs", true);
         tabs->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         for (int i = 0; i < tabs->count(); ++i) {
-            tabs->widget(i)->layout()->setContentsMargins(16, 16, 16, 16);
-            tabs->widget(i)->layout()->setSpacing(16);
+            tabs->widget(i)->layout()->setContentsMargins(Metrics::margins(16, 16));
+            tabs->widget(i)->layout()->setSpacing(Metrics::s(Metrics::Space4));
             tabs->widget(i)->layout()->setAlignment(Qt::AlignTop);
         }
         auto passphraseLayout = tabs->widget(PasswordGeneratorWidget::Diceware)->layout();
@@ -594,7 +595,7 @@ namespace Qafl::Dialogs
                 spacer->changeSize(0, 0, QSizePolicy::Fixed, QSizePolicy::Fixed);
             }
         }
-        generator->findChild<QHBoxLayout*>("passwordLengthSliderLayout")->setSpacing(12);
+        generator->findChild<QHBoxLayout*>("passwordLengthSliderLayout")->setSpacing(Metrics::s(Metrics::Space3));
         auto classes = generator->findChild<QGroupBox*>("groupBox");
         new GeneratorSectionTitle(classes);
         classes->setMinimumSize(0, 0);
@@ -606,7 +607,7 @@ namespace Qafl::Dialogs
             }
         }
         auto buttons = generator->findChild<QGridLayout*>("characterButtons");
-        buttons->setSpacing(8);
+        buttons->setSpacing(Metrics::s(Metrics::Space2));
         buttons->setColumnStretch(5, 1);
         for (auto button : classes->findChildren<QPushButton*>()) {
             if (button->isCheckable()) {
@@ -614,7 +615,7 @@ namespace Qafl::Dialogs
                 Type::apply(button, Type::bodyStrong);
             }
         }
-        generator->findChild<QWidget*>("advancedContainer")->layout()->setSpacing(12);
+        generator->findChild<QWidget*>("advancedContainer")->layout()->setSpacing(Metrics::s(Metrics::Space3));
         new GeneratorPresentation(generator, line, tabs);
     }
 

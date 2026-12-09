@@ -17,15 +17,16 @@
 
 #include "gui/styles/qafl/QaflPalette.h"
 
-#include "gui/styles/qafl/QaflIcons.h"
-#include "gui/styles/qafl/QaflMenus.h"
-#include "gui/styles/qafl/QaflPainter.h"
-#include "gui/qafl/settings/QaflSettings.h"
 #include "core/Config.h"
 #include "gui/Application.h"
 #include "gui/osutils/OSUtils.h"
+#include "gui/qafl/settings/QaflSettings.h"
 #include "gui/styles/StateColorPalette.h"
 #include "gui/styles/base/BaseStyle.h"
+#include "gui/styles/qafl/QaflIcons.h"
+#include "gui/styles/qafl/QaflMenus.h"
+#include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflPainter.h"
 
 #include <QAbstractButton>
 #include <QAbstractItemView>
@@ -801,7 +802,7 @@ namespace Qafl
 
     QString styleSheet(bool)
     {
-        const int key = isHighContrast() ? 1 : 0;
+        const int key = (isHighContrast() ? 100000 : 0) + qRound(Metrics::zoomFactor() * 100.0);
         static QHash<int, QString> cache;
         const auto cached = cache.constFind(key);
         if (cached != cache.constEnd()) {
@@ -831,6 +832,24 @@ QAbstractButton[qaflGeneratorPill="true"]:checked {
 }
 )");
         }
+
+        // Scale every pixel size with the UI zoom (1 px hairlines stay put). The
+        // ${...} templates carry no digits before "px", so they are untouched here
+        // and substituted right after.
+        static const QRegularExpression pixelSize(QStringLiteral(R"((-?\d+)px)"));
+        QString scaledQss;
+        int copiedUpTo = 0;
+        auto pixelIterator = pixelSize.globalMatch(qss);
+        while (pixelIterator.hasNext()) {
+            const auto match = pixelIterator.next();
+            scaledQss += qss.mid(copiedUpTo, match.capturedStart() - copiedUpTo);
+            const int pixels = match.captured(1).toInt();
+            scaledQss +=
+                QStringLiteral("%1px").arg(pixels == 0 || pixels == 1 || pixels == -1 ? pixels : Metrics::s(pixels));
+            copiedUpTo = match.capturedEnd();
+        }
+        scaledQss += qss.mid(copiedUpTo);
+        qss = scaledQss;
 
         qss.replace(QStringLiteral("${focus.width}"), QString::number(focusRingWidth()));
         qss.replace(QStringLiteral("${focus.border-width}"), QString::number(focusRingWidth(1.0)));
@@ -926,18 +945,23 @@ QAbstractButton[qaflGeneratorPill="true"]:checked {
         const bool highContrast = isHighContrast();
         const auto hover = highContrast ? QColor(t.bgControlHover) : mix(bg, status, 0.18);
         const auto border = highContrast ? status : mix(bg, status, 0.35);
-        auto closeStyle = QStringLiteral("QToolButton { background: transparent; border: none; border-radius: 4px; }"
-                                         "QToolButton:hover, QToolButton:focus { background: %1; }").arg(hover.name());
+        auto closeStyle = QStringLiteral("QToolButton { background: transparent; border: none; border-radius: %1px; }"
+                                         "QToolButton:hover, QToolButton:focus { background: %2; }")
+                              .arg(Metrics::s(Metrics::RadiusSmall))
+                              .arg(hover.name());
         if (highContrast) {
             closeStyle += QStringLiteral("QToolButton:focus { border: %1px solid %2; }")
                               .arg(focusRingWidth()).arg(hex(t.accent));
         }
         closeButton->setStyleSheet(closeStyle);
-        content->setStyleSheet(QStringLiteral(".QFrame { background-color: %1; border: 1px solid %2; border-radius: 8px;"
-                                              " margin: %3px; padding: 5px; }"
-                                              ".QLabel { color: %4; }")
-                                   .arg(bg.name(), border.name())
-                                   .arg(margin)
-                                   .arg(text.name()));
+        content->setStyleSheet(
+            QStringLiteral(".QFrame { background-color: %1; border: 1px solid %2; border-radius: %5px;"
+                           " margin: %3px; padding: %6px; }"
+                           ".QLabel { color: %4; }")
+                .arg(bg.name(), border.name())
+                .arg(Metrics::s(margin))
+                .arg(text.name())
+                .arg(Metrics::s(Metrics::RadiusContainer))
+                .arg(Metrics::s(5)));
     }
 } // namespace Qafl

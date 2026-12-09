@@ -21,6 +21,9 @@
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/settings/QaflSettings.h"
 
+#include <QMargins>
+#include <QMarginsF>
+#include <QSize>
 #include <QtGlobal>
 
 namespace Qafl::Metrics
@@ -45,6 +48,28 @@ namespace Qafl::Metrics
     constexpr int ButtonHeightBase = 32;
     constexpr int IconSizeSmallBase = 16;
     constexpr int IconSizeMediumBase = 18;
+    constexpr int IconSizeLargeBase = 24;
+
+    // Spacing scale (DESIGN.md section 4: 4 px grid).
+    constexpr int Space1 = 4;
+    constexpr int Space2 = 8;
+    constexpr int Space3 = 12;
+    constexpr int Space4 = 16;
+    constexpr int Space6 = 24;
+    constexpr int Space8 = 32;
+
+    // Corner radii (DESIGN.md section 4).
+    constexpr int RadiusSmall = 4;
+    constexpr int RadiusControl = 6;
+    constexpr int RadiusContainer = 8;
+
+    // Repeated component sizes.
+    constexpr int CardRowHeightBase = 56;
+    constexpr int SectionHeaderHeightBase = 28;
+    constexpr int DialogFieldHeightBase = 40;
+    constexpr int UnlockFieldHeightBase = 44;
+    constexpr int ChipHeightBase = 24;
+    constexpr int SearchHeightBase = 34;
 
     inline qreal zoomFactor()
     {
@@ -144,6 +169,32 @@ namespace Qafl::Metrics
     inline int iconSizeMedium()
     {
         return s(IconSizeMediumBase);
+    }
+
+    inline int iconSizeLarge()
+    {
+        return s(IconSizeLargeBase);
+    }
+
+    // Scaled layout margins: margins(horizontal, vertical) mirrors both sides.
+    inline QMargins margins(int horizontal, int vertical)
+    {
+        return QMargins(s(horizontal), s(vertical), s(horizontal), s(vertical));
+    }
+
+    inline QMargins margins(int left, int top, int right, int bottom)
+    {
+        return QMargins(s(left), s(top), s(right), s(bottom));
+    }
+
+    inline QMarginsF marginsF(qreal horizontal, qreal vertical)
+    {
+        return QMarginsF(sf(horizontal), sf(vertical), sf(horizontal), sf(vertical));
+    }
+
+    inline QSize size(int width, int height)
+    {
+        return QSize(s(width), s(height));
     }
 } // namespace Qafl::Metrics
 

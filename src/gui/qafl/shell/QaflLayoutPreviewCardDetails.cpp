@@ -309,7 +309,7 @@ namespace Qafl::Layout
                 auto* row = new QWidget(m_recoveryListContainer);
                 auto* rowLayout = new QHBoxLayout(row);
                 rowLayout->setContentsMargins(0, 0, 0, 0);
-                rowLayout->setSpacing(10);
+                rowLayout->setSpacing(Metrics::s(10));
 
                 auto* check = new QCheckBox(EntryPreviewWidget::tr("Used"), row);
                 check->setObjectName(QStringLiteral("qaflRecoveryItemCheck"));

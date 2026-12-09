@@ -230,8 +230,8 @@ namespace Qafl::Shell
             auto* page = new QWidget(parent);
             page->setObjectName(QStringLiteral("qaflBrowserHubPlaceholder"));
             auto* layout = new QVBoxLayout(page);
-            layout->setContentsMargins(32, 32, 32, 32);
-            layout->setSpacing(12);
+            layout->setContentsMargins(Metrics::margins(32, 32));
+            layout->setSpacing(Metrics::s(Metrics::Space3));
             auto* title = new QLabel(Text::tr("Browser & passkeys"), page);
             title->setObjectName(QStringLiteral("qaflBrowserHubTitle"));
             Type::apply(title, Type::pageTitle);
@@ -339,8 +339,8 @@ namespace Qafl::Shell
 
         void Sidebar::applySplitterBounds()
         {
-            const int minW = m_collapsed ? SidebarCollapsedWidth : Metrics::sidebarMinWidth();
-            const int maxW = m_collapsed ? SidebarCollapsedWidth : Metrics::sidebarMaxWidth();
+            const int minW = m_collapsed ? Metrics::s(SidebarCollapsedWidth) : Metrics::sidebarMinWidth();
+            const int maxW = m_collapsed ? Metrics::s(SidebarCollapsedWidth) : Metrics::sidebarMaxWidth();
             setMinimumWidth(m_collapsed ? 0 : Metrics::sidebarMinWidth());
             setMaximumWidth(maxW);
             if (m_splitter) {
@@ -360,7 +360,10 @@ namespace Qafl::Shell
                 m_browseHeader->setVisible(!m_collapsed);
                 m_newFolderBtn->setVisible(!m_collapsed && m_railMode == RailMode::Folders);
                 if (auto* bhLayout = qobject_cast<QHBoxLayout*>(m_browseHeaderRow->layout())) {
-                    bhLayout->setContentsMargins(m_collapsed ? 0 : 12, 6, m_collapsed ? 0 : 8, 2);
+                    bhLayout->setContentsMargins(m_collapsed ? 0 : Metrics::s(Metrics::Space3),
+                                                 Metrics::s(6),
+                                                 m_collapsed ? 0 : Metrics::s(Metrics::Space2),
+                                                 Metrics::s(2));
                     bhLayout->setAlignment(m_railCollapse, m_collapsed ? Qt::AlignCenter : Qt::AlignVCenter);
                 }
             }
@@ -567,11 +570,11 @@ namespace Qafl::Shell
             auto* bar = new QWidget(parent);
             bar->setObjectName(QStringLiteral("qaflSafetyReturnBar"));
             auto* layout = new QHBoxLayout(bar);
-            layout->setContentsMargins(8, 2, 8, 2);
+            layout->setContentsMargins(Metrics::margins(8, 2));
             auto* back = new QPushButton(Text::tr("Back to Safety Check"), bar);
             back->setObjectName(QStringLiteral("qaflSafetyReturn"));
             back->setAutoDefault(false);
-            back->setIconSize({14, 14});
+            back->setIconSize(Metrics::size(14, 14));
             const auto updateBackIcon = [back] {
                 back->setIcon(icons()->icon(backArrowIconName(back)));
             };

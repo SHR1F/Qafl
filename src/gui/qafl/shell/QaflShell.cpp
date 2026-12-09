@@ -218,11 +218,11 @@ namespace Qafl::Shell
 #endif
         auto* toolbar = window->findChild<QToolBar*>(QStringLiteral("toolBar"));
         auto* search = toolbar->findChild<SearchWidget*>();
-        toolbar->setFixedHeight(TopBarHeight);
-        toolbar->setIconSize({TopBarIconSize, TopBarIconSize});
-        toolbar->setContentsMargins(14, 1, 14, 1);
+        toolbar->setFixedHeight(Metrics::s(TopBarHeight));
+        toolbar->setIconSize(Metrics::size(TopBarIconSize, TopBarIconSize));
+        toolbar->setContentsMargins(Metrics::margins(14, 1));
         if (auto* toolbarLayout = toolbar->layout()) {
-            toolbarLayout->setSpacing(12);
+            toolbarLayout->setSpacing(Metrics::s(Metrics::Space3));
         }
 
         QAction* searchItem = nullptr;
@@ -267,7 +267,7 @@ namespace Qafl::Shell
         auto* newEntry = command(window, "actionEntryNew");
         add->bind(newEntry);
         auto* addItem = toolbar->addWidget(add);
-        add->setIconSize({NewItemIconSize, NewItemIconSize});
+        add->setIconSize(Metrics::size(NewItemIconSize, NewItemIconSize));
         NewItem::install(add, newEntry, command(window, "actionImport"));
 
         auto* themeSwitcher = new ThemeSwitcher(toolbar);
@@ -280,7 +280,7 @@ namespace Qafl::Shell
         lock->setMaximumWidth(QWIDGETSIZE_MAX);
         bindButton(lock, command(window, "actionLockDatabase"), Text::tr("Lock"), true);
         auto* lockItem = toolbar->addWidget(lock);
-        lock->setIconSize({TopBarIconSize, TopBarIconSize});
+        lock->setIconSize(Metrics::size(TopBarIconSize, TopBarIconSize));
 
         auto* pill = toolbarButton(toolbar, "qaflLockCountdown", Text::tr("Lock vault"));
         pill->setToolButtonStyle(Qt::ToolButtonTextOnly);
@@ -454,7 +454,7 @@ namespace Qafl::Shell
 
         auto* more = toolbarButton(toolbar, "qaflMore", Text::tr("More"));
         more->setToolButtonStyle(Qt::ToolButtonIconOnly);
-        more->setFixedSize(ButtonHeight, ButtonHeight);
+        more->setFixedSize(Metrics::s(ButtonHeight), Metrics::s(ButtonHeight));
         const auto updateMoreIcon = [more] {
             QIcon icon = icons()->icon(QStringLiteral("ellipsis"));
             more->setIcon(icon.isNull() ? QIcon(new EllipsisIconEngine()) : icon);
@@ -468,7 +468,7 @@ namespace Qafl::Shell
             installMore(window, tabs, more);
         }
         toolbar->addWidget(more);
-        more->setIconSize({TopBarIconSize, TopBarIconSize});
+        more->setIconSize(Metrics::size(TopBarIconSize, TopBarIconSize));
         const auto focusOrder = toolbarFocusOrder(window);
         for (qsizetype i = 1; i < focusOrder.size(); ++i) {
             QWidget::setTabOrder(focusOrder[i - 1], focusOrder[i]);

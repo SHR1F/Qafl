@@ -16,6 +16,7 @@
  */
 
 #include "gui/qafl/settings/QaflBrowserHub.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/qafl/entry/QaflEnrollTotp.h"
 #include "gui/styles/qafl/QaflIcons.h"
@@ -83,7 +84,9 @@ namespace Qafl::BrowserHub
                 const Tokens tok = Qafl::current();
                 painter.setBrush(QColor(tok.bgSurface));
                 painter.setPen(QPen(QColor(tok.borderSubtle), 1.0));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8.0, 8.0);
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                                        Metrics::sf(Metrics::RadiusContainer),
+                                        Metrics::sf(Metrics::RadiusContainer));
             }
         };
 
@@ -103,7 +106,7 @@ namespace Qafl::BrowserHub
             {
                 setFocusPolicy(Qt::StrongFocus);
                 setCursor(Qt::PointingHandCursor);
-                setFixedHeight(56);
+                setFixedHeight(Metrics::s(56));
                 setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
                 setText(title);
                 setAccessibleName(subtitle.isEmpty() ? title : QStringLiteral("%1 — %2").arg(title, subtitle));
@@ -112,7 +115,7 @@ namespace Qafl::BrowserHub
 
             QSize sizeHint() const override
             {
-                return {420, 56};
+                return {Metrics::s(420), Metrics::s(56)};
             }
 
         protected:
@@ -125,13 +128,17 @@ namespace Qafl::BrowserHub
                 if (isDown() || underMouse()) {
                     painter.setPen(Qt::NoPen);
                     painter.setBrush(QColor(isDown() ? tok.accentSubtle : tok.bgControlHover));
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(2.0, 2.0, -2.0, -2.0), 6.0, 6.0);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(2.0, 2.0, -2.0, -2.0),
+                                            Metrics::sf(Metrics::RadiusControl),
+                                            Metrics::sf(Metrics::RadiusControl));
                 }
                 if (hasFocus()) {
                     const qreal ring = Qafl::focusRingWidth(1.5);
                     painter.setPen(QPen(QColor(tok.accent), ring));
                     painter.setBrush(Qt::NoBrush);
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(ring, ring, -ring, -ring), 6.0, 6.0);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(ring, ring, -ring, -ring),
+                                            Metrics::sf(Metrics::RadiusControl),
+                                            Metrics::sf(Metrics::RadiusControl));
                 }
 
                 const auto visual = [this](const QRect& r) { return QStyle::visualRect(layoutDirection(), rect(), r); };
@@ -275,15 +282,16 @@ namespace Qafl::BrowserHub
 
         auto* host = new QWidget(m_scroll);
         auto* hostLayout = new QHBoxLayout(host);
-        hostLayout->setContentsMargins(24, 24, 24, 40);
+        hostLayout->setContentsMargins(
+            Metrics::s(Metrics::Space6), Metrics::s(Metrics::Space6), Metrics::s(Metrics::Space6), Metrics::s(40));
         hostLayout->addStretch(1);
 
         m_column = new QWidget(host);
-        m_column->setMaximumWidth(MaxColumnWidth);
+        m_column->setMaximumWidth(Metrics::s(MaxColumnWidth));
         m_column->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         auto* col = new QVBoxLayout(m_column);
         col->setContentsMargins(0, 0, 0, 0);
-        col->setSpacing(18);
+        col->setSpacing(Metrics::s(18));
         hostLayout->addWidget(m_column, 1);
         hostLayout->addStretch(1);
         m_scroll->setWidget(host);
@@ -311,13 +319,13 @@ namespace Qafl::BrowserHub
         m_connectionCard->setObjectName(QStringLiteral("qaflBrowserConnectionCard"));
         m_cards.append(m_connectionCard);
         auto* connLayout = new QVBoxLayout(m_connectionCard);
-        connLayout->setContentsMargins(16, 14, 16, 14);
-        connLayout->setSpacing(10);
+        connLayout->setContentsMargins(Metrics::margins(16, 14));
+        connLayout->setSpacing(Metrics::s(10));
 
         auto* connHead = new QHBoxLayout();
-        connHead->setSpacing(12);
+        connHead->setSpacing(Metrics::s(Metrics::Space3));
         auto* connTextCol = new QVBoxLayout();
-        connTextCol->setSpacing(2);
+        connTextCol->setSpacing(Metrics::s(2));
         auto* connTitle = new QLabel(tr("Browser integration"), m_connectionCard);
         connTitle->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
         Qafl::Type::apply(connTitle, Qafl::Type::subtitle);
@@ -334,7 +342,7 @@ namespace Qafl::BrowserHub
 
         m_statusPill = new QLabel(m_connectionCard);
         m_statusPill->setObjectName(QStringLiteral("qaflBrowserStatusPill"));
-        m_statusPill->setContentsMargins(8, 3, 8, 3);
+        m_statusPill->setContentsMargins(Metrics::margins(8, 3));
         Qafl::Type::apply(m_statusPill, Qafl::Type::captionStrong);
         connHead->addWidget(m_statusPill, 0, Qt::AlignVCenter);
 
@@ -356,7 +364,7 @@ namespace Qafl::BrowserHub
 
         // Per-browser checkboxes
         auto* browsersRow = new QHBoxLayout();
-        browsersRow->setSpacing(14);
+        browsersRow->setSpacing(Metrics::s(14));
         struct BrowserEntry
         {
             BrowserShared::SupportedBrowsers id;
@@ -394,9 +402,9 @@ namespace Qafl::BrowserHub
 
         // Qafl Browser extension companion guidance
         auto* extRow = new QHBoxLayout();
-        extRow->setSpacing(12);
+        extRow->setSpacing(Metrics::s(Metrics::Space3));
         auto* extTextCol = new QVBoxLayout();
-        extTextCol->setSpacing(2);
+        extTextCol->setSpacing(Metrics::s(2));
         auto* extTitle = new QLabel(tr("Qafl Browser extension"), m_connectionCard);
         extTitle->setObjectName(QStringLiteral("qaflBrowserExtensionTitle"));
         extTitle->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
@@ -428,7 +436,7 @@ namespace Qafl::BrowserHub
         connLayout->addLayout(extRow);
 
         auto* connFoot = new QHBoxLayout();
-        connFoot->setSpacing(12);
+        connFoot->setSpacing(Metrics::s(Metrics::Space3));
         m_pairedKeysLabel = new QLabel(m_connectionCard);
         m_pairedKeysLabel->setObjectName(QStringLiteral("qaflBrowserPairedKeysLabel"));
         m_pairedKeysLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
@@ -452,8 +460,8 @@ namespace Qafl::BrowserHub
         m_qrCard->setObjectName(QStringLiteral("qaflBrowserQrCard"));
         m_cards.append(m_qrCard);
         auto* qrLayout = new QVBoxLayout(m_qrCard);
-        qrLayout->setContentsMargins(16, 14, 16, 14);
-        qrLayout->setSpacing(10);
+        qrLayout->setContentsMargins(Metrics::margins(16, 14));
+        qrLayout->setSpacing(Metrics::s(10));
 
         auto* qrTitle = new QLabel(tr("2FA QR code setup"), m_qrCard);
         qrTitle->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
@@ -470,7 +478,7 @@ namespace Qafl::BrowserHub
         qrLayout->addWidget(qrDesc);
 
         auto* qrActions = new QHBoxLayout();
-        qrActions->setSpacing(8);
+        qrActions->setSpacing(Metrics::s(Metrics::Space2));
         m_scanScreenBtn = new QPushButton(icons()->icon(QStringLiteral("qrcode")), tr("Scan QR from screen"), m_qrCard);
         m_scanScreenBtn->setObjectName(QStringLiteral("qaflBrowserScanScreenBtn"));
         m_scanScreenBtn->setProperty("qaflDialogAction", QStringLiteral("primary"));
@@ -492,7 +500,7 @@ namespace Qafl::BrowserHub
         qrLayout->addLayout(qrActions);
 
         auto* manualRow = new QHBoxLayout();
-        manualRow->setSpacing(8);
+        manualRow->setSpacing(Metrics::s(Metrics::Space2));
         m_manualInput = new QLineEdit(m_qrCard);
         m_manualInput->setObjectName(QStringLiteral("qaflBrowserManualTotpInput"));
         m_manualInput->setPlaceholderText(tr("Paste otpauth:// link or Base32 setup key…"));
@@ -513,7 +521,7 @@ namespace Qafl::BrowserHub
         m_feedbackBanner->setFrameShape(QFrame::NoFrame);
         m_feedbackBanner->setVisible(false);
         auto* fbLayout = new QHBoxLayout(m_feedbackBanner);
-        fbLayout->setContentsMargins(10, 8, 10, 8);
+        fbLayout->setContentsMargins(Metrics::margins(10, 8));
         m_feedbackLabel = new QLabel(m_feedbackBanner);
         m_feedbackLabel->setWordWrap(true);
         Qafl::Type::apply(m_feedbackLabel, Qafl::Type::caption);
@@ -546,11 +554,11 @@ namespace Qafl::BrowserHub
         m_passkeysCard->setObjectName(QStringLiteral("qaflBrowserPasskeysCard"));
         m_cards.append(m_passkeysCard);
         auto* pkLayout = new QVBoxLayout(m_passkeysCard);
-        pkLayout->setContentsMargins(16, 14, 16, 14);
-        pkLayout->setSpacing(10);
+        pkLayout->setContentsMargins(Metrics::margins(16, 14));
+        pkLayout->setSpacing(Metrics::s(10));
 
         auto* pkHead = new QHBoxLayout();
-        pkHead->setSpacing(10);
+        pkHead->setSpacing(Metrics::s(10));
         auto* pkTitle = new QLabel(tr("Passkeys in this vault"), m_passkeysCard);
         pkTitle->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
         Qafl::Type::apply(pkTitle, Qafl::Type::subtitle);
@@ -558,7 +566,7 @@ namespace Qafl::BrowserHub
 
         m_passkeyCountPill = new QLabel(m_passkeysCard);
         m_passkeyCountPill->setObjectName(QStringLiteral("qaflBrowserPasskeyCountPill"));
-        m_passkeyCountPill->setContentsMargins(8, 2, 8, 2);
+        m_passkeyCountPill->setContentsMargins(Metrics::margins(8, 2));
         Qafl::Type::apply(m_passkeyCountPill, Qafl::Type::captionStrong);
         pkHead->addWidget(m_passkeyCountPill);
         pkHead->addStretch(1);
@@ -574,7 +582,7 @@ namespace Qafl::BrowserHub
         m_passkeysListHost->setObjectName(QStringLiteral("qaflBrowserPasskeysList"));
         m_passkeysListLayout = new QVBoxLayout(m_passkeysListHost);
         m_passkeysListLayout->setContentsMargins(0, 0, 0, 0);
-        m_passkeysListLayout->setSpacing(2);
+        m_passkeysListLayout->setSpacing(Metrics::s(2));
         pkLayout->addWidget(m_passkeysListHost);
 
         m_passkeysEmptyLabel = new QLabel(
@@ -596,8 +604,8 @@ namespace Qafl::BrowserHub
         m_privacyCard->setObjectName(QStringLiteral("qaflBrowserPrivacyCard"));
         m_cards.append(m_privacyCard);
         auto* privLayout = new QVBoxLayout(m_privacyCard);
-        privLayout->setContentsMargins(16, 14, 16, 14);
-        privLayout->setSpacing(6);
+        privLayout->setContentsMargins(Metrics::margins(16, 14));
+        privLayout->setSpacing(Metrics::s(6));
 
         auto* privTitle = new QLabel(tr("Privacy and security boundaries"), m_privacyCard);
         privTitle->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
