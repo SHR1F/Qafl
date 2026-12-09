@@ -25,6 +25,19 @@
       "128": "icons/qafl-128.png"
     }
   },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Ctrl+Shift+L", "mac": "Command+Shift+L" },
+      "description": "Open Qafl popup"
+    },
+    "fill-login": {
+      "suggested_key": { "default": "Ctrl+Shift+U", "mac": "Command+Shift+U" },
+      "description": "Fill best matching Qafl login"
+    },
+    "generate-password": {
+      "description": "Open Qafl password generator"
+    }
+  },
   "icons": { "16": "icons/qafl-16.png", "32": "icons/qafl-32.png", "48": "icons/qafl-48.png", "128": "icons/qafl-128.png" },
   "options_ui": { "page": "options.html", "open_in_tab": true },
   "content_scripts": [

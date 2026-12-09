@@ -166,8 +166,8 @@ namespace Qafl::SettingsPages
             }
             auto* row = new QWidget(section.card ? static_cast<QWidget*>(section.card) : section.widget);
             auto* rowLayout = new QVBoxLayout(row);
-            rowLayout->setContentsMargins(0, 4, 0, 4);
-            rowLayout->setSpacing(4);
+            rowLayout->setContentsMargins(Metrics::margins(0, 4));
+            rowLayout->setSpacing(Metrics::s(Metrics::Space1));
 
             if (label) {
                 label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
@@ -177,7 +177,7 @@ namespace Qafl::SettingsPages
             }
             auto* inputRow = new QHBoxLayout();
             inputRow->setContentsMargins(0, 0, 0, 0);
-            inputRow->setSpacing(8);
+            inputRow->setSpacing(Metrics::s(Metrics::Space2));
             pathEdit->setLayoutDirection(Qt::LeftToRight);
             pathEdit->setAccessibleDescription(description);
             browseButton->setAccessibleDescription(description);
@@ -229,8 +229,8 @@ namespace Qafl::SettingsPages
                 m_backupList->setObjectName(QStringLiteral("qaflSettingsBackupList"));
                 m_backupList->setAccessibleName(Text::tr("Recent backups"));
                 m_backupList->setAccessibleDescription(Text::tr("Local backup files found for the current vault."));
-                m_backupList->setMinimumHeight(84);
-                m_backupList->setMaximumHeight(164);
+                m_backupList->setMinimumHeight(Metrics::s(84));
+                m_backupList->setMaximumHeight(Metrics::s(164));
                 addOptionRow(history, m_backupList, false);
                 ++history.visibleOptions;
                 page.tabOrder.append(m_backupList);
@@ -278,7 +278,7 @@ namespace Qafl::SettingsPages
                 cloudHost->setObjectName(QStringLiteral("qaflCloudSyncPanel"));
                 auto* cloudLayout = new QVBoxLayout(cloudHost);
                 cloudLayout->setContentsMargins(0, 0, 0, 0);
-                cloudLayout->setSpacing(12);
+                cloudLayout->setSpacing(Metrics::s(Metrics::Space3));
 
                 const QString privacyNoteText =
                     Text::tr("Zero-knowledge sync: only your encrypted KDBX 4 vault file is uploaded. Cloud "
@@ -288,7 +288,7 @@ namespace Qafl::SettingsPages
                 // 1) Top Storage Mode 3-segment selector: Local only | Cloud + Local | Cloud only
                 auto* modeRow = new QHBoxLayout();
                 modeRow->setContentsMargins(0, 0, 0, 0);
-                modeRow->setSpacing(10);
+                modeRow->setSpacing(Metrics::s(10));
                 auto* modeLabel = new QLabel(Text::tr("Storage mode"), cloudHost);
                 modeLabel->setTextFormat(Qt::PlainText);
                 Type::apply(modeLabel, Type::bodyStrong);
@@ -321,10 +321,10 @@ namespace Qafl::SettingsPages
                 // 2) Active vault status row
                 auto* statusRow = new QHBoxLayout();
                 statusRow->setContentsMargins(0, 0, 0, 0);
-                statusRow->setSpacing(10);
+                statusRow->setSpacing(Metrics::s(10));
                 auto* statusCol = new QVBoxLayout();
                 statusCol->setContentsMargins(0, 0, 0, 0);
-                statusCol->setSpacing(2);
+                statusCol->setSpacing(Metrics::s(2));
                 auto* statusTitle = new QLabel(cloudHost);
                 statusTitle->setObjectName(QStringLiteral("qaflCloudStatusTitle"));
                 statusTitle->setTextFormat(Qt::PlainText);
@@ -339,7 +339,7 @@ namespace Qafl::SettingsPages
                 statusPill->setObjectName(QStringLiteral("qaflCloudStatusPill"));
                 statusPill->setTextFormat(Qt::PlainText);
                 statusPill->setAlignment(Qt::AlignCenter);
-                statusPill->setContentsMargins(8, 2, 8, 2);
+                statusPill->setContentsMargins(Metrics::margins(8, 2));
                 Type::apply(statusPill, Type::badge);
 
                 auto* syncNowBtn = new QPushButton(Text::tr("Sync now"), cloudHost);
@@ -364,7 +364,7 @@ namespace Qafl::SettingsPages
                 quickFolderBanner->setObjectName(QStringLiteral("qaflCloudQuickFolderBanner"));
                 auto* quickFolderRow = new QHBoxLayout(quickFolderBanner);
                 quickFolderRow->setContentsMargins(0, 0, 0, 0);
-                quickFolderRow->setSpacing(8);
+                quickFolderRow->setSpacing(Metrics::s(Metrics::Space2));
                 auto* quickFolderLabel = makeCaption(quickFolderBanner, {});
                 quickFolderLabel->setObjectName(QStringLiteral("qaflCloudQuickFolderLabel"));
                 auto* quickFolderBtn = new QPushButton(quickFolderBanner);
@@ -383,11 +383,11 @@ namespace Qafl::SettingsPages
                 providerWrap->setObjectName(QStringLiteral("qaflCloudProviderWrap"));
                 auto* providerWrapLayout = new QVBoxLayout(providerWrap);
                 providerWrapLayout->setContentsMargins(0, 0, 0, 0);
-                providerWrapLayout->setSpacing(10);
+                providerWrapLayout->setSpacing(Metrics::s(10));
 
                 auto* pickerRow = new QHBoxLayout();
                 pickerRow->setContentsMargins(0, 0, 0, 0);
-                pickerRow->setSpacing(8);
+                pickerRow->setSpacing(Metrics::s(Metrics::Space2));
                 auto* pickerLabel = new QLabel(Text::tr("Sync provider"), providerWrap);
                 pickerLabel->setTextFormat(Qt::PlainText);
                 Type::apply(pickerLabel, Type::bodyStrong);
@@ -414,7 +414,7 @@ namespace Qafl::SettingsPages
                 auto* folderPage = new QWidget(providerStack);
                 auto* folderLayout = new QVBoxLayout(folderPage);
                 folderLayout->setContentsMargins(0, 0, 0, 0);
-                folderLayout->setSpacing(8);
+                folderLayout->setSpacing(Metrics::s(Metrics::Space2));
                 auto* folderCombo = new QComboBox(folderPage);
                 folderCombo->setObjectName(QStringLiteral("qaflCloudSyncedFolderCombo"));
                 folderCombo->setAccessibleName(Text::tr("Synced folder (OneDrive, Dropbox, Google Drive)"));
@@ -438,7 +438,7 @@ namespace Qafl::SettingsPages
                 auto* oauthPage = new QWidget(providerStack);
                 auto* oauthLayout = new QVBoxLayout(oauthPage);
                 oauthLayout->setContentsMargins(0, 0, 0, 0);
-                oauthLayout->setSpacing(8);
+                oauthLayout->setSpacing(Metrics::s(Metrics::Space2));
                 auto* oauthInfo = makeCaption(
                     oauthPage,
                     Text::tr("Signs in through your default browser using OAuth 2.0 + PKCE. Tokens are stored "
@@ -446,7 +446,7 @@ namespace Qafl::SettingsPages
 
                 auto* oauthActionRow = new QHBoxLayout();
                 oauthActionRow->setContentsMargins(0, 0, 0, 0);
-                oauthActionRow->setSpacing(8);
+                oauthActionRow->setSpacing(Metrics::s(Metrics::Space2));
                 auto* oauthSignInBtn = new QPushButton(Text::tr("Sign in with browser…"), oauthPage);
                 oauthSignInBtn->setObjectName(QStringLiteral("qaflCloudOAuthSignInButton"));
                 oauthSignInBtn->setProperty("qaflDialogAction", QStringLiteral("primary"));
@@ -477,8 +477,8 @@ namespace Qafl::SettingsPages
                 auto* oauthCredsWrap = new QWidget(oauthPage);
                 oauthCredsWrap->setObjectName(QStringLiteral("qaflCloudOAuthCredsWrap"));
                 auto* oauthCredsLayout = new QVBoxLayout(oauthCredsWrap);
-                oauthCredsLayout->setContentsMargins(0, 4, 0, 0);
-                oauthCredsLayout->setSpacing(6);
+                oauthCredsLayout->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
+                oauthCredsLayout->setSpacing(Metrics::s(6));
                 auto* clientIdEdit = new QLineEdit(oauthCredsWrap);
                 clientIdEdit->setObjectName(QStringLiteral("qaflCloudOAuthClientId"));
                 clientIdEdit->setPlaceholderText(Text::tr("Custom OAuth Desktop Client ID (optional if built in)"));
@@ -514,7 +514,7 @@ namespace Qafl::SettingsPages
                 auto* webdavPage = new QWidget(providerStack);
                 auto* webdavLayout = new QVBoxLayout(webdavPage);
                 webdavLayout->setContentsMargins(0, 0, 0, 0);
-                webdavLayout->setSpacing(8);
+                webdavLayout->setSpacing(Metrics::s(Metrics::Space2));
                 auto* webdavUrlEdit = new QLineEdit(webdavPage);
                 webdavUrlEdit->setObjectName(QStringLiteral("qaflCloudWebDavUrl"));
                 webdavUrlEdit->setPlaceholderText(QStringLiteral("https://cloud.example.com/remote.php/dav/files/user/Qafl/"));
@@ -541,7 +541,7 @@ namespace Qafl::SettingsPages
                 connectWebDavBtn->setAccessibleDescription(privacyNoteText);
                 auto* webdavCredRow = new QHBoxLayout();
                 webdavCredRow->setContentsMargins(0, 0, 0, 0);
-                webdavCredRow->setSpacing(8);
+                webdavCredRow->setSpacing(Metrics::s(Metrics::Space2));
                 webdavCredRow->addWidget(webdavUserEdit, 1);
                 webdavCredRow->addWidget(webdavPassEdit, 1);
                 webdavCredRow->addWidget(connectWebDavBtn);

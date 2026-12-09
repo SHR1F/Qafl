@@ -17,6 +17,7 @@
 
 #include "gui/styles/qafl/QaflCards.h"
 
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
 
@@ -806,11 +807,13 @@ namespace Qafl::Cards
                         painter->setBrush(QColor(tokens.accentSelected));
                         painter->drawRoundedRect(pill, RowRadius, RowRadius);
                         const QRect pr = pill.toRect();
-                        const int insetV = compact ? 7 : 9;
-                        const QRect bar =
-                            visual(QRect(pr.left(), pr.top() + insetV, 3, (std::max)(8, pr.height() - insetV * 2)));
+                        const int insetV = Metrics::d(9, 7);
+                        const QRect bar = visual(QRect(pr.left(),
+                                                       pr.top() + insetV,
+                                                       Metrics::s(3),
+                                                       (std::max)(Metrics::s(8), pr.height() - insetV * 2)));
                         painter->setBrush(QColor(tokens.accent));
-                        painter->drawRoundedRect(QRectF(bar), 1.5, 1.5);
+                        painter->drawRoundedRect(QRectF(bar), Metrics::sf(1.5), Metrics::sf(1.5));
                     } else {
                         const bool dark = isDark();
                         const bool highContrast = Settings::themeOverride() != Settings::ThemeOverride::None;
@@ -1152,10 +1155,10 @@ namespace Qafl::Cards
                 m_database = findDatabaseWidget(m_view);
                 m_sortBar = new QWidget(layout->parentWidget());
                 m_sortBar->setObjectName(QStringLiteral("qaflCardSortBar"));
-                m_sortBar->setFixedHeight(SortBarHeight);
+                m_sortBar->setFixedHeight(Metrics::s(SortBarHeight));
                 auto row = new QHBoxLayout(m_sortBar);
-                row->setContentsMargins(12, 0, 12, 0);
-                row->setSpacing(6);
+                row->setContentsMargins(Metrics::margins(12, 0));
+                row->setSpacing(Metrics::s(6));
 
                 m_headerTitle = new ElidedLabel(m_sortBar);
                 m_headerTitle->setMinimumWidth(0);
@@ -1170,8 +1173,8 @@ namespace Qafl::Cards
                 button->setObjectName(QStringLiteral("qaflCardSort"));
                 button->setAutoRaise(true);
                 button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-                button->setIconSize({15, 15});
-                button->setFixedHeight(28);
+                button->setIconSize(Metrics::size(15, 15));
+                button->setFixedHeight(Metrics::s(28));
                 button->setFocusPolicy(Qt::StrongFocus);
                 Type::apply(button, Type::controlLabel);
 
@@ -1179,8 +1182,8 @@ namespace Qafl::Cards
                 m_typeFilterButton->setObjectName(QStringLiteral("qaflTypeFilter"));
                 m_typeFilterButton->setAutoRaise(true);
                 m_typeFilterButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
-                m_typeFilterButton->setIconSize({15, 15});
-                m_typeFilterButton->setFixedHeight(28);
+                m_typeFilterButton->setIconSize(Metrics::size(15, 15));
+                m_typeFilterButton->setFixedHeight(Metrics::s(28));
                 m_typeFilterButton->setFocusPolicy(Qt::StrongFocus);
                 Type::apply(m_typeFilterButton, Type::controlLabel);
 
@@ -1266,8 +1269,9 @@ namespace Qafl::Cards
                 m_chips = new QWidget(layout->parentWidget());
                 m_chips->setObjectName(QStringLiteral("qaflFilterChips"));
                 m_chipLayout = new QGridLayout(m_chips);
-                m_chipLayout->setContentsMargins(12, 0, 12, 4);
-                m_chipLayout->setSpacing(4);
+                m_chipLayout->setContentsMargins(
+                    Metrics::s(Metrics::Space3), 0, Metrics::s(Metrics::Space3), Metrics::s(Metrics::Space1));
+                m_chipLayout->setSpacing(Metrics::s(Metrics::Space1));
                 layout->insertWidget(layout->indexOf(before), m_chips);
                 m_chips->hide();
                 m_sortBar->show();
@@ -1713,8 +1717,8 @@ namespace Qafl::Cards
         m_copy->setObjectName(QStringLiteral("qaflCopyTotp"));
         m_copy->setAutoRaise(true);
         m_copy->setFocusPolicy(Qt::TabFocus);
-        m_copy->setFixedSize(28, 28);
-        m_copy->setIconSize({16, 16});
+        m_copy->setFixedSize(Metrics::s(28), Metrics::s(28));
+        m_copy->setIconSize(Metrics::size(16, 16));
         Type::apply(m_copy, Type::controlLabel);
 
         if (m_controls.cardsRow && m_controls.cardsValueSlot) {
@@ -1820,7 +1824,7 @@ namespace Qafl::Cards
                 const int ringSide = Metrics::s(34);
                 progress->setFixedSize(ringSide, ringSide);
             } else {
-                progress->setFixedSize(16, 16);
+                progress->setFixedSize(Metrics::s(16), Metrics::s(16));
             }
             // Upstream updates its original label even while its widget is hidden. Keep that label outside
             // the card, including during an entry change from a revealed code to a new masked one.
@@ -1838,7 +1842,7 @@ namespace Qafl::Cards
                 m_copy->setAutoRaise(true);
                 m_copy->setProperty("qaflQuietButton", false);
                 m_copy->setToolButtonStyle(Qt::ToolButtonIconOnly);
-                m_copy->setFixedSize(28, 28);
+                m_copy->setFixedSize(Metrics::s(28), Metrics::s(28));
                 m_copy->setText({});
                 m_copy->hide();
                 m_nextValue->clear();
@@ -2034,6 +2038,7 @@ namespace Qafl::Cards
 
     void polishEntryList(EntryView* view, EntryModel* entries, std::function<void(bool)> finishRestore)
     {
+        const Qafl::Trace::Scope trace("cold-polish-entrylist");
         if (!isActive()) {
             return;
         }

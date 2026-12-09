@@ -78,6 +78,7 @@ export type RuntimeRequest =
   | { type: 'menuGenerated'; token: string; password: string; isTrusted?: boolean }
   | { type: 'menuDismiss'; token: string }
   | { type: 'menuUnlock'; token: string; isTrusted?: boolean }
+  | { type: 'menuConfirm'; token: string; isTrusted?: boolean }
   | { type: 'armClipboardClear'; hash: string }
   | { type: 'passkey'; action: 'passkeys-get' | 'passkeys-register'; publicKey: Record<string, unknown> };
 
@@ -94,6 +95,8 @@ export type FrameMessage =
 /** Data handed to the inline menu iframe over chrome.runtime messaging. */
 export interface MenuListing extends Listing {
   kind: FieldKindName;
+  /** Cross-origin frames: the menu must confirm before listing any login. */
+  confirmation?: { frameOrigin: string; topOrigin: string };
 }
 
 export type FieldKindName = 'username' | 'password' | 'new-password' | 'otp';

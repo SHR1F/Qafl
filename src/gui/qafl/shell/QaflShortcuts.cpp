@@ -16,6 +16,7 @@
  */
 
 #include "gui/qafl/shell/QaflShortcuts.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/qafl/shell/QaflCommandPalette.h"
 #include "gui/styles/qafl/QaflPainter.h"
@@ -113,15 +114,16 @@ namespace Qafl::Shortcuts
         int keycapHeight()
         {
             const int fontHeight = qMax(QFontMetrics(Type::keycap()).height(), QFontMetrics(Type::keycapMono()).height());
-            return qMax(22, fontHeight + 6);
+            return qMax(Metrics::s(22), fontHeight + Metrics::s(6));
         }
 
         int rowHeight(RowKind kind)
         {
             if (kind == RowKind::Heading) {
-                return qMax(28, QFontMetrics(Type::captionStrong()).height() + 12);
+                return qMax(Metrics::s(28), QFontMetrics(Type::captionStrong()).height() + Metrics::s(12));
             }
-            return qMax(34, qMax(QFontMetrics(Type::body()).height() + 12, keycapHeight() + 10));
+            return qMax(Metrics::s(34),
+                        qMax(QFontMetrics(Type::body()).height() + Metrics::s(12), keycapHeight() + Metrics::s(10)));
         }
 
         QString fold(const QString& text)
@@ -342,8 +344,10 @@ namespace Qafl::Shortcuts
                 const auto label = index.data(Qt::DisplayRole).toString();
 
                 if (kind == RowKind::Heading) {
-                    const QRect logical = option.rect.adjusted(RowHorizontalInset + RowInnerPadding, 6,
-                                                               -(RowHorizontalInset + RowInnerPadding), 0);
+                    const QRect logical = option.rect.adjusted(RowHorizontalInset + RowInnerPadding,
+                                                               Metrics::s(6),
+                                                               -(RowHorizontalInset + RowInnerPadding),
+                                                               0);
                     drawText(painter, QStyle::visualRect(option.direction, option.rect, logical), label,
                              Type::captionStrong(), QColor(colors.textSecondary), option.direction);
                     painter->restore();
@@ -358,11 +362,12 @@ namespace Qafl::Shortcuts
                 if (selected) {
                     painter->setBrush(QColor(enabled ? colors.accentSubtle : colors.bgControlHover));
                     painter->setPen(QPen(QColor(enabled ? colors.accent : colors.borderStrong), 1.0));
-                    painter->drawRoundedRect(QRectF(pillRect).adjusted(0.5, 0.5, -0.5, -0.5), 7.0, 7.0);
+                    painter->drawRoundedRect(
+                        QRectF(pillRect).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(7.0), Metrics::sf(7.0));
                 } else if (hovered) {
                     painter->setPen(Qt::NoPen);
                     painter->setBrush(QColor(colors.bgControlHover));
-                    painter->drawRoundedRect(pillRect, 7.0, 7.0);
+                    painter->drawRoundedRect(pillRect, Metrics::sf(7.0), Metrics::sf(7.0));
                 }
 
                 const auto tokens = index.data(TokensRole).toStringList();
@@ -384,7 +389,8 @@ namespace Qafl::Shortcuts
                     const QRect& capRect = geometry.keycapRects.at(i);
                     painter->setBrush(capFill);
                     painter->setPen(QPen(capBorder, 1.0));
-                    painter->drawRoundedRect(QRectF(capRect).adjusted(0.5, 0.5, -0.5, -0.5), KeycapRadius, KeycapRadius);
+                    painter->drawRoundedRect(
+                        QRectF(capRect).adjusted(0.5, 0.5, -0.5, -0.5), KeycapRadius, KeycapRadius);
 
                     const auto runs = splitKeycapRuns(tokens.at(i));
                     const int textW = keycapTextWidth(tokens.at(i), keyFont, monoFont);
@@ -462,7 +468,7 @@ namespace Qafl::Shortcuts
                 m_title->setTextFormat(Qt::PlainText);
                 Type::apply(m_title, Type::title);
 
-                m_search->setMinimumHeight(34);
+                m_search->setMinimumHeight(Metrics::s(34));
                 m_search->setClearButtonEnabled(true);
                 Type::apply(m_search, Type::body);
 
@@ -485,13 +491,16 @@ namespace Qafl::Shortcuts
                 Type::apply(m_footer, Type::caption);
 
                 auto* headerLayout = new QVBoxLayout();
-                headerLayout->setContentsMargins(16, 16, 16, 8);
-                headerLayout->setSpacing(10);
+                headerLayout->setContentsMargins(Metrics::s(Metrics::Space4),
+                                                 Metrics::s(Metrics::Space4),
+                                                 Metrics::s(Metrics::Space4),
+                                                 Metrics::s(Metrics::Space2));
+                headerLayout->setSpacing(Metrics::s(10));
                 headerLayout->addWidget(m_title);
                 headerLayout->addWidget(m_search);
 
                 auto* cardLayout = new QVBoxLayout(m_card);
-                cardLayout->setContentsMargins(1, 0, 1, 6);
+                cardLayout->setContentsMargins(1, 0, 1, Metrics::s(6));
                 cardLayout->setSpacing(0);
                 cardLayout->addLayout(headerLayout);
                 cardLayout->addWidget(m_list, 1);
@@ -1079,7 +1088,8 @@ namespace Qafl::Shortcuts
                 if (!m_window) {
                     return;
                 }
-                const int cardWidth = qMin(CardWidth, qMax(320, m_window->width() - 32));
+                const int cardWidth =
+                    qMin(Metrics::s(CardWidth), qMax(Metrics::s(320), m_window->width() - Metrics::s(32)));
                 m_card->resize(cardWidth, m_card->height());
 
                 int listBodyHeight = 0;
@@ -1087,17 +1097,19 @@ namespace Qafl::Shortcuts
                     listBodyHeight += rowHeight(m_model->row(m_model->index(i)).kind);
                 }
 
-                const int contentWidth = qMax(0, cardWidth - 34);
+                const int contentWidth = qMax(0, cardWidth - Metrics::s(34));
                 const int searchHeight = qMax(m_search->minimumHeight(), m_search->sizeHint().height());
-                const int headerHeight = 16 + m_title->sizeHint().height() + 10 + searchHeight + 8;
-                const int emptyHeight = m_empty->isHidden() ? 0 : m_empty->sizeHint().height() + 12;
+                const int headerHeight =
+                    Metrics::s(16) + m_title->sizeHint().height() + Metrics::s(10) + searchHeight + Metrics::s(8);
+                const int emptyHeight = m_empty->isHidden() ? 0 : m_empty->sizeHint().height() + Metrics::s(12);
                 const int footerTextHeight =
                     m_footer->hasHeightForWidth() ? m_footer->heightForWidth(contentWidth) : m_footer->sizeHint().height();
-                const int footerHeight = qMax(m_footer->sizeHint().height(), footerTextHeight) + 12;
-                const int chrome = headerHeight + emptyHeight + footerHeight + 8;
+                const int footerHeight = qMax(m_footer->sizeHint().height(), footerTextHeight) + Metrics::s(12);
+                const int chrome = headerHeight + emptyHeight + footerHeight + Metrics::s(8);
 
-                const int maxCardHeight = qMax(240, m_window->height() - 48);
-                const int listHeight = m_list->isHidden() ? 0 : qMin(listBodyHeight + 4, qMax(0, maxCardHeight - chrome));
+                const int maxCardHeight = qMax(Metrics::s(240), m_window->height() - Metrics::s(48));
+                const int listHeight =
+                    m_list->isHidden() ? 0 : qMin(listBodyHeight + Metrics::s(4), qMax(0, maxCardHeight - chrome));
                 m_list->setFixedHeight(listHeight);
 
                 const int cardHeight = qMin(maxCardHeight, chrome + listHeight);

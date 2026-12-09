@@ -59,6 +59,7 @@
 #include "gui/qafl/safety/QaflWatchtower.h" // QAFL-HOOK: Watchtower action
 #include "gui/qafl/onboarding/QaflOnboarding.h" // QAFL-HOOK: welcome cards
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme guard
+#include "gui/styles/qafl/QaflTrace.h" // QAFL-HOOK: cold-start trace scopes
 #include "gui/qafl/settings/QaflSettings.h" // QAFL-HOOK: sync theme actions on live switch
 #include "gui/qafl/settings/QaflSettingsPages.h" // QAFL-HOOK: install modern settings on live theme switch
 #include "gui/qafl/entry/QaflEdit.h" // QAFL-HOOK: declare the in-place edit navigation guard
@@ -108,7 +109,10 @@ MainWindow::MainWindow()
 {
     g_MainWindow = this;
 
-    m_ui->setupUi(this);
+    {
+        const Qafl::Trace::Scope trace("cold-setupui"); // QAFL-HOOK: cold-start trace scopes
+        m_ui->setupUi(this);
+    }
 
 #ifdef Q_OS_MACOS
     macUtils()->configureWindowAndHelpMenus(this, m_ui->menuHelp);
@@ -127,6 +131,8 @@ MainWindow::MainWindow()
         m_ui->toolBar->setIconSize({20, 20});
     }
 
+    {
+        const Qafl::Trace::Scope trace("cold-search-menus"); // QAFL-HOOK: cold-start trace scopes
     // Setup the search widget in the toolbar
     m_searchWidget = new SearchWidget();
     m_searchWidget->connectSignals(m_actionMultiplexer);
@@ -210,6 +216,8 @@ MainWindow::MainWindow()
         databaseLockButton->setPopupMode(QToolButton::MenuButtonPopup);
     }
 
+    } // cold-search-menus
+
     connect(m_ui->tabWidget, &DatabaseTabWidget::databaseLocked, this, &MainWindow::databaseLocked);
     connect(m_ui->tabWidget, &DatabaseTabWidget::databaseUnlocked, this, &MainWindow::databaseUnlocked);
     connect(m_ui->tabWidget, &DatabaseTabWidget::activeDatabaseChanged, this, &MainWindow::activeDatabaseChanged);
@@ -218,10 +226,15 @@ MainWindow::MainWindow()
             this,
             &MainWindow::databaseUnlockDialogFinished);
 
-    initViewMenu();
-    initActionCollection();
+    {
+        const Qafl::Trace::Scope trace("cold-initview-actioncollection"); // QAFL-HOOK: cold-start trace scopes
+        initViewMenu();
+        initActionCollection();
+    }
 
-    m_ui->settingsWidget->addSettingsPage(new ShortcutSettingsPage());
+    {
+        const Qafl::Trace::Scope trace("cold-settings-pages"); // QAFL-HOOK: cold-start trace scopes
+        m_ui->settingsWidget->addSettingsPage(new ShortcutSettingsPage());
 
 #ifdef KPXC_FEATURE_BROWSER
     connect(
@@ -242,6 +255,8 @@ MainWindow::MainWindow()
     connect(KeeShare::instance(),
             SIGNAL(sharingMessage(QString, MessageWidget::MessageType)),
             SLOT(displayGlobalMessage(QString, MessageWidget::MessageType)));
+
+    } // cold-settings-pages
 
 #ifdef KPXC_FEATURE_FDOSECRETS
     auto fdoSS = new FdoSecretsPlugin(m_ui->tabWidget);
@@ -344,6 +359,8 @@ MainWindow::MainWindow()
     shortcut = new QShortcut(dbTabModifier | Qt::Key_9, this);
     connect(shortcut, &QShortcut::activated, [this]() { selectDatabaseTab(m_ui->tabWidget->count() - 1); });
 
+    {
+        const Qafl::Trace::Scope trace("cold-icons"); // QAFL-HOOK: cold-start trace scopes
     m_ui->actionDatabaseNew->setIcon(icons()->icon("document-new"));
     m_ui->actionDatabaseOpen->setIcon(icons()->icon("document-open"));
     m_ui->menuRecentDatabases->setIcon(icons()->icon("document-open-recent"));
@@ -433,6 +450,7 @@ MainWindow::MainWindow()
     m_ui->actionEntryImportPasskey->setIcon(icons()->icon("document-import"));
     m_ui->actionEntryRemovePasskey->setIcon(icons()->icon("document-close"));
 #endif
+    } // cold-icons
 
     m_actionMultiplexer.connect(SIGNAL(currentModeChanged(DatabaseWidget::Mode)), this, SLOT(updateMenuActionState()));
     m_actionMultiplexer.connect(SIGNAL(groupChanged()), this, SLOT(updateMenuActionState()));
@@ -706,13 +724,28 @@ MainWindow::MainWindow()
     m_statusBarLabel->setObjectName("statusBarLabel");
     statusBar()->addPermanentWidget(m_statusBarLabel);
 
-    restoreConfigState();
-    updateMenuActionState();
-    if (Qafl::isActive()) Qafl::QaflCommandPalette::install(this, m_ui->tabWidget); // QAFL-HOOK: in-app quick search
-    if (Qafl::isActive()) Qafl::EmergencySheet::install(this, m_ui->tabWidget); // QAFL-HOOK: Database menu emergency sheet action
-    if (Qafl::isActive()) Qafl::Watchtower::installAction(this, m_ui->tabWidget); // QAFL-HOOK: Database menu Watchtower action
-    if (Qafl::isActive()) Qafl::Onboarding::installWelcome(m_ui->welcomeWidget, m_ui->actionDatabaseNew, m_ui->actionDatabaseOpen, m_ui->actionImport); // QAFL-HOOK: present existing vault actions and recents
-    if (Qafl::isActive()) Qafl::Shell::install(this, m_ui->tabWidget); // QAFL-HOOK: Qafl main window shell
+    {
+        const Qafl::Trace::Scope trace("cold-restore-state"); // QAFL-HOOK: cold-start trace scopes
+        restoreConfigState();
+        updateMenuActionState();
+    }
+    {
+        const Qafl::Trace::Scope trace("cold-palette-install"); // QAFL-HOOK: cold-start trace scopes
+        if (Qafl::isActive()) Qafl::QaflCommandPalette::install(this, m_ui->tabWidget); // QAFL-HOOK: in-app quick search
+    }
+    {
+        const Qafl::Trace::Scope trace("cold-emergency-watchtower-install"); // QAFL-HOOK: cold-start trace scopes
+        if (Qafl::isActive()) Qafl::EmergencySheet::install(this, m_ui->tabWidget); // QAFL-HOOK: Database menu emergency sheet action
+        if (Qafl::isActive()) Qafl::Watchtower::installAction(this, m_ui->tabWidget); // QAFL-HOOK: Database menu Watchtower action
+    }
+    {
+        const Qafl::Trace::Scope trace("cold-onboarding-welcome-install"); // QAFL-HOOK: cold-start trace scopes
+        if (Qafl::isActive()) Qafl::Onboarding::installWelcome(m_ui->welcomeWidget, m_ui->actionDatabaseNew, m_ui->actionDatabaseOpen, m_ui->actionImport); // QAFL-HOOK: present existing vault actions and recents
+    }
+    {
+        const Qafl::Trace::Scope trace("cold-shell-install"); // QAFL-HOOK: cold-start trace scopes
+        if (Qafl::isActive()) Qafl::Shell::install(this, m_ui->tabWidget); // QAFL-HOOK: Qafl main window shell
+    }
 
     // QAFL-HOOK: Global Interface Zoom shortcuts (85%–150%) and live settings activation.
     const auto adjustZoom = [this](int delta, bool reset) {

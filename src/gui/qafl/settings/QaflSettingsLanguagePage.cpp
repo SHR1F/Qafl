@@ -204,8 +204,8 @@ namespace Qafl::SettingsPages
                 m_languageRestartBanner->setObjectName(QStringLiteral("qaflLanguageRestartBanner"));
                 m_languageRestartBanner->setProperty("qaflSettingsCallout", QStringLiteral("warning"));
                 auto* bannerLayout = new QHBoxLayout(m_languageRestartBanner);
-                bannerLayout->setContentsMargins(14, 10, 14, 10);
-                bannerLayout->setSpacing(12);
+                bannerLayout->setContentsMargins(Metrics::margins(14, 10));
+                bannerLayout->setSpacing(Metrics::s(Metrics::Space3));
                 auto* bannerLabel = new QLabel(Text::tr("Restart Qafl to apply the new display language."), m_languageRestartBanner);
                 bannerLabel->setWordWrap(true);
                 bannerLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);

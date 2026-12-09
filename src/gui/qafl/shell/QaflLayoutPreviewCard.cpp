@@ -173,20 +173,20 @@ namespace Qafl::Layout
             m_topBar->setObjectName(QStringLiteral("qaflDetailsTopBar"));
             m_topBar->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
             m_topBarLayout = new QGridLayout(m_topBar);
-            m_topBarLayout->setContentsMargins(0, 0, 0, 12);
+            m_topBarLayout->setContentsMargins(0, 0, 0, Metrics::s(Metrics::Space3));
             m_topBarLayout->setHorizontalSpacing(6);
             m_topBarLayout->setVerticalSpacing(4);
             m_topBarLayout->setColumnStretch(1, 1);
             m_topBarActionsHost = new QWidget(m_topBar);
             m_topBarActions = new QHBoxLayout(m_topBarActionsHost);
             m_topBarActions->setContentsMargins(0, 0, 0, 0);
-            m_topBarActions->setSpacing(4);
+            m_topBarActions->setSpacing(Metrics::s(Metrics::Space1));
             m_topBarActions->addWidget(m_openSite);
             m_topBarActions->addWidget(m_edit);
             m_trailingActionsHost = new QWidget(m_topBar);
             m_trailingActions = new QHBoxLayout(m_trailingActionsHost);
             m_trailingActions->setContentsMargins(0, 0, 0, 0);
-            m_trailingActions->setSpacing(4);
+            m_trailingActions->setSpacing(Metrics::s(Metrics::Space1));
             m_clipboardCountdown = new Cockpit::ClipboardCountdownButton(m_trailingActionsHost);
             m_trailingActions->addWidget(m_clipboardCountdown, 0, Qt::AlignVCenter);
             if (auto* database = databaseWidget(preview)) {
@@ -199,7 +199,7 @@ namespace Qafl::Layout
             m_restore->setObjectName(QStringLiteral("qaflRestoreButton"));
             m_restore->setProperty("qaflPrimaryButton", true);
             m_restore->setAutoDefault(false);
-            m_restore->setFixedHeight(32);
+            m_restore->setFixedHeight(Metrics::s(32));
             m_restore->setIcon(icons()->icon("entry-restore"));
             Type::apply(m_restore, Type::bodyStrong);
             m_topBarActions->addWidget(m_restore);
@@ -246,8 +246,8 @@ namespace Qafl::Layout
             m_more->setObjectName(QStringLiteral("qaflItemMoreButton"));
             m_more->setAutoRaise(true);
             m_more->setToolButtonStyle(Qt::ToolButtonIconOnly);
-            m_more->setFixedSize(28, 28);
-            m_more->setIconSize({18, 18});
+            m_more->setFixedSize(Metrics::s(28), Metrics::s(28));
+            m_more->setIconSize(Metrics::size(18, 18));
             m_more->setIcon(QIcon(new ItemMoreIconEngine()));
             m_more->setFocusPolicy(Qt::TabFocus);
             m_more->hide();
@@ -271,21 +271,22 @@ namespace Qafl::Layout
             m_cardsContainer = new QWidget(ui->entryGeneralWidget);
             m_cardsContainer->setObjectName(QStringLiteral("qaflDetailsBody"));
             m_cardsBody = new QVBoxLayout(m_cardsContainer);
-            m_cardsBody->setContentsMargins(24, 14, 24, 18);
+            m_cardsBody->setContentsMargins(
+                Metrics::s(Metrics::Space6), Metrics::s(14), Metrics::s(Metrics::Space6), Metrics::s(18));
             m_cardsBody->setSpacing(0);
 
             // Title and metadata share the hero alongside the entry tile.
             m_titleWidget = new QWidget(m_cardsContainer);
             m_titleWidget->setObjectName(QStringLiteral("qaflTitleBlock"));
             m_titleLayout = new QHBoxLayout(m_titleWidget);
-            m_titleLayout->setContentsMargins(0, 0, 0, 12);
-            m_titleLayout->setSpacing(16);
+            m_titleLayout->setContentsMargins(0, 0, 0, Metrics::s(Metrics::Space3));
+            m_titleLayout->setSpacing(Metrics::s(Metrics::Space4));
             m_heroText = new QVBoxLayout;
-            m_heroText->setSpacing(3);
+            m_heroText->setSpacing(Metrics::s(3));
             auto* metadata = new QWidget(m_titleWidget);
             auto* metadataLayout = new QHBoxLayout(metadata);
             metadataLayout->setContentsMargins(0, 0, 0, 0);
-            metadataLayout->setSpacing(6);
+            metadataLayout->setSpacing(Metrics::s(6));
             m_itemType = new QLabel(metadata);
             m_itemType->setTextFormat(Qt::PlainText);
             Type::apply(m_itemType, Type::metaText);
@@ -293,7 +294,7 @@ namespace Qafl::Layout
             metadataLayout->addWidget(m_itemType);
             m_folderIcon = new QLabel(metadata);
             m_folderIcon->setObjectName(QStringLiteral("qaflBreadcrumbIcon"));
-            m_folderIcon->setFixedSize(14, 14);
+            m_folderIcon->setFixedSize(Metrics::s(14), Metrics::s(14));
             metadataLayout->addWidget(m_folderIcon);
             m_groupPath = new ElidedLabel(metadata);
             m_groupPath->setObjectName(QStringLiteral("qaflEntryGroupPath"));
@@ -323,7 +324,7 @@ namespace Qafl::Layout
             m_rotationWrap = new QWidget(m_cardsContainer);
             m_rotationWrap->setObjectName(QStringLiteral("qaflRotationWrap"));
             m_rotationLayout = new QVBoxLayout(m_rotationWrap);
-            m_rotationLayout->setContentsMargins(0, 0, 0, 12);
+            m_rotationLayout->setContentsMargins(0, 0, 0, Metrics::s(Metrics::Space3));
             m_rotationLayout->setSpacing(0);
             m_rotationWrap->hide();
             m_cardsBody->addWidget(m_rotationWrap);
@@ -344,14 +345,15 @@ namespace Qafl::Layout
             m_usernameRow->setObjectName(QStringLiteral("qaflUsernameRow"));
             m_usernameRow->setMinimumHeight(Metrics::detailFieldMinHeight());
             auto* usernameRowLayout = new QHBoxLayout(m_usernameRow);
-            usernameRowLayout->setContentsMargins(16, 7, 14, 7);
-            usernameRowLayout->setSpacing(12);
+            usernameRowLayout->setContentsMargins(
+                Metrics::s(Metrics::Space4), Metrics::s(7), Metrics::s(14), Metrics::s(7));
+            usernameRowLayout->setSpacing(Metrics::s(Metrics::Space3));
             m_usernameCol = new QVBoxLayout;
             m_usernameCol->setContentsMargins(0, 0, 0, 0);
-            m_usernameCol->setSpacing(2);
+            m_usernameCol->setSpacing(Metrics::s(2));
             m_usernameActions = new QHBoxLayout;
             m_usernameActions->setContentsMargins(0, 0, 0, 0);
-            m_usernameActions->setSpacing(4);
+            m_usernameActions->setSpacing(Metrics::s(Metrics::Space1));
             usernameRowLayout->addLayout(m_usernameCol, 1);
             usernameRowLayout->addLayout(m_usernameActions);
             fieldsLayout->addWidget(m_usernameRow);
@@ -365,14 +367,15 @@ namespace Qafl::Layout
             m_passwordRow->setObjectName(QStringLiteral("qaflPasswordRow"));
             m_passwordRow->setMinimumHeight(Metrics::detailFieldMinHeight());
             auto* passwordRowLayout = new QHBoxLayout(m_passwordRow);
-            passwordRowLayout->setContentsMargins(16, 7, 14, 7);
-            passwordRowLayout->setSpacing(12);
+            passwordRowLayout->setContentsMargins(
+                Metrics::s(Metrics::Space4), Metrics::s(7), Metrics::s(14), Metrics::s(7));
+            passwordRowLayout->setSpacing(Metrics::s(Metrics::Space3));
             m_passwordCol = new QVBoxLayout;
             m_passwordCol->setContentsMargins(0, 0, 0, 0);
-            m_passwordCol->setSpacing(3);
+            m_passwordCol->setSpacing(Metrics::s(3));
             m_passwordHeaderRow = new QHBoxLayout;
             m_passwordHeaderRow->setContentsMargins(0, 0, 0, 0);
-            m_passwordHeaderRow->setSpacing(6);
+            m_passwordHeaderRow->setSpacing(Metrics::s(6));
             m_passwordBadgeSlot = new QHBoxLayout;
             m_passwordBadgeSlot->setContentsMargins(0, 0, 0, 0);
             m_passwordBadgeSlot->setSpacing(0);
@@ -380,13 +383,13 @@ namespace Qafl::Layout
             m_passwordHeaderRow->addStretch(1);
             m_passwordActions = new QHBoxLayout;
             m_passwordActions->setContentsMargins(0, 0, 0, 0);
-            m_passwordActions->setSpacing(4);
+            m_passwordActions->setSpacing(Metrics::s(Metrics::Space1));
             m_largeTypePassword = new QToolButton(m_passwordRow);
             m_largeTypePassword->setObjectName(QStringLiteral("qaflLargeTypePassword"));
             m_largeTypePassword->setAutoRaise(true);
             m_largeTypePassword->setFocusPolicy(Qt::TabFocus);
-            m_largeTypePassword->setFixedSize(28, 28);
-            m_largeTypePassword->setIconSize({16, 16});
+            m_largeTypePassword->setFixedSize(Metrics::s(28), Metrics::s(28));
+            m_largeTypePassword->setIconSize(Metrics::size(16, 16));
             m_largeTypePassword->hide();
             connect(m_largeTypePassword, &QToolButton::clicked, this, [this] {
                 if (!m_active || !m_entry) {
@@ -417,14 +420,15 @@ namespace Qafl::Layout
             m_websiteBlock->setObjectName(QStringLiteral("qaflWebsiteBlock"));
             m_websiteBlock->setMinimumHeight(Metrics::detailFieldMinHeight());
             m_websiteLayout = new QVBoxLayout(m_websiteBlock);
-            m_websiteLayout->setContentsMargins(16, 7, 14, 7);
-            m_websiteLayout->setSpacing(2);
+            m_websiteLayout->setContentsMargins(
+                Metrics::s(Metrics::Space4), Metrics::s(7), Metrics::s(14), Metrics::s(7));
+            m_websiteLayout->setSpacing(Metrics::s(2));
             fieldsLayout->addWidget(m_websiteBlock);
             m_cardsBody->addWidget(m_fieldsCard);
 
             m_verificationBlock = new QWidget(m_cardsContainer);
             auto* verificationWrap = new QVBoxLayout(m_verificationBlock);
-            verificationWrap->setContentsMargins(0, 12, 0, 0);
+            verificationWrap->setContentsMargins(0, Metrics::s(Metrics::Space3), 0, 0);
             auto* verificationCard = new FieldsCard(m_verificationBlock);
             verificationCard->setObjectName(QStringLiteral("qaflVerificationCard"));
             verificationWrap->addWidget(verificationCard);
@@ -438,11 +442,12 @@ namespace Qafl::Layout
             m_totpRow->setObjectName(QStringLiteral("qaflTotpRow"));
             m_totpRow->setMinimumHeight(Metrics::detailFieldMinHeight());
             auto* totpRowLayout = new QHBoxLayout(m_totpRow);
-            totpRowLayout->setContentsMargins(16, 10, 14, 10);
-            totpRowLayout->setSpacing(12);
+            totpRowLayout->setContentsMargins(
+                Metrics::s(Metrics::Space4), Metrics::s(10), Metrics::s(14), Metrics::s(10));
+            totpRowLayout->setSpacing(Metrics::s(Metrics::Space3));
             m_totpCol = new QVBoxLayout;
             m_totpCol->setContentsMargins(0, 0, 0, 0);
-            m_totpCol->setSpacing(2);
+            m_totpCol->setSpacing(Metrics::s(2));
             m_totpTitleLabel = new QLabel(m_totpRow);
             m_totpTitleLabel->setObjectName(QStringLiteral("qaflTotpTitleLabel"));
             m_totpTitleLabel->setTextFormat(Qt::PlainText);
@@ -451,7 +456,7 @@ namespace Qafl::Layout
             m_totpCol->addWidget(m_totpTitleLabel);
             m_totpActions = new QHBoxLayout;
             m_totpActions->setContentsMargins(0, 0, 0, 0);
-            m_totpActions->setSpacing(6);
+            m_totpActions->setSpacing(Metrics::s(6));
             totpRowLayout->addLayout(m_totpCol, 1);
             totpRowLayout->addLayout(m_totpActions);
             m_totpRow->hide();
@@ -462,13 +467,13 @@ namespace Qafl::Layout
             m_noTotpRow->setObjectName(QStringLiteral("qaflNoTotpRow"));
             m_noTotpRow->setMinimumHeight(Metrics::detailFieldMinHeight());
             auto* noTotpLayout = new QHBoxLayout(m_noTotpRow);
-            noTotpLayout->setContentsMargins(16, 7, 14, 7);
-            noTotpLayout->setSpacing(12);
+            noTotpLayout->setContentsMargins(Metrics::s(Metrics::Space4), Metrics::s(7), Metrics::s(14), Metrics::s(7));
+            noTotpLayout->setSpacing(Metrics::s(Metrics::Space3));
             m_noTotpIcon = new QLabel(m_noTotpRow);
-            m_noTotpIcon->setFixedSize(20, 20);
+            m_noTotpIcon->setFixedSize(Metrics::s(20), Metrics::s(20));
             auto* noTotpCol = new QVBoxLayout;
             noTotpCol->setContentsMargins(0, 0, 0, 0);
-            noTotpCol->setSpacing(2);
+            noTotpCol->setSpacing(Metrics::s(2));
             m_noTotpTitle = new QLabel(EntryPreviewWidget::tr("No verification code saved"), m_noTotpRow);
             m_noTotpTitle->setObjectName(QStringLiteral("qaflNoTotpTitle"));
             m_noTotpTitle->setTextFormat(Qt::PlainText);
@@ -588,12 +593,13 @@ namespace Qafl::Layout
             m_passkeyRow->setObjectName(QStringLiteral("qaflPasskeyRow"));
             m_passkeyRow->setMinimumHeight(Metrics::detailFieldMinHeight());
             auto* passkeyRowLayout = new QHBoxLayout(m_passkeyRow);
-            passkeyRowLayout->setContentsMargins(16, 10, 14, 10);
-            passkeyRowLayout->setSpacing(12);
+            passkeyRowLayout->setContentsMargins(
+                Metrics::s(Metrics::Space4), Metrics::s(10), Metrics::s(14), Metrics::s(10));
+            passkeyRowLayout->setSpacing(Metrics::s(Metrics::Space3));
             m_passkeyPlate = new PasskeyPlate(m_passkeyRow);
             auto* passkeyCol = new QVBoxLayout;
             passkeyCol->setContentsMargins(0, 0, 0, 0);
-            passkeyCol->setSpacing(2);
+            passkeyCol->setSpacing(Metrics::s(2));
             m_passkeyTitleLabel = new QLabel(m_passkeyRow);
             m_passkeyTitleLabel->setObjectName(QStringLiteral("qaflPasskeyTitleLabel"));
             m_passkeyTitleLabel->setTextFormat(Qt::PlainText);
@@ -643,16 +649,16 @@ namespace Qafl::Layout
             m_recoveryBlock = new QWidget(m_cardsContainer);
             m_recoveryBlock->setObjectName(QStringLiteral("qaflRecoveryBlock"));
             auto* recoveryWrapLayout = new QVBoxLayout(m_recoveryBlock);
-            recoveryWrapLayout->setContentsMargins(0, 12, 0, 0);
+            recoveryWrapLayout->setContentsMargins(0, Metrics::s(Metrics::Space3), 0, 0);
             recoveryWrapLayout->setSpacing(0);
             auto* recoveryCard = new FieldsCard(m_recoveryBlock);
             recoveryCard->setObjectName(QStringLiteral("qaflRecoveryCard"));
             auto* recoveryCardLayout = new QVBoxLayout(recoveryCard);
-            recoveryCardLayout->setContentsMargins(16, 12, 16, 12);
-            recoveryCardLayout->setSpacing(8);
+            recoveryCardLayout->setContentsMargins(Metrics::margins(16, 12));
+            recoveryCardLayout->setSpacing(Metrics::s(Metrics::Space2));
             auto* recoveryHeader = new QHBoxLayout;
             recoveryHeader->setContentsMargins(0, 0, 0, 0);
-            recoveryHeader->setSpacing(8);
+            recoveryHeader->setSpacing(Metrics::s(Metrics::Space2));
             m_recoveryTitleLabel = new QLabel(recoveryCard);
             m_recoveryTitleLabel->setObjectName(QStringLiteral("qaflRecoveryTitleLabel"));
             m_recoveryTitleLabel->setTextFormat(Qt::PlainText);
@@ -668,16 +674,16 @@ namespace Qafl::Layout
             m_recoveryReveal->setAutoRaise(true);
             m_recoveryReveal->setFocusPolicy(Qt::TabFocus);
             m_recoveryReveal->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-            m_recoveryReveal->setFixedHeight(26);
-            m_recoveryReveal->setIconSize({15, 15});
+            m_recoveryReveal->setFixedHeight(Metrics::s(26));
+            m_recoveryReveal->setIconSize(Metrics::size(15, 15));
             Type::apply(m_recoveryReveal, Type::metaText);
             m_recoveryCopyNext = new QToolButton(recoveryCard);
             m_recoveryCopyNext->setObjectName(QStringLiteral("qaflRecoveryCopyNext"));
             m_recoveryCopyNext->setAutoRaise(true);
             m_recoveryCopyNext->setFocusPolicy(Qt::TabFocus);
             m_recoveryCopyNext->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-            m_recoveryCopyNext->setFixedHeight(26);
-            m_recoveryCopyNext->setIconSize({15, 15});
+            m_recoveryCopyNext->setFixedHeight(Metrics::s(26));
+            m_recoveryCopyNext->setIconSize(Metrics::size(15, 15));
             Type::apply(m_recoveryCopyNext, Type::metaText);
             recoveryHeader->addWidget(m_recoveryTitleLabel);
             recoveryHeader->addWidget(m_recoveryCountLabel);
@@ -687,8 +693,8 @@ namespace Qafl::Layout
             recoveryCardLayout->addLayout(recoveryHeader);
             m_recoveryListContainer = new QWidget(recoveryCard);
             m_recoveryListLayout = new QVBoxLayout(m_recoveryListContainer);
-            m_recoveryListLayout->setContentsMargins(0, 2, 0, 0);
-            m_recoveryListLayout->setSpacing(6);
+            m_recoveryListLayout->setContentsMargins(0, Metrics::s(2), 0, 0);
+            m_recoveryListLayout->setSpacing(Metrics::s(6));
             recoveryCardLayout->addWidget(m_recoveryListContainer);
             recoveryWrapLayout->addWidget(recoveryCard);
             m_recoveryBlock->hide();
@@ -734,7 +740,7 @@ namespace Qafl::Layout
             copyNotesBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
             copyNotesBtn->setText(EntryPreviewWidget::tr("Copy"));
             copyNotesBtn->setFixedHeight(Metrics::buttonHeightSmall());
-            copyNotesBtn->setIconSize({14, 14});
+            copyNotesBtn->setIconSize(Metrics::size(14, 14));
             copyNotesBtn->setIcon(icons()->icon(QStringLiteral("attributes-copy"), true, QColor(current().textSecondary)));
             connect(copyNotesBtn, &QToolButton::clicked, this, [this, copyNotesBtn] {
                 if (!m_entry) {
@@ -764,7 +770,7 @@ namespace Qafl::Layout
             m_notesBlock->setObjectName(QStringLiteral("qaflNotesBlock"));
             m_notesLayout = new QVBoxLayout(m_notesBlock);
             m_notesLayout->setContentsMargins(0, 0, 0, 0);
-            m_notesLayout->setSpacing(2);
+            m_notesLayout->setSpacing(Metrics::s(2));
             m_notesCard->bodyLayout()->addWidget(m_notesBlock);
             m_cardsBody->addWidget(m_notesCard);
             new WidgetObserver(m_notesCard, [this](QEvent::Type event) {
@@ -801,7 +807,7 @@ namespace Qafl::Layout
             m_attentionWrap = new QWidget(m_cardsContainer);
             m_attentionWrap->setObjectName(QStringLiteral("qaflAttentionWrap"));
             auto* attentionLayout = new QVBoxLayout(m_attentionWrap);
-            attentionLayout->setContentsMargins(0, 0, 0, 14);
+            attentionLayout->setContentsMargins(0, 0, 0, Metrics::s(14));
             attentionLayout->setSpacing(0);
             attentionLayout->addWidget(m_safety->attention());
             syncWrap(m_safety->attention(), m_attentionWrap);
@@ -810,7 +816,8 @@ namespace Qafl::Layout
             m_safetyWrap = new QWidget(m_cardsContainer);
             m_safetyWrap->setObjectName(QStringLiteral("qaflSafetyWrap"));
             auto* safetyLayout = new QVBoxLayout(m_safetyWrap);
-            safetyLayout->setContentsMargins(4, 14, 4, 0);
+            safetyLayout->setContentsMargins(
+                Metrics::s(Metrics::Space1), Metrics::s(14), Metrics::s(Metrics::Space1), 0);
             safetyLayout->setSpacing(0);
             safetyLayout->addWidget(m_safety);
             syncWrap(m_safety, m_safetyWrap);
@@ -820,8 +827,9 @@ namespace Qafl::Layout
             m_timestampsBlock = new QWidget(m_cardsContainer);
             m_timestampsBlock->setObjectName(QStringLiteral("qaflTimestampsBlock"));
             auto* tsLayout = new QVBoxLayout(m_timestampsBlock);
-            tsLayout->setContentsMargins(4, 12, 4, 2);
-            tsLayout->setSpacing(6);
+            tsLayout->setContentsMargins(
+                Metrics::s(Metrics::Space1), Metrics::s(Metrics::Space3), Metrics::s(Metrics::Space1), Metrics::s(2));
+            tsLayout->setSpacing(Metrics::s(6));
             m_lastEditedToggle = new DisclosureButton(m_timestampsBlock);
             m_lastEditedToggle->setObjectName(QStringLiteral("qaflLastEditedToggle"));
             tsLayout->addWidget(m_lastEditedToggle, 0, Qt::AlignLeading);
@@ -829,7 +837,7 @@ namespace Qafl::Layout
             m_timestampsDetails = new QWidget(m_timestampsBlock);
             m_timestampsDetails->setObjectName(QStringLiteral("qaflTimestampsDetails"));
             m_timestampsGrid = new QGridLayout(m_timestampsDetails);
-            m_timestampsGrid->setContentsMargins(20, 0, 0, 0);
+            m_timestampsGrid->setContentsMargins(Metrics::s(20), 0, 0, 0);
             m_timestampsGrid->setHorizontalSpacing(12);
             m_timestampsGrid->setVerticalSpacing(4);
             m_timestampsGrid->setColumnStretch(1, 1);
@@ -875,11 +883,11 @@ namespace Qafl::Layout
             m_attachmentsBlock->setObjectName(QStringLiteral("qaflAttachmentsBlock"));
             m_attachmentsLayout = new QVBoxLayout(m_attachmentsBlock);
             m_attachmentsLayout->setContentsMargins(0, 0, 0, 0);
-            m_attachmentsLayout->setSpacing(6);
+            m_attachmentsLayout->setSpacing(Metrics::s(6));
             m_attachmentsRowsHost = new QWidget(m_attachmentsBlock);
             m_attachmentsRowsLayout = new QVBoxLayout(m_attachmentsRowsHost);
             m_attachmentsRowsLayout->setContentsMargins(0, 0, 0, 0);
-            m_attachmentsRowsLayout->setSpacing(6);
+            m_attachmentsRowsLayout->setSpacing(Metrics::s(6));
             m_attachmentsLayout->addWidget(m_attachmentsRowsHost);
             m_addAttachmentBtn = new QPushButton(EntryPreviewWidget::tr("+ Add file"), m_attachmentsCard);
             m_addAttachmentBtn->setObjectName(QStringLiteral("qaflAddAttachmentButton"));
@@ -906,7 +914,7 @@ namespace Qafl::Layout
             m_historyListHost = new QWidget(m_historyCard);
             m_historyListLayout = new QVBoxLayout(m_historyListHost);
             m_historyListLayout->setContentsMargins(0, 0, 0, 0);
-            m_historyListLayout->setSpacing(8);
+            m_historyListLayout->setSpacing(Metrics::s(Metrics::Space2));
             m_historyCard->bodyLayout()->addWidget(m_historyListHost);
             m_historyCard->hide();
             m_cardsBody->addWidget(m_historyCard);
@@ -921,21 +929,21 @@ namespace Qafl::Layout
             m_attributesBlock->setObjectName(QStringLiteral("qaflAttributesBlock"));
             m_attributesLayout = new QVBoxLayout(m_attributesBlock);
             m_attributesLayout->setContentsMargins(0, 0, 0, 0);
-            m_attributesLayout->setSpacing(4);
+            m_attributesLayout->setSpacing(Metrics::s(Metrics::Space1));
             m_attributesBlock->hide();
             m_advancedCard->bodyLayout()->addWidget(m_attributesBlock);
 
             m_autotypeBlock = new QWidget(m_advancedCard);
             m_autotypeBlock->setObjectName(QStringLiteral("qaflAutotypeBlock"));
             m_autotypeLayout = new QVBoxLayout(m_autotypeBlock);
-            m_autotypeLayout->setContentsMargins(0, 4, 0, 0);
-            m_autotypeLayout->setSpacing(4);
+            m_autotypeLayout->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
+            m_autotypeLayout->setSpacing(Metrics::s(Metrics::Space1));
             m_autotypeBlock->hide();
             m_advancedCard->bodyLayout()->addWidget(m_autotypeBlock);
 
             auto* advancedActionsRow = new QHBoxLayout;
-            advancedActionsRow->setContentsMargins(0, 4, 0, 0);
-            advancedActionsRow->setSpacing(8);
+            advancedActionsRow->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
+            advancedActionsRow->setSpacing(Metrics::s(Metrics::Space2));
             m_changeLogoBtn = new QPushButton(EntryPreviewWidget::tr("Change logo…"), m_advancedCard);
             m_changeLogoBtn->setObjectName(QStringLiteral("qaflChangeLogoButton"));
             m_changeLogoBtn->setProperty("qaflSecondaryButton", true);
@@ -968,7 +976,8 @@ namespace Qafl::Layout
             m_footerMetaLabel = new QLabel(m_cardsContainer);
             m_footerMetaLabel->setObjectName(QStringLiteral("qaflFooterMeta"));
             m_footerMetaLabel->setTextFormat(Qt::PlainText);
-            m_footerMetaLabel->setContentsMargins(4, 6, 4, 0);
+            m_footerMetaLabel->setContentsMargins(
+                Metrics::s(Metrics::Space1), Metrics::s(6), Metrics::s(Metrics::Space1), 0);
             Type::apply(m_footerMetaLabel, Type::caption);
             setColor(m_footerMetaLabel, &Tokens::textSecondary, {QPalette::WindowText});
             m_cardsBody->addWidget(m_footerMetaLabel);

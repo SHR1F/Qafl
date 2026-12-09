@@ -179,13 +179,11 @@ namespace Qafl::SettingsPages
                 const QRectF outer = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
                 p.setBrush(QColor(hover ? t.bgControl : t.bgSurface));
                 p.setPen(QPen(QColor(hover ? t.borderStrong : t.borderSubtle), 1.0));
-                p.drawRoundedRect(outer, 8.0, 8.0);
+                p.drawRoundedRect(outer, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
 
                 const int iconSide = Metrics::s(20);
                 const QRect iconRect = QStyle::visualRect(
-                    layoutDirection(),
-                    rect(),
-                    QRect(14, 14, iconSide, iconSide));
+                    layoutDirection(), rect(), QRect(Metrics::s(14), Metrics::s(14), iconSide, iconSide));
                 const QIcon ic = icons()->icon(m_iconName);
                 const auto mode = enabled ? QIcon::Normal : QIcon::Disabled;
                 if (ic.isMask()) {
@@ -202,7 +200,7 @@ namespace Qafl::SettingsPages
                 const QRect textArea = QStyle::visualRect(
                     layoutDirection(),
                     rect(),
-                    rect().adjusted(14 + iconSide + 10, 10, -12, -10));
+                    rect().adjusted(14 + iconSide + 10, Metrics::s(10), Metrics::s(-12), Metrics::s(-10)));
                 const Qt::Alignment align = QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignTop);
 
                 const QFont titleFont = Type::bodyStrong();
@@ -222,7 +220,9 @@ namespace Qafl::SettingsPages
                     const qreal ring = focusRingWidth(2.0);
                     p.setPen(QPen(QColor(t.accent), ring));
                     p.setBrush(Qt::NoBrush);
-                    p.drawRoundedRect(QRectF(rect()).adjusted(ring / 2.0, ring / 2.0, -ring / 2.0, -ring / 2.0), 8.0, 8.0);
+                    p.drawRoundedRect(QRectF(rect()).adjusted(ring / 2.0, ring / 2.0, -ring / 2.0, -ring / 2.0),
+                                      Metrics::sf(Metrics::RadiusContainer),
+                                      Metrics::sf(Metrics::RadiusContainer));
                 }
                 Q_UNUSED(rtl);
             }
@@ -246,7 +246,7 @@ namespace Qafl::SettingsPages
                 // Header with optional in-place breadcrumb back button.
                 auto* headerRow = new QHBoxLayout();
                 headerRow->setContentsMargins(0, 0, 0, 0);
-                headerRow->setSpacing(8);
+                headerRow->setSpacing(Metrics::s(Metrics::Space2));
                 m_advancedBackBtn = new QPushButton(Text::tr("Back to Advanced"), page.column);
                 m_advancedBackBtn->setObjectName(QStringLiteral("qaflAdvancedBackButton"));
                 m_advancedBackBtn->setProperty("qaflSettingsBack", true);
@@ -275,7 +275,7 @@ namespace Qafl::SettingsPages
                 overview->setObjectName(QStringLiteral("qaflAdvancedOverview"));
                 auto* ovLayout = new QVBoxLayout(overview);
                 ovLayout->setContentsMargins(0, 0, 0, 0);
-                ovLayout->setSpacing(16);
+                ovLayout->setSpacing(Metrics::s(Metrics::Space4));
 
                 auto* intro = new QLabel(
                     Text::tr("Specialist KeePassXC features. Nothing here is needed for everyday use."),
@@ -326,8 +326,8 @@ namespace Qafl::SettingsPages
                     }
                     if (auto* contentsLayout = generalContents->layout()) {
                         pruneEmptySubLayouts(contentsLayout);
-                        contentsLayout->setContentsMargins(0, 12, 0, 12);
-                        contentsLayout->setSpacing(SectionSpacing);
+                        contentsLayout->setContentsMargins(Metrics::margins(0, 12));
+                        contentsLayout->setSpacing(Metrics::s(SectionSpacing));
                     }
                     addAdvancedTab(Text::tr("General"), generalContents);
                 }
@@ -349,8 +349,8 @@ namespace Qafl::SettingsPages
                         }
                     }
                     if (auto* secLayout = securityWidget->layout()) {
-                        secLayout->setContentsMargins(0, 12, 0, 12);
-                        secLayout->setSpacing(SectionSpacing);
+                        secLayout->setContentsMargins(Metrics::margins(0, 12));
+                        secLayout->setSpacing(Metrics::s(SectionSpacing));
                     }
                     addAdvancedTab(Text::tr("Security"), securityWidget);
                 }
@@ -459,7 +459,7 @@ namespace Qafl::SettingsPages
                 subPage.column = container;
                 subPage.layout = new QVBoxLayout(container);
                 subPage.layout->setContentsMargins(0, 0, 0, 0);
-                subPage.layout->setSpacing(SectionSpacing);
+                subPage.layout->setSpacing(Metrics::s(SectionSpacing));
 
                 const bool available = autoType()->isAvailable();
                 if (!available) {
@@ -481,12 +481,12 @@ namespace Qafl::SettingsPages
                     Text::tr("Fill in the last window from anywhere on your computer using global Auto-Type.");
                 auto* shortcutRow = new QWidget(shortcuts.card);
                 auto* shortcutRowLayout = new QVBoxLayout(shortcutRow);
-                shortcutRowLayout->setContentsMargins(0, 4, 0, 4);
-                shortcutRowLayout->setSpacing(4);
+                shortcutRowLayout->setContentsMargins(Metrics::margins(0, 4));
+                shortcutRowLayout->setSpacing(Metrics::s(Metrics::Space1));
 
                 auto* top = new QHBoxLayout();
                 top->setContentsMargins(0, 0, 0, 0);
-                top->setSpacing(12);
+                top->setSpacing(Metrics::s(Metrics::Space3));
                 if (shortcutLabel) {
                     shortcutLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
                     Type::apply(shortcutLabel, Type::bodyStrong);
@@ -497,7 +497,8 @@ namespace Qafl::SettingsPages
                 }
                 if (m_shortcutWidget) {
                     m_shortcutWidget->setLayoutDirection(Qt::LeftToRight);
-                    m_shortcutWidget->setMinimumWidth(qMax(m_shortcutWidget->minimumWidth(), ComboMinWidth));
+                    m_shortcutWidget->setMinimumWidth(
+                        qMax(m_shortcutWidget->minimumWidth(), Metrics::s(ComboMinWidth)));
                     m_shortcutWidget->setAccessibleDescription(shortcutDesc);
                     top->addWidget(m_shortcutWidget, 0);
                     subPage.tabOrder.append(m_shortcutWidget);
@@ -628,16 +629,16 @@ namespace Qafl::SettingsPages
                 container->setObjectName(QStringLiteral("qaflAdvancedAboutPage"));
                 auto* layout = new QVBoxLayout(container);
                 layout->setContentsMargins(0, 0, 0, 0);
-                layout->setSpacing(16);
+                layout->setSpacing(Metrics::s(Metrics::Space4));
 
                 auto* headerRow = new QHBoxLayout();
                 headerRow->setContentsMargins(0, 0, 0, 0);
-                headerRow->setSpacing(16);
+                headerRow->setSpacing(Metrics::s(Metrics::Space4));
                 headerRow->addWidget(Dialogs::createAboutCrest(container), 0, Qt::AlignTop);
 
                 auto* identityCol = new QVBoxLayout();
-                identityCol->setContentsMargins(0, 4, 0, 0);
-                identityCol->setSpacing(4);
+                identityCol->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
+                identityCol->setSpacing(Metrics::s(Metrics::Space1));
 
                 m_aboutTitle = new QLabel(container);
                 m_aboutTitle->setObjectName(QStringLiteral("qaflSettingsAboutTitle"));
@@ -721,8 +722,8 @@ namespace Qafl::SettingsPages
                 layout->addWidget(m_aboutLinks);
 
                 auto* creditsRow = new QHBoxLayout();
-                creditsRow->setContentsMargins(0, 8, 0, 0);
-                creditsRow->setSpacing(10);
+                creditsRow->setContentsMargins(0, Metrics::s(Metrics::Space2), 0, 0);
+                creditsRow->setSpacing(Metrics::s(10));
 #ifdef KPXC_FEATURE_NETWORK
                 auto* checkUpdatesButton = new QPushButton(Text::tr("Check for updates"), container);
                 checkUpdatesButton->setObjectName(QStringLiteral("qaflSettingsCheckUpdates"));
@@ -766,7 +767,7 @@ namespace Qafl::SettingsPages
                 polishUpstreamWidgets(content);
                 if (auto* layout = content->layout()) {
                     const auto margins = layout->contentsMargins();
-                    layout->setContentsMargins(0, qMax(margins.top(), 12), 0, margins.bottom());
+                    layout->setContentsMargins(0, qMax(margins.top(), Metrics::s(12)), 0, margins.bottom());
                 }
                 m_advancedTabs->addTab(content, title);
             }

@@ -4,6 +4,7 @@
  */
 
 #include "gui/qafl/entry/QaflEditCard_p.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/qafl/shell/QaflLanguage.h"
@@ -59,11 +60,11 @@ namespace Qafl::Edit::detail
         host->setObjectName(QStringLiteral("qaflEditTotpRow"));
         auto* col = new QVBoxLayout(host);
         col->setContentsMargins(0, 0, 0, 0);
-        col->setSpacing(6);
+        col->setSpacing(Metrics::s(6));
 
         auto* row = new QHBoxLayout;
         row->setContentsMargins(0, 0, 0, 0);
-        row->setSpacing(8);
+        row->setSpacing(Metrics::s(Metrics::Space2));
 
         m_totpStatus = new QLabel(host);
         m_totpStatus->setObjectName(QStringLiteral("qaflEditTotpStatus"));
@@ -75,7 +76,7 @@ namespace Qafl::Edit::detail
         auto* scanQrBtn = button(tr("Scan QR…"), "qaflEditTotpScanQr", host);
         scanQrBtn->setAutoDefault(false);
         scanQrBtn->setIcon(icons()->icon(QStringLiteral("qrcode")));
-        scanQrBtn->setIconSize({14, 14});
+        scanQrBtn->setIconSize(Metrics::size(14, 14));
         m_scanQrBtn = scanQrBtn;
         row->addWidget(m_totpStatus, 1, Qt::AlignVCenter);
         row->addWidget(scanQrBtn, 0, Qt::AlignVCenter);
@@ -154,13 +155,16 @@ namespace Qafl::Edit::detail
         host->setObjectName(QStringLiteral("qaflEditRecoverySection"));
         auto* row = new QHBoxLayout;
         row->setContentsMargins(0, 0, 0, 0);
-        row->setSpacing(4);
+        row->setSpacing(Metrics::s(Metrics::Space1));
         const bool maskedInitial = !existing.trimmed().isEmpty();
         m_recoveryEdit = textEdit(tr("Recovery codes"), "qaflEditRecoveryCodes", maskedInitial ? QString() : existing, host);
         row->addWidget(m_recoveryEdit, 1);
         const auto resizeRecovery = [this] {
             const int lineHeight = m_recoveryEdit->fontMetrics().lineSpacing();
-            m_recoveryEdit->setFixedHeight(qBound(48, (m_recoveryEdit->document()->blockCount() + 1) * lineHeight + 10, 140));
+            m_recoveryEdit->setFixedHeight(
+                qBound(Metrics::s(48),
+                       (m_recoveryEdit->document()->blockCount() + 1) * lineHeight + Metrics::s(10),
+                       Metrics::s(140)));
         };
         connect(m_recoveryEdit, &QTextEdit::textChanged, this, resizeRecovery);
         resizeRecovery();
@@ -273,13 +277,14 @@ namespace Qafl::Edit::detail
     {
         auto* row = new QHBoxLayout;
         row->setContentsMargins(0, 0, 0, 0);
-        row->setSpacing(4);
+        row->setSpacing(Metrics::s(Metrics::Space1));
         const bool protectedNotes = m_originalAttributes.isProtected(EntryAttributes::NotesKey);
         m_notes = textEdit(tr("Notes"), "qaflEditNotes", protectedNotes ? QString() : originalNotes());
         row->addWidget(m_notes, 1);
         const auto resizeNotes = [this, minHeight] {
             const int lineHeight = m_notes->fontMetrics().lineSpacing();
-            m_notes->setFixedHeight(qBound(minHeight, (m_notes->document()->blockCount() + 1) * lineHeight + 10, 220));
+            m_notes->setFixedHeight(qBound(
+                minHeight, (m_notes->document()->blockCount() + 1) * lineHeight + Metrics::s(10), Metrics::s(220)));
         };
         connect(m_notes, &QTextEdit::textChanged, this, resizeNotes);
         resizeNotes();
@@ -334,10 +339,10 @@ namespace Qafl::Edit::detail
         auto* widget = new QWidget(m_attributesHost);
         auto* fields = new QVBoxLayout(widget);
         fields->setContentsMargins(0, 0, 0, 0);
-        fields->setSpacing(4);
+        fields->setSpacing(Metrics::s(Metrics::Space1));
         auto* valueRow = new QHBoxLayout;
         valueRow->setContentsMargins(0, 0, 0, 0);
-        valueRow->setSpacing(4);
+        valueRow->setSpacing(Metrics::s(Metrics::Space1));
         QLineEdit* name = nullptr;
         if (newField) {
             name = line(tr("Field name"), "qaflEditAttributeName", key, false, widget);
@@ -354,7 +359,7 @@ namespace Qafl::Edit::detail
             comboValue = new QComboBox(widget);
             comboValue->setObjectName(QStringLiteral("qaflEditWifiSecurity"));
             comboValue->setAccessibleName(displayKey);
-            comboValue->setMinimumHeight(36);
+            comboValue->setMinimumHeight(Metrics::s(36));
             if (!m_create && !m_originalAttributes.contains(key)) {
                 comboValue->addItem(QString(), QString());
             }
@@ -400,7 +405,7 @@ namespace Qafl::Edit::detail
             }
         } else {
             textValue = textEdit(tr("Field value"), "qaflEditAttributeValue", value, widget);
-            textValue->setFixedHeight(54);
+            textValue->setFixedHeight(Metrics::s(54));
             valueWidget = textValue;
             valueRow->addWidget(textValue, 1);
         }

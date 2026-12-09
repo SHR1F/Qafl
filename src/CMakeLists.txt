@@ -816,8 +816,9 @@ if(WIN32)
 
         # install OpenSSL library
         if(KPXC_FEATURE_NETWORK)
+            # Qt loads the OpenSSL that MSYS2 currently ships (4 since late 2026, 3 before); prefer the newest.
             find_file(OPENSSL_DLL
-                    NAMES libssl-3.dll libssl-3-x64.dll
+                    NAMES libssl-4-x64.dll libssl-4.dll libssl-3-x64.dll libssl-3.dll
                     HINTS "${OPENSSL_ROOT_DIR}/bin"
                     )
             if (NOT OPENSSL_DLL)
@@ -825,7 +826,7 @@ if(WIN32)
             endif()
 
             find_file(CRYPTO_DLL
-                    NAMES libcrypto-3.dll libcrypto-3-x64.dll
+                    NAMES libcrypto-4-x64.dll libcrypto-4.dll libcrypto-3-x64.dll libcrypto-3.dll
                     HINTS "${OPENSSL_ROOT_DIR}/bin"
                     )
             if (NOT CRYPTO_DLL)

@@ -3063,8 +3063,12 @@ private slots:
         EditFixture fixture(m_mainWindow.get());
         auto* widget = fixture.widget.get();
         auto* edit = widget->findChild<QPushButton*>("qaflEditButton");
-        auto* upstream = widget->findChild<QWidget*>("editEntryWidget");
-        QVERIFY(edit && upstream);
+        // The full upstream editor is built lazily on first use, so it may not exist yet.
+        const auto upstreamVisible = [widget] {
+            auto* found = widget->findChild<QWidget*>("editEntryWidget");
+            return found && found->isVisible();
+        };
+        QVERIFY(edit);
         QTRY_VERIFY(edit->isVisible());
         const auto detailsGeometry = widget->findChild<EntryPreviewWidget*>()->geometry();
         QElapsedTimer timer;
@@ -3073,14 +3077,14 @@ private slots:
         QTRY_VERIFY(fixture.card() && fixture.card()->isVisible());
         qInfo("Qafl enter edit: %.2f ms", timer.nsecsElapsed() / 1e6);
         QVERIFY(widget->isEntryEditActive());
-        QVERIFY(!upstream->isVisible());
+        QVERIFY(!upstreamVisible());
         QCOMPARE(widget->findChild<EntryPreviewWidget*>()->geometry(), detailsGeometry);
         fixture.cancel();
 
         widget->entryView()->setFocus();
         QTest::keyClick(widget->entryView(), Qt::Key_E, Qt::ControlModifier);
         QTRY_VERIFY(fixture.card());
-        QVERIFY(!upstream->isVisible());
+        QVERIFY(!upstreamVisible());
         fixture.cancel();
 
         auto* view = widget->entryView();
@@ -3088,14 +3092,15 @@ private slots:
         QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, row);
         QTest::mouseDClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, row);
         QTRY_VERIFY(fixture.card());
-        QVERIFY(!upstream->isVisible());
+        QVERIFY(!upstreamVisible());
         fixture.cancel();
 
         widget->createEntry();
         QTRY_VERIFY(fixture.card() && fixture.card()->isVisible());
-        QVERIFY(!upstream->isVisible());
+        QVERIFY(!upstreamVisible());
         Qafl::Edit::openFullEditor(widget);
-        QTRY_VERIFY(upstream->isVisible());
+        auto* upstream = widget->findChild<QWidget*>("editEntryWidget");
+        QTRY_VERIFY(upstream && upstream->isVisible());
         auto* categories = upstream->findChild<QListWidget*>("categoryList");
         auto* actions = upstream->findChild<QDialogButtonBox*>("buttonBox");
         QVERIFY(categories && categories->property("qaflSettingsCategories").toBool());

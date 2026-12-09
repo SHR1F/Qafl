@@ -16,10 +16,12 @@
  */
 
 #include "gui/qafl/vault/QaflVaultSettings.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/settings/QaflSettingsPages.h"
 #include "gui/styles/qafl/QaflPainter.h"
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/styles/qafl/QaflType.h"
 
 #include "core/Config.h"
@@ -141,7 +143,7 @@ namespace Qafl::VaultSettings
             auto* row = new QWidget(section.widget);
             auto* rowLayout = new QVBoxLayout(row);
             rowLayout->setContentsMargins(0, 0, 0, 0);
-            rowLayout->setSpacing(4);
+            rowLayout->setSpacing(Metrics::s(Metrics::Space1));
 
             if (label) {
                 label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
@@ -177,19 +179,19 @@ namespace Qafl::VaultSettings
             auto* row = new QWidget(section.widget);
             auto* rowLayout = new QVBoxLayout(row);
             rowLayout->setContentsMargins(0, 0, 0, 0);
-            rowLayout->setSpacing(4);
+            rowLayout->setSpacing(Metrics::s(Metrics::Space1));
 
             auto* top = new QHBoxLayout();
             top->setContentsMargins(0, 0, 0, 0);
-            top->setSpacing(8);
+            top->setSpacing(Metrics::s(Metrics::Space2));
             if (label) {
                 label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
                 label->setBuddy(pickerButton);
                 top->addWidget(label, 1);
             }
             pickerButton->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
-            pickerButton->setMinimumHeight(32);
-            pickerButton->setIconSize({18, 18});
+            pickerButton->setMinimumHeight(Metrics::s(32));
+            pickerButton->setIconSize(Metrics::size(18, 18));
             pickerButton->setText(Text::tr("Choose…"));
             Type::apply(pickerButton, Type::controlLabelRegular);
             pickerButton->setAccessibleDescription(description);
@@ -217,7 +219,7 @@ namespace Qafl::VaultSettings
             auto* row = new QWidget(section.widget);
             auto* rowLayout = new QVBoxLayout(row);
             rowLayout->setContentsMargins(0, 0, 0, 0);
-            rowLayout->setSpacing(4);
+            rowLayout->setSpacing(Metrics::s(Metrics::Space1));
 
             button->setAccessibleDescription(description);
             rowLayout->addWidget(button, 0, Qt::AlignLeading);
@@ -256,7 +258,7 @@ namespace Qafl::VaultSettings
                     if (!pw) {
                         continue;
                     }
-                    pw->setMinimumWidth(220);
+                    pw->setMinimumWidth(Metrics::s(220));
                     if (auto* line = pw->findChild<QLineEdit*>("passwordEdit")) {
                         Type::applyMono(line);
                     }
@@ -278,7 +280,7 @@ namespace Qafl::VaultSettings
                 }
             } else if (qobject_cast<YubiKeyEditWidget*>(comp)) {
                 if (auto* combo = comp->findChild<QComboBox*>("comboChallengeResponse")) {
-                    combo->setMinimumWidth(qMax(combo->minimumWidth(), ComboMinWidth));
+                    combo->setMinimumWidth(qMax(combo->minimumWidth(), Metrics::s(ComboMinWidth)));
                 }
             }
         }
@@ -299,12 +301,24 @@ namespace Qafl::VaultSettings
                 m_categories->setProperty("qaflVaultSettingsCategories", true);
                 m_categories->setFrameShape(QFrame::NoFrame);
                 m_categories->viewport()->setAutoFillBackground(false);
+                // Pages build on first show (ensurePagesBuilt): every DatabaseWidget constructs
+                // a DatabaseSettingsDialog, and building its pages at cold start cost ~70 ms
+                // for a dialog nobody has opened yet. Show runs before the first paint.
+            }
+
+            void ensurePagesBuilt()
+            {
+                if (m_pagesBuilt) {
+                    return;
+                }
+                m_pagesBuilt = true;
                 buildPages();
                 updateSidebarWidth(m_categories);
             }
 
             void showSecurityPage(int index)
             {
+                ensurePagesBuilt();
                 const int target = (index == 1 && m_encryptionPageIndex >= 0) ? m_encryptionPageIndex
                                                                               : m_securityPageIndex;
                 if (target >= 0) {
@@ -314,6 +328,7 @@ namespace Qafl::VaultSettings
 
             void showRemoteSection()
             {
+                ensurePagesBuilt();
                 if (m_maintenancePageIndex >= 0) {
                     m_dialog->setCurrentPage(m_maintenancePageIndex);
                     if (m_maintenanceScroll && m_remoteSectionWidget) {
@@ -328,6 +343,7 @@ namespace Qafl::VaultSettings
                 if (watched == m_dialog) {
                     switch (event->type()) {
                     case QEvent::Show:
+                        ensurePagesBuilt();
                         for (const auto& sync : m_credentialSyncCallbacks) {
                             sync();
                         }
@@ -618,8 +634,8 @@ namespace Qafl::VaultSettings
                 auto backupsSection = addSection(page, Text::tr("Backup history"), "qaflVaultSectionBackups");
                 auto* backupList = new QListWidget(backupsSection.widget);
                 backupList->setObjectName(QStringLiteral("qaflVaultBackupList"));
-                backupList->setMinimumHeight(88);
-                backupList->setMaximumHeight(160);
+                backupList->setMinimumHeight(Metrics::s(88));
+                backupList->setMaximumHeight(Metrics::s(160));
                 backupsSection.optionsLayout->addWidget(backupList);
                 ++backupsSection.visibleOptions;
                 page.tabOrder.append(backupList);
@@ -772,7 +788,7 @@ namespace Qafl::VaultSettings
                 group->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
                 if (auto* groupLayout = qobject_cast<QVBoxLayout*>(group->layout())) {
                     groupLayout->setContentsMargins(0, 0, 0, 0);
-                    groupLayout->setSpacing(10);
+                    groupLayout->setSpacing(Metrics::s(10));
                 }
 
                 if (descLabel) {
@@ -786,15 +802,15 @@ namespace Qafl::VaultSettings
                 rowWidget->setObjectName(QStringLiteral("qaflCredentialRow_%1").arg(QLatin1String(keyId)));
                 auto* rowLayout = new QHBoxLayout(rowWidget);
                 rowLayout->setContentsMargins(0, 0, 0, 0);
-                rowLayout->setSpacing(12);
+                rowLayout->setSpacing(Metrics::s(Metrics::Space3));
 
                 auto* infoCol = new QVBoxLayout();
                 infoCol->setContentsMargins(0, 0, 0, 0);
-                infoCol->setSpacing(2);
+                infoCol->setSpacing(Metrics::s(2));
 
                 auto* titleRow = new QHBoxLayout();
                 titleRow->setContentsMargins(0, 0, 0, 0);
-                titleRow->setSpacing(8);
+                titleRow->setSpacing(Metrics::s(Metrics::Space2));
 
                 auto* titleLabel = new QLabel(title, rowWidget);
                 titleLabel->setTextFormat(Qt::PlainText);
@@ -1019,8 +1035,8 @@ namespace Qafl::VaultSettings
 
                     if (auto* basicTab = encTabs->findChild<QWidget*>("basicTab")) {
                         if (auto* layout = basicTab->layout()) {
-                            layout->setContentsMargins(0, 12, 0, 0);
-                            layout->setSpacing(10);
+                            layout->setContentsMargins(0, Metrics::s(Metrics::Space3), 0, 0);
+                            layout->setSpacing(Metrics::s(10));
                         }
                         if (auto* dtLabel = basicTab->findChild<QLabel*>("decryptionTimeLabel")) {
                             dtLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
@@ -1033,7 +1049,7 @@ namespace Qafl::VaultSettings
                         if (auto* sliderHost = basicTab->findChild<QWidget*>("decryptionTimeSettings")) {
                             if (auto* sliderLayout = sliderHost->layout()) {
                                 sliderLayout->setContentsMargins(0, 0, 0, 0);
-                                sliderLayout->setSpacing(8);
+                                sliderLayout->setSpacing(Metrics::s(Metrics::Space2));
                             }
                         }
                         m_decryptionSlider = basicTab->findChild<QSlider*>("decryptionTimeSlider");
@@ -1063,7 +1079,7 @@ namespace Qafl::VaultSettings
 
                     if (auto* advancedTab = encTabs->findChild<QWidget*>("advancedTab")) {
                         if (auto* grid = qobject_cast<QGridLayout*>(advancedTab->layout())) {
-                            grid->setContentsMargins(0, 12, 0, 0);
+                            grid->setContentsMargins(0, Metrics::s(Metrics::Space3), 0, 0);
                             grid->setHorizontalSpacing(12);
                             grid->setVerticalSpacing(12);
                         }
@@ -1095,7 +1111,7 @@ namespace Qafl::VaultSettings
 
                         for (auto* combo : {algCombo, kdfCombo}) {
                             if (combo) {
-                                combo->setMinimumWidth(qMax(combo->minimumWidth(), ComboMinWidth));
+                                combo->setMinimumWidth(qMax(combo->minimumWidth(), Metrics::s(ComboMinWidth)));
                                 combo->setAccessibleDescription(warning->text());
                             }
                         }
@@ -1180,8 +1196,8 @@ namespace Qafl::VaultSettings
                 keys.optionsLayout->addWidget(
                     makeCaption(keys.widget, Text::tr("Encryption keys shared with connected browser extensions.")));
                 if (auto* table = findWidget<QTableView>(browserWidget, "customDataTable")) {
-                    table->setMinimumHeight(160);
-                    table->setMaximumHeight(260);
+                    table->setMinimumHeight(Metrics::s(160));
+                    table->setMaximumHeight(Metrics::s(260));
                     table->setShowGrid(false);
                     table->horizontalHeader()->setStretchLastSection(true);
                     table->setItemDelegateForColumn(1, new StoredBrowserKeyEditor(table));
@@ -1220,8 +1236,8 @@ namespace Qafl::VaultSettings
                 iconsSection.optionsLayout->addWidget(
                     makeCaption(iconsSection.widget, Text::tr("Manage custom icons stored inside this vault.")));
                 if (auto* iconsView = findWidget<QListView>(maintenanceWidget, "customIconsView")) {
-                    iconsView->setMinimumHeight(140);
-                    iconsView->setMaximumHeight(240);
+                    iconsView->setMinimumHeight(Metrics::s(140));
+                    iconsView->setMaximumHeight(Metrics::s(240));
                     if (iconsView->accessibleName().isEmpty()) {
                         iconsView->setAccessibleName(Text::tr("Custom icons"));
                     }
@@ -1235,7 +1251,7 @@ namespace Qafl::VaultSettings
                 if (deleteBtn || purgeBtn) {
                     auto* btnRow = new QHBoxLayout();
                     btnRow->setContentsMargins(0, 0, 0, 0);
-                    btnRow->setSpacing(8);
+                    btnRow->setSpacing(Metrics::s(Metrics::Space2));
                     if (deleteBtn) {
                         deleteBtn->setAccessibleDescription(
                             Text::tr("Delete the selected custom icons from this vault."));
@@ -1272,11 +1288,11 @@ namespace Qafl::VaultSettings
                     polishUpstreamWidgets(remoteWidget);
                     if (auto* layout = remoteWidget->layout()) {
                         layout->setContentsMargins(0, 0, 0, 0);
-                        layout->setSpacing(12);
+                        layout->setSpacing(Metrics::s(Metrics::Space3));
                     }
                     if (auto* list = remoteWidget->findChild<QListWidget*>("settingsListWidget")) {
-                        list->setMinimumHeight(96);
-                        list->setMaximumHeight(160);
+                        list->setMinimumHeight(Metrics::s(96));
+                        list->setMaximumHeight(Metrics::s(160));
                         page.tabOrder.append(list);
                     }
                     if (auto* removeBtn = remoteWidget->findChild<QPushButton*>("removeSettingsButton")) {
@@ -1302,8 +1318,8 @@ namespace Qafl::VaultSettings
                     for (const auto* name : {"inputForDownload", "inputForUpload"}) {
                         if (auto* edit = remoteWidget->findChild<QPlainTextEdit*>(QLatin1String(name))) {
                             edit->setLayoutDirection(Qt::LeftToRight);
-                            edit->setMinimumHeight(88);
-                            edit->setMaximumHeight(140);
+                            edit->setMinimumHeight(Metrics::s(88));
+                            edit->setMaximumHeight(Metrics::s(140));
                         }
                     }
                     if (auto* spin = remoteWidget->findChild<QSpinBox*>("downloadTimeoutSec")) {
@@ -1347,8 +1363,8 @@ namespace Qafl::VaultSettings
                     keeShareWidget->show();
                     polishUpstreamWidgets(keeShareWidget);
                     if (auto* table = keeShareWidget->findChild<QTableView*>("sharedGroupsView")) {
-                        table->setMinimumHeight(110);
-                        table->setMaximumHeight(200);
+                        table->setMinimumHeight(Metrics::s(110));
+                        table->setMaximumHeight(Metrics::s(200));
                         table->setShowGrid(false);
                         if (table->accessibleName().isEmpty()) {
                             table->setAccessibleName(Text::tr("Shared groups"));
@@ -1378,8 +1394,8 @@ namespace Qafl::VaultSettings
                         page.tabOrder.append(r2);
                     }
                     if (auto* tree = fdoSecretsWidget->findChild<QTreeView*>("selectGroup")) {
-                        tree->setMinimumHeight(110);
-                        tree->setMaximumHeight(200);
+                        tree->setMinimumHeight(Metrics::s(110));
+                        tree->setMaximumHeight(Metrics::s(200));
                         page.tabOrder.append(tree);
                     }
                     fdo.optionsLayout->addWidget(fdoSecretsWidget);
@@ -1423,11 +1439,13 @@ namespace Qafl::VaultSettings
             QVector<CredentialEntry> m_credentials;
             QVector<std::function<void()>> m_credentialSyncCallbacks;
             QVector<QPointer<QWidget>> m_polishedRoots;
+            bool m_pagesBuilt = false;
         };
     } // namespace
 
     void install(DatabaseSettingsDialog* dialog)
     {
+        const Qafl::Trace::Scope trace("cold-vaultsettings-install");
         if (!dialog) {
             return;
         }
@@ -1461,7 +1479,7 @@ namespace Qafl::VaultSettings
             if (color.isValid()) {
                 painter.setBrush(color);
             }
-            painter.drawRoundedRect(QRectF(1.5, 1.5, 15, 15), 3, 3);
+            painter.drawRoundedRect(QRectF(1.5, 1.5, 15, 15), Metrics::sf(3), Metrics::sf(3));
             if (!color.isValid()) {
                 painter.drawLine(QPointF(4, 14), QPointF(14, 4));
             }

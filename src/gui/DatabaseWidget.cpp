@@ -83,6 +83,23 @@
 #include "gui/passkeys/PasskeyImporter.h"
 #endif
 
+namespace
+{
+    // An already-initialized vault never shows the locked screen, and the Qafl preview
+    // card expects these two widgets to have been built during member initialization
+    // (building them later in the constructor body makes its layout observers loop in
+    // a standalone DatabaseWidget). Locked vaults build them lazily instead.
+    EntryPreviewWidget* createInitializedPreview(const QSharedPointer<Database>& db, QWidget* parent)
+    {
+        return db && db->isInitialized() ? new EntryPreviewWidget(parent) : nullptr;
+    }
+
+    DatabaseSettingsDialog* createInitializedDatabaseSettings(const QSharedPointer<Database>& db, QWidget* parent)
+    {
+        return db && db->isInitialized() ? new DatabaseSettingsDialog(parent) : nullptr;
+    }
+} // namespace
+
 DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
     : QStackedWidget(parent)
     , m_db(std::move(db))
@@ -91,15 +108,11 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
     , m_groupSplitter(new QSplitter(this))
     , m_messageWidget(new MessageWidget(this))
     , m_saveMessageWidget(new MessageWidget(this))
-    , m_previewView(new EntryPreviewWidget(this))
+    , m_previewView(createInitializedPreview(m_db, this))
     , m_previewSplitter(new QSplitter(m_mainWidget))
     , m_searchingLabel(new QLabel(this))
     , m_shareLabel(new ElidedLabel(this))
-    , m_editEntryWidget(new EditEntryWidget(this))
-    , m_editGroupWidget(new EditGroupWidget(this))
-    , m_historyEditEntryWidget(new EditEntryWidget(this))
-    , m_reportsDialog(new ReportsDialog(this))
-    , m_databaseSettingDialog(new DatabaseSettingsDialog(this))
+    , m_databaseSettingDialog(createInitializedDatabaseSettings(m_db, this))
     , m_databaseOpenWidget(new DatabaseOpenWidget(this))
     , m_groupView(new GroupView(m_db.data(), this))
     , m_tagView(new TagView(this))
@@ -198,67 +211,42 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
     m_shareLabel->setAlignment(Qt::AlignCenter);
     m_shareLabel->setVisible(false);
 
-    m_previewView->setObjectName("previewWidget");
-    m_previewView->hide();
     m_previewSplitter->addWidget(m_entryView);
-    m_previewSplitter->addWidget(m_previewView);
-    m_previewSplitter->setStretchFactor(0, 100);
-    m_previewSplitter->setStretchFactor(1, 0);
-    m_previewSplitter->setSizes({1, 1});
+    if (m_db->isInitialized()) {
+        // An already-unlocked vault never shows the locked screen, and the Qafl layout
+        // polish below expects the preview in the splitter, so build it now.
+        previewWidget();
+    }
     Qafl::Layout::polishDatabaseWidget(m_mainSplitter, m_groupSplitter, m_previewSplitter, m_groupView, m_tagView, tagsTitle, m_entryView, mainLayout, hbox, m_messageWidget); // QAFL-HOOK: Qafl layout
     mainLayout->insertWidget(0, m_saveMessageWidget);
 
-    m_editEntryWidget->setObjectName("editEntryWidget");
-    m_historyEditEntryWidget->setObjectName("editEntryHistoryWidget");
-    m_editGroupWidget->setObjectName("editGroupWidget");
-    m_reportsDialog->setObjectName("reportsDialog");
-    m_databaseSettingDialog->setObjectName("databaseSettingsDialog");
     m_databaseOpenWidget->setObjectName("databaseOpenWidget");
 
+    // Cheap placeholders keep the stacked pages at their original indices until the
+    // real widgets are built on first use (see the lazy accessors below).
+    m_editEntryPlaceholder = new QWidget(this);
+    m_editGroupPlaceholder = new QWidget(this);
+    m_reportsPlaceholder = new QWidget(this);
+    m_databaseSettingsPlaceholder = new QWidget(this);
+    m_historyEditEntryPlaceholder = new QWidget(this);
+
     addChildWidget(m_mainWidget);
-    addChildWidget(m_editEntryWidget);
-    addChildWidget(m_editGroupWidget);
-    addChildWidget(m_reportsDialog);
-    addChildWidget(m_databaseSettingDialog);
-    addChildWidget(m_historyEditEntryWidget);
+    addChildWidget(m_editEntryPlaceholder);
+    addChildWidget(m_editGroupPlaceholder);
+    addChildWidget(m_reportsPlaceholder);
+    addChildWidget(m_databaseSettingsPlaceholder);
+    addChildWidget(m_historyEditEntryPlaceholder);
     addChildWidget(m_databaseOpenWidget);
 
     // clang-format off
     connect(m_mainSplitter, SIGNAL(splitterMoved(int,int)), SIGNAL(splitterSizesChanged()));
     connect(m_groupSplitter, SIGNAL(splitterMoved(int,int)), SIGNAL(splitterSizesChanged()));
     connect(m_previewSplitter, SIGNAL(splitterMoved(int,int)), SIGNAL(splitterSizesChanged()));
-    connect(this, SIGNAL(currentModeChanged(DatabaseWidget::Mode)), m_previewView, SLOT(setDatabaseMode(DatabaseWidget::Mode)));
-    connect(m_previewView, SIGNAL(entryUrlActivated(Entry*)), SLOT(openUrlForEntry(Entry*)));
-    connect(m_previewView, SIGNAL(copyTextRequested(const QString&)), SLOT(setClipboardTextAndMinimize(const QString&)));
     connect(m_entryView, SIGNAL(viewStateChanged()), SIGNAL(entryViewStateChanged()));
     connect(m_groupView, SIGNAL(groupSelectionChanged()), SLOT(onGroupChanged()));
-    connect(m_groupView, &GroupView::groupFocused, this, [this] { if (!Qafl::isActive() || !Qafl::Edit::isEditing(this)) m_previewView->setGroup(currentGroup()); }); // QAFL-HOOK: preserve the editor when the folder tree receives focus
     connect(m_entryView, SIGNAL(entryActivated(Entry*,EntryModel::ModelColumn)),
         SLOT(entryActivationSignalReceived(Entry*,EntryModel::ModelColumn)));
     connect(m_entryView, SIGNAL(entrySelectionChanged(Entry*)), SLOT(onEntryChanged(Entry*)));
-    connect(m_editEntryWidget, SIGNAL(editFinished(bool)), SLOT(switchToMainView(bool)));
-    connect(m_editEntryWidget, SIGNAL(historyEntryActivated(Entry*)), SLOT(switchToHistoryView(Entry*)));
-    connect(m_historyEditEntryWidget, SIGNAL(editFinished(bool)), SLOT(switchBackToEntryEdit()));
-    connect(m_editGroupWidget, SIGNAL(editFinished(bool)), SLOT(switchToMainView(bool)));
-    connect(m_reportsDialog, SIGNAL(editFinished(bool)), SLOT(switchToMainView(bool)));
-    connect(m_databaseSettingDialog, &DatabaseSettingsDialog::editFinished, this, [this](bool accepted) {
-        if (accepted && m_db->keySavePending()) {
-            QString error;
-            const bool ok = m_db->flushKeyChange(saveAction(), backupFilePath(m_db->filePath()), &error);
-            if (!ok) {
-                switchToMainView(false);
-                showMessage(tr("Writing the database failed: %1").arg(error),
-                            MessageWidget::Error,
-                            true,
-                            MessageWidget::LongAutoHideTimeout);
-                return;
-            }
-            // The synchronous flush marks the database clean before the delayed databaseModified signal fires,
-            // so pick up remote-sync settings edited in the same dialog here.
-            refreshRemoteSettings();
-        }
-        switchToMainView(accepted);
-    });
     connect(m_databaseOpenWidget, SIGNAL(dialogFinished(bool)), SLOT(loadDatabase(bool)));
     connect(this, SIGNAL(currentChanged(int)), SLOT(emitCurrentModeChanged()));
     connect(this, SIGNAL(requestGlobalAutoType(const QString&)), parent, SLOT(performGlobalAutoType(const QString&)));
@@ -331,10 +319,144 @@ QSharedPointer<Database> DatabaseWidget::database() const
     return m_db;
 }
 
+void DatabaseWidget::insertLazyWidget(QWidget* widget, QWidget* placeholder)
+{
+    const int index = indexOf(placeholder);
+    if (index < 0) {
+        addChildWidget(widget);
+        return;
+    }
+    removeWidget(placeholder);
+    delete placeholder;
+    widget->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+    insertWidget(index, widget);
+    adjustSize();
+}
+
+EditEntryWidget* DatabaseWidget::editEntryWidget() // QAFL-HOOK: lazy m_editEntryWidget for cold start
+{
+    if (m_editEntryWidget) {
+        return m_editEntryWidget;
+    }
+    const Qafl::Trace::Scope trace("cold-dbw-edit-entry");
+    m_editEntryWidget = new EditEntryWidget(this);
+    m_editEntryWidget->setObjectName("editEntryWidget");
+    insertLazyWidget(m_editEntryWidget, m_editEntryPlaceholder);
+    connect(m_editEntryWidget, &EditEntryWidget::editFinished, this, &DatabaseWidget::switchToMainView);
+    connect(m_editEntryWidget, &EditEntryWidget::historyEntryActivated, this, &DatabaseWidget::switchToHistoryView);
+    return m_editEntryWidget;
+}
+
+EditEntryWidget* DatabaseWidget::historyEditEntryWidget() // QAFL-HOOK: lazy m_historyEditEntryWidget for cold start
+{
+    if (m_historyEditEntryWidget) {
+        return m_historyEditEntryWidget;
+    }
+    const Qafl::Trace::Scope trace("cold-dbw-history-edit-entry");
+    m_historyEditEntryWidget = new EditEntryWidget(this);
+    m_historyEditEntryWidget->setObjectName("editEntryHistoryWidget");
+    insertLazyWidget(m_historyEditEntryWidget, m_historyEditEntryPlaceholder);
+    connect(m_historyEditEntryWidget, &EditEntryWidget::editFinished, this, &DatabaseWidget::switchBackToEntryEdit);
+    return m_historyEditEntryWidget;
+}
+
+EditGroupWidget* DatabaseWidget::editGroupWidget() // QAFL-HOOK: lazy m_editGroupWidget for cold start
+{
+    if (m_editGroupWidget) {
+        return m_editGroupWidget;
+    }
+    const Qafl::Trace::Scope trace("cold-dbw-edit-group");
+    m_editGroupWidget = new EditGroupWidget(this);
+    m_editGroupWidget->setObjectName("editGroupWidget");
+    insertLazyWidget(m_editGroupWidget, m_editGroupPlaceholder);
+    connect(m_editGroupWidget, &EditGroupWidget::editFinished, this, &DatabaseWidget::switchToMainView);
+    return m_editGroupWidget;
+}
+
+EntryPreviewWidget* DatabaseWidget::previewWidget() // QAFL-HOOK: lazy m_previewView for cold start
+{
+    if (m_previewView && m_previewInserted) {
+        return m_previewView;
+    }
+    if (!m_previewView) {
+        const Qafl::Trace::Scope trace("cold-dbw-preview");
+        m_previewView = new EntryPreviewWidget(this);
+    }
+    m_previewView->setObjectName("previewWidget");
+    m_previewView->hide();
+    m_previewSplitter->insertWidget(1, m_previewView);
+    m_previewSplitter->setStretchFactor(0, 100);
+    m_previewSplitter->setStretchFactor(1, 0);
+    m_previewSplitter->setSizes({1, 1});
+    connect(this, &DatabaseWidget::currentModeChanged, m_previewView, &EntryPreviewWidget::setDatabaseMode);
+    connect(m_previewView, &EntryPreviewWidget::entryUrlActivated, this, &DatabaseWidget::openUrlForEntry);
+    connect(m_previewView, &EntryPreviewWidget::copyTextRequested, this, &DatabaseWidget::setClipboardTextAndMinimize);
+    connect(m_groupView, &GroupView::groupFocused, this, [this] {
+        if (!Qafl::isActive() || !Qafl::Edit::isEditing(this)) {
+            m_previewView->setGroup(currentGroup());
+        }
+    }); // QAFL-HOOK: preserve the editor when the folder tree receives focus
+    m_previewInserted = true;
+    if (currentWidget()) {
+        m_previewView->setDatabaseMode(currentMode());
+    }
+    return m_previewView;
+}
+
+ReportsDialog* DatabaseWidget::reportsDialog() // QAFL-HOOK: lazy m_reportsDialog for cold start
+{
+    if (m_reportsDialog) {
+        return m_reportsDialog;
+    }
+    const Qafl::Trace::Scope trace("cold-dbw-reports");
+    m_reportsDialog = new ReportsDialog(this);
+    m_reportsDialog->setObjectName("reportsDialog");
+    insertLazyWidget(m_reportsDialog, m_reportsPlaceholder);
+    connect(m_reportsDialog, &ReportsDialog::editFinished, this, &DatabaseWidget::switchToMainView);
+    return m_reportsDialog;
+}
+
+DatabaseSettingsDialog*
+DatabaseWidget::databaseSettingsDialog() // QAFL-HOOK: lazy m_databaseSettingDialog for cold start
+{
+    if (m_databaseSettingDialog && m_databaseSettingsInserted) {
+        return m_databaseSettingDialog;
+    }
+    if (!m_databaseSettingDialog) {
+        const Qafl::Trace::Scope trace("cold-dbw-dbsettings");
+        m_databaseSettingDialog = new DatabaseSettingsDialog(this);
+    }
+    m_databaseSettingDialog->setObjectName("databaseSettingsDialog");
+    insertLazyWidget(m_databaseSettingDialog, m_databaseSettingsPlaceholder);
+    connect(m_databaseSettingDialog, &DatabaseSettingsDialog::editFinished, this, [this](bool accepted) {
+        if (accepted && m_db->keySavePending()) {
+            QString error;
+            const bool ok = m_db->flushKeyChange(saveAction(), backupFilePath(m_db->filePath()), &error);
+            if (!ok) {
+                switchToMainView(false);
+                showMessage(tr("Writing the database failed: %1").arg(error),
+                            MessageWidget::Error,
+                            true,
+                            MessageWidget::LongAutoHideTimeout);
+                return;
+            }
+            // The synchronous flush marks the database clean before the delayed databaseModified signal fires,
+            // so pick up remote-sync settings edited in the same dialog here.
+            refreshRemoteSettings();
+        }
+        switchToMainView(accepted);
+    });
+    m_databaseSettingsInserted = true;
+    return m_databaseSettingDialog;
+}
+
 DatabaseWidget::Mode DatabaseWidget::currentMode() const
 {
     auto mode = Mode::None;
     auto widget = currentWidget();
+    if (!widget) {
+        return mode;
+    }
     if (widget == m_mainWidget) {
         mode = Mode::ViewMode;
     } else if (widget == m_databaseOpenWidget) {
@@ -383,20 +505,20 @@ bool DatabaseWidget::isEntryViewActive() const
 bool DatabaseWidget::isEntryEditActive() const
 {
     if (Qafl::isActive() && Qafl::Edit::isEditing(this)) return true; // QAFL-HOOK: report the in-place editor
-    return currentWidget() == m_editEntryWidget;
+    return m_editEntryWidget && currentWidget() == m_editEntryWidget;
 }
 
 bool DatabaseWidget::isGroupEditActive() const
 {
-    return currentWidget() == m_editGroupWidget;
+    return m_editGroupWidget && currentWidget() == m_editGroupWidget;
 }
 
 bool DatabaseWidget::isEditWidgetModified() const
 {
     if (Qafl::isActive() && Qafl::Edit::isEditing(this)) return Qafl::Edit::isModified(this); // QAFL-HOOK: include in-place edits in the upstream lock prompt
-    if (currentWidget() == m_editEntryWidget) {
+    if (m_editEntryWidget && currentWidget() == m_editEntryWidget) {
         return m_editEntryWidget->isModified();
-    } else if (currentWidget() == m_editGroupWidget) {
+    } else if (m_editGroupWidget && currentWidget() == m_editGroupWidget) {
         return m_editGroupWidget->isModified();
     }
     return false;
@@ -511,10 +633,18 @@ bool DatabaseWidget::setEntryViewState(const QByteArray& state) const
 
 void DatabaseWidget::clearAllWidgets()
 {
-    m_editEntryWidget->clear();
-    m_historyEditEntryWidget->clear();
-    m_editGroupWidget->clear();
-    m_previewView->clear();
+    if (m_editEntryWidget) {
+        m_editEntryWidget->clear();
+    }
+    if (m_historyEditEntryWidget) {
+        m_historyEditEntryWidget->clear();
+    }
+    if (m_editGroupWidget) {
+        m_editGroupWidget->clear();
+    }
+    if (m_previewView) {
+        m_previewView->clear();
+    }
 }
 
 void DatabaseWidget::emitCurrentModeChanged()
@@ -645,9 +775,9 @@ void DatabaseWidget::setupTotp()
 
     auto setupTotpDialog = new TotpSetupDialog(this, currentEntry);
     connect(setupTotpDialog, SIGNAL(totpUpdated()), SIGNAL(entrySelectionChanged()));
-    if (currentWidget() == m_editEntryWidget) {
+    if (m_editEntryWidget && currentWidget() == m_editEntryWidget) {
         // Entry is being edited, tell it when we are finished updating TOTP
-        connect(setupTotpDialog, SIGNAL(totpUpdated()), m_editEntryWidget, SLOT(updateTotp()));
+        connect(setupTotpDialog, SIGNAL(totpUpdated()), editEntryWidget(), SLOT(updateTotp()));
     }
     connect(this, &DatabaseWidget::databaseLockRequested, setupTotpDialog, &TotpSetupDialog::close);
     setupTotpDialog->open();
@@ -1179,7 +1309,7 @@ void DatabaseWidget::openUrlForEntry(Entry* entry)
 
 Entry* DatabaseWidget::currentSelectedEntry() const
 {
-    if (currentWidget() == m_editEntryWidget) {
+    if (m_editEntryWidget && currentWidget() == m_editEntryWidget) {
         return m_editEntryWidget->currentEntry();
     }
 
@@ -1352,6 +1482,12 @@ QList<RemoteParams*> DatabaseWidget::getRemoteParams() const
 
 void DatabaseWidget::switchToMainView(bool previousDialogAccepted)
 {
+    previewWidget();
+    // Build the settings dialog at first unlock too, together with the preview: in a
+    // standalone DatabaseWidget the preview-card layout observers loop forever when
+    // refreshing the preview if the dialog was never constructed (testqaflcockpit
+    // passkeyStrip). A locked vault never reaches this far, so cold start still skips it.
+    databaseSettingsDialog();
     setCurrentWidget(m_mainWidget);
 
     if (m_newGroup) {
@@ -1382,14 +1518,16 @@ void DatabaseWidget::switchToMainView(bool previousDialogAccepted)
 
 void DatabaseWidget::switchToHistoryView(Entry* entry)
 {
-    auto entryTitle = m_editEntryWidget->currentEntry() ? m_editEntryWidget->currentEntry()->title() : "";
-    m_historyEditEntryWidget->loadEntry(entry, false, true, entryTitle, m_db);
-    setCurrentWidget(m_historyEditEntryWidget);
+    auto* editor = editEntryWidget();
+    auto entryTitle = editor->currentEntry() ? editor->currentEntry()->title() : "";
+    auto* historyEditor = historyEditEntryWidget();
+    historyEditor->loadEntry(entry, false, true, entryTitle, m_db);
+    setCurrentWidget(historyEditor);
 }
 
 void DatabaseWidget::switchBackToEntryEdit()
 {
-    setCurrentWidget(m_editEntryWidget);
+    setCurrentWidget(editEntryWidget());
 }
 
 void DatabaseWidget::switchToEntryEdit(Entry* entry)
@@ -1428,15 +1566,17 @@ void DatabaseWidget::switchToEntryEdit(Entry* entry, bool create)
     Q_ASSERT(group);
 
     // Setup the entry edit widget and display
-    m_editEntryWidget->loadEntry(entry, create, false, group->name(), m_db);
-    setCurrentWidget(m_editEntryWidget);
+    auto* editor = editEntryWidget();
+    editor->loadEntry(entry, create, false, group->name(), m_db);
+    setCurrentWidget(editor);
 }
 
 void DatabaseWidget::switchToGroupEdit(Group* group, bool create)
 {
     if (!create && Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before editing a folder
-    m_editGroupWidget->loadGroup(group, create, m_db);
-    setCurrentWidget(m_editGroupWidget);
+    auto* editor = editGroupWidget();
+    editor->loadGroup(group, create, m_db);
+    setCurrentWidget(editor);
 }
 
 void DatabaseWidget::connectDatabaseSignals()
@@ -1883,8 +2023,9 @@ void DatabaseWidget::switchToDatabaseReports()
 {
     if (Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before opening reports
     if (currentMode() != Mode::ReportsMode) {
-        m_reportsDialog->load(m_db);
-        setCurrentWidget(m_reportsDialog);
+        auto* reports = reportsDialog();
+        reports->load(m_db);
+        setCurrentWidget(reports);
     }
 }
 
@@ -1892,8 +2033,9 @@ void DatabaseWidget::switchToDatabaseSettings()
 {
     if (Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before opening vault settings
     if (currentMode() != Mode::DatabaseSettingsMode) {
-        m_databaseSettingDialog->load(m_db);
-        setCurrentWidget(m_databaseSettingDialog);
+        auto* settings = databaseSettingsDialog();
+        settings->load(m_db);
+        setCurrentWidget(settings);
     }
 }
 
@@ -1949,20 +2091,20 @@ void DatabaseWidget::sortGroupsDesc()
 void DatabaseWidget::switchToDatabaseSecurity()
 {
     switchToDatabaseSettings();
-    m_databaseSettingDialog->showDatabaseKeySettings();
+    databaseSettingsDialog()->showDatabaseKeySettings();
 }
 
 void DatabaseWidget::switchToRemoteSettings()
 {
     switchToDatabaseSettings();
-    m_databaseSettingDialog->showRemoteSettings();
+    databaseSettingsDialog()->showRemoteSettings();
 }
 
 #ifdef KPXC_FEATURE_BROWSER
 void DatabaseWidget::switchToPasskeys()
 {
     switchToDatabaseReports();
-    m_reportsDialog->activatePasskeysPage();
+    reportsDialog()->activatePasskeysPage();
 }
 
 void DatabaseWidget::showImportPasskeyDialog(bool isEntry)
@@ -2137,7 +2279,7 @@ void DatabaseWidget::onGroupChanged()
         m_entryView->displayGroup(group);
     }
 
-    m_previewView->setGroup(group);
+    previewWidget()->setGroup(group);
 
     auto shareLabel = KeeShare::sharingLabel(group);
     if (!shareLabel.isEmpty()) {
@@ -2236,7 +2378,7 @@ void DatabaseWidget::endSearch()
         emit listModeActivated();
         m_entryView->setFirstEntryActive();
         // Enforce preview view update (prevents stale information if focus group is empty)
-        m_previewView->setEntry(currentSelectedEntry());
+        previewWidget()->setEntry(currentSelectedEntry());
         // Reset selection on tag view
         m_tagView->selectionModel()->clearSelection();
     }
@@ -2266,9 +2408,9 @@ void DatabaseWidget::onEntryChanged(Entry* entry)
 {
     if (Qafl::isActive() && !Qafl::Edit::allowEntrySelection(this, entry)) return; // QAFL-HOOK: preserve the item selection on Cancel
     if (entry) {
-        m_previewView->setEntry(entry);
+        previewWidget()->setEntry(entry);
     } else {
-        m_previewView->setGroup(groupView()->currentGroup());
+        previewWidget()->setGroup(groupView()->currentGroup());
     }
 
     emit entrySelectionChanged();
@@ -2318,6 +2460,9 @@ bool DatabaseWidget::focusNextPrevChild(bool next)
     if (Qafl::isActive() && !isEntryViewActive()) return QStackedWidget::focusNextPrevChild(next); // QAFL-HOOK: let vault dialogs and reports use their own tab chains
     // [parent] <-> GroupView <-> TagView <-> EntryView <-> EntryPreview <-> [parent]
     QList<QWidget*> sequence = {m_groupView, m_tagView, m_entryView, m_previewView};
+    if (!m_previewView) {
+        sequence.removeLast();
+    }
     Qafl::Layout::insertTagsHeaderInFocusOrder(sequence, m_tagView); // QAFL-HOOK: include the sidebar header in keyboard navigation
     Qafl::Layout::insertSortInFocusOrder(sequence, m_entryView); // QAFL-HOOK: include card sorting in keyboard navigation
     if (Qafl::isActive()) return Qafl::Layout::moveFocus(sequence, next) || QStackedWidget::focusNextPrevChild(next); // QAFL-HOOK: traverse Qafl controls with keyboard focus

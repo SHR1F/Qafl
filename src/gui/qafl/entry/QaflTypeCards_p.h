@@ -18,6 +18,7 @@
 #pragma once
 
 #include "gui/qafl/entry/QaflTypeCards.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -283,8 +284,8 @@ namespace Qafl::TypeCards
         {
             button->setAutoRaise(true);
             button->setFocusPolicy(Qt::TabFocus);
-            button->setFixedSize(28, 28);
-            button->setIconSize({16, 16});
+            button->setFixedSize(Metrics::s(28), Metrics::s(28));
+            button->setIconSize(Metrics::size(16, 16));
         }
 
         inline void polishActionChip(QToolButton* button)
@@ -293,8 +294,8 @@ namespace Qafl::TypeCards
             button->setProperty("qaflFilterChip", true);
             button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
             button->setFocusPolicy(Qt::TabFocus);
-            button->setMinimumHeight(30);
-            button->setIconSize({15, 15});
+            button->setMinimumHeight(Metrics::s(30));
+            button->setIconSize(Metrics::size(15, 15));
             Type::apply(button, Type::controlLabelRegular);
         }
 
@@ -345,7 +346,8 @@ namespace Qafl::TypeCards
             const auto colors = current();
             painter.setBrush(QColor(colors.bgElevated));
             painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-            painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10.0, 10.0);
+            painter.drawRoundedRect(
+                QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(10.0), Metrics::sf(10.0));
         }
     };
 
@@ -382,7 +384,7 @@ namespace Qafl::TypeCards
         {
             setTextFormat(Qt::PlainText);
             setAlignment(Qt::AlignCenter);
-            setContentsMargins(9, 3, 9, 3);
+            setContentsMargins(Metrics::margins(9, 3));
             setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
             Type::apply(this, Type::captionStrong);
             applyPalette();
@@ -432,8 +434,8 @@ namespace Qafl::TypeCards
         {
             setObjectName(QStringLiteral("qaflPaymentCardVisual"));
             setAccessibleName(QCoreApplication::translate("Qafl::TypeCards", "Payment card preview"));
-            setMinimumHeight(188);
-            setMaximumWidth(420);
+            setMinimumHeight(Metrics::s(188));
+            setMaximumWidth(Metrics::s(420));
             setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         }
 
@@ -529,13 +531,14 @@ namespace Qafl::TypeCards
             const auto trailingAlign = QStyle::visualAlignment(layoutDirection(), Qt::AlignTrailing | Qt::AlignVCenter);
 
             // Metallic EMV chip
-            const QRect chipRect = visual(QRect(22, 20, 38, 28));
+            const QRect chipRect = visual(QRect(Metrics::s(22), Metrics::s(20), Metrics::s(38), Metrics::s(28)));
             QLinearGradient chipGrad(chipRect.topLeft(), chipRect.bottomRight());
             chipGrad.setColorAt(0.0, QColor(0xE7CE94));
             chipGrad.setColorAt(1.0, QColor(0xB5924A));
             painter.setPen(QPen(QColor(92, 68, 22, 110), 1.0));
             painter.setBrush(chipGrad);
-            painter.drawRoundedRect(QRectF(chipRect), 6.0, 6.0);
+            painter.drawRoundedRect(
+                QRectF(chipRect), Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
             painter.setBrush(Qt::NoBrush);
             painter.setPen(QPen(QColor(92, 68, 22, 95), 0.9));
             painter.drawLine(chipRect.left() + 12, chipRect.top() + 2, chipRect.left() + 12, chipRect.bottom() - 2);
@@ -548,7 +551,8 @@ namespace Qafl::TypeCards
             if (!m_network.isEmpty()) {
                 painter.setFont(Type::keycapMono());
                 painter.setPen(inkPrimary);
-                const QRect netRect = visual(QRect(76, 20, qMax(60, width() - 98), 28));
+                const QRect netRect =
+                    visual(QRect(Metrics::s(76), Metrics::s(20), qMax(60, width() - 98), Metrics::s(28)));
                 painter.drawText(netRect, trailingAlign | Qt::TextSingleLine, m_network);
             }
 
@@ -556,7 +560,8 @@ namespace Qafl::TypeCards
             if (!m_displayNumber.isEmpty()) {
                 painter.setFont(Type::verificationCode());
                 painter.setPen(inkPrimary);
-                const QRect numRect = visual(QRect(22, 74, qMax(80, width() - 44), 34));
+                const QRect numRect =
+                    visual(QRect(Metrics::s(22), Metrics::s(74), qMax(80, width() - 44), Metrics::s(34)));
                 const QString elided = painter.fontMetrics().elidedText(m_displayNumber, Qt::ElideRight, numRect.width());
                 painter.drawText(numRect, leadingAlign | Qt::TextSingleLine, elided);
             }
@@ -569,12 +574,12 @@ namespace Qafl::TypeCards
             const int capY = 128;
             const int valY = 146;
 
-            const QRect holderCap = visual(QRect(22, capY, holderW, 16));
-            const QRect holderVal = visual(QRect(22, valY, holderW, 24));
-            const QRect expCap = visual(QRect(22 + holderW + 12, capY, expW, 16));
-            const QRect expVal = visual(QRect(22 + holderW + 12, valY, expW, 24));
-            const QRect cvvCap = visual(QRect(22 + holderW + 12 + expW + 12, capY, cvvW, 16));
-            const QRect cvvVal = visual(QRect(22 + holderW + 12 + expW + 12, valY, cvvW, 24));
+            const QRect holderCap = visual(QRect(Metrics::s(22), capY, holderW, Metrics::s(16)));
+            const QRect holderVal = visual(QRect(Metrics::s(22), valY, holderW, Metrics::s(24)));
+            const QRect expCap = visual(QRect(22 + holderW + 12, capY, expW, Metrics::s(16)));
+            const QRect expVal = visual(QRect(22 + holderW + 12, valY, expW, Metrics::s(24)));
+            const QRect cvvCap = visual(QRect(22 + holderW + 12 + expW + 12, capY, cvvW, Metrics::s(16)));
+            const QRect cvvVal = visual(QRect(22 + holderW + 12 + expW + 12, valY, cvvW, Metrics::s(24)));
 
             painter.setFont(Type::captionStrong());
             painter.setPen(inkMuted);
@@ -626,7 +631,8 @@ namespace Qafl::TypeCards
             const auto colors = current();
             painter.setBrush(QColor(0xFFFFFF));
             painter.setPen(QPen(QColor(colors.borderStrong), 1.0));
-            painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 12.0, 12.0);
+            painter.drawRoundedRect(
+                QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(12.0), Metrics::sf(12.0));
         }
     };
 
@@ -648,15 +654,15 @@ namespace Qafl::TypeCards
             if (!objectPrefix.isEmpty()) {
                 setObjectName(objectPrefix + QStringLiteral("Row"));
             }
-            setMinimumHeight(44);
+            setMinimumHeight(Metrics::s(44));
 
             auto* rowLayout = new QHBoxLayout(this);
-            rowLayout->setContentsMargins(16, 7, 16, 7);
-            rowLayout->setSpacing(12);
+            rowLayout->setContentsMargins(Metrics::margins(16, 7));
+            rowLayout->setSpacing(Metrics::s(Metrics::Space3));
 
             auto* col = new QVBoxLayout;
             col->setContentsMargins(0, 0, 0, 0);
-            col->setSpacing(2);
+            col->setSpacing(Metrics::s(2));
 
             m_title = new QLabel(labelText, this);
             m_title->setTextFormat(Qt::PlainText);
@@ -677,7 +683,7 @@ namespace Qafl::TypeCards
 
             auto* actions = new QHBoxLayout;
             actions->setContentsMargins(0, 0, 0, 0);
-            actions->setSpacing(4);
+            actions->setSpacing(Metrics::s(Metrics::Space1));
 
             if (m_protected) {
                 m_toggle = new QToolButton(this);

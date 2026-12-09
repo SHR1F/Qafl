@@ -18,6 +18,7 @@
 #pragma once
 
 #include <QDebug>
+#include <QtGlobal>
 #include <QString>
 #include <QVector>
 
@@ -33,6 +34,19 @@
 // Every attempt is logged with qInfo() as "[perf] <label> attempt N: ...".
 namespace QaflPerf
 {
+    // Whole-process budgets (cold start) depend on the machine far more than per-operation
+    // ones. GitHub's shared Windows runners measure about 1.6x slower than a developer machine,
+    // so these budgets are doubled there. QAFL_PERF_CI_SCALE (>= 1) overrides the factor.
+    inline double machineBudgetScale()
+    {
+        bool ok = false;
+        const double forced = qEnvironmentVariable("QAFL_PERF_CI_SCALE").toDouble(&ok);
+        if (ok && forced >= 1.0) {
+            return forced;
+        }
+        return qEnvironmentVariableIsSet("GITHUB_ACTIONS") ? 2.0 : 1.0;
+    }
+
     struct Sample
     {
         QString label;

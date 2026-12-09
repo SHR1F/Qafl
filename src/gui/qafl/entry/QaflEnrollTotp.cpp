@@ -16,6 +16,7 @@
  */
 
 #include "gui/qafl/entry/QaflEnrollTotp.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflTokens.h"
@@ -304,7 +305,7 @@ namespace Qafl::EnrollTotp
         setObjectName(QStringLiteral("qaflEnrollTotpDialog"));
         setWindowTitle(tr("Save 2FA authenticator code"));
         setModal(true);
-        setMinimumWidth(460);
+        setMinimumWidth(Metrics::s(460));
 
         for (Entry* entry : matchedEntries) {
             if (entry) {
@@ -527,8 +528,8 @@ namespace Qafl::EnrollTotp
     void Dialog::buildUi()
     {
         auto* root = new QVBoxLayout(this);
-        root->setContentsMargins(20, 20, 20, 20);
-        root->setSpacing(12);
+        root->setContentsMargins(Metrics::margins(20, 20));
+        root->setSpacing(Metrics::s(Metrics::Space3));
 
         m_titleLabel = new QLabel(tr("Save 2FA code to your vault"), this);
         m_titleLabel->setWordWrap(true);
@@ -547,7 +548,7 @@ namespace Qafl::EnrollTotp
         m_errorBanner = new QFrame(this);
         m_errorBanner->setFrameShape(QFrame::NoFrame);
         auto* errLayout = new QVBoxLayout(m_errorBanner);
-        errLayout->setContentsMargins(12, 10, 12, 10);
+        errLayout->setContentsMargins(Metrics::margins(12, 10));
         m_errorLabel = new QLabel(m_errorBanner);
         m_errorLabel->setWordWrap(true);
         errLayout->addWidget(m_errorLabel);
@@ -556,7 +557,7 @@ namespace Qafl::EnrollTotp
         m_entryList = new QListWidget(this);
         m_entryList->setObjectName(QStringLiteral("qaflEnrollTotpEntryList"));
         m_entryList->setSelectionMode(QAbstractItemView::SingleSelection);
-        m_entryList->setMaximumHeight(160);
+        m_entryList->setMaximumHeight(Metrics::s(160));
         connect(m_entryList, &QListWidget::currentRowChanged, this, [this](int row) {
             if (row >= 0 && row < m_candidateEntries.size()) {
                 m_targetEntry = m_candidateEntries.at(row);
@@ -581,7 +582,7 @@ namespace Qafl::EnrollTotp
         m_replaceWarning->setObjectName(QStringLiteral("qaflEnrollTotpReplaceWarning"));
         m_replaceWarning->setFrameShape(QFrame::NoFrame);
         auto* warnLayout = new QVBoxLayout(m_replaceWarning);
-        warnLayout->setContentsMargins(12, 10, 12, 10);
+        warnLayout->setContentsMargins(Metrics::margins(12, 10));
         m_replaceWarningLabel = new QLabel(
             tr("This login already has a 2FA code saved. Continuing will replace the existing secret."),
             m_replaceWarning);
@@ -593,7 +594,7 @@ namespace Qafl::EnrollTotp
         m_mismatchBanner->setObjectName(QStringLiteral("qaflEnrollTotpMismatchBanner"));
         m_mismatchBanner->setFrameShape(QFrame::NoFrame);
         auto* mismatchLayout = new QVBoxLayout(m_mismatchBanner);
-        mismatchLayout->setContentsMargins(12, 10, 12, 10);
+        mismatchLayout->setContentsMargins(Metrics::margins(12, 10));
         m_mismatchLabel = new QLabel(m_mismatchBanner);
         m_mismatchLabel->setWordWrap(true);
         mismatchLayout->addWidget(m_mismatchLabel);
@@ -602,8 +603,8 @@ namespace Qafl::EnrollTotp
         m_previewCard = new QFrame(this);
         m_previewCard->setFrameShape(QFrame::NoFrame);
         auto* previewLayout = new QVBoxLayout(m_previewCard);
-        previewLayout->setContentsMargins(14, 12, 14, 12);
-        previewLayout->setSpacing(4);
+        previewLayout->setContentsMargins(Metrics::margins(14, 12));
+        previewLayout->setSpacing(Metrics::s(Metrics::Space1));
         auto* previewHeading = new QLabel(tr("Live verification code preview"), m_previewCard);
         previewLayout->addWidget(previewHeading);
         m_previewCodeLabel = new QLabel(m_previewCard);

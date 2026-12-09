@@ -19,6 +19,7 @@
 #define QAFL_WATCHTOWER_P_H
 
 #include "gui/qafl/safety/QaflWatchtower.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "core/Database.h"
 #include "core/Entry.h"
@@ -317,12 +318,12 @@ namespace Qafl::Watchtower
                 painter->setRenderHint(QPainter::Antialiasing);
                 const auto colors = current();
                 const bool header = index.data(DetailModel::HeaderRole).toBool();
-                const auto row = option.rect.adjusted(1, 1, -1, -3);
+                const auto row = option.rect.adjusted(1, 1, -1, Metrics::s(-3));
                 const bool selected = option.state.testFlag(QStyle::State_Selected);
                 painter->setPen(QColor(selected ? colors.accent : colors.borderSubtle));
                 painter->setBrush(header || selected ? QBrush(QColor(colors.accentSubtle))
                                                       : option.palette.brush(QPalette::Base));
-                painter->drawRoundedRect(row, 7, 7);
+                painter->drawRoundedRect(row, Metrics::sf(7), Metrics::sf(7));
                 const auto drawLine = [&](int top, const QString& text, const QFont& font, const QColor& color) {
                     const QRect bounds(row.left() + 10, top, row.width() - 20, QFontMetrics(font).height());
                     painter->setFont(font);

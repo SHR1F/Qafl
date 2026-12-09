@@ -248,8 +248,8 @@ namespace Qafl::Shell
             {
                 setObjectName(QStringLiteral("qaflNewItem"));
                 setFocusPolicy(Qt::StrongFocus);
-                setFixedHeight(ButtonHeight);
-                setIconSize({NewItemIconSize, NewItemIconSize});
+                setFixedHeight(Metrics::s(ButtonHeight));
+                setIconSize(Metrics::size(NewItemIconSize, NewItemIconSize));
                 setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
                 setProperty("qaflShellButton", true);
                 setProperty("qaflPrimaryButton", true);
@@ -257,7 +257,7 @@ namespace Qafl::Shell
                 refreshText();
                 refreshIcon();
                 installThemeRefresh(this, [this] {
-                    setIconSize({NewItemIconSize, NewItemIconSize});
+                    setIconSize(Metrics::size(NewItemIconSize, NewItemIconSize));
                     refreshIcon();
                     updateGeometry();
                     update();
@@ -277,7 +277,9 @@ namespace Qafl::Shell
             QSize sizeHint() const override
             {
                 const int textWidth = QFontMetrics(Type::bodyStrong()).horizontalAdvance(text());
-                return {NewItemHorizontalPadding * 2 + NewItemIconSize + NewItemIconGap + textWidth, ButtonHeight};
+                return {Metrics::s(NewItemHorizontalPadding) * 2 + Metrics::s(NewItemIconSize)
+                            + Metrics::s(NewItemIconGap) + textWidth,
+                        Metrics::s(ButtonHeight)};
             }
 
             QSize minimumSizeHint() const override
@@ -293,7 +295,7 @@ namespace Qafl::Shell
                 case QEvent::StyleChange:
                 case QEvent::ThemeChange:
                 case QEvent::EnabledChange:
-                    setIconSize({NewItemIconSize, NewItemIconSize});
+                    setIconSize(Metrics::size(NewItemIconSize, NewItemIconSize));
                     refreshIcon();
                     updateGeometry();
                     update();
@@ -331,7 +333,9 @@ namespace Qafl::Shell
                     painter.setPen(Qt::NoPen);
                 }
                 const qreal inset = isHighContrast() && hasFocus() ? focusRingWidth() / 2.0 : 0.5;
-                painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 8.0, 8.0);
+                painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset),
+                                        Metrics::sf(Metrics::RadiusContainer),
+                                        Metrics::sf(Metrics::RadiusContainer));
 
                 const QRect iconRect = visual(QRect(NewItemHorizontalPadding,
                                                     (height() - NewItemIconSize) / 2,
@@ -340,7 +344,8 @@ namespace Qafl::Shell
                 icon().paint(&painter, iconRect, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
 
                 const int textStart = NewItemHorizontalPadding + NewItemIconSize + NewItemIconGap;
-                const QRect textRect = visual(QRect(textStart, 0, qMax(0, width() - textStart - NewItemHorizontalPadding), height()));
+                const QRect textRect =
+                    visual(QRect(textStart, 0, qMax(0, width() - textStart - NewItemHorizontalPadding), height()));
                 painter.setFont(Type::bodyStrong());
                 painter.setPen(QColor(isEnabled() ? colors.accentOn : colors.textDisabled));
                 painter.drawText(textRect,
@@ -387,8 +392,8 @@ namespace Qafl::Shell
             button->setAccessibleName(label);
             button->setToolTip(label);
             button->setFocusPolicy(Qt::StrongFocus);
-            button->setFixedHeight(ButtonHeight);
-            button->setIconSize({18, 18});
+            button->setFixedHeight(Metrics::s(ButtonHeight));
+            button->setIconSize(Metrics::size(18, 18));
             button->setToolButtonStyle(Qt::ToolButtonTextOnly);
             button->setProperty("qaflShellButton", true);
             Type::apply(button, Type::bodyStrong);
@@ -496,10 +501,10 @@ namespace Qafl::Shell
                 const bool active = isDown() || (menu() && menu()->isVisible());
                 painter.setBrush(active || underMouse() ? QColor(colors.bgControlHover) : Qt::transparent);
                 painter.setPen(showFocus ? QPen(QColor(colors.accent), focusRingWidth(1.5)) : QPen(Qt::NoPen));
-                painter.drawRoundedRect(frame, 9, 9);
+                painter.drawRoundedRect(frame, Metrics::sf(9), Metrics::sf(9));
 
                 const int crestSide = Metrics::s(28);
-                const QRect crestRect = visual(QRect(6, (height() - crestSide) / 2, crestSide, crestSide));
+                const QRect crestRect = visual(QRect(Metrics::s(6), (height() - crestSide) / 2, crestSide, crestSide));
                 icon().paint(&painter, crestRect, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
 
                 const int textStart = 6 + crestSide + 8;
@@ -658,7 +663,7 @@ namespace Qafl::Shell
             void paintEvent(QPaintEvent*) override
             {
                 const auto colors = current();
-                const auto pill = rect().adjusted(4, 1, -4, -1);
+                const auto pill = rect().adjusted(Metrics::s(4), 1, Metrics::s(-4), -1);
                 const auto visual = [this](const QRect& bounds) {
                     return QStyle::visualRect(layoutDirection(), rect(), bounds);
                 };
@@ -668,7 +673,8 @@ namespace Qafl::Shell
                 if (isChecked()) {
                     painter.setPen(hasFocus() ? QPen(QColor(colors.accent), focusRingWidth(1.5)) : QPen(Qt::NoPen));
                     painter.setBrush(QColor(colors.accentSubtle));
-                    painter.drawRoundedRect(pill, 8, 8);
+                    painter.drawRoundedRect(
+                        pill, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
                 } else {
                     const qreal h = (std::max)(m_hover.value(), underMouse() && !Motion::enabled() ? 1.0 : 0.0);
                     if (h > 0.005) {
@@ -680,32 +686,38 @@ namespace Qafl::Shell
                         tint.setAlpha(qRound((dark ? 26.0 : 20.0) * h));
                         painter.setPen(Qt::NoPen);
                         painter.setBrush(lift);
-                        painter.drawRoundedRect(QRectF(pill), 8.0, 8.0);
+                        painter.drawRoundedRect(
+                            QRectF(pill), Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
                         painter.setBrush(tint);
-                        painter.drawRoundedRect(QRectF(pill), 8.0, 8.0);
+                        painter.drawRoundedRect(
+                            QRectF(pill), Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
                         QColor stroke(highContrast ? colors.borderStrong : colors.accent);
                         stroke.setAlpha(qRound((highContrast ? 210.0 : (dark ? 55.0 : 48.0)) * h));
                         painter.setPen(QPen(stroke, 1.0));
                         painter.setBrush(Qt::NoBrush);
-                        painter.drawRoundedRect(QRectF(pill).adjusted(0.5, 0.5, -0.5, -0.5), 8.0, 8.0);
+                        painter.drawRoundedRect(QRectF(pill).adjusted(0.5, 0.5, -0.5, -0.5),
+                                                Metrics::sf(Metrics::RadiusContainer),
+                                                Metrics::sf(Metrics::RadiusContainer));
                     }
                     if (hasFocus()) {
                         painter.setPen(QPen(QColor(colors.accent), focusRingWidth(1.5)));
                         painter.setBrush(Qt::NoBrush);
-                        painter.drawRoundedRect(pill, 8, 8);
+                        painter.drawRoundedRect(
+                            pill, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
                     }
                 }
                 if (isChecked()) {
                     painter.setPen(Qt::NoPen);
                     painter.setBrush(QColor(colors.accent));
                     const int barH = (std::max)(12, height() - 16);
-                    painter.drawRoundedRect(visual(QRect(4, (height() - barH) / 2, 3, barH)), 1.5, 1.5);
+                    painter.drawRoundedRect(
+                        visual(QRect(4, (height() - barH) / 2, 3, barH)), Metrics::sf(1.5), Metrics::sf(1.5));
                 }
 
                 const int iconSide = Metrics::iconSizeSmall();
-                const QRect iconRect = collapsed
-                    ? QRect((width() - iconSide) / 2, (height() - iconSide) / 2, iconSide, iconSide)
-                    : visual(QRect(13, (height() - iconSide) / 2, iconSide, iconSide));
+                const QRect iconRect =
+                    collapsed ? QRect((width() - iconSide) / 2, (height() - iconSide) / 2, iconSide, iconSide)
+                              : visual(QRect(Metrics::s(13), (height() - iconSide) / 2, iconSide, iconSide));
                 if (isEnabled() && isChecked()) {
                     const QColor tintColor(colors.accentSubtleText);
                     const qreal dpr = devicePixelRatioF();
@@ -842,14 +854,16 @@ namespace Qafl::Shell
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setBrush(QColor(colors.bgControl));
                 painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 7.0, 7.0);
+                painter.drawRoundedRect(
+                    QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(7.0), Metrics::sf(7.0));
 
                 if (m_pill.isAnimating()) {
                     const QRectF pillRect = m_pill.currentRect();
                     if (pillRect.isValid() && !pillRect.isEmpty()) {
                         painter.setBrush(QColor(colors.bgSurface));
                         painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderStrong), 1.0));
-                        painter.drawRoundedRect(pillRect.adjusted(0.5, 0.5, -0.5, -0.5), 5.0, 5.0);
+                        painter.drawRoundedRect(
+                            pillRect.adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(5.0), Metrics::sf(5.0));
                     }
                 }
             }
@@ -879,7 +893,7 @@ namespace Qafl::Shell
             explicit RailDivider(QWidget* parent)
                 : QWidget(parent)
             {
-                setFixedHeight(9);
+                setFixedHeight(Metrics::s(9));
                 setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
                 installThemeRefresh(this, [this] { update(); });
             }
@@ -888,7 +902,8 @@ namespace Qafl::Shell
             void paintEvent(QPaintEvent*) override
             {
                 QPainter painter(this);
-                painter.fillRect(QRect(8, height() / 2, qMax(0, width() - 16), 1), QColor(current().borderSubtle));
+                painter.fillRect(QRect(Metrics::s(8), height() / 2, qMax(0, width() - 16), 1),
+                                 QColor(current().borderSubtle));
             }
         };
 
@@ -918,14 +933,16 @@ namespace Qafl::Shell
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setBrush(QColor(colors.bgSurface));
                 painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8.0, 8.0);
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                                        Metrics::sf(Metrics::RadiusContainer),
+                                        Metrics::sf(Metrics::RadiusContainer));
             }
 
         private:
             void applyPalette()
             {
                 const bool active = isActive();
-                setContentsMargins(active ? QMargins(1, 1, 1, 1) : QMargins());
+                setContentsMargins(active ? Metrics::margins(1, 1) : QMargins());
                 const auto colors = current();
                 QPalette pal = palette();
                 pal.setColor(QPalette::Window, QColor(colors.bgSurface));
@@ -968,7 +985,10 @@ namespace Qafl::Shell
                     return;
                 }
                 const bool rtl = layoutDirection() == Qt::RightToLeft;
-                setContentsMargins(rtl ? 8 : 0, 0, rtl ? 0 : 8, 8);
+                setContentsMargins(rtl ? Metrics::s(Metrics::Space2) : 0,
+                                   0,
+                                   rtl ? 0 : Metrics::s(Metrics::Space2),
+                                   Metrics::s(Metrics::Space2));
             }
 
             void applyColors()
@@ -994,7 +1014,7 @@ namespace Qafl::Shell
                 setAutoRaise(true);
                 setFocusPolicy(Qt::StrongFocus);
                 setCursor(Qt::PointingHandCursor);
-                setFixedHeight(24);
+                setFixedHeight(Metrics::s(24));
                 setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
                 Type::apply(this, Type::captionStrong);
             }
@@ -1011,18 +1031,19 @@ namespace Qafl::Shell
                 if (isChecked() && !sliding) {
                     painter.setBrush(QColor(colors.bgSurface));
                     painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderStrong), 1.0));
-                    painter.drawRoundedRect(frame, 5.0, 5.0);
+                    painter.drawRoundedRect(frame, Metrics::sf(5.0), Metrics::sf(5.0));
                 } else if (!isChecked() && (underMouse() || isDown())) {
                     painter.setBrush(QColor(colors.bgControlHover));
                     painter.setPen(Qt::NoPen);
-                    painter.drawRoundedRect(frame, 5.0, 5.0);
+                    painter.drawRoundedRect(frame, Metrics::sf(5.0), Metrics::sf(5.0));
                 }
                 if (hasFocus()) {
                     const qreal ring = focusRingWidth(1.5);
                     const qreal inset = ring / 2.0;
                     painter.setBrush(Qt::NoBrush);
                     painter.setPen(QPen(QColor(colors.accent), ring));
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 5.5, 5.5);
+                    painter.drawRoundedRect(
+                        QRectF(rect()).adjusted(inset, inset, -inset, -inset), Metrics::sf(5.5), Metrics::sf(5.5));
                 }
                 painter.setFont(font());
                 painter.setPen(QColor(isChecked() ? colors.textPrimary : colors.textSecondary));
@@ -1042,7 +1063,7 @@ namespace Qafl::Shell
                 setAccessibleName(title);
                 setCheckable(true);
                 setFocusPolicy(Qt::StrongFocus);
-                setMinimumHeight(28);
+                setMinimumHeight(Metrics::s(28));
                 setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
                 Type::apply(this, Type::subtitle);
             }
@@ -1055,7 +1076,7 @@ namespace Qafl::Shell
             QSize sizeHint() const override
             {
                 auto size = QToolButton::sizeHint();
-                size.setHeight(qMax(minimumHeight(), fontMetrics().height() + 8));
+                size.setHeight(qMax(minimumHeight(), fontMetrics().height() + Metrics::s(8)));
                 return size;
             }
 
@@ -1080,23 +1101,24 @@ namespace Qafl::Shell
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
                 const auto colors = current();
-                const auto pill = rect().adjusted(4, 1, -4, -1);
+                const auto pill = rect().adjusted(Metrics::s(4), 1, Metrics::s(-4), -1);
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(isEnabled() && underMouse() ? QColor(colors.bgControlHover) : Qt::transparent);
                 if (hasFocus()) {
                     painter.setPen(QPen(QColor(colors.accent), 1.5));
                 }
-                painter.drawRoundedRect(pill, 6, 6);
+                painter.drawRoundedRect(pill, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
 
                 QStyleOption branch;
                 branch.initFrom(this);
                 branch.state |= QStyle::State_Children;
                 branch.state.setFlag(QStyle::State_Open, isChecked());
-                branch.rect = QStyle::visualRect(layoutDirection(), rect(), QRect(8, 0, 16, height()));
+                branch.rect =
+                    QStyle::visualRect(layoutDirection(), rect(), QRect(Metrics::s(8), 0, Metrics::s(16), height()));
                 Painter::drawPrimitive(QStyle::PE_IndicatorBranch, &branch, &painter, this);
 
                 painter.setPen(QColor(isEnabled() ? colors.textSecondary : colors.textDisabled));
-                const auto labelRect = rect().adjusted(28, 0, -8, 0);
+                const auto labelRect = rect().adjusted(Metrics::s(28), 0, Metrics::s(-8), 0);
                 const auto label = painter.fontMetrics().elidedText(text(), Qt::ElideRight, labelRect.width());
                 painter.drawText(QStyle::visualRect(layoutDirection(), rect(), labelRect),
                                  QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
@@ -1398,14 +1420,15 @@ namespace Qafl::Shell
                 // Unified full-row selection/hover pill clipped to opt.rect so it joins seamlessly with QaflPainter's branch pass.
                 const int viewportW = (m_view && m_view->viewport()) ? m_view->viewport()->width() : rect.right() + 1;
                 const QRect fullRow(0, rect.top(), viewportW, rect.height());
-                const QRectF pill = QRectF(fullRow).adjusted(4.0, 1.0, -4.0, -1.0);
+                const QRectF pill = QRectF(fullRow).adjusted(Metrics::sf(4.0), 1.0, Metrics::sf(-4.0), -1.0);
                 if (selected || hoverT > 0.005) {
                     painter->save();
                     painter->setClipRect(rect, Qt::IntersectClip);
                     if (selected) {
                         painter->setPen(Qt::NoPen);
                         painter->setBrush(QColor(colors.accentSubtle));
-                        painter->drawRoundedRect(pill, 8.0, 8.0);
+                        painter->drawRoundedRect(
+                            pill, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
                         // Depth-0 root rows have no branch column when rootIsDecorated is false, so paint the
                         // single leading accent bar here only when opt.rect contains the row's leading edge.
                         const bool rtl = opt.direction == Qt::RightToLeft;
@@ -1414,9 +1437,10 @@ namespace Qafl::Shell
                             const int barX = rtl ? fullRow.right() - 4 - 3 + 1 : fullRow.left() + 4;
                             const int barH = (std::max)(10, fullRow.height() - 16);
                             painter->setBrush(QColor(colors.accent));
-                            painter->drawRoundedRect(QRectF(barX, fullRow.top() + (fullRow.height() - barH) / 2.0, 3.0, barH),
-                                                     1.5,
-                                                     1.5);
+                            painter->drawRoundedRect(
+                                QRectF(barX, fullRow.top() + (fullRow.height() - barH) / 2.0, 3.0, barH),
+                                Metrics::sf(1.5),
+                                Metrics::sf(1.5));
                         }
                     } else {
                         const bool dark = isDark();
@@ -1427,14 +1451,18 @@ namespace Qafl::Shell
                         tint.setAlpha(qRound((dark ? 26.0 : 20.0) * hoverT));
                         painter->setPen(Qt::NoPen);
                         painter->setBrush(lift);
-                        painter->drawRoundedRect(pill, 8.0, 8.0);
+                        painter->drawRoundedRect(
+                            pill, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
                         painter->setBrush(tint);
-                        painter->drawRoundedRect(pill, 8.0, 8.0);
+                        painter->drawRoundedRect(
+                            pill, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
                         QColor stroke(highContrast ? colors.borderStrong : colors.accent);
                         stroke.setAlpha(qRound((highContrast ? 210.0 : (dark ? 55.0 : 48.0)) * hoverT));
                         painter->setPen(QPen(stroke, 1.0));
                         painter->setBrush(Qt::NoBrush);
-                        painter->drawRoundedRect(pill.adjusted(0.5, 0.5, -0.5, -0.5), 8.0, 8.0);
+                        painter->drawRoundedRect(pill.adjusted(0.5, 0.5, -0.5, -0.5),
+                                                 Metrics::sf(Metrics::RadiusContainer),
+                                                 Metrics::sf(Metrics::RadiusContainer));
                     }
                     painter->restore();
                 }
@@ -1451,7 +1479,8 @@ namespace Qafl::Shell
                     const FolderBadgeSpec badge = folderBadgeSpec(opt.text, expanded, colors);
                     painter->setPen(Qt::NoPen);
                     painter->setBrush(badge.bg);
-                    painter->drawRoundedRect(QRectF(badgeRect), 6.0, 6.0);
+                    painter->drawRoundedRect(
+                        QRectF(badgeRect), Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
 
                     const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
                     const QString cacheKey = QStringLiteral("qafl_fb_%1_%2_%3_%4")
@@ -1523,7 +1552,9 @@ namespace Qafl::Shell
                     painter->setClipRect(rect, Qt::IntersectClip);
                     painter->setPen(QPen(QColor(colors.accent), focusRingWidth(1.5)));
                     painter->setBrush(Qt::NoBrush);
-                    painter->drawRoundedRect(pill.adjusted(0.75, 0.75, -0.75, -0.75), 8.0, 8.0);
+                    painter->drawRoundedRect(pill.adjusted(0.75, 0.75, -0.75, -0.75),
+                                             Metrics::sf(Metrics::RadiusContainer),
+                                             Metrics::sf(Metrics::RadiusContainer));
                     painter->restore();
                 }
                 painter->restore();
@@ -1598,6 +1629,8 @@ namespace Qafl::Shell
             void openSafetyEntry(Entry* entry, bool rotate);
 
             void bindSafetyAnalysis();
+
+            void onDatabaseUnlocked();
 
             void setSafetyAttention(int count);
 
@@ -1775,7 +1808,7 @@ namespace Qafl::Shell
                 setAutoRaise(true);
                 setFocusPolicy(Qt::StrongFocus);
                 setCursor(Qt::PointingHandCursor);
-                setFixedHeight(ButtonHeight - 6);
+                setFixedHeight(Metrics::s(ButtonHeight) - Metrics::s(6));
                 setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
                 Type::apply(this, Type::captionStrong);
                 refreshText();
@@ -1804,7 +1837,7 @@ namespace Qafl::Shell
 
             QSize sizeHint() const override
             {
-                return {ButtonHeight - 4, ButtonHeight - 6};
+                return {Metrics::s(ButtonHeight) - Metrics::s(4), Metrics::s(ButtonHeight) - Metrics::s(6)};
             }
 
             QSize minimumSizeHint() const override
@@ -1833,18 +1866,19 @@ namespace Qafl::Shell
                 if (isChecked() && !sliding) {
                     painter.setBrush(QColor(colors.bgSurface));
                     painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderStrong), 1.0));
-                    painter.drawRoundedRect(bounds, 5.0, 5.0);
+                    painter.drawRoundedRect(bounds, Metrics::sf(5.0), Metrics::sf(5.0));
                 } else if (!isChecked() && (underMouse() || isDown())) {
                     painter.setBrush(QColor(colors.bgControlHover));
                     painter.setPen(Qt::NoPen);
-                    painter.drawRoundedRect(bounds, 5.0, 5.0);
+                    painter.drawRoundedRect(bounds, Metrics::sf(5.0), Metrics::sf(5.0));
                 }
                 if (hasFocus()) {
                     const qreal ring = focusRingWidth(2.0);
                     const qreal inset = ring / 2.0;
                     painter.setBrush(Qt::NoBrush);
                     painter.setPen(QPen(QColor(colors.accent), ring));
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 5.0, 5.0);
+                    painter.drawRoundedRect(
+                        QRectF(rect()).adjusted(inset, inset, -inset, -inset), Metrics::sf(5.0), Metrics::sf(5.0));
                 }
                 const QColor fg(isChecked() ? colors.textPrimary : colors.textSecondary);
                 constexpr int IconSize = 15;
@@ -1892,13 +1926,13 @@ namespace Qafl::Shell
             {
                 setObjectName(QStringLiteral("qaflThemeSwitcher"));
                 setAccessibleName(Text::tr("Appearance"));
-                setFixedHeight(ButtonHeight);
+                setFixedHeight(Metrics::s(ButtonHeight));
                 setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
                 m_group->setExclusive(true);
 
                 auto* layout = new QHBoxLayout(this);
-                layout->setContentsMargins(3, 3, 3, 3);
-                layout->setSpacing(2);
+                layout->setContentsMargins(Metrics::margins(3, 3));
+                layout->setSpacing(Metrics::s(2));
 
                 const std::array<std::pair<const char*, QString>, 3> specs{{
                     {"qaflThemeLight", QStringLiteral("light")},
@@ -1920,8 +1954,8 @@ namespace Qafl::Shell
                 m_cycle->setAutoRaise(true);
                 m_cycle->setFocusPolicy(Qt::StrongFocus);
                 m_cycle->setCursor(Qt::PointingHandCursor);
-                m_cycle->setFixedHeight(ButtonHeight - 6);
-                m_cycle->setIconSize({14, 14});
+                m_cycle->setFixedHeight(Metrics::s(ButtonHeight) - Metrics::s(6));
+                m_cycle->setIconSize(Metrics::size(14, 14));
                 m_cycle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
                 Type::apply(m_cycle, Type::captionStrong);
                 connect(m_cycle, &QToolButton::clicked, this, [] {
@@ -2019,7 +2053,9 @@ namespace Qafl::Shell
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setBrush(QColor(colors.bgControl));
                 painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8.0, 8.0);
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                                        Metrics::sf(Metrics::RadiusContainer),
+                                        Metrics::sf(Metrics::RadiusContainer));
 
                 const bool sliding = !m_compact && m_pill.isAnimating();
                 if (property("qaflPillSliding").toBool() != sliding) {
@@ -2030,7 +2066,8 @@ namespace Qafl::Shell
                     if (pillRect.isValid() && !pillRect.isEmpty()) {
                         painter.setBrush(QColor(colors.bgSurface));
                         painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderStrong), 1.0));
-                        painter.drawRoundedRect(pillRect.adjusted(0.5, 0.5, -0.5, -0.5), 5.0, 5.0);
+                        painter.drawRoundedRect(
+                            pillRect.adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(5.0), Metrics::sf(5.0));
                     }
                 }
             }
@@ -2088,8 +2125,8 @@ namespace Qafl::Shell
             auto* row = new QWidget(menu);
             row->setObjectName(QStringLiteral("qaflMoreThemeWidget"));
             auto* outer = new QVBoxLayout(row);
-            outer->setContentsMargins(10, 6, 10, 6);
-            outer->setSpacing(4);
+            outer->setContentsMargins(Metrics::margins(10, 6));
+            outer->setSpacing(Metrics::s(Metrics::Space1));
 
             auto* caption = new QLabel(Text::tr("Appearance"), row);
             caption->setObjectName(QStringLiteral("qaflMoreThemeLabel"));
@@ -2101,8 +2138,8 @@ namespace Qafl::Shell
             auto* track = new SegmentedTrack(row);
             track->setObjectName(QStringLiteral("qaflMoreThemeTrack"));
             auto* trackLayout = new QHBoxLayout(track);
-            trackLayout->setContentsMargins(2, 2, 2, 2);
-            trackLayout->setSpacing(2);
+            trackLayout->setContentsMargins(Metrics::margins(2, 2));
+            trackLayout->setSpacing(Metrics::s(2));
 
             auto* group = new QButtonGroup(row);
             group->setExclusive(true);

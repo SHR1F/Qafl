@@ -35,6 +35,10 @@ void ActionCollection::addAction(QAction* action)
 {
     if (!m_actions.contains(action)) {
         m_actions << action;
+        // QAFL-HOOK: drop destroyed actions from the process-wide list. Without this a deleted
+        // MainWindow left dangling QAction pointers behind, and the next window's
+        // initActionCollection()/restoreShortcuts() dereferenced freed memory.
+        connect(action, &QObject::destroyed, this, [this, action] { m_actions.removeAll(action); });
     }
 }
 

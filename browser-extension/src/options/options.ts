@@ -9,11 +9,20 @@ const feedback = document.querySelector<HTMLElement>('#feedback')!;
 let view: ViewState = { connection: 'disconnected', vaultName: '', id: '', settings: defaults };
 let working = true;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let commands: chrome.commands.Command[] = [];
 render();
 void request<ViewState>({ type: 'state' }).then(state => { view = state; }).catch(showError).finally(() => {
   working = false;
   render();
 });
+void (async () => {
+  try {
+    commands = await chrome.commands?.getAll() ?? [];
+  } catch {
+    commands = [];
+  }
+  render();
+})();
 
 function showError() {
   feedback.textContent = localizer(view.settings)('error');
@@ -140,6 +149,24 @@ function render() {
   const neverTitle = never.querySelector('h2')!;
   neverTitle.id = 'never-title';
   neverTitle.tabIndex = -1;
+  const commandLabel = (command: chrome.commands.Command) => {
+    if (command.name === '_execute_action') return t('shortcutOpenPopup');
+    if (command.name === 'fill-login') return t('shortcutFillLogin');
+    if (command.name === 'generate-password') return t('shortcutGeneratePassword');
+    return command.description || command.name || '';
+  };
+  const shortcutRows = commands.map(command => node('div', 'row',
+    node('span', '', commandLabel(command)),
+    command.shortcut?.trim()
+      ? node('kbd', 'shortcut-key tech', command.shortcut)
+      : node('span', 'caption', t('shortcutNotSet'))));
+  const manage = button(t('manageShortcuts'), undefined, 'ghost link-button');
+  manage.addEventListener('click', () => {
+    void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+  });
+  const shortcuts = card(t('shortcuts'), 'key',
+    ...(shortcutRows.length ? shortcutRows : [node('div', 'row', node('span', 'caption', t('shortcutNotSet')))]),
+    node('div', 'row', node('span', ''), manage));
 
   main.replaceChildren(
     node('header', 'page-title', icon('crest', 36), node('div', '', node('h1', '', t('settings')), node('p', '', t('brand')))),
@@ -147,6 +174,7 @@ function render() {
     card(t('appearance'), 'settings', select('theme', themes), select('language', languages)),
     card(t('autofill'), 'key', toggle('inline', 'inlineIcon'), toggle('save', 'saveLogins'),
       toggle('otp', 'otp'), toggle('passkeys', 'passkeys'), toggle('autoSubmit', 'autoSubmit', 'autoSubmitHint'), clearRow),
+    shortcuts,
     never,
   );
 }

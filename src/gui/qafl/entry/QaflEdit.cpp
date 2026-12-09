@@ -5,6 +5,7 @@
 
 #include "gui/qafl/entry/QaflEdit.h"
 #include "gui/qafl/entry/QaflEditCard_p.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/qafl/shell/QaflLanguage.h"
@@ -110,11 +111,11 @@ namespace Qafl::Edit
                                    | Qt::AlignVCenter);
 
             if (const auto main = editor->findChild<QScrollArea*>("EditEntryWidgetMain")) {
-                main->widget()->setMaximumWidth(820);
+                main->widget()->setMaximumWidth(Metrics::s(820));
                 main->setAlignment(Qt::AlignLeading | Qt::AlignTop);
             }
             if (const auto notes = editor->findChild<QPlainTextEdit*>("notesEdit")) {
-                notes->setMaximumHeight(224);
+                notes->setMaximumHeight(Metrics::s(224));
                 if (const auto form = qobject_cast<QGridLayout*>(notes->parentWidget()->layout())) {
                     form->setRowStretch(form->rowCount(), 1);
                 }

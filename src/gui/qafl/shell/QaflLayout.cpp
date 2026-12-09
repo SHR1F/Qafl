@@ -33,6 +33,7 @@
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/qafl/entry/QaflQrScanner.h"
 #include "gui/qafl/safety/QaflSafetySummary.h"
 #include "gui/qafl/settings/QaflSettings.h"
@@ -86,6 +87,7 @@
 #include <QMouseEvent>
 #include <QMimeData>
 #include <QPainter>
+#include <QPointer>
 #include <QPushButton>
 #include <QRegularExpressionValidator>
 #include <QScreen>
@@ -130,7 +132,7 @@ namespace Qafl::Layout
                 , m_danger(danger)
             {
                 setObjectName(QLatin1String(name));
-                setFixedHeight(40);
+                setFixedHeight(Metrics::s(40));
                 setFocusPolicy(Qt::StrongFocus);
                 setAttribute(Qt::WA_Hover);
             }
@@ -160,20 +162,24 @@ namespace Qafl::Layout
                     painter.setPen(Qt::NoPen);
                     const auto pressed = isDown() && !isHighContrast();
                     painter.setBrush(QColor(pressed ? colors.borderSubtle : colors.bgControlHover));
-                    painter.drawRoundedRect(outline, 8, 8);
+                    painter.drawRoundedRect(
+                        outline, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
                 }
                 if (option.state.testFlag(QStyle::State_HasFocus)) {
                     const int ringWidth = focusRingWidth();
                     const qreal inset = ringWidth / 2.0;
                     painter.setPen(QPen(QColor(colors.accent), ringWidth));
                     painter.setBrush(Qt::NoBrush);
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 8, 8);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset),
+                                            Metrics::sf(Metrics::RadiusContainer),
+                                            Metrics::sf(Metrics::RadiusContainer));
                 }
 
                 const auto direction = layoutDirection();
-                const auto iconRect = QStyle::visualRect(direction, rect(), QRect(12, 11, 18, 18));
+                const auto iconRect = QStyle::visualRect(
+                    direction, rect(), QRect(Metrics::s(12), Metrics::s(11), Metrics::s(18), Metrics::s(18)));
                 icon().paint(&painter, iconRect, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
-                const auto label = rect().adjusted(40, 0, -12, 0);
+                const auto label = rect().adjusted(Metrics::s(40), 0, Metrics::s(-12), 0);
                 painter.setPen(QColor(!isEnabled() ? colors.textDisabled : m_danger ? colors.danger : colors.textPrimary));
                 painter.drawText(QStyle::visualRect(direction, rect(), label),
                                  QStyle::visualAlignment(direction, Qt::AlignLeading | Qt::AlignVCenter),
@@ -202,7 +208,7 @@ namespace Qafl::Layout
 
                 auto* body = new QWidget;
                 auto* layout = new QVBoxLayout(body);
-                layout->setContentsMargins(24, 22, 24, 22);
+                layout->setContentsMargins(Metrics::margins(24, 22));
                 layout->setSpacing(0);
                 m_heading = new QLabel(body);
                 m_heading->setObjectName(QStringLiteral("qaflBulkCount"));
@@ -213,17 +219,17 @@ namespace Qafl::Layout
                 layout->addSpacing(14);
 
                 m_tileStack = new QWidget(body);
-                m_tileStack->setFixedHeight(32);
+                m_tileStack->setFixedHeight(Metrics::s(32));
                 for (int i = 0; i < 5; ++i) {
                     auto* tile = new QLabel(m_tileStack);
                     tile->setObjectName(QStringLiteral("qaflBulkTile"));
-                    tile->setFixedSize(32, 32);
+                    tile->setFixedSize(Metrics::s(32), Metrics::s(32));
                     m_tiles.append(tile);
                 }
                 m_overflow = new QLabel(m_tileStack);
                 m_overflow->setObjectName(QStringLiteral("qaflBulkOverflow"));
                 m_overflow->setAlignment(Qt::AlignCenter);
-                m_overflow->setMinimumSize(32, 32);
+                m_overflow->setMinimumSize(Metrics::s(32), Metrics::s(32));
                 m_overflow->setAutoFillBackground(true);
                 setColor(m_overflow, &Tokens::bgSurfaceAlt, {QPalette::Window});
                 setColor(m_overflow, &Tokens::textSecondary, {QPalette::WindowText});
@@ -431,10 +437,12 @@ namespace Qafl::Layout
                 const auto direction = m_tileStack->layoutDirection();
                 for (int i = 0; i < m_tiles.size(); ++i) {
                     auto* tile = m_tiles.at(i);
-                    tile->setGeometry(QStyle::visualRect(direction, bounds, QRect(i * step, 0, 32, 32)));
+                    tile->setGeometry(QStyle::visualRect(
+                        direction, bounds, QRect(i * Metrics::s(step), 0, Metrics::s(32), Metrics::s(32))));
                 }
-                const int width = qMax(32, m_overflow->sizeHint().width() + 12);
-                const QRect overflow(m_tiles.size() * step + 10, 0, width, 32);
+                const int width = qMax(Metrics::s(32), m_overflow->sizeHint().width() + Metrics::s(12));
+                const QRect overflow(
+                    static_cast<int>(m_tiles.size()) * Metrics::s(step) + Metrics::s(10), 0, width, Metrics::s(32));
                 m_overflow->setGeometry(QStyle::visualRect(direction, bounds, overflow));
             }
 
@@ -601,6 +609,7 @@ namespace Qafl::Layout
                               QHBoxLayout* splitterLayout,
                               QWidget* message)
     {
+        const Qafl::Trace::Scope trace("cold-layout-polish-databasewidget");
         IconTheme::watchDatabaseIcons(groupView, [groupView] { groupView->viewport()->update(); });
         IconTheme::watchDatabaseIcons(entryView, [entryView] { entryView->viewport()->update(); });
         QObject::connect(&Settings::changes(), &Settings::Changes::letterTilesChanged, entryView, [entryView] {
@@ -613,41 +622,69 @@ namespace Qafl::Layout
             return;
         }
 
-        polishSidebarView(groupView);
-        polishSidebarView(tagView);
-        groupView->setAccessibleName(QCoreApplication::translate("Qafl::Shell", "Folders"));
-        tagView->setAccessibleName(QCoreApplication::translate("MainWindow", "Tags"));
-        entryView->setAccessibleName(QCoreApplication::translate("Qafl::QaflCommandPalette", "Items"));
-        groupView->header()->setSectionResizeMode(QHeaderView::Stretch);
-        groupSplitter->setMinimumWidth(180);
-        entryView->setFrameShape(QFrame::NoFrame);
+        // Cold start shows the locked unlock screen first: the main (unlocked) view polish below
+        // only matters after the first unlock, so defer it until then for a locked vault. The
+        // icon-watch connects above already ran, so theme changes still refresh the hidden views.
+        const auto applyActivePolish = [mainSplitter, groupSplitter, previewSplitter, groupView, tagView, tagsTitle, entryView, mainLayout, splitterLayout, message] {
+            polishSidebarView(groupView);
+            polishSidebarView(tagView);
+            groupView->setAccessibleName(QCoreApplication::translate("Qafl::Shell", "Folders"));
+            tagView->setAccessibleName(QCoreApplication::translate("MainWindow", "Tags"));
+            entryView->setAccessibleName(QCoreApplication::translate("Qafl::QaflCommandPalette", "Items"));
+            groupView->header()->setSectionResizeMode(QHeaderView::Stretch);
+            groupSplitter->setMinimumWidth(Metrics::s(180));
+            entryView->setFrameShape(QFrame::NoFrame);
 
-        mainLayout->setContentsMargins(0, 0, 0, 0);
-        splitterLayout->setContentsMargins(0, 0, 0, 0);
+            mainLayout->setContentsMargins(0, 0, 0, 0);
+            splitterLayout->setContentsMargins(0, 0, 0, 0);
 
-        // Keep the banner's outer inset local to the banner and reclaim it when hidden.
-        mainLayout->removeWidget(message);
-        auto bannerLayout = new QHBoxLayout;
-        mainLayout->insertLayout(0, bannerLayout);
-        bannerLayout->addWidget(message);
-        followVisibility(message, [bannerLayout](bool visible) {
-            bannerLayout->setContentsMargins(visible ? QMargins(8, 8, 8, 0) : QMargins());
-        });
+            // Keep the banner's outer inset local to the banner and reclaim it when hidden.
+            mainLayout->removeWidget(message);
+            auto bannerLayout = new QHBoxLayout;
+            mainLayout->insertLayout(0, bannerLayout);
+            bannerLayout->addWidget(message);
+            followVisibility(message, [bannerLayout](bool visible) {
+                bannerLayout->setContentsMargins(visible ? QMargins(Metrics::s(Metrics::Space2),
+                                                                    Metrics::s(Metrics::Space2),
+                                                                    Metrics::s(Metrics::Space2),
+                                                                    0)
+                                                         : QMargins());
+            });
 
-        for (auto splitter : {mainSplitter, groupSplitter, previewSplitter}) {
-            splitter->setHandleWidth(HandleWidth);
-        }
-        polishTagsSection(groupSplitter, tagView, tagsTitle);
-        if (auto layout = qobject_cast<QVBoxLayout*>(previewSplitter->parentWidget()->layout())) {
-            Cards::addSortControl(qobject_cast<EntryView*>(entryView), layout, previewSplitter);
-        }
-        restorePreviewOnShow(previewSplitter);
-        auto* preview = qobject_cast<EntryPreviewWidget*>(previewSplitter->widget(1));
-        new BulkSelection(databaseWidget(preview), preview);
-        QObject::connect(&Settings::changes(), &Settings::Changes::listStyleChanged, previewSplitter, [previewSplitter] {
+            for (auto splitter : {mainSplitter, groupSplitter, previewSplitter}) {
+                splitter->setHandleWidth(HandleWidth);
+            }
+            {
+                const Qafl::Trace::Scope trace("cold-layout-tagssection");
+                polishTagsSection(groupSplitter, tagView, tagsTitle);
+            }
+            if (auto layout = qobject_cast<QVBoxLayout*>(previewSplitter->parentWidget()->layout())) {
+                Cards::addSortControl(qobject_cast<EntryView*>(entryView), layout, previewSplitter);
+            }
+            restorePreviewOnShow(previewSplitter);
+            auto* preview = qobject_cast<EntryPreviewWidget*>(previewSplitter->widget(1));
+            new BulkSelection(databaseWidget(preview), preview);
+            QObject::connect(&Settings::changes(), &Settings::Changes::listStyleChanged, previewSplitter, [previewSplitter] {
+                applyPreviewLayout(previewSplitter);
+            });
             applyPreviewLayout(previewSplitter);
-        });
-        applyPreviewLayout(previewSplitter);
+        };
+
+        auto* vault = databaseWidget(groupSplitter);
+        const auto* database = vault ? vault->database().data() : nullptr;
+        if (vault && database && !database->key()) {
+            const QPointer<DatabaseWidget> vaultPtr(vault);
+            const auto done = std::make_shared<bool>(false);
+            QObject::connect(vault, &DatabaseWidget::databaseUnlocked, vault, [vaultPtr, done, applyActivePolish] {
+                if (vaultPtr && !*done) {
+                    *done = true;
+                    const Qafl::Trace::Scope trace("cold-layout-polish-deferred");
+                    applyActivePolish();
+                }
+            });
+            return;
+        }
+        applyActivePolish();
     }
 
     QList<int> previewSplitterSizes(const QSplitter* splitter)

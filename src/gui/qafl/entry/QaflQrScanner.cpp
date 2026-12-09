@@ -16,6 +16,7 @@
  */
 
 #include "gui/qafl/entry/QaflQrScanner.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflTokens.h"
@@ -95,7 +96,7 @@ namespace Qafl::QrScanner
                 setAttribute(Qt::WA_ShowWithoutActivating, true);
                 setAttribute(Qt::WA_TranslucentBackground, true);
                 auto* layout = new QHBoxLayout(this);
-                layout->setContentsMargins(16, 10, 16, 10);
+                layout->setContentsMargins(Metrics::margins(16, 10));
                 m_label = new QLabel(this);
                 m_label->setTextFormat(Qt::PlainText);
                 Qafl::Type::apply(m_label, Qafl::Type::bodyStrong);
@@ -112,7 +113,7 @@ namespace Qafl::QrScanner
                 adjustSize();
                 if (const QScreen* primary = QGuiApplication::primaryScreen()) {
                     const QRect g = primary->availableGeometry();
-                    move(g.center().x() - width() / 2, g.top() + 28);
+                    move(g.center().x() - width() / 2, g.top() + Metrics::s(28));
                 }
                 update();
             }
@@ -125,7 +126,8 @@ namespace Qafl::QrScanner
                 const Tokens tok = Qafl::current();
                 painter.setBrush(QColor(tok.bgSurface));
                 painter.setPen(QPen(QColor(tok.accent), 1.5));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(1.0, 1.0, -1.0, -1.0), 10.0, 10.0);
+                painter.drawRoundedRect(
+                    QRectF(rect()).adjusted(1.0, 1.0, -1.0, -1.0), Metrics::sf(10.0), Metrics::sf(10.0));
             }
 
         private:
@@ -674,7 +676,7 @@ namespace Qafl::QrScanner
         painter.setRenderHint(QPainter::Antialiasing, true);
         painter.setBrush(QColor(tok.bgSurface));
         painter.setPen(QPen(QColor(tok.borderStrong), 1.0));
-        painter.drawRoundedRect(pillRect, 10.0, 10.0);
+        painter.drawRoundedRect(pillRect, Metrics::sf(10.0), Metrics::sf(10.0));
 
         painter.setFont(Qafl::Type::bodyStrong());
         painter.setPen(QColor(tok.textPrimary));
@@ -682,7 +684,8 @@ namespace Qafl::QrScanner
 
         painter.setBrush(QColor(m_switchBtnHovered ? tok.accentHover : tok.accent));
         painter.setPen(Qt::NoPen);
-        painter.drawRoundedRect(switchBtnRect, 6.0, 6.0);
+        painter.drawRoundedRect(
+            switchBtnRect, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
         painter.setFont(Qafl::Type::captionStrong());
         painter.setPen(QColor(tok.accentOn));
         painter.drawText(switchBtnRect, Qt::AlignCenter, Text::tr("Switch window (3s)"));

@@ -15,9 +15,10 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "config-keepassx.h"
 #include "gui/qafl/onboarding/QaflOnboarding.h"
 #include "gui/qafl/onboarding/QaflOnboarding_p.h"
-#include "config-keepassx.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/qafl/shell/QaflLanguage.h"
@@ -30,6 +31,7 @@
 #endif
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "ui_DatabaseOpenWidget.h"
@@ -148,7 +150,8 @@ namespace Qafl
                     const auto type = event->type();
                     if (type == QEvent::Move || type == QEvent::Resize) {
                         // Only repaint the card frame margin, not the full window.
-                        update(m_card->geometry().adjusted(-12, -12, 12, 12));
+                        update(m_card->geometry().adjusted(
+                            Metrics::s(-12), Metrics::s(-12), Metrics::s(12), Metrics::s(12)));
                     }
                 }
                 return QWidget::eventFilter(watched, event);
@@ -238,7 +241,7 @@ namespace Qafl
                     const QRectF frameRect = QRectF(cardRect).adjusted(-0.5, -0.5, 0.5, 0.5);
                     painter.setPen(QPen(QColor(theme.borderSubtle), 1.0));
                     painter.setBrush(Qt::NoBrush);
-                    painter.drawRoundedRect(frameRect, 12.0, 12.0);
+                    painter.drawRoundedRect(frameRect, Metrics::sf(12.0), Metrics::sf(12.0));
                 }
             }
 
@@ -321,7 +324,7 @@ namespace Qafl
             {
                 setObjectName("qaflUnlockCrest");
                 setAttribute(Qt::WA_OpaquePaintEvent);
-                setFixedSize(76, 76);
+                setFixedSize(Metrics::s(76), Metrics::s(76));
             }
 
         protected:
@@ -334,9 +337,10 @@ namespace Qafl
                     const QColor brass(current().favoriteStar);
                     painter.setPen(QPen(brass, 1.5));
                     // Offset the app icon's 14.5px corner radius by the 4px gap and half the stroke.
-                    painter.drawRoundedRect(QRectF(1.25, 1.25, 73.5, 73.5), 19.25, 19.25);
+                    painter.drawRoundedRect(QRectF(1.25, 1.25, 73.5, 73.5), Metrics::sf(19.25), Metrics::sf(19.25));
                 }
-                painter.drawPixmap(QPointF(6, 6), icons()->applicationIcon().pixmap(QSize(64, 64), devicePixelRatioF()));
+                painter.drawPixmap(QPointF(6, 6),
+                                   icons()->applicationIcon().pixmap(Metrics::size(64, 64), devicePixelRatioF()));
             }
         };
 
@@ -434,7 +438,7 @@ namespace Qafl
                 setObjectName(QLatin1String(objectName));
                 setTextFormat(Qt::PlainText);
                 setAlignment(Qt::AlignCenter);
-                setContentsMargins(7, 1, 7, 1);
+                setContentsMargins(Metrics::margins(7, 1));
                 Type::apply(this, Type::captionStrong);
                 applyColors();
             }
@@ -740,7 +744,7 @@ namespace Qafl
                 pageLayout->setContentsMargins(0, 0, 0, 0);
                 pageLayout->addWidget(background);
                 auto centered = new QGridLayout(background);
-                centered->setContentsMargins(16, 16, 16, 16);
+                centered->setContentsMargins(Metrics::margins(16, 16));
                 centered->setSpacing(0);
                 centered->setRowStretch(0, 1);
                 centered->setRowStretch(2, 1);
@@ -750,13 +754,13 @@ namespace Qafl
                 card->setProperty("qaflUnlockCard", true);
                 card->setAttribute(Qt::WA_StyledBackground, false);
                 card->setAutoFillBackground(true);
-                card->setMaximumWidth(420);
+                card->setMaximumWidth(Metrics::s(420));
                 card->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
                 new UnlockCardSurfaceWatcher(card);
                 centered->addWidget(card, 1, 1);
 
                 auto content = new QVBoxLayout(card);
-                content->setContentsMargins(32, 32, 32, 32);
+                content->setContentsMargins(Metrics::margins(32, 32));
                 content->setSpacing(0);
                 auto unused = new QWidget(card);
                 unused->hide();
@@ -874,9 +878,9 @@ namespace Qafl
             static QHBoxLayout* keyRow(QVBoxLayout* layout, QLabel* label, const QString& text, const QString& icon)
             {
                 auto row = new QHBoxLayout;
-                row->setSpacing(8);
+                row->setSpacing(Metrics::s(Metrics::Space2));
                 auto glyph = new QLabel;
-                const auto size = QSize(16, 16);
+                const auto size = Metrics::size(16, 16);
                 glyph->setPixmap(icons()->icon(icon).pixmap(size, label->devicePixelRatioF()));
                 glyph->setFixedSize(size);
                 row->addWidget(glyph);
@@ -904,14 +908,14 @@ namespace Qafl
                 nameButton->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
                 styleLink(nameButton);
                 auto nameLayout = new QHBoxLayout(nameButton);
-                nameLayout->setContentsMargins(6, 4, 6, 4);
+                nameLayout->setContentsMargins(Metrics::margins(6, 4));
                 auto name = new ElidedLabel(nameButton);
                 name->setObjectName("qaflUnlockKeyFileName");
                 name->setTextFormat(Qt::PlainText);
                 name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
                 name->setAttribute(Qt::WA_TransparentForMouseEvents);
                 nameLayout->addWidget(name);
-                nameButton->setMinimumHeight(name->sizeHint().height() + 8);
+                nameButton->setMinimumHeight(name->sizeHint().height() + Metrics::s(8));
                 selectedLayout->addWidget(nameButton);
                 auto field = ui.keyFileLineEdit;
                 if (auto* pathEdit = qobject_cast<QLineEdit*>(field->focusProxy())) {
@@ -954,7 +958,7 @@ namespace Qafl
                 delete ui.hardwareKeyComponent->layout();
                 auto selector = new QVBoxLayout(ui.hardwareKeyComponent);
                 selector->setContentsMargins(0, 0, 0, 0);
-                selector->setSpacing(4);
+                selector->setSpacing(Metrics::s(Metrics::Space1));
                 selector->addWidget(ui.useHardwareKeyCheckBox);
                 selector->addWidget(ui.hardwareKeyCombo);
                 ui.hardwareKeyCombo->setMinimumWidth(0);
@@ -983,7 +987,7 @@ namespace Qafl
                 auto content = new QVBoxLayout(ui.mainPage);
                 content->setContentsMargins(0, 0, 0, 0);
                 content->setSpacing(0);
-                ui.enterPasswordComponentLayout->setSpacing(6);
+                ui.enterPasswordComponentLayout->setSpacing(Metrics::s(6));
                 ui.enterPasswordComponentLayout->setContentsMargins(0, 0, 0, 0);
                 ui.passwordLabel->setText(tr("Main password"));
                 ui.passwordLabel->setProperty("qaflSecondary", true);
@@ -991,7 +995,7 @@ namespace Qafl
                 ui.enterPasswordComponentLayout->removeWidget(ui.passwordLabel);
                 auto* passwordHeader = new QHBoxLayout;
                 passwordHeader->setContentsMargins(0, 0, 0, 0);
-                passwordHeader->setSpacing(6);
+                passwordHeader->setSpacing(Metrics::s(6));
                 passwordHeader->addWidget(ui.passwordLabel);
                 passwordHeader->addStretch(1);
                 auto* capsBadge = new UnlockStatusPill("qaflUnlockCapsBadge", true, ui.enterPasswordComponent);
@@ -1003,7 +1007,7 @@ namespace Qafl
                 ui.editPassword->setProperty("qaflSuppressCapsWarning", true);
                 auto edit = ui.editPassword->findChild<QLineEdit*>("passwordEdit");
                 ui.passwordLabel->setBuddy(edit);
-                edit->setFixedHeight(44);
+                edit->setFixedHeight(Metrics::s(44));
                 edit->setProperty("qaflUnlockPassword", true);
                 setLtrText(edit);
                 new UnlockInputStatusWatcher(page, ui.editPassword, edit, langBadge, capsBadge);
@@ -1058,7 +1062,7 @@ namespace Qafl
                     close->setText(QCoreApplication::translate("Qafl::Dialogs", "Close"));
                     close->setVisible(openAnother->isHidden());
                 }
-                unlock->setFixedHeight(44);
+                unlock->setFixedHeight(Metrics::s(44));
                 unlock->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
                 unlock->setProperty("qaflUnlockPrimary", true);
                 Type::apply(unlock, Type::bodyStrong);
@@ -1079,8 +1083,8 @@ namespace Qafl
                 box->setObjectName("qaflUnlockMethods");
                 box->setAttribute(Qt::WA_StyledBackground);
                 auto methods = new QVBoxLayout(box);
-                methods->setContentsMargins(14, 12, 14, 12);
-                methods->setSpacing(8);
+                methods->setContentsMargins(Metrics::margins(14, 12));
+                methods->setSpacing(Metrics::s(Metrics::Space2));
                 auto keyFileName = installKeyFileRow(methods, ui);
                 installHardwareRow(methods, ui);
                 content->addWidget(box);
@@ -1114,8 +1118,8 @@ namespace Qafl
                 auto* row = new QWidget(parent);
                 row->setObjectName(QStringLiteral("qaflUnlockOrDivider"));
                 auto* layout = new QHBoxLayout(row);
-                layout->setContentsMargins(0, 10, 0, 10);
-                layout->setSpacing(10);
+                layout->setContentsMargins(Metrics::margins(0, 10));
+                layout->setSpacing(Metrics::s(10));
                 auto makeRule = [row] {
                     auto* line = new QFrame(row);
                     line->setFrameShape(QFrame::HLine);
@@ -1140,15 +1144,15 @@ namespace Qafl
                 delete ui.quickUnlockPage->layout();
                 auto* layout = new QVBoxLayout(ui.quickUnlockPage);
                 layout->setContentsMargins(0, 0, 0, 0);
-                layout->setSpacing(4);
-                ui.quickUnlockButton->setMinimumHeight(44);
+                layout->setSpacing(Metrics::s(Metrics::Space1));
+                ui.quickUnlockButton->setMinimumHeight(Metrics::s(44));
                 ui.quickUnlockButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
                 ui.quickUnlockButton->setProperty("qaflUnlockPrimary", true);
-                ui.quickUnlockButton->setIconSize(QSize(20, 20));
+                ui.quickUnlockButton->setIconSize(Metrics::size(20, 20));
                 Type::apply(ui.quickUnlockButton, Type::bodyStrong);
                 layout->addWidget(ui.quickUnlockButton);
                 layout->addWidget(makeOrDivider(ui.quickUnlockPage));
-                ui.resetQuickUnlockButton->setMinimumHeight(36);
+                ui.resetQuickUnlockButton->setMinimumHeight(Metrics::s(36));
                 ui.resetQuickUnlockButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
                 styleLink(ui.resetQuickUnlockButton);
                 layout->addWidget(ui.resetQuickUnlockButton, 0, Qt::AlignHCenter);
@@ -1160,6 +1164,7 @@ namespace Qafl
     {
         void installUnlock(DatabaseOpenWidget* page, Ui::DatabaseOpenWidget& ui)
         {
+            const Qafl::Trace::Scope trace("cold-onboarding-unlock");
             UnlockCard::install(page, ui);
         }
 

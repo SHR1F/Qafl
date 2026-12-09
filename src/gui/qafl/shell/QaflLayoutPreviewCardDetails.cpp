@@ -161,7 +161,17 @@ namespace Qafl::Layout
                 return;
             }
             const int btnH = Metrics::buttonHeightSmall();
-            const bool compact = m_passwordRow && m_passwordRow->width() > 0 && m_passwordRow->width() < 460;
+            // Decide compact from the scroll viewport width, not the row width: the row width is
+            // driven by this scroll area's minimum-size feedback (text-mode buttons raise the
+            // minimum width, icon-only buttons lower it), which otherwise alternates forever
+            // between the two sizes when shown at a narrow preview width.
+            int compactWidth = m_passwordRow ? m_passwordRow->width() : 0;
+            if (m_entryScroll && !m_entryScroll->isHidden() && m_entryScroll->viewport()) {
+                const int sideMargins =
+                    m_cardsBody ? m_cardsBody->contentsMargins().left() + m_cardsBody->contentsMargins().right() : 0;
+                compactWidth = m_entryScroll->viewport()->width() - sideMargins;
+            }
+            const bool compact = compactWidth > 0 && compactWidth < 460;
             const QString revealLabel = m_ui->togglePasswordButton->isChecked() ? EntryPreviewWidget::tr("Hide")
                                                                                 : EntryPreviewWidget::tr("Reveal");
             const struct
@@ -299,7 +309,7 @@ namespace Qafl::Layout
                 auto* row = new QWidget(m_recoveryListContainer);
                 auto* rowLayout = new QHBoxLayout(row);
                 rowLayout->setContentsMargins(0, 0, 0, 0);
-                rowLayout->setSpacing(10);
+                rowLayout->setSpacing(Metrics::s(10));
 
                 auto* check = new QCheckBox(EntryPreviewWidget::tr("Used"), row);
                 check->setObjectName(QStringLiteral("qaflRecoveryItemCheck"));

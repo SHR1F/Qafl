@@ -295,8 +295,8 @@ namespace Qafl::SettingsPages
                 pqCard->setObjectName(QStringLiteral("qaflQuantumCallout"));
                 pqCard->setProperty("qaflSettingsCallout", QStringLiteral("info"));
                 auto* pqLayout = new QVBoxLayout(pqCard);
-                pqLayout->setContentsMargins(16, 14, 16, 14);
-                pqLayout->setSpacing(4);
+                pqLayout->setContentsMargins(Metrics::margins(16, 14));
+                pqLayout->setSpacing(Metrics::s(Metrics::Space1));
                 auto* pqTitle = new QLabel(Text::tr("About quantum computers"), pqCard);
                 pqTitle->setTextFormat(Qt::PlainText);
                 pqTitle->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);

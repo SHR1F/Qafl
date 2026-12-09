@@ -228,11 +228,14 @@ namespace Qafl::Layout
                 return;
             }
             m_active = cards;
-            m_preview->setMinimumWidth(cards ? Settings::MinimumCardWidth : 0);
+            m_preview->setMinimumWidth(cards ? Metrics::s(Settings::MinimumCardWidth) : 0);
             m_preview->setAutoFillBackground(true);
             m_ui->verticalLayout_7->setContentsMargins(0, 0, 0, 0);
-            m_ui->pageEntry->layout()->setContentsMargins(cards ? QMargins() : QMargins(16, 16, 16, 16));
-            m_ui->entryGeneralTab->layout()->setContentsMargins(cards ? QMargins() : QMargins(8, 4, 8, 0));
+            m_ui->pageEntry->layout()->setContentsMargins(cards ? QMargins() : Metrics::margins(16, 16));
+            m_ui->entryGeneralTab->layout()->setContentsMargins(
+                cards ? QMargins()
+                      : QMargins(
+                            Metrics::s(Metrics::Space2), Metrics::s(Metrics::Space1), Metrics::s(Metrics::Space2), 0));
             m_ui->entryTabWidget->setDocumentMode(cards);
             m_ui->entryTabWidget->tabBar()->setVisible(!cards);
             m_ui->entryTabWidget->setFocusProxy(cards ? nullptr : m_ui->entryTabWidget->tabBar());
@@ -240,15 +243,16 @@ namespace Qafl::Layout
                 m_ui->entryTabWidget->setCurrentIndex(0);
             }
             m_ui->groupTabWidget->setDocumentMode(cards);
-            m_ui->entryIcon->setFixedSize(cards ? IconTheme::DetailTileSize : 24,
-                                          cards ? IconTheme::DetailTileSize : 24);
-            m_ui->groupIcon->setFixedSize(cards ? 32 : 24, cards ? 32 : 24);
+            m_ui->entryIcon->setFixedSize(cards ? Metrics::s(IconTheme::DetailTileSize) : Metrics::s(24),
+                                          cards ? Metrics::s(IconTheme::DetailTileSize) : Metrics::s(24));
+            m_ui->groupIcon->setFixedSize(cards ? Metrics::s(32) : Metrics::s(24),
+                                          cards ? Metrics::s(32) : Metrics::s(24));
 
             m_fill->setCardsMode(cards);
             m_fill->setEntry(m_entry);
             m_favorite->setFocusPolicy(Qt::TabFocus);
-            m_favorite->setFixedSize(cards ? 28 : 24, cards ? 28 : 24);
-            m_favorite->setIconSize(cards ? QSize(17, 17) : QSize(16, 16));
+            m_favorite->setFixedSize(cards ? Metrics::s(28) : Metrics::s(24), cards ? Metrics::s(28) : Metrics::s(24));
+            m_favorite->setIconSize(cards ? Metrics::size(17, 17) : Metrics::size(16, 16));
 
             for (auto* button : {m_copyUsername,
                                  m_copyPassword,
@@ -258,8 +262,8 @@ namespace Qafl::Layout
                                  m_ui->toggleEntryNotesButton}) {
                 button->setAutoRaise(true);
                 button->setFocusPolicy(Qt::TabFocus);
-                button->setFixedSize(cards ? 28 : 24, cards ? 28 : 24);
-                button->setIconSize({16, 16});
+                button->setFixedSize(cards ? Metrics::s(28) : Metrics::s(24), cards ? Metrics::s(28) : Metrics::s(24));
+                button->setIconSize(Metrics::size(16, 16));
                 if (button == m_ui->toggleUsernameButton || button == m_ui->toggleEntryNotesButton) {
                     button->setProperty("qaflGhostToggle", cards);
                 }
@@ -268,7 +272,7 @@ namespace Qafl::Layout
                 for (auto* button : {m_ui->togglePasswordButton, m_largeTypePassword, m_copyPassword}) {
                     button->setToolButtonStyle(Qt::ToolButtonIconOnly);
                     button->setText({});
-                    button->setFixedSize(24, 24);
+                    button->setFixedSize(Metrics::s(24), Metrics::s(24));
                 }
             }
             m_ui->entryTotpButton->setFocusPolicy(Qt::TabFocus);
@@ -344,9 +348,9 @@ namespace Qafl::Layout
                 m_totp->setActive(true);
                 m_safety->setAvailable(true);
                 m_ui->entryUsernameLabel->setTextMargins(0, 0, 0, 0);
-                m_ui->entryAttributesTable->setMaximumHeight(160);
-                m_ui->entryAttachmentsWidget->setMaximumHeight(160);
-                m_ui->entryAutotypeTree->setMaximumHeight(120);
+                m_ui->entryAttributesTable->setMaximumHeight(Metrics::s(160));
+                m_ui->entryAttachmentsWidget->setMaximumHeight(Metrics::s(160));
+                m_ui->entryAutotypeTree->setMaximumHeight(Metrics::s(120));
             } else {
                 closeGuidedRotation();
                 m_clipboardCountdown->setActive(false);
@@ -456,7 +460,7 @@ namespace Qafl::Layout
                 refreshCardsSections(m_entry);
             }
             updateEntryNotesHeight();
-            m_ui->groupNotesTextEdit->setMaximumHeight(cards ? 128 : QWIDGETSIZE_MAX);
+            m_ui->groupNotesTextEdit->setMaximumHeight(cards ? Metrics::s(128) : QWIDGETSIZE_MAX);
             updateHeading();
             alignText();
             m_preview->update();

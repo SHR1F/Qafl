@@ -17,12 +17,14 @@
 
 #include "gui/qafl/home/QaflHome.h"
 #include "gui/qafl/home/QaflHome_p.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/qafl/onboarding/QaflOnboarding.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/shell/QaflShell.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -80,6 +82,7 @@ namespace Qafl::Home
         : QWidget(parent)
         , m_database(database)
     {
+        const Qafl::Trace::Scope trace("cold-home-widget");
         setObjectName(QStringLiteral("qaflHomePage"));
         setAccessibleName(Text::tr("Home"));
         setAutoFillBackground(true);
@@ -102,20 +105,20 @@ namespace Qafl::Home
         rootLayout->addWidget(m_scroll);
 
         auto* bodyLayout = new QHBoxLayout(m_body);
-        bodyLayout->setContentsMargins(28, 20, 28, 28);
+        bodyLayout->setContentsMargins(Metrics::s(28), Metrics::s(20), Metrics::s(28), Metrics::s(28));
         bodyLayout->setSpacing(0);
         bodyLayout->addStretch(1);
 
         m_column = new QWidget(m_body);
         m_column->setObjectName(QStringLiteral("qaflHomeColumn"));
-        m_column->setMaximumWidth(MaxColumnWidth);
+        m_column->setMaximumWidth(Metrics::s(MaxColumnWidth));
         m_column->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         bodyLayout->addWidget(m_column, 100);
         bodyLayout->addStretch(1);
 
         auto* col = new QVBoxLayout(m_column);
         col->setContentsMargins(0, 0, 0, 0);
-        col->setSpacing(16);
+        col->setSpacing(Metrics::s(Metrics::Space4));
 
         // 1. Greeting header with trailing-corner mashrabiya lattice L1.
         m_greetingHeader = new GreetingHeader(m_column);
@@ -125,12 +128,12 @@ namespace Qafl::Home
         m_nameCard = new CardFrame(m_column);
         m_nameCard->setObjectName(QStringLiteral("qaflHomeNameCard"));
         auto* nameLayout = new QVBoxLayout(m_nameCard);
-        nameLayout->setContentsMargins(20, 16, 20, 16);
-        nameLayout->setSpacing(10);
+        nameLayout->setContentsMargins(Metrics::margins(20, 16));
+        nameLayout->setSpacing(Metrics::s(10));
 
         auto* nameTextCol = new QVBoxLayout;
         nameTextCol->setContentsMargins(0, 0, 0, 0);
-        nameTextCol->setSpacing(2);
+        nameTextCol->setSpacing(Metrics::s(2));
         m_namePrompt = new QLabel(m_nameCard);
         m_namePrompt->setObjectName(QStringLiteral("qaflHomeNamePrompt"));
         m_namePrompt->setTextFormat(Qt::PlainText);
@@ -150,10 +153,10 @@ namespace Qafl::Home
 
         auto* nameInputRow = new QHBoxLayout;
         nameInputRow->setContentsMargins(0, 0, 0, 0);
-        nameInputRow->setSpacing(8);
+        nameInputRow->setSpacing(Metrics::s(Metrics::Space2));
         m_nameEdit = new QLineEdit(m_nameCard);
         m_nameEdit->setObjectName(QStringLiteral("qaflHomeNameEdit"));
-        m_nameEdit->setFixedHeight(34);
+        m_nameEdit->setFixedHeight(Metrics::s(34));
         m_nameEdit->setMaxLength(64);
         m_namePrompt->setBuddy(m_nameEdit);
 
@@ -163,7 +166,7 @@ namespace Qafl::Home
         m_nameSave->setAutoDefault(false);
         m_nameSave->setDefault(false);
         m_nameSave->setFocusPolicy(Qt::StrongFocus);
-        m_nameSave->setFixedHeight(34);
+        m_nameSave->setFixedHeight(Metrics::s(34));
         m_nameSave->setEnabled(false);
         Type::apply(m_nameSave, Type::controlLabel);
 
@@ -173,7 +176,7 @@ namespace Qafl::Home
         m_nameDismiss->setAutoDefault(false);
         m_nameDismiss->setDefault(false);
         m_nameDismiss->setFocusPolicy(Qt::StrongFocus);
-        m_nameDismiss->setFixedHeight(34);
+        m_nameDismiss->setFixedHeight(Metrics::s(34));
         Type::apply(m_nameDismiss, Type::controlLabelRegular);
 
         nameInputRow->addWidget(m_nameEdit, 1);
@@ -197,13 +200,12 @@ namespace Qafl::Home
         m_safetyCard = new CardFrame(m_column);
         m_safetyCard->setObjectName(QStringLiteral("qaflHomeSafetyCard"));
         auto* safetyLayout = new QHBoxLayout(m_safetyCard);
-        safetyLayout->setContentsMargins(20, 16, 20, 16);
-        safetyLayout->setSpacing(14);
-
+        safetyLayout->setContentsMargins(Metrics::margins(20, 16));
+        safetyLayout->setSpacing(Metrics::s(14));
 
         auto* safetyTextCol = new QVBoxLayout;
         safetyTextCol->setContentsMargins(0, 0, 0, 0);
-        safetyTextCol->setSpacing(2);
+        safetyTextCol->setSpacing(Metrics::s(2));
         m_safetyHeading = new QLabel(m_safetyCard);
         m_safetyHeading->setObjectName(QStringLiteral("qaflHomeSafetyHeading"));
         m_safetyHeading->setTextFormat(Qt::PlainText);
@@ -226,7 +228,7 @@ namespace Qafl::Home
         m_openSafetyButton->setAutoDefault(false);
         m_openSafetyButton->setDefault(false);
         m_openSafetyButton->setFocusPolicy(Qt::StrongFocus);
-        m_openSafetyButton->setFixedHeight(34);
+        m_openSafetyButton->setFixedHeight(Metrics::s(34));
         Type::apply(m_openSafetyButton, Type::controlLabelRegular);
         safetyLayout->addWidget(m_openSafetyButton, 0, Qt::AlignVCenter);
         col->addWidget(m_safetyCard);
@@ -235,7 +237,7 @@ namespace Qafl::Home
         // 4. Status row of three chips.
         auto* statusRow = new QHBoxLayout;
         statusRow->setContentsMargins(0, 0, 0, 0);
-        statusRow->setSpacing(10);
+        statusRow->setSpacing(Metrics::s(10));
         m_backupChip = new StatusChip("qaflHomeChipBackup", m_column);
         m_totpChip = new StatusChip("qaflHomeChipTotp", m_column);
         m_autoLockChip = new StatusChip("qaflHomeChipAutoLock", m_column);
@@ -251,8 +253,8 @@ namespace Qafl::Home
         auto* recentSection = new QWidget(m_column);
         recentSection->setObjectName(QStringLiteral("qaflHomeRecentSection"));
         auto* recentSectionLayout = new QVBoxLayout(recentSection);
-        recentSectionLayout->setContentsMargins(0, 4, 0, 0);
-        recentSectionLayout->setSpacing(8);
+        recentSectionLayout->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
+        recentSectionLayout->setSpacing(Metrics::s(Metrics::Space2));
 
         m_recentHeading = new QLabel(recentSection);
         m_recentHeading->setObjectName(QStringLiteral("qaflHomeRecentHeading"));
@@ -265,7 +267,7 @@ namespace Qafl::Home
         m_recentGridHost->setObjectName(QStringLiteral("qaflHomeRecentCard"));
         m_recentLayout = new QGridLayout(m_recentGridHost);
         m_recentLayout->setContentsMargins(0, 0, 0, 0);
-        m_recentLayout->setSpacing(FavoriteGap);
+        m_recentLayout->setSpacing(Metrics::s(FavoriteGap));
         recentSectionLayout->addWidget(m_recentGridHost);
 
         m_recentEmpty = new QLabel(recentSection);
@@ -282,8 +284,8 @@ namespace Qafl::Home
         auto* favoritesSection = new QWidget(m_column);
         favoritesSection->setObjectName(QStringLiteral("qaflHomeFavoritesSection"));
         auto* favoritesSectionLayout = new QVBoxLayout(favoritesSection);
-        favoritesSectionLayout->setContentsMargins(0, 4, 0, 0);
-        favoritesSectionLayout->setSpacing(8);
+        favoritesSectionLayout->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
+        favoritesSectionLayout->setSpacing(Metrics::s(Metrics::Space2));
 
         m_favoritesHeading = new QLabel(favoritesSection);
         m_favoritesHeading->setObjectName(QStringLiteral("qaflHomeFavoritesHeading"));
@@ -296,7 +298,7 @@ namespace Qafl::Home
         m_favoritesGridHost->setObjectName(QStringLiteral("qaflHomeFavoritesGrid"));
         m_favoritesGrid = new QGridLayout(m_favoritesGridHost);
         m_favoritesGrid->setContentsMargins(0, 0, 0, 0);
-        m_favoritesGrid->setSpacing(FavoriteGap);
+        m_favoritesGrid->setSpacing(Metrics::s(FavoriteGap));
         favoritesSectionLayout->addWidget(m_favoritesGridHost);
 
         m_favoritesEmpty = new QLabel(favoritesSection);
@@ -311,14 +313,14 @@ namespace Qafl::Home
 
         auto* quickSection = new QWidget(m_column);
         auto* quickLayout = new QVBoxLayout(quickSection);
-        quickLayout->setContentsMargins(0, 4, 0, 0);
-        quickLayout->setSpacing(8);
+        quickLayout->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
+        quickLayout->setSpacing(Metrics::s(Metrics::Space2));
         m_quickHeading = new QLabel(quickSection);
         m_quickHeading->setObjectName(QStringLiteral("qaflHomeQuickHeading"));
         Type::apply(m_quickHeading, Type::subtitle);
         quickLayout->addWidget(m_quickHeading);
         m_quickGrid = new QGridLayout;
-        m_quickGrid->setSpacing(FavoriteGap);
+        m_quickGrid->setSpacing(Metrics::s(FavoriteGap));
         quickLayout->addLayout(m_quickGrid);
         col->addWidget(quickSection);
 
@@ -327,8 +329,8 @@ namespace Qafl::Home
             tile->setObjectName(QLatin1String(quick.objectName));
             tile->setProperty("qaflHomeQuickAction", true);
             tile->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-            tile->setIconSize({20, 20});
-            tile->setMinimumHeight(FavoriteTileHeight);
+            tile->setIconSize(Metrics::size(20, 20));
+            tile->setMinimumHeight(Metrics::s(FavoriteTileHeight));
             tile->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
             tile->setFocusPolicy(Qt::StrongFocus);
             Type::apply(tile, Type::controlLabelRegular);
@@ -629,19 +631,21 @@ namespace Qafl::Home
         const QString saveLabel = Text::tr("Save");
         m_nameSave->setText(saveLabel);
         m_nameSave->setAccessibleName(saveLabel);
-        m_nameSave->setMinimumWidth(qMax(76, QFontMetrics(Type::controlLabel()).horizontalAdvance(saveLabel) + 32));
+        m_nameSave->setMinimumWidth(
+            qMax(Metrics::s(76), QFontMetrics(Type::controlLabel()).horizontalAdvance(saveLabel) + Metrics::s(32)));
 
         const QString dismissLabel = Text::tr("Not now");
         m_nameDismiss->setText(dismissLabel);
         m_nameDismiss->setAccessibleName(dismissLabel);
         m_nameDismiss->setMinimumWidth(
-            qMax(84, QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(dismissLabel) + 32));
+            qMax(Metrics::s(84),
+                 QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(dismissLabel) + Metrics::s(32)));
 
         const QString openSafety = Text::tr("Open Safety Check");
         m_openSafetyButton->setText(openSafety);
         m_openSafetyButton->setAccessibleName(openSafety);
-        m_openSafetyButton->setMinimumWidth(
-            qMax(136, QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(openSafety) + 32));
+        m_openSafetyButton->setMinimumWidth(qMax(
+            Metrics::s(136), QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(openSafety) + Metrics::s(32)));
 
         m_recentHeading->setText(Text::tr("Recently used"));
         m_recentEmpty->setText(Text::tr("Items you use will appear here."));

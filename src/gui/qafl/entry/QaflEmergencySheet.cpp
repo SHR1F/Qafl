@@ -16,6 +16,7 @@
  */
 
 #include "gui/qafl/entry/QaflEmergencySheet.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflType.h"
 
@@ -125,12 +126,12 @@ namespace Qafl::EmergencySheet
                 setAttribute(Qt::WA_DeleteOnClose);
                 setWindowTitle(Text::tr("Emergency sheet"));
                 setLayoutDirection(m_rtl ? Qt::RightToLeft : Qt::LeftToRight);
-                setMinimumSize(560, 640);
-                resize(660, 820);
+                setMinimumSize(Metrics::s(560), Metrics::s(640));
+                resize(Metrics::s(660), Metrics::s(820));
 
                 auto layout = new QVBoxLayout(this);
-                layout->setContentsMargins(24, 20, 24, 20);
-                layout->setSpacing(10);
+                layout->setContentsMargins(Metrics::margins(24, 20));
+                layout->setSpacing(Metrics::s(10));
 
                 auto heading = new QLabel(Text::tr("Emergency sheet"), this);
                 heading->setObjectName("qaflEmergencyHeading");
@@ -173,7 +174,7 @@ namespace Qafl::EmergencySheet
                 layout->addWidget(m_status);
 
                 auto row = new QHBoxLayout;
-                row->setSpacing(8);
+                row->setSpacing(Metrics::s(Metrics::Space2));
                 row->addStretch(1);
                 m_close = new QPushButton(Text::tr("Close"), this);
                 m_close->setObjectName("qaflEmergencyClose");
@@ -374,7 +375,7 @@ namespace Qafl::EmergencySheet
             ".brand { color: #333333; }"
             ".muted { color: #444444; }"
             "hr { color: #888888; }"));
-        const auto logo = icons()->applicationIcon().pixmap(QSize(56, 56)).toImage();
+        const auto logo = icons()->applicationIcon().pixmap(Metrics::size(56, 56)).toImage();
         document->addResource(QTextDocument::ImageResource, QUrl(QLatin1String(LogoResource)), logo);
         document->setHtml(buildHtml(facts, rtl));
 
@@ -420,7 +421,7 @@ namespace Qafl::EmergencySheet
         {
             QPdfWriter writer(path);
             writer.setPageSize(QPageSize(QPageSize::A4));
-            writer.setPageMargins(QMarginsF(20, 20, 20, 20), QPageLayout::Millimeter);
+            writer.setPageMargins(Metrics::marginsF(20, 20), QPageLayout::Millimeter);
             writer.setTitle(Text::tr("Emergency sheet"));
             writer.setCreator(Text::tr("Qafl"));
             document->print(&writer);

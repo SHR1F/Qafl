@@ -15,9 +15,10 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "config-keepassx.h"
 #include "gui/qafl/onboarding/QaflOnboarding.h"
 #include "gui/qafl/onboarding/QaflOnboarding_p.h"
-#include "config-keepassx.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/qafl/shell/QaflLanguage.h"
@@ -83,7 +84,9 @@ namespace Qafl
     {
         int recentRowHeight()
         {
-            return qMax(44, QFontMetrics(Type::bodyStrong()).height() + QFontMetrics(Type::caption()).height() + 8);
+            return qMax(Metrics::s(44),
+                        QFontMetrics(Type::bodyStrong()).height() + QFontMetrics(Type::caption()).height()
+                            + Metrics::s(8));
         }
 
         class RecentVaultDelegate : public QStyledItemDelegate
@@ -126,7 +129,7 @@ namespace Qafl
                     }
                 }
 #endif
-                const auto bounds = row.rect.adjusted(12, 4, -12, -4);
+                const auto bounds = row.rect.adjusted(Metrics::s(12), Metrics::s(4), Metrics::s(-12), Metrics::s(-4));
                 const auto tokens = current();
                 painter->save();
                 painter->setFont(Type::bodyStrong());
@@ -186,7 +189,7 @@ namespace Qafl
                 : QWidget(parent)
             {
                 setObjectName(QStringLiteral("qaflWelcomeCrest"));
-                setFixedSize(84, 84);
+                setFixedSize(Metrics::s(84), Metrics::s(84));
             }
 
         protected:
@@ -197,9 +200,10 @@ namespace Qafl
                     painter.setRenderHint(QPainter::Antialiasing);
                     const QColor brass(current().favoriteStar);
                     painter.setPen(QPen(brass, 1.5));
-                    painter.drawRoundedRect(QRectF(1.25, 1.25, 81.5, 81.5), 21.25, 21.25);
+                    painter.drawRoundedRect(QRectF(1.25, 1.25, 81.5, 81.5), Metrics::sf(21.25), Metrics::sf(21.25));
                 }
-                painter.drawPixmap(QPointF(8, 8), icons()->applicationIcon().pixmap(QSize(68, 68), devicePixelRatioF()));
+                painter.drawPixmap(QPointF(8, 8),
+                                   icons()->applicationIcon().pixmap(Metrics::size(68, 68), devicePixelRatioF()));
             }
         };
 
@@ -311,11 +315,11 @@ namespace Qafl
                 layout->addWidget(scroll);
 
                 auto outer = new QVBoxLayout(body);
-                outer->setContentsMargins(24, 24, 24, 24);
+                outer->setContentsMargins(Metrics::margins(24, 24));
                 outer->addStretch();
                 auto column = new QWidget(body);
                 column->setObjectName("qaflWelcomeColumn");
-                column->setMaximumWidth(760);
+                column->setMaximumWidth(Metrics::s(760));
                 column->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
                 auto centered = new QHBoxLayout;
                 centered->addStretch();
@@ -326,7 +330,7 @@ namespace Qafl
 
                 auto content = new QVBoxLayout(column);
                 content->setContentsMargins(0, 0, 0, 0);
-                content->setSpacing(10);
+                content->setSpacing(Metrics::s(10));
                 content->addWidget(new WelcomeCrest(column), 0, Qt::AlignHCenter);
                 content->addSpacing(6);
                 title->setText(tr("Welcome to Qafl"));
@@ -363,7 +367,7 @@ namespace Qafl
                 openCloud->setObjectName(QStringLiteral("qaflWelcomeOpenCloud"));
                 openCloud->setAccessibleName(openCloud->text());
                 openCloud->setIcon(IconTheme::outlineIcon(QStringLiteral("cloud")));
-                openCloud->setIconSize({16, 16});
+                openCloud->setIconSize(Metrics::size(16, 16));
                 openCloud->setProperty("qaflLinkButton", true);
                 openCloud->setCursor(Qt::PointingHandCursor);
                 openCloud->setAutoDefault(false);
@@ -394,8 +398,8 @@ namespace Qafl
 
                 auto recents = new QWidget(column);
                 auto recentLayout = new QVBoxLayout(recents);
-                recentLayout->setContentsMargins(0, 12, 0, 0);
-                recentLayout->setSpacing(6);
+                recentLayout->setContentsMargins(0, Metrics::s(Metrics::Space3), 0, 0);
+                recentLayout->setSpacing(Metrics::s(6));
                 recentTitle->setText(tr("Recent vaults"));
                 Type::apply(recentTitle, Type::subtitle);
                 recentLayout->addWidget(recentTitle);
@@ -446,14 +450,14 @@ namespace Qafl
                 button->setProperty("qaflWelcomeChoice", true);
                 button->setAccessibleName(title);
                 button->setAccessibleDescription(caption);
-                button->setMinimumHeight(112);
+                button->setMinimumHeight(Metrics::s(112));
                 button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
                 button->setCursor(Qt::PointingHandCursor);
                 auto col = new QVBoxLayout(button);
-                col->setContentsMargins(16, 16, 16, 16);
-                col->setSpacing(8);
+                col->setContentsMargins(Metrics::margins(16, 16));
+                col->setSpacing(Metrics::s(Metrics::Space2));
                 auto icon = new QLabel(button);
-                icon->setPixmap(action->icon().pixmap(QSize(24, 24), button->devicePixelRatioF()));
+                icon->setPixmap(action->icon().pixmap(Metrics::size(24, 24), button->devicePixelRatioF()));
                 icon->setAttribute(Qt::WA_TransparentForMouseEvents);
                 button->setIconLabel(icon, action);
                 col->addWidget(icon, 0, Qt::AlignLeading);

@@ -1,0 +1,4 @@
+# Qafl metrics guardrail allowlist: bare literals in size-setting calls that
+# are not pixel sizes and must stay unscaled. Format: path:LINE  # reason.
+# Update the line number when the call moves.
+src/gui/qafl/onboarding/QaflOnboardingWelcome.cpp:420  # 3 = max visible recent rows (count, not px); +2 = two 1px list borders (hairlines stay unscaled)
