@@ -1,9 +1,11 @@
 # Qafl Design System & Redesign Plan
 
-> Status: **v0.8.3, approved direction; icon set approved** (2026-11-27, fixes 2026-11-30).
+> Status: **v1.0** (2026-12-09). The design system as shipped in Qafl 1.2, plus the rules for Qafl 2.0: code layout, speed budgets and keyboard-first use (§20–§22).
 > Qafl (قفل, Arabic for "lock") is an unofficial, AI-assisted UI redesign fork of [KeePassXC](https://keepassxc.org).
 > Scope: the **UI layer only** (`src/gui/**`, `share/icons/**`, stylesheets, `.ui` layouts).
 > Crypto, file format, keys, database logic and browser integration are **off-limits**.
+
+**Changes in v1.0:** describes the app as it ships rather than as planned. Adds the 2.0 code layout (feature screens in `src/gui/qafl/<area>/`, the design system alone in `src/gui/styles/qafl/`, no file over 1,500 lines) (§20), speed budgets enforced by tests (§21), and the keyboard-first rules (§22). §11 and §12 point to the new folders.
 
 **Motion policy v2:** immediate control and page feedback, with three optional animations (§14).
 
@@ -373,7 +375,7 @@ Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes:
 - No change may alter *what* is shown around secrets (masking, clipboard clearing, auto-lock). Only *how it looks*.
 - **"Copied" toast** only *displays* the existing clipboard-clear timer. It never changes clipboard behavior (what is copied, when it is cleared, or the timeout setting).
 - **New-vault defaults** (cipher, KDF and its settings, compression, recycle bin, history limits, all security settings) stay **exactly identical to upstream**. `tests/gui/TestQaflNewVaultDefaults` proves it on every CI run; its expected values were captured from the unmodified upstream wizard and must never be edited to make a Qafl change pass.
-- **Animation code** lives only in `src/gui/styles/qafl/` (or another `qafl/` folder), reached from upstream files by one-line `QAFL-HOOK`s. It respects Windows "Animation effects" off.
+- **Animation code** lives only in `src/gui/styles/qafl/` or `src/gui/qafl/`, reached from upstream files by one-line `QAFL-HOOK`s. It respects Windows "Animation effects" off.
 - Every phase keeps the full test suite green: **core and GUI tests**.
 - GPL license files and original copyright headers stay. New files carry the same GPL header.
 
@@ -383,13 +385,13 @@ Batches: (1) color tokens + Qafl qss + status colors **[built]** → (2) shapes:
 
 Most styling is C++, so we keep our code **out of upstream's files** wherever possible:
 
-1. **New code goes in new files.** All Qafl styling lives in `src/gui/styles/qafl/`: `QaflTokens.h` (the token table, mirroring `contrast_check.py`), `QaflPalette.cpp` (light/dark `QPalette`), `QaflPainter.cpp` (rounded controls, focus ring, scrollbar, tabs, row highlight), and `qafl.qss`.
+1. **New code goes in new files.** Qafl screens live in `src/gui/qafl/<area>/` (§20). The design system lives in `src/gui/styles/qafl/`: `QaflTokens.h` (the token table, mirroring `contrast_check.py`), `QaflPalette.cpp` (light/dark `QPalette`), `QaflPainter.cpp` (rounded controls, focus ring, scrollbar, tabs, row highlight), and `qafl.qss`.
    Buttons must be painted in C++ (QSS-styled widgets can't be animated), so while a Qafl theme is on, `Qafl::adjustAppStyleSheet` drops upstream's `QPushButton` stylesheet rules and keeps all the others. The classic theme is untouched.
 2. **Upstream files get tiny hooks only.** For example, in `BaseStyle::drawPrimitive`: `if (Qafl::Painter::drawPrimitive(elem, option, painter, widget)) return;`, one line at the top. Large upstream functions are never edited inline.
 3. **Every hook is tagged** `// QAFL-HOOK: <reason>`, so `git grep QAFL-HOOK` lists every touch point. The list also lives in `docs/design/upstream-touchpoints.md`.
 4. **Upstream assets are never overwritten.** The new icons are a separate theme (`share/icons/qafl/`), and the stylesheet is an extra file loaded after the upstream ones.
 5. **One concern per commit**, so a conflicting upstream change can be resolved or reverted commit by commit.
-6. **Merge rule:** outside `src/gui/styles/qafl/`, `share/icons/qafl/` and branding files, upstream wins. Hooks are re-applied by hand if they conflict.
+6. **Merge rule:** outside `src/gui/styles/qafl/`, `src/gui/qafl/`, `share/icons/qafl/` and branding files, upstream wins. Hooks are re-applied by hand if they conflict.
 7. **Layout phases (2–4)** have to edit `.ui` files in place (there's no hook mechanism for Qt Designer files). Those are the expected conflict hot spots, so we keep each `.ui` change focused and note it in the touch-points list.
 
 ## 13. Brand (logo chosen 2026-11-27)
@@ -533,3 +535,58 @@ Applies to every QMenu in Qafl themes (right-click menus, toolbar dropdowns, the
 - **Keyboard:** native arrows / Enter / Esc / submenu arrows, mirrored in RTL. A 2 px accent ring on the current row appears only after keyboard navigation (focus-visible); mouse hover shows the pill only.
 - **Motion:** menus open and close immediately (§14).
 - **Contrast (script-checked):** text 16.9 / 12.7, shortcuts 7.0 / 6.6 (5.5 / 5.7 on the pill), danger 5.4 / 5.7, focus ring vs pill 4.2 / 6.1.
+
+---
+
+## 20. Code layout (added v1.0)
+
+| Folder | Holds |
+|---|---|
+| `src/gui/styles/qafl/` | The design system only: tokens, palette, painter, motion, icons, type, metrics, secret dots, cards, dialogs, menus, `qafl.qss`. |
+| `src/gui/qafl/shell/` | Main window frame, sidebar, command palette, keyboard shortcuts. |
+| `src/gui/qafl/home/` | Home screen and item list. |
+| `src/gui/qafl/entry/` | Item view and in-place editor, type cards, site logos. |
+| `src/gui/qafl/settings/` | Settings pages, one file per page. |
+| `src/gui/qafl/vault/` | Vault settings, cloud sign-in. |
+| `src/gui/qafl/safety/` | Safety check and its analysis. |
+| `src/gui/qafl/updater/` | Signed updater and the pinned release key. |
+| `src/gui/qafl/onboarding/` | Welcome, unlock and first-run screens. |
+
+Rules:
+- **No file over 1,500 lines.** Split along the classes or pages already in it. Helpers that two files share go in a private `<Name>_p.h`.
+- **A screen never defines its own colours, sizes or fonts.** It reads them from `Tokens`, `Metrics` and `Type`. A size used twice becomes a `Metrics` token.
+- **Restyling a widget after a property change** goes through the one `Qafl::repolish()` helper, never a hand-written unpolish/polish pair.
+- **Translation contexts don't change when code moves.** A split keeps every `tr()` call in its old context, so no Arabic string is lost. CI runs the translation audit on every push.
+
+---
+
+## 21. Speed budgets (added v1.0)
+
+Qafl has to feel instant. These budgets are measured on a 10,000-item vault (5,000 where noted). Tests in `tests/gui/TestQaflPerf.cpp` and its neighbours enforce them. A test may retry a measurement up to three times, so a busy machine doesn't fail it, but a budget is never raised to make a change pass.
+
+| Moment | Budget | Enforced by a test |
+|---|---|---|
+| Unlock (after key derivation) to a painted list | under 50 ms | from Qafl 1.3 |
+| One search keystroke | p95 under 8 ms | from Qafl 1.3 (today: under 16 ms) |
+| Theme switch | under 100 ms | from Qafl 1.3 |
+| Safety summary refresh (5,000 items) | p95 under 5 ms | yes |
+| Scrolling | no frame over 16 ms | not yet |
+| Cold start to the unlock screen | under 300 ms | reported only |
+
+- Key derivation time is the user's security setting and is never counted against a budget.
+- Expensive work (logo decoding, Safety analysis, backup scans) runs off the GUI thread on a snapshot, never on live database objects.
+- `QAFL_TRACE=1` logs timings for named steps. It never logs item names, URLs or anything from the vault.
+
+---
+
+## 22. Keyboard first (added v1.0)
+
+Everything can be done without a mouse, and the keyboard is never a second-class path.
+
+- **Every action is in the command palette** (Ctrl+K), with its shortcut shown on the right.
+- **Shortcuts are visible:** in menus, tooltips and the Keyboard shortcuts sheet (Ctrl+/). A shortcut that isn't listed there doesn't exist.
+- **Focus is always visible** after keyboard use: the 2 px accent ring from §4. Mouse clicks don't show it.
+- **No dead ends:** Esc always closes or backs out of the current layer, and focus returns to where it came from.
+- **Tab order follows reading order,** mirrored in RTL.
+- **Typing in the list starts a search;** Enter opens the selected item; Ctrl+C / Ctrl+B copy password / username, exactly as in KeePassXC, so existing habits keep working.
+
