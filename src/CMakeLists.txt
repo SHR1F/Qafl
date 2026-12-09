@@ -118,6 +118,9 @@ set(gui_SOURCES
         gui/qafl/shell/QaflLayoutPreview.cpp # QAFL-HOOK: Qafl entry preview polish
         gui/qafl/shell/QaflCockpit.cpp # QAFL-HOOK: Qafl credential cockpit
         gui/qafl/entry/QaflEdit.cpp # QAFL-HOOK: Qafl in-place editor
+        gui/qafl/entry/QaflEditCard.cpp # QAFL-HOOK: Qafl in-place editor card
+        gui/qafl/entry/QaflEditCardSections.cpp # QAFL-HOOK: Qafl in-place editor card sections
+        gui/qafl/entry/QaflEditCardSave.cpp # QAFL-HOOK: Qafl in-place editor card saving
         gui/qafl/shell/QaflShell.cpp # QAFL-HOOK: Qafl main window shell
         gui/qafl/shell/QaflShellSidebar.cpp # QAFL-HOOK: Qafl main window sidebar construction
         gui/qafl/shell/QaflShellSidebarPages.cpp # QAFL-HOOK: Qafl main window sidebar pages
@@ -126,6 +129,7 @@ set(gui_SOURCES
         gui/qafl/shell/QaflShellSearch.cpp # QAFL-HOOK: Qafl toolbar search hint
         gui/qafl/shell/QaflShellMoreMenu.cpp # QAFL-HOOK: Qafl More menu sync
         gui/qafl/home/QaflHome.cpp # QAFL-HOOK: Qafl Home view
+        gui/qafl/home/QaflHomeWidget.cpp # QAFL-HOOK: Qafl Home view
         gui/styles/qafl/QaflMenus.cpp # QAFL-HOOK: Qafl menus
         gui/qafl/settings/QaflSettings.cpp # QAFL-HOOK: Qafl appearance settings
         gui/qafl/shell/QaflLanguage.cpp # QAFL-HOOK: UI layout direction
@@ -133,11 +137,16 @@ set(gui_SOURCES
         gui/qafl/entry/QaflQrScanner.cpp # QAFL-HOOK: offline QR code scanner
         gui/styles/qafl/QaflCards.cpp # QAFL-HOOK: Qafl card list
         gui/qafl/entry/QaflTypeCards.cpp # QAFL-HOOK: Qafl type-aware visual cards
+        gui/qafl/entry/QaflTypeCardsVisualHost.cpp # QAFL-HOOK: Qafl type-aware visual cards
+        gui/qafl/entry/QaflTypeCardsPopulate.cpp # QAFL-HOOK: Qafl type-aware visual cards
         gui/qafl/shell/QaflCommandPalette.cpp # QAFL-HOOK: Qafl quick search
         gui/qafl/shell/QaflCommandPaletteLifecycle.cpp # QAFL-HOOK: Qafl quick search lifecycle
         gui/qafl/shell/QaflShortcuts.cpp # QAFL-HOOK: Qafl keyboard shortcuts overlay
         gui/qafl/home/QaflNewItem.cpp # QAFL-HOOK: Qafl styling
         gui/qafl/onboarding/QaflOnboarding.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
+        gui/qafl/onboarding/QaflOnboardingWelcome.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
+        gui/qafl/onboarding/QaflOnboardingUnlock.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
+        gui/qafl/onboarding/QaflOnboardingEmptyState.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/qafl/vault/QaflNewVault.cpp # QAFL-HOOK: Qafl new-vault steps and automatic backups
         gui/qafl/entry/QaflEmergencySheet.cpp # QAFL-HOOK: Qafl emergency sheet
         gui/qafl/safety/QaflWatchtower.cpp # QAFL-HOOK: Qafl Watchtower page
@@ -380,6 +389,8 @@ if(KPXC_FEATURE_NETWORK)
             gui/qafl/vault/QaflOpenFromCloud.cpp # QAFL-HOOK: open existing vault from cloud
             gui/qafl/entry/QaflSiteLogos.cpp # QAFL-HOOK: Qafl automatic site logos
             gui/qafl/updater/QaflUpdater.cpp          # QAFL-HOOK: SHA-256 verified in-app auto-updater
+            gui/qafl/updater/QaflUpdaterManager.cpp   # QAFL-HOOK: SHA-256 verified in-app auto-updater
+            gui/qafl/updater/QaflUpdaterDialog.cpp    # QAFL-HOOK: SHA-256 verified in-app auto-updater
             gui/qafl/updater/QaflReleaseSignature.cpp) # QAFL-HOOK: Ed25519 release signature verification
 endif()
 
@@ -436,6 +447,9 @@ endif()
 set_source_files_properties(gui/qafl/shell/QaflLayout.cpp PROPERTIES SKIP_AUTOUIC ON) # QAFL-HOOK: reuse the generated entry preview header
 set_source_files_properties(gui/qafl/shell/QaflLayoutPreviewCard.cpp gui/qafl/shell/QaflLayoutPreviewCardRefresh.cpp gui/qafl/shell/QaflLayoutPreviewCardSections.cpp gui/qafl/shell/QaflLayoutPreviewCardDetails.cpp gui/qafl/shell/QaflLayoutSearch.cpp gui/qafl/shell/QaflLayoutPreview.cpp PROPERTIES SKIP_AUTOUIC ON) # QAFL-HOOK: reuse the generated entry preview header
 set_source_files_properties(gui/qafl/onboarding/QaflOnboarding.cpp PROPERTIES SKIP_AUTOUIC ON) # QAFL-HOOK: reuse the generated unlock UI header
+set_source_files_properties(gui/qafl/onboarding/QaflOnboardingWelcome.cpp PROPERTIES SKIP_AUTOUIC ON) # QAFL-HOOK: reuse the generated unlock UI header
+set_source_files_properties(gui/qafl/onboarding/QaflOnboardingUnlock.cpp PROPERTIES SKIP_AUTOUIC ON) # QAFL-HOOK: reuse the generated unlock UI header
+set_source_files_properties(gui/qafl/onboarding/QaflOnboardingEmptyState.cpp PROPERTIES SKIP_AUTOUIC ON) # QAFL-HOOK: reuse the generated unlock UI header
 add_library(keepassxc_gui STATIC ${gui_SOURCES})
 target_compile_definitions(keepassxc_gui PRIVATE KPXC_BUILDING_CORE)
 target_link_libraries(keepassxc_gui
