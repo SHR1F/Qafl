@@ -520,6 +520,24 @@ namespace Qafl::Shell
             }
         }
 
+        void Sidebar::onDatabaseUnlocked()
+        {
+            bindSafetyAnalysis();
+            if (!m_database->isLocked() && !m_database->isSearchActive()) {
+                if (Settings::openTo() == Settings::OpenTo::Home) {
+                    showHome();
+                } else {
+                    hideHome();
+                    if (m_searchEdit && m_searchEdit->hasFocus()) {
+                        m_database->entryView()->setFocus();
+                    }
+                    activateSearch(QStringLiteral("*"));
+                }
+            }
+            refreshCategoriesNow();
+            refresh();
+        }
+
         void Sidebar::bindSafetyAnalysis()
         {
             if (m_database->isLocked() || !m_database->database()->isInitialized()) {

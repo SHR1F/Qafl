@@ -19,6 +19,7 @@
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/qafl/settings/QaflSettingsPages.h"
 #include "gui/qafl/shell/QaflShell.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -284,6 +285,7 @@ namespace Qafl::Watchtower
         : QWidget(parent)
         , m_scroll(new QScrollArea(this))
     {
+        const Qafl::Trace::Scope trace("cold-watchtower-widget");
         setObjectName(QStringLiteral("qaflWatchtower"));
         setAccessibleName(Text::tr("Safety Check"));
         auto* outer = new QVBoxLayout(this);
@@ -1009,6 +1011,7 @@ namespace Qafl::Watchtower
 
     void styleNavigation(ReportsDialog* dialog)
     {
+        const Qafl::Trace::Scope trace("cold-reports-stylenav");
         const auto categories = dialog->findChild<CategoryListWidget*>("categoryList");
         const auto list = categories ? categories->findChild<QListWidget*>("categoryList") : nullptr;
         SettingsPages::configureCategoryList(list);

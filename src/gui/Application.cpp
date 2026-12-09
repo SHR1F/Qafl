@@ -201,6 +201,7 @@ bool Application::confirmLegacySettingsImport()
  */
 void Application::bootstrap(const QString& uiLanguage)
 {
+    const Qafl::Trace::Scope trace("cold-bootstrap"); // QAFL-HOOK: cold-start trace scopes
     Bootstrap::bootstrap(uiLanguage);
 
     osUtils->registerNativeEventFilter();

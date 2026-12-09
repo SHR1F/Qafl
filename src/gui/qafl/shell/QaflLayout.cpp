@@ -33,6 +33,7 @@
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/qafl/entry/QaflQrScanner.h"
 #include "gui/qafl/safety/QaflSafetySummary.h"
 #include "gui/qafl/settings/QaflSettings.h"
@@ -86,6 +87,7 @@
 #include <QMouseEvent>
 #include <QMimeData>
 #include <QPainter>
+#include <QPointer>
 #include <QPushButton>
 #include <QRegularExpressionValidator>
 #include <QScreen>
@@ -601,6 +603,7 @@ namespace Qafl::Layout
                               QHBoxLayout* splitterLayout,
                               QWidget* message)
     {
+        const Qafl::Trace::Scope trace("cold-layout-polish-databasewidget");
         IconTheme::watchDatabaseIcons(groupView, [groupView] { groupView->viewport()->update(); });
         IconTheme::watchDatabaseIcons(entryView, [entryView] { entryView->viewport()->update(); });
         QObject::connect(&Settings::changes(), &Settings::Changes::letterTilesChanged, entryView, [entryView] {
@@ -613,41 +616,65 @@ namespace Qafl::Layout
             return;
         }
 
-        polishSidebarView(groupView);
-        polishSidebarView(tagView);
-        groupView->setAccessibleName(QCoreApplication::translate("Qafl::Shell", "Folders"));
-        tagView->setAccessibleName(QCoreApplication::translate("MainWindow", "Tags"));
-        entryView->setAccessibleName(QCoreApplication::translate("Qafl::QaflCommandPalette", "Items"));
-        groupView->header()->setSectionResizeMode(QHeaderView::Stretch);
-        groupSplitter->setMinimumWidth(180);
-        entryView->setFrameShape(QFrame::NoFrame);
+        // Cold start shows the locked unlock screen first: the main (unlocked) view polish below
+        // only matters after the first unlock, so defer it until then for a locked vault. The
+        // icon-watch connects above already ran, so theme changes still refresh the hidden views.
+        const auto applyActivePolish = [mainSplitter, groupSplitter, previewSplitter, groupView, tagView, tagsTitle, entryView, mainLayout, splitterLayout, message] {
+            polishSidebarView(groupView);
+            polishSidebarView(tagView);
+            groupView->setAccessibleName(QCoreApplication::translate("Qafl::Shell", "Folders"));
+            tagView->setAccessibleName(QCoreApplication::translate("MainWindow", "Tags"));
+            entryView->setAccessibleName(QCoreApplication::translate("Qafl::QaflCommandPalette", "Items"));
+            groupView->header()->setSectionResizeMode(QHeaderView::Stretch);
+            groupSplitter->setMinimumWidth(180);
+            entryView->setFrameShape(QFrame::NoFrame);
 
-        mainLayout->setContentsMargins(0, 0, 0, 0);
-        splitterLayout->setContentsMargins(0, 0, 0, 0);
+            mainLayout->setContentsMargins(0, 0, 0, 0);
+            splitterLayout->setContentsMargins(0, 0, 0, 0);
 
-        // Keep the banner's outer inset local to the banner and reclaim it when hidden.
-        mainLayout->removeWidget(message);
-        auto bannerLayout = new QHBoxLayout;
-        mainLayout->insertLayout(0, bannerLayout);
-        bannerLayout->addWidget(message);
-        followVisibility(message, [bannerLayout](bool visible) {
-            bannerLayout->setContentsMargins(visible ? QMargins(8, 8, 8, 0) : QMargins());
-        });
+            // Keep the banner's outer inset local to the banner and reclaim it when hidden.
+            mainLayout->removeWidget(message);
+            auto bannerLayout = new QHBoxLayout;
+            mainLayout->insertLayout(0, bannerLayout);
+            bannerLayout->addWidget(message);
+            followVisibility(message, [bannerLayout](bool visible) {
+                bannerLayout->setContentsMargins(visible ? QMargins(8, 8, 8, 0) : QMargins());
+            });
 
-        for (auto splitter : {mainSplitter, groupSplitter, previewSplitter}) {
-            splitter->setHandleWidth(HandleWidth);
-        }
-        polishTagsSection(groupSplitter, tagView, tagsTitle);
-        if (auto layout = qobject_cast<QVBoxLayout*>(previewSplitter->parentWidget()->layout())) {
-            Cards::addSortControl(qobject_cast<EntryView*>(entryView), layout, previewSplitter);
-        }
-        restorePreviewOnShow(previewSplitter);
-        auto* preview = qobject_cast<EntryPreviewWidget*>(previewSplitter->widget(1));
-        new BulkSelection(databaseWidget(preview), preview);
-        QObject::connect(&Settings::changes(), &Settings::Changes::listStyleChanged, previewSplitter, [previewSplitter] {
+            for (auto splitter : {mainSplitter, groupSplitter, previewSplitter}) {
+                splitter->setHandleWidth(HandleWidth);
+            }
+            {
+                const Qafl::Trace::Scope trace("cold-layout-tagssection");
+                polishTagsSection(groupSplitter, tagView, tagsTitle);
+            }
+            if (auto layout = qobject_cast<QVBoxLayout*>(previewSplitter->parentWidget()->layout())) {
+                Cards::addSortControl(qobject_cast<EntryView*>(entryView), layout, previewSplitter);
+            }
+            restorePreviewOnShow(previewSplitter);
+            auto* preview = qobject_cast<EntryPreviewWidget*>(previewSplitter->widget(1));
+            new BulkSelection(databaseWidget(preview), preview);
+            QObject::connect(&Settings::changes(), &Settings::Changes::listStyleChanged, previewSplitter, [previewSplitter] {
+                applyPreviewLayout(previewSplitter);
+            });
             applyPreviewLayout(previewSplitter);
-        });
-        applyPreviewLayout(previewSplitter);
+        };
+
+        auto* vault = databaseWidget(groupSplitter);
+        const auto* database = vault ? vault->database().data() : nullptr;
+        if (vault && database && !database->key()) {
+            const QPointer<DatabaseWidget> vaultPtr(vault);
+            const auto done = std::make_shared<bool>(false);
+            QObject::connect(vault, &DatabaseWidget::databaseUnlocked, vault, [vaultPtr, done, applyActivePolish] {
+                if (vaultPtr && !*done) {
+                    *done = true;
+                    const Qafl::Trace::Scope trace("cold-layout-polish-deferred");
+                    applyActivePolish();
+                }
+            });
+            return;
+        }
+        applyActivePolish();
     }
 
     QList<int> previewSplitterSizes(const QSplitter* splitter)

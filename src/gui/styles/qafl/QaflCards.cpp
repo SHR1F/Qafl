@@ -17,6 +17,7 @@
 
 #include "gui/styles/qafl/QaflCards.h"
 
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
 
@@ -2034,6 +2035,7 @@ namespace Qafl::Cards
 
     void polishEntryList(EntryView* view, EntryModel* entries, std::function<void(bool)> finishRestore)
     {
+        const Qafl::Trace::Scope trace("cold-polish-entrylist");
         if (!isActive()) {
             return;
         }

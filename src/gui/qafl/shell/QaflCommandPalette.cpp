@@ -319,6 +319,7 @@ namespace Qafl
 
     void QaflCommandPalette::install(MainWindow* window, DatabaseTabWidget* tabs)
     {
+        const Qafl::Trace::Scope trace("cold-palette-install-impl");
         auto* searchWidget = window->findChild<SearchWidget*>();
         auto* searchEdit = searchWidget ? searchWidget->findChild<QLineEdit*>(QStringLiteral("searchEdit")) : nullptr;
         if (!searchWidget || !searchEdit) {

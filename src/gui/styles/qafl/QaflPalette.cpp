@@ -294,6 +294,13 @@ namespace Qafl
 
             void polish(QWidget* widget) override
             {
+                // Stamp the generation this widget was polished with, so LazyThemeRepolish does
+                // not repolish (unpolish+polish) every newly created widget again on first show.
+                // Widgets repolished by a theme switch already carry the next generation (set by
+                // applyApplicationStyle before repolishing), which this leaves untouched.
+                if (widget && !widget->property("qaflPalGen").isValid()) {
+                    widget->setProperty("qaflPalGen", g_themeGeneration);
+                }
                 polishWidget(widget, isDark());
                 BaseStyle::polish(widget);
             }

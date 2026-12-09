@@ -24,6 +24,7 @@
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "core/Database.h"
 #include "core/Entry.h"
@@ -1321,6 +1322,7 @@ namespace Qafl::SiteLogos
 
     void install(DatabaseWidget* widget)
     {
+        const Qafl::Trace::Scope trace("cold-sitelogos-install");
         if (widget) {
             serviceFor(widget);
         }

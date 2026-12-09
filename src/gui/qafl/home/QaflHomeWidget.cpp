@@ -23,6 +23,7 @@
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/qafl/onboarding/QaflOnboarding.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTrace.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/shell/QaflShell.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -80,6 +81,7 @@ namespace Qafl::Home
         : QWidget(parent)
         , m_database(database)
     {
+        const Qafl::Trace::Scope trace("cold-home-widget");
         setObjectName(QStringLiteral("qaflHomePage"));
         setAccessibleName(Text::tr("Home"));
         setAutoFillBackground(true);
