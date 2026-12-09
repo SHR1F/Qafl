@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fieldKind, fieldsIn, fillValue, formKind, safeFormDestination, scopeFor, usable } from '../src/content/formDetector';
+import { fieldKind, fieldsIn, fillOtpGroup, fillValue, formKind, safeFormDestination, scopeFor, usable } from '../src/content/formDetector';
 
 function markup(html: string) {
   document.body.innerHTML = html;
@@ -86,5 +86,71 @@ describe('form detection', () => {
     expect(safeFormDestination(password)).toBe(false);
     document.querySelector('button')!.setAttribute('formaction', '/local');
     expect(safeFormDestination(password)).toBe(true);
+  });
+});
+
+describe('split OTP groups and shadow forms', () => {
+  function otpBoxes(count: number): HTMLInputElement[] {
+    return markup('<form>' + Array.from({ length: count }, (_, i) =>
+      `<input type="text" maxlength="1" inputmode="numeric" id="b${i}">`).join('') + '</form>');
+  }
+
+  it('detects 4-8 adjacent single-character boxes as one group', () => {
+    const boxes = otpBoxes(6);
+    const fields = fieldsIn(scopeFor(boxes[2]), boxes[2]);
+    expect(fields.otpGroup).toEqual(boxes);
+    expect(fields.otp).toBe(boxes[2]);
+    expect(boxes.map(fieldKind)).toEqual(Array(6).fill('otp'));
+    expect(boxes.map(formKind)).toEqual(Array(6).fill('otp'));
+    expect(fieldsIn(scopeFor(boxes[0])).otpGroup).toEqual(boxes);
+    expect(fieldsIn(scopeFor(boxes[0])).otp).toBe(boxes[0]);
+    const nine = otpBoxes(9);
+    expect(fieldsIn(scopeFor(nine[0])).otpGroup).toBeUndefined();
+  });
+
+  it('fills one character per box with input and change events', () => {
+    const boxes = otpBoxes(4);
+    const seen: string[] = [];
+    boxes.forEach((box, i) => {
+      box.addEventListener('input', () => seen.push(`input${i}:${box.value}`));
+      box.addEventListener('change', () => seen.push(`change${i}:${box.value}`));
+    });
+    expect(fillOtpGroup(boxes, '7391')).toBe(true);
+    expect(boxes.map(box => box.value)).toEqual(['7', '3', '9', '1']);
+    expect(seen).toEqual(['input0:7', 'change0:7', 'input1:3', 'change1:3',
+      'input2:9', 'change2:9', 'input3:1', 'change3:1']);
+  });
+
+  it('refuses mismatched codes and groups containing an unusable box without touching any box', () => {
+    const boxes = otpBoxes(4);
+    expect(fillOtpGroup(boxes, '123')).toBe(false);
+    expect(fillOtpGroup(boxes, '12345')).toBe(false);
+    boxes[1].disabled = true;
+    expect(fillOtpGroup(boxes, '1234')).toBe(false);
+    expect(boxes.map(box => box.value)).toEqual(['', '', '', '']);
+  });
+
+  it('finds fields inside open shadow roots from the form, host and document scopes', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<form><input type="text" autocomplete="username">'
+      + '<input type="password" autocomplete="current-password"></form>';
+    const [user, pass] = Array.from(root.querySelectorAll('input'));
+    expect(fieldsIn(scopeFor(pass), pass)).toMatchObject({ username: user, password: pass });
+    expect(fieldsIn(host)).toMatchObject({ username: user, password: pass });
+    expect(fieldsIn(document)).toMatchObject({ username: user, password: pass });
+    expect(formKind(user)).toBe('username');
+    expect(formKind(pass)).toBe('password');
+  });
+
+  it('treats a lone hintless field with a Continue button as a username step, but not a search box', () => {
+    const [step] = markup('<form><input type="text" name="field1"><button type="submit">Continue</button></form>');
+    expect(fieldsIn(scopeFor(step)).username).toBe(step);
+    expect(formKind(step)).toBe('username');
+    const [search] = markup('<form><input type="text" name="q" aria-label="Search">'
+      + '<button type="submit">Search</button></form>');
+    expect(fieldsIn(scopeFor(search)).username).toBeUndefined();
+    expect(formKind(search)).toBeUndefined();
   });
 });
