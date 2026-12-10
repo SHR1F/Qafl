@@ -444,7 +444,9 @@ namespace Qafl
                     if (event->type() == QEvent::LayoutRequest || event->type() == QEvent::Show) {
                         apply();
                     } else if (event->type() == QEvent::StyleChange || event->type() == QEvent::LanguageChange) {
-                        // QDialogButtonBox can rebuild its layout and relabel standard buttons.
+                        // QDialogButtonBox can rebuild its layout and relabel standard buttons. A new
+                        // theme also means a new icon colour.
+                        m_iconState = -1;
                         QTimer::singleShot(0, this, &UnlockButtonController::apply);
                     }
                 } else if (watched == m_page.data()) {
@@ -511,8 +513,14 @@ namespace Qafl
                 if (m_unlock->text() != caption) {
                     m_unlock->setText(caption);
                 }
+                // setIcon() always requests a new layout, and a layout request calls apply()
+                // again, so only touch the icon when the mode really changes.
                 if (!m_busy) {
-                    m_unlock->setIcon(inHelloMode() ? icons()->icon(QStringLiteral("fingerprint")) : QIcon());
+                    const int iconState = inHelloMode() ? 1 : 0;
+                    if (iconState != m_iconState) {
+                        m_iconState = iconState;
+                        m_unlock->setIcon(iconState ? icons()->icon(QStringLiteral("fingerprint")) : QIcon());
+                    }
                 }
                 if (auto* close = m_box->button(QDialogButtonBox::Close)) {
                     const QString closeText = QCoreApplication::translate("Qafl::Dialogs", "Close");
@@ -573,6 +581,7 @@ namespace Qafl
                         m_angle = 0;
                         m_unlock->setIcon(spinnerPixmap());
                     }
+                    m_iconState = -1;
                     apply();
                 }
                 if (m_busy) {
@@ -593,6 +602,7 @@ namespace Qafl
             bool m_passwordChosen = false;
             bool m_helloAttempted = false;
             bool m_busy = false;
+            int m_iconState = -1;
             bool m_appliedHello = false;
             int m_angle = 0;
         };
