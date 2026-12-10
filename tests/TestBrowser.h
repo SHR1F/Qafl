@@ -60,6 +60,7 @@ private slots:
     void testBrowserHostFragmentedMessaging();
     void testBrowserHostCoalescedMessaging();
     void testNativeMessageInstallerHosts();
+    void testNativeMessageInstallerStaysOutOfRealRegistrations();
 
 private:
     QList<Entry*> createEntries(QStringList& urls, Group* root, bool additionalUrl = false) const;

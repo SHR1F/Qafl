@@ -89,6 +89,37 @@ namespace
     const QString TARGET_DIR_BRAVE = QStringLiteral("/BraveSoftware/Brave-Browser/NativeMessagingHosts");
     const QString TARGET_DIR_EDGE = QStringLiteral("/microsoft-edge/NativeMessagingHosts");
 #endif
+
+    // QAFL-HOOK: a test run must never rewrite the owner's real browser registrations.
+    // ctest sets QAFL_NATIVE_MESSAGING_TEST_ROOT for every test. When it is set, registry
+    // keys move under HKCU\Software\QaflTests\ and manifest files under that folder.
+    QString nativeMessagingTestRoot()
+    {
+        return qEnvironmentVariable("QAFL_NATIVE_MESSAGING_TEST_ROOT");
+    }
+
+    QString redirectRegistryForTests(const QString& key)
+    {
+        static const QString softwareKey = QStringLiteral("HKEY_CURRENT_USER\\Software\\");
+        if (nativeMessagingTestRoot().isEmpty() || !key.startsWith(softwareKey)) {
+            return key;
+        }
+        return softwareKey + QStringLiteral("QaflTests\\") + key.mid(softwareKey.size());
+    }
+
+    QString redirectFileForTests(const QString& path)
+    {
+        const QString root = nativeMessagingTestRoot();
+        if (root.isEmpty() || path.isEmpty()) {
+            return path;
+        }
+        QString relative = QDir::fromNativeSeparators(path);
+        relative.remove(QLatin1Char(':'));
+        while (relative.startsWith(QLatin1Char('/'))) {
+            relative.remove(0, 1);
+        }
+        return QDir(root).filePath(relative);
+    }
 } // namespace
 
 /**
@@ -167,6 +198,11 @@ void NativeMessageInstaller::updateBinaryPaths()
  */
 QString NativeMessageInstaller::getTargetPath(SupportedBrowsers browser) const
 {
+    return redirectRegistryForTests(getRealTargetPath(browser));
+}
+
+QString NativeMessageInstaller::getRealTargetPath(SupportedBrowsers browser) const
+{
     switch (browser) {
     case SupportedBrowsers::CHROME:
         return TARGET_DIR_CHROME;
@@ -192,6 +228,15 @@ QString NativeMessageInstaller::getTargetPath(SupportedBrowsers browser) const
 QString NativeMessageInstaller::getQaflTargetPath(SupportedBrowsers browser) const
 {
 #ifdef Q_OS_WIN
+    return redirectRegistryForTests(getRealQaflTargetPath(browser));
+#else
+    return getTargetPath(browser);
+#endif
+}
+
+QString NativeMessageInstaller::getRealQaflTargetPath(SupportedBrowsers browser) const
+{
+#ifdef Q_OS_WIN
     switch (browser) {
     case SupportedBrowsers::CHROME:
         return QAFL_TARGET_DIR_CHROME;
@@ -213,7 +258,7 @@ QString NativeMessageInstaller::getQaflTargetPath(SupportedBrowsers browser) con
         return {};
     }
 #else
-    return getTargetPath(browser);
+    return getRealTargetPath(browser);
 #endif
 }
 
@@ -256,6 +301,11 @@ QString NativeMessageInstaller::getBrowserName(SupportedBrowsers browser) const
  */
 QString NativeMessageInstaller::getNativeMessagePath(SupportedBrowsers browser) const
 {
+    return redirectFileForTests(getRealNativeMessagePath(browser));
+}
+
+QString NativeMessageInstaller::getRealNativeMessagePath(SupportedBrowsers browser) const
+{
     QString basePath;
 #if defined(Q_OS_WIN)
     // If portable settings file exists save the JSON scripts to the application folder
@@ -297,10 +347,10 @@ QString NativeMessageInstaller::getNativeMessagePath(SupportedBrowsers browser) 
     basePath = QDir::homePath();
 #endif
     if (browser == SupportedBrowsers::CUSTOM) {
-        return QString("%1/%2.json").arg(getTargetPath(browser), HOST_NAME);
+        return QString("%1/%2.json").arg(getRealTargetPath(browser), HOST_NAME);
     }
 
-    return QStringLiteral("%1%2/%3.json").arg(basePath, getTargetPath(browser), HOST_NAME);
+    return QStringLiteral("%1%2/%3.json").arg(basePath, getRealTargetPath(browser), HOST_NAME);
 }
 
 QString NativeMessageInstaller::getQaflNativeMessagePath(SupportedBrowsers browser) const

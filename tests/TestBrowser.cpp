@@ -26,8 +26,12 @@
 #include "crypto/Crypto.h"
 #include "gui/UrlTools.h"
 
+#include <QDir>
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QScopeGuard>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include <botan/sodium.h>
@@ -1418,4 +1422,52 @@ void TestBrowser::testNativeMessageInstallerHosts()
     QCOMPARE(NativeMessageInstaller::qaflManifestPath(
                  QStringLiteral("/home/u/.config/google-chrome/NativeMessagingHosts/org.keepassxc.keepassxc_browser.json")),
              QStringLiteral("/home/u/.config/google-chrome/NativeMessagingHosts/com.qafl.browser.json"));
+}
+
+void TestBrowser::testNativeMessageInstallerStaysOutOfRealRegistrations()
+{
+    // A test run must never rewrite the owner's real browser registrations: with
+    // QAFL_NATIVE_MESSAGING_TEST_ROOT set (ctest sets it for every test), every registry
+    // key and manifest file moves aside.
+    const QByteArray previous = qgetenv("QAFL_NATIVE_MESSAGING_TEST_ROOT");
+    const bool hadPrevious = qEnvironmentVariableIsSet("QAFL_NATIVE_MESSAGING_TEST_ROOT");
+    const auto restore = qScopeGuard([&] {
+        if (hadPrevious) {
+            qputenv("QAFL_NATIVE_MESSAGING_TEST_ROOT", previous);
+        } else {
+            qunsetenv("QAFL_NATIVE_MESSAGING_TEST_ROOT");
+        }
+    });
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    NativeMessageInstaller installer;
+    const auto browser = BrowserShared::SupportedBrowsers::CHROME;
+
+    qunsetenv("QAFL_NATIVE_MESSAGING_TEST_ROOT");
+    QCOMPARE(installer.getTargetPath(browser), installer.getRealTargetPath(browser));
+    QCOMPARE(installer.getQaflTargetPath(browser), installer.getRealQaflTargetPath(browser));
+    QCOMPARE(installer.getNativeMessagePath(browser), installer.getRealNativeMessagePath(browser));
+
+    qputenv("QAFL_NATIVE_MESSAGING_TEST_ROOT", root.path().toUtf8());
+    const QString manifest = installer.getNativeMessagePath(browser);
+    QVERIFY2(manifest.startsWith(QDir(root.path()).absolutePath()), qPrintable(manifest));
+    QVERIFY(manifest != installer.getRealNativeMessagePath(browser));
+    QVERIFY(installer.getQaflNativeMessagePath(browser).startsWith(QDir(root.path()).absolutePath()));
+#ifdef Q_OS_WIN
+    const QString testKeys = QStringLiteral("HKEY_CURRENT_USER\\Software\\QaflTests\\");
+    QVERIFY2(installer.getTargetPath(browser).startsWith(testKeys), qPrintable(installer.getTargetPath(browser)));
+    QVERIFY(installer.getQaflTargetPath(browser).startsWith(testKeys));
+    QVERIFY(!installer.getRealQaflTargetPath(browser).contains(QStringLiteral("QaflTests")));
+#else
+    QCOMPARE(installer.getTargetPath(browser), installer.getRealTargetPath(browser));
+#endif
+
+    // Round trip in the test location only: install, detect, remove.
+    installer.setBrowserEnabled(browser, true);
+    QVERIFY(installer.isBrowserEnabled(browser));
+    QVERIFY(QFile::exists(manifest));
+    QVERIFY(QFile::exists(installer.getQaflNativeMessagePath(browser)));
+    installer.setBrowserEnabled(browser, false);
+    QVERIFY(!installer.isBrowserEnabled(browser));
+    QVERIFY(!QFile::exists(manifest));
 }

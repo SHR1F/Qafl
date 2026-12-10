@@ -51,6 +51,10 @@ private:
     QString getQaflTargetPath(BrowserShared::SupportedBrowsers browser) const;
     QString getBrowserName(BrowserShared::SupportedBrowsers browser) const;
     QString getNativeMessagePath(BrowserShared::SupportedBrowsers browser) const;
+    // QAFL-HOOK: unredirected locations; the getters above move them aside in tests.
+    QString getRealTargetPath(BrowserShared::SupportedBrowsers browser) const;
+    QString getRealQaflTargetPath(BrowserShared::SupportedBrowsers browser) const;
+    QString getRealNativeMessagePath(BrowserShared::SupportedBrowsers browser) const;
     QString getQaflNativeMessagePath(BrowserShared::SupportedBrowsers browser) const;
     QJsonObject constructFile(BrowserShared::SupportedBrowsers browser);
     QJsonObject constructQaflFile(BrowserShared::SupportedBrowsers browser);
