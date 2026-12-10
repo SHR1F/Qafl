@@ -49,14 +49,11 @@ namespace Qafl::SettingsPages::detail
             GeneralPage = 0,
             AppearancePage = 1,
             SecurityPage = 2,
-            SiteLogosPage = 3,
-            BrowserPage = 4,
-            BackupsPage = 5,
-            ImportExportPage = 6,
-            LanguagePage = 7,
-            AccessibilityPage = 8,
-            AdvancedPage = 9,
-            PageCount = 10
+            BrowserPage = 3,
+            BackupsPage = 4,
+            ImportExportPage = 5,
+            AdvancedPage = 6,
+            PageCount = 7
         };
 
         void addOptionRow(Section& section, QWidget* row, bool indented, bool initiallyHidden = false);
@@ -76,13 +73,13 @@ namespace Qafl::SettingsPages::detail
 
         private:
             struct DetachedPage
-            {
+        {
                 QString title;
                 QWidget* widget = nullptr;
             };
 
             struct SearchEntry
-            {
+        {
                 int pageIndex = 0;
                 QPointer<QWidget> section;
                 QPointer<QWidget> row;
@@ -96,20 +93,29 @@ namespace Qafl::SettingsPages::detail
             void reapplyTabOrders();
             void registerPage(const QString& title, const char* iconName, QScrollArea* page);
             void buildGeneralPage(QWidget* generalWidget, QWidget* generalContents);
-            void buildAppearancePage(QWidget* generalContents);
+            void buildAppearancePage(QWidget* generalWidget, QWidget* generalContents);
             void buildSecurityPage(QWidget* securityWidget);
-            void buildSiteLogosPage(QWidget* generalContents);
             void buildBrowserPage(QWidget* browserWidget);
             void attachBrowserWidget(QWidget* browserWidget);
             void buildBackupsPage(QWidget* generalWidget, QWidget* generalContents);
-            void buildImportExportPage(QPushButton* importSettingsBtn,
-                                       QPushButton* exportSettingsBtn,
-                                       QPushButton* resetSettingsBtn);
-            void buildLanguagePage(QWidget* generalWidget, QWidget* generalContents);
-            void buildAccessibilityPage();
+            void buildImportExportPage();
+            void buildLanguageSection(CalmPage& page, QWidget* generalWidget, QWidget* generalContents);
+            void buildAccessibilitySection(CalmPage& page);
+            void buildSiteLogosSection(CalmPage& page, QWidget* generalContents);
+            void buildStartupAndSavingSection(CalmPage& page, QWidget* generalWidget, QWidget* generalContents);
+            void buildLockingAndPrivacySection(CalmPage& page, QWidget* securityWidget);
+            void buildDisplaySection(CalmPage& page, QWidget* generalContents);
+            void buildFilesSection(CalmPage& page, QWidget* generalWidget, QWidget* generalContents);
+            void buildApplicationSettingsSection(CalmPage& page,
+                                                 QPushButton* importSettingsBtn,
+                                                 QPushButton* exportSettingsBtn,
+                                                 QPushButton* resetSettingsBtn);
             void buildAdvancedPage(QWidget* generalWidget,
                                    QWidget* generalContents,
                                    QWidget* securityWidget,
+                                   QPushButton* importSettingsBtn,
+                                   QPushButton* exportSettingsBtn,
+                                   QPushButton* resetSettingsBtn,
                                    const QVector<DetachedPage>& initialExtras);
             void addPowerTile(const QString& objectName,
                               const QString& iconName,
@@ -126,7 +132,6 @@ namespace Qafl::SettingsPages::detail
             static QString unlockPresetDescription(Settings::UnlockPreset preset);
             void syncUnlockPresetState();
             void syncAccentState();
-            void syncLanguageQuickSegment();
             void refreshRowDensities();
             void refreshBackupsAsync();
             void refreshGroupBoxMargins();
@@ -152,13 +157,11 @@ namespace Qafl::SettingsPages::detail
             QPointer<QLabel> m_accentCaption;
             QPointer<SettingsSegmented> m_densitySeg;
             QPointer<ZoomControl> m_appearanceZoom;
-            QPointer<ZoomControl> m_accessZoom;
             QPointer<QComboBox> m_languageCombo;
-            QPointer<SettingsSegmented> m_languageQuickSeg;
             QPointer<QFrame> m_languageRestartBanner;
             QPointer<QCheckBox> m_reduceMotionCheck;
             QPointer<QCheckBox> m_focusRingsCheck;
-            QPointer<SettingsSegmented> m_highContrastSeg;
+            QPointer<QComboBox> m_highContrastCombo;
             QPointer<SettingsSegmented> m_unlockPresetSeg;
             QPointer<QLabel> m_unlockPresetCaption;
             QPointer<QCheckBox> m_quickUnlockCheck;

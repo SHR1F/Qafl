@@ -157,24 +157,23 @@ namespace Qafl::SettingsPages
                 auto page = createScrollPage(m_stack, "qaflSettingsSecurityScroll", "qaflSettingsSecurityPage");
                 makePageTitle(page, Text::tr("Security & privacy"));
 
-                auto unlockSec = addSection(page, Text::tr("Unlock and Windows Hello"), "qaflSectionUnlock");
+                auto unlockSec = addSection(page, Text::tr("Unlock"), "qaflSectionUnlock");
                 m_unlockPresetSeg = new SettingsSegmented(unlockSec.card);
                 m_unlockPresetSeg->setObjectName(QStringLiteral("qaflUnlockPresetSegmented"));
-                auto* convenientBtn = m_unlockPresetSeg->addSegment(
-                    QStringLiteral("qaflUnlockPresetConvenient"),
-                    Text::tr("Convenient"),
-                    int(Settings::UnlockPreset::Convenient),
-                    unlockPresetDescription(Settings::UnlockPreset::Convenient));
-                auto* balancedBtn = m_unlockPresetSeg->addSegment(
-                    QStringLiteral("qaflUnlockPresetBalanced"),
-                    Text::tr("Balanced"),
-                    int(Settings::UnlockPreset::Balanced),
-                    unlockPresetDescription(Settings::UnlockPreset::Balanced));
-                auto* strictBtn = m_unlockPresetSeg->addSegment(
-                    QStringLiteral("qaflUnlockPresetStrict"),
-                    Text::tr("Strict"),
-                    int(Settings::UnlockPreset::Strict),
-                    unlockPresetDescription(Settings::UnlockPreset::Strict));
+                auto* convenientBtn =
+                    m_unlockPresetSeg->addSegment(QStringLiteral("qaflUnlockPresetConvenient"),
+                                                  Text::tr("Convenient"),
+                                                  int(Settings::UnlockPreset::Convenient),
+                                                  unlockPresetDescription(Settings::UnlockPreset::Convenient));
+                auto* balancedBtn =
+                    m_unlockPresetSeg->addSegment(QStringLiteral("qaflUnlockPresetBalanced"),
+                                                  Text::tr("Balanced"),
+                                                  int(Settings::UnlockPreset::Balanced),
+                                                  unlockPresetDescription(Settings::UnlockPreset::Balanced));
+                auto* strictBtn = m_unlockPresetSeg->addSegment(QStringLiteral("qaflUnlockPresetStrict"),
+                                                                Text::tr("Strict"),
+                                                                int(Settings::UnlockPreset::Strict),
+                                                                unlockPresetDescription(Settings::UnlockPreset::Strict));
 
                 m_quickUnlockCheck = findWidget<QCheckBox>(securityWidget, "quickUnlockCheckBox");
                 const auto applyPresetChoice = [this](Settings::UnlockPreset preset) {
@@ -206,18 +205,22 @@ namespace Qafl::SettingsPages
                     syncUnlockPresetState();
                 });
 
-                auto* presetRow = addSettingsRow(
-                    page,
-                    unlockSec,
-                    Text::tr("Unlock policy"),
-                    unlockPresetDescription(Settings::unlockPreset()),
-                    m_unlockPresetSeg);
+                auto* presetRow = addSettingsRow(page,
+                                                 unlockSec,
+                                                 Text::tr("Unlock policy"),
+                                                 unlockPresetDescription(Settings::unlockPreset()),
+                                                 m_unlockPresetSeg);
                 m_unlockPresetCaption = presetRow->findChild<QLabel*>(QStringLiteral("qaflRowDescription"));
                 page.tabOrder.append(convenientBtn);
                 page.tabOrder.append(balancedBtn);
                 page.tabOrder.append(strictBtn);
 
                 if (m_quickUnlockCheck) {
+    #if defined(Q_OS_MAC)
+                    m_quickUnlockCheck->setText(Text::tr("Unlock with Touch ID"));
+    #else
+                    m_quickUnlockCheck->setText(Text::tr("Unlock with Windows Hello"));
+    #endif
                     connect(m_quickUnlockCheck, &QCheckBox::toggled, this, [this](bool checked) {
                         if (!checked) {
                             if (Settings::unlockPreset() != Settings::UnlockPreset::Strict) {
@@ -229,87 +232,85 @@ namespace Qafl::SettingsPages
                         syncUnlockPresetState();
                     });
                 }
-                addCheckOption(
-                    page,
-                    unlockSec,
-                    m_quickUnlockCheck,
-                    Text::tr("Unlock an already-opened vault with Windows Hello or Touch ID instead of retyping your master password."));
+    #if defined(Q_OS_MAC)
+                addCheckOption(page, unlockSec, m_quickUnlockCheck, Text::tr("Open a locked vault with your fingerprint."));
+    #else
+                addCheckOption(page,
+                               unlockSec,
+                               m_quickUnlockCheck,
+                               Text::tr("Open a locked vault with your face, fingerprint or PIN."));
+    #endif
                 syncUnlockPresetState();
                 finalizeSection(unlockSec);
 
                 auto locking = addSection(page, Text::tr("Clipboard and locking"), "qaflSectionLocking");
-                addCheckSpinOption(
-                    page,
-                    locking,
-                    findWidget<QCheckBox>(securityWidget, "clearClipboardCheckBox"),
-                    findWidget<QSpinBox>(securityWidget, "clearClipboardSpinBox"),
-                    Text::tr("Erase copied usernames and passwords from the clipboard after this many seconds."));
-                addCheckSpinOption(
-                    page,
-                    locking,
-                    findWidget<QCheckBox>(securityWidget, "lockDatabaseIdleCheckBox"),
-                    findWidget<QSpinBox>(securityWidget, "lockDatabaseIdleSpinBox"),
-                    Text::tr("Lock all open vaults after you stop using your computer for this long."));
-                addCheckOption(
-                    page,
-                    locking,
-                    findWidget<QCheckBox>(securityWidget, "lockDatabaseOnScreenLockCheckBox"),
-                    Text::tr("Lock your vaults immediately when your computer locks, sleeps, or you close the lid."));
-                addCheckOption(
-                    page,
-                    locking,
-                    findWidget<QCheckBox>(securityWidget, "lockDatabasesOnUserSwitchCheckBox"),
-                    Text::tr("Lock your vaults when switching to another user account."));
-                addCheckOption(
-                    page,
-                    locking,
-                    findWidget<QCheckBox>(securityWidget, "lockDatabaseMinimizeCheckBox"),
-                    Text::tr("Lock open vaults whenever you minimize Qafl."));
+                if (auto* clearClipboard = findWidget<QCheckBox>(securityWidget, "clearClipboardCheckBox")) {
+                    clearClipboard->setText(Text::tr("Clear clipboard after"));
+                    addCheckSpinOption(page,
+                                       locking,
+                                       clearClipboard,
+                                       findWidget<QSpinBox>(securityWidget, "clearClipboardSpinBox"),
+                                       QString());
+                }
+                if (auto* lockIdle = findWidget<QCheckBox>(securityWidget, "lockDatabaseIdleCheckBox")) {
+                    lockIdle->setText(Text::tr("Lock after inactivity"));
+                    addCheckSpinOption(page,
+                                       locking,
+                                       lockIdle,
+                                       findWidget<QSpinBox>(securityWidget, "lockDatabaseIdleSpinBox"),
+                                       QString());
+                }
+                if (auto* lockOnLock = findWidget<QCheckBox>(securityWidget, "lockDatabaseOnScreenLockCheckBox")) {
+                    lockOnLock->setText(Text::tr("Lock when the computer locks"));
+                    addCheckOption(page, locking, lockOnLock, QString());
+                }
                 finalizeSection(locking);
-
-                auto privacy = addSection(page, Text::tr("Privacy and masking"), "qaflSectionPrivacy");
-                addCheckOption(
-                    page,
-                    privacy,
-                    findWidget<QCheckBox>(securityWidget, "passwordsHiddenCheckBox"),
-                    Text::tr("Keep passwords masked by default while creating or editing an item."));
-                addCheckOption(
-                    page,
-                    privacy,
-                    findWidget<QCheckBox>(securityWidget, "passwordPreviewCleartextCheckBox"),
-                    Text::tr("Hide passwords in the details card until you reveal them."));
-                addCheckOption(
-                    page,
-                    privacy,
-                    findWidget<QCheckBox>(securityWidget, "hideTotpCheckBox"),
-                    Text::tr("Hide one-time verification codes in the details card until you reveal them."));
-                addCheckOption(
-                    page,
-                    privacy,
-                    findWidget<QCheckBox>(securityWidget, "hideNotesCheckBox"),
-                    Text::tr("Hide item notes in the details card until you choose to view them."));
-                finalizeSection(privacy);
-
-                // Post-quantum reassurance callout.
-                auto* pqCard = new QFrame(page.column);
-                pqCard->setObjectName(QStringLiteral("qaflQuantumCallout"));
-                pqCard->setProperty("qaflSettingsCallout", QStringLiteral("info"));
-                auto* pqLayout = new QVBoxLayout(pqCard);
-                pqLayout->setContentsMargins(Metrics::margins(16, 14));
-                pqLayout->setSpacing(Metrics::s(Metrics::Space1));
-                auto* pqTitle = new QLabel(Text::tr("About quantum computers"), pqCard);
-                pqTitle->setTextFormat(Qt::PlainText);
-                pqTitle->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-                Type::apply(pqTitle, Type::bodyStrong);
-                pqLayout->addWidget(pqTitle);
-                pqLayout->addWidget(makeCaption(
-                    pqCard,
-                    Text::tr("Your vault file uses symmetric encryption (AES-256 or ChaCha20 with Argon2id). "
-                             "Known quantum attacks do not break these at this key size, so there is nothing to change.")));
-                page.layout->addWidget(pqCard);
 
                 recordTabOrder(page.tabOrder);
                 registerPage(Text::tr("Security & privacy"), "security-high", page.scroll);
+            }
+
+            void SettingsController::buildLockingAndPrivacySection(CalmPage& page, QWidget* securityWidget)
+            {
+                auto locking = addSection(page, Text::tr("Locking and privacy"), "qaflSectionAdvancedLocking");
+                if (auto* lockOnSwitch = findWidget<QCheckBox>(securityWidget, "lockDatabasesOnUserSwitchCheckBox")) {
+                    lockOnSwitch->setText(Text::tr("Lock when switching users"));
+                    addCheckOption(
+                        page, locking, lockOnSwitch, Text::tr("Lock your vaults when switching to another user account."));
+                }
+                if (auto* lockOnMinimize = findWidget<QCheckBox>(securityWidget, "lockDatabaseMinimizeCheckBox")) {
+                    lockOnMinimize->setText(Text::tr("Lock when minimized"));
+                    addCheckOption(page, locking, lockOnMinimize, Text::tr("Lock open vaults whenever you minimize Qafl."));
+                }
+                if (auto* passwordsHidden = findWidget<QCheckBox>(securityWidget, "passwordsHiddenCheckBox")) {
+                    passwordsHidden->setText(Text::tr("Mask passwords while editing"));
+                    addCheckOption(page,
+                                   locking,
+                                   passwordsHidden,
+                                   Text::tr("Keep passwords masked by default while creating or editing an item."));
+                }
+                if (auto* passwordPreview = findWidget<QCheckBox>(securityWidget, "passwordPreviewCleartextCheckBox")) {
+                    passwordPreview->setText(Text::tr("Hide passwords in item details"));
+                    addCheckOption(page,
+                                   locking,
+                                   passwordPreview,
+                                   Text::tr("Hide passwords in the details card until you reveal them."));
+                }
+                if (auto* hideTotp = findWidget<QCheckBox>(securityWidget, "hideTotpCheckBox")) {
+                    hideTotp->setText(Text::tr("Hide one-time codes in item details"));
+                    addCheckOption(page,
+                                   locking,
+                                   hideTotp,
+                                   Text::tr("Hide one-time verification codes in the details card until you reveal them."));
+                }
+                if (auto* hideNotes = findWidget<QCheckBox>(securityWidget, "hideNotesCheckBox")) {
+                    hideNotes->setText(Text::tr("Hide notes in item details"));
+                    addCheckOption(page,
+                                   locking,
+                                   hideNotes,
+                                   Text::tr("Hide item notes in the details card until you choose to view them."));
+                }
+                finalizeSection(locking);
             }
 
             void SettingsController::syncUnlockPresetState()
@@ -321,7 +322,8 @@ namespace Qafl::SettingsPages
                 const bool managed = config()->isManaged(Config::Security_QuickUnlock);
                 const bool managedOff = managed && !config()->get(Config::Security_QuickUnlock).toBool();
                 const bool allowBiometric = bioAvailable && !managedOff;
-                const Settings::UnlockPreset preset = allowBiometric ? Settings::unlockPreset() : Settings::UnlockPreset::Strict;
+                const Settings::UnlockPreset preset =
+                    allowBiometric ? Settings::unlockPreset() : Settings::UnlockPreset::Strict;
                 if (preset != Settings::UnlockPreset::Strict) {
                     m_lastBiometricPreset = preset;
                 }
@@ -339,10 +341,9 @@ namespace Qafl::SettingsPages
                 }
                 if (m_unlockPresetCaption) {
                     m_unlockPresetCaption->setText(
-                        bioAvailable
-                            ? unlockPresetDescription(preset)
-                            : Text::tr("Windows Hello is not set up on this PC. Set up a PIN or fingerprint in "
-                                       "Windows Settings to use Convenient or Balanced unlock."));
+                        bioAvailable ? unlockPresetDescription(preset)
+                                     : Text::tr("Windows Hello is not set up on this PC. Set up a PIN or fingerprint in "
+                                                "Windows Settings to use Convenient or Balanced unlock."));
                 }
             }
     } // namespace detail

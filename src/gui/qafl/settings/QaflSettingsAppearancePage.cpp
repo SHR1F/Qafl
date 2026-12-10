@@ -185,7 +185,8 @@ namespace Qafl::SettingsPages
                 p.drawRoundedRect(outer, Metrics::sf(9.0), Metrics::sf(9.0));
 
                 const qreal miniH = outer.height() - 36.0;
-                const QRectF mini(outer.left() + 8.0, outer.top() + 8.0, outer.width() - 16.0, qMax<qreal>(44.0, miniH));
+                const QRectF mini(
+                    outer.left() + 8.0, outer.top() + 8.0, outer.width() - 16.0, qMax<qreal>(44.0, miniH));
                 QPainterPath clip;
                 clip.addRoundedRect(mini, 6.0, 6.0);
                 p.save();
@@ -238,7 +239,8 @@ namespace Qafl::SettingsPages
                     drawMiniHalf(mini, darkT);
                 } else {
                     const QRectF leftHalf(mini.left(), mini.top(), mini.width() * 0.5, mini.height());
-                    const QRectF rightHalf(mini.left() + mini.width() * 0.5, mini.top(), mini.width() * 0.5, mini.height());
+                    const QRectF rightHalf(
+                        mini.left() + mini.width() * 0.5, mini.top(), mini.width() * 0.5, mini.height());
                     drawMiniHalf(rtl ? rightHalf : leftHalf, lightT);
                     drawMiniHalf(rtl ? leftHalf : rightHalf, darkT);
                     p.setPen(QPen(QColor(colors.borderStrong), 1.0));
@@ -266,7 +268,10 @@ namespace Qafl::SettingsPages
                     p.drawPath(check);
                 }
 
-                const QRectF labelRect(outer.left() + 6.0, mini.bottom() + 4.0, outer.width() - 12.0, outer.bottom() - mini.bottom() - 6.0);
+                const QRectF labelRect(outer.left() + 6.0,
+                                       mini.bottom() + 4.0,
+                                       outer.width() - 12.0,
+                                       outer.bottom() - mini.bottom() - 6.0);
                 p.setFont(font());
                 p.setPen(QColor(active ? colors.accentSubtleText : colors.textPrimary));
                 p.drawText(labelRect, Qt::AlignCenter | Qt::TextSingleLine, text());
@@ -288,31 +293,32 @@ namespace Qafl::SettingsPages
 
     namespace detail
     {
-            void SettingsController::buildAppearancePage(QWidget* generalContents)
+            void SettingsController::buildAppearancePage(QWidget* generalWidget, QWidget* generalContents)
             {
                 auto page = createScrollPage(m_stack, "qaflSettingsAppearanceScroll", "qaflSettingsAppearancePage");
                 makePageTitle(page, Text::tr("Appearance"));
 
-                // Section 1: Theme & personalization
-                auto themeSection = addSection(page, Text::tr("Theme and personalization"), "qaflSectionTheme");
+                // Section 1: Theme
+                auto themeSection = addSection(page, Text::tr("Theme"), "qaflSectionTheme");
 
                 auto* previewRow = new QWidget(themeSection.card);
                 previewRow->setObjectName(QStringLiteral("qaflThemePreviewCards"));
                 auto* previewLayout = new QHBoxLayout(previewRow);
                 previewLayout->setContentsMargins(Metrics::margins(0, 4));
                 previewLayout->setSpacing(Metrics::s(10));
-                auto* cardLight = new ThemePreviewCard("qaflThemeCardLight", QStringLiteral("light"), MainWindow::tr("Light"), previewRow);
+                auto* cardLight = new ThemePreviewCard(
+                    "qaflThemeCardLight", QStringLiteral("light"), MainWindow::tr("Light"), previewRow);
                 cardLight->setAccessibleDescription(Text::tr("Use the light appearance."));
-                auto* cardDark = new ThemePreviewCard("qaflThemeCardDark", QStringLiteral("dark"), MainWindow::tr("Dark"), previewRow);
+                auto* cardDark =
+                    new ThemePreviewCard("qaflThemeCardDark", QStringLiteral("dark"), MainWindow::tr("Dark"), previewRow);
                 cardDark->setAccessibleDescription(Text::tr("Use the dark appearance."));
-                auto* cardAuto = new ThemePreviewCard("qaflThemeCardAuto", QStringLiteral("auto"), Text::tr("System"), previewRow);
+                auto* cardAuto =
+                    new ThemePreviewCard("qaflThemeCardAuto", QStringLiteral("auto"), Text::tr("System"), previewRow);
                 cardAuto->setAccessibleDescription(Text::tr("Follow your system appearance."));
                 const std::array<ThemePreviewCard*, 3> themeCards{cardLight, cardDark, cardAuto};
                 for (auto* card : themeCards) {
                     previewLayout->addWidget(card, 1);
-                    connect(card, &QAbstractButton::clicked, this, [mode = card->mode()] {
-                        Qafl::applyThemeMode(mode);
-                    });
+                    connect(card, &QAbstractButton::clicked, this, [mode = card->mode()] { Qafl::applyThemeMode(mode); });
                     page.tabOrder.append(card);
                 }
                 auto syncThemeCards = [themeCards] {
@@ -338,7 +344,7 @@ namespace Qafl::SettingsPages
                 // Theme dropdown (keeps System/Light/Dark/High-contrast/Classic contract intact).
                 auto* themeCombo = new QComboBox(themeSection.card);
                 themeCombo->setObjectName(QStringLiteral("qaflTheme"));
-                auto* themeLabel = new QLabel(ApplicationSettingsWidget::tr("Theme:"), themeSection.card);
+                auto* themeLabel = new QLabel(Text::tr("Theme"), themeSection.card);
                 themeLabel->setObjectName(QStringLiteral("qaflThemeLabel"));
                 themeCombo->addItem(Text::tr("System"), QStringLiteral("auto"));
                 themeCombo->addItem(MainWindow::tr("Light"), QStringLiteral("light"));
@@ -398,11 +404,7 @@ namespace Qafl::SettingsPages
                     }
                 });
                 addLabeledOption(
-                    page,
-                    themeSection,
-                    themeLabel,
-                    themeCombo,
-                    Text::tr("Follow your system appearance, including high contrast, or choose a theme."));
+                    page, themeSection, themeLabel, themeCombo, Text::tr("Follow your system, or choose a theme."));
 
                 // Accent color swatches (Teal, Blue, Indigo, Slate — WCAG 2.1 AA verified).
                 auto* swatchWrap = new QWidget(themeSection.card);
@@ -413,7 +415,7 @@ namespace Qafl::SettingsPages
                 auto* swatchGroup = new QButtonGroup(swatchWrap);
                 swatchGroup->setExclusive(true);
                 struct SwatchSpec
-                {
+            {
                     const char* objectName;
                     Settings::Accent accent;
                     QString label;
@@ -425,123 +427,111 @@ namespace Qafl::SettingsPages
                     {"qaflAccentSlate", Settings::Accent::Slate, Text::tr("Slate")},
                 }};
                 for (const auto& spec : specs) {
-                    auto* btn = new AccentSwatchButton(
-                        spec.objectName,
-                        spec.accent,
-                        spec.label,
-                        Text::tr("Use %1 as the Qafl accent color.").arg(spec.label),
-                        swatchWrap);
+                    auto* btn = new AccentSwatchButton(spec.objectName,
+                                                       spec.accent,
+                                                       spec.label,
+                                                       Text::tr("Use %1 as the Qafl accent color.").arg(spec.label),
+                                                       swatchWrap);
                     swatchGroup->addButton(btn);
                     swatchLayout->addWidget(btn);
                     m_accentButtons.append(btn);
-                    connect(btn, &QAbstractButton::clicked, this, [accent = spec.accent] {
-                        Settings::setAccent(accent);
-                    });
+                    connect(btn, &QAbstractButton::clicked, this, [accent = spec.accent] { Settings::setAccent(accent); });
                     page.tabOrder.append(btn);
                 }
-                auto* accentRow = addSettingsRow(
-                    page,
-                    themeSection,
-                    Text::tr("Accent color"),
-                    Text::tr("Teal is Qafl's identity; all presets pass WCAG contrast checks in Light and Dark themes."),
-                    swatchWrap);
+                auto* accentRow = addSettingsRow(page, themeSection, Text::tr("Accent color"), QString(), swatchWrap);
                 m_accentCaption = accentRow ? accentRow->findChild<QLabel*>(QStringLiteral("qaflRowDescription")) : nullptr;
                 syncAccentState();
 
                 // Neutrals (Warm sand / Night teal vs Cool grey / Charcoal).
                 m_neutrals = new QComboBox(themeSection.card);
                 m_neutrals->setObjectName(QStringLiteral("qaflNeutrals"));
-                auto* neutralsLabel = new QLabel(ApplicationSettingsWidget::tr("Neutrals:"), themeSection.card);
+                auto* neutralsLabel = new QLabel(Text::tr("Surface style"), themeSection.card);
                 neutralsLabel->setObjectName(QStringLiteral("qaflNeutralsLabel"));
-                m_neutrals->addItem(ApplicationSettingsWidget::tr("Warm sand / Night teal"),
-                                    int(Settings::Neutrals::Warm));
-                m_neutrals->addItem(ApplicationSettingsWidget::tr("Cool grey / Charcoal"),
-                                    int(Settings::Neutrals::Cool));
+                m_neutrals->addItem(ApplicationSettingsWidget::tr("Warm sand / Night teal"), int(Settings::Neutrals::Warm));
+                m_neutrals->addItem(ApplicationSettingsWidget::tr("Cool grey / Charcoal"), int(Settings::Neutrals::Cool));
                 m_neutrals->setCurrentIndex(m_neutrals->findData(int(Settings::neutrals())));
                 connect(m_neutrals, &QComboBox::currentIndexChanged, this, [this](int index) {
                     Settings::setNeutrals(static_cast<Settings::Neutrals>(m_neutrals->itemData(index).toInt()));
                 });
-                addLabeledOption(
-                    page,
-                    themeSection,
-                    neutralsLabel,
-                    m_neutrals,
-                    Text::tr("Switch between warm sand and night teal or cool grey and charcoal surfaces."));
+                addLabeledOption(page, themeSection, neutralsLabel, m_neutrals, QString());
 
                 // Density segmented pill (Comfortable | Compact).
                 m_densitySeg = new SettingsSegmented(themeSection.card);
                 m_densitySeg->setObjectName(QStringLiteral("qaflDensitySegmented"));
-                auto* comfBtn = m_densitySeg->addSegment(
-                    QStringLiteral("qaflDensityComfortable"),
-                    Text::tr("Comfortable"),
-                    int(Settings::Density::Comfortable),
-                    Text::tr("Use two-line item rows with generous spacing."));
-                auto* compBtn = m_densitySeg->addSegment(
-                    QStringLiteral("qaflDensityCompact"),
-                    Text::tr("Compact"),
-                    int(Settings::Density::Compact),
-                    Text::tr("Show more items on screen with tighter spacing."));
-                connect(comfBtn, &QToolButton::clicked, this, [] {
-                    Settings::setDensity(Settings::Density::Comfortable);
-                });
-                connect(compBtn, &QToolButton::clicked, this, [] {
-                    Settings::setDensity(Settings::Density::Compact);
-                });
+                auto* comfBtn = m_densitySeg->addSegment(QStringLiteral("qaflDensityComfortable"),
+                                                         Text::tr("Comfortable"),
+                                                         int(Settings::Density::Comfortable),
+                                                         Text::tr("Use two-line item rows with generous spacing."));
+                auto* compBtn = m_densitySeg->addSegment(QStringLiteral("qaflDensityCompact"),
+                                                         Text::tr("Compact"),
+                                                         int(Settings::Density::Compact),
+                                                         Text::tr("Show more items on screen with tighter spacing."));
+                connect(comfBtn, &QToolButton::clicked, this, [] { Settings::setDensity(Settings::Density::Comfortable); });
+                connect(compBtn, &QToolButton::clicked, this, [] { Settings::setDensity(Settings::Density::Compact); });
                 connect(&Settings::changes(), &Settings::Changes::densityChanged, m_densitySeg, [this] {
                     m_densitySeg->setCurrentValue(int(Settings::density()));
                 });
                 m_densitySeg->setCurrentValue(int(Settings::density()));
-                addSettingsRow(page,
-                               themeSection,
-                               Text::tr("Density"),
-                               Text::tr("Choose comfortable two-line rows or a tighter compact layout."),
-                               m_densitySeg);
+                addSettingsRow(page, themeSection, Text::tr("Density"), QString(), m_densitySeg);
                 page.tabOrder.append(comfBtn);
                 page.tabOrder.append(compBtn);
 
                 // Interface Zoom / Text Size (85%..150% live slider + -/+ + Reset).
                 m_appearanceZoom = new ZoomControl(QStringLiteral("qaflZoom"), themeSection.card);
-                addSettingsRow(page,
-                               themeSection,
-                               Text::tr("Interface zoom"),
-                               Text::tr("Scale text and controls across Qafl. Shortcuts: Ctrl++ / Ctrl+- / Ctrl+0."),
-                               m_appearanceZoom);
+                addSettingsRow(page, themeSection, Text::tr("Interface zoom"), QString(), m_appearanceZoom);
                 m_appearanceZoom->appendToTabOrder(page.tabOrder);
                 finalizeSection(themeSection);
 
-                // Section 2: List, icons & typography
-                auto listSection = addSection(page, Text::tr("List, icons and typography"), "qaflSectionList");
+                buildLanguageSection(page, generalWidget, generalContents);
+                buildAccessibilitySection(page);
+
+                recordTabOrder(page.tabOrder);
+                registerPage(Text::tr("Appearance"), "preferences-desktop-icons", page.scroll);
+            }
+
+            void SettingsController::buildDisplaySection(CalmPage& page, QWidget* generalContents)
+            {
+                auto listSection = addSection(page, Text::tr("Display"), "qaflSectionDisplay");
                 if (auto* fontMode = findWidget<QComboBox>(generalContents, "qaflFontMode")) {
                     connect(fontMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [fontMode](int idx) {
                         if (idx >= 0) {
                             Settings::setFontMode(static_cast<Settings::FontMode>(fontMode->itemData(idx).toInt()));
                         }
                     });
-                    addLabeledOption(
-                        page,
-                        listSection,
-                        findWidget<QLabel>(generalContents, "qaflFontModeLabel"),
-                        fontMode,
-                        Text::tr("Use the bundled IBM Plex font family or fall back to your system font."));
+                    auto* fontModeLabel = findWidget<QLabel>(generalContents, "qaflFontModeLabel");
+                    if (fontModeLabel) {
+                        fontModeLabel->setText(Text::tr("Font family"));
+                    }
+                    addLabeledOption(page,
+                                     listSection,
+                                     fontModeLabel,
+                                     fontMode,
+                                     Text::tr("Use Qafl's bundled font, or your system font."));
                 }
-                addLabeledOption(
-                    page,
-                    listSection,
-                    findWidget<QLabel>(generalContents, "fontSizeLabel"),
-                    findWidget<QComboBox>(generalContents, "fontSizeComboBox"),
-                    Text::tr("Base text size offset combined with Interface zoom."));
+                auto* fontSizeLabel = findWidget<QLabel>(generalContents, "fontSizeLabel");
+                if (fontSizeLabel) {
+                    fontSizeLabel->setText(Text::tr("Font size"));
+                }
+                addLabeledOption(page,
+                                 listSection,
+                                 fontSizeLabel,
+                                 findWidget<QComboBox>(generalContents, "fontSizeComboBox"),
+                                 QString());
                 if (auto* listStyle = findWidget<QComboBox>(generalContents, "qaflListStyle")) {
                     connect(listStyle, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [listStyle](int idx) {
                         if (idx >= 0) {
                             Settings::setListStyle(static_cast<Settings::ListStyle>(listStyle->itemData(idx).toInt()));
                         }
                     });
-                    addLabeledOption(
-                        page,
-                        listSection,
-                        findWidget<QLabel>(generalContents, "qaflListStyleLabel"),
-                        listStyle,
-                        Text::tr("Display items as two-line cards with a side details panel, or as classic columns."));
+                    auto* listStyleLabel = findWidget<QLabel>(generalContents, "qaflListStyleLabel");
+                    if (listStyleLabel) {
+                        listStyleLabel->setText(Text::tr("List style"));
+                    }
+                    addLabeledOption(page,
+                                     listSection,
+                                     listStyleLabel,
+                                     listStyle,
+                                     Text::tr("Cards with a details panel, or classic columns."));
                 }
                 if (auto* iconStyle = findWidget<QComboBox>(generalContents, "qaflIconStyle")) {
                     connect(iconStyle, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [iconStyle](int idx) {
@@ -549,62 +539,64 @@ namespace Qafl::SettingsPages
                             Settings::setIconStyle(static_cast<Settings::IconStyle>(iconStyle->itemData(idx).toInt()));
                         }
                     });
-                    addLabeledOption(
-                        page,
-                        listSection,
-                        findWidget<QLabel>(generalContents, "qaflIconStyleLabel"),
-                        iconStyle,
-                        Text::tr("Use Qafl's monochrome outline icons or KeePassXC's classic colored icons."));
+                    auto* iconStyleLabel = findWidget<QLabel>(generalContents, "qaflIconStyleLabel");
+                    if (iconStyleLabel) {
+                        iconStyleLabel->setText(Text::tr("Icon style"));
+                    }
+                    addLabeledOption(page,
+                                     listSection,
+                                     iconStyleLabel,
+                                     iconStyle,
+                                     Text::tr("Qafl outline icons, or classic coloured icons."));
                 }
                 if (auto* letterTiles = findWidget<QComboBox>(generalContents, "qaflLetterTiles")) {
                     connect(letterTiles, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [letterTiles](int idx) {
                         if (idx >= 0) {
-                            Settings::setLetterTiles(static_cast<Settings::LetterTiles>(letterTiles->itemData(idx).toInt()));
+                            Settings::setLetterTiles(
+                                static_cast<Settings::LetterTiles>(letterTiles->itemData(idx).toInt()));
                         }
                     });
-                    addLabeledOption(
-                        page,
-                        listSection,
-                        findWidget<QLabel>(generalContents, "qaflLetterTilesLabel"),
-                        letterTiles,
-                        Text::tr("Show colored monogram tiles for items that do not have a custom icon."));
+                    auto* letterTilesLabel = findWidget<QLabel>(generalContents, "qaflLetterTilesLabel");
+                    if (letterTilesLabel) {
+                        letterTilesLabel->setText(Text::tr("Letter tiles"));
+                    }
+                    addLabeledOption(page,
+                                     listSection,
+                                     letterTilesLabel,
+                                     letterTiles,
+                                     Text::tr("Show letter tiles for items without a custom icon."));
                 }
                 auto* customFolderIcons = new QCheckBox(Text::tr("Show custom folder icons"), listSection.card);
                 customFolderIcons->setObjectName(QStringLiteral("qaflShowCustomFolderIcons"));
                 customFolderIcons->setChecked(Settings::showCustomFolderIcons());
                 connect(customFolderIcons, &QCheckBox::toggled, this, &Settings::setShowCustomFolderIcons);
-                connect(&Settings::changes(), &Settings::Changes::folderIconsChanged, customFolderIcons, [customFolderIcons] {
-                    const QSignalBlocker blocker(customFolderIcons);
-                    customFolderIcons->setChecked(Settings::showCustomFolderIcons());
-                });
-                addCheckOption(
-                    page,
-                    listSection,
-                    customFolderIcons,
-                    Text::tr("Use imported or custom folder icons in the sidebar instead of Qafl's clean outline folders."));
-                addCheckOption(
-                    page,
-                    listSection,
-                    findWidget<QCheckBox>(generalContents, "colorPasswordsCheckBox"),
-                    Text::tr("Highlight letters, digits, and symbols in different colors so passwords are easier to read."));
-                addCheckOption(
-                    page,
-                    listSection,
-                    findWidget<QCheckBox>(generalContents, "monospaceNotesCheckBox"),
-                    Text::tr("Display item notes in a fixed-width font for aligned text and recovery codes."));
-                auto* classicSearches = new QCheckBox(Text::tr("Built-in searches (classic)"), listSection.card);
+                connect(
+                    &Settings::changes(), &Settings::Changes::folderIconsChanged, customFolderIcons, [customFolderIcons] {
+                        const QSignalBlocker blocker(customFolderIcons);
+                        customFolderIcons->setChecked(Settings::showCustomFolderIcons());
+                    });
+                addCheckOption(page,
+                               listSection,
+                               customFolderIcons,
+                               Text::tr("Use imported folder icons instead of outline folders."));
+                if (auto* colorPasswords = findWidget<QCheckBox>(generalContents, "colorPasswordsCheckBox")) {
+                    colorPasswords->setText(Text::tr("Colour password characters"));
+                    addCheckOption(page,
+                                   listSection,
+                                   colorPasswords,
+                                   Text::tr("Highlight letters, digits and symbols in different colours."));
+                }
+                if (auto* monospaceNotes = findWidget<QCheckBox>(generalContents, "monospaceNotesCheckBox")) {
+                    monospaceNotes->setText(Text::tr("Monospace notes"));
+                    addCheckOption(page, listSection, monospaceNotes, Text::tr("Show notes in a fixed-width font."));
+                }
+                auto* classicSearches = new QCheckBox(Text::tr("Built-in saved searches"), listSection.card);
                 classicSearches->setObjectName(QStringLiteral("qaflClassicSidebarSearches"));
                 classicSearches->setChecked(Settings::classicSidebarSearches());
                 connect(classicSearches, &QCheckBox::toggled, this, &Settings::setClassicSidebarSearches);
                 addCheckOption(
-                    page,
-                    listSection,
-                    classicSearches,
-                    Text::tr("Show built-in saved searches such as Expired and Weak in the sidebar."));
+                    page, listSection, classicSearches, Text::tr("Show built-in saved searches in the sidebar."));
                 finalizeSection(listSection);
-
-                recordTabOrder(page.tabOrder);
-                registerPage(Text::tr("Appearance"), "preferences-desktop-icons", page.scroll);
             }
 
             void SettingsController::syncAccentState()
@@ -621,9 +613,8 @@ namespace Qafl::SettingsPages
                     btn->update();
                 }
                 if (m_accentCaption) {
-                    m_accentCaption->setText(
-                        hc ? Text::tr("High contrast themes use their own accessible accent color.")
-                           : Text::tr("Teal is Qafl's identity; all presets pass WCAG contrast checks in Light and Dark themes."));
+                    m_accentCaption->setText(hc ? Text::tr("High contrast themes use their own accessible accent color.")
+                                                : QString());
                 }
             }
     } // namespace detail

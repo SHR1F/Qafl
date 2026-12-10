@@ -204,23 +204,22 @@ namespace Qafl::SettingsPages
                 makePageTitle(page, Text::tr("Backups & sync"));
 
                 auto autoBackups = addSection(page, Text::tr("Automatic backups"), "qaflSectionBackups");
-                addCheckOption(
-                    page,
-                    autoBackups,
-                    findWidget<QCheckBox>(generalContents, "backupBeforeSaveCheckBox", generalWidget),
-                    Text::tr("Create a backup copy of your vault file before every save."));
+                if (auto* backupBeforeSave =
+                        findWidget<QCheckBox>(generalContents, "backupBeforeSaveCheckBox", generalWidget)) {
+                    backupBeforeSave->setText(Text::tr("Back up before every save"));
+                    addCheckOption(page, autoBackups, backupBeforeSave, QString());
+                }
+                auto* backupLocationLabel = findWidget<QLabel>(generalContents, "label", generalWidget);
+                if (backupLocationLabel) {
+                    backupLocationLabel->setText(Text::tr("Backup location"));
+                }
                 addBackupPathOption(
                     page,
                     autoBackups,
-                    findWidget<QLabel>(generalContents, "label", generalWidget),
+                    backupLocationLabel,
                     findWidget<QLineEdit>(generalContents, "backupFilePath", generalWidget),
                     findWidget<QPushButton>(generalContents, "backupFilePathPicker", generalWidget),
-                    Text::tr("Folder and filename pattern for automatic backups. Use {DB_FILENAME} for the vault name."));
-                addCheckOption(
-                    page,
-                    autoBackups,
-                    findWidget<QCheckBox>(generalContents, "autoReloadOnChangeCheckBox", generalWidget),
-                    Text::tr("Reload your vault automatically when it changes on disk from another device."));
+                    Text::tr("Use {DB_FILENAME} for the vault name."));
                 finalizeSection(autoBackups);
 
                 // Recent backups list (scanned asynchronously off the GUI thread).
@@ -264,7 +263,7 @@ namespace Qafl::SettingsPages
                     page,
                     history,
                     Text::tr("Non-destructive restore"),
-                    Text::tr("Opens the chosen backup next to your current vault so nothing is overwritten."),
+                    Text::tr("Opens a copy; your current vault is untouched."),
                     m_restoreBackupButton);
                 page.tabOrder.append(m_restoreBackupButton);
                 finalizeSection(history);
@@ -280,10 +279,7 @@ namespace Qafl::SettingsPages
                 cloudLayout->setContentsMargins(0, 0, 0, 0);
                 cloudLayout->setSpacing(Metrics::s(Metrics::Space3));
 
-                const QString privacyNoteText =
-                    Text::tr("Zero-knowledge sync: only your encrypted KDBX 4 vault file is uploaded. Cloud "
-                             "providers cannot read your passwords, and KeePassDX or Strongbox on mobile can open "
-                             "the same vault.");
+                const QString privacyNoteText = Text::tr("Only your encrypted vault file is uploaded.");
 
                 // 1) Top Storage Mode 3-segment selector: Local only | Cloud + Local | Cloud only
                 auto* modeRow = new QHBoxLayout();
@@ -298,17 +294,17 @@ namespace Qafl::SettingsPages
                     QStringLiteral("qaflCloudModeLocal"),
                     Text::tr("Local only"),
                     static_cast<int>(Qafl::Cloud::StorageMode::LocalOnly),
-                    Text::tr("Keep this vault strictly on this PC with no cloud sync."));
+                    Text::tr("Your vault stays on this PC."));
                 storageModeSeg->addSegment(
                     QStringLiteral("qaflCloudModeCloudLocal"),
                     Text::tr("Cloud + Local"),
                     static_cast<int>(Qafl::Cloud::StorageMode::CloudAndLocal),
-                    Text::tr("Recommended: instant local vault plus automatic zero-knowledge cloud sync."));
+                    Text::tr("Recommended. Works offline and syncs automatically."));
                 storageModeSeg->addSegment(
                     QStringLiteral("qaflCloudModeCloudOnly"),
                     Text::tr("Cloud only"),
                     static_cast<int>(Qafl::Cloud::StorageMode::CloudOnly),
-                    Text::tr("Keep this vault in your cloud provider and wipe temporary local cache on lock."));
+                    Text::tr("Kept in your cloud; the local cache is wiped on lock."));
                 modeRow->addWidget(modeLabel);
                 modeRow->addStretch(1);
                 modeRow->addWidget(storageModeSeg);
@@ -594,13 +590,11 @@ namespace Qafl::SettingsPages
                 const auto modeDescription = [](Qafl::Cloud::StorageMode mode) -> QString {
                     switch (mode) {
                     case Qafl::Cloud::StorageMode::LocalOnly:
-                        return Text::tr("Local only: your vault stays strictly on this PC with no cloud sync.");
+                        return Text::tr("Your vault stays on this PC.");
                     case Qafl::Cloud::StorageMode::CloudAndLocal:
-                        return Text::tr("Cloud + Local (Recommended): instant offline local copy plus automatic "
-                                        "zero-knowledge cloud sync.");
+                        return Text::tr("Recommended. Works offline and syncs automatically.");
                     case Qafl::Cloud::StorageMode::CloudOnly:
-                        return Text::tr("Cloud only: vault stays in your cloud provider; temporary local cache is "
-                                        "securely wiped whenever you lock or close the vault.");
+                        return Text::tr("Kept in your cloud; the local cache is wiped on lock.");
                     }
                     return {};
                 };
@@ -1350,6 +1344,20 @@ namespace Qafl::SettingsPages
                     });
                     return results;
                 }));
+            }
+
+            void SettingsController::buildFilesSection(CalmPage& page, QWidget* generalWidget, QWidget* generalContents)
+            {
+                auto files = addSection(page, Text::tr("Files"), "qaflSectionAdvancedFiles");
+                if (auto* autoReload =
+                        findWidget<QCheckBox>(generalContents, "autoReloadOnChangeCheckBox", generalWidget)) {
+                    autoReload->setText(Text::tr("Reload when the file changes on disk"));
+                    addCheckOption(page,
+                                   files,
+                                   autoReload,
+                                   Text::tr("Reload your vault automatically when it changes on disk from another device."));
+                }
+                finalizeSection(files);
             }
     } // namespace detail
 } // namespace Qafl::SettingsPages

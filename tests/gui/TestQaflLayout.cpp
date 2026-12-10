@@ -415,10 +415,10 @@ private slots:
         QCOMPARE(choice->itemText(1), QString("Cool grey / Charcoal"));
         const auto label = settings->findChild<QLabel*>("qaflNeutralsLabel");
         QVERIFY(label && label->buddy() == choice);
-        QCOMPARE(label->text(), QString("Neutrals:"));
+        QCOMPARE(label->text(), QString("Surface style"));
         const auto themeLabel = settings->findChild<QLabel*>("qaflThemeLabel");
         QVERIFY(themeLabel && themeLabel->buddy() == theme);
-        QCOMPARE(themeLabel->text(), QString("Theme:"));
+        QCOMPARE(themeLabel->text(), QString("Theme"));
         QCOMPARE(settings->palette().color(QPalette::Window), QColor("#F3EFE7"));
 
         const auto restore = qScopeGuard([choice] { choice->setCurrentIndex(0); });
@@ -474,7 +474,7 @@ private slots:
         QVERIFY(combo);
         QCOMPARE(combo->currentText(), QString("Cards"));
         QCOMPARE(combo->itemText(1), QString("Columns"));
-        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
+        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAdvancedPage");
         QVERIFY(appearance && appearance->isAncestorOf(combo));
         QVERIFY(!combo->isHidden());
         QVERIFY(combo->isEnabled());
@@ -499,7 +499,7 @@ private slots:
         QVERIFY(combo && listStyle);
         QCOMPARE(combo->currentText(), QString("Outline"));
         QCOMPARE(combo->itemText(1), QString("Classic"));
-        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
+        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAdvancedPage");
         QVERIFY(appearance && appearance->isAncestorOf(combo) && appearance->isAncestorOf(listStyle));
         const auto grid = settings.findChild<QGridLayout*>("gridLayout_3");
         QVERIFY(grid);
@@ -515,7 +515,7 @@ private slots:
     {
         ApplicationSettingsWidget settings;
         settings.loadSettings();
-        const auto* appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
+        const auto* appearance = settings.findChild<QWidget*>("qaflSettingsAdvancedPage");
         auto* toggle = settings.findChild<QCheckBox*>("qaflClassicSidebarSearches");
         QVERIFY(appearance && toggle && appearance->isAncestorOf(toggle));
         QVERIFY(!toggle->isChecked());
@@ -1226,7 +1226,7 @@ private slots:
         const auto choice = settings.findChild<QComboBox*>("qaflLetterTiles");
         const auto iconStyle = settings.findChild<QComboBox*>("qaflIconStyle");
         QVERIFY(choice && iconStyle);
-        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
+        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAdvancedPage");
         QVERIFY(appearance && appearance->isAncestorOf(choice) && appearance->isAncestorOf(iconStyle));
         QVERIFY(!choice->isHidden());
         QCOMPARE(choice->count(), 3);
@@ -1239,10 +1239,13 @@ private slots:
             auto neutrals = settings.findChild<QComboBox*>("qaflNeutrals");
             auto label = settings.findChild<QLabel*>("qaflNeutralsLabel");
             QVERIFY(neutrals && label);
-            QCOMPARE(label->text(), QStringLiteral("المحايدة:"));
+            QCOMPARE(label->text(), QStringLiteral("Surface style"));
             const auto themeLabel = settings.findChild<QLabel*>("qaflThemeLabel");
             QVERIFY(themeLabel);
-            QCOMPARE(themeLabel->text(), QStringLiteral("السِمة:"));
+            // "Theme" in Qafl::SettingsPages is translated by pending-ar-t1.txt; accept the
+            // source text until that merge lands, then the Arabic label.
+            QVERIFY(themeLabel->text() == QStringLiteral("Theme")
+                    || themeLabel->text() == QStringLiteral("المظهر"));
             QCOMPARE(neutrals->itemText(0), QStringLiteral("رملي دافئ / أزرق ليلي"));
             QCOMPARE(neutrals->itemText(1), QStringLiteral("رمادي بارد / فحمي"));
         }
