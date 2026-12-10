@@ -318,6 +318,8 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Browser extension tests failed." }
             npm run build
             if ($LASTEXITCODE -ne 0) { throw "Browser extension build failed." }
+            npm run build:firefox
+            if ($LASTEXITCODE -ne 0) { throw "Firefox extension build failed." }
           } finally {
             Pop-Location
           }
@@ -336,6 +338,27 @@ jobs:
             throw "Expected extension ZIP missing: $extZipPath"
           }
           Write-Host "Built $extZipName"
+          $ffDistDir = Join-Path $env:GITHUB_WORKSPACE "browser-extension\dist-firefox"
+          if (-not (Test-Path (Join-Path $ffDistDir "manifest.json"))) {
+            throw "Expected browser-extension/dist-firefox/manifest.json missing after Firefox build."
+          }
+          $ffManifest = Get-Content -Raw (Join-Path $ffDistDir "manifest.json") | ConvertFrom-Json
+          if ($ffManifest.browser_specific_settings.gecko.id -ne "browser@qafl.app") {
+            throw "Firefox manifest is missing the gecko id browser@qafl.app."
+          }
+          if ($ffManifest.background.service_worker) {
+            throw "Firefox manifest must not contain service_worker."
+          }
+          $ffZipName = "Qafl-Browser-$env:QAFL_RELEASE_VER-firefox.zip"
+          $ffZipPath = Join-Path $env:QAFL_RELEASE_DIR $ffZipName
+          if (Test-Path -LiteralPath $ffZipPath) {
+            Remove-Item -LiteralPath $ffZipPath -Force
+          }
+          [IO.Compression.ZipFile]::CreateFromDirectory($ffDistDir, $ffZipPath, 'Optimal', $false)
+          if (-not (Test-Path -LiteralPath $ffZipPath)) {
+            throw "Expected Firefox extension ZIP missing: $ffZipPath"
+          }
+          Write-Host "Built $ffZipName"
 
       - name: Build Portable ZIP & SHA256SUMS.txt
         shell: pwsh
@@ -351,11 +374,15 @@ jobs:
 
           $setupName = "Qafl-Setup-$env:QAFL_RELEASE_VER-x64.exe"
           $extZipName = "Qafl-Browser-$env:QAFL_RELEASE_VER-chromium.zip"
+          $ffExtZipName = "Qafl-Browser-$env:QAFL_RELEASE_VER-firefox.zip"
           $sumsPath = Join-Path $env:QAFL_RELEASE_DIR "SHA256SUMS.txt"
 
           $assetNames = @($setupName, $zipName)
           if (Test-Path -LiteralPath (Join-Path $env:QAFL_RELEASE_DIR $extZipName)) {
             $assetNames += $extZipName
+          }
+          if (Test-Path -LiteralPath (Join-Path $env:QAFL_RELEASE_DIR $ffExtZipName)) {
+            $assetNames += $ffExtZipName
           }
 
           $lines = @()
@@ -444,6 +471,7 @@ jobs:
           $setup = Join-Path $dir "Qafl-Setup-$ver-x64.exe"
           $zip = Join-Path $dir "Qafl-$ver-win64-portable.zip"
           $extZip = Join-Path $dir "Qafl-Browser-$ver-chromium.zip"
+          $ffExtZip = Join-Path $dir "Qafl-Browser-$ver-firefox.zip"
           $sums = Join-Path $dir "SHA256SUMS.txt"
 
           $sumsSig = Join-Path $dir "SHA256SUMS.txt.sig"
@@ -452,6 +480,9 @@ jobs:
           $assets = @($setup, $zip)
           if (Test-Path -LiteralPath $extZip) {
             $assets += $extZip
+          }
+          if (Test-Path -LiteralPath $ffExtZip) {
+            $assets += $ffExtZip
           }
           $assets += $sums
           $assets += $sumsSig

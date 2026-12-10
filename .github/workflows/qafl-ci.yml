@@ -100,6 +100,11 @@ jobs:
       - name: Build and verify bundle
         run: npm run build
 
+      - name: Build Firefox extension and verify manifest
+        run: |
+          npm run build:firefox
+          node -e "const m = require('./dist-firefox/manifest.json'); if (m.browser_specific_settings?.gecko?.id !== 'browser@qafl.app') { console.error('missing gecko id'); process.exit(1); } if (m.background?.service_worker) { console.error('service_worker must be absent'); process.exit(1); } if (m.key) { console.error('key must be absent'); process.exit(1); } if ((m.permissions ?? []).includes('offscreen')) { console.error('offscreen must be absent'); process.exit(1); }"
+
       - name: Install Chromium for e2e
         run: npx playwright install --with-deps chromium
 

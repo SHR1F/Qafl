@@ -1,0 +1,500 @@
+// Copyright (C) 2026 Qafl contributors
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+import type {
+  FieldKind, FormIntent, GeneratorOptions, Reply, RequestName, SaveDraft, SecretField, Settings,
+} from '../shared/contract';
+import { generate } from '../shared/generator';
+import { registrableDomain } from '../shared/psl';
+import { copyWithAutoClear } from '../shared/clipboard';
+import type { ClipboardTarget } from '../shared/clipboard';
+import type { SettingsPatch } from '../shared/settings';
+import type { Filler, FrameRegistry } from './fill';
+import type { SavePipeline } from './savePipeline';
+import type { Session } from './session';
+
+export interface RouterDeps {
+  session: Session;
+  filler: Filler;
+  frames: FrameRegistry;
+  pipeline: SavePipeline;
+  getSettings(): Promise<Settings>;
+  setSettings(patch: SettingsPatch): Promise<Settings>;
+  getTab(tabId: number): Promise<{ url?: string }>;
+  clipboardTarget: ClipboardTarget;
+  writeViaOffscreen(value: string, hash: string, delayMs: number): Promise<boolean>;
+  writeDirect(value: string): Promise<void>;
+  armBackgroundClear(hash: string, delayMs: number): void;
+  armOffscreen(hash: string, delayMs: number): Promise<boolean>;
+}
+
+interface SenderLike {
+  id?: string;
+  url?: string;
+  origin?: string;
+  frameId?: number;
+  documentId?: string;
+  documentLifecycle?: string;
+  tab?: { id?: number; url?: string };
+}
+
+interface ContentContext {
+  tabId: number;
+  frameId: number;
+  url: URL;
+  origin: string;
+  topOrigin: string;
+  crossOrigin: boolean;
+}
+
+interface MenuSession {
+  tabId: number;
+  frameId: number;
+  url: string;
+  kind: string;
+  expiresAt: number;
+}
+
+const REQUEST_TYPES = new Set<string>([
+  'getSession', 'connect', 'unlock', 'popupHome', 'search', 'siteLogins', 'secrets', 'copy',
+  'fillTab', 'fillGenerated', 'openInQafl', 'generate', 'groups', 'saveLogin', 'neverSave',
+  'getSettings', 'setSettings',
+]);
+const PAGE_EVENT_TYPES = new Set<string>([
+  'fieldsDetected', 'loginSubmitted', 'loginSucceeded', 'loginFailed', 'identifierEntered',
+]);
+const MENU_MESSAGE_TYPES = new Set<string>([
+  'menuOpen', 'menuSelect', 'menuUseGenerated', 'menuClose', 'promptDone',
+]);
+const FIELD_KINDS = new Set<string>(['username', 'password', 'newPassword', 'otp']);
+const FORM_INTENTS = new Set<string>(['login', 'signup', 'changePassword', 'otp', 'identifierFirst']);
+const SECRET_FIELDS = new Set<string>(['username', 'password', 'totp', 'notes']);
+
+const menus = new Map<string, MenuSession>();
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function boundedString(value: unknown, max: number): string | undefined {
+  return typeof value === 'string' && value.length <= max ? value : undefined;
+}
+
+function intInRange(value: unknown, min: number, max: number): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? value : undefined;
+}
+
+/** Web URL a content script may act on (https, or http on localhost only), query/fragment stripped. */
+export function webUrl(raw: string | undefined): URL | undefined {
+  if (!raw) return undefined;
+  try {
+    const url = new URL(raw);
+    if (url.origin === 'null' || url.username || url.password) return undefined;
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))) {
+      return undefined;
+    }
+    url.hash = '';
+    url.search = '';
+    return url;
+  } catch {
+    return undefined;
+  }
+}
+
+function contentContext(sender: SenderLike): ContentContext | undefined {
+  if (sender.tab?.id === undefined || sender.frameId === undefined) return undefined;
+  if (sender.documentLifecycle && sender.documentLifecycle !== 'active') return undefined;
+  const url = webUrl(sender.url);
+  const top = webUrl(sender.tab.url);
+  // sender.origin is the frame's real origin; an opaque origin never matches.
+  if (!url || !top || sender.origin !== url.origin) return undefined;
+  const crossOrigin = url.origin !== top.origin;
+  // Ported URL check: a cross-origin frame is trusted only on real https.
+  if (crossOrigin && url.protocol !== 'https:') return undefined;
+  return {
+    tabId: sender.tab.id, frameId: sender.frameId, url,
+    origin: url.origin, topOrigin: top.origin, crossOrigin,
+  };
+}
+
+function extensionPagePath(sender: SenderLike, runtimeId: string): string | undefined {
+  if (sender.id !== runtimeId || !sender.url) return undefined;
+  try {
+    const url = new URL(sender.url);
+    return url.protocol === 'chrome-extension:' || url.protocol === 'moz-extension:' ? url.pathname : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function menuSession(token: string): MenuSession | undefined {
+  const session = menus.get(token);
+  if (!session) return undefined;
+  if (session.expiresAt <= Date.now()) {
+    menus.delete(token);
+    return undefined;
+  }
+  return session;
+}
+
+function validGeneratorOptions(value: unknown): GeneratorOptions | undefined {
+  if (!isObject(value)) return undefined;
+  const mode = value.mode === 'password' || value.mode === 'passphrase' ? value.mode : undefined;
+  const length = intInRange(value.length, 0, 1000);
+  const words = intInRange(value.words, 0, 100);
+  const separator = boundedString(value.separator, 8);
+  const bools = ['letters', 'digits', 'symbols', 'avoidLookAlikes', 'capitalize']
+    .every(key => typeof value[key] === 'boolean');
+  if (!mode || length === undefined || words === undefined || separator === undefined || !bools) return undefined;
+  return {
+    mode, length, words, separator,
+    letters: value.letters as boolean,
+    digits: value.digits as boolean,
+    symbols: value.symbols as boolean,
+    avoidLookAlikes: value.avoidLookAlikes as boolean,
+    capitalize: value.capitalize as boolean,
+  };
+}
+
+function validSettingsPatch(value: unknown): SettingsPatch | undefined {
+  if (!isObject(value)) return undefined;
+  const patch: SettingsPatch = {};
+  for (const key of ['fieldIcon', 'openMenuOnFocus', 'offerToSave'] as const) {
+    if (value[key] !== undefined) {
+      if (typeof value[key] !== 'boolean') return undefined;
+      patch[key] = value[key] as boolean;
+    }
+  }
+  for (const key of ['fieldIconOffSites', 'neverSaveSites'] as const) {
+    if (value[key] !== undefined) {
+      if (!Array.isArray(value[key]) || !value[key].every(site => typeof site === 'string' && site.length <= 253)) {
+        return undefined;
+      }
+      patch[key] = value[key] as string[];
+    }
+  }
+  if (value.generator !== undefined) {
+    if (!isObject(value.generator)) return undefined;
+    const generator: Partial<GeneratorOptions> = {};
+    const raw = value.generator;
+    if (raw.mode !== undefined) {
+      if (raw.mode !== 'password' && raw.mode !== 'passphrase') return undefined;
+      generator.mode = raw.mode;
+    }
+    if (raw.length !== undefined) {
+      const length = intInRange(raw.length, 0, 1000);
+      if (length === undefined) return undefined;
+      generator.length = length;
+    }
+    if (raw.words !== undefined) {
+      const words = intInRange(raw.words, 0, 100);
+      if (words === undefined) return undefined;
+      generator.words = words;
+    }
+    if (raw.separator !== undefined) {
+      const separator = boundedString(raw.separator, 8);
+      if (separator === undefined) return undefined;
+      generator.separator = separator;
+    }
+    for (const key of ['letters', 'digits', 'symbols', 'avoidLookAlikes', 'capitalize'] as const) {
+      if (raw[key] !== undefined) {
+        if (typeof raw[key] !== 'boolean') return undefined;
+        generator[key] = raw[key] as boolean;
+      }
+    }
+    patch.generator = generator;
+  }
+  return patch;
+}
+
+function validSaveDraft(value: unknown): SaveDraft | undefined {
+  if (!isObject(value)) return undefined;
+  const site = boundedString(value.site, 253);
+  const url = boundedString(value.url, 2048);
+  const username = boundedString(value.username, 2048);
+  const password = boundedString(value.password, 4096);
+  if (!site || !url || username === undefined || !password) return undefined;
+  if (!webUrl(url)) return undefined;
+  const draft: SaveDraft = { site, url, username, password };
+  if (value.updateUuid !== undefined) {
+    const updateUuid = boundedString(value.updateUuid, 128);
+    if (!updateUuid) return undefined;
+    draft.updateUuid = updateUuid;
+  }
+  return draft;
+}
+
+async function handleRequest(
+  type: string, message: Record<string, unknown>, sender: SenderLike, deps: RouterDeps,
+): Promise<unknown> {
+  switch (type) {
+    case 'getSession':
+      return deps.session.refresh();
+    case 'connect':
+      return deps.session.associate();
+    case 'unlock':
+      return deps.session.unlock();
+    case 'popupHome': {
+      const tabId = intInRange(message.tabId, 0, Number.MAX_SAFE_INTEGER);
+      if (tabId === undefined) throw new Error('Invalid tabId');
+      const tab = await deps.getTab(tabId).catch(() => undefined);
+      const url = tab?.url && webUrl(tab.url) ? webUrl(tab.url)!.href : undefined;
+      return deps.session.popupHome(url);
+    }
+    case 'search': {
+      const query = boundedString(message.query, 500);
+      const limit = intInRange(message.limit, 1, 10_000);
+      if (query === undefined || limit === undefined) throw new Error('Invalid search');
+      return deps.session.search(query, limit);
+    }
+    case 'siteLogins': {
+      const url = boundedString(message.url, 2048);
+      const parsed = url ? webUrl(url) : undefined;
+      if (!parsed) throw new Error('Invalid url');
+      return deps.session.siteLogins(parsed.href);
+    }
+    case 'secrets': {
+      const uuid = boundedString(message.uuid, 128);
+      if (!uuid || !Array.isArray(message.fields) || message.fields.length === 0 || message.fields.length > 4
+        || !message.fields.every(field => typeof field === 'string' && SECRET_FIELDS.has(field))) {
+        throw new Error('Invalid secrets request');
+      }
+      return deps.session.entrySecrets(uuid, [...new Set(message.fields as SecretField[])]);
+    }
+    case 'copy': {
+      const uuid = boundedString(message.uuid, 128);
+      const field = message.field === 'username' || message.field === 'password' || message.field === 'totp'
+        ? message.field : undefined;
+      if (!uuid || !field) throw new Error('Invalid copy request');
+      const value = await deps.session.secretValue(uuid, field);
+      const clearsInSeconds = await copyWithAutoClear(value, {
+        seconds: deps.session.clipboardClearSeconds,
+        target: deps.clipboardTarget,
+        writeViaOffscreen: deps.writeViaOffscreen,
+        writeDirect: deps.writeDirect,
+        armBackgroundClear: deps.armBackgroundClear,
+      });
+      return { clearsInSeconds };
+    }
+    case 'fillTab': {
+      const tabId = intInRange(message.tabId, 0, Number.MAX_SAFE_INTEGER);
+      const uuid = boundedString(message.uuid, 128);
+      const kind = message.kind === 'login' || message.kind === 'otp' ? message.kind : undefined;
+      if (tabId === undefined || !uuid || !kind) throw new Error('Invalid fillTab request');
+      return { filled: await deps.filler.fillTab(tabId, uuid, kind) };
+    }
+    case 'fillGenerated': {
+      const tabId = intInRange(message.tabId, 0, Number.MAX_SAFE_INTEGER);
+      const password = boundedString(message.password, 512);
+      if (tabId === undefined || !password) throw new Error('Invalid fillGenerated request');
+      return { filled: await deps.filler.fillGenerated(tabId, password) };
+    }
+    case 'openInQafl': {
+      const uuid = boundedString(message.uuid, 128);
+      if (!uuid) throw new Error('Invalid uuid');
+      await deps.session.showEntry(uuid);
+      return {};
+    }
+    case 'generate': {
+      const options = validGeneratorOptions(message.options);
+      if (!options) throw new Error('Invalid generator options');
+      return generate(options);
+    }
+    case 'groups':
+      return deps.session.groups();
+    case 'saveLogin': {
+      const draft = validSaveDraft(message.draft);
+      const title = boundedString(message.title, 2048);
+      const groupUuid = message.groupUuid === undefined ? undefined : boundedString(message.groupUuid, 128);
+      if (!draft || title === undefined || (message.groupUuid !== undefined && !groupUuid)) {
+        throw new Error('Invalid saveLogin request');
+      }
+      try {
+        await deps.session.saveLogin({
+          url: draft.url, username: draft.username, password: draft.password,
+          title, uuid: draft.updateUuid, groupUuid,
+        });
+      } catch {
+        return { saved: false };
+      }
+      const tabId = sender.tab?.id;
+      if (tabId !== undefined) await deps.pipeline.clearDraft(tabId).catch(() => {});
+      return { saved: true };
+    }
+    case 'neverSave': {
+      const site = boundedString(message.site, 253);
+      if (!site) throw new Error('Invalid site');
+      const cleaned = registrableDomain(site) || site.trim().toLowerCase();
+      const settings = await deps.getSettings();
+      await deps.setSettings({ neverSaveSites: [...new Set([...settings.neverSaveSites, cleaned])] });
+      const tabId = sender.tab?.id;
+      if (tabId !== undefined) await deps.pipeline.clearDraft(tabId).catch(() => {});
+      return {};
+    }
+    case 'getSettings':
+      return deps.getSettings();
+    case 'setSettings': {
+      const patch = validSettingsPatch(message.patch);
+      if (!patch) throw new Error('Invalid settings patch');
+      return deps.setSettings(patch);
+    }
+    default:
+      throw new Error('Unknown request type');
+  }
+}
+
+async function handlePageEvent(
+  type: string, message: Record<string, unknown>, context: ContentContext, deps: RouterDeps,
+): Promise<boolean> {
+  const url = context.url.href;
+  switch (type) {
+    case 'fieldsDetected': {
+      if (!FORM_INTENTS.has(message.intent as string) || !Array.isArray(message.kinds) || message.kinds.length > 8
+        || !message.kinds.every(kind => typeof kind === 'string' && FIELD_KINDS.has(kind))) return false;
+      deps.frames.record({
+        tabId: context.tabId, frameId: context.frameId, url, origin: context.origin,
+        intent: message.intent as FormIntent, kinds: message.kinds as FieldKind[], ts: Date.now(),
+      });
+      return true;
+    }
+    case 'loginSubmitted': {
+      const username = boundedString(message.username, 2048);
+      const password = boundedString(message.password, 4096);
+      if (username === undefined || password === undefined || !FORM_INTENTS.has(message.intent as string)
+        || boundedString(message.url, 2048) === undefined) return false;
+      deps.pipeline.onLoginSubmitted(context.tabId, { url, username, password });
+      return true;
+    }
+    case 'loginSucceeded':
+      if (boundedString(message.url, 2048) === undefined) return false;
+      await deps.pipeline.onLoginSucceeded(context.tabId);
+      return true;
+    case 'loginFailed':
+      if (boundedString(message.url, 2048) === undefined) return false;
+      deps.pipeline.onLoginFailed(context.tabId);
+      return true;
+    case 'identifierEntered': {
+      const username = boundedString(message.username, 2048);
+      if (!username || boundedString(message.url, 2048) === undefined) return false;
+      deps.pipeline.onIdentifierEntered(context.tabId, { url, username });
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+async function handleMenuMessage(
+  type: string, message: Record<string, unknown>, sender: SenderLike,
+  context: ContentContext | undefined, deps: RouterDeps,
+): Promise<boolean> {
+  const token = boundedString(message.token, 256);
+  if (!token) return false;
+  if (type === 'menuOpen') {
+    if (!context) return false;
+    const kind = boundedString(message.kind, 32);
+    const url = boundedString(message.url, 2048);
+    if (!kind || !url) return false;
+    menus.set(token, {
+      tabId: context.tabId, frameId: context.frameId, url,
+      kind, expiresAt: Date.now() + 120_000,
+    });
+    return true;
+  }
+  const session = menuSession(token);
+  if (!session) return false;
+  const senderTabId = sender.tab?.id;
+  if (senderTabId !== session.tabId) return false;
+  if (context && context.frameId !== session.frameId) return false;
+  switch (type) {
+    case 'menuClose':
+      menus.delete(token);
+      return true;
+    case 'promptDone':
+      menus.delete(token);
+      await deps.pipeline.clearDraft(session.tabId).catch(() => {});
+      return true;
+    case 'menuSelect': {
+      const uuid = boundedString(message.uuid, 128);
+      if (!uuid || message.isTrusted !== true) return false;
+      const kind = session.kind === 'otp' ? 'otp' : 'login';
+      return deps.filler.fillIntoFrame(session.tabId, session.frameId, session.url, uuid, kind);
+    }
+    case 'menuUseGenerated': {
+      const password = boundedString(message.password, 512);
+      if (!password || message.isTrusted !== true) return false;
+      return deps.filler.fillGeneratedFrame(session.tabId, session.frameId, password);
+    }
+    default:
+      return false;
+  }
+}
+
+function fail(error: string): Reply<RequestName> {
+  return { ok: false, error };
+}
+
+/**
+ * The background message router. Returns the value to pass to
+ * sendResponse, or undefined to drop the message (foreign sender).
+ * Requests (typed replies) come only from extension pages; page events
+ * and menu relays only from validated content/frame senders. Unknown
+ * types from a trusted sender get { ok: false }.
+ */
+export async function handleMessage(
+  message: unknown, sender: SenderLike, deps: RouterDeps,
+): Promise<unknown> {
+  const runtimeId = (globalThis.chrome as typeof chrome | undefined)?.runtime?.id;
+  if (!runtimeId || sender.id !== runtimeId || !isObject(message) || typeof message.type !== 'string') {
+    return undefined;
+  }
+  const type = message.type;
+  const pagePath = extensionPagePath(sender, runtimeId);
+  const context = contentContext(sender);
+
+  // Internal clipboard arming from an extension page (shared/ui.ts legacy).
+  if (type === 'armClipboardClear') {
+    if (!pagePath || pagePath === '/offscreen.html') return fail('Request rejected');
+    const hash = boundedString(message.hash, 64);
+    const delayMs = message.delayMs === undefined
+      ? deps.session.clipboardClearSeconds * 1000
+      : intInRange(message.delayMs, 1, 600_000);
+    if (!hash || !/^[0-9a-f]{64}$/.test(hash) || delayMs === undefined) return fail('Invalid clipboard clear');
+    return { ok: await deps.armOffscreen(hash, delayMs) };
+  }
+
+  if (MENU_MESSAGE_TYPES.has(type)) {
+    const handled = await handleMenuMessage(type, message, sender, context, deps).catch(() => false);
+    return handled ? { ok: true } : fail('Request rejected');
+  }
+
+  if (PAGE_EVENT_TYPES.has(type)) {
+    if (!context) return fail('Request rejected');
+    const handled = await handlePageEvent(type, message, context, deps).catch(() => false);
+    return handled ? { ok: true } : fail('Invalid page event');
+  }
+
+  if (REQUEST_TYPES.has(type)) {
+    if (!pagePath || pagePath === '/offscreen.html') return fail('Request rejected');
+    try {
+      const value = await handleRequest(type, message, sender, deps);
+      return { ok: true, value } as unknown as Reply<RequestName>;
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : 'Request failed');
+    }
+  }
+
+  return fail('Unknown message type');
+}

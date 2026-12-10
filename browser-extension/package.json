@@ -1,12 +1,13 @@
 {
   "name": "qafl-browser-extension",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "description": "Qafl Browser — Modern Chromium Manifest V3 password, 2FA, and passkey extension for Qafl Desktop",
   "license": "GPL-3.0-or-later",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:firefox": "node scripts/build.mjs --target=firefox",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --configLoader native tests",
     "e2e": "playwright test -c e2e/playwright.config.ts",
