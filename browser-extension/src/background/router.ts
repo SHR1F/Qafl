@@ -13,6 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+import { validPublicKey } from '../content/webauthn';
 import type {
   FieldKind, FormIntent, GeneratorOptions, Reply, RequestName, SaveDraft, SecretField, Settings,
 } from '../shared/contract';
@@ -473,6 +474,19 @@ export async function handleMessage(
       : intInRange(message.delayMs, 1, 600_000);
     if (!hash || !/^[0-9a-f]{64}$/.test(hash) || delayMs === undefined) return fail('Invalid clipboard clear');
     return { ok: await deps.armOffscreen(hash, delayMs) };
+  }
+
+  // WebAuthn relay: only from a page's top frame, validated against the sender's own origin.
+  if (type === 'passkey') {
+    if (!context || context.frameId !== 0) return fail('Request rejected');
+    const action = message.action === 'passkeys-get' || message.action === 'passkeys-register'
+      ? message.action : undefined;
+    if (!action || !validPublicKey(message.publicKey, context.url, action === 'passkeys-register')
+      || JSON.stringify(message.publicKey).length > 65_536) {
+      return fail('Invalid passkey request');
+    }
+    const value = await deps.session.passkey(action, context.url.origin, message.publicKey).catch(() => null);
+    return { ok: true, value };
   }
 
   if (MENU_MESSAGE_TYPES.has(type)) {

@@ -41,6 +41,7 @@ function fakeSession() {
     summaryFor: vi.fn(() => summary),
     findForSave: vi.fn(async () => []),
     getState: vi.fn(() => unlockedState),
+    passkey: vi.fn(async () => ({ type: 'public-key', id: 'cred-1' })),
   };
 }
 
@@ -319,5 +320,37 @@ describe('router page events and menu relays', () => {
       { type: 'menuSelect', token: 'nope', uuid: 'u1', isTrusted: true }, menuSender, deps,
     )).toMatchObject({ ok: false });
     expect(sendToFrame).not.toHaveBeenCalled();
+  });
+});
+
+describe('router passkey relay', () => {
+  const publicKey = { challenge: 'AAECAwQFBgcICQoLDA0ODw', rpId: 'app.example', allowCredentials: [] };
+
+  it('relays a top-frame request with the sender origin, never the message one', async () => {
+    const { deps, session } = setup();
+    const reply = await handleMessage(
+      { type: 'passkey', action: 'passkeys-get', publicKey, origin: 'https://evil.example' }, contentSender(), deps);
+    expect(reply).toEqual({ ok: true, value: { type: 'public-key', id: 'cred-1' } });
+    expect(session.passkey).toHaveBeenCalledWith('passkeys-get', 'https://app.example', publicKey);
+  });
+
+  it('refuses subframes, extension pages, unknown actions and invalid keys', async () => {
+    const { deps, session } = setup();
+    const ask = (message: Record<string, unknown>, sender: Record<string, unknown>) =>
+      handleMessage({ type: 'passkey', ...message }, sender, deps);
+    expect(await ask({ action: 'passkeys-get', publicKey }, contentSender({ frameId: 3 })))
+      .toMatchObject({ ok: false });
+    expect(await ask({ action: 'passkeys-get', publicKey }, extensionSender)).toMatchObject({ ok: false });
+    expect(await ask({ action: 'passkeys-delete', publicKey }, contentSender())).toMatchObject({ ok: false });
+    expect(await ask({ action: 'passkeys-get', publicKey: { challenge: '' } }, contentSender()))
+      .toMatchObject({ ok: false });
+    expect(session.passkey).not.toHaveBeenCalled();
+  });
+
+  it('answers null when the desktop declines', async () => {
+    const { deps, session } = setup();
+    session.passkey.mockRejectedValueOnce(new Error('declined'));
+    expect(await handleMessage({ type: 'passkey', action: 'passkeys-get', publicKey }, contentSender(), deps))
+      .toEqual({ ok: true, value: null });
   });
 });

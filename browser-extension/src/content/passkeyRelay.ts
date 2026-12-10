@@ -1,5 +1,5 @@
 import { base64url, isObject, randomNonce } from '../protocol/encoding';
-import { request } from '../shared/messages';
+import type { PasskeyRequest } from '../shared/contract';
 import { bridgeName, validPublicKey } from './webauthn';
 
 export function startPasskeyRelay() {
@@ -22,9 +22,11 @@ export function startPasskeyRelay() {
     if (seen.size > 64) seen.delete(seen.values().next().value!);
     busy = true;
     try {
-      reply(await request({
+      const message: PasskeyRequest = {
         type: 'passkey', action: create ? 'passkeys-register' : 'passkeys-get', publicKey: data.publicKey,
-      }));
+      };
+      const answer = (await chrome.runtime.sendMessage(message)) as { ok?: boolean; value?: unknown } | undefined;
+      reply(answer?.ok ? answer.value ?? null : null);
     } catch {
       reply(null);
     } finally {

@@ -132,6 +132,16 @@ export type PageEvent =
   | { type: 'loginFailed'; url: string }
   | { type: 'identifierEntered'; url: string; username: string };
 
+/**
+ * A WebAuthn call relayed from the page's top frame. The background takes the origin from the
+ * sender, never from the message. Replies { ok: true, value: credential | null }.
+ */
+export type PasskeyRequest = {
+  type: 'passkey';
+  action: 'passkeys-get' | 'passkeys-register';
+  publicKey: Record<string, unknown>;
+};
+
 /** Messages between a content script and its own inline-menu or prompt iframe (via the background). */
 export type MenuMessage =
   | { type: 'menuOpen'; token: string; kind: FieldKind; url: string }

@@ -529,6 +529,17 @@ export class Session {
   }
 
   /** Native call with error-code mapping into session state. */
+  /** Relays a WebAuthn call to the desktop; null when it declines or answers something else. */
+  async passkey(
+    action: 'passkeys-get' | 'passkeys-register', origin: string, publicKey: Record<string, unknown>,
+  ): Promise<Record<string, unknown> | null> {
+    await this.ensureUnlocked();
+    const reply = await this.call(action, { origin, publicKey, keys: this.associationKeys() } as JsonObject);
+    const response = reply.response;
+    return response && typeof response === 'object' && !Array.isArray(response)
+      && (response as Record<string, unknown>).type === 'public-key' ? response as Record<string, unknown> : null;
+  }
+
   /** The desktop answers get-logins, qafl-search and qafl-entry only for databases these keys unlock. */
   private associationKeys(): JsonObject[] {
     return this.pairing ? [{ id: this.pairing.id, key: this.pairing.idKey }] : [];
