@@ -754,7 +754,7 @@ namespace Qafl::Layout
         if (isActive()) {
             Home::insertInFocusOrder(sequence, entryView);
             auto pane = entryView->parentWidget()->parentWidget();
-            for (const auto* name : {"qaflCardSort", "qaflTypeFilter"}) {
+            for (const auto* name : {"qaflCardSort", "qaflTypeFilter", "qaflListNewItem"}) {
                 const auto index = sequence.indexOf(entryView);
                 if (index >= 0) {
                     if (auto* control = pane->findChild<QToolButton*>(QLatin1String(name))) {

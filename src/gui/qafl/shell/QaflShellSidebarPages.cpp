@@ -161,6 +161,8 @@ namespace Qafl::Shell
             if (!m_database || m_database->isLocked() || !m_database->database()) {
                 m_all->setCount(-1);
                 m_favorites->setCount(-1);
+                m_codes->setCount(-1);
+                m_passkeysBtn->setCount(-1);
                 m_recycle->setCount(-1);
                 return;
             }
@@ -169,6 +171,14 @@ namespace Qafl::Shell
             const auto* bin = recycleBin();
             m_all->setCount(countEntriesRecursive(root, bin));
             m_favorites->setCount(-1);
+            const int codes = countMatchingRecursive(root, bin, [](const Entry* entry) {
+                return entry && entry->hasTotp();
+            });
+            m_codes->setCount(codes > 0 ? codes : -1);
+            const int passkeys = countMatchingRecursive(root, bin, [](const Entry* entry) {
+                return entry && entry->hasPasskey();
+            });
+            m_passkeysBtn->setCount(passkeys > 0 ? passkeys : -1);
             m_recycle->setCount(bin ? countEntriesRecursive(bin) : -1);
             m_groups->viewport()->update();
         }
@@ -353,10 +363,9 @@ namespace Qafl::Shell
 
         void Sidebar::applyRailState()
         {
-            if (!m_railRow) {
+            if (!m_scroll) {
                 return;
             }
-            m_railTabs->setVisible(!m_collapsed);
             if (auto* railLayout = qobject_cast<QHBoxLayout*>(m_railRow->layout())) {
                 railLayout->setContentsMargins(m_collapsed ? 0 : Metrics::s(Metrics::Space2),
                                                Metrics::s(2),
@@ -364,29 +373,35 @@ namespace Qafl::Shell
                                                Metrics::s(Metrics::Space1));
                 railLayout->setAlignment(m_railCollapse, m_collapsed ? Qt::AlignCenter : Qt::AlignVCenter);
             }
-            if (m_foldersHeaderRow) {
-                m_foldersHeaderRow->setVisible(!m_collapsed && m_railMode == RailMode::Folders);
+            if (m_footerRowLayout) {
+                m_footerRowLayout->setDirection(m_collapsed ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+            }
+            if (m_scroll) {
+                m_scroll->setVerticalScrollBarPolicy(m_collapsed ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded);
             }
             if (m_pinnedSection) {
                 const bool canPin = m_pinCurrentBtn && !m_pinCurrentBtn->isHidden();
                 m_pinnedSection->setVisible(!m_collapsed && (!m_pinnedButtons.isEmpty() || canPin));
             }
 
-            const bool showCategories = !m_collapsed && m_railMode == RailMode::Types;
-            const bool showFolders = !m_collapsed && m_railMode == RailMode::Folders;
-            m_categoriesHeader->setVisible(showCategories && m_hasAnyCategory);
-            m_categoriesContainer->setVisible(showCategories && m_hasAnyCategory && m_categoriesHeader->isChecked());
-            m_foldersHeader->setVisible(showFolders);
-            m_groups->setVisible(showFolders);
+            const bool showCategories = !m_collapsed && m_hasAnyCategory;
+            m_categoriesHeader->setVisible(showCategories);
+            m_categoriesContainer->setVisible(showCategories);
+            if (m_foldersHeaderRow) {
+                m_foldersHeaderRow->setVisible(!m_collapsed);
+            }
+            m_groups->setVisible(!m_collapsed);
+            if (!m_collapsed) {
+                updateGroupHeight();
+            }
 
-            if (m_tagsSection && m_tagsSection->parentWidget() == this) {
-                const bool showTags = !m_collapsed && m_railMode == RailMode::Tags;
-                // QaflLayout uses these properties to size the tag and saved-search lists.
-                m_splitter->setProperty("qaflRailMode", showTags ? QStringLiteral("tags") : QString());
-                m_tagsSection->setProperty("qaflRailHidden", !showTags);
-                if (!showTags) {
-                    // The tags sizing pass pins a fixed height; release it so the
-                    // hidden section stops reserving space above the footer.
+            if (m_recycle) {
+                m_recycle->setVisible(!m_collapsed && recycleBin() != nullptr);
+            }
+
+            if (m_tagsSection && m_tagsSection->parentWidget() == m_scrollContent) {
+                m_tagsSection->setProperty("qaflRailHidden", m_collapsed);
+                if (m_collapsed) {
                     if (m_tagsSection->minimumHeight() != 0
                         || m_tagsSection->maximumHeight() != QWIDGETSIZE_MAX) {
                         m_tagsSection->setMinimumHeight(0);
@@ -394,8 +409,6 @@ namespace Qafl::Shell
                     }
                 }
             }
-            updateEmptyNotice();
-            m_fillSpacer->setVisible(!showFolders);
             updateNewFolderReveal();
         }
 
@@ -406,24 +419,94 @@ namespace Qafl::Shell
             }
             const QWidget* focused = QApplication::focusWidget();
             const bool sidebarFocused = focused && (focused == this || isAncestorOf(focused));
-            const bool reveal = !m_collapsed && m_railMode == RailMode::Folders
-                                && (m_sidebarHovered || sidebarFocused || m_newFolderBtn->underMouse());
+            const bool reveal = !m_collapsed && (m_sidebarHovered || sidebarFocused || m_newFolderBtn->underMouse());
             const QIcon icon = reveal ? icons()->icon(QStringLiteral("group-new")) : QIcon();
             if (m_newFolderBtn->icon().cacheKey() != icon.cacheKey()) {
                 m_newFolderBtn->setIcon(icon);
             }
         }
 
-        void Sidebar::updateEmptyNotice()
+        void Sidebar::refreshBrowserStatus()
         {
-            QString notice;
-            if (!m_collapsed && m_railMode == RailMode::Types && !m_hasAnyCategory) {
-                notice = Text::tr("No categorized items yet");
-            } else if (!m_collapsed && m_railMode == RailMode::Tags && (!m_tagsSection || m_tagsSection->isHidden())) {
-                notice = Text::tr("No tags yet");
+            if (!m_browserBtn) {
+                return;
             }
-            m_emptyNotice->setText(notice);
-            m_emptyNotice->setVisible(!notice.isEmpty());
+            bool enabled = false;
+            int proxies = 0;
+            QString browserName;
+#ifdef KPXC_FEATURE_BROWSER
+            if (auto* settings = browserSettings()) {
+                enabled = settings->isEnabled();
+                const struct BrowserName
+                {
+                    BrowserShared::SupportedBrowsers id;
+                    const char* name;
+                } browsers[] = {{BrowserShared::CHROME, "Chrome"},
+                                {BrowserShared::EDGE, "Edge"},
+                                {BrowserShared::FIREFOX, "Firefox"},
+                                {BrowserShared::BRAVE, "Brave"},
+                                {BrowserShared::VIVALDI, "Vivaldi"},
+                                {BrowserShared::CHROMIUM, "Chromium"},
+                                {BrowserShared::TOR_BROWSER, "Tor Browser"}};
+                for (const auto& browser : browsers) {
+                    if (settings->browserSupport(browser.id)) {
+                        browserName = QString::fromLatin1(browser.name);
+                        break;
+                    }
+                }
+            }
+            if (auto* service = browserService()) {
+                enabled = service->isEnabled();
+                proxies = service->activeProxyCount();
+            }
+#endif
+            m_browserBtn->setStatus(browserStatusInfo(enabled, proxies, browserName));
+        }
+
+        void Sidebar::updateFolderRootIndex()
+        {
+            if (!isActive() || !m_groups) {
+                return;
+            }
+            auto* model = qobject_cast<GroupModel*>(m_groups->model());
+            const auto db = m_database ? m_database->database() : QSharedPointer<Database>();
+            if (!model || !db || !db->rootGroup()) {
+                return;
+            }
+            const QModelIndex rootIndex = model->index(db->rootGroup());
+            if (rootIndex.isValid() && m_groups->rootIndex() != rootIndex) {
+                m_groups->setRootIndex(rootIndex);
+            }
+            if (rootIndex.isValid()) {
+                m_groups->expand(rootIndex);
+            }
+            updateGroupHeight();
+        }
+
+        void Sidebar::updateGroupHeight()
+        {
+            if (!m_groups || m_groups->isHidden()) {
+                return;
+            }
+            const auto* model = m_groups->model();
+            if (!model) {
+                return;
+            }
+            int visibleRows = 0;
+            QModelIndex index = m_groups->rootIndex().isValid()
+                                     ? model->index(0, 0, m_groups->rootIndex())
+                                     : model->index(0, 0);
+            while (index.isValid()) {
+                if (!m_groups->isRowHidden(index.row(), index.parent())) {
+                    ++visibleRows;
+                }
+                index = m_groups->indexBelow(index);
+            }
+            const int rowHeight = Metrics::s(32);
+            const int height = visibleRows * rowHeight;
+            if (m_groups->height() != height) {
+                m_groups->setFixedHeight(height);
+            }
         }
 
         void Sidebar::mountTagsSection(bool active)
@@ -432,16 +515,21 @@ namespace Qafl::Shell
                 return;
             }
             if (active) {
-                auto* railLayout = static_cast<QVBoxLayout*>(layout());
-                railLayout->insertWidget(railLayout->indexOf(m_emptyNotice), m_tagsSection);
+                m_tagsSection->setProperty("qaflInSidebar", true);
+                if (auto* scrollLayout = qobject_cast<QVBoxLayout*>(m_scrollContent->layout())) {
+                    const int groupsIndex = scrollLayout->indexOf(m_groups);
+                    scrollLayout->insertWidget(groupsIndex + 1, m_tagsSection);
+                }
                 applyRailState();
+                // DynamicPropertyChange on the section drives the layout sizing pass.
+                m_tagsSection->setProperty("qaflRailHidden", m_collapsed);
             } else {
-                m_splitter->setProperty("qaflRailMode", QVariant());
+                m_tagsSection->setProperty("qaflInSidebar", false);
                 m_splitter->insertWidget(1, m_tagsSection);
                 m_splitter->setStretchFactor(1, 0);
                 m_tagsSection->setProperty("qaflRailHidden", QVariant());
                 m_tagsSection->show();
-                m_emptyNotice->hide();
+                m_groups->setRootIndex(QModelIndex());
             }
         }
 
@@ -681,36 +769,39 @@ namespace Qafl::Shell
             sequence.insert(pos++, m_home);
             sequence.insert(pos++, m_all);
             sequence.insert(pos++, m_favorites);
+            sequence.insert(pos++, m_codes);
+            sequence.insert(pos++, m_passkeysBtn);
             sequence.insert(pos++, m_safety);
-            if (m_railRow && !m_railRow->isHidden()) {
-                for (auto* tab : {m_railTabFolders, m_railTabTypes, m_railTabTags}) {
-                    if (tab && !m_railTabs->isHidden()) {
-                        sequence.insert(pos++, tab);
-                    }
+            if (m_railCollapse && !m_railCollapse->isHidden()) {
+                sequence.insert(pos++, m_railCollapse);
+            }
+            for (auto* btn : m_pinnedButtons) {
+                if (btn && !btn->isHidden()) {
+                    sequence.insert(pos++, btn);
                 }
-                if (m_railCollapse && !m_railCollapse->isHidden()) {
-                    sequence.insert(pos++, m_railCollapse);
+            }
+            if (!m_categoriesHeader->isHidden() && !m_categoriesContainer->isHidden()) {
+                for (auto* btn : m_categoryButtons) {
+                    if (!btn->isHidden()) {
+                        sequence.insert(pos++, btn);
+                    }
                 }
             }
             if (m_foldersHeaderRow && !m_foldersHeaderRow->isHidden() && m_newFolderBtn
                 && !m_newFolderBtn->isHidden()) {
                 sequence.insert(pos++, m_newFolderBtn);
             }
-            if (!m_categoriesHeader->isHidden()) {
-                sequence.insert(pos++, m_categoriesHeader);
-                if (!m_categoriesContainer->isHidden()) {
-                    for (auto* btn : m_categoryButtons) {
-                        if (!btn->isHidden()) {
-                            sequence.insert(pos++, btn);
-                        }
-                    }
-                }
-            }
             const auto tagsIndex = sequence.indexOf(m_tags);
             const auto footerIndex = qMax(qsizetype(pos), tagsIndex) + 1;
-            sequence.insert(footerIndex, m_recycle);
+            int footerPos = footerIndex;
+            if (!m_recycle->isHidden()) {
+                sequence.insert(footerPos++, m_recycle);
+            }
+            if (m_browserBtn && !m_browserBtn->isHidden()) {
+                sequence.insert(footerPos++, m_browserBtn);
+            }
             if (m_settingsBtn && !m_settingsBtn->isHidden()) {
-                sequence.insert(footerIndex + 1, m_settingsBtn);
+                sequence.insert(footerPos++, m_settingsBtn);
             }
             if (m_returnBar && m_returnBar->isVisible()) {
                 const auto entryIndex = sequence.indexOf(m_database->entryView());

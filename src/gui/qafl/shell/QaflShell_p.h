@@ -10,6 +10,8 @@
 #include "gui/qafl/shell/QaflShell.h"
 #include "config-keepassx.h"
 #ifdef KPXC_FEATURE_BROWSER
+#include "browser/BrowserService.h"
+#include "browser/BrowserSettings.h"
 #include "gui/qafl/settings/QaflBrowserHub.h"
 #include "gui/qafl/entry/QaflEnrollTotp.h"
 #endif
@@ -87,6 +89,7 @@
 #include <QPixmapCache>
 #include <QPushButton>
 #include <QPointer>
+#include <QScrollArea>
 #include <QScopedValueRollback>
 #include <QSet>
 #include <QSettings>
@@ -119,6 +122,12 @@ namespace Qafl::Shell
         constexpr int SidebarMaxWidth = Metrics::SidebarMaxWidthBase;
         constexpr int SidebarCollapsedWidth = 60;
         constexpr int RowHeight = Metrics::SidebarRowComfortable;
+
+        // D1 nav rows are s(36) tall in comfortable density, compact otherwise.
+        inline int navRowHeight()
+        {
+            return Metrics::s(Metrics::isCompact() ? Metrics::SidebarRowCompact : 36);
+        }
         constexpr int TopBarHeight = Metrics::TopBarHeightBase;
         constexpr int SearchHeight = 36;
         constexpr int SearchWidth = 640;
@@ -169,6 +178,24 @@ namespace Qafl::Shell
             }
             for (const auto* child : group->children()) {
                 total += countFavoritesRecursive(child, exclude);
+            }
+            return total;
+        }
+
+        template <typename Matches>
+        inline int countMatchingRecursive(const Group* group, const Group* exclude, const Matches& matches)
+        {
+            if (!group || group == exclude) {
+                return 0;
+            }
+            int total = 0;
+            for (const auto* entry : group->entries()) {
+                if (matches(entry)) {
+                    ++total;
+                }
+            }
+            for (const auto* child : group->children()) {
+                total += countMatchingRecursive(child, exclude, matches);
             }
             return total;
         }
@@ -226,46 +253,186 @@ namespace Qafl::Shell
             }
         };
 
-        class NewItemButton final : public QToolButton
+        class BrowserStatusButton final : public QToolButton
         {
         public:
-            explicit NewItemButton(QWidget* parent)
+            explicit BrowserStatusButton(QWidget* parent)
                 : QToolButton(parent)
             {
-                setObjectName(QStringLiteral("qaflNewItem"));
+                setObjectName(QStringLiteral("qaflBrowserStatus"));
+                setCheckable(true);
                 setFocusPolicy(Qt::StrongFocus);
-                setFixedHeight(Metrics::s(ButtonHeight));
-                setIconSize(Metrics::size(NewItemIconSize, NewItemIconSize));
-                setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-                setProperty("qaflShellButton", true);
-                setProperty("qaflPrimaryButton", true);
-                Type::apply(this, Type::bodyStrong);
-                refreshText();
-                refreshIcon();
-                installThemeRefresh(this, [this] {
-                    setIconSize(Metrics::size(NewItemIconSize, NewItemIconSize));
-                    refreshIcon();
-                    updateGeometry();
-                    update();
-                });
+                setFixedHeight(navRowHeight());
+                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                setProperty("qaflBrowserStatus", true);
+                Type::apply(this, Type::sidebarLabel);
             }
 
-            void bind(QAction* command)
+            void updateMetrics()
             {
-                m_command = command;
-                if (!command) {
+                setFixedHeight(navRowHeight());
+                updateGeometry();
+                update();
+            }
+
+            void setStatus(const BrowserStatusInfo& info)
+            {
+                m_dotKind = info.dotKind;
+                setText(info.text);
+                setAccessibleName(info.text);
+                setToolTip(info.text);
+                update();
+            }
+
+            void setArrowHandler(std::function<void(int)> handler)
+            {
+                m_onArrow = std::move(handler);
+            }
+
+            QSize minimumSizeHint() const override
+            {
+                return {40, navRowHeight()};
+            }
+
+        protected:
+            void nextCheckState() override
+            {
+            }
+
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
+                    click();
+                    event->accept();
                     return;
                 }
-                connect(command, &QAction::changed, this, &NewItemButton::refreshCommand);
-                refreshCommand();
+                if (m_onArrow && (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down)) {
+                    m_onArrow(event->key() == Qt::Key_Up ? -1 : 1);
+                    event->accept();
+                    return;
+                }
+                QToolButton::keyPressEvent(event);
+            }
+
+            void enterEvent(QEnterEvent* event) override
+            {
+                m_hover.setHovered(true);
+                QToolButton::enterEvent(event);
+            }
+
+            void leaveEvent(QEvent* event) override
+            {
+                m_hover.setHovered(false);
+                QToolButton::leaveEvent(event);
+            }
+
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto colors = current();
+                const auto pill = rect().adjusted(Metrics::s(4), 1, Metrics::s(-4), -1);
+                const auto visual = [this](const QRect& bounds) {
+                    return QStyle::visualRect(layoutDirection(), rect(), bounds);
+                };
+                const bool collapsed = width() <= 72;
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                if (isChecked()) {
+                    painter.setPen(hasFocus() ? QPen(QColor(colors.accent), focusRingWidth(1.5)) : QPen(Qt::NoPen));
+                    painter.setBrush(QColor(colors.accentSubtle));
+                    painter.drawRoundedRect(
+                        pill, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
+                } else {
+                    const qreal h = (std::max)(m_hover.value(), underMouse() && !Motion::enabled() ? 1.0 : 0.0);
+                    if (h > 0.005) {
+                        painter.setPen(Qt::NoPen);
+                        painter.setBrush(QColor(colors.bgControlHover));
+                        painter.drawRoundedRect(
+                            QRectF(pill), Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
+                    }
+                    if (hasFocus()) {
+                        painter.setPen(QPen(QColor(colors.accent), focusRingWidth(1.5)));
+                        painter.setBrush(Qt::NoBrush);
+                        painter.drawRoundedRect(
+                            pill, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
+                    }
+                }
+                QColor dotColor(colors.textSecondary);
+                if (m_dotKind == 2) {
+                    dotColor = QColor(colors.success);
+                } else if (m_dotKind == 1) {
+                    dotColor = QColor(colors.accent);
+                }
+                const int dotSide = Metrics::s(8);
+                const QRect dotRect = collapsed
+                                          ? QRect((width() - dotSide) / 2, (height() - dotSide) / 2, dotSide, dotSide)
+                                          : visual(QRect(Metrics::s(17), (height() - dotSide) / 2, dotSide, dotSide));
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(dotColor);
+                painter.drawEllipse(QRectF(dotRect));
+                if (collapsed) {
+                    return;
+                }
+                painter.setFont(Type::sidebarLabel());
+                const QColor textColor = !isEnabled()
+                                              ? QColor(colors.textDisabled)
+                                              : isChecked()
+                                                    ? QColor(colors.accentSubtleText)
+                                                    : (m_dotKind == 0 ? QColor(colors.textSecondary)
+                                                                    : QColor(colors.textPrimary));
+                painter.setPen(textColor);
+                const int textStart = Metrics::s(17) + dotSide + Metrics::s(8);
+                const auto label = visual(rect().adjusted(textStart, 0, Metrics::s(-12), 0));
+                painter.drawText(label,
+                                 QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
+                                 painter.fontMetrics().elidedText(text(), Qt::ElideRight, label.width()));
+            }
+
+        private:
+            Motion::HoverFader m_hover{this};
+            std::function<void(int)> m_onArrow;
+            int m_dotKind = 0;
+        };
+
+        class SyncChipButton final : public QToolButton
+        {
+        public:
+            explicit SyncChipButton(QWidget* parent)
+                : QToolButton(parent)
+            {
+                setObjectName(QStringLiteral("qaflSyncChip"));
+                setFocusPolicy(Qt::StrongFocus);
+                setFixedHeight(Metrics::s(28));
+                setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+                setProperty("qaflSyncChip", true);
+                Type::apply(this, Type::caption);
+                setAccessibleName(Text::tr("Sync settings"));
+                setToolTip(Text::tr("Sync settings"));
+                hide();
+            }
+
+            void setInfo(const SyncChipInfo& info)
+            {
+                m_kind = info.kind;
+                setText(info.text);
+                if (!info.text.isEmpty()) {
+                    setAccessibleName(info.text);
+                }
+                setToolTip(info.toolTip.isEmpty() ? info.text : info.toolTip);
+                setVisible(info.visible);
+                updateGeometry();
+                update();
+            }
+
+            int kind() const
+            {
+                return m_kind;
             }
 
             QSize sizeHint() const override
             {
-                const int textWidth = QFontMetrics(Type::bodyStrong()).horizontalAdvance(text());
-                return {Metrics::s(NewItemHorizontalPadding) * 2 + Metrics::s(NewItemIconSize)
-                            + Metrics::s(NewItemIconGap) + textWidth,
-                        Metrics::s(ButtonHeight)};
+                const int textWidth = fontMetrics().horizontalAdvance(text());
+                const int dot = Metrics::s(6);
+                return {Metrics::s(8) + dot + Metrics::s(6) + textWidth + Metrics::s(8), Metrics::s(28)};
             }
 
             QSize minimumSizeHint() const override
@@ -274,100 +441,62 @@ namespace Qafl::Shell
             }
 
         protected:
-            void changeEvent(QEvent* event) override
+            void keyPressEvent(QKeyEvent* event) override
             {
-                QToolButton::changeEvent(event);
-                switch (event->type()) {
-                case QEvent::StyleChange:
-                case QEvent::ThemeChange:
-                case QEvent::EnabledChange:
-                    setIconSize(Metrics::size(NewItemIconSize, NewItemIconSize));
-                    refreshIcon();
-                    updateGeometry();
-                    update();
-                    break;
-                case QEvent::LanguageChange:
-                    refreshText();
-                    refreshCommand();
-                    updateGeometry();
-                    update();
-                    break;
-                default:
-                    break;
+                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
+                    click();
+                    event->accept();
+                    return;
                 }
+                QToolButton::keyPressEvent(event);
             }
 
             void paintEvent(QPaintEvent*) override
             {
                 const auto colors = current();
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                if (underMouse()) {
+                    painter.setPen(Qt::NoPen);
+                    painter.setBrush(QColor(colors.bgControlHover));
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                                            Metrics::sf(Metrics::RadiusControl),
+                                            Metrics::sf(Metrics::RadiusControl));
+                }
+                if (hasFocus()) {
+                    painter.setPen(QPen(QColor(colors.accent), focusRingWidth(1.5)));
+                    painter.setBrush(Qt::NoBrush);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75),
+                                            Metrics::sf(Metrics::RadiusControl),
+                                            Metrics::sf(Metrics::RadiusControl));
+                }
                 const auto visual = [this](const QRect& bounds) {
                     return QStyle::visualRect(layoutDirection(), rect(), bounds);
                 };
-
-                QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-
-                const QColor bg = !isEnabled()
-                    ? QColor(colors.bgControl)
-                    : (isDown() || underMouse() ? QColor(colors.accentHover) : QColor(colors.accent));
-                painter.setBrush(bg);
-                if (hasFocus()) {
-                    painter.setPen(QPen(QColor(colors.accentOn), focusRingWidth()));
-                } else if (!isEnabled()) {
-                    painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-                } else {
-                    painter.setPen(Qt::NoPen);
+                QColor dotColor(colors.textSecondary);
+                if (m_kind == 0) {
+                    dotColor = QColor(colors.success);
+                } else if (m_kind == 1) {
+                    dotColor = QColor(colors.accent);
+                } else if (m_kind == 3) {
+                    dotColor = QColor(colors.danger);
                 }
-                const qreal inset = isHighContrast() && hasFocus() ? focusRingWidth() / 2.0 : 0.5;
-                painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset),
-                                        Metrics::sf(Metrics::RadiusContainer),
-                                        Metrics::sf(Metrics::RadiusContainer));
-
-                const QRect iconRect = visual(QRect(NewItemHorizontalPadding,
-                                                    (height() - NewItemIconSize) / 2,
-                                                    NewItemIconSize,
-                                                    NewItemIconSize));
-                icon().paint(&painter, iconRect, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
-
-                const int textStart = NewItemHorizontalPadding + NewItemIconSize + NewItemIconGap;
-                const QRect textRect =
-                    visual(QRect(textStart, 0, qMax(0, width() - textStart - NewItemHorizontalPadding), height()));
-                painter.setFont(Type::bodyStrong());
-                painter.setPen(QColor(isEnabled() ? colors.accentOn : colors.textDisabled));
-                painter.drawText(textRect,
+                const int dotSide = Metrics::s(6);
+                const QRect dotRect(visual(QRect(Metrics::s(8), (height() - dotSide) / 2, dotSide, dotSide)));
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(dotColor);
+                painter.drawEllipse(QRectF(dotRect));
+                painter.setFont(Type::caption());
+                painter.setPen(QColor(m_kind == 3 ? colors.danger : colors.textSecondary));
+                const int textStart = Metrics::s(8) + dotSide + Metrics::s(6);
+                const auto label = visual(rect().adjusted(textStart, 0, Metrics::s(-8), 0));
+                painter.drawText(label,
                                  QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
-                                 text());
+                                 painter.fontMetrics().elidedText(text(), Qt::ElideRight, label.width()));
             }
 
         private:
-            void refreshText()
-            {
-                const QString label = Text::tr("New item");
-                setText(label);
-                setAccessibleName(label);
-            }
-
-            void refreshIcon()
-            {
-                const auto colors = current();
-                setIcon(icons()->icon(QStringLiteral("entry-new"),
-                                      true,
-                                      QColor(isEnabled() ? colors.accentOn : colors.iconDisabled)));
-            }
-
-            void refreshCommand()
-            {
-                const QString label = text();
-                if (m_command) {
-                    setEnabled(m_command->isEnabled());
-                    setToolTip(tooltip(label, m_command->shortcut()));
-                } else {
-                    setToolTip(label);
-                }
-                refreshIcon();
-            }
-
-            QPointer<QAction> m_command;
+            int m_kind = 2;
         };
 
         inline QToolButton* toolbarButton(QWidget* parent, const char* name, const QString& label)
@@ -571,14 +700,14 @@ namespace Qafl::Shell
                 setIcon(icon);
                 setCheckable(true);
                 setFocusPolicy(Qt::StrongFocus);
-                setFixedHeight(Metrics::sidebarRowHeight());
+                setFixedHeight(navRowHeight());
                 setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
                 Type::apply(this, Type::sidebarLabel);
             }
 
             void updateMetrics()
             {
-                setFixedHeight(Metrics::sidebarRowHeight());
+                setFixedHeight(navRowHeight());
                 updateGeometry();
                 update();
             }
@@ -589,6 +718,11 @@ namespace Qafl::Shell
                     m_warningBadge = warning;
                     update();
                 }
+            }
+
+            void setCountRevealOnHover(bool reveal)
+            {
+                m_countOnHoverOnly = reveal;
             }
 
             void setArrowHandler(std::function<void(int)> handler)
@@ -612,7 +746,7 @@ namespace Qafl::Shell
 
             QSize minimumSizeHint() const override
             {
-                return {40, Metrics::sidebarRowHeight()};
+                return {40, navRowHeight()};
             }
 
         protected:
@@ -747,7 +881,10 @@ namespace Qafl::Shell
                 }
 
                 int trailingReserve = 12;
-                if (m_count > 0) {
+                const bool showCount = m_count > 0
+                                       && (!m_countOnHoverOnly || isChecked() || hasFocus() || underMouse()
+                                           || m_hover.value() > 0.005);
+                if (showCount) {
                     const QString countText = QString::number(m_count);
                     if (m_warningBadge && m_count > 0) {
                         const QFont badgeFont = Type::badge();
@@ -791,88 +928,7 @@ namespace Qafl::Shell
             std::function<void(int)> m_onArrow;
             int m_count = -1;
             bool m_warningBadge = false;
-        };
-
-        class SegmentedTrack final : public QWidget
-        {
-        public:
-            explicit SegmentedTrack(QWidget* parent)
-                : QWidget(parent)
-                , m_pill(this)
-            {
-                installThemeRefresh(this, [this] { update(); });
-            }
-
-            void setActiveButton(QAbstractButton* button, bool animate = true)
-            {
-                m_active = button;
-                syncPill(animate);
-            }
-
-            bool isSliding() const
-            {
-                return m_pill.isAnimating();
-            }
-
-        protected:
-            void resizeEvent(QResizeEvent* event) override
-            {
-                QWidget::resizeEvent(event);
-                syncPill(false);
-            }
-
-            void showEvent(QShowEvent* event) override
-            {
-                QWidget::showEvent(event);
-                syncPill(false);
-            }
-
-            void changeEvent(QEvent* event) override
-            {
-                QWidget::changeEvent(event);
-                if (event->type() == QEvent::LayoutDirectionChange) {
-                    QTimer::singleShot(0, this, [this] { syncPill(false); });
-                }
-            }
-
-            void paintEvent(QPaintEvent*) override
-            {
-                const auto colors = current();
-                QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-                painter.setBrush(QColor(colors.bgControl));
-                painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-                painter.drawRoundedRect(
-                    QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(7.0), Metrics::sf(7.0));
-
-                if (m_pill.isAnimating()) {
-                    const QRectF pillRect = m_pill.currentRect();
-                    if (pillRect.isValid() && !pillRect.isEmpty()) {
-                        painter.setBrush(QColor(colors.bgSurface));
-                        painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderStrong), 1.0));
-                        painter.drawRoundedRect(
-                            pillRect.adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(5.0), Metrics::sf(5.0));
-                    }
-                }
-            }
-
-        private:
-            void syncPill(bool animate)
-            {
-                if (!m_active || !m_active->isVisible()) {
-                    return;
-                }
-                if (layout()) {
-                    layout()->activate();
-                }
-                const QRect geo = m_active->geometry();
-                if (geo.isValid() && !geo.isEmpty()) {
-                    m_pill.moveTo(QRectF(geo), animate);
-                }
-            }
-
-            QPointer<QAbstractButton> m_active;
-            Motion::SlidingPill m_pill;
+            bool m_countOnHoverOnly = false;
         };
 
         class RailDivider final : public QWidget
@@ -988,133 +1044,28 @@ namespace Qafl::Shell
             }
         };
 
-        class RailTabButton final : public QToolButton
+        class SectionHeading final : public QLabel
         {
         public:
-            RailTabButton(const char* name, const QString& label, QWidget* parent)
-                : QToolButton(parent)
+            SectionHeading(const char* name, const QString& title, QWidget* parent, int topMargin = 0)
+                : QLabel(parent)
             {
                 setObjectName(QLatin1String(name));
-                setText(label);
-                setAccessibleName(label);
-                setToolTip(label);
-                setCheckable(true);
-                setAutoRaise(true);
-                setFocusPolicy(Qt::StrongFocus);
-                setCursor(Qt::PointingHandCursor);
-                setFixedHeight(Metrics::s(24));
+                setText(title);
+                setFixedHeight(Metrics::s(28) + Metrics::s(topMargin));
+                setContentsMargins(Metrics::s(Metrics::Space3), Metrics::s(topMargin), Metrics::s(Metrics::Space2), 0);
+                setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
                 setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
                 Type::apply(this, Type::captionStrong);
+                const auto applyMuted = [this] {
+                    auto pal = palette();
+                    pal.setColor(QPalette::All, QPalette::WindowText,
+                                 isActive() ? QColor(current().textSecondary) : QPalette().color(QPalette::WindowText));
+                    setPalette(pal);
+                };
+                applyMuted();
+                installThemeRefresh(this, applyMuted);
             }
-
-        protected:
-            void paintEvent(QPaintEvent*) override
-            {
-                const auto colors = current();
-                QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-                const QRectF frame = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-                const auto* track = dynamic_cast<const SegmentedTrack*>(parentWidget());
-                const bool sliding = track && track->isSliding();
-                if (isChecked() && !sliding) {
-                    painter.setBrush(QColor(colors.bgSurface));
-                    painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderStrong), 1.0));
-                    painter.drawRoundedRect(frame, Metrics::sf(5.0), Metrics::sf(5.0));
-                } else if (!isChecked() && (underMouse() || isDown())) {
-                    painter.setBrush(QColor(colors.bgControlHover));
-                    painter.setPen(Qt::NoPen);
-                    painter.drawRoundedRect(frame, Metrics::sf(5.0), Metrics::sf(5.0));
-                }
-                if (hasFocus()) {
-                    const qreal ring = focusRingWidth(1.5);
-                    const qreal inset = ring / 2.0;
-                    painter.setBrush(Qt::NoBrush);
-                    painter.setPen(QPen(QColor(colors.accent), ring));
-                    painter.drawRoundedRect(
-                        QRectF(rect()).adjusted(inset, inset, -inset, -inset), Metrics::sf(5.5), Metrics::sf(5.5));
-                }
-                painter.setFont(font());
-                painter.setPen(QColor(isChecked() ? colors.textPrimary : colors.textSecondary));
-                painter.drawText(rect(), Qt::AlignCenter | Qt::TextSingleLine,
-                                 painter.fontMetrics().elidedText(text(), Qt::ElideRight, qMax(8, width() - 8)));
-            }
-        };
-
-        class CategoriesHeader final : public QToolButton
-        {
-        public:
-            explicit CategoriesHeader(const QString& title, QWidget* parent)
-                : QToolButton(parent)
-            {
-                setObjectName(QStringLiteral("qaflCategoriesHeader"));
-                setText(title);
-                setAccessibleName(title);
-                setCheckable(true);
-                setFocusPolicy(Qt::StrongFocus);
-                setMinimumHeight(Metrics::s(28));
-                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-                Type::apply(this, Type::subtitle);
-            }
-
-            void setArrowHandler(std::function<void(int)> handler)
-            {
-                m_onArrow = std::move(handler);
-            }
-
-            QSize sizeHint() const override
-            {
-                auto size = QToolButton::sizeHint();
-                size.setHeight(qMax(minimumHeight(), fontMetrics().height() + Metrics::s(8)));
-                return size;
-            }
-
-        protected:
-            void keyPressEvent(QKeyEvent* event) override
-            {
-                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
-                    click();
-                    event->accept();
-                    return;
-                }
-                if (m_onArrow && (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down)) {
-                    m_onArrow(event->key() == Qt::Key_Up ? -1 : 1);
-                    event->accept();
-                    return;
-                }
-                QToolButton::keyPressEvent(event);
-            }
-
-            void paintEvent(QPaintEvent*) override
-            {
-                QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-                const auto colors = current();
-                const auto pill = rect().adjusted(Metrics::s(4), 1, Metrics::s(-4), -1);
-                painter.setPen(Qt::NoPen);
-                painter.setBrush(isEnabled() && underMouse() ? QColor(colors.bgControlHover) : Qt::transparent);
-                if (hasFocus()) {
-                    painter.setPen(QPen(QColor(colors.accent), 1.5));
-                }
-                painter.drawRoundedRect(pill, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
-
-                QStyleOption branch;
-                branch.initFrom(this);
-                branch.state |= QStyle::State_Children;
-                branch.state.setFlag(QStyle::State_Open, isChecked());
-                branch.rect =
-                    QStyle::visualRect(layoutDirection(), rect(), QRect(Metrics::s(8), 0, Metrics::s(16), height()));
-                Painter::drawPrimitive(QStyle::PE_IndicatorBranch, &branch, &painter, this);
-
-                painter.setPen(QColor(isEnabled() ? colors.textSecondary : colors.textDisabled));
-                const auto labelRect = rect().adjusted(Metrics::s(28), 0, Metrics::s(-8), 0);
-                const auto label = painter.fontMetrics().elidedText(text(), Qt::ElideRight, labelRect.width());
-                painter.drawText(QStyle::visualRect(layoutDirection(), rect(), labelRect),
-                                 QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
-                                 label);
-            }
-
-        private:
-            std::function<void(int)> m_onArrow;
         };
 
         class FolderHoverAnimator final : public QObject
@@ -1538,7 +1489,11 @@ namespace Qafl::Shell
 
             void applyRailState();
 
-            void updateEmptyNotice();
+            void refreshBrowserStatus();
+
+            void updateFolderRootIndex();
+
+            void updateGroupHeight();
 
             void mountTagsSection(bool active);
 
@@ -1585,9 +1540,9 @@ namespace Qafl::Shell
 
             void scheduleCategoriesRefresh();
 
-            void applyCategoriesExpanded(bool expanded);
-
             void updateCategoryButton(int index);
+
+            void refreshCategoryIcon(int index);
 
             void activateSearch(const QString& query);
 
@@ -1599,13 +1554,6 @@ namespace Qafl::Shell
 
             void updateNewFolderReveal();
 
-            enum class RailMode
-            {
-                Folders,
-                Types,
-                Tags,
-            };
-
             DatabaseWidget* const m_database;
             DatabaseTabWidget* const m_tabs;
             const QPointer<QLineEdit> m_searchEdit;
@@ -1614,16 +1562,18 @@ namespace Qafl::Shell
             SidebarButton* const m_home;
             SidebarButton* const m_all;
             SidebarButton* const m_favorites;
+            SidebarButton* const m_codes;
+            SidebarButton* const m_passkeysBtn;
             SidebarButton* const m_safety;
-            CategoriesHeader* const m_categoriesHeader;
+            SectionHeading* const m_categoriesHeader;
             QWidget* const m_categoriesContainer;
             QLabel* const m_foldersHeader;
-            QLabel* const m_emptyNotice;
-            QWidget* const m_fillSpacer;
             RailDivider* const m_footerDivider;
             SidebarButton* const m_recycle;
-            SidebarButton* const m_browserBtn;
+            BrowserStatusButton* const m_browserBtn;
             SidebarButton* const m_settingsBtn;
+            QScrollArea* m_scroll = nullptr;
+            QWidget* m_scrollContent = nullptr;
             QPointer<QSplitter> m_splitter;
             QPointer<QSplitter> m_mainSplitter;
             QPointer<QWidget> m_tagsSection;
@@ -1637,12 +1587,8 @@ namespace Qafl::Shell
             QToolButton* m_newFolderBtn = nullptr;
             bool m_sidebarHovered = false;
             QWidget* m_railRow = nullptr;
-            QWidget* m_railTabs = nullptr;
-            RailTabButton* m_railTabFolders = nullptr;
-            RailTabButton* m_railTabTypes = nullptr;
-            RailTabButton* m_railTabTags = nullptr;
+            QBoxLayout* m_footerRowLayout = nullptr;
             QToolButton* m_railCollapse = nullptr;
-            RailMode m_railMode = RailMode::Folders;
             bool m_collapsed = false;
             int m_expandedWidth = SidebarWidth;
             std::array<SidebarButton*, NewItem::TypeCount> m_categoryButtons{};
@@ -1675,7 +1621,12 @@ namespace Qafl::Shell
                 return nullptr;
             }
             auto* groups = database->findChild<GroupView*>(QStringLiteral("groupView"));
-            return groups ? dynamic_cast<Sidebar*>(groups->parentWidget()) : nullptr;
+            for (auto* parent = groups ? groups->parentWidget() : nullptr; parent; parent = parent->parentWidget()) {
+                if (auto* sidebar = dynamic_cast<Sidebar*>(parent)) {
+                    return sidebar;
+                }
+            }
+            return nullptr;
         }
 
         inline QString activeThemeMode()
@@ -1778,7 +1729,7 @@ namespace Qafl::Shell
             QList<QWidget*> order;
             for (const auto* name : {"qaflVaultSwitcher",
                                      "searchEdit",
-                                     "qaflNewItem",
+                                     "qaflSyncChip",
                                      "qaflLock",
                                      "qaflLockCountdown",
                                      "qaflMore"}) {

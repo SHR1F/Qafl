@@ -52,6 +52,7 @@
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/qafl/settings/QaflSettings.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/tag/TagsEdit.h"
 #include "gui/widgets/ElidedLabel.h"
@@ -63,6 +64,7 @@
 #include <QAction>
 #include <QClipboard>
 #include <QCheckBox>
+#include <QCryptographicHash>
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -636,6 +638,8 @@ private slots:
         auto header = view->header();
         DatabaseWidgetStateSync sync;
         sync.setActive(&widget);
+
+
         header->resizeSection(EntryModel::Title, 137);
         header->resizeSection(EntryModel::Username, 113);
         header->moveSection(header->visualIndex(EntryModel::Username), header->visualIndex(EntryModel::Title));
@@ -788,7 +792,9 @@ private slots:
         setListStyle(ListStyle::Cards);
         Entry* sample = nullptr;
         auto db = makeCardsDatabase(sample);
-        sample->setTitle("HHHH");
+        // Second in the "C" letter group (after Cloudberry), so no D1 letter
+        // strip is added above this row and the card stays 58px tall.
+        sample->setTitle("Cloudshine");
         sample->setUsername({});
         DatabaseWidget widget(db);
         auto view = widget.entryView();
@@ -846,7 +852,9 @@ private slots:
         config()->set(Config::GUI_ApplicationTheme, theme);
         kpxcApp->applyTheme();
         setListStyle(ListStyle::Cards);
-        Qafl::Settings::setTagsExpanded(expanded);
+        // D1: Tags disclosure is per-vault and collapsed by default; the
+        // "expanded" row below expands it by clicking its header instead of
+        // writing the old global MainWindow/TagsExpanded setting.
 
         const auto translators = installTestLanguage(direction == Qt::RightToLeft ? "ar" : "en");
         QCOMPARE(QApplication::layoutDirection(), direction);
@@ -885,27 +893,40 @@ private slots:
         QCOMPARE(widget->isSearchActive(), search);
         QCOMPARE(view->model()->rowCount(), search ? 3 : 5);
         QCOMPARE(preview->x() > view->x(), direction == Qt::LeftToRight);
-        QVERIFY(view->uniformRowHeights());
+        // D1: letter-group strips make title-sort rows non-uniform (and are
+        // absent during search, where rows return to the plain 58px height).
+        QVERIFY(!view->uniformRowHeights());
         QVERIFY(view->header()->isHidden());
         const auto row = view->visualRect(view->indexFromEntry(sample));
-        QCOMPARE(row.height(), 58);
+        QCOMPARE(row.height(), search ? 58 : 58 + 28);
         QCOMPARE(row.width(), view->viewport()->width());
         QCOMPARE(view->horizontalScrollBar()->maximum(), 0);
         const auto tagView = widget->findChild<QListView*>("tagView");
-        const auto foldersTab = widget->findChild<QToolButton*>("qaflRailTabFolders");
-        const auto tagsTab = widget->findChild<QToolButton*>("qaflRailTabTags");
+        const auto tagsHeader = widget->findChild<QAbstractButton*>("qaflTagsHeader");
         const auto settings = widget->findChild<QToolButton*>("qaflRailSettings");
-        QVERIFY(tagView && foldersTab && tagsTab && settings);
-        QVERIFY(foldersTab->isChecked());
+        QVERIFY(tagView && tagsHeader && settings);
+        QVERIFY(!widget->findChild<QWidget*>("qaflRailTabFolders"));
+        QVERIFY(!widget->findChild<QWidget*>("qaflRailTabTags"));
+        QVERIFY(!tagsHeader->isChecked());
         QVERIFY(!tagView->isVisible());
-        tagsTab->click();
+        if (expanded) {
+            tagsHeader->click();
+            QCoreApplication::processEvents();
+        }
         QCOMPARE(tagView->isVisible(), expanded);
         QTRY_COMPARE(tagView->model()->rowCount(), 8);
         const auto tagsSection = tagView->parentWidget();
-        const auto sidebar = tagsSection->parentWidget();
+        // Settings shares its footer row with the collapse toggle.
+        QCOMPARE(settings->parentWidget()->objectName(), QStringLiteral("qaflSidebarFooterRow"));
+        const auto sidebar = settings->parentWidget()->parentWidget();
         QTRY_COMPARE(sidebar->height(), sidebar->parentWidget()->contentsRect().height());
-        QTRY_VERIFY(tagsSection->geometry().bottom() < settings->geometry().top());
-        QCOMPARE(settings->geometry().bottom(), sidebar->contentsRect().bottom());
+        // D1: the tags section lives in the scroll content after the folder tree;
+        // the footer (settings) is pinned below the scroll area.
+        const auto* scrollContent = widget->groupView()->parentWidget();
+        QCOMPARE(tagsSection->parentWidget(), scrollContent);
+        QVERIFY(tagsSection->mapTo(scrollContent, QPoint(0, 0)).y()
+                > widget->groupView()->mapTo(scrollContent, QPoint(0, 0)).y());
+        QCOMPARE(settings->parentWidget()->geometry().bottom(), sidebar->contentsRect().bottom());
         if (expanded) {
             QCOMPARE(tagView->verticalScrollBar()->maximum(), 0);
         }
@@ -1354,6 +1375,9 @@ private slots:
         option.initFrom(view);
         option.widget = view;
         option.rect = QRect(0, 0, 500, 56);
+        // D1: this sample is first in its letter group, so the row carries a
+        // 28px letter strip above the card; size the manual rect from the delegate.
+        option.rect.setHeight(view->itemDelegateForIndex(index)->sizeHint(option, index).height());
         option.state = QStyle::State_Enabled | QStyle::State_Selected | QStyle::State_HasFocus;
         const auto render = [&] {
             QImage image(option.rect.size(), QImage::Format_RGB32);
@@ -1366,7 +1390,13 @@ private slots:
         const auto idle = render();
         option.state |= QStyle::State_KeyboardFocusChange;
         const auto focused = render();
-        QCOMPARE(focused.pixelColor(option.rect.center().x(), 1), QColor(Qafl::current().accent));
+        // Focus ring sits on the card pill, below any letter strip: scan the
+        // centre column for the accent ring near the top of the card.
+        bool foundRing = false;
+        for (int y = 0; y < qMin(40, focused.height()) && !foundRing; ++y) {
+            foundRing = focused.pixelColor(option.rect.center().x(), y) == QColor(Qafl::current().accent);
+        }
+        QVERIFY(foundRing);
         QVERIFY(focused != idle);
     }
 
@@ -1403,8 +1433,13 @@ private slots:
         auto* sort = fixture.widget->findChild<QToolButton*>("qaflCardSort");
         auto* view = fixture.widget->entryView();
         auto* typeFilter = fixture.widget->findChild<QToolButton*>("qaflTypeFilter");
-        QVERIFY(sort && typeFilter);
-        QTRY_VERIFY(sort->isVisible() && typeFilter->isVisible());
+        auto* newButton = fixture.widget->findChild<QToolButton*>("qaflListNewItem");
+        QVERIFY(sort && typeFilter && newButton);
+        QTRY_VERIFY(sort->isVisible() && typeFilter->isVisible() && newButton->isVisible());
+        // The label fits: padding + icon + gap + text + padding.
+        QVERIFY(newButton->width()
+                >= Qafl::Metrics::s(24) + newButton->iconSize().width() + Qafl::Metrics::s(6)
+                       + QFontMetrics(Qafl::Type::bodyStrong()).horizontalAdvance(newButton->text()));
         sort->setFocus(Qt::TabFocusReason);
         QTRY_VERIFY(sort->hasFocus());
         QTest::keyClick(sort, Qt::Key_Space);
@@ -1417,9 +1452,11 @@ private slots:
         QTest::keyClick(sort, Qt::Key_Tab);
         QCOMPARE(QApplication::focusWidget(), typeFilter);
         QTest::keyClick(typeFilter, Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), newButton);
+        QTest::keyClick(newButton, Qt::Key_Tab);
         QCOMPARE(QApplication::focusWidget(), view);
         QTest::keyClick(view, Qt::Key_Tab, Qt::ShiftModifier);
-        QCOMPARE(QApplication::focusWidget(), typeFilter);
+        QCOMPARE(QApplication::focusWidget(), newButton);
     }
 
     void testFavorites_data()
@@ -1707,7 +1744,11 @@ private slots:
         QCOMPARE(menu->actions().size(), 3);
         menu->actions().at(1)->trigger();
         QCOMPARE(Qafl::Settings::cardSort(), CardSort::Modified);
-        QVERIFY(sort->text().startsWith(menu->actions().at(1)->text())); // the button shows the current sort
+        // D1: the icon-only sort button shows the current sort in its tooltip
+        // (localized "Sort: <choice>" in the RTL row).
+        QCOMPARE(sort->toolTip(), sort->accessibleName());
+        QVERIFY(sort->toolTip().contains(menu->actions().at(1)->text()));
+        QCOMPARE(sort->text(), QString());
         QSettings ini(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
         QCOMPARE(ini.value("MainWindow/CardSort").toString(), QStringLiteral("modified"));
 
@@ -2016,6 +2057,16 @@ private slots:
         DatabaseWidgetStateSync sync;
         sync.setActive(&widget);
 
+        const auto tagsVaultKey = [&widget] {
+            const auto db = widget.database();
+            const QString identity = !db->filePath().isEmpty()
+                                         ? QFileInfo(db->filePath()).absoluteFilePath()
+                                         : QStringLiteral("uuid:%1").arg(db->uuid().toString());
+            return QStringLiteral("Sidebar/TagsExpanded/%1")
+                .arg(QString::fromLatin1(
+                    QCryptographicHash::hash(identity.toUtf8(), QCryptographicHash::Sha256).toHex().left(16)));
+        };
+
         const auto tags = widget.findChild<QListView*>("tagView");
         const auto header = widget.findChild<QAbstractButton*>("qaflTagsHeader");
         QVERIFY(tags);
@@ -2027,6 +2078,11 @@ private slots:
         const auto section = tags->parentWidget();
         const auto splitter = qobject_cast<QSplitter*>(section->parentWidget());
         QVERIFY(splitter);
+        // D1: collapsed by default for this vault.
+        QVERIFY(!header->isChecked());
+        QVERIFY(!tags->isVisible());
+        header->click();
+        QCoreApplication::processEvents();
         QVERIFY(header->isChecked());
         QVERIFY(tags->isVisible());
         QTRY_COMPARE(tags->model()->rowCount(), 8);
@@ -2066,9 +2122,13 @@ private slots:
         QVERIFY(!header->isChecked());
         QVERIFY(!tags->isVisible());
         QTRY_COMPARE(section->height(), header->sizeHint().height() + 4);
-        QVERIFY(!Qafl::Settings::tagsExpanded());
-        QVERIFY(ini.contains("MainWindow/TagsExpanded"));
-        QCOMPARE(ini.value("MainWindow/TagsExpanded").toBool(), false);
+        {
+            // D1: remembered per vault, not in the old global key.
+            QSettings checkIni(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
+            QVERIFY(checkIni.contains(tagsVaultKey()));
+            QCOMPARE(checkIni.value(tagsVaultKey()).toBool(), false);
+            QVERIFY(!checkIni.contains("MainWindow/TagsExpanded"));
+        }
 
         DatabaseWidget reopened(makeDatabase());
         const auto reopenedTags = reopened.findChild<QListView*>("tagView");
@@ -2082,8 +2142,12 @@ private slots:
         QVERIFY(tags->isVisible());
         QVERIFY(reopenedTags->isHidden());
         QTRY_COMPARE(section->height(), expandedHeight);
-        QVERIFY(Qafl::Settings::tagsExpanded());
-        QCOMPARE(ini.value("MainWindow/TagsExpanded").toBool(), true);
+        {
+            QSettings checkIni(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
+            QVERIFY(checkIni.contains(tagsVaultKey()));
+            QCOMPARE(checkIni.value(tagsVaultKey()).toBool(), true);
+            QVERIFY(!checkIni.contains("MainWindow/TagsExpanded"));
+        }
         QTest::mouseClick(header, Qt::LeftButton);
         QVERIFY(!tags->isVisible());
         QTest::mouseClick(header, Qt::LeftButton);
@@ -2855,7 +2919,12 @@ private slots:
         QTRY_VERIFY(preview->isVisible());
         const auto idx = view->indexFromEntry(withTotp);
         QVERIFY(idx.isValid());
-        QCOMPARE(view->visualRect(idx).height(), 58);
+        // D1: the only entry in this group is first in its letter group, so its
+        // row carries the 28px letter strip (58 + 28).
+        QCOMPARE(view->visualRect(idx).height(), 58 + 28);
+        // The manual delegate paints below assume a bare 56px card; turn the
+        // letter strips off for the rest of this details-focused test.
+        view->setProperty("qaflLetterHeaders", false);
         const auto* delegate = view->itemDelegateForIndex(idx);
         QVERIFY(delegate);
         {
