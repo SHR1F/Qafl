@@ -13734,6 +13734,26 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Open from cloud…</source>
         <translation>فتح من السحابة…</translation>
     </message>
+    <message>
+        <source>Theme</source>
+        <translation>المظهر</translation>
+    </message>
+    <message>
+        <source>Match Windows</source>
+        <translation>مطابقة Windows</translation>
+    </message>
+    <message>
+        <source>Unsaved changes</source>
+        <translation>تغييرات غير محفوظة</translation>
+    </message>
+    <message>
+        <source>Not saved</source>
+        <translation>لم يُحفظ</translation>
+    </message>
+    <message>
+        <source>Saving…</source>
+        <translation>جارٍ الحفظ…</translation>
+    </message>
 </context>
 <context>
     <name>QaflMenus</name>
@@ -16468,6 +16488,42 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message numerus="yes">
         <source>%n sign-in upgrade(s) available</source>
         <translation><numerusform>لا توجد ترقيات متاحة لتسجيل الدخول</numerusform><numerusform>ترقية واحدة متاحة لتسجيل الدخول</numerusform><numerusform>ترقيتان متاحتان لتسجيل الدخول</numerusform><numerusform>%n ترقيات متاحة لتسجيل الدخول</numerusform><numerusform>%n ترقية متاحة لتسجيل الدخول</numerusform><numerusform>%n ترقية متاحة لتسجيل الدخول</numerusform></translation>
+    </message>
+    <message>
+        <source>Add your name</source>
+        <translation>أضف اسمك</translation>
+    </message>
+    <message>
+        <source>Needs attention</source>
+        <translation>تحتاج إلى انتباه</translation>
+    </message>
+    <message>
+        <source>Checking your vault…</source>
+        <translation>جارٍ فحص خزنتك…</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) have weak or reused passwords</source>
+        <translation><numerusform>لا توجد عناصر بكلمات مرور ضعيفة أو معاد استخدامها</numerusform><numerusform>عنصر واحد بكلمة مرور ضعيفة أو معاد استخدامها</numerusform><numerusform>عنصران بكلمتي مرور ضعيفتين أو معاد استخدامهما</numerusform><numerusform>%n عناصر بكلمات مرور ضعيفة أو معاد استخدامها</numerusform><numerusform>%n عنصرًا بكلمة مرور ضعيفة أو معاد استخدامها</numerusform><numerusform>%n عنصر بكلمة مرور ضعيفة أو معاد استخدامها</numerusform></translation>
+    </message>
+    <message>
+        <source>Show all</source>
+        <translation>إظهار الكل</translation>
+    </message>
+    <message>
+        <source>Copy username</source>
+        <translation>نسخ اسم المستخدم</translation>
+    </message>
+    <message>
+        <source>Copy password</source>
+        <translation>نسخ كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Open URL</source>
+        <translation>فتح الرابط</translation>
+    </message>
+    <message>
+        <source>Copied to clipboard</source>
+        <translation>نُسخ إلى الحافظة</translation>
     </message>
 </context>
 <context>

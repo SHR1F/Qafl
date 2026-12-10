@@ -118,49 +118,66 @@ namespace Qafl::Home
 
         auto* col = new QVBoxLayout(m_column);
         col->setContentsMargins(0, 0, 0, 0);
-        col->setSpacing(Metrics::s(Metrics::Space4));
+        col->setSpacing(Metrics::s(Metrics::Space8));
 
         // 1. Greeting header with trailing-corner mashrabiya lattice L1.
         m_greetingHeader = new GreetingHeader(m_column);
         col->addWidget(m_greetingHeader);
 
-        // 2. One-time name prompt card (stored only in QaflSettings, never in the vault).
-        m_nameCard = new CardFrame(m_column);
+        // 2. One-time name prompt: one quiet line under the greeting (stored only in
+        // QaflSettings, never in the vault). "Add your name" swaps the line for an
+        // inline field with Save; Enter saves and Esc cancels back to the line.
+        m_nameCard = new QWidget(m_column);
         m_nameCard->setObjectName(QStringLiteral("qaflHomeNameCard"));
         auto* nameLayout = new QVBoxLayout(m_nameCard);
-        nameLayout->setContentsMargins(Metrics::margins(20, 16));
-        nameLayout->setSpacing(Metrics::s(10));
+        nameLayout->setContentsMargins(0, 0, 0, 0);
+        nameLayout->setSpacing(Metrics::s(Metrics::Space2));
 
-        auto* nameTextCol = new QVBoxLayout;
-        nameTextCol->setContentsMargins(0, 0, 0, 0);
-        nameTextCol->setSpacing(Metrics::s(2));
-        m_namePrompt = new QLabel(m_nameCard);
-        m_namePrompt->setObjectName(QStringLiteral("qaflHomeNamePrompt"));
-        m_namePrompt->setTextFormat(Qt::PlainText);
-        m_namePrompt->setWordWrap(true);
-        m_namePrompt->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-        Type::apply(m_namePrompt, Type::subtitle);
-        m_nameHint = new QLabel(m_nameCard);
-        m_nameHint->setObjectName(QStringLiteral("qaflHomeNameHint"));
-        m_nameHint->setTextFormat(Qt::PlainText);
-        m_nameHint->setWordWrap(true);
-        m_nameHint->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-        m_nameHint->setProperty("qaflSecondary", true);
-        Type::apply(m_nameHint, Type::caption);
-        nameTextCol->addWidget(m_namePrompt);
-        nameTextCol->addWidget(m_nameHint);
-        nameLayout->addLayout(nameTextCol);
+        m_nameLinkRow = new QWidget(m_nameCard);
+        m_nameLinkRow->setObjectName(QStringLiteral("qaflHomeNameLinkRow"));
+        auto* nameLinkLayout = new QHBoxLayout(m_nameLinkRow);
+        nameLinkLayout->setContentsMargins(0, 0, 0, 0);
+        nameLinkLayout->setSpacing(Metrics::s(Metrics::Space2));
 
-        auto* nameInputRow = new QHBoxLayout;
+        m_nameAdd = new HomeLinkButton(m_nameLinkRow);
+        m_nameAdd->setObjectName(QStringLiteral("qaflHomeNameAdd"));
+        m_nameAdd->setAutoDefault(false);
+        m_nameAdd->setFocusPolicy(Qt::StrongFocus);
+        m_nameAdd->setCursor(Qt::PointingHandCursor);
+        Type::apply(m_nameAdd, Type::controlLabelRegular);
+
+        auto* nameDot = new QLabel(QStringLiteral("\u00b7"), m_nameLinkRow);
+        nameDot->setObjectName(QStringLiteral("qaflHomeNameDot"));
+        nameDot->setTextFormat(Qt::PlainText);
+        nameDot->setProperty("qaflSecondary", true);
+        Type::apply(nameDot, Type::body);
+
+        m_nameDismiss = new HomeLinkButton(m_nameLinkRow);
+        m_nameDismiss->setObjectName(QStringLiteral("qaflHomeNameDismiss"));
+        m_nameDismiss->setAutoDefault(false);
+        m_nameDismiss->setFocusPolicy(Qt::StrongFocus);
+        m_nameDismiss->setCursor(Qt::PointingHandCursor);
+        Type::apply(m_nameDismiss, Type::controlLabelRegular);
+
+        nameLinkLayout->addWidget(m_nameAdd, 0, Qt::AlignVCenter);
+        nameLinkLayout->addWidget(nameDot, 0, Qt::AlignVCenter);
+        nameLinkLayout->addWidget(m_nameDismiss, 0, Qt::AlignVCenter);
+        nameLinkLayout->addStretch(1);
+        nameLayout->addWidget(m_nameLinkRow);
+
+        m_nameEditRow = new QWidget(m_nameCard);
+        m_nameEditRow->setObjectName(QStringLiteral("qaflHomeNameEditRow"));
+        auto* nameInputRow = new QHBoxLayout(m_nameEditRow);
         nameInputRow->setContentsMargins(0, 0, 0, 0);
         nameInputRow->setSpacing(Metrics::s(Metrics::Space2));
-        m_nameEdit = new QLineEdit(m_nameCard);
+
+        m_nameEdit = new QLineEdit(m_nameEditRow);
         m_nameEdit->setObjectName(QStringLiteral("qaflHomeNameEdit"));
         m_nameEdit->setFixedHeight(Metrics::s(34));
+        m_nameEdit->setMaximumWidth(Metrics::s(320));
         m_nameEdit->setMaxLength(64);
-        m_namePrompt->setBuddy(m_nameEdit);
 
-        m_nameSave = new HomePushButton(m_nameCard);
+        m_nameSave = new HomePushButton(m_nameEditRow);
         m_nameSave->setObjectName(QStringLiteral("qaflHomeNameSave"));
         m_nameSave->setProperty("qaflPrimaryButton", true);
         m_nameSave->setAutoDefault(false);
@@ -170,21 +187,22 @@ namespace Qafl::Home
         m_nameSave->setEnabled(false);
         Type::apply(m_nameSave, Type::controlLabel);
 
-        m_nameDismiss = new HomePushButton(m_nameCard);
-        m_nameDismiss->setObjectName(QStringLiteral("qaflHomeNameDismiss"));
-        m_nameDismiss->setProperty("qaflSecondaryButton", true);
-        m_nameDismiss->setAutoDefault(false);
-        m_nameDismiss->setDefault(false);
-        m_nameDismiss->setFocusPolicy(Qt::StrongFocus);
-        m_nameDismiss->setFixedHeight(Metrics::s(34));
-        Type::apply(m_nameDismiss, Type::controlLabelRegular);
-
-        nameInputRow->addWidget(m_nameEdit, 1);
+        nameInputRow->addWidget(m_nameEdit, 0);
         nameInputRow->addWidget(m_nameSave, 0);
-        nameInputRow->addWidget(m_nameDismiss, 0);
-        nameLayout->addLayout(nameInputRow);
+        nameInputRow->addStretch(1);
+        nameLayout->addWidget(m_nameEditRow);
         col->addWidget(m_nameCard);
 
+        connect(m_nameAdd, &QPushButton::clicked, this, [this] {
+            m_nameEditing = true;
+            const QString stored = Settings::homeUserName();
+            if (m_nameEdit->text().trimmed().isEmpty() && !stored.isEmpty()) {
+                m_nameEdit->setText(stored);
+                m_nameEdit->selectAll();
+            }
+            refreshNamePromptRows();
+            m_nameEdit->setFocus(Qt::TabFocusReason);
+        });
         connect(m_nameEdit, &QLineEdit::textChanged, this, [this](const QString& value) {
             m_nameSave->setEnabled(!value.trimmed().isEmpty());
         });
@@ -196,21 +214,39 @@ namespace Qafl::Home
         connect(m_nameSave, &QPushButton::clicked, this, &Widget::saveName);
         connect(m_nameDismiss, &QPushButton::clicked, this, &Widget::dismissName);
 
-        // Safety Check attention card.
+        // 3. Needs-attention card: heading plus trailing link, a muted count summary
+        // kept for automation, and up to MaxAttentionRows clickable issue rows
+        // (rebuilt by rebuildAttentionRows from the deferred Watchtower result and
+        // the backup/auto-lock settings). Hidden entirely when nothing needs
+        // attention; the quiet all-good line below takes its place then.
         m_safetyCard = new CardFrame(m_column);
         m_safetyCard->setObjectName(QStringLiteral("qaflHomeSafetyCard"));
-        auto* safetyLayout = new QHBoxLayout(m_safetyCard);
-        safetyLayout->setContentsMargins(Metrics::margins(20, 16));
-        safetyLayout->setSpacing(Metrics::s(14));
+        auto* safetyLayout = new QVBoxLayout(m_safetyCard);
+        safetyLayout->setContentsMargins(Metrics::margins(16, 12));
+        safetyLayout->setSpacing(Metrics::s(Metrics::Space1));
 
-        auto* safetyTextCol = new QVBoxLayout;
-        safetyTextCol->setContentsMargins(0, 0, 0, 0);
-        safetyTextCol->setSpacing(Metrics::s(2));
+        auto* safetyHeader = new QHBoxLayout;
+        safetyHeader->setContentsMargins(0, 0, 0, 0);
+        safetyHeader->setSpacing(Metrics::s(Metrics::Space2));
         m_safetyHeading = new QLabel(m_safetyCard);
         m_safetyHeading->setObjectName(QStringLiteral("qaflHomeSafetyHeading"));
         m_safetyHeading->setTextFormat(Qt::PlainText);
         m_safetyHeading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-        Type::apply(m_safetyHeading, Type::subtitle);
+        Type::apply(m_safetyHeading, Type::captionStrong);
+
+        m_openSafetyButton = new HomeLinkButton(m_safetyCard);
+        m_openSafetyButton->setObjectName(QStringLiteral("qaflHomeOpenSafety"));
+        m_openSafetyButton->setAutoDefault(false);
+        m_openSafetyButton->setDefault(false);
+        m_openSafetyButton->setFocusPolicy(Qt::StrongFocus);
+        m_openSafetyButton->setCursor(Qt::PointingHandCursor);
+        Type::apply(m_openSafetyButton, Type::controlLabelRegular);
+
+        safetyHeader->addWidget(m_safetyHeading, 0, Qt::AlignVCenter);
+        safetyHeader->addStretch(1);
+        safetyHeader->addWidget(m_openSafetyButton, 0, Qt::AlignVCenter);
+        safetyLayout->addLayout(safetyHeader);
+
         m_safetySummary = new QLabel(m_safetyCard);
         m_safetySummary->setObjectName(QStringLiteral("qaflHomeSafetySummary"));
         m_safetySummary->setTextFormat(Qt::PlainText);
@@ -218,57 +254,83 @@ namespace Qafl::Home
         m_safetySummary->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
         m_safetySummary->setProperty("qaflSecondary", true);
         Type::apply(m_safetySummary, Type::body);
-        safetyTextCol->addWidget(m_safetyHeading);
-        safetyTextCol->addWidget(m_safetySummary);
-        safetyLayout->addLayout(safetyTextCol, 1);
+        safetyLayout->addWidget(m_safetySummary);
 
-        m_openSafetyButton = new HomePushButton(m_safetyCard);
-        m_openSafetyButton->setObjectName(QStringLiteral("qaflHomeOpenSafety"));
-        m_openSafetyButton->setProperty("qaflSecondaryButton", true);
-        m_openSafetyButton->setAutoDefault(false);
-        m_openSafetyButton->setDefault(false);
-        m_openSafetyButton->setFocusPolicy(Qt::StrongFocus);
-        m_openSafetyButton->setFixedHeight(Metrics::s(34));
-        Type::apply(m_openSafetyButton, Type::controlLabelRegular);
-        safetyLayout->addWidget(m_openSafetyButton, 0, Qt::AlignVCenter);
+        m_attentionHost = new QWidget(m_safetyCard);
+        m_attentionHost->setObjectName(QStringLiteral("qaflHomeAttentionList"));
+        m_attentionLayout = new QVBoxLayout(m_attentionHost);
+        m_attentionLayout->setContentsMargins(0, 0, 0, 0);
+        m_attentionLayout->setSpacing(0);
+
+        m_checkingRow = new QLabel(m_attentionHost);
+        m_checkingRow->setObjectName(QStringLiteral("qaflHomeCheckingRow"));
+        m_checkingRow->setTextFormat(Qt::PlainText);
+        m_checkingRow->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        m_checkingRow->setProperty("qaflSecondary", true);
+        m_checkingRow->setFixedHeight(Metrics::s(AttentionRowHeight));
+        Type::apply(m_checkingRow, Type::body);
+        m_attentionLayout->addWidget(m_checkingRow);
+        safetyLayout->addWidget(m_attentionHost);
         col->addWidget(m_safetyCard);
         connect(m_openSafetyButton, &QPushButton::clicked, this, &Widget::safetyCheckRequested);
 
-        // 4. Status row of three chips.
-        auto* statusRow = new QHBoxLayout;
-        statusRow->setContentsMargins(0, 0, 0, 0);
-        statusRow->setSpacing(Metrics::s(10));
-        m_backupChip = new StatusChip("qaflHomeChipBackup", m_column);
-        m_totpChip = new StatusChip("qaflHomeChipTotp", m_column);
-        m_autoLockChip = new StatusChip("qaflHomeChipAutoLock", m_column);
-        for (auto* chip : {m_backupChip, m_totpChip, m_autoLockChip}) {
-            statusRow->addWidget(chip, 1);
-            connect(chip, &QAbstractButton::clicked, this,
-                    chip == m_backupChip ? &Widget::backupSettingsRequested : &Widget::settingsRequested);
-            chip->installEventFilter(this);
-        }
-        col->addLayout(statusRow);
+        m_allGoodRow = new QWidget(m_column);
+        m_allGoodRow->setObjectName(QStringLiteral("qaflHomeAllGood"));
+        auto* allGoodLayout = new QHBoxLayout(m_allGoodRow);
+        allGoodLayout->setContentsMargins(0, 0, 0, 0);
+        allGoodLayout->setSpacing(Metrics::s(Metrics::Space2));
+        m_allGoodIcon = new QLabel(m_allGoodRow);
+        m_allGoodIcon->setObjectName(QStringLiteral("qaflHomeAllGoodIcon"));
+        const int allGoodIconSide = Metrics::s(18);
+        m_allGoodIcon->setFixedSize(Metrics::size(18, 18));
+        Q_UNUSED(allGoodIconSide);
+        m_allGoodIcon->setPixmap(
+            icons()->icon(QStringLiteral("dialog-ok"), true, QColor(current().healthOk)).pixmap(QSize(allGoodIconSide, allGoodIconSide)));
+        m_allGoodLabel = new QLabel(m_allGoodRow);
+        m_allGoodLabel->setObjectName(QStringLiteral("qaflHomeAllGoodLabel"));
+        m_allGoodLabel->setTextFormat(Qt::PlainText);
+        m_allGoodLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        m_allGoodLabel->setProperty("qaflSecondary", true);
+        Type::apply(m_allGoodLabel, Type::body);
+        allGoodLayout->addWidget(m_allGoodIcon, 0, Qt::AlignVCenter);
+        allGoodLayout->addWidget(m_allGoodLabel, 0, Qt::AlignVCenter);
+        allGoodLayout->addStretch(1);
+        col->addWidget(m_allGoodRow);
 
-        // 5. Recently used section (up to 6 rows, 56 px each).
+        // 4. Recently used section: a one-column list in a card with hairline
+        // separators, at most MaxRecentItems rows plus a "Show all" link.
         auto* recentSection = new QWidget(m_column);
         recentSection->setObjectName(QStringLiteral("qaflHomeRecentSection"));
         auto* recentSectionLayout = new QVBoxLayout(recentSection);
-        recentSectionLayout->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
+        recentSectionLayout->setContentsMargins(0, 0, 0, 0);
         recentSectionLayout->setSpacing(Metrics::s(Metrics::Space2));
 
         m_recentHeading = new QLabel(recentSection);
         m_recentHeading->setObjectName(QStringLiteral("qaflHomeRecentHeading"));
         m_recentHeading->setTextFormat(Qt::PlainText);
         m_recentHeading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-        Type::apply(m_recentHeading, Type::subtitle);
+        Type::apply(m_recentHeading, Type::captionStrong);
         recentSectionLayout->addWidget(m_recentHeading);
 
-        m_recentGridHost = new QWidget(recentSection);
-        m_recentGridHost->setObjectName(QStringLiteral("qaflHomeRecentCard"));
-        m_recentLayout = new QGridLayout(m_recentGridHost);
+        m_recentListHost = new CardFrame(recentSection);
+        m_recentListHost->setObjectName(QStringLiteral("qaflHomeRecentCard"));
+        m_recentLayout = new QVBoxLayout(m_recentListHost);
         m_recentLayout->setContentsMargins(0, 0, 0, 0);
-        m_recentLayout->setSpacing(Metrics::s(FavoriteGap));
-        recentSectionLayout->addWidget(m_recentGridHost);
+        m_recentLayout->setSpacing(0);
+        recentSectionLayout->addWidget(m_recentListHost);
+
+        m_recentShowAll = new HomeLinkButton(recentSection);
+        m_recentShowAll->setObjectName(QStringLiteral("qaflHomeRecentShowAll"));
+        m_recentShowAll->setAutoDefault(false);
+        m_recentShowAll->setDefault(false);
+        m_recentShowAll->setFocusPolicy(Qt::StrongFocus);
+        m_recentShowAll->setCursor(Qt::PointingHandCursor);
+        Type::apply(m_recentShowAll, Type::controlLabelRegular);
+        recentSectionLayout->addWidget(m_recentShowAll, 0, Qt::AlignLeading);
+        connect(m_recentShowAll, &QPushButton::clicked, this, [this] {
+            m_showAllRecent = true;
+            rebuildRecentRows();
+        });
 
         m_recentEmpty = new QLabel(recentSection);
         m_recentEmpty->setObjectName(QStringLiteral("qaflHomeRecentEmpty"));
@@ -280,36 +342,27 @@ namespace Qafl::Home
         recentSectionLayout->addWidget(m_recentEmpty);
         col->addWidget(recentSection);
 
-        // 6. Favorites section (up to 8 compact tiles in a grid).
-        auto* favoritesSection = new QWidget(m_column);
-        favoritesSection->setObjectName(QStringLiteral("qaflHomeFavoritesSection"));
-        auto* favoritesSectionLayout = new QVBoxLayout(favoritesSection);
-        favoritesSectionLayout->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
+        // 5. Favorites section: same one-column list, hidden entirely when empty.
+        m_favoritesSection = new QWidget(m_column);
+        m_favoritesSection->setObjectName(QStringLiteral("qaflHomeFavoritesSection"));
+        auto* favoritesSectionLayout = new QVBoxLayout(m_favoritesSection);
+        favoritesSectionLayout->setContentsMargins(0, 0, 0, 0);
         favoritesSectionLayout->setSpacing(Metrics::s(Metrics::Space2));
 
-        m_favoritesHeading = new QLabel(favoritesSection);
+        m_favoritesHeading = new QLabel(m_favoritesSection);
         m_favoritesHeading->setObjectName(QStringLiteral("qaflHomeFavoritesHeading"));
         m_favoritesHeading->setTextFormat(Qt::PlainText);
         m_favoritesHeading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-        Type::apply(m_favoritesHeading, Type::subtitle);
+        Type::apply(m_favoritesHeading, Type::captionStrong);
         favoritesSectionLayout->addWidget(m_favoritesHeading);
 
-        m_favoritesGridHost = new QWidget(favoritesSection);
-        m_favoritesGridHost->setObjectName(QStringLiteral("qaflHomeFavoritesGrid"));
-        m_favoritesGrid = new QGridLayout(m_favoritesGridHost);
-        m_favoritesGrid->setContentsMargins(0, 0, 0, 0);
-        m_favoritesGrid->setSpacing(Metrics::s(FavoriteGap));
-        favoritesSectionLayout->addWidget(m_favoritesGridHost);
-
-        m_favoritesEmpty = new QLabel(favoritesSection);
-        m_favoritesEmpty->setObjectName(QStringLiteral("qaflHomeFavoritesEmpty"));
-        m_favoritesEmpty->setTextFormat(Qt::PlainText);
-        m_favoritesEmpty->setWordWrap(true);
-        m_favoritesEmpty->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-        m_favoritesEmpty->setProperty("qaflSecondary", true);
-        Type::apply(m_favoritesEmpty, Type::body);
-        favoritesSectionLayout->addWidget(m_favoritesEmpty);
-        col->addWidget(favoritesSection);
+        m_favoritesListHost = new CardFrame(m_favoritesSection);
+        m_favoritesListHost->setObjectName(QStringLiteral("qaflHomeFavoritesList"));
+        m_favoritesLayout = new QVBoxLayout(m_favoritesListHost);
+        m_favoritesLayout->setContentsMargins(0, 0, 0, 0);
+        m_favoritesLayout->setSpacing(0);
+        favoritesSectionLayout->addWidget(m_favoritesListHost);
+        col->addWidget(m_favoritesSection);
 
         auto* quickSection = new QWidget(m_column);
         auto* quickLayout = new QVBoxLayout(quickSection);
@@ -317,7 +370,7 @@ namespace Qafl::Home
         quickLayout->setSpacing(Metrics::s(Metrics::Space2));
         m_quickHeading = new QLabel(quickSection);
         m_quickHeading->setObjectName(QStringLiteral("qaflHomeQuickHeading"));
-        Type::apply(m_quickHeading, Type::subtitle);
+        Type::apply(m_quickHeading, Type::captionStrong);
         quickLayout->addWidget(m_quickHeading);
         m_quickGrid = new QGridLayout;
         m_quickGrid->setSpacing(Metrics::s(FavoriteGap));
@@ -330,7 +383,7 @@ namespace Qafl::Home
             tile->setProperty("qaflHomeQuickAction", true);
             tile->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
             tile->setIconSize(Metrics::size(20, 20));
-            tile->setMinimumHeight(Metrics::s(FavoriteTileHeight));
+            tile->setMinimumHeight(Metrics::s(64));
             tile->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
             tile->setFocusPolicy(Qt::StrongFocus);
             Type::apply(tile, Type::controlLabelRegular);
@@ -346,10 +399,12 @@ namespace Qafl::Home
         }
         col->addStretch(1);
 
-        for (QWidget* w : {static_cast<QWidget*>(m_nameEdit),
+        for (QWidget* w : {static_cast<QWidget*>(m_nameAdd),
+                           static_cast<QWidget*>(m_nameEdit),
                            static_cast<QWidget*>(m_nameSave),
                            static_cast<QWidget*>(m_nameDismiss),
-                           static_cast<QWidget*>(m_openSafetyButton)}) {
+                           static_cast<QWidget*>(m_openSafetyButton),
+                           static_cast<QWidget*>(m_recentShowAll)}) {
             w->installEventFilter(this);
         }
 
@@ -373,7 +428,7 @@ namespace Qafl::Home
         connect(config(), &Config::changed, this, [this](Config::ConfigKey key) {
             if (key == Config::BackupBeforeSave || key == Config::Security_LockDatabaseIdle
                 || key == Config::Security_LockDatabaseIdleSeconds) {
-                refreshConfigChips();
+                refreshAttention();
             } else if (key == Config::GUI_HideUsernames) {
                 scheduleRefresh();
             }
@@ -381,7 +436,7 @@ namespace Qafl::Home
 
         refreshStaticText();
         refreshGreetingAndPrompt();
-        refreshConfigChips();
+        refreshAttention();
         refreshSafetyDisplay();
         refreshTheme();
         installThemeRefresh(this, [this] { refreshTheme(); });
@@ -394,15 +449,16 @@ namespace Qafl::Home
         m_refreshTimer.stop();
         m_dirty = false;
         refreshGreetingAndPrompt();
-        refreshConfigChips();
+        refreshAttention();
         rebuildRecentRows();
-        rebuildFavoriteTiles();
+        rebuildFavoriteRows();
     }
 
     void Widget::clear()
     {
         m_refreshTimer.stop();
         m_dirty = true;
+        m_showAllRecent = false;
         clearSafetyAnalysis();
 
         for (auto* row : m_recentRows) {
@@ -410,16 +466,18 @@ namespace Qafl::Home
             delete row;
         }
         m_recentRows.clear();
-        m_recentGridHost->hide();
+        m_recentTotal = 0;
+        m_recentListHost->hide();
+        m_recentShowAll->hide();
         m_recentEmpty->show();
 
-        for (auto* tile : m_favoriteTiles) {
-            m_favoritesGrid->removeWidget(tile);
-            delete tile;
+        for (auto* row : m_favoriteRows) {
+            m_favoritesLayout->removeWidget(row);
+            delete row;
         }
-        m_favoriteTiles.clear();
-        m_favoritesGridHost->hide();
-        m_favoritesEmpty->show();
+        m_favoriteRows.clear();
+        m_favoritesListHost->hide();
+        m_favoritesSection->hide();
     }
 
     void Widget::collectFocusOrder(QList<QWidget*>& sequence) const
@@ -429,21 +487,27 @@ namespace Qafl::Home
                 sequence.append(widget);
             }
         };
-        if (!m_nameCard->isHidden()) {
-            addIfFocusable(m_nameEdit);
-            addIfFocusable(m_nameSave);
-            addIfFocusable(m_nameDismiss);
+        if (m_nameCard && m_nameCard->isVisible()) {
+            if (m_nameEditing) {
+                addIfFocusable(m_nameEdit);
+                addIfFocusable(m_nameSave);
+            } else {
+                addIfFocusable(m_nameAdd);
+                addIfFocusable(m_nameDismiss);
+            }
         }
-        addIfFocusable(m_openSafetyButton);
-        addIfFocusable(m_backupChip);
-        addIfFocusable(m_totpChip);
-        addIfFocusable(m_autoLockChip);
+        if (m_safetyCard && m_safetyCard->isVisible()) {
+            addIfFocusable(m_openSafetyButton);
+            for (auto* row : m_attentionRows) {
+                addIfFocusable(row);
+            }
+        }
         for (const auto* row : m_recentRows) {
             addIfFocusable(row->itemButton());
-            addIfFocusable(row->fillButton());
         }
-        for (auto* tile : m_favoriteTiles) {
-            addIfFocusable(tile);
+        addIfFocusable(m_recentShowAll);
+        for (const auto* row : m_favoriteRows) {
+            addIfFocusable(row->itemButton());
         }
         for (auto* tile : m_quickButtons) {
             addIfFocusable(tile);
@@ -454,12 +518,9 @@ namespace Qafl::Home
     {
         QWidget::showEvent(event);
         refreshGreetingAndPrompt();
-        refreshConfigChips();
+        refreshAttention();
         if (m_dirty) {
             refresh();
-        } else {
-            relayoutRecentRows();
-            relayoutFavorites();
         }
         relayoutQuickActions();
         ensureSafetyAnalysis();
@@ -475,8 +536,6 @@ namespace Qafl::Home
     void Widget::resizeEvent(QResizeEvent* event)
     {
         QWidget::resizeEvent(event);
-        relayoutRecentRows();
-        relayoutFavorites();
         relayoutQuickActions();
     }
 
@@ -491,18 +550,14 @@ namespace Qafl::Home
         case QEvent::LanguageChange:
             refreshStaticText();
             refreshGreetingAndPrompt();
-            refreshConfigChips();
+            refreshAttention();
             refreshSafetyDisplay();
             if (!m_dirty) {
-                const auto* top = window();
-                const auto* autoTypeAction =
-                    top ? top->findChild<QAction*>(QStringLiteral("actionEntryAutoType")) : nullptr;
-                const bool autoTypeVisible = !autoTypeAction || autoTypeAction->isVisible();
                 for (auto* row : m_recentRows) {
-                    row->refresh(autoTypeVisible);
+                    row->refresh();
                 }
-                for (auto* tile : m_favoriteTiles) {
-                    tile->refresh();
+                for (auto* row : m_favoriteRows) {
+                    row->refresh();
                 }
             }
             break;
@@ -522,6 +577,13 @@ namespace Qafl::Home
         if (event->type() == QEvent::FocusIn && m_scroll) {
             if (auto* child = qobject_cast<QWidget*>(watched)) {
                 m_scroll->ensureWidgetVisible(child, 16, 24);
+            }
+        }
+        if (watched == m_nameEdit && event->type() == QEvent::KeyPress) {
+            auto* key = static_cast<QKeyEvent*>(event);
+            if (key->key() == Qt::Key_Escape && !key->isAutoRepeat()) {
+                cancelNameEdit();
+                return true;
             }
         }
         if (event->type() == QEvent::KeyPress) {
@@ -564,6 +626,8 @@ namespace Qafl::Home
         }
         m_hasSafetyResult = false;
         m_attention = 0;
+        m_passwordAttention = 0;
+        m_upgradeSuggestions = 0;
         m_upgradeSuggestions = 0;
         refreshSafetyDisplay();
     }
@@ -599,6 +663,18 @@ namespace Qafl::Home
         m_hasSafetyResult = report != nullptr;
         m_attention = report ? report->uniqueAttention : 0;
         m_upgradeSuggestions = report ? report->count(Watchtower::Category::Upgrades) : 0;
+        m_passwordAttention = 0;
+        if (report) {
+            QList<QUuid> passwordEntries;
+            for (const auto category : {Watchtower::Category::Weak, Watchtower::Category::Reused}) {
+                for (const auto& item : report->of(category)) {
+                    if (item.entry && !passwordEntries.contains(item.entry->uuid())) {
+                        passwordEntries.append(item.entry->uuid());
+                    }
+                }
+            }
+            m_passwordAttention = passwordEntries.size();
+        }
         refreshSafetyDisplay();
         if (!report && isVisible() && m_database && !m_database->isLocked()) {
             m_safetyTimer.start(SafetyDebounceMs);
@@ -612,21 +688,39 @@ namespace Qafl::Home
         const QString name = Settings::homeUserName();
         m_greetingHeader->setGreeting(Clock::currentDateTime(), name);
 
+        if (Settings::homeNameAsked()) {
+            m_nameEditing = false;
+        }
+        refreshNamePromptRows();
+    }
+
+    void Widget::refreshNamePromptRows()
+    {
         const bool showPrompt = !Settings::homeNameAsked();
         m_nameCard->setVisible(showPrompt);
-        if (showPrompt && m_nameEdit->text().isEmpty() && !name.isEmpty()) {
-            m_nameEdit->setText(name);
+        m_nameLinkRow->setVisible(showPrompt && !m_nameEditing);
+        m_nameEditRow->setVisible(showPrompt && m_nameEditing);
+        if (m_nameEdit) {
+            m_nameSave->setEnabled(!m_nameEdit->text().trimmed().isEmpty());
         }
     }
 
     void Widget::refreshStaticText()
     {
         setAccessibleName(Text::tr("Home"));
-        const QString prompt = Text::tr("What should Qafl call you?");
-        m_namePrompt->setText(prompt);
-        m_nameHint->setText(Text::tr("Stored only on this computer, never in your vault."));
+
+        const QString addLabel = Text::tr("Add your name");
+        m_nameAdd->setText(addLabel);
+        m_nameAdd->setAccessibleName(addLabel);
+        m_nameAdd->setToolTip(addLabel);
+
+        const QString dismissLabel = Text::tr("Not now");
+        m_nameDismiss->setText(dismissLabel);
+        m_nameDismiss->setAccessibleName(dismissLabel);
+        m_nameDismiss->setToolTip(dismissLabel);
+
         m_nameEdit->setPlaceholderText(Text::tr("Your name"));
-        m_nameEdit->setAccessibleName(prompt);
+        m_nameEdit->setAccessibleName(addLabel);
 
         const QString saveLabel = Text::tr("Save");
         m_nameSave->setText(saveLabel);
@@ -634,23 +728,23 @@ namespace Qafl::Home
         m_nameSave->setMinimumWidth(
             qMax(Metrics::s(76), QFontMetrics(Type::controlLabel()).horizontalAdvance(saveLabel) + Metrics::s(32)));
 
-        const QString dismissLabel = Text::tr("Not now");
-        m_nameDismiss->setText(dismissLabel);
-        m_nameDismiss->setAccessibleName(dismissLabel);
-        m_nameDismiss->setMinimumWidth(
-            qMax(Metrics::s(84),
-                 QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(dismissLabel) + Metrics::s(32)));
-
         const QString openSafety = Text::tr("Open Safety Check");
         m_openSafetyButton->setText(openSafety);
         m_openSafetyButton->setAccessibleName(openSafety);
-        m_openSafetyButton->setMinimumWidth(qMax(
-            Metrics::s(136), QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(openSafety) + Metrics::s(32)));
+        m_openSafetyButton->setToolTip(openSafety);
+
+        m_safetyHeading->setText(Text::tr("Needs attention"));
+        m_checkingRow->setText(Text::tr("Checking your vault\u2026"));
+        m_allGoodLabel->setText(Text::tr("Everything looks good"));
 
         m_recentHeading->setText(Text::tr("Recently used"));
         m_recentEmpty->setText(Text::tr("Items you use will appear here."));
+        const QString showAllLabel = Text::tr("Show all");
+        m_recentShowAll->setText(showAllLabel);
+        m_recentShowAll->setAccessibleName(showAllLabel);
+        m_recentShowAll->setToolTip(showAllLabel);
+
         m_favoritesHeading->setText(Text::tr("Favorites"));
-        m_favoritesEmpty->setText(Text::tr("Star an item to keep it here."));
         m_quickHeading->setText(Text::tr("Quick actions"));
         for (std::size_t i = 0; i < QuickActions.size(); ++i) {
             auto* tile = m_quickButtons.at(i);
@@ -661,48 +755,91 @@ namespace Qafl::Home
         relayoutQuickActions();
     }
 
-    void Widget::refreshConfigChips()
+    void Widget::refreshAttention()
     {
-        const bool backupsOn = config()->get(Config::BackupBeforeSave).toBool();
-        m_backupChip->setState(backupsOn ? Text::tr("Backups on") : Text::tr("Backups off · Turn on"),
-                               backupsOn ? QStringLiteral("dialog-ok") : QStringLiteral("dialog-warning"),
-                               backupsOn ? StatusChip::Tone::Ok : StatusChip::Tone::Warning);
-
-        const bool lockIdle = config()->get(Config::Security_LockDatabaseIdle).toBool();
-        const int idleSeconds = config()->get(Config::Security_LockDatabaseIdleSeconds).toInt();
-        if (lockIdle && idleSeconds > 0) {
-            const int minutes = qMax(1, (idleSeconds + 30) / 60);
-            m_autoLockChip->setState(Text::tr("Locks after %n minute(s)", nullptr, minutes),
-                                     QStringLiteral("database-lock"),
-                                     StatusChip::Tone::Ok);
-        } else {
-            m_autoLockChip->setState(Text::tr("Auto-lock off"),
-                                     QStringLiteral("lock-open-alert"),
-                                     StatusChip::Tone::Warning);
-        }
+        rebuildAttentionRows();
     }
 
     void Widget::refreshSafetyDisplay()
     {
-        m_safetyHeading->setText(Text::tr("Safety Check"));
+        m_safetySummary->setText(!m_hasSafetyResult ? Text::tr("Checking your vault\u2026")
+                                                     : Watchtower::attentionText(m_attention));
+        rebuildAttentionRows();
+    }
+
+    void Widget::rebuildAttentionRows()
+    {
+        for (auto* row : m_attentionRows) {
+            m_attentionLayout->removeWidget(row);
+            delete row;
+        }
+        m_attentionRows.clear();
+
+        m_safetyHeading->setText(Text::tr("Needs attention"));
+        m_checkingRow->setText(Text::tr("Checking your vault\u2026"));
+
         if (!m_hasSafetyResult) {
-            m_safetySummary->setText(Text::tr("Checking vault on this device…"));
-            m_totpChip->setState(Text::tr("Checking 2FA…"),
-                                 QStringLiteral("fingerprint"),
-                                 StatusChip::Tone::Neutral);
+            m_safetyCard->show();
+            m_checkingRow->show();
+            m_safetySummary->hide();
+            m_allGoodRow->hide();
             return;
         }
 
-        m_safetySummary->setText(Watchtower::attentionText(m_attention));
+        m_safetySummary->setVisible(m_attention > 0);
+        m_checkingRow->hide();
 
-        if (m_upgradeSuggestions == 0) {
-            m_totpChip->setState(Text::tr("No sign-in upgrades found"),
-                                 QStringLiteral("dialog-ok"),
-                                 StatusChip::Tone::Ok);
-        } else {
-            m_totpChip->setState(Text::tr("%n sign-in upgrade(s) available", nullptr, m_upgradeSuggestions),
-                                 QStringLiteral("fingerprint"),
-                                 StatusChip::Tone::Info);
+        struct Issue
+        {
+            AttentionRow::Severity severity;
+            const char* icon;
+            QString text;
+            int rank;
+        };
+        QList<Issue> issues;
+        if (m_passwordAttention > 0) {
+            issues.append({AttentionRow::Severity::Danger,
+                           "shield-alert",
+                           Text::tr("%n item(s) have weak or reused passwords", nullptr, m_passwordAttention),
+                           0});
+        }
+        if (!config()->get(Config::BackupBeforeSave).toBool()) {
+            issues.append(
+                {AttentionRow::Severity::Warning, "document-save-copy", Text::tr("Backups off"), 1});
+        }
+        const bool lockIdle = config()->get(Config::Security_LockDatabaseIdle).toBool();
+        const int idleSeconds = config()->get(Config::Security_LockDatabaseIdleSeconds).toInt();
+        if (!(lockIdle && idleSeconds > 0)) {
+            issues.append(
+                {AttentionRow::Severity::Warning, "lock-open-alert", Text::tr("Auto-lock off"), 2});
+        }
+        if (m_upgradeSuggestions > 0) {
+            issues.append({AttentionRow::Severity::Info,
+                           "fingerprint",
+                           Text::tr("%n sign-in upgrade(s) available", nullptr, m_upgradeSuggestions),
+                           3});
+        }
+        std::stable_sort(issues.begin(), issues.end(), [](const Issue& a, const Issue& b) { return a.rank < b.rank; });
+
+        const int shown = qMin<int>(issues.size(), MaxAttentionRows);
+        m_safetyCard->setVisible(shown > 0);
+        m_allGoodRow->setVisible(shown == 0);
+        for (int i = 0; i < shown; ++i) {
+            const auto& issue = issues.at(i);
+            auto* row = new AttentionRow(QString::fromLatin1(issue.icon), issue.severity, issue.text, m_attentionHost);
+            row->setShowSeparator(i > 0);
+            row->installEventFilter(this);
+            connect(row, &QAbstractButton::clicked, this, [this, rank = issue.rank] {
+                if (rank == 1) {
+                    emit backupSettingsRequested();
+                } else if (rank == 2) {
+                    emit settingsRequested();
+                } else {
+                    emit safetyCheckRequested();
+                }
+            });
+            m_attentionRows.append(row);
+            m_attentionLayout->addWidget(row);
         }
     }
 
@@ -713,106 +850,59 @@ namespace Qafl::Home
             delete row;
         }
         m_recentRows.clear();
-        m_recentColumns = 0;
 
-        const auto database = (m_database && !m_database->isLocked()) ? m_database->database() : QSharedPointer<Database>();
-        const auto entries = recentEntries(database, MaxRecentItems);
-        const auto* top = window();
-        const auto* autoTypeAction =
-            top ? top->findChild<QAction*>(QStringLiteral("actionEntryAutoType")) : nullptr;
-        const bool autoTypeVisible = !autoTypeAction || autoTypeAction->isVisible();
-
-        for (auto* entry : entries) {
-            auto* row = new RecentRow(entry, autoTypeVisible, m_recentGridHost);
+        const auto database =
+            (m_database && !m_database->isLocked()) ? m_database->database() : QSharedPointer<Database>();
+        const auto entries =
+            recentEntries(database, m_showAllRecent ? MaxRecentExpandedItems : MaxRecentItems + 1);
+        m_recentTotal = entries.size();
+        const int shownCount = m_showAllRecent ? entries.size() : qMin(entries.size(), MaxRecentItems);
+        for (int i = 0; i < shownCount; ++i) {
+            auto* entry = entries.at(i);
+            auto* row = new EntryListRow(entry, "qaflHomeRecentRow", "qaflHomeRecentItem", m_recentListHost);
             row->itemButton()->installEventFilter(this);
-            row->fillButton()->installEventFilter(this);
             connect(row->itemButton(), &QAbstractButton::clicked, this, [this, ptr = QPointer<Entry>(entry)] {
                 if (ptr) {
                     emit entryOpenRequested(ptr.data());
                 }
             });
-            connect(row->fillButton(), &QPushButton::clicked, this, [this, ptr = QPointer<Entry>(entry)] {
-                if (ptr) {
-                    emit entryFillRequested(ptr.data());
-                }
-            });
+            row->setShowSeparator(i > 0);
             m_recentRows.append(row);
+            m_recentLayout->addWidget(row);
         }
-        m_recentGridHost->setVisible(!m_recentRows.isEmpty());
+        m_recentListHost->setVisible(!m_recentRows.isEmpty());
         m_recentEmpty->setVisible(m_recentRows.isEmpty());
-        relayoutRecentRows();
+        m_recentShowAll->setVisible(!m_showAllRecent && m_recentTotal > MaxRecentItems);
     }
 
-    void Widget::relayoutRecentRows()
+    void Widget::rebuildFavoriteRows()
     {
-        if (m_recentRows.isEmpty()) {
-            return;
+        for (auto* row : m_favoriteRows) {
+            m_favoritesLayout->removeWidget(row);
+            delete row;
         }
-        const int columns = width() - 56 >= 2 * 220 + FavoriteGap ? 2 : 1;
-        if (columns == m_recentColumns) {
-            return;
-        }
-        m_recentColumns = columns;
-        for (auto* row : m_recentRows) {
-            m_recentLayout->removeWidget(row);
-        }
-        m_recentLayout->setColumnStretch(0, 1);
-        m_recentLayout->setColumnStretch(1, columns == 2 ? 1 : 0);
-        for (int i = 0; i < m_recentRows.size(); ++i) {
-            m_recentLayout->addWidget(m_recentRows.at(i), i / columns, i % columns);
-        }
-    }
+        m_favoriteRows.clear();
 
-    void Widget::rebuildFavoriteTiles()
-    {
-        for (auto* tile : m_favoriteTiles) {
-            m_favoritesGrid->removeWidget(tile);
-            delete tile;
-        }
-        m_favoriteTiles.clear();
-        m_favoriteColumns = 0;
-
-        const auto database = (m_database && !m_database->isLocked()) ? m_database->database() : QSharedPointer<Database>();
+        const auto database =
+            (m_database && !m_database->isLocked()) ? m_database->database() : QSharedPointer<Database>();
         const auto entries = favoriteEntries(database, MaxFavoriteItems);
-        for (auto* entry : entries) {
-            auto* tile = new FavoriteTile(entry, m_favoritesGridHost);
-            tile->installEventFilter(this);
-            connect(tile, &QAbstractButton::clicked, this, [this, ptr = QPointer<Entry>(entry)] {
+        for (int i = 0; i < entries.size(); ++i) {
+            auto* entry = entries.at(i);
+            auto* row = new EntryListRow(entry, "qaflHomeFavoriteRow", "qaflHomeFavoriteItem", m_favoritesListHost);
+            row->itemButton()->installEventFilter(this);
+            connect(row->itemButton(), &QAbstractButton::clicked, this, [this, ptr = QPointer<Entry>(entry)] {
                 if (ptr) {
                     emit entryOpenRequested(ptr.data());
                 }
             });
-            m_favoriteTiles.append(tile);
+            row->setShowSeparator(i > 0);
+            m_favoriteRows.append(row);
+            m_favoritesLayout->addWidget(row);
         }
 
-        const bool hasFavorites = !m_favoriteTiles.isEmpty();
-        m_favoritesGridHost->setVisible(hasFavorites);
-        m_favoritesEmpty->setVisible(!hasFavorites);
-        if (hasFavorites) {
-            relayoutFavorites();
-        }
-    }
-
-    void Widget::relayoutFavorites()
-    {
-        if (m_favoriteTiles.isEmpty()) {
-            return;
-        }
-        const int available = qMax(FavoriteMinWidth, qMin(MaxColumnWidth, width() - 56));
-        const int columns = qBound(2, (available + FavoriteGap) / (FavoriteMinWidth + FavoriteGap), 4);
-        if (columns == m_favoriteColumns) {
-            return;
-        }
-        m_favoriteColumns = columns;
-        for (auto* tile : m_favoriteTiles) {
-            m_favoritesGrid->removeWidget(tile);
-        }
-        for (int col = 0; col < 4; ++col) {
-            m_favoritesGrid->setColumnStretch(col, col < columns ? 1 : 0);
-        }
-        for (int i = 0; i < m_favoriteTiles.size(); ++i) {
-            m_favoritesGrid->addWidget(m_favoriteTiles.at(i), i / columns, i % columns);
-        }
+        const bool hasFavorites = !m_favoriteRows.isEmpty();
+        m_favoritesSection->setVisible(hasFavorites);
+        m_favoritesListHost->setVisible(hasFavorites);
     }
 
     void Widget::refreshTheme()
@@ -823,25 +913,25 @@ namespace Qafl::Home
         applyBgWindow(m_body);
 
 
-        const auto* top = window();
-        const auto* autoTypeAction =
-            top ? top->findChild<QAction*>(QStringLiteral("actionEntryAutoType")) : nullptr;
-        const bool autoTypeVisible = !autoTypeAction || autoTypeAction->isVisible();
         for (auto* row : m_recentRows) {
-            row->refresh(autoTypeVisible);
+            row->refresh();
         }
-        for (auto* tile : m_favoriteTiles) {
-            tile->refresh();
+        for (auto* row : m_favoriteRows) {
+            row->refresh();
         }
+        for (auto* row : m_attentionRows) {
+            row->update();
+        }
+        const int iconSide = Metrics::s(18);
+        m_allGoodIcon->setPixmap(icons()
+                                     ->icon(QStringLiteral("dialog-ok"), true, QColor(current().healthOk))
+                                     .pixmap(QSize(iconSide, iconSide)));
         for (std::size_t i = 0; i < QuickActions.size(); ++i) {
             m_quickButtons.at(i)->setIcon(icons()->icon(QLatin1String(QuickActions[i].icon)));
         }
         relayoutQuickActions();
         m_greetingHeader->update();
         m_safetyCard->update();
-        m_backupChip->update();
-        m_totpChip->update();
-        m_autoLockChip->update();
         update();
     }
 
@@ -876,12 +966,24 @@ namespace Qafl::Home
         if (trimmed.isEmpty()) {
             return;
         }
+        m_nameEditing = false;
         Settings::setHomeUserName(trimmed);
         Settings::setHomeNameAsked(true);
     }
 
     void Widget::dismissName()
     {
+        m_nameEditing = false;
         Settings::setHomeNameAsked(true);
+    }
+
+    void Widget::cancelNameEdit()
+    {
+        m_nameEditing = false;
+        m_nameEdit->setText(Settings::homeUserName());
+        refreshNamePromptRows();
+        if (m_nameCard->isVisible() && m_nameLinkRow->isVisible()) {
+            m_nameAdd->setFocus(Qt::TabFocusReason);
+        }
     }
 } // namespace Qafl::Home

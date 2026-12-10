@@ -179,9 +179,13 @@ private slots:
         auto* bannerContent = banner.findChild<QFrame*>();
         QVERIFY(bannerContent);
 
-        auto* themeLight = m_window->findChild<QToolButton*>(QStringLiteral("qaflThemeLight"));
-        auto* themeDark = m_window->findChild<QToolButton*>(QStringLiteral("qaflThemeDark"));
-        auto* themeAuto = m_window->findChild<QToolButton*>(QStringLiteral("qaflThemeAuto"));
+        for (const auto* name :
+             {"qaflThemeLight", "qaflThemeDark", "qaflThemeAuto", "qaflThemeCycle", "qaflThemeSwitcher"}) {
+            QVERIFY2(!m_window->findChild<QWidget*>(QLatin1String(name)), name);
+        }
+        auto* themeLight = m_window->findChild<QAction*>(QStringLiteral("qaflMoreThemeLight"));
+        auto* themeDark = m_window->findChild<QAction*>(QStringLiteral("qaflMoreThemeDark"));
+        auto* themeAuto = m_window->findChild<QAction*>(QStringLiteral("qaflMoreThemeAuto"));
         QVERIFY(themeLight && themeDark && themeAuto);
         QVERIFY(themeLight->isChecked());
 
@@ -215,7 +219,7 @@ private slots:
         QSignalSpy dbIconSpy(&Qafl::Settings::changes(), &Qafl::Settings::Changes::databaseIconsChanged);
         QSignalSpy tileSpy(&Qafl::Settings::changes(), &Qafl::Settings::Changes::letterTilesChanged);
         QSignalSpy themeSpy(&Qafl::Settings::changes(), &Qafl::Settings::Changes::themeChanged);
-        themeDark->click();
+        themeDark->trigger();
         QCoreApplication::processEvents();
         QVERIFY(Qafl::isActive());
         QVERIFY(Qafl::isDark());
@@ -236,12 +240,12 @@ private slots:
         QVERIFY(homePage && homePage->isVisible());
         assertLuma(homePage, true, "Home Dark");
 
-        auto* moreLight = m_window->findChild<QToolButton*>(QStringLiteral("qaflMoreThemeLight"));
-        auto* moreDark = m_window->findChild<QToolButton*>(QStringLiteral("qaflMoreThemeDark"));
+        auto* moreLight = m_window->findChild<QAction*>(QStringLiteral("qaflMoreThemeLight"));
+        auto* moreDark = m_window->findChild<QAction*>(QStringLiteral("qaflMoreThemeDark"));
         QVERIFY(moreLight && moreDark);
         QVERIFY(moreDark->isChecked());
 
-        moreLight->click();
+        moreLight->trigger();
         QCoreApplication::processEvents();
         QVERIFY(!Qafl::isDark());
         QVERIFY(themeLight->isChecked());
@@ -257,7 +261,7 @@ private slots:
         QTRY_VERIFY(radar->isLoaded());
         assertLuma(radar, false, "SafetyCheck Light");
 
-        moreDark->click();
+        moreDark->trigger();
         QCoreApplication::processEvents();
         QVERIFY(Qafl::isDark());
         assertLuma(radar, true, "SafetyCheck Dark");
@@ -274,7 +278,7 @@ private slots:
         auto* editBody = vault->findChild<QWidget*>(QStringLiteral("qaflEditBody"));
         if (editBody && editBody->isVisible()) {
             assertLuma(editBody, true, "InlineEdit Dark");
-            themeLight->click();
+            themeLight->trigger();
             QCoreApplication::processEvents();
             assertLuma(editBody, false, "InlineEdit Light");
             if (auto* cancel = vault->findChild<QPushButton*>(QStringLiteral("qaflEditCancel"))) {
@@ -282,12 +286,12 @@ private slots:
                 QCoreApplication::processEvents();
             }
         } else {
-            themeLight->click();
+            themeLight->trigger();
             QCoreApplication::processEvents();
         }
 
         // 6. System -> Classic -> Light round-trip verifies clean Classic teardown & restoration.
-        themeAuto->click();
+        themeAuto->trigger();
         QCoreApplication::processEvents();
         QVERIFY(Qafl::isActive());
         QVERIFY(themeAuto->isChecked());
@@ -309,59 +313,44 @@ private slots:
         QVERIFY(tabs->closeDatabaseTab(tabs->indexOf(vault)));
     }
 
-    void testNarrowCollapseAndSync()
+    void testTopBarThemeActionsAcrossWidths()
     {
         Qafl::applyThemeMode(QStringLiteral("light"));
         QCoreApplication::processEvents();
 
-        auto* themeLight = m_window->findChild<QToolButton*>(QStringLiteral("qaflThemeLight"));
-        auto* themeDark = m_window->findChild<QToolButton*>(QStringLiteral("qaflThemeDark"));
-        auto* themeAuto = m_window->findChild<QToolButton*>(QStringLiteral("qaflThemeAuto"));
-        auto* themeCycle = m_window->findChild<QToolButton*>(QStringLiteral("qaflThemeCycle"));
-        auto* actionLight = m_window->findChild<QAction*>(QStringLiteral("actionThemeLight"));
-        auto* actionDark = m_window->findChild<QAction*>(QStringLiteral("actionThemeDark"));
-        auto* actionAuto = m_window->findChild<QAction*>(QStringLiteral("actionThemeAuto"));
-        QVERIFY(themeLight && themeDark && themeAuto && themeCycle && actionLight && actionDark && actionAuto);
+        auto* actionLight = m_window->findChild<QAction*>(QStringLiteral("qaflMoreThemeLight"));
+        auto* actionDark = m_window->findChild<QAction*>(QStringLiteral("qaflMoreThemeDark"));
+        auto* actionAuto = m_window->findChild<QAction*>(QStringLiteral("qaflMoreThemeAuto"));
+        QVERIFY(actionLight && actionDark && actionAuto);
 
-        // Wide window shows all 3 segments, hides cycle button.
-        m_window->resize(1280, 800);
-        QCoreApplication::processEvents();
-        QVERIFY(themeLight->isVisible());
-        QVERIFY(themeDark->isVisible());
-        QVERIFY(themeAuto->isVisible());
-        QVERIFY(!themeCycle->isVisible());
+        // No top-bar theme buttons at any width; the search field stays the hero.
+        for (const int width : {1280, 920}) {
+            m_window->resize(width, 800);
+            QCoreApplication::processEvents();
+            for (const auto* name :
+                 {"qaflThemeLight", "qaflThemeDark", "qaflThemeAuto", "qaflThemeCycle", "qaflThemeSwitcher"}) {
+                QVERIFY2(!m_window->findChild<QWidget*>(QLatin1String(name)), name);
+            }
+            QVERIFY(m_window->findChild<QWidget*>(QStringLiteral("qaflSearchField")));
+        }
 
-        // Narrow window collapses to single cycle button.
-        m_window->resize(920, 720);
-        QCoreApplication::processEvents();
-        QTRY_VERIFY(themeCycle->isVisible());
-        QVERIFY(!themeLight->isVisible());
-        QVERIFY(!themeDark->isVisible());
-        QVERIFY(!themeAuto->isVisible());
-
-        // Cycle: light -> dark -> auto -> light, staying synced with MainWindow actions.
-        themeCycle->click();
+        // The "..." theme submenu actions switch the theme and stay checked in sync.
+        actionDark->trigger();
         QCoreApplication::processEvents();
         QCOMPARE(config()->get(Config::GUI_ApplicationTheme).toString(), QStringLiteral("dark"));
         QVERIFY(actionDark->isChecked());
         QVERIFY(Qafl::isDark());
 
-        themeCycle->click();
+        actionAuto->trigger();
         QCoreApplication::processEvents();
         QCOMPARE(config()->get(Config::GUI_ApplicationTheme).toString(), QStringLiteral("auto"));
         QVERIFY(actionAuto->isChecked());
 
-        themeCycle->click();
+        actionLight->trigger();
         QCoreApplication::processEvents();
         QCOMPARE(config()->get(Config::GUI_ApplicationTheme).toString(), QStringLiteral("light"));
         QVERIFY(actionLight->isChecked());
         QVERIFY(!Qafl::isDark());
-
-        // Expand back to wide and confirm segments reappear.
-        m_window->resize(1280, 800);
-        QCoreApplication::processEvents();
-        QTRY_VERIFY(themeLight->isVisible());
-        QVERIFY(!themeCycle->isVisible());
     }
 
     void cleanupTestCase()

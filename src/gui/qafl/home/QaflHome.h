@@ -46,7 +46,9 @@ namespace Qafl::Watchtower
 namespace Qafl::Home
 {
     constexpr int MaxRecentItems = 6;
+    constexpr int MaxRecentExpandedItems = 50;
     constexpr int MaxFavoriteItems = 8;
+    constexpr int MaxAttentionRows = 3;
 
     // Localized time-of-day greeting: morning (05:00-11:59), afternoon (12:00-17:59), evening (otherwise).
     QString greetingText(const QTime& time, const QString& name = {});
@@ -86,9 +88,8 @@ namespace Qafl::Home
     private:
         class GreetingHeader;
         class CardFrame;
-        class StatusChip;
-        class RecentRow;
-        class FavoriteTile;
+        class AttentionRow;
+        class EntryListRow;
 
         void scheduleRefresh();
         void onDatabaseReplaced();
@@ -96,17 +97,18 @@ namespace Qafl::Home
         void applySafetyResult();
         void clearSafetyAnalysis();
         void refreshGreetingAndPrompt();
+        void refreshNamePromptRows();
         void refreshStaticText();
-        void refreshConfigChips();
+        void refreshAttention();
         void refreshSafetyDisplay();
+        void rebuildAttentionRows();
         void rebuildRecentRows();
-        void rebuildFavoriteTiles();
-        void relayoutRecentRows();
-        void relayoutFavorites();
+        void rebuildFavoriteRows();
         void relayoutQuickActions();
         void refreshTheme();
         void saveName();
         void dismissName();
+        void cancelNameEdit();
 
         QPointer<DatabaseWidget> m_database;
         QPointer<Watchtower::Analysis> m_analysis;
@@ -114,10 +116,12 @@ namespace Qafl::Home
         QTimer m_safetyTimer;
         bool m_dirty = true;
         bool m_hasSafetyResult = false;
+        bool m_nameEditing = false;
+        bool m_showAllRecent = false;
         int m_attention = 0;
+        int m_passwordAttention = 0;
         int m_upgradeSuggestions = 0;
-        int m_recentColumns = 0;
-        int m_favoriteColumns = 0;
+        int m_recentTotal = 0;
         int m_quickColumns = 0;
 
         QScrollArea* m_scroll = nullptr;
@@ -126,33 +130,38 @@ namespace Qafl::Home
 
         GreetingHeader* m_greetingHeader = nullptr;
 
-        CardFrame* m_nameCard = nullptr;
-        QLabel* m_namePrompt = nullptr;
-        QLabel* m_nameHint = nullptr;
+        QWidget* m_nameCard = nullptr;
+        QWidget* m_nameLinkRow = nullptr;
+        QPushButton* m_nameAdd = nullptr;
+        QPushButton* m_nameDismiss = nullptr;
+        QWidget* m_nameEditRow = nullptr;
         QLineEdit* m_nameEdit = nullptr;
         QPushButton* m_nameSave = nullptr;
-        QPushButton* m_nameDismiss = nullptr;
 
         CardFrame* m_safetyCard = nullptr;
         QLabel* m_safetyHeading = nullptr;
         QLabel* m_safetySummary = nullptr;
         QPushButton* m_openSafetyButton = nullptr;
-
-        StatusChip* m_backupChip = nullptr;
-        StatusChip* m_totpChip = nullptr;
-        StatusChip* m_autoLockChip = nullptr;
+        QWidget* m_attentionHost = nullptr;
+        QVBoxLayout* m_attentionLayout = nullptr;
+        QLabel* m_checkingRow = nullptr;
+        QList<AttentionRow*> m_attentionRows;
+        QWidget* m_allGoodRow = nullptr;
+        QLabel* m_allGoodIcon = nullptr;
+        QLabel* m_allGoodLabel = nullptr;
 
         QLabel* m_recentHeading = nullptr;
-        QWidget* m_recentGridHost = nullptr;
-        QGridLayout* m_recentLayout = nullptr;
+        QWidget* m_recentListHost = nullptr;
+        QVBoxLayout* m_recentLayout = nullptr;
         QLabel* m_recentEmpty = nullptr;
-        QList<RecentRow*> m_recentRows;
+        QPushButton* m_recentShowAll = nullptr;
+        QList<EntryListRow*> m_recentRows;
 
+        QWidget* m_favoritesSection = nullptr;
         QLabel* m_favoritesHeading = nullptr;
-        QWidget* m_favoritesGridHost = nullptr;
-        QGridLayout* m_favoritesGrid = nullptr;
-        QLabel* m_favoritesEmpty = nullptr;
-        QList<FavoriteTile*> m_favoriteTiles;
+        QWidget* m_favoritesListHost = nullptr;
+        QVBoxLayout* m_favoritesLayout = nullptr;
+        QList<EntryListRow*> m_favoriteRows;
 
         QLabel* m_quickHeading = nullptr;
         QGridLayout* m_quickGrid = nullptr;

@@ -617,17 +617,20 @@ private slots:
         QCOMPARE(toolbar->height(), 52);
 
         const auto cleanWidgets = visibleToolbarWidgets(toolbar);
-        QCOMPARE(cleanWidgets.size(), 7);
+        QCOMPARE(cleanWidgets.size(), 6);
         QCOMPARE(cleanWidgets.at(0)->objectName(), QString("qaflVaultSwitcher"));
         QCOMPARE(cleanWidgets.at(1)->objectName(), QString("SearchWidget"));
         QCOMPARE(cleanWidgets.at(2)->objectName(), QString("qaflNewItem"));
-        QCOMPARE(cleanWidgets.at(3)->objectName(), QString("qaflThemeSwitcher"));
-        QCOMPARE(cleanWidgets.at(4)->objectName(), QString("qaflLock"));
-        QCOMPARE(cleanWidgets.at(5)->objectName(), QString("qaflLockCountdown"));
-        QCOMPARE(cleanWidgets.at(6)->objectName(), QString("qaflMore"));
+        QCOMPARE(cleanWidgets.at(3)->objectName(), QString("qaflLock"));
+        QCOMPARE(cleanWidgets.at(4)->objectName(), QString("qaflLockCountdown"));
+        QCOMPARE(cleanWidgets.at(5)->objectName(), QString("qaflMore"));
 
         QVERIFY(!qaflWindow.findChild<QWidget*>("qaflCommandChip"));
         QVERIFY(!qaflWindow.findChild<QWidget*>("qaflSave"));
+        // The theme switch lives in the "..." menu submenu and Settings, not the top bar.
+        for (const auto* themeWidget : {"qaflThemeSwitcher", "qaflThemeLight", "qaflThemeDark", "qaflThemeAuto", "qaflThemeCycle"}) {
+            QVERIFY2(!qaflWindow.findChild<QWidget*>(themeWidget), themeWidget);
+        }
 
         auto* switcher = qaflWindow.findChild<QToolButton*>("qaflVaultSwitcher");
         auto* searchField = qaflWindow.findChild<QWidget*>("qaflSearchField");
@@ -639,12 +642,13 @@ private slots:
         QVERIFY(switcher && searchField && searchEdit && searchHint && add && lock && more);
 
         QCOMPARE(switcher->text(), QStringLiteral("Personal"));
-        QCOMPARE(switcher->accessibleDescription(), QStringLiteral("Offline · KDBX 4"));
+        // Saved vault: no subtitle at all (and no KDBX format label).
+        QTRY_COMPARE(switcher->accessibleDescription(), QString());
         QVERIFY(!switcher->icon().isNull());
         QCOMPARE(switcher->width(), 248);
         QCOMPARE(switcher->height(), 42);
-        QCOMPARE(searchField->maximumWidth(), 620);
-        QCOMPARE(searchEdit->height(), 34);
+        QCOMPARE(searchField->maximumWidth(), 640);
+        QCOMPARE(searchEdit->height(), 36);
         QCOMPARE(searchEdit->placeholderText(), QString("Search in Personal"));
         QVERIFY(searchHint->isVisible());
         QCOMPARE(searchHint->layoutDirection(), Qt::LeftToRight);
@@ -688,19 +692,22 @@ private slots:
         QCoreApplication::processEvents();
         QVERIFY(!palette->isVisible());
 
-        // Save stays in the More menu while the vault has unsaved changes.
+        // Save stays in the More menu while the vault has unsaved changes, and the
+        // switcher subtitle shows "Unsaved changes" only in that state.
         db->markAsModified();
         QCoreApplication::processEvents();
-        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 7);
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 6);
+        QTRY_COMPARE(switcher->accessibleDescription(), QStringLiteral("Unsaved changes"));
         db->markAsClean();
         QCoreApplication::processEvents();
-        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 7);
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 6);
+        QTRY_COMPARE(switcher->accessibleDescription(), QString());
 
-        auto* countdown = cleanWidgets.at(5);
+        auto* countdown = cleanWidgets.at(4);
         config()->set(Config::Security_LockDatabaseIdle, false);
         const auto restoreIdleLock = qScopeGuard([] { config()->set(Config::Security_LockDatabaseIdle, true); });
         QTRY_VERIFY(countdown->isHidden());
-        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 6);
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 5);
 
         // Classic theme toolbar stays unchanged (upstream actions visible, no Qafl shell buttons).
         config()->set(Config::GUI_ApplicationTheme, "classic");
@@ -771,7 +778,7 @@ private slots:
             return action->menu() ? action->menu()->objectName() : action->objectName();
         };
         const QStringList expectedOrder{
-            QStringLiteral("qaflMoreThemeRow"),
+            QStringLiteral("qaflMoreThemeMenu"),
             QStringLiteral("qaflMoreNewItemMenu"),
             QStringLiteral("actionPasswordGenerator"),
             QStringLiteral("qaflMoreImportMenu"),
@@ -2308,15 +2315,39 @@ private slots:
 
         auto* greeting = dbWidget->findChild<QLabel*>("qaflHomeGreeting");
         auto* nameCard = dbWidget->findChild<QWidget*>("qaflHomeNameCard");
+        auto* nameLinkRow = dbWidget->findChild<QWidget*>("qaflHomeNameLinkRow");
+        auto* nameEditRow = dbWidget->findChild<QWidget*>("qaflHomeNameEditRow");
+        auto* nameAdd = dbWidget->findChild<QPushButton*>("qaflHomeNameAdd");
         auto* nameEdit = dbWidget->findChild<QLineEdit*>("qaflHomeNameEdit");
         auto* nameSave = dbWidget->findChild<QPushButton*>("qaflHomeNameSave");
         auto* nameDismiss = dbWidget->findChild<QPushButton*>("qaflHomeNameDismiss");
-        QVERIFY(greeting && nameCard && nameEdit && nameSave && nameDismiss);
+        QVERIFY(greeting && nameCard && nameLinkRow && nameEditRow && nameAdd && nameEdit && nameSave && nameDismiss);
 
         QCOMPARE(greeting->text(), QStringLiteral("Good morning"));
         QVERIFY(nameCard->isVisible());
-        QVERIFY(!nameSave->isEnabled());
+        QVERIFY(nameLinkRow->isVisible());
+        QVERIFY(!nameEditRow->isVisible());
+        QCOMPARE(nameAdd->text(), QStringLiteral("Add your name"));
+        QCOMPARE(nameDismiss->text(), QStringLiteral("Not now"));
 
+        // Esc cancels the inline field back to the quiet line without saving.
+        nameAdd->click();
+        QCoreApplication::processEvents();
+        QVERIFY(nameEditRow->isVisible());
+        QVERIFY(!nameLinkRow->isVisible());
+        QVERIFY(!nameSave->isEnabled());
+        nameEdit->setText(QStringLiteral("Temp"));
+        QVERIFY(nameSave->isEnabled());
+        QTest::keyClick(nameEdit, Qt::Key_Escape);
+        QCoreApplication::processEvents();
+        QVERIFY(!nameEditRow->isVisible());
+        QVERIFY(nameLinkRow->isVisible());
+        QVERIFY(!Qafl::Settings::homeNameAsked());
+        QVERIFY(Qafl::Settings::homeUserName().isEmpty());
+
+        // Add your name -> inline field -> Save stores the name.
+        nameAdd->click();
+        QCoreApplication::processEvents();
         nameEdit->setText(QStringLiteral("Layla"));
         QVERIFY(nameSave->isEnabled());
         nameSave->click();
@@ -2341,11 +2372,27 @@ private slots:
             QVERIFY(!entry->attributes()->containsValue(QStringLiteral("Layla")));
         }
 
+        // Enter in the inline field also saves.
+        Qafl::Settings::setHomeUserName({});
+        Qafl::Settings::setHomeNameAsked(false);
+        QCoreApplication::processEvents();
+        QVERIFY(nameCard->isVisible());
+        QVERIFY(nameLinkRow->isVisible());
+        nameAdd->click();
+        QCoreApplication::processEvents();
+        nameEdit->setText(QStringLiteral("Layla"));
+        QTest::keyClick(nameEdit, Qt::Key_Return);
+        QCoreApplication::processEvents();
+        QVERIFY(!nameCard->isVisible());
+        QCOMPARE(greeting->text(), QStringLiteral("Good morning, Layla"));
+        QCOMPARE(Qafl::Settings::homeUserName(), QStringLiteral("Layla"));
+
         // "Not now" dismisses once without storing a name and without touching the database.
         Qafl::Settings::setHomeUserName({});
         Qafl::Settings::setHomeNameAsked(false);
         QCoreApplication::processEvents();
         QVERIFY(nameCard->isVisible());
+        QVERIFY(nameLinkRow->isVisible());
         nameDismiss->click();
         QCoreApplication::processEvents();
         QVERIFY(!nameCard->isVisible());
@@ -2354,7 +2401,7 @@ private slots:
         QVERIFY(!db->isModified());
     }
 
-    void testHomeSafetyChipsRecentFillAndFavorites()
+    void testHomeAttentionRecentAndFavorites()
     {
         const auto clock = FixedClock::install(Clock::datetime(2026, 6, 18, 14, 0, 0));
 
@@ -2450,16 +2497,22 @@ private slots:
         auto* safetyHeading = homePage->findChild<QLabel*>("qaflHomeSafetyHeading");
         auto* safetySummary = homePage->findChild<QLabel*>("qaflHomeSafetySummary");
         auto* openSafety = homePage->findChild<QPushButton*>("qaflHomeOpenSafety");
-        auto* backupChip = homePage->findChild<QAbstractButton*>("qaflHomeChipBackup");
-        auto* totpChip = homePage->findChild<QAbstractButton*>("qaflHomeChipTotp");
-        auto* autoLockChip = homePage->findChild<QAbstractButton*>("qaflHomeChipAutoLock");
-        QVERIFY(homePage && safetyHeading && safetySummary && openSafety && backupChip && totpChip
-                && autoLockChip);
+        QVERIFY(homePage && safetyHeading && safetySummary && openSafety);
+        QVERIFY(!homePage->findChild<QWidget*>("qaflHomeChipBackup"));
+        QVERIFY(!homePage->findChild<QWidget*>("qaflHomeChipTotp"));
+        QVERIFY(!homePage->findChild<QWidget*>("qaflHomeChipAutoLock"));
 
         const auto report = Qafl::Watchtower::analyze(db);
         QVERIFY(report.uniqueAttention > 0);
         QTRY_COMPARE(safetySummary->text(), Qafl::Watchtower::attentionText(report.uniqueAttention));
-        QCOMPARE(safetyHeading->text(), QStringLiteral("Safety Check"));
+        QCOMPARE(safetyHeading->text(), QStringLiteral("Needs attention"));
+
+        // Attention rows: at most three, passwords first, whole row clickable.
+        QTRY_VERIFY(homePage->findChildren<QAbstractButton*>("qaflHomeAttentionRow").size() >= 1);
+        const auto attentionRows = homePage->findChildren<QAbstractButton*>("qaflHomeAttentionRow");
+        QVERIFY(attentionRows.size() <= Qafl::Home::MaxAttentionRows);
+        QVERIFY(attentionRows.at(0)->text().contains(QStringLiteral("weak or reused passwords")));
+
         openSafety->click();
         QCoreApplication::processEvents();
         auto* watchtower = dbWidget->findChild<QWidget*>("qaflWatchtower");
@@ -2469,69 +2522,90 @@ private slots:
         QCoreApplication::processEvents();
         QVERIFY(Qafl::Home::isVisibleFor(dbWidget));
 
-        // Status chips reflect settings and analysis, and each opens Settings.
-        QCOMPARE(backupChip->text(), QStringLiteral("Backups off · Turn on"));
-        config()->set(Config::BackupBeforeSave, true);
-        QCoreApplication::processEvents();
-        QCOMPARE(backupChip->text(), QStringLiteral("Backups on"));
-
-        const int upgrades = report.count(Qafl::Watchtower::Category::Upgrades);
-        QCOMPARE(totpChip->text(),
-                 upgrades == 0
-                     ? QStringLiteral("No sign-in upgrades found")
-                     : QCoreApplication::translate("Qafl::Home", "%n sign-in upgrade(s) available", nullptr, upgrades));
-
-        QCOMPARE(autoLockChip->text(),
-                 QCoreApplication::translate("Qafl::Home", "Locks after %n minute(s)", nullptr, 15));
-        config()->set(Config::Security_LockDatabaseIdle, false);
-        QCoreApplication::processEvents();
-        QCOMPARE(autoLockChip->text(), QStringLiteral("Auto-lock off"));
-
-        auto* settingsAction = window.findChild<QAction*>("actionSettings");
-        QVERIFY(settingsAction);
-        for (QAbstractButton* chip : {backupChip, totpChip, autoLockChip}) {
+        const auto findAttentionRow = [&homePage](const QString& text) {
+            for (auto* row : homePage->findChildren<QAbstractButton*>("qaflHomeAttentionRow")) {
+                if (row->text() == text) {
+                    return row;
+                }
+            }
+            return static_cast<QAbstractButton*>(nullptr);
+        };
+        QTRY_VERIFY(findAttentionRow(QStringLiteral("Backups off")));
+        {
+            auto* settingsAction = window.findChild<QAction*>("actionSettings");
+            QVERIFY(settingsAction);
             settingsAction->setChecked(false);
             QCoreApplication::processEvents();
-            chip->click();
+            findAttentionRow(QStringLiteral("Backups off"))->click();
             QCoreApplication::processEvents();
-            QVERIFY2(settingsAction->isChecked(), qPrintable(chip->objectName()));
+            QVERIFY(settingsAction->isChecked());
             settingsAction->setChecked(false);
             QCoreApplication::processEvents();
         }
+        config()->set(Config::BackupBeforeSave, true);
+        QCoreApplication::processEvents();
+        QVERIFY(!findAttentionRow(QStringLiteral("Backups off")));
+        config()->set(Config::BackupBeforeSave, false);
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(findAttentionRow(QStringLiteral("Backups off")));
 
-        // Recent rows: 6 rows at 56 px matching order.
+        QVERIFY(!findAttentionRow(QStringLiteral("Auto-lock off")));
+        config()->set(Config::Security_LockDatabaseIdle, false);
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(findAttentionRow(QStringLiteral("Auto-lock off")));
+        {
+            auto* settingsAction = window.findChild<QAction*>("actionSettings");
+            QVERIFY(settingsAction);
+            settingsAction->setChecked(false);
+            QCoreApplication::processEvents();
+            findAttentionRow(QStringLiteral("Auto-lock off"))->click();
+            QCoreApplication::processEvents();
+            QVERIFY(settingsAction->isChecked());
+            settingsAction->setChecked(false);
+            QCoreApplication::processEvents();
+        }
+        config()->set(Config::Security_LockDatabaseIdle, true);
+        config()->set(Config::Security_LockDatabaseIdleSeconds, 900);
+        QCoreApplication::processEvents();
+
+        // Recent rows: 6 rows at 52 px matching order, and no permanent Fill button.
         const auto recentRows = homePage->findChildren<QWidget*>("qaflHomeRecentRow");
         QCOMPARE(recentRows.size(), Qafl::Home::MaxRecentItems);
         for (int i = 0; i < recentRows.size(); ++i) {
-            QCOMPARE(recentRows.at(i)->height(), 56);
+            QCOMPARE(recentRows.at(i)->height(), 52);
             auto* itemBtn = recentRows.at(i)->findChild<QAbstractButton*>("qaflHomeRecentItem");
             QVERIFY(itemBtn);
             QCOMPARE(itemBtn->text(), byAccessDesc.at(i)->title());
         }
+        QVERIFY(!homePage->findChild<QWidget*>("qaflHomeRecentFill"));
 
-        // Fill on a recent row (in a subgroup) selects that entry and triggers actionEntryAutoType.
+        // "Show all" appears only while capped at six recent items.
+        auto* showAll = homePage->findChild<QPushButton*>("qaflHomeRecentShowAll");
+        QVERIFY(showAll && showAll->isVisible());
+        showAll->click();
+        QCoreApplication::processEvents();
+        const auto expandedRows = homePage->findChildren<QWidget*>("qaflHomeRecentRow");
+        QCOMPARE(expandedRows.size(), Qafl::Home::recentEntries(db, Qafl::Home::MaxRecentExpandedItems).size());
+        QVERIFY(expandedRows.size() > Qafl::Home::MaxRecentItems);
+        QVERIFY(!showAll->isVisible());
+
+        // Row actions stay hidden until the row has keyboard focus.
         {
-            auto* autoTypeAction = window.findChild<QAction*>("actionEntryAutoType");
-            QVERIFY(autoTypeAction);
-            auto* targetRow = recentRows.at(2);
-            auto* fillBtn = targetRow->findChild<QPushButton*>("qaflHomeRecentFill");
-            QVERIFY(fillBtn && fillBtn->isVisible() && fillBtn->isEnabled());
-            QCOMPARE(fillBtn->text(), QStringLiteral("Fill"));
-
-            QObject::disconnect(autoTypeAction, &QAction::triggered, nullptr, nullptr);
-            QSignalSpy triggered(autoTypeAction, &QAction::triggered);
-            Entry* selectedAtTrigger = nullptr;
-            connect(autoTypeAction, &QAction::triggered, &window, [&] {
-                selectedAtTrigger = dbWidget->currentSelectedEntry();
-            });
-            fillBtn->click();
-            QCOMPARE(triggered.size(), 1);
-            QCOMPARE(selectedAtTrigger, byAccessDesc.at(2));
+            auto* firstRow = expandedRows.at(0);
+            auto* itemBtn = firstRow->findChild<QAbstractButton*>("qaflHomeRecentItem");
+            auto* copyUser = firstRow->findChild<QWidget*>("qaflHomeRowCopyUsername");
+            auto* copyPass = firstRow->findChild<QWidget*>("qaflHomeRowCopyPassword");
+            auto* openUrl = firstRow->findChild<QWidget*>("qaflHomeRowOpenUrl");
+            QVERIFY(itemBtn && copyUser && copyPass && openUrl);
+            QVERIFY(copyUser->isHidden() && copyPass->isHidden() && openUrl->isHidden());
+            itemBtn->setFocus();
+            QCoreApplication::processEvents();
+            QVERIFY(copyUser->isVisible() && copyPass->isVisible() && openUrl->isVisible());
         }
 
         // Clicking a recent row selects that entry in All items and shows its details card.
         {
-            auto* itemBtn = recentRows.at(1)->findChild<QAbstractButton*>("qaflHomeRecentItem");
+            auto* itemBtn = expandedRows.at(1)->findChild<QAbstractButton*>("qaflHomeRecentItem");
             QVERIFY(itemBtn);
             itemBtn->click();
             QCoreApplication::processEvents();
@@ -2542,21 +2616,60 @@ private slots:
             QVERIFY(preview && preview->isVisible());
         }
 
-        // Favorites grid: 8 tiles matching favoriteEntries; clicking selects entry in All items + details card.
+        // Ctrl+C / Ctrl+B on a focused recent row copy password / username, and the
+        // hover/focus copy buttons do the same when clicked.
         homeBtn->click();
         QCoreApplication::processEvents();
-        const auto favTiles = homePage->findChildren<QAbstractButton*>("qaflHomeFavoriteTile");
-        QCOMPARE(favTiles.size(), Qafl::Home::MaxFavoriteItems);
-        for (int i = 0; i < favTiles.size(); ++i) {
-            QCOMPARE(favTiles.at(i)->text(), favs.at(i)->title());
+        {
+            const auto rowsNow = homePage->findChildren<QWidget*>("qaflHomeRecentRow");
+            auto* itemBtn = rowsNow.at(1)->findChild<QAbstractButton*>("qaflHomeRecentItem");
+            QVERIFY(itemBtn);
+            itemBtn->setFocus();
+            QCoreApplication::processEvents();
+            QVERIFY(itemBtn->hasFocus());
+            QApplication::clipboard()->clear();
+            QTest::keyPress(itemBtn, Qt::Key_C, Qt::ControlModifier);
+            QTRY_COMPARE(QGuiApplication::clipboard()->text(), byAccessDesc.at(1)->password());
+            QApplication::clipboard()->clear();
+            QTest::keyPress(itemBtn, Qt::Key_B, Qt::ControlModifier);
+            QTRY_COMPARE(QGuiApplication::clipboard()->text(), byAccessDesc.at(1)->username());
+            QTest::keyPress(itemBtn, Qt::Key_Return);
+            QCoreApplication::processEvents();
+            QVERIFY(!Qafl::Home::isVisibleFor(dbWidget));
+            QCOMPARE(dbWidget->currentSelectedEntry(), byAccessDesc.at(1));
+            homeBtn->click();
+            QCoreApplication::processEvents();
+
+            const auto rowsAgain = homePage->findChildren<QWidget*>("qaflHomeRecentRow");
+            auto* copyPassBtn = rowsAgain.at(1)->findChild<QAbstractButton*>("qaflHomeRowCopyPassword");
+            auto* copyUserBtn = rowsAgain.at(1)->findChild<QAbstractButton*>("qaflHomeRowCopyUsername");
+            QVERIFY(copyPassBtn && copyUserBtn && copyPassBtn->isVisible() && copyUserBtn->isVisible());
+            QApplication::clipboard()->clear();
+            copyPassBtn->click();
+            QTRY_COMPARE(QGuiApplication::clipboard()->text(), byAccessDesc.at(1)->password());
+            QApplication::clipboard()->clear();
+            copyUserBtn->click();
+            QTRY_COMPARE(QGuiApplication::clipboard()->text(), byAccessDesc.at(1)->username());
         }
-        favTiles.at(0)->click();
+
+        // Favorites list rows: 8 rows matching favoriteEntries; clicking selects the entry.
+        const auto favRows = homePage->findChildren<QWidget*>("qaflHomeFavoriteRow");
+        QCOMPARE(favRows.size(), Qafl::Home::MaxFavoriteItems);
+        for (int i = 0; i < favRows.size(); ++i) {
+            auto* itemBtn = favRows.at(i)->findChild<QAbstractButton*>("qaflHomeFavoriteItem");
+            QVERIFY(itemBtn);
+            QCOMPARE(itemBtn->text(), favs.at(i)->title());
+        }
+        favRows.at(0)->findChild<QAbstractButton*>("qaflHomeFavoriteItem")->click();
         QCoreApplication::processEvents();
         QVERIFY(!Qafl::Home::isVisibleFor(dbWidget));
         QCOMPARE(dbWidget->getCurrentSearch(), QStringLiteral("*"));
         QCOMPARE(dbWidget->currentSelectedEntry(), favs.at(0));
 
-        // Healthy vault with no favorites shows calm empty/healthy states.
+        // Healthy vault: quiet all-good line, no card, favorites section hidden entirely.
+        config()->set(Config::BackupBeforeSave, true);
+        config()->set(Config::Security_LockDatabaseIdle, true);
+        config()->set(Config::Security_LockDatabaseIdleSeconds, 900);
         auto healthyDb = makeVault("HealthyVault", true);
         auto* healthyEntry = addEntry(healthyDb->rootGroup(),
                                       QStringLiteral("Secure Mail"),
@@ -2574,42 +2687,15 @@ private slots:
         QVERIFY(healthySummary);
         QTRY_COMPARE(healthySummary->text(), QStringLiteral("Nothing to fix right now"));
         QCOMPARE(healthyPage->findChild<QLabel*>("qaflHomeSafetyHeading")->text(),
-                 QStringLiteral("Safety Check"));
-        QCOMPARE(healthyPage->findChild<QAbstractButton*>("qaflHomeChipTotp")->text(),
-                 QStringLiteral("No sign-in upgrades found"));
-        auto* favEmpty = healthyPage->findChild<QLabel*>("qaflHomeFavoritesEmpty");
-        QVERIFY(favEmpty && favEmpty->isVisible());
-        QCOMPARE(favEmpty->text(), QStringLiteral("Star an item to keep it here."));
-
-        // Verify Fill on Home still honors "Always ask before Auto-Type" through the real action.
-        const auto askBefore = config()->get(Config::Security_AutoTypeAsk);
-        const auto skipBefore = config()->get(Config::Security_AutoTypeSkipMainWindowConfirmation);
-        const auto restoreAutoType = qScopeGuard([&] {
-            config()->set(Config::Security_AutoTypeAsk, askBefore);
-            config()->set(Config::Security_AutoTypeSkipMainWindowConfirmation, skipBefore);
-            MessageBox::setNextAnswer(MessageBox::NoButton);
-        });
-        config()->set(Config::Security_AutoTypeAsk, true);
-        config()->set(Config::Security_AutoTypeSkipMainWindowConfirmation, false);
-        auto* platform = dynamic_cast<AutoTypePlatformTest*>(autoType()->platform());
-        QVERIFY(platform);
-        platform->clearActions();
-
-        auto& askWindow = createWindow();
-        const auto hideAsk = qScopeGuard([&] { askWindow.hide(); });
-        askWindow.resize(1280, 800);
-        auto askDb = makeVault("AskHome", true);
-        auto* askEntry = addEntry(askDb->rootGroup(), QStringLiteral("Bank Login"), QStringLiteral("alex"));
-        askEntry->setDefaultAutoTypeSequence(QStringLiteral("fixture"));
-        auto* askWidget = addOpenVault(askWindow, askDb);
-        askWindow.show();
-        askWidget->findChild<QToolButton*>("qaflHome")->click();
-        QCoreApplication::processEvents();
-        auto* askFill = askWidget->findChild<QPushButton*>("qaflHomeRecentFill");
-        QVERIFY(askFill && askFill->isVisible());
-        MessageBox::setNextAnswer(MessageBox::No);
-        askFill->click();
-        QCOMPARE(platform->actionCount(), 0);
+                 QStringLiteral("Needs attention"));
+        auto* allGood = healthyPage->findChild<QWidget*>("qaflHomeAllGood");
+        QVERIFY(allGood && allGood->isVisible());
+        QCOMPARE(healthyPage->findChild<QLabel*>("qaflHomeAllGoodLabel")->text(),
+                 QStringLiteral("Everything looks good"));
+        QVERIFY(!healthyPage->findChild<QWidget*>("qaflHomeSafetyCard")->isVisible());
+        QVERIFY(!healthyPage->findChild<QWidget*>("qaflHomeFavoritesSection")->isVisible());
+        QVERIFY(!healthyPage->findChild<QLabel*>("qaflHomeFavoritesEmpty"));
+        QVERIFY(healthyPage->findChildren<QAbstractButton*>("qaflHomeAttentionRow").isEmpty());
     }
 
     void testHomeNoSecretsAndKeyboardRtlClassic()
@@ -2719,22 +2805,22 @@ private slots:
         QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(homeBtn));
 
         // Tab walks inside Home in visual order.
-        auto* nameEdit = homePage->findChild<QLineEdit*>("qaflHomeNameEdit");
-        auto* nameDismiss = homePage->findChild<QPushButton*>("qaflHomeNameDismiss");
-        auto* openSafety = homePage->findChild<QPushButton*>("qaflHomeOpenSafety");
-        auto* backupChip = homePage->findChild<QAbstractButton*>("qaflHomeChipBackup");
-        auto* totpChip = homePage->findChild<QAbstractButton*>("qaflHomeChipTotp");
-        auto* autoLockChip = homePage->findChild<QAbstractButton*>("qaflHomeChipAutoLock");
-        const auto recentItems = homePage->findChildren<QAbstractButton*>("qaflHomeRecentItem");
-        const auto recentFills = homePage->findChildren<QPushButton*>("qaflHomeRecentFill");
-        const auto favTiles = homePage->findChildren<QAbstractButton*>("qaflHomeFavoriteTile");
-        QVERIFY(nameEdit && nameDismiss && openSafety && backupChip && totpChip && autoLockChip);
-        QVERIFY(!recentItems.isEmpty() && !recentFills.isEmpty() && !favTiles.isEmpty());
+        auto* nameAddBtn = homePage->findChild<QPushButton*>("qaflHomeNameAdd");
+        auto* nameDismissBtn = homePage->findChild<QPushButton*>("qaflHomeNameDismiss");
+        auto* openSafetyBtn = homePage->findChild<QPushButton*>("qaflHomeOpenSafety");
+        const auto attentionRowsTab = homePage->findChildren<QAbstractButton*>("qaflHomeAttentionRow");
+        const auto recentItemsTab = homePage->findChildren<QAbstractButton*>("qaflHomeRecentItem");
+        QVERIFY(nameAddBtn && nameDismissBtn && openSafetyBtn);
+        QVERIFY(!attentionRowsTab.isEmpty() && !recentItemsTab.isEmpty());
 
-        nameEdit->setFocus();
+        nameAddBtn->setFocus();
         QCoreApplication::processEvents();
-        const QList<QWidget*> expectedHomeTabs{
-            nameDismiss, openSafety, backupChip, totpChip, autoLockChip, recentItems.first(), recentFills.first()};
+        QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(nameAddBtn));
+        QList<QWidget*> expectedHomeTabs{nameDismissBtn, openSafetyBtn};
+        for (auto* row : attentionRowsTab) {
+            expectedHomeTabs.append(row);
+        }
+        expectedHomeTabs.append(recentItemsTab.first());
         for (QWidget* expected : expectedHomeTabs) {
             QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
             QCoreApplication::processEvents();
@@ -2774,19 +2860,21 @@ private slots:
             QVERIFY2(sidebarX > pageX, qPrintable(QStringLiteral("sidebarX=%1 pageX=%2").arg(sidebarX).arg(pageX)));
             QVERIFY(arOpenSafety->mapTo(&arWindow, QPoint(0, 0)).x() < arHeading->mapTo(&arWindow, QPoint(0, 0)).x());
 
-            auto* arBackup = arHomePage->findChild<QAbstractButton*>("qaflHomeChipBackup");
-            auto* arTotp = arHomePage->findChild<QAbstractButton*>("qaflHomeChipTotp");
-            auto* arAutoLock = arHomePage->findChild<QAbstractButton*>("qaflHomeChipAutoLock");
-            QVERIFY(arBackup && arTotp && arAutoLock);
-            QVERIFY(arBackup->mapTo(&arWindow, QPoint(0, 0)).x() > arTotp->mapTo(&arWindow, QPoint(0, 0)).x());
-            QVERIFY(arTotp->mapTo(&arWindow, QPoint(0, 0)).x() > arAutoLock->mapTo(&arWindow, QPoint(0, 0)).x());
+            const auto arAttentionRows = arHomePage->findChildren<QAbstractButton*>("qaflHomeAttentionRow");
+            QVERIFY(!arAttentionRows.isEmpty());
+            for (auto* row : arAttentionRows) {
+                QCOMPARE(row->layoutDirection(), Qt::RightToLeft);
+            }
 
             auto* arRow = arHomePage->findChild<QWidget*>("qaflHomeRecentRow");
             QVERIFY(arRow);
             auto* arItem = arRow->findChild<QAbstractButton*>("qaflHomeRecentItem");
-            auto* arFill = arRow->findChild<QPushButton*>("qaflHomeRecentFill");
-            QVERIFY(arItem && arFill);
-            QVERIFY(arFill->mapTo(&arWindow, QPoint(0, 0)).x() < arItem->mapTo(&arWindow, QPoint(0, 0)).x());
+            auto* arCopyPassword = arRow->findChild<QWidget*>("qaflHomeRowCopyPassword");
+            QVERIFY(arItem && arCopyPassword);
+            arItem->setFocus();
+            QCoreApplication::processEvents();
+            QVERIFY(arCopyPassword->isVisible());
+            QVERIFY(arCopyPassword->mapTo(&arWindow, QPoint(0, 0)).x() < arItem->mapTo(&arWindow, QPoint(0, 0)).x());
         }
 
         // 4. Classic theme has no Home button, Home page, or content stack.
@@ -3495,7 +3583,7 @@ private slots:
         auto* allBtn = dbWidget->findChild<QToolButton*>("qaflAllItems");
         QVERIFY(homePage && heading && summary && openSafety && homeBtn && allBtn);
 
-        QCOMPARE(summary->text(), QStringLiteral("Checking vault on this device…"));
+        QCOMPARE(summary->text(), QStringLiteral("Checking your vault…"));
         QVERIFY(!homePage->findChild<QWidget*>("qaflHomeSafetyRing"));
 
         // Compare the deferred result directly against Watchtower::analyze.
@@ -3505,7 +3593,11 @@ private slots:
         QVERIFY(expected.uniqueAttention >= 2);
 
         QTRY_COMPARE(summary->text(), Qafl::Watchtower::attentionText(expected.uniqueAttention));
-        QCOMPARE(heading->text(), QStringLiteral("Safety Check"));
+        QCOMPARE(heading->text(), QStringLiteral("Needs attention"));
+        const auto attentionRowsNow = homePage->findChildren<QAbstractButton*>("qaflHomeAttentionRow");
+        QVERIFY(!attentionRowsNow.isEmpty());
+        QVERIFY(attentionRowsNow.size() <= Qafl::Home::MaxAttentionRows);
+        QVERIFY(attentionRowsNow.at(0)->text().contains(QStringLiteral("weak or reused passwords")));
         QVERIFY(!summary->grab().isNull());
 
         QVERIFY(heading->mapTo(&window, QPoint(0, 0)).x() < openSafety->mapTo(&window, QPoint(0, 0)).x());
@@ -3527,6 +3619,19 @@ private slots:
         QCOMPARE(watchtower->report().attention, expected.attention);
         homeBtn->click();
         QCoreApplication::processEvents();
+
+        // Clicking the passwords attention row opens Safety Check as well.
+        homeBtn->click();
+        QCoreApplication::processEvents();
+        QVERIFY(Qafl::Home::isVisibleFor(dbWidget));
+        const auto passwordRows = homePage->findChildren<QAbstractButton*>("qaflHomeAttentionRow");
+        QVERIFY(!passwordRows.isEmpty());
+        passwordRows.first()->click();
+        QCoreApplication::processEvents();
+        QVERIFY(watchtower && watchtower->isVisible());
+        homeBtn->click();
+        QCoreApplication::processEvents();
+        QVERIFY(Qafl::Home::isVisibleFor(dbWidget));
 
         // Secret safety: no planted password or note token may appear in any Home text, tooltip, or accessible text.
         const QStringList homeTexts = collectWidgetTexts(homePage);
@@ -3585,6 +3690,79 @@ private slots:
             QCOMPARE(arHeading->layoutDirection(), Qt::RightToLeft);
             QVERIFY(arOpenSafety->mapTo(&arWindow, QPoint(0, 0)).x() < arHeading->mapTo(&arWindow, QPoint(0, 0)).x());
         }
+    }
+
+    void testTopBarThemeSubmenuAndPalette()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        Entry* selected = nullptr;
+        auto db = makeDemoVault("ThemeVault", selected);
+        addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+
+        for (const auto* name :
+             {"qaflThemeSwitcher", "qaflThemeLight", "qaflThemeDark", "qaflThemeAuto", "qaflThemeCycle"}) {
+            QVERIFY2(!window.findChild<QWidget*>(QLatin1String(name)), name);
+        }
+
+        auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
+        auto* themeMenu = window.findChild<QMenu*>("qaflMoreThemeMenu");
+        QVERIFY(moreMenu && themeMenu);
+        QVERIFY(moreMenu->actions().contains(themeMenu->menuAction()));
+        QCOMPARE(themeMenu->title(), QStringLiteral("Theme"));
+        auto* lightAction = window.findChild<QAction*>("qaflMoreThemeLight");
+        auto* darkAction = window.findChild<QAction*>("qaflMoreThemeDark");
+        auto* autoAction = window.findChild<QAction*>("qaflMoreThemeAuto");
+        QVERIFY(lightAction && darkAction && autoAction);
+        QVERIFY(lightAction->isCheckable() && darkAction->isCheckable() && autoAction->isCheckable());
+        QCOMPARE(lightAction->text(), QStringLiteral("Light"));
+        QCOMPARE(darkAction->text(), QStringLiteral("Dark"));
+        QCOMPARE(autoAction->text(), QStringLiteral("Match Windows"));
+
+        darkAction->trigger();
+        QCoreApplication::processEvents();
+        QCOMPARE(config()->get(Config::GUI_ApplicationTheme).toString(), QStringLiteral("dark"));
+        QVERIFY(Qafl::isDark());
+        QVERIFY(darkAction->isChecked());
+
+        // The command palette theme command switches back to light.
+        window.raise();
+        window.activateWindow();
+        if (!window.isActiveWindow()) {
+            QApplication::setActiveWindow(&window);
+        }
+        auto* switcher = window.findChild<QToolButton*>("qaflVaultSwitcher");
+        auto* searchEdit = window.findChild<QLineEdit*>("searchEdit");
+        auto* results = window.findChild<QListView*>("qaflCommandResults");
+        QVERIFY(switcher && searchEdit && results);
+        switcher->setFocus();
+        QCoreApplication::processEvents();
+        QTest::keyClick(switcher, Qt::Key_K, Qt::ControlModifier);
+        QCoreApplication::processEvents();
+        QVERIFY(searchEdit->hasFocus());
+        QTest::keyClicks(searchEdit, QStringLiteral(">theme"));
+        QTRY_VERIFY(results->model() && results->model()->rowCount() > 0);
+        int themeRow = -1;
+        for (int row = 0; row < results->model()->rowCount(); ++row) {
+            if (results->model()->index(row, 0).data().toString() == QStringLiteral("Switch to light theme")) {
+                themeRow = row;
+            }
+        }
+        QVERIFY(themeRow >= 0);
+        results->setCurrentIndex(results->model()->index(themeRow, 0));
+        QTest::keyClick(searchEdit, Qt::Key_Return);
+        QCoreApplication::processEvents();
+        QCOMPARE(config()->get(Config::GUI_ApplicationTheme).toString(), QStringLiteral("light"));
+        QVERIFY(!Qafl::isDark());
+        QVERIFY(lightAction->isChecked());
+
+        autoAction->trigger();
+        QCoreApplication::processEvents();
+        QCOMPARE(config()->get(Config::GUI_ApplicationTheme).toString(), QStringLiteral("auto"));
+        QVERIFY(autoAction->isChecked());
     }
 
     void testHomeAndPreviewResizeSweep()
@@ -3656,7 +3834,7 @@ private slots:
             counter.reset();
             auto* homePage = dbWidget->findChild<QWidget*>("qaflHomePage");
             auto* summary = homePage ? homePage->findChild<QLabel*>("qaflHomeSafetySummary") : nullptr;
-            for (int i = 0; summary && i < 200 && summary->text() == QStringLiteral("Checking vault on this device…");
+            for (int i = 0; summary && i < 200 && summary->text() == QStringLiteral("Checking your vault…");
                  ++i) {
                 QCoreApplication::processEvents();
                 QTest::qWait(5);
@@ -4281,7 +4459,7 @@ private slots:
             auto* switcher = window.findChild<QToolButton*>("qaflVaultSwitcher");
             auto* settings = dbWidget->findChild<QToolButton*>("qaflRailSettings");
             QVERIFY(switcher && settings && settings->isVisible());
-            QCOMPARE(switcher->accessibleDescription(), QStringLiteral("دون اتصال · KDBX 4"));
+            QCOMPARE(switcher->accessibleDescription(), QString());
             QCOMPARE(settings->text(), QStringLiteral("الإعدادات"));
             saveCompositeShot(window, nullptr, dir.filePath("main-arabic-warm-light.png"));
 
