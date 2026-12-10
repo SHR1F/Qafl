@@ -226,7 +226,7 @@ namespace Qafl
                 : QWidget(parent)
             {
                 setObjectName(QStringLiteral("qaflQuickBrandMark"));
-                setFixedSize(s(32), s(32));
+                setFixedSize(Metrics::s(32), Metrics::s(32));
                 setFocusPolicy(Qt::NoFocus);
             }
 
@@ -424,10 +424,10 @@ namespace Qafl
         // Search row, s(68) tall with a hairline below.
         auto* searchRow = new QWidget(m_card);
         searchRow->setObjectName(QStringLiteral("qaflQuickSearchRow"));
-        searchRow->setFixedHeight(s(68));
+        searchRow->setFixedHeight(Metrics::s(68));
         auto* searchLayout = new QHBoxLayout(searchRow);
         searchLayout->setContentsMargins(Metrics::margins(Metrics::Space4, 0));
-        searchLayout->setSpacing(s(Metrics::Space3));
+        searchLayout->setSpacing(Metrics::s(Metrics::Space3));
 
         searchLayout->addWidget(new BrandMark(searchRow));
 
@@ -463,7 +463,7 @@ namespace Qafl
         m_resultsHost->setObjectName(QStringLiteral("qaflQuickResults"));
         m_resultsLayout = new QVBoxLayout(m_resultsHost);
         m_resultsLayout->setContentsMargins(Metrics::margins(Metrics::Space2, Metrics::Space2));
-        m_resultsLayout->setSpacing(s(Metrics::Space2));
+        m_resultsLayout->setSpacing(Metrics::s(Metrics::Space2));
         m_scroll->setWidget(m_resultsHost);
         cardLayout->addWidget(m_scroll);
 
@@ -477,13 +477,13 @@ namespace Qafl
         m_footer->setObjectName(QStringLiteral("qaflQuickFooter"));
         auto* footerLayout = new QHBoxLayout(m_footer);
         footerLayout->setContentsMargins(Metrics::margins(20, Metrics::Space3));
-        footerLayout->setSpacing(s(Metrics::Space4));
+        footerLayout->setSpacing(Metrics::s(Metrics::Space4));
 
         m_footerContent = new QWidget(m_footer);
         m_footerContent->setObjectName(QStringLiteral("qaflQuickFooterContent"));
         auto* hintLayout = new QHBoxLayout(m_footerContent);
         hintLayout->setContentsMargins(0, 0, 0, 0);
-        hintLayout->setSpacing(s(Metrics::Space1));
+        hintLayout->setSpacing(Metrics::s(Metrics::Space1));
 
         const auto addHint = [this, hintLayout](const QString& keycap, const QString& label) {
             hintLayout->addWidget(makeKeycap(keycap));
@@ -758,13 +758,13 @@ namespace Qafl
 
         auto* layout = new QHBoxLayout(card);
         layout->setContentsMargins(Metrics::margins(Metrics::Space3, Metrics::Space3));
-        layout->setSpacing(s(Metrics::Space3));
+        layout->setSpacing(Metrics::s(Metrics::Space3));
 
         layout->addWidget(makeTile(item, 40));
 
         auto* textLayout = new QVBoxLayout();
         textLayout->setContentsMargins(0, 0, 0, 0);
-        textLayout->setSpacing(s(2));
+        textLayout->setSpacing(Metrics::s(2));
 
         auto* title = new QLabel(displayTitle(item.entry.data()), card);
         title->setObjectName(QStringLiteral("qaflQuickBestTitle"));
@@ -791,7 +791,7 @@ namespace Qafl
 
         auto* fillLayout = new QHBoxLayout();
         fillLayout->setContentsMargins(0, 0, 0, 0);
-        fillLayout->setSpacing(s(Metrics::Space2));
+        fillLayout->setSpacing(Metrics::s(Metrics::Space2));
         auto* fillText = new QLabel(tr("Fill"), card);
         fillText->setObjectName(QStringLiteral("qaflQuickFillText"));
         Type::apply(fillText, Type::bodyStrong);
@@ -810,7 +810,7 @@ namespace Qafl
         auto* row = new QFrame(m_resultsHost);
         row->setObjectName(QStringLiteral("qaflQuickRow"));
         row->setProperty("qaflQuickIndex", itemIndex);
-        row->setFixedHeight(s(54));
+        row->setFixedHeight(Metrics::s(54));
         row->setStyleSheet(
             QStringLiteral("QFrame { background: %1; border-radius: %2px; }")
                 .arg(selected ? hex(colors.accentSubtle) : QStringLiteral("transparent"), QString::number(s(12))));
@@ -818,13 +818,13 @@ namespace Qafl
 
         auto* layout = new QHBoxLayout(row);
         layout->setContentsMargins(Metrics::margins(Metrics::Space3, 0));
-        layout->setSpacing(s(Metrics::Space3));
+        layout->setSpacing(Metrics::s(Metrics::Space3));
 
         layout->addWidget(makeTile(item, 36));
 
         auto* textLayout = new QVBoxLayout();
         textLayout->setContentsMargins(0, 0, 0, 0);
-        textLayout->setSpacing(s(2));
+        textLayout->setSpacing(Metrics::s(2));
 
         auto* title = new QLabel(displayTitle(item.entry.data()), row);
         title->setObjectName(QStringLiteral("qaflQuickResultTitle"));
@@ -852,7 +852,7 @@ namespace Qafl
         auto* button = new QPushButton(m_resultsHost);
         button->setObjectName(objectName);
         button->setProperty("qaflQuickAction", true);
-        button->setFixedHeight(s(32));
+        button->setFixedHeight(Metrics::s(32));
         button->setFocusPolicy(Qt::TabFocus);
         button->setCursor(Qt::PointingHandCursor);
         button->setStyleSheet(actionButtonStyleSheet());
@@ -861,7 +861,7 @@ namespace Qafl
 
         auto* layout = new QHBoxLayout(button);
         layout->setContentsMargins(Metrics::margins(Metrics::Space2, 0));
-        layout->setSpacing(s(Metrics::Space2));
+        layout->setSpacing(Metrics::s(Metrics::Space2));
         auto* label = new QLabel(text, button);
         label->setObjectName(QStringLiteral("qaflQuickActionLabel"));
         Type::apply(label, Type::captionStrong);
@@ -891,7 +891,7 @@ namespace Qafl
         } else {
             layout->setContentsMargins(indent, 0, 0, 0);
         }
-        layout->setSpacing(s(Metrics::Space2));
+        layout->setSpacing(Metrics::s(Metrics::Space2));
 
         Entry* entry = item.entry.data();
         if (!entry) {
@@ -1073,7 +1073,7 @@ namespace Qafl
             auto* unlock = new QPushButton(tr("Unlock"), m_resultsHost);
             unlock->setObjectName(QStringLiteral("qaflQuickUnlockButton"));
             unlock->setStyleSheet(primaryButtonStyleSheet());
-            unlock->setFixedHeight(s(32));
+            unlock->setFixedHeight(Metrics::s(32));
             connect(unlock, &QPushButton::clicked, this, [this] {
                 auto* locked = firstLockedWidget();
                 hidePanel();
@@ -1113,7 +1113,7 @@ namespace Qafl
             auto* create = new QPushButton(tr("Create item"), m_resultsHost);
             create->setObjectName(QStringLiteral("qaflQuickCreateButton"));
             create->setStyleSheet(secondaryButtonStyleSheet());
-            create->setFixedHeight(s(32));
+            create->setFixedHeight(Metrics::s(32));
             connect(create, &QPushButton::clicked, this, [this, query] {
                 auto* target = firstUnlockedWidget();
                 hidePanel();
