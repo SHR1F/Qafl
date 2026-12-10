@@ -45,6 +45,7 @@
 #include "gui/reports/ReportsDialog.h"
 #include "gui/styles/qafl/QaflCards.h"
 #include "gui/qafl/entry/QaflEdit.h"
+#include "gui/qafl/safety/QaflSafetySummary.h"
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflLayout.h"
@@ -1142,7 +1143,7 @@ private slots:
         const auto expectedTile = [](const Entry* entry, const QWidget* host, int size) {
             return letterTile(letters(entry->title()), letterTileHue(entry->title()), size, host->devicePixelRatioF());
         };
-        QCOMPARE(label->size(), cards ? QSize(60, 60) : QSize(24, 24));
+        QCOMPARE(label->size(), cards ? QSize(48, 48) : QSize(24, 24));
         QTRY_COMPARE(label->pixmap().toImage(), expectedTile(sample, label, label->width()).toImage());
         QCOMPARE(listIcon(sample).toImage(), expectedTile(sample, view, ColumnTileSize).toImage());
         QCOMPARE(listIcon(sample, QIcon::Selected).toImage(), listIcon(sample).toImage());
@@ -1275,7 +1276,7 @@ private slots:
         QCOMPARE(custom->iconUuid(), customUuid);
 
         setListStyle(cards ? ListStyle::Columns : ListStyle::Cards);
-        QTRY_COMPARE(label->size(), cards ? QSize(24, 24) : QSize(60, 60));
+        QTRY_COMPARE(label->size(), cards ? QSize(24, 24) : QSize(48, 48));
         QTRY_COMPARE(label->pixmap().toImage(), expectedTile(sample, label, label->width()).toImage());
 
         // Tiles continue to follow the Qafl palette when the built-in icon style is Classic.
@@ -1482,11 +1483,32 @@ private slots:
         QTRY_VERIFY(star->isVisible());
         QVERIFY(star->isEnabled());
         QVERIFY(star->autoRaise());
-        QCOMPARE(star->size(), QSize(28, 28));
+        QCOMPARE(star->size(), QSize(32, 32));
         QVERIFY(!star->isChecked());
         QCOMPARE(star->accessibleName(), QStringLiteral("Add to Favorites"));
         QCOMPARE(star->accessibleName(), star->toolTip());
-        QVERIFY(copyUser->isVisible() && copyPassword->isVisible() && copyUrl->isVisible());
+        QVERIFY(copyUser->isHidden() && copyPassword->isHidden() && copyUrl->isHidden());
+        auto* usernameRow = preview->findChild<QWidget*>(QStringLiteral("qaflUsernameRow"));
+        auto* passwordRow = preview->findChild<QWidget*>(QStringLiteral("qaflPasswordRow"));
+        auto* websiteRow = preview->findChild<QWidget*>(QStringLiteral("qaflWebsiteBlock"));
+        QVERIFY(usernameRow && passwordRow && websiteRow);
+        const auto focusRow = [](QWidget* row) {
+            for (int i = 0; i < 100; ++i) {
+                QTest::mouseMove(row, QPoint(8, 8));
+                row->setFocus();
+                QCoreApplication::processEvents();
+                if (row->hasFocus()) {
+                    break;
+                }
+                QTest::qWait(20);
+            }
+        };
+        focusRow(usernameRow);
+        QTRY_VERIFY(copyUser->isVisible());
+        focusRow(passwordRow);
+        QTRY_VERIFY(copyPassword->isVisible());
+        focusRow(websiteRow);
+        QTRY_VERIFY(copyUrl->isVisible());
 
         const auto originalTags = sample->tagList();
         const auto previousModified = sample->timeInfo().lastModificationTime();
@@ -2883,7 +2905,7 @@ private slots:
         auto* totpValue = preview->findChild<QLabel*>("qaflTotpValue");
         auto* totpRing = preview->findChild<QWidget*>("entryTotpProgress");
         auto* strengthWord = preview->findChild<QLabel*>("qaflStrengthBadge");
-        auto* strengthRing = preview->findChild<QWidget*>("qaflStrengthRing");
+        auto* strengthDot = preview->findChild<QWidget*>("qaflStrengthDot");
         auto* urlLabel = preview->findChild<ElidedLabel*>("entryUrlLabel");
         auto* notesEdit = preview->findChild<QTextEdit*>("entryNotesTextEdit");
         auto* tagsList = preview->findChild<TagsEdit*>("entryTagsList");
@@ -2896,7 +2918,7 @@ private slots:
         auto* attributesBlock = preview->findChild<QWidget*>("qaflAttributesBlock");
         auto* attachmentsBlock = preview->findChild<QWidget*>("qaflAttachmentsBlock");
         QVERIFY(topBar && breadcrumb && star && fill && openSite && edit && more && icon && title && fieldsCard && usernameRow
-                && passwordRow && totpRow && totpValue && totpRing && strengthWord && strengthRing && urlLabel
+                && passwordRow && totpRow && totpValue && totpRing && strengthWord && strengthDot && urlLabel
                 && notesEdit && tagsList && safety && lastEdited && timestampsDetails && createdLabel && modifiedLabel
                 && expirationLabel && attributesBlock && attachmentsBlock);
 
@@ -2911,28 +2933,29 @@ private slots:
         QVERIFY(fill->property("qaflPrimaryButton").toBool());
         QVERIFY(edit->property("qaflSecondaryButton").toBool());
 
-        // 3. Title block (60 px icon, 23 px DemiBold title) and bordered fields card (>= 44 px rows).
-        QCOMPARE(icon->size(), QSize(60, 60));
+        // 3. Title block (48 px icon, Title type) and bordered fields card (>= 44 px rows).
+        QCOMPARE(icon->size(), QSize(48, 48));
         QCOMPARE(title->font().weight(), QFont::DemiBold);
-        QVERIFY(title->font().pointSizeF() > Qafl::Type::body().pointSizeF() + 4.0);
+        QVERIFY(title->font().pointSizeF() > Qafl::Type::body().pointSizeF());
         QVERIFY(fieldsCard->isVisible());
         QVERIFY(usernameRow->height() >= 44);
         QVERIFY(passwordRow->height() >= 44);
         QVERIFY(totpRow->isVisible() && totpRow->height() >= 44);
         QVERIFY(yOf(usernameRow) < yOf(passwordRow));
         QVERIFY(yOf(passwordRow) < yOf(totpRow));
-        QVERIFY(strengthWord->isVisible() && strengthRing->isVisible());
+        QVERIFY(strengthWord->isVisible() && strengthDot->isVisible());
 
-        // 4. Website is the final credential row, followed by verification and shared sections.
+        // 4. One-time code sits between password and website; safety (when shown)
+        // is the first row of the field card; custom fields are field-card rows.
         QVERIFY(fieldsCard->isAncestorOf(urlLabel));
         QVERIFY(yOf(passwordRow) < yOf(urlLabel));
-        QVERIFY(yOf(urlLabel) < yOf(totpRow));
+        QVERIFY(yOf(totpRow) < yOf(urlLabel));
         QVERIFY(yOf(totpRow) < yOf(notesEdit));
-        QVERIFY(yOf(tagsList) < yOf(topBar));
-        QVERIFY(yOf(notesEdit) < yOf(safety));
+        QVERIFY(yOf(safety) < yOf(notesEdit));
         QVERIFY(yOf(safety) < yOf(lastEdited));
-        QVERIFY(attributesBlock->isVisible());
-        QVERIFY(attachmentsBlock->isVisible());
+        QVERIFY(!attributesBlock->isVisible());
+        QVERIFY(preview->findChild<QWidget*>("qaflCustomFieldRow") != nullptr);
+        QVERIFY(attachmentsBlock->isVisible() == attachmentsBlock->isVisibleTo(preview));
 
         QVERIFY(!lastEdited->isChecked());
         QVERIFY(!timestampsDetails->isVisible());
@@ -2968,7 +2991,14 @@ private slots:
 
         // 6. Copy password through existing DatabaseWidget action & clipboard clear timer unchanged.
         auto* copyPw = preview->findChild<QToolButton*>("qaflCopyPassword");
-        QVERIFY(copyPw && copyPw->isVisible());
+        QVERIFY(copyPw);
+        for (int i = 0; i < 100 && !copyPw->isVisible(); ++i) {
+            QTest::mouseMove(passwordRow, QPoint(8, 8));
+            passwordRow->setFocus();
+            QCoreApplication::processEvents();
+            QTest::qWait(20);
+        }
+        QVERIFY(copyPw->isVisible());
         copyPw->click();
         QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("SuperSecret!Pass#99"));
         QCOMPARE(clipboard()->secondsToClear(), 8);
@@ -2990,7 +3020,7 @@ private slots:
         QCOMPARE(preview->findChild<QWidget*>("qaflTotpRow"), totpRow);
         QCOMPARE(preview->findChild<QLabel*>("qaflTotpValue"), totpValue);
         QCOMPARE(preview->findChild<QLabel*>("qaflStrengthBadge"), strengthWord);
-        QCOMPARE(preview->findChild<QWidget*>("qaflStrengthRing"), strengthRing);
+        QCOMPARE(preview->findChild<QWidget*>("qaflStrengthDot"), strengthDot);
         QCOMPARE(preview->findChild<QWidget*>("qaflSafetySummary"), safety);
         QCOMPARE(preview->findChild<QToolButton*>("qaflLastEditedToggle"), lastEdited);
         QCOMPARE(preview->findChild<QWidget*>("qaflTimestampsDetails"), timestampsDetails);
@@ -3178,7 +3208,7 @@ private slots:
         QCOMPARE(password->width(), user->width());
         QCOMPARE(tags->width(), user->width());
         QCOMPARE(tags->accessibleDescription(), QString("Add tag"));
-        QCOMPARE(strength->height(), 4);
+        QCOMPARE(strength->height(), 3);
         QLabel* userLabel = nullptr;
         for (auto* label : fixture.card()->findChildren<QLabel*>()) {
             if (label->buddy() == user) {
@@ -3281,7 +3311,7 @@ private slots:
         QVERIFY(!existingValue->isAncestorOf(existingRemove));
         auto* fieldMenu = fixture.card()->findChild<QMenu*>("qaflEditFieldMenu");
         QVERIFY(fieldMenu);
-        QCOMPARE(fieldMenu->actions().size(), 9);
+        QCOMPARE(fieldMenu->actions().size(), 8);
         for (auto* action : fieldMenu->actions()) {
             QVERIFY2(!action->icon().isNull(), qPrintable(action->text()));
         }
@@ -3313,7 +3343,7 @@ private slots:
         const auto filename = QFileInfo(path).fileName();
         QVERIFY(attachment.write("Fixture attachment") > 0);
         attachment.close();
-        auto* attach = fixture.fieldAction("Attach a file");
+        auto* attach = fixture.card()->findChild<QPushButton*>("qaflEditAttachFile");
         QVERIFY(attach);
         const auto nativeDialogs = qApp->testAttribute(Qt::AA_DontUseNativeDialogs);
         qApp->setAttribute(Qt::AA_DontUseNativeDialogs);
@@ -3326,7 +3356,7 @@ private slots:
             picker->selectFile(path);
             QMetaObject::invokeMethod(picker, "accept", Qt::QueuedConnection);
         });
-        attach->trigger();
+        attach->click();
         QVERIFY(!entry->attachments()->hasKey(filename));
 
         auto* totp = fixture.fieldAction("One-time code (2FA)");
@@ -3569,7 +3599,7 @@ private slots:
             QCOMPARE(generate->x() < passwordReveal->x(), rtl);
             QCOMPARE(passwordReveal->geometry().center().x() < password->width() / 2, rtl);
             QVERIFY(strengthLabel->isVisible());
-            QCOMPARE(strength->height(), 4);
+            QCOMPARE(strength->height(), 3);
             QCOMPARE(strengthLabel->x() < strength->x(), rtl);
             QVERIFY(attrValue->rect().contains(attrReveal->geometry()));
             QCOMPARE(attrReveal->geometry().center().x() < attrValue->width() / 2, rtl);
@@ -3615,6 +3645,383 @@ private slots:
         }
     }
 
+    void testItemViewHeaderMetaAndCopyReveal()
+    {
+        setListStyle(ListStyle::Cards);
+        const auto clock = CardClock::install();
+        Entry* sample = nullptr;
+        auto db = makeCardsDatabase(sample);
+        DatabaseWidget widget(db);
+        widget.resize(1280, 800);
+        widget.show();
+        widget.entryView()->setCurrentEntry(sample);
+        auto* preview = widget.findChild<EntryPreviewWidget*>();
+        QVERIFY(preview);
+        QTRY_VERIFY(preview->isVisible());
+        QCoreApplication::processEvents();
+
+        // No type word in the header.
+        for (auto* label : preview->findChildren<QLabel*>()) {
+            if (label->isVisible()) {
+                QVERIFY2(label->text() != QStringLiteral("Login"), qPrintable(label->objectName()));
+            }
+        }
+        auto* title = preview->findChild<ElidedLabel*>(QStringLiteral("entryTitleLabel"));
+        auto* breadcrumb = preview->findChild<ElidedLabel*>(QStringLiteral("qaflEntryGroupPath"));
+        QVERIFY(title && breadcrumb);
+        QCOMPARE(title->toolTip(), QStringLiteral("Cedar Health Portal"));
+        QCOMPARE(breadcrumb->toolTip(), breadcrumb->rawText());
+        QCOMPARE(breadcrumb->elideMode(), Qt::ElideMiddle);
+        QCOMPARE(preview->findChild<QLabel*>(QStringLiteral("entryIcon"))->size(), QSize(48, 48));
+
+        // Meta line carries up to three tag chips, then a +N overflow chip.
+        QCOMPARE(preview->findChildren<QLabel*>(QStringLiteral("qaflMetaTagChip")).size(), 2);
+        sample->setTags(QStringLiteral("One; Two; Three; Four; Five"));
+        preview->setEntry(sample);
+        QCoreApplication::processEvents();
+        QCOMPARE(preview->findChildren<QLabel*>(QStringLiteral("qaflMetaTagChip")).size(), 3);
+        auto* overflow = preview->findChild<QLabel*>(QStringLiteral("qaflMetaTagOverflow"));
+        QVERIFY(overflow && overflow->isVisible());
+        QCOMPARE(overflow->text(), QStringLiteral("+2"));
+
+        // Copy stays hidden until the row is hovered/focused; the eye is always shown.
+        auto* copyUser = preview->findChild<QToolButton*>(QStringLiteral("qaflCopyUsername"));
+        auto* copyPassword = preview->findChild<QToolButton*>(QStringLiteral("qaflCopyPassword"));
+        auto* eye = preview->findChild<QToolButton*>(QStringLiteral("togglePasswordButton"));
+        auto* usernameRow = preview->findChild<QWidget*>(QStringLiteral("qaflUsernameRow"));
+        auto* passwordRow = preview->findChild<QWidget*>(QStringLiteral("qaflPasswordRow"));
+        QVERIFY(copyUser && copyPassword && eye && usernameRow && passwordRow);
+        const auto reveal = [](QWidget* row, QToolButton* button) {
+            for (int i = 0; i < 100 && !button->isVisible(); ++i) {
+                QTest::mouseMove(row, QPoint(8, 8));
+                row->setFocus();
+                QCoreApplication::processEvents();
+                QTest::qWait(20);
+            }
+        };
+        QTRY_VERIFY(!copyUser->isVisible() && !copyPassword->isVisible());
+        QVERIFY(eye->isVisible());
+        reveal(usernameRow, copyUser);
+        QVERIFY(copyUser->isVisible());
+
+        // Enter and Ctrl+C on a focused row copy its value.
+        clipboard()->clearCopiedText();
+        reveal(passwordRow, copyPassword);
+        QVERIFY(copyPassword->isVisible());
+        passwordRow->setFocus();
+        QTest::keyClick(passwordRow, Qt::Key_Return);
+        QCOMPARE(QApplication::clipboard()->text(), sample->password());
+        clipboard()->clearCopiedText();
+        reveal(usernameRow, copyUser);
+        usernameRow->setFocus();
+        QTest::keyClick(usernameRow, Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(QApplication::clipboard()->text(), sample->username());
+    }
+
+    void testItemViewAddTotpRowAndSafetyRow()
+    {
+        setListStyle(ListStyle::Cards);
+        const auto clock = CardClock::install();
+        Entry* sample = nullptr;
+        auto db = makeCardsDatabase(sample);
+        auto* personal = db->rootGroup();
+        auto* weak = addEntry(personal, QStringLiteral("Weak Login"), QStringLiteral("weak@example.com"));
+        weak->setPassword(QStringLiteral("password"));
+        weak->setUrl(QStringLiteral("https://weak.example"));
+        auto* strongLogin = addEntry(personal, QStringLiteral("Strong Login"), QStringLiteral("strong@example.com"));
+        strongLogin->setPassword(QStringLiteral("Zq7!vR2#mK9$tL4@xW8&nP5^"));
+        strongLogin->setUrl(QStringLiteral("https://strong.example"));
+
+        DatabaseWidget widget(db);
+        widget.resize(1280, 800);
+        widget.show();
+        auto* preview = widget.findChild<EntryPreviewWidget*>();
+        QVERIFY(preview);
+
+        // Weak password: one safety row at the top of the field card, link rotates.
+        widget.entryView()->setCurrentEntry(weak);
+        QCoreApplication::processEvents();
+        auto* safety = preview->findChild<Qafl::SafetySummary::Section*>(QStringLiteral("qaflSafetySummary"));
+        auto* fieldsCard = preview->findChild<QWidget*>(QStringLiteral("qaflFieldsCard"));
+        QVERIFY(safety && fieldsCard && fieldsCard->isAncestorOf(safety));
+        QTRY_VERIFY(safety->isVisible());
+        QCOMPARE(safety->rowCount(), 1);
+        QCOMPARE(preview->findChild<QLabel*>(QStringLiteral("qaflSafetyText"))->text(),
+                 QStringLiteral("Replace this password with a stronger one."));
+        QVERIFY(safety->mapTo(preview, QPoint()).y()
+                < preview->findChild<QWidget*>(QStringLiteral("qaflUsernameRow"))->mapTo(preview, QPoint()).y());
+        QSignalSpy rotateSpy(safety, &Qafl::SafetySummary::Section::rotatePasswordRequested);
+        auto* action = preview->findChild<QPushButton*>(QStringLiteral("qaflSafetyAction"));
+        QVERIFY(action && action->isVisible());
+        QCOMPARE(action->text(), QStringLiteral("Change password"));
+        action->click();
+        QCOMPARE(rotateSpy.size(), 1);
+        QTRY_VERIFY(preview->findChild<QWidget*>(QStringLiteral("qaflGuidedRotation")) != nullptr);
+        preview->findChild<QPushButton*>(QStringLiteral("qaflRotateCancel"))->click();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+
+        // Strong password with no code: no safety row, no blue callout, quiet add row.
+        widget.entryView()->setCurrentEntry(strongLogin);
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(!safety->isVisible());
+        QCOMPARE(safety->rowCount(), 0);
+        for (auto* label : preview->findChildren<QLabel*>()) {
+            if (label->isVisible()) {
+                QVERIFY2(!label->text().contains(QStringLiteral("No verification code saved")),
+                         qPrintable(label->objectName()));
+            }
+        }
+        auto* addRow = preview->findChild<QWidget*>(QStringLiteral("qaflNoTotpRow"));
+        auto* addButton = preview->findChild<QPushButton*>(QStringLiteral("qaflNoTotpSetupBtn"));
+        QVERIFY(addRow && addRow->isVisible());
+        QVERIFY(addButton && addButton->isVisible());
+        QCOMPARE(addButton->text(), QStringLiteral("Add one-time code"));
+
+        // The add row opens the existing set-up menu.
+        QStringList menuActions;
+        QTimer::singleShot(0, [&menuActions] {
+            auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+            QVERIFY(menu);
+            QCOMPARE(menu->objectName(), QStringLiteral("qaflNoTotpSetupMenu"));
+            for (auto* menuAction : menu->actions()) {
+                if (!menuAction->text().isEmpty()) {
+                    menuActions << menuAction->text();
+                }
+            }
+            menu->close();
+        });
+        addButton->click();
+        QCOMPARE(menuActions,
+                 (QStringList{QStringLiteral("Scan QR from screen"),
+                              QStringLiteral("Read QR from clipboard"),
+                              QStringLiteral("Import QR image…"),
+                              QStringLiteral("Enter setup key manually")}));
+    }
+
+    void testItemViewNotesCollapse()
+    {
+        setListStyle(ListStyle::Cards);
+        const auto clock = CardClock::install();
+        Entry* sample = nullptr;
+        auto db = makeCardsDatabase(sample);
+        QStringList lines;
+        for (int i = 1; i <= 12; ++i) {
+            lines << QStringLiteral("Note line %1").arg(i);
+        }
+        sample->setNotes(lines.join(QChar('\n')));
+        DatabaseWidget widget(db);
+        widget.resize(1280, 800);
+        widget.show();
+        widget.entryView()->setCurrentEntry(sample);
+        auto* preview = widget.findChild<EntryPreviewWidget*>();
+        QVERIFY(preview);
+        QCoreApplication::processEvents();
+        auto* notes = preview->findChild<QTextEdit*>(QStringLiteral("entryNotesTextEdit"));
+        auto* showMore = preview->findChild<QPushButton*>(QStringLiteral("qaflNotesShowMore"));
+        QVERIFY(notes && showMore);
+        QTRY_VERIFY(showMore->isVisible());
+        QCOMPARE(showMore->text(), QStringLiteral("Show more"));
+        const int collapsedHeight = notes->height();
+        showMore->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(showMore->text(), QStringLiteral("Show less"));
+        QVERIFY(notes->height() > collapsedHeight);
+        showMore->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(showMore->text(), QStringLiteral("Show more"));
+        QCOMPARE(notes->height(), collapsedHeight);
+    }
+
+    void testItemViewMoreMenuContents()
+    {
+        setListStyle(ListStyle::Cards);
+        const auto clock = CardClock::install();
+        Entry* sample = nullptr;
+        auto db = makeCardsDatabase(sample);
+        auto widget = std::make_unique<DatabaseWidget>(db);
+        auto* tabs = m_mainWindow->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs);
+        tabs->addDatabaseTab(widget.get());
+        const auto detach = qScopeGuard([this, tabs, &widget] {
+            tabs->removeTab(tabs->indexOf(widget.get()));
+            m_mainWindow->hide();
+        });
+        m_mainWindow->resize(1280, 800);
+        m_mainWindow->show();
+        widget->entryView()->setCurrentEntry(sample);
+        auto* preview = widget->findChild<EntryPreviewWidget*>();
+        QVERIFY(preview);
+        preview->show();
+        QCoreApplication::processEvents();
+
+        auto* attach = preview->findChild<QAction*>(QStringLiteral("qaflMoreAttachFile"));
+        auto* autoType = preview->findChild<QAction*>(QStringLiteral("qaflMoreAutoType"));
+        auto* advanced = preview->findChild<QAction*>(QStringLiteral("qaflMoreAdvancedProperties"));
+        auto* largeType = preview->findChild<QAction*>(QStringLiteral("qaflMoreLargeType"));
+        QVERIFY(attach && autoType && advanced && largeType);
+        QCOMPARE(attach->text(), QStringLiteral("Attach a file"));
+        QCOMPARE(advanced->text(), QStringLiteral("Advanced item properties"));
+
+        auto* more = preview->findChild<QToolButton*>(QStringLiteral("qaflItemMoreButton"));
+        QVERIFY(more);
+        QTRY_VERIFY(more->isVisible());
+        more->click();
+        QCoreApplication::processEvents();
+        auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+        QVERIFY(menu);
+        QVERIFY(menu->actions().contains(attach));
+        QVERIFY(menu->actions().contains(autoType));
+        QVERIFY(menu->actions().contains(advanced));
+        QVERIFY(menu->actions().contains(largeType));
+        menu->close();
+        QCoreApplication::processEvents();
+        QVERIFY(!menu->actions().contains(attach));
+    }
+
+    void testEditCardOrderHeaderAndTotp()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        auto* widget = fixture.widget.get();
+        widget->switchToEntryEdit();
+        auto* card = fixture.card();
+        QVERIFY(card);
+        auto* title = card->findChild<QLineEdit*>(QStringLiteral("qaflEditTitle"));
+        auto* user = card->findChild<QLineEdit*>(QStringLiteral("qaflEditUsername"));
+        auto* password = card->findChild<QLineEdit*>(QStringLiteral("qaflEditPassword"));
+        auto* website = card->findChild<QLineEdit*>(QStringLiteral("qaflEditWebsite"));
+        QVERIFY(title && user && password && website);
+        QCoreApplication::processEvents();
+        QVERIFY(title->mapTo(card, QPoint()).y() < user->mapTo(card, QPoint()).y());
+        QVERIFY(user->mapTo(card, QPoint()).y() < password->mapTo(card, QPoint()).y());
+        QVERIFY(password->mapTo(card, QPoint()).y() < website->mapTo(card, QPoint()).y());
+        QCOMPARE(title->height(), 36);
+        QCOMPARE(card->findChild<QProgressBar*>(QStringLiteral("qaflEditStrength"))->height(), 3);
+
+        bool sawEditItem = false;
+        for (auto* label : card->findChildren<QLabel*>()) {
+            QVERIFY2(!label->text().startsWith(QStringLiteral("Save with")), qPrintable(label->text()));
+            sawEditItem = sawEditItem || label->text() == QStringLiteral("Edit item");
+        }
+        QVERIFY(sawEditItem);
+        auto* save = card->findChild<QPushButton*>(QStringLiteral("qaflEditSave"));
+        QVERIFY(save);
+        QVERIFY(save->toolTip().contains(QStringLiteral("Ctrl+S")));
+
+        // No code yet: one paste field with the scan button and the step-by-step link.
+        auto* paste = card->findChild<QLineEdit*>(QStringLiteral("qaflEditOtpPaste"));
+        auto* scan = card->findChild<QToolButton*>(QStringLiteral("qaflEditTotpScanQr"));
+        auto* stepLink = card->findChild<QLabel*>(QStringLiteral("qaflEditTotpSetup"));
+        QVERIFY(paste && paste->isVisible());
+        QCOMPARE(paste->placeholderText(), QStringLiteral("Paste a setup key or otpauth:// link"));
+        QVERIFY(scan && scan->isVisible());
+        QCOMPARE(scan->toolTip(), QStringLiteral("Scan QR code"));
+        QVERIFY(stepLink && stepLink->isVisible());
+        QVERIFY(stepLink->text().contains(QStringLiteral("Set up step by step")));
+        QVERIFY(!card->findChild<QLabel*>(QStringLiteral("qaflEditTotpStatus"))->isVisible());
+
+        // The step-by-step link runs the existing set-up flow.
+        QMetaObject::invokeMethod(stepLink,
+                                  "linkActivated",
+                                  Qt::DirectConnection,
+                                  Q_ARG(QString, QStringLiteral("setup")));
+        QCoreApplication::processEvents();
+        auto* dialog = card->findChild<TotpSetupDialog*>();
+        QVERIFY(dialog);
+        dialog->reject();
+        QCoreApplication::processEvents();
+
+        // Pasting a valid setup key switches to the saved state.
+        paste->setFocus();
+        QTest::keyClicks(paste, QStringLiteral("JBSWY3DPEHPK3PXP"));
+        QCoreApplication::processEvents();
+        auto* status = card->findChild<QLabel*>(QStringLiteral("qaflEditTotpStatus"));
+        QVERIFY(status && status->isVisible());
+        QCOMPARE(status->text(), QStringLiteral("One-time code saved"));
+        QVERIFY(!paste->isVisible());
+        QVERIFY(card->findChild<QLabel*>(QStringLiteral("qaflEditTotpChange"))->isVisible());
+        fixture.cancel();
+    }
+
+    void testEditCardMoreOptionsDisclosure()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        auto* entry = fixture.entry;
+        entry->setTags({});
+        entry->attributes()->remove(QStringLiteral("Recovery ID"));
+        entry->attachments()->clear();
+        auto* widget = fixture.widget.get();
+        widget->switchToEntryEdit();
+        auto* card = fixture.card();
+        QVERIFY(card);
+        auto* toggle = card->findChild<QToolButton*>(QStringLiteral("qaflEditMoreOptions"));
+        auto* body = card->findChild<QWidget*>(QStringLiteral("qaflEditMoreOptionsBody"));
+        QVERIFY(toggle && body);
+        QVERIFY(!toggle->isChecked());
+        QVERIFY(!body->isVisible());
+
+        toggle->setFocus();
+        QTest::keyClick(toggle, Qt::Key_Return);
+        QCoreApplication::processEvents();
+        QVERIFY(toggle->isChecked());
+        QVERIFY(body->isVisible());
+        QVERIFY(card->findChild<QWidget*>("qaflEditTags") != nullptr);
+        auto* moreLink = card->findChild<QLabel*>(QStringLiteral("qaflEditMore"));
+        QVERIFY(moreLink && moreLink->text().contains(QStringLiteral("Advanced: Auto-Type, history, expiry")));
+        QVERIFY(card->findChild<QPushButton*>(QStringLiteral("qaflEditAttachFile")) != nullptr);
+        fixture.cancel();
+
+        // An item that already has tags opens More options automatically.
+        entry->setTags(QStringLiteral("Work"));
+        widget->switchToEntryEdit();
+        card = fixture.card();
+        QVERIFY(card);
+        toggle = card->findChild<QToolButton*>(QStringLiteral("qaflEditMoreOptions"));
+        body = card->findChild<QWidget*>(QStringLiteral("qaflEditMoreOptionsBody"));
+        QVERIFY(toggle && body);
+        QVERIFY(toggle->isChecked());
+        QVERIFY(body->isVisible());
+        fixture.cancel();
+    }
+
+    void testEditCardKeyboardSaveAndEscape()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        auto* widget = fixture.widget.get();
+        auto* entry = fixture.entry;
+        widget->switchToEntryEdit();
+        auto* card = fixture.card();
+        QVERIFY(card);
+        auto* title = card->findChild<QLineEdit*>(QStringLiteral("qaflEditTitle"));
+        QVERIFY(title);
+        title->setFocus();
+        title->setText(QStringLiteral("Keyboard Saved Title"));
+        QTest::keyClick(title, Qt::Key_S, Qt::ControlModifier);
+        QCoreApplication::processEvents();
+        QVERIFY(!fixture.card());
+        QCOMPARE(entry->title(), QStringLiteral("Keyboard Saved Title"));
+
+        widget->switchToEntryEdit();
+        card = fixture.card();
+        QVERIFY(card);
+        title = card->findChild<QLineEdit*>(QStringLiteral("qaflEditTitle"));
+        title->setFocus();
+        title->setText(QStringLiteral("Unsaved Title"));
+        bool prompted = false;
+        QTimer::singleShot(0, [&prompted] {
+            auto* sheet = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            QVERIFY(sheet && sheet->objectName() == QStringLiteral("qaflEditUnsavedSheet"));
+            auto* keep = sheet->findChild<QPushButton*>(QStringLiteral("qaflEditUnsavedCancel"));
+            QVERIFY(keep);
+            prompted = true;
+            keep->click();
+        });
+        QTest::keyClick(title, Qt::Key_Escape);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QVERIFY(prompted);
+        QVERIFY(fixture.card() != nullptr);
+        QCOMPARE(entry->title(), QStringLiteral("Keyboard Saved Title"));
+        fixture.cancel();
+    }
     void rtlBidiNumeralsAndArabicTranslations()
     {
         const auto hasEasternArabicDigits = [](const QString& text) {
@@ -3906,6 +4313,11 @@ private:
                                 std::pair{"Copy password", "passwordScrollArea"},
                                 std::pair{"Copy URL", "entryUrlLabel"}};
         QCoreApplication::processEvents();
+        const auto detailsBody = preview->findChild<QWidget*>("qaflDetailsBody");
+        const bool cardsMode = detailsBody && !detailsBody->isHidden();
+        const std::array rows{std::pair{"qaflUsernameRow", "entryUsernameLabel"},
+                              std::pair{"qaflPasswordRow", "passwordScrollArea"},
+                              std::pair{"qaflWebsiteBlock", "entryUrlLabel"}};
         for (const auto& [name, valueName] : fields) {
             const auto text = EntryPreviewWidget::tr(name);
             const auto it = std::find_if(buttons.cbegin(), buttons.cend(), [&text](const auto button) {
@@ -3913,10 +4325,22 @@ private:
             });
             QVERIFY2(it != buttons.cend(), name);
             const auto button = *it;
-            QVERIFY2(button->isVisible(), name);
+            if (cardsMode) {
+                // Copy buttons stay hidden until their row is hovered or focused.
+                const auto rowIt = std::find_if(rows.cbegin(), rows.cend(), [valueName](const auto& pair) {
+                    return pair.second == valueName;
+                });
+                QVERIFY(rowIt != rows.cend());
+                auto* row = preview->findChild<QWidget*>(QString::fromLatin1(rowIt->first));
+                QVERIFY(row);
+                QVERIFY2(!button->isVisible(), name);
+                QTest::mouseMove(row, QPoint(8, 8));
+                QTRY_VERIFY2(button->isVisible(), name);
+            } else {
+                QVERIFY2(button->isVisible(), name);
+            }
             QCOMPARE(button->toolTip(), button->accessibleName());
-            const auto detailsBody = preview->findChild<QWidget*>("qaflDetailsBody");
-            const QSize expectedActionSize = (detailsBody && !detailsBody->isHidden()) ? QSize(28, 28) : QSize(24, 24);
+            const QSize expectedActionSize = cardsMode ? QSize(28, 28) : QSize(24, 24);
             QCOMPARE(button->size(), expectedActionSize);
             QCOMPARE(button->iconSize(), iconSize);
             QVERIFY(button->autoRaise());
@@ -3933,6 +4357,13 @@ private:
             value->hide();
             QVERIFY(!button->isVisible());
             value->show();
+            if (cardsMode) {
+                const auto rowIt = std::find_if(rows.cbegin(), rows.cend(), [valueName](const auto& pair) {
+                    return pair.second == valueName;
+                });
+                auto* row = preview->findChild<QWidget*>(QString::fromLatin1(rowIt->first));
+                QTest::mouseMove(row, QPoint(9, 9));
+            }
             QVERIFY(button->isVisible());
         }
         QCoreApplication::processEvents();

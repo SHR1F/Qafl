@@ -294,6 +294,7 @@ namespace Qafl::Edit::detail
             seed->setEchoMode(QLineEdit::Password);
             connect(dialog, &QDialog::finished, seed, [seed] { seed->setText({}); });
         }
+        connect(dialog, &QDialog::finished, this, [this] { refreshTotpStatus(); });
         dialog->open();
     }
 

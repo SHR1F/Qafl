@@ -123,16 +123,110 @@ namespace Qafl::Layout
         void PreviewCard::updateHeading()
         {
             m_ui->entryTitleLabel->setRawText(m_active ? m_title : m_fullTitle);
+            m_ui->entryTitleLabel->setToolTip(m_active ? m_title : QString());
             if (m_active) {
                 m_ui->entryTitleLabel->setLayoutDirection(hasRtl(m_title) ? Qt::RightToLeft : Qt::LeftToRight);
                 m_itemType->setText(m_entry ? NewItem::typeName(NewItem::detectType(m_entry)) : QString());
+                m_itemType->hide();
                 m_groupPath->setRawText(m_path);
+                m_groupPath->setToolTip(m_path);
                 const bool hasPath = !m_groupPath->rawText().isEmpty();
                 m_folderIcon->setVisible(hasPath);
                 m_groupPath->setVisible(true);
             } else {
                 m_folderIcon->hide();
                 m_groupPath->hide();
+            }
+        }
+
+        void PreviewCard::rebuildMetaTags(const Entry* entry)
+        {
+            if (!m_metaTagsLayout) {
+                return;
+            }
+            while (auto* item = m_metaTagsLayout->takeAt(0)) {
+                delete item->widget();
+                delete item;
+            }
+            const auto tags = entry ? previewTags(entry) : QStringList{};
+            const int shown = qMin(3, tags.size());
+            for (int i = 0; i < shown; ++i) {
+                auto* chip = new MetaTagChip(m_metaTagsHost);
+                chip->setText(tags.at(i));
+                chip->setToolTip(tags.at(i));
+                m_metaTagsLayout->addWidget(chip, 0, Qt::AlignVCenter);
+            }
+            if (tags.size() > shown) {
+                auto* chip = new MetaTagChip(m_metaTagsHost);
+                chip->setObjectName(QStringLiteral("qaflMetaTagOverflow"));
+                chip->setText(QStringLiteral("+%1").arg(tags.size() - shown));
+                chip->setToolTip(tags.join(QStringLiteral(", ")));
+                m_metaTagsLayout->addWidget(chip, 0, Qt::AlignVCenter);
+            }
+            m_metaTagsHost->setVisible(shown > 0);
+        }
+
+        void PreviewCard::showPasswordLargeType()
+        {
+            if (!m_active || !m_entry || m_entry->password().isEmpty()) {
+                return;
+            }
+            const QString secret = m_entry->resolveMultiplePlaceholders(m_entry->password());
+            if (!secret.isEmpty()) {
+                Cockpit::showLargeType(m_preview, m_title, secret, databaseWidget(m_preview));
+            }
+        }
+
+        QMenu* PreviewCard::findEntryContextMenu()
+        {
+            auto* window = m_preview->window();
+            if (!window) {
+                return nullptr;
+            }
+            auto* autoTypeAction = window->findChild<QAction*>(QStringLiteral("actionEntryAutoType"));
+            if (!autoTypeAction) {
+                return nullptr;
+            }
+            for (auto* menu : window->findChildren<QMenu*>()) {
+                if (menu->parentWidget() == window && menu->actions().contains(autoTypeAction)) {
+                    return menu;
+                }
+            }
+            return nullptr;
+        }
+
+        void PreviewCard::augmentEntryContextMenu(QMenu* menu)
+        {
+            if (!menu || m_augmentedMenu == menu) {
+                return;
+            }
+            unaugmentEntryContextMenu(menu);
+            auto addMenuAction = [menu](QAction* action) {
+                if (action && !menu->actions().contains(action)) {
+                    menu->addAction(action);
+                }
+            };
+            menu->addSeparator();
+            addMenuAction(m_moreLargeTypeAction);
+            addMenuAction(m_moreAttachAction);
+            addMenuAction(m_moreAutoTypeAction);
+            addMenuAction(m_moreAdvancedAction);
+            m_augmentedMenu = menu;
+            connect(menu, &QMenu::aboutToHide, this, [this, menu] { unaugmentEntryContextMenu(menu); });
+        }
+
+        void PreviewCard::unaugmentEntryContextMenu(QMenu* menu)
+        {
+            if (!menu) {
+                return;
+            }
+            for (auto* action : {m_moreLargeTypeAction, m_moreAttachAction, m_moreAutoTypeAction, m_moreAdvancedAction}) {
+                if (action) {
+                    menu->removeAction(action);
+                }
+            }
+            if (m_augmentedMenu == menu) {
+                m_augmentedMenu.clear();
             }
         }
 
@@ -160,64 +254,33 @@ namespace Qafl::Layout
             if (!m_active) {
                 return;
             }
-            const int btnH = Metrics::buttonHeightSmall();
-            // Decide compact from the scroll viewport width, not the row width: the row width is
-            // driven by this scroll area's minimum-size feedback (text-mode buttons raise the
-            // minimum width, icon-only buttons lower it), which otherwise alternates forever
-            // between the two sizes when shown at a narrow preview width.
-            int compactWidth = m_passwordRow ? m_passwordRow->width() : 0;
-            if (m_entryScroll && !m_entryScroll->isHidden() && m_entryScroll->viewport()) {
-                const int sideMargins =
-                    m_cardsBody ? m_cardsBody->contentsMargins().left() + m_cardsBody->contentsMargins().right() : 0;
-                compactWidth = m_entryScroll->viewport()->width() - sideMargins;
-            }
-            const bool compact = compactWidth > 0 && compactWidth < 460;
-            const QString revealLabel = m_ui->togglePasswordButton->isChecked() ? EntryPreviewWidget::tr("Hide")
-                                                                                : EntryPreviewWidget::tr("Reveal");
-            const struct
-            {
-                QToolButton* button;
-                QString text;
-                bool quiet;
-            } buttons[] = {
-                {m_ui->togglePasswordButton, revealLabel, false},
-                {m_largeTypePassword, EntryPreviewWidget::tr("Large type"), false},
-                {m_copyPassword, EntryPreviewWidget::tr("Copy"), true},
-                {m_copyUsername, EntryPreviewWidget::tr("Copy"), true},
-                {m_copyUrl, EntryPreviewWidget::tr("Copy"), true},
+            const int btn = Metrics::s(28);
+            auto styleGhost = [btn](QToolButton* button) {
+                if (!button) {
+                    return;
+                }
+                button->setAutoRaise(true);
+                button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+                button->setIconSize(Metrics::size(16, 16));
+                if (button->minimumSize() != QSize(btn, btn) || button->maximumSize() != QSize(btn, btn)) {
+                    button->setFixedSize(btn, btn);
+                }
             };
-            for (const auto& spec : buttons) {
-                if (!spec.button) {
-                    continue;
+            styleGhost(m_ui->togglePasswordButton);
+            styleGhost(m_copyPassword);
+            styleGhost(m_copyUsername);
+            styleGhost(m_copyUrl);
+            for (auto* button : {m_copyPassword, m_copyUsername, m_copyUrl}) {
+                if (auto* copyBtn = dynamic_cast<CopyActionButton*>(button)) {
+                    copyBtn->setQuietStyle(true);
                 }
-                if (auto* copyBtn = dynamic_cast<CopyActionButton*>(spec.button)) {
-                    copyBtn->setQuietStyle(spec.quiet && m_active);
-                }
-                const bool copied = spec.button->property("qaflCopied").toBool();
-                if (compact) {
-                    if (spec.button->toolButtonStyle() != Qt::ToolButtonIconOnly) {
-                        spec.button->setToolButtonStyle(Qt::ToolButtonIconOnly);
-                    }
-                    if (!spec.button->text().isEmpty()) {
-                        spec.button->setText({});
-                    }
-                    if (spec.button->minimumSize() != QSize(btnH, btnH)
-                        || spec.button->maximumSize() != QSize(btnH, btnH)) {
-                        spec.button->setFixedSize(btnH, btnH);
-                    }
-                } else {
-                    if (spec.button->toolButtonStyle() != Qt::ToolButtonTextBesideIcon) {
-                        spec.button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-                    }
-                    const QString desiredText = copied ? EntryPreviewWidget::tr("Copied") : spec.text;
-                    if (spec.button->text() != desiredText) {
-                        spec.button->setText(desiredText);
-                    }
-                    if (spec.button->minimumHeight() != btnH || spec.button->maximumHeight() != btnH
-                        || spec.button->maximumWidth() != QWIDGETSIZE_MAX) {
-                        spec.button->setMinimumSize(0, btnH);
-                        spec.button->setMaximumSize(QWIDGETSIZE_MAX, btnH);
-                    }
+            }
+            if (m_largeTypePassword) {
+                m_largeTypePassword->hide();
+            }
+            for (auto* row : {m_usernameRow, m_passwordRow, m_websiteBlock}) {
+                if (auto* hoverRow = dynamic_cast<HoverCopyRow*>(row)) {
+                    hoverRow->syncCopyVisibility();
                 }
             }
         }

@@ -31,6 +31,7 @@ class Database;
 class Entry;
 class QHBoxLayout;
 class QLabel;
+class QPushButton;
 
 // "Account safety" in the Qafl details card (DESIGN.md, batch 22a): a few calm rows about the selected item, each a
 // small status dot and translated status text. The only values shown are the reuse count and change date.
@@ -71,10 +72,7 @@ namespace Qafl::SafetySummary
     struct Summary
     {
         Row strength;
-        QList<Problem> problems; // the banner followed by any chips, in display order
-        QList<Row> rows;
-        QString passwordChangedText;
-        int historyCount = 0;
+        QList<Problem> problems; // everything that is wrong with this item, in display order
     };
 
     Summary summarize(const Entry* entry, const QDateTime& now = QDateTime::currentDateTime());
@@ -122,8 +120,6 @@ namespace Qafl::SafetySummary
         void changeEvent(QEvent* event) override;
 
     private:
-        class StatusLine;
-        class Attention;
         class Badge;
 
         void rebuild(bool allowDeferred = true);
@@ -131,11 +127,11 @@ namespace Qafl::SafetySummary
 
         QPointer<const Entry> m_entry;
         QHBoxLayout* const m_passwordRow;
-        Attention* m_attention;
         Badge* m_badge;
-        QLabel* m_title;
-        std::array<StatusLine*, 3> m_lines;
-        QLabel* m_metaLine;
+        QLabel* m_icon;
+        QLabel* m_text;
+        QPushButton* m_actionButton;
+        Action m_action = Action::None;
         Summary m_summary;
         bool m_available = false;
         bool m_reusePending = false;

@@ -185,9 +185,11 @@ private slots:
         QVERIFY(!largeBtn->isVisible());
 
         preview->setEntry(withPw);
-        QTRY_VERIFY(largeBtn->isVisible());
+        QVERIFY(!largeBtn->isVisible());
 
-        largeBtn->click();
+        auto* largeAction = preview->findChild<QAction*>("qaflMoreLargeType");
+        QVERIFY(largeAction);
+        largeAction->trigger();
         QPointer<QDialog> dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
         QVERIFY(dialog && dialog->objectName() == QStringLiteral("qaflLargeTypeDialog"));
         const auto tiles = dialog->findChildren<QWidget*>("qaflLargeTypeTile");
@@ -236,7 +238,15 @@ private slots:
         auto* copyPw = preview->findChild<QToolButton*>("qaflCopyPassword");
         auto* pill = preview->findChild<QToolButton*>("qaflClipboardCountdown");
         QVERIFY(copyPw && pill);
-        QTRY_VERIFY(copyPw->isVisible());
+        auto* passwordRow = preview->findChild<QWidget*>("qaflPasswordRow");
+        QVERIFY(passwordRow);
+        for (int i = 0; i < 100 && !copyPw->isVisible(); ++i) {
+            QTest::mouseMove(passwordRow, QPoint(8, 8));
+            passwordRow->setFocus();
+            QCoreApplication::processEvents();
+            QTest::qWait(20);
+        }
+        QVERIFY(copyPw->isVisible());
         QVERIFY(!pill->isVisible());
 
         copyPw->click();
@@ -347,14 +357,20 @@ private slots:
         auto* preview = widget.findChild<EntryPreviewWidget*>();
         QTRY_VERIFY(preview->isVisible());
 
-        // Plain metadata line (no green dot "Changed" row) and actionable banner button.
-        auto* meta = preview->findChild<QLabel*>("qaflPasswordMeta");
-        auto* actionBtn = preview->findChild<QPushButton*>("qaflAttentionAction");
-        QVERIFY(meta && meta->isVisible());
-        QVERIFY(meta->text().contains(QStringLiteral("Password changed ")));
-        QVERIFY(meta->text().contains(QStringLiteral("History (0)")));
+        // One safety row for the weak password; the "Last edited" line carries history,
+        // and the date is not repeated in a second footer line.
+        auto* footerMeta = preview->findChild<QLabel*>("qaflFooterMeta");
+        auto* lastEdited = preview->findChild<QToolButton*>("qaflLastEditedToggle");
+        auto* historyLink = preview->findChild<QPushButton*>("qaflHistoryLink");
+        auto* actionBtn = preview->findChild<QPushButton*>("qaflSafetyAction");
+        QVERIFY(footerMeta && !footerMeta->isVisible());
+        QVERIFY(lastEdited && lastEdited->isVisible());
+        QVERIFY(historyLink && historyLink->parentWidget() == lastEdited->parentWidget());
+        QVERIFY(historyLink && !historyLink->isVisible());
+        QCOMPARE(preview->findChild<QLabel*>("qaflSafetyText")->text(),
+                 QStringLiteral("Replace this password with a stronger one."));
         QVERIFY(actionBtn && actionBtn->isVisible());
-        QCOMPARE(actionBtn->text(), QStringLiteral("Guided Rotate"));
+        QCOMPARE(actionBtn->text(), QStringLiteral("Change password"));
 
         // Click Guided Rotate -> inline 3-step bar pinned above fields card.
         actionBtn->click();
@@ -411,10 +427,10 @@ private slots:
         QCOMPARE(weak->password(), copiedNew);
         QCOMPARE(weak->historyItems().size(), 1);
         QCOMPARE(weak->historyItems().constLast()->password(), originalPassword);
-        QTRY_VERIFY(meta->text().contains(QStringLiteral("History (1)")));
+        QTRY_VERIFY(historyLink->isVisible());
     }
 
-    void websiteFirstEditorAndCalmGenerator()
+    void titleFirstEditorAndCalmGenerator()
     {
         auto db = makeDatabase();
         auto* emptyLogin = addEntry(db, {}, QStringLiteral("Zq7!vR2#mK9$"), {}, QStringLiteral("sam@example.com"));
@@ -437,8 +453,8 @@ private slots:
         auto* title = card->findChild<QLineEdit*>("qaflEditTitle");
         QVERIFY(website && title);
         QCoreApplication::processEvents();
-        // Website sits above Title for Login items.
-        QVERIFY(website->mapTo(card, QPoint()).y() < title->mapTo(card, QPoint()).y());
+        // Title comes first; Website sits after Password.
+        QVERIFY(title->mapTo(card, QPoint()).y() < website->mapTo(card, QPoint()).y());
 
         // Auto-suggest Title from hostname while Title is empty.
         website->setText(QStringLiteral("https://login.github.com/signin"));

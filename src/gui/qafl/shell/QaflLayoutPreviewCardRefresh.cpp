@@ -187,6 +187,9 @@ namespace Qafl::Layout
                 m_typeCards->clearSecrets();
             }
             m_handledAttributes.clear();
+            clearDynamicRows();
+            rebuildMetaTags(nullptr);
+            m_notesExpanded = false;
             m_title.clear();
             m_fullTitle.clear();
             m_path.clear();
@@ -213,7 +216,7 @@ namespace Qafl::Layout
             refreshCopyButton(m_copyUsername, m_ui->entryUsernameLabel, !entry->username().isEmpty());
             refreshCopyButton(m_copyPassword, m_ui->entryPasswordLabel, !entry->password().isEmpty());
             refreshCopyButton(m_copyUrl, m_ui->entryUrlLabel, !entry->url().isEmpty());
-            m_largeTypePassword->setVisible(m_active && entry && !entry->password().isEmpty());
+            m_largeTypePassword->hide();
             updatePasswordActionChips();
             m_totp->setEntry(entry);
             m_safety->setEntry(entry);
@@ -243,15 +246,15 @@ namespace Qafl::Layout
                 m_ui->entryTabWidget->setCurrentIndex(0);
             }
             m_ui->groupTabWidget->setDocumentMode(cards);
-            m_ui->entryIcon->setFixedSize(cards ? Metrics::s(IconTheme::DetailTileSize) : Metrics::s(24),
-                                          cards ? Metrics::s(IconTheme::DetailTileSize) : Metrics::s(24));
+            m_ui->entryIcon->setFixedSize(cards ? Metrics::s(48) : Metrics::s(24),
+                                          cards ? Metrics::s(48) : Metrics::s(24));
             m_ui->groupIcon->setFixedSize(cards ? Metrics::s(32) : Metrics::s(24),
                                           cards ? Metrics::s(32) : Metrics::s(24));
 
             m_fill->setCardsMode(cards);
             m_fill->setEntry(m_entry);
             m_favorite->setFocusPolicy(Qt::TabFocus);
-            m_favorite->setFixedSize(cards ? Metrics::s(28) : Metrics::s(24), cards ? Metrics::s(28) : Metrics::s(24));
+            m_favorite->setFixedSize(cards ? Metrics::s(32) : Metrics::s(24), cards ? Metrics::s(32) : Metrics::s(24));
             m_favorite->setIconSize(cards ? Metrics::size(17, 17) : Metrics::size(16, 16));
 
             for (auto* button : {m_copyUsername,
@@ -266,6 +269,13 @@ namespace Qafl::Layout
                 button->setIconSize(Metrics::size(16, 16));
                 if (button == m_ui->toggleUsernameButton || button == m_ui->toggleEntryNotesButton) {
                     button->setProperty("qaflGhostToggle", cards);
+                }
+            }
+            for (auto* button : {m_copyUsername, m_copyPassword, m_copyUrl}) {
+                button->setFocusPolicy(cards ? Qt::NoFocus : Qt::TabFocus);
+                if (cards) {
+                    button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+                    button->setFixedSize(Metrics::s(28), Metrics::s(28));
                 }
             }
             if (!cards) {
@@ -314,9 +324,8 @@ namespace Qafl::Layout
                 m_passwordCol->addLayout(m_passwordHeaderRow);
                 m_passwordCol->addWidget(m_ui->passwordScrollArea);
                 m_passwordActions->addWidget(m_ui->togglePasswordButton, 0, Qt::AlignVCenter);
-                m_passwordActions->addWidget(m_largeTypePassword, 0, Qt::AlignVCenter);
                 m_passwordActions->addWidget(m_copyPassword, 0, Qt::AlignVCenter);
-                m_largeTypePassword->setVisible(m_entry && !m_entry->password().isEmpty());
+                m_largeTypePassword->hide();
                 m_clipboardCountdown->setActive(true);
 
                 m_websiteLayout->addWidget(m_ui->entryUrlTitleLabel);
@@ -326,6 +335,8 @@ namespace Qafl::Layout
                 m_notesLayout->addWidget(m_ui->entryNotesTitleLabel);
                 m_ui->entryNotesTitleLabel->hide();
                 m_notesLayout->addLayout(m_ui->horizontalLayout_3);
+                m_notesLayout->removeWidget(m_notesShowMoreBtn);
+                m_notesLayout->addWidget(m_notesShowMoreBtn, 0, Qt::AlignLeading);
 
                 m_tagsLayout->addWidget(m_ui->entryTagsTitleLabel);
                 m_ui->entryTagsTitleLabel->hide();
@@ -346,6 +357,16 @@ namespace Qafl::Layout
                 m_cardsContainer->show();
 
                 m_totp->setActive(true);
+                if (auto* totpValue = m_preview->findChild<QLabel*>(QStringLiteral("qaflTotpValue"))) {
+                    Type::apply(totpValue, Type::sectionHeading);
+                }
+                if (auto* totpProgress = m_preview->findChild<QWidget*>(QStringLiteral("entryTotpProgress"))) {
+                    totpProgress->setFixedSize(Metrics::s(16), Metrics::s(16));
+                }
+                if (auto* totpCopy = m_preview->findChild<QToolButton*>(QStringLiteral("qaflCopyTotp"))) {
+                    totpCopy->setToolButtonStyle(Qt::ToolButtonIconOnly);
+                    totpCopy->setFixedSize(Metrics::s(28), Metrics::s(28));
+                }
                 m_safety->setAvailable(true);
                 m_ui->entryUsernameLabel->setTextMargins(0, 0, 0, 0);
                 m_ui->entryAttributesTable->setMaximumHeight(Metrics::s(160));
@@ -482,10 +503,14 @@ namespace Qafl::Layout
 
         bool PreviewCard::eventFilter(QObject* watched, QEvent* event)
         {
+            if (watched == m_notesCard && (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave)) {
+                syncNotesCopyVisibility();
+            }
             if (watched == m_cardsContainer && m_active && event->type() == QEvent::KeyPress) {
                 const auto* key = static_cast<QKeyEvent*>(event);
                 if (key->modifiers() == Qt::NoModifier) {
-                    if (key->key() == Qt::Key_C && m_copyPassword && m_copyPassword->isVisible()) {
+                    if (key->key() == Qt::Key_C && m_copyPassword
+                        && m_copyPassword->property(CopyHasValueProperty).toBool()) {
                         m_copyPassword->click();
                         return true;
                     }
@@ -493,8 +518,8 @@ namespace Qafl::Layout
                         m_ui->togglePasswordButton->click();
                         return true;
                     }
-                    if (key->key() == Qt::Key_L && m_largeTypePassword && m_largeTypePassword->isVisible()) {
-                        m_largeTypePassword->click();
+                    if (key->key() == Qt::Key_L && m_entry && !m_entry->password().isEmpty()) {
+                        showPasswordLargeType();
                         return true;
                     }
                     if (key->key() == Qt::Key_E && m_edit && m_edit->isVisible()) {
@@ -571,7 +596,7 @@ namespace Qafl::Layout
 
         void PreviewCard::applyTypography(bool cards)
         {
-            Type::apply(m_ui->entryTitleLabel, cards ? Type::detailTitle : Type::title);
+            Type::apply(m_ui->entryTitleLabel, Type::title);
             Type::apply(m_ui->entryPasswordLabel, cards ? Type::fieldValueMono : Type::mono);
             Type::apply(m_ui->entryUsernameLabel, cards ? Type::fieldValue : Type::body);
             Type::apply(m_ui->entryUrlLabel, cards ? Type::fieldValue : Type::body);
@@ -708,12 +733,25 @@ namespace Qafl::Layout
             m_more->setToolTip(moreText);
             m_more->setAccessibleName(moreText);
             m_passkeyBadge->setText(EntryPreviewWidget::tr("Site-bound"));
-            if (m_noTotpTitle) {
-                m_noTotpTitle->setText(EntryPreviewWidget::tr("No verification code saved"));
-                m_noTotpSubtitle->setText(
-                    EntryPreviewWidget::tr("Add a one-time code to sign in faster and protect this account."));
-                m_noTotpSetupBtn->setText(EntryPreviewWidget::tr("Set up code"));
+            if (m_noTotpSetupBtn) {
+                m_noTotpSetupBtn->setText(EntryPreviewWidget::tr("Add one-time code"));
             }
+            if (m_historyLinkBtn) {
+                m_historyLinkBtn->setText(EntryPreviewWidget::tr("History"));
+            }
+            if (m_moreAttachAction) {
+                m_moreAttachAction->setText(EntryPreviewWidget::tr("Attach a file"));
+            }
+            if (m_moreAutoTypeAction) {
+                m_moreAutoTypeAction->setText(EntryPreviewWidget::tr("Auto-Type"));
+            }
+            if (m_moreAdvancedAction) {
+                m_moreAdvancedAction->setText(EntryPreviewWidget::tr("Advanced item properties"));
+            }
+            if (m_moreLargeTypeAction) {
+                m_moreLargeTypeAction->setText(EntryPreviewWidget::tr("Show in large type"));
+            }
+            updateNotesCollapse();
             if (m_notesCard) {
                 m_notesCard->setTitle(EntryPreviewWidget::tr("Notes"));
             }
@@ -751,7 +789,7 @@ namespace Qafl::Layout
             }
             if (m_noTotpIcon) {
                 m_noTotpIcon->setPixmap(
-                    icons()->icon(QStringLiteral("totp"), true, QColor(colors.info))
+                    icons()->icon(QStringLiteral("entry-new"), true, QColor(colors.accent))
                         .pixmap(m_noTotpIcon->size(), m_noTotpIcon->devicePixelRatioF()));
             }
             if (m_recoveryReveal) {
