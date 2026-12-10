@@ -15,18 +15,26 @@
 
 import { expect, test } from './fixtures';
 import {
-  axButtonVisible, clickAxButton, hostLog, hostLogText, siteUrl, vaultEntry, waitForHostLog,
+  capturedPageEvents, resetPageEvents, siteUrl, waitForPageEvent,
 } from './helpers';
 
 const LOGIN_HOST = 'login.qafl.test';
-// Distinct credentials per test: the shared fake host remembers saved
-// logins, and resubmitting an already-saved pair correctly offers no draft.
+// Distinct credentials per test: resubmitting an already-saved pair correctly
+// offers no save prompt. The save prompt itself is rendered by the in-page
+// UI (B5) from the background's saveDraft event; this spec verifies the
+// content-script side of the contract: loginSubmitted is sent with the
+// typed username, success yields loginSucceeded, and a visible error yields
+// loginFailed (which is what suppresses the prompt).
 const NEW_USERNAME = 'new-user@qafl.test';
 const NEW_PASSWORD = 'e2e-new-password-1';
 const NAV_USERNAME = 'nav-user@qafl.test';
 const NAV_PASSWORD = 'e2e-nav-password-1';
 const WRONG_USERNAME = 'wrong-user@qafl.test';
 const WRONG_PASSWORD = 'e2e-wrong-password-1';
+
+test.beforeEach(async ({ extContext }) => {
+  await resetPageEvents(extContext);
+});
 
 async function typeCredentials(
   page: import('@playwright/test').Page, username: string, password: string,
@@ -37,35 +45,29 @@ async function typeCredentials(
   await page.keyboard.type(password);
 }
 
-test('save prompt: wrong password shows no prompt and sends no set-login', async ({ sitePage: page }) => {
+test('no save after failure: wrong password reports loginFailed, never loginSucceeded', async ({ sitePage: page, extContext }) => {
   await page.goto(siteUrl(LOGIN_HOST, '/wrong.html'));
   await typeCredentials(page, WRONG_USERNAME, WRONG_PASSWORD);
   await page.locator('#sign-in').click();
   await expect(page.locator('#error')).toContainText('Invalid credentials');
-  await expect(page.locator('#wrong-form')).toBeVisible();
-  // The submit lookup reaches the fake desktop; the held draft is then
-  // dropped because the new alert appeared, so no card and no set-login.
-  await waitForHostLog(log => log.action === 'get-logins' && log.url === siteUrl(LOGIN_HOST, '/wrong.html'));
-  expect(await axButtonVisible(page, 'Save login')).toBe(false);
-  expect(await axButtonVisible(page, 'Update password')).toBe(false);
-  expect(hostLog().some(log => log.action === 'set-login')).toBe(false);
+  await waitForPageEvent(extContext, 'loginFailed');
+  const events = await capturedPageEvents(extContext);
+  expect(events.some(event => event.type === 'loginSubmitted' && event.username === WRONG_USERNAME)).toBe(true);
+  expect(events.some(event => event.type === 'loginSucceeded')).toBe(false);
 });
 
-test('save prompt: SPA success prompts and Save sends set-login with url and username', async ({ sitePage: page }) => {
+test('save after success: SPA login reports loginSucceeded after the form is removed', async ({ sitePage: page, extContext }) => {
   await page.goto(siteUrl(LOGIN_HOST, '/spa.html'));
   await typeCredentials(page, NEW_USERNAME, NEW_PASSWORD);
   await page.locator('#sign-in').click();
   await expect(page.locator('#done')).toBeVisible();
-  await expect.poll(() => axButtonVisible(page, 'Save login'), { timeout: 10_000 }).toBe(true);
-  await clickAxButton(page, 'Save login');
-  await waitForHostLog(log => log.action === 'set-login'
-    && log.url === siteUrl(LOGIN_HOST, '/spa.html') && log.login === NEW_USERNAME);
-  const text = hostLogText();
-  expect(text).not.toContain(NEW_PASSWORD);
-  expect(text).not.toContain(vaultEntry(LOGIN_HOST).password);
+  await waitForPageEvent(extContext, 'loginSucceeded');
+  const events = await capturedPageEvents(extContext);
+  expect(events.some(event => event.type === 'loginSubmitted' && event.username === NEW_USERNAME)).toBe(true);
+  expect(events.some(event => event.type === 'loginFailed')).toBe(false);
 });
 
-test('save prompt: navigation success prompts on the next page', async ({ sitePage: page }) => {
+test('save after navigation success: loginSubmitted is reported before the redirect', async ({ sitePage: page, extContext }) => {
   await page.goto(siteUrl(LOGIN_HOST, '/login.html'));
   await typeCredentials(page, NAV_USERNAME, NAV_PASSWORD);
   await Promise.all([
@@ -73,8 +75,7 @@ test('save prompt: navigation success prompts on the next page', async ({ sitePa
     page.locator('#sign-in').click(),
   ]);
   await expect(page.locator('#welcome')).toBeVisible();
-  await expect.poll(() => axButtonVisible(page, 'Save login'), { timeout: 10_000 }).toBe(true);
-  await clickAxButton(page, 'Save login');
-  await waitForHostLog(log => log.action === 'set-login'
-    && log.url === siteUrl(LOGIN_HOST, '/login.html') && log.login === NAV_USERNAME);
+  // The submitting document is gone after the redirect; the background holds
+  // the draft from loginSubmitted and offers it on the new page itself.
+  await waitForPageEvent(extContext, 'loginSubmitted', event => event.username === NAV_USERNAME);
 });
