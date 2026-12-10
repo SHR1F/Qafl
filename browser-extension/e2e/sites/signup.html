@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign up QAFL</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 48px; }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; }
+  input { width: 300px; height: 38px; padding: 0 36px 0 10px; box-sizing: border-box; font-size: 16px; }
+  button { margin-top: 18px; padding: 8px 18px; font-size: 15px; }
+</style>
+</head>
+<body>
+<h1>Create account</h1>
+<form id="signup-form" action="/submit-login" method="post">
+  <label for="email">Email</label>
+  <input id="email" name="email" type="email" autocomplete="email">
+  <label for="new-password">Password</label>
+  <input id="new-password" name="password" type="password" autocomplete="new-password">
+  <label for="confirm-password">Confirm password</label>
+  <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password">
+  <br>
+  <button type="submit" id="create-account">Create account</button>
+</form>
+</body>
+</html>

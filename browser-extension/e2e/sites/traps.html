@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Traps QAFL</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 48px; }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; }
+  input { width: 300px; height: 38px; padding: 0 36px 0 10px; box-sizing: border-box; font-size: 16px; }
+  button { margin-top: 10px; padding: 8px 18px; font-size: 15px; }
+  section { margin-bottom: 28px; }
+</style>
+</head>
+<body>
+<h1>Shop and sign in</h1>
+
+<section>
+  <form id="search-form" action="/welcome.html">
+    <label for="search">Search products</label>
+    <input id="search" name="search" type="search" placeholder="Search products">
+    <br>
+    <button type="submit">Search</button>
+  </form>
+</section>
+
+<section>
+  <form id="newsletter-form" action="/welcome.html">
+    <label for="newsletter">Newsletter email</label>
+    <input id="newsletter" name="newsletter" type="email" placeholder="Email for newsletter" autocomplete="off">
+    <br>
+    <button type="submit">Subscribe</button>
+  </form>
+</section>
+
+<section>
+  <form id="coupon-form" action="/welcome.html">
+    <label for="coupon">Coupon code</label>
+    <input id="coupon" name="coupon" type="text" placeholder="Coupon code">
+    <br>
+    <button type="submit">Apply coupon</button>
+  </form>
+</section>
+
+<section>
+  <form id="login-form" action="/submit-login" method="post">
+    <input id="honeypot" type="hidden" name="website" value="">
+    <input id="honeypot-text" type="text" name="companyWebsite" style="display:none" value="">
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" autocomplete="username">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password">
+    <br>
+    <button type="submit" id="sign-in">Sign in</button>
+  </form>
+</section>
+</body>
+</html>

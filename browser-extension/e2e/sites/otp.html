@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Verification code QAFL</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 48px; }
+  .otp-box { width: 44px; height: 44px; padding: 0; margin-right: 8px; box-sizing: border-box; font-size: 20px; text-align: center; }
+  button { margin-top: 18px; padding: 8px 18px; font-size: 15px; }
+</style>
+</head>
+<body>
+<h1>Enter the verification code</h1>
+<form id="otp-form" action="/submit-login" method="post">
+  <input class="otp-box" id="otp-1" type="text" maxlength="1" inputmode="numeric" autocomplete="one-time-code" aria-label="Digit 1">
+  <input class="otp-box" id="otp-2" type="text" maxlength="1" inputmode="numeric" autocomplete="one-time-code" aria-label="Digit 2">
+  <input class="otp-box" id="otp-3" type="text" maxlength="1" inputmode="numeric" autocomplete="one-time-code" aria-label="Digit 3">
+  <input class="otp-box" id="otp-4" type="text" maxlength="1" inputmode="numeric" autocomplete="one-time-code" aria-label="Digit 4">
+  <input class="otp-box" id="otp-5" type="text" maxlength="1" inputmode="numeric" autocomplete="one-time-code" aria-label="Digit 5">
+  <input class="otp-box" id="otp-6" type="text" maxlength="1" inputmode="numeric" autocomplete="one-time-code" aria-label="Digit 6">
+  <br>
+  <button type="submit" id="verify">Verify</button>
+</form>
+</body>
+</html>
