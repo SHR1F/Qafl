@@ -1,69 +1,109 @@
 // @vitest-environment jsdom
 
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { defaults } from '../src/shared/messages';
-import type { FrameMessage } from '../src/shared/messages';
+import type { SessionState } from '../src/shared/contract';
+import {
+  entry,
+  fakeBackground,
+  installChrome,
+  mountPopupDom,
+  typeSearch,
+  unlockedSession,
+} from './popupHarness';
 
-let connection: 'locked' | 'disconnected' = 'locked';
-let stateListener: ((message: FrameMessage, sender: { id: string }) => void) | undefined;
+const alice = entry('uuid-alice', { username: 'alice@example.com' });
 
-function viewState() {
-  return { connection, vaultName: 'Vault', id: 'pair', settings: { ...defaults } };
-}
-
-const sendMessage = vi.fn(async (message: { type: string }) => {
-  if (message.type === 'matches') {
-    return {
-      ok: true,
-      value: { entries: [], url: 'https://site.example/sign-in', host: 'site.example', tabId: 42, state: viewState() },
-    };
-  }
-  return { ok: true, value: viewState() };
-});
+let session: SessionState = { connection: { kind: 'disconnected', reason: 'noHost' }, protocol: 2, compatibility: 'unknown' };
+let fake: ReturnType<typeof fakeBackground>;
 
 beforeAll(async () => {
   vi.resetModules();
-  document.body.innerHTML = '<header id="toolbar"></header><nav id="tabs" role="tablist"></nav>'
-    + '<main id="panel"></main><div id="feedback" role="status" aria-live="polite" hidden></div>';
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false, media: '', onchange: null,
-    addEventListener: () => {}, removeEventListener: () => {},
-    addListener: () => {}, removeListener: () => {}, dispatchEvent: () => true,
-  }));
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} }, configurable: true });
-  Object.defineProperty(window, 'close', { value: vi.fn(), configurable: true });
-  vi.stubGlobal('chrome', {
-    runtime: {
-      id: 'fixture', getURL: (path: string) => 'chrome-extension://fixture/' + path,
-      sendMessage,
-      onMessage: { addListener: (listener: typeof stateListener) => { stateListener = listener; } },
-      openOptionsPage: async () => {},
+  mountPopupDom();
+  fake = fakeBackground({
+    session: () => session,
+    home: { site: 'example.com', forSite: [alice], favorites: [], recent: [] },
+    search: () => [alice],
+    onConnect: () => {
+      session = unlockedSession();
+      return session;
     },
-    storage: { local: { get: async () => ({}), remove: async () => {}, set: async () => {} } },
-    tabs: {
-      get: async () => ({ id: 42, title: 'Example sign in' }),
-      onActivated: { addListener: () => {} }, onUpdated: { addListener: () => {} },
+    onUnlock: () => {
+      session = unlockedSession();
+      return session;
     },
   });
+  installChrome(fake);
   await import('../src/popup/popup');
-  await vi.waitFor(() => expect(document.getElementById('connection-action')).toBeTruthy());
+  await vi.waitFor(() => expect(document.querySelector('#state-action')).toBeTruthy());
 });
 
+function stateAction(): HTMLButtonElement {
+  return document.querySelector<HTMLButtonElement>('#state-action')!;
+}
+
 describe('popup connection states', () => {
-  it('focuses the single Unlock Qafl action by default while locked', () => {
-    const action = document.getElementById('connection-action')!;
-    expect(action.textContent).toContain('Unlock Qafl');
-    expect(document.activeElement).toBe(action);
-    expect(document.querySelector('#panel')?.textContent).toContain('Unlock your vault in Qafl Desktop');
+  it('disconnected: card with three steps and Try again re-asking the session', async () => {
+    expect(document.body.textContent).toContain('Connect Qafl for desktop');
+    const steps = document.querySelectorAll('.state-steps li');
+    expect(steps).toHaveLength(3);
+    expect(steps[0].textContent).toContain('Install or open Qafl');
+    expect(steps[1].textContent).toContain('Browser & passkeys');
+    expect(steps[2].textContent).toContain('Come back here');
+    const before = fake.calls('getSession').length;
+    stateAction().click();
+    await vi.waitFor(() => expect(fake.calls('getSession').length).toBeGreaterThan(before));
   });
 
-  it('explains how to reach the desktop app and focuses Retry while disconnected', async () => {
-    connection = 'disconnected';
-    stateListener?.({ type: 'stateChanged', state: viewState() }, { id: 'fixture' });
-    await vi.waitFor(() => expect(document.querySelector('#panel')?.textContent)
-      .toContain('Open Qafl Desktop and enable Browser Integration'));
-    const action = document.getElementById('connection-action')!;
-    expect(action.textContent).toContain('Retry');
-    await vi.waitFor(() => expect(document.activeElement).toBe(action));
+  it('unassociated: asks to connect this browser to the named database', async () => {
+    fake.dispatch({
+      connection: { kind: 'unassociated', databaseName: 'Main.kdbx' },
+      protocol: 2,
+      compatibility: 'unknown',
+    });
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Connect this browser to Main.kdbx?'));
+    stateAction().click();
+    await vi.waitFor(() => expect(fake.calls('connect')).toHaveLength(1));
+    await vi.waitFor(() => expect(document.querySelector('.row')).toBeTruthy());
+    expect(document.querySelector<HTMLInputElement>('#popup-search')?.disabled).toBe(false);
+  });
+
+  it('locked: lock glyph, title, and Unlock runs the unlock request', async () => {
+    fake.dispatch({ connection: { kind: 'locked' }, protocol: 2, compatibility: 'ok' });
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Qafl is locked'));
+    expect(document.querySelector('.state-glyph svg')).not.toBeNull();
+    expect(stateAction().textContent).toContain('Unlock Qafl');
+    stateAction().click();
+    await vi.waitFor(() => expect(fake.calls('unlock')).toHaveLength(1));
+    await vi.waitFor(() => expect(document.querySelector('.row')).toBeTruthy());
+  });
+
+  it('version mismatch cards for both directions, none for ok or unknown', async () => {
+    fake.dispatch(unlockedSession({ compatibility: 'desktopTooOld' }));
+    await vi.waitFor(() => expect(document.querySelector('.version-card')?.textContent).toContain('Update Qafl for desktop'));
+    expect(document.querySelector('.row')).toBeTruthy();
+
+    fake.dispatch(unlockedSession({ compatibility: 'extensionTooOld' }));
+    await vi.waitFor(() => expect(document.querySelector('.version-card')?.textContent).toContain('Update this extension'));
+
+    fake.dispatch(unlockedSession({ compatibility: 'ok' }));
+    await vi.waitFor(() => expect(document.querySelector('.version-card')).toBeNull());
+    expect(document.querySelector('.row')).toBeTruthy();
+
+    fake.dispatch(unlockedSession({ compatibility: 'unknown' }));
+    await vi.waitFor(() => expect(document.querySelector('#popup-search')).toBeTruthy());
+    expect(document.querySelector('.version-card')).toBeNull();
+  });
+
+  it('protocol 1 shows the upgrade notice instead of searching', async () => {
+    fake.dispatch(unlockedSession({ protocol: 1 }));
+    await vi.waitFor(() => expect(document.querySelector('.row')).toBeTruthy());
+    const searchesBefore = fake.calls('search').length;
+    typeSearch('ali');
+    await vi.waitFor(() =>
+      expect(document.querySelector('.protocol1-notice')?.textContent)
+        .toBe('Update Qafl for desktop to search your whole vault.'),
+    );
+    await new Promise(resolve => setTimeout(resolve, 120));
+    expect(fake.calls('search').length).toBe(searchesBefore);
   });
 });
