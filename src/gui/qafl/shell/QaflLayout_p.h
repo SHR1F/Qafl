@@ -65,6 +65,7 @@
 #include <QAbstractItemView>
 #include <QAction>
 #include <QApplication>
+#include <QCryptographicHash>
 #include <QCheckBox>
 #include <QDateTime>
 #include <QDialog>
@@ -89,6 +90,7 @@
 #include <QMimeData>
 #include <QPainter>
 #include <QPushButton>
+#include <QSettings>
 #include <QRegularExpressionValidator>
 #include <QScreen>
 #include <QScopedValueRollback>
@@ -1144,7 +1146,7 @@ namespace Qafl::Layout
                 setFocusPolicy(Qt::StrongFocus);
                 setMinimumHeight(Metrics::s(28));
                 setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-                Type::apply(this, Type::subtitle);
+                Type::apply(this, Type::captionStrong);
             }
 
             QSize sizeHint() const override
@@ -1211,6 +1213,51 @@ namespace Qafl::Layout
                 return size;
             }
         };
+
+        // D1 Tags disclosure state is remembered per vault in the Qafl UI-state
+        // store (qafl.ini next to the config), collapsed by default. The global
+        // MainWindow/TagsExpanded key kept for the standalone layout is no longer
+        // written by the sidebar.
+        inline QString tagsExpandedKeyFor(const DatabaseWidget* databaseWidget)
+        {
+            QString identity;
+            const auto db = databaseWidget ? databaseWidget->database() : QSharedPointer<Database>();
+            if (db && !db->filePath().isEmpty()) {
+                identity = QFileInfo(db->filePath()).absoluteFilePath();
+            } else if (db) {
+                identity = QStringLiteral("uuid:%1").arg(db->uuid().toString());
+            }
+            if (identity.isEmpty()) {
+                return {};
+            }
+            const QString hash =
+                QString::fromLatin1(QCryptographicHash::hash(identity.toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
+            return QStringLiteral("Sidebar/TagsExpanded/%1").arg(hash);
+        }
+
+        inline bool tagsExpandedForVault(const DatabaseWidget* databaseWidget)
+        {
+            const QString key = tagsExpandedKeyFor(databaseWidget);
+            if (key.isEmpty()) {
+                return false;
+            }
+            const auto fileName =
+                QFileInfo(config()->getFileName()).absoluteDir().filePath(QStringLiteral("qafl.ini"));
+            return QSettings(fileName, QSettings::IniFormat).value(key, false).toBool();
+        }
+
+        inline void setTagsExpandedForVault(const DatabaseWidget* databaseWidget, bool expanded)
+        {
+            const QString key = tagsExpandedKeyFor(databaseWidget);
+            if (key.isEmpty()) {
+                return;
+            }
+            const auto fileName =
+                QFileInfo(config()->getFileName()).absoluteDir().filePath(QStringLiteral("qafl.ini"));
+            QSettings settings(fileName, QSettings::IniFormat);
+            settings.setValue(key, expanded);
+            settings.sync();
+        }
 
         inline void polishTagsSection(QSplitter* splitter, QAbstractItemView* view, QLabel* title)
         {
@@ -1295,10 +1342,32 @@ namespace Qafl::Layout
                     }
                 }
 
+                if (section->property("qaflInSidebar").toBool()) {
+                    // D1 scrolling column: lists size naturally to their rows and the
+                    // outer sidebar scroll area handles overflow (no splitter budget).
+                    int height = headingHeight;
+                    for (size_t i = 0; i < views.size(); ++i) {
+                        views[i]->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+                        views[i]->setVisible(counts[i] > 0);
+                        if (counts[i] > 0) {
+                            views[i]->setFixedHeight(counts[i] * Metrics::s(RowHeight));
+                            height += counts[i] * Metrics::s(RowHeight);
+                        }
+                    }
+                    section->setVisible(height > 0);
+                    if (section->minimumHeight() != 0 || section->maximumHeight() != QWIDGETSIZE_MAX) {
+                        section->setMinimumHeight(0);
+                        section->setMaximumHeight(QWIDGETSIZE_MAX);
+                    }
+                    return;
+                }
+                for (auto* list : views) {
+                    list->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+                }
+
                 // Allocate scrolling lists in whole rows so the lower edge never bisects a row.
-                const bool tagsOnly = splitter->property("qaflRailMode").toString() == QLatin1String("tags");
-                const int budgetHeight =
-                    tagsOnly ? qMax(Metrics::s(180), sidebarHeight - Metrics::s(240)) : (sidebarHeight * 2 / 5);
+                // (Only used outside the D1 sidebar, where the section stays in the splitter.)
+                const int budgetHeight = sidebarHeight * 2 / 5;
                 int available = qMax(0, (budgetHeight - headingHeight - Metrics::s(4)) / Metrics::s(RowHeight));
                 for (size_t i = 0; i < views.size(); ++i) {
                     if (counts[i]) {
@@ -1347,9 +1416,13 @@ namespace Qafl::Layout
                 list->setVerticalScrollMode(QAbstractItemView::ScrollPerItem);
                 QObject::connect(list->model(), &QAbstractItemModel::modelReset, section, updateHeight);
             }
-            QObject::connect(header, &QAbstractButton::clicked, header, &Settings::setTagsExpanded);
-            QObject::connect(&Settings::changes(), &Settings::Changes::tagsExpandedChanged, header, [header, updateHeight](bool expanded) {
-                header->setChecked(expanded);
+            QObject::connect(header, &QAbstractButton::clicked, header, [database, updateHeight](bool expanded) {
+                setTagsExpandedForVault(database, expanded);
+                updateHeight();
+            });
+            QObject::connect(database, &DatabaseWidget::databaseReplaced, header, [database, header, updateHeight] {
+                const QSignalBlocker blocker(header);
+                header->setChecked(tagsExpandedForVault(database));
                 updateHeight();
             });
             QObject::connect(&Settings::changes(), &Settings::Changes::classicSidebarSearchesChanged, section, updateHeight);
@@ -1362,7 +1435,7 @@ namespace Qafl::Layout
                     resizeUpdate->start(0);
                 }
             });
-            header->setChecked(Settings::tagsExpanded());
+            header->setChecked(tagsExpandedForVault(database));
             updateHeight();
             new WidgetObserver(section, [updateHeight](QEvent::Type event) {
                 if (event == QEvent::DynamicPropertyChange) {

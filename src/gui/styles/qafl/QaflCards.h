@@ -100,6 +100,7 @@ namespace Qafl::Cards
     QByteArray entryListState(const EntryView* view);
     bool setEntryListState(EntryView* view, const QByteArray& state);
     QIcon entryDragIcon(const QVariant& decoration);
+    QString letterGroupKey(const QString& title);
     void addSortControl(EntryView* view, QVBoxLayout* layout, QWidget* before);
     bool hasDateSections(const EntryView* view);
     bool isSectionHeader(const QModelIndex& index);

@@ -144,10 +144,6 @@ namespace Qafl::Shell
                     backBtn->setIcon(icons()->icon(backArrowIconName(backBtn)));
                 }
             }
-            if (watched == m_tagsSection && m_tagsSection->parentWidget() == this
-                && (event->type() == QEvent::ShowToParent || event->type() == QEvent::HideToParent)) {
-                updateEmptyNotice();
-            }
             if (watched == m_groups->viewport() && event->type() == QEvent::MouseButtonPress) {
                 const auto* mouseEvent = static_cast<QMouseEvent*>(event);
                 if (mouseEvent->button() == Qt::LeftButton) {
@@ -157,10 +153,15 @@ namespace Qafl::Shell
             }
             if (watched == m_groups && event->type() == QEvent::KeyPress) {
                 const auto* keyEvent = static_cast<QKeyEvent*>(event);
-                if (keyEvent->key() == Qt::Key_Up && keyEvent->modifiers() == Qt::NoModifier) {
+                if (keyEvent->modifiers() == Qt::NoModifier
+                    && (keyEvent->key() == Qt::Key_Up || keyEvent->key() == Qt::Key_Down)) {
+                    const int delta = keyEvent->key() == Qt::Key_Down ? 1 : -1;
                     const auto current = m_groups->currentIndex();
-                    if (!current.isValid() || !m_groups->indexAbove(current).isValid()) {
-                        moveSidebarFocus(m_groups, -1);
+                    const bool atEdge = !current.isValid()
+                                        || (delta < 0 && !m_groups->indexAbove(current).isValid())
+                                        || (delta > 0 && !m_groups->indexBelow(current).isValid());
+                    if (atEdge) {
+                        moveSidebarFocus(m_groups, delta);
                         return true;
                     }
                 }
@@ -201,10 +202,9 @@ namespace Qafl::Shell
                 if (m_railCollapse) {
                     m_railCollapse->setIcon(icons()->icon(panelIconName(this)));
                 }
-                const auto& types = NewItem::itemTypes();
                 for (int i = 0; i < NewItem::TypeCount; ++i) {
                     if (m_categoryButtons[i]) { // StyleChange can arrive before the rows are built
-                        m_categoryButtons[i]->setIcon(icons()->icon(QLatin1String(types[i].icon)));
+                        refreshCategoryIcon(i);
                     }
                 }
             } else if (event->type() == QEvent::LanguageChange) {
@@ -223,32 +223,27 @@ namespace Qafl::Shell
                     m_newFolderBtn->setToolTip(Text::tr("New folder"));
                     m_newFolderBtn->setAccessibleName(Text::tr("New folder"));
                 }
-                if (m_browserBtn) {
-                    const QString browserLabel = Text::tr("Browser & passkeys");
-                    m_browserBtn->setText(browserLabel);
-                    m_browserBtn->setAccessibleName(browserLabel);
-                    m_browserBtn->setToolTip(browserLabel);
+                if (m_codes) {
+                    const QString codesLabel = Text::tr("One-time codes");
+                    m_codes->setText(codesLabel);
+                    m_codes->setAccessibleName(codesLabel);
+                    m_codes->setToolTip(codesLabel);
                 }
+                if (m_passkeysBtn) {
+                    const QString passkeysLabel = Text::tr("Passkeys");
+                    m_passkeysBtn->setText(passkeysLabel);
+                    m_passkeysBtn->setAccessibleName(passkeysLabel);
+                    m_passkeysBtn->setToolTip(passkeysLabel);
+                }
+                refreshBrowserStatus();
                 const QString catTitle = Text::tr("Categories");
                 if (m_categoriesHeader) {
                     m_categoriesHeader->setText(catTitle);
                     m_categoriesHeader->setAccessibleName(catTitle);
                 }
                 m_foldersHeader->setText(Text::tr("Folders"));
-                if (m_railTabFolders) {
-                    m_railTabFolders->setText(Text::tr("Folders"));
-                    m_railTabFolders->setAccessibleName(m_railTabFolders->text());
-                }
                 for (int i = 0; i < NewItem::TypeCount; ++i) {
                     updateCategoryButton(i);
-                }
-                if (m_railTabTypes) {
-                    m_railTabTypes->setText(Text::tr("Types"));
-                    m_railTabTypes->setAccessibleName(m_railTabTypes->text());
-                }
-                if (m_railTabTags) {
-                    m_railTabTags->setText(Text::tr("Tags"));
-                    m_railTabTags->setAccessibleName(m_railTabTags->text());
                 }
                 if (m_railCollapse) {
                     const QString tip = m_collapsed ? Text::tr("Expand sidebar") : Text::tr("Collapse sidebar");
@@ -261,7 +256,6 @@ namespace Qafl::Shell
                     m_settingsBtn->setAccessibleName(lbl);
                     m_settingsBtn->setToolTip(lbl);
                 }
-                updateEmptyNotice();
             }
         }
 
@@ -282,15 +276,19 @@ namespace Qafl::Shell
             list.append(m_home);
             list.append(m_all);
             list.append(m_favorites);
+            list.append(m_codes);
+            list.append(m_passkeysBtn);
             list.append(m_safety);
             if (!m_collapsed) {
-                if (!m_categoriesHeader->isHidden()) {
-                    list.append(m_categoriesHeader);
-                    if (!m_categoriesContainer->isHidden()) {
-                        for (auto* btn : m_categoryButtons) {
-                            if (!btn->isHidden()) {
-                                list.append(btn);
-                            }
+                for (auto* btn : m_pinnedButtons) {
+                    if (!btn->isHidden()) {
+                        list.append(btn);
+                    }
+                }
+                if (!m_categoriesContainer->isHidden()) {
+                    for (auto* btn : m_categoryButtons) {
+                        if (!btn->isHidden()) {
+                            list.append(btn);
                         }
                     }
                 }
@@ -298,11 +296,20 @@ namespace Qafl::Shell
                     list.append(m_groups);
                 }
             }
-            if (m_tagsSection && m_tagsSection->isVisible() && m_tagsSection->parentWidget() == this) {
-                list.append(tagNavigation());
+            if (m_tagsSection && m_tagsSection->isVisible() && m_tagsSection->parentWidget() == m_scrollContent) {
+                // Static section headings are skipped; the Tags disclosure heading is
+                // included so Enter/Space on it toggles the section.
+                for (auto* control : tagNavigation()) {
+                    if (control && !control->isHidden()) {
+                        list.append(control);
+                    }
+                }
             }
             if (!m_recycle->isHidden()) {
                 list.append(m_recycle);
+            }
+            if (m_browserBtn && !m_browserBtn->isHidden()) {
+                list.append(m_browserBtn);
             }
             if (m_settingsBtn && !m_settingsBtn->isHidden()) {
                 list.append(m_settingsBtn);
@@ -331,10 +338,14 @@ namespace Qafl::Shell
             m_categoriesTimer.start();
         }
 
-        void Sidebar::applyCategoriesExpanded(bool expanded)
+        void Sidebar::refreshCategoryIcon(int index)
         {
-            m_categoriesHeader->setChecked(expanded);
-            applyRailState();
+            auto* button = m_categoryButtons[index];
+            if (!button) {
+                return;
+            }
+            const auto& type = NewItem::itemTypes()[index];
+            button->setIcon(icons()->icon(QLatin1String(type.icon), true, QColor(current().textSecondary)));
         }
 
         void Sidebar::updateCategoryButton(int index)
@@ -405,10 +416,14 @@ namespace Qafl::Shell
             const bool safety = isSafetyVisible() && !inReports;
             const bool browser = isBrowserHubVisible() && !inReports;
             const bool entries = !home && !safety && !browser && !inReports;
+            m_database->entryView()->setProperty("qaflHomeVisible", home);
             m_home->setChecked(home);
             m_all->setChecked(entries && search == u"*");
             m_favorites->setChecked(entries && Layout::isFavoritesQuery(search));
+            m_codes->setChecked(entries && isCodesQuery(search));
+            m_passkeysBtn->setChecked(entries && isPasskeysQuery(search));
             m_safety->setChecked(safety);
+            refreshBrowserStatus();
             if (m_browserBtn) {
                 m_browserBtn->setChecked(browser);
             }
@@ -426,7 +441,8 @@ namespace Qafl::Shell
             if (m_pinCurrentBtn) {
                 const QString trimmed = search.trimmed();
                 const bool customSearch = entries && !trimmed.isEmpty() && trimmed != QLatin1String("*")
-                                          && !Layout::isFavoritesQuery(trimmed) && activeType == nullptr
+                                          && !Layout::isFavoritesQuery(trimmed) && !isCodesQuery(trimmed)
+                                          && !isPasskeysQuery(trimmed) && activeType == nullptr
                                           && !Settings::pinnedSearches().contains(trimmed);
                 m_pinCurrentBtn->setVisible(customSearch);
                 if (m_pinnedSection) {
@@ -434,11 +450,12 @@ namespace Qafl::Shell
                 }
             }
             const auto* bin = recycleBin();
-            m_recycle->setVisible(bin != nullptr);
+            m_recycle->setVisible(!m_collapsed && bin != nullptr);
             m_recycle->setChecked(entries && bin && search.isEmpty() && m_database->currentGroup() == bin);
 
             const bool suppressGroupSelection = m_home->isChecked() || m_all->isChecked()
-                                                || m_favorites->isChecked() || m_safety->isChecked() || browser
+                                                || m_favorites->isChecked() || m_codes->isChecked()
+                                                || m_passkeysBtn->isChecked() || m_safety->isChecked() || browser
                                                 || activeType != nullptr || pinnedActive || m_recycle->isChecked();
             if (m_groups->property("qaflShellSuppressSelection").toBool() != suppressGroupSelection) {
                 m_groups->setProperty("qaflShellSuppressSelection", suppressGroupSelection);

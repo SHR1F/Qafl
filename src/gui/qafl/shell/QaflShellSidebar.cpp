@@ -137,15 +137,15 @@ namespace Qafl::Shell
             , m_home(new SidebarButton("qaflHome", Text::tr("Home"), IconTheme::homeIcon(), this))
             , m_all(new SidebarButton("qaflAllItems", Text::tr("All items"), icons()->icon("list"), this))
             , m_favorites(new SidebarButton("qaflFavorites", Text::tr("Favorites"), IconTheme::favoriteStar(false), this))
+            , m_codes(new SidebarButton("qaflOneTimeCodes", Text::tr("One-time codes"), icons()->icon("totp"), this))
+            , m_passkeysBtn(new SidebarButton("qaflPasskeys", Text::tr("Passkeys"), icons()->icon("passkey"), this))
             , m_safety(new SidebarButton("qaflSafetyCheck", Text::tr("Safety Check"), icons()->icon("security-high"), this))
-            , m_categoriesHeader(new CategoriesHeader(Text::tr("Categories"), this))
+            , m_categoriesHeader(new SectionHeading("qaflCategoriesHeader", Text::tr("Categories"), this, Metrics::Space3))
             , m_categoriesContainer(new QWidget(this))
             , m_foldersHeader(new QLabel(Text::tr("Folders"), this))
-            , m_emptyNotice(new QLabel(this))
-            , m_fillSpacer(new QWidget(this))
             , m_footerDivider(new RailDivider(this))
             , m_recycle(new SidebarButton("qaflRecycleBin", Text::tr("Recycle bin"), icons()->icon("trash"), this))
-            , m_browserBtn(new SidebarButton("qaflBrowserPasskeys", Text::tr("Browser & passkeys"), icons()->icon("passkey"), this))
+            , m_browserBtn(new BrowserStatusButton(this))
             , m_settingsBtn(new SidebarButton("qaflRailSettings", Text::tr("Settings"), icons()->icon("configure"), this))
         {
             const Qafl::Trace::Scope trace("cold-sidebar-ctor");
@@ -207,26 +207,15 @@ namespace Qafl::Shell
             pinnedLayout->addWidget(m_pinnedListHost);
             m_pinnedSection->hide();
 
-            // Full-width unclipped [Folders | Types | Tags] segmented control row.
+            // Slim row holding only the collapse toggle (the segmented Folders/Types/Tags
+            // control is gone in D1: every section lives in the one scrolling column).
             m_railRow = new QWidget(this);
             m_railRow->setObjectName(QStringLiteral("qaflRailControls"));
             auto* railRowLayout = new QHBoxLayout(m_railRow);
             railRowLayout->setContentsMargins(
                 Metrics::s(Metrics::Space2), Metrics::s(2), Metrics::s(Metrics::Space2), Metrics::s(Metrics::Space1));
             railRowLayout->setSpacing(0);
-
-            m_railTabs = new SegmentedTrack(m_railRow);
-            m_railTabs->setObjectName(QStringLiteral("qaflRailTabs"));
-            auto* tabsLayout = new QHBoxLayout(m_railTabs);
-            tabsLayout->setContentsMargins(Metrics::margins(2, 2));
-            tabsLayout->setSpacing(Metrics::s(2));
-            m_railTabFolders = new RailTabButton("qaflRailTabFolders", Text::tr("Folders"), m_railTabs);
-            m_railTabTypes = new RailTabButton("qaflRailTabTypes", Text::tr("Types"), m_railTabs);
-            m_railTabTags = new RailTabButton("qaflRailTabTags", Text::tr("Tags"), m_railTabs);
-            tabsLayout->addWidget(m_railTabFolders, 1);
-            tabsLayout->addWidget(m_railTabTypes, 1);
-            tabsLayout->addWidget(m_railTabTags, 1);
-            railRowLayout->addWidget(m_railTabs, 1);
+            railRowLayout->addStretch(1);
 
             m_railCollapse = new QToolButton(m_railRow);
             m_railCollapse->setObjectName(QStringLiteral("qaflRailCollapse"));
@@ -247,41 +236,9 @@ namespace Qafl::Shell
                 }
             });
 
-            auto* railTabGroup = new QButtonGroup(this);
-            auto* railTrack = static_cast<SegmentedTrack*>(m_railTabs);
-            const auto bindTab = [this, railTabGroup, railTrack](RailTabButton* btn, RailMode mode) {
-                railTabGroup->addButton(btn);
-                connect(btn, &QToolButton::toggled, this, [this, railTrack, btn, mode](bool checked) {
-                    if (!checked) {
-                        return;
-                    }
-                    m_railMode = mode;
-                    railTrack->setActiveButton(btn, true);
-                    if (mode == RailMode::Types) {
-                        m_categoriesHeader->setChecked(true);
-                    }
-                    applyRailState();
-                });
-            };
-            m_railTabFolders->setChecked(true);
-            railTrack->setActiveButton(m_railTabFolders, false);
-            bindTab(m_railTabFolders, RailMode::Folders);
-            bindTab(m_railTabTypes, RailMode::Types);
-            bindTab(m_railTabTags, RailMode::Tags);
-
             connect(m_railCollapse, &QToolButton::toggled, this, [this](bool collapsed) {
                 setRailCollapsed(collapsed);
             });
-
-            m_emptyNotice->setObjectName(QStringLiteral("qaflRailEmptyNotice"));
-            m_emptyNotice->setProperty("qaflSecondary", true);
-            m_emptyNotice->setContentsMargins(Metrics::margins(14, 8));
-            m_emptyNotice->setWordWrap(true);
-            Type::apply(m_emptyNotice, Type::caption);
-            m_emptyNotice->hide();
-
-            m_fillSpacer->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Expanding);
-            m_fillSpacer->hide();
 
             if (mainSplitter && mainSplitter->count() >= 2) {
                 m_listPane = mainSplitter->widget(1);
@@ -381,8 +338,6 @@ namespace Qafl::Shell
                 mainSplitter->setCollapsible(1, false);
             }
 
-            m_categoriesHeader->setChecked(Settings::categoriesExpanded());
-            m_categoriesHeader->hide();
             m_categoriesContainer->setObjectName(QStringLiteral("qaflCategoriesList"));
             auto* categoriesLayout = new QVBoxLayout(m_categoriesContainer);
             categoriesLayout->setContentsMargins(0, 0, 0, 0);
@@ -395,8 +350,11 @@ namespace Qafl::Shell
                 const QByteArray objName = QByteArrayLiteral("qaflCategory_") + type.id;
                 auto* btn = new SidebarButton(objName.constData(),
                                               NewItem::typeName(type),
-                                              icons()->icon(QLatin1String(type.icon)),
+                                              icons()->icon(QLatin1String(type.icon),
+                                                            true,
+                                                            QColor(current().textSecondary)),
                                               m_categoriesContainer);
+                btn->setCountRevealOnHover(true);
                 btn->setProperty("qaflCategoryType", QString::fromLatin1(type.id));
                 btn->hide();
                 categoriesLayout->addWidget(btn);
@@ -412,14 +370,6 @@ namespace Qafl::Shell
                 });
             }
 
-            connect(m_categoriesHeader, &QAbstractButton::clicked, this, [this](bool expanded) {
-                Settings::setCategoriesExpanded(expanded);
-            });
-            connect(&Settings::changes(),
-                    &Settings::Changes::categoriesExpandedChanged,
-                    this,
-                    &Sidebar::applyCategoriesExpanded);
-
             m_foldersHeaderRow = new QWidget(this);
             m_foldersHeaderRow->setObjectName(QStringLiteral("qaflFoldersHeaderRow"));
             auto* foldersHeaderLayout = new QHBoxLayout(m_foldersHeaderRow);
@@ -429,8 +379,18 @@ namespace Qafl::Shell
             m_foldersHeader->setObjectName(QStringLiteral("qaflFoldersHeader"));
             m_foldersHeader->setProperty("qaflSecondary", true);
             m_foldersHeader->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-            m_foldersHeader->setFixedHeight(Metrics::s(RowHeight));
-            Type::apply(m_foldersHeader, Type::subtitle);
+            m_foldersHeader->setFixedHeight(Metrics::s(28));
+            Type::apply(m_foldersHeader, Type::captionStrong);
+            const auto applyFoldersMuted = [this] {
+                auto pal = m_foldersHeader->palette();
+                pal.setColor(QPalette::All,
+                             QPalette::WindowText,
+                             isActive() ? QColor(current().textSecondary)
+                                        : QPalette().color(QPalette::WindowText));
+                m_foldersHeader->setPalette(pal);
+            };
+            applyFoldersMuted();
+            installThemeRefresh(m_foldersHeader, applyFoldersMuted);
             foldersHeaderLayout->addWidget(m_foldersHeader, 1);
 
             m_newFolderBtn = new QToolButton(m_foldersHeaderRow);
@@ -463,26 +423,74 @@ namespace Qafl::Shell
             m_groups->viewport()->installEventFilter(this);
 
             auto* layout = new QVBoxLayout(this);
-            layout->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
+            layout->setContentsMargins(0, 0, 0, 0);
             layout->setSpacing(0);
-            layout->addWidget(m_home);
-            layout->addWidget(m_all);
-            layout->addWidget(m_favorites);
-            layout->addWidget(m_safety);
-            layout->addWidget(m_pinnedSection);
-            layout->addSpacing(Metrics::s(Metrics::Space4));
-            layout->addWidget(m_railRow);
-            layout->addWidget(m_categoriesHeader);
-            layout->addWidget(m_categoriesContainer);
-            layout->addWidget(m_foldersHeaderRow);
-            layout->addWidget(m_groups, 1);
-            layout->addWidget(m_emptyNotice);
-            layout->addWidget(m_fillSpacer, 1);
-            layout->addSpacing(Metrics::s(Metrics::Space4));
+
+            // D1: one scrolling column (nav, pinned searches, Categories, Folders, Tags)
+            // with the footer pinned below it (divider, Recycle bin, browser status, Settings).
+            m_scroll = new QScrollArea(this);
+            m_scroll->setObjectName(QStringLiteral("qaflSidebarScroll"));
+            m_scroll->setFrameShape(QFrame::NoFrame);
+            m_scroll->setWidgetResizable(true);
+            m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            m_scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+            m_scrollContent = new QWidget(m_scroll);
+            m_scrollContent->setObjectName(QStringLiteral("qaflSidebarScrollContent"));
+            auto* scrollLayout = new QVBoxLayout(m_scrollContent);
+            scrollLayout->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, Metrics::s(Metrics::Space2));
+            scrollLayout->setSpacing(0);
+            m_scroll->setWidget(m_scrollContent);
+            const auto applyScrollColors = [this] {
+                if (!isActive()) {
+                    m_scroll->setPalette(QPalette());
+                    m_scrollContent->setPalette(QPalette());
+                    if (m_scroll->viewport()) {
+                        m_scroll->viewport()->setPalette(QPalette());
+                    }
+                    return;
+                }
+                const auto colors = current();
+                QPalette pal = m_scroll->palette();
+                pal.setColor(QPalette::All, QPalette::Window, QColor(colors.bgWindow));
+                pal.setColor(QPalette::All, QPalette::Base, QColor(colors.bgWindow));
+                m_scroll->setPalette(pal);
+                m_scrollContent->setPalette(pal);
+                if (m_scroll->viewport()) {
+                    m_scroll->viewport()->setPalette(pal);
+                }
+            };
+            applyScrollColors();
+            installThemeRefresh(m_scroll, applyScrollColors);
+
+            scrollLayout->addWidget(m_home);
+            scrollLayout->addWidget(m_all);
+            scrollLayout->addWidget(m_favorites);
+            scrollLayout->addWidget(m_codes);
+            scrollLayout->addWidget(m_passkeysBtn);
+            scrollLayout->addWidget(m_safety);
+            scrollLayout->addWidget(m_pinnedSection);
+            scrollLayout->addWidget(m_categoriesHeader);
+            scrollLayout->addWidget(m_categoriesContainer);
+            scrollLayout->addWidget(m_foldersHeaderRow);
+            m_groups->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            scrollLayout->addWidget(m_groups);
+            scrollLayout->addStretch(1);
+
+            layout->addWidget(m_scroll, 1);
+            layout->addSpacing(Metrics::s(Metrics::Space2));
             layout->addWidget(m_footerDivider);
             layout->addWidget(m_recycle);
             layout->addWidget(m_browserBtn);
-            layout->addWidget(m_settingsBtn);
+            // The collapse toggle shares the Settings row: beside it when expanded,
+            // stacked under the Settings icon in the collapsed rail.
+            auto* footerRow = new QWidget(this);
+            footerRow->setObjectName(QStringLiteral("qaflSidebarFooterRow"));
+            m_footerRowLayout = new QBoxLayout(QBoxLayout::LeftToRight, footerRow);
+            m_footerRowLayout->setContentsMargins(0, 0, 0, 0);
+            m_footerRowLayout->setSpacing(0);
+            m_footerRowLayout->addWidget(m_settingsBtn, 1);
+            m_footerRowLayout->addWidget(m_railRow, 0);
+            layout->addWidget(footerRow);
             installEventFilter(this);
             for (auto* descendant : findChildren<QWidget*>()) {
                 if (descendant != m_groups && !descendant->property("qaflHoverTracked").toBool()) {
@@ -508,8 +516,9 @@ namespace Qafl::Shell
             wireDynamicArrow(m_home);
             wireDynamicArrow(m_all);
             wireDynamicArrow(m_favorites);
+            wireDynamicArrow(m_codes);
+            wireDynamicArrow(m_passkeysBtn);
             wireDynamicArrow(m_safety);
-            wireDynamicArrow(m_categoriesHeader);
             wireDynamicArrow(m_recycle);
             wireDynamicArrow(m_browserBtn);
             wireDynamicArrow(m_settingsBtn);
@@ -536,6 +545,22 @@ namespace Qafl::Shell
                 hideHome();
                 Cards::resetTypeFilter(m_database->entryView());
                 activateSearch(Layout::favoritesQuery());
+            });
+            connect(m_codes, &QToolButton::clicked, this, [this] {
+                if (!m_database->isEntryViewActive()) {
+                    m_database->switchToMainView();
+                }
+                hideHome();
+                Cards::resetTypeFilter(m_database->entryView());
+                activateSearch(codesQuery());
+            });
+            connect(m_passkeysBtn, &QToolButton::clicked, this, [this] {
+                if (!m_database->isEntryViewActive()) {
+                    m_database->switchToMainView();
+                }
+                hideHome();
+                Cards::resetTypeFilter(m_database->entryView());
+                activateSearch(passkeysQuery());
             });
             bindButton(m_safety, safetyCheck, m_safety->text());
             connect(m_recycle, &QToolButton::clicked, this, [this] {
@@ -722,6 +747,22 @@ namespace Qafl::Shell
                     Qt::QueuedConnection);
             connect(m_groups->model(), &QAbstractItemModel::modelReset, this, &Sidebar::refresh,
                     Qt::QueuedConnection);
+            connect(m_groups->model(), &QAbstractItemModel::modelReset, this, [this] { updateFolderRootIndex(); },
+                    Qt::QueuedConnection);
+            connect(m_groups->model(), &QAbstractItemModel::rowsInserted, this, [this] { updateGroupHeight(); },
+                    Qt::QueuedConnection);
+            connect(m_groups->model(), &QAbstractItemModel::rowsRemoved, this, [this] { updateGroupHeight(); },
+                    Qt::QueuedConnection);
+            connect(m_groups->model(), &QAbstractItemModel::rowsMoved, this, [this] { updateGroupHeight(); },
+                    Qt::QueuedConnection);
+            connect(m_groups, &QTreeView::expanded, this, [this](const QModelIndex&) { updateGroupHeight(); });
+            connect(m_groups, &QTreeView::collapsed, this, [this](const QModelIndex&) { updateGroupHeight(); });
+#ifdef KPXC_FEATURE_BROWSER
+            if (auto* service = browserService()) {
+                connect(service, &BrowserService::connectionStatusChanged, this, [this] { refreshBrowserStatus(); });
+            }
+#endif
+            updateFolderRootIndex();
             refreshCategoriesNow();
             rebuildPinnedSearches();
             refresh();
@@ -731,10 +772,13 @@ namespace Qafl::Shell
             });
             const auto refreshMetrics = [this] {
                 applySplitterBounds();
-                for (auto* btn : {m_home, m_all, m_favorites, m_safety, m_recycle, m_browserBtn, m_settingsBtn}) {
+                for (auto* btn : {m_home, m_all, m_favorites, m_codes, m_passkeysBtn, m_safety, m_recycle, m_settingsBtn}) {
                     if (btn) {
                         btn->updateMetrics();
                     }
+                }
+                if (m_browserBtn) {
+                    m_browserBtn->updateMetrics();
                 }
                 for (auto* btn : m_categoryButtons) {
                     if (btn) {
@@ -746,7 +790,7 @@ namespace Qafl::Shell
                         btn->updateMetrics();
                     }
                 }
-                m_foldersHeader->setFixedHeight(Metrics::sidebarRowHeight());
+                m_foldersHeader->setFixedHeight(Metrics::s(28));
                 if (isActive()) {
                     m_groups->setIndentation(Metrics::s(16));
                 }
@@ -764,18 +808,17 @@ namespace Qafl::Shell
                 m_home->setIcon(IconTheme::homeIcon());
                 m_all->setIcon(icons()->icon(QStringLiteral("list")));
                 m_favorites->setIcon(IconTheme::favoriteStar(false));
+                m_codes->setIcon(icons()->icon(QStringLiteral("totp")));
+                m_passkeysBtn->setIcon(icons()->icon(QStringLiteral("passkey")));
                 m_safety->setIcon(icons()->icon(QStringLiteral("security-high")));
                 m_recycle->setIcon(icons()->icon(QStringLiteral("user-trash")));
-                m_browserBtn->setIcon(icons()->icon(QStringLiteral("passkey")));
                 m_settingsBtn->setIcon(icons()->icon(QStringLiteral("configure")));
                 updateNewFolderReveal();
                 m_railCollapse->setIcon(icons()->icon(panelIconName(this)));
-                const auto& types = NewItem::itemTypes();
                 for (int i = 0; i < NewItem::TypeCount; ++i) {
-                    if (m_categoryButtons[i]) {
-                        m_categoryButtons[i]->setIcon(icons()->icon(QLatin1String(types[i].icon)));
-                    }
+                    refreshCategoryIcon(i);
                 }
+                refreshBrowserStatus();
                 m_groups->viewport()->update();
                 update();
             });

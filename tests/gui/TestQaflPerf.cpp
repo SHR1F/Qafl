@@ -1200,9 +1200,8 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(window));
         drainEvents();
 
-        auto* typesTab = vault->findChild<QToolButton*>("qaflRailTabTypes");
-        QVERIFY(typesTab);
-        typesTab->click();
+        // D1: categories are always visible in the scrolling sidebar (no rail tabs).
+        QVERIFY(!vault->findChild<QWidget*>("qaflRailTabTypes"));
         drainEvents();
 
         auto* loginCat = vault->findChild<QToolButton*>("qaflCategory_login");

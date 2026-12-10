@@ -1,0 +1,59 @@
+context: Qafl::Shell
+source: One-time codes
+arabic: رموز لمرة واحدة
+
+context: Qafl::Shell
+source: Passkeys
+arabic: مفاتيح المرور
+
+context: Qafl::Shell
+source: %1 connected
+arabic: %1 متصل
+
+context: Qafl::Shell
+source: Browser extension off
+arabic: إضافة المتصفح متوقفة
+
+context: Qafl::Shell
+source: Set up browser filling
+arabic: إعداد تعبئة المتصفح
+
+context: Qafl::Shell
+source: Browser
+arabic: المتصفح
+
+context: Qafl::Shell
+source: Synced
+arabic: تمت المزامنة
+
+context: Qafl::Shell
+source: Syncing…
+arabic: جارٍ المزامنة…
+
+context: Qafl::Shell
+source: Sync paused
+arabic: المزامنة متوقفة مؤقتًا
+
+context: Qafl::Shell
+source: Sync error
+arabic: خطأ في المزامنة
+
+context: Qafl::Shell
+source: Sync settings
+arabic: إعدادات المزامنة
+
+context: EntryView
+source: New
+arabic: جديد
+
+context: EntryView
+source: New item
+arabic: عنصر جديد
+
+context: DatabaseWidget
+source: No one-time codes yet.
+arabic: لا توجد رموز لمرة واحدة بعد.
+
+context: DatabaseWidget
+source: No passkeys yet.
+arabic: لا توجد مفاتيح مرور بعد.

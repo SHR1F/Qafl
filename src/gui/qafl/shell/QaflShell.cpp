@@ -123,9 +123,8 @@ namespace Qafl::Shell
 {
     using detail::ButtonHeight;
     using detail::EllipsisIconEngine;
-    using detail::NewItemButton;
-    using detail::NewItemIconSize;
     using detail::Sidebar;
+    using detail::SyncChipButton;
     using detail::TopBarHeight;
     using detail::TopBarIconSize;
     using detail::VaultSwitcherButton;
@@ -262,12 +261,53 @@ namespace Qafl::Shell
         auto* spacerItem = toolbar->addWidget(toolbarSpacer);
         new SearchVisibility(tabs, toolbar, searchItem, spacerItem, window->findChild<QWidget*>(QStringLiteral("qaflCommandPalette")));
 
-        auto* add = new NewItemButton(toolbar);
-        auto* newEntry = command(window, "actionEntryNew");
-        add->bind(newEntry);
-        auto* addItem = toolbar->addWidget(add);
-        add->setIconSize(Metrics::size(NewItemIconSize, NewItemIconSize));
-        NewItem::install(add, newEntry, command(window, "actionImport"));
+        // D1: the top-bar New item button moved to the list header. The sync chip
+        // takes its place between search and Lock, shown only for cloud-synced vaults.
+        auto* syncChip = new SyncChipButton(toolbar);
+        toolbar->addWidget(syncChip);
+        const auto refreshSyncChip = [tabs, syncChip] {
+            bool configured = false;
+            int syncState = 0;
+            QString lastError;
+#ifdef KPXC_FEATURE_NETWORK
+            if (auto* vault = tabs->currentDatabaseWidget();
+                vault && !vault->isLocked() && vault->database() && !vault->database()->filePath().isEmpty()) {
+                auto* manager = Qafl::Cloud::CloudSyncManager::instance();
+                const QString path = vault->database()->filePath();
+                configured = manager->profileForVault(path).has_value();
+                if (auto* engine = manager->engineForVault(path)) {
+                    configured = true;
+                    syncState = static_cast<int>(engine->state());
+                    lastError = engine->lastError();
+                }
+            }
+#endif
+            syncChip->setInfo(syncChipInfo(syncState, configured, lastError));
+        };
+        QObject::connect(syncChip, &QToolButton::clicked, tabs, [tabs] {
+            if (auto* vault = tabs->currentDatabaseWidget()) {
+                vault->switchToRemoteSettings();
+            }
+        });
+        QObject::connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, syncChip, refreshSyncChip);
+        QObject::connect(tabs, &DatabaseTabWidget::databaseLocked, syncChip, refreshSyncChip);
+        QObject::connect(tabs, &DatabaseTabWidget::databaseUnlocked, syncChip, refreshSyncChip);
+        QObject::connect(tabs, &DatabaseTabWidget::tabNameChanged, syncChip, refreshSyncChip);
+#ifdef KPXC_FEATURE_NETWORK
+        QObject::connect(Qafl::Cloud::CloudSyncManager::instance(),
+                         &Qafl::Cloud::CloudSyncManager::vaultSyncStateChanged,
+                         syncChip,
+                         [refreshSyncChip](const QString&, Qafl::Cloud::SyncState, const QString&) {
+                             refreshSyncChip();
+                         },
+                         Qt::QueuedConnection);
+        QObject::connect(Qafl::Cloud::CloudSyncManager::instance(),
+                         &Qafl::Cloud::CloudSyncManager::profileChanged,
+                         syncChip,
+                         [refreshSyncChip](const QString&) { refreshSyncChip(); },
+                         Qt::QueuedConnection);
+#endif
+        refreshSyncChip();
 
         auto* lock = toolbarButton(toolbar, "qaflLock", Text::tr("Lock"));
         lock->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
@@ -288,10 +328,9 @@ namespace Qafl::Shell
         auto* inactivity = window->findChild<InactivityTimer*>();
         const QPointer<QTimer> idleTimer = inactivity ? inactivity->findChild<QTimer*>() : nullptr;
         auto* countdownUpdate = new QTimer(pill);
-        const auto updateCountdown = [tabs, addItem, lockItem, pill, pillItem, idleTimer, lockAction, countdownUpdate] {
+        const auto updateCountdown = [tabs, lockItem, pill, pillItem, idleTimer, lockAction, countdownUpdate] {
             const auto* vault = tabs->currentDatabaseWidget();
             const bool unlocked = isActive() && vault && !vault->isLocked();
-            addItem->setVisible(unlocked);
             lockItem->setVisible(unlocked);
             const int remaining = idleTimer ? idleTimer->remainingTime() : -1;
             const bool idleLockEnabled = config()->get(Config::Security_LockDatabaseIdle).toBool();
@@ -563,6 +602,17 @@ namespace Qafl::Shell
             }
         }
         if (index >= 0) {
+            // Leaving the toolbar enters the sidebar at its first row (D1: the
+            // rows live inside the scroll area, so container tab traversal no
+            // longer lands there by itself).
+            if (next) {
+                if (auto* home = database->findChild<QWidget*>(QStringLiteral("qaflHome"))) {
+                    home->setFocus(reason);
+                    if (home->hasFocus()) {
+                        return true;
+                    }
+                }
+            }
             database->setFocus(reason);
             return true;
         }
@@ -572,8 +622,14 @@ namespace Qafl::Shell
     void insertSidebarInFocusOrder(QList<QWidget*>& sequence, QWidget* groupView)
     {
         // Sidebar is a local QWidget subclass with no Qt meta-object of its own.
-        if (auto* sidebar = dynamic_cast<Sidebar*>(groupView->parentWidget())) {
-            sidebar->insertFocusOrder(sequence);
+        // D1: the group view lives inside the sidebar scroll content, so walk
+        // ancestors instead of assuming the sidebar is the direct parent.
+        for (auto* parent = groupView ? groupView->parentWidget() : nullptr; parent;
+             parent = parent->parentWidget()) {
+            if (auto* sidebar = dynamic_cast<Sidebar*>(parent)) {
+                sidebar->insertFocusOrder(sequence);
+                return;
+            }
         }
     }
 
@@ -607,6 +663,62 @@ namespace Qafl::Shell
         return Layout::isSidebarQuery(database->getCurrentSearch());
     }
 
+    QString codesQuery()
+    {
+        return QStringLiteral("qafl-totp");
+    }
+
+    QString passkeysQuery()
+    {
+        return QStringLiteral("qafl-passkey");
+    }
+
+    bool isCodesQuery(const QString& query)
+    {
+        return query == codesQuery();
+    }
+
+    bool isPasskeysQuery(const QString& query)
+    {
+        return query == passkeysQuery();
+    }
+
+    BrowserStatusInfo browserStatusInfo(bool enabled, int activeProxies, const QString& browserName)
+    {
+        if (!enabled) {
+            return {Text::tr("Set up browser filling"), 1};
+        }
+        if (activeProxies > 0) {
+            const QString name = browserName.isEmpty() ? Text::tr("Browser") : browserName;
+            return {Text::tr("%1 connected").arg(name), 2};
+        }
+        return {Text::tr("Browser extension off"), 0};
+    }
+
+    SyncChipInfo syncChipInfo(int syncState, bool configured, const QString& lastError)
+    {
+        if (!configured) {
+            return {};
+        }
+        // Qafl::Cloud::SyncState: Disconnected=0, Synced=1, Checking=2, Downloading=3,
+        // Merging=4, Uploading=5, OfflineQueued=6, AuthExpired=7, ConflictNeedsUser=8, Error=9.
+        switch (syncState) {
+        case 1:
+            return {true, 0, Text::tr("Synced"), QString()};
+        case 2:
+        case 3:
+        case 4:
+        case 5:
+            return {true, 1, Text::tr("Syncing…"), QString()};
+        case 7:
+        case 8:
+        case 9:
+            return {true, 3, Text::tr("Sync error"), lastError};
+        default:
+            return {true, 2, Text::tr("Sync paused"), QString()};
+        }
+    }
+
     QString sidebarSearchTitle(const QString& query)
     {
         if (query == u"*") {
@@ -614,6 +726,12 @@ namespace Qafl::Shell
         }
         if (Layout::isFavoritesQuery(query)) {
             return Text::tr("Favorites");
+        }
+        if (isCodesQuery(query)) {
+            return Text::tr("One-time codes");
+        }
+        if (isPasskeysQuery(query)) {
+            return Text::tr("Passkeys");
         }
         const auto* type = Layout::typeFromQuery(query);
         return type ? NewItem::typeName(*type) : QString();
