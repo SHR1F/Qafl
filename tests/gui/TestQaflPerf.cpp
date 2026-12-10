@@ -1300,6 +1300,19 @@ private slots:
         QVERIFY(results && results->model());
 
         QList<double> unlockHome, unlockAll, switchHome, switchAll, switchFavorites, firstKey, nextKeys, details;
+        // The 42 unlocks below dominate this slot (each unlocks and repaints a
+        // 5,000-entry vault). Measured whole-slot times grow from ~96 s at
+        // loadavg ~10 to ~232 s at loadavg ~38, i.e. toward QtTest's 300 s
+        // per-function watchdog (QTEST_FUNCTION_TIMEOUT), whose abort under
+        // ctest produces no QtTest output at all. Bound this phase by wall
+        // time: once the budget is spent and a destination has its minimum
+        // samples, stop collecting more for it. The reported medians/p95
+        // simply cover fewer samples on a loaded machine; no budget in this
+        // slot depends on the Repetitions count.
+        constexpr int UnlockPhaseBudgetMs = 120000;
+        constexpr int UnlockPhaseMinSamples = 5;
+        QElapsedTimer unlockPhaseTimer;
+        unlockPhaseTimer.start();
         for (const auto destination : {Qafl::Settings::OpenTo::Home, Qafl::Settings::OpenTo::AllItems}) {
             Qafl::Settings::setOpenTo(destination);
             QCOMPARE(Qafl::Settings::openTo(), destination);
@@ -1308,6 +1321,16 @@ private slots:
             FirstPaint paint;
             surface->installEventFilter(&paint);
             for (int i = 0; i <= Repetitions; ++i) {
+                auto& unlockSamples = toHome ? unlockHome : unlockAll;
+                if (unlockSamples.size() >= UnlockPhaseMinSamples
+                    && unlockPhaseTimer.hasExpired(UnlockPhaseBudgetMs)) {
+                    qInfo().noquote() << QStringLiteral("[perf] largeVaultInteractions: unlock phase stopped "
+                                                        "after %1 samples at %2 ms (wall bound %3 ms)")
+                                             .arg(unlockSamples.size())
+                                             .arg(unlockPhaseTimer.nsecsElapsed() / 1000000)
+                                             .arg(UnlockPhaseBudgetMs);
+                    break;
+                }
                 drainEvents();
                 paint.start();
                 vault->performUnlockDatabase(FixtureKey);
@@ -1318,12 +1341,20 @@ private slots:
                     QCOMPARE(entries->model()->rowCount(), EntryCount);
                 }
                 if (i > 0) {
-                    (toHome ? unlockHome : unlockAll).append(paint.milliseconds);
+                    unlockSamples.append(paint.milliseconds);
                 }
                 if (i < Repetitions || toHome) {
                     QVERIFY(vault->lock());
                 }
             }
+        }
+        // An early stop above leaves the vault locked; the switch/search
+        // measurements below need it unlocked (the full loop already ends
+        // unlocked for AllItems, so this is a no-op in that case).
+        if (vault->isLocked()) {
+            vault->performUnlockDatabase(FixtureKey);
+            QVERIFY(!vault->isLocked());
+            drainEvents();
         }
         QCOMPARE(entries->model()->index(0, EntryModel::Title).data().toString(), QStringLiteral("Sample account 0001"));
 
@@ -2108,6 +2139,15 @@ private:
 
 int main(int argc, char** argv)
 {
+    // QtTest's plain logger writes to stdout only when a console is attached
+    // or QT_FORCE_STDERR_LOGGING is set; otherwise (e.g. ctest launched from
+    // Git Bash/mintty or a CI shell with no console window) it sends the
+    // whole report to OutputDebugStringA, which ctest never captures, so a
+    // failure under ctest shows an empty log with no FAIL line. Force the
+    // stdout path before the application (and any first log call) starts so
+    // ctest always captures the QtTest output, including the QFATAL line if
+    // the QtTest watchdog ever aborts a slot.
+    qputenv("QT_FORCE_STDERR_LOGGING", "1");
     Application app(argc, argv);
     app.setQuitOnLastWindowClosed(false);
     TestQaflPerf test;
