@@ -15,6 +15,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "QaflScreenshotFont.h"
 #include "config-keepassx-tests.h"
 #include "config-keepassx.h"
 #include "core/Config.h"
@@ -26,20 +27,20 @@
 #include "core/Totp.h"
 #include "crypto/Crypto.h"
 #include "crypto/kdf/Argon2Kdf.h"
-#include "keys/CompositeKey.h"
-#include "keys/PasswordKey.h"
-#include "QaflScreenshotFont.h"
 #include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
 #include "gui/Clipboard.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/MainWindow.h"
-#include "gui/reports/ReportsDialog.h"
-#include "gui/reports/ReportsWidgetHibp.h"
-#include "gui/qafl/shell/QaflCommandPalette.h"
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
+#include "gui/qafl/shell/QaflCommandPalette.h"
+#include "gui/reports/ReportsDialog.h"
+#include "gui/reports/ReportsWidgetHibp.h"
+#include "gui/styles/qafl/QaflMetrics.h"
+#include "keys/CompositeKey.h"
+#include "keys/PasswordKey.h"
 
 #include <QAbstractButton>
 #include <QAbstractItemModel>
@@ -52,6 +53,7 @@
 #include <QDir>
 #include <QEvent>
 #include <QFile>
+#include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
@@ -153,6 +155,26 @@ namespace
         }
     }
 
+    int countDifferingPixels(const QImage& first, const QImage& second)
+    {
+        const QImage a = first.convertToFormat(QImage::Format_ARGB32);
+        const QImage b = second.convertToFormat(QImage::Format_ARGB32);
+        if (a.size() != b.size()) {
+            return -1;
+        }
+        int differing = 0;
+        for (int y = 0; y < a.height(); ++y) {
+            const auto* lineA = reinterpret_cast<const QRgb*>(a.constScanLine(y));
+            const auto* lineB = reinterpret_cast<const QRgb*>(b.constScanLine(y));
+            for (int x = 0; x < a.width(); ++x) {
+                if (lineA[x] != lineB[x]) {
+                    ++differing;
+                }
+            }
+        }
+        return differing;
+    }
+
     QStringList collectTexts(const Radar::Widget& page)
     {
         QStringList texts;
@@ -168,7 +190,10 @@ namespace
                 texts << button->text();
             }
             if (auto* accessible = QAccessible::queryAccessibleInterface(widget)) {
-                for (auto role : {QAccessible::Name, QAccessible::Description, QAccessible::Value, QAccessible::Help,
+                for (auto role : {QAccessible::Name,
+                                  QAccessible::Description,
+                                  QAccessible::Value,
+                                  QAccessible::Help,
                                   QAccessible::Accelerator}) {
                     texts << accessible->text(role);
                 }
@@ -248,7 +273,7 @@ namespace
         }
     };
 #endif
-}
+} // namespace
 
 class TestQaflWatchtower : public QObject
 {
@@ -330,7 +355,7 @@ private slots:
         QCOMPARE(view->model()->index(4, 0).data().toString(), QStringLiteral("2 accounts share one password"));
         for (auto row : {1, 2, 3, 5, 6}) {
             const auto index = view->model()->index(row, 0);
-            QVERIFY(index.data(Qt::AccessibleDescriptionRole).toString().contains("Guided update"));
+            QVERIFY(index.data(Qt::AccessibleDescriptionRole).toString().contains("Update"));
             QVERIFY(!view->indexWidget(index));
         }
         QCOMPARE(report.uniqueAttention, 8);
@@ -362,8 +387,7 @@ private slots:
         page.load(database);
         page.show();
         QVERIFY(!page.isLoaded());
-        QCOMPARE(page.findChild<QLabel*>("qaflRadarSummary")->text(),
-                 QStringLiteral("Checking vault on this device…"));
+        QCOMPARE(page.findChild<QLabel*>("qaflRadarSummary")->text(), QStringLiteral("Checking vault on this device…"));
         bool eventDelivered = false;
         QTimer::singleShot(0, &page, [&] { eventDelivered = true; });
 
@@ -371,8 +395,7 @@ private slots:
         QVERIFY(eventDelivered);
         QCOMPARE(page.report().uniqueAttention, entryCount);
         QCOMPARE(view->model()->rowCount(), entryCount + 1);
-        QCOMPARE(view->model()->index(0, 0).data().toString(),
-                 QStringLiteral("5000 accounts share one password"));
+        QCOMPARE(view->model()->index(0, 0).data().toString(), QStringLiteral("5000 accounts share one password"));
         view->scrollToBottom();
         QVERIFY(!view->indexWidget(view->model()->index(entryCount, 0)));
         page.selectCategory(Category::Expired);
@@ -398,8 +421,12 @@ private slots:
         QFile directory(":/qafl/sites/2fa-passkeys.json");
         QVERIFY(directory.open(QIODevice::ReadOnly));
         QVERIFY(QJsonDocument::fromJson(directory.readAll()).object().value("sites").toObject().size() >= 120);
-        for (const auto& url : {"https://github.com.invalid", "https://evilgithub.com", "https://github.com@evil.com",
-                                "ftp://github.com", "{REF:U@T:GitHub}", ""}) {
+        for (const auto& url : {"https://github.com.invalid",
+                                "https://evilgithub.com",
+                                "https://github.com@evil.com",
+                                "ftp://github.com",
+                                "{REF:U@T:GitHub}",
+                                ""}) {
             const auto site = Radar::siteForWebsite(QString::fromLatin1(url));
             QVERIFY(!site.totp && !site.passkey);
         }
@@ -469,15 +496,14 @@ private slots:
         auto index = view->model()->index(0, 0);
         QVERIFY(index.data(Qt::AccessibleDescriptionRole).toString().contains("Ignore"));
         view->setCurrentIndex(index);
-        QTest::keyClick(view, Qt::Key_Left); // Last action in the row.
-        QTest::keyClick(view, Qt::Key_Return);
+        QTest::keyClick(view, Qt::Key_Delete); // Delete ignores the focused row.
         QTRY_VERIFY(weak->excludeFromReports());
         QTRY_VERIFY(page.isLoaded());
         QCOMPARE(page.report().count(Category::Weak), 0);
         QCOMPARE(page.report().count(Category::Ignored), 1);
         page.selectCategory(Category::Ignored);
         QVERIFY(view->model()->index(0, 0).data(Qt::AccessibleDescriptionRole).toString().contains("Restore"));
-        page.findChild<QPushButton*>("qaflRadarCategory7")->click();
+        page.selectCategory(Category::Weak);
         QVERIFY(!view->model()->index(0, 0).data(Qt::AccessibleDescriptionRole).toString().contains("Restore"));
         page.selectCategory(Category::Ignored);
         view->setCurrentIndex(view->model()->index(0, 0));
@@ -514,10 +540,19 @@ private slots:
         expiry(second, 2);
         addEntry(database, "Weak item", "password");
         addEntry(database, "Ignored", strong("ignored"))->setExcludeFromReports(true);
-        QStringList secrets{shared, oldPassword, protectedTitle, protectedUser, seed, second->totp(), notes,
-                            attribute, QString::fromLatin1(sha1(shared)), QString::fromLatin1(sha1(shared).mid(5)),
+        QStringList secrets{shared,
+                            oldPassword,
+                            protectedTitle,
+                            protectedUser,
+                            seed,
+                            second->totp(),
+                            notes,
+                            attribute,
+                            QString::fromLatin1(sha1(shared)),
+                            QString::fromLatin1(sha1(shared).mid(5)),
                             QString::fromLatin1(sha1(shared).left(5)),
-                            QString::fromLatin1(sha1(oldPassword)), QStringLiteral("Protected Sentinel")};
+                            QString::fromLatin1(sha1(oldPassword)),
+                            QStringLiteral("Protected Sentinel")};
         const auto previousLogger = qInstallMessageHandler(captureMessage);
         const auto restoreLogger = qScopeGuard([&] {
             qInstallMessageHandler(previousLogger);
@@ -697,14 +732,16 @@ private slots:
         QVERIFY(!page->isLoaded() && !page->isVisible());
         config()->set(Config::BackupBeforeSave, false);
         QAbstractButton* backupRow = nullptr;
-        QTRY_VERIFY((backupRow = [&vault] {
-                         for (auto* row : vault->findChildren<QAbstractButton*>("qaflHomeAttentionRow")) {
-                             if (row->text() == QStringLiteral("Backups off")) {
-                                 return row;
+        QTRY_VERIFY((backupRow =
+                         [&vault] {
+                             for (auto* row : vault->findChildren<QAbstractButton*>("qaflHomeAttentionRow")) {
+                                 if (row->text() == QStringLiteral("Backups off")) {
+                                     return row;
+                                 }
                              }
-                         }
-                         return static_cast<QAbstractButton*>(nullptr);
-                     }()) != nullptr);
+                             return static_cast<QAbstractButton*>(nullptr);
+                         }())
+                    != nullptr);
         checkBackupLink(backupRow);
         auto* homeRadar = vault->findChild<QPushButton*>("qaflHomeOpenSafety");
         QVERIFY(homeRadar && homeRadar->isVisible());
@@ -738,6 +775,13 @@ private slots:
         QCOMPARE(page->currentCategory(), Category::Weak);
         QCOMPARE(safetyItems->currentIndex().row(), 0);
         QTest::keyClick(safetyItems, Qt::Key_Return);
+        // Enter opens the item without rotating it.
+        QTRY_VERIFY(back && back->isVisible());
+        QCOMPARE(vault->currentSelectedEntry(), weak);
+        QVERIFY(!vault->isEntryEditActive());
+        back->click();
+        QTRY_VERIFY(inShell());
+        QTest::keyClick(safetyItems, Qt::Key_Space);
         QTRY_VERIFY(vault->isEntryEditActive());
         QCOMPARE(vault->currentSelectedEntry(), weak);
         auto* rotate = vault->findChild<QWidget*>("qaflGuidedRotation");
@@ -829,7 +873,8 @@ private slots:
         QVERIFY(!parsed[3].used && parsed[3].code == QStringLiteral("7777-8888"));
 
         auto database = makeDatabase();
-        auto* entry = addEntry(database, QStringLiteral("Cloud"), strong("cloud"), QStringLiteral("https://cloud.example"));
+        auto* entry =
+            addEntry(database, QStringLiteral("Cloud"), strong("cloud"), QStringLiteral("https://cloud.example"));
         entry->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
         entry->attributes()->set(
             QLatin1String(Radar::RecoveryCodesAttribute), Radar::serializeRecoveryCodes(parsed), true);
@@ -858,6 +903,234 @@ private slots:
         addEntry(ssoDb, QStringLiteral("GitHub"), ssoPass, QStringLiteral("https://github.com"));
         const auto mixedReport = Radar::analyze(ssoDb, QDateTime::currentDateTimeUtc());
         QCOMPARE(mixedReport.of(Category::Reused).size(), 3);
+    }
+
+    void firstNonZeroAutoSelectedAndZeroFold()
+    {
+        auto database = makeDatabase();
+        addEntry(database, "Weak one", "password");
+        addEntry(database, "Strong one", strong("alpha"));
+        database->markAsClean();
+
+        Radar::Widget page;
+        page.resize(900, 700);
+        page.load(database);
+        page.show();
+        QTRY_VERIFY(page.isLoaded());
+
+        QCOMPARE(page.currentCategory(), Category::Weak);
+        QVERIFY(!page.findChild<QWidget*>("qaflRadarFixNext"));
+        QVERIFY(!page.findChild<QPushButton*>("qaflRadarReview"));
+        QCOMPARE(page.findChild<QLabel*>("qaflRadarSummary")->text(), QStringLiteral("1 item needs attention"));
+
+        auto* start = page.findChild<QPushButton*>("qaflRadarStartUpdate");
+        QVERIFY(start && start->isVisible());
+        QCOMPARE(start->text(), QStringLiteral("Start guided update"));
+        QCOMPARE(start->height(), 32);
+
+        auto* reused = page.findChild<QPushButton*>("qaflRadarCategory0");
+        auto* passed = page.findChild<QPushButton*>("qaflRadarPassedChecks");
+        QVERIFY(reused && passed);
+        QVERIFY(reused->isHidden());
+        QVERIFY(passed->isVisible());
+        QVERIFY(passed->text().contains(QStringLiteral("more checks passed")));
+
+        // The detail panel shows one sentence; the rest stays in the tooltip.
+        auto* details = page.findChild<QWidget*>("qaflRadarDetails");
+        QVERIFY(details);
+        bool sawSentence = false;
+        bool sawRestInTooltip = false;
+        for (auto* label : details->findChildren<QLabel*>()) {
+            sawSentence = sawSentence || label->text() == QStringLiteral("These passwords are easy to guess.");
+        }
+        for (auto* widget : details->findChildren<QWidget*>()) {
+            sawRestInTooltip = sawRestInTooltip || widget->toolTip().contains(QStringLiteral("A guessable password"));
+        }
+        QVERIFY(sawSentence);
+        QVERIFY(sawRestInTooltip);
+
+        passed->click();
+        QCoreApplication::processEvents();
+        QVERIFY(reused->isVisible());
+        QVERIFY(reused->accessibleName().endsWith(QStringLiteral("· 0")));
+        QCOMPARE(page.findChild<QPushButton*>("qaflRadarCategory1")->height(), 48);
+
+        // The fold is collapsed again the next time the screen opens.
+        page.hide();
+        page.show();
+        QTRY_VERIFY(page.isLoaded());
+        QVERIFY(reused->isHidden());
+        QCOMPARE(page.currentCategory(), Category::Weak);
+    }
+
+    void rowActionsRevealOnFocusEnterDelete()
+    {
+        auto database = makeDatabase();
+        auto* weak = addEntry(database, "Row action item", "password");
+        database->markAsClean();
+
+        Radar::Widget page;
+        page.resize(900, 700);
+        page.load(database);
+        page.show();
+        QTRY_VERIFY(page.isLoaded());
+
+        auto* view = page.findChild<QListView*>("qaflRadarItems");
+        QVERIFY(view && view->isVisible());
+        view->setCurrentIndex(view->model()->index(0, 0));
+        const QRect rowRect = view->visualRect(view->model()->index(0, 0));
+        QCOMPARE(rowRect.height(), 52);
+
+        page.findChild<QPushButton*>("qaflRadarRecheck")->setFocus();
+        view->viewport()->repaint();
+        QCoreApplication::processEvents();
+        const QImage hidden = view->viewport()->grab().toImage().copy(rowRect);
+
+        view->setFocus();
+        QCoreApplication::processEvents();
+        const QImage focused = view->viewport()->grab().toImage().copy(rowRect);
+        QVERIFY2(countDifferingPixels(hidden, focused) > 50,
+                 "Row actions stay hidden while the row has keyboard focus");
+
+        QSignalSpy activated(&page, &Radar::Widget::entryActivated);
+        QTest::keyClick(view, Qt::Key_Return);
+        QTRY_COMPARE(activated.count(), 1);
+        QCOMPARE(activated.at(0).at(0).value<Entry*>(), weak);
+        QCOMPARE(activated.at(0).at(1).toBool(), false);
+
+        QTest::keyClick(view, Qt::Key_Delete);
+        QTRY_VERIFY(weak->excludeFromReports());
+    }
+
+    void rowActionsRevealOnHover()
+    {
+        auto database = makeDatabase();
+        addEntry(database, "Hover action item", "password");
+        database->markAsClean();
+
+        Radar::Widget page;
+        page.resize(900, 700);
+        page.load(database);
+        page.show();
+        QTRY_VERIFY(page.isLoaded());
+
+        auto* view = page.findChild<QListView*>("qaflRadarItems");
+        QVERIFY(view && view->isVisible());
+        view->setCurrentIndex(view->model()->index(0, 0));
+        const QRect rowRect = view->visualRect(view->model()->index(0, 0));
+
+        page.findChild<QPushButton*>("qaflRadarRecheck")->setFocus();
+        view->viewport()->repaint();
+        QCoreApplication::processEvents();
+        const QImage hidden = view->viewport()->grab().toImage().copy(rowRect);
+
+        QMouseEvent hover(QEvent::MouseMove, QPointF(rowRect.center()), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(view->viewport(), &hover);
+        QCoreApplication::processEvents();
+        const QImage hovered = view->viewport()->grab().toImage().copy(rowRect);
+        QVERIFY2(countDifferingPixels(hidden, hovered) > 50, "Row actions stay hidden while the row is hovered");
+    }
+
+    void everyRowPaintsItsOwnTile()
+    {
+        auto database = makeDatabase();
+        addEntry(database, "First weak item", "password");
+        addEntry(database, "Second weak item", "password");
+        database->markAsClean();
+
+        Radar::Widget page;
+        page.resize(900, 700);
+        page.load(database);
+        page.show();
+        QTRY_VERIFY(page.isLoaded());
+
+        auto* view = page.findChild<QListView*>("qaflRadarItems");
+        QVERIFY(view && view->isVisible());
+        QVERIFY(view->model()->rowCount() >= 2);
+        page.findChild<QPushButton*>("qaflRadarRecheck")->setFocus();
+        view->viewport()->repaint();
+        QCoreApplication::processEvents();
+
+        // The tile of a row below the first is drawn inside that row, not over the first one.
+        const QImage frame = view->viewport()->grab().toImage();
+        const qreal ratio = frame.devicePixelRatio();
+        const QRect second = view->visualRect(view->model()->index(1, 0));
+        QVERIFY(second.top() > 0);
+        const int tileSide = Qafl::Metrics::s(32);
+        const int tileLeft = second.left() + Qafl::Metrics::s(Qafl::Metrics::Space3);
+        const QRect tile(tileLeft, second.top() + (second.height() - tileSide) / 2, tileSide, tileSide);
+        const QColor background = frame.pixelColor(QPoint(second.left() + 2, second.center().y()) * ratio);
+        int inked = 0;
+        for (int y = tile.top(); y <= tile.bottom(); ++y) {
+            for (int x = tile.left(); x <= tile.right(); ++x) {
+                const QColor pixel = frame.pixelColor(QPoint(x, y) * ratio);
+                if (qAbs(pixel.red() - background.red()) + qAbs(pixel.green() - background.green())
+                        + qAbs(pixel.blue() - background.blue())
+                    > 60) {
+                    ++inked;
+                }
+            }
+        }
+        QVERIFY2(inked > tileSide * tileSide / 4, "The second row's tile is not painted in its own row");
+    }
+
+    void allClearBlockAndRecheck()
+    {
+        auto database = makeDatabase();
+        addEntry(database, "Strong unique", strong("only"));
+        database->markAsClean();
+
+        Radar::Widget page;
+        page.resize(900, 700);
+        page.load(database);
+        page.show();
+        QTRY_VERIFY(page.isLoaded());
+
+        auto* summary = page.findChild<QLabel*>("qaflRadarSummary");
+        QCOMPARE(summary->text(), QStringLiteral("Everything looks good"));
+        auto* clean = page.findChild<QWidget*>("qaflRadarCleanState");
+        QVERIFY(clean && clean->isVisible());
+        QVERIFY(!page.findChild<QWidget*>("qaflRadarDetails")->isVisible());
+
+        auto* lastChecked = page.findChild<QLabel*>("qaflRadarLastChecked");
+        QVERIFY(lastChecked);
+        QVERIFY(lastChecked->text().startsWith(QStringLiteral("Last checked")));
+        QVERIFY(lastChecked->text().contains(QStringLiteral("just now")));
+
+        QPushButton* visibleRecheck = nullptr;
+        for (auto* candidate : page.findChildren<QPushButton*>(QStringLiteral("qaflRadarRecheck"))) {
+            if (candidate->isVisible()) {
+                visibleRecheck = candidate;
+            }
+        }
+        QVERIFY(visibleRecheck);
+        visibleRecheck->click();
+        QCOMPARE(summary->text(), QStringLiteral("Checking vault on this device…"));
+        QTRY_VERIFY(page.isLoaded());
+        QTRY_COMPARE(summary->text(), QStringLiteral("Everything looks good"));
+    }
+
+    void recheckRerunsAnalysis()
+    {
+        auto database = makeDatabase();
+        addEntry(database, "Weak recheck", "password");
+        database->markAsClean();
+
+        Radar::Widget page;
+        page.resize(900, 700);
+        page.load(database);
+        page.show();
+        QTRY_VERIFY(page.isLoaded());
+
+        auto* summary = page.findChild<QLabel*>("qaflRadarSummary");
+        QCOMPARE(summary->text(), QStringLiteral("1 item needs attention"));
+        auto* recheck = page.findChild<QPushButton*>("qaflRadarRecheck");
+        QVERIFY(recheck && recheck->isVisible() && recheck->isEnabled());
+        recheck->click();
+        QCOMPARE(summary->text(), QStringLiteral("Checking vault on this device…"));
+        QTRY_COMPARE(summary->text(), QStringLiteral("1 item needs attention"));
+        QVERIFY(recheck->isEnabled());
+        QCOMPARE(page.report().count(Category::Weak), 1);
     }
 
     void cleanupTestCase()

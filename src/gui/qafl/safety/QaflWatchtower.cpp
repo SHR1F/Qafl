@@ -68,6 +68,7 @@
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPersistentModelIndex>
 #include <QPushButton>
 #include <QScopedValueRollback>
@@ -93,7 +94,6 @@ namespace Qafl::Watchtower
     using detail::RowAction;
     using detail::actionText;
     using detail::canGuide;
-    using detail::clusterText;
     using detail::indexOf;
 
     namespace
@@ -147,7 +147,7 @@ namespace Qafl::Watchtower
             IssueButton(QWidget* parent, std::size_t issue)
                 : QPushButton(parent)
                 , m_appearance(IssueAppearances[issue])
-                , m_badge(new QWidget(this))
+                , m_icon(new QWidget(this))
                 , m_countBadge(new QWidget(this))
                 , m_chevron(new QWidget(this))
             {
@@ -156,30 +156,23 @@ namespace Qafl::Watchtower
                 setCursor(Qt::PointingHandCursor);
                 setAttribute(Qt::WA_Hover);
                 setAttribute(Qt::WA_LayoutUsesWidgetRect);
-                QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-                policy.setHeightForWidth(true);
-                setSizePolicy(policy);
+                setFixedHeight(Metrics::s(48));
+                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 
                 auto* row = new QHBoxLayout(this);
-                row->setContentsMargins(Metrics::margins(10, 9));
+                row->setContentsMargins(Metrics::margins(Metrics::Space3, 0));
                 row->setSpacing(Metrics::s(Metrics::Space2));
-                m_badge->setFixedSize(Metrics::s(30), Metrics::s(30));
-                row->addWidget(m_badge, 0, Qt::AlignVCenter);
+                m_icon->setFixedSize(Metrics::size(20, 20));
+                row->addWidget(m_icon, 0, Qt::AlignVCenter);
 
-                auto* words = new QVBoxLayout;
-                words->setSpacing(Metrics::s(2));
                 auto* title = label(this, Text::tr(Issues[issue].title), Type::bodyStrong);
-                auto* description = label(this, Text::tr(Issues[issue].description), Type::caption);
-                description->setProperty("qaflSecondary", true);
-                words->addWidget(title);
-                words->addWidget(description);
-                row->addLayout(words, 1);
+                title->setWordWrap(false);
+                row->addWidget(title, 1);
 
                 row->addWidget(m_countBadge, 0, Qt::AlignVCenter);
                 m_chevron->setFixedSize(Metrics::s(14), Metrics::s(16));
                 row->addWidget(m_chevron, 0, Qt::AlignVCenter);
-                for (auto* child : {m_badge, m_countBadge, m_chevron, static_cast<QWidget*>(title),
-                                    static_cast<QWidget*>(description)}) {
+                for (auto* child : {m_icon, m_countBadge, m_chevron, static_cast<QWidget*>(title)}) {
                     child->setAttribute(Qt::WA_TransparentForMouseEvents);
                 }
             }
@@ -194,64 +187,181 @@ namespace Qafl::Watchtower
                 update();
             }
 
+            void setShowSeparator(bool show)
+            {
+                m_showSeparator = show;
+                update();
+            }
+
             QSize sizeHint() const override
             {
-                return {Metrics::s(310), qMax(Metrics::s(58), heightForWidth(Metrics::s(310)))};
+                return {Metrics::s(310), Metrics::s(48)};
             }
 
             QSize minimumSizeHint() const override
             {
-                return {Metrics::s(190), Metrics::s(58)};
+                return {Metrics::s(190), Metrics::s(48)};
             }
 
         protected:
             void paintEvent(QPaintEvent*) override
             {
                 const auto colors = current();
-                const QColor border(hasFocus() || isChecked() ? colors.accent : colors.borderSubtle);
-                const qreal borderWidth = hasFocus() ? focusRingWidth() : 1;
-                const qreal inset = borderWidth / 2;
-                const QColor surface(isDown() || isChecked() ? colors.accentSubtle
-                                     : underMouse() ? colors.bgControlHover : colors.bgSurface);
-
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
-                painter.setPen(QPen(border, borderWidth));
-                painter.setBrush(surface);
-                painter.drawRoundedRect(
-                    QRectF(rect()).adjusted(inset, inset, -inset, -inset), Metrics::sf(10), Metrics::sf(10));
-                painter.setPen(Qt::NoPen);
+                const QColor surface(isDown() || isChecked() ? QColor(colors.accentSubtle)
+                                     : underMouse()          ? QColor(colors.bgControlHover)
+                                                             : QColor(Qt::transparent));
+                if (surface.alpha() > 0) {
+                    painter.setPen(Qt::NoPen);
+                    painter.setBrush(surface);
+                    painter.fillRect(rect(), surface);
+                }
+                if (hasFocus()) {
+                    const qreal ring = focusRingWidth(1.5);
+                    painter.setPen(QPen(QColor(colors.accent), ring));
+                    painter.setBrush(Qt::NoBrush);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(ring / 2.0, ring / 2.0, -ring / 2.0, -ring / 2.0),
+                                            Metrics::sf(Metrics::RadiusControl),
+                                            Metrics::sf(Metrics::RadiusControl));
+                }
 
                 const QColor iconColor(colors.*m_appearance.foreground);
-                const QColor badgeColor(colors.*m_appearance.background);
-                const auto badge = m_badge->geometry();
-                painter.setBrush(badgeColor);
-                painter.drawRoundedRect(
-                    badge, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
-                icons()
-                    ->icon(QLatin1String(m_appearance.icon), true, iconColor)
-                    .paint(&painter, badge.adjusted(Metrics::s(6), Metrics::s(6), Metrics::s(-6), Metrics::s(-6)));
+                icons()->icon(QLatin1String(m_appearance.icon), true, iconColor).paint(&painter, m_icon->geometry());
 
-                const QColor countColor(m_hasFindings ? iconColor : QColor(colors.textSecondary));
                 const auto countRect = m_countBadge->geometry();
-                painter.setBrush(m_hasFindings ? badgeColor : QColor(colors.bgControl));
-                painter.drawRoundedRect(countRect, countRect.height() / 2.0, countRect.height() / 2.0);
-                painter.setFont(Type::captionStrong());
-                painter.setPen(countColor);
-                painter.drawText(countRect, Qt::AlignCenter, m_count);
+                if (m_hasFindings) {
+                    painter.setPen(Qt::NoPen);
+                    painter.setBrush(QColor(colors.*m_appearance.background));
+                    painter.drawRoundedRect(countRect, countRect.height() / 2.0, countRect.height() / 2.0);
+                    painter.setFont(Type::captionStrong());
+                    painter.setPen(iconColor);
+                    painter.drawText(countRect, Qt::AlignCenter, m_count);
+                } else {
+                    painter.setFont(Type::caption());
+                    painter.setPen(QColor(colors.textSecondary));
+                    painter.drawText(countRect, Qt::AlignCenter, m_count);
+                }
 
                 const auto* chevron = layoutDirection() == Qt::RightToLeft ? "chevron-left" : "chevron-right";
-                icons()->icon(QLatin1String(chevron), true, QColor(colors.textSecondary))
+                icons()
+                    ->icon(QLatin1String(chevron), true, QColor(colors.textSecondary))
                     .paint(&painter, m_chevron->geometry());
+
+                if (m_showSeparator) {
+                    painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
+                    painter.drawLine(
+                        Metrics::s(Metrics::Space3), height() - 1, width() - Metrics::s(Metrics::Space3), height() - 1);
+                }
             }
 
         private:
             IssueAppearance m_appearance;
-            QWidget* m_badge;
+            QWidget* m_icon;
             QWidget* m_countBadge;
             QWidget* m_chevron;
             QString m_count;
             bool m_hasFindings = false;
+            bool m_showSeparator = false;
+        };
+
+        class PassedRowButton final : public QPushButton
+        {
+        public:
+            explicit PassedRowButton(QWidget* parent)
+                : QPushButton(parent)
+                , m_icon(new QWidget(this))
+                , m_chevron(new QWidget(this))
+            {
+                setObjectName(QStringLiteral("qaflRadarPassedChecks"));
+                setAutoDefault(false);
+                setCursor(Qt::PointingHandCursor);
+                setAttribute(Qt::WA_Hover);
+                setAttribute(Qt::WA_LayoutUsesWidgetRect);
+                setFixedHeight(Metrics::s(48));
+                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+
+                auto* row = new QHBoxLayout(this);
+                row->setContentsMargins(Metrics::margins(Metrics::Space3, 0));
+                row->setSpacing(Metrics::s(Metrics::Space2));
+                m_icon->setFixedSize(Metrics::size(20, 20));
+                row->addWidget(m_icon, 0, Qt::AlignVCenter);
+                m_title = label(this, {}, Type::body);
+                m_title->setProperty("qaflSecondary", true);
+                m_title->setWordWrap(false);
+                row->addWidget(m_title, 1);
+                m_chevron->setFixedSize(Metrics::s(14), Metrics::s(16));
+                row->addWidget(m_chevron, 0, Qt::AlignVCenter);
+                for (auto* child : {m_icon, m_chevron, static_cast<QWidget*>(m_title)}) {
+                    child->setAttribute(Qt::WA_TransparentForMouseEvents);
+                }
+            }
+
+            void setPassedText(const QString& text)
+            {
+                m_title->setText(text);
+                setText(text);
+                setAccessibleName(text);
+                update();
+            }
+
+            void setExpanded(bool expanded)
+            {
+                m_expanded = expanded;
+                setAccessibleDescription(expanded ? Text::tr("Expanded. Activate to collapse.")
+                                                  : Text::tr("Collapsed. Activate to expand."));
+                update();
+            }
+
+            void setShowSeparator(bool show)
+            {
+                m_showSeparator = show;
+                update();
+            }
+
+            QSize sizeHint() const override
+            {
+                return {Metrics::s(310), Metrics::s(48)};
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto colors = current();
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                if (isDown() || underMouse()) {
+                    painter.setPen(Qt::NoPen);
+                    painter.fillRect(rect(), QColor(colors.bgControlHover));
+                }
+                if (hasFocus()) {
+                    const qreal ring = focusRingWidth(1.5);
+                    painter.setPen(QPen(QColor(colors.accent), ring));
+                    painter.setBrush(Qt::NoBrush);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(ring / 2.0, ring / 2.0, -ring / 2.0, -ring / 2.0),
+                                            Metrics::sf(Metrics::RadiusControl),
+                                            Metrics::sf(Metrics::RadiusControl));
+                }
+                icons()
+                    ->icon(QStringLiteral("dialog-ok"), true, QColor(colors.textSecondary))
+                    .paint(&painter, m_icon->geometry());
+                const char* chevron = m_expanded ? "chevron-up" : "chevron-down";
+                icons()
+                    ->icon(QLatin1String(chevron), true, QColor(colors.textSecondary))
+                    .paint(&painter, m_chevron->geometry());
+                if (m_showSeparator) {
+                    painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
+                    painter.drawLine(
+                        Metrics::s(Metrics::Space3), height() - 1, width() - Metrics::s(Metrics::Space3), height() - 1);
+                }
+            }
+
+        private:
+            QWidget* m_icon;
+            QWidget* m_chevron;
+            QLabel* m_title;
+            bool m_expanded = false;
+            bool m_showSeparator = false;
         };
 
         class Surface final : public QWidget
@@ -272,7 +382,37 @@ namespace Qafl::Watchtower
                 painter.drawRoundedRect(
                     QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(10), Metrics::sf(10));
             }
+
+            void resizeEvent(QResizeEvent* event) override
+            {
+                QWidget::resizeEvent(event);
+                QPainterPath path;
+                path.addRoundedRect(QRectF(rect()), Metrics::sf(10), Metrics::sf(10));
+                setMask(QRegion(path.toFillPolygon().toPolygon()));
+            }
         };
+
+        QString relativeCheckedText(const QDateTime& when)
+        {
+            if (!when.isValid()) {
+                return {};
+            }
+            const qint64 seconds = qMax<qint64>(0, when.secsTo(QDateTime::currentDateTime()));
+            if (seconds < 60) {
+                return Text::tr("just now");
+            }
+            const qint64 minutes = seconds / 60;
+            if (minutes < 60) {
+                return minutes == 1 ? Text::tr("1 minute ago")
+                                    : Text::tr("%n minutes ago", nullptr, static_cast<int>(minutes));
+            }
+            const qint64 hours = minutes / 60;
+            if (hours < 24) {
+                return hours == 1 ? Text::tr("1 hour ago") : Text::tr("%n hours ago", nullptr, static_cast<int>(hours));
+            }
+            const qint64 days = hours / 24;
+            return days == 1 ? Text::tr("1 day ago") : Text::tr("%n days ago", nullptr, static_cast<int>(days));
+        }
 
         QVBoxLayout* card(QWidget* parent, const char* name)
         {
@@ -318,23 +458,18 @@ namespace Qafl::Watchtower
         auto* words = new QVBoxLayout;
         words->setSpacing(Metrics::s(2));
         words->addWidget(label(content, Text::tr("Safety Check"), Type::title));
-        m_summary = label(content);
+        m_summary = label(content, {}, Type::caption);
         m_summary->setObjectName(QStringLiteral("qaflRadarSummary"));
         m_summary->setProperty("qaflSecondary", true);
         words->addWidget(m_summary);
         header->addLayout(words, 1);
         m_recheck = button(content, Text::tr("Recheck"), "qaflRadarRecheck");
         m_recheck->setAccessibleName(m_recheck->text());
-        m_recheck->setProperty("qaflSecondaryButton", true);
+        m_recheck->setFlat(true);
+        m_recheck->setFixedHeight(Metrics::s(32));
+        m_recheck->setIconSize(Metrics::size(16, 16));
         m_recheck->setIcon(icons()->icon(QStringLiteral("refresh")));
         header->addWidget(m_recheck, 0, Qt::AlignTrailing | Qt::AlignVCenter);
-        connect(m_recheck, &QPushButton::clicked, this, [this] {
-            if (m_analysis && m_loaded) {
-                m_analysis->request(true);
-                m_recheck->setEnabled(false);
-                m_summary->setText(Text::tr("Checking vault on this device…"));
-            }
-        });
         page->addLayout(header);
 
         m_cleanState = new QWidget(content);
@@ -345,7 +480,7 @@ namespace Qafl::Watchtower
         auto* cleanIcon = new QLabel(m_cleanState);
         const auto refreshCleanIcon = [cleanIcon] {
             cleanIcon->setPixmap(icons()
-                                     ->icon(QStringLiteral("security-high"), true, QColor(current().accent))
+                                     ->icon(QStringLiteral("dialog-ok"), true, QColor(current().success))
                                      .pixmap(Metrics::size(36, 36), cleanIcon->devicePixelRatioF()));
         };
         refreshCleanIcon();
@@ -353,48 +488,32 @@ namespace Qafl::Watchtower
         auto* cleanTitle = label(m_cleanState, Text::tr("Everything looks good"), Type::subtitle);
         cleanTitle->setAlignment(Qt::AlignCenter);
         cleanLayout->addWidget(cleanTitle);
-        auto* cleanDescription = label(m_cleanState, Text::tr("No issues found in this vault."));
-        cleanDescription->setProperty("qaflSecondary", true);
-        cleanDescription->setAlignment(Qt::AlignCenter);
-        cleanLayout->addWidget(cleanDescription);
+        m_lastCheckedLabel = label(m_cleanState, {}, Type::caption);
+        m_lastCheckedLabel->setObjectName(QStringLiteral("qaflRadarLastChecked"));
+        m_lastCheckedLabel->setProperty("qaflSecondary", true);
+        m_lastCheckedLabel->setAlignment(Qt::AlignCenter);
+        cleanLayout->addWidget(m_lastCheckedLabel);
+        m_cleanRecheck = button(m_cleanState, Text::tr("Recheck"), "qaflRadarRecheck");
+        m_cleanRecheck->setAccessibleName(m_cleanRecheck->text());
+        m_cleanRecheck->setFlat(true);
+        m_cleanRecheck->setFixedHeight(Metrics::s(32));
+        m_cleanRecheck->setIconSize(Metrics::size(16, 16));
+        m_cleanRecheck->setIcon(icons()->icon(QStringLiteral("refresh")));
+        cleanLayout->addWidget(m_cleanRecheck, 0, Qt::AlignHCenter);
         page->addWidget(m_cleanState);
 
-        auto* hero = card(content, "qaflRadarFixNext");
-        m_hero = hero->parentWidget();
-        hero->addWidget(label(m_hero, Text::tr("Fix next"), Type::captionStrong));
-        m_heroIssue = label(m_hero, {}, Type::subtitle);
-        hero->addWidget(m_heroIssue);
-        auto* heroActions = new QHBoxLayout;
-        m_startUpdate = button(m_hero, Text::tr("Start guided update"), "qaflRadarStartUpdate");
-        m_startUpdate->setProperty("qaflPrimaryButton", true);
-        auto* review = button(m_hero, Text::tr("Review"), "qaflRadarReview");
-        review->setProperty("qaflSecondaryButton", true);
-        heroActions->addWidget(m_startUpdate);
-        heroActions->addWidget(review);
-        heroActions->addStretch();
-        hero->addLayout(heroActions);
-        page->addWidget(m_hero);
-        connect(m_startUpdate, &QPushButton::clicked, this, [this] {
-            selectCategory(m_priorityCategory);
-            activateEntry(m_priorityEntry, canGuide(m_priorityCategory));
-        });
-        connect(review, &QPushButton::clicked, this, [this] {
-            selectCategory(m_priorityCategory);
-            if (m_priorityCategory == Category::Reused) {
-                const auto row = m_report.priorityReuseIndex;
-                const auto& headers = m_report.reuseHeaders;
-                for (int i = 0; i < headers.size(); ++i) {
-                    if (headers.at(i) - i == row) {
-                        m_list->setCurrentIndex(m_model->index(headers.at(i) + 1));
-                        break;
-                    }
+        const auto requestRecheck = [this] {
+            if (m_analysis && m_loaded) {
+                m_analysis->request(true);
+                m_recheck->setEnabled(false);
+                if (m_cleanRecheck) {
+                    m_cleanRecheck->setEnabled(false);
                 }
-            } else {
-                m_list->setCurrentIndex(m_model->index(0));
+                m_summary->setText(Text::tr("Checking vault on this device…"));
             }
-            m_scroll->ensureWidgetVisible(m_list);
-            m_list->setFocus();
-        });
+        };
+        connect(m_recheck, &QPushButton::clicked, this, requestRecheck);
+        connect(m_cleanRecheck, &QPushButton::clicked, this, requestRecheck);
 
         m_issues = new QWidget(content);
         m_split = new QBoxLayout(QBoxLayout::LeftToRight, m_issues);
@@ -405,54 +524,82 @@ namespace Qafl::Watchtower
         rail->setAccessibleName(Text::tr("Issue categories"));
         auto* railLayout = new QVBoxLayout(rail);
         railLayout->setContentsMargins(0, 0, 0, 0);
-        railLayout->setSpacing(Metrics::s(6));
-        railLayout->addWidget(label(rail, Text::tr("Issue categories"), Type::subtitle));
+        railLayout->setSpacing(0);
+        auto* categoryCard = new Surface(rail);
+        categoryCard->setObjectName(QStringLiteral("qaflRadarCategoryCard"));
+        m_categoryLayout = new QVBoxLayout(categoryCard);
+        m_categoryLayout->setContentsMargins(0, 0, 0, 0);
+        m_categoryLayout->setSpacing(0);
         for (std::size_t i = 0; i < Issues.size(); ++i) {
-            auto* issue = new IssueButton(rail, i);
+            auto* issue = new IssueButton(categoryCard, i);
             issue->setObjectName(QStringLiteral("qaflRadarCategory%1").arg(i));
             issue->installEventFilter(this);
-            railLayout->addWidget(issue);
+            m_categoryLayout->addWidget(issue);
             m_categories[i] = issue;
-            connect(issue, &QPushButton::clicked, this, [this, i](bool checked) {
-                const auto category = static_cast<Category>(i);
-                selectCategory(category == Category::Ignored && !checked ? Category::Reused : category);
+            connect(issue, &QPushButton::clicked, this, [this, i] {
+                selectCategory(static_cast<Category>(i));
                 if (m_loaded && m_split->direction() == QBoxLayout::TopToBottom) {
                     m_scroll->ensureWidgetVisible(m_list->isVisible() ? static_cast<QWidget*>(m_list)
                                                                       : m_detailHeading);
                 }
             });
         }
+        m_passedRow = new PassedRowButton(categoryCard);
+        m_passedRow->installEventFilter(this);
+        m_categoryLayout->addWidget(m_passedRow);
+        connect(m_passedRow, &QPushButton::clicked, this, [this] {
+            m_zeroExpanded = !m_zeroExpanded;
+            reorderCategories();
+        });
+        railLayout->addWidget(categoryCard);
         m_split->addWidget(rail, 1, Qt::AlignTop);
         auto* details = card(m_issues, "qaflRadarDetails");
         auto* detailSurface = details->parentWidget();
-        m_detailHeading = label(detailSurface, {}, Type::subtitle);
-        m_detailDescription = label(detailSurface);
+        m_detailHeading = label(detailSurface, {}, Type::sectionHeading);
+        m_detailDescription = label(detailSurface, {}, Type::caption);
+        m_detailDescription->setProperty("qaflSecondary", true);
         details->addWidget(m_detailHeading);
         details->addWidget(m_detailDescription);
-        m_list = new QListView(detailSurface);
+        m_startUpdate = button(detailSurface, Text::tr("Start guided update"), "qaflRadarStartUpdate");
+        m_startUpdate->setProperty("qaflPrimaryButton", true);
+        m_startUpdate->setFixedHeight(Metrics::s(32));
+        details->addWidget(m_startUpdate, 0, Qt::AlignLeading);
+        connect(m_startUpdate, &QPushButton::clicked, this, [this] {
+            if (m_priorityEntry) {
+                activateEntry(m_priorityEntry, true);
+            }
+        });
+        auto* listCard = new Surface(detailSurface);
+        listCard->setObjectName(QStringLiteral("qaflRadarItemsCard"));
+        auto* listLayout = new QVBoxLayout(listCard);
+        listLayout->setContentsMargins(0, 0, 0, 0);
+        listLayout->setSpacing(0);
+        m_list = new QListView(listCard);
         m_list->setObjectName(QStringLiteral("qaflRadarItems"));
         m_list->setAccessibleName(Text::tr("Affected items"));
         m_list->setAccessibleDescription(Text::tr("Use the arrow keys to move between items and actions. "
-                                                  "Press Enter or Space to activate an action."));
+                                                  "Press Enter to open an item and Delete to ignore it."));
         m_list->setFrameShape(QFrame::NoFrame);
         m_list->setMinimumHeight(Metrics::s(290));
-        m_list->setUniformItemSizes(true);
+        m_list->setUniformItemSizes(false);
         m_list->setLayoutMode(QListView::Batched);
         m_list->setBatchSize(128);
         m_list->setResizeMode(QListView::Adjust);
         m_list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
         m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         m_list->setEditTriggers(QAbstractItemView::NoEditTriggers);
+        m_list->viewport()->setMouseTracking(true);
         m_model = new DetailModel(m_list);
         m_list->setModel(m_model);
         auto* delegate = new DetailDelegate(m_list);
         m_list->setItemDelegate(delegate);
         m_list->installEventFilter(this);
         m_list->viewport()->installEventFilter(this);
+        listLayout->addWidget(m_list);
+        details->addWidget(listCard, 1);
         connect(m_list->selectionModel(), &QItemSelectionModel::currentChanged, this, [delegate] {
             delegate->m_action = 0;
         });
-        details->addWidget(m_list);
         m_split->addWidget(detailSurface, 1);
         page->addWidget(m_issues);
 
@@ -527,6 +674,9 @@ namespace Qafl::Watchtower
             }
             refreshCleanIcon();
             m_recheck->setIcon(icons()->icon(QStringLiteral("refresh")));
+            if (m_cleanRecheck) {
+                m_cleanRecheck->setIcon(icons()->icon(QStringLiteral("refresh")));
+            }
             if (auto* split = findChild<QLabel*>(QStringLiteral("qaflRadarBreachSplit"))) {
                 split->update();
             }
@@ -563,6 +713,8 @@ namespace Qafl::Watchtower
         }
         m_database.clear();
         m_userSelected = false;
+        m_zeroExpanded = false;
+        m_lastChecked = {};
         m_category = Category::Reused;
         m_detailRow = -1;
         m_detailScroll = 0;
@@ -590,6 +742,8 @@ namespace Qafl::Watchtower
     void Widget::showEvent(QShowEvent* event)
     {
         QWidget::showEvent(event);
+        m_userSelected = false;
+        m_zeroExpanded = false;
         reload();
     }
 
@@ -622,42 +776,68 @@ namespace Qafl::Watchtower
             const auto dispatch = [this](const QModelIndex& index, RowAction action) {
                 const auto item = m_model->itemAt(index);
                 const bool ignored = m_model->category() == Category::Ignored;
-                QMetaObject::invokeMethod(this, [this, row = QPersistentModelIndex(index), entry = item.entry,
-                                                 action, ignored] {
-                    if (!row.isValid() || !m_loaded || !isVisible() || !entry || entry->isRecycled()
-                        || entry->excludeFromReports() != ignored) {
-                        return;
-                    }
-                    switch (action) {
-                    case RowAction::GuidedUpdate:
-                    case RowAction::Open:
-                        activateEntry(entry, action == RowAction::GuidedUpdate);
-                        break;
-                    case RowAction::SecuritySettings:
-                        if (const auto url = DetailModel::securityUrl(Item{entry, 0, {}}); !url.isEmpty()) {
-                            QDesktopServices::openUrl(url);
+                QMetaObject::invokeMethod(
+                    this,
+                    [this, row = QPersistentModelIndex(index), entry = item.entry, action, ignored] {
+                        if (!row.isValid() || !m_loaded || !isVisible() || !entry || entry->isRecycled()
+                            || entry->excludeFromReports() != ignored) {
+                            return;
                         }
-                        break;
-                    case RowAction::Ignore:
-                    case RowAction::Restore: {
-                        const QScopedValueRollback changingIgnore(m_changingIgnore, true);
-                        entry->setExcludeFromReports(action == RowAction::Ignore);
-                        categoryFocus()->setFocus();
-                        break;
-                    }
-                    }
-                }, Qt::QueuedConnection);
+                        switch (action) {
+                        case RowAction::GuidedUpdate:
+                        case RowAction::Open:
+                            activateEntry(entry, action == RowAction::GuidedUpdate);
+                            break;
+                        case RowAction::SecuritySettings:
+                            if (const auto url = DetailModel::securityUrl(Item{entry, 0, {}}); !url.isEmpty()) {
+                                QDesktopServices::openUrl(url);
+                            }
+                            break;
+                        case RowAction::Ignore:
+                        case RowAction::Restore: {
+                            const QScopedValueRollback changingIgnore(m_changingIgnore, true);
+                            entry->setExcludeFromReports(action == RowAction::Ignore);
+                            categoryFocus()->setFocus();
+                            break;
+                        }
+                        }
+                    },
+                    Qt::QueuedConnection);
             };
 
-            if (watched == m_list->viewport()
-                && (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonRelease)) {
+            if (watched == m_list->viewport() && event->type() == QEvent::MouseMove) {
+                const auto* mouse = static_cast<QMouseEvent*>(event);
+                const auto index = m_list->indexAt(mouse->position().toPoint());
+                if (delegate->m_hoverIndex != index) {
+                    const auto previous = QModelIndex(delegate->m_hoverIndex);
+                    delegate->m_hoverIndex = index;
+                    if (previous.isValid()) {
+                        m_list->viewport()->update(m_list->visualRect(previous));
+                    }
+                    if (index.isValid()) {
+                        m_list->viewport()->update(m_list->visualRect(index));
+                    }
+                }
+            } else if (watched == m_list->viewport() && event->type() == QEvent::Leave) {
+                if (delegate->m_hoverIndex.isValid()) {
+                    const auto previous = QModelIndex(delegate->m_hoverIndex);
+                    delegate->m_hoverIndex = QModelIndex();
+                    m_list->viewport()->update(m_list->visualRect(previous));
+                }
+            } else if (watched == m_list && (event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut)) {
+                if (m_list->currentIndex().isValid()) {
+                    m_list->viewport()->update(m_list->visualRect(m_list->currentIndex()));
+                }
+            } else if (watched == m_list->viewport()
+                       && (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonRelease)) {
                 const auto* mouse = static_cast<QMouseEvent*>(event);
                 if (mouse->button() == Qt::LeftButton) {
                     const auto index = m_list->indexAt(mouse->position().toPoint());
                     const auto actions = m_model->actionsFor(m_model->itemAt(index));
+                    const auto texts = m_model->data(index, DetailModel::ActionsRole).toStringList();
                     const auto bounds = DetailDelegate::actionRects(m_list->visualRect(index),
                                                                     m_list->layoutDirection(),
-                                                                    static_cast<int>(actions.size()));
+                                                                    texts);
                     const auto found = std::find_if(bounds.cbegin(), bounds.cend(), [mouse](const QRect& rect) {
                         return rect.contains(mouse->position().toPoint());
                     });
@@ -701,7 +881,20 @@ namespace Qafl::Watchtower
                         m_list->viewport()->update(m_list->visualRect(index));
                         return true;
                     }
-                    if (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter || key->key() == Qt::Key_Space) {
+                    if (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter) {
+                        if (!key->isAutoRepeat()) {
+                            dispatch(index, RowAction::Open);
+                        }
+                        return true;
+                    }
+                    if (key->key() == Qt::Key_Delete) {
+                        if (!key->isAutoRepeat()
+                            && actions.contains(RowAction::Ignore)) {
+                            dispatch(index, RowAction::Ignore);
+                        }
+                        return true;
+                    }
+                    if (key->key() == Qt::Key_Space) {
                         if (!key->isAutoRepeat()) {
                             dispatch(index, actions.at(qMin(delegate->m_action, actions.size() - 1)));
                         }
@@ -739,22 +932,30 @@ namespace Qafl::Watchtower
             m_split->setDirection(direction);
             m_survivalLayout->setDirection(direction);
         }
-        if (event->type() == QEvent::KeyPress) {
-            const auto it = std::find(m_categories.cbegin(), m_categories.cend(), watched);
-            if (it != m_categories.cend()) {
+        if (event->type() == QEvent::KeyPress && m_categoryLayout) {
+            auto* watchedButton = qobject_cast<QAbstractButton*>(watched);
+            const bool isCategoryRow =
+                watchedButton && std::find(m_categories.cbegin(), m_categories.cend(), watchedButton) != m_categories.cend();
+            const bool isPassedRow = watched == m_passedRow;
+            if (isCategoryRow || isPassedRow) {
                 const int key = static_cast<QKeyEvent*>(event)->key();
                 if (key == Qt::Key_Up || key == Qt::Key_Down) {
-                    const auto index = std::distance(m_categories.cbegin(), it);
-                    const auto next = qBound(qsizetype(0),
-                                             qsizetype(index + (key == Qt::Key_Up ? -1 : 1)),
-                                             qsizetype(CategoryCount - 1));
-                    selectCategory(static_cast<Category>(next));
-                    categoryFocus()->setFocus(Qt::OtherFocusReason);
-                    m_scroll->ensureWidgetVisible(categoryFocus());
+                    QList<QWidget*> rows;
+                    for (int i = 0; i < m_categoryLayout->count(); ++i) {
+                        if (auto* row = m_categoryLayout->itemAt(i)->widget(); row && row->isVisible()) {
+                            rows.append(row);
+                        }
+                    }
+                    const int current = rows.indexOf(qobject_cast<QWidget*>(watched));
+                    if (current >= 0 && !rows.isEmpty()) {
+                        const int next = qBound(0, current + (key == Qt::Key_Up ? -1 : 1), rows.size() - 1);
+                        rows.at(next)->setFocus(Qt::OtherFocusReason);
+                        m_scroll->ensureWidgetVisible(rows.at(next));
+                    }
                     return true;
                 }
                 if (key == Qt::Key_Return || key == Qt::Key_Enter) {
-                    (*it)->click();
+                    watchedButton->click();
                     return true;
                 }
             }
@@ -845,6 +1046,7 @@ namespace Qafl::Watchtower
         }
 #endif
         m_loaded = true;
+        m_lastChecked = QDateTime::currentDateTime();
         populate();
         if (m_detailRow >= 0 && m_detailRow < m_model->rowCount()) {
             m_list->setCurrentIndex(m_model->index(m_detailRow));
@@ -860,10 +1062,17 @@ namespace Qafl::Watchtower
 
     void Widget::restoreDetailFocus()
     {
+        if (m_list) {
+            if (auto* delegate = static_cast<DetailDelegate*>(m_list->itemDelegate())) {
+                delegate->m_action = 0;
+            }
+        }
         if (m_loaded && m_list->isVisible() && m_list->currentIndex().isValid()) {
             m_list->setFocus();
         } else if (m_issues->isVisible()) {
             categoryFocus()->setFocus();
+        } else if (m_cleanRecheck && m_cleanRecheck->isVisible() && m_cleanRecheck->isEnabled()) {
+            m_cleanRecheck->setFocus();
         } else {
             (m_recheck->isEnabled() ? m_recheck : m_backup)->setFocus();
         }
@@ -910,16 +1119,17 @@ namespace Qafl::Watchtower
         for (std::size_t i = 0; i < m_categories.size(); ++i) {
             m_categories[i]->setChecked(m_loaded && i == indexOf(m_category));
         }
-        m_categories[indexOf(Category::Ignored)]->setAccessibleDescription(
-            category == Category::Ignored ? Text::tr("Expanded. Activate to collapse.")
-                                          : Text::tr("Collapsed. Activate to expand."));
+        if (m_loaded && m_report.count(category) == 0) {
+            m_zeroExpanded = true;
+        }
+        reorderCategories();
         populateDetails();
     }
 
     void Widget::populate()
     {
         if (!m_userSelected) {
-            for (std::size_t i = 0; i < indexOf(Category::Ignored); ++i) {
+            for (std::size_t i = 0; i < Issues.size(); ++i) {
                 if (!m_report.items[i].isEmpty()) {
                     m_category = static_cast<Category>(i);
                     break;
@@ -931,12 +1141,11 @@ namespace Qafl::Watchtower
             auto* issue = static_cast<IssueButton*>(m_categories[i]);
             const int count = m_report.count(category);
             issue->setCount(count);
-            issue->setText(Text::tr("%1 · %2").arg(Text::tr(Issues[i].title), formatNumber(count)));
+            const QString accessible = Text::tr("%1 · %2").arg(Text::tr(Issues[i].title), formatNumber(count));
+            issue->setText(accessible);
+            issue->setAccessibleName(accessible);
             issue->setChecked(m_loaded && category == m_category);
-            if (category == Category::Ignored) {
-                issue->setAccessibleDescription(issue->isChecked() ? Text::tr("Expanded. Activate to collapse.")
-                                                                   : Text::tr("Collapsed. Activate to expand."));
-            } else if (i < indexOf(Category::Expired)) {
+            if (i < indexOf(Category::Expired)) {
                 issue->setAccessibleDescription(Text::tr("Fix first"));
             } else if (i < indexOf(Category::Upgrades)) {
                 issue->setAccessibleDescription(Text::tr("Soon"));
@@ -944,71 +1153,150 @@ namespace Qafl::Watchtower
                 issue->setAccessibleDescription(Text::tr("Suggestions"));
             }
         }
-        const bool hasFindings = std::any_of(m_report.items.cbegin(),
-                                             m_report.items.cbegin() + indexOf(Category::Ignored),
-                                             [](const auto& items) { return !items.isEmpty(); });
+        const bool clean =
+            m_loaded && std::all_of(m_report.items.cbegin(), m_report.items.cend(), [](const auto& items) {
+                return items.isEmpty();
+            });
         const bool running = m_analysis && m_analysis->isRunning();
-        const bool clean = m_loaded && !hasFindings;
         m_recheck->setEnabled(m_loaded && !running);
-        m_summary->setText(!m_loaded || running ? Text::tr("Checking vault on this device…")
-                           : clean             ? Text::tr("Vault scan complete.")
-                                               : attentionText(m_report.uniqueAttention));
-        m_cleanState->setVisible(clean);
-        if (m_loaded || !m_analysis) {
-            m_issues->setVisible(hasFindings || m_report.count(Category::Ignored) > 0);
+        if (m_cleanRecheck) {
+            m_cleanRecheck->setEnabled(m_loaded && !running);
         }
-        updateHero();
+        m_recheck->setVisible(!clean);
+        int attentionCount = 0;
+        {
+            QSet<const Entry*> affected;
+            for (std::size_t i = 0; i < indexOf(Category::Ignored); ++i) {
+                for (const auto& item : std::as_const(m_report.items[i])) {
+                    if (item.entry) {
+                        affected.insert(item.entry.data());
+                    }
+                }
+            }
+            attentionCount = static_cast<int>(affected.size());
+            if (attentionCount == 0) {
+                attentionCount = m_report.count(Category::Ignored);
+            }
+        }
+        m_summary->setText(!m_loaded || running  ? Text::tr("Checking vault on this device…")
+                           : clean               ? Text::tr("Everything looks good")
+                           : attentionCount == 1 ? Text::tr("1 item needs attention")
+                                                 : Text::tr("%n items need attention", nullptr, attentionCount));
+        m_cleanState->setVisible(clean);
+        if (clean && m_lastCheckedLabel) {
+            m_lastCheckedLabel->setText(m_lastChecked.isValid()
+                                            ? Text::tr("Last checked %1").arg(relativeCheckedText(m_lastChecked))
+                                            : QString());
+        }
+        if (m_loaded || !m_analysis) {
+            m_issues->setVisible(!clean);
+        }
+        reorderCategories();
         populateDetails();
     }
 
-    void Widget::updateHero()
+    void Widget::reorderCategories()
     {
-        m_priorityEntry.clear();
-        m_heroIssue->clear();
-        if (m_loaded && m_report.uniqueAttention > 0) {
-            for (const auto category : {Category::Breached, Category::Reused, Category::Weak,
-                                        Category::Expired, Category::Expiring}) {
-                const auto& items = m_report.of(category);
-                if (items.isEmpty()) {
-                    continue;
-                }
-                const auto& item = items.at(category == Category::Reused ? m_report.priorityReuseIndex : 0);
-                m_priorityEntry = item.entry;
-                m_priorityCategory = category;
-                m_heroIssue->setText(category == Category::Reused ? clusterText(item.clusterSize)
-                                                                 : Text::tr(Issues[indexOf(category)].title));
-                m_startUpdate->setText(canGuide(category) ? Text::tr("Start guided update") : Text::tr("Open item"));
-                break;
+        if (!m_categoryLayout || !m_passedRow) {
+            return;
+        }
+        QList<std::size_t> nonzero;
+        QList<std::size_t> zero;
+        for (std::size_t i = 0; i < Issues.size(); ++i) {
+            const int count = m_loaded ? m_report.count(static_cast<Category>(i)) : 0;
+            (count > 0 ? nonzero : zero).append(i);
+        }
+        for (auto* row : m_categories) {
+            m_categoryLayout->removeWidget(row);
+        }
+        m_categoryLayout->removeWidget(m_passedRow);
+
+        QList<QWidget*> visible;
+        for (const std::size_t i : nonzero) {
+            auto* row = m_categories[i];
+            row->setVisible(m_loaded);
+            m_categoryLayout->addWidget(row);
+            if (m_loaded) {
+                visible.append(row);
             }
         }
-        m_hero->setVisible(!m_priorityEntry.isNull());
+        if (m_loaded && !zero.isEmpty()) {
+            const int zeroCount = static_cast<int>(zero.size());
+            static_cast<PassedRowButton*>(m_passedRow)
+                ->setPassedText(Text::tr("%n more checks passed", nullptr, zeroCount));
+            static_cast<PassedRowButton*>(m_passedRow)->setExpanded(m_zeroExpanded);
+            m_passedRow->setVisible(true);
+            m_categoryLayout->addWidget(m_passedRow);
+            visible.append(m_passedRow);
+        } else {
+            m_passedRow->setVisible(false);
+        }
+        for (const std::size_t i : zero) {
+            auto* row = m_categories[i];
+            const bool show = m_loaded && m_zeroExpanded;
+            row->setVisible(show);
+            m_categoryLayout->addWidget(row);
+            if (show) {
+                visible.append(row);
+            }
+        }
+        for (auto* row : m_categories) {
+            static_cast<IssueButton*>(row)->setShowSeparator(visible.contains(row) && row != visible.last());
+        }
+        static_cast<PassedRowButton*>(m_passedRow)
+            ->setShowSeparator(visible.contains(m_passedRow) && m_passedRow != visible.last());
+    }
+
+    void Widget::updateDetailAction()
+    {
+        m_priorityEntry.clear();
+        bool show = false;
+        if (m_loaded && canGuide(m_category)) {
+            const auto& items = m_report.of(m_category);
+            if (!items.isEmpty()) {
+                int index = 0;
+                if (m_category == Category::Reused) {
+                    index = qBound(0, m_report.priorityReuseIndex, items.size() - 1);
+                }
+                m_priorityEntry = items.at(index).entry;
+                show = !m_priorityEntry.isNull();
+            }
+        }
+        m_startUpdate->setVisible(show);
+        m_startUpdate->setEnabled(show);
     }
 
     void Widget::populateDetails()
     {
         m_model->setDetails(m_loaded ? &m_report : nullptr, m_category, m_database);
-        m_list->setVisible(m_loaded && m_model->rowCount() > 0);
+        const bool hasRows = m_loaded && m_model->rowCount() > 0;
+        m_list->setVisible(hasRows);
+        if (auto* listCard = m_list->parentWidget()) {
+            listCard->setVisible(hasRows);
+        }
         m_list->verticalScrollBar()->setValue(0);
         m_detailHeading->setVisible(m_loaded);
         m_detailDescription->setVisible(m_loaded);
         const auto& issue = Issues[indexOf(m_category)];
         m_detailHeading->setText(m_loaded ? Text::tr(issue.title) : QString());
-        QStringList description;
+        QStringList tooltip;
         if (m_loaded) {
-            description << Text::tr(issue.description) << Text::tr(issue.consequence);
+            tooltip << Text::tr(issue.description) << Text::tr(issue.consequence);
             for (const auto* step : issue.steps) {
-                description << Text::tr(step);
+                tooltip << Text::tr(step);
             }
             if (m_category == Category::Upgrades) {
-                description << Text::tr("Directory data from 2FA Directory and the FIDO Alliance.");
+                tooltip << Text::tr("Directory data from 2FA Directory and the FIDO Alliance.");
             }
             if (m_model->rowCount() == 0) {
-                description << (m_category == Category::Breached
-                                    ? Text::tr("Breach results appear here after you run the optional check.")
-                                    : Text::tr("No affected items."));
+                tooltip << (m_category == Category::Breached
+                                ? Text::tr("Breach results appear here after you run the optional check.")
+                                : Text::tr("No affected items."));
             }
         }
-        m_detailDescription->setText(description.join(u' '));
+        m_detailDescription->setText(m_loaded ? Text::tr(issue.description) : QString());
+        m_detailDescription->setToolTip(tooltip.join(u' '));
+        updateDetailAction();
     }
 
     void install(ReportsDialog*)

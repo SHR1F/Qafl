@@ -161,7 +161,7 @@ namespace Qafl::Shell
             splitter->setCollapsible(0, false);
             applySplitterBounds();
 
-            // Always-visible Pinned Searches section (between Safety Check and Browse by).
+            // Always-visible Pinned Searches section (between Safety Check and the browse block).
             m_pinnedSection = new QWidget(this);
             m_pinnedSection->setObjectName(QStringLiteral("qaflPinnedSection"));
             auto* pinnedLayout = new QVBoxLayout(m_pinnedSection);
@@ -207,52 +207,6 @@ namespace Qafl::Shell
             pinnedLayout->addWidget(m_pinnedListHost);
             m_pinnedSection->hide();
 
-            // Browse by header row with trailing [+] New Folder and sidebar collapse button.
-            m_browseHeaderRow = new QWidget(this);
-            m_browseHeaderRow->setObjectName(QStringLiteral("qaflBrowseHeaderRow"));
-            auto* browseHeaderLayout = new QHBoxLayout(m_browseHeaderRow);
-            browseHeaderLayout->setContentsMargins(
-                Metrics::s(Metrics::Space3), Metrics::s(Metrics::Space2), Metrics::s(Metrics::Space2), Metrics::s(2));
-            browseHeaderLayout->setSpacing(Metrics::s(Metrics::Space1));
-            m_browseHeader = new QLabel(Text::tr("Browse by"), m_browseHeaderRow);
-            m_browseHeader->setObjectName(QStringLiteral("qaflBrowseHeader"));
-            m_browseHeader->setProperty("qaflSecondary", true);
-            m_browseHeader->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-            Type::apply(m_browseHeader, Type::listSection);
-            m_newFolderBtn = new QToolButton(m_browseHeaderRow);
-            m_newFolderBtn->setObjectName(QStringLiteral("qaflNewFolderBtn"));
-            m_newFolderBtn->setAutoRaise(true);
-            m_newFolderBtn->setCursor(Qt::PointingHandCursor);
-            m_newFolderBtn->setFocusPolicy(Qt::StrongFocus);
-            m_newFolderBtn->setFixedSize(Metrics::s(24), Metrics::s(24));
-            m_newFolderBtn->setIconSize(Metrics::size(14, 14));
-            m_newFolderBtn->setIcon(icons()->icon(QStringLiteral("group-new")));
-            m_newFolderBtn->setToolTip(Text::tr("New folder"));
-            m_newFolderBtn->setAccessibleName(Text::tr("New folder"));
-            connect(m_newFolderBtn, &QToolButton::clicked, this, [this] {
-                if (auto* top = window()) {
-                    if (auto* act = top->findChild<QAction*>(QStringLiteral("actionGroupNew"))) {
-                        act->trigger();
-                    }
-                }
-            });
-
-            m_railCollapse = new QToolButton(m_browseHeaderRow);
-            m_railCollapse->setObjectName(QStringLiteral("qaflRailCollapse"));
-            m_railCollapse->setCheckable(true);
-            m_railCollapse->setAutoRaise(true);
-            m_railCollapse->setFocusPolicy(Qt::StrongFocus);
-            m_railCollapse->setCursor(Qt::PointingHandCursor);
-            m_railCollapse->setFixedSize(Metrics::s(24), Metrics::s(24));
-            m_railCollapse->setIconSize(Metrics::size(14, 14));
-            m_railCollapse->setIcon(icons()->icon(panelIconName(this)));
-            m_railCollapse->setToolTip(tooltip(Text::tr("Collapse sidebar"), QKeySequence(QStringLiteral("Ctrl+\\"))));
-            m_railCollapse->setAccessibleName(Text::tr("Collapse sidebar"));
-
-            browseHeaderLayout->addWidget(m_browseHeader, 1);
-            browseHeaderLayout->addWidget(m_newFolderBtn, 0);
-            browseHeaderLayout->addWidget(m_railCollapse, 0);
-
             // Full-width unclipped [Folders | Types | Tags] segmented control row.
             m_railRow = new QWidget(this);
             m_railRow->setObjectName(QStringLiteral("qaflRailControls"));
@@ -273,6 +227,19 @@ namespace Qafl::Shell
             tabsLayout->addWidget(m_railTabTypes, 1);
             tabsLayout->addWidget(m_railTabTags, 1);
             railRowLayout->addWidget(m_railTabs, 1);
+
+            m_railCollapse = new QToolButton(m_railRow);
+            m_railCollapse->setObjectName(QStringLiteral("qaflRailCollapse"));
+            m_railCollapse->setCheckable(true);
+            m_railCollapse->setAutoRaise(true);
+            m_railCollapse->setFocusPolicy(Qt::StrongFocus);
+            m_railCollapse->setCursor(Qt::PointingHandCursor);
+            m_railCollapse->setFixedSize(Metrics::s(24), Metrics::s(24));
+            m_railCollapse->setIconSize(Metrics::size(14, 14));
+            m_railCollapse->setIcon(icons()->icon(panelIconName(this)));
+            m_railCollapse->setToolTip(tooltip(Text::tr("Collapse sidebar"), QKeySequence(QStringLiteral("Ctrl+\\"))));
+            m_railCollapse->setAccessibleName(Text::tr("Collapse sidebar"));
+            railRowLayout->addWidget(m_railCollapse, 0, Qt::AlignVCenter);
 
             new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Backslash), this, [this] {
                 if (m_railCollapse && m_railCollapse->isVisible()) {
@@ -453,13 +420,36 @@ namespace Qafl::Shell
                     this,
                     &Sidebar::applyCategoriesExpanded);
 
+            m_foldersHeaderRow = new QWidget(this);
+            m_foldersHeaderRow->setObjectName(QStringLiteral("qaflFoldersHeaderRow"));
+            auto* foldersHeaderLayout = new QHBoxLayout(m_foldersHeaderRow);
+            foldersHeaderLayout->setContentsMargins(
+                Metrics::margins(Metrics::Space3, Metrics::Space2, Metrics::Space2, Metrics::Space2));
+            foldersHeaderLayout->setSpacing(Metrics::s(Metrics::Space1));
             m_foldersHeader->setObjectName(QStringLiteral("qaflFoldersHeader"));
             m_foldersHeader->setProperty("qaflSecondary", true);
             m_foldersHeader->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-            m_foldersHeader->setContentsMargins(
-                Metrics::s(Metrics::Space3), Metrics::s(Metrics::Space2), Metrics::s(Metrics::Space3), 0);
             m_foldersHeader->setFixedHeight(Metrics::s(RowHeight));
             Type::apply(m_foldersHeader, Type::subtitle);
+            foldersHeaderLayout->addWidget(m_foldersHeader, 1);
+
+            m_newFolderBtn = new QToolButton(m_foldersHeaderRow);
+            m_newFolderBtn->setObjectName(QStringLiteral("qaflNewFolderBtn"));
+            m_newFolderBtn->setAutoRaise(true);
+            m_newFolderBtn->setCursor(Qt::PointingHandCursor);
+            m_newFolderBtn->setFocusPolicy(Qt::StrongFocus);
+            m_newFolderBtn->setFixedSize(Metrics::size(24, 24));
+            m_newFolderBtn->setIconSize(Metrics::size(14, 14));
+            m_newFolderBtn->setToolTip(Text::tr("New folder"));
+            m_newFolderBtn->setAccessibleName(Text::tr("New folder"));
+            connect(m_newFolderBtn, &QToolButton::clicked, this, [this] {
+                if (auto* top = window()) {
+                    if (auto* act = top->findChild<QAction*>(QStringLiteral("actionGroupNew"))) {
+                        act->trigger();
+                    }
+                }
+            });
+            foldersHeaderLayout->addWidget(m_newFolderBtn, 0, Qt::AlignTrailing | Qt::AlignVCenter);
             m_groups->setProperty("qaflShellFolders", true);
             const auto applyFolderTreeStyle = [this](bool active) {
                 m_groups->setRootIsDecorated(!active);
@@ -480,18 +470,26 @@ namespace Qafl::Shell
             layout->addWidget(m_favorites);
             layout->addWidget(m_safety);
             layout->addWidget(m_pinnedSection);
-            layout->addWidget(m_browseHeaderRow);
+            layout->addSpacing(Metrics::s(Metrics::Space4));
             layout->addWidget(m_railRow);
             layout->addWidget(m_categoriesHeader);
             layout->addWidget(m_categoriesContainer);
-            layout->addWidget(m_foldersHeader);
+            layout->addWidget(m_foldersHeaderRow);
             layout->addWidget(m_groups, 1);
             layout->addWidget(m_emptyNotice);
             layout->addWidget(m_fillSpacer, 1);
+            layout->addSpacing(Metrics::s(Metrics::Space4));
             layout->addWidget(m_footerDivider);
             layout->addWidget(m_recycle);
             layout->addWidget(m_browserBtn);
             layout->addWidget(m_settingsBtn);
+            installEventFilter(this);
+            for (auto* descendant : findChildren<QWidget*>()) {
+                if (descendant != m_groups && !descendant->property("qaflHoverTracked").toBool()) {
+                    descendant->installEventFilter(this);
+                    descendant->setProperty("qaflHoverTracked", true);
+                }
+            }
             if (m_tagsSection) {
                 mountTagsSection(true);
                 m_tagsSection->installEventFilter(this);
@@ -770,9 +768,7 @@ namespace Qafl::Shell
                 m_recycle->setIcon(icons()->icon(QStringLiteral("user-trash")));
                 m_browserBtn->setIcon(icons()->icon(QStringLiteral("passkey")));
                 m_settingsBtn->setIcon(icons()->icon(QStringLiteral("configure")));
-                if (m_newFolderBtn) {
-                    m_newFolderBtn->setIcon(icons()->icon(QStringLiteral("group-new")));
-                }
+                updateNewFolderReveal();
                 m_railCollapse->setIcon(icons()->icon(panelIconName(this)));
                 const auto& types = NewItem::itemTypes();
                 for (int i = 0; i < NewItem::TypeCount; ++i) {
