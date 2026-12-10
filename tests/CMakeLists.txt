@@ -30,10 +30,11 @@ function(add_unit_test)
     add_executable(${TEST_NAME} ${TEST_SOURCES})
     target_link_libraries(${TEST_NAME} ${TEST_LIBS})
     add_test(NAME ${TEST_NAME} COMMAND ${TEST_LAUNCHER} ${TEST_NAME} ${TEST_ARGS})
-    # QAFL-HOOK: Qafl animations off in tests, so timing never makes a test flaky.
+    # QAFL-HOOK: Qafl animations off in tests, so timing never makes a test flaky. Browser
+    # registrations go to a test folder so a test never rewrites the real ones.
     set(test_config_dir "${CMAKE_BINARY_DIR}/Testing/Temporary/qafl-config/${TEST_NAME}")
     set_tests_properties(${TEST_NAME} PROPERTIES ENVIRONMENT
-        "LANG=en_US.UTF-8;QAFL_NO_MOTION=1;KPXC_CONFIG=${test_config_dir}/roaming/keepassxc.ini;KPXC_CONFIG_LOCAL=${test_config_dir}/local/keepassxc.ini")
+        "LANG=en_US.UTF-8;QAFL_NO_MOTION=1;KPXC_CONFIG=${test_config_dir}/roaming/keepassxc.ini;KPXC_CONFIG_LOCAL=${test_config_dir}/local/keepassxc.ini;QAFL_NATIVE_MESSAGING_TEST_ROOT=${test_config_dir}/native-messaging")
 endfunction()
 
 # Regression coverage for the Windows Arm64 windeployqt host-triplet resolution

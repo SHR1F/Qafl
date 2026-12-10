@@ -515,25 +515,35 @@ private slots:
         QTest::qWait(120);
         QCOMPARE(consentCalls, 0);
 
-        // Unified card stays on password input with inline Hello button visible in both LTR and RTL.
+        // Hello is the primary action: the main button runs Hello, the password field waits behind
+        // "Use password instead", in both LTR and RTL.
+        auto* usePassword = widget.findChild<QPushButton*>(QStringLiteral("qaflUnlockUsePassword"));
+        QVERIFY(usePassword);
         QVERIFY(!widget.isOnQuickUnlockScreen());
-        QVERIFY(helloBtn->isVisibleTo(&widget));
-        QVERIFY(!helloBtn->toolTip().isEmpty());
-        QVERIFY(!helloBtn->accessibleName().isEmpty());
+        QTRY_VERIFY(usePassword->isVisibleTo(&widget));
+        QVERIFY(!edit->isVisibleTo(&widget));
+        QVERIFY(!helloBtn->isVisibleTo(&widget));
+        QVERIFY(unlockBtn->text().contains(QStringLiteral("Windows Hello")));
         widget.setLayoutDirection(Qt::RightToLeft);
         QApplication::processEvents();
-        QVERIFY(helloBtn->isVisibleTo(&widget));
+        QVERIFY(unlockBtn->text().contains(QStringLiteral("Windows Hello")));
+        QVERIFY(usePassword->isVisibleTo(&widget));
         widget.setLayoutDirection(Qt::LeftToRight);
 
-        // Clicking inline Hello button when user cancels: ZERO error banner, key stays intact!
+        // Cancelling Hello: ZERO error banner, key stays intact, and the password field returns
+        // with the inline Hello button as a way back.
         consentOutcome = QuickUnlockInterface::Outcome::UserCanceled;
         QSignalSpy opSpy(&widget, &DatabaseOpenWidget::openOperationFinished);
-        helloBtn->click();
+        unlockBtn->click();
         QTRY_COMPARE(opSpy.count(), 1);
         QCOMPARE(consentCalls, 1);
         QVERIFY(msgWidget->isHidden());
         QVERIFY(hello->hasKey(dbUuid));
+        QTRY_VERIFY(edit->isVisibleTo(&widget));
         QVERIFY(helloBtn->isVisibleTo(&widget));
+        QVERIFY(!helloBtn->toolTip().isEmpty());
+        QVERIFY(!helloBtn->accessibleName().isEmpty());
+        QVERIFY(!unlockBtn->text().contains(QStringLiteral("Windows Hello")));
 
         // Typing master password after cancel unlocks WITHOUT re-prompting Windows Hello!
         finishedSpy.clear();
@@ -543,11 +553,12 @@ private slots:
         QCOMPARE(finishedSpy.at(0).at(0).toBool(), true);
         QCOMPARE(consentCalls, 1);
 
-        // Clicking inline Hello button when consent succeeds unlocks cleanly via the Hello-bound wrap!
+        // A fresh load returns to Hello-primary; consent success unlocks via the Hello-bound wrap.
         consentOutcome = QuickUnlockInterface::Outcome::Success;
         finishedSpy.clear();
         widget.load(vaultPath);
-        helloBtn->click();
+        QTRY_VERIFY(unlockBtn->text().contains(QStringLiteral("Windows Hello")));
+        unlockBtn->click();
         QTRY_COMPARE(finishedSpy.count(), 1);
         QCOMPARE(finishedSpy.at(0).at(0).toBool(), true);
         QCOMPARE(consentCalls, 2);
@@ -556,6 +567,8 @@ private slots:
         now += 25 * 3600;
         widget.load(vaultPath);
         QVERIFY(!helloBtn->isVisibleTo(&widget));
+        QVERIFY(edit->isVisibleTo(&widget));
+        QVERIFY(!unlockBtn->text().contains(QStringLiteral("Windows Hello")));
         QVERIFY(helloHint->isVisibleTo(&widget));
         QVERIFY(!helloHint->text().isEmpty());
     }

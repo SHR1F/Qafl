@@ -1,0 +1,28 @@
+{
+  "id": "e2e-vault",
+  "hash": "e2e-database-hash",
+  "entries": [
+    {
+      "uuid": "11111111-1111-4111-8111-111111111111",
+      "name": "Login QAFL",
+      "host": "login.qafl.test",
+      "login": "alice@qafl.test",
+      "password": "e2e-login-password-1",
+      "totpSecret": "JBSWY3DPEHPK3PXP"
+    },
+    {
+      "uuid": "22222222-2222-4222-8222-222222222222",
+      "name": "Shop QAFL",
+      "host": "shop.qafl.test",
+      "login": "shopper@qafl.test",
+      "password": "e2e-shop-password-1"
+    },
+    {
+      "uuid": "33333333-3333-4333-8333-333333333333",
+      "name": "IdP QAFL",
+      "host": "idp.qafl-auth.test",
+      "login": "ida@qafl-auth.test",
+      "password": "e2e-idp-password-1"
+    }
+  ]
+}

@@ -41,12 +41,16 @@
 #include "gui/widgets/ElidedLabel.h"
 #include "gui/wizard/ImportWizard.h"
 #include "gui/wizard/NewDatabaseWizard.h"
+#include "crypto/kdf/AesKdf.h"
+#include "gui/styles/qafl/QaflTokens.h"
+#include "quickunlock/WindowsHello.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
 #include <QAbstractAnimation>
 #include <QAccessible>
 #include <QAction>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QDialogButtonBox>
 #include <QFileInfo>
@@ -66,6 +70,7 @@
 #include <QTranslator>
 
 #include <array>
+#include <cmath>
 #include <memory>
 #include <vector>
 
@@ -219,7 +224,8 @@ private slots:
         more->click();
         passwordEdit(open)->setText("incorrect-fixture");
         open->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
-        QTRY_VERIFY(!open->unlockingDatabase() && open->findChild<MessageWidget*>("messageWidget")->isVisible());
+        QTRY_VERIFY(!open->unlockingDatabase());
+        QTRY_VERIFY(open->findChild<QLabel*>("qaflUnlockErrorLabel")->isVisible());
         QVERIFY(takeShot(window, "unlock-wrong-password-light.png"));
         QVERIFY(tabs->closeDatabaseTab(0));
         applyTheme("dark");
@@ -270,7 +276,7 @@ private slots:
         auto background = open.findChild<QWidget*>("qaflUnlockBackground");
         auto card = open.findChild<QWidget*>("formContainer");
         auto crest = open.findChild<QWidget*>("qaflUnlockCrest");
-        QTRY_COMPARE(card->width(), 420);
+        QTRY_COMPARE(card->width(), 400);
         const auto grab = [](QWidget* widget) {
             QCoreApplication::processEvents();
             return widget->grab().toImage().scaled(widget->size());
@@ -313,9 +319,9 @@ private slots:
         QVERIFY(!outsideHasPattern());
         open.resize(600, 700);
         QVERIFY(outsideHasPattern());
-        QVERIFY(hasColor(grab(crest), QRect(0, 0, 76, 5), QColor(Qafl::current().brass)));
+        QVERIFY(hasColor(grab(crest), QRect(0, 0, 56, 5), QColor(Qafl::current().brass)));
         applyTheme("dark");
-        QVERIFY(hasColor(grab(crest), QRect(0, 0, 76, 5), QColor(Qafl::current().brass)));
+        QVERIFY(hasColor(grab(crest), QRect(0, 0, 56, 5), QColor(Qafl::current().brass)));
         Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Cool);
         const auto cool = grab(crest);
         for (int y = 0; y < 5; ++y) {
@@ -344,6 +350,7 @@ private slots:
                 QCOMPARE(welcome->findChild<QLabel*>("welcomeLabel")->text(),
                          QStringLiteral("\u0645\u0631\u062d\u0628\u064b\u0627 \u0628\u0643 \u0641\u064a \u0642\u0641\u0644"));
             }
+
             QVERIFY(takeShot(window, "welcome-" + suffix + ".png"));
             tabs->addDatabaseTab(m_fixture);
             auto open = tabs->currentDatabaseWidget()->findChild<DatabaseOpenWidget*>();
@@ -353,7 +360,8 @@ private slots:
             if (suffix == "light") {
                 passwordEdit(open)->setText("wrong");
                 open->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
-                QTRY_VERIFY(!open->unlockingDatabase() && open->findChild<MessageWidget*>("messageWidget")->isVisible());
+                QTRY_VERIFY(!open->unlockingDatabase());
+        QTRY_VERIFY(open->findChild<QLabel*>("qaflUnlockErrorLabel")->isVisible());
                 QVERIFY(takeShot(window, "unlock-error-light.png"));
             }
             QVERIFY(tabs->closeDatabaseTab(0));
@@ -388,20 +396,23 @@ private slots:
         auto page = window->findChild<WelcomeWidget*>();
         auto tabs = window->findChild<DatabaseTabWidget*>();
         auto recent = page->findChild<QListWidget*>("recentListWidget");
-        const std::array<const char*, 3> cards{"qaflWelcomeCreate", "qaflWelcomeOpen", "qaflWelcomeImport"};
-        const std::array<const char*, 3> names{"Create a new vault", "Open an existing vault", "Import from another app"};
-        for (size_t i = 0; i < cards.size(); ++i) {
-            auto card = page->findChild<QPushButton*>(cards[i]);
-            QVERIFY(card && card->isVisible());
-            QCOMPARE(card->accessibleName(), QString::fromLatin1(names[i]));
-            QVERIFY(card->height() >= 64);
-        }
+        auto* createButton = page->findChild<QPushButton*>("qaflWelcomeCreate");
+        auto* openButton = page->findChild<QPushButton*>("qaflWelcomeOpen");
+        auto* importLink = page->findChild<QPushButton*>("qaflWelcomeImport");
+        QVERIFY(createButton && createButton->isVisible());
+        QVERIFY(openButton && openButton->isVisible());
+        QVERIFY(importLink && importLink->isVisible());
+        QCOMPARE(createButton->text(), QStringLiteral("Create a new vault"));
+        QCOMPARE(openButton->text(), QStringLiteral("Open a vault file…"));
+        QCOMPARE(importLink->text(), QStringLiteral("Import from another app"));
+        QCOMPARE(createButton->height(), 40);
+        QCOMPARE(openButton->height(), 40);
         QVERIFY(recent->isHidden());
-        page->findChild<QPushButton*>(cards[0])->setFocus();
+        createButton->setFocus();
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
-        QCOMPARE(QApplication::focusWidget()->objectName(), QString::fromLatin1(cards[1]));
+        QCOMPARE(QApplication::focusWidget()->objectName(), QStringLiteral("qaflWelcomeOpen"));
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
-        QCOMPARE(QApplication::focusWidget()->objectName(), QString::fromLatin1(cards[2]));
+        QCOMPARE(QApplication::focusWidget()->objectName(), QStringLiteral("qaflWelcomeImport"));
 
         bool sawNewWizard = false;
         QTimer dismissWizard;
@@ -414,20 +425,20 @@ private slots:
         });
         dismissWizard.start();
         QSignalSpy create(window->findChild<QAction*>("actionDatabaseNew"), &QAction::triggered);
-        QTest::keyClick(page->findChild<QPushButton*>(cards[0]), Qt::Key_Return);
+        QTest::keyClick(createButton, Qt::Key_Return);
         QCOMPARE(create.count(), 1);
         QVERIFY(sawNewWizard);
         dismissWizard.stop();
 
         QSignalSpy open(window->findChild<QAction*>("actionDatabaseOpen"), &QAction::triggered);
         fileDialog()->setNextFileName(m_fixture);
-        QTest::mouseClick(page->findChild<QPushButton*>(cards[1]), Qt::LeftButton);
+        QTest::mouseClick(openButton, Qt::LeftButton);
         QCOMPARE(open.count(), 1);
         QCOMPARE(tabs->count(), 1);
         QVERIFY(tabs->closeDatabaseTab(0));
 
         QSignalSpy import(window->findChild<QAction*>("actionImport"), &QAction::triggered);
-        QTest::mouseClick(page->findChild<QPushButton*>(cards[2]), Qt::LeftButton);
+        QTest::mouseClick(importLink, Qt::LeftButton);
         QCOMPARE(import.count(), 1);
         auto wizard = window->findChild<ImportWizard*>();
         QVERIFY(wizard && wizard->isVisible());
@@ -436,6 +447,12 @@ private slots:
         config()->set(Config::LastDatabases, QStringList{m_fixture});
         QCOMPARE(recent->count(), 1);
         QVERIFY(recent->isVisible());
+        {
+            // The recents block must sit inside the card (no overflow below its border).
+            auto* welcomeCard = page->findChild<QWidget*>("qaflWelcomeCard");
+            QVERIFY(welcomeCard);
+            QTRY_VERIFY(recent->mapTo(welcomeCard, QPoint(0, recent->height())).y() <= welcomeCard->height());
+        }
         QCOMPARE(recent->item(0)->toolTip(), m_fixture);
         QCOMPARE(recent->sizeHintForRow(0), 44);
         recent->setCurrentRow(0);
@@ -464,33 +481,34 @@ private slots:
         auto card = open->findChild<QWidget*>("formContainer");
         QVERIFY(card->isVisible());
         QVERIFY(card->property("qaflUnlockCard").toBool());
-        QCOMPARE(card->maximumWidth(), 420);
+        QCOMPARE(card->maximumWidth(), 400);
         auto headline = open->findChild<QLabel*>("labelHeadline");
         QCOMPARE(headline->text(), QString("NewDatabase"));
         QCOMPARE(headline->toolTip(), m_fixture);
         auto path = open->findChild<ElidedLabel*>("fileNameLabel");
         QCOMPARE(path->rawText(), QFileInfo(m_fixture).fileName());
         QCOMPARE(path->toolTip(), m_fixture);
+        // The vault name already says "NewDatabase", so the file name is not repeated.
+        QVERIFY(!path->isVisible());
         auto message = card->findChild<MessageWidget*>("messageWidget");
         QVERIFY(message);
         auto unlock = card->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok);
         auto edit = passwordEdit(open);
-        QCOMPARE(edit->height(), 44);
+        QCOMPARE(edit->height(), 40);
         QCOMPARE(edit->echoMode(), QLineEdit::Password);
         const QString wrong = "incorrect-fixture-password-7f264";
         edit->setText(wrong);
         verifyPasswordIsOnlyInExistingControls(open, edit, wrong);
         QSignalSpy finished(open, &DatabaseOpenWidget::dialogFinished);
         QTest::mouseClick(unlock, Qt::LeftButton);
-        QTRY_VERIFY(message->isVisible());
+        auto* inlineError = card->findChild<QLabel*>("qaflUnlockErrorLabel");
+        QTRY_VERIFY(inlineError && inlineError->isVisible());
+        QCOMPARE(inlineError->text(), QStringLiteral("Wrong password. Try again."));
         QVERIFY(vault->isLocked());
         QCOMPARE(finished.count(), 0);
-        QCOMPARE(message->messageType(), MessageWidget::Error);
-        QCOMPARE(message->text(),
-                 QStringLiteral("That password didn't unlock NewDatabase. Check Caps Lock and keyboard language (EN/ع)."));
-        QVERIFY(!message->text().contains(QStringLiteral("Invalid credentials"), Qt::CaseInsensitive));
-        QVERIFY(!message->text().contains(QStringLiteral("HMAC mismatch"), Qt::CaseInsensitive));
-        QVERIFY(!message->text().contains(QStringLiteral("may be corrupt"), Qt::CaseInsensitive));
+        QVERIFY(!message->isVisible());
+        QTRY_VERIFY(edit->hasFocus());
+        QTRY_COMPARE(edit->selectedText(), edit->text());
         QVERIFY(edit->property("qaflUnlockError").toBool());
         verifyPasswordIsOnlyInExistingControls(open, edit, wrong);
         QVERIFY(!card->graphicsEffect());
@@ -498,8 +516,9 @@ private slots:
             QCOMPARE(animation->state(), QAbstractAnimation::Stopped);
         }
 
+        edit->setFocus();
         QTest::keyClicks(edit, "a");
-        QVERIFY(!edit->property("qaflUnlockError").toBool());
+        QTRY_VERIFY(!edit->property("qaflUnlockError").toBool());
         QTest::keyClick(edit, Qt::Key_Return);
         QTRY_VERIFY(!vault->isLocked());
         QCOMPARE(finished.count(), 1);
@@ -529,16 +548,31 @@ private slots:
         QVERIFY(eye && eye->isVisible());
         QVERIFY(another->isVisible() && another->isEnabled());
         QVERIFY(methods->isHidden());
-        QCOMPARE(card->width(), 420);
+        QCOMPARE(card->width(), 400);
         QTRY_COMPARE(unlock->width(), card->width() - 64);
-        QCOMPARE(unlock->height(), 44);
+        QCOMPARE(unlock->height(), 40);
         const std::array<QWidget*, 9> rows{crest, greeting, vaultName, path, label, edit, unlock, more, another};
-        for (size_t i = 1; i < rows.size(); ++i) {
-            const auto previous = rows[i - 1]->mapTo(card, QPoint(0, rows[i - 1]->height()));
-            QVERIFY(previous.y() <= rows[i]->mapTo(card, QPoint()).y());
+        std::vector<QWidget*> visibleRows;
+        for (auto* row : rows) {
+            if (row->isVisible()) {
+                visibleRows.push_back(row);
+            }
         }
-        QCOMPARE(greeting->mapTo(card, QPoint()).y() - crest->mapTo(card, QPoint(0, crest->height())).y(), 18);
-        QCOMPARE(label->mapTo(card, QPoint()).y() - path->mapTo(card, QPoint(0, path->height())).y(), 28);
+        for (size_t i = 1; i < visibleRows.size(); ++i) {
+            const auto previous = visibleRows[i - 1]->mapTo(card, QPoint(0, visibleRows[i - 1]->height()));
+            QVERIFY(previous.y() <= visibleRows[i]->mapTo(card, QPoint()).y());
+        }
+        QCOMPARE(greeting->mapTo(card, QPoint()).y() - crest->mapTo(card, QPoint(0, crest->height())).y(), 12);
+        if (path->isVisible()) {
+            QCOMPARE(label->mapTo(card, QPoint()).y() - path->mapTo(card, QPoint(0, path->height())).y(), 24);
+        } else {
+            // Hidden file-name row collapses; the Space1 and Space6 spacers remain.
+            QCOMPARE(label->mapTo(card, QPoint()).y() - vaultName->mapTo(card, QPoint(0, vaultName->height())).y(),
+                     28);
+        }
+        QVERIFY(!path->isVisible());
+        // Centred under "More ways to unlock", like every other element on the card.
+        QVERIFY(qAbs(another->mapTo(card, another->rect().center()).x() - card->rect().center().x()) <= 1);
 
         const auto nextTab = [] {
             QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
@@ -558,6 +592,10 @@ private slots:
         QVERIFY(methods->isVisible());
         auto refresh = open->findChild<QPushButton*>("refreshHardwareKeys");
         QTRY_VERIFY(refresh->isEnabled());
+        // The event spin above can deliver queued activation handling that returns
+        // focus to the password field; restore it to "More ways" before tabbing on.
+        more->setFocus();
+        QTRY_VERIFY(more->hasFocus());
         QCOMPARE(nextTab(), open->findChild<QPushButton*>("buttonBrowseFile"));
         QCOMPARE(nextTab(), refresh);
         QCOMPARE(nextTab(), another);
@@ -659,14 +697,14 @@ private slots:
         auto tabs = window->findChild<DatabaseTabWidget*>();
         tabs->addDatabaseTab(m_fixture);
         auto open = tabs->currentDatabaseWidget()->findChild<DatabaseOpenWidget*>();
-        auto langBadge = open->findChild<QLabel*>("qaflUnlockLangBadge");
-        auto capsBadge = open->findChild<QLabel*>("qaflUnlockCapsBadge");
+        auto* langButton = open->findChild<QToolButton*>("qaflUnlockLangButton");
+        auto* capsHint = open->findChild<QLabel*>("qaflUnlockCapsHint");
         auto passwordWidget = open->findChild<PasswordWidget*>("editPassword");
-        QVERIFY(langBadge && capsBadge && passwordWidget);
+        QVERIFY(langButton && capsHint && passwordWidget);
         QVERIFY(passwordWidget->property("qaflSuppressCapsWarning").toBool());
 #ifdef Q_OS_WIN
-        QVERIFY(langBadge->isVisible());
-        QVERIFY(!langBadge->text().isEmpty());
+        QVERIFY(langButton->isVisible());
+        QVERIFY(langButton->defaultAction() && !langButton->defaultAction()->text().isEmpty());
 #endif
         QVERIFY(tabs->closeDatabaseTab(0));
 
@@ -704,12 +742,10 @@ private slots:
         passwordEdit(arOpen)->setText("wrong-arabic-password");
         arBox->button(QDialogButtonBox::Ok)->click();
         auto arMessage = arOpen->findChild<MessageWidget*>("messageWidget");
-        QTRY_VERIFY(arMessage && arMessage->isVisible());
-        QVERIFY(arMessage->text().contains(QStringLiteral("NewDatabase")));
-        QVERIFY(arMessage->text().contains(QStringLiteral("Caps Lock")));
-        QVERIFY(arMessage->text().contains(QStringLiteral("(EN/ع)")));
-        QVERIFY(!arMessage->text().contains(QStringLiteral("Invalid credentials"), Qt::CaseInsensitive));
-        QVERIFY(!arMessage->text().contains(QStringLiteral("HMAC mismatch"), Qt::CaseInsensitive));
+        auto* arError = arOpen->findChild<QLabel*>("qaflUnlockErrorLabel");
+        QTRY_VERIFY(arError && arError->isVisible());
+        QCOMPARE(arError->text(), QStringLiteral("كلمة المرور غير صحيحة. حاول مرة أخرى."));
+        QVERIFY(arMessage && !arMessage->isVisible());
         QVERIFY(arTabs->closeDatabaseTab(0));
     }
 
@@ -727,10 +763,14 @@ private slots:
         auto path = open->findChild<ElidedLabel*>("fileNameLabel");
         QCOMPARE(path->layoutDirection(), Qt::LeftToRight);
         const auto longPath = QStringLiteral("C:/Folder/") + QString(400, 'x') + "/vault.kdbx";
+        // The file-name row is hidden for this vault (name matches the file base);
+        // show it so the elision behavior can be exercised at its laid-out width.
+        path->show();
+        QCoreApplication::processEvents();
         path->setRawText(longPath);
-        QVERIFY(path->text().startsWith("C:/"));
-        QVERIFY(path->text().contains(QChar(0x2026)));
-        QVERIFY(path->text().endsWith("/vault.kdbx"));
+        QTRY_VERIFY(path->text().startsWith("C:/"));
+        QTRY_VERIFY(path->text().contains(QChar(0x2026)));
+        QTRY_VERIFY(path->text().endsWith("/vault.kdbx"));
         open->findChild<QPushButton*>("qaflUnlockMore")->click();
         const auto choose = open->findChild<QPushButton*>("buttonBrowseFile");
         const auto label = open->findChild<QLabel*>("selectKeyFileLabel");
@@ -738,10 +778,8 @@ private slots:
         QVERIFY(tabs->closeDatabaseTab(0));
     }
 
-    void unlockMotionWhenEnabled()
+    void unlockFailureDoesNotShake()
     {
-        Qafl::Motion::setEnabledOverride(true);
-        const auto restore = qScopeGuard([] { Qafl::Motion::setEnabledOverride(std::nullopt); });
         auto window = makeWindow();
         auto tabs = window->findChild<DatabaseTabWidget*>();
         tabs->addDatabaseTab(m_fixture);
@@ -750,16 +788,211 @@ private slots:
         QVERIFY(!card->graphicsEffect());
         passwordEdit(open)->setText("wrong");
         card->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
-        QTRY_VERIFY(card->findChild<QObject*>("qaflUnlockMotion"));
+        QTRY_VERIFY(open->findChild<QLabel*>("qaflUnlockErrorLabel")->isVisible());
         QVERIFY(!card->graphicsEffect());
-        auto motion = card->findChild<QObject*>("qaflUnlockMotion");
-        auto animation = motion->findChild<QAbstractAnimation*>("qaflUnlockShake");
-        QVERIFY(animation);
-        QCOMPARE(animation->duration(), 200);
-        open->hide();
-        QTRY_VERIFY(!card->findChild<QObject*>("qaflUnlockMotion"));
-        QVERIFY(!card->graphicsEffect());
+        QVERIFY(!card->findChild<QObject*>("qaflUnlockMotion"));
         QVERIFY(tabs->closeDatabaseTab(0));
+    }
+
+    void unlockPasswordFocusedOnShow()
+    {
+        auto window = makeWindow();
+        auto tabs = window->findChild<DatabaseTabWidget*>();
+        tabs->addDatabaseTab(m_fixture);
+        auto open = tabs->currentDatabaseWidget()->findChild<DatabaseOpenWidget*>();
+        QTRY_VERIFY(passwordEdit(open)->hasFocus());
+        QVERIFY(tabs->closeDatabaseTab(0));
+    }
+
+    void unlockCapsLockHintVisibility()
+    {
+        const auto restore = qScopeGuard([] { Qafl::Onboarding::setCapsLockOverrideForTesting(std::nullopt); });
+        auto window = makeWindow();
+        auto tabs = window->findChild<DatabaseTabWidget*>();
+        tabs->addDatabaseTab(m_fixture);
+        auto open = tabs->currentDatabaseWidget()->findChild<DatabaseOpenWidget*>();
+        auto edit = passwordEdit(open);
+        auto* hint = open->findChild<QLabel*>("qaflUnlockCapsHint");
+        auto* unlock = open->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok);
+        QVERIFY(hint && unlock);
+        Qafl::Onboarding::setCapsLockOverrideForTesting(true);
+        edit->setFocus();
+        QTRY_VERIFY(edit->hasFocus());
+        // The field may already hold focus, so setFocus() alone raises no FocusIn;
+        // a key press drives the same watcher refresh a real Caps Lock toggle would.
+        QTest::keyClick(edit, Qt::Key_Shift);
+        QTRY_VERIFY(hint->isVisible());
+        QCOMPARE(hint->text(), QStringLiteral("Caps Lock is on"));
+        unlock->setFocus();
+        QTRY_VERIFY(unlock->hasFocus());
+        QTRY_VERIFY(!hint->isVisible());
+        Qafl::Onboarding::setCapsLockOverrideForTesting(false);
+        edit->setFocus();
+        QTRY_VERIFY(edit->hasFocus());
+        QTest::keyClick(edit, Qt::Key_Shift);
+        QTRY_VERIFY(!hint->isVisible());
+        QVERIFY(tabs->closeDatabaseTab(0));
+    }
+
+    void unlockFileNameVisibilityRules()
+    {
+        QVERIFY(!Qafl::Onboarding::shouldShowUnlockFileName(QStringLiteral("NewDatabase"),
+                                                           QStringLiteral("NewDatabase.kdbx")));
+        QVERIFY(!Qafl::Onboarding::shouldShowUnlockFileName(QStringLiteral("NewDatabase"),
+                                                            QStringLiteral("C:/vaults/NewDatabase.KDBX")));
+        QVERIFY(Qafl::Onboarding::shouldShowUnlockFileName(QStringLiteral("My Vault"),
+                                                           QStringLiteral("NewDatabase.kdbx")));
+        QVERIFY(!Qafl::Onboarding::shouldShowUnlockFileName(QStringLiteral("Shared"),
+                                                            QStringLiteral("Google Drive/Team/Shared.kdbx")));
+        QVERIFY(Qafl::Onboarding::shouldShowUnlockFileName(QStringLiteral("Shared accounts"),
+                                                           QStringLiteral("Google Drive/Team/Shared.kdbx")));
+        QVERIFY(Qafl::Onboarding::shouldShowUnlockFileName(QStringLiteral(""), QStringLiteral("NewDatabase.kdbx")));
+        QVERIFY(!Qafl::Onboarding::shouldShowUnlockFileName(QStringLiteral("NewDatabase"), QStringLiteral("")));
+    }
+
+    void latticeContrastWithinLimit()
+    {
+        const auto luminance = [](const QColor& color) {
+            const auto linear = [](int channel) {
+                const qreal c = channel / 255.0;
+                return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * linear(color.red()) + 0.7152 * linear(color.green()) + 0.0722 * linear(color.blue());
+        };
+        const auto contrastOf = [&luminance](const QColor& a, const QColor& b) {
+            const qreal la = luminance(a);
+            const qreal lb = luminance(b);
+            return (qMax(la, lb) + 0.05) / (qMin(la, lb) + 0.05);
+        };
+        const auto composited = [](QRgb bg, QRgb accent, qreal alpha) {
+            const QColor b(bg);
+            const QColor a(accent);
+            const auto blend = [alpha](int accentChannel, int bgChannel) {
+                return qRound(alpha * accentChannel + (1.0 - alpha) * bgChannel);
+            };
+            return QColor(blend(a.red(), b.red()), blend(a.green(), b.green()), blend(a.blue(), b.blue()));
+        };
+        QVERIFY2(Qafl::Onboarding::latticeOpacity(false) <= 0.15 / 2.0 + 1e-9,
+                 "light lattice opacity must stay halved");
+        QVERIFY2(Qafl::Onboarding::latticeOpacity(true) <= 0.10,
+                 "dark lattice opacity must stay at or below the halved value");
+        qreal worst = 0;
+        const auto check = [&](QRgb bgWindow, QRgb accent, qreal alpha) {
+            worst = qMax(worst, contrastOf(composited(bgWindow, accent, alpha), QColor(bgWindow)));
+        };
+        for (const auto& theme : {Qafl::CoolLightTokens, Qafl::WarmLightTokens}) {
+            for (const auto& preset : Qafl::LightAccentPresets) {
+                check(theme.bgWindow, preset.accent, Qafl::Onboarding::latticeOpacity(false));
+            }
+        }
+        for (const auto& theme : {Qafl::CoolDarkTokens, Qafl::NightDarkTokens}) {
+            for (const auto& preset : Qafl::DarkAccentPresets) {
+                check(theme.bgWindow, preset.accent, Qafl::Onboarding::latticeOpacity(true));
+            }
+        }
+        QVERIFY2(worst <= 1.15, qPrintable(QStringLiteral("worst lattice contrast %1").arg(worst, 0, 'f', 3)));
+    }
+
+    void unlockQuickUnlockPrimaryAndFallback()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString vaultPath = dir.filePath(QStringLiteral("hello-vault.kdbx"));
+        const QString pass = QStringLiteral("hello-fixture-pass");
+        QUuid uuid;
+        {
+            auto db = QSharedPointer<Database>::create();
+            auto kdf = QSharedPointer<AesKdf>::create();
+            kdf->setRounds(10);
+            QVERIFY(db->changeKdf(kdf));
+            auto key = QSharedPointer<CompositeKey>::create();
+            key->addKey(QSharedPointer<PasswordKey>::create(pass));
+            QVERIFY(db->setKey(key, false, false));
+            uuid = db->publicUuid();
+            QString err;
+            QVERIFY2(db->saveAs(vaultPath, Database::Atomic, {}, &err), qPrintable(err));
+        }
+        QVERIFY(!uuid.isNull());
+
+        auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock());
+        QVERIFY(hello);
+        WindowsHello::SessionIdentity session;
+        session.authLuid = 0x9001;
+        session.logonTime = 133800000000000009ULL;
+        session.logonSid = QByteArrayLiteral("S-1-5-5-0-9001");
+        qint64 now = 1770000000;
+        WindowsHello::ConsentCallback pending;
+        hello->setStorageDirForTesting(dir.filePath(QStringLiteral("hello-store")));
+        hello->setAvailabilityProviderForTesting([] { return true; });
+        hello->setSessionProviderForTesting([&session] { return session; });
+        hello->setClockProviderForTesting([&now] { return now; });
+        hello->setSignerForTesting([](const QByteArray& challenge) {
+            WindowsHello::SignResult r;
+            r.ok = true;
+            QCryptographicHash hash(QCryptographicHash::Sha256);
+            hash.addData(QByteArrayLiteral("fake-hello-signer-v1"));
+            hash.addData(challenge);
+            r.signature = hash.result() + challenge;
+            return r;
+        });
+        hello->setConsentProviderForTesting(
+            [&pending](quintptr, const QString&, WindowsHello::ConsentCallback done) { pending = std::move(done); });
+        const auto cleanup = qScopeGuard([hello] {
+            hello->setStorageDirForTesting({});
+            hello->setAvailabilityProviderForTesting({});
+            hello->setSessionProviderForTesting({});
+            hello->setClockProviderForTesting({});
+            hello->setConsentProviderForTesting({});
+            hello->setSignerForTesting({});
+            config()->set(Config::Security_QuickUnlock, false);
+        });
+        config()->set(Config::Security_QuickUnlock, true);
+        Qafl::Settings::setUnlockPreset(Qafl::Settings::UnlockPreset::Balanced);
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create(pass));
+        QVERIFY(hello->setKey(uuid, key->serialize()));
+
+        auto window = makeWindow();
+        auto tabs = window->findChild<DatabaseTabWidget*>();
+        tabs->addDatabaseTab(vaultPath);
+        auto open = tabs->currentDatabaseWidget()->findChild<DatabaseOpenWidget*>();
+        QVERIFY(open);
+        auto* unlock = open->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok);
+        auto* enterComponent = open->findChild<QWidget*>("enterPasswordComponent");
+        auto* usePassword = open->findChild<QPushButton*>("qaflUnlockUsePassword");
+        QVERIFY(enterComponent && usePassword);
+        QTRY_COMPARE(unlock->text(), QStringLiteral("Unlock with Windows Hello"));
+        QVERIFY(!enterComponent->isVisible());
+        QVERIFY(usePassword->isVisible());
+
+        if (!open->isQuickUnlockPromptActive() && usePassword->isEnabled()) {
+            usePassword->click();
+        }
+        if (pending) {
+            pending(QuickUnlockInterface::Outcome::UserCanceled, {});
+            pending = nullptr;
+        }
+        QTRY_VERIFY(enterComponent->isVisible());
+        QTRY_COMPARE(unlock->text(), QStringLiteral("Unlock"));
+        QVERIFY(!usePassword->isVisible());
+        QVERIFY(tabs->closeDatabaseTab(0));
+    }
+
+    void welcomeRecentRowsCappedAtThree()
+    {
+        auto window = makeWindow();
+        auto page = window->findChild<WelcomeWidget*>();
+        auto* recent = page->findChild<QListWidget*>("recentListWidget");
+        QVERIFY(recent);
+        config()->set(Config::LastDatabases,
+                      QStringList{m_fixture,
+                                  QStringLiteral("C:/vaults/one.kdbx"),
+                                  QStringLiteral("C:/vaults/two.kdbx"),
+                                  QStringLiteral("C:/vaults/three.kdbx"),
+                                  QStringLiteral("C:/vaults/four.kdbx")});
+        QCOMPARE(recent->count(), 5);
+        QVERIFY(recent->isVisible());
+        QCOMPARE(recent->height(), 3 * 44 + 2);
     }
 
     void emptyVaultGroupAndSearch()

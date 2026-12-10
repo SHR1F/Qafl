@@ -18,6 +18,7 @@ import sharedCss from '../shared/ui.css';
 import shadowCss from './shadow.css';
 import type { SaveDraft, ViewState } from '../shared/messages';
 import { appearance, button, icon, localizer, node, statusDot } from '../shared/ui';
+import { fieldsIn, scopeFor, usableOtpBox } from './formDetector';
 import type { FieldKind } from './formDetector';
 import { authorizeMenuClick } from './visibility';
 import type { MenuGate } from './visibility';
@@ -107,23 +108,41 @@ export class ShadowUi {
   }
 
   position() {
-    if (!this.host.isConnected) document.documentElement.append(this.host);
     const field = this.field;
     const rect = field?.getBoundingClientRect();
+    // A member of a detected one-time-code group may be far narrower than a
+    // normal field. It counts at code-box size (20x20, via usableOtpBox) and
+    // the badge anchors to the group's last box so it covers no digit.
+    let anchor = field;
+    // Group members are single-character boxes; only they need the lookup.
+    if (field && rect && field.maxLength === 1) {
+      try {
+        const group = fieldsIn(scopeFor(field), field).otpGroup;
+        if (group?.includes(field) && group.every(box => usableOtpBox(box))) {
+          anchor = group[group.length - 1];
+        }
+      } catch {
+        anchor = field;
+      }
+    }
+    const anchorRect = anchor?.getBoundingClientRect();
+    const otpSized = anchor !== field && !!anchorRect && anchorRect.width >= 20 && anchorRect.height >= 20;
     const visible = !!field?.isConnected && !!rect && rect.bottom > 0 && rect.top < innerHeight
-      && rect.right > 0 && rect.left < innerWidth && rect.width >= 110 && rect.height >= 22;
+      && rect.right > 0 && rect.left < innerWidth
+      && ((rect.width >= 110 && rect.height >= 22) || otpSized);
     this.badge.hidden = !visible || !this.view.settings.inline;
-    if (!visible || !field || !rect) {
+    if (!visible || !field || !rect || !anchorRect) {
       this.close();
+      this.syncHost();
       return;
     }
-    const computed = getComputedStyle(field);
+    const computed = getComputedStyle(anchor ?? field);
     const rtlField = computed.direction === 'rtl';
     const edge = Number.parseFloat(rtlField ? computed.paddingLeft : computed.paddingRight) || 0;
-    const outside = edge < 28 && (rtlField ? rect.left >= 28 : rect.right <= innerWidth - 28);
+    const outside = edge < 28 && (rtlField ? anchorRect.left >= 28 : anchorRect.right <= innerWidth - 28);
     const inset = outside ? -27 : Math.min(10, Math.max(3, edge - 26));
-    this.badge.style.left = (rtlField ? rect.left + inset : rect.right - 24 - inset) + 'px';
-    this.badge.style.top = (rect.top + (rect.height - 24) / 2) + 'px';
+    this.badge.style.left = (rtlField ? anchorRect.left + inset : anchorRect.right - 24 - inset) + 'px';
+    this.badge.style.top = (anchorRect.top + (anchorRect.height - 24) / 2) + 'px';
     if (this.menu) {
       const width = Math.min(innerWidth - 16, Math.max(272, Math.min(rect.width, 340)));
       const height = Math.min(320, innerHeight - 16);
@@ -139,6 +158,21 @@ export class ShadowUi {
       frame.style.left = left + 'px';
       frame.style.top = top + 'px';
     }
+    this.syncHost();
+  }
+
+  /**
+   * The shadow host covers the viewport. While nothing is shown it must be
+   * detached: in real Chromium its layer makes IntersectionObserver v2
+   * report the page (and any subframe below it) as occluded, which would
+   * make the menu visibility gate reject every click in a subframe.
+   * (Inline display cannot hide it: the :host `all: initial !important`
+   * rule wins over inline styles in Chromium, verified in e2e tests.)
+   */
+  private syncHost() {
+    const shown = !this.badge.hidden || !!this.menu || !this.card.hidden;
+    if (shown && !this.host.isConnected) document.documentElement.append(this.host);
+    else if (!shown && this.host.isConnected) this.host.remove();
   }
 
   owns(event: Event) {
@@ -181,6 +215,7 @@ export class ShadowUi {
     menu.iframe.remove();
     this.badge.setAttribute('aria-expanded', 'false');
     this.callbacks.dismissMenu(menu.token);
+    this.syncHost();
   }
 
   handleKey(event: KeyboardEvent): boolean {
@@ -327,6 +362,7 @@ export class ShadowUi {
       node('div', 'actions', save, dismiss), never, notice,
     );
     this.card.hidden = false;
+    this.syncHost();
     this.timeout = setTimeout(() => this.clearDraft(), 60_000);
   }
 
@@ -337,5 +373,6 @@ export class ShadowUi {
     this.draft = undefined;
     this.card.replaceChildren();
     this.card.hidden = true;
+    this.syncHost();
   }
 }

@@ -126,7 +126,6 @@ namespace Qafl::Shell
     using detail::NewItemButton;
     using detail::NewItemIconSize;
     using detail::Sidebar;
-    using detail::ThemeSwitcher;
     using detail::TopBarHeight;
     using detail::TopBarIconSize;
     using detail::VaultSwitcherButton;
@@ -222,7 +221,7 @@ namespace Qafl::Shell
         toolbar->setIconSize(Metrics::size(TopBarIconSize, TopBarIconSize));
         toolbar->setContentsMargins(Metrics::margins(14, 1));
         if (auto* toolbarLayout = toolbar->layout()) {
-            toolbarLayout->setSpacing(Metrics::s(Metrics::Space3));
+            toolbarLayout->setSpacing(Metrics::s(Metrics::Space2));
         }
 
         QAction* searchItem = nullptr;
@@ -269,9 +268,6 @@ namespace Qafl::Shell
         auto* addItem = toolbar->addWidget(add);
         add->setIconSize(Metrics::size(NewItemIconSize, NewItemIconSize));
         NewItem::install(add, newEntry, command(window, "actionImport"));
-
-        auto* themeSwitcher = new ThemeSwitcher(toolbar);
-        toolbar->addWidget(themeSwitcher);
 
         auto* lock = toolbarButton(toolbar, "qaflLock", Text::tr("Lock"));
         lock->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);

@@ -32,11 +32,15 @@
 #include "core/EntryAttributes.h"
 #include "core/Metadata.h"
 #include "gui/DatabaseWidget.h"
+#include "gui/Clipboard.h"
+#include "gui/styles/qafl/QaflMotion.h"
 #include "gui/Icons.h"
 
 #include <QAbstractButton>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDesktopServices>
+#include <QUrl>
 #include <QFontMetrics>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -49,6 +53,7 @@
 #include <QRegion>
 #include <QStyle>
 #include <QTextLayout>
+#include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -59,10 +64,9 @@ namespace Qafl::Home
     namespace detail
     {
         inline constexpr int MaxColumnWidth = 1040;
-        inline constexpr int RecentRowHeight = 56;
+        inline constexpr int RecentRowHeight = 52;
+        inline constexpr int AttentionRowHeight = 44;
         inline constexpr int TileIconSize = IconTheme::ListRowTileSize;
-        inline constexpr int FavoriteTileHeight = 64;
-        inline constexpr int FavoriteMinWidth = 220;
         inline constexpr int FavoriteGap = 10;
         inline constexpr int RefreshDebounceMs = 150;
         inline constexpr int SafetyDebounceMs = 500;
@@ -197,6 +201,72 @@ namespace Qafl::Home
             }
         };
 
+        class HomeLinkButton final : public QPushButton
+        {
+        public:
+            using QPushButton::QPushButton;
+
+            QSize sizeHint() const override
+            {
+                const QFontMetrics fm(font());
+                return {fm.horizontalAdvance(text()) + Metrics::s(8), fm.height() + Metrics::s(8)};
+            }
+
+            QSize minimumSizeHint() const override
+            {
+                return sizeHint();
+            }
+
+        protected:
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
+                    click();
+                    event->accept();
+                    return;
+                }
+                QPushButton::keyPressEvent(event);
+            }
+
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto colors = current();
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                const QColor fg = !isEnabled() ? QColor(colors.textDisabled) : QColor(colors.accentSubtleText);
+                painter.setFont(font());
+                painter.setPen(fg);
+                const QRect textRect = rect().adjusted(Metrics::s(4), 0, Metrics::s(-4), 0);
+                painter.drawText(textRect,
+                                 QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
+                                 text());
+                if (isEnabled() && (underMouse() || hasFocus() || isDown())) {
+                    const QFontMetrics fm(font());
+                    const int textWidth = fm.horizontalAdvance(text());
+                    const QRect logical = layoutDirection() == Qt::RightToLeft
+                                              ? QRect(width() - Metrics::s(4) - textWidth,
+                                                    (height() + fm.ascent()) / 2 + Metrics::s(2),
+                                                    textWidth,
+                                                    1)
+                                              : QRect(Metrics::s(4),
+                                                    (height() + fm.ascent()) / 2 + Metrics::s(2),
+                                                    textWidth,
+                                                    1);
+                    painter.setPen(QPen(fg, 1.0));
+                    painter.drawLine(logical.topLeft(), logical.topRight());
+                }
+                if (hasFocus()) {
+                    const qreal ringWidth = focusRingWidth(1.5);
+                    const qreal inset = ringWidth / 2.0;
+                    painter.setPen(QPen(QColor(colors.accent), ringWidth));
+                    painter.setBrush(Qt::NoBrush);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset),
+                                            Metrics::sf(Metrics::RadiusSmall),
+                                            Metrics::sf(Metrics::RadiusSmall));
+                }
+            }
+        };
+
         inline void applyBgWindow(QWidget* widget)
         {
             auto palette = widget->palette();
@@ -273,7 +343,7 @@ namespace Qafl::Home
             m_label->setWordWrap(true);
             m_label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
             m_label->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
-            Type::apply(m_label, Type::display);
+            Type::apply(m_label, Type::title);
             layout->addWidget(m_label, 0, Qt::AlignLeading);
         }
 
@@ -372,49 +442,36 @@ namespace Qafl::Home
         bool m_latticeRtl = false;
     };
 
-    class Widget::StatusChip final : public QAbstractButton
+    class Widget::AttentionRow final : public QAbstractButton
     {
     public:
-        enum class Tone
+        enum class Severity
         {
-            Ok,
+            Danger,
             Warning,
             Info,
-            Neutral,
         };
 
-        StatusChip(const char* name, QWidget* parent)
+        AttentionRow(const QString& iconName, Severity severity, const QString& label, QWidget* parent)
             : QAbstractButton(parent)
+            , m_iconName(iconName)
+            , m_severity(severity)
         {
-            setObjectName(QLatin1String(name));
+            setObjectName(QStringLiteral("qaflHomeAttentionRow"));
             setCursor(Qt::PointingHandCursor);
             setFocusPolicy(Qt::StrongFocus);
             setAttribute(Qt::WA_Hover);
-            setFixedHeight(Metrics::s(38));
+            setFixedHeight(Metrics::s(AttentionRowHeight));
             setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-            Type::apply(this, Type::controlLabelRegular);
-        }
-
-        void setState(const QString& label, const QString& iconName, Tone tone)
-        {
-            m_iconName = iconName;
-            m_tone = tone;
+            Type::apply(this, Type::body);
             setText(label);
             setAccessibleName(label);
-            setToolTip(label);
-            updateGeometry();
+        }
+
+        void setShowSeparator(bool show)
+        {
+            m_showSeparator = show;
             update();
-        }
-
-        QSize sizeHint() const override
-        {
-            const int textW = QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(text());
-            return {Metrics::s(12) + Metrics::s(16) + Metrics::s(8) + textW + Metrics::s(12), Metrics::s(38)};
-        }
-
-        QSize minimumSizeHint() const override
-        {
-            return {Metrics::s(110), Metrics::s(38)};
         }
 
     protected:
@@ -445,66 +502,85 @@ namespace Qafl::Home
             QPainter painter(this);
             painter.setRenderHint(QPainter::Antialiasing);
             const auto colors = current();
-            const QColor bg = isDown() ? QColor(colors.accentSubtle)
-                                       : (underMouse() ? QColor(colors.bgControlHover) : QColor(colors.bgSurface));
-            const bool focused = hasFocus();
-            const QColor border = focused ? QColor(colors.accent)
-                                          : (underMouse() ? QColor(colors.borderStrong) : QColor(colors.borderSubtle));
-            const qreal borderWidth = focused ? focusRingWidth() : 1;
-            const qreal inset = borderWidth / 2.0;
-            painter.setBrush(bg);
-            painter.setPen(QPen(border, borderWidth));
-            painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset),
-                                    Metrics::sf(Metrics::RadiusContainer),
-                                    Metrics::sf(Metrics::RadiusContainer));
+            if (m_showSeparator) {
+                painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
+                painter.drawLine(0, 0, width(), 0);
+            }
+            const QRectF pill =
+                QRectF(rect()).adjusted(Metrics::sf(2.0), Metrics::sf(2.0), Metrics::sf(-2.0), Metrics::sf(-2.0));
+            if (isDown() || underMouse()) {
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(QColor(isDown() ? colors.accentSubtle : colors.bgControlHover));
+                painter.drawRoundedRect(
+                    pill, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
+            }
+            if (hasFocus()) {
+                const qreal ringWidth = focusRingWidth(1.5);
+                const qreal inset = ringWidth / 2.0;
+                painter.setPen(QPen(QColor(colors.accent), ringWidth));
+                painter.setBrush(Qt::NoBrush);
+                painter.drawRoundedRect(pill.adjusted(inset, inset, -inset, -inset),
+                                        Metrics::sf(Metrics::RadiusContainer),
+                                        Metrics::sf(Metrics::RadiusContainer));
+            }
 
             const auto visual = [this](const QRect& logical) {
                 return QStyle::visualRect(layoutDirection(), rect(), logical);
             };
-            constexpr int Pad = 12;
-            constexpr int IconSide = 16;
-            constexpr int Gap = 8;
-
-            QColor iconColor(colors.textSecondary);
-            switch (m_tone) {
-            case Tone::Ok: iconColor = QColor(colors.healthOk); break;
-            case Tone::Warning: iconColor = QColor(colors.warningIcon); break;
-            case Tone::Info: iconColor = QColor(colors.info); break;
-            case Tone::Neutral: iconColor = QColor(colors.textSecondary); break;
+            QColor iconColor(colors.warningIcon);
+            switch (m_severity) {
+            case Severity::Danger: iconColor = QColor(colors.danger); break;
+            case Severity::Warning: iconColor = QColor(colors.warningIcon); break;
+            case Severity::Info: iconColor = QColor(colors.info); break;
             }
+            constexpr int Pad = 12;
+            constexpr int IconSide = 18;
+            constexpr int Gap = 10;
             if (!m_iconName.isEmpty()) {
                 const QRect iconRect = visual(QRect(Pad, (height() - IconSide) / 2, IconSide, IconSide));
                 const auto pm =
                     icons()->icon(m_iconName, true, iconColor).pixmap(QSize(IconSide, IconSide), devicePixelRatioF());
                 painter.drawPixmap(iconRect, pm);
             }
-
             const QRect textRect =
-                visual(QRect(Pad + IconSide + Gap, 0, qMax(0, width() - Pad * 2 - IconSide - Gap), height()));
+                visual(QRect(Pad + IconSide + Gap, 0, qMax(0, width() - (Pad + IconSide + Gap) * 2 - 16), height()));
             drawSingleLine(&painter,
                            textRect,
                            text(),
-                           Type::controlLabelRegular(),
+                           Type::body(),
                            QColor(colors.textPrimary),
                            layoutDirection(),
                            layoutDirection());
+
+            const bool rtl = layoutDirection() == Qt::RightToLeft;
+            const QPointF center =
+                QRectF(visual(QRect(width() - Pad - 8, (height() - 12) / 2, 8, 12))).center();
+            const qreal dx = rtl ? -3.0 : 3.0;
+            QPainterPath chevron;
+            chevron.moveTo(center + QPointF(-dx, -4.0));
+            chevron.lineTo(center + QPointF(dx, 0.0));
+            chevron.lineTo(center + QPointF(-dx, 4.0));
+            painter.setPen(QPen(QColor(colors.textSecondary), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawPath(chevron);
         }
 
     private:
         QString m_iconName;
-        Tone m_tone = Tone::Neutral;
+        Severity m_severity = Severity::Warning;
+        bool m_showSeparator = false;
     };
 
-    class Widget::RecentRow final : public CardFrame
+    class Widget::EntryListRow final : public QWidget
     {
     public:
         class ItemButton final : public QAbstractButton
         {
         public:
-            explicit ItemButton(QWidget* parent)
+            ItemButton(const QString& objectName, QWidget* parent)
                 : QAbstractButton(parent)
             {
-                setObjectName(QStringLiteral("qaflHomeRecentItem"));
+                setObjectName(objectName);
                 setCursor(Qt::PointingHandCursor);
                 setFocusPolicy(Qt::StrongFocus);
                 setAttribute(Qt::WA_Hover);
@@ -526,23 +602,29 @@ namespace Qafl::Home
                 update();
             }
 
-            QString displayTitle() const
-            {
-                return m_title;
-            }
-
-            QString displayUsername() const
-            {
-                return m_username;
-            }
-
         protected:
             void keyPressEvent(QKeyEvent* event) override
             {
-                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
+                const auto modifiers = event->modifiers() & ~Qt::KeypadModifier;
+                const bool enter = (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
+                                   && !event->isAutoRepeat();
+                if (enter && modifiers == Qt::NoModifier) {
                     click();
                     event->accept();
                     return;
+                }
+                if (modifiers == Qt::ControlModifier && !event->isAutoRepeat()) {
+                    auto* row = static_cast<EntryListRow*>(parentWidget());
+                    if (row && event->key() == Qt::Key_C) {
+                        row->copyPassword();
+                        event->accept();
+                        return;
+                    }
+                    if (row && event->key() == Qt::Key_B) {
+                        row->copyUsername();
+                        event->accept();
+                        return;
+                    }
                 }
                 QAbstractButton::keyPressEvent(event);
             }
@@ -573,9 +655,9 @@ namespace Qafl::Home
                         pill, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
                 }
                 if (hasFocus()) {
-                    const qreal width = focusRingWidth(1.5);
-                    const qreal inset = width / 2.0;
-                    painter.setPen(QPen(QColor(colors.accent), width));
+                    const qreal ringWidth = focusRingWidth(1.5);
+                    const qreal inset = ringWidth / 2.0;
+                    painter.setPen(QPen(QColor(colors.accent), ringWidth));
                     painter.setBrush(Qt::NoBrush);
                     painter.drawRoundedRect(pill.adjusted(inset, inset, -inset, -inset),
                                             Metrics::sf(Metrics::RadiusContainer),
@@ -590,7 +672,8 @@ namespace Qafl::Home
                 constexpr int TrailingPad = 8;
 
                 if (!m_icon.isNull()) {
-                    const QRect iconRect = visual(QRect(LeadingPad, (height() - TileIconSize) / 2, TileIconSize, TileIconSize));
+                    const QRect iconRect =
+                        visual(QRect(LeadingPad, (height() - TileIconSize) / 2, TileIconSize, TileIconSize));
                     painter.save();
                     painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
                     if (m_hasCustomIcon) {
@@ -618,7 +701,6 @@ namespace Qafl::Home
                                layoutDirection(),
                                hasRtl(m_title) ? Qt::RightToLeft : Qt::LeftToRight);
                 if (!m_username.isEmpty()) {
-                    // Usernames always stay LTR even in RTL layouts.
                     drawSingleLine(&painter,
                                    visual(QRect(textLeading, top + titleH, textWidth, userH)),
                                    m_username,
@@ -636,49 +718,145 @@ namespace Qafl::Home
             bool m_hasCustomIcon = false;
         };
 
-        RecentRow(Entry* entry, bool autoTypeVisible, QWidget* parent)
-            : CardFrame(parent)
-            , m_entry(entry)
-            , m_item(new ItemButton(this))
-            , m_fill(new HomePushButton(this))
+        class ActionButton final : public QToolButton
         {
-            setObjectName(QStringLiteral("qaflHomeRecentRow"));
+        public:
+            explicit ActionButton(QWidget* parent)
+                : QToolButton(parent)
+            {
+                setCursor(Qt::PointingHandCursor);
+                setFocusPolicy(Qt::StrongFocus);
+                setAttribute(Qt::WA_Hover);
+                setFixedSize(Metrics::s(28), Metrics::s(28));
+                setIconSize(Metrics::size(15, 15));
+                setToolButtonStyle(Qt::ToolButtonIconOnly);
+                Type::apply(this, Type::controlLabelRegular);
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto colors = current();
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                if (isEnabled() && (isDown() || underMouse())) {
+                    painter.setPen(Qt::NoPen);
+                    painter.setBrush(QColor(isDown() ? colors.accentSubtle : colors.bgControlHover));
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                                            Metrics::sf(Metrics::RadiusControl),
+                                            Metrics::sf(Metrics::RadiusControl));
+                }
+                if (hasFocus()) {
+                    const qreal ringWidth = focusRingWidth(1.5);
+                    const qreal inset = ringWidth / 2.0;
+                    painter.setPen(QPen(QColor(colors.accent), ringWidth));
+                    painter.setBrush(Qt::NoBrush);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset),
+                                            Metrics::sf(Metrics::RadiusControl),
+                                            Metrics::sf(Metrics::RadiusControl));
+                }
+                const QRect iconRect = rect().adjusted(Metrics::s(6), Metrics::s(6), Metrics::s(-6), Metrics::s(-6));
+                icon().paint(&painter, iconRect, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
+            }
+        };
+
+        EntryListRow(Entry* entry, const char* rowName, const char* itemName, QWidget* parent)
+            : QWidget(parent)
+            , m_entry(entry)
+            , m_item(new ItemButton(QString::fromLatin1(itemName), this))
+            , m_copyUsername(new ActionButton(this))
+            , m_copyPassword(new ActionButton(this))
+            , m_openUrl(new ActionButton(this))
+        {
+            setObjectName(QLatin1String(rowName));
             setFixedHeight(Metrics::s(RecentRowHeight));
             setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 
             auto* layout = new QHBoxLayout(this);
             layout->setContentsMargins(Metrics::margins(6, 0));
-            layout->setSpacing(Metrics::s(Metrics::Space2));
+            layout->setSpacing(Metrics::s(Metrics::Space1));
             layout->addWidget(m_item, 1);
 
-            m_fill->setObjectName(QStringLiteral("qaflHomeRecentFill"));
-            m_fill->setProperty("qaflSecondaryButton", true);
-            m_fill->setAutoDefault(false);
-            m_fill->setDefault(false);
-            m_fill->setFocusPolicy(Qt::StrongFocus);
-            m_fill->setFixedHeight(Metrics::s(32));
-            m_fill->setIconSize(Metrics::size(15, 15));
-            m_fill->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-            Type::apply(m_fill, Type::controlLabelRegular);
-            layout->addWidget(m_fill, 0, Qt::AlignVCenter);
-
-            refresh(autoTypeVisible);
+            m_copyUsername->setObjectName(QStringLiteral("qaflHomeRowCopyUsername"));
+            m_copyPassword->setObjectName(QStringLiteral("qaflHomeRowCopyPassword"));
+            m_openUrl->setObjectName(QStringLiteral("qaflHomeRowOpenUrl"));
+            layout->addWidget(m_copyUsername, 0, Qt::AlignVCenter);
+            layout->addWidget(m_copyPassword, 0, Qt::AlignVCenter);
+            layout->addWidget(m_openUrl, 0, Qt::AlignVCenter);
+            for (auto* button : {static_cast<QWidget*>(m_item),
+                                 static_cast<QWidget*>(m_copyUsername),
+                                 static_cast<QWidget*>(m_copyPassword),
+                                 static_cast<QWidget*>(m_openUrl)}) {
+                button->installEventFilter(this);
+            }
+            connect(m_copyUsername, &QToolButton::clicked, this, &EntryListRow::copyUsername);
+            connect(m_copyPassword, &QToolButton::clicked, this, &EntryListRow::copyPassword);
+            connect(m_openUrl, &QToolButton::clicked, this, &EntryListRow::openUrl);
+            refresh();
+            updateActionsVisibility();
         }
 
-        void refresh(bool autoTypeVisible)
+        void refresh()
         {
             const auto info = readSafeDisplay(m_entry.data(), this);
             m_item->setDisplay(info);
-            const QString fillLabel = QCoreApplication::translate("Qafl::Home", "Fill");
-            m_fill->setText(fillLabel);
-            m_fill->setAccessibleName(QCoreApplication::translate("Qafl::Home", "Fill %1").arg(info.title));
-            m_fill->setToolTip(fillLabel);
-            m_fill->setIcon(icons()->icon(QStringLiteral("auto-type"), true, QColor(current().textPrimary)));
-            const int minWidth =
-                QFontMetrics(Type::controlLabelRegular()).horizontalAdvance(fillLabel) + Metrics::s(40);
-            m_fill->setMinimumWidth(qMax(Metrics::s(68), minWidth));
-            m_fill->setVisible(autoTypeVisible);
-            m_fill->setEnabled(autoTypeVisible && info.autoTypeAllowed);
+            const auto colors = current();
+            const QColor iconColor(colors.textSecondary);
+            m_copyUsername->setIcon(icons()->icon(QStringLiteral("username-copy"), true, iconColor));
+            m_copyPassword->setIcon(icons()->icon(QStringLiteral("password-copy"), true, iconColor));
+            m_openUrl->setIcon(icons()->icon(QStringLiteral("external-link"), true, iconColor));
+            const QString copyUser = QCoreApplication::translate("Qafl::Home", "Copy username");
+            const QString copyPass = QCoreApplication::translate("Qafl::Home", "Copy password");
+            const QString openUrl = QCoreApplication::translate("Qafl::Home", "Open URL");
+            m_copyUsername->setToolTip(copyUser);
+            m_copyUsername->setAccessibleName(copyUser);
+            m_copyPassword->setToolTip(copyPass);
+            m_copyPassword->setAccessibleName(copyPass);
+            m_openUrl->setToolTip(openUrl);
+            m_openUrl->setAccessibleName(openUrl);
+            const bool hasUser = m_entry && !m_entry.data()->username().isEmpty();
+            const bool hasPassword = m_entry && !m_entry.data()->password().isEmpty();
+            const bool hasUrl = m_entry && canOpenUrl(m_entry.data()->url());
+            m_copyUsername->setEnabled(hasUser);
+            m_copyPassword->setEnabled(hasPassword);
+            m_openUrl->setEnabled(hasUrl);
+            updateActionsVisibility();
+            update();
+        }
+
+        void copyUsername()
+        {
+            if (!m_entry || m_entry.data()->username().isEmpty()) {
+                return;
+            }
+            Clipboard::instance()->setText(m_entry.data()->resolveMultiplePlaceholders(m_entry.data()->username()));
+            showCopiedToast();
+        }
+
+        void copyPassword()
+        {
+            if (!m_entry || m_entry.data()->password().isEmpty()) {
+                return;
+            }
+            Clipboard::instance()->setText(m_entry.data()->resolveMultiplePlaceholders(m_entry.data()->password()));
+            showCopiedToast();
+        }
+
+        void openUrl()
+        {
+            if (!m_entry || !canOpenUrl(m_entry.data()->url())) {
+                return;
+            }
+            const QUrl url = QUrl::fromUserInput(m_entry.data()->resolveMultiplePlaceholders(m_entry.data()->url()));
+            if (url.isValid() && !url.isEmpty()) {
+                QDesktopServices::openUrl(url);
+            }
+        }
+
+        void setShowSeparator(bool show)
+        {
+            m_showSeparator = show;
+            update();
         }
 
         Entry* entry() const
@@ -691,153 +869,102 @@ namespace Qafl::Home
             return m_item;
         }
 
-        QPushButton* fillButton() const
+        ActionButton* copyUsernameButton() const
         {
-            return m_fill;
+            return m_copyUsername;
         }
 
-    private:
-        QPointer<Entry> m_entry;
-        ItemButton* m_item;
-        HomePushButton* m_fill;
-    };
-
-    class Widget::FavoriteTile final : public QAbstractButton
-    {
-    public:
-        FavoriteTile(Entry* entry, QWidget* parent)
-            : QAbstractButton(parent)
-            , m_entry(entry)
+        ActionButton* copyPasswordButton() const
         {
-            setObjectName(QStringLiteral("qaflHomeFavoriteTile"));
-            setCursor(Qt::PointingHandCursor);
-            setFocusPolicy(Qt::StrongFocus);
-            setAttribute(Qt::WA_Hover);
-            setMinimumWidth(Metrics::s(FavoriteMinWidth));
-            setFixedHeight(Metrics::s(FavoriteTileHeight));
-            setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-            refresh();
+            return m_copyPassword;
         }
 
-        void refresh()
+        ActionButton* openUrlButton() const
         {
-            const auto info = readSafeDisplay(m_entry.data(), this);
-            m_title = info.title;
-            m_username = info.username;
-            m_icon = info.icon;
-            m_hasCustomIcon = info.hasCustomIcon;
-            setText(m_title);
-            setToolTip(m_title);
-            setAccessibleName(info.accessibleUsername.isEmpty()
-                                  ? m_title
-                                  : QStringLiteral("%1, %2").arg(m_title, info.accessibleUsername));
-            update();
-        }
-
-        Entry* entry() const
-        {
-            return m_entry.data();
-        }
-
-        QSize sizeHint() const override
-        {
-            return {Metrics::s(200), Metrics::s(FavoriteTileHeight)};
+            return m_openUrl;
         }
 
     protected:
-        void keyPressEvent(QKeyEvent* event) override
+        bool eventFilter(QObject* watched, QEvent* event) override
         {
-            if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
-                click();
-                event->accept();
-                return;
-            }
-            QAbstractButton::keyPressEvent(event);
-        }
-
-        void focusInEvent(QFocusEvent* event) override
-        {
-            QAbstractButton::focusInEvent(event);
-            update();
-        }
-
-        void focusOutEvent(QFocusEvent* event) override
-        {
-            QAbstractButton::focusOutEvent(event);
-            update();
-        }
-
-        void paintEvent(QPaintEvent*) override
-        {
-            QPainter painter(this);
-            painter.setRenderHint(QPainter::Antialiasing);
-            const auto colors = current();
-            const QColor bg = isDown() ? QColor(colors.accentSubtle)
-                                       : (underMouse() ? QColor(colors.bgControlHover) : QColor(colors.bgSurface));
-            const bool focused = hasFocus();
-            const QColor border = focused ? QColor(colors.accent)
-                                          : (underMouse() ? QColor(colors.borderStrong) : QColor(colors.borderSubtle));
-            const qreal borderWidth = focused ? focusRingWidth() : 1;
-            const qreal inset = borderWidth / 2.0;
-            painter.setBrush(bg);
-            painter.setPen(QPen(border, borderWidth));
-            painter.drawRoundedRect(
-                QRectF(rect()).adjusted(inset, inset, -inset, -inset), Metrics::sf(10.0), Metrics::sf(10.0));
-
-            const auto visual = [this](const QRect& logical) {
-                return QStyle::visualRect(layoutDirection(), rect(), logical);
-            };
-            constexpr int Pad = 12;
-            constexpr int Gap = 10;
-            constexpr int StarSide = 12;
-
-            if (!m_icon.isNull()) {
-                const QRect iconRect = visual(QRect(Pad, (height() - TileIconSize) / 2, TileIconSize, TileIconSize));
-                painter.save();
-                painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-                if (m_hasCustomIcon) {
-                    QPainterPath clip;
-                    clip.addRoundedRect(QRectF(iconRect), 8.0, 8.0);
-                    painter.setClipPath(clip, Qt::IntersectClip);
+            const auto* widget = qobject_cast<QWidget*>(watched);
+            if (widget == m_item && event->type() == QEvent::ShortcutOverride) {
+                // Keep the window copy shortcuts from preempting Ctrl+C/Ctrl+B on a
+                // focused row; ItemButton::keyPressEvent handles them for this entry.
+                auto* key = static_cast<QKeyEvent*>(event);
+                const auto modifiers = key->modifiers() & ~Qt::KeypadModifier;
+                if (modifiers == Qt::ControlModifier && (key->key() == Qt::Key_C || key->key() == Qt::Key_B)) {
+                    event->accept();
+                    return false;
                 }
-                painter.drawPixmap(iconRect, m_icon);
-                painter.restore();
             }
+            if (widget == m_item || widget == m_copyUsername || widget == m_copyPassword || widget == m_openUrl) {
+                switch (event->type()) {
+                case QEvent::Enter:
+                    ++m_hoverCount;
+                    updateActionsVisibility();
+                    break;
+                case QEvent::Leave:
+                    m_hoverCount = qMax(0, m_hoverCount - 1);
+                    updateActionsVisibility();
+                    break;
+                case QEvent::FocusIn:
+                    ++m_focusCount;
+                    updateActionsVisibility();
+                    break;
+                case QEvent::FocusOut:
+                    m_focusCount = qMax(0, m_focusCount - 1);
+                    updateActionsVisibility();
+                    break;
+                default:
+                    break;
+                }
+            }
+            return QWidget::eventFilter(watched, event);
+        }
 
-            const QRect starRect = visual(QRect(width() - Pad - StarSide, Metrics::s(12), StarSide, StarSide));
-            IconTheme::favoriteStar(true).paint(&painter, starRect);
-
-            const int textLeading = Pad + TileIconSize + Gap;
-            const int textWidth = qMax(0, width() - textLeading - Pad - StarSide - 6);
-            const QFont titleFont = Type::listTitle();
-            const QFont userFont = Type::listSecondary();
-            const int titleH = QFontMetrics(titleFont).height();
-            const int userH = m_username.isEmpty() ? 0 : QFontMetrics(userFont).height();
-            const int top = (height() - titleH - userH) / 2;
-
-            drawSingleLine(&painter,
-                           visual(QRect(textLeading, top, textWidth, titleH)),
-                           m_title,
-                           titleFont,
-                           QColor(colors.textPrimary),
-                           layoutDirection(),
-                           hasRtl(m_title) ? Qt::RightToLeft : Qt::LeftToRight);
-            if (!m_username.isEmpty()) {
-                drawSingleLine(&painter,
-                               visual(QRect(textLeading, top + titleH, textWidth, userH)),
-                               m_username,
-                               userFont,
-                               QColor(colors.textSecondary),
-                               layoutDirection(),
-                               Qt::LeftToRight);
+        void paintEvent(QPaintEvent* event) override
+        {
+            QWidget::paintEvent(event);
+            if (m_showSeparator) {
+                QPainter painter(this);
+                painter.setPen(QPen(QColor(current().borderSubtle), 1.0));
+                const int inset = Metrics::s(12);
+                painter.drawLine(inset, height() - 1, qMax(inset, width() - inset), height() - 1);
             }
         }
 
     private:
+        static bool canOpenUrl(const QString& rawUrl)
+        {
+            const QString trimmed = rawUrl.trimmed().toLower();
+            return !trimmed.isEmpty() && !trimmed.startsWith(QStringLiteral("cmd://"))
+                   && !trimmed.startsWith(QStringLiteral("kdbx://"));
+        }
+
+        void showCopiedToast()
+        {
+            if (auto* top = window()) {
+                Motion::showToast(top, QCoreApplication::translate("Qafl::Home", "Copied to clipboard"));
+            }
+        }
+
+        void updateActionsVisibility()
+        {
+            const bool show = m_hoverCount > 0 || m_focusCount > 0;
+            m_copyUsername->setVisible(show && m_copyUsername->isEnabled());
+            m_copyPassword->setVisible(show && m_copyPassword->isEnabled());
+            m_openUrl->setVisible(show && m_openUrl->isEnabled());
+        }
+
         QPointer<Entry> m_entry;
-        QString m_title;
-        QString m_username;
-        QPixmap m_icon;
-        bool m_hasCustomIcon = false;
+        ItemButton* m_item;
+        ActionButton* m_copyUsername;
+        ActionButton* m_copyPassword;
+        ActionButton* m_openUrl;
+        bool m_showSeparator = false;
+        int m_hoverCount = 0;
+        int m_focusCount = 0;
     };
+
 } // namespace Qafl::Home

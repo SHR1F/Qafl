@@ -11046,6 +11046,45 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>%n sign-in upgrades available</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Add your name</source>
+        <translation>Add your name</translation>
+    </message>
+    <message>
+        <source>Needs attention</source>
+        <translation>Needs attention</translation>
+    </message>
+    <message>
+        <source>Checking your vault…</source>
+        <translation>Checking your vault…</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) have weak or reused passwords</source>
+        <translation>
+            <numerusform>%n item has a weak or reused password</numerusform>
+            <numerusform>%n items have weak or reused passwords</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Show all</source>
+        <translation>Show all</translation>
+    </message>
+    <message>
+        <source>Copy username</source>
+        <translation>Copy username</translation>
+    </message>
+    <message>
+        <source>Copy password</source>
+        <translation>Copy password</translation>
+    </message>
+    <message>
+        <source>Open URL</source>
+        <translation>Open URL</translation>
+    </message>
+    <message>
+        <source>Copied to clipboard</source>
+        <translation>Copied to clipboard</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Import</name>
@@ -11082,6 +11121,26 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>Locks in %n min</numerusform>
             <numerusform>Locks in %n min</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Theme</translation>
+    </message>
+    <message>
+        <source>Match Windows</source>
+        <translation>Match Windows</translation>
+    </message>
+    <message>
+        <source>Unsaved changes</source>
+        <translation>Unsaved changes</translation>
+    </message>
+    <message>
+        <source>Not saved</source>
+        <translation>Not saved</translation>
+    </message>
+    <message>
+        <source>Saving…</source>
+        <translation>Saving…</translation>
     </message>
 </context>
 <context>

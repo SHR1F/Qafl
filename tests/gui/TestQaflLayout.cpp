@@ -1118,7 +1118,7 @@ private slots:
             const auto switcher = window.findChild<QToolButton*>("qaflVaultSwitcher");
             const auto settings = widget->findChild<QToolButton*>("qaflRailSettings");
             QVERIFY(switcher && settings && settings->isVisible());
-            QCOMPARE(switcher->accessibleDescription(), QStringLiteral("دون اتصال · KDBX 4"));
+            QCOMPARE(switcher->accessibleDescription(), QString());
             QCOMPARE(settings->text(), QStringLiteral("الإعدادات"));
         }
         auto view = widget->entryView();

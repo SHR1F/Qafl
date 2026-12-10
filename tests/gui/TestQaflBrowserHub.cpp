@@ -297,12 +297,22 @@ private slots:
         installer.setBrowserEnabled(BrowserShared::CUSTOM, true);
 
 #ifdef Q_OS_WIN
-        const QString jsonPath =
+        QString jsonPath =
             QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation))
                 .filePath(QStringLiteral("org.keepassxc.keepassxc_browser_custom.json"));
 #else
-        const QString jsonPath = QDir(testTarget).filePath(QStringLiteral("org.keepassxc.keepassxc_browser.json"));
+        QString jsonPath = QDir(testTarget).filePath(QStringLiteral("org.keepassxc.keepassxc_browser.json"));
 #endif
+        // Under ctest the installer writes manifests below QAFL_NATIVE_MESSAGING_TEST_ROOT.
+        const QString testRoot = qEnvironmentVariable("QAFL_NATIVE_MESSAGING_TEST_ROOT");
+        if (!testRoot.isEmpty()) {
+            QString relative = QDir::fromNativeSeparators(jsonPath);
+            relative.remove(QLatin1Char(':'));
+            while (relative.startsWith(QLatin1Char('/'))) {
+                relative.remove(0, 1);
+            }
+            jsonPath = QDir(testRoot).filePath(relative);
+        }
         QFile f(jsonPath);
         QVERIFY2(f.exists(), qPrintable(jsonPath));
         QVERIFY(f.open(QIODevice::ReadOnly));
