@@ -146,29 +146,18 @@ namespace Qafl::Shell
                             std::clamp(kind, 0, static_cast<int>(VaultSwitcherButton::StatusKind::Failed)));
                         subtitle = cloudSub;
                     } else {
-                        const auto formatMajor = db ? (db->formatVersion() >> 16) : 4;
-                        const QString fmt = formatMajor && formatMajor != 4 ? QStringLiteral("KDBX %1").arg(formatMajor)
-                                                                            : QStringLiteral("KDBX 4");
-                        const QString fmtIso = isolateLtr(fmt);
-                        const QString cloudFolder = db ? detectCloudFolderLabel(db->filePath()) : QString();
                         const auto state = saveStates->value(current,
                                                              current->isSaving() ? DatabaseWidget::SaveState::Saving
                                                                                  : DatabaseWidget::SaveState::Saved);
                         if (state == DatabaseWidget::SaveState::Failed || state == DatabaseWidget::SaveState::Conflict) {
                             status = VaultSwitcherButton::StatusKind::Failed;
-                            subtitle = Text::tr("Not saved · %1").arg(fmtIso);
+                            subtitle = Text::tr("Not saved");
                         } else if (state == DatabaseWidget::SaveState::Saving || current->isSaving()) {
                             status = VaultSwitcherButton::StatusKind::Saving;
-                            subtitle = Text::tr("Saving… · %1").arg(fmtIso);
+                            subtitle = Text::tr("Saving…");
                         } else if (db && db->isModified()) {
                             status = VaultSwitcherButton::StatusKind::Unsaved;
-                            subtitle = Text::tr("Unsaved · %1").arg(fmtIso);
-                        } else if (!cloudFolder.isEmpty()) {
-                            status = VaultSwitcherButton::StatusKind::Saved;
-                            subtitle = Text::tr("Saved · %1").arg(cloudFolder);
-                        } else {
-                            status = VaultSwitcherButton::StatusKind::Saved;
-                            subtitle = Text::tr("Offline · %1").arg(fmt);
+                            subtitle = Text::tr("Unsaved changes");
                         }
                     }
                 }

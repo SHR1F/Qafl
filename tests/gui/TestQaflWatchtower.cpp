@@ -695,7 +695,17 @@ private slots:
 
         home->click();
         QVERIFY(!page->isLoaded() && !page->isVisible());
-        checkBackupLink(vault->findChild<QAbstractButton*>("qaflHomeChipBackup"));
+        config()->set(Config::BackupBeforeSave, false);
+        QAbstractButton* backupRow = nullptr;
+        QTRY_VERIFY((backupRow = [&vault] {
+                         for (auto* row : vault->findChildren<QAbstractButton*>("qaflHomeAttentionRow")) {
+                             if (row->text() == QStringLiteral("Backups off")) {
+                                 return row;
+                             }
+                         }
+                         return static_cast<QAbstractButton*>(nullptr);
+                     }()) != nullptr);
+        checkBackupLink(backupRow);
         auto* homeRadar = vault->findChild<QPushButton*>("qaflHomeOpenSafety");
         QVERIFY(homeRadar && homeRadar->isVisible());
         homeRadar->click();

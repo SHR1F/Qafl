@@ -191,8 +191,8 @@ namespace Qafl::Shell
                 return submenu;
             };
 
-            // Appearance row at top of App Menu.
-            menu->addAction(createThemeMenuRow(menu));
+            // Theme submenu at top of App Menu.
+            menu->addMenu(createThemeSubmenu(menu));
             menu->addSection(Text::tr("Items"));
 
             // Group 1 (Items): New item ▸, Password generator, Import ▸, Export ▸

@@ -107,6 +107,7 @@
 #include <array>
 #include <chrono>
 #include <functional>
+#include <memory>
 #include <numeric>
 
 namespace Qafl::Shell
@@ -119,8 +120,8 @@ namespace Qafl::Shell
         constexpr int SidebarCollapsedWidth = 60;
         constexpr int RowHeight = Metrics::SidebarRowComfortable;
         constexpr int TopBarHeight = Metrics::TopBarHeightBase;
-        constexpr int SearchHeight = 34;
-        constexpr int SearchWidth = 620;
+        constexpr int SearchHeight = 36;
+        constexpr int SearchWidth = 640;
         constexpr int ButtonHeight = Metrics::ButtonHeightBase;
         constexpr int TopBarIconSize = 18;
         constexpr int NewItemIconSize = 14;
@@ -141,30 +142,6 @@ namespace Qafl::Shell
         inline QString backArrowIconName(const QWidget* widget)
         {
             return (widget && widget->isRightToLeft()) ? QStringLiteral("arrow-right") : QStringLiteral("arrow-left");
-        }
-
-        inline QString detectCloudFolderLabel(const QString& filePath)
-        {
-            if (filePath.isEmpty()) {
-                return {};
-            }
-            const QString lower = QDir::fromNativeSeparators(filePath).toLower();
-            if (lower.contains(QLatin1String("/onedrive")) || lower.contains(QLatin1String("onedrive -"))) {
-                return Text::tr("OneDrive folder");
-            }
-            if (lower.contains(QLatin1String("/dropbox/"))) {
-                return Text::tr("Dropbox folder");
-            }
-            if (lower.contains(QLatin1String("/google drive/")) || lower.contains(QLatin1String("/my drive/"))) {
-                return Text::tr("Google Drive folder");
-            }
-            if (lower.contains(QLatin1String("/icloud drive/")) || lower.contains(QLatin1String("/icloud~"))) {
-                return Text::tr("iCloud Drive");
-            }
-            if (lower.contains(QLatin1String("/syncthing/"))) {
-                return Text::tr("Syncthing folder");
-            }
-            return {};
         }
 
         inline int countEntriesRecursive(const Group* group, const Group* exclude = nullptr)
@@ -1752,8 +1729,6 @@ namespace Qafl::Shell
             return groups ? dynamic_cast<Sidebar*>(groups->parentWidget()) : nullptr;
         }
 
-        constexpr int ThemeSwitcherCollapseWidth = 980;
-
         inline QString activeThemeMode()
         {
             const auto mode = config()->get(Config::GUI_ApplicationTheme).toString();
@@ -1771,18 +1746,7 @@ namespace Qafl::Shell
             if (mode == QLatin1String("dark")) {
                 return Text::tr("Dark");
             }
-            return Text::tr("System");
-        }
-
-        inline QString nextThemeMode(const QString& mode)
-        {
-            if (mode == QLatin1String("light")) {
-                return QStringLiteral("dark");
-            }
-            if (mode == QLatin1String("dark")) {
-                return QStringLiteral("auto");
-            }
-            return QStringLiteral("light");
+            return Text::tr("Match Windows");
         }
 
         inline QString themeModeIconName(const QString& mode)
@@ -1796,398 +1760,68 @@ namespace Qafl::Shell
             return QStringLiteral("monitor");
         }
 
-        class ThemeSegmentButton final : public QToolButton
+        inline QMenu* createThemeSubmenu(QMenu* parent)
         {
-        public:
-            ThemeSegmentButton(const char* name, const QString& mode, QWidget* parent)
-                : QToolButton(parent)
-                , m_mode(mode)
-            {
-                setObjectName(QLatin1String(name));
-                setCheckable(true);
-                setAutoRaise(true);
-                setFocusPolicy(Qt::StrongFocus);
-                setCursor(Qt::PointingHandCursor);
-                setFixedHeight(Metrics::s(ButtonHeight) - Metrics::s(6));
-                setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-                Type::apply(this, Type::captionStrong);
-                refreshText();
-                installThemeRefresh(this, [this] { update(); });
-            }
+            auto* submenu = new QMenu(Text::tr("Theme"), parent);
+            submenu->setObjectName(QStringLiteral("qaflMoreThemeMenu"));
+            submenu->setIcon(icons()->icon(themeModeIconName(activeThemeMode())));
 
-            const QString& mode() const
-            {
-                return m_mode;
-            }
-
-            void refreshText()
-            {
-                const auto label = themeModeLabel(m_mode);
-                setText(label);
-                setAccessibleName(label);
-                if (m_mode == QLatin1String("light")) {
-                    setToolTip(Text::tr("Light theme"));
-                } else if (m_mode == QLatin1String("dark")) {
-                    setToolTip(Text::tr("Dark theme"));
-                } else {
-                    setToolTip(Text::tr("Follow system theme"));
-                }
-                updateGeometry();
-            }
-
-            QSize sizeHint() const override
-            {
-                return {Metrics::s(ButtonHeight) - Metrics::s(4), Metrics::s(ButtonHeight) - Metrics::s(6)};
-            }
-
-            QSize minimumSizeHint() const override
-            {
-                return sizeHint();
-            }
-
-        protected:
-            void keyPressEvent(QKeyEvent* event) override
-            {
-                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
-                    click();
-                    event->accept();
-                    return;
-                }
-                QToolButton::keyPressEvent(event);
-            }
-
-            void paintEvent(QPaintEvent*) override
-            {
-                const auto colors = current();
-                QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-                const QRectF bounds = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-                const bool sliding = parentWidget() && parentWidget()->property("qaflPillSliding").toBool();
-                if (isChecked() && !sliding) {
-                    painter.setBrush(QColor(colors.bgSurface));
-                    painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderStrong), 1.0));
-                    painter.drawRoundedRect(bounds, Metrics::sf(5.0), Metrics::sf(5.0));
-                } else if (!isChecked() && (underMouse() || isDown())) {
-                    painter.setBrush(QColor(colors.bgControlHover));
-                    painter.setPen(Qt::NoPen);
-                    painter.drawRoundedRect(bounds, Metrics::sf(5.0), Metrics::sf(5.0));
-                }
-                if (hasFocus()) {
-                    const qreal ring = focusRingWidth(2.0);
-                    const qreal inset = ring / 2.0;
-                    painter.setBrush(Qt::NoBrush);
-                    painter.setPen(QPen(QColor(colors.accent), ring));
-                    painter.drawRoundedRect(
-                        QRectF(rect()).adjusted(inset, inset, -inset, -inset), Metrics::sf(5.0), Metrics::sf(5.0));
-                }
-                const QColor fg(isChecked() ? colors.textPrimary : colors.textSecondary);
-                constexpr int IconSize = 15;
-                const QRect iconRect((width() - IconSize) / 2, (height() - IconSize) / 2, IconSize, IconSize);
-                const qreal dpr = devicePixelRatioF();
-                const int dprKey = qRound(dpr * 100.0);
-                const quint64 generation = themeGeneration();
-                if (m_cachedIcon.isNull() || m_cachedIconGen != generation || m_cachedIconFg != fg.rgba()
-                    || m_cachedIconDpr != dprKey) {
-                    QPixmap pm = icons()->icon(themeModeIconName(m_mode)).pixmap(QSize(IconSize, IconSize), dpr);
-                    if (!pm.isNull()) {
-                        QImage tinted = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
-                        {
-                            QPainter tp(&tinted);
-                            tp.setCompositionMode(QPainter::CompositionMode_SourceIn);
-                            tp.fillRect(tinted.rect(), fg);
-                        }
-                        m_cachedIcon = QPixmap::fromImage(tinted);
-                        m_cachedIcon.setDevicePixelRatio(pm.devicePixelRatio());
-                        m_cachedIconGen = generation;
-                        m_cachedIconFg = fg.rgba();
-                        m_cachedIconDpr = dprKey;
-                    }
-                }
-                if (!m_cachedIcon.isNull()) {
-                    painter.drawPixmap(iconRect, m_cachedIcon);
-                }
-            }
-
-        private:
-            QString m_mode;
-            QPixmap m_cachedIcon;
-            quint64 m_cachedIconGen = 0;
-            QRgb m_cachedIconFg = 0;
-            int m_cachedIconDpr = 0;
-        };
-
-        class ThemeSwitcher final : public QWidget
-        {
-        public:
-            explicit ThemeSwitcher(QToolBar* toolbar)
-                : QWidget(toolbar)
-                , m_toolbar(toolbar)
-                , m_group(new QButtonGroup(this))
-            {
-                setObjectName(QStringLiteral("qaflThemeSwitcher"));
-                setAccessibleName(Text::tr("Appearance"));
-                setFixedHeight(Metrics::s(ButtonHeight));
-                setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-                m_group->setExclusive(true);
-
-                auto* layout = new QHBoxLayout(this);
-                layout->setContentsMargins(Metrics::margins(3, 3));
-                layout->setSpacing(Metrics::s(2));
-
-                const std::array<std::pair<const char*, QString>, 3> specs{{
-                    {"qaflThemeLight", QStringLiteral("light")},
-                    {"qaflThemeDark", QStringLiteral("dark")},
-                    {"qaflThemeAuto", QStringLiteral("auto")},
-                }};
-                for (std::size_t i = 0; i < specs.size(); ++i) {
-                    auto* button = new ThemeSegmentButton(specs[i].first, specs[i].second, this);
-                    m_segments[i] = button;
-                    m_group->addButton(button, static_cast<int>(i));
-                    layout->addWidget(button);
-                    connect(button, &QToolButton::clicked, this, [mode = specs[i].second] {
-                        applyThemeMode(mode);
-                    });
-                }
-
-                m_cycle = new QToolButton(this);
-                m_cycle->setObjectName(QStringLiteral("qaflThemeCycle"));
-                m_cycle->setAutoRaise(true);
-                m_cycle->setFocusPolicy(Qt::StrongFocus);
-                m_cycle->setCursor(Qt::PointingHandCursor);
-                m_cycle->setFixedHeight(Metrics::s(ButtonHeight) - Metrics::s(6));
-                m_cycle->setIconSize(Metrics::size(14, 14));
-                m_cycle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-                Type::apply(m_cycle, Type::captionStrong);
-                connect(m_cycle, &QToolButton::clicked, this, [] {
-                    applyThemeMode(nextThemeMode(activeThemeMode()));
-                });
-                layout->addWidget(m_cycle);
-
-                if (m_toolbar) {
-                    m_toolbar->installEventFilter(this);
-                }
-                connect(config(), &Config::changed, this, [this](Config::ConfigKey key) {
-                    if (key == Config::GUI_ApplicationTheme) {
-                        sync();
-                    }
-                });
-                installThemeRefresh(this, [this] {
-                    sync();
-                    update();
-                });
-                sync();
-                updateCollapse();
-            }
-
-            void sync()
-            {
-                const auto mode = activeThemeMode();
-                ThemeSegmentButton* active = nullptr;
-                for (auto* button : m_segments) {
-                    const bool checked = button->mode() == mode;
-                    button->setChecked(checked);
-                    button->update();
-                    if (checked) {
-                        active = button;
-                    }
-                }
-                if (active && !m_compact) {
-                    if (layout()) {
-                        layout()->activate();
-                    }
-                    const QRect geo = active->geometry();
-                    if (geo.isValid() && !geo.isEmpty()) {
-                        m_pill.moveTo(QRectF(geo), m_initialized);
-                    }
-                }
-                const auto label = themeModeLabel(mode);
-                m_cycle->setText(label);
-                m_cycle->setIcon(icons()->icon(themeModeIconName(mode)));
-                m_cycle->setAccessibleName(Text::tr("Appearance: %1").arg(label));
-                m_cycle->setToolTip(Text::tr("Switch appearance"));
-                updateGeometry();
-            }
-
-        protected:
-            void resizeEvent(QResizeEvent* event) override
-            {
-                QWidget::resizeEvent(event);
-                snapActivePill();
-            }
-
-            void showEvent(QShowEvent* event) override
-            {
-                QWidget::showEvent(event);
-                snapActivePill();
-            }
-
-            bool eventFilter(QObject* watched, QEvent* event) override
-            {
-                if (watched == m_toolbar && (event->type() == QEvent::Resize || event->type() == QEvent::Show)) {
-                    updateCollapse();
-                }
-                return QWidget::eventFilter(watched, event);
-            }
-
-            void changeEvent(QEvent* event) override
-            {
-                QWidget::changeEvent(event);
-                if (event->type() == QEvent::LanguageChange) {
-                    setAccessibleName(Text::tr("Appearance"));
-                    for (auto* button : m_segments) {
-                        button->refreshText();
-                    }
-                    sync();
-                } else if (event->type() == QEvent::LayoutDirectionChange) {
-                    QTimer::singleShot(0, this, [this] { snapActivePill(); });
-                }
-            }
-
-            void paintEvent(QPaintEvent*) override
-            {
-                if (!isActive()) {
-                    return;
-                }
-                const auto colors = current();
-                QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-                painter.setBrush(QColor(colors.bgControl));
-                painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
-                                        Metrics::sf(Metrics::RadiusContainer),
-                                        Metrics::sf(Metrics::RadiusContainer));
-
-                const bool sliding = !m_compact && m_pill.isAnimating();
-                if (property("qaflPillSliding").toBool() != sliding) {
-                    setProperty("qaflPillSliding", sliding);
-                }
-                if (sliding) {
-                    const QRectF pillRect = m_pill.currentRect();
-                    if (pillRect.isValid() && !pillRect.isEmpty()) {
-                        painter.setBrush(QColor(colors.bgSurface));
-                        painter.setPen(QPen(QColor(isHighContrast() ? colors.accent : colors.borderStrong), 1.0));
-                        painter.drawRoundedRect(
-                            pillRect.adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(5.0), Metrics::sf(5.0));
-                    }
-                }
-            }
-
-        private:
-            void snapActivePill()
-            {
-                if (m_compact) {
-                    m_pill.reset();
-                    return;
-                }
-                if (layout()) {
-                    layout()->activate();
-                }
-                for (auto* button : m_segments) {
-                    if (button && button->isChecked() && button->isVisible()) {
-                        m_pill.snapTo(QRectF(button->geometry()));
-                        return;
-                    }
-                }
-            }
-
-            void updateCollapse()
-            {
-                const bool compact = m_toolbar && m_toolbar->width() > 0 && m_toolbar->width() < ThemeSwitcherCollapseWidth;
-                if (m_compact == compact && m_initialized) {
-                    return;
-                }
-                m_compact = compact;
-                m_initialized = true;
-                for (auto* button : m_segments) {
-                    button->setVisible(!compact);
-                }
-                m_cycle->setVisible(compact);
-                updateGeometry();
-                snapActivePill();
-                update();
-            }
-
-            Motion::SlidingPill m_pill{this};
-
-            QPointer<QToolBar> m_toolbar;
-            QButtonGroup* m_group;
-            std::array<ThemeSegmentButton*, 3> m_segments{};
-            QToolButton* m_cycle = nullptr;
-            bool m_compact = false;
-            bool m_initialized = false;
-        };
-
-        inline QWidgetAction* createThemeMenuRow(QMenu* menu)
-        {
-            auto* action = new QWidgetAction(menu);
-            action->setObjectName(QStringLiteral("qaflMoreThemeRow"));
-
-            auto* row = new QWidget(menu);
-            row->setObjectName(QStringLiteral("qaflMoreThemeWidget"));
-            auto* outer = new QVBoxLayout(row);
-            outer->setContentsMargins(Metrics::margins(10, 6));
-            outer->setSpacing(Metrics::s(Metrics::Space1));
-
-            auto* caption = new QLabel(Text::tr("Appearance"), row);
-            caption->setObjectName(QStringLiteral("qaflMoreThemeLabel"));
-            caption->setProperty("qaflSecondary", true);
-            caption->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-            Type::apply(caption, Type::captionStrong);
-            outer->addWidget(caption);
-
-            auto* track = new SegmentedTrack(row);
-            track->setObjectName(QStringLiteral("qaflMoreThemeTrack"));
-            auto* trackLayout = new QHBoxLayout(track);
-            trackLayout->setContentsMargins(Metrics::margins(2, 2));
-            trackLayout->setSpacing(Metrics::s(2));
-
-            auto* group = new QButtonGroup(row);
+            auto* group = new QActionGroup(submenu);
             group->setExclusive(true);
-            QList<RailTabButton*> buttons;
+            QList<QAction*> actions;
+            auto syncHolder = std::make_shared<std::function<void()>>();
             const std::array<std::pair<const char*, QString>, 3> specs{{
                 {"qaflMoreThemeLight", QStringLiteral("light")},
                 {"qaflMoreThemeDark", QStringLiteral("dark")},
                 {"qaflMoreThemeAuto", QStringLiteral("auto")},
             }};
             for (const auto& [name, mode] : specs) {
-                auto* button = new RailTabButton(name, themeModeLabel(mode), track);
-                button->setProperty("qaflThemeMode", mode);
-                group->addButton(button);
-                buttons.append(button);
-                trackLayout->addWidget(button, 1);
-                QObject::connect(button, &QToolButton::clicked, row, [mode, track, button] {
-                    track->setActiveButton(button, true);
-                    applyThemeMode(mode);
-                });
+                auto* item = submenu->addAction(icons()->icon(themeModeIconName(mode)), themeModeLabel(mode));
+                item->setObjectName(QLatin1String(name));
+                item->setCheckable(true);
+                item->setProperty("qaflThemeMode", mode);
+                group->addAction(item);
+                actions.append(item);
             }
-            outer->addWidget(track);
 
-            const auto syncRow = [caption, track, buttons] {
-                caption->setText(Text::tr("Appearance"));
+            *syncHolder = [submenu, actions] {
+                submenu->setTitle(Text::tr("Theme"));
+                submenu->setIcon(icons()->icon(themeModeIconName(activeThemeMode())));
                 const auto mode = activeThemeMode();
-                for (auto* button : buttons) {
-                    const QString m = button->property("qaflThemeMode").toString();
-                    button->setText(themeModeLabel(m));
-                    button->setAccessibleName(themeModeLabel(m));
-                    const bool checked = (m == mode);
-                    button->setChecked(checked);
-                    if (checked) {
-                        track->setActiveButton(button, false);
-                    }
-                    button->update();
+                for (auto* item : actions) {
+                    const QString itemMode = item->property("qaflThemeMode").toString();
+                    item->setText(themeModeLabel(itemMode));
+                    item->setIcon(icons()->icon(themeModeIconName(itemMode)));
+                    const QSignalBlocker blocker(item);
+                    item->setChecked(itemMode == mode);
                 }
             };
-            syncRow();
-            QObject::connect(menu, &QMenu::aboutToShow, row, syncRow);
-            QObject::connect(config(), &Config::changed, row, [syncRow](Config::ConfigKey key) {
-                if (key == Config::GUI_ApplicationTheme) {
-                    syncRow();
+            for (auto* item : actions) {
+                const QString mode = item->property("qaflThemeMode").toString();
+                QObject::connect(item, &QAction::triggered, submenu, [mode, submenu, syncHolder] {
+                    applyThemeMode(mode);
+                    // QAction toggles its checked state around the triggered emission;
+                    // re-sync once activation has settled so the check mark sticks.
+                    QTimer::singleShot(0, submenu, [syncHolder] {
+                        if (*syncHolder) {
+                            (*syncHolder)();
+                        }
+                    });
+                });
+            }
+            (*syncHolder)();
+            QObject::connect(submenu, &QMenu::aboutToShow, submenu, [syncHolder] { (*syncHolder)(); });
+            QObject::connect(config(), &Config::changed, submenu, [syncHolder](Config::ConfigKey key) {
+                if (key == Config::GUI_ApplicationTheme && *syncHolder) {
+                    (*syncHolder)();
                 }
             });
-            installThemeRefresh(row, syncRow);
-
-            action->setDefaultWidget(row);
-            return action;
+            installThemeRefresh(submenu, [syncHolder] {
+                if (*syncHolder) {
+                    (*syncHolder)();
+                }
+            });
+            return submenu;
         }
 
         inline QList<QWidget*> toolbarFocusOrder(const MainWindow* window)
@@ -2196,10 +1830,6 @@ namespace Qafl::Shell
             for (const auto* name : {"qaflVaultSwitcher",
                                      "searchEdit",
                                      "qaflNewItem",
-                                     "qaflThemeLight",
-                                     "qaflThemeDark",
-                                     "qaflThemeAuto",
-                                     "qaflThemeCycle",
                                      "qaflLock",
                                      "qaflLockCountdown",
                                      "qaflMore"}) {
