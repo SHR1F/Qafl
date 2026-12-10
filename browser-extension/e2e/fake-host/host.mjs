@@ -99,6 +99,10 @@ function sanitized(action, fields) {
       };
     case 'get-totp':
       return { action, uuid: String(fields.uuid ?? '') };
+    case 'qafl-search':
+      return { action, queryLength: String(fields.query ?? '').length };
+    case 'qafl-entry':
+      return { action, uuid: String(fields.uuid ?? '') };
     case 'associate':
     case 'test-associate':
       return { action, id: String(fields.id ?? '') };
@@ -278,6 +282,38 @@ function handle(packet) {
       unlockedLatch = false;
       send({ action: 'database-locked' });
       break;
+    case 'qafl-capabilities':
+      response = { ...response, protocol: 2, appVersion: '2.0.0', features: ['search', 'entry', 'favorites'] };
+      break;
+    case 'qafl-search': {
+      const query = String(fields.query ?? '').toLowerCase();
+      const limit = Math.min(50, Math.max(1, Number(fields.limit ?? 50) || 50));
+      const matched = entries.filter(entry => !query
+        || [entry.name, entry.login, entry.host].some(value => String(value).toLowerCase().includes(query)));
+      response = {
+        ...response, count: Math.min(matched.length, limit), hash: vault.hash,
+        entries: matched.slice(0, limit).map(entry => ({
+          uuid: entry.uuid, title: entry.name, username: entry.login,
+          url: 'https://' + entry.host + '/', group: 'Browser', database: vault.name ?? 'vault',
+          hasTotp: !!entry.totpSecret, hasPasskey: false, favorite: false, expired: false,
+        })),
+      };
+      break;
+    }
+    case 'qafl-entry': {
+      const entry = entries.find(candidate => candidate.uuid === fields.uuid);
+      if (!entry) {
+        replyError(action, 8);
+        return;
+      }
+      const wanted = Array.isArray(fields.fields) ? fields.fields : [];
+      response = { ...response, uuid: entry.uuid };
+      if (wanted.includes('username')) response.username = entry.login;
+      if (wanted.includes('password')) response.password = entry.password;
+      if (wanted.includes('totp') && entry.totpSecret) response.totp = totpCode(entry.totpSecret);
+      if (wanted.includes('notes')) response.notes = entry.notes ?? '';
+      break;
+    }
     case 'generate-password':
       response.password = 'E2e-' + base64(randomBytes(12)).replace(/[^A-Za-z0-9]/g, 'x') + '-9a';
       break;

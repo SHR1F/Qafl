@@ -1,0 +1,6 @@
+<form action="/login" method="post">
+  <label for="f1">ユーザー名</label><input id="f1" name="username" type="text">
+  <label for="f2">パスワード</label><input id="f2" name="password" type="password">
+  <button type="submit">ログイン</button>
+</form>
+<script type="application/json" id="expect">{"intent": "login", "username": "f1", "password": "f2", "newPasswords": [], "otp": null, "otpGroup": null, "kinds": {"f1": "username", "f2": "password"}}</script>

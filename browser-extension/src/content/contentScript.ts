@@ -1,27 +1,58 @@
-import { defaults, request, siteUrl } from '../shared/messages';
-import type { FrameMessage, Listing, SaveDraft, ViewState } from '../shared/messages';
-import { darkScheme } from '../shared/ui';
-import { LoginOutcomeTracker, captureErrorSnapshot } from './detect/submitOutcome';
-import { fieldsIn, fillOtpGroup, fillValue, formKind, safeFormDestination, scopeFor, usable, usableOtpBox } from './formDetector';
-import { startPasskeyRelay } from './passkeyRelay';
-import { ShadowUi } from './shadowUi';
-import type { MenuAction } from './shadowUi';
+// Copyright (C) 2026 Qafl contributors
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-interface FillData {
-  username?: string;
-  password?: string;
-  otp?: string;
-  autoSubmit?: boolean;
+import type {
+  BackgroundEvent, FieldKind, PageEvent, SaveDraft, Settings,
+} from '../shared/contract';
+import { request } from '../shared/contract';
+import {
+  classifyScope, detectIntent, fieldKind, fieldsIn, scopeFor,
+} from './detect/form';
+import { hintsOf, hits } from './detect/lexicon';
+import { captureErrorSnapshot, watchLoginOutcome } from './detect/submitOutcome';
+import type { LoginOutcomeWatch } from './detect/submitOutcome';
+import { PageScanner } from './detect/scanner';
+import type { ScanSnapshot } from './detect/scanner';
+import { GestureTracker, fillFields } from './fill';
+import { startPasskeyRelay } from './passkeyRelay';
+import { attachFieldIcon, closeInlineMenu, openInlineMenu, showSavePrompt } from './ui/index';
+
+/** http(s) page URL worth running on: https anywhere, http only on loopback. */
+function siteUrl(raw: string | undefined): URL | undefined {
+  if (!raw) return;
+  try {
+    const url = new URL(raw);
+    if (url.origin === 'null' || url.username || url.password) return;
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))) {
+      return;
+    }
+    url.hash = '';
+    return url;
+  } catch {
+    return;
+  }
+}
+
+/** Registrable-domain approximation for per-site settings keys. */
+function siteKey(hostname: string): string {
+  const parts = hostname.split('.').filter(Boolean);
+  return parts.length > 2 ? parts.slice(-2).join('.') : hostname;
 }
 
 const ancestorOrigins = Array.from(location.ancestorOrigins ?? []);
 const sameOriginFrame = ancestorOrigins.every(origin => origin === location.origin);
-/**
- * Cross-origin frame: allowed only on a real https: origin. An opaque
- * origin ('null', e.g. a sandboxed frame) and any ancestor without a real
- * site origin are refused; data:/blob:/about: frames never pass siteUrl()
- * (and the manifest does not inject there in the first place).
- */
 const crossOriginFrame = !sameOriginFrame && location.protocol === 'https:'
   && location.origin.startsWith('https://')
   && ancestorOrigins.length > 0 && ancestorOrigins.every(origin => !!siteUrl(origin));
@@ -31,433 +62,304 @@ const trustedFrame = !!siteUrl(location.href) && location.origin !== 'null'
 if (trustedFrame) start();
 
 function start() {
-  let view: ViewState = { connection: 'disconnected', settings: defaults, vaultName: '', id: '' };
-  let field: HTMLInputElement | undefined;
-  let fieldVersion = 0;
-  let securityVersion = 0;
-  let lastUsername: { value: string; until: number } | undefined;
-  let userGesture: { scope: ParentNode; until: number } | undefined;
-  let autoSubmitting = false;
-  let warmedUrl = '';
-  let pendingSubmission: { scope: ParentNode; until: number } | undefined;
-  let pendingOutcome: LoginOutcomeTracker | undefined;
-  let pendingDraftCheck: ReturnType<typeof setTimeout> | undefined;
-  const fieldResize = new ResizeObserver(() => ui.position());
-
-  const ui = new ShadowUi(view, {
-    open: () => { if (ui.isOpen) ui.close(); else void openMenu(); },
-    unlock: () => {
-      void request<ViewState>({ type: 'unlock' }).then(state => {
-        update(state);
-        if (ui.isOpen) void openMenu();
-      }).catch(() => {});
+  const fallbackSettings: Settings = {
+    fieldIcon: true, openMenuOnFocus: true, offerToSave: true,
+    fieldIconOffSites: [], neverSaveSites: [],
+    generator: {
+      mode: 'password', length: 20, letters: true, digits: true, symbols: true,
+      avoidLookAlikes: false, words: 4, separator: '-', capitalize: false,
     },
-    fill: uuid => fillLogin(uuid),
-    generated: fillGenerated,
-    registerMenu: async (token, kind) => {
-      await request<boolean>({ type: 'menuOpen', token, kind });
-    },
-    dismissMenu: token => {
-      void request({ type: 'menuDismiss', token }).catch(() => {});
-    },
-    save: async draft => {
-      if (await request<boolean>({ ...draft, type: 'save' }) !== true) throw new Error('Save expired');
-    },
-    dismiss: async (draft, never) => {
-      await request({ type: never ? 'never' : 'dismiss', token: draft.token });
-    },
-  });
+  };
+  let settings: Settings = fallbackSettings;
+  const gestures = new GestureTracker(5000);
+  const icons = new Map<HTMLInputElement, { kind: FieldKind; detach: () => void }>();
+  const matchesCache = new Map<string, { at: number; count: number }>();
+  let lastEmittedIntent: string | undefined;
+  let outcomeWatch: LoginOutcomeWatch | undefined;
+  let lastCapture: { scope: ParentNode; at: number } | undefined;
+  let rememberedIdentifier: { value: string; until: number } | undefined;
 
   if (window === window.top) startPasskeyRelay();
 
-  function update(state: ViewState) {
-    const changed = view.connection !== state.connection || view.id !== state.id;
-    if (changed || view.settings.otp !== state.settings.otp) securityVersion++;
-    if (changed) {
-      warmedUrl = '';
-      if (state.connection !== 'connected') {
-        lastUsername = undefined;
-        pendingOutcome?.cancel();
-        pendingOutcome = undefined;
-        if (view.connection === 'connected') ui.close();
+  function siteListed(list: string[]): boolean {
+    const host = location.hostname;
+    const key = siteKey(host);
+    return list.some(entry => entry === host || entry === key);
+  }
+
+  function sendPageEvent(event: PageEvent): void {
+    try {
+      const pending = chrome.runtime.sendMessage(event) as Promise<unknown> | undefined;
+      pending?.catch(() => {});
+    } catch {
+      // The background may not be listening yet; detection is best-effort.
+    }
+  }
+
+  function refreshSettings(): void {
+    void request('getSettings', {}).then(value => {
+      settings = value;
+      syncIcons(scanner.snapshot);
+    }).catch(() => {
+      // Keep the current (fallback or last known) settings.
+    });
+  }
+
+  function matchesFor(url: string): Promise<number> {
+    const cached = matchesCache.get(url);
+    if (cached && Date.now() - cached.at < 60_000) return Promise.resolve(cached.count);
+    return request('siteLogins', { url }).then(entries => {
+      matchesCache.set(url, { at: Date.now(), count: entries.length });
+      return entries.length;
+    }).catch(() => 0);
+  }
+
+  function syncIcons(snapshot: ScanSnapshot | undefined): void {
+    const detected = new Map<HTMLInputElement, FieldKind>();
+    for (const field of snapshot?.fields ?? []) detected.set(field.input, field.kind);
+    for (const [input, attached] of Array.from(icons)) {
+      if (!input.isConnected || detected.get(input) !== attached.kind) {
+        attached.detach();
+        icons.delete(input);
       }
     }
-    view = state;
-    ui.update(view);
-    if (changed && view.connection === 'connected') {
-      scheduleWarm();
-      checkDraft();
+    if (!settings.fieldIcon || siteListed(settings.fieldIconOffSites)) return;
+    for (const [input, kind] of detected) {
+      if (icons.has(input)) continue;
+      const detach = attachFieldIcon(input, kind, () => {
+        gestures.markExternalGesture();
+        openInlineMenu(input, kind, location.href);
+      });
+      icons.set(input, { kind, detach });
     }
   }
 
-  /** The detected split-code group containing this input, rechecked now. */
-  function groupedOtpGroup(input: HTMLInputElement) {
-    const group = fieldsIn(scopeFor(input), input).otpGroup;
-    return group?.includes(input) && group.every(box => usableOtpBox(box)) ? group : undefined;
-  }
-
-  /** usable(), plus group members: small code boxes count only inside their group. */
-  function usableField(input: HTMLInputElement) {
-    return usable(input) || (!!groupedOtpGroup(input) && usableOtpBox(input));
-  }
-
-  async function openMenu() {
-    const input = field;
-    if (!input) return;
-    const kind = formKind(input);
-    if (!kind || (kind === 'otp' && !view.settings.otp)) return;
-    // Warm the listing while the iframe loads; the menu itself fetches its
-    // own copy from the service worker keyed by the menu token.
-    void request<Listing>({ type: 'matches' }).then(result => update(result.state)).catch(() => {});
-    if (!usableField(input)) return;
-    await ui.openMenu(input, kind);
-  }
-
-  function handleMenuMessage(message: FrameMessage): boolean {
-    if (message.type === 'menuSelect') {
-      return ui.handleMenuAction({
-        token: message.token, action: 'fill', uuid: message.uuid,
-        isTrusted: message.isTrusted,
-      } satisfies MenuAction);
+  function onScan(snapshot: ScanSnapshot): void {
+    syncIcons(snapshot);
+    if (snapshot.intent === 'ignore') {
+      lastEmittedIntent = undefined;
+      return;
     }
-    if (message.type === 'menuGenerated') {
-      return ui.handleMenuAction({
-        token: message.token, action: 'generated', password: message.password,
-        isTrusted: message.isTrusted,
-      } satisfies MenuAction);
+    if (snapshot.intent !== lastEmittedIntent) {
+      lastEmittedIntent = snapshot.intent;
+      sendPageEvent({ type: 'fieldsDetected', intent: snapshot.intent, kinds: snapshot.kinds });
     }
-    if (message.type === 'menuControl') {
-      ui.handleMenuControl(message.token, message.control);
+    // Warm the match count so opening the menu on focus is instant.
+    void matchesFor(location.href);
+  }
+
+  const scanner = new PageScanner(document, onScan);
+
+  function rememberIdentifier(value: string): void {
+    if (!value) return;
+    rememberedIdentifier = { value, until: Date.now() + 120_000 };
+    try {
+      sessionStorage.setItem('qafl-identifier', JSON.stringify(rememberedIdentifier));
+    } catch {
+      // Storage can be unavailable (sandboxed frames); memory copy remains.
+    }
+  }
+
+  function recalledIdentifier(): string {
+    if (rememberedIdentifier && rememberedIdentifier.until > Date.now()) return rememberedIdentifier.value;
+    try {
+      const raw = sessionStorage.getItem('qafl-identifier');
+      if (raw) {
+        const parsed = JSON.parse(raw) as { value: string; until: number };
+        if (parsed.until > Date.now()) {
+          rememberedIdentifier = parsed;
+          return parsed.value;
+        }
+      }
+    } catch {
+      // Ignore malformed or unavailable storage.
+    }
+    return '';
+  }
+
+  /** Sends identifierEntered / loginSubmitted and starts the outcome watch. */
+  function captureSubmit(scope: ParentNode, anchor?: HTMLInputElement): boolean {
+    const now = Date.now();
+    if (lastCapture?.scope === scope && now - lastCapture.at < 700) return false;
+    const fields = fieldsIn(scope, anchor);
+    const intent = detectIntent(fields, scope);
+    if (intent === 'identifierFirst') {
+      const username = fields.username?.value.trim() ?? '';
+      if (!username) return false;
+      lastCapture = { scope, at: now };
+      rememberIdentifier(username);
+      sendPageEvent({ type: 'identifierEntered', url: location.href, username });
       return true;
     }
-    return false;
-  }
-
-  function setField(input?: HTMLInputElement) {
-    if (input === field) return;
-    fieldResize.disconnect();
-    field = input;
-    fieldVersion++;
-    ui.anchor(field);
-    if (field) fieldResize.observe(field);
-  }
-
-  function currentTarget(generated: boolean) {
-    const candidate = deepActiveInput();
-    if (candidate && formKind(candidate) && usableField(candidate)) return candidate;
-    if (field && usableField(field) && formKind(field)) return field;
-    const inputs = [...document.querySelectorAll('input')];
-    if (generated) {
-      const candidates = inputs.filter(input => formKind(input) === 'new-password');
-      const groups = new Set(candidates.map(scopeFor));
-      if (groups.size === 1) return candidates[0];
-      if (groups.size > 1) return;
-    }
-    const primary = inputs.filter(input => formKind(input) === 'password');
-    if (primary.length === 1) return primary[0];
-    if (primary.length > 1) return;
-    const remaining = inputs.filter(input => ['username', 'otp'].includes(formKind(input) ?? ''));
-    if (!generated && remaining.length === 1) return remaining[0];
-  }
-
-  async function fillLogin(uuid: string) {
-    const input = currentTarget(false);
-    if (!input || !safeFormDestination(input)) return false;
-    const kind = formKind(input);
-    if (!kind || kind === 'new-password' || kind === 'otp' && !view.settings.otp) return false;
-    const version = fieldVersion;
-    const security = securityVersion;
-    const url = location.href;
-    const scope = scopeFor(input);
-    const valid = () => version === fieldVersion && security === securityVersion && location.href === url
-      && document.visibilityState !== 'hidden' && scopeFor(input) === scope && usableField(input) && safeFormDestination(input);
-    try {
-      const reply = await request<FillData>({ type: 'fill', uuid, kind: kind === 'otp' ? 'otp' : 'login' });
-      if (!valid() || formKind(input) !== kind) return false;
-      if (kind === 'otp') {
-        if (!reply.otp || !view.settings.otp) return false;
-        const group = groupedOtpGroup(input);
-        return group ? fillOtpGroup(group, reply.otp) : fillValue(input, reply.otp);
-      }
-      const fields = fieldsIn(scope, input);
-      let filled = false;
-      if (reply.username !== undefined && fields.username && safeFormDestination(fields.username)) {
-        filled = fillValue(fields.username, reply.username);
-        if (filled) rememberUsername(reply.username);
-      }
-      const password = fieldsIn(scope, input).password;
-      let filledPassword = false;
-      if (valid() && password && reply.password && safeFormDestination(password)) {
-        filledPassword = fillValue(password, reply.password);
-      }
-      if (filledPassword && valid() && reply.autoSubmit && view.settings.autoSubmit && !crossOriginFrame && password?.form
-        && password.form === input.form && password.form.method.toLowerCase() === 'post'
-        && !fields.newPasswords.length && !fields.otp) {
-        const form = password.form;
-        autoSubmitting = true;
-        try { HTMLFormElement.prototype.requestSubmit.call(form); }
-        finally { autoSubmitting = false; }
-      }
-      return filled || filledPassword;
-    } catch {
-      return false;
-    }
-  }
-
-  function fillGenerated(value: string) {
-    const input = currentTarget(true);
-    if (!input || !safeFormDestination(input)) return false;
-    const scope = scopeFor(input);
-    const fields = fieldsIn(scope, input);
-    const targets = fields.newPasswords.length ? fields.newPasswords
-      : (fields.password ? [fields.password] : []);
-    let filled = false;
-    for (const target of targets) {
-      if (scopeFor(input) !== scope || !usable(input) || scopeFor(target) !== scope || !safeFormDestination(target)) break;
-      filled = fillValue(target, value) || filled;
-    }
-    return filled;
-  }
-
-  function rememberUsername(value: string) {
-    if (value) lastUsername = { value, until: Date.now() + 120_000 };
-  }
-
-  function capture(scope: ParentNode, anchor?: HTMLInputElement) {
-    if (!view.settings.save || view.connection !== 'connected' || view.settings.neverAsk.includes(location.origin)) return;
-    const inputs = fieldsIn(scope, anchor);
-    const username = inputs.username?.value || (lastUsername && lastUsername.until > Date.now() ? lastUsername.value : '');
-    if (inputs.username?.value) rememberUsername(inputs.username.value);
-    const input = inputs.newPasswords[0] ?? inputs.password;
-    if (!input && inputs.username?.value && !inputs.otp && safeFormDestination(inputs.username)) {
-      void request({ type: 'rememberStep', username: inputs.username.value }).catch(() => {});
-    }
-    if (!input || !input.value || !safeFormDestination(input)
-      || inputs.newPasswords.some(candidate => candidate.value && candidate.value !== input.value)) return;
-    if (pendingSubmission?.scope === scope && pendingSubmission.until > Date.now()) return;
-    pendingSubmission = { scope, until: Date.now() + 700 };
-    const version = securityVersion;
-    // Snapshot errors synchronously, before the page's own submit handler
-    // runs. The draft is still created exactly as before, but the prompt is
-    // held by the tracker until the login shows a success signal (form or
-    // password removed/hidden, no new error) within 5 s; a navigation needs
-    // no signal here because the next page asks for the draft itself.
-    pendingOutcome?.cancel();
-    const loginFields = [inputs.username, inputs.password, ...inputs.newPasswords, inputs.otp]
+    if (intent !== 'login' && intent !== 'signup' && intent !== 'changePassword') return false;
+    const passwordInput = fields.password ?? fields.newPasswords[0];
+    const password = passwordInput?.value ?? '';
+    if (!passwordInput || !password) return false;
+    lastCapture = { scope, at: now };
+    const username = fields.username?.value ?? recalledIdentifier();
+    const loginFields = [fields.username, fields.password, ...fields.newPasswords, fields.otp]
       .filter((candidate): candidate is HTMLInputElement => !!candidate);
-    const outcome = new LoginOutcomeTracker({
-      root: document, scope, password: input, fields: loginFields,
-      snapshot: captureErrorSnapshot(document, loginFields),
-      canShow: () => securityVersion === version && view.settings.save
-        && view.connection === 'connected' && !view.settings.neverAsk.includes(location.origin),
-      show: draft => {
-        if (pendingOutcome === outcome) pendingOutcome = undefined;
-        ui.showDraft(draft);
-      },
-      dismiss: draft => {
-        if (pendingOutcome === outcome) pendingOutcome = undefined;
-        void request({ type: 'dismiss', token: draft.token }).catch(() => {});
-      },
+    // Snapshot errors synchronously, before the page's own submit handler.
+    const snapshot = captureErrorSnapshot(document, loginFields, scope);
+    const eventIntent = intent;
+    sendPageEvent({
+      type: 'loginSubmitted', url: location.href, username, password, intent: eventIntent,
     });
-    pendingOutcome = outcome;
-    outcome.begin();
-    void request<SaveDraft | null>({ type: 'submit', username, password: input.value })
-      .then(draft => {
-        if (draft) outcome.setDraft(draft);
-        else {
-          outcome.cancel();
-          if (pendingOutcome === outcome) pendingOutcome = undefined;
-        }
-      })
-      .catch(() => {
-        outcome.cancel();
-        if (pendingOutcome === outcome) pendingOutcome = undefined;
-      });
+    outcomeWatch?.cancel();
+    outcomeWatch = watchLoginOutcome({
+      root: document,
+      scope,
+      password: passwordInput,
+      fields: loginFields,
+      snapshot,
+      submitUrl: location.href,
+      onSuccess: () => sendPageEvent({ type: 'loginSucceeded', url: location.href }),
+      onFailure: () => sendPageEvent({ type: 'loginFailed', url: location.href }),
+    });
+    return true;
   }
 
-  function checkDraft() {
-    clearTimeout(pendingDraftCheck);
-    // A submit in this document is still being judged: the tracker shows or
-    // drops its draft. After a navigation this is a fresh document with no
-    // tracker, so the held draft is offered here as before.
-    if (pendingOutcome) return;
-    if (!view.settings.save || view.connection !== 'connected' || view.settings.neverAsk.includes(location.origin)) return;
-    const version = securityVersion;
-    void request<SaveDraft | null>({ type: 'draft' }).then(draft => {
-      if (draft && version === securityVersion && view.settings.save) ui.showDraft(draft);
-    }).catch(() => {});
+  function inputFrom(event: Event): HTMLInputElement | undefined {
+    return event.composedPath().find(node => node instanceof HTMLInputElement);
   }
 
-  function deepActiveInput() {
+  function deepActiveInput(): HTMLInputElement | undefined {
     let active = document.activeElement;
     while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
     return active instanceof HTMLInputElement ? active : undefined;
   }
 
-  function inputFrom(event: Event) {
-    return event.composedPath().find(node => node instanceof HTMLInputElement);
+  function kindOf(input: HTMLInputElement): FieldKind | undefined {
+    const fromScan = scanner.snapshot?.fields.find(field => field.input === input);
+    return fromScan?.kind ?? fieldKind(input);
+  }
+
+  function maybeOpenMenuOnFocus(input: HTMLInputElement, kind: FieldKind): void {
+    if (!settings.openMenuOnFocus) return;
+    void matchesFor(location.href).then(count => {
+      if (count > 0 && deepActiveInput() === input) openInlineMenu(input, kind, location.href);
+    }).catch(() => {});
   }
 
   document.addEventListener('focusin', event => {
-    if (!event.isTrusted || ui.owns(event)) return;
+    if (!event.isTrusted) return;
+    gestures.markPageGesture();
     const input = inputFrom(event);
-    const kind = input && formKind(input);
-    setField(kind && (kind !== 'otp' || view.settings.otp) ? input : undefined);
-    if (field) scheduleWarm();
-  }, true);
-  document.addEventListener('focusout', event => {
-    if (!event.isTrusted || ui.owns(event)) return;
-    queueMicrotask(() => {
-      if (!ui.isOpen && !deepActiveInput()) ui.anchor(undefined);
-    });
-  }, true);
-  document.addEventListener('pointerdown', event => {
-    if (!event.isTrusted || ui.owns(event)) return;
-    if (event.composedPath()[0] !== field) ui.close();
-  }, true);
-  document.addEventListener('input', event => {
-    if (!event.isTrusted || ui.owns(event)) return;
-    const input = inputFrom(event);
-    if (input && formKind(input) === 'username') rememberUsername(input.value);
+    if (!input) return;
+    const kind = kindOf(input);
+    if (kind) maybeOpenMenuOnFocus(input, kind);
   }, true);
 
   document.addEventListener('keydown', event => {
-    if (!event.isTrusted || ui.owns(event)) return;
-    if (ui.handleKey(event)) {
-      event.stopPropagation();
-      return;
-    }
+    if (!event.isTrusted) return;
+    gestures.markPageGesture();
     const input = inputFrom(event);
     if (!input) return;
-    if (event.key === 'ArrowDown' && event.altKey && input === field) {
-      event.preventDefault();
-      void openMenu();
+    if (event.key === 'Escape') {
+      closeInlineMenu();
+      return;
     }
-    if (event.key === 'Enter' && formKind(input)) {
-      const scope = scopeFor(input);
-      userGesture = { scope, until: Date.now() + 1500 };
-      // Form-less SPA sign-ins can be submitted from their keyboard handler.
-      if (!input.form) capture(scope, input);
+    const kind = kindOf(input);
+    if (event.key === 'ArrowDown' && kind) {
+      openInlineMenu(input, kind, location.href);
+      return;
+    }
+    if (event.key === 'Enter' && (kind === 'password' || kind === 'newPassword') && !input.form) {
+      // Form-less SPA sign-ins submit from their own keyboard handler.
+      captureSubmit(scopeFor(input), input);
     }
   }, true);
 
   document.addEventListener('click', event => {
-    if (!event.isTrusted || ui.owns(event)) return;
+    if (!event.isTrusted) return;
+    gestures.markPageGesture();
     const control = event.composedPath().find(node => node instanceof HTMLElement
-      && node.matches('button, input[type="submit"], [role="button"]')) as HTMLElement | undefined;
+      && node.matches('button, input[type="submit"], input[type="button"], [role="button"]')) as HTMLElement | undefined;
     if (!control) return;
     const form = control instanceof HTMLButtonElement || control instanceof HTMLInputElement ? control.form : null;
-    const submit = control instanceof HTMLButtonElement && control.type === 'submit' || control instanceof HTMLInputElement;
-    const text = [control.textContent, control.getAttribute('aria-label')].join(' ').trim();
-    const spaButton = /^(?:sign\s*in|log\s*in|sign\s*up|register|continue|next|submit|save password|change password|create account|دخول|تسجيل الدخول|متابعة|التالي|حفظ كلمة المرور)$/i.test(text);
-    if (!submit && !spaButton) return;
     const root = control.getRootNode();
-    const scope = form ?? control.closest('[role="form"], fieldset') ?? (root as ParentNode);
-    userGesture = { scope, until: Date.now() + 1500 };
-    if (spaButton && (!form || !submit)) capture(scope, field);
-    if (form && submit && (!form.matches(':invalid') || form.noValidate
-      || (control instanceof HTMLButtonElement || control instanceof HTMLInputElement) && control.formNoValidate)) {
-      // Snapshot before a SPA can clear the form in its submit handler.
-      capture(scope, field);
-    }
+    const scope: ParentNode = form ?? control.closest('[role="form"], fieldset') ?? (root as ParentNode);
+    const anchor = deepActiveInput();
+    const classified = classifyScope(scope, anchor);
+    if (classified.intent === 'ignore') return;
+    const controlText = [control.textContent, control.getAttribute('aria-label'),
+      control instanceof HTMLInputElement ? control.value : ''].filter(Boolean).join(' ');
+    const submitLike = (control instanceof HTMLButtonElement && control.type === 'submit')
+      || control instanceof HTMLInputElement && control.type === 'submit'
+      || hits(hintsOf([controlText]), 'nextButton');
+    if (!submitLike && classified.intent !== 'identifierFirst') return;
+    captureSubmit(scope, anchor);
   }, true);
 
   document.addEventListener('submit', event => {
-    if (event.isTrusted && !autoSubmitting && event.target instanceof HTMLFormElement && userGesture?.scope === event.target
-      && userGesture.until >= Date.now()) capture(event.target, field);
+    if (!event.isTrusted || !(event.target instanceof HTMLFormElement)) return;
+    gestures.markPageGesture();
+    captureSubmit(event.target, deepActiveInput());
   }, true);
 
-  chrome.runtime.onMessage.addListener((message: FrameMessage, sender, respond) => {
-    if (sender.id !== chrome.runtime.id || sender.tab || !message) return;
-    if (message.type === 'stateChanged') {
-      update(message.state);
-      return;
-    }
-    if (message.type === 'draftAvailable') {
-      checkDraft();
-      return;
-    }
-    if (message.type === 'menuSelect' || message.type === 'menuGenerated' || message.type === 'menuControl') {
-      respond(handleMenuMessage(message));
-      return;
-    }
-    if (message.expectedUrl !== siteUrl(location.href)?.href) return;
-    if (message.type === 'frameCheck') {
-      respond(true);
-      return;
-    }
-    if (message.type === 'frameGenerate') {
-      // Same-origin frames may be targeted by the service worker; a
-      // cross-origin frame never fills from a worker-sent message.
-      respond(!crossOriginFrame && fillGenerated(message.password));
-      return;
-    }
-    if (message.type === 'frameFill') {
-      if (crossOriginFrame) {
-        respond(false);
-        return;
-      }
-      void fillLogin(message.uuid).then(respond);
-      return true;
-    }
-  });
+  document.addEventListener('pointerdown', event => {
+    if (event.isTrusted) gestures.markPageGesture();
+  }, true);
 
-  const syncPosition = () => ui.position();
-  window.addEventListener('scroll', syncPosition, { passive: true, capture: true });
-  window.addEventListener('resize', syncPosition, { passive: true });
-  darkScheme().addEventListener('change', () => ui.update(view));
-  window.addEventListener('pagehide', () => {
-    securityVersion++;
-    lastUsername = undefined;
-    // Stop watching only: a navigating login keeps its draft in the service
-    // worker for the next page to offer.
-    pendingOutcome?.cancel();
-    pendingOutcome = undefined;
-    ui.clearDraft();
-    ui.close();
-  });
-  window.addEventListener('pageshow', () => {
-    void request<ViewState>({ type: 'state' }).then(update).catch(() => {});
-    checkDraft();
-    scheduleWarm();
-  });
-
-  let warmTimer: ReturnType<typeof setTimeout> | undefined;
-  function scheduleWarm() {
-    if (window !== window.top || view.connection !== 'connected' || document.visibilityState === 'hidden') return;
-    clearTimeout(warmTimer);
-    warmTimer = setTimeout(() => {
-      const url = siteUrl(location.href)?.href;
-      if (!url || url === warmedUrl) return;
-      const eligible = [...document.querySelectorAll('input')].some(input => {
-        const kind = formKind(input);
-        return kind === 'password' || kind === 'username' && input.autocomplete.endsWith('username')
-          || kind === 'otp' && view.settings.otp;
-      });
-      if (!eligible) return;
-      warmedUrl = url;
-      void request<Listing>({ type: 'matches' }).catch(() => {});
-    }, 160);
+  function fillScope(): { scope: ParentNode; anchor?: HTMLInputElement } {
+    const active = deepActiveInput();
+    if (active && kindOf(active)) return { scope: scopeFor(active), anchor: active };
+    const snapshot = scanner.snapshot;
+    const primary = snapshot?.scopes.find(scope => scope.intent !== 'ignore');
+    if (primary) return { scope: primary.scope };
+    return { scope: document };
   }
 
-  const observer = new MutationObserver(() => {
-    if (field && !field.isConnected) setField();
-    else if (field) ui.position();
-    scheduleWarm();
-  });
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      scheduleWarm();
-      pendingDraftCheck = setTimeout(checkDraft, 250);
-    } else ui.close();
+  chrome.runtime.onMessage.addListener((message: BackgroundEvent, sender, sendResponse) => {
+    if (sender.id !== chrome.runtime.id || sender.tab || !message) return;
+    if (message.type === 'sessionChanged') {
+      refreshSettings();
+      return;
+    }
+    if (message.type === 'saveDraft') {
+      const draft: SaveDraft = message.draft;
+      if (settings.offerToSave && !siteListed(settings.neverSaveSites)) showSavePrompt(draft);
+      return;
+    }
+    if (message.type === 'fill' || message.type === 'fillGenerated') {
+      // Popup, menu and keyboard-command fills arrive mediated by the
+      // background; that arrival is the external user gesture.
+      gestures.markExternalGesture();
+      const { scope, anchor } = fillScope();
+      const fields = fieldsIn(scope, anchor);
+      const filled = message.type === 'fill'
+        ? fillFields(fields, {
+          username: message.username, password: message.password, otp: message.totp,
+        }, gestures)
+        : fillFields(fields, { generated: message.password }, gestures);
+      sendResponse(filled);
+      return;
+    }
   });
 
-  const active = deepActiveInput();
-  if (active && formKind(active)) setField(active);
-  void request<ViewState>({ type: 'state' }).then(state => {
-    update(state);
-    checkDraft();
-    scheduleWarm();
-  }).catch(() => {});
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') closeInlineMenu();
+    else {
+      refreshSettings();
+      scanner.scanNow();
+    }
+  });
+
+  window.addEventListener('pageshow', () => {
+    refreshSettings();
+    scanner.scanNow();
+  });
+
+  window.addEventListener('pagehide', () => {
+    scanner.stop();
+    outcomeWatch?.cancel();
+    outcomeWatch = undefined;
+    closeInlineMenu();
+    for (const attached of icons.values()) attached.detach();
+    icons.clear();
+    gestures.clear();
+  });
+
+  refreshSettings();
+  scanner.start();
 }

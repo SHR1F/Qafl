@@ -15,69 +15,80 @@
 
 import { expect, test } from './fixtures';
 import {
-  clickBadge, clickMenuEntry, expectBadgeVisible, hostLog, menuText, siteUrl, totpCodesAround, vaultEntry,
+  resetPageEvents, sendFillToTab, siteUrl, totpCodesAround, vaultEntry, waitForPageEvent,
 } from './helpers';
 
 const LOGIN_HOST = 'login.qafl.test';
+const GENERATED = 'G2e-Generated-42x';
 
-test('plain login: badge opens the menu and fills both fields', async ({ sitePage: page }) => {
+test.beforeEach(async ({ extContext }) => {
+  await resetPageEvents(extContext);
+});
+
+test('login fill: detection reports the intent, then a fill fills both fields', async ({ sitePage: page, extContext: context }) => {
   const entry = vaultEntry(LOGIN_HOST);
   await page.goto(siteUrl(LOGIN_HOST, '/login.html'));
+  await waitForPageEvent(context, 'fieldsDetected', event => event.intent === 'login');
+  // A page click is the user gesture; the fill event then arrives from the
+  // background exactly as after a popup/menu choice.
   await page.locator('#username').click();
-  await expectBadgeVisible(page);
-  await clickBadge(page, page.locator('#username'));
-  expect(await menuText(page)).toContain(entry.login);
-  await clickMenuEntry(page, entry.login);
+  const delivered = await sendFillToTab(context, LOGIN_HOST, {
+    type: 'fill', uuid: entry.uuid, username: entry.login, password: entry.password,
+  });
+  expect(delivered).toBe(true);
   await expect.poll(() => page.locator('#username').inputValue()).toBe(entry.login);
   await expect.poll(() => page.locator('#password').inputValue()).toBe(entry.password);
 });
 
-test('two-step login: step 1 fills the username, step 2 fills the password', async ({ sitePage: page }) => {
+test('two-step login: identifierEntered on step 1, password fill on step 2', async ({ sitePage: page, extContext: context }) => {
   const entry = vaultEntry(LOGIN_HOST);
   await page.goto(siteUrl(LOGIN_HOST, '/two-step.html'));
+  await waitForPageEvent(context, 'fieldsDetected', event => event.intent === 'identifierFirst');
   await page.locator('#email').click();
-  await expectBadgeVisible(page);
-  await clickBadge(page, page.locator('#email'));
-  await clickMenuEntry(page, entry.login);
-  await expect.poll(() => page.locator('#email').inputValue()).toBe(entry.login);
-
+  await page.keyboard.type(entry.login);
   await page.locator('#continue').click();
+  await waitForPageEvent(context, 'identifierEntered', event => event.username === entry.login);
   await page.locator('#password').click();
-  await expectBadgeVisible(page);
-  await clickBadge(page, page.locator('#password'));
-  await clickMenuEntry(page, entry.login);
+  await waitForPageEvent(context, 'fieldsDetected', event => event.intent === 'login');
+  const delivered = await sendFillToTab(context, LOGIN_HOST, {
+    type: 'fill', uuid: entry.uuid, username: entry.login, password: entry.password,
+  });
+  expect(delivered).toBe(true);
   await expect.poll(() => page.locator('#password').inputValue()).toBe(entry.password);
   expect(await page.locator('#email').inputValue()).toBe(entry.login);
 });
 
-test('split code boxes: badge on the last box opens the menu and fills one digit per box', async ({ sitePage: page }) => {
+test('split code boxes: one digit per box', async ({ sitePage: page, extContext: context }) => {
   const entry = vaultEntry(LOGIN_HOST);
   if (!entry.totpSecret) throw new Error('login fixture must carry a TOTP secret');
   await page.goto(siteUrl(LOGIN_HOST, '/otp.html'));
+  await waitForPageEvent(context, 'fieldsDetected', event => event.intent === 'otp');
   await page.locator('#otp-1').click();
-  await expectBadgeVisible(page);
-  // The badge anchors to the last box of the group; clicking it must open.
-  await clickBadge(page, page.locator('#otp-1'), { anchor: page.locator('#otp-6') });
-  await clickMenuEntry(page, entry.login);
-  await expect.poll(() => hostLog().some(log => log.action === 'get-totp' && log.uuid === entry.uuid)).toBe(true);
+  const codes = totpCodesAround(entry.totpSecret);
+  const delivered = await sendFillToTab(context, LOGIN_HOST, {
+    type: 'fill', uuid: entry.uuid, totp: codes[1],
+  });
+  expect(delivered).toBe(true);
   const boxes = page.locator('.otp-box');
   const values = () => boxes.evaluateAll(elements =>
     elements.map(element => (element as HTMLInputElement).value));
   await expect.poll(async () => {
     const current = await values();
-    const code = current.every(value => /^[0-9]$/.test(value)) ? current.join('') : '';
-    return totpCodesAround(entry.totpSecret!).includes(code);
-  }).toBe(true);
+    return current.every(value => /^[0-9]$/.test(value)) ? current.join('') : '';
+  }).toBe(codes[1]);
   expect(await values()).toHaveLength(6);
 });
 
-test('sign-up: badge on a new-password field offers generation, not a saved login', async ({ sitePage: page }) => {
-  const entry = vaultEntry(LOGIN_HOST);
+test('signup generated fill: both new-password fields receive the generated password', async ({ sitePage: page, extContext: context }) => {
   await page.goto(siteUrl(LOGIN_HOST, '/signup.html'));
+  await waitForPageEvent(context, 'fieldsDetected', event => event.intent === 'signup');
   await page.locator('#new-password').click();
-  await expectBadgeVisible(page);
-  await clickBadge(page, page.locator('#new-password'));
-  const text = await menuText(page);
-  expect(text).toContain('Generate strong password');
-  expect(text).not.toContain(entry.login);
+  // The generated fill arrives as a BackgroundEvent, as it would from the
+  // inline menu's "Use a strong password" action once B5 lands.
+  const delivered = await sendFillToTab(context, LOGIN_HOST, {
+    type: 'fillGenerated', password: GENERATED,
+  });
+  expect(delivered).toBe(true);
+  await expect.poll(() => page.locator('#new-password').inputValue()).toBe(GENERATED);
+  await expect.poll(() => page.locator('#confirm-password').inputValue()).toBe(GENERATED);
 });

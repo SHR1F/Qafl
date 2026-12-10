@@ -15,7 +15,7 @@ describe('field classifier', () => {
     const current = onlyInput('<input type="password" aria-label="New password" autocomplete="current-password">');
     expect(classifyField(current)?.kind).toBe('password');
     const fresh = onlyInput('<input type="password" aria-label="Password" autocomplete="new-password">');
-    expect(classifyField(fresh)?.kind).toBe('new-password');
+    expect(classifyField(fresh)?.kind).toBe('newPassword');
   });
 
   it('returns undefined below the threshold', () => {
@@ -35,6 +35,11 @@ describe('field classifier', () => {
       ['Nombre de usuario', 'username'], ['Contraseña', 'password'],
       ['Kullanıcı adı', 'username'], ['Şifre', 'password'],
       ['Nome de usuário', 'username'], ['Senha', 'password'],
+      ['Nome utente o e-mail', 'username'], ['Password', 'password'],
+      ['Имя пользователя', 'username'], ['Пароль', 'password'],
+      ['用户名', 'username'], ['密码', 'password'],
+      ['ユーザー名', 'username'], ['パスワード', 'password'],
+      ['사용자 이름', 'username'], ['비밀번호', 'password'],
     ];
     for (const [label, kind] of cases) {
       const input = onlyInput(`<input type="${kind === 'password' ? 'password' : 'text'}" aria-label="${label}">`);
@@ -52,6 +57,20 @@ describe('field classifier', () => {
     expect(classifyField(onlyInput('<input type="text" aria-label="Street address">'))).toBeUndefined();
   });
 
+  it('never classifies card fields as passwords, whatever their type', () => {
+    expect(classifyField(onlyInput(
+      '<input type="password" name="cardnumber" aria-label="Card number" autocomplete="cc-number">'))).toBeUndefined();
+    expect(classifyField(onlyInput(
+      '<input type="password" name="cvv" aria-label="CVV" autocomplete="cc-csc" maxlength="4">'))).toBeUndefined();
+    expect(classifyField(onlyInput('<input type="password" name="password" aria-label="Password">'))?.kind)
+      .toBe('password');
+  });
+
+  it('a search box with a password-like name stays a search box', () => {
+    expect(classifyField(onlyInput(
+      '<input type="search" name="passwordSearch" aria-label="Search help about passwords">'))).toBeUndefined();
+  });
+
   it('scores one-time codes structurally but not phone fields', () => {
     expect(classifyField(onlyInput('<input type="text" maxlength="6" inputmode="numeric">'))?.kind).toBe('otp');
     expect(classifyField(onlyInput('<input type="tel" name="phone">'))).toBeUndefined();
@@ -61,9 +80,11 @@ describe('field classifier', () => {
 
   it('tells new and confirmation passwords apart from the current one', () => {
     expect(classifyField(onlyInput('<input type="password" aria-label="Password">'))?.kind).toBe('password');
-    expect(classifyField(onlyInput('<input type="password" aria-label="New password">'))?.kind).toBe('new-password');
-    expect(classifyField(onlyInput('<input type="password" aria-label="Confirm password">'))?.kind).toBe('new-password');
+    expect(classifyField(onlyInput('<input type="password" aria-label="New password">'))?.kind).toBe('newPassword');
+    expect(classifyField(onlyInput('<input type="password" aria-label="Confirm password">'))?.kind).toBe('newPassword');
     expect(classifyField(onlyInput('<input type="password" aria-label="Passwort wiederholen">'))?.kind)
-      .toBe('new-password');
+      .toBe('newPassword');
+    expect(classifyField(onlyInput('<input type="password" aria-label="新しいパスワード">'))?.kind)
+      .toBe('newPassword');
   });
 });

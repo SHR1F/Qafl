@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fieldKind, fieldsIn, fillOtpGroup, fillValue, formKind, safeFormDestination, scopeFor, usable } from '../src/content/formDetector';
+import { fieldKind, fieldsIn, formKind, safeFormDestination, scopeFor, usable } from '../src/content/detect/form';
+import { fillOtpGroup, fillValue } from '../src/content/fill';
 
 function markup(html: string) {
   document.body.innerHTML = html;
@@ -29,14 +30,14 @@ describe('form detection', () => {
       <input type="password" autocomplete="current-password"><input type="password" autocomplete="new-password">
       <input type="password" name="confirmPassword"></form>`);
     expect(fieldsIn(scopeFor(next), next)).toMatchObject({ password: current, newPasswords: [next, confirm] });
-    expect(formKind(next)).toBe('new-password');
-    expect(formKind(confirm)).toBe('new-password');
+    expect(formKind(next)).toBe('newPassword');
+    expect(formKind(confirm)).toBe('newPassword');
   });
 
   it('infers unlabelled confirmation fields without treating them as a sign-in pair', () => {
     const [first, second] = markup('<form><input type="password"><input type="password"></form>');
     expect(fieldsIn(scopeFor(first)).newPasswords).toEqual([first, second]);
-    expect(formKind(first)).toBe('new-password');
+    expect(formKind(first)).toBe('newPassword');
   });
 
   it('recognizes both steps of a split email and password form after a SPA replaces the input', () => {

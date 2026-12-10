@@ -13,16 +13,26 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import type { SaveDraft } from '../../shared/messages';
 import { collectInputs, collectMatching } from './collect';
+import { containsErrorText } from './lexicon';
 
 /** Alert/live-region texts and aria-invalid fields present before a submit. */
 export interface ErrorSnapshot {
   alerts: Map<Element, string>;
   invalid: Set<Element>;
+  /** Error-lexicon texts already visible near the form before the submit. */
+  errorTexts: Set<string>;
 }
 
-export function captureErrorSnapshot(root: Document, fields: readonly Element[] = []): ErrorSnapshot {
+function scopeText(scope: ParentNode): string {
+  return scope instanceof Element ? (scope.textContent ?? '') : '';
+}
+
+export function captureErrorSnapshot(
+  root: Document,
+  fields: readonly Element[] = [],
+  scope?: ParentNode,
+): ErrorSnapshot {
   const alerts = new Map<Element, string>();
   // collectMatching crosses open shadow roots, where login forms often live.
   for (const element of collectMatching(root, '[role="alert"], [aria-live]')) {
@@ -32,14 +42,19 @@ export function captureErrorSnapshot(root: Document, fields: readonly Element[] 
   for (const field of fields) {
     if (field.getAttribute('aria-invalid') === 'true') invalid.add(field);
   }
-  return { alerts, invalid };
+  const errorTexts = new Set<string>();
+  if (scope) {
+    const text = scopeText(scope).trim();
+    if (text && containsErrorText(text)) errorTexts.add(text);
+  }
+  return { alerts, invalid, errorTexts };
 }
 
 /**
  * True when a new error appeared after the snapshot: alert/live-region text
- * that was not there before, or aria-invalid="true" on a login field (the
- * submitted fields, plus any input now inside the submitted scope) that was
- * not already invalid in the snapshot.
+ * that was not there before, aria-invalid="true" on a login field that was
+ * not already invalid, or error-lexicon words (any supported language) in
+ * the submitted form's text that were not visible before the submit.
  */
 export function hasNewError(
   root: Document,
@@ -57,6 +72,10 @@ export function hasNewError(
   }
   for (const field of candidates) {
     if (field.getAttribute('aria-invalid') === 'true' && !snapshot.invalid.has(field)) return true;
+  }
+  if (scope) {
+    const text = scopeText(scope).trim();
+    if (text && containsErrorText(text) && !snapshot.errorTexts.has(text)) return true;
   }
   return false;
 }
@@ -96,7 +115,11 @@ export interface WatchLoginOutcomeOptions {
   password: HTMLInputElement;
   fields?: readonly Element[];
   snapshot: ErrorSnapshot;
-  /** How long to wait for the success signal. Defaults to 5 s. */
+  /** URL at submit time; a change by decision time means success. */
+  submitUrl?: string;
+  /** Injectable current-URL source (defaults to the document location). */
+  getUrl?: () => string;
+  /** How long to watch. Defaults to 1.5 s per the design spec. */
   timeoutMs?: number;
   pollMs?: number;
   onSuccess: () => void;
@@ -104,16 +127,19 @@ export interface WatchLoginOutcomeOptions {
 }
 
 /**
- * Watches a just-submitted login form for up to timeoutMs. Success is the
- * submitted form or its password field being removed/hidden with no new
- * error in between; anything else at the deadline (form still there, or an
- * error appeared at any point) is failure. A full navigation needs no
- * watcher: the old document dies and the next page asks for the draft.
+ * Watches a just-submitted form for up to timeoutMs (1.5 s by default).
+ * Success: the form or its password field is removed/hidden, the URL
+ * changes, or the window ends with no visible error. Failure: a new error
+ * (alert text, aria-invalid, or lexicon error words near the form) appears
+ * at any point in the window. A full navigation needs no watcher: the old
+ * document dies and the background holds the submitted draft itself.
  */
 export function watchLoginOutcome(options: WatchLoginOutcomeOptions): LoginOutcomeWatch {
-  const timeoutMs = options.timeoutMs ?? 5000;
-  const pollMs = options.pollMs ?? 100;
+  const timeoutMs = options.timeoutMs ?? 1500;
+  const pollMs = options.pollMs ?? 50;
   const fields = options.fields ?? [];
+  const getUrl = options.getUrl ?? (() => options.root.location?.href ?? '');
+  const submitUrl = options.submitUrl ?? getUrl();
   let done = false;
   let errorSeen = false;
   let interval: ReturnType<typeof setInterval> | undefined;
@@ -140,14 +166,19 @@ export function watchLoginOutcome(options: WatchLoginOutcomeOptions): LoginOutco
   const evaluate = () => {
     if (done) return;
     if (hasNewError(options.root, options.snapshot, fields, options.scope)) errorSeen = true;
-    if (!errorSeen && gone()) finish(true);
+    if (errorSeen) {
+      finish(false);
+      return;
+    }
+    if (gone() || getUrl() !== submitUrl) finish(true);
   };
 
   interval = setInterval(evaluate, pollMs);
   timeout = setTimeout(() => {
     if (done) return;
     if (hasNewError(options.root, options.snapshot, fields, options.scope)) errorSeen = true;
-    finish(!errorSeen && gone());
+    // At the deadline, no visible error after 1.5 s counts as success.
+    finish(!errorSeen);
   }, timeoutMs);
   if (typeof MutationObserver !== 'undefined') {
     observer = new MutationObserver(evaluate);
@@ -163,100 +194,4 @@ export function watchLoginOutcome(options: WatchLoginOutcomeOptions): LoginOutco
       cleanup();
     },
   };
-}
-
-export interface LoginOutcomeTrackerOptions {
-  root: Document;
-  scope: ParentNode;
-  password: HTMLInputElement;
-  fields?: readonly Element[];
-  snapshot: ErrorSnapshot;
-  timeoutMs?: number;
-  pollMs?: number;
-  /** Re-checked at show time (settings, connection, security version). */
-  canShow?: () => boolean;
-  show: (draft: SaveDraft) => void;
-  dismiss: (draft: SaveDraft) => void;
-}
-
-/**
- * Holds a save draft created on submit and shows it only after the login
- * succeeded. The draft may arrive before or after the success signal; an
- * error or a 5 s timeout drops it (dismiss, never "never ask"). Cancelling
- * (superseded submit, page hide, disconnect) touches no draft: a navigation
- * keeps its draft for the next page, which asks for it itself.
- */
-export class LoginOutcomeTracker {
-  private watch?: LoginOutcomeWatch;
-  private draft?: SaveDraft;
-  private succeeded = false;
-  private failed = false;
-  private settled = false;
-  private cancelled = false;
-
-  constructor(private readonly options: LoginOutcomeTrackerOptions) {}
-
-  begin() {
-    if (this.cancelled || this.settled || this.watch) return;
-    this.watch = watchLoginOutcome({
-      root: this.options.root,
-      scope: this.options.scope,
-      password: this.options.password,
-      fields: this.options.fields,
-      snapshot: this.options.snapshot,
-      timeoutMs: this.options.timeoutMs,
-      pollMs: this.options.pollMs,
-      onSuccess: () => this.onSignal(true),
-      onFailure: () => this.onSignal(false),
-    });
-  }
-
-  setDraft(draft: SaveDraft | null) {
-    if (this.cancelled || this.settled) return;
-    if (!draft) {
-      this.cancel();
-      return;
-    }
-    this.draft = draft;
-    if (this.succeeded) this.settleShow();
-    else if (this.failed) this.settleDismiss();
-  }
-
-  cancel() {
-    if (this.settled || this.cancelled) return;
-    this.cancelled = true;
-    this.watch?.cancel();
-  }
-
-  get pending(): boolean {
-    return !this.settled && !this.cancelled;
-  }
-
-  private onSignal(success: boolean) {
-    if (this.cancelled || this.settled) return;
-    if (success) this.succeeded = true;
-    else this.failed = true;
-    if (!this.draft) return;
-    if (success) this.settleShow();
-    else this.settleDismiss();
-  }
-
-  private settleShow() {
-    if (this.settled || this.cancelled || !this.draft) return;
-    this.settled = true;
-    this.watch?.cancel();
-    const draft = this.draft;
-    const clean = !hasNewError(
-      this.options.root, this.options.snapshot, this.options.fields ?? [], this.options.scope,
-    );
-    if (clean && (this.options.canShow?.() ?? true)) this.options.show(draft);
-    else this.options.dismiss(draft);
-  }
-
-  private settleDismiss() {
-    if (this.settled || this.cancelled || !this.draft) return;
-    this.settled = true;
-    this.watch?.cancel();
-    this.options.dismiss(this.draft);
-  }
 }

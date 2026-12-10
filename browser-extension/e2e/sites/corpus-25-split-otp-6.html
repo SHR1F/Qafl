@@ -1,0 +1,13 @@
+<form action="/verify" method="post">
+  <p>Enter the verification code</p>
+  <div>
+    <input id="f1" type="tel" maxlength="1" inputmode="numeric" autocomplete="one-time-code">
+    <input id="f2" type="tel" maxlength="1" inputmode="numeric">
+    <input id="f3" type="tel" maxlength="1" inputmode="numeric">
+    <input id="f4" type="tel" maxlength="1" inputmode="numeric">
+    <input id="f5" type="tel" maxlength="1" inputmode="numeric">
+    <input id="f6" type="tel" maxlength="1" inputmode="numeric">
+  </div>
+  <button type="submit">Verify</button>
+</form>
+<script type="application/json" id="expect">{"intent": "otp", "username": null, "password": null, "newPasswords": [], "otp": "f1", "otpGroup": ["f1", "f2", "f3", "f4", "f5", "f6"], "kinds": {"f1": "otp", "f2": "otp", "f3": "otp", "f4": "otp", "f5": "otp", "f6": "otp"}}</script>

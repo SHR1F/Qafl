@@ -2,8 +2,9 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  fieldKind, fieldsIn, fillOtpGroup, formKind, scopeFor, usable, usableOtpBox,
-} from '../src/content/formDetector';
+  fieldKind, fieldsIn, formKind, scopeFor, usable, usableOtpBox,
+} from '../src/content/detect/form';
+import { fillOtpGroup } from '../src/content/fill';
 
 function boxes(count: number, width = 44, height = 44): HTMLInputElement[] {
   document.body.innerHTML = '<form>' + Array.from({ length: count }, (_, i) =>
