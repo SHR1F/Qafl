@@ -213,7 +213,10 @@ namespace Qafl::SettingsPages
                 const QFont subFont = Type::caption();
                 p.setFont(subFont);
                 p.setPen(QColor(enabled ? t.textSecondary : t.textDisabled));
-                const QRect subRect(textArea.left(), titleRect.bottom() + 2, textArea.width(), qMax(0, textArea.bottom() - titleRect.bottom() - 2));
+                const QRect subRect(textArea.left(),
+                                    titleRect.bottom() + 2,
+                                    textArea.width(),
+                                    qMax(0, textArea.bottom() - titleRect.bottom() - 2));
                 p.drawText(subRect, align | Qt::TextWordWrap, m_subtitle);
 
                 if (hasFocus()) {
@@ -236,9 +239,12 @@ namespace Qafl::SettingsPages
     namespace detail
     {
             void SettingsController::buildAdvancedPage(QWidget* generalWidget,
-                                   QWidget* generalContents,
-                                   QWidget* securityWidget,
-                                   const QVector<DetachedPage>& initialExtras)
+                                                       QWidget* generalContents,
+                                                       QWidget* securityWidget,
+                                                       QPushButton* importSettingsBtn,
+                                                       QPushButton* exportSettingsBtn,
+                                                       QPushButton* resetSettingsBtn,
+                                                       const QVector<DetachedPage>& initialExtras)
             {
                 auto page = createScrollPage(m_stack, "qaflSettingsAdvancedScroll", "qaflSettingsAdvancedPage");
                 m_advancedHost = page.host;
@@ -278,8 +284,7 @@ namespace Qafl::SettingsPages
                 ovLayout->setSpacing(Metrics::s(Metrics::Space4));
 
                 auto* intro = new QLabel(
-                    Text::tr("Specialist KeePassXC features. Nothing here is needed for everyday use."),
-                    overview);
+                    Text::tr("Specialist KeePassXC features. Nothing here is needed for everyday use."), overview);
                 intro->setObjectName(QStringLiteral("qaflAdvancedIntro"));
                 intro->setTextFormat(Qt::PlainText);
                 intro->setWordWrap(true);
@@ -287,6 +292,31 @@ namespace Qafl::SettingsPages
                 intro->setProperty("qaflSecondary", true);
                 Type::apply(intro, Type::body);
                 ovLayout->addWidget(intro);
+
+                CalmPage overviewSections;
+                overviewSections.column = new QWidget(overview);
+                overviewSections.column->setObjectName(QStringLiteral("qaflAdvancedSections"));
+                overviewSections.layout = new QVBoxLayout(overviewSections.column);
+                overviewSections.layout->setContentsMargins(0, 0, 0, 0);
+                overviewSections.layout->setSpacing(Metrics::s(SectionSpacing));
+                ovLayout->addWidget(overviewSections.column);
+
+                buildStartupAndSavingSection(overviewSections, generalWidget, generalContents);
+                buildLockingAndPrivacySection(overviewSections, securityWidget);
+                buildDisplaySection(overviewSections, generalContents);
+                buildSiteLogosSection(overviewSections, generalContents);
+                auto* autoTypeSections = buildAutoTypeSubPage(generalWidget, overviewSections.column);
+                overviewSections.layout->addWidget(autoTypeSections);
+                buildFilesSection(overviewSections, generalWidget, generalContents);
+                buildApplicationSettingsSection(overviewSections, importSettingsBtn, exportSettingsBtn, resetSettingsBtn);
+                recordTabOrder(overviewSections.tabOrder);
+
+                auto* moreHeading = new QLabel(Text::tr("More in Advanced"), overview);
+                moreHeading->setObjectName(QStringLiteral("qaflAdvancedMoreHeading"));
+                moreHeading->setTextFormat(Qt::PlainText);
+                moreHeading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+                Type::apply(moreHeading, Type::subtitle);
+                ovLayout->addWidget(moreHeading);
 
                 auto* gridHost = new QWidget(overview);
                 gridHost->setObjectName(QStringLiteral("qaflPowerGrid"));
@@ -298,11 +328,8 @@ namespace Qafl::SettingsPages
                 ovLayout->addStretch(1);
                 m_advancedStack->addWidget(overview);
 
-                // Sub-page 1: Auto-Type settings (calm structured sections).
-                auto* autoTypeSub = buildAutoTypeSubPage(generalWidget, m_advancedStack);
-                m_advancedStack->addWidget(autoTypeSub);
-
-                // Sub-page 2: Legacy KeePassXC power tabs (General leftovers, Security leftovers, Shortcuts, SSH Agent, KeeShare, FDO).
+                // Sub-page 1: Legacy KeePassXC power tabs (General leftovers, Security leftovers, Shortcuts, SSH Agent,
+                // KeeShare, FDO).
                 auto* tabsHost = new QWidget(m_advancedStack);
                 tabsHost->setObjectName(QStringLiteral("qaflAdvancedTabsHost"));
                 auto* tabsHostLayout = new QVBoxLayout(tabsHost);
@@ -316,7 +343,8 @@ namespace Qafl::SettingsPages
 
                 if (generalContents) {
                     if (auto* generalGroup = generalContents->findChild<QGroupBox*>(QStringLiteral("generalGroup"))) {
-                        // Keep gridLayout_3 alive for load/saveAppearanceControls, while Classic toolbar/tray remain accessible.
+                        // Keep gridLayout_3 alive for load/saveAppearanceControls, while Classic toolbar/tray remain
+                        // accessible.
                         pruneEmptySubLayouts(generalGroup->layout());
                     }
                     for (const auto* groupName : {"startupGroup", "saveGroup", "entryGroup"}) {
@@ -359,16 +387,11 @@ namespace Qafl::SettingsPages
                     addAdvancedTab(extra.title, extra.widget);
                 }
 
-                // Sub-page 3: About Qafl & credits.
+                // Sub-page 2: About Qafl & credits.
                 auto* aboutSub = buildAboutSubPage(m_advancedStack);
                 m_advancedStack->addWidget(aboutSub);
 
                 // Populate the 2-column Power tools tile grid.
-                addPowerTile(QStringLiteral("qaflPowerAutoType"),
-                             QStringLiteral("auto-type"),
-                             Text::tr("Auto-Type"),
-                             Text::tr("Global shortcut, window matching, and keystroke timing."),
-                             [this] { showAdvancedSubPage(1, Text::tr("Auto-Type")); });
                 addPowerTile(QStringLiteral("qaflPowerVaultSettings"),
                              QStringLiteral("database-settings"),
                              Text::tr("Vault settings & encryption"),
@@ -399,23 +422,23 @@ namespace Qafl::SettingsPages
                                  if (m_advancedTabs && m_advancedTabs->count() > 2) {
                                      m_advancedTabs->setCurrentIndex(2);
                                  }
-                                 showAdvancedSubPage(2, Text::tr("Power settings"));
+                                 showAdvancedSubPage(1, Text::tr("Power settings"));
                              });
                 addPowerTile(QStringLiteral("qaflPowerAbout"),
                              QStringLiteral("help-about"),
                              Text::tr("About Qafl & credits"),
                              Text::tr("Version, KeePassXC attribution, safety notes, and GPL license."),
-                             [this] { showAdvancedSubPage(3, Text::tr("About Qafl")); });
+                             [this] { showAdvancedSubPage(2, Text::tr("About Qafl")); });
 
                 m_advancedStack->setCurrentIndex(0);
                 registerPage(Text::tr("Advanced"), "database-settings", page.scroll);
             }
 
             void SettingsController::addPowerTile(const QString& objectName,
-                              const QString& iconName,
-                              const QString& title,
-                              const QString& subtitle,
-                              std::function<void()> onClick)
+                                                  const QString& iconName,
+                                                  const QString& title,
+                                                  const QString& subtitle,
+                                                  std::function<void()> onClick)
             {
                 auto* tile = new PowerTileButton(objectName, iconName, title, subtitle, m_powerGrid->parentWidget());
                 connect(tile, &QAbstractButton::clicked, this, std::move(onClick));
@@ -447,7 +470,7 @@ namespace Qafl::SettingsPages
                         }
                     }
                 }
-                showAdvancedSubPage(2, title);
+                showAdvancedSubPage(1, title);
             }
 
             /// Builds the Auto-Type section of the Advanced page from the existing Auto-Type settings widgets.
@@ -463,8 +486,7 @@ namespace Qafl::SettingsPages
 
                 const bool available = autoType()->isAvailable();
                 if (!available) {
-                    auto* unavailable =
-                        makeCaption(container, Text::tr("Auto-Type is not available on this platform."));
+                    auto* unavailable = makeCaption(container, Text::tr("Auto-Type is not available on this platform."));
                     unavailable->setObjectName(QStringLiteral("qaflAutoTypeUnavailable"));
                     subPage.layout->addWidget(unavailable);
                 }
@@ -497,8 +519,7 @@ namespace Qafl::SettingsPages
                 }
                 if (m_shortcutWidget) {
                     m_shortcutWidget->setLayoutDirection(Qt::LeftToRight);
-                    m_shortcutWidget->setMinimumWidth(
-                        qMax(m_shortcutWidget->minimumWidth(), Metrics::s(ComboMinWidth)));
+                    m_shortcutWidget->setMinimumWidth(qMax(m_shortcutWidget->minimumWidth(), Metrics::s(ComboMinWidth)));
                     m_shortcutWidget->setAccessibleDescription(shortcutDesc);
                     top->addWidget(m_shortcutWidget, 0);
                     subPage.tabOrder.append(m_shortcutWidget);
@@ -524,32 +545,27 @@ namespace Qafl::SettingsPages
                 finalizeSection(shortcuts);
 
                 auto matching = addSection(subPage, Text::tr("Confirmation and matching"), "qaflSectionAutoTypeMatching");
-                addCheckOption(
-                    subPage,
-                    matching,
-                    findWidget<QCheckBox>(generalWidget, "autoTypeAskCheckBox"),
-                    Text::tr("Show a confirmation dialog before typing credentials into another window."));
-                addCheckOption(
-                    subPage,
-                    matching,
-                    findWidget<QCheckBox>(generalWidget, "autoTypeSkipMainWindowConfirmationCheckBox"),
-                    Text::tr("Type right away when you trigger Auto-Type directly from the Qafl window."),
-                    true);
-                addCheckOption(
-                    subPage,
-                    matching,
-                    findWidget<QCheckBox>(generalWidget, "autoTypeEntryTitleMatchCheckBox"),
-                    Text::tr("Match items whose title appears in the target window's title bar."));
-                addCheckOption(
-                    subPage,
-                    matching,
-                    findWidget<QCheckBox>(generalWidget, "autoTypeEntryURLMatchCheckBox"),
-                    Text::tr("Match items whose website address appears in the target window's title."));
-                addCheckOption(
-                    subPage,
-                    matching,
-                    findWidget<QCheckBox>(generalWidget, "autoTypeHideExpiredEntryCheckBox"),
-                    Text::tr("Exclude expired items when picking a match for Auto-Type."));
+                addCheckOption(subPage,
+                               matching,
+                               findWidget<QCheckBox>(generalWidget, "autoTypeAskCheckBox"),
+                               Text::tr("Show a confirmation dialog before typing credentials into another window."));
+                addCheckOption(subPage,
+                               matching,
+                               findWidget<QCheckBox>(generalWidget, "autoTypeSkipMainWindowConfirmationCheckBox"),
+                               Text::tr("Type right away when you trigger Auto-Type directly from the Qafl window."),
+                               true);
+                addCheckOption(subPage,
+                               matching,
+                               findWidget<QCheckBox>(generalWidget, "autoTypeEntryTitleMatchCheckBox"),
+                               Text::tr("Match items whose title appears in the target window's title bar."));
+                addCheckOption(subPage,
+                               matching,
+                               findWidget<QCheckBox>(generalWidget, "autoTypeEntryURLMatchCheckBox"),
+                               Text::tr("Match items whose website address appears in the target window's title."));
+                addCheckOption(subPage,
+                               matching,
+                               findWidget<QCheckBox>(generalWidget, "autoTypeHideExpiredEntryCheckBox"),
+                               Text::tr("Exclude expired items when picking a match for Auto-Type."));
                 addCheckOption(
                     subPage,
                     matching,
@@ -562,27 +578,24 @@ namespace Qafl::SettingsPages
                 }
 
                 auto timing = addSection(subPage, Text::tr("Timing"), "qaflSectionAutoTypeTiming");
-                addLabeledOption(
-                    subPage,
-                    timing,
-                    findWidget<QLabel>(generalWidget, "autoTypeStartDelayLabel"),
-                    findWidget<QSpinBox>(generalWidget, "autoTypeStartDelaySpinBox"),
-                    Text::tr("Wait this many milliseconds after switching windows before typing begins."),
-                    true);
-                addLabeledOption(
-                    subPage,
-                    timing,
-                    findWidget<QLabel>(generalWidget, "autoTypeDelayLabel"),
-                    findWidget<QSpinBox>(generalWidget, "autoTypeDelaySpinBox"),
-                    Text::tr("Pause this many milliseconds between each typed keystroke."),
-                    true);
-                addLabeledOption(
-                    subPage,
-                    timing,
-                    findWidget<QLabel>(generalWidget, "autoTypeRetypeLabel"),
-                    findWidget<QSpinBox>(generalWidget, "autoTypeRetypeTimeSpinBox"),
-                    Text::tr("Allow repeating the last Auto-Type item within this many seconds."),
-                    true);
+                addLabeledOption(subPage,
+                                 timing,
+                                 findWidget<QLabel>(generalWidget, "autoTypeStartDelayLabel"),
+                                 findWidget<QSpinBox>(generalWidget, "autoTypeStartDelaySpinBox"),
+                                 Text::tr("Wait this many milliseconds after switching windows before typing begins."),
+                                 true);
+                addLabeledOption(subPage,
+                                 timing,
+                                 findWidget<QLabel>(generalWidget, "autoTypeDelayLabel"),
+                                 findWidget<QSpinBox>(generalWidget, "autoTypeDelaySpinBox"),
+                                 Text::tr("Pause this many milliseconds between each typed keystroke."),
+                                 true);
+                addLabeledOption(subPage,
+                                 timing,
+                                 findWidget<QLabel>(generalWidget, "autoTypeRetypeLabel"),
+                                 findWidget<QSpinBox>(generalWidget, "autoTypeRetypeTimeSpinBox"),
+                                 Text::tr("Allow repeating the last Auto-Type item within this many seconds."),
+                                 true);
                 if (!available) {
                     timing.widget->hide();
                 } else {
@@ -590,27 +603,23 @@ namespace Qafl::SettingsPages
                 }
 
                 auto portals = addSection(subPage, Text::tr("Desktop portals"), "qaflSectionAutoTypePortals");
-                addCheckOption(
-                    subPage,
-                    portals,
-                    findWidget<QCheckBox>(generalWidget, "autoTypePreferDesktopPortalsCheckBox"),
-                    Text::tr("Use the Wayland desktop portal backend instead of X11 for Auto-Type."));
-                addCheckOption(
-                    subPage,
-                    portals,
-                    findWidget<QCheckBox>(generalWidget, "autoTypeDesktopPortalPersistConnectionCheckBox"),
-                    Text::tr("Keep the remote desktop portal session open after Auto-Type finishes."));
-                addCheckOption(
-                    subPage,
-                    portals,
-                    findWidget<QCheckBox>(generalWidget, "autoTypeDesktopPortalUseClipboardCheckBox"),
-                    Text::tr("Use the remote desktop portal when accessing the clipboard during Auto-Type."));
-                addLabeledOption(
-                    subPage,
-                    portals,
-                    findWidget<QLabel>(generalWidget, "autoTypeDesktopPortalPersistModeLabel"),
-                    findWidget<QComboBox>(generalWidget, "autoTypeDesktopPortalPersistModeComboBox"),
-                    Text::tr("Choose how long the desktop remembers your remote desktop permission."));
+                addCheckOption(subPage,
+                               portals,
+                               findWidget<QCheckBox>(generalWidget, "autoTypePreferDesktopPortalsCheckBox"),
+                               Text::tr("Use the Wayland desktop portal backend instead of X11 for Auto-Type."));
+                addCheckOption(subPage,
+                               portals,
+                               findWidget<QCheckBox>(generalWidget, "autoTypeDesktopPortalPersistConnectionCheckBox"),
+                               Text::tr("Keep the remote desktop portal session open after Auto-Type finishes."));
+                addCheckOption(subPage,
+                               portals,
+                               findWidget<QCheckBox>(generalWidget, "autoTypeDesktopPortalUseClipboardCheckBox"),
+                               Text::tr("Use the remote desktop portal when accessing the clipboard during Auto-Type."));
+                addLabeledOption(subPage,
+                                 portals,
+                                 findWidget<QLabel>(generalWidget, "autoTypeDesktopPortalPersistModeLabel"),
+                                 findWidget<QComboBox>(generalWidget, "autoTypeDesktopPortalPersistModeComboBox"),
+                                 Text::tr("Choose how long the desktop remembers your remote desktop permission."));
                 if (!available) {
                     portals.widget->hide();
                 } else {
@@ -646,9 +655,8 @@ namespace Qafl::SettingsPages
                 Type::apply(m_aboutTitle, Type::title);
                 identityCol->addWidget(m_aboutTitle);
 
-                auto* versionLabel = new QLabel(
-                    Text::tr("Version %1").arg(ltrIsolate(QStringLiteral(QAFL_VERSION_DISPLAY))),
-                    container);
+                auto* versionLabel =
+                    new QLabel(Text::tr("Version %1").arg(ltrIsolate(QStringLiteral(QAFL_VERSION_DISPLAY))), container);
                 versionLabel->setObjectName(QStringLiteral("qaflSettingsAboutVersion"));
                 versionLabel->setTextFormat(Qt::PlainText);
                 versionLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
@@ -656,8 +664,7 @@ namespace Qafl::SettingsPages
                 identityCol->addWidget(versionLabel);
 
                 auto* baseLabel = new QLabel(
-                    Text::tr("Based on KeePassXC %1").arg(ltrIsolate(QStringLiteral(KEEPASSXC_VERSION))),
-                    container);
+                    Text::tr("Based on KeePassXC %1").arg(ltrIsolate(QStringLiteral(KEEPASSXC_VERSION))), container);
                 baseLabel->setObjectName(QStringLiteral("qaflSettingsAboutBase"));
                 baseLabel->setTextFormat(Qt::PlainText);
                 baseLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
@@ -670,8 +677,7 @@ namespace Qafl::SettingsPages
                 layout->addLayout(headerRow);
 
                 auto* summary = new QLabel(
-                    Text::tr("Open your encrypted KeePassXC-compatible vault offline, without a Qafl account."),
-                    container);
+                    Text::tr("Open your encrypted KeePassXC-compatible vault offline, without a Qafl account."), container);
                 summary->setObjectName(QStringLiteral("qaflSettingsAboutSummary"));
                 summary->setTextFormat(Qt::PlainText);
                 summary->setWordWrap(true);
@@ -724,7 +730,7 @@ namespace Qafl::SettingsPages
                 auto* creditsRow = new QHBoxLayout();
                 creditsRow->setContentsMargins(0, Metrics::s(Metrics::Space2), 0, 0);
                 creditsRow->setSpacing(Metrics::s(10));
-#ifdef KPXC_FEATURE_NETWORK
+    #ifdef KPXC_FEATURE_NETWORK
                 auto* checkUpdatesButton = new QPushButton(Text::tr("Check for updates"), container);
                 checkUpdatesButton->setObjectName(QStringLiteral("qaflSettingsCheckUpdates"));
                 checkUpdatesButton->setAccessibleName(Text::tr("Check for updates"));
@@ -734,7 +740,7 @@ namespace Qafl::SettingsPages
                     Updater::UpdateDialog::openForCheck(m_dialog->window());
                 });
                 creditsRow->addWidget(checkUpdatesButton, 0);
-#endif
+    #endif
                 auto* creditsButton = new QPushButton(Text::tr("Credits and license…"), container);
                 creditsButton->setObjectName(QStringLiteral("qaflSettingsAboutDialogButton"));
                 creditsButton->setAccessibleName(Text::tr("Credits and license"));

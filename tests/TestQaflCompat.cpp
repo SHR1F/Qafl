@@ -1371,3 +1371,151 @@ void TestQaflCompat::testBenchVaultRoundTrip()
     QVERIFY(reopened);
     assertDatabasesEqual(bench.data(), reopened.data());
 }
+
+void TestQaflCompat::testOpensRustCoreVault()
+{
+    // Fixture written by the qafl-core Rust crate (see
+    // mobile/qafl-core/tests/generator.rs): KDBX 4.0, ChaCha20,
+    // Argon2id at low cost, gzip, password "qafl-core". It holds
+    // 3 groups and 5 entries, one entry with a custom protected
+    // field, one with an attachment, one with history and tags, an
+    // Arabic title, an emoji in the notes, and an unknown XML
+    // element on the history entry.
+    const QString sourcePath = dataPath(QStringLiteral("qafl-core/rust-written.kdbx"));
+    QVERIFY2(QFile::exists(sourcePath), qPrintable(QStringLiteral("Missing fixture %1").arg(sourcePath)));
+    auto key = passwordKey(QStringLiteral("qafl-core"));
+
+    // Returns the first mismatch found, empty when all fields match.
+    // Protected values are never included in the message.
+    const auto checkFields = [](Database* db) -> QString {
+        if (!db || !db->rootGroup()) {
+            return QStringLiteral("database or root group is null");
+        }
+        if (db->publicCustomData().value(QStringLiteral("RustCoreFixture")).toString()
+            != QStringLiteral("written-by-qafl-core")) {
+            return QStringLiteral("public custom data mismatch");
+        }
+        Group* root = db->rootGroup();
+        if (root->name() != QStringLiteral("RustVault")) {
+            return QStringLiteral("root group name mismatch");
+        }
+        if (root->children().size() != 2 || root->children().at(0)->name() != QStringLiteral("Banking")
+            || root->children().at(1)->name() != QStringLiteral("Personal")) {
+            return QStringLiteral("group structure mismatch");
+        }
+        if (root->entriesRecursive().size() != 5) {
+            return QStringLiteral("entry count mismatch");
+        }
+
+        Entry* arabic =
+            root->findEntryByUuid(QUuid::fromString(QStringLiteral("{10000000-0000-4000-8000-000000000011}")));
+        if (!arabic) {
+            return QStringLiteral("Arabic entry missing");
+        }
+        if (arabic->title() != QString::fromUtf8("حساب البنك")) {
+            return QStringLiteral("Arabic title mismatch");
+        }
+        if (arabic->username() != QStringLiteral("bank.user")) {
+            return QStringLiteral("Arabic entry username mismatch");
+        }
+        if (arabic->password() != QStringLiteral("bank-pass-123")) {
+            return QStringLiteral("Arabic entry password mismatch");
+        }
+        if (arabic->notes() != QString::fromUtf8("رصيد الحساب 💰")) {
+            return QStringLiteral("Arabic entry notes mismatch");
+        }
+
+        Entry* email =
+            root->findEntryByUuid(QUuid::fromString(QStringLiteral("{10000000-0000-4000-8000-000000000012}")));
+        if (!email) {
+            return QStringLiteral("custom-field entry missing");
+        }
+        if (!email->attributes()->contains(QStringLiteral("RecoveryCode"))) {
+            return QStringLiteral("custom field missing");
+        }
+        if (!email->attributes()->isProtected(QStringLiteral("RecoveryCode"))) {
+            return QStringLiteral("custom field is not protected");
+        }
+        if (email->attributes()->value(QStringLiteral("RecoveryCode")) != QStringLiteral("recovery-7890")) {
+            return QStringLiteral("custom field value mismatch");
+        }
+
+        Entry* document =
+            root->findEntryByUuid(QUuid::fromString(QStringLiteral("{10000000-0000-4000-8000-000000000013}")));
+        if (!document) {
+            return QStringLiteral("attachment entry missing");
+        }
+        if (document->attachments()->value(QStringLiteral("note.txt"))
+            != QByteArray("rust-core attachment payload\n")) {
+            return QStringLiteral("attachment bytes mismatch");
+        }
+
+        Entry* history =
+            root->findEntryByUuid(QUuid::fromString(QStringLiteral("{10000000-0000-4000-8000-000000000014}")));
+        if (!history) {
+            return QStringLiteral("history entry missing");
+        }
+        if (history->tags() != QStringLiteral("legacy archived")) {
+            return QStringLiteral("tags mismatch");
+        }
+        if (history->password() != QStringLiteral("new-password-2")) {
+            return QStringLiteral("history entry password mismatch");
+        }
+        if (history->historyItems().size() != 1) {
+            return QStringLiteral("history count mismatch");
+        }
+        if (history->historyItems().at(0)->password() != QStringLiteral("old-password-1")) {
+            return QStringLiteral("history entry old password mismatch");
+        }
+
+        Entry* rootEntry =
+            root->findEntryByUuid(QUuid::fromString(QStringLiteral("{10000000-0000-4000-8000-000000000015}")));
+        if (!rootEntry || rootEntry->title() != QStringLiteral("Root Entry")) {
+            return QStringLiteral("root entry mismatch");
+        }
+        return QString();
+    };
+
+    quint32 version = 0;
+    auto db = readViaKeePass2(sourcePath, key, &version);
+    QVERIFY2(db, qPrintable(QStringLiteral("KeePassXC reader rejected the Rust-written vault")));
+    QCOMPARE(version, KeePass2::FILE_VERSION_4);
+    QCOMPARE(db->cipher(), KeePass2::CIPHER_CHACHA20);
+    QCOMPARE(db->metadata()->name(), QStringLiteral("Rust Core Vault"));
+    const QString diff = checkFields(db.data());
+    QVERIFY2(diff.isEmpty(), qPrintable(diff));
+
+    // The fixture carries an unknown XML element (<FutureField>) on
+    // the history entry. KeePassXC's reader has no raw-data slot
+    // for unknown elements: KdbxXmlReader::parseEntry skips them
+    // via skipCurrentElement (src/format/KdbxXmlReader.cpp), so the
+    // element is preserved by the Rust core's model but dropped by
+    // the desktop reader. Assert the drop is clean: the element
+    // leaks neither into the entry's attributes nor its custom data.
+    Entry* history =
+        db->rootGroup()->findEntryByUuid(QUuid::fromString(QStringLiteral("{10000000-0000-4000-8000-000000000014}")));
+    QVERIFY(history);
+    QVERIFY(!history->attributes()->contains(QStringLiteral("FutureField")));
+    QVERIFY(!history->customData()->contains(QStringLiteral("FutureField")));
+
+    // Save through the normal desktop writer and reopen, proving
+    // the desktop accepts the Rust output end to end.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString outPath = QDir(dir.path()).filePath(QStringLiteral("rust-core-resaved.kdbx"));
+    {
+        QFile outFile(outPath);
+        QVERIFY(outFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        KeePass2Writer writer;
+        QVERIFY2(writer.writeDatabase(&outFile, db.data()),
+                 qPrintable(QStringLiteral("Desktop writer failed: %1").arg(writer.errorString())));
+        outFile.close();
+    }
+
+    quint32 resavedVersion = 0;
+    auto reopened = readViaKeePass2(outPath, key, &resavedVersion);
+    QVERIFY2(reopened, qPrintable(QStringLiteral("Reopen of desktop-resaved vault failed")));
+    QCOMPARE(resavedVersion, KeePass2::FILE_VERSION_4);
+    const QString resavedDiff = checkFields(reopened.data());
+    QVERIFY2(resavedDiff.isEmpty(), qPrintable(resavedDiff));
+}

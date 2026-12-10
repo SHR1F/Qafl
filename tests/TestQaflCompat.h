@@ -41,6 +41,8 @@ private slots:
 
     void testBenchVaultRoundTrip();
 
+    void testOpensRustCoreVault();
+
 private:
     static QString dataPath(const QString& name);
 };

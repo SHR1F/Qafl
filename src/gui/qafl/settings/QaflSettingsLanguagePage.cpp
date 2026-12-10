@@ -135,68 +135,20 @@ namespace Qafl::SettingsPages
 
     namespace detail
     {
-            void SettingsController::buildLanguagePage(QWidget* generalWidget, QWidget* generalContents)
+            void SettingsController::buildLanguageSection(CalmPage& page, QWidget* generalWidget, QWidget* generalContents)
             {
-                auto page = createScrollPage(m_stack, "qaflSettingsLanguageScroll", "qaflSettingsLanguagePage");
-                makePageTitle(page, Text::tr("Language"));
-
-                auto language = addSection(page, Text::tr("Display language"), "qaflSectionLanguage");
+                auto language = addSection(page, Text::tr("Language"), "qaflSectionLanguage");
                 if (auto* restartHint = findWidget<QLabel>(generalContents, "languageLabel_3", generalWidget)) {
                     restartHint->hide();
                 }
 
                 m_languageCombo = findWidget<QComboBox>(generalContents, "languageComboBox", generalWidget);
-                m_languageQuickSeg = new SettingsSegmented(language.card);
-                m_languageQuickSeg->setObjectName(QStringLiteral("qaflLanguageQuickSegmented"));
-                auto* enBtn = m_languageQuickSeg->addSegment(
-                    QStringLiteral("qaflLangQuickEn"),
-                    QStringLiteral("English"),
-                    QStringLiteral("en"),
-                    Text::tr("Switch Qafl display language to English."));
-                auto* arBtn = m_languageQuickSeg->addSegment(
-                    QStringLiteral("qaflLangQuickAr"),
-                    QString::fromUtf8("\xD8\xA7\xD9\x84\xD8\xB9\xD8\xB1\xD8\xA8\xD9\x8A\xD8\xA9"),
-                    QStringLiteral("ar"),
-                    Text::tr("Switch Qafl display language to Arabic."));
-                const auto pickQuickLang = [this](const QString& code) {
-                    if (!m_languageCombo) {
-                        return;
-                    }
-                    int idx = m_languageCombo->findData(code);
-                    if (idx < 0) {
-                        for (int i = 0; i < m_languageCombo->count(); ++i) {
-                            if (m_languageCombo->itemData(i).toString().startsWith(code + QLatin1Char('_'))) {
-                                idx = i;
-                                break;
-                            }
-                        }
-                    }
-                    if (idx >= 0) {
-                        m_languageCombo->setCurrentIndex(idx);
-                    }
-                };
-                connect(enBtn, &QToolButton::clicked, this, [pickQuickLang] { pickQuickLang(QStringLiteral("en")); });
-                connect(arBtn, &QToolButton::clicked, this, [pickQuickLang] { pickQuickLang(QStringLiteral("ar")); });
-                addSettingsRow(
-                    page,
-                    language,
-                    Text::tr("Quick switch"),
-                    Text::tr("Qafl is designed natively for English (LTR) and Arabic (RTL)."),
-                    m_languageQuickSeg);
-                page.tabOrder.append(enBtn);
-                page.tabOrder.append(arBtn);
-
-                if (m_languageCombo) {
-                    connect(m_languageCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this] {
-                        syncLanguageQuickSegment();
-                    });
+                auto* languageLabel = findWidget<QLabel>(generalContents, "languageLabel_2", generalWidget);
+                if (languageLabel) {
+                    languageLabel->setText(Text::tr("Display language"));
                 }
                 addLabeledOption(
-                    page,
-                    language,
-                    findWidget<QLabel>(generalContents, "languageLabel_2", generalWidget),
-                    m_languageCombo,
-                    Text::tr("Choose any supported display language. Restart Qafl to apply a language change."));
+                    page, language, languageLabel, m_languageCombo, Text::tr("Restart Qafl to apply a language change."));
                 finalizeSection(language);
 
                 // Non-modal inline restart banner (shown only when a language change is pending).
@@ -206,7 +158,8 @@ namespace Qafl::SettingsPages
                 auto* bannerLayout = new QHBoxLayout(m_languageRestartBanner);
                 bannerLayout->setContentsMargins(Metrics::margins(14, 10));
                 bannerLayout->setSpacing(Metrics::s(Metrics::Space3));
-                auto* bannerLabel = new QLabel(Text::tr("Restart Qafl to apply the new display language."), m_languageRestartBanner);
+                auto* bannerLabel =
+                    new QLabel(Text::tr("Restart Qafl to apply the new display language."), m_languageRestartBanner);
                 bannerLabel->setWordWrap(true);
                 bannerLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
                 Type::apply(bannerLabel, Type::bodyStrong);
@@ -225,24 +178,6 @@ namespace Qafl::SettingsPages
                 m_languageRestartBanner->hide();
                 page.layout->addWidget(m_languageRestartBanner);
                 page.tabOrder.append(restartBtn);
-
-                recordTabOrder(page.tabOrder);
-                registerPage(Text::tr("Language"), "web", page.scroll);
-            }
-
-            void SettingsController::syncLanguageQuickSegment()
-            {
-                if (!m_languageQuickSeg || !m_languageCombo) {
-                    return;
-                }
-                const QString code = m_languageCombo->currentData().toString();
-                if (code == QLatin1String("ar") || code.startsWith(QLatin1String("ar_"))) {
-                    m_languageQuickSeg->setCurrentValue(QStringLiteral("ar"));
-                } else if (code == QLatin1String("en") || code.startsWith(QLatin1String("en_"))) {
-                    m_languageQuickSeg->setCurrentValue(QStringLiteral("en"));
-                } else {
-                    m_languageQuickSeg->setCurrentValue(QVariant());
-                }
             }
     } // namespace detail
 } // namespace Qafl::SettingsPages

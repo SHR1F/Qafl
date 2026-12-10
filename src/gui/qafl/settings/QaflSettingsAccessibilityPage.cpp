@@ -135,13 +135,10 @@ namespace Qafl::SettingsPages
 
     namespace detail
     {
-            void SettingsController::buildAccessibilityPage()
+            void SettingsController::buildAccessibilitySection(CalmPage& page)
             {
-                auto page = createScrollPage(m_stack, "qaflSettingsAccessScroll", "qaflSettingsAccessPage");
-                makePageTitle(page, Text::tr("Accessibility"));
-
-                auto motionSec = addSection(page, Text::tr("Motion and focus"), "qaflSectionAccessMotion");
-                m_reduceMotionCheck = new QCheckBox(Text::tr("Reduce motion"), motionSec.card);
+                auto accessSection = addSection(page, Text::tr("Accessibility"), "qaflSectionAccessMotion");
+                m_reduceMotionCheck = new QCheckBox(Text::tr("Reduce motion"), accessSection.card);
                 m_reduceMotionCheck->setObjectName(QStringLiteral("qaflReduceMotionCheckBox"));
                 m_reduceMotionCheck->setChecked(Settings::reduceMotion());
                 connect(m_reduceMotionCheck, &QCheckBox::toggled, this, &Settings::setReduceMotion);
@@ -149,13 +146,9 @@ namespace Qafl::SettingsPages
                     const QSignalBlocker blocker(m_reduceMotionCheck);
                     m_reduceMotionCheck->setChecked(Settings::reduceMotion());
                 });
-                addCheckOption(
-                    page,
-                    motionSec,
-                    m_reduceMotionCheck,
-                    Text::tr("Turn off toggle animations, fades, and the unlock shake. Also follows Windows animation settings."));
+                addCheckOption(page, accessSection, m_reduceMotionCheck, QString());
 
-                m_focusRingsCheck = new QCheckBox(Text::tr("Always show focus rings"), motionSec.card);
+                m_focusRingsCheck = new QCheckBox(Text::tr("Always show focus outlines"), accessSection.card);
                 m_focusRingsCheck->setObjectName(QStringLiteral("qaflAlwaysShowFocusRingsCheckBox"));
                 m_focusRingsCheck->setChecked(Settings::alwaysShowFocusRings());
                 connect(m_focusRingsCheck, &QCheckBox::toggled, this, &Settings::setAlwaysShowFocusRings);
@@ -163,66 +156,34 @@ namespace Qafl::SettingsPages
                     const QSignalBlocker blocker(m_focusRingsCheck);
                     m_focusRingsCheck->setChecked(Settings::alwaysShowFocusRings());
                 });
-                addCheckOption(
-                    page,
-                    motionSec,
-                    m_focusRingsCheck,
-                    Text::tr("Keep keyboard focus outlines visible on controls even after clicking with a mouse."));
-                finalizeSection(motionSec);
+                addCheckOption(page, accessSection, m_focusRingsCheck, QString());
 
-                auto displaySec = addSection(page, Text::tr("Contrast and text size"), "qaflSectionAccessDisplay");
-                m_highContrastSeg = new SettingsSegmented(displaySec.card);
-                m_highContrastSeg->setObjectName(QStringLiteral("qaflHighContrastSegmented"));
-                auto* hcAuto = m_highContrastSeg->addSegment(
-                    QStringLiteral("qaflHighContrastAuto"),
-                    Text::tr("System"),
-                    int(Settings::ThemeOverride::None),
-                    Text::tr("Follow system high-contrast settings automatically."));
-                auto* hcLight = m_highContrastSeg->addSegment(
-                    QStringLiteral("qaflHighContrastLight"),
-                    MainWindow::tr("Light"),
-                    int(Settings::ThemeOverride::HighContrastLight),
-                    Text::tr("Use Qafl's AAA high-contrast light palette."));
-                auto* hcDark = m_highContrastSeg->addSegment(
-                    QStringLiteral("qaflHighContrastDark"),
-                    MainWindow::tr("Dark"),
-                    int(Settings::ThemeOverride::HighContrastDark),
-                    Text::tr("Use Qafl's AAA high-contrast dark palette."));
-                const auto applyHc = [](Settings::ThemeOverride ov) {
-                    Settings::setThemeOverride(ov);
+                m_highContrastCombo = new QComboBox(accessSection.card);
+                m_highContrastCombo->setObjectName(QStringLiteral("qaflHighContrastCombo"));
+                m_highContrastCombo->addItem(Text::tr("System"), int(Settings::ThemeOverride::None));
+                m_highContrastCombo->addItem(MainWindow::tr("Light"), int(Settings::ThemeOverride::HighContrastLight));
+                m_highContrastCombo->addItem(MainWindow::tr("Dark"), int(Settings::ThemeOverride::HighContrastDark));
+                m_highContrastCombo->setCurrentIndex(m_highContrastCombo->findData(int(Settings::themeOverride())));
+                connect(m_highContrastCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int index) {
+                    const auto override =
+                        static_cast<Settings::ThemeOverride>(m_highContrastCombo->itemData(index).toInt());
+                    Settings::setThemeOverride(override);
                     if (auto* app = kpxcApp) {
                         app->applyTheme();
                     }
-                };
-                connect(hcAuto, &QToolButton::clicked, this, [applyHc] { applyHc(Settings::ThemeOverride::None); });
-                connect(hcLight, &QToolButton::clicked, this, [applyHc] { applyHc(Settings::ThemeOverride::HighContrastLight); });
-                connect(hcDark, &QToolButton::clicked, this, [applyHc] { applyHc(Settings::ThemeOverride::HighContrastDark); });
-                connect(&Settings::changes(), &Settings::Changes::themeOverrideChanged, m_highContrastSeg, [this] {
-                    m_highContrastSeg->setCurrentValue(int(Settings::themeOverride()));
                 });
-                m_highContrastSeg->setCurrentValue(int(Settings::themeOverride()));
-                addSettingsRow(
-                    page,
-                    displaySec,
-                    Text::tr("High contrast"),
-                    Text::tr("Windows contrast themes switch Qafl automatically, or override high contrast here."),
-                    m_highContrastSeg);
-                page.tabOrder.append(hcAuto);
-                page.tabOrder.append(hcLight);
-                page.tabOrder.append(hcDark);
-
-                m_accessZoom = new ZoomControl(QStringLiteral("qaflAccessZoom"), displaySec.card);
-                addSettingsRow(
-                    page,
-                    displaySec,
-                    Text::tr("Text size and zoom"),
-                    Text::tr("Adjust overall interface scale between 85% and 150%."),
-                    m_accessZoom);
-                m_accessZoom->appendToTabOrder(page.tabOrder);
-                finalizeSection(displaySec);
-
-                recordTabOrder(page.tabOrder);
-                registerPage(Text::tr("Accessibility"), "password-show-on", page.scroll);
+                connect(&Settings::changes(), &Settings::Changes::themeOverrideChanged, m_highContrastCombo, [this] {
+                    const QSignalBlocker blocker(m_highContrastCombo);
+                    m_highContrastCombo->setCurrentIndex(m_highContrastCombo->findData(int(Settings::themeOverride())));
+                });
+                auto* highContrastLabel = new QLabel(Text::tr("High contrast"), accessSection.card);
+                highContrastLabel->setObjectName(QStringLiteral("qaflHighContrastLabel"));
+                addLabeledOption(page,
+                                 accessSection,
+                                 highContrastLabel,
+                                 m_highContrastCombo,
+                                 Text::tr("Follow your system, or override with a high-contrast theme."));
+                finalizeSection(accessSection);
             }
     } // namespace detail
 } // namespace Qafl::SettingsPages

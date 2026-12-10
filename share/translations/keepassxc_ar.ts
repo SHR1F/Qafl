@@ -5042,7 +5042,39 @@ Would you like to overwrite the existing attachment?</source>
     <message>
         <source>Edited %1 · Logo: %2</source>
         <translation>آخر تعديل %1 · الشعار: %2</translation>
+    </message>    <message>
+        <source>Add one-time code</source>
+        <translation>أضف رمزًا لمرة واحدة</translation>
     </message>
+    <message>
+        <source>History</source>
+        <translation>التاريخ</translation>
+    </message>
+    <message>
+        <source>Attach a file</source>
+        <translation>إرفاق ملف</translation>
+    </message>
+    <message>
+        <source>Auto-Type</source>
+        <translation>الكتابة التلقائية</translation>
+    </message>
+    <message>
+        <source>Copy %1</source>
+        <translation>نسخ %1</translation>
+    </message>
+    <message>
+        <source>Show less</source>
+        <translation>عرض أقل</translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation>عرض المزيد</translation>
+    </message>
+    <message>
+        <source>Edited %1</source>
+        <translation>آخر تعديل %1</translation>
+    </message>
+
 </context>
 <context>
     <name>EntryURLModel</name>
@@ -13153,6 +13185,97 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>SHA-1(password) = [5BAA6: sent to HIBP] + [35 chars stay offline]</source>
         <translation>SHA-1(كلمة المرور) = [5BAA6: يُرسل إلى HIBP] + [35 حرفًا تبقى على جهازك]</translation>
     </message>
+    <message numerus="yes">
+        <source>%n items need attention</source>
+        <translation>
+            <numerusform>لا عناصر تحتاج إلى انتباه</numerusform>
+            <numerusform>عنصر واحد يحتاج إلى انتباه</numerusform>
+            <numerusform>عنصران يحتاجان إلى انتباه</numerusform>
+            <numerusform>%n عناصر تحتاج إلى انتباه</numerusform>
+            <numerusform>%n عنصرًا يحتاج إلى انتباه</numerusform>
+            <numerusform>%n عنصر يحتاج إلى انتباه</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 item needs attention</source>
+        <translation>عنصر واحد يحتاج إلى انتباه</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more checks passed</source>
+        <translation>
+            <numerusform>لم ينجح أي فحص إضافي</numerusform>
+            <numerusform>فحص إضافي واحد ناجح</numerusform>
+            <numerusform>فحصان إضافيان ناجحان</numerusform>
+            <numerusform>%n فحوصات إضافية ناجحة</numerusform>
+            <numerusform>%n فحصًا إضافيًا ناجحًا</numerusform>
+            <numerusform>%n فحص إضافي ناجح</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Last checked %1</source>
+        <translation>آخر فحص %1</translation>
+    </message>
+    <message>
+        <source>just now</source>
+        <translation>الآن</translation>
+    </message>
+    <message>
+        <source>1 minute ago</source>
+        <translation>قبل دقيقة واحدة</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n minutes ago</source>
+        <translation>
+            <numerusform>الآن</numerusform>
+            <numerusform>قبل دقيقة واحدة</numerusform>
+            <numerusform>قبل دقيقتين</numerusform>
+            <numerusform>قبل %n دقائق</numerusform>
+            <numerusform>قبل %n دقيقةً</numerusform>
+            <numerusform>قبل %n دقيقة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 hour ago</source>
+        <translation>قبل ساعة واحدة</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n hours ago</source>
+        <translation>
+            <numerusform>الآن</numerusform>
+            <numerusform>قبل ساعة واحدة</numerusform>
+            <numerusform>قبل ساعتين</numerusform>
+            <numerusform>قبل %n ساعات</numerusform>
+            <numerusform>قبل %n ساعةً</numerusform>
+            <numerusform>قبل %n ساعة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 day ago</source>
+        <translation>قبل يوم واحد</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n days ago</source>
+        <translation>
+            <numerusform>الآن</numerusform>
+            <numerusform>قبل يوم واحد</numerusform>
+            <numerusform>قبل يومين</numerusform>
+            <numerusform>قبل %n أيام</numerusform>
+            <numerusform>قبل %n يومًا</numerusform>
+            <numerusform>قبل %n يوم</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Reused ×%1</source>
+        <translation>مُعاد استخدامه ×%1</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>تحديث</translation>
+    </message>
+    <message>
+        <source>Use the arrow keys to move between items and actions. Press Enter to open an item and Delete to ignore it.</source>
+        <translation>استخدم مفاتيح الأسهم للتنقل بين العناصر والإجراءات. اضغط Enter لفتح عنصر وDelete لتجاهله.</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::SafetySummary</name>
@@ -13314,7 +13437,11 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Reused (%1)</source>
         <translation>مكررة (%1)</translation>
+    </message>    <message>
+        <source>Change password</source>
+        <translation>تغيير كلمة المرور</translation>
     </message>
+
 </context>
 <context>
     <name>Qafl::Shell</name>
@@ -15679,6 +15806,286 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <source>Windows Hello is not set up on this PC. Set up a PIN or fingerprint in Windows Settings to use Convenient or Balanced unlock.</source>
         <translation>لم يتم إعداد Windows Hello على هذا الجهاز. أعدّ رمز PIN أو بصمة الإصبع من إعدادات ويندوز لاستخدام وضع الفتح المريح أو المتوازن.</translation>
     </message>
+    <message>
+        <source>Startup</source>
+        <translation>بدء التشغيل</translation>
+    </message>
+    <message>
+        <source>Open to</source>
+        <translation>الفتح عند</translation>
+    </message>
+    <message>
+        <source>Start when you sign in</source>
+        <translation>البدء عند تسجيل الدخول</translation>
+    </message>
+    <message>
+        <source>Show in system tray</source>
+        <translation>إظهار في علبة النظام</translation>
+    </message>
+    <message>
+        <source>Keep running when closed</source>
+        <translation>الاستمرار في العمل عند الإغلاق</translation>
+    </message>
+    <message>
+        <source>Browser autofill and cloud sync keep working. Quit from the tray.</source>
+        <translation>يستمر الملء التلقائي في المتصفح ومزامنة السحابة في العمل. اختر الخروج من علبة النظام.</translation>
+    </message>
+    <message>
+        <source>Saving</source>
+        <translation>الحفظ</translation>
+    </message>
+    <message>
+        <source>Save changes automatically</source>
+        <translation>حفظ التغييرات تلقائيًا</translation>
+    </message>
+    <message>
+        <source>Ask before deleting items</source>
+        <translation>السؤال قبل حذف العناصر</translation>
+    </message>
+    <message>
+        <source>Remember recent vaults</source>
+        <translation>تذكّر الخزنات الأخيرة</translation>
+    </message>
+    <message>
+        <source>Reopen them at startup</source>
+        <translation>إعادة فتحها عند بدء التشغيل</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>المظهر</translation>
+    </message>
+    <message>
+        <source>Follow your system, or choose a theme.</source>
+        <translation>اتبع النظام، أو اختر مظهرًا.</translation>
+    </message>
+    <message>
+        <source>Surface style</source>
+        <translation>نمط الأسطح</translation>
+    </message>
+    <message>
+        <source>Restart Qafl to apply a language change.</source>
+        <translation>أعد تشغيل قفل لتطبيق تغيير اللغة.</translation>
+    </message>
+    <message>
+        <source>Always show focus outlines</source>
+        <translation>إظهار إطارات التركيز دائمًا</translation>
+    </message>
+    <message>
+        <source>Follow your system, or override with a high-contrast theme.</source>
+        <translation>اتبع النظام، أو تجاوز بمظهر عالي التباين.</translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation>إلغاء القفل</translation>
+    </message>
+    <message>
+        <source>Unlock with Touch ID</source>
+        <translation>إلغاء القفل بـ Touch ID</translation>
+    </message>
+    <message>
+        <source>Unlock with Windows Hello</source>
+        <translation>إلغاء القفل بـ Windows Hello</translation>
+    </message>
+    <message>
+        <source>Open a locked vault with your face, fingerprint or PIN.</source>
+        <translation>افتح خزنة مقفلة بوجهك أو بصمة إصبعك أو رمز PIN.</translation>
+    </message>
+    <message>
+        <source>Open a locked vault with your fingerprint.</source>
+        <translation>افتح خزنة مقفلة ببصمة إصبعك.</translation>
+    </message>
+    <message>
+        <source>Clear clipboard after</source>
+        <translation>مسح الحافظة بعد</translation>
+    </message>
+    <message>
+        <source>Lock after inactivity</source>
+        <translation>القفل بعد الخمول</translation>
+    </message>
+    <message>
+        <source>Lock when the computer locks</source>
+        <translation>القفل عند قفل الكمبيوتر</translation>
+    </message>
+    <message>
+        <source>Locking and privacy</source>
+        <translation>القفل والخصوصية</translation>
+    </message>
+    <message>
+        <source>Lock when switching users</source>
+        <translation>القفل عند تبديل المستخدمين</translation>
+    </message>
+    <message>
+        <source>Lock when minimized</source>
+        <translation>القفل عند التصغير</translation>
+    </message>
+    <message>
+        <source>Mask passwords while editing</source>
+        <translation>إخفاء كلمات المرور أثناء التحرير</translation>
+    </message>
+    <message>
+        <source>Hide passwords in item details</source>
+        <translation>إخفاء كلمات المرور في تفاصيل العنصر</translation>
+    </message>
+    <message>
+        <source>Hide one-time codes in item details</source>
+        <translation>إخفاء الرموز لمرة واحدة في تفاصيل العنصر</translation>
+    </message>
+    <message>
+        <source>Hide notes in item details</source>
+        <translation>إخفاء الملاحظات في تفاصيل العنصر</translation>
+    </message>
+    <message>
+        <source>Back up before every save</source>
+        <translation>النسخ الاحتياطي قبل كل حفظ</translation>
+    </message>
+    <message>
+        <source>Backup location</source>
+        <translation>موقع النسخ الاحتياطي</translation>
+    </message>
+    <message>
+        <source>Use {DB_FILENAME} for the vault name.</source>
+        <translation>استخدم {DB_FILENAME} لاسم الخزنة.</translation>
+    </message>
+    <message>
+        <source>Opens a copy; your current vault is untouched.</source>
+        <translation>يفتح نسخة؛ لا تتأثر خزنتك الحالية.</translation>
+    </message>
+    <message>
+        <source>Your vault stays on this PC.</source>
+        <translation>تبقى خزنتك على هذا الكمبيوتر.</translation>
+    </message>
+    <message>
+        <source>Recommended. Works offline and syncs automatically.</source>
+        <translation>موصى به. يعمل دون إنترنت ويتزامن تلقائيًا.</translation>
+    </message>
+    <message>
+        <source>Kept in your cloud; the local cache is wiped on lock.</source>
+        <translation>محفوظ في سحابتك؛ تُمحى الذاكرة المؤقتة المحلية عند القفل.</translation>
+    </message>
+    <message>
+        <source>Only your encrypted vault file is uploaded.</source>
+        <translation>يُرفع فقط ملف خزنتك المشفّر.</translation>
+    </message>
+    <message>
+        <source>From 1Password, Bitwarden, Proton Pass, browsers or KeePass.</source>
+        <translation>من 1Password وBitwarden وProton Pass والمتصفحات أو KeePass.</translation>
+    </message>
+    <message>
+        <source>Save a full encrypted .kdbx copy of your open vault.</source>
+        <translation>احفظ نسخة .kdbx مشفّرة كاملة من خزنتك المفتوحة.</translation>
+    </message>
+    <message>
+        <source>Startup and saving</source>
+        <translation>بدء التشغيل والحفظ</translation>
+    </message>
+    <message>
+        <source>Hide to tray when minimized</source>
+        <translation>الإخفاء في العلبة عند التصغير</translation>
+    </message>
+    <message>
+        <source>Start minimized</source>
+        <translation>البدء مصغّرًا</translation>
+    </message>
+    <message>
+        <source>Save before locking</source>
+        <translation>الحفظ قبل القفل</translation>
+    </message>
+    <message>
+        <source>Remember key files and hardware keys</source>
+        <translation>تذكّر ملفات المفاتيح والمفاتيح المادية</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>العرض</translation>
+    </message>
+    <message>
+        <source>Font family</source>
+        <translation>عائلة الخط</translation>
+    </message>
+    <message>
+        <source>Use Qafl&apos;s bundled font, or your system font.</source>
+        <translation>استخدم خط قفل المرفق أو خط نظامك.</translation>
+    </message>
+    <message>
+        <source>Font size</source>
+        <translation>حجم الخط</translation>
+    </message>
+    <message>
+        <source>List style</source>
+        <translation>نمط القائمة</translation>
+    </message>
+    <message>
+        <source>Cards with a details panel, or classic columns.</source>
+        <translation>بطاقات مع لوحة تفاصيل، أو أعمدة كلاسيكية.</translation>
+    </message>
+    <message>
+        <source>Icon style</source>
+        <translation>نمط الأيقونات</translation>
+    </message>
+    <message>
+        <source>Qafl outline icons, or classic coloured icons.</source>
+        <translation>أيقونات قفل المحددة، أو أيقونات كلاسيكية ملوّنة.</translation>
+    </message>
+    <message>
+        <source>Letter tiles</source>
+        <translation>مربعات الحروف</translation>
+    </message>
+    <message>
+        <source>Show letter tiles for items without a custom icon.</source>
+        <translation>إظهار مربعات الحروف للعناصر بلا أيقونة مخصصة.</translation>
+    </message>
+    <message>
+        <source>Use imported folder icons instead of outline folders.</source>
+        <translation>استخدم أيقونات مجلدات مستوردة بدل المجلدات المحددة.</translation>
+    </message>
+    <message>
+        <source>Colour password characters</source>
+        <translation>تلوين أحرف كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Highlight letters, digits and symbols in different colours.</source>
+        <translation>تمييز الحروف والأرقام والرموز بألوان مختلفة.</translation>
+    </message>
+    <message>
+        <source>Monospace notes</source>
+        <translation>ملاحظات بخط ثابت العرض</translation>
+    </message>
+    <message>
+        <source>Show notes in a fixed-width font.</source>
+        <translation>إظهار الملاحظات بخط ثابت العرض.</translation>
+    </message>
+    <message>
+        <source>Built-in saved searches</source>
+        <translation>عمليات بحث محفوظة مدمجة</translation>
+    </message>
+    <message>
+        <source>Show built-in saved searches in the sidebar.</source>
+        <translation>إظهار عمليات البحث المحفوظة المدمجة في الشريط الجانبي.</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>الملفات</translation>
+    </message>
+    <message>
+        <source>Reload when the file changes on disk</source>
+        <translation>إعادة التحميل عند تغيّر الملف على القرص</translation>
+    </message>
+    <message>
+        <source>Application settings</source>
+        <translation>إعدادات التطبيق</translation>
+    </message>
+    <message>
+        <source>Restore preferences from a saved .ini file.</source>
+        <translation>استعادة التفضيلات من ملف .ini محفوظ.</translation>
+    </message>
+    <message>
+        <source>Restore defaults. Your vaults are untouched.</source>
+        <translation>استعادة القيم الافتراضية. لا تتأثر خزناتك.</translation>
+    </message>
+    <message>
+        <source>More in Advanced</source>
+        <translation>المزيد في المتقدم</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Import</name>
@@ -16328,7 +16735,35 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>Open</source>
         <translation>مفتوحة</translation>
+    </message>    <message>
+        <source>Save (%1)</source>
+        <translation>حفظ (%1)</translation>
     </message>
+    <message>
+        <source>More options</source>
+        <translation>خيارات إضافية</translation>
+    </message>
+    <message>
+        <source>Advanced: Auto-Type, history, expiry</source>
+        <translation>متقدم: الكتابة التلقائية، السجلّ، الانتهاء</translation>
+    </message>
+    <message>
+        <source>Paste a setup key or otpauth:// link</source>
+        <translation>الصق مفتاح إعداد أو رابط otpauth://</translation>
+    </message>
+    <message>
+        <source>Scan QR code</source>
+        <translation>مسح رمز QR</translation>
+    </message>
+    <message>
+        <source>Set up step by step</source>
+        <translation>الإعداد خطوة بخطوة</translation>
+    </message>
+    <message>
+        <source>One-time code saved</source>
+        <translation>تم حفظ الرمز لمرة واحدة</translation>
+    </message>
+
 </context>
 <context>
     <name>Qafl::Home</name>

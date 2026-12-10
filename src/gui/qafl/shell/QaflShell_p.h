@@ -173,6 +173,15 @@ namespace Qafl::Shell
             return total;
         }
 
+        inline QFont tabularCaptionFont()
+        {
+            auto font = Type::caption();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+            font.setFeature(QFont::Tag("tnum"), 1);
+#endif
+            return font;
+        }
+
         inline QString tooltip(const QString& label, const QKeySequence& shortcut)
         {
             if (shortcut.isEmpty()) {
@@ -555,6 +564,7 @@ namespace Qafl::Shell
                 : QToolButton(parent)
             {
                 setObjectName(QLatin1String(name));
+                setProperty("qaflCount", -1);
                 setText(label);
                 setAccessibleName(label);
                 setToolTip(label);
@@ -590,6 +600,7 @@ namespace Qafl::Shell
             {
                 if (m_count != count) {
                     m_count = count;
+                    setProperty("qaflCount", count);
                     update();
                 }
             }
@@ -736,7 +747,7 @@ namespace Qafl::Shell
                 }
 
                 int trailingReserve = 12;
-                if (m_count >= 0) {
+                if (m_count > 0) {
                     const QString countText = QString::number(m_count);
                     if (m_warningBadge && m_count > 0) {
                         const QFont badgeFont = Type::badge();
@@ -755,7 +766,7 @@ namespace Qafl::Shell
                         painter.restore();
                         trailingReserve = 10 + pillW + 8;
                     } else {
-                        const QFont countFont = Type::caption();
+                        const QFont countFont = tabularCaptionFont();
                         const int countWidth = QFontMetrics(countFont).horizontalAdvance(countText);
                         const QRect countRect = visual(QRect(width() - 12 - countWidth, 0, countWidth, height()));
                         painter.setFont(countFont);
@@ -1281,69 +1292,6 @@ namespace Qafl::Shell
             Slot m_fading;
         };
 
-        struct FolderBadgeSpec
-        {
-            QString iconName;
-            QColor accent;
-            QColor bg;
-        };
-
-        inline FolderBadgeSpec folderBadgeSpec(const QString& title, bool expanded, const Tokens& colors)
-        {
-            const bool dark = isDark();
-            const QString lower = title.toLower();
-            const auto makeSoft = [dark](QRgb lightFg, QRgb darkFg, const char* icon) -> FolderBadgeSpec {
-                const QColor fg(dark ? darkFg : lightFg);
-                QColor bg = fg;
-                bg.setAlphaF(dark ? 0.22 : 0.14);
-                return {QLatin1String(icon), fg, bg};
-            };
-            if (lower.contains(QLatin1String("personal")) || lower.contains(QLatin1String("private"))
-                || lower.contains(QStringLiteral("شخصي"))) {
-                return makeSoft(0x0B8769, 0x3FBF94, "user-round");
-            }
-            if (lower.contains(QLatin1String("home")) || lower.contains(QLatin1String("family"))
-                || lower.contains(QStringLiteral("المنزل")) || lower.contains(QStringLiteral("العائلة"))) {
-                return makeSoft(0x0D9488, 0x2DD4BF, "house");
-            }
-            if (lower.contains(QLatin1String("financ")) || lower.contains(QLatin1String("bank"))
-                || lower.contains(QLatin1String("money")) || lower.contains(QLatin1String("payment"))
-                || lower.contains(QLatin1String("card")) || lower.contains(QStringLiteral("المالية"))
-                || lower.contains(QStringLiteral("بنك"))) {
-                return makeSoft(0xB47B09, 0xEAB308, "banknote");
-            }
-            if (lower.contains(QLatin1String("social")) || lower.contains(QLatin1String("media"))
-                || lower.contains(QLatin1String("communit")) || lower.contains(QStringLiteral("تواصل"))) {
-                return makeSoft(0x0284C7, 0x38BDF8, "globe");
-            }
-            if (lower.contains(QLatin1String("subscrip")) || lower.contains(QLatin1String("bill"))
-                || lower.contains(QLatin1String("shop")) || lower.contains(QStringLiteral("اشتراكات"))) {
-                return makeSoft(0xC2620A, 0xFB923C, "bookmark");
-            }
-            if (lower.contains(QLatin1String("work")) || lower.contains(QLatin1String("dev"))
-                || lower.contains(QLatin1String("code")) || lower.contains(QLatin1String("server"))
-                || lower.contains(QLatin1String("tech")) || lower.contains(QStringLiteral("العمل"))
-                || lower.contains(QStringLiteral("برمجة"))) {
-                return makeSoft(0x4F46E5, 0x818CF8, "terminal");
-            }
-            if (lower.contains(QLatin1String("mail")) || lower.contains(QStringLiteral("بريد"))) {
-                return makeSoft(0x7C3AED, 0xA78BFA, "mail-open");
-            }
-            if (lower.contains(QLatin1String("import")) || lower.contains(QLatin1String("1password"))
-                || lower.contains(QLatin1String("archive")) || lower.contains(QLatin1String("backup"))
-                || lower.contains(QStringLiteral("استيراد")) || lower.contains(QStringLiteral("أرشيف"))) {
-                return makeSoft(0x475569, 0x94A3B8, "folder-archive");
-            }
-            if (lower.contains(QLatin1String("login")) || lower.contains(QLatin1String("key"))
-                || lower.contains(QLatin1String("secret")) || lower.contains(QStringLiteral("مفاتيح"))) {
-                return makeSoft(0x0E7490, 0x22D3EE, "key-round");
-            }
-            const auto& tile = colors.letterTiles[IconTheme::letterTileHue(title)];
-            return {expanded ? QStringLiteral("folder-open") : QStringLiteral("folder"),
-                    QColor(tile.foreground),
-                    QColor(tile.background)};
-        }
-
         class FolderDelegate final : public QStyledItemDelegate
         {
         public:
@@ -1357,7 +1305,7 @@ namespace Qafl::Shell
             QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
             {
                 auto size = QStyledItemDelegate::sizeHint(option, index);
-                size.setHeight(Metrics::sidebarRowHeight());
+                size.setHeight(Metrics::s(32));
                 return size;
             }
 
@@ -1379,7 +1327,6 @@ namespace Qafl::Shell
                 const bool stateHovered = !selected && opt.state.testFlag(QStyle::State_MouseOver);
                 const qreal hoverT =
                     selected ? 0.0 : (m_animator ? m_animator->progress(index, stateHovered) : (stateHovered ? 1.0 : 0.0));
-                const bool expanded = m_view && m_view->isExpanded(index);
                 const Group* group = nullptr;
                 if (const auto* model = qobject_cast<const GroupModel*>(index.model())) {
                     group = model->groupFromIndex(index);
@@ -1444,37 +1391,31 @@ namespace Qafl::Shell
                     painter->restore();
                 }
 
-                // Distinctive 22x22 semantic tinted folder badge aligned flush with top nav icons.
                 const int badgeSide = Metrics::s(22);
-                const int glyphSide = Metrics::s(13);
                 const int iconLeading = rect.left() + 11;
                 const QRect badgeRect =
                     visual(QRect(iconLeading, rect.top() + (rect.height() - badgeSide) / 2, badgeSide, badgeSide));
-                const bool useCleanLucide =
-                    Settings::iconStyle() == Settings::IconStyle::Outline && !Settings::showCustomFolderIcons();
-                if (useCleanLucide) {
-                    const FolderBadgeSpec badge = folderBadgeSpec(opt.text, expanded, colors);
-                    painter->setPen(Qt::NoPen);
-                    painter->setBrush(badge.bg);
-                    painter->drawRoundedRect(
-                        QRectF(badgeRect), Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
-
+                const bool useMonochromeFolder = Settings::iconStyle() == Settings::IconStyle::Outline
+                                                 && !Settings::showCustomFolderIcons();
+                if (useMonochromeFolder) {
+                    const QColor folderColor(selected ? colors.accentSubtleText : colors.textSecondary);
+                    const int glyphSide = Metrics::s(18);
                     const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
                     const QString cacheKey = QStringLiteral("qafl_fb_%1_%2_%3_%4")
-                                                 .arg(badge.iconName)
+                                                 .arg(QStringLiteral("folder"))
                                                  .arg(glyphSide)
                                                  .arg(qRound(dpr * 100.0))
-                                                 .arg(static_cast<quint32>(badge.accent.rgba()), 8, 16, QLatin1Char('0'));
+                                                 .arg(static_cast<quint32>(folderColor.rgba()), 8, 16, QLatin1Char('0'));
                     QPixmap tinted;
                     if (!QPixmapCache::find(cacheKey, &tinted)) {
-                        const QIcon baseIcon = IconTheme::outlineIcon(badge.iconName);
-                        QPixmap pm = baseIcon.pixmap(QSize(glyphSide, glyphSide), dpr, QIcon::Normal);
+                        const QPixmap pm = IconTheme::outlineIcon(QStringLiteral("folder"))
+                                               .pixmap(QSize(glyphSide, glyphSide), dpr, QIcon::Normal);
                         if (!pm.isNull()) {
                             QImage img = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
                             {
                                 QPainter tp(&img);
                                 tp.setCompositionMode(QPainter::CompositionMode_SourceIn);
-                                tp.fillRect(img.rect(), badge.accent);
+                                tp.fillRect(img.rect(), folderColor);
                             }
                             tinted = QPixmap::fromImage(img);
                             tinted.setDevicePixelRatio(pm.devicePixelRatio());
@@ -1494,14 +1435,20 @@ namespace Qafl::Shell
                                          badgeRect.top() + (badgeSide - iconSide) / 2,
                                          iconSide,
                                          iconSide);
-                    opt.icon.paint(painter, iconRect, Qt::AlignCenter, opt.state & QStyle::State_Enabled ? QIcon::Normal : QIcon::Disabled);
+                    opt.icon.paint(painter,
+                                   iconRect,
+                                   Qt::AlignCenter,
+                                   opt.state & QStyle::State_Enabled ? QIcon::Normal : QIcon::Disabled);
                 }
 
-                // Right-aligned tabular folder item count.
+                // Right-aligned tabular folder item count, revealed on hover, selection or focus.
                 int trailingReserve = 10;
-                if (entryCount >= 0) {
+                const bool showCount = entryCount > 0
+                                       && (selected || hoverT > 0.005 || stateHovered
+                                           || opt.state.testFlag(QStyle::State_HasFocus));
+                if (showCount) {
                     const QString countText = QString::number(entryCount);
-                    const QFont countFont = Type::caption();
+                    const QFont countFont = tabularCaptionFont();
                     const int countWidth = QFontMetrics(countFont).horizontalAdvance(countText);
                     const QRect countRect =
                         visual(QRect(rect.right() + 1 - 12 - countWidth, rect.top(), countWidth, rect.height()));
@@ -1650,6 +1597,8 @@ namespace Qafl::Shell
 
             void refresh();
 
+            void updateNewFolderReveal();
+
             enum class RailMode
             {
                 Folders,
@@ -1684,9 +1633,9 @@ namespace Qafl::Shell
             QWidget* m_pinnedListHost = nullptr;
             QVBoxLayout* m_pinnedListLayout = nullptr;
             QList<SidebarButton*> m_pinnedButtons;
-            QWidget* m_browseHeaderRow = nullptr;
-            QLabel* m_browseHeader = nullptr;
+            QWidget* m_foldersHeaderRow = nullptr;
             QToolButton* m_newFolderBtn = nullptr;
+            bool m_sidebarHovered = false;
             QWidget* m_railRow = nullptr;
             QWidget* m_railTabs = nullptr;
             RailTabButton* m_railTabFolders = nullptr;

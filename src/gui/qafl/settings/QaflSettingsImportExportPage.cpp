@@ -135,9 +135,7 @@ namespace Qafl::SettingsPages
 
     namespace detail
     {
-            void SettingsController::buildImportExportPage(QPushButton* importSettingsBtn,
-                                       QPushButton* exportSettingsBtn,
-                                       QPushButton* resetSettingsBtn)
+            void SettingsController::buildImportExportPage()
             {
                 auto page = createScrollPage(m_stack, "qaflSettingsImportScroll", "qaflSettingsImportPage");
                 makePageTitle(page, Text::tr("Import & export"));
@@ -161,25 +159,24 @@ namespace Qafl::SettingsPages
                 importVaultBtn->setAccessibleDescription(
                     Text::tr("Import passwords from 1Password, Bitwarden, Proton Pass, Chrome, Edge, Firefox, or CSV."));
                 connect(importVaultBtn, &QPushButton::clicked, this, makeActionTrigger("actionImport"));
-                addSettingsRow(
-                    page,
-                    vaultSection,
-                    Text::tr("Import from another app"),
-                    Text::tr("Bring in items from 1Password, Bitwarden, Proton Pass, browsers, or KeePass."),
-                    importVaultBtn);
+                addSettingsRow(page,
+                               vaultSection,
+                               Text::tr("Import from another app"),
+                               Text::tr("From 1Password, Bitwarden, Proton Pass, browsers or KeePass."),
+                               importVaultBtn);
                 page.tabOrder.append(importVaultBtn);
 
                 auto* backupCopyBtn = new QPushButton(Text::tr("Save copy…"), vaultSection.card);
                 backupCopyBtn->setObjectName(QStringLiteral("qaflSettingsExportKdbxButton"));
                 backupCopyBtn->setAccessibleName(Text::tr("Save encrypted vault copy"));
-                backupCopyBtn->setAccessibleDescription(Text::tr("Save a full encrypted .kdbx backup copy of your open vault."));
+                backupCopyBtn->setAccessibleDescription(
+                    Text::tr("Save a full encrypted .kdbx backup copy of your open vault."));
                 connect(backupCopyBtn, &QPushButton::clicked, this, makeActionTrigger("actionDatabaseSaveBackup"));
-                addSettingsRow(
-                    page,
-                    vaultSection,
-                    Text::tr("Encrypted vault copy (.kdbx)"),
-                    Text::tr("Recommended for moving your vault or archiving an encrypted backup."),
-                    backupCopyBtn);
+                addSettingsRow(page,
+                               vaultSection,
+                               Text::tr("Encrypted vault copy (.kdbx)"),
+                               Text::tr("Save a full encrypted .kdbx copy of your open vault."),
+                               backupCopyBtn);
                 page.tabOrder.append(backupCopyBtn);
 
                 auto* exportCsvBtn = new QPushButton(Text::tr("Export CSV…"), vaultSection.card);
@@ -188,23 +185,31 @@ namespace Qafl::SettingsPages
                 exportCsvBtn->setAccessibleDescription(
                     Text::tr("CSV exports are not encrypted. Anyone with the file can read every password."));
                 connect(exportCsvBtn, &QPushButton::clicked, this, makeActionTrigger("actionExportCsv"));
-                addSettingsRow(
-                    page,
-                    vaultSection,
-                    Text::tr("Unencrypted CSV export"),
-                    Text::tr("CSV files are not encrypted. Delete the file as soon as you finish using it."),
-                    exportCsvBtn);
+                addSettingsRow(page,
+                               vaultSection,
+                               Text::tr("Unencrypted CSV export"),
+                               Text::tr("CSV files are not encrypted. Delete the file as soon as you finish using it."),
+                               exportCsvBtn);
                 page.tabOrder.append(exportCsvBtn);
                 finalizeSection(vaultSection);
 
-                auto fileSection = addSection(page, Text::tr("Application settings file"), "qaflSectionSettingsFile");
+                recordTabOrder(page.tabOrder);
+                registerPage(Text::tr("Import & export"), "document-import", page.scroll);
+            }
+
+            void SettingsController::buildApplicationSettingsSection(CalmPage& page,
+                                                                     QPushButton* importSettingsBtn,
+                                                                     QPushButton* exportSettingsBtn,
+                                                                     QPushButton* resetSettingsBtn)
+            {
+                auto fileSection = addSection(page, Text::tr("Application settings"), "qaflSectionSettingsFile");
                 if (importSettingsBtn) {
                     importSettingsBtn->setAccessibleDescription(
                         Text::tr("Load Qafl application preferences from an exported .ini file."));
                     addSettingsRow(page,
                                    fileSection,
                                    Text::tr("Import settings"),
-                                   Text::tr("Restore application preferences from a saved .ini file."),
+                                   Text::tr("Restore preferences from a saved .ini file."),
                                    importSettingsBtn);
                     page.tabOrder.append(importSettingsBtn);
                 }
@@ -224,14 +229,11 @@ namespace Qafl::SettingsPages
                     addSettingsRow(page,
                                    fileSection,
                                    Text::tr("Reset all settings"),
-                                   Text::tr("Restore all application preferences to default values. Your vaults are untouched."),
+                                   Text::tr("Restore defaults. Your vaults are untouched."),
                                    resetSettingsBtn);
                     page.tabOrder.append(resetSettingsBtn);
                 }
                 finalizeSection(fileSection);
-
-                recordTabOrder(page.tabOrder);
-                registerPage(Text::tr("Import & export"), "document-import", page.scroll);
             }
     } // namespace detail
 } // namespace Qafl::SettingsPages

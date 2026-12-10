@@ -163,8 +163,8 @@ namespace Qafl::SettingsPages
                 m_input->setText(QStringLiteral("https://gist.github.com/alex"));
                 m_input->setPlaceholderText(QStringLiteral("https://example.com"));
                 m_input->setAccessibleName(Text::tr("Try a website address"));
-                m_input->setAccessibleDescription(
-                    Text::tr("Test how Qafl matches a website address to a built-in logo offline without contacting any server."));
+                m_input->setAccessibleDescription(Text::tr("Test how Qafl matches a website address to a built-in logo "
+                                                           "offline without contacting any server."));
                 Qafl::setLtrText(m_input);
                 m_input->setLayoutDirection(Qt::LeftToRight);
                 inputCol->addWidget(m_input);
@@ -187,9 +187,7 @@ namespace Qafl::SettingsPages
                     chip->setAccessibleName(host);
                     chip->setAccessibleDescription(Text::tr("Test %1 in the offline logo lab.").arg(host));
                     Type::apply(chip, Type::caption);
-                    connect(chip, &QPushButton::clicked, this, [this, fullUrl] {
-                        m_input->setText(fullUrl);
-                    });
+                    connect(chip, &QPushButton::clicked, this, [this, fullUrl] { m_input->setText(fullUrl); });
                     chipsRow->addWidget(chip);
                     m_tabControls.append(chip);
                 }
@@ -265,8 +263,8 @@ namespace Qafl::SettingsPages
                     }
                     if (addr.protocol() == QAbstractSocket::IPv4Protocol) {
                         const quint32 ip = addr.toIPv4Address();
-                        if (ip == 0 || (ip >> 24) == 10 || ((ip >> 20) == (172U << 4 | 1U))
-                            || ((ip >> 16) == 0xC0A8U) || ((ip >> 22) == (100U << 2 | 1U))) {
+                        if (ip == 0 || (ip >> 24) == 10 || ((ip >> 20) == (172U << 4 | 1U)) || ((ip >> 16) == 0xC0A8U)
+                            || ((ip >> 22) == (100U << 2 | 1U))) {
                             return true;
                         }
                     }
@@ -333,7 +331,8 @@ namespace Qafl::SettingsPages
                             dot = host.indexOf(QLatin1Char('.'), dot + 1);
                         }
                         if (matchedSlug.isEmpty()) {
-                            steps.append(Text::tr("No built-in catalog match (look-alike and unknown domains are not guessed)."));
+                            steps.append(Text::tr(
+                                "No built-in catalog match (look-alike and unknown domains are not guessed)."));
                             steps.append(Text::tr("Fallback: letter tile."));
                         }
                     }
@@ -361,23 +360,19 @@ namespace Qafl::SettingsPages
 
     namespace detail
     {
-            void SettingsController::buildSiteLogosPage(QWidget* generalContents)
+            void SettingsController::buildSiteLogosSection(CalmPage& page, QWidget* generalContents)
             {
-                auto page = createScrollPage(m_stack, "qaflSettingsLogosScroll", "qaflSettingsLogosPage");
-                makePageTitle(page, Text::tr("Site logos"));
-
-                auto logos = addSection(page, Text::tr("Logo sources"), "qaflSectionLogos");
+                auto logos = addSection(page, Text::tr("Site logos"), "qaflSectionLogos");
                 auto* catalogBadge = new QLabel(Text::tr("Always on (offline)"), logos.card);
                 catalogBadge->setProperty("qaflSecondary", true);
                 Type::apply(catalogBadge, Type::captionStrong);
-                addSettingsRow(
-                    page,
-                    logos,
-                    Text::tr("Show logos from Qafl's built-in catalog"),
-                    Text::tr("Offline. Matches website addresses on this device without contacting any server."),
-                    catalogBadge);
+                addSettingsRow(page,
+                               logos,
+                               Text::tr("Show logos from Qafl's built-in catalog"),
+                               Text::tr("Offline. Matches website addresses on this device without contacting any server."),
+                               catalogBadge);
 
-#ifdef KPXC_FEATURE_NETWORK
+    #ifdef KPXC_FEATURE_NETWORK
                 if (auto* fetchCheck = findWidget<QCheckBox>(generalContents, "qaflFetchSiteLogos")) {
                     connect(fetchCheck, &QCheckBox::toggled, this, &Settings::setFetchSiteLogos);
                     addCheckOption(page, logos, fetchCheck, Settings::fetchSiteLogosDescription());
@@ -413,8 +408,7 @@ namespace Qafl::SettingsPages
                 clearCache->setObjectName(QStringLiteral("qaflClearLogoCacheButton"));
                 clearCache->setProperty("qaflDialogAction", QStringLiteral("secondary"));
                 clearCache->setAccessibleName(Text::tr("Clear cached logos"));
-                clearCache->setAccessibleDescription(
-                    Text::tr("Remove website logos stored locally in the 30-day cache."));
+                clearCache->setAccessibleDescription(Text::tr("Remove website logos stored locally in the 30-day cache."));
                 connect(clearCache, &QPushButton::clicked, clearCache, [clearCache] {
                     SiteLogos::clearLogoCache();
                     clearCache->setText(Text::tr("Cleared cached logos"));
@@ -425,20 +419,18 @@ namespace Qafl::SettingsPages
                                Text::tr("Fetched logos are stored locally for 30 days, then checked again."),
                                clearCache);
                 page.tabOrder.append(clearCache);
-#else
+    #else
                 Q_UNUSED(generalContents);
-#endif
-                finalizeSection(logos);
-
-                auto labSection = addSection(page, Text::tr("Try a website address"), "qaflSectionLogoLab");
-                auto* lab = new OfflineLogoLab(labSection.card);
-                addOptionRow(labSection, lab, false);
-                ++labSection.visibleOptions;
+    #endif
+                auto* labHeading = makeCaption(logos.card, Text::tr("Try a website address"));
+                labHeading->setObjectName(QStringLiteral("qaflLogoLabHeading"));
+                addOptionRow(logos, labHeading, false);
+                ++logos.visibleOptions;
+                auto* lab = new OfflineLogoLab(logos.card);
+                addOptionRow(logos, lab, false);
+                ++logos.visibleOptions;
                 lab->appendToTabOrder(page.tabOrder);
-                finalizeSection(labSection);
-
-                recordTabOrder(page.tabOrder);
-                registerPage(Text::tr("Site logos"), "favicon-download", page.scroll);
+                finalizeSection(logos);
             }
     } // namespace detail
 } // namespace Qafl::SettingsPages

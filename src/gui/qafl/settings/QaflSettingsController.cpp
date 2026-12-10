@@ -207,9 +207,7 @@ namespace Qafl::SettingsPages
                     refreshRichText();
                     syncAccentState();
                 });
-                connect(&Settings::changes(), &Settings::Changes::accentChanged, this, [this] {
-                    syncAccentState();
-                });
+                connect(&Settings::changes(), &Settings::Changes::accentChanged, this, [this] { syncAccentState(); });
             }
 
             void SettingsController::openBackups()
@@ -233,20 +231,49 @@ namespace Qafl::SettingsPages
                     {QStringLiteral("general"), GeneralPage},
                     {QStringLiteral("appearance"), AppearancePage},
                     {QStringLiteral("security"), SecurityPage},
-                    {QStringLiteral("logos"), SiteLogosPage},
+                    {QStringLiteral("logos"), AdvancedPage},
+                    {QStringLiteral("sitelogos"), AdvancedPage},
                     {QStringLiteral("browser"), BrowserPage},
                     {QStringLiteral("backups"), BackupsPage},
                     {QStringLiteral("import"), ImportExportPage},
-                    {QStringLiteral("language"), LanguagePage},
-                    {QStringLiteral("accessibility"), AccessibilityPage},
-                    {QStringLiteral("access"), AccessibilityPage},
+                    {QStringLiteral("language"), AppearancePage},
+                    {QStringLiteral("accessibility"), AppearancePage},
+                    {QStringLiteral("access"), AppearancePage},
                     {QStringLiteral("advanced"), AdvancedPage},
                 };
-                const int idx = map.value(sectionId.toLower(), -1);
+                static const QHash<QString, const char*> targets{
+                    {QStringLiteral("general"), "qaflSectionStartup"},
+                    {QStringLiteral("appearance"), "qaflSectionTheme"},
+                    {QStringLiteral("security"), "qaflSectionUnlock"},
+                    {QStringLiteral("logos"), "qaflSectionLogos"},
+                    {QStringLiteral("sitelogos"), "qaflSectionLogos"},
+                    {QStringLiteral("backups"), "qaflSectionBackups"},
+                    {QStringLiteral("import"), "qaflSectionVaultTransfer"},
+                    {QStringLiteral("language"), "qaflSectionLanguage"},
+                    {QStringLiteral("accessibility"), "qaflSectionAccessMotion"},
+                    {QStringLiteral("access"), "qaflSectionAccessMotion"},
+                };
+                const QString key = sectionId.toLower();
+                const int idx = map.value(key, -1);
                 if (idx >= 0 && idx < PageCount) {
                     clearSearchIfActive();
                     m_categories->setCurrentRow(idx);
                     m_stack->setCurrentIndex(idx);
+                    QCoreApplication::processEvents();
+                    if (const char* targetName = targets.value(key, nullptr)) {
+                        if (auto* scroll = qobject_cast<QScrollArea*>(m_stack->widget(idx))) {
+                            if (auto* target = scroll->findChild<QWidget*>(QLatin1String(targetName))) {
+                                scroll->ensureWidgetVisible(target, 0, 0);
+                                for (auto* control : target->findChildren<QWidget*>()) {
+                                    if (control->focusPolicy() != Qt::NoFocus && control->isVisible()
+                                        && control->isEnabled()) {
+                                        control->setFocus(Qt::OtherFocusReason);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -315,11 +342,11 @@ namespace Qafl::SettingsPages
                     return;
                 }
                 m_pagesBuilt = true;
-                {
+            {
                     const Qafl::Trace::Scope trace("cold-settings-buildpages");
                     buildPages();
                 }
-                {
+            {
                     const Qafl::Trace::Scope trace("cold-settings-searchindex");
                     buildSearchIndex();
                 }
@@ -385,23 +412,25 @@ namespace Qafl::SettingsPages
 
                 // Extract Reset/Import/Export buttons for Import & export page before Advanced consumes generalContents.
                 QPushButton* resetButton =
-                    generalContents ? generalContents->findChild<QPushButton*>(QStringLiteral("resetSettingsButton")) : nullptr;
+                    generalContents ? generalContents->findChild<QPushButton*>(QStringLiteral("resetSettingsButton"))
+                                    : nullptr;
                 QPushButton* importButton =
-                    generalContents ? generalContents->findChild<QPushButton*>(QStringLiteral("importSettingsButton")) : nullptr;
+                    generalContents ? generalContents->findChild<QPushButton*>(QStringLiteral("importSettingsButton"))
+                                    : nullptr;
                 QPushButton* exportButton =
-                    generalContents ? generalContents->findChild<QPushButton*>(QStringLiteral("exportSettingsButton")) : nullptr;
+                    generalContents ? generalContents->findChild<QPushButton*>(QStringLiteral("exportSettingsButton"))
+                                    : nullptr;
 
-                // Build the 10 Opus settings sections in exact order.
+                // Build the 7 settings pages in exact order. Advanced claims the less-used
+                // rows moved off the primary pages, so it is built last.
                 buildGeneralPage(generalWidget, generalContents);
-                buildAppearancePage(generalContents);
+                buildAppearancePage(generalWidget, generalContents);
                 buildSecurityPage(securityWidget);
-                buildSiteLogosPage(generalContents);
                 buildBrowserPage(browserWidget);
                 buildBackupsPage(generalWidget, generalContents);
-                buildImportExportPage(importButton, exportButton, resetButton);
-                buildLanguagePage(generalWidget, generalContents);
-                buildAccessibilityPage();
-                buildAdvancedPage(generalWidget, generalContents, securityWidget, initialExtras);
+                buildImportExportPage();
+                buildAdvancedPage(
+                    generalWidget, generalContents, securityWidget, importButton, exportButton, resetButton, initialExtras);
                 reapplyTabOrders();
 
                 m_categories->setCurrentRow(GeneralPage);
@@ -509,9 +538,6 @@ namespace Qafl::SettingsPages
                 if (m_appearanceZoom) {
                     m_appearanceZoom->syncFromSettings();
                 }
-                if (m_accessZoom) {
-                    m_accessZoom->syncFromSettings();
-                }
                 if (m_reduceMotionCheck) {
                     const QSignalBlocker blocker(m_reduceMotionCheck);
                     m_reduceMotionCheck->setChecked(Settings::reduceMotion());
@@ -520,21 +546,25 @@ namespace Qafl::SettingsPages
                     const QSignalBlocker blocker(m_focusRingsCheck);
                     m_focusRingsCheck->setChecked(Settings::alwaysShowFocusRings());
                 }
-                if (m_highContrastSeg) {
-                    m_highContrastSeg->setCurrentValue(int(Settings::themeOverride()));
+                if (m_highContrastCombo) {
+                    const QSignalBlocker blocker(m_highContrastCombo);
+                    m_highContrastCombo->setCurrentIndex(m_highContrastCombo->findData(int(Settings::themeOverride())));
                 }
                 syncAccentState();
-                syncLanguageQuickSegment();
                 syncUnlockPresetState();
             }
 
             void SettingsController::refreshRowDensities()
             {
-                const int minH = Metrics::settingsRowMinHeight();
                 for (auto* w : m_dialog->findChildren<QWidget*>()) {
-                    if (w->property("qaflSettingsRow").toBool()) {
-                        w->setMinimumHeight(minH);
+                    if (!w->property("qaflSettingsRow").toBool()) {
+                        continue;
                     }
+                    const bool hasDescription =
+                        w->property("qaflRowHasDescription").isValid()
+                            ? w->property("qaflRowHasDescription").toBool()
+                            : w->findChild<QLabel*>(QStringLiteral("qaflRowDescription")) != nullptr;
+                    w->setMinimumHeight(hasDescription ? Metrics::s(60) : Metrics::s(48));
                 }
             }
 
@@ -591,9 +621,8 @@ namespace Qafl::SettingsPages
                         link("https://keepassxc.org/donate", Text::tr("Support KeePassXC (upstream)")),
                     };
                     m_aboutLinks->setTextFormat(Qt::RichText);
-                    m_aboutLinks->setText(
-                        QStringLiteral("<div dir=\"%1\">%2</div>")
-                            .arg(dir, destinations.join(QStringLiteral("&nbsp; · &nbsp;"))));
+                    m_aboutLinks->setText(QStringLiteral("<div dir=\"%1\">%2</div>")
+                                              .arg(dir, destinations.join(QStringLiteral("&nbsp; · &nbsp;"))));
                 }
             }
 
@@ -792,7 +821,8 @@ namespace Qafl::SettingsPages
                     }
 
                     // Fallback text search for upstream/power pages (Browser, Advanced tabs).
-                    if (filtering && !pageMatches && (!hasStructuredSections || pageIdx == AdvancedPage || pageIdx == BrowserPage)) {
+                    if (filtering && !pageMatches
+                        && (!hasStructuredSections || pageIdx == AdvancedPage || pageIdx == BrowserPage)) {
                         for (auto* lbl : pageWidget->findChildren<QLabel*>()) {
                             if (lbl->text().toCaseFolded().contains(query)) {
                                 pageMatches = true;

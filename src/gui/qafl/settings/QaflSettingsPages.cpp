@@ -17,16 +17,16 @@
 
 #include "gui/qafl/settings/QaflSettingsPages.h"
 
-#include "gui/styles/qafl/QaflDialogs.h"
-#include "gui/styles/qafl/QaflIcons.h"
+#include "gui/qafl/entry/QaflSiteLogos.h"
+#include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflLinks.h"
+#include "gui/styles/qafl/QaflDialogs.h"
+#include "gui/styles/qafl/QaflIcons.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
-#include "gui/qafl/settings/QaflSettings.h"
-#include "gui/qafl/entry/QaflSiteLogos.h"
 #include "gui/styles/qafl/QaflType.h"
 
 #include "autotype/AutoType.h"
@@ -44,14 +44,14 @@
 #include "gui/MainWindow.h"
 #include "quickunlock/QuickUnlockInterface.h"
 #ifdef KPXC_FEATURE_NETWORK
-#include "gui/qafl/vault/QaflOpenFromCloud.h"
-#include "gui/qafl/updater/QaflUpdater.h"
 #include "cloud/CloudSyncManager.h"
 #include "cloud/DropboxProvider.h"
 #include "cloud/GoogleDriveProvider.h"
 #include "cloud/OAuthLoopback.h"
 #include "cloud/SyncedFolderProvider.h"
 #include "cloud/WebDavProvider.h"
+#include "gui/qafl/updater/QaflUpdater.h"
+#include "gui/qafl/vault/QaflOpenFromCloud.h"
 #endif
 
 #include <QAbstractButton>
@@ -125,8 +125,8 @@
 
 namespace Qafl::SettingsPages
 {
-    using detail::SettingsController;
     using detail::addOptionRow;
+    using detail::SettingsController;
 
     namespace
     {
@@ -263,9 +263,9 @@ namespace Qafl::SettingsPages
                                   QStyle::visualAlignment(item.direction, Qt::AlignLeading | Qt::AlignVCenter),
                                   item.fontMetrics.elidedText(item.text, Qt::ElideRight, textRect.width()));
 
-                const bool showFocus = (item.state & QStyle::State_HasFocus)
-                                       && ((item.state & QStyle::State_KeyboardFocusChange)
-                                           || Settings::alwaysShowFocusRings());
+                const bool showFocus =
+                    (item.state & QStyle::State_HasFocus)
+                    && ((item.state & QStyle::State_KeyboardFocusChange) || Settings::alwaysShowFocusRings());
                 if (showFocus) {
                     painter->setRenderHint(QPainter::Antialiasing);
                     painter->setPen(QPen(QColor(t.accent), focusRingWidth(1.0)));
@@ -556,9 +556,8 @@ namespace Qafl::SettingsPages
     {
         if (auto* layout = group->layout()) {
             const int titleHeight = group->title().isEmpty() ? 0 : group->fontMetrics().height();
-            const int indicatorHeight = group->isCheckable()
-                ? group->style()->pixelMetric(QStyle::PM_IndicatorHeight, nullptr, group)
-                : 0;
+            const int indicatorHeight =
+                group->isCheckable() ? group->style()->pixelMetric(QStyle::PM_IndicatorHeight, nullptr, group) : 0;
             const int headingHeight = qMax(titleHeight, indicatorHeight);
             layout->setContentsMargins(0, headingHeight > 0 ? headingHeight + Metrics::s(8) : 0, 0, 0);
         }
@@ -719,6 +718,23 @@ namespace Qafl::SettingsPages
 
     void finalizeSection(Section& section)
     {
+        // A row can be hidden from the start (e.g. a platform-only option), so a divider is shown
+        // only between two rows that are both shown.
+        if (auto* layout = section.optionsLayout) {
+            bool seenRow = false;
+            for (int i = 0; i < layout->count(); ++i) {
+                auto* item = layout->itemAt(i);
+                if (auto* widget = item->widget()) {
+                    if (widget->property("qaflSettingsDivider").toBool()) {
+                        auto* target =
+                            qobject_cast<QWidget*>(widget->property("qaflDividerForRow").value<QObject*>());
+                        widget->setVisible(seenRow && target && !target->isHidden());
+                    } else if (!widget->isHidden()) {
+                        seenRow = true;
+                    }
+                }
+            }
+        }
         if (section.visibleOptions == 0) {
             section.widget->setProperty("qaflBaseHidden", true);
             section.widget->hide();
@@ -734,7 +750,8 @@ namespace Qafl::SettingsPages
                             bool initiallyHidden)
     {
         auto* row = new QWidget(section.card ? static_cast<QWidget*>(section.card) : section.widget);
-        row->setMinimumHeight(Metrics::settingsRowMinHeight());
+        row->setProperty("qaflRowHasDescription", !description.isEmpty());
+        row->setMinimumHeight(description.isEmpty() ? Metrics::s(48) : Metrics::s(60));
         auto* hLayout = new QHBoxLayout(row);
         const int vPad = Metrics::d(8, 5);
         hLayout->setContentsMargins(0, vPad, 0, vPad);
@@ -782,7 +799,7 @@ namespace Qafl::SettingsPages
         const bool hidden = control->isHidden();
         const QString cleanTitle = stripMnemonic(control->text());
         control->setAccessibleName(cleanTitle);
-        control->setAccessibleDescription(description);
+        control->setAccessibleDescription(description.isEmpty() ? cleanTitle : description);
 
         const bool isCheckBox = qobject_cast<QCheckBox*>(control) != nullptr;
         if (isCheckBox) {
@@ -837,8 +854,8 @@ namespace Qafl::SettingsPages
             spin->setAccessibleName(cleanTitle);
         }
         check->setAccessibleName(cleanTitle);
-        check->setAccessibleDescription(description);
-        spin->setAccessibleDescription(description);
+        check->setAccessibleDescription(description.isEmpty() ? cleanTitle : description);
+        spin->setAccessibleDescription(description.isEmpty() ? cleanTitle : description);
 
         auto* trailing = new QWidget(section.card ? static_cast<QWidget*>(section.card) : section.widget);
         auto* trailingLayout = new QHBoxLayout(trailing);
@@ -872,7 +889,8 @@ namespace Qafl::SettingsPages
         }
         const bool hidden = control->isHidden();
         auto* row = new QWidget(section.card ? static_cast<QWidget*>(section.card) : section.widget);
-        row->setMinimumHeight(Metrics::settingsRowMinHeight());
+        row->setProperty("qaflRowHasDescription", !description.isEmpty());
+        row->setMinimumHeight(description.isEmpty() ? Metrics::s(48) : Metrics::s(60));
         auto* hLayout = new QHBoxLayout(row);
         const int vPad = Metrics::d(8, 5);
         hLayout->setContentsMargins(0, vPad, 0, vPad);
@@ -902,7 +920,7 @@ namespace Qafl::SettingsPages
         if (forceLtr) {
             control->setLayoutDirection(Qt::LeftToRight);
         }
-        control->setAccessibleDescription(description);
+        control->setAccessibleDescription(description.isEmpty() && label ? stripMnemonic(label->text()) : description);
         hLayout->addWidget(control, 0, Qt::AlignVCenter);
 
         addOptionRow(section, row, indented, hidden);
@@ -942,8 +960,8 @@ namespace Qafl::SettingsPages
     void openGeneralBackups(ApplicationSettingsWidget* settings)
     {
         if (settings) {
-            auto* controller = settings->findChild<QObject*>(QStringLiteral("qaflSettingsController"),
-                                                             Qt::FindDirectChildrenOnly);
+            auto* controller =
+                settings->findChild<QObject*>(QStringLiteral("qaflSettingsController"), Qt::FindDirectChildrenOnly);
             if (auto* pages = dynamic_cast<SettingsController*>(controller)) {
                 pages->openBackups();
             }
@@ -953,8 +971,8 @@ namespace Qafl::SettingsPages
     void openSection(ApplicationSettingsWidget* settings, const QString& sectionId)
     {
         if (settings) {
-            auto* controller = settings->findChild<QObject*>(QStringLiteral("qaflSettingsController"),
-                                                             Qt::FindDirectChildrenOnly);
+            auto* controller =
+                settings->findChild<QObject*>(QStringLiteral("qaflSettingsController"), Qt::FindDirectChildrenOnly);
             if (auto* pages = dynamic_cast<SettingsController*>(controller)) {
                 pages->openSectionById(sectionId);
             }
@@ -964,8 +982,8 @@ namespace Qafl::SettingsPages
     QFrame* cloudSyncSlot(ApplicationSettingsWidget* settings)
     {
         if (settings) {
-            auto* controller = settings->findChild<QObject*>(QStringLiteral("qaflSettingsController"),
-                                                             Qt::FindDirectChildrenOnly);
+            auto* controller =
+                settings->findChild<QObject*>(QStringLiteral("qaflSettingsController"), Qt::FindDirectChildrenOnly);
             if (auto* pages = dynamic_cast<SettingsController*>(controller)) {
                 return pages->cloudSyncSlotFrame();
             }

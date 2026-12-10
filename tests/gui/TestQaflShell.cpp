@@ -4719,6 +4719,182 @@ private slots:
         }
     }
 
+    void testSidebarCountsAndNewFolderReveal()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        Entry* selected = nullptr;
+        auto db = makeDemoVault("CountVault", selected);
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* all = dbWidget->findChild<QToolButton*>("qaflAllItems");
+        auto* favorites = dbWidget->findChild<QToolButton*>("qaflFavorites");
+        auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
+        auto* newFolder = dbWidget->findChild<QToolButton*>("qaflNewFolderBtn");
+        auto* foldersRow = dbWidget->findChild<QWidget*>("qaflFoldersHeaderRow");
+        auto* foldersHeader = dbWidget->findChild<QLabel*>("qaflFoldersHeader");
+        QVERIFY(all && favorites && safety && newFolder && foldersRow && foldersHeader);
+
+        // The Browse-by label is gone.
+        QVERIFY(!dbWidget->findChild<QWidget*>("qaflBrowseHeader"));
+        for (auto* label : dbWidget->findChildren<QLabel*>()) {
+            QVERIFY2(label->text() != QStringLiteral("Browse by"), "Browse by label still present");
+        }
+
+        // All items shows its count; Favorites never does.
+        QCOMPARE(all->property("qaflCount").toInt(), 5);
+        QCOMPARE(favorites->property("qaflCount").toInt(), -1);
+
+        const auto darkPixelsInTrailing = [](QToolButton* button) {
+            const QImage image = button->grab().toImage().convertToFormat(QImage::Format_ARGB32);
+            int dark = 0;
+            const int x0 = qMax(0, image.width() - 48);
+            for (int y = 0; y < image.height(); ++y) {
+                for (int x = x0; x < image.width(); ++x) {
+                    const QColor color(image.pixelColor(x, y));
+                    if (color.alpha() > 10 && color.lightness() < 128) {
+                        ++dark;
+                    }
+                }
+            }
+            return dark;
+        };
+        QVERIFY2(darkPixelsInTrailing(all) > 0, "All items count is not painted");
+        QCOMPARE(darkPixelsInTrailing(favorites), 0);
+
+        // The new-folder button lives in the Folders heading row and reveals on focus.
+        QCOMPARE(newFolder->parentWidget(), foldersRow);
+        QVERIFY(newFolder->x() > foldersHeader->x());
+        auto* searchEdit = window.findChild<QLineEdit*>("searchEdit");
+        QVERIFY(searchEdit);
+        searchEdit->setFocus();
+        QCoreApplication::processEvents();
+        QVERIFY2(newFolder->icon().isNull(), "New-folder button is revealed without hover or sidebar focus");
+        newFolder->setFocus();
+        QCoreApplication::processEvents();
+        QVERIFY(!newFolder->icon().isNull());
+
+        // The button still triggers the shared New Folder action.
+        auto* action = window.findChild<QAction*>("actionGroupNew");
+        QVERIFY(action);
+        QSignalSpy triggered(action, &QAction::triggered);
+        newFolder->click();
+        QCOMPARE(triggered.count(), 1);
+
+        // Safety Check shows its count only above zero (the demo vault has a weak item).
+        safety->click();
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(safety->property("qaflCount").toInt() > 0);
+
+        // A zero count is never painted.
+        auto emptyDb = makeVault("EmptyCountVault", true);
+        auto* emptyWidget = addOpenVault(window, emptyDb);
+        QCoreApplication::processEvents();
+        auto* emptyAll = emptyWidget->findChild<QToolButton*>("qaflAllItems");
+        QVERIFY(emptyAll);
+        QCOMPARE(emptyAll->property("qaflCount").toInt(), 0);
+        QCOMPARE(darkPixelsInTrailing(emptyAll), 0);
+    }
+
+    void testFolderCountsRevealAndCustomIcons()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        Entry* selected = nullptr;
+        auto db = makeDemoVault("FolderVault", selected);
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* groups = dbWidget->groupView();
+        auto* model = qobject_cast<GroupModel*>(groups->model());
+        QVERIFY(groups && model);
+        const QModelIndex rootIndex = model->index(db->rootGroup());
+        QVERIFY(rootIndex.isValid());
+        groups->expand(rootIndex);
+        Group* work = nullptr;
+        for (auto* child : db->rootGroup()->children()) {
+            if (child->name() == QStringLiteral("Work")) {
+                work = child;
+            }
+        }
+        QVERIFY(work);
+        const QModelIndex workIndex = model->index(work);
+        QVERIFY(workIndex.isValid());
+
+        QCOMPARE(groups->indentation(), 16);
+        QCOMPARE(groups->visualRect(rootIndex).height(), 32);
+
+        const auto trailingDarkPixels = [&groups](const QModelIndex& index) {
+            const QRect rect = groups->visualRect(index);
+            const QImage image = groups->viewport()->grab().toImage().convertToFormat(QImage::Format_ARGB32);
+            int dark = 0;
+            const int x0 = qMax(rect.left(), rect.right() - 48);
+            for (int y = rect.top(); y <= rect.bottom() && y < image.height(); ++y) {
+                for (int x = x0; x <= rect.right() - 4 && x < image.width(); ++x) {
+                    const QColor color(image.pixelColor(x, y));
+                    if (color.alpha() > 10 && color.lightness() < 128) {
+                        ++dark;
+                    }
+                }
+            }
+            return dark;
+        };
+
+        auto* searchEdit = window.findChild<QLineEdit*>("searchEdit");
+        QVERIFY(searchEdit);
+        groups->selectionModel()->clearSelection();
+        searchEdit->setFocus();
+        groups->viewport()->repaint();
+        QCoreApplication::processEvents();
+        QCOMPARE(trailingDarkPixels(rootIndex), 0);
+
+        const QRect rootRect = groups->visualRect(rootIndex);
+        QMouseEvent hover(QEvent::MouseMove, QPointF(rootRect.center()), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(groups->viewport(), &hover);
+        QTest::qWait(160);
+        QCoreApplication::processEvents();
+        QVERIFY2(trailingDarkPixels(rootIndex) > 0, "Folder count stays hidden while the row is hovered");
+
+        groups->selectionModel()->setCurrentIndex(rootIndex, QItemSelectionModel::NoUpdate);
+        groups->setFocus();
+        QCoreApplication::processEvents();
+        QVERIFY(trailingDarkPixels(rootIndex) > 0);
+
+        // Custom folder icons render only when the folder-icons setting is on.
+        const auto restoreIcons = qScopeGuard([] { Qafl::Settings::setShowCustomFolderIcons(false); });
+        work->setIcon(5);
+        const QRect workRect = groups->visualRect(workIndex);
+        const QRect iconRegion(workRect.left() + 8, workRect.top() + 4, 28, 24);
+        Qafl::Settings::setShowCustomFolderIcons(false);
+        groups->viewport()->repaint();
+        QCoreApplication::processEvents();
+        const QImage monochrome = groups->viewport()->grab().toImage().copy(iconRegion);
+        Qafl::Settings::setShowCustomFolderIcons(true);
+        groups->viewport()->repaint();
+        QCoreApplication::processEvents();
+        const QImage custom = groups->viewport()->grab().toImage().copy(iconRegion);
+        int differing = 0;
+        const QImage a = monochrome.convertToFormat(QImage::Format_ARGB32);
+        const QImage b = custom.convertToFormat(QImage::Format_ARGB32);
+        if (a.size() == b.size()) {
+            for (int y = 0; y < a.height(); ++y) {
+                const auto* lineA = reinterpret_cast<const QRgb*>(a.constScanLine(y));
+                const auto* lineB = reinterpret_cast<const QRgb*>(b.constScanLine(y));
+                for (int x = 0; x < a.width(); ++x) {
+                    if (lineA[x] != lineB[x]) {
+                        ++differing;
+                    }
+                }
+            }
+        }
+        QVERIFY2(differing > 0, "Custom folder icon did not replace the monochrome folder icon");
+    }
+
     void testSidebarRailTabsCollapseAndFocusMode()
     {
         auto& window = createWindow();

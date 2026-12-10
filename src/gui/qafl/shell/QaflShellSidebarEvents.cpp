@@ -124,6 +124,20 @@ namespace Qafl::Shell
     {
         bool Sidebar::eventFilter(QObject* watched, QEvent* event)
         {
+            if (auto* watchedWidget = qobject_cast<QWidget*>(watched);
+                watchedWidget && (watchedWidget == this || isAncestorOf(watchedWidget))) {
+                if (event->type() == QEvent::Enter || event->type() == QEvent::MouseMove) {
+                    m_sidebarHovered = true;
+                    updateNewFolderReveal();
+                } else if (event->type() == QEvent::Leave) {
+                    if (!rect().contains(mapFromGlobal(QCursor::pos()))) {
+                        m_sidebarHovered = false;
+                    }
+                    updateNewFolderReveal();
+                } else if (event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut) {
+                    updateNewFolderReveal();
+                }
+            }
             if (event->type() == QEvent::LayoutDirectionChange) {
                 if (auto* backBtn = qobject_cast<QPushButton*>(watched);
                     backBtn && backBtn->objectName() == u"qaflSafetyReturn") {
@@ -204,9 +218,6 @@ namespace Qafl::Shell
                 if (m_pinCurrentBtn) {
                     m_pinCurrentBtn->setText(Text::tr("+ Pin"));
                     m_pinCurrentBtn->setToolTip(Text::tr("Pin current search to sidebar"));
-                }
-                if (m_browseHeader) {
-                    m_browseHeader->setText(Text::tr("Browse by"));
                 }
                 if (m_newFolderBtn) {
                     m_newFolderBtn->setToolTip(Text::tr("New folder"));
