@@ -604,23 +604,21 @@ namespace Qafl::Watchtower
         page->addWidget(m_issues);
 
         auto* breach = card(content, "qaflWatchtowerBreachCard");
-        auto* breachHeading = label(breach->parentWidget(), Text::tr("Breach check · optional, online"), Type::subtitle);
+        auto* breachHeading = label(breach->parentWidget(), Text::tr("Check for leaked passwords"), Type::subtitle);
         breach->addWidget(breachHeading);
-        auto* example = label(breach->parentWidget(),
-                              Text::tr("SHA-1(password) = [5BAA6: sent to HIBP] + [35 chars stay offline]"),
-                              Type::mono);
-        example->setObjectName(QStringLiteral("qaflRadarBreachSplit"));
-        example->setLayoutDirection(Qt::LeftToRight);
-        example->setAlignment(Qt::AlignLeft | Qt::AlignAbsolute | Qt::AlignVCenter);
-        example->setAccessibleDescription(Text::tr("Illustration with an example prefix."));
-        example->setBackgroundRole(QPalette::Window);
-        example->setAutoFillBackground(true);
-        example->setMargin(8);
-        breach->addWidget(example);
+        // Plain words here; the technical detail (SHA-1 prefix, Have I Been Pwned) is in the
+        // consent dialog that opens before anything is sent.
+        auto* explain = label(breach->parentWidget(),
+                              Text::tr("Compares your passwords with known data breaches. Only a short, anonymous "
+                                       "piece of each password’s fingerprint leaves this device."));
+        explain->setObjectName(QStringLiteral("qaflRadarBreachExplain"));
+        explain->setWordWrap(true);
+        explain->setProperty("qaflSecondary", true);
+        breach->addWidget(explain);
         m_breachStatus = label(breach->parentWidget());
         m_breachStatus->setObjectName(QStringLiteral("qaflRadarBreachStatus"));
         breach->addWidget(m_breachStatus);
-        m_breachButton = button(breach->parentWidget(), Text::tr("Run breach check…"), "qaflWatchtowerBreachButton");
+        m_breachButton = button(breach->parentWidget(), Text::tr("Check now…"), "qaflWatchtowerBreachButton");
         breach->addWidget(m_breachButton, 0, Qt::AlignLeading);
         page->addWidget(breach->parentWidget());
         connect(m_breachButton, &QPushButton::clicked, this, &Widget::confirmBreachCheck);
@@ -676,9 +674,6 @@ namespace Qafl::Watchtower
             m_recheck->setIcon(icons()->icon(QStringLiteral("refresh")));
             if (m_cleanRecheck) {
                 m_cleanRecheck->setIcon(icons()->icon(QStringLiteral("refresh")));
-            }
-            if (auto* split = findChild<QLabel*>(QStringLiteral("qaflRadarBreachSplit"))) {
-                split->update();
             }
             update();
         });

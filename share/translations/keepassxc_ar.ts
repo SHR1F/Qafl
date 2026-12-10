@@ -13276,6 +13276,34 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Use the arrow keys to move between items and actions. Press Enter to open an item and Delete to ignore it.</source>
         <translation>استخدم مفاتيح الأسهم للتنقل بين العناصر والإجراءات. اضغط Enter لفتح عنصر وDelete لتجاهله.</translation>
     </message>
+    <message>
+        <source>Check for leaked passwords</source>
+        <translation>التحقق من كلمات المرور المسرّبة</translation>
+    </message>
+    <message>
+        <source>Compares your passwords with known data breaches. Only a short, anonymous piece of each password’s fingerprint leaves this device.</source>
+        <translation>يقارن كلمات مرورك بحالات تسريب البيانات المعروفة. لا يغادر هذا الجهاز سوى جزء قصير ومجهول الهوية من بصمة كل كلمة مرور.</translation>
+    </message>
+    <message>
+        <source>Check now…</source>
+        <translation>تحقّق الآن…</translation>
+    </message>
+    <message>
+        <source>Check for leaked passwords?</source>
+        <translation>التحقق من كلمات المرور المسرّبة؟</translation>
+    </message>
+    <message>
+        <source>Qafl sends only the first 5 characters of each password’s SHA-1 fingerprint to Have I Been Pwned, using your proxy settings. Your passwords and the rest of each fingerprint stay on this device.</source>
+        <translation>يرسل قفل أول 5 أحرف فقط من بصمة SHA-1 لكل كلمة مرور إلى خدمة Have I Been Pwned، باستخدام إعدادات الوكيل لديك. تبقى كلمات مرورك وبقية كل بصمة على هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>Check now</source>
+        <translation>تحقّق الآن</translation>
+    </message>
+    <message>
+        <source>Not checked yet. Runs only when you choose.</source>
+        <translation>لم يتم التحقق بعد. لا يعمل إلا عندما تختار ذلك.</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::SafetySummary</name>
