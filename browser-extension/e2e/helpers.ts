@@ -1,0 +1,263 @@
+// Copyright (C) 2026 Qafl contributors
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+import { createHmac } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { expect } from '@playwright/test';
+import type { Frame, Locator, Page } from '@playwright/test';
+import { readState } from './state';
+
+export interface VaultEntry {
+  uuid: string;
+  name: string;
+  host: string;
+  login: string;
+  password: string;
+  totpSecret?: string;
+}
+
+export function siteUrl(host: string, path: string): string {
+  return `https://${host}:${readState().port}${path}`;
+}
+
+export function vaultEntry(host: string): VaultEntry {
+  const vault = JSON.parse(readFileSync(readState().vaultPath, 'utf8')) as { entries: VaultEntry[] };
+  const entry = vault.entries.find(candidate => candidate.host === host);
+  if (!entry) throw new Error('No e2e vault entry for ' + host);
+  return entry;
+}
+
+export interface HostLogEntry {
+  ts: number;
+  action: string;
+  url?: string;
+  login?: string;
+  uuid?: string | null;
+  id?: string;
+  origin?: string;
+  errorCode?: number;
+}
+
+export function hostLog(): HostLogEntry[] {
+  try {
+    return readFileSync(readState().hostLog, 'utf8')
+      .split('\n').filter(Boolean)
+      .flatMap(line => {
+        try {
+          return [JSON.parse(line) as HostLogEntry];
+        } catch {
+          return [];
+        }
+      });
+  } catch {
+    return [];
+  }
+}
+
+export function hostLogText(): string {
+  try {
+    return readFileSync(readState().hostLog, 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+let controlEpoch = 1;
+
+/** Rewrites the fake-host control file; every write changes the host's latch. */
+export function setHostLocked(locked: boolean): void {
+  writeFileSync(readState().controlPath, JSON.stringify({ locked, epoch: Date.now() * 1000 + ++controlEpoch }) + '\n');
+}
+
+export function resetRun(): void {
+  writeFileSync(readState().hostLog, '');
+  setHostLocked(false);
+}
+
+export async function waitForHostLog(predicate: (entry: HostLogEntry) => boolean): Promise<void> {
+  await expect.poll(() => hostLog().some(predicate), { timeout: 10_000 }).toBe(true);
+}
+
+// --- Accessibility-tree probes (the badge and save card live in closed
+// shadow DOM, which page JS and locators cannot pierce, but the AX tree
+// the browser builds for assistive technology includes them). ---
+
+interface AxNode {
+  role?: { value?: string };
+  name?: { value?: string };
+  backendDOMNodeId?: number;
+}
+
+async function axNodes(target: Page | Frame): Promise<AxNode[]> {
+  const anyTarget = target as Page & Frame;
+  const context = typeof anyTarget.page === 'function' ? anyTarget.page().context() : anyTarget.context();
+  const session = await context.newCDPSession(target as Page);
+  try {
+    await session.send('Accessibility.enable');
+    const tree = await session.send('Accessibility.getFullAXTree') as { nodes?: AxNode[] };
+    return tree.nodes ?? [];
+  } finally {
+    await session.detach().catch(() => {});
+  }
+}
+
+export async function axButtonVisible(target: Page | Frame, name: string): Promise<boolean> {
+  return (await axNodes(target)).some(node => node.role?.value === 'button' && node.name?.value === name);
+}
+
+export async function badgeVisible(target: Page | Frame): Promise<boolean> {
+  return axButtonVisible(target, 'Open Qafl autofill');
+}
+
+export async function expectBadgeVisible(target: Page | Frame): Promise<void> {
+  await expect.poll(() => badgeVisible(target), { timeout: 10_000 }).toBe(true);
+}
+
+export async function expectBadgeHidden(target: Page | Frame): Promise<void> {
+  await expect.poll(() => badgeVisible(target), { timeout: 10_000 }).toBe(false);
+}
+
+/** Clicks a button found in the AX tree by the coordinates of its real box. */
+export async function clickAxButton(page: Page, name: string): Promise<void> {
+  const session = await page.context().newCDPSession(page);
+  try {
+    await session.send('Accessibility.enable');
+    await session.send('DOM.enable');
+    const tree = await session.send('Accessibility.getFullAXTree') as { nodes?: AxNode[] };
+    const node = (tree.nodes ?? []).find(candidate =>
+      candidate.role?.value === 'button' && candidate.name?.value === name && candidate.backendDOMNodeId !== undefined);
+    if (!node?.backendDOMNodeId) throw new Error('AX button not found: ' + name);
+    const model = await session.send('DOM.getBoxModel', { backendNodeId: node.backendDOMNodeId }) as {
+      model?: { content?: number[]; border?: number[] };
+    };
+    const quad = model.model?.content ?? model.model?.border;
+    if (!quad || quad.length < 8) throw new Error('No box for AX button: ' + name);
+    const x = (quad[0] + quad[2] + quad[4] + quad[6]) / 4;
+    const y = (quad[1] + quad[3] + quad[5] + quad[7]) / 4;
+    await page.mouse.click(x, y);
+  } finally {
+    await session.detach().catch(() => {});
+  }
+}
+
+// --- Badge clicking by coordinates ---
+
+interface BadgeClickOptions {
+  /** Element the badge anchors to (the last code box for split OTP fields). */
+  anchor?: Locator;
+  /** The iframe element in the top page when the field is in a subframe. */
+  frameElement?: Locator;
+}
+
+/**
+ * Clicks where the badge is rendered for `field`: inside the field when it
+ * has room (padding >= 28px), otherwise just outside its right edge; for a
+ * split code group the anchor is the last box. Coordinates are derived from
+ * the rendered field, then a real trusted mouse click is issued.
+ */
+export async function clickBadge(page: Page, field: Locator, options: BadgeClickOptions = {}): Promise<void> {
+  const anchor = options.anchor ?? field;
+  const info = await anchor.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const computed = getComputedStyle(element);
+    return {
+      left: rect.left, top: rect.top, right: rect.right, height: rect.height,
+      direction: computed.direction, paddingLeft: computed.paddingLeft,
+      paddingRight: computed.paddingRight, innerWidth: window.innerWidth,
+    };
+  });
+  const rtl = info.direction === 'rtl';
+  const edge = Number.parseFloat(rtl ? info.paddingLeft : info.paddingRight) || 0;
+  const outside = edge < 28 && (rtl ? info.left >= 28 : info.right <= info.innerWidth - 28);
+  const inset = outside ? -27 : Math.min(10, Math.max(3, edge - 26));
+  let x = (rtl ? info.left + inset : info.right - 24 - inset) + 12;
+  let y = info.top + (info.height - 24) / 2 + 12;
+  if (options.frameElement) {
+    const box = await options.frameElement.boundingBox();
+    const client = await options.frameElement.evaluate(element => ({
+      left: element.clientLeft, top: element.clientTop,
+    }));
+    if (!box) throw new Error('Frame element has no bounding box');
+    x += box.x + client.left;
+    y += box.y + client.top;
+  }
+  await page.mouse.click(x, y);
+}
+
+// --- Inline menu (real frame in the browser frame tree) ---
+
+export async function menuFrame(page: Page): Promise<Frame> {
+  await expect.poll(() => page.frames().filter(frame => frame.url().includes('/menu.html')).length,
+    { timeout: 10_000 }).toBeGreaterThan(0);
+  const frame = page.frames().find(candidate => candidate.url().includes('/menu.html'));
+  if (!frame) throw new Error('Menu frame missing');
+  return frame;
+}
+
+export async function expectNoMenuFrame(page: Page): Promise<void> {
+  await expect.poll(() => page.frames().some(frame => frame.url().includes('/menu.html')),
+    { timeout: 10_000 }).toBe(false);
+}
+
+export async function menuText(page: Page): Promise<string> {
+  const frame = await menuFrame(page);
+  return frame.locator('body').innerText();
+}
+
+export async function clickMenuEntry(page: Page, username: string): Promise<void> {
+  await menuFrame(page);
+  // The content script ignores menu clicks sooner than 500ms after the menu
+  // appears (anti-clickjacking gate) and keeps the menu open, so poll-click
+  // until a click is honoured and the menu closes.
+  await expect.poll(async () => {
+    const frame = page.frames().find(candidate => candidate.url().includes('/menu.html'));
+    if (!frame) return true;
+    await frame.getByText(username, { exact: true }).first().click({ timeout: 2000 }).catch(() => {});
+    return !page.frames().some(candidate => candidate.url().includes('/menu.html'));
+  }, { timeout: 10_000, intervals: [100, 250, 500, 1000] }).toBe(true);
+}
+
+// --- TOTP expectation (RFC 6238, computed independently of the fake host) ---
+
+function base32Decode(value: string): Buffer {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const bits: number[] = [];
+  for (const char of value.toUpperCase().replace(/=+$/, '')) {
+    const digit = alphabet.indexOf(char);
+    if (digit < 0) throw new Error('Invalid base32 secret in e2e fixture');
+    for (let i = 4; i >= 0; i--) bits.push((digit >> i) & 1);
+  }
+  const bytes: number[] = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) {
+    bytes.push(bits.slice(i, i + 8).reduce((acc, bit) => (acc << 1) | bit, 0));
+  }
+  return Buffer.from(bytes);
+}
+
+export function totpCode(secret: string, at: number): string {
+  const counter = Math.floor(at / 30000);
+  const message = Buffer.alloc(8);
+  message.writeBigUInt64BE(BigInt(counter));
+  const digest = createHmac('sha1', base32Decode(secret)).update(message).digest();
+  const offset = digest[digest.length - 1] & 0x0f;
+  // Dynamic truncation masks the high bit, per RFC 4226.
+  const value = (((digest[offset] & 0x7f) << 24) | (digest[offset + 1] << 16)
+    | (digest[offset + 2] << 8) | digest[offset + 3]) % 1000000;
+  return String(value).padStart(6, '0');
+}
+
+export function totpCodesAround(secret: string, at = Date.now()): string[] {
+  return [at - 30000, at, at + 30000].map(instant => totpCode(secret, instant));
+}

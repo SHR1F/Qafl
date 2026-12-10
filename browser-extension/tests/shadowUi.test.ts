@@ -54,6 +54,42 @@ describe('badge behaviour', () => {
     void ui;
   });
 
+  it('shows the badge on a small one-time-code box, anchored to the last box of its group', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(
+        Number((this as HTMLElement).dataset.x ?? 0), Number((this as HTMLElement).dataset.y ?? 0),
+        Number((this as HTMLElement).dataset.w ?? 240), Number((this as HTMLElement).dataset.h ?? 32),
+      );
+    });
+    document.body.innerHTML = '<form>' + Array.from({ length: 6 }, (_, i) =>
+      `<input type="text" maxlength="1" inputmode="numeric" autocomplete="one-time-code" data-x="${i * 52}" data-y="10" data-w="44" data-h="44" id="b${i}">`,
+    ).join('') + '</form>';
+    const ui = new ShadowUi(view, callbacks);
+    const shadow = (ui as unknown as { shadow: ShadowRoot }).shadow;
+    const badge = shadow.querySelector('.badge') as HTMLButtonElement;
+    const boxes = Array.from(document.querySelectorAll<HTMLInputElement>('input'));
+    // Anchor on the second box: the badge must sit at the last box (its right
+    // edge is 5*52+44=304, so with no padding the badge starts 3px past it),
+    // not over the focused digit.
+    ui.anchor(boxes[1]);
+    expect(badge.hidden).toBe(false);
+    expect((ui as unknown as { host: HTMLElement }).host.isConnected).toBe(true);
+    expect(badge.style.left).toBe('307px');
+    expect(badge.style.top).toBe('20px');
+  });
+
+  it('keeps the badge hidden on a lone small code field that is not a group', () => {
+    document.body.innerHTML =
+      '<input type="text" maxlength="1" inputmode="numeric" autocomplete="one-time-code" data-w="44" data-h="44" id="lone">';
+    const ui = new ShadowUi(view, callbacks);
+    const shadow = (ui as unknown as { shadow: ShadowRoot }).shadow;
+    const badge = shadow.querySelector('.badge') as HTMLButtonElement;
+    ui.anchor(document.querySelector<HTMLInputElement>('#lone')!);
+    expect(badge.hidden).toBe(true);
+    // Nothing is shown, so the fullscreen host itself is detached.
+    expect((ui as unknown as { host: HTMLElement }).host.isConnected).toBe(false);
+  });
+
   it('openMenu registers a token and embeds the extension menu page', async () => {
     const ui = new ShadowUi(view, callbacks);
     const field = document.querySelector<HTMLInputElement>('input')!;

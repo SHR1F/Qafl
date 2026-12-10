@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wrong password QAFL</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 48px; }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; }
+  input { width: 300px; height: 38px; padding: 0 36px 0 10px; box-sizing: border-box; font-size: 16px; }
+  button { margin-top: 18px; padding: 8px 18px; font-size: 15px; }
+  #error { color: #b00020; min-height: 20px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<h1>Sign in</h1>
+<form id="wrong-form">
+  <label for="username">Username</label>
+  <input id="username" name="username" type="text" autocomplete="username">
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password">
+  <div id="error" role="alert"></div>
+  <button type="submit" id="sign-in">Sign in</button>
+</form>
+<script>
+  document.getElementById('wrong-form').addEventListener('submit', event => {
+    event.preventDefault();
+    document.getElementById('error').textContent = 'Invalid credentials. Try again.';
+  });
+</script>
+</body>
+</html>

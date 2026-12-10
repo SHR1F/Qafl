@@ -8,13 +8,15 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --configLoader native",
+    "test": "vitest run --configLoader native tests",
+    "e2e": "playwright test -c e2e/playwright.config.ts",
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
   },
   "dependencies": {
     "tweetnacl": "^1.0.3"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/chrome": "^0.0.299",
     "esbuild": "^0.25.1",
     "jsdom": "^26.0.0",
