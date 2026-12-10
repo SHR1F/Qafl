@@ -137,6 +137,32 @@ namespace Qafl::Painter
                            *cached);
     }
 
+    void drawCardShadow(QPainter& painter, const QRectF& cardRect, qreal radius)
+    {
+        if (isHighContrast() || cardRect.isEmpty()) {
+            return;
+        }
+        const qreal blur = Metrics::sf(24.0);
+        const qreal yOffset = Metrics::sf(8.0);
+        const qreal totalAlpha = isDark() ? 0.30 : 0.08;
+        constexpr int layers = 8;
+
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        for (int i = layers; i >= 1; --i) {
+            const qreal t = static_cast<qreal>(i) / layers;
+            const qreal spread = blur * 0.5 * t;
+            QColor shadow(0, 0, 0);
+            shadow.setAlphaF(totalAlpha / layers);
+            painter.setBrush(shadow);
+            const QRectF bounds =
+                cardRect.adjusted(-spread, -spread + yOffset * t, spread, spread + yOffset * t);
+            painter.drawRoundedRect(bounds, radius + spread, radius + spread);
+        }
+        painter.restore();
+    }
+
     namespace
     {
         // DESIGN.md section 4.
