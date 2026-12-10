@@ -198,7 +198,8 @@ private slots:
         preview->setEntry(card);
         QCoreApplication::processEvents();
 
-        // Empty Login rows and fields card are hidden on Payment Card
+        // Empty Login rows are hidden on Payment Card; the field card itself
+        // stays for the unhandled Billing ZIP custom field row.
         auto* fieldsCard = preview->findChild<QWidget*>(QStringLiteral("qaflFieldsCard"));
         auto* userRow = preview->findChild<QWidget*>(QStringLiteral("qaflUsernameRow"));
         auto* passRow = preview->findChild<QWidget*>(QStringLiteral("qaflPasswordRow"));
@@ -207,7 +208,8 @@ private slots:
         QVERIFY(passRow);
         QVERIFY(userRow->isHidden());
         QVERIFY(passRow->isHidden());
-        QVERIFY(fieldsCard->isHidden());
+        QVERIFY(!fieldsCard->isHidden());
+        QCOMPARE(preview->findChildren<QWidget*>(QStringLiteral("qaflCustomFieldRow")).size(), 1);
 
         auto* host = preview->findChild<TypeCards::VisualHost*>(QStringLiteral("qaflTypeCardsHost"));
         QVERIFY(host);
@@ -246,23 +248,20 @@ private slots:
         numCopy->click();
         QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("4111222233334242"));
 
-        // Deduplication: extra attribute "Billing ZIP" stays visible, handled card attributes are hidden
+        // Deduplication: extra attribute "Billing ZIP" stays visible as a field-card
+        // row (the Advanced attributes block is no longer a panel section), and
+        // handled card attributes are hidden in the upstream table.
         auto* attrBlock = preview->findChild<QWidget*>(QStringLiteral("qaflAttributesBlock"));
         auto* attrTable = preview->findChild<QTableWidget*>(QStringLiteral("entryAttributesTable"));
         QVERIFY(attrBlock && attrTable);
-        QVERIFY(!attrBlock->isHidden());
-        int visibleAttrRows = 0;
-        QString visibleKey;
-        for (int r = 0; r < attrTable->rowCount(); ++r) {
-            if (!attrTable->isRowHidden(r)) {
-                ++visibleAttrRows;
-                visibleKey = attrTable->item(r, 0)->text();
-            }
-        }
-        QCOMPARE(visibleAttrRows, 1);
-        QCOMPARE(visibleKey, QStringLiteral("Billing ZIP"));
+        QVERIFY(!attrBlock->isVisible());
+        const auto customRows = preview->findChildren<QWidget*>(QStringLiteral("qaflCustomFieldRow"));
+        QCOMPARE(customRows.size(), 1);
+        QCOMPARE(customRows.first()->accessibleName(), QStringLiteral("Billing ZIP"));
+        // The upstream table stays unpopulated while its (now off-panel) host is hidden;
+        // the field-card row above carries the one unhandled attribute.
 
-        // Switching to a card with no extra attributes hides qaflAttributesBlock and empty PIN row
+        // Switching to a card with no extra attributes hides the custom row and empty PIN row
         preview->setEntry(cardNoExtra);
         QCoreApplication::processEvents();
         QVERIFY(attrBlock->isHidden());

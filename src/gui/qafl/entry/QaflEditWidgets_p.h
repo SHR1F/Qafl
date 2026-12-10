@@ -6,6 +6,7 @@
 #pragma once
 
 #include "core/Totp.h"
+#include "gui/Icons.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflPalette.h"
@@ -346,7 +347,7 @@ namespace Qafl::Edit::detail
             setObjectName(QStringLiteral("qaflEditStrength"));
             setRange(0, 4);
             setTextVisible(false);
-            setFixedHeight(Metrics::s(4));
+            setFixedHeight(Metrics::s(3));
             setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         }
 
@@ -385,6 +386,58 @@ namespace Qafl::Edit::detail
 
     private:
         QRgb m_color = 0;
+    };
+
+    class MoreOptionsButton final : public QToolButton
+    {
+    public:
+        explicit MoreOptionsButton(QWidget* parent)
+            : QToolButton(parent)
+        {
+            setObjectName(QStringLiteral("qaflEditMoreOptions"));
+            setCheckable(true);
+            setChecked(false);
+            setAutoRaise(true);
+            setFocusPolicy(Qt::TabFocus);
+            setCursor(Qt::PointingHandCursor);
+            setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+            setMinimumHeight(Metrics::s(36));
+            setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+            Type::apply(this, Type::bodyStrong);
+            refreshIcon();
+            installThemeRefresh(this, [this] { refreshIcon(); });
+            connect(this, &QToolButton::toggled, this, [this](bool) { refreshIcon(); });
+        }
+
+        void refreshIcon()
+        {
+            const bool open = isChecked();
+            const bool rtl = isRightToLeft();
+            const QString name = open ? QStringLiteral("chevron-down")
+                                      : (rtl ? QStringLiteral("chevron-left") : QStringLiteral("chevron-right"));
+            setIcon(icons()->icon(name, true, QColor(current().textSecondary)));
+            setIconSize(Metrics::size(16, 16));
+        }
+
+    protected:
+        void keyPressEvent(QKeyEvent* event) override
+        {
+            if (((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter || event->key() == Qt::Key_Space)
+                 && !event->isAutoRepeat())) {
+                click();
+                event->accept();
+                return;
+            }
+            QToolButton::keyPressEvent(event);
+        }
+
+        void changeEvent(QEvent* event) override
+        {
+            QToolButton::changeEvent(event);
+            if (event->type() == QEvent::LayoutDirectionChange) {
+                refreshIcon();
+            }
+        }
     };
 
     class EditTags final : public TagsEdit

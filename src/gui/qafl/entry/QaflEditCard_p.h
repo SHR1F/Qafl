@@ -110,7 +110,8 @@ namespace Qafl::Edit::detail
         QLineEdit* standardField(const QString& label, const char* name, const QString& key, bool ltr = false);
         bool hasTotpConfigured() const;
         void addTotpSection();
-        void refreshTotpStatus(QPushButton* setupBtn);
+        void refreshTotpStatus();
+        void setMoreOptionsOpen(bool open);
         void addRecoverySection();
         QString recoveryRaw() const;
         bool recoveryCodesModified() const;
@@ -160,7 +161,6 @@ namespace Qafl::Edit::detail
         QList<AttributeRow> m_rows;
         QWidget* m_bar = nullptr;
         QWidget* m_barDivider = nullptr;
-        QLabel* m_saveHint = nullptr;
         QScrollArea* m_scroll = nullptr;
         QWidget* m_bodyWidget = nullptr;
         QVBoxLayout* m_body = nullptr;
@@ -168,8 +168,16 @@ namespace Qafl::Edit::detail
         QWidget* m_usernameFieldHost = nullptr;
         QWidget* m_passwordFieldHost = nullptr;
         QLabel* m_totpStatus = nullptr;
+        QLabel* m_totpFieldLabel = nullptr;
+        QLabel* m_totpStepLink = nullptr;
+        QLabel* m_totpChangeLink = nullptr;
+        QToolButton* m_totpScanBtn = nullptr;
         QLineEdit* m_otpPaste = nullptr;
         QTextEdit* m_recoveryEdit = nullptr;
+        QWidget* m_recoveryHost = nullptr;
+        MoreOptionsButton* m_moreOptions = nullptr;
+        QWidget* m_moreOptionsBody = nullptr;
+        QVBoxLayout* m_moreOptionsLayout = nullptr;
         QWidget* m_attributesHost = nullptr;
         QVBoxLayout* m_attributes = nullptr;
         QLineEdit* m_title = nullptr;
@@ -182,7 +190,6 @@ namespace Qafl::Edit::detail
         QLabel* m_strengthLabel = nullptr;
         QLabel* m_siteHint = nullptr;
         QLabel* m_pendingAttachments = nullptr;
-        QPointer<QPushButton> m_scanQrBtn;
         QTimer m_strengthTimer;
         bool m_typingStrengthDebounce = false;
         bool m_prompt = false;

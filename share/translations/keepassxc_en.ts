@@ -4553,7 +4553,39 @@ Would you like to overwrite the existing attachment?</source>
     <message>
         <source>Double click to copy to clipboard</source>
         <translation type="unfinished"></translation>
+    </message>    <message>
+        <source>Add one-time code</source>
+        <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>History</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Attach a file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto-Type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show less</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+
 </context>
 <context>
     <name>EntryURLModel</name>
@@ -10962,7 +10994,11 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>Only %n recovery code left</numerusform>
             <numerusform>Only %n recovery codes left</numerusform>
         </translation>
+    </message>    <message>
+        <source>Change password</source>
+        <translation type="unfinished"></translation>
     </message>
+
 </context>
 <context>
     <name>QaflMenus</name>
@@ -11151,6 +11187,41 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>%n browser connection paired with this vault.</numerusform>
             <numerusform>%n browser connections paired with this vault.</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Edit::Card</name>
+    <message>
+        <source>Save (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>More options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Advanced: Auto-Type, history, expiry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paste a setup key or otpauth:// link</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scan QR code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set up step by step</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One-time code saved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit item</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 </TS>

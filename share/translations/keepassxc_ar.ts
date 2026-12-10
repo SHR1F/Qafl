@@ -5042,7 +5042,39 @@ Would you like to overwrite the existing attachment?</source>
     <message>
         <source>Edited %1 · Logo: %2</source>
         <translation>آخر تعديل %1 · الشعار: %2</translation>
+    </message>    <message>
+        <source>Add one-time code</source>
+        <translation>أضف رمزًا لمرة واحدة</translation>
     </message>
+    <message>
+        <source>History</source>
+        <translation>التاريخ</translation>
+    </message>
+    <message>
+        <source>Attach a file</source>
+        <translation>إرفاق ملف</translation>
+    </message>
+    <message>
+        <source>Auto-Type</source>
+        <translation>الكتابة التلقائية</translation>
+    </message>
+    <message>
+        <source>Copy %1</source>
+        <translation>نسخ %1</translation>
+    </message>
+    <message>
+        <source>Show less</source>
+        <translation>عرض أقل</translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation>عرض المزيد</translation>
+    </message>
+    <message>
+        <source>Edited %1</source>
+        <translation>آخر تعديل %1</translation>
+    </message>
+
 </context>
 <context>
     <name>EntryURLModel</name>
@@ -13314,7 +13346,11 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Reused (%1)</source>
         <translation>مكررة (%1)</translation>
+    </message>    <message>
+        <source>Change password</source>
+        <translation>تغيير كلمة المرور</translation>
     </message>
+
 </context>
 <context>
     <name>Qafl::Shell</name>
@@ -16328,7 +16364,35 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>Open</source>
         <translation>مفتوحة</translation>
+    </message>    <message>
+        <source>Save (%1)</source>
+        <translation>حفظ (%1)</translation>
     </message>
+    <message>
+        <source>More options</source>
+        <translation>خيارات إضافية</translation>
+    </message>
+    <message>
+        <source>Advanced: Auto-Type, history, expiry</source>
+        <translation>متقدم: الكتابة التلقائية، السجلّ، الانتهاء</translation>
+    </message>
+    <message>
+        <source>Paste a setup key or otpauth:// link</source>
+        <translation>الصق مفتاح إعداد أو رابط otpauth://</translation>
+    </message>
+    <message>
+        <source>Scan QR code</source>
+        <translation>مسح رمز QR</translation>
+    </message>
+    <message>
+        <source>Set up step by step</source>
+        <translation>الإعداد خطوة بخطوة</translation>
+    </message>
+    <message>
+        <source>One-time code saved</source>
+        <translation>تم حفظ الرمز لمرة واحدة</translation>
+    </message>
+
 </context>
 <context>
     <name>Qafl::Home</name>

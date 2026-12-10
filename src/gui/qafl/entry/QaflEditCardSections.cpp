@@ -60,31 +60,35 @@ namespace Qafl::Edit::detail
         host->setObjectName(QStringLiteral("qaflEditTotpRow"));
         auto* col = new QVBoxLayout(host);
         col->setContentsMargins(0, 0, 0, 0);
-        col->setSpacing(Metrics::s(6));
+        col->setSpacing(Metrics::s(Metrics::Space1));
 
-        auto* row = new QHBoxLayout;
-        row->setContentsMargins(0, 0, 0, 0);
-        row->setSpacing(Metrics::s(Metrics::Space2));
+        m_totpFieldLabel = new QLabel(tr("One-time code (2FA)"), host);
+        m_totpFieldLabel->setProperty("qaflEditFieldLabel", true);
+        m_totpFieldLabel->setObjectName(QStringLiteral("qaflEditTotpLabel"));
+        m_totpFieldLabel->setTextFormat(Qt::PlainText);
+        m_totpFieldLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        Type::apply(m_totpFieldLabel, Type::captionStrong);
+        applySecondaryColor(m_totpFieldLabel);
+        col->addWidget(m_totpFieldLabel);
 
-        m_totpStatus = new QLabel(host);
-        m_totpStatus->setObjectName(QStringLiteral("qaflEditTotpStatus"));
-        m_totpStatus->setTextFormat(Qt::PlainText);
-        Type::apply(m_totpStatus, Type::body);
-        auto* setupBtn = button(tr("Set up"), "qaflEditTotpSetup", host);
-        setupBtn->setAutoDefault(false);
-        connect(setupBtn, &QPushButton::clicked, this, &Card::openTotp);
-        auto* scanQrBtn = button(tr("Scan QR…"), "qaflEditTotpScanQr", host);
-        scanQrBtn->setAutoDefault(false);
-        scanQrBtn->setIcon(icons()->icon(QStringLiteral("qrcode")));
-        scanQrBtn->setIconSize(Metrics::size(14, 14));
-        m_scanQrBtn = scanQrBtn;
-        row->addWidget(m_totpStatus, 1, Qt::AlignVCenter);
-        row->addWidget(scanQrBtn, 0, Qt::AlignVCenter);
-        row->addWidget(setupBtn, 0, Qt::AlignVCenter);
+        auto* pasteRow = new QHBoxLayout;
+        pasteRow->setContentsMargins(0, 0, 0, 0);
+        pasteRow->setSpacing(Metrics::s(Metrics::Space1));
+        m_otpPaste = line(tr("One-time code (2FA)"), "qaflEditOtpPaste", {}, true, host);
+        m_totpFieldLabel->setBuddy(m_otpPaste);
+        m_otpPaste->setPlaceholderText(tr("Paste a setup key or otpauth:// link"));
+        auto* scanBtn = new GhostButton(m_otpPaste, [] {
+            return icons()->icon(QStringLiteral("qrcode"), true, QColor(current().textSecondary));
+        });
+        scanBtn->setObjectName(QStringLiteral("qaflEditTotpScanQr"));
+        scanBtn->setAccessibleName(tr("Scan QR code"));
+        scanBtn->setToolTip(tr("Scan QR code"));
+        m_totpScanBtn = scanBtn;
+        InlineButtons::of(m_otpPaste)->add(scanBtn);
+        pasteRow->addWidget(m_otpPaste, 1);
+        col->addLayout(pasteRow);
 
-        m_otpPaste = line(tr("Paste otpauth:// link"), "qaflEditOtpPaste", {}, true, host);
-        m_otpPaste->setPlaceholderText(tr("Paste otpauth:// link or setup key"));
-        const auto applyOtpString = [this, setupBtn](const QString& raw) -> bool {
+        const auto applyOtpString = [this](const QString& raw) -> bool {
             const QString trimmed = raw.trimmed();
             if (trimmed.isEmpty()) {
                 return false;
@@ -104,7 +108,7 @@ namespace Qafl::Edit::detail
                     const QSignalBlocker b(m_otpPaste);
                     m_otpPaste->clear();
                 }
-                refreshTotpStatus(setupBtn);
+                refreshTotpStatus();
                 return true;
             }
             return false;
@@ -112,7 +116,7 @@ namespace Qafl::Edit::detail
         connect(m_otpPaste, &QLineEdit::textEdited, this, [applyOtpString](const QString& raw) {
             applyOtpString(raw);
         });
-        connect(scanQrBtn, &QPushButton::clicked, this, [this, applyOtpString] {
+        connect(scanBtn, &QToolButton::clicked, this, [this, applyOtpString] {
             if (auto* top = window()) {
                 if (auto* scanAction = top->findChild<QAction*>(QStringLiteral("qaflActionScanQr"))) {
                     scanAction->setProperty("qaflOtpTarget", QVariant::fromValue(static_cast<QObject*>(m_otpPaste)));
@@ -130,22 +134,62 @@ namespace Qafl::Edit::detail
             openTotp();
         });
 
-        col->addLayout(field(tr("One-time code (2FA)"), m_otpPaste, row));
-        col->addWidget(m_otpPaste);
+        m_totpStepLink = new QLabel(
+            QStringLiteral("<a href=\"setup\">%1</a>").arg(tr("Set up step by step").toHtmlEscaped()), host);
+        m_totpStepLink->setObjectName(QStringLiteral("qaflEditTotpSetup"));
+        m_totpStepLink->setTextFormat(Qt::RichText);
+        m_totpStepLink->setTextInteractionFlags(Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
+        m_totpStepLink->setFocusPolicy(Qt::TabFocus);
+        Type::apply(m_totpStepLink, Type::caption);
+        connect(m_totpStepLink, &QLabel::linkActivated, this, [this] { openTotp(); });
+        col->addWidget(m_totpStepLink);
+
+        auto* savedRow = new QHBoxLayout;
+        savedRow->setContentsMargins(0, 0, 0, 0);
+        savedRow->setSpacing(Metrics::s(Metrics::Space2));
+        m_totpStatus = new QLabel(host);
+        m_totpStatus->setObjectName(QStringLiteral("qaflEditTotpStatus"));
+        m_totpStatus->setTextFormat(Qt::PlainText);
+        m_totpStatus->setText(tr("One-time code saved"));
+        Type::apply(m_totpStatus, Type::body);
+        m_totpChangeLink = new QLabel(
+            QStringLiteral("<a href=\"change\">%1</a>").arg(tr("Change").toHtmlEscaped()), host);
+        m_totpChangeLink->setObjectName(QStringLiteral("qaflEditTotpChange"));
+        m_totpChangeLink->setTextFormat(Qt::RichText);
+        m_totpChangeLink->setTextInteractionFlags(Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
+        m_totpChangeLink->setFocusPolicy(Qt::TabFocus);
+        Type::apply(m_totpChangeLink, Type::caption);
+        connect(m_totpChangeLink, &QLabel::linkActivated, this, [this] { openTotp(); });
+        savedRow->addWidget(m_totpStatus, 0, Qt::AlignVCenter);
+        savedRow->addWidget(m_totpChangeLink, 0, Qt::AlignVCenter);
+        savedRow->addStretch(1);
+        col->addLayout(savedRow);
+
         m_body->addWidget(host);
-        refreshTotpStatus(setupBtn);
+        refreshTotpStatus();
     }
 
-    void Card::refreshTotpStatus(QPushButton* setupBtn)
+    void Card::refreshTotpStatus()
     {
         const bool active = hasTotpConfigured();
-        if (m_totpStatus) {
-            m_totpStatus->setText(active ? tr("2FA code configured") : tr("No 2FA code set up"));
+        const bool showPaste = !active;
+        if (m_otpPaste) {
+            m_otpPaste->setVisible(showPaste);
         }
-        if (setupBtn) {
-            setupBtn->setText(active ? tr("Change") : tr("Set up"));
+        if (m_totpFieldLabel) {
+            m_totpFieldLabel->setVisible(showPaste);
+        }
+        if (m_totpStepLink) {
+            m_totpStepLink->setVisible(showPaste);
+        }
+        if (m_totpStatus) {
+            m_totpStatus->setVisible(active);
+        }
+        if (m_totpChangeLink) {
+            m_totpChangeLink->setVisible(active);
         }
     }
+
 
     void Card::addRecoverySection()
     {
@@ -205,7 +249,7 @@ namespace Qafl::Edit::detail
         auto* box = new QVBoxLayout(host);
         box->setContentsMargins(0, 0, 0, 0);
         box->addLayout(field(tr("Recovery codes"), m_recoveryEdit, row));
-        m_body->addWidget(host);
+        m_recoveryHost = host;
     }
 
     QString Card::recoveryRaw() const
