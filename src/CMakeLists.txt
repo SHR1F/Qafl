@@ -141,6 +141,7 @@ set(gui_SOURCES
         gui/qafl/entry/QaflTypeCardsPopulate.cpp # QAFL-HOOK: Qafl type-aware visual cards
         gui/qafl/shell/QaflCommandPalette.cpp # QAFL-HOOK: Qafl quick search
         gui/qafl/shell/QaflCommandPaletteLifecycle.cpp # QAFL-HOOK: Qafl quick search lifecycle
+        gui/qafl/quick/QaflQuickAccess.cpp # QAFL-HOOK: Ctrl+Shift+Space quick access panel
         gui/qafl/shell/QaflShortcuts.cpp # QAFL-HOOK: Qafl keyboard shortcuts overlay
         gui/qafl/home/QaflNewItem.cpp # QAFL-HOOK: Qafl styling
         gui/qafl/onboarding/QaflOnboarding.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state

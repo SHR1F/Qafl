@@ -61,3 +61,7 @@ src/quickunlock/QuickUnlockInterface.cpp
 src/quickunlock/QuickUnlockInterface.h
 src/quickunlock/WindowsHello.cpp
 src/quickunlock/WindowsHello.h
+
+# Approved 2026-12-10 (Quick Access Q1): Quick Access settings keys
+src/core/Config.cpp
+src/core/Config.h

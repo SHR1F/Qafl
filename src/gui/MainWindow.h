@@ -39,6 +39,11 @@ class InactivityTimer;
 class SearchWidget;
 class MainWindowEventFilter;
 
+namespace Qafl
+{
+    class QaflQuickAccess;
+}
+
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
@@ -157,6 +162,8 @@ private slots:
     void enableMenuAndToolbar();
     void disableMenuAndToolbar();
     void clearSSHAgent();
+    void applyQuickAccessShortcut();
+    void showQuickAccessPanel();
 
 private:
     static const QString BaseWindowTitle;
@@ -188,6 +195,7 @@ private:
     QPointer<QSystemTrayIcon> m_trayIcon;
     QPointer<ScreenLockListener> m_screenLockListener;
     QPointer<SearchWidget> m_searchWidget;
+    QPointer<Qafl::QaflQuickAccess> m_quickAccess;
     QPointer<QProgressBar> m_progressBar;
     QPointer<QLabel> m_progressBarLabel;
     QPointer<QLabel> m_statusBarLabel;

@@ -69,6 +69,7 @@ add_unit_test(NAME testqafltype SOURCES TestQaflType.cpp LIBS ${TEST_LIBRARIES})
 target_compile_definitions(testqafltype PRIVATE QAFL_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_unit_test(NAME testqaflcommandpalette SOURCES TestQaflCommandPalette.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl quick search test
 add_dependencies(testqaflcommandpalette translations) # QAFL-HOOK: exercise Arabic palette translations
+add_unit_test(NAME testqaflquickaccess SOURCES TestQaflQuickAccess.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Ctrl+Shift+Space quick access test
 add_unit_test(NAME testqaflwelcome SOURCES TestQaflWelcome.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: test Qafl onboarding
 add_unit_test(NAME testqaflnewvault SOURCES TestQaflNewVault.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: test the Qafl new-vault steps
 add_dependencies(testqaflnewvault translations) # QAFL-HOOK: exercise Arabic new-vault translations
