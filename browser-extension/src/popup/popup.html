@@ -3,16 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Qafl Browser</title>
+  <title>Qafl</title>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="ui.css">
   <link rel="stylesheet" href="popup.css">
   <script type="module" src="popup.js"></script>
 </head>
 <body>
-  <header id="toolbar"></header>
-  <nav id="tabs" role="tablist"></nav>
-  <main id="panel"></main>
-  <div id="feedback" role="status" aria-live="polite" hidden></div>
+  <header id="popup-header">
+    <input id="popup-search" type="search" autocomplete="off" spellcheck="false">
+    <span id="popup-status" role="img"><span class="status-dot"></span></span>
+  </header>
+  <main id="popup-body">
+    <div id="popup-list"></div>
+    <section id="popup-detail" hidden></section>
+  </main>
+  <div id="popup-hints" hidden></div>
+  <footer id="popup-footer" role="tablist" aria-label="Qafl">
+    <button id="tab-vault" type="button" role="tab"></button>
+    <button id="tab-generator" type="button" role="tab"></button>
+    <button id="tab-settings" type="button" role="tab"></button>
+  </footer>
+  <div id="popup-toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
