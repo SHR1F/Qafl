@@ -1,0 +1,127 @@
+// @vitest-environment jsdom
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { attachFieldIcon } from '../src/content/ui/fieldIcon';
+
+const shadows = new Map<Element, ShadowRoot>();
+
+function rectFor(this: HTMLElement): DOMRect {
+  return new DOMRect(
+    Number((this as HTMLElement).dataset.x ?? 100),
+    Number((this as HTMLElement).dataset.y ?? 40),
+    Number((this as HTMLElement).dataset.w ?? 240),
+    Number((this as HTMLElement).dataset.h ?? 36),
+  );
+}
+
+beforeEach(() => {
+  shadows.clear();
+  document.body.innerHTML = '';
+  const original = Element.prototype.attachShadow;
+  vi.spyOn(Element.prototype, 'attachShadow').mockImplementation(function (this: Element, init: ShadowRootInit) {
+    const root = original.call(document.createElement('div'), init);
+    shadows.set(this, root);
+    return root;
+  });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(rectFor);
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 1; });
+  vi.stubGlobal('cancelAnimationFrame', () => {});
+  Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: 768, configurable: true });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+function input(html = '<input type="password" autocomplete="current-password">'): HTMLInputElement {
+  document.body.innerHTML = html;
+  return document.querySelector<HTMLInputElement>('input')!;
+}
+
+function hostOf(el: HTMLInputElement): HTMLElement {
+  return document.querySelector<HTMLElement>('[data-qafl-field-icon]')!;
+}
+
+describe('field icon', () => {
+  it('places the mark at the trailing edge in LTR on focus, at 60% opacity', () => {
+    const el = input();
+    const detach = attachFieldIcon(el, 'password', vi.fn());
+    const host = hostOf(el);
+    expect(host.style.opacity).toBe('0');
+    el.focus();
+    el.dispatchEvent(new Event('focus'));
+    expect(host.style.left).toBe('312px'); // 100 + 240 - 24 - 4 (right edge, inset)
+    expect(host.style.top).toBe('46px'); // 40 + (36-24)/2
+    expect(host.style.opacity).toBe('0.6');
+    detach();
+  });
+
+  it('moves to full opacity on hover', () => {
+    const el = input();
+    const detach = attachFieldIcon(el, 'password', vi.fn());
+    const host = hostOf(el);
+    el.dispatchEvent(new Event('pointerenter'));
+    expect(host.style.opacity).toBe('1');
+    expect(host.style.visibility).toBe('visible');
+    el.dispatchEvent(new Event('pointerleave'));
+    // Still focused? No focus in this test, so it hides again.
+    expect(host.style.opacity).toBe('0');
+    detach();
+  });
+
+  it('places the mark at the leading edge in RTL', () => {
+    const el = input('<div dir="rtl"><input type="text" autocomplete="username"></div>');
+    const detach = attachFieldIcon(el, 'username', vi.fn());
+    const host = hostOf(el);
+    el.focus();
+    el.dispatchEvent(new Event('focus'));
+    expect(host.style.left).toBe('104px'); // rect.left + 4
+    expect(host.style.opacity).toBe('0.6');
+    detach();
+  });
+
+  it('hides when the page has its own element at the icon spot', () => {
+    const el = input();
+    const overlay = document.createElement('span');
+    overlay.className = 'page-icon';
+    document.body.append(overlay);
+    Object.defineProperty(document, 'elementsFromPoint', {
+      value: () => [overlay, el, document.body],
+      configurable: true,
+    });
+    const detach = attachFieldIcon(el, 'password', vi.fn());
+    const host = hostOf(el);
+    el.focus();
+    el.dispatchEvent(new Event('focus'));
+    expect(host.style.opacity).toBe('0');
+    expect(host.style.visibility).toBe('hidden');
+    detach();
+  });
+
+  it('opens the menu when the mark is clicked, and detach removes everything', () => {
+    const el = input();
+    const onOpen = vi.fn();
+    const detach = attachFieldIcon(el, 'password', onOpen);
+    const host = hostOf(el);
+    const shadow = shadows.get(host)!;
+    const button = shadow.querySelector('button')!;
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(button.getAttribute('aria-label')).toBeTruthy();
+    detach();
+    expect(document.querySelector('[data-qafl-field-icon]')).toBeNull();
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the host reset with all: initial so page styles cannot move it', () => {
+    const el = input();
+    const detach = attachFieldIcon(el, 'password', vi.fn());
+    const host = hostOf(el);
+    expect(host.style.getPropertyValue('all')).toBe('initial');
+    expect(host.style.getPropertyPriority('position')).toBe('important');
+    expect(shadows.get(host)).toBeTruthy();
+    detach();
+  });
+});

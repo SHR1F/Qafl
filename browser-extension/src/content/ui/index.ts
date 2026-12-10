@@ -13,30 +13,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import type { FieldKind, SaveDraft } from '../../shared/contract';
-
-/**
- * Stub of the in-page UI bridge (B5 owns the real implementation in this
- * file). Until it lands, every function is a no-op: no icon is attached, no
- * menu opens and no save prompt is shown, so detection and filling keep
- * working through the popup/keyboard paths alone.
- */
-export function attachFieldIcon(
-  _input: HTMLInputElement,
-  _kind: FieldKind,
-  _onOpen: () => void,
-): () => void {
-  return () => {};
-}
-
-export function openInlineMenu(_anchor: HTMLInputElement, _kind: FieldKind, _url: string): void {
-  // No-op stub; the real menu is owned by B5.
-}
-
-export function closeInlineMenu(): void {
-  // No-op stub; the real menu is owned by B5.
-}
-
-export function showSavePrompt(_draft: SaveDraft): void {
-  // No-op stub; the real save prompt is owned by B5.
-}
+export { attachFieldIcon } from './fieldIcon';
+export { closeInlineMenu, openInlineMenu } from './inlineMenu';
+export { showSavePrompt } from './savePrompt';

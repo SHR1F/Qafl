@@ -13,215 +13,349 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import { defaultGenerator, generatePassword } from '../shared/generator';
-import { defaults, request } from '../shared/messages';
-import type { MenuListing, ViewState } from '../shared/messages';
-import { appearance, avatar, button, clipboardClearSeconds, copyText, icon, localizer, node, otpSeconds, passwordPreview } from '../shared/ui';
+import { request } from '../shared/contract';
+import type { EntrySecrets, EntrySummary, FieldKind, GeneratorOptions, SessionState } from '../shared/contract';
+import { avatar } from '../shared/ui';
+import { tokenizePassword } from '../shared/generator';
+import { t } from './strings';
+import type { MenuLanguage } from './strings';
 
 /**
- * Inline credential menu, rendered inside an extension-origin iframe so the
- * page cannot read or style it. Data arrives from the service worker via
- * chrome.runtime messages keyed by a per-open token that the content script
- * placed in this page's URL fragment. Clicks are relayed through the service
- * worker to the content script, which applies the visibility and delay
- * gates before filling anything.
+ * Inline menu page. Runs in an extension-origin iframe: it asks the
+ * background for the logins itself (`siteLogins`, `secrets` for the code,
+ * `generate`, `getSession`, `unlock`), so neither the page nor the content
+ * script ever sees a secret. Selection is posted to the content script,
+ * which applies the clickjacking gate before relaying it to the background.
  */
+
+const params = new URLSearchParams(location.hash.replace(/^#/, ''));
+const token = params.get('token') ?? '';
+const kind = (params.get('kind') ?? 'password') as FieldKind;
+const url = params.get('url') ?? '';
+const language: MenuLanguage = (params.get('lang') ?? (navigator.language.startsWith('ar') ? 'ar' : 'en')) as MenuLanguage;
 
 const entriesEl = document.querySelector<HTMLElement>('#entries')!;
 const statusEl = document.querySelector<HTMLElement>('#status')!;
-const token = new URLSearchParams(location.hash.replace(/^#/, '')).get('token') ?? '';
 
-let view: ViewState | undefined;
-let buttons: HTMLButtonElement[] = [];
+interface Selectable {
+  element: HTMLElement;
+  activate: (isTrusted: boolean) => void;
+}
+
+let selectables: Selectable[] = [];
 let selected = -1;
-let ticker: ReturnType<typeof setInterval> | undefined;
-let generated = '';
+let otpTimer: ReturnType<typeof setInterval> | undefined;
 
-function settings() {
-  return view?.settings ?? defaults;
+const parentOrigin = () => location.ancestorOrigins?.[0] ?? '*';
+
+function postToParent(message: Record<string, unknown>): void {
+  window.parent.postMessage({ token, ...message }, parentOrigin());
 }
 
-function t(key: Parameters<ReturnType<typeof localizer>>[0], values?: Record<string, string | number>) {
-  return localizer(settings())(key, values);
+function reportHeight(): void {
+  // Measure the card, not the document: scrollHeight floors at the viewport.
+  const card = document.querySelector('#menu');
+  const height = card ? card.getBoundingClientRect().height : document.body.getBoundingClientRect().height;
+  if (height > 0) postToParent({ type: 'qafl:resize', height });
 }
 
-if (token) void load();
+function applyAppearance(): void {
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.lang = language;
+  document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+  entriesEl.setAttribute('aria-label', t(language, 'menuLabel'));
+}
 
-async function load() {
+function node<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  element.append(...children);
+  return element;
+}
+
+function hostOf(entry: EntrySummary): string {
   try {
-    const listing = await request<MenuListing>({ type: 'menuRequest', token });
-    view = listing.state;
-    appearance(document.documentElement, view.settings);
-    render(listing);
+    return new URL(entry.url).hostname;
   } catch {
-    entriesEl.replaceChildren(node('div', 'panel-body', node('p', '', t('error'))));
+    return entry.database ?? '';
   }
 }
 
-function render(listing: MenuListing) {
-  clearInterval(ticker);
-  buttons = [];
+function paintSelection(): void {
+  selectables.forEach((item, index) => {
+    const active = index === selected;
+    item.element.dataset.active = String(active);
+    item.element.setAttribute('aria-selected', String(active));
+  });
+  if (selected >= 0) selectables[selected]?.element.scrollIntoView?.({ block: 'nearest' });
+}
+
+function moveSelection(delta: number): void {
+  if (!selectables.length) return;
+  selected = selected < 0
+    ? (delta > 0 ? 0 : selectables.length - 1)
+    : (selected + delta + selectables.length) % selectables.length;
+  paintSelection();
+}
+
+function selectEntry(uuid: string, isTrusted: boolean): void {
+  postToParent({ type: 'qafl:menu-select', uuid, isTrusted });
+}
+
+function selectGenerated(password: string, isTrusted: boolean): void {
+  postToParent({ type: 'qafl:menu-generated', password, isTrusted });
+}
+
+function closeMenu(): void {
+  postToParent({ type: 'qafl:menu-close' });
+}
+
+function status(message: string): void {
+  statusEl.textContent = message;
+  reportHeight();
+}
+
+function loginRow(entry: EntrySummary): HTMLElement {
+  const row = node('button', 'row entry-row');
+  row.type = 'button';
+  row.setAttribute('role', 'option');
+  row.setAttribute('aria-selected', 'false');
+  const host = hostOf(entry);
+  const caption = [entry.username, host].filter(Boolean).join(' · ');
+  row.append(avatar(entry.title || entry.username), node('span', 'row-info',
+    node('strong', '', entry.title || entry.username),
+    node('small', 'tech', caption)));
+  row.addEventListener('click', event => selectEntry(entry.uuid, event.isTrusted));
+  selectables.push({ element: row, activate: isTrusted => selectEntry(entry.uuid, isTrusted) });
+  return row;
+}
+
+function searchRow(): HTMLElement {
+  const row = node('button', 'row search-row');
+  row.type = 'button';
+  row.append(t(language, 'searchQafl'));
+  row.addEventListener('click', () => {
+    try {
+      void chrome.action?.openPopup?.()?.catch?.(() => {});
+    } catch {
+      // Popup cannot be opened from here; closing the menu is enough.
+    }
+    closeMenu();
+  });
+  selectables.push({
+    element: row,
+    activate: () => row.click(),
+  });
+  return row;
+}
+
+function divider(): HTMLElement {
+  return node('div', 'divider');
+}
+
+const generatorOptions: GeneratorOptions = {
+  mode: 'password', length: 20, letters: true, digits: true, symbols: true,
+  avoidLookAlikes: true, words: 3, separator: '-', capitalize: true,
+};
+
+function passwordPreview(password: string): HTMLElement {
+  const preview = node('span', 'password-preview tech');
+  for (const character of password.slice(0, 5)) {
+    const part = tokenizePassword(character)[0];
+    preview.append(node('span', part.kind, character));
+  }
+  preview.append(node('span', 'preview-dots', '…'));
+  return preview;
+}
+
+async function renderGenerated(): Promise<void> {
+  let generated = (await request('generate', { options: generatorOptions })).password;
+  const row = node('div', 'row generated-row');
+  row.setAttribute('role', 'option');
+  row.setAttribute('aria-selected', 'false');
+  const main = node('button', 'generated-main');
+  main.type = 'button';
+  const previewSlot = node('span', 'preview-slot');
+  const paintPreview = () => previewSlot.replaceChildren(passwordPreview(generated));
+  paintPreview();
+  main.append(node('strong', '', t(language, 'strongPassword')), previewSlot);
+  main.addEventListener('click', event => selectGenerated(generated, event.isTrusted));
+  const regenerate = node('button', 'ghost icon-button regenerate');
+  regenerate.type = 'button';
+  regenerate.setAttribute('aria-label', t(language, 'generateAnother'));
+  regenerate.title = t(language, 'generateAnother');
+  regenerate.append(document.createTextNode('↻'));
+  regenerate.addEventListener('click', async () => {
+    try {
+      generated = (await request('generate', { options: generatorOptions })).password;
+      paintPreview();
+      reportHeight();
+    } catch {
+      status(t(language, 'error'));
+    }
+  });
+  row.append(main, regenerate);
+  selectables.unshift({ element: row, activate: isTrusted => selectGenerated(generated, isTrusted) });
+  entriesEl.prepend(row);
+}
+
+function groupCode(code: string): string {
+  const digits = code.replace(/\D/g, '');
+  return digits.length > 3 ? digits.replace(/(.{3})(?=.)/g, '$1 ') : digits;
+}
+
+async function renderOtp(entries: EntrySummary[]): Promise<boolean> {
+  const entry = entries.find(item => item.hasTotp);
+  if (!entry) return false;
+  let secrets: EntrySecrets;
+  try {
+    secrets = await request('secrets', { uuid: entry.uuid, fields: ['totp'] });
+  } catch {
+    return false;
+  }
+  if (!secrets.totp) return false;
+
+  const period = secrets.totpPeriod && secrets.totpPeriod > 0 ? secrets.totpPeriod : 30;
+  let remaining = typeof secrets.totpRemaining === 'number' && secrets.totpRemaining > 0
+    ? secrets.totpRemaining : period;
+  let expiresAt = Date.now() + remaining * 1000;
+
+  const box = node('div', 'otp-box');
+  box.setAttribute('role', 'option');
+  box.setAttribute('aria-selected', 'false');
+  const code = node('div', 'otp-code tech', groupCode(secrets.totp));
+  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  ring.setAttribute('viewBox', '0 0 36 36');
+  ring.classList.add('otp-ring');
+  ring.setAttribute('aria-hidden', 'true');
+  const track = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  track.setAttribute('cx', '18'); track.setAttribute('cy', '18'); track.setAttribute('r', '15.5');
+  track.classList.add('ring-track');
+  const arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  arc.setAttribute('cx', '18'); arc.setAttribute('cy', '18'); arc.setAttribute('r', '15.5');
+  arc.classList.add('ring-arc');
+  const circumference = 2 * Math.PI * 15.5;
+  arc.style.strokeDasharray = String(circumference);
+  ring.append(track, arc);
+  const fill = node('button', 'primary fill-code', t(language, 'fillCode'));
+  fill.type = 'button';
+  fill.addEventListener('click', event => selectEntry(entry.uuid, event.isTrusted));
+  box.append(code, node('span', 'otp-meta', ring, fill));
+  selectables.push({ element: box, activate: isTrusted => selectEntry(entry.uuid, isTrusted) });
+  entriesEl.append(box);
+
+  const paint = () => {
+    remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+    arc.style.strokeDashoffset = String(circumference * (1 - remaining / period));
+    code.title = t(language, 'codeRefreshes', { seconds: remaining });
+    if (remaining <= 0) {
+      void (async () => {
+        try {
+          const fresh = await request('secrets', { uuid: entry.uuid, fields: ['totp'] });
+          if (fresh.totp) {
+            code.textContent = groupCode(fresh.totp);
+            const freshPeriod = fresh.totpPeriod && fresh.totpPeriod > 0 ? fresh.totpPeriod : period;
+            const freshRemaining = typeof fresh.totpRemaining === 'number' && fresh.totpRemaining > 0
+              ? fresh.totpRemaining : freshPeriod;
+            expiresAt = Date.now() + freshRemaining * 1000;
+          }
+        } catch {
+          // Keep showing the last code until the next tick retries.
+          expiresAt = Date.now() + 1000;
+        }
+      })();
+    }
+  };
+  paint();
+  clearInterval(otpTimer);
+  otpTimer = setInterval(paint, 250);
+  return true;
+}
+
+async function renderLocked(): Promise<void> {
+  const row = node('button', 'row locked-row');
+  row.type = 'button';
+  row.append(t(language, 'unlockToFill'));
+  row.addEventListener('click', async () => {
+    try {
+      await request('unlock', {});
+      await load();
+    } catch {
+      status(t(language, 'error'));
+    }
+  });
+  selectables.push({ element: row, activate: () => row.click() });
+  entriesEl.append(row);
+}
+
+async function load(): Promise<void> {
+  clearInterval(otpTimer);
+  selectables = [];
   selected = -1;
   entriesEl.replaceChildren();
-  statusEl.className = '';
   statusEl.textContent = '';
-  const { kind, entries } = listing;
-  const header = node('div', 'panel-header', icon('crest', 20),
-    node('strong', kind === 'new-password' ? '' : 'tech', kind === 'new-password' ? t('strongPassword') : listing.host));
-  const close = button(t('dismiss'), 'x', 'ghost icon-button', true);
-  close.addEventListener('click', event => { if (event.isTrusted) dismiss(); });
-  header.append(close);
-  entriesEl.append(header);
-
-  if (listing.confirmation) {
-    // Cross-origin frame: confirm before any login is listed. Neither button
-    // joins the keyboard list and Fill is never focused by default, so an
-    // Enter keypress cannot fill from this screen.
-    const fill = button(t('fill'), 'arrow', 'primary');
-    const cancel = button(t('cancel'), undefined, 'ghost');
-    fill.addEventListener('click', event => { if (event.isTrusted) void confirmFill(event.isTrusted); });
-    cancel.addEventListener('click', event => { if (event.isTrusted) dismiss(); });
-    entriesEl.append(node('div', 'panel-body',
-      node('p', '', t('crossOriginConfirm', {
-        frameOrigin: listing.confirmation.frameOrigin, topOrigin: listing.confirmation.topOrigin,
-      })),
-      node('div', 'actions', fill, cancel)));
-  } else if (kind === 'new-password') {
-    generated ||= generatePassword(defaultGenerator).password;
-    const preview = node('div', 'preview', passwordPreview(generated));
-    const fill = button(t('fill'), 'arrow', 'primary');
-    const copy = button(t('copy'), 'copy');
-    const refresh = button(t('regenerate'), 'refresh', 'ghost icon-button', true);
-    fill.addEventListener('click', event => { if (event.isTrusted) selectGenerated(generated, event.isTrusted); });
-    copy.addEventListener('click', event => { if (event.isTrusted) void copyGenerated(); });
-    refresh.addEventListener('click', event => {
-      if (!event.isTrusted) return;
-      generated = generatePassword(defaultGenerator).password;
-      preview.replaceChildren(passwordPreview(generated));
-      statusEl.textContent = '';
-    });
-    buttons.push(fill, copy, refresh);
-    entriesEl.append(node('div', 'panel-body', preview, node('div', 'actions', fill, copy, refresh)));
-  } else if (view?.connection !== 'connected') {
-    const status = view?.connection ?? 'disconnected';
-    const hint = status === 'locked' ? 'lockedHint' : status === 'unpaired' ? 'unpairedHint' : 'disconnectedHint';
-    const body = node('div', 'panel-body', node('strong', '', t(status)), node('p', '', t(hint)));
-    if (status === 'locked') {
-      const unlock = button(t('unlock'), 'unlock', 'primary');
-      unlock.addEventListener('click', event => { if (event.isTrusted) unlockMenu(event.isTrusted); });
-      buttons.push(unlock);
-      body.append(unlock);
-    }
-    entriesEl.append(body);
-  } else if (!entries.length) {
-    entriesEl.append(node('div', 'panel-body', node('p', '', t('unavailable'))));
-  } else {
-    const otpNodes: HTMLElement[] = [];
-    for (const entry of entries) {
-      const row = button('', undefined, 'entry');
-      row.setAttribute('role', 'option');
-      row.setAttribute('aria-selected', 'false');
-      row.append(avatar(entry.title), node('span', 'entry-info',
-        node('strong', '', entry.title || entry.username), node('small', 'tech', entry.username)));
-      if (entry.hasOtp && settings().otp) {
-        const otp = node('span', 'otp tech');
-        row.append(otp);
-        otpNodes.push(otp);
+  applyAppearance();
+  try {
+    const session: SessionState = await request('getSession', {});
+    if (session.connection.kind === 'locked') {
+      await renderLocked();
+    } else if (session.connection.kind !== 'unlocked') {
+      entriesEl.append(node('p', 'empty', t(language,
+        session.connection.kind === 'disconnected' ? 'connectDesktop' : 'unavailable')));
+    } else if (kind === 'otp') {
+      const entries = await request('siteLogins', { url });
+      if (!(await renderOtp(entries))) entriesEl.append(node('p', 'empty', t(language, 'noCode')));
+    } else {
+      const entries = (await request('siteLogins', { url })).slice(0, 5);
+      if (kind === 'newPassword') await renderGenerated().catch(() => {});
+      if (!entries.length) {
+        entriesEl.append(node('p', 'empty', t(language, 'noLogins')));
+      } else {
+        for (const entry of entries) entriesEl.append(loginRow(entry));
       }
-      row.addEventListener('click', event => { if (event.isTrusted) selectEntry(entry.uuid, event.isTrusted); });
-      buttons.push(row);
-      entriesEl.append(row);
-    }
-    if (otpNodes.length) {
-      const tick = () => {
-        const seconds = otpSeconds();
-        for (const otp of otpNodes) {
-          otp.textContent = '2FA · ' + seconds + 's';
-          otp.title = t('otpCountdown', { seconds });
-        }
-      };
-      tick();
-      ticker = setInterval(tick, 1000);
-    }
-    statusEl.textContent = t('keyboard');
-  }
-}
-
-async function copyGenerated() {
-  try {
-    await copyText(generated, settings());
-    const seconds = clipboardClearSeconds(settings());
-    statusEl.textContent = t('copied') + ' · ' + (seconds > 0 ? t('clipboardClear', { seconds }) : t('clipboardNever'));
-  } catch {
-    statusEl.textContent = t('error');
-    statusEl.classList.add('error');
-  }
-}
-
-async function confirmFill(isTrusted: boolean) {
-  try {
-    if (await request<boolean>({ type: 'menuConfirm', token, isTrusted }) !== true) throw new Error('Not confirmed');
-    await load();
-  } catch {
-    statusEl.textContent = t('error');
-    statusEl.classList.add('error');
-  }
-}
-
-async function selectEntry(uuid: string, isTrusted: boolean) {
-  try {
-    const allowed = await request<boolean>({ type: 'menuSelect', token, uuid, isTrusted });
-    if (!allowed) {
-      statusEl.textContent = t('fillError');
-      statusEl.classList.add('error');
+      entriesEl.append(divider(), searchRow());
     }
   } catch {
-    statusEl.textContent = t('fillError');
-    statusEl.classList.add('error');
+    entriesEl.replaceChildren(node('p', 'empty', t(language, 'error')));
   }
+  paintSelection();
+  reportHeight();
 }
 
-async function selectGenerated(password: string, isTrusted: boolean) {
-  try {
-    const allowed = await request<boolean>({ type: 'menuGenerated', token, password, isTrusted });
-    if (!allowed) {
-      statusEl.textContent = t('fillError');
-      statusEl.classList.add('error');
-    }
-  } catch {
-    statusEl.textContent = t('fillError');
-    statusEl.classList.add('error');
+applyAppearance();
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(reportHeight).observe(document.body);
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyAppearance);
+if (token) void load(); else status(t(language, 'error'));
+
+window.addEventListener('message', event => {
+  const data = event.data as { type?: unknown; token?: unknown } | null;
+  if (!data || typeof data !== 'object') return;
+  if (event.source !== window.parent || data.token !== token) return;
+  if (data.type === 'qafl:menu-focus') {
+    if (selected < 0 && selectables.length) selected = 0;
+    paintSelection();
   }
-}
-
-function dismiss() {
-  void request({ type: 'menuDismiss', token }).catch(() => {});
-}
-
-function unlockMenu(isTrusted: boolean) {
-  void request({ type: 'menuUnlock', token, isTrusted }).catch(() => {});
-  void isTrusted;
-}
+});
 
 document.addEventListener('keydown', event => {
-  if (!event.isTrusted) return;
+  // isTrusted is forwarded with Enter activation; the content script's gate
+  // refuses untrusted selection. Arrows/Esc only move or close.
   if (event.key === 'Escape') {
     event.preventDefault();
-    dismiss();
+    closeMenu();
     return;
   }
-  if (!buttons.length) return;
-  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    selected = selected < 0 && event.key === 'ArrowUp' ? buttons.length - 1
-      : (selected + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
-    buttons.forEach((item, index) => {
-      item.dataset.active = String(index === selected);
-      item.setAttribute('aria-selected', String(index === selected));
-    });
-    buttons[selected].scrollIntoView({ block: 'nearest' });
+  if (event.key === 'ArrowDown') {
     event.preventDefault();
+    moveSelection(1);
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    moveSelection(-1);
   } else if (event.key === 'Enter' && selected >= 0) {
-    buttons[selected].click();
     event.preventDefault();
+    selectables[selected]?.activate(event.isTrusted);
   }
 });
