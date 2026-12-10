@@ -168,7 +168,7 @@ namespace Qafl::Shell
             const auto* root = db->rootGroup();
             const auto* bin = recycleBin();
             m_all->setCount(countEntriesRecursive(root, bin));
-            m_favorites->setCount(countFavoritesRecursive(root, bin));
+            m_favorites->setCount(-1);
             m_recycle->setCount(bin ? countEntriesRecursive(bin) : -1);
             m_groups->viewport()->update();
         }
@@ -199,6 +199,8 @@ namespace Qafl::Shell
                 const QByteArray objName = QByteArrayLiteral("qaflPinnedSearch_") + QByteArray::number(i);
                 auto* btn = new SidebarButton(objName.constData(), label, icons()->icon(iconName), m_pinnedListHost);
                 btn->setProperty("qaflPinnedQuery", query);
+                btn->installEventFilter(this);
+                btn->setProperty("qaflHoverTracked", true);
                 btn->setContextMenuPolicy(Qt::CustomContextMenu);
                 connect(btn, &QToolButton::clicked, this, [this, query] {
                     if (!m_database->isEntryViewActive()) {
@@ -355,17 +357,15 @@ namespace Qafl::Shell
                 return;
             }
             m_railTabs->setVisible(!m_collapsed);
-            m_railRow->setVisible(!m_collapsed);
-            if (m_browseHeaderRow) {
-                m_browseHeader->setVisible(!m_collapsed);
-                m_newFolderBtn->setVisible(!m_collapsed && m_railMode == RailMode::Folders);
-                if (auto* bhLayout = qobject_cast<QHBoxLayout*>(m_browseHeaderRow->layout())) {
-                    bhLayout->setContentsMargins(m_collapsed ? 0 : Metrics::s(Metrics::Space3),
-                                                 Metrics::s(6),
-                                                 m_collapsed ? 0 : Metrics::s(Metrics::Space2),
-                                                 Metrics::s(2));
-                    bhLayout->setAlignment(m_railCollapse, m_collapsed ? Qt::AlignCenter : Qt::AlignVCenter);
-                }
+            if (auto* railLayout = qobject_cast<QHBoxLayout*>(m_railRow->layout())) {
+                railLayout->setContentsMargins(m_collapsed ? 0 : Metrics::s(Metrics::Space2),
+                                               Metrics::s(2),
+                                               m_collapsed ? 0 : Metrics::s(Metrics::Space2),
+                                               Metrics::s(Metrics::Space1));
+                railLayout->setAlignment(m_railCollapse, m_collapsed ? Qt::AlignCenter : Qt::AlignVCenter);
+            }
+            if (m_foldersHeaderRow) {
+                m_foldersHeaderRow->setVisible(!m_collapsed && m_railMode == RailMode::Folders);
             }
             if (m_pinnedSection) {
                 const bool canPin = m_pinCurrentBtn && !m_pinCurrentBtn->isHidden();
@@ -396,6 +396,22 @@ namespace Qafl::Shell
             }
             updateEmptyNotice();
             m_fillSpacer->setVisible(!showFolders);
+            updateNewFolderReveal();
+        }
+
+        void Sidebar::updateNewFolderReveal()
+        {
+            if (!m_newFolderBtn) {
+                return;
+            }
+            const QWidget* focused = QApplication::focusWidget();
+            const bool sidebarFocused = focused && (focused == this || isAncestorOf(focused));
+            const bool reveal = !m_collapsed && m_railMode == RailMode::Folders
+                                && (m_sidebarHovered || sidebarFocused || m_newFolderBtn->underMouse());
+            const QIcon icon = reveal ? icons()->icon(QStringLiteral("group-new")) : QIcon();
+            if (m_newFolderBtn->icon().cacheKey() != icon.cacheKey()) {
+                m_newFolderBtn->setIcon(icon);
+            }
         }
 
         void Sidebar::updateEmptyNotice()
@@ -675,6 +691,10 @@ namespace Qafl::Shell
                 if (m_railCollapse && !m_railCollapse->isHidden()) {
                     sequence.insert(pos++, m_railCollapse);
                 }
+            }
+            if (m_foldersHeaderRow && !m_foldersHeaderRow->isHidden() && m_newFolderBtn
+                && !m_newFolderBtn->isHidden()) {
+                sequence.insert(pos++, m_newFolderBtn);
             }
             if (!m_categoriesHeader->isHidden()) {
                 sequence.insert(pos++, m_categoriesHeader);

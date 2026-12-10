@@ -216,7 +216,8 @@ namespace Qafl::Watchtower
         void populate();
         void populateDetails();
         void applyReport();
-        void updateHero();
+        void updateDetailAction();
+        void reorderCategories();
         void clearResults();
         void activateEntry(const QPointer<Entry>& entry, bool rotate);
         void resetBreach();
@@ -232,7 +233,9 @@ namespace Qafl::Watchtower
         Category m_category = Category::Reused;
         bool m_loaded = false;
         bool m_userSelected = false;
+        bool m_zeroExpanded = false;
         bool m_changingIgnore = false;
+        QDateTime m_lastChecked;
 
         QScrollArea* m_scroll;
         QBoxLayout* m_split = nullptr;
@@ -243,15 +246,16 @@ namespace Qafl::Watchtower
         DetailModel* m_model;
         QLabel* m_detailHeading;
         QLabel* m_detailDescription;
-        QWidget* m_hero;
-        QLabel* m_heroIssue;
         QPushButton* m_startUpdate;
         QPointer<Entry> m_priorityEntry;
-        Category m_priorityCategory = Category::Reused;
+        QBoxLayout* m_categoryLayout = nullptr;
+        QPushButton* m_passedRow = nullptr;
+        QLabel* m_lastCheckedLabel = nullptr;
         int m_detailScroll = 0;
         int m_detailRow = -1;
         QLabel* m_summary;
         QPushButton* m_recheck;
+        QPushButton* m_cleanRecheck = nullptr;
         QLabel* m_encryption;
         QPushButton* m_backup;
         QLabel* m_breachStatus;
