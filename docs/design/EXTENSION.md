@@ -1,0 +1,133 @@
+# Qafl Browser 2.0: design spec
+
+This is the source of truth for the extension rebuild. It covers what the extension does, how it looks, and how its parts talk to each other. Workers implement this exactly and do not invent UI.
+
+## Principles
+1. **One keystroke to the right password.** The popup opens with the best match selected; Enter fills it. In the page, the menu opens on the field and Enter fills.
+2. **Never surprising.** Nothing is filled without a user gesture. Nothing is saved without asking. Every prompt says which site and which account.
+3. **Whole vault, not only this site.** Search finds any item; copy and fill work from anywhere.
+4. **Same product as the desktop.** The same tokens (`src/shared/tokens.css`), the same words, the same calm look. Light and dark follow the system. Arabic is RTL.
+5. **Fast.** The popup is interactive in under 100 ms after the desktop answers. A content-script scan costs under 2 ms per mutation batch.
+
+## Architecture
+```
+content scripts ──┐                        ┌── popup (popup.html)
+ detect/  fill/   │  chrome.runtime msgs   │   options (options.html)
+ ui-bridge        ├──── contract.ts ───────┤   inline menu + save prompt
+                  │                        │   (extension-origin iframes)
+                  └──── background ────────┘
+                        router · session · vault cache · native client (kept)
+                                   │ NaCl over native messaging (kept)
+                              Qafl desktop (src/browser)
+```
+- `src/protocol/**` (the NaCl channel and the native client) is **kept**; the security audit passed it.
+- `src/shared/contract.ts` is the **only** shape of messages between the parts. Nobody adds a message without adding it there first.
+- Every UI surface that sits on a page (the inline menu, the field icon's menu, the save prompt) is an **extension-origin iframe**. The page can't read or restyle it. The existing visibility and clickjacking guards (`content/visibility.ts`) stay in force.
+- One codebase builds for Chromium (`dist/`) and for Firefox (`dist-firefox/`). The Firefox build uses `background.scripts`, `browser_specific_settings.gecko.id = "browser@qafl.app"`, and no `offscreen`.
+
+## Desktop protocol additions (protocol 2)
+New actions in `src/browser`. They travel in the same encrypted envelope as today, and need an associated, unlocked database.
+
+| action | request | response |
+|---|---|---|
+| `qafl-capabilities` | `{}` | `{ protocol: 2, appVersion, features: ["search","entry","favorites"] }` |
+| `qafl-search` | `{ query: string, limit: number ≤ 50 }` | `{ entries: EntrySummary[] }`. An empty query returns favourites, then recently used. |
+| `qafl-entry` | `{ uuid, fields: ("username"\|"password"\|"totp"\|"notes")[] }` | `{ uuid, username?, password?, totp?, totpPeriod?, totpRemaining?, notes? }` |
+
+```ts
+EntrySummary = { uuid, title, username, url, group, database, hasTotp, hasPasskey, favorite, expired }
+```
+- Search matches title, username, URL host and tags, with the same normalisation as desktop search, including Arabic. It is ranked: favourites first, then title-prefix matches, then the rest.
+- It excludes the recycle bin and entries hidden from the browser (the existing `BrowserHideEntry` custom data).
+- Summaries never carry secrets. `qafl-entry` is the only action that returns a secret, and only the fields that were asked for.
+- The extension falls back to protocol 1 (`get-logins` for this site only) when `qafl-capabilities` is unknown. Search then shows "Update Qafl for desktop to search your whole vault."
+
+## Popup (380 × 560)
+**Header**, 56 px:
+- the Qafl mark (24 px)
+- the search field, which fills the remaining width, is autofocused, and has the placeholder "Search Qafl"
+- the vault status dot (green = unlocked, amber = locked, grey = not connected), with a tooltip
+
+**Body**, scrolls:
+- With no query:
+  1. A **"For {site}"** section listing matching logins. The first row is selected.
+  2. A **"Favorites"** section with up to 5 rows.
+  3. A **"Recently used"** section with up to 5 rows.
+  A section with no rows is hidden. If the site has no match, show a slim row "No logins for {site}" with a "＋ Save a login" text button.
+- While typing: a single result list across the whole vault, best matches first, updated after a 60 ms debounce.
+- **Row**, 52 px:
+  - a 32 px tile (site logo or initials, as on the desktop)
+  - the title (body strong) over `username · domain` (caption, secondary)
+  - trailing, on hover or selection only: icon buttons **Copy username**, **Copy password**, and **Copy code** (only when the item has a code; it shows a small countdown ring)
+  The selected row has an accent-subtle background with a 3 px accent leading edge.
+- **Keyboard:**
+  - ↑ ↓ move
+  - Enter fills the selected row into the active tab, then closes the popup
+  - → or Space opens the detail view
+  - Ctrl+C copies the password, Ctrl+B the username, Ctrl+T the code
+  - Esc clears the search, or closes the popup if it is already empty
+  - `/` focuses search
+  Hint keycaps appear in the footer.
+
+**Detail view**, which slides in from the trailing side, with a back arrow:
+- a 48 px tile, the title and the domain link
+- field rows: Username, Password (masked, with reveal), One-time code (large monospace digits in groups of 3, with a countdown ring), and Notes (collapsed)
+- every value copies on click, with a toast "Copied · clears in 30 s" that uses the desktop's clear timeout
+- a primary **Fill** button, and a secondary **Open in Qafl**, which asks the desktop to show the item
+
+**Footer**, 44 px, a tab bar with three equal tabs: **Vault**, **Generator** and **Settings** (Settings opens the options page). The hint keycaps sit above it while the search field has focus.
+
+**Generator tab:**
+- the password on two lines at most, in monospace, with digits and symbols tinted (`--pw-digit`, `--pw-symbol`)
+- a strength bar
+- Length is a slider (8–64, default 20) next to a number field
+- toggles: Letters, Digits, Symbols, and "Avoid look-alikes"
+- a segmented control: Password | Passphrase (words 3–10, separator, capitalise)
+- actions: **Copy**, **Fill** (fills the focused password field), and **Regenerate** (↻)
+- the generator runs locally, through the desktop's `generate-password` only when "Use desktop rules" is on
+
+**States**, which replace the body:
+- **Not connected**: an illustration-free card titled "Connect Qafl for desktop", with 3 numbered steps (install or open Qafl; Settings → Browser & passkeys → turn on this browser; come back here) and a **Try again** button.
+- **Not associated**: "Connect this browser to {database}?" with a **Connect** button, which runs `associate`. The desktop shows its own confirmation.
+- **Locked**: the lock glyph, "Qafl is locked" and a primary **Unlock Qafl** button (`get-databasehash` with `triggerUnlock`). The popup refreshes itself when the vault unlocks.
+- **Version mismatch**: the notice card from `compat.ts` at the top of the body. The rest keeps working.
+
+## In-page UI
+**Field icon:**
+- a 16 px Qafl mark inside the trailing edge of each detected username, password or one-time-code field
+- shown only while the field is hovered or focused, at 60 % opacity, and 100 % on hover
+- clicking it opens the inline menu; it never covers the page's own icons (2 px gap; the icon is hidden if it would overlap a child element)
+- the user can turn it off per site
+
+**Inline menu**, an iframe of 320 px wide that hangs under the field, flipping above it when there is no room:
+- **login fields:** up to 5 matching logins (rows as in the popup, 44 px), then a divider and "Search Qafl…", which opens the popup
+- **new-password fields:** at the top, "Use a strong password", with a preview such as `x7#Kq…` in mono; Enter fills both password fields of a signup or change form. Logins come after it.
+- **one-time-code fields:** the matching item's code, large, with its ring, and "Fill code". Split code boxes fill one digit per box.
+- **locked:** one row "Unlock Qafl to fill", which triggers unlock and refreshes in place
+- **keyboard:** the field keeps focus; ↓ enters the menu, ↑ ↓ move, Enter fills, Esc closes. It opens on focus only when the site has matches and the user has not dismissed it for this page.
+
+**Save and update prompt**, an iframe card of 360 px, top-trailing, 16 px from the viewport edges:
+- **Save:** "Save login for {site}?", then the editable username, the password masked with reveal, the folder (a dropdown of the desktop groups; default "Browser"), and a title prefilled with the site name. Buttons: **Save**, **Not now**, and a menu `⋯ → Never for this site`.
+- **Update:** "Update password for {username}?", showing the old and new passwords masked with reveal. Buttons: **Update**, **Not now**.
+- It appears only after a **successful** login: navigation away from the form, removal of the form, or a success response with no error field visible after 1.5 s. If the page shows an error ("incorrect password" in any of the supported languages), it is not shown.
+- It survives one navigation: the draft is kept in session storage for 2 minutes and shown on the next page of the same site.
+- It never shows for a login that already exists unchanged.
+
+## Detection (the "smartness")
+- **Field classifier:** a score per input from:
+  - `autocomplete` (the strongest signal), type, name, id, placeholder, `aria-label`, `aria-labelledby`, the `<label>` text and nearby text within 2 DOM levels
+  - the form's action and title
+  - the field's position relative to other fields
+  - multilingual token lists: en, ar, fr, de, es, pt, it, ru, tr, zh, ja, ko
+- **Form intent:** login (1 password field), signup (2 new passwords, or new-password plus email), change password (current plus new), OTP only, identifier-first step (a username field with no password, with a submit button), and search or newsletter, which is ignored.
+- **Walks:** open shadow roots, same-origin iframes, and dynamically inserted forms (a `MutationObserver` batched with `requestIdleCallback`, under 2 ms per batch).
+- **Multi-step login:** the username typed on step 1 is remembered for 2 minutes per tab and used to pick the login on step 2.
+- **Filling:** the native value setter, then `input` and `change` events, which works with React, Vue and Angular. It respects `maxlength` and moves focus after filling, as a user would. It never fills hidden or off-screen fields.
+- **Matching:** registrable domain (a public-suffix list is bundled), then exact host, then the port. Desktop entries' extra URLs count. Subdomain matches rank below exact host matches.
+- **Corpus:** `e2e/sites/` holds at least 40 fixture pages covering each intent, each language family, shadow DOM, iframes, split OTP, SPA navigation and error pages. The vitest classifier tests run on the same HTML. Target: at least 95 % of fixtures correct, measured and printed by the test.
+
+## Settings (options page)
+Sections: **Autofill** (field icon on/off; open the menu on focus; per-site exceptions list), **Saving** (offer to save; never-save list), **Clipboard** (follows the desktop timeout; shows the value), **Shortcuts** (a link to the browser's shortcut page, showing the current keys), **About** (versions, protocol, and the compatibility state).
+
+## Words
+These are plain and short. They are the same in English and Arabic, are used in all surfaces, and live in the extension's i18n table. The UI never uses "credential", "entry" or "KeePassXC"; say "login" and "item".
