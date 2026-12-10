@@ -75,8 +75,40 @@
 
 namespace Qafl
 {
+    namespace
+    {
+        std::optional<bool> g_capsLockOverride;
+    } // namespace
+
     namespace Onboarding
     {
+        qreal latticeOpacity(bool dark)
+        {
+            return dark ? 0.08 : 0.075;
+        }
+
+        bool shouldShowUnlockFileName(const QString& vaultName, const QString& displayFile)
+        {
+            if (displayFile.isEmpty()) {
+                return false;
+            }
+            QString base = QFileInfo(displayFile).fileName();
+            if (base.endsWith(QStringLiteral(".kdbx"), Qt::CaseInsensitive)) {
+                base.chop(5); // ".kdbx"
+            }
+            return base != vaultName;
+        }
+
+        void setCapsLockOverrideForTesting(std::optional<bool> on)
+        {
+            g_capsLockOverride = on;
+        }
+
+        std::optional<bool> capsLockOverrideForTesting()
+        {
+            return g_capsLockOverride;
+        }
+
         QPainterPath latticeStrokes(const QSize& size)
         {
             // Stroke the whole lattice with one gradient so overlaps keep the same opacity.

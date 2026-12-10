@@ -132,7 +132,7 @@ namespace Qafl
                 QWidget::setTabOrder(m_create, m_import);
                 m_clear = new PageButton(QCoreApplication::translate("TagModel", "Clear Search"), this);
                 m_clear->setObjectName("qaflEmptyClearSearch");
-                m_clear->setMinimumHeight(Metrics::s(34));
+                m_clear->setMinimumHeight(Metrics::s(40));
                 layout->addWidget(m_clear, 0, Qt::AlignHCenter);
                 connect(m_clear, &QPushButton::clicked, this, [this] {
                     if (auto search = window()->findChild<SearchWidget*>()) {
@@ -182,7 +182,7 @@ namespace Qafl
             {
                 auto button = new PageButton(title, this);
                 button->setObjectName(name);
-                button->setMinimumHeight(Metrics::s(34));
+                button->setMinimumHeight(Metrics::s(40));
                 button->setCursor(Qt::PointingHandCursor);
                 connect(button, &QPushButton::clicked, this, [this, actionName] {
                     if (auto action = window()->findChild<QAction*>(actionName)) {

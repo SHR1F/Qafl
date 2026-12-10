@@ -39,6 +39,11 @@ namespace Qafl::Painter
     inline const QMargins popoverShadowMargins{14, 4, 14, 20};
     void drawPopoverCard(QPainter& painter, const QRectF& cardRect);
 
+    // Soft card shadow: blur Metrics::s(24), y offset Metrics::s(8), 8% black in light
+    // themes and 30% black in dark themes. Drawn behind the card (the caller paints the
+    // card fill and border over it). Skipped in high-contrast themes.
+    void drawCardShadow(QPainter& painter, const QRectF& cardRect, qreal radius);
+
     // Called first in BaseStyle::drawPrimitive (QAFL-HOOK). Returns true when Qafl drew the
     // element, so the upstream code is skipped. Shapes follow DESIGN.md sections 4 and 5.
     bool drawPrimitive(QStyle::PrimitiveElement element,

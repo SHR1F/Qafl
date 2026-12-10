@@ -60,11 +60,13 @@
 #include <QKeyEvent>
 #include <QLocale>
 #include <QPainter>
+#include <QGradient>
 #include <QPainterPath>
 #include <QPixmap>
 #include <QPointer>
 #include <QResizeEvent>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QStyledItemDelegate>
 #include <QTimer>
 #include <QToolButton>
@@ -131,21 +133,37 @@ namespace Qafl
 #endif
                 const auto bounds = row.rect.adjusted(Metrics::s(12), Metrics::s(4), Metrics::s(-12), Metrics::s(-4));
                 const auto tokens = current();
+                const auto captionFont = Type::caption();
+                const QFontMetrics captionMetrics(captionFont);
+                // No last-opened timestamp is stored for recents; show the file's
+                // modification date instead so the row still carries a date.
+                QString timeText;
+                if (file.exists() && file.lastModified().isValid()) {
+                    timeText = Settings::uiLocale().toString(file.lastModified(), QLocale::ShortFormat);
+                }
+                const int timeGap = timeText.isEmpty() ? 0 : Metrics::s(8);
+                const int timeWidth = timeText.isEmpty() ? 0 : captionMetrics.horizontalAdvance(timeText);
                 painter->save();
                 painter->setFont(Type::bodyStrong());
                 painter->setPen(QColor::fromRgb(tokens.textPrimary));
-                const auto name = painter->fontMetrics().elidedText(displayName, Qt::ElideMiddle, bounds.width());
-                const auto flags = QStyle::visualAlignment(row.direction, Qt::AlignLeading) | Qt::AlignVCenter;
-                const auto captionFont = Type::caption();
                 const int titleHeight = painter->fontMetrics().height();
-                const int captionHeight = QFontMetrics(captionFont).height();
+                const int captionHeight = captionMetrics.height();
                 const int top = bounds.top() + (bounds.height() - titleHeight - captionHeight) / 2;
-                const QRect title(bounds.left(), top, bounds.width(), titleHeight);
+                const QRect title(bounds.left(), top, bounds.width() - timeWidth - timeGap, titleHeight);
                 const QRect folder(bounds.left(), title.bottom() + 1, bounds.width(), captionHeight);
+                const auto name = painter->fontMetrics().elidedText(displayName, Qt::ElideMiddle, title.width());
+                const auto flags = QStyle::visualAlignment(row.direction, Qt::AlignLeading) | Qt::AlignVCenter;
                 painter->drawText(title, flags, nameIsPath ? isolateLtr(name) : isolateBidi(name));
                 painter->setFont(captionFont);
-                painter->setPen(QColor::fromRgb((row.state & QStyle::State_Selected) ? tokens.textSelectedSecondary
-                                                                                  : tokens.textSecondary));
+                const auto secondaryPen = (row.state & QStyle::State_Selected) ? tokens.textSelectedSecondary
+                                                                                : tokens.textSecondary;
+                painter->setPen(QColor::fromRgb(secondaryPen));
+                if (!timeText.isEmpty()) {
+                    const QRect timeRect(bounds.right() - timeWidth + 1, top, timeWidth, titleHeight);
+                    const auto timeFlags =
+                        QStyle::visualAlignment(row.direction, Qt::AlignTrailing) | Qt::AlignVCenter;
+                    painter->drawText(timeRect, timeFlags, timeText);
+                }
                 const auto elidedLoc =
                     painter->fontMetrics().elidedText(displayLocation, Qt::ElideMiddle, bounds.width());
                 painter->drawText(folder, flags, locationIsPath ? isolateLtr(elidedLoc) : isolateBidi(elidedLoc));
@@ -189,7 +207,7 @@ namespace Qafl
                 : QWidget(parent)
             {
                 setObjectName(QStringLiteral("qaflWelcomeCrest"));
-                setFixedSize(Metrics::s(84), Metrics::s(84));
+                setFixedSize(Metrics::s(56), Metrics::s(56));
             }
 
         protected:
@@ -200,68 +218,105 @@ namespace Qafl
                     painter.setRenderHint(QPainter::Antialiasing);
                     const QColor brass(current().favoriteStar);
                     painter.setPen(QPen(brass, 1.5));
-                    painter.drawRoundedRect(QRectF(1.25, 1.25, 81.5, 81.5), Metrics::sf(21.25), Metrics::sf(21.25));
+                    const qreal side = Metrics::sf(53.5);
+                    painter.drawRoundedRect(QRectF(Metrics::sf(1.25), Metrics::sf(1.25), side, side), Metrics::sf(14.0), Metrics::sf(14.0));
                 }
-                painter.drawPixmap(QPointF(8, 8),
-                                   icons()->applicationIcon().pixmap(Metrics::size(68, 68), devicePixelRatioF()));
+                painter.drawPixmap(QPointF(Metrics::sf(6.0), Metrics::sf(6.0)),
+                                   icons()->applicationIcon().pixmap(Metrics::size(44, 44), devicePixelRatioF()));
             }
         };
 
-        class ResponsiveChoices final : public QWidget
+
+        class WelcomeCard final : public QWidget
         {
         public:
-            explicit ResponsiveChoices(QWidget* parent = nullptr)
+            explicit WelcomeCard(QWidget* parent)
                 : QWidget(parent)
-                , m_grid(new QGridLayout(this))
             {
-                m_grid->setContentsMargins(0, 0, 0, 0);
-                m_grid->setHorizontalSpacing(12);
-                m_grid->setVerticalSpacing(12);
-            }
-
-            void addCard(PageButton* card)
-            {
-                card->setParent(this);
-                m_cards.append(card);
-                relayout(width() >= 560 || width() == 0);
+                setAttribute(Qt::WA_StyledBackground, false);
             }
 
         protected:
-            void resizeEvent(QResizeEvent* event) override
+            void paintEvent(QPaintEvent*) override
             {
-                QWidget::resizeEvent(event);
-                const bool threeCol = event->size().width() >= 560;
-                if (threeCol != m_threeColumns) {
-                    relayout(threeCol);
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                const auto colors = current();
+                const qreal radius = Metrics::sf(Metrics::RadiusContainer);
+                painter.setBrush(QColor(colors.bgSurface));
+                painter.setPen(QPen(QColor(colors.borderStrong), 1.0));
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+            }
+        };
+
+        class WelcomeBackground final : public QWidget
+        {
+        public:
+            explicit WelcomeBackground(QWidget* parent)
+                : QWidget(parent)
+            {
+                setObjectName(QStringLiteral("qaflWelcomeBackground"));
+                setAttribute(Qt::WA_OpaquePaintEvent);
+                installThemeRefresh(this, [this] { update(); });
+            }
+
+            void setCard(QWidget* card)
+            {
+                m_card = card;
+                if (m_card) {
+                    m_card->installEventFilter(this);
+                }
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (watched == m_card.data()) {
+                    const auto type = event->type();
+                    if (type == QEvent::Move || type == QEvent::Resize) {
+                        // Repaint the card frame margin (shadow included) so the shadow
+                        // follows geometry changes such as the recents list populating.
+                        const QRect rect(m_card->mapTo(this, QPoint(0, 0)), m_card->size());
+                        update(rect.adjusted(-Metrics::s(24), -Metrics::s(24), Metrics::s(24), Metrics::s(32)));
+                    }
+                }
+                return QWidget::eventFilter(watched, event);
+            }
+
+            void paintEvent(QPaintEvent*) override
+            {
+                if (!isActive()) {
+                    return;
+                }
+                const auto theme = current();
+                QPainter painter(this);
+                painter.fillRect(rect(), QColor(theme.bgWindow));
+                if (!isHighContrast() && width() >= 600) {
+                    painter.setRenderHint(QPainter::Antialiasing);
+                    const qreal opacity = Onboarding::latticeOpacity(isDark());
+                    const auto radius = 0.42 * std::hypot(width(), height());
+                    QColor accent(theme.accent);
+                    QRadialGradient fade(QRectF(rect()).center(), radius);
+                    accent.setAlphaF(0);
+                    fade.setColorAt(0, accent);
+                    fade.setColorAt(0.5, accent);
+                    accent.setAlphaF(static_cast<float>(opacity * 0.5));
+                    fade.setColorAt(0.8, accent);
+                    accent.setAlphaF(static_cast<float>(opacity));
+                    fade.setColorAt(1, accent);
+                    painter.fillPath(Onboarding::latticeStrokes(size()), fade);
+                }
+                if (m_card && !m_card->size().isEmpty()) {
+                    const QPoint topLeft = m_card->mapTo(this, QPoint(0, 0));
+                    const QRectF cardRect(QPointF(topLeft), QSizeF(m_card->size()));
+                    if (cardRect.intersects(QRectF(rect()))) {
+                        Painter::drawCardShadow(painter, cardRect, Metrics::sf(Metrics::RadiusContainer));
+                    }
                 }
             }
 
         private:
-            void relayout(bool threeColumns)
-            {
-                m_threeColumns = threeColumns;
-                while (m_grid->count() > 0) {
-                    m_grid->takeAt(0);
-                }
-                for (int col = 0; col < 3; ++col) {
-                    m_grid->setColumnStretch(col, 0);
-                }
-                for (int i = 0; i < m_cards.size(); ++i) {
-                    if (threeColumns) {
-                        m_grid->addWidget(m_cards[i], 0, i);
-                        m_grid->setColumnStretch(i, 1);
-                    } else {
-                        m_grid->addWidget(m_cards[i], i, 0);
-                    }
-                }
-                if (!threeColumns) {
-                    m_grid->setColumnStretch(0, 1);
-                }
-            }
-
-            QGridLayout* const m_grid;
-            QList<PageButton*> m_cards;
-            bool m_threeColumns = true;
+            QPointer<QWidget> m_card;
         };
 
         class WelcomePage
@@ -282,7 +337,7 @@ namespace Qafl
                 unused->hide();
                 welcome->findChild<QLabel*>("startLabel")->setParent(unused);
                 logo->setParent(unused);
-                for (const auto name : {"buttonNewDatabase", "buttonOpenDatabase"}) {
+                for (const auto name : {"buttonNewDatabase", "buttonOpenDatabase", "buttonImport"}) {
                     welcome->findChild<QPushButton*>(name)->setParent(unused);
                 }
                 delete welcome->layout();
@@ -305,72 +360,111 @@ namespace Qafl
 
                 auto layout = new QVBoxLayout(welcome);
                 layout->setContentsMargins(0, 0, 0, 0);
-                auto scroll = new QScrollArea(welcome);
+                auto background = new WelcomeBackground(welcome);
+                layout->addWidget(background);
+                auto centered = new QGridLayout(background);
+                centered->setContentsMargins(Metrics::margins(Metrics::Space4, Metrics::Space4));
+                centered->setSpacing(0);
+                // The scroll area takes the whole height; the body inside it centres the card,
+                // so the card is never folded below a short viewport.
+                centered->setRowStretch(1, 1);
+                centered->setColumnStretch(0, 1);
+                centered->setColumnStretch(1, 100);
+                centered->setColumnStretch(2, 1);
+
+                auto scroll = new QScrollArea(background);
                 scroll->setWidgetResizable(true);
+                // Expand to fill the grid cell; with the default Preferred policy the
+                // viewport stays at its sizeHint height and the card bottom is folded away.
+                scroll->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+                // The shadow is painted by the background from the card's mapped
+                // geometry, so it must follow scrolling.
+                QObject::connect(scroll->verticalScrollBar(), &QScrollBar::valueChanged, background, [background] {
+                    background->update();
+                });
                 scroll->setFrameShape(QFrame::NoFrame);
                 scroll->setFocusPolicy(Qt::NoFocus);
+                scroll->viewport()->setAutoFillBackground(false);
                 auto body = new QWidget;
                 body->setObjectName("qaflWelcomeBody");
+                body->setAttribute(Qt::WA_StyledBackground, false);
+                body->setAutoFillBackground(false);
                 scroll->setWidget(body);
-                layout->addWidget(scroll);
+                centered->addWidget(scroll, 1, 1);
 
                 auto outer = new QVBoxLayout(body);
-                outer->setContentsMargins(Metrics::margins(24, 24));
+                outer->setContentsMargins(Metrics::margins(Metrics::Space4, Metrics::Space4));
                 outer->addStretch();
-                auto column = new QWidget(body);
-                column->setObjectName("qaflWelcomeColumn");
-                column->setMaximumWidth(Metrics::s(760));
-                column->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-                auto centered = new QHBoxLayout;
-                centered->addStretch();
-                centered->addWidget(column, 100);
-                centered->addStretch();
-                outer->addLayout(centered);
+                auto card = new WelcomeCard(background);
+                card->setObjectName(QStringLiteral("qaflWelcomeCard"));
+                card->setMaximumWidth(Metrics::s(400));
+                card->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+                background->setCard(card);
+                auto centeredRow = new QHBoxLayout;
+                centeredRow->addStretch();
+                centeredRow->addWidget(card, 100);
+                centeredRow->addStretch();
+                outer->addLayout(centeredRow);
                 outer->addStretch();
 
-                auto content = new QVBoxLayout(column);
-                content->setContentsMargins(0, 0, 0, 0);
-                content->setSpacing(Metrics::s(10));
-                content->addWidget(new WelcomeCrest(column), 0, Qt::AlignHCenter);
-                content->addSpacing(6);
+                auto content = new QVBoxLayout(card);
+                content->setContentsMargins(
+                    Metrics::margins(Metrics::Space8, Metrics::Space8, Metrics::Space8, Metrics::Space6));
+                content->setSpacing(0);
+                content->addWidget(new WelcomeCrest(card), 0, Qt::AlignHCenter);
+                content->addSpacing(Metrics::s(Metrics::Space3));
                 title->setText(tr("Welcome to Qafl"));
                 title->setAlignment(Qt::AlignCenter);
                 Type::apply(title, Type::display);
                 content->addWidget(title);
+                content->addSpacing(Metrics::s(Metrics::Space2));
                 auto tagline = plainLabel(tr("Free, offline, no account needed. Your passwords stay on this computer."), true);
                 tagline->setProperty("qaflSecondary", true);
                 tagline->setAlignment(Qt::AlignCenter);
                 content->addWidget(tagline);
-                content->addSpacing(14);
+                content->addSpacing(Metrics::s(Metrics::Space4));
 
-                auto* choices = new ResponsiveChoices(column);
-                choices->setObjectName(QStringLiteral("qaflWelcomeChoices"));
-                auto createCard = makeChoice(create,
-                                             "qaflWelcomeCreate",
-                                             tr("Create a new vault"),
-                                             tr("Start fresh in under a minute."));
-                auto openCard = makeChoice(open,
-                                           "qaflWelcomeOpen",
-                                           tr("Open an existing vault"),
-                                           tr("Open a .kdbx file from KeePassXC, KeePassDX or Strongbox."));
-                auto importCard = makeChoice(import,
-                                             "qaflWelcomeImport",
-                                             tr("Import from another app"),
-                                             tr("Bitwarden, 1Password, CSV or KeePass 1."));
-                choices->addCard(createCard);
-                choices->addCard(openCard);
-                choices->addCard(importCard);
-                content->addWidget(choices);
+                const auto makeActionButton = [card](QAction* action, const char* name, const QString& text, bool primary) {
+                    auto* button = new PageButton(text, card);
+                    button->setObjectName(name);
+                    button->setProperty(primary ? "qaflPrimaryButton" : "qaflSecondaryButton", true);
+                    button->setFixedHeight(Metrics::s(40));
+                    button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                    button->setIcon(action->icon());
+                    button->setIconSize(Metrics::size(16, 16));
+                    Type::apply(button, Type::controlLabelRegular);
+                    QObject::connect(button, &QPushButton::clicked, action, &QAction::trigger);
+                    QObject::connect(action, &QAction::changed, button, [action, button] {
+                        button->setEnabled(action->isEnabled());
+                    });
+                    button->setEnabled(action->isEnabled());
+                    return button;
+                };
+                auto* createButton = makeActionButton(create, "qaflWelcomeCreate", tr("Create a new vault"), true);
+                content->addWidget(createButton);
+                content->addSpacing(Metrics::s(Metrics::Space2));
+                auto* openButton = makeActionButton(open, "qaflWelcomeOpen", tr("Open a vault file\u2026"), false);
+                content->addWidget(openButton);
+                content->addSpacing(Metrics::s(Metrics::Space2));
+
+                auto* importLink = new PageButton(tr("Import from another app"), card);
+                importLink->setObjectName(QStringLiteral("qaflWelcomeImport"));
+                styleWelcomeLink(importLink);
+                QObject::connect(importLink, &QPushButton::clicked, import, &QAction::trigger);
+                QObject::connect(import, &QAction::changed, importLink, [import, importLink] {
+                    importLink->setEnabled(import->isEnabled());
+                });
+                importLink->setEnabled(import->isEnabled());
+                content->addWidget(importLink, 0, Qt::AlignHCenter);
 
 #ifdef KPXC_FEATURE_NETWORK
-                auto* openCloud = new QPushButton(tr("Open a vault from Google Drive or Dropbox"), column);
+                content->addSpacing(Metrics::s(Metrics::Space1));
+                auto* openCloud = new QPushButton(tr("Open a vault from Google Drive or Dropbox"), card);
                 openCloud->setObjectName(QStringLiteral("qaflWelcomeOpenCloud"));
                 openCloud->setAccessibleName(openCloud->text());
                 openCloud->setIcon(IconTheme::outlineIcon(QStringLiteral("cloud")));
                 openCloud->setIconSize(Metrics::size(16, 16));
-                openCloud->setProperty("qaflLinkButton", true);
-                openCloud->setCursor(Qt::PointingHandCursor);
-                openCloud->setAutoDefault(false);
+                styleWelcomeLink(openCloud);
                 Type::apply(openCloud, Type::body);
                 installThemeRefresh(openCloud, [openCloud = QPointer<QPushButton>(openCloud)] {
                     if (openCloud) {
@@ -386,20 +480,10 @@ namespace Qafl
                 content->addWidget(openCloud, 0, Qt::AlignHCenter);
 #endif
 
-                // The upstream import button stays reachable (and keeps its connections) as a small link row.
-                auto moreImport = welcome->findChild<QPushButton*>("buttonImport");
-                moreImport->setParent(column);
-                moreImport->setIcon(QIcon());
-                moreImport->setText(tr("More import options…"));
-                moreImport->setProperty("qaflLinkButton", true);
-                moreImport->setCursor(Qt::PointingHandCursor);
-                Qafl::repolish(moreImport);
-                content->addWidget(moreImport, 0, Qt::AlignHCenter);
-
-                auto recents = new QWidget(column);
+                auto recents = new QWidget(card);
                 auto recentLayout = new QVBoxLayout(recents);
-                recentLayout->setContentsMargins(0, Metrics::s(Metrics::Space3), 0, 0);
-                recentLayout->setSpacing(Metrics::s(6));
+                recentLayout->setContentsMargins(0, Metrics::s(Metrics::Space4), 0, 0);
+                recentLayout->setSpacing(Metrics::s(Metrics::Space2));
                 recentTitle->setText(tr("Recent vaults"));
                 Type::apply(recentTitle, Type::subtitle);
                 recentLayout->addWidget(recentTitle);
@@ -411,14 +495,26 @@ namespace Qafl
                 new RecentVaultKeys(welcome, recentList);
                 recentLayout->addWidget(recentList);
                 content->addWidget(recents);
-                auto updateRecents = [recentList, recents] {
+                auto updateRecents = [recentList, recents, card, body] {
                     const auto count = recentList->count();
                     for (int row = 0; row < count; ++row) {
                         auto item = recentList->item(row);
                         item->setToolTip(item->text());
                     }
-                    recentList->setFixedHeight(qMin(count, 3) * recentRowHeight() + 2);
+                    const int visibleRows = qMin(count, 3);
+                    recentList->setFixedHeight(visibleRows * recentRowHeight() + Metrics::s(2));
                     recents->setVisible(count > 0);
+                    // Settle layouts synchronously so the card height includes the
+                    // recents block at first paint instead of overflowing below it.
+                    if (recents->layout()) {
+                        recents->layout()->activate();
+                    }
+                    if (card->layout()) {
+                        card->layout()->activate();
+                    }
+                    if (body->layout()) {
+                        body->layout()->activate();
+                    }
                 };
                 QObject::connect(recentList->model(), &QAbstractItemModel::rowsInserted, recents, updateRecents);
                 QObject::connect(recentList->model(), &QAbstractItemModel::modelReset, recents, updateRecents);
@@ -428,54 +524,31 @@ namespace Qafl
                     }
                 });
                 updateRecents();
-                QWidget::setTabOrder(createCard, openCard);
-                QWidget::setTabOrder(openCard, importCard);
+                QWidget::setTabOrder(createButton, openButton);
+                QWidget::setTabOrder(openButton, importLink);
 #ifdef KPXC_FEATURE_NETWORK
-                QWidget::setTabOrder(importCard, openCloud);
-                QWidget::setTabOrder(openCloud, moreImport);
+                QWidget::setTabOrder(importLink, openCloud);
+                QWidget::setTabOrder(openCloud, recentList);
 #else
-                QWidget::setTabOrder(importCard, moreImport);
+                QWidget::setTabOrder(importLink, recentList);
 #endif
-                QWidget::setTabOrder(moreImport, recentList);
             }
 
         private:
-            static PageButton* makeChoice(QAction* action,
-                                          const char* name,
-                                          const QString& title,
-                                          const QString& caption)
+            static void styleWelcomeLink(QPushButton* button)
             {
-                auto button = new PageButton;
-                button->setObjectName(name);
-                button->setProperty("qaflWelcomeChoice", true);
-                button->setAccessibleName(title);
-                button->setAccessibleDescription(caption);
-                button->setMinimumHeight(Metrics::s(112));
-                button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+                button->setAutoDefault(false);
+                button->setProperty("qaflLinkButton", true);
+                button->setProperty("qaflUnlockLink", true);
                 button->setCursor(Qt::PointingHandCursor);
-                auto col = new QVBoxLayout(button);
-                col->setContentsMargins(Metrics::margins(16, 16));
-                col->setSpacing(Metrics::s(Metrics::Space2));
-                auto icon = new QLabel(button);
-                icon->setPixmap(action->icon().pixmap(Metrics::size(24, 24), button->devicePixelRatioF()));
-                icon->setAttribute(Qt::WA_TransparentForMouseEvents);
-                button->setIconLabel(icon, action);
-                col->addWidget(icon, 0, Qt::AlignLeading);
-                auto heading = plainLabel(title, true);
-                Type::apply(heading, Type::bodyStrong);
-                heading->setAttribute(Qt::WA_TransparentForMouseEvents);
-                col->addWidget(heading);
-                auto subtitle = plainLabel(caption, true);
-                subtitle->setProperty("qaflSecondary", true);
-                subtitle->setAttribute(Qt::WA_TransparentForMouseEvents);
-                col->addWidget(subtitle);
-                col->addStretch(1);
-                QObject::connect(button, &QPushButton::clicked, action, &QAction::trigger);
-                QObject::connect(action, &QAction::changed, button, [action, button] {
-                    button->setEnabled(action->isEnabled());
-                });
-                button->setEnabled(action->isEnabled());
-                return button;
+                button->setStyleSheet(
+                    QStringLiteral("QPushButton[qaflLinkButton=\"true\"] { background: transparent;"
+                                   " border: 2px solid transparent; text-decoration: none; }"
+                                   "QPushButton[qaflLinkButton=\"true\"]:hover { background: transparent;"
+                                   " text-decoration: underline; }"
+                                   "QPushButton[qaflLinkButton=\"true\"]:focus { border: %1px solid palette(highlight); }")
+                        .arg(focusRingWidth()));
+                Qafl::repolish(button);
             }
         };
     } // namespace

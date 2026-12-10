@@ -21,6 +21,8 @@
 #include <QPainterPath>
 #include <QString>
 
+#include <optional>
+
 class QAction;
 class DatabaseOpenWidget;
 class DatabaseWidget;
@@ -43,6 +45,17 @@ namespace Qafl::Onboarding
     void showUnlockFailure(Ui::DatabaseOpenWidget& ui, const QString& error = {});
     void installEmptyState(DatabaseWidget* database, EntryView* view, QLabel* searchBanner);
     QPainterPath latticeStrokes(const QSize& size);
+    // Peak alpha of the mashrabiya lattice over the window background. Halved from the
+    // original 0.15 (light) / 0.20 (dark); the dark value stays below the halved alpha
+    // because 0.10 would exceed a 1.15:1 contrast ratio against every dark background
+    // (verified by TestQaflWelcome::latticeContrastWithinLimit).
+    qreal latticeOpacity(bool dark);
+    // True when the file name should be shown under the vault name: only when it differs
+    // from the vault name once a trailing ".kdbx" is removed from the file name.
+    bool shouldShowUnlockFileName(const QString& vaultName, const QString& displayFile);
+    // Test seam for the Caps Lock hint: overrides the OS Caps Lock state when set.
+    void setCapsLockOverrideForTesting(std::optional<bool> on);
+    std::optional<bool> capsLockOverrideForTesting();
 } // namespace Qafl::Onboarding
 
 #endif // QAFL_ONBOARDING_H

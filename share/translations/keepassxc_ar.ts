@@ -11892,6 +11892,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Open a vault from Google Drive or Dropbox</source>
         <translation>فتح خزنة من Google Drive أو Dropbox</translation>
     </message>
+    <message>
+        <source>Open a vault file…</source>
+        <translation>افتح ملف خزنة…</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::UnlockCard</name>
@@ -11962,6 +11966,18 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Unlock with Windows Hello</source>
         <translation>الفتح باستخدام Windows Hello</translation>
+    </message>
+    <message>
+        <source>Wrong password. Try again.</source>
+        <translation>كلمة المرور غير صحيحة. حاول مرة أخرى.</translation>
+    </message>
+    <message>
+        <source>Unlocking…</source>
+        <translation>جارٍ فتح الخزنة…</translation>
+    </message>
+    <message>
+        <source>Use password instead</source>
+        <translation>استخدم كلمة المرور بدلًا من ذلك</translation>
     </message>
 </context>
 <context>
