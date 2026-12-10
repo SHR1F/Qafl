@@ -3194,6 +3194,14 @@ Disable safe saves and try again?</source>
         <source>Vault window closed.</source>
         <translation>أُغلقت نافذة الخزنة.</translation>
     </message>
+    <message>
+        <source>No one-time codes yet.</source>
+        <translation>لا توجد رموز لمرة واحدة بعد.</translation>
+    </message>
+    <message>
+        <source>No passkeys yet.</source>
+        <translation>لا توجد مفاتيح مرور بعد.</translation>
+    </message>
 </context>
 <context>
     <name>EditEntryAttachmentsDialog</name>
@@ -5188,6 +5196,14 @@ Would you like to overwrite the existing attachment?</source>
     <message>
         <source>%1 ×</source>
         <translation>%1 ×</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>جديد</translation>
+    </message>
+    <message>
+        <source>New item</source>
+        <translation>عنصر جديد</translation>
     </message>
 </context>
 <context>
@@ -13925,6 +13941,50 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Saving…</source>
         <translation>جارٍ الحفظ…</translation>
     </message>
+    <message>
+        <source>One-time codes</source>
+        <translation>رموز لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>Passkeys</source>
+        <translation>مفاتيح المرور</translation>
+    </message>
+    <message>
+        <source>%1 connected</source>
+        <translation>%1 متصل</translation>
+    </message>
+    <message>
+        <source>Browser extension off</source>
+        <translation>إضافة المتصفح متوقفة</translation>
+    </message>
+    <message>
+        <source>Set up browser filling</source>
+        <translation>إعداد تعبئة المتصفح</translation>
+    </message>
+    <message>
+        <source>Browser</source>
+        <translation>المتصفح</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation>تمت المزامنة</translation>
+    </message>
+    <message>
+        <source>Syncing…</source>
+        <translation>جارٍ المزامنة…</translation>
+    </message>
+    <message>
+        <source>Sync paused</source>
+        <translation>المزامنة متوقفة مؤقتًا</translation>
+    </message>
+    <message>
+        <source>Sync error</source>
+        <translation>خطأ في المزامنة</translation>
+    </message>
+    <message>
+        <source>Sync settings</source>
+        <translation>إعدادات المزامنة</translation>
+    </message>
 </context>
 <context>
     <name>QaflMenus</name>
@@ -16113,6 +16173,22 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>More in Advanced</source>
         <translation>المزيد في المتقدم</translation>
+    </message>
+    <message>
+        <source>Quick Access</source>
+        <translation>الوصول السريع</translation>
+    </message>
+    <message>
+        <source>Search and fill from any app.</source>
+        <translation>ابحث واملأ من أي تطبيق.</translation>
+    </message>
+    <message>
+        <source>Quick Access shortcut</source>
+        <translation>اختصار الوصول السريع</translation>
+    </message>
+    <message>
+        <source>Could not register the shortcut</source>
+        <translation>تعذر تسجيل الاختصار</translation>
     </message>
 </context>
 <context>
@@ -19160,6 +19236,113 @@ Replace it with the encrypted copy from %3?</source>
     <message>
         <source>Open release page</source>
         <translation>فتح صفحة الإصدار</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::QaflQuickAccess</name>
+    <message>
+        <source>Search your vault</source>
+        <translation>ابحث في خزنتك</translation>
+    </message>
+    <message>
+        <source>(Protected)</source>
+        <translation>(محمي)</translation>
+    </message>
+    <message>
+        <source>(Untitled)</source>
+        <translation>(بدون عنوان)</translation>
+    </message>
+    <message>
+        <source>No shortcut is set</source>
+        <translation>لم يتم تعيين اختصار</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation>التنقل</translation>
+    </message>
+    <message>
+        <source>Tab</source>
+        <translation>Tab</translation>
+    </message>
+    <message>
+        <source>More actions</source>
+        <translation>إجراءات أخرى</translation>
+    </message>
+    <message>
+        <source>Esc</source>
+        <translation>Esc</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>تم النسخ</translation>
+    </message>
+    <message>
+        <source>Open anywhere with %1</source>
+        <translation>افتح من أي مكان باستخدام %1</translation>
+    </message>
+    <message>
+        <source>Unlock a vault to search</source>
+        <translation>افتح قبوًا للبحث</translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation>فتح القفل</translation>
+    </message>
+    <message>
+        <source>No items match &quot;%1&quot;</source>
+        <translation>لا توجد عناصر مطابقة لـ &quot;%1&quot;</translation>
+    </message>
+    <message>
+        <source>Create item</source>
+        <translation>إنشاء عنصر</translation>
+    </message>
+    <message>
+        <source>Best match · for %1</source>
+        <translation>أفضل تطابق · لـ %1</translation>
+    </message>
+    <message>
+        <source>Other items</source>
+        <translation>عناصر أخرى</translation>
+    </message>
+    <message>
+        <source>Results</source>
+        <translation>النتائج</translation>
+    </message>
+    <message>
+        <source>No items yet</source>
+        <translation>لا توجد عناصر بعد</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>ملء</translation>
+    </message>
+    <message>
+        <source>Enter</source>
+        <translation>Enter</translation>
+    </message>
+    <message>
+        <source>Copy password</source>
+        <translation>نسخ كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Copy username</source>
+        <translation>نسخ اسم المستخدم</translation>
+    </message>
+    <message>
+        <source>Copy code</source>
+        <translation>نسخ الرمز</translation>
+    </message>
+    <message>
+        <source>Open site</source>
+        <translation>فتح الموقع</translation>
+    </message>
+    <message>
+        <source>New Database</source>
+        <translation>قبو جديد</translation>
     </message>
 </context>
 </TS>
