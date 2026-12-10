@@ -29,6 +29,7 @@
 #include "gui/DatabaseOpenWidget.h"
 #include "gui/Icons.h"
 #include "gui/PasswordWidget.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "keys/CompositeKey.h"
@@ -139,8 +140,9 @@ private slots:
         auto* edit = pwWidget->findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
         auto* eye = edit ? edit->findChild<QToolButton*>(QStringLiteral("qaflUnlockEye")) : nullptr;
         QVERIFY(edit && eye);
-        QVERIFY(card->autoFillBackground());
-        QCOMPARE(card->maximumWidth(), 420);
+        // The rounded card paints its own fill; the background skips everything inside its corners.
+        QVERIFY(!card->autoFillBackground());
+        QCOMPARE(card->maximumWidth(), Qafl::Metrics::s(400));
 
         edit->setText(QStringLiteral("CorrectHorseBatteryStaple!42"));
         // Prime initial paint and lattice cache.
@@ -180,7 +182,7 @@ private slots:
         });
 
         QVERIFY2(togglesOk, "Show/Hide toggle did not flip the echo mode on every click");
-        // Opaque auth-card + exposed-region fast-path keeps Show/Hide toggles snappy.
+        // The card-interior fast-path keeps Show/Hide toggles from repainting the background.
         QVERIFY2(sample.p95 <= 40.0,
                  qPrintable(QStringLiteral("Show/Hide toggle p50=%1 p95=%2 max=%3 budget=40.00 ms")
                                 .arg(sample.p50, 0, 'f', 2)
