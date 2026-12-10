@@ -1,10 +1,10 @@
 import nacl from 'tweetnacl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Vault } from '../src/background/vault';
+import { Session } from '../src/background/session';
+import type { Pairing } from '../src/background/session';
 import { base64, fromBase64, incrementNonceLE, newKeyPair, seal } from '../src/protocol/crypto';
 import type { JsonObject } from '../src/protocol/crypto';
 import { LEGACY_NATIVE_HOST, NATIVE_HOST, NativeClient } from '../src/protocol/nativeClient';
-import type { Pairing } from '../src/shared/messages';
 
 const record = { uuid: '63f4b46b375c43b78000eb13316ba7cb', name: 'Site', login: 'alice', password: 'fixture-secret', totp: '654321' };
 const url = 'https://site.example/sign-in';
@@ -94,6 +94,10 @@ function desktop() {
             associated = true;
             response = { ...response, hash: 'hash', id: 'fixture-vault' };
             break;
+          case 'qafl-capabilities':
+            // A protocol-1 desktop: capabilities is an incorrect action.
+            receive({ action, errorCode: '9', error: 'Incorrect action' });
+            return;
           case 'get-logins':
             expect(associated).toBe(true);
             expect(fields).toMatchObject({ url, httpAuth: 'false', keys: [{ id: 'fixture-vault', key: known }] });
@@ -108,13 +112,6 @@ function desktop() {
             expect(fields.uuid).toBe(record.uuid);
             response.totp = record.totp;
             break;
-          case 'passkeys-register':
-          case 'passkeys-get':
-            expect(fields).toMatchObject({ origin: 'https://site.example', publicKey: { challenge: 'AQID' },
-              keys: [{ id: 'fixture-vault', key: known }] });
-            response.response = { id: 'AQID', type: 'public-key' };
-            break;
-          case 'lock-database': session.notify('database-locked'); break;
           default: throw new Error('Unexpected action ' + action);
         }
         session.beforeReply?.(action);
@@ -126,62 +123,81 @@ function desktop() {
   return { connect, sessions, inner, attemptedHosts };
 }
 
+function makeSession(mock: ReturnType<typeof desktop>, stored: { pairing?: Pairing }) {
+  const persist = vi.fn(async (pairing?: Pairing) => {
+    stored.pairing = pairing;
+  });
+  const session = new Session({
+    createClient: event => new NativeClient(event, mock.connect),
+    loadPairing: async () => stored.pairing,
+    savePairing: persist,
+    delay: async () => {},
+  });
+  return { session, persist };
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('native host and vault state', () => {
-  it('pairs, revalidates on worker wake, handles all actions, and starts a new encrypted session on disconnect', async () => {
+describe('native host and session state (real NativeClient, fake transport)', () => {
+  it('pairs, falls back to protocol 1, and starts a new encrypted session on disconnect', async () => {
     const mock = desktop();
-    const persist = vi.fn(async (_pairing?: Pairing) => {});
-    const change = vi.fn();
-    const createVault = () => new Vault(change, persist, event => new NativeClient(event, mock.connect));
-    const original = createVault();
-    await original.pair();
-    expect(mock.sessions[0].messages.map(message => message.action)).toEqual(['change-public-keys', 'get-databasehash', 'associate']);
-    expect(persist.mock.calls[0][0]).toEqual({ id: 'fixture-vault', idKey: expect.any(String), dbHash: 'hash', vaultName: 'fixture-vault' });
-
-    const vault = createVault();
-    vault.pairing = persist.mock.calls[0][0];
-    expect(await vault.logins(url)).toEqual([expect.objectContaining({ username: 'alice', password: record.password, hasOtp: true })]);
-    await vault.save(url, 'alice', 'changed-fixture', record.uuid);
-    expect(await vault.otp(record.uuid)).toBe(record.totp);
-    for (const action of ['passkeys-register', 'passkeys-get'] as const) {
-      expect(await vault.passkey(action, 'https://site.example', { challenge: 'AQID' })).toEqual({ id: 'AQID', type: 'public-key' });
-    }
-    expect(mock.sessions[1].messages.map(message => message.action)).toEqual([
-      'change-public-keys', 'test-associate', 'get-logins', 'set-login', 'get-totp', 'passkeys-register', 'passkeys-get',
+    const stored: { pairing?: Pairing } = {};
+    const { session, persist } = makeSession(mock, stored);
+    const state = await session.associate();
+    expect(state.connection.kind).toBe('unlocked');
+    expect(state.protocol).toBe(1);
+    expect(state.desktopVersion).toBe('2.7');
+    expect(mock.sessions[0].messages.map(message => message.action)).toEqual([
+      'change-public-keys', 'get-databasehash', 'associate', 'qafl-capabilities',
     ]);
-    mock.sessions[1].beforeReply = action => {
-      if (action === 'get-logins') mock.sessions[1].notify('database-locked');
-    };
-    await expect(vault.logins(url)).rejects.toThrow('Vault changed during request');
-    expect(change).toHaveBeenLastCalledWith(true);
-    expect(vault.connection).toBe('locked');
-    await expect(vault.otp(record.uuid)).rejects.toMatchObject({ code: 1 });
+    expect(persist.mock.calls[0][0]).toEqual({
+      id: 'fixture-vault', idKey: expect.any(String), dbHash: 'hash', vaultName: 'fixture-vault',
+    });
 
-    mock.sessions[1].drop();
-    expect(vault.connection).toBe('disconnected');
-    expect(change).toHaveBeenLastCalledWith(true);
-    await expect(vault.logins(url)).resolves.toHaveLength(1);
-    expect(mock.sessions[2].messages.map(message => message.action)).toEqual(['change-public-keys', 'test-associate', 'get-logins']);
-    expect(new Set(mock.sessions.map(session => session.messages[0].clientID)).size).toBe(3);
-    expect(new Set(mock.sessions.map(session => session.messages[0].publicKey)).size).toBe(3);
+    const logins = await session.siteLogins(url);
+    expect(logins).toEqual([expect.objectContaining({ uuid: record.uuid, username: 'alice', hasTotp: true })]);
+    expect(JSON.stringify(logins)).not.toContain(record.password);
+    const secrets = await session.entrySecrets(record.uuid, ['username', 'password', 'totp']);
+    expect(secrets).toEqual({ uuid: record.uuid, username: 'alice', password: record.password, totp: record.totp });
+    await session.saveLogin({
+      url, username: 'alice', password: 'changed-fixture', title: 'Site', uuid: record.uuid,
+    });
+    expect(mock.sessions[0].messages.map(message => message.action)).toEqual([
+      'change-public-keys', 'get-databasehash', 'associate', 'qafl-capabilities',
+      'get-logins', 'get-logins', 'get-totp', 'set-login',
+    ]);
+
+    // A lock arriving before the get-logins reply invalidates it.
+    mock.sessions[0].beforeReply = action => {
+      if (action === 'get-logins') mock.sessions[0].notify('database-locked');
+    };
+    await expect(session.siteLogins(url)).rejects.toThrow('Vault changed during request');
+    expect(session.getState().connection).toEqual({ kind: 'locked' });
+    await expect(session.entrySecrets(record.uuid, ['password'])).rejects.toThrow('locked');
+
+    mock.sessions[0].drop();
+    expect(session.getState().connection).toEqual({ kind: 'disconnected', reason: 'hostError' });
+    await expect(session.siteLogins(url)).resolves.toHaveLength(1);
+    expect(mock.sessions).toHaveLength(2);
+    expect(new Set(mock.sessions.map(s => s.messages[0].clientID)).size).toBe(2);
+    expect(new Set(mock.sessions.map(s => s.messages[0].publicKey)).size).toBe(2);
   });
 
-  it('handles plaintext errors, explicit unlock, and the lock notification before the reply', async () => {
+  it('handles no-logins errors and explicit unlock with triggerUnlock', async () => {
     const mock = desktop();
-    const vault = new Vault(() => {}, async () => {}, event => new NativeClient(event, mock.connect));
-    await vault.pair();
+    const stored: { pairing?: Pairing } = {};
+    const { session } = makeSession(mock, stored);
+    await session.associate();
     mock.sessions[0].fail('get-logins', 15);
-    await expect(vault.logins(url)).resolves.toEqual([]);
-    mock.sessions[0].fail('passkeys-get', 26);
-    await expect(vault.passkey('passkeys-get', 'https://site.example', { challenge: 'AQID' })).rejects.toMatchObject({ code: 26 });
-    await vault.lock();
-    expect(vault.connection).toBe('locked');
-    await vault.refresh(true);
-    expect(vault.connection).toBe('connected');
-    expect(mock.sessions[0].messages.filter(message => message.action === 'get-databasehash').at(-1)).toMatchObject({ triggerUnlock: 'true' });
+    await expect(session.siteLogins(url)).resolves.toEqual([]);
+    mock.sessions[0].notify('database-locked');
+    expect(session.getState().connection).toEqual({ kind: 'locked' });
+    const state = await session.unlock();
+    expect(state.connection.kind).toBe('unlocked');
+    expect(mock.sessions[0].messages.filter(message => message.action === 'get-databasehash'))
+      .toContainEqual(expect.objectContaining({ triggerUnlock: 'true' }));
   });
 
   it('prefers the Qafl host name and remembers the working host', async () => {
@@ -210,19 +226,5 @@ describe('native host and vault state', () => {
     mock.sessions[0].drop();
     await client.request('get-databasehash');
     expect(mock.attemptedHosts).toEqual([LEGACY_NATIVE_HOST, LEGACY_NATIVE_HOST]);
-  });
-
-  it('rejects queued actions on explicit disconnect and removes the persisted pairing', async () => {
-    const mock = desktop();
-    const persist = vi.fn(async (_pairing?: Pairing) => {});
-    const vault = new Vault(() => {}, persist, event => new NativeClient(event, mock.connect));
-    await vault.pair();
-    const logins = vault.logins(url);
-    const forgotten = vault.forget();
-    await expect(logins).rejects.toThrow('Connection was reset');
-    await forgotten;
-    expect(vault.pairing).toBeUndefined();
-    expect(persist).toHaveBeenLastCalledWith();
-    expect(mock.sessions).toHaveLength(1);
   });
 });

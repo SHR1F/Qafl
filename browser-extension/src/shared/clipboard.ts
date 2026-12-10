@@ -13,51 +13,47 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import type { ClipboardClear, Settings } from './messages';
-
 /**
- * Clipboard auto-clear.
+ * Clipboard copy with timed auto-clear.
  *
- * MV3 service workers cannot touch the clipboard, so clearing runs in an
- * offscreen document (reason CLIPBOARD). The caller hands the service worker
- * a SHA-256 digest of what it wrote; the offscreen document keeps only that
- * digest and a timer. When the timer fires it reads the clipboard back and
- * clears it only if the contents still hash to the digest, so a value the
- * user copied in the meantime is never clobbered. The secret itself never
- * leaves the document that copied it.
+ * The background never keeps a copied secret around to compare later: it
+ * keeps only the SHA-256 digest of what it wrote. When the timer fires the
+ * current clipboard contents are hashed and cleared only if the digest
+ * still matches, so a value the user copied in the meantime is never
+ * clobbered.
+ *
+ * Chromium (MV3 service worker) cannot touch the clipboard, so the write
+ * and the clear timer run in the offscreen document. Firefox has no
+ * offscreen API; its background page writes with navigator.clipboard and
+ * arms the timer there.
  */
-
-export type ClipboardClearSeconds = ClipboardClear;
-
-export const CLIPBOARD_CLEAR_OPTIONS: readonly ClipboardClearSeconds[] = [10, 30, 60, 0];
-
-export function clipboardClearSeconds(settings: Settings): ClipboardClearSeconds {
-  const value = settings.clipboardClear;
-  return value === 0 || value === 10 || value === 60 ? value : 30;
-}
-
-/** SHA-256 hex digest of a clipboard value, used for unchanged checks. */
-export async function clipboardDigest(value: string): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-}
 
 export interface ClipboardPort {
   readText(): Promise<string>;
   writeText(value: string): Promise<void>;
 }
 
-/** True when the clipboard still holds exactly the value we wrote. */
-export async function shouldClearClipboard(written: string, port: ClipboardPort): Promise<boolean> {
+export type DigestFn = (value: string) => Promise<string>;
+
+/** SHA-256 hex digest of a clipboard value. */
+export const clipboardDigest: DigestFn = async value => {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+};
+
+/** Clear the clipboard only if it still holds the value with this digest. */
+export async function clearIfHashMatches(
+  hash: string,
+  port: ClipboardPort,
+  digest: DigestFn = clipboardDigest,
+): Promise<boolean> {
+  let current: string;
   try {
-    return await port.readText() === written;
+    current = await port.readText();
   } catch {
     return false;
   }
-}
-
-export async function clearIfUnchanged(written: string, port: ClipboardPort): Promise<boolean> {
-  if (!await shouldClearClipboard(written, port)) return false;
+  if (await digest(current) !== hash) return false;
   try {
     await port.writeText('');
     return true;
@@ -66,8 +62,51 @@ export async function clearIfUnchanged(written: string, port: ClipboardPort): Pr
   }
 }
 
+export type ClipboardTarget = 'offscreen' | 'background';
+
+/** Chromium when the offscreen API exists, Firefox (`background` page) otherwise. */
+export function clipboardTarget(
+  hasOffscreen: boolean = typeof chrome !== 'undefined' && !!chrome.offscreen?.createDocument,
+): ClipboardTarget {
+  return hasOffscreen ? 'offscreen' : 'background';
+}
+
+export interface CopyWithAutoClearDeps {
+  /** Seconds until auto-clear; 0 means never clear. */
+  seconds: number;
+  target: ClipboardTarget;
+  /** Chromium path: write through the offscreen document and arm its timer. */
+  writeViaOffscreen(value: string, hash: string, delayMs: number): Promise<boolean>;
+  /** Firefox path: navigator.clipboard.writeText in the background page. */
+  writeDirect(value: string): Promise<void>;
+  /** Firefox path: arm the background-page timer for `hash`. */
+  armBackgroundClear(hash: string, delayMs: number): void;
+  digest?: DigestFn;
+}
+
+/**
+ * Write `value` to the clipboard and arm the auto-clear. Returns the
+ * effective clear timeout in seconds (0 when clearing is disabled).
+ */
+export async function copyWithAutoClear(value: string, deps: CopyWithAutoClearDeps): Promise<number> {
+  const seconds = deps.seconds > 0 ? Math.trunc(deps.seconds) : 0;
+  const delayMs = seconds * 1000;
+  const hash = seconds > 0 ? await (deps.digest ?? clipboardDigest)(value) : '';
+  if (deps.target === 'offscreen') {
+    const written = await deps.writeViaOffscreen(value, hash, delayMs);
+    if (!written) throw new Error('Clipboard unavailable');
+  } else {
+    await deps.writeDirect(value);
+    if (delayMs > 0) deps.armBackgroundClear(hash, delayMs);
+  }
+  return seconds;
+}
+
+// ---------------------------------------------------------------------------
+// Chromium offscreen wiring
+// ---------------------------------------------------------------------------
+
 const OFFSCREEN_PATH = 'offscreen.html';
-const HASH_PATTERN = /^[0-9a-f]{64}$/;
 
 let offscreenPromise: Promise<void> | undefined;
 
@@ -77,23 +116,16 @@ export async function ensureOffscreen(): Promise<void> {
   offscreenPromise ??= chrome.offscreen.createDocument({
     url: chrome.runtime.getURL(OFFSCREEN_PATH),
     reasons: [chrome.offscreen.Reason.CLIPBOARD],
-    justification: 'Clear copied credentials from the clipboard after a timeout',
+    justification: 'Copy from Qafl and clear the clipboard after a timeout',
   }).catch(() => undefined);
   await offscreenPromise;
 }
 
-/**
- * Ask the offscreen document to clear the clipboard after `delayMs`, but only
- * if its contents still hash to `hash`. Retries briefly while the freshly
- * created document finishes loading its script.
- */
-export async function armOffscreenClear(hash: string, delayMs: number): Promise<boolean> {
-  if (!HASH_PATTERN.test(hash) || delayMs <= 0) return false;
+async function sendToOffscreen(message: Record<string, unknown>): Promise<boolean> {
   await ensureOffscreen();
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const reply = await chrome.runtime.sendMessage({ type: 'armClipboardClear', hash, delayMs }) as
-        { ok?: boolean } | undefined;
+      const reply = await chrome.runtime.sendMessage(message) as { ok?: boolean } | undefined;
       if (reply?.ok === true) return true;
     } catch {
       // The offscreen document may still be loading; retry below.
@@ -103,10 +135,58 @@ export async function armOffscreenClear(hash: string, delayMs: number): Promise<
   return false;
 }
 
-/**
- * Compute the digest of a value the caller just copied and ask the service
- * worker to arm the offscreen clear timer. Fire and forget.
- */
+/** Ask the offscreen document to write `value` and clear it after `delayMs` (hash-checked). */
+export function offscreenCopy(value: string, hash: string, delayMs: number): Promise<boolean> {
+  return sendToOffscreen({ type: 'clipboardCopy', value, hash, delayMs });
+}
+
+/** Ask the offscreen document to clear a hash-checked value after `delayMs`. */
+export function armOffscreenClear(hash: string, delayMs: number): Promise<boolean> {
+  if (!/^[0-9a-f]{64}$/.test(hash) || !(delayMs > 0)) return Promise.resolve(false);
+  return sendToOffscreen({ type: 'armClipboardClear', hash, delayMs });
+}
+
+// ---------------------------------------------------------------------------
+// Firefox background-page wiring
+// ---------------------------------------------------------------------------
+
+export function navigatorClipboardPort(): ClipboardPort {
+  return {
+    readText: () => navigator.clipboard.readText(),
+    writeText: value => navigator.clipboard.writeText(value),
+  };
+}
+
+let backgroundTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Arm the background-page clear timer (keeps only the digest, never the secret). */
+export function armBackgroundTimer(
+  hash: string,
+  delayMs: number,
+  port: ClipboardPort = navigatorClipboardPort(),
+  digest: DigestFn = clipboardDigest,
+): void {
+  if (backgroundTimer) clearTimeout(backgroundTimer);
+  backgroundTimer = setTimeout(() => {
+    backgroundTimer = undefined;
+    void clearIfHashMatches(hash, port, digest);
+  }, delayMs);
+}
+
+// ---------------------------------------------------------------------------
+// Legacy helpers still used by shared/ui.ts copyText (current popup/inline
+// surfaces). The rebuilt surfaces copy through the background `copy`
+// request instead; remove these when they land.
+// ---------------------------------------------------------------------------
+
+export type ClipboardClearSeconds = 0 | 10 | 30 | 60;
+
+export function clipboardClearSeconds(settings: { clipboardClear?: unknown }): ClipboardClearSeconds {
+  const value = settings.clipboardClear;
+  return value === 0 || value === 10 || value === 60 ? value : 30;
+}
+
+/** Hash a just-copied value and ask the background to arm the offscreen clear. */
 export async function scheduleClipboardClear(value: string, seconds: ClipboardClearSeconds): Promise<void> {
   if (seconds <= 0) return;
   try {

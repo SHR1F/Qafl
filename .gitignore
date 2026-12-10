@@ -43,3 +43,4 @@ browser-extension/dist/
 
 # CTest output when ctest is run from the source tree
 /Testing/
+browser-extension/dist-firefox/
