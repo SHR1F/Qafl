@@ -1489,9 +1489,7 @@ private slots:
         QVERIFY(!dbWidget->findChild<QWidget*>("qaflRailTabTags"));
         QVERIFY(!dbWidget->findChild<QWidget*>("qaflRailTabs"));
 
-        // The list-header New button's Arabic text lives in pending-ar-d1.txt
-        // (not yet merged into keepassxc_ar.ts), so the English source shows here.
-        QCOMPARE(add->text(), QStringLiteral("New"));
+        QCOMPARE(add->text(), QStringLiteral("جديد"));
         QVERIFY(!add->icon().isNull());
         QCOMPARE(add->iconSize(), QSize(14, 14));
         QCOMPARE(searchEdit->placeholderText(), QStringLiteral("ابحث في الخزنة الشخصية"));
@@ -4920,7 +4918,8 @@ private slots:
         QVERIFY(catList->isVisible());
         QTRY_VERIFY(tagsSection->isVisible());
         QVERIFY(!tagsHeader->isChecked());
-        const auto* sidebar = settings->parentWidget();
+        // Settings shares the footer row with the collapse toggle.
+        const auto* sidebar = settings->parentWidget()->parentWidget();
         QVERIFY(sidebar);
         QCOMPARE(tagsSection->parentWidget(), groupView->parentWidget());
         auto* groupSplitter = qobject_cast<QSplitter*>(sidebar->parentWidget());
@@ -4940,8 +4939,8 @@ private slots:
         QVERIFY(topOf(foldersHeader) < topOf(groupView));
         QVERIFY(topOf(groupView) < topOf(tagsSection));
         QVERIFY(recycle->geometry().top() < browserBtn->geometry().top());
-        QVERIFY(browserBtn->geometry().top() < settings->geometry().top());
-        QCOMPARE(settings->geometry().bottom(), sidebar->contentsRect().bottom());
+        QVERIFY(browserBtn->geometry().top() < settings->parentWidget()->geometry().top());
+        QCOMPARE(settings->parentWidget()->geometry().bottom(), sidebar->contentsRect().bottom());
 
         // 3. Collapsing locks sidebar to 60px rail and expanding restores resizable bounds.
         collapseBtn->click();
@@ -5086,10 +5085,13 @@ private slots:
         QCOMPARE(firstChild.parent(), rootIndex);
 
         // Browser status and Settings are pinned below the scroll area.
-        QCOMPARE(browserBtn->parentWidget(), settings->parentWidget());
+        // Settings sits in a footer row (with the collapse toggle) below the browser status.
+        auto* footerRow = settings->parentWidget();
+        QCOMPARE(footerRow->objectName(), QStringLiteral("qaflSidebarFooterRow"));
+        QCOMPARE(browserBtn->parentWidget(), footerRow->parentWidget());
         QVERIFY(browserBtn->parentWidget() != content);
-        QVERIFY(browserBtn->geometry().top() < settings->geometry().top());
-        QCOMPARE(settings->geometry().bottom(), settings->parentWidget()->contentsRect().bottom());
+        QVERIFY(browserBtn->geometry().bottom() < footerRow->geometry().top());
+        QCOMPARE(footerRow->geometry().bottom(), footerRow->parentWidget()->contentsRect().bottom());
     }
 
     void testD1TagsSectionHiddenAndCollapsedByDefault()
