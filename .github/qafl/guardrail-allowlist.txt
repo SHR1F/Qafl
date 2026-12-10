@@ -61,3 +61,12 @@ src/quickunlock/QuickUnlockInterface.cpp
 src/quickunlock/QuickUnlockInterface.h
 src/quickunlock/WindowsHello.cpp
 src/quickunlock/WindowsHello.h
+
+# Approved 2026-12-10 (Quick Access): two settings keys, QuickAccess/Enabled and QuickAccess/Shortcut
+src/core/Config.cpp
+src/core/Config.h
+
+# Approved 2026-12-10 (Browser 2.0): whole-vault search and on-demand secrets for the extension popup
+src/browser/QaflBrowserSearch.cpp
+src/browser/QaflBrowserSearch.h
+src/browser/CMakeLists.txt
