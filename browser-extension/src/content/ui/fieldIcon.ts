@@ -1,0 +1,177 @@
+// Copyright (C) 2026 Qafl contributors
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+import type { FieldKind } from '../../shared/contract';
+import { icon } from '../../shared/ui';
+import { languageOf, t } from './strings';
+
+/**
+ * The 16 px Qafl mark shown inside the trailing edge of a detected field.
+ *
+ * The host element is reset with `all: initial` and every layout property is
+ * set inline with `!important`, so page styles cannot move or restyle it; the
+ * button itself lives in a closed shadow root. Position is refreshed through
+ * a ResizeObserver on the field plus scroll/resize listeners, throttled with
+ * requestAnimationFrame, and the icon hides itself when the page already has
+ * an element at its spot (checked with elementsFromPoint).
+ */
+export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen: () => void): () => void {
+  const doc = input.ownerDocument;
+  const view = doc.defaultView;
+  const host = doc.createElement('div');
+  host.setAttribute('data-qafl-field-icon', '');
+  host.style.setProperty('all', 'initial', 'important');
+  for (const [property, value] of [
+    ['position', 'fixed'],
+    ['inset', 'auto'],
+    ['width', '24px'],
+    ['height', '24px'],
+    ['margin', '0'],
+    ['padding', '0'],
+    ['border', 'none'],
+    ['z-index', '2147483647'],
+    ['pointer-events', 'auto'],
+  ] as const) {
+    host.style.setProperty(property, value, 'important');
+  }
+  host.style.setProperty('opacity', '0', 'important');
+
+  const shadow = host.attachShadow({ mode: 'closed' });
+  const style = doc.createElement('style');
+  style.textContent = `
+    button {
+      all: initial; display: grid; place-items: center; width: 24px; height: 24px;
+      margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer;
+      border-radius: 6px; color: inherit; font: inherit; pointer-events: auto;
+    }
+    button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+  `;
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.append(icon('crest', 16));
+  const label = () => t(languageOf(doc), 'openQafl');
+  button.setAttribute('aria-label', label());
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.dataset.qaflKind = kind;
+  shadow.append(style, button);
+  doc.documentElement.append(host);
+
+  let inputHover = false;
+  let iconHover = false;
+  let focused = doc.activeElement === input;
+  let detached = false;
+  let pending = false;
+
+  const isRtl = () => {
+    const computed = view?.getComputedStyle(input).direction;
+    if (computed) return computed === 'rtl';
+    return input.closest('[dir="rtl"]') !== null || doc.documentElement.dir === 'rtl';
+  };
+
+  const overlapsPageIcon = (x: number, y: number): boolean => {
+    if (!view || typeof view.document.elementsFromPoint !== 'function') return false;
+    const stack = view.document.elementsFromPoint(x, y);
+    for (const element of stack) {
+      if (element === host || element === input) return false;
+      // Anything stacked above the field at the icon's spot is the page's own.
+      if (element === doc.documentElement || element === doc.body) return false;
+      return true;
+    }
+    return false;
+  };
+
+  const update = () => {
+    if (detached) return;
+    button.setAttribute('aria-label', label());
+    const rect = input.getBoundingClientRect();
+    const shown = input.isConnected && rect.width > 0 && rect.height >= 20
+      && rect.bottom > 0 && rect.top < view!.innerHeight && rect.right > 0 && rect.left < view!.innerWidth
+      && (inputHover || iconHover || focused);
+    if (!shown) {
+      host.style.setProperty('opacity', '0', 'important');
+      host.style.setProperty('pointer-events', 'none', 'important');
+      host.style.setProperty('visibility', 'hidden', 'important');
+      return;
+    }
+    const inset = 4;
+    const x = isRtl() ? rect.left + inset : rect.right - 24 - inset;
+    const y = rect.top + (rect.height - 24) / 2;
+    if (overlapsPageIcon(x + 12, y + 12)) {
+      host.style.setProperty('opacity', '0', 'important');
+      host.style.setProperty('pointer-events', 'none', 'important');
+      host.style.setProperty('visibility', 'hidden', 'important');
+      return;
+    }
+    // !important is required on every dynamic property: the host's
+    // `all: initial !important` reset would otherwise win over inline styles.
+    host.style.setProperty('left', x + 'px', 'important');
+    host.style.setProperty('top', y + 'px', 'important');
+    host.style.setProperty('visibility', 'visible', 'important');
+    host.style.setProperty('pointer-events', 'auto', 'important');
+    host.style.setProperty('opacity', inputHover || iconHover ? '1' : '0.6', 'important');
+  };
+
+  const schedule = () => {
+    if (pending || !view) return;
+    pending = true;
+    view.requestAnimationFrame(() => {
+      pending = false;
+      update();
+    });
+  };
+
+  const onPointerEnter = () => { inputHover = true; schedule(); };
+  const onPointerLeave = () => { inputHover = false; schedule(); };
+  const onIconEnter = () => { iconHover = true; schedule(); };
+  const onIconLeave = () => { iconHover = false; schedule(); };
+  const onFocus = () => { focused = true; schedule(); };
+  const onBlur = () => { focused = false; schedule(); };
+  const onScrollOrResize = () => schedule();
+  const onPress = (event: Event) => { event.preventDefault(); };
+  const onClick = () => { if (!detached) onOpen(); };
+
+  input.addEventListener('pointerenter', onPointerEnter);
+  input.addEventListener('pointerleave', onPointerLeave);
+  input.addEventListener('focus', onFocus);
+  input.addEventListener('blur', onBlur);
+  host.addEventListener('pointerenter', onIconEnter);
+  host.addEventListener('pointerleave', onIconLeave);
+  host.addEventListener('pointerdown', onPress);
+  button.addEventListener('click', onClick);
+  view?.addEventListener('scroll', onScrollOrResize, { passive: true, capture: true });
+  view?.addEventListener('resize', onScrollOrResize, { passive: true });
+
+  const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : undefined;
+  observer?.observe(input);
+  schedule();
+
+  return () => {
+    if (detached) return;
+    detached = true;
+    pending = false;
+    observer?.disconnect();
+    input.removeEventListener('pointerenter', onPointerEnter);
+    input.removeEventListener('pointerleave', onPointerLeave);
+    input.removeEventListener('focus', onFocus);
+    input.removeEventListener('blur', onBlur);
+    host.removeEventListener('pointerenter', onIconEnter);
+    host.removeEventListener('pointerleave', onIconLeave);
+    host.removeEventListener('pointerdown', onPress);
+    button.removeEventListener('click', onClick);
+    view?.removeEventListener('scroll', onScrollOrResize, { capture: true });
+    view?.removeEventListener('resize', onScrollOrResize);
+    host.remove();
+  };
+}
