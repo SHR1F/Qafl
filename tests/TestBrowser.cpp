@@ -1443,10 +1443,18 @@ void TestBrowser::testNativeMessageInstallerStaysOutOfRealRegistrations()
     NativeMessageInstaller installer;
     const auto browser = BrowserShared::SupportedBrowsers::CHROME;
 
+    // Even without the variable (a test binary started by hand), a binary named test*
+    // still moves aside, to a folder under the temp directory.
     qunsetenv("QAFL_NATIVE_MESSAGING_TEST_ROOT");
-    QCOMPARE(installer.getTargetPath(browser), installer.getRealTargetPath(browser));
-    QCOMPARE(installer.getQaflTargetPath(browser), installer.getRealQaflTargetPath(browser));
-    QCOMPARE(installer.getNativeMessagePath(browser), installer.getRealNativeMessagePath(browser));
+    const QString fallbackRoot =
+        QDir(QDir::tempPath() + QStringLiteral("/qafl-native-messaging-tests")).absolutePath();
+    QVERIFY2(installer.getNativeMessagePath(browser).startsWith(fallbackRoot),
+             qPrintable(installer.getNativeMessagePath(browser)));
+    QVERIFY(installer.getNativeMessagePath(browser) != installer.getRealNativeMessagePath(browser));
+#ifdef Q_OS_WIN
+    QVERIFY(installer.getTargetPath(browser).contains(QStringLiteral("\\QaflTests\\")));
+    QVERIFY(installer.getQaflTargetPath(browser) != installer.getRealQaflTargetPath(browser));
+#endif
 
     qputenv("QAFL_NATIVE_MESSAGING_TEST_ROOT", root.path().toUtf8());
     const QString manifest = installer.getNativeMessagePath(browser);
