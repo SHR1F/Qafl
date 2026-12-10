@@ -1240,13 +1240,10 @@ private slots:
             auto neutrals = settings.findChild<QComboBox*>("qaflNeutrals");
             auto label = settings.findChild<QLabel*>("qaflNeutralsLabel");
             QVERIFY(neutrals && label);
-            QCOMPARE(label->text(), QStringLiteral("Surface style"));
+            QCOMPARE(label->text(), QStringLiteral("نمط الأسطح"));
             const auto themeLabel = settings.findChild<QLabel*>("qaflThemeLabel");
             QVERIFY(themeLabel);
-            // "Theme" in Qafl::SettingsPages is translated by pending-ar-t1.txt; accept the
-            // source text until that merge lands, then the Arabic label.
-            QVERIFY(themeLabel->text() == QStringLiteral("Theme")
-                    || themeLabel->text() == QStringLiteral("المظهر"));
+            QCOMPARE(themeLabel->text(), QStringLiteral("المظهر"));
             QCOMPARE(neutrals->itemText(0), QStringLiteral("رملي دافئ / أزرق ليلي"));
             QCOMPARE(neutrals->itemText(1), QStringLiteral("رمادي بارد / فحمي"));
         }

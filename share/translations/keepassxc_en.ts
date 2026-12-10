@@ -10978,6 +10978,41 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>%n accounts share one password</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n minutes ago</source>
+        <translation>
+            <numerusform>%Ln minute ago</numerusform>
+            <numerusform>%Ln minutes ago</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n hours ago</source>
+        <translation>
+            <numerusform>%Ln hour ago</numerusform>
+            <numerusform>%Ln hours ago</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n days ago</source>
+        <translation>
+            <numerusform>%Ln day ago</numerusform>
+            <numerusform>%Ln days ago</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n items need attention</source>
+        <translation>
+            <numerusform>%Ln item needs attention</numerusform>
+            <numerusform>%Ln items need attention</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more checks passed</source>
+        <translation>
+            <numerusform>%Ln more check passed</numerusform>
+            <numerusform>%Ln more checks passed</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>Qafl::SafetySummary</name>
