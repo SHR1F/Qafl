@@ -13,12 +13,14 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import { clearIfUnchanged } from '../shared/clipboard';
+import { clearIfHashMatches } from '../shared/clipboard';
 import type { ClipboardPort } from '../shared/clipboard';
 
 /**
- * Offscreen clipboard clearer. Keeps only a SHA-256 digest of the value the
- * extension copied plus a timer; the secret itself never reaches here.
+ * Offscreen clipboard document. The service worker sends a value to write
+ * (`clipboardCopy`) or just a digest to arm (`armClipboardClear`); the
+ * timer keeps only the digest and clears the clipboard only if its
+ * contents still hash to it.
  */
 
 const HASH_PATTERN = /^[0-9a-f]{64}$/;
@@ -57,27 +59,47 @@ function execClipboard(): ClipboardPort {
 export function armClear(hash: string, delayMs: number, port: ClipboardPort = execClipboard()): boolean {
   if (!HASH_PATTERN.test(hash) || !(delayMs > 0)) return false;
   setTimeout(() => {
-    void (async () => {
-      let current = '';
-      try {
-        current = await port.readText();
-      } catch {
-        return;
-      }
-      const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(current));
-      const actual = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-      if (actual === hash) await clearIfUnchanged(current, port).catch(() => {});
-    })();
+    void clearIfHashMatches(hash, port);
   }, delayMs);
   return true;
 }
 
-chrome.runtime.onMessage.addListener((message: { type?: string; hash?: string; delayMs?: number }, sender, respond) => {
-  // Only the service worker arms a clear: not a content script (it has a tab) nor another extension.
-  if (message?.type !== 'armClipboardClear' || sender.id !== chrome.runtime.id || sender.tab) return;
-  const armed = typeof message.hash === 'string'
-    && typeof message.delayMs === 'number'
-    && armClear(message.hash, message.delayMs);
-  respond({ ok: armed });
-  return true;
+interface OffscreenMessage {
+  type?: string;
+  value?: string;
+  hash?: string;
+  delayMs?: number;
+}
+
+chrome.runtime.onMessage.addListener((message: OffscreenMessage, sender, respond) => {
+  // Only the service worker drives this document: not a content script (it has a tab) nor another extension.
+  if (sender.id !== chrome.runtime.id || sender.tab) return;
+  if (message?.type === 'clipboardCopy') {
+    const { value, hash, delayMs } = message;
+    const valid = typeof value === 'string' && value.length <= 16384
+      && typeof delayMs === 'number' && delayMs >= 0 && delayMs <= 600_000
+      && (delayMs === 0 || (typeof hash === 'string' && HASH_PATTERN.test(hash)));
+    if (!valid) {
+      respond({ ok: false });
+      return true;
+    }
+    void (async () => {
+      try {
+        const port = execClipboard();
+        await port.writeText(value);
+        if (delayMs > 0) armClear(hash!, delayMs, port);
+        respond({ ok: true });
+      } catch {
+        respond({ ok: false });
+      }
+    })();
+    return true;
+  }
+  if (message?.type === 'armClipboardClear') {
+    const armed = typeof message.hash === 'string' && typeof message.delayMs === 'number'
+      && armClear(message.hash, message.delayMs);
+    respond({ ok: armed });
+    return true;
+  }
+  return false;
 });

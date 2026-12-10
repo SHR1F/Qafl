@@ -13,7 +13,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-export type FieldKind = 'username' | 'password' | 'new-password' | 'otp';
+import type { FieldKind } from '../../shared/contract';
+import { hintsOf, hits } from './lexicon';
+import type { TextHints } from './lexicon';
+
+export type { FieldKind };
 
 export interface Classification {
   kind: FieldKind;
@@ -28,129 +32,8 @@ export interface FieldScore {
 
 export const CLASSIFY_THRESHOLD = 25;
 
-const USER_TOKENS = new Set([
-  'user', 'username', 'userid', 'login', 'logon', 'signin', 'identifier', 'loginname', 'loginid',
-  'email', 'mail', 'courriel', 'utilisateur', 'identifiant', 'benutzer', 'benutzername',
-  'anmeldename', 'usuario', 'correio', 'correo', 'kullanici', 'kullaniciadi', 'eposta',
-  'utilizador', 'memberid', 'accountid', 'customerid', 'handle', 'الدخول', 'المستخدم',
-  'البريد', 'دخول', 'مستخدم',
-]);
-const USER_PHRASES = [
-  'username', 'userid', 'loginid', 'emailaddress', 'nombredeusuario', 'correoelectronico',
-  'اسمالمستخدم', 'البريدالالكتروني', 'تسجيلالدخول', 'benutzername', 'anmeldename',
-  'kullaniciadi', 'nomdutilisateur',
-];
-
-const PASS_TOKENS = new Set([
-  'password', 'passwd', 'pwd', 'pass', 'passe', 'passwort', 'kennwort', 'contrasena', 'clave',
-  'senha', 'parola', 'sifre', 'palavra', 'المرور',
-]);
-const PASS_PHRASES = [
-  'password', 'motdepasse', 'كلمةالمرور', 'passwort', 'kennwort', 'contrasena', 'sifre', 'senha',
-  'palavrapasse', 'parola',
-];
-
-const NEW_TOKENS = new Set([
-  'new', 'neues', 'neuen', 'neuer', 'neu', 'nuevo', 'nueva', 'novo', 'nova', 'yeni', 'nouveau',
-  'nouvelle', 'جديد', 'الجديدة', 'الجديد',
-]);
-const NEW_PHRASES = [
-  'newpassword', 'passwordnew', 'neuespasswort', 'nuevacontrasena', 'contrasenanueva', 'novasenha',
-  'yeniparola', 'yenififre', 'nouveaumotdepasse', 'كلمةالمرورالجديد',
-];
-const CONFIRM_TOKENS = new Set([
-  'confirm', 'confirmation', 'confirmar', 'confirmacion', 'confirme', 'repeat', 'repetir',
-  'retype', 'again', 'wiederholen', 'bestaetigen', 'erneut', 'bestatigen', 'nuevamente',
-  'novamente', 'confirmacao', 'yeniden', 'dogrula', 'onay', 'تاكيد', 'تأكيد', 'تكرار', 'اعاده',
-  'إعادة',
-]);
-const CONFIRM_PHRASES = [
-  'confirmpassword', 'passwordconfirm', 'passwortwiederholen', 'passwordagain', 'confirm',
-  'wiederhol', 'تأكيدكلمةالمرور',
-];
-
-const OTP_TOKENS = new Set([
-  'otp', 'totp', '2fa', 'mfa', 'onetime', 'authenticator', 'authcode', 'smscode', 'verification',
-  'رمز', 'التحقق',
-]);
-const OTP_PHRASES = [
-  'otpcode', 'totpcode', '2facode', 'mfcode', 'onetimecode', 'onetimepassword', 'onetime',
-  'verificationcode', 'securitycode', 'authcode', 'authenticator', 'smscode', 'tfacode',
-  'codedeverification', 'codigodeverificacion', 'verifizierungscode', 'bestatigungscode',
-  'codigodeverificacao', 'dogrulamakodu', 'رمزالتحقق',
-];
-const CODE_TOKENS = new Set(['code', 'codigo', 'kode', 'kod', 'كود']);
-const PIN_TOKENS = new Set(['pin']);
-
-const SEARCH_TOKENS = new Set([
-  'search', 'suchen', 'suche', 'suchfeld', 'recherche', 'busqueda', 'buscar', 'arama', 'ara',
-  'procurar', 'بحث',
-]);
-const NEWSLETTER_TOKENS = new Set([
-  'newsletter', 'subscribe', 'subscription', 'abonnieren', 'abonnez', 'boletin', 'boletim',
-  'suscribirse', 'suscripcion', 'abonnement', 'bulten', 'inscrever', 'اشترك', 'النشرة', 'نشرة',
-]);
-const COUPON_TOKENS = new Set([
-  'coupon', 'cupom', 'promo', 'voucher', 'gutschein', 'rabatt', 'discount', 'descuento', 'remise',
-  'indirim', 'desconto', 'promocode',
-]);
-const COUPON_PHRASES = [
-  'couponcode', 'promocode', 'gutscheincode', 'rabattcode', 'cupomdedesconto',
-  'codigodedescuento', 'codigopromocional',
-];
-const PAYMENT_TOKENS = new Set([
-  'creditcard', 'kreditkarte', 'tarjeta', 'karte', 'card', 'cartaodecredito', 'cartao',
-  'zahlungskarte', 'cardholder', 'cvc', 'cvv', 'expiry', 'vencimiento', 'validade',
-]);
-const PAYMENT_PHRASES = [
-  'creditcard', 'cardnumber', 'nameoncard', 'cardholder', 'ccnumber', 'karteninhaber',
-  'numerotarjeta', 'kartnumarasi', 'cartaodecredito', 'tarjetadecredito',
-];
-const ADDRESS_STRONG_TOKENS = new Set([
-  'street', 'strasse', 'city', 'stadt', 'ville', 'ciudad', 'cidade', 'sehir', 'postal', 'postcode',
-  'zipcode', 'plz', 'postleitzahl', 'zip', 'state', 'province', 'country', 'land', 'pais',
-  'مدينة', 'شارع', 'دولة',
-]);
-const ADDRESS_STRONG_PHRASES = ['streetaddress', 'postalcode', 'codigopostal', 'الرمزالبريدي', 'addressline'];
-const ADDRESS_WEAK_TOKENS = new Set([
-  'address', 'adresse', 'direccion', 'endereco', 'adres', 'عنوان',
-]);
-const CAPTCHA_TOKENS = new Set(['captcha', 'recaptcha', 'hcaptcha', 'robot', 'روبوت', 'كابتشا']);
-const CAPTCHA_PHRASES = ['captcha', 'notarobot', 'iamnotarobot'];
-const PHONE_TOKENS = new Set([
-  'phone', 'phonenumber', 'telefon', 'telefono', 'telefone', 'handy', 'mobil', 'هاتف', 'جوال',
-  'telefonnummer', 'handynummer',
-]);
-const PHONE_PHRASES = ['phonenumber', 'telefonnummer', 'numerodetelefono', 'رقمالهاتف'];
-
-function normalise(value: string): string {
-  return value.toLowerCase()
-    .replace(/ß/g, 'ss').replace(/ı/g, 'i').replace(/æ/g, 'ae').replace(/œ/g, 'oe')
-    .replace(/ø/g, 'o').replace(/đ/g, 'd')
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/[\u0640\u064b-\u065f\u0670]/g, '')
-    .replace(/[^a-z0-9\u0600-\u06ff]+/g, ' ')
-    .trim();
-}
-
-function camelSplit(value: string): string {
+export function camelSplit(value: string): string {
   return value.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
-}
-
-interface HintSet {
-  compact: string;
-  tokens: Set<string>;
-}
-
-function hintSet(parts: string[]): HintSet {
-  const spaced = normalise(parts.filter(Boolean).join(' '));
-  return { compact: spaced.replace(/ /g, ''), tokens: new Set(spaced.split(' ').filter(Boolean)) };
-}
-
-function hits(set: HintSet, tokens: Set<string>, phrases: string[]): boolean {
-  for (const token of tokens) if (set.tokens.has(token)) return true;
-  for (const phrase of phrases) if (set.compact.includes(phrase)) return true;
-  return false;
 }
 
 function strongHintParts(input: HTMLInputElement): string[] {
@@ -167,12 +50,32 @@ function strongHintParts(input: HTMLInputElement): string[] {
   return parts;
 }
 
+/** Nearby text: the row/fieldset text, else own-text up to two DOM levels up. */
 function rowHintParts(input: HTMLInputElement): string[] {
-  const container = input.closest('tr, li') ?? input.parentElement;
-  if (!container || container instanceof HTMLFormElement || container === input.ownerDocument.body
-    || container === input.ownerDocument.documentElement) return [];
-  const text = (container.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const row = input.closest('tr, li, fieldset');
+  if (row) {
+    const text = (row.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    return text ? [text] : [];
+  }
+  const parts: string[] = [];
+  let current: Element | null = input.parentElement;
+  for (let level = 0; level < 2 && current && !(current instanceof HTMLFormElement)
+    && current !== input.ownerDocument.body && current !== input.ownerDocument.documentElement; level++) {
+    for (const child of Array.from(current.childNodes)) {
+      if (child.nodeType === 3) parts.push(child.textContent ?? '');
+    }
+    current = current.parentElement;
+  }
+  const text = parts.join(' ').replace(/\s+/g, ' ').trim().slice(0, 200);
   return text ? [text] : [];
+}
+
+/** Weak form-level signal from the form's action, id, class and title. */
+function formHintParts(input: HTMLInputElement): string[] {
+  const form = input.form ?? input.closest('form');
+  if (!form) return [];
+  return [camelSplit(form.id), camelSplit(form.className ?? ''), form.getAttribute('action') ?? '',
+    form.getAttribute('title') ?? '', form.getAttribute('aria-label') ?? ''];
 }
 
 export function numericish(input: HTMLInputElement): boolean {
@@ -183,48 +86,51 @@ export function numericish(input: HTMLInputElement): boolean {
 
 export function scoreField(input: HTMLInputElement): FieldScore {
   const type = input.type;
-  const autocompleteTokens = (input.getAttribute('autocomplete') ?? '').toLowerCase()
-    .split(/\s+/).filter(Boolean);
-  const hasAc = (token: string) => autocompleteTokens.includes(token);
-  const acCc = autocompleteTokens.some(token => token.startsWith('cc-'));
+  const autocomplete = (input.getAttribute('autocomplete') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  const hasAc = (token: string) => autocomplete.includes(token);
+  const acCc = autocomplete.some(token => token.startsWith('cc-'));
   const acUsername = hasAc('username');
   const acEmail = hasAc('email');
   const acCurrent = hasAc('current-password');
   const acNew = hasAc('new-password');
   const acOtp = hasAc('one-time-code');
 
-  const strong = hintSet(strongHintParts(input));
-  const row = hintSet(rowHintParts(input));
+  const strong: TextHints = hintsOf(strongHintParts(input));
+  const row: TextHints = hintsOf(rowHintParts(input));
+  const form: TextHints = hintsOf(formHintParts(input));
 
-  const userStrong = hits(strong, USER_TOKENS, USER_PHRASES);
-  const passStrong = hits(strong, PASS_TOKENS, PASS_PHRASES);
-  const otpStrong = hits(strong, OTP_TOKENS, OTP_PHRASES);
-  const genericStrong = hits(strong, CODE_TOKENS, []);
-  const pinStrong = hits(strong, PIN_TOKENS, []);
-  const newHitStrong = hits(strong, NEW_TOKENS, NEW_PHRASES);
-  const confirmHitStrong = hits(strong, CONFIRM_TOKENS, CONFIRM_PHRASES);
+  const userStrong = hits(strong, 'username');
+  const passStrong = hits(strong, 'password');
+  const otpStrong = hits(strong, 'otp');
+  const genericStrong = hits(strong, 'code');
+  const pinStrong = strong.tokens.has('pin');
+  const newHitStrong = hits(strong, 'newMarker');
+  const confirmHitStrong = hits(strong, 'confirmMarker');
   const isNewStrong = passStrong ? (newHitStrong || confirmHitStrong)
     : type === 'password' && (newHitStrong || confirmHitStrong);
 
-  const userRow = hits(row, USER_TOKENS, USER_PHRASES);
-  const passRow = hits(row, PASS_TOKENS, PASS_PHRASES);
-  const otpRow = hits(row, OTP_TOKENS, OTP_PHRASES);
-  const genericRow = hits(row, CODE_TOKENS, []);
-  const newHitRow = hits(row, NEW_TOKENS, NEW_PHRASES);
-  const confirmHitRow = hits(row, CONFIRM_TOKENS, CONFIRM_PHRASES);
+  const userRow = hits(row, 'username');
+  const passRow = hits(row, 'password');
+  const otpRow = hits(row, 'otp');
+  const genericRow = hits(row, 'code');
+  const newHitRow = hits(row, 'newMarker');
+  const confirmHitRow = hits(row, 'confirmMarker');
   const newRowHint = passRow || passStrong ? (newHitRow || confirmHitRow)
     : type === 'password' && (newHitRow || confirmHitRow);
   const newRow = !isNewStrong && newRowHint;
 
-  const searchHit = type === 'search' || hits(strong, SEARCH_TOKENS, []);
-  const newsletterHit = hits(strong, NEWSLETTER_TOKENS, []);
-  const couponHit = hits(strong, COUPON_TOKENS, COUPON_PHRASES);
-  const paymentHit = acCc || hits(strong, PAYMENT_TOKENS, PAYMENT_PHRASES);
-  const addressStrongHit = hits(strong, ADDRESS_STRONG_TOKENS, ADDRESS_STRONG_PHRASES);
-  const addressWeakHit = hits(strong, ADDRESS_WEAK_TOKENS, []);
-  const captchaHit = hits(strong, CAPTCHA_TOKENS, CAPTCHA_PHRASES);
-  const phoneHit = hits(strong, PHONE_TOKENS, PHONE_PHRASES);
-  const rowNegative = (hits(row, SEARCH_TOKENS, []) || hits(row, NEWSLETTER_TOKENS, [])) && !userStrong;
+  const searchHit = type === 'search' || hits(strong, 'search');
+  const newsletterHit = hits(strong, 'newsletter');
+  const couponHit = hits(strong, 'coupon');
+  const paymentHit = acCc || hits(strong, 'payment');
+  const addressStrongHit = hits(strong, 'addressStrong');
+  const addressWeakHit = hits(strong, 'addressWeak');
+  const captchaHit = hits(strong, 'captcha');
+  const phoneHit = hits(strong, 'phone');
+  const rowNegative = (hits(row, 'search') || hits(row, 'newsletter')) && !userStrong;
+  const formSearchHit = hits(form, 'search') || hits(form, 'newsletter');
+  const formPaymentHit = hits(form, 'payment');
+  const formLoginHit = hits(form, 'username') || hits(form, 'password');
 
   let username = 0;
   let password = 0;
@@ -266,9 +172,12 @@ export function scoreField(input: HTMLInputElement): FieldScore {
   if (addressWeakHit && !userStrong) username -= 12;
   if (phoneHit && !userStrong && !acUsername && !acEmail) username -= 25;
   if (rowNegative) username -= 40;
+  if (formLoginHit && !formSearchHit && !formPaymentHit) { username += 4; password += 4; newPassword += 2; }
+  if (formSearchHit) username -= 18;
+  if (formPaymentHit) { username -= 20; password -= 25; newPassword -= 25; otp -= 10; }
 
   const suppressed = new Set<FieldKind>();
-  if (paymentHit) { suppressed.add('username'); suppressed.add('password'); suppressed.add('new-password'); suppressed.add('otp'); }
+  if (paymentHit) { suppressed.add('username'); suppressed.add('password'); suppressed.add('newPassword'); suppressed.add('otp'); }
   if (searchHit || newsletterHit) suppressed.add('username');
   if (couponHit || captchaHit) suppressed.add('otp');
   if (captchaHit) suppressed.add('username');
@@ -279,13 +188,13 @@ export function scoreField(input: HTMLInputElement): FieldScore {
   const allowed: FieldKind[] = [];
   if (['text', 'email', 'tel'].includes(type)) allowed.push('username');
   if (type === 'password' || type === 'text' && (passStrong || passRow || acCurrent || acNew)) {
-    allowed.push('password', 'new-password');
+    allowed.push('password', 'newPassword');
   }
   if (['text', 'tel', 'number'].includes(type)
     || type === 'password' && (acOtp || otpStrong)) allowed.push('otp');
 
-  const scores: Record<FieldKind, number> = { username, password, 'new-password': newPassword, otp };
-  const priority: FieldKind[] = ['otp', 'new-password', 'password', 'username'];
+  const scores: Record<FieldKind, number> = { username, password, newPassword, otp };
+  const priority: FieldKind[] = ['otp', 'newPassword', 'password', 'username'];
   const candidates = allowed.filter(kind => !suppressed.has(kind))
     .map(kind => ({ kind, score: scores[kind], rank: priority.indexOf(kind) }))
     .sort((a, b) => b.score - a.score || a.rank - b.rank);

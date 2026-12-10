@@ -1,0 +1,36 @@
+html { background: transparent; }
+body {
+  margin: 0; background: var(--bg-surface); color: var(--text-primary);
+  font: 13px/1.45 var(--font-sans);
+}
+#prompt {
+  padding: 16px; border: 1px solid var(--border-strong); border-radius: 12px;
+  background: var(--bg-surface); overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #prompt { animation: prompt-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+}
+@keyframes prompt-in {
+  from { opacity: 0; translate: 0 -8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+.prompt-heading { margin: 0 0 12px; font-size: 14px; }
+.field { display: grid; gap: 4px; margin-bottom: 10px; font-weight: 600; }
+.field input, .field select { font-weight: 400; width: 100%; min-height: 34px; border-radius: 8px; }
+.field input { font-family: var(--font-sans); }
+/* Passwords stay monospace so look-alike characters stay apart. */
+.field input.tech { font-family: var(--font-mono); }
+.secret-row { display: flex; gap: 6px; align-items: center; }
+.secret-row input { flex: 1; min-width: 0; }
+.secret-row .reveal { flex: none; border-radius: 8px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.actions button { border-radius: 8px; }
+.more-wrap { position: relative; margin-inline-start: auto; }
+.more-menu {
+  position: absolute; inset-inline-end: 0; bottom: calc(100% + 6px); z-index: 1;
+  min-width: 190px; padding: 4px; border: 1px solid var(--border-strong); border-radius: 8px;
+  background: var(--bg-elevated); box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+}
+.more-item { width: 100%; justify-content: start; text-align: start; }
+.prompt-status { margin: 8px 0 0; font-size: 12px; color: var(--danger); }
+.prompt-status:empty { display: none; }

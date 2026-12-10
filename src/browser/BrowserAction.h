@@ -87,6 +87,9 @@ private:
     QJsonObject handlePasskeysGet(const QJsonObject& json, const QString& action);
     QJsonObject handlePasskeysRegister(const QJsonObject& json, const QString& action);
     QJsonObject handleEnrollTotp(const QJsonObject& json, const QString& action); // QAFL-HOOK: browser TOTP enrollment IPC
+    QJsonObject handleQaflCapabilities(const QJsonObject& json, const QString& action);
+    QJsonObject handleQaflSearch(const QJsonObject& json, const QString& action);
+    QJsonObject handleQaflEntry(const QJsonObject& json, const QString& action);
 
     QJsonObject buildResponse(const QString& action, const QString& nonce, const Parameters& params = {});
     QJsonObject getErrorReply(const QString& action, const int errorCode) const;
@@ -103,6 +106,7 @@ private:
 
     friend class TestBrowser;
     friend class TestQaflEnrollTotp;
+    friend class TestQaflBrowserSearch;
 };
 
 #endif // KEEPASSXC_BROWSERACTION_H

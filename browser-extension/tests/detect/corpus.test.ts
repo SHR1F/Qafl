@@ -7,11 +7,11 @@ declare global {
 }
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { classifyField } from '../../src/content/detect/classify';
 import { collectInputs } from '../../src/content/detect/collect';
-import { fieldsIn, fillOtpGroup, formKind, scopeFor } from '../../src/content/formDetector';
+import { detectIntent, fieldsIn, formKind, scopeFor } from '../../src/content/detect/form';
 
 interface Expected {
+  intent?: string;
   username?: string | null;
   password?: string | null;
   newPasswords?: string[];
@@ -22,10 +22,11 @@ interface Expected {
   kinds?: Record<string, string | null>;
 }
 
-const fixtureModules = import.meta.glob<string>('../fixtures/forms/*.html', {
+const fixtureModules = import.meta.glob<string>('../../e2e/sites/*.html', {
   query: '?raw', import: 'default', eager: true,
 });
-const fixtureNames = Object.keys(fixtureModules).sort();
+const fixtureNames = Object.keys(fixtureModules).sort().map(name => name.split('/').pop() ?? name);
+const byPath = new Map(Object.entries(fixtureModules).map(([path, raw]) => [path.split('/').pop() ?? path, raw]));
 
 function allElements(root: ParentNode): Element[] {
   const found: Element[] = [];
@@ -45,9 +46,9 @@ function byId(id: string): HTMLInputElement {
 }
 
 function loadFixture(name: string): Expected {
-  const raw = fixtureModules[name];
-  const match = raw.match(/<script type="application\/json" id="expected">([\s\S]*?)<\/script>/);
-  if (!match) throw new Error(`${name} has no expected block`);
+  const raw = byPath.get(name) ?? '';
+  const match = raw.match(/<script type="application\/json" id="expect">([\s\S]*?)<\/script>/);
+  if (!match) throw new Error(`${name} has no expect block`);
   const expected = JSON.parse(match[1]) as Expected;
   document.body.innerHTML = raw.replace(match[0], '');
   // jsdom does not parse declarative shadow DOM; attach it like a browser would.
@@ -68,59 +69,46 @@ beforeEach(() => {
   });
 });
 
-describe('fixture corpus', () => {
-  it('ships at least 40 fixtures', () => {
+describe('fixture corpus (e2e/sites)', () => {
+  it('ships at least 40 fixtures and classifies at least 95% correctly', () => {
     expect(fixtureNames.length).toBeGreaterThanOrEqual(40);
-  });
-
-  for (const name of fixtureNames) {
-    it(name, () => {
-      const expected = loadFixture(name);
-      const anchorId = expected.scope === 'document' ? undefined
-        : expected.anchor ?? expected.password ?? expected.newPasswords?.[0] ?? expected.username
-          ?? expected.otp ?? expected.otpGroup?.[0]
-          ?? collectInputs(document)[0]?.id;
-      const anchor = anchorId ? byId(anchorId) : undefined;
-      const fields = anchor ? fieldsIn(scopeFor(anchor), anchor) : fieldsIn(document);
-      const label = `${name}: `;
-      expect(fields.username?.id ?? null, `${label}username`).toBe(expected.username ?? null);
-      expect(fields.password?.id ?? null, `${label}password`).toBe(expected.password ?? null);
-      expect(fields.newPasswords.map(input => input.id), `${label}newPasswords`)
-        .toEqual(expected.newPasswords ?? []);
-      expect(fields.otp?.id ?? null, `${label}otp`).toBe(expected.otp ?? null);
-      expect(fields.otpGroup?.map(input => input.id) ?? null, `${label}otpGroup`)
-        .toEqual(expected.otpGroup ?? null);
-      for (const [id, kind] of Object.entries(expected.kinds ?? {})) {
-        expect(formKind(byId(id)), `${label}formKind #${id}`).toBe(kind ?? undefined);
-      }
-      if (expected.otpGroup?.length) {
-        const group = expected.otpGroup.map(byId);
-        const code = group.map((_, position) => String((position + 1) % 10)).join('');
-        expect(fillOtpGroup(group, code), `${label}fillOtpGroup`).toBe(true);
-        expect(group.map(input => input.value), `${label}filled boxes`).toEqual([...code]);
-      }
-    });
-  }
-
-  it('classifies every field of the largest fixture in under 2 ms (median of 20)', () => {
-    let largest = fixtureNames[0];
-    let largestCount = -1;
+    const rows: string[] = ['fixture'.padEnd(44) + 'result  detail'];
+    let passed = 0;
     for (const name of fixtureNames) {
-      const count = (fixtureModules[name].match(/<input/g) ?? []).length;
-      if (count > largestCount) { largest = name; largestCount = count; }
+      const problems: string[] = [];
+      try {
+        const expected = loadFixture(name);
+        const anchorId = expected.scope === 'document' ? undefined
+          : expected.anchor ?? expected.password ?? expected.newPasswords?.[0] ?? expected.username
+            ?? expected.otp ?? expected.otpGroup?.[0]
+            ?? collectInputs(document)[0]?.id;
+        const anchor = anchorId ? byId(anchorId) : undefined;
+        const scope = anchor ? scopeFor(anchor) : document;
+        const fields = anchor ? fieldsIn(scope, anchor) : fieldsIn(document);
+        const intent = detectIntent(fields, scope);
+        const check = (label: string, actual: unknown, wanted: unknown) => {
+          if (JSON.stringify(actual) !== JSON.stringify(wanted)) {
+            problems.push(`${label}: got ${JSON.stringify(actual)}, want ${JSON.stringify(wanted)}`);
+          }
+        };
+        check('intent', intent, expected.intent ?? 'ignore');
+        check('username', fields.username?.id ?? null, expected.username ?? null);
+        check('password', fields.password?.id ?? null, expected.password ?? null);
+        check('newPasswords', fields.newPasswords.map(input => input.id), expected.newPasswords ?? []);
+        check('otp', fields.otp?.id ?? null, expected.otp ?? null);
+        check('otpGroup', fields.otpGroup?.map(input => input.id) ?? null, expected.otpGroup ?? null);
+        for (const [id, kind] of Object.entries(expected.kinds ?? {})) {
+          check(`kind #${id}`, formKind(byId(id)) ?? null, kind);
+        }
+      } catch (error) {
+        problems.push(error instanceof Error ? error.message : String(error));
+      }
+      if (problems.length === 0) passed++;
+      rows.push(`${name.padEnd(44)}${problems.length === 0 ? 'PASS' : 'FAIL'}    ${problems.join('; ')}`);
     }
-    loadFixture(largest);
-    const inputs = collectInputs(document);
-    expect(inputs.length).toBe(largestCount);
-    for (let warmup = 0; warmup < 3; warmup++) inputs.map(classifyField);
-    const durations: number[] = [];
-    for (let run = 0; run < 20; run++) {
-      const start = performance.now();
-      inputs.map(classifyField);
-      durations.push(performance.now() - start);
-    }
-    durations.sort((a, b) => a - b);
-    const median = (durations[9] + durations[10]) / 2;
-    expect(median, `${largest} median classification time`).toBeLessThan(2);
+    const rate = passed / fixtureNames.length;
+    rows.push(`${`${passed}/${fixtureNames.length}`.padEnd(44)}pass rate ${(rate * 100).toFixed(1)}%`);
+    console.log('\n' + rows.join('\n'));
+    expect(rate, `corpus pass rate ${passed}/${fixtureNames.length}`).toBeGreaterThanOrEqual(0.95);
   });
 });

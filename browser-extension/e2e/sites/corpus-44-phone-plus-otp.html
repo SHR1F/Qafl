@@ -1,0 +1,6 @@
+<form action="/verify" method="post">
+  <label for="f1">Phone number</label><input id="f1" type="tel" name="phone">
+  <label for="f2">One-time code</label><input id="f2" type="text" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
+  <button type="submit">Verify</button>
+</form>
+<script type="application/json" id="expect">{"intent": "otp", "username": null, "password": null, "newPasswords": [], "otp": "f2", "otpGroup": null, "kinds": {"f1": null, "f2": "otp"}}</script>

@@ -1,0 +1,26 @@
+<header>
+  <form action="/search" method="get" role="search">
+    <label for="f1">Search</label><input id="f1" name="q" type="search" placeholder="Search products">
+    <button type="submit">Search</button>
+  </form>
+</header>
+<main>
+  <form action="/login" method="post">
+    <label for="f2">Username</label><input id="f2" name="username" type="text" autocomplete="username">
+    <label for="f3">Password</label><input id="f3" name="password" type="password" autocomplete="current-password">
+    <label><input id="f4" type="checkbox" name="remember"> Remember me</label>
+    <button type="submit">Sign in</button>
+  </form>
+  <form action="/coupon" method="post">
+    <label for="f5">Coupon code</label><input id="f5" name="coupon" type="text">
+    <button type="submit">Apply</button>
+  </form>
+</main>
+<footer>
+  <form action="/subscribe" method="post">
+    <label for="f6">Email</label><input id="f6" name="newsletterEmail" type="email">
+    <p>Subscribe to our newsletter</p>
+    <button type="submit">Subscribe</button>
+  </form>
+</footer>
+<script type="application/json" id="expect">{"intent": "login", "username": "f2", "password": "f3", "newPasswords": [], "otp": null, "otpGroup": null, "anchor": "f3", "kinds": {"f1": null, "f2": "username", "f3": "password", "f5": null, "f6": null}}</script>

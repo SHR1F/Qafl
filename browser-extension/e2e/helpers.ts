@@ -229,6 +229,88 @@ export async function clickMenuEntry(page: Page, username: string): Promise<void
   }, { timeout: 10_000, intervals: [100, 250, 500, 1000] }).toBe(true);
 }
 
+// --- Content-script PageEvents, captured in the service worker ---
+// The content script reports detection and login outcomes to the background
+// as fire-and-forget PageEvents (contract.ts). Tests install a passive
+// listener in the extension service worker so those events are observable
+// without depending on the background worker's handling of them.
+
+export interface CapturedPageEvent {
+  type: string;
+  intent?: string;
+  kinds?: string[];
+  url?: string;
+  username?: string;
+  frameUrl?: string;
+  frameId?: number;
+}
+
+const PAGE_EVENT_TYPES = ['fieldsDetected', 'identifierEntered', 'loginSubmitted', 'loginSucceeded', 'loginFailed'];
+
+async function serviceWorker(context: import('@playwright/test').BrowserContext) {
+  const existing = context.serviceWorkers()[0];
+  if (existing) return existing;
+  return context.waitForEvent('serviceworker', { timeout: 15_000 });
+}
+
+export async function resetPageEvents(context: import('@playwright/test').BrowserContext): Promise<void> {
+  const worker = await serviceWorker(context);
+  await worker.evaluate(types => {
+    const store = globalThis as unknown as { __qaflPageEvents?: unknown[]; __qaflCapture?: boolean };
+    store.__qaflPageEvents = [];
+    if (!store.__qaflCapture) {
+      store.__qaflCapture = true;
+      chrome.runtime.onMessage.addListener((message: { type?: string }, sender) => {
+        if ((types as string[]).includes(message?.type ?? '')) {
+          store.__qaflPageEvents?.push({
+            ...message, frameUrl: sender.url, frameId: sender.frameId,
+          });
+        }
+      });
+    }
+  }, PAGE_EVENT_TYPES);
+}
+
+export async function capturedPageEvents(
+  context: import('@playwright/test').BrowserContext,
+): Promise<CapturedPageEvent[]> {
+  const worker = await serviceWorker(context);
+  return worker.evaluate(() =>
+    (globalThis as unknown as { __qaflPageEvents?: CapturedPageEvent[] }).__qaflPageEvents ?? []);
+}
+
+export async function waitForPageEvent(
+  context: import('@playwright/test').BrowserContext,
+  type: string,
+  predicate: (event: CapturedPageEvent) => boolean = () => true,
+): Promise<void> {
+  await expect.poll(async () =>
+    (await capturedPageEvents(context)).some(event => event.type === type && predicate(event)),
+  { timeout: 10_000 }).toBe(true);
+}
+
+/**
+ * Sends a BackgroundEvent ('fill' / 'fillGenerated') to a tab frame (the
+ * top frame by default; pass the frameId captured from a PageEvent sender
+ * for subframes) from the service worker, exactly as the background worker
+ * would after a popup/menu fill.
+ */
+export async function sendFillToTab(
+  context: import('@playwright/test').BrowserContext,
+  tabUrlPart: string,
+  message: Record<string, unknown>,
+  frameId = 0,
+): Promise<boolean> {
+  const worker = await serviceWorker(context);
+  return worker.evaluate(async ({ tabUrlPart, message, frameId }) => {
+    const tabs = await chrome.tabs.query({});
+    const tab = tabs.find(candidate => candidate.url?.includes(tabUrlPart));
+    if (!tab?.id) return false;
+    return chrome.tabs.sendMessage(tab.id, message, { frameId })
+      .then(() => true).catch(() => false);
+  }, { tabUrlPart, message, frameId });
+}
+
 // --- TOTP expectation (RFC 6238, computed independently of the fake host) ---
 
 function base32Decode(value: string): Buffer {

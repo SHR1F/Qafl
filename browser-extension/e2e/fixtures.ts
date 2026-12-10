@@ -29,8 +29,14 @@ async function pairViaPopup(context: BrowserContext, extId: string): Promise<voi
   const popup = await context.newPage();
   try {
     await popup.goto('chrome-extension://' + extId + '/popup.html');
-    await popup.locator('#connection-action').click();
-    await expect.poll(() => popup.locator('#toolbar').innerText(), { timeout: 15_000 }).toContain('Connected');
+    // Browser 2.0 popup: an unlinked browser shows a Connect button (#state-action);
+    // the status dot reports "unlocked" once the fake host has associated.
+    const status = popup.locator('#popup-status');
+    await expect.poll(() => status.getAttribute('data-status'), { timeout: 15_000 }).not.toBeNull();
+    if ((await status.getAttribute('data-status')) === 'unassociated') {
+      await popup.locator('#state-action').click();
+    }
+    await expect.poll(() => status.getAttribute('data-status'), { timeout: 15_000 }).toBe('unlocked');
   } finally {
     await popup.close().catch(() => {});
   }
