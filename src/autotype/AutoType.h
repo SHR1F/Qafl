@@ -40,6 +40,8 @@ class AutoType : public QObject
 
 public:
     QStringList windowTitles();
+    QList<AutoTypeMatch> matchesForWindowTitle(const QList<QSharedPointer<Database>>& dbList,
+                                               const QString& windowTitle) const;
     bool registerGlobalShortcut(Qt::Key key, Qt::KeyboardModifiers modifiers, QString* error = nullptr);
     void unregisterGlobalShortcut();
     void performAutoType(const Entry* entry);

@@ -1,0 +1,119 @@
+context: Qafl::QaflQuickAccess
+source: Search your vault
+arabic: ابحث في خزنتك
+
+context: Qafl::QaflQuickAccess
+source: (Protected)
+arabic: (محمي)
+
+context: Qafl::QaflQuickAccess
+source: (Untitled)
+arabic: (بدون عنوان)
+
+context: Qafl::QaflQuickAccess
+source: No shortcut is set
+arabic: لم يتم تعيين اختصار
+
+context: Qafl::QaflQuickAccess
+source: Move
+arabic: التنقل
+
+context: Qafl::QaflQuickAccess
+source: Tab
+arabic: Tab
+
+context: Qafl::QaflQuickAccess
+source: More actions
+arabic: إجراءات أخرى
+
+context: Qafl::QaflQuickAccess
+source: Esc
+arabic: Esc
+
+context: Qafl::QaflQuickAccess
+source: Close
+arabic: إغلاق
+
+context: Qafl::QaflQuickAccess
+source: Copied
+arabic: تم النسخ
+
+context: Qafl::QaflQuickAccess
+source: Open anywhere with %1
+arabic: افتح من أي مكان باستخدام %1
+
+context: Qafl::QaflQuickAccess
+source: Unlock a vault to search
+arabic: افتح قبوًا للبحث
+
+context: Qafl::QaflQuickAccess
+source: Unlock
+arabic: فتح القفل
+
+context: Qafl::QaflQuickAccess
+source: No items match "%1"
+arabic: لا توجد عناصر مطابقة لـ "%1"
+
+context: Qafl::QaflQuickAccess
+source: Create item
+arabic: إنشاء عنصر
+
+context: Qafl::QaflQuickAccess
+source: Best match · for %1
+arabic: أفضل تطابق · لـ %1
+
+context: Qafl::QaflQuickAccess
+source: Other items
+arabic: عناصر أخرى
+
+context: Qafl::QaflQuickAccess
+source: Results
+arabic: النتائج
+
+context: Qafl::QaflQuickAccess
+source: No items yet
+arabic: لا توجد عناصر بعد
+
+context: Qafl::QaflQuickAccess
+source: Fill
+arabic: ملء
+
+context: Qafl::QaflQuickAccess
+source: Enter
+arabic: Enter
+
+context: Qafl::QaflQuickAccess
+source: Copy password
+arabic: نسخ كلمة المرور
+
+context: Qafl::QaflQuickAccess
+source: Copy username
+arabic: نسخ اسم المستخدم
+
+context: Qafl::QaflQuickAccess
+source: Copy code
+arabic: نسخ الرمز
+
+context: Qafl::QaflQuickAccess
+source: Open site
+arabic: فتح الموقع
+
+context: Qafl::QaflQuickAccess
+source: New Database
+arabic: قبو جديد
+
+context: Qafl::SettingsPages
+source: Quick Access
+arabic: الوصول السريع
+
+context: Qafl::SettingsPages
+source: Search and fill from any app.
+arabic: ابحث واملأ من أي تطبيق.
+
+context: Qafl::SettingsPages
+source: Quick Access shortcut
+arabic: اختصار الوصول السريع
+
+context: Qafl::SettingsPages
+source: Could not register the shortcut
+arabic: تعذر تسجيل الاختصار

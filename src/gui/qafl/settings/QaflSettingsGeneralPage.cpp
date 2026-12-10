@@ -27,7 +27,10 @@
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/entry/QaflSiteLogos.h"
+#include "gui/qafl/quick/QaflQuickAccess.h"
+#include "gui/osutils/OSUtils.h"
 #include "gui/styles/qafl/QaflType.h"
+#include "gui/widgets/ShortcutWidget.h"
 
 #include "autotype/AutoType.h"
 #include "config-keepassx.h"
@@ -170,6 +173,147 @@ namespace Qafl::SettingsPages
                                    minimizeOnClose,
                                    Text::tr("Browser autofill and cloud sync keep working. Quit from the tray."),
                                    true);
+                }
+
+                // Quick Access: enable switch, shortcut recorder and inline registration error.
+                {
+                    const auto splitSequence = [](const QKeySequence& sequence,
+                                                  Qt::Key& key,
+                                                  Qt::KeyboardModifiers& modifiers) {
+                        if (sequence.isEmpty()) {
+                            key = Qt::Key_unknown;
+                            modifiers = Qt::NoModifier;
+                            return;
+                        }
+                        const int code = sequence[0];
+                        modifiers = static_cast<Qt::KeyboardModifiers>(code & Qt::KeyboardModifierMask);
+                        key = static_cast<Qt::Key>(code & ~static_cast<int>(Qt::KeyboardModifierMask));
+                    };
+                    const auto quickPanel = []() -> Qafl::QaflQuickAccess* {
+                        return getMainWindow()
+                            ? getMainWindow()->findChild<Qafl::QaflQuickAccess*>(QStringLiteral("qaflQuickAccess"))
+                            : nullptr;
+                    };
+
+                    auto* trailing = new QWidget(startup.card ? static_cast<QWidget*>(startup.card) : startup.widget);
+                    auto* trailingLayout = new QHBoxLayout(trailing);
+                    trailingLayout->setContentsMargins(0, 0, 0, 0);
+                    trailingLayout->setSpacing(Metrics::s(10));
+
+                    auto* enabledCheck = new QCheckBox(trailing);
+                    enabledCheck->setObjectName(QStringLiteral("qaflQuickAccessEnabled"));
+                    enabledCheck->setAccessibleName(Text::tr("Quick Access"));
+                    enabledCheck->setAccessibleDescription(Text::tr("Search and fill from any app."));
+                    enabledCheck->setCursor(Qt::PointingHandCursor);
+                    enabledCheck->setProperty("qaflToggleSwitch", true);
+                    enabledCheck->setProperty("qaflToggleOnly", true);
+                    enabledCheck->setFixedSize(Metrics::s(44), Metrics::s(28));
+                    enabledCheck->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+                    const bool quickEnabled = config()->get(Config::QuickAccess_Enabled).toBool();
+                    enabledCheck->setChecked(quickEnabled);
+                    enabledCheck->setProperty("qaflToggleProgress", quickEnabled ? 1.0 : 0.0);
+                    trailingLayout->addWidget(enabledCheck, 0, Qt::AlignVCenter);
+
+                    auto* shortcutWidget = new ShortcutWidget(trailing);
+                    shortcutWidget->setObjectName(QStringLiteral("qaflQuickAccessShortcut"));
+                    shortcutWidget->setAccessibleName(Text::tr("Quick Access shortcut"));
+                    shortcutWidget->setAccessibleDescription(Text::tr("Search and fill from any app."));
+                    shortcutWidget->setLayoutDirection(Qt::LeftToRight);
+                    shortcutWidget->setMinimumWidth(Metrics::s(170));
+                    {
+                        Qt::Key key = Qt::Key_unknown;
+                        Qt::KeyboardModifiers modifiers = Qt::NoModifier;
+                        splitSequence(QKeySequence(config()->get(Config::QuickAccess_Shortcut).toString()),
+                                      key,
+                                      modifiers);
+                        if (key != Qt::Key_unknown) {
+                            shortcutWidget->setShortcut(key, modifiers);
+                        }
+                    }
+                    trailingLayout->addWidget(shortcutWidget, 0, Qt::AlignVCenter);
+
+                    addSettingsRow(page,
+                                   startup,
+                                   Text::tr("Quick Access"),
+                                   Text::tr("Search and fill from any app."),
+                                   trailing);
+                    page.tabOrder.append(enabledCheck);
+                    page.tabOrder.append(shortcutWidget);
+
+                    auto* errorLabel = new QLabel(startup.card ? static_cast<QWidget*>(startup.card) : startup.widget);
+                    errorLabel->setObjectName(QStringLiteral("qaflQuickAccessError"));
+                    errorLabel->setWordWrap(true);
+                    errorLabel->setStyleSheet(
+                        QStringLiteral("QLabel { color: %1; }").arg(QColor(current().danger).name()));
+                    errorLabel->hide();
+                    addOptionRow(startup, errorLabel, true, true);
+
+                    const auto showError = [errorLabel](const QString& message) {
+                        errorLabel->setText(message);
+                        errorLabel->show();
+                    };
+                    const auto clearError = [errorLabel] {
+                        errorLabel->clear();
+                        errorLabel->hide();
+                    };
+
+                    connect(enabledCheck,
+                            &QCheckBox::toggled,
+                            this,
+                            [enabledCheck, showError, clearError, quickPanel](bool checked) {
+                        enabledCheck->setProperty("qaflToggleProgress", checked ? 1.0 : 0.0);
+                        Qafl::repolish(enabledCheck);
+                        config()->set(Config::QuickAccess_Enabled, checked);
+                        if (!checked) {
+                            clearError();
+                            return;
+                        }
+                        if (auto* panel = quickPanel()) {
+                            QString error;
+                            if (!panel->refreshRegistration(&error)) {
+                                showError(error.isEmpty() ? Text::tr("Could not register the shortcut") : error);
+                                const QSignalBlocker blocker(enabledCheck);
+                                enabledCheck->setChecked(false);
+                                enabledCheck->setProperty("qaflToggleProgress", 0.0);
+                                Qafl::repolish(enabledCheck);
+                                config()->set(Config::QuickAccess_Enabled, false);
+                                return;
+                            }
+                        }
+                        clearError();
+                    });
+
+                    connect(shortcutWidget,
+                            &ShortcutWidget::shortcutChanged,
+                            this,
+                            [shortcutWidget, showError, clearError, splitSequence, quickPanel](Qt::Key key,
+                                                                                                  Qt::KeyboardModifiers modifiers) {
+                                const auto sequence = QKeySequence(key | modifiers);
+                                QString error;
+                                bool ok = false;
+                                if (auto* panel = quickPanel()) {
+                                    ok = panel->applyShortcut(sequence, &error);
+                                } else {
+                                    ok = osUtils->registerGlobalShortcut(
+                                        QStringLiteral("quickaccess"), key, modifiers, &error);
+                                }
+                                if (!ok) {
+                                    showError(error.isEmpty() ? Text::tr("Could not register the shortcut") : error);
+                                    Qt::Key prevKey = Qt::Key_unknown;
+                                    Qt::KeyboardModifiers prevModifiers = Qt::NoModifier;
+                                    splitSequence(
+                                        QKeySequence(config()->get(Config::QuickAccess_Shortcut).toString()),
+                                        prevKey,
+                                        prevModifiers);
+                                    if (prevKey != Qt::Key_unknown) {
+                                        const QSignalBlocker blocker(shortcutWidget);
+                                        shortcutWidget->setShortcut(prevKey, prevModifiers);
+                                    }
+                                    return;
+                                }
+                                clearError();
+                                config()->set(Config::QuickAccess_Shortcut, sequence.toString());
+                            });
                 }
                 finalizeSection(startup);
 

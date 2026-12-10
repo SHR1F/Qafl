@@ -1,0 +1,1699 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ */
+
+#include "gui/qafl/quick/QaflQuickAccess.h"
+
+#include "autotype/AutoType.h"
+#include "autotype/AutoTypePlatform.h"
+#include "core/Config.h"
+#include "core/Database.h"
+#include "core/Entry.h"
+#include "core/EntryAttributes.h"
+#include "core/Group.h"
+#include "core/Metadata.h"
+#include "gui/Clipboard.h"
+#include "gui/DatabaseTabWidget.h"
+#include "gui/DatabaseWidget.h"
+#include "gui/Icons.h"
+#include "gui/MainWindow.h"
+#include "gui/PasswordWidget.h"
+#include "gui/osutils/OSUtils.h"
+#include "gui/styles/qafl/QaflIcons.h"
+#include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflType.h"
+
+#include <QAction>
+#include <QApplication>
+#include <QCursor>
+#include <QDesktopServices>
+#include <QEvent>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPushButton>
+#include <QScreen>
+#include <QScrollArea>
+#include <QShowEvent>
+#include <QSignalBlocker>
+#include <QToolButton>
+#include <QUrl>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <utility>
+
+namespace Qafl
+{
+    namespace
+    {
+        using Metrics::s;
+        using Metrics::sf;
+
+        const QString kShortcutName(QStringLiteral("quickaccess"));
+
+        // Same normalisation the command palette search uses: case folding, NFD mark
+        // stripping (Arabic vowels/hamzas) and Arabic letter variants, so an unvocalised
+        // or alef-variant query still matches. Applied once per entry when indexing.
+        QString normalizedSearchKey(const QString& text)
+        {
+            QString result;
+            result.reserve(text.size());
+            for (int i = 0; i < text.size();) {
+                const QChar character = text.at(i);
+                const int length =
+                    character.isHighSurrogate() && i + 1 < text.size() && text.at(i + 1).isLowSurrogate() ? 2 : 1;
+                if (character.unicode() < 128) {
+                    result += character.toLower();
+                    i += length;
+                    continue;
+                }
+                const auto folded = text.mid(i, length).normalized(QString::NormalizationForm_D).toCaseFolded();
+                for (auto part : folded) {
+                    const auto category = part.category();
+                    if (category == QChar::Mark_NonSpacing || category == QChar::Mark_SpacingCombining
+                        || category == QChar::Mark_Enclosing) {
+                        continue;
+                    }
+                    switch (part.unicode()) {
+                    case 0x0629: // teh marbuta -> heh
+                        part = QChar(0x0647);
+                        break;
+                    case 0x0649: // alef maksura -> yeh
+                        part = QChar(0x064A);
+                        break;
+                    case 0x0622: // alef madda
+                    case 0x0623: // alef hamza above
+                    case 0x0625: // alef hamza below
+                    case 0x0671: // alef wasla
+                        part = QChar(0x0627);
+                        break;
+                    case 0x0640: // tatweel
+                        continue;
+                    default:
+                        break;
+                    }
+                    result += part;
+                }
+                i += length;
+            }
+            return result;
+        }
+
+        bool isProtectedTitle(const Entry* entry)
+        {
+            if (!entry) {
+                return true;
+            }
+            const auto* database = entry->database();
+            if (database && database->metadata() && database->metadata()->protectTitle()) {
+                return true;
+            }
+            return entry->attributes()->isProtected(EntryAttributes::TitleKey);
+        }
+
+        QString displayTitle(const Entry* entry)
+        {
+            if (!entry || isProtectedTitle(entry)) {
+                return QaflQuickAccess::tr("(Protected)");
+            }
+            const QString title = entry->resolvePlaceholder(entry->title());
+            return title.isEmpty() ? QaflQuickAccess::tr("(Untitled)") : title;
+        }
+
+        QString hostFor(const Entry* entry)
+        {
+            if (!entry) {
+                return {};
+            }
+            const QString host = QUrl(entry->resolveUrl()).host();
+            if (!host.isEmpty()) {
+                return host;
+            }
+            return QUrl(entry->resolvePlaceholder(entry->url())).host();
+        }
+
+        QString elideTo40(const QString& text)
+        {
+            return text.size() > 40 ? text.left(39) + QChar(0x2026) : text;
+        }
+
+        QString hex(const QRgb color)
+        {
+            return QColor(color).name();
+        }
+
+        QString keycapStyleSheet()
+        {
+            const auto colors = current();
+            return QStringLiteral("QLabel { background: %1; color: %2; border: 1px solid %3; border-radius: 5px; "
+                                  "padding: 2px 6px; }")
+                .arg(hex(colors.bgSurfaceAlt), hex(colors.textSecondary), hex(colors.borderSubtle));
+        }
+
+        QString actionButtonStyleSheet()
+        {
+            const auto colors = current();
+            return QStringLiteral("QPushButton { background: %1; color: %2; border: 1px solid %3; "
+                                  "border-radius: 6px; padding: 0px 10px; } "
+                                  "QPushButton:hover { background: %4; } "
+                                  "QPushButton:focus { border: 1px solid %5; }")
+                .arg(hex(colors.bgSurfaceAlt),
+                     hex(colors.textPrimary),
+                     hex(colors.borderSubtle),
+                     hex(colors.bgControlHover),
+                     hex(colors.accent));
+        }
+
+        QString secondaryButtonStyleSheet()
+        {
+            return actionButtonStyleSheet();
+        }
+
+        QString primaryButtonStyleSheet()
+        {
+            const auto colors = current();
+            return QStringLiteral("QPushButton { background: %1; color: %2; border: none; border-radius: 6px; "
+                                  "padding: 4px 16px; } "
+                                  "QPushButton:hover { background: %3; }")
+                .arg(hex(colors.accent), hex(colors.accentOn), hex(colors.accentHover));
+        }
+
+        class CardFrame final : public QFrame
+        {
+        public:
+            explicit CardFrame(QWidget* parent)
+                : QFrame(parent)
+            {
+                setObjectName(QStringLiteral("qaflQuickCard"));
+                setFrameShape(QFrame::NoFrame);
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                const auto colors = current();
+                const qreal radius = sf(18);
+                painter.setBrush(QColor(colors.bgElevated));
+                painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+            }
+        };
+
+        // The 32px rounded accent tile with the Qafl mark, as in the app icon/onboarding.
+        class BrandMark final : public QWidget
+        {
+        public:
+            explicit BrandMark(QWidget* parent)
+                : QWidget(parent)
+            {
+                setObjectName(QStringLiteral("qaflQuickBrandMark"));
+                setFixedSize(s(32), s(32));
+                setFocusPolicy(Qt::NoFocus);
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                const auto colors = current();
+                painter.setBrush(QColor(colors.accent));
+                painter.setPen(Qt::NoPen);
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), sf(8), sf(8));
+                painter.setFont(Type::title());
+                painter.setPen(QColor(colors.accentOn));
+                painter.drawText(rect(), Qt::AlignCenter, QStringLiteral("\u0642"));
+            }
+        };
+
+        struct SearchTerm
+        {
+            QString text;
+            int field = 0; // 0 any, 1 title, 2 username, 3 url, 4 tags
+        };
+
+        QList<SearchTerm> parseSearchTerms(const QString& rawQuery)
+        {
+            QList<SearchTerm> terms;
+            const auto parts = rawQuery.split(QChar(' '), Qt::SkipEmptyParts);
+            for (const auto& part : parts) {
+                SearchTerm term;
+                QString word = part;
+                const auto lower = part.toCaseFolded();
+                const auto stripPrefix = [&](const QString& prefix, int field, SearchTerm& out) {
+                    if (lower.startsWith(prefix)) {
+                        out.field = field;
+                        word = part.mid(prefix.size());
+                        return true;
+                    }
+                    return false;
+                };
+                if (!stripPrefix(QStringLiteral("title:"), 1, term)
+                    && !stripPrefix(QStringLiteral("username:"), 2, term)
+                    && !stripPrefix(QStringLiteral("user:"), 2, term) && !stripPrefix(QStringLiteral("url:"), 3, term)
+                    && !stripPrefix(QStringLiteral("tag:"), 4, term)
+                    && !stripPrefix(QStringLiteral("tags:"), 4, term)) {
+                    term.field = 0;
+                }
+                term.text = normalizedSearchKey(word).remove(QLatin1Char('*'));
+                if (!term.text.isEmpty()) {
+                    terms.append(std::move(term));
+                }
+            }
+            return terms;
+        }
+
+    } // namespace
+} // namespace Qafl
+
+namespace Qafl
+{
+    QaflQuickAccess::QaflQuickAccess(MainWindow* window)
+        : QWidget(window, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::NoDropShadowWindowHint)
+        , m_window(window)
+        , m_card(new CardFrame(this))
+        , m_toastTimer(this)
+    {
+        setObjectName(QStringLiteral("qaflQuickAccess"));
+        setAttribute(Qt::WA_TranslucentBackground);
+        setFocusPolicy(Qt::NoFocus);
+        hide();
+
+        m_registrar = [](const QString& name, const QKeySequence& sequence, bool registerShortcut, QString* error) {
+            if (!registerShortcut) {
+                return osUtils->unregisterGlobalShortcut(name);
+            }
+            if (sequence.isEmpty()) {
+                if (error) {
+                    *error = QaflQuickAccess::tr("No shortcut is set");
+                }
+                return false;
+            }
+            const int code = sequence[0];
+            const auto key = static_cast<Qt::Key>(code & ~static_cast<int>(Qt::KeyboardModifierMask));
+            const auto modifiers = static_cast<Qt::KeyboardModifiers>(code & Qt::KeyboardModifierMask);
+            return osUtils->registerGlobalShortcut(name, key, modifiers, error);
+        };
+
+        m_tabs = window ? window->findChild<DatabaseTabWidget*>() : nullptr;
+
+        buildUi();
+        applyStaticStyles();
+
+        m_toastTimer.setSingleShot(true);
+        connect(&m_toastTimer, &QTimer::timeout, this, [this] { hidePanel(); });
+
+        connect(m_search, &QLineEdit::textChanged, this, [this] {
+            if (m_showing) {
+                m_selectedIndex = 0;
+                rebuildResults();
+            }
+        });
+
+        installThemeRefresh(this, [this] {
+            applyStaticStyles();
+            m_card->update();
+            if (isVisible()) {
+                m_resultsHost->setProperty("qaflBuiltKey", QString());
+                rebuildResults();
+            }
+        });
+
+        qApp->installEventFilter(this);
+    }
+
+    QaflQuickAccess::~QaflQuickAccess()
+    {
+        if (qApp) {
+            qApp->removeEventFilter(this);
+        }
+        unregisterShortcut();
+    }
+
+    void QaflQuickAccess::setGlobalShortcutRegistrar(GlobalShortcutRegistrar registrar)
+    {
+        m_registrar = std::move(registrar);
+    }
+
+    bool QaflQuickAccess::registerWithRegistrar(const QKeySequence& sequence, QString* error)
+    {
+        QString localError;
+        const bool ok = m_registrar ? m_registrar(kShortcutName, sequence, true, &localError) : false;
+        if (ok) {
+            m_registeredSequence = sequence;
+            m_lastRegistrationError.clear();
+            return true;
+        }
+        m_lastRegistrationError = localError;
+        if (error) {
+            *error = localError;
+        }
+        return false;
+    }
+
+    void QaflQuickAccess::unregisterShortcut()
+    {
+        QString ignored;
+        if (m_registrar) {
+            m_registrar(kShortcutName, {}, false, &ignored);
+        }
+        m_registeredSequence = QKeySequence();
+    }
+
+    bool QaflQuickAccess::refreshRegistration(QString* error)
+    {
+        const bool enabled = config()->get(Config::QuickAccess_Enabled).toBool();
+        if (!enabled) {
+            unregisterShortcut();
+            m_lastRegistrationError.clear();
+            return true;
+        }
+        const auto sequence = QKeySequence(config()->get(Config::QuickAccess_Shortcut).toString());
+        if (!sequence.isEmpty() && sequence == m_registeredSequence) {
+            m_lastRegistrationError.clear();
+            return true;
+        }
+        const auto previous = m_registeredSequence;
+        if (registerWithRegistrar(sequence, error)) {
+            return true;
+        }
+        // Keep the previous shortcut working when the OS refuses the new one.
+        if (!previous.isEmpty() && previous != sequence) {
+            registerWithRegistrar(previous, nullptr);
+        }
+        return false;
+    }
+
+    bool QaflQuickAccess::applyShortcut(const QKeySequence& sequence, QString* error)
+    {
+        const auto previous = m_registeredSequence;
+        if (registerWithRegistrar(sequence, error)) {
+            return true;
+        }
+        if (!previous.isEmpty() && previous != sequence) {
+            registerWithRegistrar(previous, nullptr);
+        }
+        return false;
+    }
+
+    void QaflQuickAccess::buildUi()
+    {
+        auto* cardLayout = new QVBoxLayout(m_card);
+        cardLayout->setContentsMargins(0, 0, 0, 0);
+        cardLayout->setSpacing(0);
+
+        // Search row, s(68) tall with a hairline below.
+        auto* searchRow = new QWidget(m_card);
+        searchRow->setObjectName(QStringLiteral("qaflQuickSearchRow"));
+        searchRow->setFixedHeight(s(68));
+        auto* searchLayout = new QHBoxLayout(searchRow);
+        searchLayout->setContentsMargins(Metrics::margins(Metrics::Space4, 0));
+        searchLayout->setSpacing(s(Metrics::Space3));
+
+        searchLayout->addWidget(new BrandMark(searchRow));
+
+        m_search = new QLineEdit(searchRow);
+        m_search->setObjectName(QStringLiteral("qaflQuickSearch"));
+        m_search->setPlaceholderText(tr("Search your vault"));
+        m_search->setAccessibleName(tr("Search your vault"));
+        m_search->setFrame(false);
+        m_search->installEventFilter(this);
+        Type::apply(m_search, Type::display);
+        searchLayout->addWidget(m_search, 1);
+
+        m_vaultLabel = new QLabel(searchRow);
+        m_vaultLabel->setObjectName(QStringLiteral("qaflQuickVaults"));
+        Type::apply(m_vaultLabel, Type::caption);
+        searchLayout->addWidget(m_vaultLabel, 0);
+
+        cardLayout->addWidget(searchRow);
+
+        auto* hairline1 = new QFrame(m_card);
+        hairline1->setObjectName(QStringLiteral("qaflQuickSearchDivider"));
+        hairline1->setFixedHeight(1);
+        cardLayout->addWidget(hairline1);
+
+        m_scroll = new QScrollArea(m_card);
+        m_scroll->setObjectName(QStringLiteral("qaflQuickScroll"));
+        m_scroll->setFrameShape(QFrame::NoFrame);
+        m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        m_scroll->setWidgetResizable(true);
+        m_scroll->viewport()->setAutoFillBackground(false);
+
+        m_resultsHost = new QWidget(m_scroll);
+        m_resultsHost->setObjectName(QStringLiteral("qaflQuickResults"));
+        m_resultsLayout = new QVBoxLayout(m_resultsHost);
+        m_resultsLayout->setContentsMargins(Metrics::margins(Metrics::Space2, Metrics::Space2));
+        m_resultsLayout->setSpacing(s(Metrics::Space2));
+        m_scroll->setWidget(m_resultsHost);
+        cardLayout->addWidget(m_scroll);
+
+        auto* hairline2 = new QFrame(m_card);
+        hairline2->setObjectName(QStringLiteral("qaflQuickFooterDivider"));
+        hairline2->setFixedHeight(1);
+        cardLayout->addWidget(hairline2);
+
+        // Footer: keycap hints at the leading end, the opening shortcut at the trailing end.
+        m_footer = new QWidget(m_card);
+        m_footer->setObjectName(QStringLiteral("qaflQuickFooter"));
+        auto* footerLayout = new QHBoxLayout(m_footer);
+        footerLayout->setContentsMargins(Metrics::margins(20, Metrics::Space3));
+        footerLayout->setSpacing(s(Metrics::Space4));
+
+        m_footerContent = new QWidget(m_footer);
+        m_footerContent->setObjectName(QStringLiteral("qaflQuickFooterContent"));
+        auto* hintLayout = new QHBoxLayout(m_footerContent);
+        hintLayout->setContentsMargins(0, 0, 0, 0);
+        hintLayout->setSpacing(s(Metrics::Space1));
+
+        const auto addHint = [this, hintLayout](const QString& keycap, const QString& label) {
+            hintLayout->addWidget(makeKeycap(keycap));
+            auto* text = new QLabel(label, m_footerContent);
+            text->setObjectName(QStringLiteral("qaflQuickFooterHint"));
+            Type::apply(text, Type::caption);
+            hintLayout->addWidget(text);
+            hintLayout->addSpacing(s(Metrics::Space3));
+        };
+        addHint(QStringLiteral("\u2191 \u2193"), tr("Move"));
+        addHint(tr("Tab"), tr("More actions"));
+        addHint(tr("Esc"), tr("Close"));
+
+        footerLayout->addWidget(m_footerContent, 0);
+
+        m_toast = new QLabel(m_footer);
+        m_toast->setObjectName(QStringLiteral("qaflQuickToast"));
+        m_toast->setText(tr("Copied"));
+        Type::apply(m_toast, Type::bodyStrong);
+        m_toast->hide();
+        footerLayout->addWidget(m_toast, 0);
+
+        footerLayout->addStretch(1);
+
+        m_footerShortcut = new QLabel(m_footer);
+        m_footerShortcut->setObjectName(QStringLiteral("qaflQuickFooterShortcut"));
+        Type::apply(m_footerShortcut, Type::caption);
+        footerLayout->addWidget(m_footerShortcut, 0);
+
+        cardLayout->addWidget(m_footer);
+        // The soft shadow is painted in paintEvent(); a QGraphicsDropShadowEffect on
+        // this translucent tool window never settles under the offscreen platform.
+    }
+
+    void QaflQuickAccess::paintEvent(QPaintEvent* event)
+    {
+        QWidget::paintEvent(event);
+        if (m_pendingActivation && m_showing) {
+            // Activation requested before the platform window existed can be lost;
+            // by the first paint it exists, so (re)issue activation and focus here.
+            activateWindow();
+            m_search->setFocus(Qt::PopupFocusReason);
+            if (isActiveWindow()) {
+                m_seenActive = true;
+                m_pendingActivation = false;
+            }
+        }
+        if (!m_card) {
+            return;
+        }
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const int totalAlpha = isDark() ? 89 : 46; // 35% dark / 18% light, 30px blur spread
+        const QRectF cardRect = m_card->geometry();
+        const qreal radius = sf(18);
+        constexpr int layers = 8;
+        for (int i = layers; i >= 1; --i) {
+            const qreal t = qreal(i) / layers;
+            const qreal spread = sf(30) * 0.5 * t;
+            QColor shadow(0, 0, 0);
+            shadow.setAlpha(qRound(totalAlpha * t / layers * 2.0));
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(shadow);
+            painter.drawRoundedRect(cardRect.adjusted(-spread, -spread * 0.6, spread, spread),
+                                    radius + spread * 0.5,
+                                    radius + spread * 0.5);
+        }
+    }
+
+    void QaflQuickAccess::applyStaticStyles()
+    {
+        const quint64 generation = themeGeneration();
+        if (generation == m_styledGeneration) {
+            return;
+        }
+        m_styledGeneration = generation;
+        const auto colors = current();
+        m_card->update();
+        update();
+
+        for (auto* divider : findChildren<QFrame*>(QStringLiteral("qaflQuickSearchDivider"))) {
+            divider->setStyleSheet(QStringLiteral("QFrame { background: %1; }").arg(hex(colors.borderSubtle)));
+        }
+        for (auto* divider : findChildren<QFrame*>(QStringLiteral("qaflQuickFooterDivider"))) {
+            divider->setStyleSheet(QStringLiteral("QFrame { background: %1; }").arg(hex(colors.borderSubtle)));
+        }
+
+        auto searchPalette = m_search->palette();
+        searchPalette.setColor(QPalette::Base, Qt::transparent);
+        searchPalette.setColor(QPalette::Text, QColor(colors.textPrimary));
+        searchPalette.setColor(QPalette::PlaceholderText, QColor(colors.textPlaceholder));
+        m_search->setPalette(searchPalette);
+        m_search->setStyleSheet(QStringLiteral("QLineEdit { background: transparent; border: none; }"));
+
+        m_vaultLabel->setStyleSheet(QStringLiteral("QLabel { color: %1; }").arg(hex(colors.textSecondary)));
+        m_footerShortcut->setStyleSheet(QStringLiteral("QLabel { color: %1; }").arg(hex(colors.textSecondary)));
+        m_toast->setStyleSheet(QStringLiteral("QLabel { color: %1; }").arg(hex(colors.successText)));
+        for (auto* keycap : findChildren<QLabel*>()) {
+            if (keycap->property("qaflKeycap").toBool()) {
+                keycap->setStyleSheet(keycapStyleSheet());
+            }
+        }
+        for (auto* hint : findChildren<QLabel*>(QStringLiteral("qaflQuickFooterHint"))) {
+            hint->setStyleSheet(QStringLiteral("QLabel { color: %1; }").arg(hex(colors.textSecondary)));
+        }
+        for (auto* button : findChildren<QPushButton*>()) {
+            if (button->property("qaflQuickAction").toBool()) {
+                button->setStyleSheet(actionButtonStyleSheet());
+            }
+        }
+
+        const QString shortcut = config()->get(Config::QuickAccess_Shortcut).toString();
+        const QString footerText = tr("Open anywhere with %1").arg(shortcut);
+        if (m_footerShortcut->text() != footerText) {
+            m_footerShortcut->setText(footerText);
+        }
+    }
+
+    QString QaflQuickAccess::vaultNameFor(DatabaseWidget* widget) const
+    {
+        if (!widget || !widget->database()) {
+            return {};
+        }
+        const QString name = widget->database()->metadata()->name();
+        if (!name.isEmpty()) {
+            return name;
+        }
+        const QString fileName = widget->displayFileName();
+        return fileName.isEmpty() ? tr("New Database") : fileName;
+    }
+
+    void QaflQuickAccess::collectUnlocked()
+    {
+        m_unlockedDatabases.clear();
+        m_unlockedWidgets.clear();
+        if (!m_window) {
+            return;
+        }
+        for (auto* widget : m_window->getOpenDatabases()) {
+            if (widget && !widget->isLocked() && widget->database() && widget->database()->rootGroup()) {
+                m_unlockedWidgets.append(widget);
+                m_unlockedDatabases.append(widget->database());
+            }
+        }
+        QStringList names;
+        names.reserve(m_unlockedWidgets.size());
+        for (auto* widget : m_unlockedWidgets) {
+            names.append(vaultNameFor(widget));
+        }
+        m_vaultLabel->setText(names.join(QStringLiteral(" \u00b7 ")));
+    }
+
+    DatabaseWidget* QaflQuickAccess::firstUnlockedWidget() const
+    {
+        if (m_tabs && m_tabs->currentDatabaseWidget() && !m_tabs->currentDatabaseWidget()->isLocked()) {
+            return m_tabs->currentDatabaseWidget();
+        }
+        return m_unlockedWidgets.isEmpty() ? nullptr : m_unlockedWidgets.first();
+    }
+
+    DatabaseWidget* QaflQuickAccess::firstLockedWidget() const
+    {
+        if (!m_window) {
+            return nullptr;
+        }
+        for (auto* widget : m_window->getOpenDatabases()) {
+            if (widget && widget->isLocked()) {
+                return widget;
+            }
+        }
+        return nullptr;
+    }
+
+    void QaflQuickAccess::rebuildIndex()
+    {
+        m_index.clear();
+        m_index.reserve(1024);
+        for (const auto& database : m_unlockedDatabases) {
+            if (!database || !database->rootGroup()) {
+                continue;
+            }
+            for (auto* entry : database->rootGroup()->entriesRecursive()) {
+                if (!entry || entry->isRecycled() || isProtectedTitle(entry)) {
+                    continue;
+                }
+                IndexedEntry item;
+                item.entry = entry;
+                item.titleKey = normalizedSearchKey(entry->resolvePlaceholder(entry->title()));
+                item.usernameKey = normalizedSearchKey(entry->resolvePlaceholder(entry->username()));
+                const QString url = entry->resolvePlaceholder(entry->url());
+                item.urlKey = normalizedSearchKey(url + QLatin1Char(' ') + QUrl(entry->resolveUrl()).host());
+                for (const auto& tag : entry->tagList()) {
+                    item.tagKeys.append(normalizedSearchKey(tag));
+                }
+                m_index.append(std::move(item));
+            }
+        }
+    }
+
+    Entry* QaflQuickAccess::selectedEntry() const
+    {
+        return (m_selectedIndex >= 0 && m_selectedIndex < m_items.size()) ? m_items.at(m_selectedIndex).entry.data()
+                                                                          : nullptr;
+    }
+
+    QStringList QaflQuickAccess::resultTitles() const
+    {
+        QStringList titles;
+        titles.reserve(m_items.size());
+        for (const auto& item : m_items) {
+            titles.append(displayTitle(item.entry.data()));
+        }
+        return titles;
+    }
+
+    QLabel* QaflQuickAccess::makeKeycap(const QString& text, const QString& objectName)
+    {
+        auto* label = new QLabel(text, this);
+        label->setObjectName(objectName.isEmpty() ? QStringLiteral("qaflQuickKeycap") : objectName);
+        label->setProperty("qaflKeycap", true);
+        label->setStyleSheet(keycapStyleSheet());
+        label->setAlignment(Qt::AlignCenter);
+        Type::apply(label, Type::keycap);
+        label->setAttribute(Qt::WA_TransparentForMouseEvents);
+        return label;
+    }
+
+    QLabel* QaflQuickAccess::makeTile(const ResultItem& item, int tileSize)
+    {
+        auto* label = new QLabel(m_resultsHost);
+        label->setObjectName(QStringLiteral("qaflQuickTile"));
+        const int side = s(tileSize);
+        label->setFixedSize(side, side);
+        label->setAlignment(Qt::AlignCenter);
+        if (item.entry) {
+            QPixmap pixmap;
+            if (isProtectedTitle(item.entry.data())) {
+                pixmap = Icons::entryIconPixmap(item.entry.data(), IconSize::Default);
+            } else {
+                pixmap = IconTheme::entryIconPixmap(item.entry.data(), IconSize::Default, label, side);
+            }
+            if (!pixmap.isNull()) {
+                const auto size = pixmap.deviceIndependentSize().toSize();
+                if (size != QSize(side, side)) {
+                    pixmap = pixmap.scaled(side, side, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                }
+                label->setPixmap(pixmap);
+            }
+        }
+        return label;
+    }
+
+    QWidget* QaflQuickAccess::makeSectionLabel(const QString& text)
+    {
+        auto* label = new QLabel(text, m_resultsHost);
+        label->setObjectName(QStringLiteral("qaflQuickSection"));
+        Type::apply(label, Type::captionStrong);
+        const auto colors = current();
+        label->setStyleSheet(QStringLiteral("QLabel { color: %1; }").arg(hex(colors.textSecondary)));
+        return label;
+    }
+
+    QWidget* QaflQuickAccess::makeBestCard(const ResultItem& item, int itemIndex)
+    {
+        const auto colors = current();
+        auto* card = new QFrame(m_resultsHost);
+        card->setObjectName(QStringLiteral("qaflQuickBestCard"));
+        card->setProperty("qaflQuickIndex", itemIndex);
+        card->setStyleSheet(QStringLiteral("QFrame { background: %1; border-radius: %2px; }")
+                                .arg(hex(colors.accentSubtle), QString::number(s(12))));
+        card->installEventFilter(this);
+
+        auto* layout = new QHBoxLayout(card);
+        layout->setContentsMargins(Metrics::margins(Metrics::Space3, Metrics::Space3));
+        layout->setSpacing(s(Metrics::Space3));
+
+        layout->addWidget(makeTile(item, 40));
+
+        auto* textLayout = new QVBoxLayout();
+        textLayout->setContentsMargins(0, 0, 0, 0);
+        textLayout->setSpacing(s(2));
+
+        auto* title = new QLabel(displayTitle(item.entry.data()), card);
+        title->setObjectName(QStringLiteral("qaflQuickBestTitle"));
+        Type::apply(title, Type::bodyStrong);
+        title->setStyleSheet(
+            QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textPrimary)));
+        textLayout->addWidget(title);
+
+        QString subtitleText;
+        const QString username = item.entry ? item.entry->resolvePlaceholder(item.entry->username()) : QString();
+        const QString host = hostFor(item.entry.data());
+        if (!username.isEmpty() && !host.isEmpty()) {
+            subtitleText = QStringLiteral("%1 \u00b7 %2").arg(username, host);
+        } else {
+            subtitleText = username.isEmpty() ? host : username;
+        }
+        auto* subtitle = new QLabel(subtitleText, card);
+        subtitle->setObjectName(QStringLiteral("qaflQuickBestSubtitle"));
+        Type::apply(subtitle, Type::caption);
+        subtitle->setStyleSheet(
+            QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textSecondary)));
+        textLayout->addWidget(subtitle);
+        layout->addLayout(textLayout, 1);
+
+        auto* fillLayout = new QHBoxLayout();
+        fillLayout->setContentsMargins(0, 0, 0, 0);
+        fillLayout->setSpacing(s(Metrics::Space2));
+        auto* fillText = new QLabel(tr("Fill"), card);
+        fillText->setObjectName(QStringLiteral("qaflQuickFillText"));
+        Type::apply(fillText, Type::bodyStrong);
+        fillText->setStyleSheet(
+            QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.accentSubtleText)));
+        fillLayout->addWidget(fillText);
+        fillLayout->addWidget(makeKeycap(tr("Enter"), QStringLiteral("qaflQuickFillKeycap")));
+        layout->addLayout(fillLayout, 0);
+
+        return card;
+    }
+
+    QWidget* QaflQuickAccess::makeResultRow(const ResultItem& item, int itemIndex, bool selected)
+    {
+        const auto colors = current();
+        auto* row = new QFrame(m_resultsHost);
+        row->setObjectName(QStringLiteral("qaflQuickRow"));
+        row->setProperty("qaflQuickIndex", itemIndex);
+        row->setFixedHeight(s(54));
+        row->setStyleSheet(
+            QStringLiteral("QFrame { background: %1; border-radius: %2px; }")
+                .arg(selected ? hex(colors.accentSubtle) : QStringLiteral("transparent"), QString::number(s(12))));
+        row->installEventFilter(this);
+
+        auto* layout = new QHBoxLayout(row);
+        layout->setContentsMargins(Metrics::margins(Metrics::Space3, 0));
+        layout->setSpacing(s(Metrics::Space3));
+
+        layout->addWidget(makeTile(item, 36));
+
+        auto* textLayout = new QVBoxLayout();
+        textLayout->setContentsMargins(0, 0, 0, 0);
+        textLayout->setSpacing(s(2));
+
+        auto* title = new QLabel(displayTitle(item.entry.data()), row);
+        title->setObjectName(QStringLiteral("qaflQuickResultTitle"));
+        Type::apply(title, Type::bodyStrong);
+        title->setStyleSheet(
+            QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textPrimary)));
+        textLayout->addWidget(title);
+
+        const QString username = item.entry ? item.entry->resolvePlaceholder(item.entry->username()) : QString();
+        auto* userLabel = new QLabel(username, row);
+        userLabel->setObjectName(QStringLiteral("qaflQuickResultUsername"));
+        Type::apply(userLabel, Type::caption);
+        userLabel->setStyleSheet(
+            QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textSecondary)));
+        textLayout->addWidget(userLabel);
+        layout->addLayout(textLayout, 1);
+        return row;
+    }
+
+    QPushButton* QaflQuickAccess::makeActionButton(const QString& objectName,
+                                                   const QString& text,
+                                                   const QString& keycap,
+                                                   const std::function<void()>& activate)
+    {
+        auto* button = new QPushButton(m_resultsHost);
+        button->setObjectName(objectName);
+        button->setProperty("qaflQuickAction", true);
+        button->setFixedHeight(s(32));
+        button->setFocusPolicy(Qt::TabFocus);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setStyleSheet(actionButtonStyleSheet());
+        button->setAccessibleName(text);
+        button->installEventFilter(this);
+
+        auto* layout = new QHBoxLayout(button);
+        layout->setContentsMargins(Metrics::margins(Metrics::Space2, 0));
+        layout->setSpacing(s(Metrics::Space2));
+        auto* label = new QLabel(text, button);
+        label->setObjectName(QStringLiteral("qaflQuickActionLabel"));
+        Type::apply(label, Type::captionStrong);
+        label->setAttribute(Qt::WA_TransparentForMouseEvents);
+        layout->addWidget(label);
+        auto* cap = makeKeycap(keycap);
+        layout->addWidget(cap);
+        layout->addStretch(0);
+        // A QPushButton sizes itself from its own (empty) text, not its child layout:
+        // take the layout's width once the label and keycap styles are applied.
+        label->ensurePolished();
+        cap->ensurePolished();
+        button->setMinimumWidth(layout->sizeHint().width());
+
+        connect(button, &QPushButton::clicked, this, activate);
+        return button;
+    }
+
+    QWidget* QaflQuickAccess::makeActionButtons(const ResultItem& item)
+    {
+        auto* host = new QWidget(m_resultsHost);
+        host->setObjectName(QStringLiteral("qaflQuickActions"));
+        auto* layout = new QHBoxLayout(host);
+        const int indent = s(Metrics::Space3 + 40 + Metrics::Space3);
+        if (layoutDirection() == Qt::RightToLeft) {
+            layout->setContentsMargins(0, 0, indent, 0);
+        } else {
+            layout->setContentsMargins(indent, 0, 0, 0);
+        }
+        layout->setSpacing(s(Metrics::Space2));
+
+        Entry* entry = item.entry.data();
+        if (!entry) {
+            return host;
+        }
+
+        layout->addWidget(makeActionButton(
+            QStringLiteral("qaflQuickCopyPasswordButton"), tr("Copy password"), QStringLiteral("Ctrl+C"), [this] {
+                copyFromSelected(QStringLiteral("password"));
+            }));
+        layout->addWidget(makeActionButton(
+            QStringLiteral("qaflQuickCopyUsernameButton"), tr("Copy username"), QStringLiteral("Ctrl+B"), [this] {
+                copyFromSelected(QStringLiteral("username"));
+            }));
+        if (entry->hasValidTotp()) {
+            layout->addWidget(makeActionButton(
+                QStringLiteral("qaflQuickCopyCodeButton"), tr("Copy code"), QStringLiteral("Ctrl+T"), [this] {
+                    copyFromSelected(QStringLiteral("totp"));
+                }));
+        }
+        if (!entry->resolvePlaceholder(entry->url()).isEmpty()) {
+            layout->addWidget(makeActionButton(
+                QStringLiteral("qaflQuickOpenSiteButton"), tr("Open site"), QStringLiteral("Ctrl+O"), [this] {
+                    openSelectedUrl();
+                }));
+        }
+        layout->addStretch(1);
+        return host;
+    }
+
+    void QaflQuickAccess::clearResultsLayout()
+    {
+        while (auto* child = m_resultsLayout->takeAt(0)) {
+            if (auto* widget = child->widget()) {
+                // Hide first so a pending deferred deletion can neither be focused
+                // nor picked up by the tab-order/focus scans below.
+                widget->hide();
+                widget->deleteLater();
+            }
+            delete child;
+        }
+    }
+
+    void QaflQuickAccess::rebuildResults()
+    {
+        const QString query = m_search->text().trimmed();
+        const bool typing = !query.isEmpty();
+
+        // Build the selectable item list first; widget building is skipped when nothing changed.
+        QList<ResultItem> items;
+        m_bestMode = false;
+
+        if (m_unlockedDatabases.isEmpty()) {
+            m_items = items;
+            m_selectedIndex = -1;
+        } else if (!typing) {
+            if (!m_windowMatches.isEmpty()) {
+                m_bestMode = true;
+                for (const auto& match : m_windowMatches) {
+                    if (match.first) {
+                        items.append({match.first, match.second});
+                        if (items.size() >= 9) {
+                            break;
+                        }
+                    }
+                }
+            }
+            if (items.isEmpty()) {
+                for (const auto& indexed : m_index) {
+                    if (indexed.entry) {
+                        items.append({indexed.entry, indexed.entry->effectiveAutoTypeSequence()});
+                        if (items.size() >= 8) {
+                            break;
+                        }
+                    }
+                }
+            }
+            m_items = items;
+        } else {
+            const auto terms = parseSearchTerms(query);
+            struct Scored
+            {
+                const IndexedEntry* indexed = nullptr;
+                int score = 0;
+                int order = 0;
+            };
+            std::vector<Scored> scored;
+            scored.reserve(m_index.size());
+            for (int i = 0; i < m_index.size(); ++i) {
+                const auto& indexed = m_index.at(i);
+                int score = 0;
+                bool matches = true;
+                for (const auto& term : terms) {
+                    int best = -1;
+                    const auto fieldScore = [&best](bool hit, int value) {
+                        if (hit) {
+                            best = qMax(best, value);
+                        }
+                    };
+                    if (term.field == 0 || term.field == 1) {
+                        fieldScore(indexed.titleKey.startsWith(term.text), 120);
+                        fieldScore(indexed.titleKey.contains(term.text), 100);
+                    }
+                    if (term.field == 0 || term.field == 2) {
+                        fieldScore(indexed.usernameKey.contains(term.text), 60);
+                    }
+                    if (term.field == 0 || term.field == 3) {
+                        fieldScore(indexed.urlKey.contains(term.text), 40);
+                    }
+                    if (term.field == 0 || term.field == 4) {
+                        for (const auto& tag : indexed.tagKeys) {
+                            fieldScore(tag.contains(term.text), 30);
+                        }
+                    }
+                    if (best < 0) {
+                        matches = false;
+                        break;
+                    }
+                    score += best;
+                }
+                if (matches) {
+                    scored.push_back({&indexed, score, i});
+                }
+            }
+            std::stable_sort(scored.begin(), scored.end(), [](const Scored& a, const Scored& b) {
+                return a.score != b.score ? a.score > b.score : a.order < b.order;
+            });
+            const auto windowSequence = [this](Entry* entry) {
+                for (const auto& match : m_windowMatches) {
+                    if (match.first == entry) {
+                        return match.second;
+                    }
+                }
+                return entry ? entry->effectiveAutoTypeSequence() : QString();
+            };
+            for (const auto& entry : scored) {
+                if (entry.indexed && entry.indexed->entry) {
+                    items.append({entry.indexed->entry, windowSequence(entry.indexed->entry.data())});
+                    if (items.size() >= 8) {
+                        break;
+                    }
+                }
+            }
+            m_items = items;
+        }
+
+        if (!m_items.isEmpty()) {
+            m_selectedIndex = qBound(0, m_selectedIndex, m_items.size() - 1);
+        }
+
+        // Skip rebuilding identical content on every keystroke (keeps 10k-item typing fast).
+        QString builtKey = query;
+        builtKey += QLatin1Char('|');
+        builtKey += QString::number(m_selectedIndex);
+        builtKey += QLatin1Char('|');
+        for (const auto& item : m_items) {
+            builtKey += item.entry ? item.entry->uuid().toString(QUuid::WithoutBraces) : QStringLiteral("-");
+            builtKey += QLatin1Char(',');
+        }
+        if (builtKey == m_resultsHost->property("qaflBuiltKey").toString() && m_resultsLayout->count() > 0) {
+            return;
+        }
+        m_resultsHost->setProperty("qaflBuiltKey", builtKey);
+
+        const bool hadFocusInActions = focusWidget() && focusWidget()->property("qaflQuickAction").toBool();
+        const int focusedActionIndex =
+            hadFocusInActions ? findChildren<QPushButton*>().indexOf(qobject_cast<QPushButton*>(focusWidget())) : -1;
+
+        clearResultsLayout();
+
+        if (m_unlockedDatabases.isEmpty()) {
+            auto* label = new QLabel(tr("Unlock a vault to search"), m_resultsHost);
+            label->setObjectName(QStringLiteral("qaflQuickUnlockLabel"));
+            Type::apply(label, Type::body);
+            const auto colors = current();
+            label->setStyleSheet(QStringLiteral("QLabel { color: %1; }").arg(hex(colors.textSecondary)));
+            m_resultsLayout->addWidget(label);
+
+            auto* unlock = new QPushButton(tr("Unlock"), m_resultsHost);
+            unlock->setObjectName(QStringLiteral("qaflQuickUnlockButton"));
+            unlock->setStyleSheet(primaryButtonStyleSheet());
+            unlock->setFixedHeight(s(32));
+            connect(unlock, &QPushButton::clicked, this, [this] {
+                auto* locked = firstLockedWidget();
+                hidePanel();
+                if (m_window) {
+                    m_window->bringToFront();
+                }
+                if (locked && m_tabs) {
+                    const int index = m_tabs->indexOf(locked);
+                    if (index >= 0) {
+                        m_tabs->setCurrentIndex(index);
+                    }
+                    auto* page = locked->currentWidget();
+                    if (page) {
+                        if (auto* field = page->findChild<PasswordWidget*>(QStringLiteral("editPassword"))) {
+                            field->setFocus(Qt::OtherFocusReason);
+                        } else if (auto* button = page->findChild<QWidget*>(QStringLiteral("quickUnlockButton"))) {
+                            button->setFocus(Qt::OtherFocusReason);
+                        }
+                    }
+                }
+            });
+            auto* buttonRow = new QWidget(m_resultsHost);
+            auto* buttonLayout = new QHBoxLayout(buttonRow);
+            buttonLayout->setContentsMargins(0, 0, 0, 0);
+            buttonLayout->addWidget(unlock, 0);
+            buttonLayout->addStretch(1);
+            m_resultsLayout->addWidget(buttonRow);
+            m_resultsLayout->addStretch(1);
+        } else if (typing && m_items.isEmpty()) {
+            auto* label = new QLabel(tr("No items match \"%1\"").arg(query), m_resultsHost);
+            label->setObjectName(QStringLiteral("qaflQuickNoResults"));
+            Type::apply(label, Type::body);
+            const auto colors = current();
+            label->setStyleSheet(QStringLiteral("QLabel { color: %1; }").arg(hex(colors.textSecondary)));
+            m_resultsLayout->addWidget(label);
+
+            auto* create = new QPushButton(tr("Create item"), m_resultsHost);
+            create->setObjectName(QStringLiteral("qaflQuickCreateButton"));
+            create->setStyleSheet(secondaryButtonStyleSheet());
+            create->setFixedHeight(s(32));
+            connect(create, &QPushButton::clicked, this, [this, query] {
+                auto* target = firstUnlockedWidget();
+                hidePanel();
+                if (!target || !m_window) {
+                    return;
+                }
+                m_window->bringToFront();
+                if (m_tabs) {
+                    const int index = m_tabs->indexOf(target);
+                    if (index >= 0) {
+                        m_tabs->setCurrentIndex(index);
+                    }
+                }
+                if (auto* action = m_window->findChild<QAction*>(QStringLiteral("actionEntryNew"))) {
+                    action->trigger();
+                } else {
+                    target->createEntry();
+                }
+                if (target->isEntryEditActive()) {
+                    auto* titleEdit = target->findChild<QLineEdit*>(QStringLiteral("qaflEditTitle"));
+                    if (!titleEdit) {
+                        titleEdit = target->currentWidget()
+                                        ? target->currentWidget()->findChild<QLineEdit*>(QStringLiteral("titleEdit"))
+                                        : nullptr;
+                    }
+                    if (titleEdit) {
+                        const QSignalBlocker blocker(titleEdit);
+                        titleEdit->setText(query);
+                        titleEdit->setCursorPosition(query.size());
+                    }
+                }
+            });
+            auto* buttonRow = new QWidget(m_resultsHost);
+            auto* buttonLayout = new QHBoxLayout(buttonRow);
+            buttonLayout->setContentsMargins(0, 0, 0, 0);
+            buttonLayout->addWidget(create, 0);
+            buttonLayout->addStretch(1);
+            m_resultsLayout->addWidget(buttonRow);
+            m_resultsLayout->addStretch(1);
+        } else {
+            int firstOther = 0;
+            if (m_bestMode && !m_items.isEmpty()) {
+                m_resultsLayout->addWidget(
+                    makeSectionLabel(tr("Best match \u00b7 for %1").arg(elideTo40(m_windowTitle))));
+                m_resultsLayout->addWidget(makeBestCard(m_items.at(0), 0));
+                if (m_selectedIndex == 0) {
+                    m_resultsLayout->addWidget(makeActionButtons(m_items.at(0)));
+                }
+                firstOther = 1;
+            }
+
+            const int otherCount = m_items.size() - firstOther;
+            if (otherCount > 0) {
+                if (!typing && m_bestMode) {
+                    m_resultsLayout->addWidget(makeSectionLabel(tr("Other items")));
+                } else if (typing) {
+                    m_resultsLayout->addWidget(makeSectionLabel(tr("Results")));
+                } else {
+                    m_resultsLayout->addWidget(makeSectionLabel(tr("Other items")));
+                }
+                for (int i = firstOther; i < m_items.size(); ++i) {
+                    const bool selected = i == m_selectedIndex;
+                    m_resultsLayout->addWidget(makeResultRow(m_items.at(i), i, selected));
+                    if (selected) {
+                        m_resultsLayout->addWidget(makeActionButtons(m_items.at(i)));
+                    }
+                }
+            } else if (!typing && !m_bestMode && m_items.isEmpty()) {
+                auto* label = new QLabel(tr("No items yet"), m_resultsHost);
+                label->setObjectName(QStringLiteral("qaflQuickEmptyVault"));
+                Type::apply(label, Type::body);
+                const auto colors = current();
+                label->setStyleSheet(QStringLiteral("QLabel { color: %1; }").arg(hex(colors.textSecondary)));
+                m_resultsLayout->addWidget(label);
+            }
+            m_resultsLayout->addStretch(1);
+        }
+
+        // Tab order: search field first, then the visible action buttons in order.
+        // Use isHidden() rather than isVisible(): on the first show this rebuild runs
+        // before the panel itself is shown, when every child reports not-visible.
+        QWidget* previous = m_search;
+        for (auto* button : findChildren<QPushButton*>()) {
+            if (button->property("qaflQuickAction").toBool() && !button->isHidden()) {
+                QWidget::setTabOrder(previous, button);
+                previous = button;
+            }
+        }
+
+        updateGeometryForScreen();
+
+        if (hadFocusInActions && focusedActionIndex >= 0) {
+            const auto buttons = findChildren<QPushButton*>();
+            int seen = -1;
+            for (auto* button : buttons) {
+                if (!button->property("qaflQuickAction").toBool() || !button->isVisible()) {
+                    continue;
+                }
+                if (++seen == focusedActionIndex) {
+                    button->setFocus(Qt::OtherFocusReason);
+                    break;
+                }
+            }
+        }
+    }
+
+    void QaflQuickAccess::updateGeometryForScreen()
+    {
+        const auto* screen = QApplication::screenAt(QCursor::pos());
+        if (!screen) {
+            screen = QApplication::primaryScreen();
+        }
+        if (!screen) {
+            return;
+        }
+        const QRect available = screen->availableGeometry();
+        const int shadowX = s(24);
+        const int shadowTop = s(12);
+        const int shadowBottom = s(30);
+        const int cardWidth = s(680);
+        const int maxCardHeight = qMax(s(120), qRound(available.height() * 0.6));
+
+        if (m_card->layout()) {
+            m_card->layout()->activate();
+        }
+        m_resultsLayout->activate();
+        const int idealResultsHeight = m_resultsLayout->sizeHint().height();
+        const int chromeHeight = s(68) + 1 + 1 + m_footer->sizeHint().height();
+        const int shownResultsHeight = qMin(idealResultsHeight, qMax(0, maxCardHeight - chromeHeight));
+        const int cardHeight = chromeHeight + shownResultsHeight;
+
+        m_resultsHost->setFixedWidth(cardWidth);
+        m_resultsHost->setMinimumHeight(idealResultsHeight);
+        m_scroll->setFixedHeight(shownResultsHeight);
+        m_card->resize(cardWidth, cardHeight);
+        m_card->move(shadowX, shadowTop);
+
+        const int panelWidth = cardWidth + shadowX * 2;
+        const int panelHeight = cardHeight + shadowTop + shadowBottom;
+        const int x = available.left() + qMax(0, (available.width() - panelWidth) / 2);
+        const int y = available.top() + qRound(available.height() * 0.22) - shadowTop;
+        setGeometry(x, y, panelWidth, panelHeight);
+        update();
+    }
+
+    void QaflQuickAccess::showForActiveWindow()
+    {
+        QString title;
+        WId window = 0;
+        if (autoType() && autoType()->platform()) {
+            window = autoType()->platform()->activeWindow();
+            title = autoType()->platform()->activeWindowTitle();
+        }
+        showForWindowTitle(title, window);
+    }
+
+    void QaflQuickAccess::showForWindowTitle(const QString& windowTitle, WId window)
+    {
+        m_windowTitle = windowTitle;
+        m_windowId = window;
+        if (auto* active = QApplication::activeWindow(); active && active != this) {
+            m_previousWindow = active;
+        }
+
+        // Focus returns to the captured window on close/Fill; remember the pre-panel widget.
+        if (auto* focused = QApplication::focusWidget()) {
+            if (focused->window() && focused->window() != this) {
+                m_previousWindow = focused->window();
+                m_previousFocusWidget = focused;
+            }
+        }
+
+        collectUnlocked();
+        m_windowMatches.clear();
+        if (!m_unlockedDatabases.isEmpty() && autoType()) {
+            m_windowMatches = autoType()->matchesForWindowTitle(m_unlockedDatabases, m_windowTitle);
+        }
+        rebuildIndex();
+
+        {
+            const QSignalBlocker blocker(m_search);
+            m_search->clear();
+        }
+        m_toastTimer.stop();
+        m_toast->hide();
+        m_footerContent->show();
+        m_footerShortcut->show();
+        m_resultsHost->setProperty("qaflBuiltKey", QString());
+        m_selectedIndex = 0;
+        m_showing = true;
+        m_seenActive = false;
+        m_pendingActivation = true;
+        m_showTimer.start();
+        ++m_activationGeneration; // invalidate any pending deferred-deactivation check
+
+        if (layoutDirection() != (m_window ? m_window->layoutDirection() : QApplication::layoutDirection())) {
+            setLayoutDirection(m_window ? m_window->layoutDirection() : QApplication::layoutDirection());
+        }
+        {
+            const QString shortcutText =
+                tr("Open anywhere with %1").arg(config()->get(Config::QuickAccess_Shortcut).toString());
+            if (m_footerShortcut->text() != shortcutText) {
+                m_footerShortcut->setText(shortcutText);
+            }
+        }
+        applyStaticStyles();
+        rebuildResults();
+        updateGeometryForScreen();
+
+        show();
+        activateWindow();
+        if (isActiveWindow()) {
+            m_seenActive = true;
+        }
+        m_search->setFocus(Qt::PopupFocusReason);
+        updateGeometryForScreen();
+    }
+
+    void QaflQuickAccess::showEvent(QShowEvent* event)
+    {
+        QWidget::showEvent(event);
+        updateGeometryForScreen();
+        if (m_showing) {
+            // Activation requested before the window was exposed can be lost on
+            // some platforms; re-issue it (and the search focus) once visible.
+            activateWindow();
+            if (isActiveWindow()) {
+                m_seenActive = true;
+            }
+            m_search->setFocus(Qt::PopupFocusReason);
+        }
+    }
+
+    void QaflQuickAccess::changeEvent(QEvent* event)
+    {
+        QWidget::changeEvent(event);
+        if (event->type() != QEvent::ActivationChange) {
+            return;
+        }
+        ++m_activationGeneration;
+        if (isActiveWindow()) {
+            m_seenActive = true;
+            m_pendingActivation = false;
+            return;
+        }
+        // Ignore the transient deactivation during show(), before activation settles
+        // (asynchronous on some platforms); only a deactivation after the panel has
+        // actually been active counts as losing focus. Defer the decision one event
+        // loop turn so queued activation changes from window setup can settle first.
+        if (!m_seenActive || !m_showing || !isVisible() || QApplication::activeWindow() == this
+            || QGuiApplication::focusWindow() == windowHandle()) {
+            return;
+        }
+        const int generation = m_activationGeneration;
+        QTimer::singleShot(0, this, [this, generation] {
+            // The short settle window right after show() must not close a freshly
+            // opened panel: queued activations from the previous close's focus
+            // restore can still be delivered during it.
+            if (m_showTimer.elapsed() < 150) {
+                return;
+            }
+            // A main-window activation landing on exactly the widget the previous
+            // close restored focus to is that restore's queued activation arriving
+            // late, not the user switching away: re-assert the panel instead.
+            if (m_window && QApplication::activeWindow() == m_window.data() && m_previousFocusWidget
+                && QApplication::focusWidget() == m_previousFocusWidget) {
+                activateWindow();
+                m_search->setFocus(Qt::PopupFocusReason);
+                return;
+            }
+            if (generation == m_activationGeneration && m_seenActive && m_showing && isVisible() && !isActiveWindow()
+                && QApplication::activeWindow() != this && QGuiApplication::focusWindow() != windowHandle()) {
+                hideAndRestoreFocus();
+            }
+        });
+    }
+
+    void QaflQuickAccess::restoreCapturedWindow()
+    {
+        if (m_windowId != 0 && autoType() && autoType()->platform()) {
+            autoType()->platform()->raiseWindow(m_windowId);
+            return;
+        }
+        if (!m_previousWindow) {
+            return;
+        }
+        if (m_previousWindow == m_window) {
+            // The main window was active before the panel. Activating it synchronously
+            // re-enters through QApplication::applicationActivated -> bringToFront ->
+            // activateWindow, so hand focus back to the previous widget instead.
+            if (m_previousFocusWidget && m_previousFocusWidget->window() == m_window) {
+                m_previousFocusWidget->setFocus(Qt::OtherFocusReason);
+                return;
+            }
+            QPointer<MainWindow> window = m_window;
+            QTimer::singleShot(0, this, [window] {
+                if (window) {
+                    window->activateWindow();
+                }
+            });
+            return;
+        }
+        // Defer: activating another window from inside key-event dispatch (or a
+        // activation-change handler) can re-enter activation handling synchronously.
+        QPointer<QWidget> previous = m_previousWindow;
+        QTimer::singleShot(0, this, [previous] {
+            if (previous) {
+                previous->activateWindow();
+            }
+        });
+    }
+
+    void QaflQuickAccess::hideAndRestoreFocus()
+    {
+        if (!isVisible()) {
+            return;
+        }
+        m_showing = false;
+        ++m_activationGeneration;
+        m_toastTimer.stop();
+        hide();
+        restoreCapturedWindow();
+    }
+
+    void QaflQuickAccess::hidePanel()
+    {
+        hideAndRestoreFocus();
+    }
+
+    void QaflQuickAccess::moveSelection(int offset)
+    {
+        if (m_items.isEmpty()) {
+            return;
+        }
+        const bool focusInActions = focusWidget() && focusWidget()->property("qaflQuickAction").toBool();
+        const int next = qBound(0, m_selectedIndex + offset, m_items.size() - 1);
+        if (next == m_selectedIndex) {
+            return;
+        }
+        m_selectedIndex = next;
+        rebuildResults();
+        if (focusInActions) {
+            for (auto* button : findChildren<QPushButton*>()) {
+                if (button->property("qaflQuickAction").toBool() && button->isVisible()) {
+                    button->setFocus(Qt::OtherFocusReason);
+                    break;
+                }
+            }
+        }
+    }
+
+    void QaflQuickAccess::fillSelected()
+    {
+        Entry* entry = selectedEntry();
+        if (!entry || m_selectedIndex < 0 || m_selectedIndex >= m_items.size()) {
+            return;
+        }
+        const QString sequence = m_items.at(m_selectedIndex).sequence;
+        m_showing = false;
+        m_toastTimer.stop();
+        hide();
+        restoreCapturedWindow();
+        // Same execution entry point DatabaseWidget uses for a chosen sequence; the panel
+        // is hidden and the captured window focused first, exactly as after dialog accept
+        // (where the match is delivered over a queued connection). Deferring also keeps
+        // the typing delays out of the key-event dispatch that triggered Fill.
+        const QPointer<Entry> entryGuard(entry);
+        QTimer::singleShot(0, this, [entryGuard, sequence] {
+            if (entryGuard && autoType()) {
+                autoType()->performAutoTypeWithSequence(entryGuard.data(), sequence);
+            }
+        });
+    }
+
+    void QaflQuickAccess::copyFromSelected(const QString& kind)
+    {
+        Entry* entry = selectedEntry();
+        if (!entry) {
+            return;
+        }
+        QString value;
+        if (kind == QStringLiteral("password")) {
+            value = entry->resolveMultiplePlaceholders(entry->password());
+        } else if (kind == QStringLiteral("username")) {
+            value = entry->resolveMultiplePlaceholders(entry->username());
+        } else if (kind == QStringLiteral("totp")) {
+            if (!entry->hasValidTotp()) {
+                return;
+            }
+            value = entry->totp();
+        }
+        if (value.isEmpty()) {
+            return;
+        }
+        clipboard()->setText(value);
+        showCopiedToast();
+    }
+
+    void QaflQuickAccess::openSelectedUrl()
+    {
+        Entry* entry = selectedEntry();
+        if (!entry) {
+            return;
+        }
+        const QString raw = entry->resolveMultiplePlaceholders(entry->url());
+        if (raw.isEmpty()) {
+            return;
+        }
+        QUrl url(raw);
+        if (url.scheme().isEmpty()) {
+            url = QUrl(QStringLiteral("https://") + raw);
+        }
+        hidePanel();
+        // Launch after this key event has been dispatched and focus restored.
+        QTimer::singleShot(0, this, [url] { QDesktopServices::openUrl(url); });
+    }
+
+    void QaflQuickAccess::showCopiedToast()
+    {
+        m_footerContent->hide();
+        m_footerShortcut->hide();
+        m_toast->show();
+        m_toastTimer.start(1000);
+    }
+
+    bool QaflQuickAccess::eventFilter(QObject* watched, QEvent* event)
+    {
+        if (!isVisible() || !m_showing) {
+            return false;
+        }
+        auto* watchedWidget = qobject_cast<QWidget*>(watched);
+        const bool ours = watchedWidget && (watchedWidget == this || isAncestorOf(watchedWidget));
+        if (!ours) {
+            // Clicks/dblclicks on result rows arrive on the row widgets themselves.
+            if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick) {
+                auto* mouse = static_cast<QMouseEvent*>(event);
+                if (mouse->button() == Qt::LeftButton && watchedWidget) {
+                    for (QWidget* widget = watchedWidget; widget; widget = widget->parentWidget()) {
+                        const int index = widget->property("qaflQuickIndex").toInt();
+                        const bool hasIndex = widget->property("qaflQuickIndex").isValid();
+                        if (hasIndex && index >= 0 && index < m_items.size()) {
+                            m_selectedIndex = index;
+                            m_resultsHost->setProperty("qaflBuiltKey", QString());
+                            if (event->type() == QEvent::MouseButtonDblClick) {
+                                fillSelected();
+                            } else {
+                                rebuildResults();
+                                m_search->setFocus(Qt::OtherFocusReason);
+                            }
+                            return true;
+                        }
+                        if (widget == m_resultsHost) {
+                            break;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick) {
+            auto* mouse = static_cast<QMouseEvent*>(event);
+            if (mouse->button() == Qt::LeftButton && watchedWidget) {
+                for (QWidget* widget = watchedWidget; widget; widget = widget->parentWidget()) {
+                    if (!widget->property("qaflQuickIndex").isValid()) {
+                        if (widget == m_resultsHost) {
+                            break;
+                        }
+                        continue;
+                    }
+                    const int index = widget->property("qaflQuickIndex").toInt();
+                    if (index < 0 || index >= m_items.size()) {
+                        break;
+                    }
+                    m_selectedIndex = index;
+                    m_resultsHost->setProperty("qaflBuiltKey", QString());
+                    if (event->type() == QEvent::MouseButtonDblClick) {
+                        fillSelected();
+                    } else {
+                        rebuildResults();
+                        m_search->setFocus(Qt::OtherFocusReason);
+                    }
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        if (event->type() != QEvent::KeyPress && event->type() != QEvent::ShortcutOverride) {
+            return false;
+        }
+        auto* keyEvent = static_cast<QKeyEvent*>(event);
+        const int key = keyEvent->key();
+        const auto modifiers = keyEvent->modifiers() & ~Qt::KeypadModifier;
+        const bool actionFocused = focusWidget() && focusWidget()->property("qaflQuickAction").toBool();
+
+        // ShortcutOverride must be accepted (not just consumed) or QShortcutMap still
+        // dispatches the key to window actions (e.g. Ctrl+O -> Open Database dialog).
+        // The action itself runs only on the following KeyPress.
+        const bool overrideOnly = event->type() == QEvent::ShortcutOverride;
+        const bool repeat = keyEvent->isAutoRepeat();
+
+        if (modifiers == Qt::ControlModifier) {
+            switch (key) {
+            case Qt::Key_C:
+                if (!overrideOnly && !repeat) {
+                    copyFromSelected(QStringLiteral("password"));
+                }
+                event->accept();
+                return true;
+            case Qt::Key_B:
+                if (!overrideOnly && !repeat) {
+                    copyFromSelected(QStringLiteral("username"));
+                }
+                event->accept();
+                return true;
+            case Qt::Key_T:
+                if (!overrideOnly && !repeat) {
+                    copyFromSelected(QStringLiteral("totp"));
+                }
+                event->accept();
+                return true;
+            case Qt::Key_O:
+                if (!overrideOnly && !repeat) {
+                    openSelectedUrl();
+                }
+                event->accept();
+                return true;
+            default:
+                break;
+            }
+        }
+
+        if (key == Qt::Key_Escape && modifiers == Qt::NoModifier) {
+            if (!overrideOnly) {
+                hideAndRestoreFocus();
+            }
+            event->accept();
+            return true;
+        }
+        if ((key == Qt::Key_Left || key == Qt::Key_Right) && actionFocused) {
+            if (!overrideOnly) {
+                const bool rtl = layoutDirection() == Qt::RightToLeft;
+                int delta = (key == Qt::Key_Right) != rtl ? 1 : -1;
+                QList<QPushButton*> buttons;
+                for (auto* button : findChildren<QPushButton*>()) {
+                    if (button->property("qaflQuickAction").toBool() && button->isVisible()) {
+                        buttons.append(button);
+                    }
+                }
+                const int current = buttons.indexOf(qobject_cast<QPushButton*>(focusWidget()));
+                if (current >= 0 && !buttons.isEmpty()) {
+                    const int next = qBound(0, current + delta, buttons.size() - 1);
+                    buttons.at(next)->setFocus(Qt::OtherFocusReason);
+                }
+            }
+            event->accept();
+            return true;
+        }
+        if (key == Qt::Key_Up && modifiers == Qt::NoModifier) {
+            if (!overrideOnly) {
+                moveSelection(-1);
+            }
+            event->accept();
+            return true;
+        }
+        if (key == Qt::Key_Down && modifiers == Qt::NoModifier) {
+            if (!overrideOnly) {
+                moveSelection(1);
+            }
+            event->accept();
+            return true;
+        }
+        if ((key == Qt::Key_Return || key == Qt::Key_Enter) && modifiers == Qt::NoModifier && !actionFocused) {
+            if (!overrideOnly) {
+                fillSelected();
+            }
+            event->accept();
+            return true;
+        }
+        return false;
+    }
+} // namespace Qafl
