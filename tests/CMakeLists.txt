@@ -29,7 +29,12 @@ function(add_unit_test)
     cmake_parse_arguments(TEST "" "NAME" "SOURCES;LIBS;LAUNCHER;ARGS" ${ARGN})
     add_executable(${TEST_NAME} ${TEST_SOURCES})
     target_link_libraries(${TEST_NAME} ${TEST_LIBS})
-    add_test(NAME ${TEST_NAME} COMMAND ${TEST_LAUNCHER} ${TEST_NAME} ${TEST_ARGS})
+    # QAFL-HOOK: every QtTest run also writes its full report to Testing/Temporary/qtest, so a failure
+    # that does not repeat on a rerun still leaves its FAIL line and location for CI to show.
+    set(test_report_dir "${CMAKE_BINARY_DIR}/Testing/Temporary/qtest")
+    file(MAKE_DIRECTORY "${test_report_dir}")
+    add_test(NAME ${TEST_NAME} COMMAND ${TEST_LAUNCHER} ${TEST_NAME}
+             -o "${test_report_dir}/${TEST_NAME}.txt,txt" -o -,txt ${TEST_ARGS})
     # QAFL-HOOK: Qafl animations off in tests, so timing never makes a test flaky. Browser
     # registrations go to a test folder so a test never rewrites the real ones.
     set(test_config_dir "${CMAKE_BINARY_DIR}/Testing/Temporary/qafl-config/${TEST_NAME}")

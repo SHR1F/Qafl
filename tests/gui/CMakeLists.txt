@@ -59,7 +59,8 @@ add_unit_test(NAME testqaflshell SOURCES TestQaflShell.cpp LIBS ${TEST_LIBRARIES
 set_tests_properties(testqaflshell PROPERTIES TIMEOUT 240)
 foreach(testcase IN LISTS qafl_shell_cases)
     set(shell_test "testqaflshell-${testcase}")
-    add_test(NAME "${shell_test}" COMMAND testqaflshell "${testcase}")
+    add_test(NAME "${shell_test}" COMMAND testqaflshell
+             -o "${CMAKE_BINARY_DIR}/Testing/Temporary/qtest/${shell_test}.txt,txt" -o -,txt "${testcase}")
     set(shell_config_dir "${CMAKE_BINARY_DIR}/Testing/Temporary/qafl-config/${shell_test}")
     set_tests_properties("${shell_test}" PROPERTIES TIMEOUT 240 ENVIRONMENT
         "LANG=en_US.UTF-8;QAFL_NO_MOTION=1;KPXC_CONFIG=${shell_config_dir}/roaming/keepassxc.ini;KPXC_CONFIG_LOCAL=${shell_config_dir}/local/keepassxc.ini")
