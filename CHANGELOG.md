@@ -3,6 +3,28 @@
 All notable changes to Qafl are listed here. Full release notes with download verification steps live in
 [`docs/releases/`](docs/releases/). Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-11
+
+Feature release. [Release notes](docs/releases/v1.3.0.md)
+
+### Added
+- Browser extension 2.0, rebuilt: site-first popup with whole-vault search, in-field icon and inline menu, large one-time codes, save-after-success prompt, and a Firefox build.
+- Login detection for login, sign-up and change-password forms, two-step logins, split code boxes and frames, in 12 languages.
+- Quick Access panel (Ctrl+Shift+Space) to find, copy or fill an item from anywhere.
+- Desktop browser protocol: vault-wide search and on-demand secrets, limited to connected vaults.
+
+### Security
+- Inline menu in an extension-origin frame with visibility and click-delay guards; passkeys relayed only from the top frame, checked against the sender's origin.
+- Plain-language consent for the leaked-password check.
+
+### Improved
+- Faster start-up (screens built on first unlock) and faster theme switching.
+- Redesigned Unlock, Welcome, Home, sidebar, item view and editor, Safety Check and Settings (7 pages instead of 10).
+- Every size follows the zoom setting; Arabic for all new strings.
+
+### Fixed
+- Unlock screen busy loop; dropped unlock after a wrong password; clipped Welcome card; frame menus refusing clicks in Chrome.
+
 ## [1.2.1] - 2026-12-09
 
 Security and stability release. [Release notes](docs/releases/v1.2.1.md)

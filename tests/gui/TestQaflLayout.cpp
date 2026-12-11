@@ -4615,7 +4615,14 @@ private:
                 QVERIFY(rowIt != rows.cend());
                 auto* row = preview->findChild<QWidget*>(QString::fromLatin1(rowIt->first));
                 QVERIFY(row);
-                QVERIFY2(!button->isVisible(), name);
+                // QTest keeps the pointer where earlier tests left it (the item header sits just
+                // above these rows), so park it outside the preview and drop focus before checking.
+                if (auto* focused = QApplication::focusWidget(); focused && preview->isAncestorOf(focused)) {
+                    focused->clearFocus();
+                }
+                QTest::mouseMove(preview->window(), QPoint(1, 1));
+                QCoreApplication::processEvents();
+                QTRY_VERIFY2(!button->isVisible(), name);
                 QTest::mouseMove(row, QPoint(8, 8));
                 QCoreApplication::processEvents();
                 if (!button->isVisible()) {
