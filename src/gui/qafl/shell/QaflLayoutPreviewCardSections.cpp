@@ -149,30 +149,29 @@ namespace Qafl::Layout
             // Dividers follow each row's own shown/hidden state (isHidden), not isVisible(): the
             // item pane is often refreshed while it is hidden, and then every row reads as invisible.
             bool havePreviousRow = false;
-            HairlineDivider* pendingDivider = nullptr;
+            QList<HairlineDivider*> pending;
             for (int i = 0; i < m_fieldsLayout->count(); ++i) {
                 auto* widget = m_fieldsLayout->itemAt(i)->widget();
                 if (!widget) {
                     continue;
                 }
                 if (auto* divider = dynamic_cast<HairlineDivider*>(widget)) {
-                    // Two dividers in a row (the row between them is hidden): only the last one can show.
-                    if (pendingDivider) {
-                        pendingDivider->setVisible(false);
-                    }
-                    pendingDivider = divider;
+                    pending.append(divider);
                     continue;
                 }
-                if (pendingDivider) {
-                    pendingDivider->setVisible(havePreviousRow && !widget->isHidden());
-                    pendingDivider = nullptr;
+                if (widget->isHidden()) {
+                    // A hidden row keeps the dividers around it pending for the next shown row.
+                    continue;
                 }
-                if (!widget->isHidden()) {
-                    havePreviousRow = true;
+                // Exactly one hairline between two shown rows: the one nearest the lower row.
+                for (qsizetype d = 0; d < pending.size(); ++d) {
+                    pending[d]->setVisible(havePreviousRow && d == pending.size() - 1);
                 }
+                pending.clear();
+                havePreviousRow = true;
             }
-            if (pendingDivider) {
-                pendingDivider->setVisible(false);
+            for (auto* divider : pending) {
+                divider->setVisible(false);
             }
             if (m_verificationBlock) {
                 m_verificationBlock->hide();

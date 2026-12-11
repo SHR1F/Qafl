@@ -207,10 +207,15 @@ QAbstractButton[qaflLinkButton="true"] {
     border: 2px solid transparent;
     border-radius: 8px;
     padding: 3px 12px;
-    text-decoration: underline;
 }
+/* Identity C links: no underline at rest; hover shows the soft pill and the underline. */
 QAbstractButton[qaflLinkButton="true"]:hover {
     background: palette(bright-text);
+    text-decoration: underline;
+}
+/* A link that follows its own leading icon ("+ Add one-time code") sits close to it. */
+QAbstractButton[qaflLinkButton="true"][qaflAfterIcon="true"] {
+    padding: 3px 6px;
 }
 QAbstractButton[qaflLinkButton="true"]:focus {
     border: ${focus.width}px solid palette(highlight);

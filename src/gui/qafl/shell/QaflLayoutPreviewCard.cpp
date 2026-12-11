@@ -477,13 +477,14 @@ namespace Qafl::Layout
             auto* noPasswordLayout = new QHBoxLayout(m_noPasswordRow);
             noPasswordLayout->setContentsMargins(
                 Metrics::s(Metrics::Space4), Metrics::s(7), Metrics::s(14), Metrics::s(7));
-            noPasswordLayout->setSpacing(Metrics::s(Metrics::Space2));
+            noPasswordLayout->setSpacing(Metrics::s(Metrics::Space1));
             m_noPasswordIcon = new QLabel(m_noPasswordRow);
             m_noPasswordIcon->setObjectName(QStringLiteral("qaflNoPasswordIcon"));
             m_noPasswordIcon->setFixedSize(Metrics::s(16), Metrics::s(16));
             m_noPasswordBtn = new QPushButton(EntryPreviewWidget::tr("Add password"), m_noPasswordRow);
             m_noPasswordBtn->setObjectName(QStringLiteral("qaflNoPasswordBtn"));
             m_noPasswordBtn->setProperty("qaflLinkButton", true);
+            m_noPasswordBtn->setProperty("qaflAfterIcon", true);
             m_noPasswordBtn->setAutoDefault(false);
             m_noPasswordBtn->setCursor(Qt::PointingHandCursor);
             Type::apply(m_noPasswordBtn, Type::bodyStrong);
@@ -583,13 +584,14 @@ namespace Qafl::Layout
             m_noTotpRow->setMinimumHeight(Metrics::detailFieldMinHeight());
             auto* noTotpLayout = new QHBoxLayout(m_noTotpRow);
             noTotpLayout->setContentsMargins(Metrics::s(Metrics::Space4), Metrics::s(7), Metrics::s(14), Metrics::s(7));
-            noTotpLayout->setSpacing(Metrics::s(Metrics::Space2));
+            noTotpLayout->setSpacing(Metrics::s(Metrics::Space1));
             m_noTotpIcon = new QLabel(m_noTotpRow);
             m_noTotpIcon->setObjectName(QStringLiteral("qaflNoTotpIcon"));
             m_noTotpIcon->setFixedSize(Metrics::s(16), Metrics::s(16));
             m_noTotpSetupBtn = new QPushButton(EntryPreviewWidget::tr("Add one-time code"), m_noTotpRow);
             m_noTotpSetupBtn->setObjectName(QStringLiteral("qaflNoTotpSetupBtn"));
             m_noTotpSetupBtn->setProperty("qaflLinkButton", true);
+            m_noTotpSetupBtn->setProperty("qaflAfterIcon", true);
             m_noTotpSetupBtn->setAutoDefault(false);
             m_noTotpSetupBtn->setCursor(Qt::PointingHandCursor);
             Type::apply(m_noTotpSetupBtn, Type::bodyStrong);

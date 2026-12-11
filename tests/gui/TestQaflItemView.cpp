@@ -153,17 +153,20 @@ private slots:
     {
         auto* preview = m_vault->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget"));
         QVERIFY(preview);
-        for (const bool hiddenWhileChosen : {false, true}) {
+        for (const auto& [entry, hiddenWhileChosen] : {std::pair{m_full, false},
+                                                      std::pair{m_full, true},
+                                                      std::pair{m_noPassword, false},
+                                                      std::pair{m_noPassword, true}}) {
             if (hiddenWhileChosen) {
                 preview->hide();
                 m_vault->entryView()->setCurrentEntry(m_onlyPassword);
                 QCoreApplication::processEvents();
-                m_vault->entryView()->setCurrentEntry(m_full);
+                m_vault->entryView()->setCurrentEntry(entry);
                 QCoreApplication::processEvents();
                 preview->show();
                 QCoreApplication::processEvents();
             } else {
-                select(m_full);
+                select(entry);
             }
             auto* card = m_vault->findChild<QWidget*>(QStringLiteral("qaflFieldsCard"));
             QVERIFY(card && card->isVisible() && card->layout());
@@ -171,15 +174,15 @@ private slots:
             int dividers = 0;
             for (int i = 0; i < card->layout()->count(); ++i) {
                 auto* widget = card->layout()->itemAt(i)->widget();
-                // The safety line at the top draws its own bottom rule.
-                if (!widget || !widget->isVisible() || widget->objectName() == QLatin1String("qaflSafetySummary")) {
+                if (!widget || !widget->isVisible()) {
                     continue;
                 }
                 (widget->height() == 1 ? dividers : rows) += 1;
             }
             QVERIFY2(rows >= 3, qPrintable(QString::number(rows)));
             QVERIFY2(dividers == rows - 1,
-                     qPrintable(QStringLiteral("%1 rows, %2 dividers (chosen while hidden: %3)")
+                     qPrintable(QStringLiteral("%1: %2 rows, %3 dividers (chosen while hidden: %4)")
+                                    .arg(entry->title())
                                     .arg(rows)
                                     .arg(dividers)
                                     .arg(hiddenWhileChosen)));
