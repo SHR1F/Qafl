@@ -1,0 +1,64 @@
+# Qafl for Android: the Rust core's KeePassXC compatibility checks.
+#
+# Security model (same as qafl-ci.yml):
+# - Default token permissions are empty; each job grants only what it needs.
+# - No pull_request_target, no secrets, actions pinned to full commit SHAs.
+name: Qafl Android
+
+on:
+  push:
+    branches-ignore:
+      - develop
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/qafl-android.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/qafl-android.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: qafl-android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  merge-compat:
+    name: Merge matches keepassxc-cli
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: mobile/qafl-core
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install KeePassXC
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends keepassxc
+          keepassxc-cli --version
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: 1.100.1
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: mobile/qafl-core
+
+      - name: Compare the Rust merge with keepassxc-cli merge
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: bash scripts/merge-compat.sh "$RUNNER_TEMP/merge-compat"

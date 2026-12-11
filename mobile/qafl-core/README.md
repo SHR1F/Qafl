@@ -37,6 +37,38 @@ every length field is bounds-checked with explicit size caps, so
 malformed input returns an error instead of panicking or
 allocating unbounded memory.
 
+## Merge
+
+`Vault::merge_from(&source, mode)` merges another copy of the same
+vault into this one with KeePassXC's `Merger` rules (2.7): per entry
+the newer modification time wins and the other version goes into the
+history, histories from both sides are merged and truncated by the
+vault's history limits, entries and groups move when the other side
+moved them later, a newer group takes the other side's name, notes,
+icon and expiry, and missing custom icons and newer database custom
+data are carried over.
+
+- `MergeMode::KeepNewer` is what `keepassxc-cli merge` and the desktop
+  merge do: deletions are not applied, so an entry deleted on one
+  side comes back from the other.
+- `MergeMode::Synchronize` (KeePassXC's KeeShare sync) also applies
+  deletions recorded on either side, unless the item changed after it
+  was deleted. The phone saves with this mode. It also keeps every
+  version when the history is unlimited, where KeePassXC's change
+  check drops the older one.
+
+The merge corpus (`tests/common/merge_corpus.rs`, 24 paired vaults:
+edits on both sides, moves, renames, new nested groups, deletions,
+history limits, custom icons and custom data, Arabic text, and a
+240-entry random case) is checked two ways:
+
+- `cargo test --test merge` pins the rules, including `Synchronize`.
+- `scripts/merge-compat.sh` merges every pair with `keepassxc-cli
+  merge` and with this crate, then compares the two results by content
+  (`compat::canonical_dump`, which prints hashes, never values). CI
+  runs it on Ubuntu with KeePassXC from apt
+  (`.github/workflows/qafl-android.yml`).
+
 ## API sketch
 
 ```rust
@@ -48,6 +80,10 @@ let mut vault = Vault::open(&bytes, &key)?;
 let entry = vault.find_entry_by_uuid(&uuid).unwrap();
 vault.edit_entry(&uuid, |e| e.set_password("new"))?;
 let saved: Vec<u8> = vault.save(&key)?;
+
+// Merge a copy that changed elsewhere.
+let other = Vault::open(&other_bytes, &key)?;
+let summary = vault.merge_from(&other, MergeMode::Synchronize);
 ```
 
 ## Fixtures and regeneration
