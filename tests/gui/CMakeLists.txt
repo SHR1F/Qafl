@@ -19,6 +19,7 @@ add_unit_test(NAME testgui SOURCES TestGui.cpp ../util/TemporaryFile.cpp ../mock
 add_unit_test(NAME testguipixmaps SOURCES TestGuiPixmaps.cpp LIBS ${TEST_LIBRARIES})
 # Qafl: new-vault security defaults must stay identical to upstream (DESIGN.md section 15).
 add_unit_test(NAME testqaflnewvaultdefaults SOURCES TestQaflNewVaultDefaults.cpp ../util/TemporaryFile.cpp LIBS ${TEST_LIBRARIES})
+add_unit_test(NAME testqafldefaults SOURCES TestQaflDefaults.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: new-install defaults (Balanced density) keep existing users' settings
 # Qafl: motion engine (DESIGN.md section 14).
 add_unit_test(NAME testqaflmotion SOURCES TestQaflMotion.cpp LIBS ${TEST_LIBRARIES})
 add_unit_test(NAME testqaflperf SOURCES TestQaflPerf.cpp ../util/QaflBenchVault.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: measure Qafl interaction latency

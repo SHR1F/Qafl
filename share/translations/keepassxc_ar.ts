@@ -15091,6 +15091,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>استخدام صفوف من سطرين بمسافات مريحة.</translation>
     </message>
     <message>
+        <source>Use two-line item rows with calm, even spacing.</source>
+        <translation>استخدام صفوف من سطرين بمسافات هادئة ومتوازنة.</translation>
+    </message>
+    <message>
         <source>Compact</source>
         <translation>مضغوط</translation>
     </message>

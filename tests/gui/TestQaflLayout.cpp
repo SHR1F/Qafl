@@ -287,6 +287,8 @@ private slots:
         QVERIFY(m_configDir.isValid());
         Config::createConfigFromFile(m_configDir.filePath("settings.ini"), m_configDir.filePath("local.ini"));
         Qafl::Settings::setFetchSiteLogos(false); // The layout fixtures use synthetic site URLs.
+        // These geometry checks are written for Comfortable rows; a fresh test profile now starts on Balanced.
+        Qafl::Settings::setDensity(Qafl::Settings::Density::Comfortable);
         Config::instance()->set(Config::GUI_ApplicationTheme, "light");
         Config::instance()->set(Config::AutoSaveAfterEveryChange, false);
         config()->set(Config::GUI_GroupSplitterState, ClassicGroupSizes);

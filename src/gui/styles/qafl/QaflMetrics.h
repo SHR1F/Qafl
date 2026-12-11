@@ -33,15 +33,21 @@ namespace Qafl::Metrics
     constexpr int SidebarMaxWidthBase = 320;
     constexpr int TopBarHeightBase = 52;
     constexpr int VaultSwitcherHeightBase = 42;
+    // Density: Comfortable / Balanced (the default for new installs, DESIGN.md section 16) / Compact.
     constexpr int SidebarRowComfortable = 34;
+    constexpr int SidebarRowBalanced = 32;
     constexpr int SidebarRowCompact = 28;
     constexpr int ListRowComfortable = 58;
+    constexpr int ListRowBalanced = 52;
     constexpr int ListRowCompact = 42;
     constexpr int ListIconTileComfortable = 34;
+    constexpr int ListIconTileBalanced = 32;
     constexpr int ListIconTileCompact = 26;
     constexpr int DetailFieldMinHeightComfortable = 52;
+    constexpr int DetailFieldMinHeightBalanced = 48;
     constexpr int DetailFieldMinHeightCompact = 44;
     constexpr int SettingsRowMinHeightComfortable = 56;
+    constexpr int SettingsRowMinHeightBalanced = 50;
     constexpr int SettingsRowMinHeightCompact = 44;
     constexpr int HomeMaxColumnBase = 1040;
     constexpr int ButtonHeightSmallBase = 28;
@@ -76,9 +82,14 @@ namespace Qafl::Metrics
         return Qafl::isActive() ? static_cast<qreal>(Settings::uiZoomPercent()) / 100.0 : 1.0;
     }
 
+    inline Settings::Density density()
+    {
+        return Qafl::isActive() ? Settings::density() : Settings::Density::Comfortable;
+    }
+
     inline bool isCompact()
     {
-        return Qafl::isActive() && Settings::density() == Settings::Density::Compact;
+        return density() == Settings::Density::Compact;
     }
 
     inline int s(int px)
@@ -91,9 +102,24 @@ namespace Qafl::Metrics
         return px * zoomFactor();
     }
 
+    // Three explicit values: comfortable, balanced, compact.
+    inline int d(int comfortablePx, int balancedPx, int compactPx)
+    {
+        switch (density()) {
+        case Settings::Density::Compact:
+            return s(compactPx);
+        case Settings::Density::Balanced:
+            return s(balancedPx);
+        case Settings::Density::Comfortable:
+            break;
+        }
+        return s(comfortablePx);
+    }
+
+    // Two values: Balanced sits a third of the way from comfortable towards compact.
     inline int d(int comfortablePx, int compactPx)
     {
-        return s(isCompact() ? compactPx : comfortablePx);
+        return d(comfortablePx, comfortablePx - qRound((comfortablePx - compactPx) / 3.0), compactPx);
     }
 
     inline int sidebarWidth()
@@ -123,27 +149,27 @@ namespace Qafl::Metrics
 
     inline int sidebarRowHeight()
     {
-        return d(SidebarRowComfortable, SidebarRowCompact);
+        return d(SidebarRowComfortable, SidebarRowBalanced, SidebarRowCompact);
     }
 
     inline int listRowHeight()
     {
-        return d(ListRowComfortable, ListRowCompact);
+        return d(ListRowComfortable, ListRowBalanced, ListRowCompact);
     }
 
     inline int listIconTileSize()
     {
-        return d(ListIconTileComfortable, ListIconTileCompact);
+        return d(ListIconTileComfortable, ListIconTileBalanced, ListIconTileCompact);
     }
 
     inline int detailFieldMinHeight()
     {
-        return d(DetailFieldMinHeightComfortable, DetailFieldMinHeightCompact);
+        return d(DetailFieldMinHeightComfortable, DetailFieldMinHeightBalanced, DetailFieldMinHeightCompact);
     }
 
     inline int settingsRowMinHeight()
     {
-        return d(SettingsRowMinHeightComfortable, SettingsRowMinHeightCompact);
+        return d(SettingsRowMinHeightComfortable, SettingsRowMinHeightBalanced, SettingsRowMinHeightCompact);
     }
 
     inline int homeMaxColumn()
