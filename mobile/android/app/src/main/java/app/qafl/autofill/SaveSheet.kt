@@ -117,7 +117,7 @@ fun SaveSheet(
                 Crest(42.dp)
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.save_title), style = t.sheetTitle, color = c.text, modifier = Modifier.semantics { heading() })
-                    LtrText(stringResource(R.string.save_for, state.title), t.caption, c.textSecondary)
+                    Text(stringResource(R.string.save_for, state.title), style = t.caption, color = c.textSecondary, maxLines = 1)
                 }
             }
             val stop = state.stop
