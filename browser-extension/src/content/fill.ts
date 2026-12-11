@@ -212,6 +212,27 @@ export function fillOtpGroup(inputs: HTMLInputElement[], code: string, written?:
   return filled;
 }
 
+/**
+ * End on the last filled field, as typing would, after letting it commit:
+ * fields filled earlier were blurred when focus moved on, but the last one
+ * was not, and forms that commit on blur (Angular `updateOn: 'blur'`,
+ * react-hook-form's onBlur mode) would hold the old value until the person
+ * clicked elsewhere. A real blur and refocus commits it and leaves the
+ * caret where the person expects it.
+ */
+function commitAndFocus(target: HTMLInputElement): void {
+  try {
+    if (deepActiveElement(target.ownerDocument) === target) target.blur();
+    target.focus({ preventScroll: true });
+  } catch {
+    try {
+      target.focus();
+    } catch {
+      // Filling already succeeded; focus is best-effort.
+    }
+  }
+}
+
 export interface FillData {
   username?: string;
   password?: string;
@@ -271,16 +292,6 @@ export function fillFields(
     }
   }
 
-  if (filled && focusTarget) {
-    try {
-      focusTarget.focus({ preventScroll: true });
-    } catch {
-      try {
-        focusTarget.focus();
-      } catch {
-        // Filling already succeeded; focus is best-effort.
-      }
-    }
-  }
+  if (filled && focusTarget) commitAndFocus(focusTarget);
   return filled;
 }

@@ -43,6 +43,11 @@ export function mount(selector: string, options: MountOptions) {
     get state() {
       return JSON.stringify({ model: this.model, form: this.form.getRawValue() });
     }
+    /** One flat record per field: the ngModel value, else the reactive control's. */
+    get flat() {
+      const form = this.form.getRawValue() as Record<string, string>;
+      return JSON.stringify(Object.fromEntries(options.fields.map(field => [field, this.model[field] || form[field] || ''])));
+    }
   });
   return bootstrapApplication(Root as never, { providers: [provideZonelessChangeDetection()] });
 }

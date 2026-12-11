@@ -13,6 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
   clickFieldIcon, expectNoMenuFrame, fixtureUrl, pageState, pickMenuLogin, resetPageEvents, siteUrl,
@@ -79,28 +80,61 @@ test('icon then menu fills a login inside a same-origin iframe', async ({ sitePa
   await expect.poll(() => frame.locator('#password').inputValue()).toBe(entry.password);
 });
 
+/**
+ * Stops the extension's service worker the way Chrome does after 30 idle
+ * seconds. Returns how it was stopped, or '' when no way worked.
+ */
+async function stopExtensionWorker(page: Page): Promise<string> {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const versions: Array<{ versionId: string; scriptURL: string }> = [];
+    cdp.on('ServiceWorker.workerVersionUpdated', event => {
+      for (const version of (event as { versions: Array<{ versionId: string; scriptURL: string }> }).versions) {
+        versions.push(version);
+      }
+    });
+    await cdp.send('ServiceWorker.enable').catch(() => {});
+    await page.waitForTimeout(300);
+    const ours = versions.filter(version => version.scriptURL.startsWith('chrome-extension://'));
+    for (const version of ours) {
+      await cdp.send('ServiceWorker.stopWorker', { versionId: version.versionId }).catch(() => {});
+    }
+    if (ours.length) return 'ServiceWorker.stopWorker';
+    const targets = await cdp.send('Target.getTargets').catch(() => ({ targetInfos: [] })) as {
+      targetInfos: Array<{ targetId: string; type: string; url: string }>;
+    };
+    const worker = targets.targetInfos.find(info => info.type === 'service_worker' && info.url.startsWith('chrome-extension://'));
+    if (worker) {
+      await cdp.send('Target.closeTarget', { targetId: worker.targetId }).catch(() => {});
+      return 'Target.closeTarget';
+    }
+    await cdp.send('ServiceWorker.stopAllWorkers').catch(() => {});
+    return 'ServiceWorker.stopAllWorkers';
+  } finally {
+    await cdp.detach().catch(() => {});
+  }
+}
+
 test('a choice still fills after the background worker restarted', async ({ sitePage: page, extContext }) => {
   const entry = vaultEntry(LOGIN_HOST);
   await page.goto(fixtureUrl(LOGIN_HOST, 'react-login.html'));
   await waitForPageEvent(extContext, 'fieldsDetected', event => event.intent === 'login');
   await clickFieldIcon(page, page.locator('#username'));
   await expect.poll(() => page.frames().some(candidate => candidate.url().includes('/menu.html'))).toBe(true);
-  // Wait until the menu has drawn its rows (its own requests are done),
-  // then stop the MV3 worker the way Chrome does after 30 idle seconds:
-  // its module state (open menus, known frames) is gone when it restarts.
   const menu = page.frames().find(candidate => candidate.url().includes('/menu.html'));
   await expect(menu!.locator('.entry-row').first()).toBeVisible();
-  const worker = extContext.serviceWorkers()[0];
-  expect(worker).toBeDefined();
+  // Mark the running worker; a restarted worker starts without the mark.
+  const before = extContext.serviceWorkers()[0];
+  await before.evaluate(() => { (globalThis as unknown as { __qaflMark?: number }).__qaflMark = 1; });
   const closed = new Promise<boolean>(resolve => {
-    worker.once('close', () => resolve(true));
-    setTimeout(() => resolve(false), 10_000);
+    before.once('close', () => resolve(true));
+    setTimeout(() => resolve(false), 8_000);
   });
-  const cdp = await extContext.newCDPSession(page);
-  await cdp.send('ServiceWorker.enable');
-  await cdp.send('ServiceWorker.stopAllWorkers');
-  await cdp.detach().catch(() => {});
-  expect(await closed).toBe(true);
+  const how = await stopExtensionWorker(page);
+  test.info().annotations.push({ type: 'worker stop', description: how });
+  expect(await closed, 'the extension worker was stopped (' + how + ')').toBe(true);
   await pickMenuLogin(page, entry.login);
   await expect.poll(() => pageState(page)).toMatchObject({ username: entry.login, password: entry.password });
+  const after = extContext.serviceWorkers()[0];
+  expect(await after.evaluate(() => (globalThis as unknown as { __qaflMark?: number }).__qaflMark ?? 0)).toBe(0);
 });

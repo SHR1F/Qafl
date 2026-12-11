@@ -132,6 +132,24 @@ describe('fill reaches framework state', () => {
   });
 });
 
+describe('forms that commit on blur', () => {
+  it('Angular updateOn blur: the last field is committed without leaving it', async () => {
+    load('angular-20.3.min.js');
+    document.body.innerHTML = '<app-blur></app-blur>';
+    const ref = await g.QaflAngular.mount('app-blur', {
+      fields: ['user', 'pass'],
+      updateOn: 'blur',
+      template: `<form><input autocomplete="username" [formControl]="form.controls.user">
+        <input type="password" autocomplete="current-password" [formControl]="form.controls.pass"></form>`,
+    });
+    expect(await fillLogin('alice', 'secret-7')).toEqual({ filled: true, stuck: true });
+    const component = ref.components[0].instance;
+    expect(component.form.getRawValue()).toEqual({ user: 'alice', pass: 'secret-7' });
+    expect(document.activeElement).toBe(document.querySelector('input[type="password"]'));
+    ref.destroy();
+  });
+});
+
 describe('fill sequence', () => {
   it('raises the events a typing person raises, in order, and focuses each field', () => {
     document.body.innerHTML = `<form><input autocomplete="username"><input type="password"></form>`;
