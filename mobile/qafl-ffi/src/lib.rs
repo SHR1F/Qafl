@@ -368,6 +368,154 @@ pub struct MergeView {
     pub changed: bool,
 }
 
+/// One field as the editor shows it. Values are bytes (secrets are wiped
+/// by the app after use).
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct EditField {
+    /// The desktop's key ("UserName", "Card number", or a custom name).
+    pub key: String,
+    /// UTF-8 value.
+    pub value: Vec<u8>,
+    /// Whether the value is protected (hidden, encrypted in memory).
+    pub protected: bool,
+}
+
+/// Everything the editor changes on an item (MOBILE.md section 5.6).
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ItemEdit {
+    /// The title.
+    pub title: String,
+    /// Username, password, type fields and custom fields, in order.
+    pub fields: Vec<EditField>,
+    /// The website (empty for none).
+    pub url: String,
+    /// The notes (UTF-8, may be protected).
+    pub notes: Vec<u8>,
+    /// An `otpauth://` URI or a bare base32 secret; empty removes the code.
+    pub otp: Vec<u8>,
+    /// Favorite (the desktop's reserved "Favorite" tag).
+    pub favorite: bool,
+}
+
+/// A folder (group) the item can live in.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct FolderView {
+    /// Group UUID.
+    pub id: String,
+    /// "Banking / Cards", from the root down (the root itself is empty).
+    pub path: String,
+}
+
+/// One earlier version of an item (password history).
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct HistoryView {
+    /// When this version was replaced, Unix seconds.
+    pub modified_unix: i64,
+    /// Whether this version's password differs from the next one.
+    pub password_changed: bool,
+}
+
+/// Desktop's reserved tag for favorites (QaflLayout_p.h, FavoriteTag).
+const FAVORITE_TAG: &str = "Favorite";
+
+fn set_favorite_tag(entry: &mut Entry, favorite: bool) {
+    let mut tags: Vec<String> = split_tags(&entry.tags)
+        .filter(|t| !t.eq_ignore_ascii_case(FAVORITE_TAG))
+        .map(str::to_owned)
+        .collect();
+    if favorite {
+        tags.push(FAVORITE_TAG.to_owned());
+    }
+    entry.tags = tags.join(",");
+}
+
+fn utf8(bytes: Vec<u8>) -> Result<Zeroizing<String>> {
+    password_from(bytes)
+}
+
+/// Apply an edit to an entry. Unknown fields not in the edit are left as
+/// they are (attachments, passkeys, links, custom data), so nothing the
+/// phone does not show is lost.
+fn apply_edit(vault: &Vault, entry: &mut Entry, edit: ItemEdit) -> Result<()> {
+    entry.set_title(edit.title);
+    let url = edit.url.trim().to_owned();
+    entry.set_url(url);
+    let notes = utf8(edit.notes)?;
+    let notes_protected = field_protected(vault, entry, "Notes");
+    entry.set_field_protected("Notes", notes.as_str(), notes_protected);
+    let shown: Vec<String> = edit.fields.iter().map(|f| f.key.clone()).collect();
+    for field in edit.fields {
+        let value = utf8(field.value)?;
+        if matches!(field.key.as_str(), "Title" | "URL" | "Notes") || is_hidden_key(&field.key) {
+            continue;
+        }
+        entry.set_field_protected(
+            &field.key,
+            value.as_str(),
+            field.protected || field.key == "Password",
+        );
+    }
+    // Custom fields the editor removed: drop them (standard ones are kept, empty).
+    let removable: Vec<String> = entry
+        .fields
+        .iter()
+        .filter(|f| {
+            !matches!(
+                f.key.as_str(),
+                "Title" | "UserName" | "Password" | "URL" | "Notes"
+            ) && !is_hidden_key(&f.key)
+                && !item_type::detect(entry)
+                    .fields
+                    .iter()
+                    .any(|t| t.name == f.key)
+                && !shown.contains(&f.key)
+        })
+        .map(|f| f.key.clone())
+        .collect();
+    entry.fields.retain(|f| !removable.contains(&f.key));
+    let otp = utf8(edit.otp)?;
+    let otp = otp.trim();
+    if otp.is_empty() {
+        if totp::has_totp(entry) {
+            totp::write_to_entry(entry, None);
+        }
+    } else {
+        let settings = totp::parse_otpauth(otp)
+            .or_else(|| Some(totp::TotpSettings::new(otp)))
+            .filter(totp::TotpSettings::is_valid)
+            .ok_or(QaflError::Invalid {
+                reason: "not a one-time code secret".to_owned(),
+            })?;
+        let current = totp::from_entry(entry);
+        if current.as_ref().map(|c| c.secret.as_str()) != Some(settings.secret.as_str())
+            || current.as_ref().map(|c| (c.period, c.digits))
+                != Some((settings.period, settings.digits))
+        {
+            totp::write_to_entry(entry, Some(&settings));
+        }
+    }
+    set_favorite_tag(entry, edit.favorite);
+    Ok(())
+}
+
+fn folder_paths(group: &Group, prefix: &str, bin: Option<Uuid>, out: &mut Vec<FolderView>) {
+    if Some(group.uuid) == bin {
+        return;
+    }
+    out.push(FolderView {
+        id: group.uuid.to_string(),
+        path: prefix.to_owned(),
+    });
+    for child in &group.children {
+        let path = if prefix.is_empty() {
+            child.name.clone()
+        } else {
+            format!("{prefix} / {}", child.name)
+        };
+        folder_paths(child, &path, bin, out);
+    }
+}
+
 /// An open vault. Every method fails with [`QaflError::Locked`] after
 /// [`QaflVault::lock`].
 #[derive(uniffi::Object)]
@@ -419,6 +567,16 @@ fn for_each_entry<'a>(vault: &'a Vault, mut visit: impl FnMut(&'a Entry, &'a Gro
         }
     }
     walk(&vault.root_group, recycle_bin(vault), &mut visit);
+}
+
+fn take_entry(group: &mut Group, uuid: &Uuid) -> Option<Entry> {
+    if let Some(pos) = group.entries.iter().position(|e| &e.uuid == uuid) {
+        return Some(group.entries.remove(pos));
+    }
+    group
+        .children
+        .iter_mut()
+        .find_map(|child| take_entry(child, uuid))
 }
 
 fn find_with_group<'a>(vault: &'a Vault, uuid: &Uuid) -> Option<(&'a Entry, &'a Group)> {
@@ -785,6 +943,258 @@ impl QaflVault {
         })
     }
 
+    /// The values the editor starts from (secrets included, for editing).
+    pub fn edit_values(&self, id: String) -> Result<ItemEdit> {
+        let uuid = parse_id(&id)?;
+        self.with(|state| {
+            let entry = state
+                .vault
+                .find_entry_by_uuid(&uuid)
+                .ok_or(QaflError::NotFound)?;
+            let item_type = item_type::detect(entry);
+            let mut keys: Vec<&str> = vec!["UserName", "Password"];
+            keys.extend(item_type.fields.iter().map(|f| f.name));
+            for field in &entry.fields {
+                if !is_hidden_key(&field.key)
+                    && !keys.contains(&field.key.as_str())
+                    && field.key != "Title"
+                    && field.key != "URL"
+                    && field.key != "Notes"
+                {
+                    keys.push(&field.key);
+                }
+            }
+            let fields = keys
+                .iter()
+                .map(|key| EditField {
+                    key: (*key).to_owned(),
+                    value: secret_bytes(entry.field_value(key).unwrap_or("")),
+                    protected: field_protected(&state.vault, entry, key)
+                        || item_type
+                            .fields
+                            .iter()
+                            .any(|t| t.name == *key && t.protected),
+                })
+                .collect();
+            let otp = totp::from_entry(entry)
+                .map(|t| secret_bytes(t.to_uri(entry.title(), entry.username()).as_str()))
+                .unwrap_or_default();
+            Ok(ItemEdit {
+                title: entry.title().to_owned(),
+                fields,
+                url: entry.url().to_owned(),
+                notes: secret_bytes(entry.notes()),
+                otp,
+                favorite: split_tags(&entry.tags).any(|t| t.eq_ignore_ascii_case(FAVORITE_TAG)),
+            })
+        })
+    }
+
+    /// Save an edit (the previous version goes to history, as on desktop).
+    /// Returns whether anything changed.
+    pub fn update_item(&self, id: String, edit: ItemEdit) -> Result<bool> {
+        let uuid = parse_id(&id)?;
+        self.with(|state| {
+            let mut entry = state
+                .vault
+                .find_entry_by_uuid(&uuid)
+                .ok_or(QaflError::NotFound)?
+                .clone();
+            apply_edit(&state.vault, &mut entry, edit)?;
+            let changed = state.vault.edit_entry(&uuid, |e| {
+                *e = Entry {
+                    history: e.history.clone(),
+                    ..entry
+                }
+            })?;
+            if changed {
+                state.rebuild();
+            }
+            Ok(changed)
+        })
+    }
+
+    /// A new item of `type_id` in `folder_id` (or the root). Returns its id.
+    pub fn create_item(
+        &self,
+        type_id: String,
+        folder_id: Option<String>,
+        edit: ItemEdit,
+    ) -> Result<String> {
+        self.with(|state| {
+            let item_type = item_type::by_id(&type_id).unwrap_or(&item_type::ITEM_TYPES[0]);
+            let mut entry = Entry::new();
+            if item_type.id != "login" {
+                item_type::apply(&mut entry, item_type);
+            }
+            apply_edit(&state.vault, &mut entry, edit)?;
+            let group = match folder_id {
+                Some(id) => parse_id(&id)?,
+                None => state.vault.root_group.uuid,
+            };
+            let id = entry.uuid.to_string();
+            state.vault.add_entry(&group, entry)?;
+            state.rebuild();
+            Ok(id)
+        })
+    }
+
+    /// Copy an item as a new one ("Copy of …" naming is left to the app's title).
+    pub fn duplicate_item(&self, id: String, title: String) -> Result<String> {
+        let uuid = parse_id(&id)?;
+        self.with(|state| {
+            let (entry, group) = find_with_group(&state.vault, &uuid).ok_or(QaflError::NotFound)?;
+            let group = group.uuid;
+            let mut copy = entry.clone();
+            copy.uuid = Uuid::new_v4();
+            copy.history.clear();
+            copy.set_title(title);
+            copy.times = Default::default();
+            let new_id = copy.uuid.to_string();
+            state.vault.add_entry(&group, copy)?;
+            state.rebuild();
+            Ok(new_id)
+        })
+    }
+
+    /// Delete an item: into the recycle bin when it is on (as KeePassXC),
+    /// otherwise for good. Returns whether it went to the recycle bin.
+    pub fn delete_item(&self, id: String) -> Result<bool> {
+        let uuid = parse_id(&id)?;
+        self.with(|state| {
+            let vault = &mut state.vault;
+            let in_bin = recycle_bin(vault).is_some_and(|bin| {
+                vault
+                    .root_group
+                    .find_group_by_uuid(&bin)
+                    .is_some_and(|g| g.find_entry_by_uuid(&uuid).is_some())
+            });
+            let recycled = if vault.metadata.recycle_bin_enabled && !in_bin {
+                let bin = match recycle_bin(vault)
+                    .filter(|b| vault.root_group.find_group_by_uuid(b).is_some())
+                {
+                    Some(bin) => bin,
+                    None => {
+                        let mut group = Group::new();
+                        group.name = "Recycle Bin".to_owned();
+                        group.icon_number = 43;
+                        group.searching_enabled = qafl_core::model::TriState::Disable;
+                        group.auto_type_enabled = qafl_core::model::TriState::Disable;
+                        let uuid = group.uuid;
+                        vault.root_group.children.push(group);
+                        vault.metadata.recycle_bin_uuid = uuid;
+                        vault.metadata.recycle_bin_changed = KdbxTime::now();
+                        uuid
+                    }
+                };
+                let mut entry =
+                    take_entry(&mut vault.root_group, &uuid).ok_or(QaflError::NotFound)?;
+                entry.times.location_changed = KdbxTime::now();
+                vault
+                    .root_group
+                    .find_group_by_uuid_mut(&bin)
+                    .ok_or(QaflError::NotFound)?
+                    .entries
+                    .push(entry);
+                true
+            } else {
+                vault.delete_entry(&uuid)?;
+                false
+            };
+            state.rebuild();
+            Ok(recycled)
+        })
+    }
+
+    /// Move an item to another folder.
+    pub fn move_item(&self, id: String, folder_id: String) -> Result<()> {
+        let uuid = parse_id(&id)?;
+        let target = parse_id(&folder_id)?;
+        self.with(|state| {
+            let vault = &mut state.vault;
+            if vault.root_group.find_group_by_uuid(&target).is_none() {
+                return Err(QaflError::NotFound);
+            }
+            let mut entry = take_entry(&mut vault.root_group, &uuid).ok_or(QaflError::NotFound)?;
+            entry.times.location_changed = KdbxTime::now();
+            vault
+                .root_group
+                .find_group_by_uuid_mut(&target)
+                .ok_or(QaflError::NotFound)?
+                .entries
+                .push(entry);
+            state.rebuild();
+            Ok(())
+        })
+    }
+
+    /// Mark or unmark a favorite (the "Favorite" tag; history is kept).
+    pub fn set_favorite(&self, id: String, favorite: bool) -> Result<bool> {
+        let uuid = parse_id(&id)?;
+        self.with(|state| {
+            let changed = state
+                .vault
+                .edit_entry(&uuid, |e| set_favorite_tag(e, favorite))?;
+            if changed {
+                state.rebuild();
+            }
+            Ok(changed)
+        })
+    }
+
+    /// Every folder outside the recycle bin, root first.
+    pub fn folders(&self) -> Result<Vec<FolderView>> {
+        self.with(|state| {
+            let mut out = Vec::new();
+            folder_paths(
+                &state.vault.root_group,
+                "",
+                recycle_bin(&state.vault),
+                &mut out,
+            );
+            Ok(out)
+        })
+    }
+
+    /// Earlier versions of an item, newest first.
+    pub fn history(&self, id: String) -> Result<Vec<HistoryView>> {
+        let uuid = parse_id(&id)?;
+        self.with(|state| {
+            let entry = state
+                .vault
+                .find_entry_by_uuid(&uuid)
+                .ok_or(QaflError::NotFound)?;
+            let mut out = Vec::new();
+            let mut next = entry.password();
+            for old in entry.history.iter().rev() {
+                out.push(HistoryView {
+                    modified_unix: old.times.last_modification_time.to_unix(),
+                    password_changed: old.password() != next,
+                });
+                next = old.password();
+            }
+            Ok(out)
+        })
+    }
+
+    /// The password of history version `index` (0 is the newest). Secret.
+    pub fn history_password(&self, id: String, index: u32) -> Result<Vec<u8>> {
+        let uuid = parse_id(&id)?;
+        self.with(|state| {
+            let entry = state
+                .vault
+                .find_entry_by_uuid(&uuid)
+                .ok_or(QaflError::NotFound)?;
+            let old = entry
+                .history
+                .iter()
+                .rev()
+                .nth(index as usize)
+                .ok_or(QaflError::NotFound)?;
+            Ok(secret_bytes(old.password()))
+        })
+    }
+
     /// Link an Android app to an item with an `androidapp://` URL in the
     /// next free `KP2A_URL` field (the convention KeePassXC, KeePassDX and
     /// Keepass2Android read). The old version goes to history. Returns
@@ -999,6 +1409,35 @@ pub fn password_quality(password: Vec<u8>) -> Result<PasswordQuality> {
 }
 
 /// Group a code for display: `482 913`.
+/// The empty fields a new item of `type_id` starts with, in the desktop's
+/// order and with its protected flags.
+#[uniffi::export]
+pub fn new_item_fields(type_id: String) -> Vec<EditField> {
+    let item_type = item_type::by_id(&type_id).unwrap_or(&item_type::ITEM_TYPES[0]);
+    let login_like = matches!(item_type.id, "login" | "api-key" | "wifi" | "server");
+    let mut fields = Vec::new();
+    if login_like {
+        fields.push(EditField {
+            key: "UserName".into(),
+            value: Vec::new(),
+            protected: false,
+        });
+        fields.push(EditField {
+            key: "Password".into(),
+            value: Vec::new(),
+            protected: true,
+        });
+    }
+    for f in item_type.fields {
+        fields.push(EditField {
+            key: f.name.to_owned(),
+            value: Vec::new(),
+            protected: f.protected,
+        });
+    }
+    fields
+}
+
 #[uniffi::export]
 pub fn format_code(code: String) -> String {
     totp::format_code(&code)
@@ -1112,6 +1551,101 @@ mod tests {
         );
         // Merging the same copy again changes nothing.
         assert!(!a.merge_file(b.save().unwrap(), 256).unwrap().changed);
+    }
+
+    fn edit_of(vault: &QaflVault, id: &str) -> ItemEdit {
+        vault.edit_values(id.to_owned()).unwrap()
+    }
+
+    #[test]
+    fn edit_create_delete_and_reopen() {
+        let vault = QaflVault::unlock(fixture(), Some(b"qafl-core".to_vec()), None, 256).unwrap();
+        let arabic = vault
+            .items()
+            .unwrap()
+            .into_iter()
+            .find(|i| i.title == "حساب البنك")
+            .unwrap();
+
+        // Edit: new password, a code, favorite. The old version goes to history.
+        let mut edit = edit_of(&vault, &arabic.id);
+        assert_eq!(edit.title, "حساب البنك");
+        for f in &mut edit.fields {
+            if f.key == "Password" {
+                f.value = b"a-new-long-passphrase-2026".to_vec();
+            }
+        }
+        edit.otp = b"JBSWY3DPEHPK3PXP".to_vec();
+        edit.favorite = true;
+        assert!(vault.update_item(arabic.id.clone(), edit).unwrap());
+        let after = vault.item(arabic.id.clone()).unwrap();
+        assert!(after.summary.favorite && after.summary.has_code);
+        assert_eq!(after.history_count, 1);
+        assert!(vault.history(arabic.id.clone()).unwrap()[0].password_changed);
+        assert_eq!(
+            vault.history_password(arabic.id.clone(), 0).unwrap(),
+            b"bank-pass-123"
+        );
+        // Saving the same values again changes nothing.
+        let same = edit_of(&vault, &arabic.id);
+        assert!(!vault.update_item(arabic.id.clone(), same).unwrap());
+
+        // Create a card in a folder.
+        let banking = vault
+            .folders()
+            .unwrap()
+            .into_iter()
+            .find(|f| f.path == "Banking")
+            .unwrap();
+        let card = vault
+            .create_item(
+                "card".into(),
+                Some(banking.id.clone()),
+                ItemEdit {
+                    title: "Travel card".into(),
+                    fields: vec![
+                        EditField {
+                            key: "Card number".into(),
+                            value: b"4111111111111111".to_vec(),
+                            protected: true,
+                        },
+                        EditField {
+                            key: "Cardholder name".into(),
+                            value: b"Sara Khalid".to_vec(),
+                            protected: false,
+                        },
+                    ],
+                    url: String::new(),
+                    notes: Vec::new(),
+                    otp: Vec::new(),
+                    favorite: false,
+                },
+            )
+            .unwrap();
+        let card_view = vault.item(card.clone()).unwrap();
+        assert_eq!(card_view.summary.type_id, "card");
+        assert_eq!(card_view.summary.folder, "Banking");
+        assert_eq!(card_view.summary.copy_key, "Card number");
+
+        // Delete goes to the recycle bin, and leaves the lists.
+        let before = vault.items().unwrap().len();
+        assert!(vault.delete_item(card.clone()).unwrap());
+        assert_eq!(vault.items().unwrap().len(), before - 1);
+
+        // The saved file opens again with every change.
+        let reopened = QaflVault::unlock(
+            vault.save().unwrap(),
+            Some(b"qafl-core".to_vec()),
+            None,
+            256,
+        )
+        .unwrap();
+        let again = reopened.item(arabic.id).unwrap();
+        assert!(again.summary.favorite && again.summary.has_code);
+        assert!(
+            reopened.item(card).is_err(),
+            "in the recycle bin, so not listed"
+        );
     }
 
     #[test]

@@ -105,6 +105,8 @@ class ItemActions(
     val onShowWifiQr: () -> Unit,
     val onEdit: () -> Unit,
     val onFix: () -> Unit,
+    val onMore: (() -> Unit)? = null,
+    val onFavorite: (() -> Unit)? = null,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -127,7 +129,16 @@ fun ItemScreen(state: ItemScreenState, actions: ItemActions) {
         BarRow {
             GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, actions.onBack, size = 24.dp, directional = true)
             Spacer(Modifier.weight(1f))
-            if (s.favorite) {
+            val onFavorite = actions.onFavorite
+            if (onFavorite != null) {
+                GhostIconButton(
+                    if (s.favorite) QaflIcons.StarFilled else QaflIcons.Star,
+                    stringResource(if (s.favorite) R.string.unfavorite else R.string.favorite),
+                    c.brass,
+                    onFavorite,
+                    size = 22.dp,
+                )
+            } else if (s.favorite) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     QIcon(QaflIcons.StarFilled, c.brass, size = 22.dp, description = stringResource(R.string.favorite))
                 }
@@ -144,6 +155,8 @@ fun ItemScreen(state: ItemScreenState, actions: ItemActions) {
                         .padding(horizontal = 12.dp, vertical = 12.dp),
                 )
             }
+            val onMore = actions.onMore
+            if (onMore != null) GhostIconButton(QaflIcons.More, stringResource(R.string.more_actions), c.text, onMore)
         }
         // Hero.
         Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {

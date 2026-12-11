@@ -75,7 +75,9 @@ fun QaflAppUi(controller: AppController) {
     val selected by graph.session.selected.collectAsState()
     val c = Qafl.colors
 
-    BackHandler(enabled = controller.routes.isNotEmpty() || controller.sheet != null) { controller.back() }
+    BackHandler(enabled = controller.routes.isNotEmpty() || controller.sheet != null) {
+        if (controller.sheet == null && controller.routes.lastOrNull() is Route.Edit) controller.editBack() else controller.back()
+    }
     BackHandler(enabled = controller.routes.isEmpty() && controller.sheet == null && open != null && controller.tab != Tab.Vault) {
         controller.tab = Tab.Vault
     }
@@ -99,6 +101,32 @@ fun QaflAppUi(controller: AppController) {
                     gpl + "\n\n" + ofl
                 }
                 LicencesScreen(text) { controller.back() }
+            }
+            current != null && top is Route.Edit -> {
+                val edit = controller.edit
+                if (edit == null) {
+                    LaunchedEffect(Unit) { controller.discardEdit() }
+                } else {
+                    app.qafl.ui.screens.EditItemScreen(
+                        edit,
+                        app.qafl.ui.screens.EditActions(
+                            onBack = controller::editBack,
+                            onSave = controller::saveEdit,
+                            onTitle = { v -> controller.updateEdit { it.copy(title = v) } },
+                            onField = controller::setEditField,
+                            onToggleReveal = controller::toggleEditReveal,
+                            onGenerate = controller::openGenerator,
+                            onUrl = { v -> controller.updateEdit { it.copy(url = v) } },
+                            onNotes = { v -> controller.updateEdit { it.copy(notes = v) } },
+                            onOtp = { v -> controller.updateEdit { it.copy(otp = v) } },
+                            onScanOtp = null,
+                            onFavorite = { v -> controller.updateEdit { it.copy(favorite = v) } },
+                            onFolder = { controller.openFolderPicker(null) },
+                            onDiscard = controller::discardEdit,
+                            onKeepEditing = { controller.updateEdit { it.copy(confirmDiscard = false) } },
+                        ),
+                    )
+                }
             }
             current != null && top is Route.Item -> ItemPage(controller, current, top.id)
             current != null && top is Route.LargeType -> {
@@ -180,12 +208,48 @@ fun QaflAppUi(controller: AppController) {
                     QuickAction.CopyPassword -> controller.copyField(item.id, "Password", context.getString(R.string.field_password))
                     QuickAction.CopyCode -> controller.copyCode(item.id)
                     QuickAction.OpenSite -> controller.openSite(item)
-                    QuickAction.Favorite -> controller.toast.show(context.getString(R.string.edit_later))
+                    QuickAction.Favorite -> controller.toggleFavorite(item)
                 }
             }
         }
         is Sheet.WifiQr -> QaflSheet(onDismiss = { controller.sheet = null }) {
             WifiQrContent(sheet.network, sheet.payload)
+        }
+        is Sheet.TypePicker -> QaflSheet(onDismiss = { controller.sheet = null }) {
+            app.qafl.ui.screens.TypePickerContent(
+                sheet.showMore,
+                onMore = { controller.sheet = Sheet.TypePicker(showMore = true) },
+                onPick = controller::startNew,
+            )
+        }
+        is Sheet.Generator -> QaflSheet(onDismiss = { controller.sheet = null }) {
+            app.qafl.ui.screens.GeneratorContent(
+                controller.generator,
+                app.qafl.ui.screens.GeneratorActions(controller::changeGenerator, controller::regenerate, controller::useGenerated),
+            )
+        }
+        is Sheet.ItemMenu -> QaflSheet(onDismiss = { controller.sheet = null }) {
+            app.qafl.ui.screens.ItemMenuContent(
+                hasHistory = sheet.hasHistory,
+                onDuplicate = { controller.duplicate(sheet.item) },
+                onMove = { controller.openFolderPicker(sheet.item.id) },
+                onHistory = { controller.showHistory(sheet.item) },
+                onDelete = { controller.askDelete(sheet.item) },
+            )
+        }
+        is Sheet.Delete -> QaflSheet(onDismiss = { controller.sheet = null }) {
+            app.qafl.ui.screens.DeleteContent(
+                sheet.item.title,
+                sheet.toRecycleBin,
+                onDelete = { controller.delete(sheet.item) },
+                onCancel = { controller.sheet = null },
+            )
+        }
+        is Sheet.Folders -> QaflSheet(onDismiss = { controller.sheet = null }) {
+            app.qafl.ui.screens.FolderPickerContent(controller.folderChoices(), null) { id -> controller.pickFolder(sheet.itemId, id) }
+        }
+        is Sheet.History -> QaflSheet(onDismiss = { controller.sheet = null }) {
+            app.qafl.ui.screens.HistoryContent(sheet.rows) { i -> controller.copyHistory(sheet.itemId, i) }
         }
     }
 }
@@ -209,7 +273,7 @@ private fun MainTabs(controller: AppController, open: OpenVault) {
                         onAttention = { controller.tab = Tab.Safety },
                         onSwitchVault = { controller.sheet = Sheet.Switcher },
                         onLock = controller::lock,
-                        onNewItem = {},
+                        onNewItem = { controller.sheet = Sheet.TypePicker() },
                     ),
                     bottomPadding = 0.dp,
                 )
@@ -301,6 +365,7 @@ private fun ItemPage(controller: AppController, open: OpenVault, id: String) {
             code = code,
             health = health,
             revealed = controller.revealed.toMap(),
+            canEdit = true,
         ),
         actions = ItemActions(
             onBack = { controller.back() },
@@ -310,8 +375,10 @@ private fun ItemPage(controller: AppController, open: OpenVault, id: String) {
             onLargeType = { key -> controller.push(Route.LargeType(id, key)) },
             onOpenSite = { controller.openSite(detail.summary) },
             onShowWifiQr = { controller.showWifiQr(detail.summary) },
-            onEdit = {},
-            onFix = {},
+            onEdit = { controller.startEdit(id) },
+            onFix = { controller.startEdit(id) },
+            onMore = { controller.openItemMenu(detail.summary) },
+            onFavorite = { controller.toggleFavorite(detail.summary) },
         ),
     )
 }
