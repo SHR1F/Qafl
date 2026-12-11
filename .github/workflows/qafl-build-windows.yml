@@ -219,7 +219,7 @@ jobs:
               if (Test-Path $saved) {
                 Copy-Item $saved "$out/$name.txt" -Force
                 Write-Host "QtTest report from the failing run of $name"
-                Get-Content $saved | Where-Object { $_ -match '^(FAIL!|XPASS|Totals:)|^\s+Loc:|^\s+(Actual|Expected)' }
+                Get-Content $saved | Where-Object { $_ -match '^(FAIL!|XPASS|Totals:)|^\s+Loc:|^\s+(Actual|Expected)|failure location' }
                 Get-Content $saved -Tail 3
                 continue
               }

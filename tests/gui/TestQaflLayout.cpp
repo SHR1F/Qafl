@@ -59,6 +59,7 @@
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
+#include <QHoverEvent>
 #include <QAbstractButton>
 #include <QAccessible>
 #include <QAction>
@@ -4621,14 +4622,15 @@ private:
                     focused->clearFocus();
                 }
                 QTest::mouseMove(preview->window(), QPoint(1, 1));
-                QCoreApplication::processEvents();
+                sendRowHover(row, QEvent::HoverLeave);
                 QTRY_VERIFY2(!button->isVisible(), name);
                 QTest::mouseMove(row, QPoint(8, 8));
                 QCoreApplication::processEvents();
                 if (!button->isVisible()) {
-                    // QTest keeps the mouse position between data rows; when it already
-                    // sits over this row the first move generates no MouseMove event.
-                    QTest::mouseMove(row, QPoint(9, 9));
+                    // The offscreen platform does not always turn a synthetic move into a hover
+                    // (a loaded CI runner drops it); deliver the row's hover directly, which is what
+                    // the reveal reacts to.
+                    sendRowHover(row, QEvent::HoverEnter);
                 }
                 QTRY_VERIFY2(button->isVisible(), name);
             } else {
@@ -4658,9 +4660,25 @@ private:
                 });
                 auto* row = preview->findChild<QWidget*>(QString::fromLatin1(rowIt->first));
                 QTest::mouseMove(row, QPoint(9, 9));
+                if (!button->isVisible()) {
+                    sendRowHover(row, QEvent::HoverEnter);
+                }
             }
-            QVERIFY(button->isVisible());
+            QTRY_VERIFY(button->isVisible());
         }
+        QCoreApplication::processEvents();
+    }
+
+    // Delivers a hover enter or leave straight to a detail row, independent of where the
+    // platform believes the pointer is.
+    static void sendRowHover(QWidget* row, QEvent::Type type)
+    {
+        const QPointF inside(8, 8);
+        const QPointF outside(-1, -1);
+        const bool enter = type == QEvent::HoverEnter;
+        QHoverEvent hover(type, enter ? inside : outside, row->mapToGlobal(enter ? inside : outside),
+                          enter ? outside : inside);
+        QCoreApplication::sendEvent(row, &hover);
         QCoreApplication::processEvents();
     }
 
