@@ -27,10 +27,14 @@ const WORDS: &[&str] = &[
     "Lumen", "Harbor", "Cedar", "Atlas", "Nova", "Pixel", "Orbit", "Maple", "Quartz", "River",
     "Summit", "Tide", "Vertex", "Willow", "Zenith", "بنك", "متجر", "بريد", "سفر", "عمل",
 ];
-const KINDS: &[&str] = &["Bank", "Mail", "Shop", "Cloud", "Travel", "Games", "News", "Health"];
+const KINDS: &[&str] = &[
+    "Bank", "Mail", "Shop", "Cloud", "Travel", "Games", "News", "Health",
+];
 
 fn main() {
-    let out = std::env::args().nth(1).expect("usage: speed_vault <out.kdbx>");
+    let out = std::env::args()
+        .nth(1)
+        .expect("usage: speed_vault <out.kdbx>");
     let kdf = KdfSettings::Argon2id(Argon2Settings {
         salt: None,
         version: 0x13,
@@ -48,7 +52,11 @@ fn main() {
         entry.set_title(format!("{word} {kind} {i:05}"));
         entry.set_username(format!("user{i}@site{}.example", i % 997));
         // Not secret: a fixed pattern for a throwaway test vault.
-        entry.set_password(format!("pattern-{:08x}-{}", i.wrapping_mul(2_654_435_761), i % 13));
+        entry.set_password(format!(
+            "pattern-{:08x}-{}",
+            i.wrapping_mul(2_654_435_761),
+            i % 13
+        ));
         entry.set_url(format!("https://login.site{}.example/{i}", i % 997));
         if i % 10 == 0 {
             entry.set_field_protected("otp", "otpauth://totp/x:y?secret=JBSWY3DPEHPK3PXP", true);
