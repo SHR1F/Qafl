@@ -369,7 +369,7 @@ vanilla_login('06-portal-chinese', 'Chinese portal: phone/username/email placeho
   lang='zh-CN', heading='账号登录', submit='登录')
 vanilla_login('07-portal-korean', 'Korean portal: 아이디 and 비밀번호, ids id/pw',
   U(id='id', name='id', ph='아이디', mode='none', maxlength='41', autocap='off'),
-  P(id='pw', name='pw', ph='비밀번호', mode='none', maxlength='16'),
+  P(id='pw', name='pw', ph='비밀번호', mode='none', maxlength='64'),
   lang='ko', heading='로그인', submit='로그인')
 vanilla_login('08-form-without-form', 'Sign-in drawn with divs and no <form> element',
   U(testid='login-email', type='email', aria='Email address', mode='none'),
