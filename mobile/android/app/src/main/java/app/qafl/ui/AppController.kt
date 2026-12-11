@@ -153,14 +153,6 @@ class AppController(private val context: Context, val graph: AppGraph) {
         private set
     private var pendingCreate: Pair<String, ByteArray>? = null
 
-    init {
-        scope.launch {
-            session.open.collect { open ->
-                if (open == null) onLocked()
-            }
-        }
-    }
-
     // ---------------------------------------------------------------- navigation
 
     fun push(route: Route) {
@@ -991,4 +983,14 @@ class AppController(private val context: Context, val graph: AppGraph) {
     }
 
     private fun nowSeconds(): Long = System.currentTimeMillis() / 1000
+
+    // Last in the class: the first collection runs at once (Main.immediate) and may lock,
+    // which touches every piece of state declared above.
+    init {
+        scope.launch {
+            session.open.collect { open ->
+                if (open == null) onLocked()
+            }
+        }
+    }
 }
