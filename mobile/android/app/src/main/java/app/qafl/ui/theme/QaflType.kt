@@ -17,9 +17,11 @@
 
 package app.qafl.ui.theme
 
+import android.content.Context
 import android.content.res.AssetManager
 import android.graphics.Typeface
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -28,8 +30,12 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.AndroidFont
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontLoadingStrategy
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
@@ -55,21 +61,45 @@ object QaflFonts {
         return builder?.build()
     }
 
-    /** The interface family for the current script direction. */
+    /**
+     * The interface family for the current script direction: one fallback chain (Plex Sans,
+     * then Plex Sans Arabic, or the reverse) per weight, so Medium and SemiBold text really
+     * uses the Medium and SemiBold files. A single chained typeface would draw every weight
+     * as Regular, because Compose doesn't re-select inside a typeface it is handed.
+     */
     fun sans(assets: AssetManager, arabicFirst: Boolean): FontFamily {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val latin = platformFamily(assets, "IBMPlexSans")
             val arabic = platformFamily(assets, "IBMPlexSansArabic")
             if (latin != null && arabic != null) {
                 val (first, second) = if (arabicFirst) arabic to latin else latin to arabic
-                val typeface = Typeface.CustomFallbackBuilder(first)
-                    .addCustomFallback(second)
-                    .setSystemFallback("sans-serif")
-                    .build()
-                return FontFamily(typeface)
+                return FontFamily(weights.map { (weight, _) -> ChainedFont(FontWeight(weight), chain(first, second, weight)) })
             }
         }
         return assetFamily(assets, "IBMPlexSansArabic")
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun chain(
+        first: android.graphics.fonts.FontFamily,
+        second: android.graphics.fonts.FontFamily,
+        weight: Int,
+    ): Typeface = Typeface.CustomFallbackBuilder(first)
+        .addCustomFallback(second)
+        .setStyle(android.graphics.fonts.FontStyle(weight, android.graphics.fonts.FontStyle.FONT_SLANT_UPRIGHT))
+        .setSystemFallback("sans-serif")
+        .build()
+
+    /** A Compose font backed by an already-built typeface (one weight of a fallback chain). */
+    @OptIn(ExperimentalTextApi::class)
+    private class ChainedFont(override val weight: FontWeight, val typeface: Typeface) :
+        AndroidFont(FontLoadingStrategy.Blocking, Loader, FontVariation.Settings()) {
+        override val style: FontStyle = FontStyle.Normal
+
+        object Loader : AndroidFont.TypefaceLoader {
+            override fun loadBlocking(context: Context, font: AndroidFont): Typeface? = (font as? ChainedFont)?.typeface
+            override suspend fun awaitLoad(context: Context, font: AndroidFont): Typeface? = (font as? ChainedFont)?.typeface
+        }
     }
 
     /** Plex Mono for passwords and codes. */
