@@ -257,11 +257,11 @@ namespace Qafl::Shell
                 sheetHostLayout->addWidget(sheetFrame, 1);
                 mainSplitter->replaceWidget(1, sheetHost);
                 {
-                    const Qafl::Trace::Scope trace("cold-sidebar-homepage");
+                    const Qafl::Trace::Scope homepageTrace("cold-sidebar-homepage");
                     m_homePage = new Home::Widget(database, m_contentStack);
                 }
                 {
-                    const Qafl::Trace::Scope trace("cold-sidebar-safetypage");
+                    const Qafl::Trace::Scope safetypageTrace("cold-sidebar-safetypage");
                     m_safetyPage = new Watchtower::Widget(m_contentStack);
                 }
                 if (auto* layout = qobject_cast<QVBoxLayout*>(m_listPane->layout())) {
@@ -284,7 +284,7 @@ namespace Qafl::Shell
 #ifdef KPXC_FEATURE_BROWSER
                 BrowserHub::Widget* browserHub = nullptr;
                 {
-                    const Qafl::Trace::Scope trace("cold-sidebar-browserhub");
+                    const Qafl::Trace::Scope browserhubTrace("cold-sidebar-browserhub");
                     browserHub = new BrowserHub::Widget(database, m_browserPageHost);
                 }
                 setBrowserHubWidget(browserHub);

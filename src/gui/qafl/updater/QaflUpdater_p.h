@@ -227,7 +227,7 @@ namespace Qafl::Updater::detail
         }
         // Enforce manual redirects so every hop is checked against isAllowedDownloadUrl().
         request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-        request.setTransferTimeout(timeout);
+        request.setTransferTimeout(static_cast<int>(timeout.count()));
         return request;
     }
 } // namespace Qafl::Updater::detail

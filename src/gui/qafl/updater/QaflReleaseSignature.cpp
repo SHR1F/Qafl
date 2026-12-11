@@ -95,7 +95,7 @@ namespace Qafl::Updater
 #ifdef WITH_BOTAN3
                     Botan::PK_Verifier verifier(publicKey, "Pure");
 #else
-                    Botan::PK_Verifier verifier(publicKey, "Pure", Botan::Signature_Format::Standard);
+                    Botan::PK_Verifier verifier(publicKey, "Pure", Botan::IEEE_1363);
 #endif
                     if (verifier.verify_message(sumsBytes.data(),
                                                 sumsBytes.size(),

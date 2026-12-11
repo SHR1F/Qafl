@@ -765,13 +765,13 @@ namespace Qafl::SiteLogos
                 }
                 state.dispatchScheduled = true;
                 QTimer::singleShot(0, QCoreApplication::instance(), [] {
-                    auto& state = session();
-                    while (!state.active && !state.waiting.isEmpty()) {
-                        if (const auto next = state.waiting.dequeue()) {
+                    auto& dispatch = session();
+                    while (!dispatch.active && !dispatch.waiting.isEmpty()) {
+                        if (const auto next = dispatch.waiting.dequeue()) {
                             next->processNextHost();
                         }
                     }
-                    state.dispatchScheduled = false;
+                    dispatch.dispatchScheduled = false;
                 });
             }
 

@@ -230,15 +230,15 @@ namespace Qafl::Layout
                     return;
                 }
                 auto* database = databaseWidget(m_preview);
-                const QPointer<Entry> entry = m_entry;
-                if (database->currentSelectedEntry() != entry) {
-                    database->entryView()->setCurrentEntry(entry);
+                const QPointer<Entry> current = m_entry;
+                if (database->currentSelectedEntry() != current) {
+                    database->entryView()->setCurrentEntry(current);
                 }
-                if (entry && database->currentSelectedEntry() != entry && entry->group()) {
-                    database->groupView()->setCurrentGroup(entry->group());
-                    database->entryView()->setCurrentEntry(entry);
+                if (current && database->currentSelectedEntry() != current && current->group()) {
+                    database->groupView()->setCurrentGroup(current->group());
+                    database->entryView()->setCurrentEntry(current);
                 }
-                if (entry && database->currentSelectedEntry() == entry) {
+                if (current && database->currentSelectedEntry() == current) {
                     database->switchToEntryEdit();
                 }
             });

@@ -373,7 +373,6 @@ namespace Qafl::Edit::detail
         m_body->addStretch(1);
 
         {
-            const QString recoveryKey = QString::fromLatin1(Watchtower::RecoveryCodesAttribute);
             bool hasCustom = false;
             for (const auto& key : Layout::visibleCustomAttributes(&m_originalAttributes)) {
                 if (!isTotpKey(key) && key != recoveryKey) {
@@ -392,7 +391,7 @@ namespace Qafl::Edit::detail
         });
         connect(more, &QLabel::linkActivated, this, [this] {
             auto open = m_openFullEditor;
-            const auto database = m_database;
+            const auto vault = m_database;
             if (!m_entry) {
                 return;
             }
@@ -402,10 +401,10 @@ namespace Qafl::Edit::detail
                 }
                 m_forwardingToFull = true;
                 retire();
-                const QScopedValueRollback forward(forwardingToFullEditor, database);
+                const QScopedValueRollback forward(forwardingToFullEditor, vault);
                 open();
             } else if (allowLeaving() && m_entry) {
-                const QScopedValueRollback forward(forwardingToFullEditor, database);
+                const QScopedValueRollback forward(forwardingToFullEditor, vault);
                 open();
             }
         });

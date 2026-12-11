@@ -1266,9 +1266,9 @@ private slots:
             QCOMPARE(choice->itemText(2), QString("Never"));
         } else {
             auto neutrals = settings.findChild<QComboBox*>("qaflNeutrals");
-            auto label = settings.findChild<QLabel*>("qaflNeutralsLabel");
-            QVERIFY(neutrals && label);
-            QCOMPARE(label->text(), QStringLiteral("نمط الأسطح"));
+            auto neutralsLabel = settings.findChild<QLabel*>("qaflNeutralsLabel");
+            QVERIFY(neutrals && neutralsLabel);
+            QCOMPARE(neutralsLabel->text(), QStringLiteral("نمط الأسطح"));
             const auto themeLabel = settings.findChild<QLabel*>("qaflThemeLabel");
             QVERIFY(themeLabel);
             QCOMPARE(themeLabel->text(), QStringLiteral("المظهر"));
