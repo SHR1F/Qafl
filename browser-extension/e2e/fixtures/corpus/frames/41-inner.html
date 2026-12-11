@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Embedded sign-in</title><link rel="stylesheet" href="../corpus.css"></head>
+<body style="padding:16px">
+<form id="login" method="post" action="/submit-login">
+  <label for="username">Username</label><input id="username" name="username" autocomplete="username">
+  <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password">
+  <button type="submit">Sign in</button>
+</form>
+<script src="../report.js"></script><script>qaflReport({"username":"#username","password":"#password"});</script>
+</body></html>

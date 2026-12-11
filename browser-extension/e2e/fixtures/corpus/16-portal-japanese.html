@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Japanese portal: ID then password, 次へ</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>ログイン</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    <div id="step-1">
+      <input type="text" id="login_handle" name="handle" placeholder="ID/携帯電話番号/メールアドレス">
+      <button type="button" id="next">次へ</button>
+    </div>
+    <div id="step-2" class="hidden">
+      <p id="who"></p>
+      <input type="password" id="passwd" name="passwd" placeholder="パスワード">
+      <button type="submit" id="sign-in">ログイン</button>
+    </div>
+  </form>
+</main>
+<script>
+  const user = document.querySelector("#login_handle");
+  document.getElementById('next').addEventListener('click', event => {
+    event.preventDefault();
+    if (!user.value) return;
+    document.getElementById('who').textContent = user.value;
+    document.getElementById('step-1').classList.add('hidden');
+    document.getElementById('step-2').classList.remove('hidden');
+  });
+</script>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#login_handle", "password": "#passwd"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "identifier-first", "icon": "#login_handle", "next": "#next", "icon2": "#passwd", "fields": {"username": "#login_handle", "password": "#passwd"}, "state": ["username", "password"], "note": "", "title": "Japanese portal: ID then password, 次へ"}</script>
+</body>
+</html>

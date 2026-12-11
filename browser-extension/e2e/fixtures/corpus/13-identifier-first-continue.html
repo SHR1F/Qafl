@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store: email Continue, password step inserted later</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    <div id="step-1">
+      <label for="ap_email">Email or mobile phone number</label>
+    <input type="email" id="ap_email" name="email" autocomplete="username">
+      <button type="button" id="next">Continue</button>
+    </div>
+    <div id="step-2"></div>
+  </form>
+</main>
+<script>
+  const user = document.querySelector("#ap_email");
+  const step2Html = "<label for=\"ap_password\">Password</label>\n    <input type=\"password\" id=\"ap_password\" name=\"password\" autocomplete=\"current-password\">\n<button type=\"submit\" id=\"sign-in\">Sign in</button>";
+  document.getElementById('next').addEventListener('click', event => {
+    event.preventDefault();
+    if (!user.value) return;
+    const who = document.createElement('p');
+    who.id = 'who';
+    who.textContent = user.value;
+    document.getElementById('step-1').replaceWith(who);
+    setTimeout(() => { document.getElementById('step-2').innerHTML = step2Html; }, 150);
+  });
+</script>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#ap_email", "password": "#ap_password"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "identifier-first", "icon": "#ap_email", "next": "#next", "icon2": "#ap_password", "fields": {"password": "#ap_password"}, "state": ["username", "password"], "note": "", "title": "Store: email Continue, password step inserted later"}</script>
+</body>
+</html>

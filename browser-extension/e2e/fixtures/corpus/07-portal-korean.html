@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Korean portal: 아이디 and 비밀번호, ids id/pw</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>로그인</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    
+    <input type="text" id="id" name="id" placeholder="아이디" maxlength="41" autocapitalize="off">
+    <input type="password" id="pw" name="pw" placeholder="비밀번호" maxlength="64">
+    
+    <button type="submit">로그인</button>
+  </form>
+</main>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#id", "password": "#pw"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "login", "icon": "#id", "fields": {"username": "#id", "password": "#pw"}, "state": ["username", "password"], "note": "", "title": "Korean portal: 아이디 and 비밀번호, ids id/pw"}</script>
+</body>
+</html>

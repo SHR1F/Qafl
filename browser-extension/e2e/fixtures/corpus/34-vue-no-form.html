@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vue app without a &lt;form&gt;</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/vue-3.5.13.global.prod.js"></script>
+</head>
+<body>
+<main id="app">
+  <h1>Sign in</h1>
+  <div class="login-box">
+    <input type="text" id="user" autocomplete="username" placeholder="Username" v-model="s.username">
+    <input type="password" id="pass" autocomplete="current-password" placeholder="Password" v-model="s.password">
+    <button type="submit" id="sign-in">Sign in</button>
+  </div>
+  <pre id="state">{{ JSON.stringify(s) }}</pre>
+</main>
+<script>
+  Vue.createApp({ data: () => ({ step: 1, s: { username: "", password: "" } }) }).mount('#app');
+</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vue", "flow": "login", "icon": "#user", "fields": {"username": "#user", "password": "#pass"}, "state": ["username", "password"], "note": "", "title": "Vue app without a <form>"}</script>
+</body>
+</html>

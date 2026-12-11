@@ -1,0 +1,50 @@
+// Copyright (C) 2026 Qafl contributors
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Where the field icon and the inline menu are attached. A field inside a
+ * modal <dialog> or an open popover sits in the browser's top layer, which
+ * paints above every z-index; UI attached to <html> would be drawn under
+ * the dialog, unclickable, and the menu's visibility check would refuse
+ * every choice. Such UI is attached inside that top-layer element instead.
+ */
+export function overlayParent(field: Element): Element {
+  let node: Element | null = field;
+  while (node) {
+    if (isTopLayer(node)) return node;
+    const parent: Element | null = node.parentElement;
+    if (parent) {
+      node = parent;
+    } else {
+      const root = node.getRootNode();
+      node = root instanceof ShadowRoot ? root.host : null;
+    }
+  }
+  return field.ownerDocument.documentElement;
+}
+
+function isTopLayer(element: Element): boolean {
+  try {
+    if (element.localName === 'dialog' && element.matches(':modal')) return true;
+  } catch {
+    // :modal is unknown to this engine; fall through.
+  }
+  try {
+    if (element.hasAttribute('popover') && element.matches(':popover-open')) return true;
+  } catch {
+    // :popover-open is unknown to this engine.
+  }
+  return false;
+}

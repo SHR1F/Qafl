@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>React game store: fields identified only by class and test id</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/react-18.3.1.min.js"></script>
+<script src="../vendor/react-dom-18.3.1.min.js"></script>
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <div id="root"></div>
+  <pre id="state"></pre>
+</main>
+<script>
+  const h = React.createElement;
+  function App() {
+    const [s, setState] = React.useState({ username: "", password: "" });
+    const [step, setStep] = React.useState(1);
+    const set = (key, value) => setState(prev => Object.assign({}, prev, { [key]: value }));
+    React.useEffect(() => { document.getElementById('state').textContent = JSON.stringify(s); }, [s]);
+    return h('form', { onSubmit: e => e.preventDefault(), noValidate: true }, h('div', { className: 'Field' }, h('span', { className: 'Field-label' }, "Sign in with account name"), h('input', Object.assign({"className": "newlogindialog_TextInput", "data-testid": "account-name", "type": "text"}, { value: s.username, onChange: e => set('username', e.target.value) }))), h('div', { className: 'Field' }, h('span', { className: 'Field-label' }, "Password"), h('input', Object.assign({"className": "newlogindialog_TextInput", "data-testid": "account-password", "type": "password"}, { value: s.password, onChange: e => set('password', e.target.value) }))), h('button', { type: 'submit', id: 'sign-in', disabled: !Object.values(s).every(Boolean) }, "Sign in"));
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+</script>
+<script type="application/json" id="qafl-fixture">{"framework": "react", "flow": "login", "icon": "[data-testid=\"account-name\"]", "fields": {"username": "[data-testid=\"account-name\"]", "password": "[data-testid=\"account-password\"]"}, "state": ["username", "password"], "note": "", "title": "React game store: fields identified only by class and test id"}</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angular: one code field with autocomplete one-time-code</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/angular-20.3.min.js"></script>
+</head>
+<body>
+<main>
+  <h1>Two-factor authentication</h1>
+  <app-login></app-login>
+</main>
+<script>
+  QaflAngular.mount('app-login', { fields: ["otp"], updateOn: "change", template: "<form (ngSubmit)=\"submit()\">\n    <label for=\"totp\">Authentication code</label>\n    <input type=\"text\" id=\"totp\" autocomplete=\"one-time-code\" maxlength=\"6\" inputmode=\"numeric\" name=\"otp\" [(ngModel)]=\"model.otp\">\n    <button type=\"submit\" id=\"sign-in\">Verify</button>\n  </form>\n  <pre id=\"state\">{{ flat }}</pre>" });
+</script>
+<script type="application/json" id="qafl-fixture">{"framework": "angular", "flow": "otp", "icon": "#totp", "fields": {"otp": "#totp"}, "state": ["otp"], "note": "", "title": "Angular: one code field with autocomplete one-time-code"}</script>
+</body>
+</html>

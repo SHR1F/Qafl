@@ -20,6 +20,15 @@ import { collectInputs, collectMatching, containsDeep } from './collect';
 import { hintsOf, hits } from './lexicon';
 import { findOtpGroups, isOtpBox } from './otp';
 
+/**
+ * A form's controls, read through the prototype: a field named "elements"
+ * would otherwise shadow form.elements.
+ */
+function formControls(form: HTMLFormElement): HTMLFormControlsCollection {
+  const getter = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements')?.get;
+  return (getter ? getter.call(form) : form.elements) as HTMLFormControlsCollection;
+}
+
 export interface FormFields {
   username?: HTMLInputElement;
   password?: HTMLInputElement;
@@ -40,8 +49,14 @@ function passesUsable(input: HTMLInputElement, minWidth: number, minHeight: numb
     && computed.opacity !== '0' && (input.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) ?? true);
 }
 
+/**
+ * A field a person can see and type in. 18 px is the floor because an
+ * unstyled input in Chromium is 21 px tall (less at 90 % zoom), and plain
+ * sign-in pages (routers, admin tools, older sites) use unstyled inputs;
+ * honeypot fields are hidden or collapsed well below that.
+ */
 export function usable(input: HTMLInputElement): boolean {
-  return passesUsable(input, 110, 22);
+  return passesUsable(input, 110, 18);
 }
 
 /**
@@ -53,7 +68,7 @@ export function usableOtpBox(input: HTMLInputElement): boolean {
   return passesUsable(input, 20, 20);
 }
 
-function structurallyUsable(input: HTMLInputElement, minWidth = 110, minHeight = 22): boolean {
+function structurallyUsable(input: HTMLInputElement, minWidth = 110, minHeight = 18): boolean {
   if (!input.isConnected || input.disabled || input.readOnly || input.type === 'hidden'
     || input.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
   const size = input.getBoundingClientRect();
@@ -94,8 +109,49 @@ export function scopeFor(input: HTMLInputElement): ParentNode {
       const form = current.closest('form');
       if (form) return form;
     }
-    return root as ParentNode;
+    return actionContainer(input) ?? root as ParentNode;
   }
+}
+
+const ACTION_CONTROLS = 'button, input[type="submit"], input[type="button"], input[type="image"], [role="button"]';
+const MAX_CONTAINER_LEVELS = 6;
+const MAX_CONTAINER_INPUTS = 6;
+const MAX_CONTAINER_ELEMENTS = 400;
+
+function actionText(control: HTMLElement): string {
+  return [control.textContent, control.getAttribute('aria-label'), control.getAttribute('title'),
+    control instanceof HTMLInputElement ? control.value : '']
+    .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * A sign-in drawn without a <form>: the smallest ancestor of the field that
+ * also holds a control saying what the block does ("Sign in", "Next",
+ * "Continue", in any supported language), and only a few inputs. It groups
+ * the block's fields like a form would, so a search box elsewhere on the
+ * page is not mixed in and a lone identifier step is recognised. A control
+ * that names no action (a show-password eye) does not make a container.
+ */
+function actionContainer(input: HTMLInputElement): Element | undefined {
+  let node: Element | null = input.parentElement;
+  const body = input.ownerDocument.body;
+  for (let level = 0; node && level < MAX_CONTAINER_LEVELS; level++) {
+    if (node === body || node === input.ownerDocument.documentElement) return undefined;
+    if (node.getElementsByTagName('*').length > MAX_CONTAINER_ELEMENTS) return undefined;
+    const controls = collectMatching(node, ACTION_CONTROLS);
+    if (controls.some(control => hits(hintsOf([actionText(control)]), 'nextButton'))) {
+      const inputs = collectInputs(node).filter(candidate => candidate.type !== 'hidden');
+      return inputs.length <= MAX_CONTAINER_INPUTS ? node : undefined;
+    }
+    const parent: Element | null = node.parentElement;
+    if (parent) {
+      node = parent;
+    } else {
+      const root = node.getRootNode();
+      node = root instanceof ShadowRoot ? root.host : null;
+    }
+  }
+  return undefined;
 }
 
 function autocompleteTokens(input: HTMLInputElement): string[] {
@@ -118,7 +174,7 @@ export function fieldsIn(scope: ParentNode, anchor?: HTMLInputElement): FormFiel
   if (scope instanceof HTMLFormElement) {
     inputs = collectInputs(scope);
     const seen = new Set(inputs);
-    for (const control of Array.from(scope.elements)) {
+    for (const control of Array.from(formControls(scope))) {
       if (control instanceof HTMLInputElement && !seen.has(control)) {
         seen.add(control);
         inputs.push(control);
@@ -205,9 +261,16 @@ export function fieldsIn(scope: ParentNode, anchor?: HTMLInputElement): FormFiel
   const plainText = (input: HTMLInputElement) => usableByInput.get(input)
     && ['text', ''].includes(input.type) && !kindOf(input) && !scoredByInput.get(input)?.blocked
     && (!input.autocomplete || input.autocomplete === 'off');
-  // Plain text usernames often have no semantic name. Only infer inside an actual sign-in form.
-  if (!fields.username && pw && scope instanceof HTMLFormElement) {
-    fields.username = inputs.slice(0, index(pw)).filter(plainText).at(-1);
+  // The account field of a login sometimes carries no semantic name at
+  // all, or is a phone number (phone-number logins). Infer it only inside
+  // an actual sign-in block (a form, a fieldset or a form-less block with
+  // its own Sign in button), from the field right before the password.
+  const accountLike = (input: HTMLInputElement) => usableByInput.get(input)
+    && ['text', '', 'tel', 'email'].includes(input.type) && !kindOf(input) && !scoredByInput.get(input)?.blocked
+    && !['one-time-code', 'new-password', 'current-password'].includes(input.autocomplete)
+    && !input.autocomplete.startsWith('cc-');
+  if (!fields.username && pw && scope instanceof Element && fields.password) {
+    fields.username = inputs.slice(0, index(pw)).filter(accountLike).at(-1);
   }
   // First step of a multi-step login: a lone field plus a Next/Continue button.
   if (!fields.username && !pw && !fields.otp && scope instanceof Element && hasNextButton(scope)) {
@@ -300,7 +363,7 @@ export function safeFormDestination(input: HTMLInputElement): boolean {
   try {
     const doc = input.ownerDocument;
     return sameSiteDestination(form.getAttribute('action') ?? '', doc)
-      && [...form.elements].every(control => !control.hasAttribute('formaction')
+      && [...formControls(form)].every(control => !control.hasAttribute('formaction')
         || sameSiteDestination(control.getAttribute('formaction') ?? '', doc));
   } catch {
     return false;

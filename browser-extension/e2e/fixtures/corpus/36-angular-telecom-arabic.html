@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angular telecom portal, Arabic RTL, reactive forms on blur</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/angular-20.3.min.js"></script>
+</head>
+<body>
+<main>
+  <h1>تسجيل الدخول</h1>
+  <app-login></app-login>
+</main>
+<script>
+  QaflAngular.mount('app-login', { fields: ["username", "password"], updateOn: "blur", template: "<form (ngSubmit)=\"submit()\">\n    <label for=\"mobile\">رقم الموبايل</label>\n    <input type=\"tel\" id=\"mobile\" autocomplete=\"username\" inputmode=\"tel\" [formControl]=\"form.controls.username\">\n    <label for=\"password\">كلمة السر</label>\n    <input type=\"password\" id=\"password\" autocomplete=\"current-password\" [formControl]=\"form.controls.password\">\n    <button type=\"submit\" id=\"sign-in\">دخول</button>\n  </form>\n  <pre id=\"state\">{{ flat }}</pre>" });
+</script>
+<script type="application/json" id="qafl-fixture">{"framework": "angular", "flow": "login", "icon": "#mobile", "fields": {"username": "#mobile", "password": "#password"}, "state": ["username", "password"], "note": "", "title": "Angular telecom portal, Arabic RTL, reactive forms on blur"}</script>
+</body>
+</html>

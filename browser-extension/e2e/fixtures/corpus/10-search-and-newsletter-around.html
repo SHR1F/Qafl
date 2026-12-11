@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login with a site search box above and a newsletter box below</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    <div role="search"><input type="search" name="q" placeholder="Search the store" aria-label="Search the store"></div>
+    <label for="user">Member ID</label>
+    <input type="text" id="user" name="user" autocomplete="username">
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" autocomplete="current-password">
+    <aside><label for="nl">Get our newsletter</label><input type="email" id="nl" name="newsletter" autocomplete="email"><button type="button">OK</button></aside>
+    <button type="submit">Sign in</button>
+  </form>
+</main>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#user", "password": "#password"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "login", "icon": "#user", "fields": {"username": "#user", "password": "#password"}, "state": ["username", "password"], "note": "The search and newsletter boxes must stay empty.", "title": "Login with a site search box above and a newsletter box below"}</script>
+</body>
+</html>

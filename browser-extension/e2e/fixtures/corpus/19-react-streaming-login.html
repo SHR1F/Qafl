@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>React streaming site: userLoginId with floating labels</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/react-18.3.1.min.js"></script>
+<script src="../vendor/react-dom-18.3.1.min.js"></script>
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <div id="root"></div>
+  <pre id="state"></pre>
+</main>
+<script>
+  const h = React.createElement;
+  function App() {
+    const [s, setState] = React.useState({ username: "", password: "" });
+    const [step, setStep] = React.useState(1);
+    const set = (key, value) => setState(prev => Object.assign({}, prev, { [key]: value }));
+    React.useEffect(() => { document.getElementById('state').textContent = JSON.stringify(s); }, [s]);
+    return h('form', { onSubmit: e => e.preventDefault(), noValidate: true }, h('div', { className: 'float' }, h('input', Object.assign({"id": "id_userLoginId", "name": "userLoginId", "type": "email", "autoComplete": "email"}, { value: s.username, onChange: e => set('username', e.target.value) })), h('label', { htmlFor: "id_userLoginId" }, "Email or mobile number")), h('div', { className: 'float' }, h('input', Object.assign({"id": "id_password", "name": "password", "autoComplete": "password", "type": "password"}, { value: s.password, onChange: e => set('password', e.target.value) })), h('label', { htmlFor: "id_password" }, "Password")), h('button', { type: 'submit', id: 'sign-in', disabled: !Object.values(s).every(Boolean) }, "Sign in"));
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+</script>
+<script type="application/json" id="qafl-fixture">{"framework": "react", "flow": "login", "icon": "#id_userLoginId", "fields": {"username": "#id_userLoginId", "password": "#id_password"}, "state": ["username", "password"], "note": "", "title": "React streaming site: userLoginId with floating labels"}</script>
+</body>
+</html>

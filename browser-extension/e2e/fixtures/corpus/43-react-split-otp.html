@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>React: six code boxes with auto-advance</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/react-18.3.1.min.js"></script>
+<script src="../vendor/react-dom-18.3.1.min.js"></script>
+</head>
+<body>
+<main>
+  <h1>Enter the 6-digit code</h1>
+  <div id="root"></div>
+  <pre id="state"></pre>
+</main>
+<script>
+  const h = React.createElement;
+  function App() {
+    const [digits, setDigits] = React.useState(['', '', '', '', '', '']);
+    const refs = React.useRef([]);
+    React.useEffect(() => {
+      document.getElementById('state').textContent = JSON.stringify({ otp: digits.join('') });
+    }, [digits]);
+    const onChange = (index, value) => {
+      const digit = value.replace(/\D/g, '').slice(-1);
+      setDigits(prev => prev.map((old, at) => at === index ? digit : old));
+      if (digit && refs.current[index + 1]) refs.current[index + 1].focus();
+    };
+    return h('form', { onSubmit: e => e.preventDefault() },
+      h('div', { className: 'otp', role: 'group', 'aria-label': 'Verification code' },
+        digits.map((digit, index) => h('input', {
+          key: index, ref: element => { refs.current[index] = element; }, className: 'code-box',
+          inputMode: 'numeric', maxLength: 1, autoComplete: index === 0 ? 'one-time-code' : 'off',
+          'aria-label': 'Digit ' + (index + 1), value: digit, onChange: e => onChange(index, e.target.value),
+        }))),
+      h('button', { type: 'submit' }, 'Verify'));
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+</script>
+<script type="application/json" id="qafl-fixture">{"framework": "react", "flow": "otp", "icon": ".code-box >> nth=0", "fields": {"otp": ".code-box"}, "state": ["otp"], "title": "React: six code boxes with auto-advance"}</script>
+</body>
+</html>

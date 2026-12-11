@@ -56,7 +56,9 @@ export function createServer({ cert, key, sitesDir, fixturesDir }) {
       const raw = await readFile(file);
       const body = extname(file) === '.html'
         ? Buffer.from(raw.toString('utf8').replaceAll('{{PORT}}', port), 'utf8') : raw;
-      const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+      const types = {
+        '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+      };
       response.writeHead(200, {
         'content-type': types[extname(file)] ?? 'application/octet-stream',
         'cache-control': 'no-store',

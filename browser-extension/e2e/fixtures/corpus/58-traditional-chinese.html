@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-TW" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traditional Chinese portal: 帳號 and 密碼</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>會員登入</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    
+    <input type="text" id="acct" name="acct" placeholder="帳號">
+    <input type="password" id="pwd" name="pwd" placeholder="密碼">
+    
+    <button type="submit">登入</button>
+  </form>
+</main>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#acct", "password": "#pwd"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "login", "icon": "#acct", "fields": {"username": "#acct", "password": "#pwd"}, "state": ["username", "password"], "note": "", "title": "Traditional Chinese portal: 帳號 and 密碼"}</script>
+</body>
+</html>

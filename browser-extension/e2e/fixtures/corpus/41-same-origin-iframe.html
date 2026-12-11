@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login form inside a same-origin iframe</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Account</h1>
+  <iframe id="login-frame" src="frames/41-inner.html" title="Sign in" style="width:440px;height:360px;border:1px solid #ccc;border-radius:8px"></iframe>
+</main>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "login", "frame": "#login-frame", "icon": "#username", "fields": {"username": "#username", "password": "#password"}, "state": ["username", "password"], "title": "Login form inside a same-origin iframe"}</script>
+</body>
+</html>

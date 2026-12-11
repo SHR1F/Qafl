@@ -55,15 +55,17 @@ describe('fill gating', () => {
     expect([email.value, first.value, confirm.value]).toEqual(['a@b.example', 'Gen-1234', 'Gen-1234']);
   });
 
-  it('change-password form keeps the current field and fills the new pair', () => {
+  it('change-password form: a saved login fills the current field, a generated one the new pair', () => {
     const [current, next, confirm] = markup(`<form>
       <input type="password" autocomplete="current-password">
       <input type="password" autocomplete="new-password">
       <input type="password" name="confirmPassword"></form>`);
     const fields = fieldsIn(scopeFor(next), next);
     expect(fields.password).toBe(current);
-    expect(fillFields(fields, { password: 'brand-new-1' })).toBe(true);
-    expect([current.value, next.value, confirm.value]).toEqual(['', 'brand-new-1', 'brand-new-1']);
+    expect(fillFields(fields, { password: 'saved-old-1' })).toBe(true);
+    expect([current.value, next.value, confirm.value]).toEqual(['saved-old-1', '', '']);
+    expect(fillFields(fields, { generated: 'brand-new-1' })).toBe(true);
+    expect([current.value, next.value, confirm.value]).toEqual(['saved-old-1', 'brand-new-1', 'brand-new-1']);
   });
 
   it('respects maxlength and refuses hidden, disabled and readonly fields', () => {

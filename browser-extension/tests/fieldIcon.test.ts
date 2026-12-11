@@ -32,6 +32,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  // Tests that stand in for hit testing must not leak it to the next test.
+  delete (document as unknown as { elementsFromPoint?: unknown }).elementsFromPoint;
 });
 
 function input(html = '<input type="password" autocomplete="current-password">'): HTMLInputElement {
@@ -114,6 +116,39 @@ describe('field icon', () => {
     el.dispatchEvent(new Event('focus'));
     expect(host.style.visibility).toBe('visible');
     expect(host.style.left).toBe('280px'); // 312 - 32: one step inwards
+    detach();
+  });
+
+  it('a field inside an open shadow root is not mistaken for a page control', () => {
+    document.body.innerHTML = '<div id="host"></div>';
+    const hostElement = document.getElementById('host')!;
+    // A real open shadow root for the page's component (the suite's stub
+    // only stands in for the icon's own closed root).
+    (Element.prototype.attachShadow as unknown as { mockRestore(): void }).mockRestore();
+    const root = hostElement.attachShadow({ mode: 'open' });
+    root.innerHTML = '<input type="password" autocomplete="current-password">';
+    const el = root.querySelector('input')!;
+    // Document-level hit testing reports the shadow host, not the input.
+    Object.defineProperty(document, 'elementsFromPoint', {
+      value: () => [hostElement, document.body],
+      configurable: true,
+    });
+    const detach = attachFieldIcon(el, 'password', vi.fn());
+    el.focus();
+    el.dispatchEvent(new Event('focus'));
+    expect(hostOf(el).style.visibility).toBe('visible');
+    detach();
+  });
+
+  it('shows at once for a field that is already under the pointer when it is detected', () => {
+    const el = input();
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+      return selector === ':hover' ? this === el : matches.call(this, selector);
+    });
+    const detach = attachFieldIcon(el, 'password', vi.fn());
+    expect(hostOf(el).style.visibility).toBe('visible');
+    expect(hostOf(el).style.opacity).toBe('1');
     detach();
   });
 

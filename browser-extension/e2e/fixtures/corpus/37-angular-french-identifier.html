@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angular portal, French: Continuer</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/angular-20.3.min.js"></script>
+</head>
+<body>
+<main>
+  <h1>S&#x27;identifier</h1>
+  <app-login></app-login>
+</main>
+<script>
+  QaflAngular.mount('app-login', { fields: ["username", "password"], updateOn: "change", template: "<form (ngSubmit)=\"submit()\">\n    @if (!step2) {\n      <label for=\"login\">Adresse e-mail ou numéro de mobile</label>\n    <input type=\"email\" id=\"login\" autocomplete=\"username\" name=\"username\" [(ngModel)]=\"model.username\">\n      <button type=\"button\" id=\"next\" (click)=\"step2 = !!model.username\">Continuer</button>\n    } @else {\n      <p id=\"who\">{{ model.username }}</p>\n      <label for=\"password\">Mot de passe</label>\n    <input type=\"password\" id=\"password\" autocomplete=\"current-password\" name=\"password\" [(ngModel)]=\"model.password\">\n      <button type=\"submit\" id=\"sign-in\">Se connecter</button>\n    }\n  </form>\n  <pre id=\"state\">{{ flat }}</pre>" });
+</script>
+<script type="application/json" id="qafl-fixture">{"framework": "angular", "flow": "identifier-first", "icon": "#login", "fields": {"password": "#password"}, "state": ["username", "password"], "note": "", "next": "#next", "icon2": "#password", "title": "Angular portal, French: Continuer"}</script>
+</body>
+</html>

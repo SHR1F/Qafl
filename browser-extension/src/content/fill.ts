@@ -261,7 +261,10 @@ export function fillFields(
     focusTarget = fields.username;
   }
 
-  const newPasswordValue = data.generated ?? data.password;
+  // A saved login belongs in the current-password field; new-password
+  // fields get a generated password, or the saved one only on a sign-up
+  // form that has no current-password field.
+  const newPasswordValue = data.generated ?? (fields.password ? undefined : data.password);
   if (fields.newPasswords.length && newPasswordValue) {
     for (const target of fields.newPasswords) {
       if (fillValue(target, newPasswordValue, written)) {

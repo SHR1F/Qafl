@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egyptian wallet: phone number and password, no autocomplete</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>تسجيل الدخول</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    
+    <label for="msisdn">رقم الموبايل</label>
+    <input type="tel" id="msisdn" name="msisdn" inputmode="tel">
+    <label for="secret">كلمة السر</label>
+    <input type="password" id="secret" name="secret">
+    
+    <button type="submit">دخول</button>
+  </form>
+</main>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#msisdn", "password": "#secret"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "login", "icon": "#msisdn", "fields": {"username": "#msisdn", "password": "#secret"}, "state": ["username", "password"], "note": "", "title": "Egyptian wallet: phone number and password, no autocomplete"}</script>
+</body>
+</html>

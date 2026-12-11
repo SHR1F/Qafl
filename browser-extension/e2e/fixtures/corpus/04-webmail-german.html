@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>German webmail: E-Mail-Adresse and Passwort</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Anmelden</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    
+    <label for="freemailLoginUsername">E-Mail-Adresse</label>
+    <input type="email" id="freemailLoginUsername" name="username" autocomplete="email">
+    <label for="freemailLoginPassword">Passwort</label>
+    <input type="password" id="freemailLoginPassword" name="password">
+    
+    <button type="submit">Login</button>
+  </form>
+</main>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#freemailLoginUsername", "password": "#freemailLoginPassword"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "login", "icon": "#freemailLoginUsername", "fields": {"username": "#freemailLoginUsername", "password": "#freemailLoginPassword"}, "state": ["username", "password"], "note": "", "title": "German webmail: E-Mail-Adresse and Passwort"}</script>
+</body>
+</html>

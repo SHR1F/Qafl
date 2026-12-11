@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>React chat app: aria labels, no autocomplete, no ids</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/react-18.3.1.min.js"></script>
+<script src="../vendor/react-dom-18.3.1.min.js"></script>
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <div id="root"></div>
+  <pre id="state"></pre>
+</main>
+<script>
+  const h = React.createElement;
+  function App() {
+    const [s, setState] = React.useState({ username: "", password: "" });
+    const [step, setStep] = React.useState(1);
+    const set = (key, value) => setState(prev => Object.assign({}, prev, { [key]: value }));
+    React.useEffect(() => { document.getElementById('state').textContent = JSON.stringify(s); }, [s]);
+    return h('div', { className: 'login-box' }, h('input', Object.assign({"name": "email", "aria-label": "Email or Phone Number", "type": "text"}, { value: s.username, onChange: e => set('username', e.target.value) })), h('input', Object.assign({"name": "password", "aria-label": "Password", "type": "password"}, { value: s.password, onChange: e => set('password', e.target.value) })), h('button', { type: 'submit', id: 'sign-in', disabled: !Object.values(s).every(Boolean) }, "Log In"));
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+</script>
+<script type="application/json" id="qafl-fixture">{"framework": "react", "flow": "login", "icon": "input[name=\"email\"]", "fields": {"username": "input[name=\"email\"]", "password": "input[name=\"password\"]"}, "state": ["username", "password"], "note": "", "title": "React chat app: aria labels, no autocomplete, no ids"}</script>
+</body>
+</html>

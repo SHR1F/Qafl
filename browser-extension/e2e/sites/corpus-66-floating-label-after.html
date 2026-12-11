@@ -1,0 +1,6 @@
+<form action="/login" method="post">
+  <div class="form-floating"><input id="f1" type="text" class="form-control" placeholder=" "><label>Username</label></div>
+  <div class="form-floating"><input id="f2" type="password" class="form-control" placeholder=" "><label>Password</label></div>
+  <button class="btn" type="submit">Sign in</button>
+</form>
+<script type="application/json" id="expect">{"intent": "login", "username": "f1", "password": "f2", "newPasswords": [], "otp": null, "otpGroup": null, "kinds": {"f1": "username", "f2": "password"}}</script>

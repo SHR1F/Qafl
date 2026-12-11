@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verification code field labelled only by text</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Check your phone</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    
+    <label for="verification_code">Verification code</label>
+    <input type="text" id="verification_code" name="code" maxlength="6" inputmode="numeric">
+    
+    <button type="submit">Verify</button>
+  </form>
+</main>
+<script src="report.js"></script>
+<script>qaflReport({"otp": "#verification_code"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "otp", "icon": "#verification_code", "fields": {"otp": "#verification_code"}, "state": ["otp"], "note": "", "title": "Verification code field labelled only by text"}</script>
+</body>
+</html>

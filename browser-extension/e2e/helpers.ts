@@ -360,11 +360,26 @@ export function fixtureUrl(host: string, name: string): string {
 export async function clickFieldIcon(page: Page, field: Locator, frame: Page | Frame = page): Promise<void> {
   await field.scrollIntoViewIfNeeded();
   await field.hover();
-  const icon = frame.locator('[data-qafl-field-icon]').filter({ visible: true });
-  await expect(icon).toHaveCount(1, { timeout: 10_000 });
   // The field's box and the icon's box are both reported in page
-  // coordinates, so frames need no offset arithmetic here.
-  const box = await icon.boundingBox();
+  // coordinates, so frames need no offset arithmetic here. Another field
+  // that keeps focus also shows its icon, so take the one on this field.
+  const icons = frame.locator('[data-qafl-field-icon]').filter({ visible: true });
+  const found: { box?: { x: number; y: number; width: number; height: number } } = {};
+  await expect.poll(async () => {
+    const fieldBox = await field.boundingBox();
+    if (!fieldBox) return false;
+    for (const icon of await icons.all()) {
+      const candidate = await icon.boundingBox();
+      if (!candidate) continue;
+      const centreY = candidate.y + candidate.height / 2;
+      if (centreY >= fieldBox.y && centreY <= fieldBox.y + fieldBox.height) {
+        found.box = candidate;
+        return true;
+      }
+    }
+    return false;
+  }, { message: 'the Qafl icon shows on the field', timeout: 10_000 }).toBe(true);
+  const box = found.box;
   if (!box) throw new Error('Field icon has no box');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);

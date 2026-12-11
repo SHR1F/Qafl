@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plain admin page with unstyled inputs (21 px tall)</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<div style="font: 13px sans-serif">
+  <p>Administrator login</p>
+  <form method="post" action="/submit-login" style="all: revert">
+    <table style="all: revert"><tr><td>User Name:</td><td><input style="all: revert" type="text" name="usr" id="usr"></td></tr>
+    <tr><td>Password:</td><td><input style="all: revert" type="password" name="pws" id="pws"></td></tr></table>
+    <input style="all: revert" type="submit" value="Login">
+  </form>
+</div>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#usr", "password": "#pws"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "login", "icon": "#usr", "fields": {"username": "#usr", "password": "#pws"}, "state": ["username", "password"], "title": "Plain admin page with unstyled inputs (21 px tall)"}</script>
+</body>
+</html>

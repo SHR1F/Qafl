@@ -15,6 +15,7 @@
 
 import type { FieldKind } from '../../shared/contract';
 import { icon } from '../../shared/ui';
+import { overlayParent } from './layer';
 import { languageOf, t } from './strings';
 
 /**
@@ -66,9 +67,17 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
   button.setAttribute('aria-haspopup', 'dialog');
   button.dataset.qaflKind = kind;
   shadow.append(style, button);
-  doc.documentElement.append(host);
+  overlayParent(input).append(host);
 
-  let inputHover = false;
+  // The field may already be under the pointer when it is detected (a step
+  // of a multi-step form that just appeared), with no pointerenter to come.
+  let inputHover = (() => {
+    try {
+      return input.matches(':hover');
+    } catch {
+      return false;
+    }
+  })();
   let iconHover = false;
   let focused = doc.activeElement === input;
   let detached = false;
@@ -80,11 +89,24 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
     return input.closest('[dir="rtl"]') !== null || doc.documentElement.dir === 'rtl';
   };
 
+  // The field and the shadow hosts around it: document-level hit testing
+  // reports a field inside an open shadow root as its host element.
+  const fieldChain = (): Set<Element> => {
+    const chain = new Set<Element>([input]);
+    let root = input.getRootNode();
+    while (root instanceof ShadowRoot) {
+      chain.add(root.host);
+      root = root.host.getRootNode();
+    }
+    return chain;
+  };
+
   const overlapsPageIcon = (x: number, y: number): boolean => {
     if (!view || typeof view.document.elementsFromPoint !== 'function') return false;
     const stack = view.document.elementsFromPoint(x, y);
+    const field = fieldChain();
     for (const element of stack) {
-      if (element === host || element === input) return false;
+      if (element === host || field.has(element)) return false;
       // Anything stacked above the field at the icon's spot is the page's own.
       if (element === doc.documentElement || element === doc.body) return false;
       return true;
@@ -94,6 +116,10 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
 
   const update = () => {
     if (detached) return;
+    // Follow the field into or out of the top layer (a modal dialog that
+    // opened or closed since the icon was attached).
+    const parent = overlayParent(input);
+    if (host.parentElement !== parent) parent.append(host);
     button.setAttribute('aria-label', label());
     const rect = input.getBoundingClientRect();
     const shown = input.isConnected && rect.width > 0 && rect.height >= 20

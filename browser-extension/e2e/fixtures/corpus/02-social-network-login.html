@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Social network: email/phone + pass, no autocomplete</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    
+    <input type="text" id="email" name="email" placeholder="Email address or phone number">
+    <input type="password" id="pass" name="pass" placeholder="Password">
+    <p><a class="link" href="#forgot">Forgotten password?</a></p>
+    <button type="submit">Log in</button>
+  </form>
+</main>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#email", "password": "#pass"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "login", "icon": "#email", "fields": {"username": "#email", "password": "#pass"}, "state": ["username", "password"], "note": "", "title": "Social network: email/phone + pass, no autocomplete"}</script>
+</body>
+</html>
