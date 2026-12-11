@@ -655,7 +655,7 @@ namespace Qafl::Layout
                 splitter->setHandleWidth(HandleWidth);
             }
             {
-                const Qafl::Trace::Scope trace("cold-layout-tagssection");
+                const Qafl::Trace::Scope tagsTrace("cold-layout-tagssection");
                 polishTagsSection(groupSplitter, tagView, tagsTitle);
             }
             if (auto layout = qobject_cast<QVBoxLayout*>(previewSplitter->parentWidget()->layout())) {
@@ -678,7 +678,7 @@ namespace Qafl::Layout
             QObject::connect(vault, &DatabaseWidget::databaseUnlocked, vault, [vaultPtr, done, applyActivePolish] {
                 if (vaultPtr && !*done) {
                     *done = true;
-                    const Qafl::Trace::Scope trace("cold-layout-polish-deferred");
+                    const Qafl::Trace::Scope deferredTrace("cold-layout-polish-deferred");
                     applyActivePolish();
                 }
             });
