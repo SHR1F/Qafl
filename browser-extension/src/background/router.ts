@@ -25,6 +25,7 @@ import type { SettingsPatch } from '../shared/settings';
 import type { Filler, FrameRegistry } from './fill';
 import type { SavePipeline } from './savePipeline';
 import type { Session } from './session';
+import { PersistedMap } from './sessionStore';
 
 export interface RouterDeps {
   session: Session;
@@ -39,6 +40,8 @@ export interface RouterDeps {
   writeDirect(value: string): Promise<void>;
   armBackgroundClear(hash: string, delayMs: number): void;
   armOffscreen(hash: string, delayMs: number): Promise<boolean>;
+  /** Open inline-menu sessions; persisted so a worker restart keeps them. */
+  menuSessions?: PersistedMap<MenuSession>;
 }
 
 interface SenderLike {
@@ -60,7 +63,7 @@ interface ContentContext {
   crossOrigin: boolean;
 }
 
-interface MenuSession {
+export interface MenuSession {
   tabId: number;
   frameId: number;
   url: string;
@@ -83,7 +86,7 @@ const FIELD_KINDS = new Set<string>(['username', 'password', 'newPassword', 'otp
 const FORM_INTENTS = new Set<string>(['login', 'signup', 'changePassword', 'otp', 'identifierFirst']);
 const SECRET_FIELDS = new Set<string>(['username', 'password', 'totp', 'notes']);
 
-const menus = new Map<string, MenuSession>();
+const memoryMenus = new PersistedMap<MenuSession>('menu:');
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -140,14 +143,21 @@ function extensionPagePath(sender: SenderLike, runtimeId: string): string | unde
   }
 }
 
-function menuSession(token: string): MenuSession | undefined {
-  const session = menus.get(token);
+async function menuSession(menus: PersistedMap<MenuSession>, token: string): Promise<MenuSession | undefined> {
+  const session = await menus.get(token);
   if (!session) return undefined;
   if (session.expiresAt <= Date.now()) {
-    menus.delete(token);
+    await menus.delete(token);
     return undefined;
   }
   return session;
+}
+
+async function purgeExpiredMenus(menus: PersistedMap<MenuSession>): Promise<void> {
+  const now = Date.now();
+  for (const [token, session] of await menus.entries()) {
+    if (session.expiresAt <= now) await menus.delete(token);
+  }
 }
 
 function validGeneratorOptions(value: unknown): GeneratorOptions | undefined {
@@ -403,39 +413,44 @@ async function handleMenuMessage(
 ): Promise<boolean> {
   const token = boundedString(message.token, 256);
   if (!token) return false;
+  const menus = deps.menuSessions ?? memoryMenus;
   if (type === 'menuOpen') {
     if (!context) return false;
     const kind = boundedString(message.kind, 32);
     const url = boundedString(message.url, 2048);
     if (!kind || !url) return false;
-    menus.set(token, {
+    await purgeExpiredMenus(menus);
+    await menus.set(token, {
       tabId: context.tabId, frameId: context.frameId, url,
       kind, expiresAt: Date.now() + 120_000,
     });
     return true;
   }
-  const session = menuSession(token);
+  const session = await menuSession(menus, token);
   if (!session) return false;
   const senderTabId = sender.tab?.id;
   if (senderTabId !== session.tabId) return false;
   if (context && context.frameId !== session.frameId) return false;
   switch (type) {
     case 'menuClose':
-      menus.delete(token);
+      await menus.delete(token);
       return true;
     case 'promptDone':
-      menus.delete(token);
+      await menus.delete(token);
       await deps.pipeline.clearDraft(session.tabId).catch(() => {});
       return true;
     case 'menuSelect': {
       const uuid = boundedString(message.uuid, 128);
       if (!uuid || message.isTrusted !== true) return false;
+      // A choice consumes the menu: one token, one fill.
+      await menus.delete(token);
       const kind = session.kind === 'otp' ? 'otp' : 'login';
       return deps.filler.fillIntoFrame(session.tabId, session.frameId, session.url, uuid, kind);
     }
     case 'menuUseGenerated': {
       const password = boundedString(message.password, 512);
       if (!password || message.isTrusted !== true) return false;
+      await menus.delete(token);
       return deps.filler.fillGeneratedFrame(session.tabId, session.frameId, password);
     }
     default:

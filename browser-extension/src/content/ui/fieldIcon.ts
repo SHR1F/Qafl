@@ -25,7 +25,7 @@ import { languageOf, t } from './strings';
  * button itself lives in a closed shadow root. Position is refreshed through
  * a ResizeObserver on the field plus scroll/resize listeners, throttled with
  * requestAnimationFrame, and the icon hides itself when the page already has
- * an element at its spot (checked with elementsFromPoint).
+ * an element at every spot it tries (checked with elementsFromPoint).
  */
 export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen: () => void): () => void {
   const doc = input.ownerDocument;
@@ -105,10 +105,22 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
       host.style.setProperty('visibility', 'hidden', 'important');
       return;
     }
+    // The trailing edge first; when the page has its own control there (a
+    // show-password eye, a clear button), step inwards past it, up to two
+    // icon widths, rather than leaving the field without a Qafl icon.
     const inset = 4;
-    const x = isRtl() ? rect.left + inset : rect.right - 24 - inset;
+    const rtl = isRtl();
     const y = rect.top + (rect.height - 24) / 2;
-    if (overlapsPageIcon(x + 12, y + 12)) {
+    let x: number | undefined;
+    for (let step = 0; step < 3; step++) {
+      const candidate = rtl ? rect.left + inset + step * 32 : rect.right - 24 - inset - step * 32;
+      if (candidate < rect.left || candidate + 24 > rect.right) break;
+      if (!overlapsPageIcon(candidate + 12, y + 12)) {
+        x = candidate;
+        break;
+      }
+    }
+    if (x === undefined) {
       host.style.setProperty('opacity', '0', 'important');
       host.style.setProperty('pointer-events', 'none', 'important');
       host.style.setProperty('visibility', 'hidden', 'important');

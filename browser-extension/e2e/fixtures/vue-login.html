@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vue sign-in (v-model)</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 48px; }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; }
+  input { width: 320px; height: 40px; padding: 0 40px 0 10px; box-sizing: border-box; font-size: 16px; }
+</style>
+<script src="vendor/vue-3.5.13.global.prod.js"></script>
+</head>
+<body>
+<h1>Log in</h1>
+<div id="app">
+  <form @submit.prevent>
+    <label for="username">Username or email</label>
+    <input id="username" name="login" autocomplete="username" v-model.trim="username">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" v-model="password">
+    <button type="submit" :disabled="!username || !password">Log in</button>
+  </form>
+  <pre id="state">{{ JSON.stringify({ username, password }) }}</pre>
+</div>
+<script>
+  Vue.createApp({ data: () => ({ username: '', password: '' }) }).mount('#app');
+</script>
+</body>
+</html>

@@ -96,7 +96,7 @@ EntrySummary = { uuid, title, username, url, group, database, hasTotp, hasPasske
 **Field icon:**
 - a 16 px Qafl mark inside the trailing edge of each detected username, password or one-time-code field
 - shown only while the field is hovered or focused, at 60 % opacity, and 100 % on hover
-- clicking it opens the inline menu; it never covers the page's own icons (2 px gap; the icon is hidden if it would overlap a child element)
+- clicking it opens the inline menu; it never covers the page's own icons: when the page has a control at the trailing edge (a show-password eye), the icon steps inwards past it, up to two steps of 32 px, and hides only when every spot is taken
 - the user can turn it off per site
 
 **Inline menu**, an iframe of 320 px wide that hangs under the field, flipping above it when there is no room:
@@ -122,7 +122,13 @@ EntrySummary = { uuid, title, username, url, group, database, hasTotp, hasPasske
 - **Form intent:** login (1 password field), signup (2 new passwords, or new-password plus email), change password (current plus new), OTP only, identifier-first step (a username field with no password, with a submit button), and search or newsletter, which is ignored.
 - **Walks:** open shadow roots, same-origin iframes, and dynamically inserted forms (a `MutationObserver` batched with `requestIdleCallback`, under 2 ms per batch).
 - **Multi-step login:** the username typed on step 1 is remembered for 2 minutes per tab and used to pick the login on step 2.
-- **Filling:** the native value setter, then `input` and `change` events, which works with React, Vue and Angular. It respects `maxlength` and moves focus after filling, as a user would. It never fills hidden or off-screen fields.
+- **Filling:**
+  - Each field is filled the way typing reaches a page: focus, `keydown`/`keypress` (no key named), `beforeinput`, the native value setter (which bypasses React's value tracker), `input`, `keyup`, `change`. React, Vue, Angular (including `updateOn: 'blur'`) and plain listeners all see it. It respects `maxlength`, ends with focus on the last field, and never fills hidden or off-screen fields.
+  - The fill goes to the field the person chose from: the inline menu pins its field when a login is picked, and a field the page replaced on re-render is followed to its successor (same id, then name, then `autocomplete`).
+  - After filling, the content script waits for the page's next render and checks every value. A field a framework reset is written once more through the browser's editing path (`insertText`, which raises real input events). The fill answers the background with whether the values stuck; a frame that filled nothing passes the fill on to the next candidate frame.
+  - A form whose action is script-handled (`javascript:`, empty or `#`), or posts to the page's own host or a parent or child of it, is filled. Any other destination, or an https page posting to http, is refused.
+  - Menu sessions and the tab's frame list are kept in `chrome.storage.session`, so a choice made after the MV3 worker was stopped still fills. A choice consumes its menu token.
+  - The menu does not reopen on the focus a fill or the menu's own focus hand-back leaves behind.
 - **Matching:** registrable domain (a public-suffix list is bundled), then exact host, then the port. Desktop entries' extra URLs count. Subdomain matches rank below exact host matches.
 - **Corpus:** `e2e/sites/` holds at least 40 fixture pages covering each intent, each language family, shadow DOM, iframes, split OTP, SPA navigation and error pages. The vitest classifier tests run on the same HTML. Target: at least 95 % of fixtures correct, measured and printed by the test.
 

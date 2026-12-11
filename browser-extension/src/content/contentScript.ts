@@ -25,7 +25,8 @@ import { captureErrorSnapshot, watchLoginOutcome } from './detect/submitOutcome'
 import type { LoginOutcomeWatch } from './detect/submitOutcome';
 import { PageScanner } from './detect/scanner';
 import type { ScanSnapshot } from './detect/scanner';
-import { GestureTracker, fillFields } from './fill';
+import { GestureTracker, fillFields, liveInput, verifyFill } from './fill';
+import type { FillTarget } from './fill';
 import { startPasskeyRelay } from './passkeyRelay';
 import { attachFieldIcon, closeInlineMenu, openInlineMenu, showSavePrompt } from './ui/index';
 
@@ -78,6 +79,26 @@ function start() {
   let outcomeWatch: LoginOutcomeWatch | undefined;
   let lastCapture: { scope: ParentNode; at: number } | undefined;
   let rememberedIdentifier: { value: string; until: number } | undefined;
+  // The field the user opened the inline menu from, pinned when they choose
+  // an item so the fill lands there even if focus moved or the page
+  // re-rendered the field in the meantime.
+  let pinnedField: { input: HTMLInputElement; until: number } | undefined;
+  // Our own fill and the menu's focus hand-back raise focus events; the menu
+  // must not pop open again on them.
+  let menuQuietUntil = 0;
+
+  function quietMenu(ms: number): void {
+    menuQuietUntil = Math.max(menuQuietUntil, Date.now() + ms);
+  }
+
+  function openMenu(input: HTMLInputElement, kind: FieldKind): void {
+    openInlineMenu(input, kind, location.href, {
+      onSelect: anchor => {
+        pinnedField = { input: anchor, until: Date.now() + 15_000 };
+        quietMenu(2000);
+      },
+    });
+  }
 
   if (window === window.top) startPasskeyRelay();
 
@@ -128,7 +149,7 @@ function start() {
       if (icons.has(input)) continue;
       const detach = attachFieldIcon(input, kind, () => {
         gestures.markExternalGesture();
-        openInlineMenu(input, kind, location.href);
+        openMenu(input, kind);
       });
       icons.set(input, { kind, detach });
     }
@@ -235,9 +256,9 @@ function start() {
   }
 
   function maybeOpenMenuOnFocus(input: HTMLInputElement, kind: FieldKind): void {
-    if (!settings.openMenuOnFocus) return;
+    if (!settings.openMenuOnFocus || Date.now() < menuQuietUntil) return;
     void matchesFor(location.href).then(count => {
-      if (count > 0 && deepActiveInput() === input) openInlineMenu(input, kind, location.href);
+      if (count > 0 && deepActiveInput() === input && Date.now() >= menuQuietUntil) openMenu(input, kind);
     }).catch(() => {});
   }
 
@@ -261,7 +282,7 @@ function start() {
     }
     const kind = kindOf(input);
     if (event.key === 'ArrowDown' && kind) {
-      openInlineMenu(input, kind, location.href);
+      openMenu(input, kind);
       return;
     }
     if (event.key === 'Enter' && (kind === 'password' || kind === 'newPassword') && !input.form) {
@@ -301,13 +322,46 @@ function start() {
     if (event.isTrusted) gestures.markPageGesture();
   }, true);
 
+  /**
+   * Where a fill goes: the field the user chose from (pinned by the menu),
+   * else the focused field, else the page's main detected form. A pinned
+   * or focused field that the page replaced is followed to its successor.
+   */
   function fillScope(): { scope: ParentNode; anchor?: HTMLInputElement } {
-    const active = deepActiveInput();
-    if (active && kindOf(active)) return { scope: scopeFor(active), anchor: active };
-    const snapshot = scanner.snapshot;
-    const primary = snapshot?.scopes.find(scope => scope.intent !== 'ignore');
+    const pinned = pinnedField && pinnedField.until > Date.now() ? pinnedField.input : undefined;
+    pinnedField = undefined;
+    for (const candidate of [pinned, deepActiveInput()]) {
+      const live = candidate && liveInput(candidate);
+      if (live && kindOf(live)) return { scope: scopeFor(live), anchor: live };
+    }
+    let snapshot = scanner.snapshot;
+    const connected = (scope: ParentNode) => !(scope instanceof Node) || scope.isConnected;
+    if (snapshot && !snapshot.scopes.every(scope => connected(scope.scope))) snapshot = scanner.scanNow();
+    const primary = snapshot?.scopes.find(scope => scope.intent !== 'ignore' && connected(scope.scope));
     if (primary) return { scope: primary.scope };
     return { scope: document };
+  }
+
+  async function runFill(message: Extract<BackgroundEvent, { type: 'fill' | 'fillGenerated' }>): Promise<boolean> {
+    // Popup, menu and keyboard-command fills arrive mediated by the
+    // background; that arrival is the external user gesture.
+    gestures.markExternalGesture();
+    quietMenu(2000);
+    closeInlineMenu();
+    const { scope, anchor } = fillScope();
+    const fields = fieldsIn(scope, anchor);
+    const written: FillTarget[] = [];
+    const filled = message.type === 'fill'
+      ? fillFields(fields, {
+        username: message.username, password: message.password, otp: message.totp,
+      }, gestures, written)
+      : fillFields(fields, { generated: message.password }, gestures, written);
+    if (!filled) return false;
+    // Frameworks may put the old value back on their next render; check,
+    // and write once more with the editing strategy when they did.
+    const stuck = await verifyFill(written);
+    quietMenu(1000);
+    return stuck;
   }
 
   chrome.runtime.onMessage.addListener((message: BackgroundEvent, sender, sendResponse) => {
@@ -322,18 +376,8 @@ function start() {
       return;
     }
     if (message.type === 'fill' || message.type === 'fillGenerated') {
-      // Popup, menu and keyboard-command fills arrive mediated by the
-      // background; that arrival is the external user gesture.
-      gestures.markExternalGesture();
-      const { scope, anchor } = fillScope();
-      const fields = fieldsIn(scope, anchor);
-      const filled = message.type === 'fill'
-        ? fillFields(fields, {
-          username: message.username, password: message.password, otp: message.totp,
-        }, gestures)
-        : fillFields(fields, { generated: message.password }, gestures);
-      sendResponse(filled);
-      return;
+      runFill(message).then(sendResponse, () => sendResponse(false));
+      return true;
     }
   });
 

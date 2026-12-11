@@ -16,6 +16,7 @@
 import type { BackgroundEvent, FieldKind, FormIntent } from '../shared/contract';
 import { hostOf, registrableDomain } from '../shared/psl';
 import type { Session } from './session';
+import type { KeyValueArea } from './sessionStore';
 
 /** A frame (from its fieldsDetected report) that can receive fills. */
 export interface FrameInfo {
@@ -30,9 +31,19 @@ export interface FrameInfo {
 
 export class FrameRegistry {
   private frames = new Map<string, FrameInfo>();
+  private hydrated = new Set<number>();
+
+  /**
+   * `area` (chrome.storage.session in the extension) keeps the list across
+   * service-worker restarts, so a fill a minute after the page loaded still
+   * finds the frame that holds the form.
+   */
+  constructor(private readonly area?: KeyValueArea) {}
 
   record(frame: FrameInfo): void {
     this.frames.set(frame.tabId + ':' + frame.frameId, frame);
+    this.hydrated.add(frame.tabId);
+    void this.persist(frame.tabId);
   }
 
   /** Forget a tab's frames (navigation or tab close). */
@@ -41,6 +52,30 @@ export class FrameRegistry {
     for (const key of this.frames.keys()) {
       if (key.startsWith(prefix)) this.frames.delete(key);
     }
+    this.hydrated.add(tabId);
+    void this.area?.remove('frames:' + tabId).catch(() => {});
+  }
+
+  /** Load a tab's frames from session storage after a worker restart. */
+  async hydrate(tabId: number): Promise<void> {
+    if (!this.area || this.hydrated.has(tabId)) return;
+    this.hydrated.add(tabId);
+    try {
+      const stored = (await this.area.get('frames:' + tabId))['frames:' + tabId];
+      if (!Array.isArray(stored)) return;
+      for (const frame of stored as FrameInfo[]) {
+        const key = tabId + ':' + frame.frameId;
+        if (frame.tabId === tabId && !this.frames.has(key)) this.frames.set(key, frame);
+      }
+    } catch {
+      // Storage unavailable: the top frame stays the default target.
+    }
+  }
+
+  private async persist(tabId: number): Promise<void> {
+    if (!this.area) return;
+    const list = [...this.frames.values()].filter(frame => frame.tabId === tabId);
+    await this.area.set({ ['frames:' + tabId]: list }).catch(() => {});
   }
 
   /**
@@ -63,6 +98,15 @@ export class FrameRegistry {
     if (!ordered.some(frame => frame.frameId === 0)) ordered.push(top);
     return ordered;
   }
+}
+
+/**
+ * A content script answers a fill with true or false. Only an explicit
+ * false means "nothing filled here"; a frame from an older build that
+ * answers nothing is treated as filled, as before.
+ */
+function filledReply(reply: unknown): boolean {
+  return reply !== false;
 }
 
 export function originOf(url: string): string {
@@ -155,6 +199,7 @@ export class Filler {
     const secrets = await this.deps.session.entrySecrets(
       uuid, kind === 'otp' ? ['totp'] : ['username', 'password'],
     );
+    await this.deps.frames.hydrate(tabId);
     const candidates = this.deps.frames.candidates(tabId, tabUrl, kind)
       .filter(frame => siteMatches(summary.url, frame.url) && crossOriginAllowed(frame.url, tabUrl));
     for (const frame of candidates) {
@@ -163,8 +208,9 @@ export class Filler {
         : { type: 'fill', uuid, username: secrets.username, password: secrets.password };
       if (kind === 'otp' && !secrets.totp) return false;
       try {
-        await this.deps.sendToFrame(tabId, frame.frameId, event);
-        return true;
+        // The content script answers false when nothing in that frame could
+        // be filled (or the value did not stick); try the next frame then.
+        if (filledReply(await this.deps.sendToFrame(tabId, frame.frameId, event))) return true;
       } catch {
         // No content script in that frame; try the next candidate.
       }
@@ -190,8 +236,7 @@ export class Filler {
       ? { type: 'fill', uuid, totp: secrets.totp }
       : { type: 'fill', uuid, username: secrets.username, password: secrets.password };
     try {
-      await this.deps.sendToFrame(tabId, frameId, event);
-      return true;
+      return filledReply(await this.deps.sendToFrame(tabId, frameId, event));
     } catch {
       return false;
     }
@@ -199,8 +244,7 @@ export class Filler {
 
   async fillGeneratedFrame(tabId: number, frameId: number, password: string): Promise<boolean> {
     try {
-      await this.deps.sendToFrame(tabId, frameId, { type: 'fillGenerated', password });
-      return true;
+      return filledReply(await this.deps.sendToFrame(tabId, frameId, { type: 'fillGenerated', password }));
     } catch {
       return false;
     }
@@ -210,11 +254,13 @@ export class Filler {
     const tab = await this.deps.getTab(tabId).catch(() => undefined);
     const tabUrl = tab?.url ?? '';
     if (!tabUrl) return false;
+    await this.deps.frames.hydrate(tabId);
     const candidates = this.deps.frames.candidates(tabId, tabUrl, 'generated');
     for (const frame of candidates) {
       try {
-        await this.deps.sendToFrame(tabId, frame.frameId, { type: 'fillGenerated', password });
-        return true;
+        if (filledReply(await this.deps.sendToFrame(tabId, frame.frameId, { type: 'fillGenerated', password }))) {
+          return true;
+        }
       } catch {
         // Try the next candidate.
       }

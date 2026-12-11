@@ -343,3 +343,52 @@ export function totpCode(secret: string, at: number): string {
 export function totpCodesAround(secret: string, at = Date.now()): string[] {
   return [at - 30000, at, at + 30000].map(instant => totpCode(secret, instant));
 }
+
+// --- Real icon-and-menu fills (the path a person takes) ---
+
+/** The URL of a page in the real-world fill corpus (e2e/fixtures). */
+export function fixtureUrl(host: string, name: string): string {
+  return siteUrl(host, '/fixtures/' + name);
+}
+
+/**
+ * Hover a field so its Qafl icon shows, then click the icon with a real,
+ * trusted mouse click. The icon host is a light-DOM element the page can
+ * see (its button sits in a closed shadow root), so its box is readable;
+ * `frame` is the frame that holds the field (the page itself by default).
+ */
+export async function clickFieldIcon(page: Page, field: Locator, frame: Page | Frame = page): Promise<void> {
+  await field.scrollIntoViewIfNeeded();
+  await field.hover();
+  const icon = frame.locator('[data-qafl-field-icon]').filter({ visible: true });
+  await expect(icon).toHaveCount(1, { timeout: 10_000 });
+  // The field's box and the icon's box are both reported in page
+  // coordinates, so frames need no offset arithmetic here.
+  const box = await icon.boundingBox();
+  if (!box) throw new Error('Field icon has no box');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/**
+ * Pick a login in the open inline menu by its username, with a real click.
+ * The menu ignores clicks sooner than 300 ms after it appears (the
+ * clickjacking guard), so wait for that before clicking once.
+ */
+export async function pickMenuLogin(page: Page, username: string): Promise<void> {
+  const frame = await menuFrame(page);
+  const row = frame.locator('.entry-row', { hasText: username }).first();
+  await expect(row).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(400);
+  await row.click();
+}
+
+/** The page's own record of what its framework state holds (#state JSON). */
+export async function pageState(target: Page | Frame): Promise<Record<string, string>> {
+  const text = await target.locator('#state').textContent({ timeout: 5_000 }).catch(() => '');
+  try {
+    return JSON.parse(text || '{}') as Record<string, string>;
+  } catch {
+    return {};
+  }
+}

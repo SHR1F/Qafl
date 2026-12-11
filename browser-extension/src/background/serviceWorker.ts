@@ -24,7 +24,8 @@ import { Filler, FrameRegistry } from './fill';
 import { SavePipeline } from './savePipeline';
 import type { SessionStorageLike } from './savePipeline';
 import { handleMessage } from './router';
-import type { RouterDeps } from './router';
+import type { MenuSession, RouterDeps } from './router';
+import { PersistedMap, sessionArea } from './sessionStore';
 import { Session } from './session';
 import type { Pairing } from './session';
 
@@ -92,7 +93,8 @@ const session = new Session({
   onChanged: broadcastSession,
 });
 
-const frames = new FrameRegistry();
+const frames = new FrameRegistry(sessionArea());
+const menuSessions = new PersistedMap<MenuSession>('menu:', sessionArea());
 
 const filler = new Filler({
   session,
@@ -121,6 +123,7 @@ const routerDeps: RouterDeps = {
   writeDirect: value => navigator.clipboard.writeText(value),
   armBackgroundClear: (hash, delayMs) => armBackgroundTimer(hash, delayMs),
   armOffscreen: armOffscreenClear,
+  menuSessions,
 };
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {

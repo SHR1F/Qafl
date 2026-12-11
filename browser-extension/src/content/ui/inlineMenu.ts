@@ -14,6 +14,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import type { FieldKind } from '../../shared/contract';
+import { liveInput } from '../fill';
 import { extensionUrl, frameData, messageFromFrame, notifyBackground, randomToken } from './frames';
 import { languageOf, t } from './strings';
 import { authorizeMenuClick } from './visibility';
@@ -29,8 +30,17 @@ import type { MenuGate } from './visibility';
 
 const MENU_WIDTH = 320;
 
+export interface InlineMenuHooks {
+  /**
+   * Called when a choice passed the gate, before focus returns to the field
+   * and before the fill arrives, so the caller can pin the field it fills.
+   */
+  onSelect?: (anchor: HTMLInputElement) => void;
+}
+
 interface OpenMenu extends MenuGate {
   anchor: HTMLInputElement;
+  hooks: InlineMenuHooks;
   iframe: HTMLIFrameElement;
   height: number;
   observer?: IntersectionObserver;
@@ -40,7 +50,9 @@ interface OpenMenu extends MenuGate {
 
 let open: OpenMenu | undefined;
 
-export function openInlineMenu(anchor: HTMLInputElement, kind: FieldKind, url: string): void {
+export function openInlineMenu(
+  anchor: HTMLInputElement, kind: FieldKind, url: string, hooks: InlineMenuHooks = {},
+): void {
   closeInlineMenu();
   const doc = anchor.ownerDocument;
   const view = doc.defaultView;
@@ -68,7 +80,7 @@ export function openInlineMenu(anchor: HTMLInputElement, kind: FieldKind, url: s
   iframe.style.height = '120px';
 
   const menu: OpenMenu = {
-    token, anchor, iframe, visibleAt: Date.now(),
+    token, anchor, hooks, iframe, visibleAt: Date.now(),
     height: 120, intersectionTracked: false, pending: false,
   };
   open = menu;
@@ -87,7 +99,12 @@ export function openInlineMenu(anchor: HTMLInputElement, kind: FieldKind, url: s
   position();
 }
 
-export function closeInlineMenu(): void {
+/**
+ * Close the menu. `notify: false` is used after a choice: the background
+ * consumes the menu's token when it fills, and a separate close message
+ * could otherwise race the fill and cancel it.
+ */
+export function closeInlineMenu(options: { notify?: boolean } = {}): void {
   const menu = open;
   if (!menu) return;
   open = undefined;
@@ -104,8 +121,9 @@ export function closeInlineMenu(): void {
   window.removeEventListener('message', onMessage);
   const focusInMenu = doc.activeElement === menu.iframe;
   menu.iframe.remove();
-  notifyBackground({ type: 'menuClose', token: menu.token });
-  if (focusInMenu && menu.anchor.isConnected) menu.anchor.focus();
+  if (options.notify !== false) notifyBackground({ type: 'menuClose', token: menu.token });
+  const back = liveInput(menu.anchor);
+  if (focusInMenu && back) back.focus();
 }
 
 function schedulePosition(): void {
@@ -123,6 +141,16 @@ function schedulePosition(): void {
 function position(): void {
   const menu = open;
   if (!menu) return;
+  // Frameworks replace a field on re-render (a blur validation pass is
+  // enough); follow the field that took its place instead of closing.
+  if (!menu.anchor.isConnected) {
+    const replacement = liveInput(menu.anchor);
+    if (replacement) {
+      menu.resizeObserver?.disconnect();
+      menu.anchor = replacement;
+      menu.resizeObserver?.observe(replacement);
+    }
+  }
   const { anchor, iframe } = menu;
   const doc = anchor.ownerDocument;
   const view = doc.defaultView;
@@ -249,10 +277,15 @@ function onMessage(event: MessageEvent): void {
       return;
     }
     if (data.type === 'qafl:menu-select' && typeof data.uuid === 'string') {
+      menu.hooks.onSelect?.(menu.anchor);
       notifyBackground({ type: 'menuSelect', token: menu.token, uuid: data.uuid, isTrusted });
     } else if (data.type === 'qafl:menu-generated' && typeof data.password === 'string') {
+      menu.hooks.onSelect?.(menu.anchor);
       notifyBackground({ type: 'menuUseGenerated', token: menu.token, password: data.password, isTrusted });
+    } else {
+      closeInlineMenu();
+      return;
     }
-    closeInlineMenu();
+    closeInlineMenu({ notify: false });
   }
 }

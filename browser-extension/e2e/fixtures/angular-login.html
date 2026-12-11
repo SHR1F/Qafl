@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Angular sign-in (ngModel and reactive forms)</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 48px; }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; }
+  input { width: 320px; height: 40px; padding: 0 40px 0 10px; box-sizing: border-box; font-size: 16px; }
+</style>
+<script src="vendor/angular-20.3.min.js"></script>
+</head>
+<body>
+<h1>Sign in</h1>
+<app-login></app-login>
+<script>
+  // Username: template-driven ngModel. Password: reactive FormControl that
+  // only updates on blur, as many Angular apps configure for validation.
+  QaflAngular.mount('app-login', {
+    fields: ['username', 'password'],
+    updateOn: 'blur',
+    template: `
+      <form (ngSubmit)="submit()">
+        <label for="username">Email</label>
+        <input id="username" name="username" type="email" autocomplete="username" [(ngModel)]="model.username"
+          [ngModelOptions]="{ updateOn: 'change' }">
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" [formControl]="form.controls.password">
+        <button type="submit">Sign in</button>
+      </form>
+      <pre id="state">{{ '{' }}"username":"{{ model.username }}","password":"{{ form.controls.password.value }}"{{ '}' }}</pre>`,
+  });
+</script>
+</body>
+</html>

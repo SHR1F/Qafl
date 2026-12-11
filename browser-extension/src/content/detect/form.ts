@@ -268,14 +268,40 @@ export function classifyScope(scope: ParentNode, anchor?: HTMLInputElement): Cla
   return { scope, fields, intent, kinds };
 }
 
+/**
+ * Where a form would send what is filled into it. Script-handled actions
+ * (javascript:, an empty action or a fragment) never leave the page. A
+ * network action must stay on the page's own site: the same host, or a
+ * parent or child of it (www.example.com posting to example.com, or the
+ * reverse), and never downgrade from https to http.
+ */
+function sameSiteDestination(action: string, doc: Document): boolean {
+  const raw = action.trim();
+  if (!raw || raw.startsWith('#') || /^javascript:/i.test(raw)) return true;
+  const here = doc.location;
+  let target: URL;
+  try {
+    target = new URL(raw, doc.baseURI);
+  } catch {
+    return false;
+  }
+  if (target.protocol === 'javascript:') return true;
+  if (target.origin === here.origin) return true;
+  if (target.protocol !== 'https:' && !(target.protocol === 'http:' && here.protocol === 'http:')) return false;
+  const pageHost = here.hostname.toLowerCase();
+  const actionHost = target.hostname.toLowerCase();
+  if (!pageHost.includes('.') || !actionHost.includes('.')) return pageHost === actionHost;
+  return actionHost === pageHost || actionHost.endsWith('.' + pageHost) || pageHost.endsWith('.' + actionHost);
+}
+
 export function safeFormDestination(input: HTMLInputElement): boolean {
   const form = input.form;
   if (!form) return true;
   try {
-    const here = input.ownerDocument.location.origin;
-    return new URL(form.action).origin === here
+    const doc = input.ownerDocument;
+    return sameSiteDestination(form.getAttribute('action') ?? '', doc)
       && [...form.elements].every(control => !control.hasAttribute('formaction')
-        || new URL(control.getAttribute('formaction') || form.action, input.ownerDocument.baseURI).origin === here);
+        || sameSiteDestination(control.getAttribute('formaction') ?? '', doc));
   } catch {
     return false;
   }
