@@ -82,6 +82,7 @@ add_unit_test(NAME testqaflsafetysummary SOURCES TestQaflSafetySummary.cpp LIBS 
 add_dependencies(testqaflsafetysummary translations) # QAFL-HOOK: exercise Arabic safety summary translations
 add_unit_test(NAME testqafldialogs SOURCES TestQaflDialogs.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: test Qafl generator and settings
 add_dependencies(testqafldialogs translations) # QAFL-HOOK: exercise Arabic dialog translations
+add_unit_test(NAME testqaflmessagebox SOURCES TestQaflMessageBox.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: standard message box button texts
 add_dependencies(testqaflwelcome translations) # QAFL-HOOK: exercise Arabic onboarding translations
 add_unit_test(NAME testqaflbrand SOURCES TestQaflBrand.cpp LIBS ${TEST_LIBRARIES})
 target_compile_definitions(testqaflbrand PRIVATE QAFL_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

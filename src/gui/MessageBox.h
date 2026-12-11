@@ -130,7 +130,6 @@ private:
                              Action action = MessageBox::None,
                              QCheckBox* checkbox = nullptr);
 
-    static QString stdButtonText(QMessageBox::StandardButton button);
 };
 
 #endif // KEEPASSX_MESSAGEBOX_H

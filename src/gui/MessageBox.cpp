@@ -18,7 +18,10 @@
 
 #include "MessageBox.h"
 
+#include "gui/styles/qafl/QaflTrace.h" // QAFL-HOOK: start-up trace scope
+
 #include <QCheckBox>
+#include <QDialogButtonBox> // QAFL-HOOK: standard button texts
 #include <QHash>
 #include <QLayout>
 #include <QMap>
@@ -37,6 +40,13 @@ QMap<MessageBox::Button, std::pair<QString, QMessageBox::ButtonRole>> MessageBox
 
 void MessageBox::initializeButtonDefs()
 {
+    const Qafl::Trace::Scope trace("messagebox-button-texts"); // QAFL-HOOK: time the standard button texts
+    // QAFL-HOOK: read every standard button's text from one button box. Building one QMessageBox per
+    // button took about 19 s at the installed app's first start on Windows CI, before its window showed.
+    QDialogButtonBox buttonHost; // QAFL-HOOK
+    const auto stdButtonText = [&buttonHost](QMessageBox::StandardButton button) { // QAFL-HOOK
+        return buttonHost.addButton(static_cast<QDialogButtonBox::StandardButton>(button))->text(); // QAFL-HOOK
+    }; // QAFL-HOOK
     m_buttonDefs = QMap<Button, std::pair<QString, QMessageBox::ButtonRole>>{
         // Reimplementation of Qt StandardButtons
         {Ok, {stdButtonText(QMessageBox::Ok), QMessageBox::ButtonRole::AcceptRole}},
@@ -72,12 +82,6 @@ void MessageBox::initializeButtonDefs()
     };
 }
 
-QString MessageBox::stdButtonText(QMessageBox::StandardButton button)
-{
-    QMessageBox buttonHost;
-    return buttonHost.addButton(button)->text();
-}
-
 MessageBox::Button MessageBox::messageBox(QWidget* parent,
                                           QMessageBox::Icon icon,
                                           const QString& title,
@@ -104,6 +108,9 @@ MessageBox::Button MessageBox::messageBox(QWidget* parent,
             msgBoxWindow->setTransientParent(m_overrideParent);
         }
 
+        if (m_buttonDefs.isEmpty()) { // QAFL-HOOK: button texts are read on the first message box, not at start-up
+            initializeButtonDefs(); // QAFL-HOOK
+        } // QAFL-HOOK
         for (uint64_t b = First; b <= Last; b <<= 1) {
             if (b & buttons) {
                 QString buttonText = m_buttonDefs[static_cast<Button>(b)].first;

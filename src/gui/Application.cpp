@@ -217,10 +217,7 @@ void Application::bootstrap(const QString& uiLanguage)
         const Qafl::Trace::Scope filterTrace("cold-bootstrap-native-filter"); // QAFL-HOOK
         osUtils->registerNativeEventFilter();
     } // QAFL-HOOK
-    {                                                                      // QAFL-HOOK
-        const Qafl::Trace::Scope buttonsTrace("cold-bootstrap-button-defs"); // QAFL-HOOK
-        MessageBox::initializeButtonDefs();
-    } // QAFL-HOOK
+    // QAFL-HOOK: MessageBox reads its button texts when it first shows a message box, not here.
 
 #ifdef Q_OS_MACOS
     // Force showing icons and shortcuts in menus with macOS
