@@ -59,11 +59,11 @@ async function openPopup(page: Page, look: Look): Promise<void> {
   await page.waitForTimeout(500);
 }
 
-async function menuShot(page: Page, name: string): Promise<void> {
+async function menuShot(page: Page, name: string, host: Page | Frame = page): Promise<void> {
   const frame = await menuFrame(page);
   await frame.locator('body').waitFor();
   await page.waitForTimeout(600);
-  const box = await page.locator('iframe[src*="menu.html"]').boundingBox();
+  const box = await host.locator('iframe[src*="menu.html"]').boundingBox();
   if (!box) throw new Error('The menu has no box');
   const x = Math.max(0, box.x - 24);
   const y = Math.max(0, box.y - 64);
@@ -112,7 +112,8 @@ for (const look of LOOKS) {
     await pickMenuLogin(page, 'ida@qafl-auth.test');
     const menu = await menuFrame(page);
     await expect(menu.locator('.confirm-fill')).toBeVisible();
-    await menuShot(page, `menu-cross-site-${look}`);
+    // The menu for a field inside a frame lives in that frame's document.
+    await menuShot(page, `menu-cross-site-${look}`, idp);
   });
 }
 
