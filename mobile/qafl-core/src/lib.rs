@@ -39,15 +39,22 @@ mod xml_read;
 mod xml_write;
 
 pub mod compat;
+pub mod domain;
 pub mod error;
+pub mod health;
+pub mod item_type;
 pub mod kdf;
 pub mod key;
 pub mod merge;
 pub mod model;
+pub mod passgen;
+pub mod search;
 pub mod secret;
 pub mod time;
+pub mod totp;
 pub mod variant;
 
+pub use domain::{DomainIndex, Matches};
 pub use error::{Error, Result};
 pub use kdf::{AesKdfSettings, Argon2Settings, KdfSettings};
 pub use key::CompositeKey;
@@ -57,6 +64,7 @@ pub use model::{
     CustomDataItem, CustomIcon, DeletedObject, Entry, EntryField, Group, MemoryProtection,
     Metadata, TimeInfo, TriState, Vault, XmlFragment,
 };
+pub use search::SearchIndex;
 pub use secret::SecretString;
 pub use time::KdbxTime;
 pub use variant::{VariantMap, VariantValue};

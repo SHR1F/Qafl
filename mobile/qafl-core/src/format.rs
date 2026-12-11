@@ -514,7 +514,32 @@ impl Vault {
     /// [`Error::InvalidKey`]). KDBX 3.x and older return
     /// [`Error::UnsupportedVersion`].
     pub fn open(bytes: &[u8], key: &CompositeKey) -> Result<Self> {
+        Self::open_with_memory_limit(bytes, key, u64::MAX)
+    }
+
+    /// The key derivation settings from the header, read without a key
+    /// and without deriving anything, so the app can explain a heavy
+    /// KDF before it tries (MOBILE.md §7).
+    pub fn peek_kdf(bytes: &[u8]) -> Result<KdfSettings> {
+        Ok(parse_header(bytes)?.kdf)
+    }
+
+    /// [`Vault::open`], but refuse with [`Error::KdfMemoryTooHigh`]
+    /// before deriving when the vault's Argon2 memory cost is above
+    /// `max_kdf_memory_bytes`.
+    pub fn open_with_memory_limit(
+        bytes: &[u8],
+        key: &CompositeKey,
+        max_kdf_memory_bytes: u64,
+    ) -> Result<Self> {
         let header = parse_header(bytes)?;
+        let required = header.kdf.memory_bytes();
+        if required > max_kdf_memory_bytes {
+            return Err(Error::KdfMemoryTooHigh {
+                required_bytes: required,
+                allowed_bytes: max_kdf_memory_bytes,
+            });
+        }
         let transformed = header.kdf.transform(&key.raw_key())?;
         let base_key = hmac_base_key(&header.master_seed, &transformed);
         let checksums = bytes
