@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -230,7 +231,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun RowShell(icon: ImageVector, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun RowShell(icon: ImageVector, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     val c = Qafl.colors
     Row(
         modifier
