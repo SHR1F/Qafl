@@ -3,6 +3,25 @@
 All notable changes to Qafl are listed here. Full release notes with download verification steps live in
 [`docs/releases/`](docs/releases/). Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-11
+
+Feature release. [Release notes](docs/releases/v1.4.0.md)
+
+### Added
+- Browser extension 2.1: fills reliably on React, Vue and Angular sites, verifies each fill, and survives background restarts.
+- Smarter sign-in detection (formless sign-in boxes, unlinked labels, phone logins, dialogs, shadow DOM) with a 58-page test corpus.
+- Confirmation before filling into a frame from another site.
+- "Balanced" density, the default for new installs.
+
+### Changed
+- Item view hides empty fields and shows websites as their domain.
+- Quick Access search is about twice as fast on large vaults.
+- Extension popup, menu and save prompt use the identity C look.
+
+### Fixed
+- Switching theme left the top bar, list header, sidebar and Lock button in the old theme.
+- Recycle Bin icon, "Last edited" truncation, Home dividers, the Settings scroll bar, and Arabic spacing and dates.
+
 ## [1.3.1] - 2026-12-11
 
 Bug-fix release. [Release notes](docs/releases/v1.3.1.md)
