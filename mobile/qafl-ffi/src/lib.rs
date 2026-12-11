@@ -37,7 +37,9 @@ use qafl_core::health::{self, Quality};
 use qafl_core::item_type::{self, TYPE_ATTRIBUTE};
 use qafl_core::model::{Entry, Group};
 use qafl_core::passgen::{self, PassphraseOptions, PasswordOptions};
+use qafl_core::passkey;
 use qafl_core::safety::{self, SafetyReport};
+use qafl_core::scan;
 use qafl_core::search::{split_tags, SearchIndex};
 use qafl_core::{
     tile, totp, Argon2Settings, Cipher, CompositeKey, Compression, Error, KdbxTime, KdfSettings,
@@ -81,6 +83,10 @@ pub enum QaflError {
     /// No item with that id.
     #[error("no such item")]
     NotFound,
+    /// A passkey the phone cannot use: an algorithm or key type other
+    /// than ES256 and EdDSA (for example an RSA passkey from the desktop).
+    #[error("unsupported passkey")]
+    UnsupportedPasskey,
     /// Input that cannot be used (the reason is a fixed English text).
     #[error("invalid input: {reason}")]
     Invalid {
@@ -117,6 +123,96 @@ impl From<Error> for QaflError {
 }
 
 type Result<T> = std::result::Result<T, QaflError>;
+
+/// Why a scanned QR code gave no one-time codes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ScanProblem {
+    /// Not a one-time code QR code.
+    NotACode,
+    /// A counter-based (HOTP) code, which Qafl does not make.
+    CounterBased,
+    /// A damaged Google Authenticator export.
+    Unreadable,
+}
+
+/// One code found in a scanned QR code, without its secret.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ScannedCodeView {
+    /// The issuer ("Lumen Bank"), possibly empty.
+    pub issuer: String,
+    /// The account, possibly empty.
+    pub account: String,
+    /// Digits per code (5 for Steam).
+    pub digits: u32,
+    /// Seconds per code.
+    pub period: u32,
+    /// An existing item without a code that looks like this account
+    /// (same title as the issuer), suggested as the place to add it.
+    pub suggested_item: Option<String>,
+}
+
+/// What reading a QR code found.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ScanPreview {
+    /// The codes, in the QR code's order. Empty when `problem` is set.
+    pub codes: Vec<ScannedCodeView>,
+    /// Why nothing was found.
+    pub problem: Option<ScanProblem>,
+}
+
+/// Where one scanned code goes: onto an existing item, or a new one.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ScanTarget {
+    /// Index into `ScanPreview::codes`.
+    pub index: u32,
+    /// The item to add the code to; `None` makes a new login item.
+    pub item_id: Option<String>,
+}
+
+/// A passkey that can answer a sign-in request.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct PasskeyMatch {
+    /// The item holding it.
+    pub item_id: String,
+    /// The item's title.
+    pub title: String,
+    /// The passkey's account name.
+    pub username: String,
+    /// Base64url credential ID.
+    pub credential_id: String,
+    /// Whether the phone can sign with it (P-256 or Ed25519 key).
+    pub supported: bool,
+}
+
+/// A request to create a passkey, already checked against the caller.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct PasskeyCreate {
+    /// Relying party ID ("example.com").
+    pub rp_id: String,
+    /// The site's display name for itself.
+    pub rp_name: String,
+    /// The site's user ID, base64url.
+    pub user_id: String,
+    /// The account name.
+    pub user_name: String,
+    /// Requested COSE algorithms in order of preference.
+    pub algorithms: Vec<i64>,
+    /// The client data JSON (empty when only a hash is known).
+    pub client_data_json: String,
+    /// The client data hash a privileged browser supplied.
+    pub client_data_hash: Option<Vec<u8>>,
+    /// The origin shown on a new item ("https://example.com").
+    pub origin: String,
+}
+
+/// A new passkey: where it was stored and the response for the caller.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct PasskeyCreated {
+    /// The item that now holds the passkey.
+    pub item_id: String,
+    /// The registration response JSON.
+    pub response_json: String,
+}
 
 /// The desktop's password quality bands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -427,6 +523,48 @@ fn set_favorite_tag(entry: &mut Entry, favorite: bool) {
         tags.push(FAVORITE_TAG.to_owned());
     }
     entry.tags = tags.join(",");
+}
+
+fn passkey_error(error: passkey::PasskeyError) -> QaflError {
+    match error {
+        passkey::PasskeyError::UnsupportedAlgorithm | passkey::PasskeyError::UnsupportedKey => {
+            QaflError::UnsupportedPasskey
+        }
+        passkey::PasskeyError::InvalidRequest => QaflError::Invalid {
+            reason: "invalid passkey request".to_owned(),
+        },
+        passkey::PasskeyError::Random => QaflError::Invalid {
+            reason: "random source failed".to_owned(),
+        },
+    }
+}
+
+fn client_data(json: String, hash: Option<Vec<u8>>) -> Result<passkey::ClientData> {
+    let hash = match hash {
+        Some(bytes) => {
+            Some(
+                <[u8; 32]>::try_from(bytes.as_slice()).map_err(|_| QaflError::Invalid {
+                    reason: "client data hash must be 32 bytes".to_owned(),
+                })?,
+            )
+        }
+        None => None,
+    };
+    Ok(passkey::ClientData { json, hash })
+}
+
+fn scanned(text: Vec<u8>) -> std::result::Result<Vec<scan::ScannedCode>, scan::ScanProblem> {
+    let text = Zeroizing::new(text);
+    let text = std::str::from_utf8(&text).map_err(|_| scan::ScanProblem::NotACode)?;
+    scan::parse_scanned(text)
+}
+
+fn scan_problem(problem: scan::ScanProblem) -> ScanProblem {
+    match problem {
+        scan::ScanProblem::NotACode => ScanProblem::NotACode,
+        scan::ScanProblem::CounterBased => ScanProblem::CounterBased,
+        scan::ScanProblem::Unreadable => ScanProblem::Unreadable,
+    }
 }
 
 fn utf8(bytes: Vec<u8>) -> Result<Zeroizing<String>> {
@@ -1266,6 +1404,207 @@ impl QaflVault {
         })
     }
 
+    /// Read a scanned QR code (its text as UTF-8, wiped here) and say
+    /// what it holds, without adding anything.
+    pub fn preview_scan(&self, text: Vec<u8>) -> Result<ScanPreview> {
+        let codes = match scanned(text) {
+            Ok(codes) => codes,
+            Err(problem) => {
+                return Ok(ScanPreview {
+                    codes: Vec::new(),
+                    problem: Some(scan_problem(problem)),
+                })
+            }
+        };
+        self.with(|state| {
+            let mut views = Vec::with_capacity(codes.len());
+            for code in &codes {
+                let wanted = code.title().trim().to_lowercase();
+                let mut suggested = None;
+                if !wanted.is_empty() {
+                    for_each_entry(&state.vault, |entry, _| {
+                        if suggested.is_none()
+                            && !totp::has_totp(entry)
+                            && entry.title().trim().to_lowercase() == wanted
+                        {
+                            suggested = Some(entry.uuid.to_string());
+                        }
+                    });
+                }
+                views.push(ScannedCodeView {
+                    issuer: code.issuer.clone(),
+                    account: code.account.clone(),
+                    digits: code.settings.digits,
+                    period: code.settings.period,
+                    suggested_item: suggested,
+                });
+            }
+            Ok(ScanPreview {
+                codes: views,
+                problem: None,
+            })
+        })
+    }
+
+    /// Add the codes of a scanned QR code (the same text again, wiped
+    /// here) where `targets` says. A code on an existing item replaces
+    /// any code it had, keeping the old version in history. Returns the
+    /// changed or new item ids.
+    pub fn apply_scan(
+        &self,
+        text: Vec<u8>,
+        targets: Vec<ScanTarget>,
+        folder_id: Option<String>,
+    ) -> Result<Vec<String>> {
+        let codes = scanned(text).map_err(|_| QaflError::Invalid {
+            reason: "not a one-time code QR code".to_owned(),
+        })?;
+        self.with(|state| {
+            let mut changed = Vec::new();
+            for target in targets {
+                let code = codes.get(target.index as usize).ok_or(QaflError::Invalid {
+                    reason: "no such scanned code".to_owned(),
+                })?;
+                match target.item_id {
+                    Some(id) => {
+                        let uuid = parse_id(&id)?;
+                        state.vault.edit_entry(&uuid, |entry| {
+                            totp::write_to_entry(entry, Some(&code.settings))
+                        })?;
+                        changed.push(id);
+                    }
+                    None => {
+                        let mut entry = Entry::new();
+                        entry.set_title(code.title().to_owned());
+                        if !code.issuer.is_empty() {
+                            entry.set_username(code.account.clone());
+                        }
+                        totp::write_to_entry(&mut entry, Some(&code.settings));
+                        let group = match &folder_id {
+                            Some(id) => parse_id(id)?,
+                            None => state.vault.root_group.uuid,
+                        };
+                        changed.push(entry.uuid.to_string());
+                        state.vault.add_entry(&group, entry)?;
+                    }
+                }
+            }
+            state.rebuild();
+            Ok(changed)
+        })
+    }
+
+    /// Passkeys for a relying party, in vault order.
+    pub fn passkeys_for(&self, rp_id: String) -> Result<Vec<PasskeyMatch>> {
+        let rp_id = rp_id.trim().trim_end_matches('.').to_ascii_lowercase();
+        self.with(|state| {
+            let mut out = Vec::new();
+            for_each_entry(&state.vault, |entry, _| {
+                if let Some(pk) = passkey::from_entry(entry) {
+                    if pk.rp_id.trim_end_matches('.').eq_ignore_ascii_case(&rp_id) {
+                        out.push(PasskeyMatch {
+                            item_id: entry.uuid.to_string(),
+                            title: entry.title().to_owned(),
+                            username: pk.username.clone(),
+                            credential_id: pk.credential_id.clone(),
+                            supported: passkey::is_supported(&pk),
+                        });
+                    }
+                }
+            });
+            Ok(out)
+        })
+    }
+
+    /// Sign a sign-in request with an item's passkey. The relying party
+    /// must already have been checked against the caller. Returns the
+    /// assertion response JSON.
+    pub fn passkey_assertion(
+        &self,
+        item_id: String,
+        client_data_json: String,
+        client_data_hash: Option<Vec<u8>>,
+    ) -> Result<String> {
+        let uuid = parse_id(&item_id)?;
+        let client = client_data(client_data_json, client_data_hash)?;
+        self.with(|state| {
+            let entry = state
+                .vault
+                .find_entry_by_uuid(&uuid)
+                .ok_or(QaflError::NotFound)?;
+            let pk = passkey::from_entry(entry).ok_or(QaflError::NotFound)?;
+            passkey::assert(&pk, &client).map_err(passkey_error)
+        })
+    }
+
+    /// Make a passkey and store it: on `item_id` when given (the old
+    /// version goes to history), otherwise on a new item in `folder_id`.
+    pub fn create_passkey(
+        &self,
+        request: PasskeyCreate,
+        item_id: Option<String>,
+        folder_id: Option<String>,
+    ) -> Result<PasskeyCreated> {
+        let client = client_data(request.client_data_json, request.client_data_hash)?;
+        let create = passkey::CreateRequest {
+            rp_id: request.rp_id,
+            user_id: request.user_id,
+            user_name: request.user_name,
+            algorithms: request.algorithms,
+        };
+        let registration = passkey::register(&create, &client).map_err(passkey_error)?;
+        self.with(|state| {
+            let id = match item_id {
+                Some(id) => {
+                    let uuid = parse_id(&id)?;
+                    state.vault.edit_entry(&uuid, |entry| {
+                        passkey::write_to_entry(entry, &registration.passkey)
+                    })?;
+                    id
+                }
+                None => {
+                    let mut entry = Entry::new();
+                    let name = if request.rp_name.trim().is_empty() {
+                        registration.passkey.rp_id.clone()
+                    } else {
+                        request.rp_name.trim().to_owned()
+                    };
+                    entry.set_title(name);
+                    entry.set_username(registration.passkey.username.clone());
+                    entry.set_url(request.origin.trim().to_owned());
+                    passkey::write_to_entry(&mut entry, &registration.passkey);
+                    let group = match folder_id {
+                        Some(id) => parse_id(&id)?,
+                        None => state.vault.root_group.uuid,
+                    };
+                    let id = entry.uuid.to_string();
+                    state.vault.add_entry(&group, entry)?;
+                    id
+                }
+            };
+            state.rebuild();
+            Ok(PasskeyCreated {
+                item_id: id,
+                response_json: registration.response_json.clone(),
+            })
+        })
+    }
+
+    /// Whether the vault already holds one of these credential IDs for
+    /// the relying party (a site's "exclude credentials" list).
+    pub fn has_passkey_credential(
+        &self,
+        rp_id: String,
+        credential_ids: Vec<String>,
+    ) -> Result<bool> {
+        let found = self.passkeys_for(rp_id)?;
+        Ok(found.iter().any(|m| {
+            credential_ids
+                .iter()
+                .any(|id| id.trim_end_matches('=') == m.credential_id.trim_end_matches('='))
+        }))
+    }
+
     /// The `WIFI:` QR payload of a Wi-Fi item (secret: it holds the
     /// password). Made on the phone, shown as a QR code for guests.
     pub fn wifi_qr_payload(&self, id: String) -> Result<Vec<u8>> {
@@ -1438,6 +1777,13 @@ pub fn new_item_fields(type_id: String) -> Vec<EditField> {
     fields
 }
 
+/// Whether a page on `host` may use the relying party ID `rp_id`
+/// (the same host, or a parent domain that is not a public suffix).
+#[uniffi::export]
+pub fn rp_id_matches_host(rp_id: String, host: String) -> bool {
+    passkey::rp_id_matches_host(&rp_id, &host)
+}
+
 #[uniffi::export]
 pub fn format_code(code: String) -> String {
     totp::format_code(&code)
@@ -1555,6 +1901,116 @@ mod tests {
 
     fn edit_of(vault: &QaflVault, id: &str) -> ItemEdit {
         vault.edit_values(id.to_owned()).unwrap()
+    }
+
+    #[test]
+    fn scan_codes_into_items_and_reopen() {
+        let vault = QaflVault::unlock(fixture(), Some(b"qafl-core".to_vec()), None, 256).unwrap();
+        let email = vault
+            .items()
+            .unwrap()
+            .into_iter()
+            .find(|i| i.title == "Email")
+            .unwrap();
+        assert!(!email.has_code);
+        let qr = b"otpauth://totp/Email:sara?secret=JBSWY3DPEHPK3PXP&issuer=Email".to_vec();
+        let preview = vault.preview_scan(qr.clone()).unwrap();
+        assert!(preview.problem.is_none());
+        assert_eq!(preview.codes.len(), 1);
+        assert_eq!(
+            preview.codes[0].suggested_item.as_deref(),
+            Some(email.id.as_str())
+        );
+        let changed = vault
+            .apply_scan(
+                qr,
+                vec![ScanTarget {
+                    index: 0,
+                    item_id: Some(email.id.clone()),
+                }],
+                None,
+            )
+            .unwrap();
+        assert_eq!(changed, vec![email.id.clone()]);
+
+        let other = b"otpauth://totp/New%20Shop:me?secret=JBSWY3DPEHPK3PXP".to_vec();
+        let made = vault
+            .apply_scan(
+                other,
+                vec![ScanTarget {
+                    index: 0,
+                    item_id: None,
+                }],
+                None,
+            )
+            .unwrap();
+        assert_eq!(made.len(), 1);
+
+        let not_code = vault.preview_scan(b"https://example.com".to_vec()).unwrap();
+        assert_eq!(not_code.problem, Some(ScanProblem::NotACode));
+
+        let saved = vault.save().unwrap();
+        let reopened = QaflVault::unlock(saved, Some(b"qafl-core".to_vec()), None, 256).unwrap();
+        let items = reopened.items().unwrap();
+        assert!(items.iter().find(|i| i.id == email.id).unwrap().has_code);
+        let new_shop = items.iter().find(|i| i.id == made[0]).unwrap();
+        assert_eq!(new_shop.title, "New Shop");
+        assert!(new_shop.has_code);
+        assert!(reopened.code(made[0].clone(), 59).unwrap().is_some());
+    }
+
+    #[test]
+    fn passkey_create_sign_in_and_reopen() {
+        let vault = QaflVault::unlock(fixture(), Some(b"qafl-core".to_vec()), None, 256).unwrap();
+        let request = PasskeyCreate {
+            rp_id: "example.com".into(),
+            rp_name: "Example".into(),
+            user_id: "dXNlci0x".into(),
+            user_name: "sara".into(),
+            algorithms: vec![-7],
+            client_data_json:
+                r#"{"type":"webauthn.create","challenge":"AA","origin":"https://example.com"}"#
+                    .into(),
+            client_data_hash: None,
+            origin: "https://example.com".into(),
+        };
+        let created = vault.create_passkey(request.clone(), None, None).unwrap();
+        assert!(created.response_json.contains("\"attestationObject\""));
+        let item = vault.item(created.item_id.clone()).unwrap();
+        assert_eq!(item.summary.title, "Example");
+        assert_eq!(item.passkey.as_ref().unwrap().relying_party, "example.com");
+
+        let found = vault.passkeys_for("EXAMPLE.com".into()).unwrap();
+        assert_eq!(found.len(), 1);
+        assert!(found[0].supported);
+        assert!(vault
+            .has_passkey_credential("example.com".into(), vec![found[0].credential_id.clone()])
+            .unwrap());
+        assert!(!vault
+            .has_passkey_credential("example.com".into(), vec!["other".into()])
+            .unwrap());
+        assert!(vault.passkeys_for("example.org".into()).unwrap().is_empty());
+
+        let saved = vault.save().unwrap();
+        let reopened = QaflVault::unlock(saved, Some(b"qafl-core".to_vec()), None, 256).unwrap();
+        let assertion = reopened
+            .passkey_assertion(created.item_id.clone(), String::new(), Some(vec![9; 32]))
+            .unwrap();
+        assert!(assertion.contains("\"signature\""));
+        assert!(matches!(
+            reopened.passkey_assertion(created.item_id, String::new(), Some(vec![1; 3])),
+            Err(QaflError::Invalid { .. })
+        ));
+        let mut rsa = request;
+        rsa.algorithms = vec![-257];
+        assert!(matches!(
+            reopened.create_passkey(rsa, None, None),
+            Err(QaflError::UnsupportedPasskey)
+        ));
+        assert!(rp_id_matches_host(
+            "example.com".into(),
+            "login.example.com".into()
+        ));
     }
 
     #[test]

@@ -47,4 +47,11 @@ check "Arabic notes" "بطاقة للسفر" "$(show "Banking/Phone card" -a Not
 check "app link" "androidapp://com.example.mail" "$(show "Banking/Email" -a KP2A_URL)"
 check "duplicate" "yes" "$(list | grep -q "Email (copy)" && echo yes || echo no)"
 check "deleted item in the recycle bin" "yes" "$(list | grep -q "Recycle Bin/Root Entry" && echo yes || echo no)"
+check "scanned code" "yes" "$(show "Scanned Shop" -s -a otp | grep -q '^otpauth://totp/.*digits=8' && echo yes || echo no)"
+check "passkey relying party" "example.com" "$(show "Example passkey" -a KPEX_PASSKEY_RELYING_PARTY)"
+check "passkey user handle" "dXNlci0x" "$(show "Example passkey" -s -a KPEX_PASSKEY_USER_HANDLE)"
+check "passkey tag" "yes" "$(show "Example passkey" -a Tags | grep -q Passkey && echo yes || echo no)"
+# The private key is a P-256 PKCS#8 key that OpenSSL reads (KeePassXC
+# reads it with Botan). Only the key type is printed, never the key.
+check "passkey private key" "yes" "$(show "Example passkey" -s -a KPEX_PASSKEY_PRIVATE_KEY_PEM | openssl pkey -noout -text 2>/dev/null | grep -q 'NIST CURVE: P-256' && echo yes || echo no)"
 exit "$fail"

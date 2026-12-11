@@ -20,7 +20,7 @@
 //!
 //! Usage: `edit_compat <fixture.kdbx> <password> <out.kdbx>`
 
-use qafl_ffi::{EditField, ItemEdit, QaflVault};
+use qafl_ffi::{EditField, ItemEdit, PasskeyCreate, QaflVault, ScanTarget};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -101,6 +101,38 @@ fn main() {
     vault.delete_item(root.id).unwrap();
     vault
         .duplicate_item(email.id, "Email (copy)".into())
+        .unwrap();
+
+    // 4. A code from a scanned QR code, as a new item.
+    vault
+        .apply_scan(
+            b"otpauth://totp/Scanned%20Shop:sara?secret=JBSWY3DPEHPK3PXP&digits=8".to_vec(),
+            vec![ScanTarget {
+                index: 0,
+                item_id: None,
+            }],
+            None,
+        )
+        .unwrap();
+
+    // 5. A passkey made on the phone, in KeePassXC's KPEX_PASSKEY_* layout.
+    vault
+        .create_passkey(
+            PasskeyCreate {
+                rp_id: "example.com".into(),
+                rp_name: "Example passkey".into(),
+                user_id: "dXNlci0x".into(),
+                user_name: "sara".into(),
+                algorithms: vec![-7],
+                client_data_json:
+                    r#"{"type":"webauthn.create","challenge":"AA","origin":"https://example.com"}"#
+                        .into(),
+                client_data_hash: None,
+                origin: "https://example.com".into(),
+            },
+            None,
+            None,
+        )
         .unwrap();
 
     std::fs::write(out, vault.save().unwrap()).expect("write");

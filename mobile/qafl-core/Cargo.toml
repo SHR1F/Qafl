@@ -11,10 +11,12 @@ argon2 = "0.6.0"
 base64 = "0.23.1"
 cbc = { version = "0.2.1", features = ["alloc"] }
 chacha20 = "0.10.2"
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["pkcs8", "pem", "zeroize"] }
 flate2 = "1.1.11"
 getrandom = "0.4.4"
 hex = "0.4.3"
 hmac = "0.13.0"
+p256 = { version = "0.14.0", default-features = false, features = ["ecdsa", "pkcs8", "pem", "std"] }
 psl = "2.1.276"
 quick-xml = "0.42.0"
 salsa20 = "0.11.0"
