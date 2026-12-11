@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angular sign-up without autocomplete hints</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/angular-20.3.min.js"></script>
+</head>
+<body>
+<main>
+  <h1>Register</h1>
+  <app-login></app-login>
+</main>
+<script>
+  QaflAngular.mount('app-login', { fields: ["email", "new", "confirm"], updateOn: "change", template: "<form (ngSubmit)=\"submit()\">\n    <label for=\"reg-email\">Email address</label>\n    <input type=\"email\" id=\"reg-email\" name=\"email\" [(ngModel)]=\"model.email\">\n    <label for=\"reg-password\">Password</label>\n    <input type=\"password\" id=\"reg-password\" [formControl]=\"form.controls.new\">\n    <label for=\"reg-password2\">Repeat password</label>\n    <input type=\"password\" id=\"reg-password2\" [formControl]=\"form.controls.confirm\">\n    <button type=\"submit\" id=\"sign-in\">Register</button>\n  </form>\n  <pre id=\"state\">{{ flat }}</pre>" });
+</script>
+<script type="application/json" id="qafl-fixture">{"framework": "angular", "flow": "signup", "icon": "#reg-email", "fields": {"email": "#reg-email", "new": "#reg-password", "confirm": "#reg-password2"}, "state": ["email", "new", "confirm"], "note": "", "title": "Angular sign-up without autocomplete hints"}</script>
+</body>
+</html>

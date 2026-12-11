@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vue: six code boxes bound to an array</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/vue-3.5.13.global.prod.js"></script>
+</head>
+<body>
+<main id="app">
+  <h1>Two-step verification</h1>
+  <p>Enter the code from your authenticator app.</p>
+  <form @submit.prevent>
+    <div class="otp">
+      <input v-for="(digit, index) in digits" :key="index" v-model="digits[index]" class="otp-digit"
+        :id="'otp-' + index" inputmode="numeric" maxlength="1" :aria-label="'Digit ' + (index + 1)">
+    </div>
+    <button type="submit">Verify</button>
+  </form>
+  <pre id="state">{{ JSON.stringify({ otp: digits.join('') }) }}</pre>
+</main>
+<script>Vue.createApp({ data: () => ({ digits: ['', '', '', '', '', ''] }) }).mount('#app');</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vue", "flow": "otp", "icon": "#otp-0", "fields": {"otp": ".otp-digit"}, "state": ["otp"], "title": "Vue: six code boxes bound to an array"}</script>
+</body>
+</html>

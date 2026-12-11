@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Identifier first: email, Next, then a password step (no form)</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <div>
+    <div id="step-1">
+      <label for="identifierId">Email or phone</label>
+    <input type="email" id="identifierId" name="identifier" autocomplete="username" spellcheck="false">
+      <div class="button" role="button" tabindex="0" id="next">Next</div>
+    </div>
+    <div id="step-2" class="hidden">
+      <p id="who"></p>
+      <label for="Passwd">Enter your password</label>
+    <input type="password" id="Passwd" name="Passwd" autocomplete="current-password">
+      <button type="submit" id="sign-in">Sign in</button>
+    </div>
+  </div>
+</main>
+<script>
+  const user = document.querySelector("#identifierId");
+  document.getElementById('next').addEventListener('click', event => {
+    event.preventDefault();
+    if (!user.value) return;
+    document.getElementById('who').textContent = user.value;
+    document.getElementById('step-1').classList.add('hidden');
+    document.getElementById('step-2').classList.remove('hidden');
+  });
+</script>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#identifierId", "password": "#Passwd"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "identifier-first", "icon": "#identifierId", "next": "#next", "icon2": "#Passwd", "fields": {"username": "#identifierId", "password": "#Passwd"}, "state": ["username", "password"], "note": "", "title": "Identifier first: email, Next, then a password step (no form)"}</script>
+</body>
+</html>

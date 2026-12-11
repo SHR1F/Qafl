@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bank-style: autocomplete=off, labels wrapping the inputs</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Online banking</h1>
+  <form id="login" method="post" action="/submit-login" novalidate autocomplete="off">
+    
+    <label>Customer ID
+      <input type="text" id="customer-id" name="customerId" autocomplete="off"></label>
+    <label>Password
+      <input type="password" id="customer-password" name="customerPassword" autocomplete="off"></label>
+    
+    <button type="submit">Log on</button>
+  </form>
+</main>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#customer-id", "password": "#customer-password"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "login", "icon": "#customer-id", "fields": {"username": "#customer-id", "password": "#customer-password"}, "state": ["username", "password"], "note": "", "title": "Bank-style: autocomplete=off, labels wrapping the inputs"}</script>
+</body>
+</html>

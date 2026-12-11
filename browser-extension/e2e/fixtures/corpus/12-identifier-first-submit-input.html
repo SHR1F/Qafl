@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Identifier first with &lt;input type=submit value=Next&gt;</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    <div id="step-1">
+      <label for="i0116">Email, phone, or Skype</label>
+    <input type="email" id="i0116" name="loginfmt" autocomplete="username">
+      <input type="submit" id="next" value="Next">
+    </div>
+    <div id="step-2" class="hidden">
+      <p id="who"></p>
+      <label for="i0118">Password</label>
+    <input type="password" id="i0118" name="passwd" autocomplete="current-password">
+      <button type="submit" id="sign-in">Sign in</button>
+    </div>
+  </form>
+</main>
+<script>
+  const user = document.querySelector("#i0116");
+  document.getElementById('next').addEventListener('click', event => {
+    event.preventDefault();
+    if (!user.value) return;
+    document.getElementById('who').textContent = user.value;
+    document.getElementById('step-1').classList.add('hidden');
+    document.getElementById('step-2').classList.remove('hidden');
+  });
+</script>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#i0116", "password": "#i0118"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "identifier-first", "icon": "#i0116", "next": "#next", "icon2": "#i0118", "fields": {"username": "#i0116", "password": "#i0118"}, "state": ["username", "password"], "note": "", "title": "Identifier first with <input type=submit value=Next>"}</script>
+</body>
+</html>

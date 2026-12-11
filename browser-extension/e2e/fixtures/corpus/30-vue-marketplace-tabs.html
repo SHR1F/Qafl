@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vue marketplace: fm-login-id with trimmed v-model</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/vue-3.5.13.global.prod.js"></script>
+</head>
+<body>
+<main id="app">
+  <h1>Sign in</h1>
+  <form @submit.prevent>
+    <input type="text" id="fm-login-id" name="fm-login-id" placeholder="Email address or member ID" v-model.trim="s.username">
+    <input type="password" id="fm-login-password" name="fm-login-password" placeholder="Password" v-model="s.password">
+    <button type="submit" id="sign-in">Sign in</button>
+  </form>
+  <pre id="state">{{ JSON.stringify(s) }}</pre>
+</main>
+<script>
+  Vue.createApp({ data: () => ({ step: 1, s: { username: "", password: "" } }) }).mount('#app');
+</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vue", "flow": "login", "icon": "#fm-login-id", "fields": {"username": "#fm-login-id", "password": "#fm-login-password"}, "state": ["username", "password"], "note": "", "title": "Vue marketplace: fm-login-id with trimmed v-model"}</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angular portal with reactive controls (updateOn change)</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/angular-20.3.min.js"></script>
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <app-login></app-login>
+</main>
+<script>
+  QaflAngular.mount('app-login', { fields: ["username", "password"], updateOn: "change", template: "<form (ngSubmit)=\"submit()\">\n    <label for=\"userId\">User ID</label>\n    <input type=\"text\" id=\"userId\" autocomplete=\"username\" [formControl]=\"form.controls.username\">\n    <label for=\"pin\">Password</label>\n    <input type=\"password\" id=\"pin\" autocomplete=\"current-password\" [formControl]=\"form.controls.password\">\n    <button type=\"submit\" id=\"sign-in\">Sign in</button>\n  </form>\n  <pre id=\"state\">{{ flat }}</pre>" });
+</script>
+<script type="application/json" id="qafl-fixture">{"framework": "angular", "flow": "login", "icon": "#userId", "fields": {"username": "#userId", "password": "#pin"}, "state": ["username", "password"], "note": "", "title": "Angular portal with reactive controls (updateOn change)"}</script>
+</body>
+</html>

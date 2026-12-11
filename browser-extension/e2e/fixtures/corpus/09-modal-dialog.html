@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login inside a &lt;dialog&gt; opened from a header button</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main><h1>Login inside a &lt;dialog&gt; opened from a header button</h1><button type="button" id="open-login">Log in</button></main>
+<dialog id="login-dialog"><div class="card">
+  <h1>Log in</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    
+    <label for="modal-user">Username</label>
+    <input type="text" id="modal-user" name="user" autocomplete="username">
+    <label for="modal-pass">Password</label>
+    <input type="password" id="modal-pass" name="pass" autocomplete="current-password">
+    
+    <button type="submit">Sign in</button>
+  </form>
+</div></dialog>
+<script>document.getElementById('open-login').addEventListener('click', () => document.getElementById('login-dialog').showModal());</script>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#modal-user", "password": "#modal-pass"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "login", "icon": "#modal-user", "fields": {"username": "#modal-user", "password": "#modal-pass"}, "state": ["username", "password"], "note": "", "open": "#open-login", "title": "Login inside a <dialog> opened from a header button"}</script>
+</body>
+</html>

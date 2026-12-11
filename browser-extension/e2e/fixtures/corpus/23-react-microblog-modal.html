@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>React microblog: identifier-first in a modal, then password</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/react-18.3.1.min.js"></script>
+<script src="../vendor/react-dom-18.3.1.min.js"></script>
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <div id="root"></div>
+  <pre id="state"></pre>
+</main>
+<script>
+  const h = React.createElement;
+  function App() {
+    const [s, setState] = React.useState({ username: "", password: "" });
+    const [step, setStep] = React.useState(1);
+    const set = (key, value) => setState(prev => Object.assign({}, prev, { [key]: value }));
+    React.useEffect(() => { document.getElementById('state').textContent = JSON.stringify(s); }, [s]);
+    return h('form', { onSubmit: e => e.preventDefault(), noValidate: true }, step === 1
+        ? h('div', { key: 'one' }, h('div', { className: 'float' }, h('input', Object.assign({"name": "text", "autoComplete": "username", "id": "text-identifier", "type": "text"}, { value: s.username, onChange: e => set('username', e.target.value) })), h('label', { htmlFor: "text-identifier" }, "Phone, email, or username")), h('div', { role: 'button', tabIndex: 0, className: 'button', id: 'next', onClick: () => s.username && setStep(2) }, "Next"))
+        : h('div', { key: 'two' }, h('p', { id: 'who' }, s.username), h('div', { className: 'float' }, h('input', Object.assign({"name": "password", "autoComplete": "current-password", "id": "password-step", "type": "password"}, { value: s.password, onChange: e => set('password', e.target.value) })), h('label', { htmlFor: "password-step" }, "Password")), h('button', { type: 'submit', id: 'sign-in' }, "Log in")));
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+</script>
+<script type="application/json" id="qafl-fixture">{"framework": "react", "flow": "identifier-first", "icon": "#text-identifier", "fields": {"password": "#password-step"}, "state": ["username", "password"], "note": "", "next": "#next", "icon2": "#password-step", "title": "React microblog: identifier-first in a modal, then password"}</script>
+</body>
+</html>

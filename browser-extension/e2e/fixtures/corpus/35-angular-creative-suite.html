@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angular: identifier first, ngModel</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/angular-20.3.min.js"></script>
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <app-login></app-login>
+</main>
+<script>
+  QaflAngular.mount('app-login', { fields: ["username", "password"], updateOn: "change", template: "<form (ngSubmit)=\"submit()\">\n    @if (!step2) {\n      <label for=\"EmailPage-EmailField\">Email address</label>\n    <input type=\"email\" id=\"EmailPage-EmailField\" autocomplete=\"username\" name=\"username\" [(ngModel)]=\"model.username\">\n      <button type=\"button\" id=\"next\" (click)=\"step2 = !!model.username\">Continue</button>\n    } @else {\n      <p id=\"who\">{{ model.username }}</p>\n      <label for=\"PasswordPage-PasswordField\">Password</label>\n    <input type=\"password\" id=\"PasswordPage-PasswordField\" autocomplete=\"current-password\" name=\"password\" [(ngModel)]=\"model.password\">\n      <button type=\"submit\" id=\"sign-in\">Sign in</button>\n    }\n  </form>\n  <pre id=\"state\">{{ flat }}</pre>" });
+</script>
+<script type="application/json" id="qafl-fixture">{"framework": "angular", "flow": "identifier-first", "icon": "#EmailPage-EmailField", "fields": {"password": "#PasswordPage-PasswordField"}, "state": ["username", "password"], "note": "", "next": "#next", "icon2": "#PasswordPage-PasswordField", "title": "Angular: identifier first, ngModel"}</script>
+</body>
+</html>

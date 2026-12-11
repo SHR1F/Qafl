@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angular with mat-form-field style wrappers and floating labels</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/angular-20.3.min.js"></script>
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <app-login></app-login>
+</main>
+<script>
+  QaflAngular.mount('app-login', { fields: ["username", "password"], updateOn: "change", template: "<form (ngSubmit)=\"submit()\">\n    <div class=\"float\"><input type=\"text\" id=\"mat-input-0\" name=\"username\" autocomplete=\"username\" class=\"mat-mdc-input-element\" [(ngModel)]=\"model.username\"><label for=\"mat-input-0\">Username</label></div>\n    <div class=\"float\"><input type=\"password\" id=\"mat-input-1\" name=\"password\" autocomplete=\"current-password\" class=\"mat-mdc-input-element\" [(ngModel)]=\"model.password\"><label for=\"mat-input-1\">Password</label></div>\n    <button type=\"submit\" id=\"sign-in\">Sign in</button>\n  </form>\n  <pre id=\"state\">{{ flat }}</pre>" });
+</script>
+<script type="application/json" id="qafl-fixture">{"framework": "angular", "flow": "login", "icon": "#mat-input-0", "fields": {"username": "#mat-input-0", "password": "#mat-input-1"}, "state": ["username", "password"], "note": "", "title": "Angular with mat-form-field style wrappers and floating labels"}</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chinese portal: phone/username/email placeholder, 密码</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>账号登录</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    
+    <input type="text" id="TANGRAM__PSP_userName" name="userName" placeholder="手机号/用户名/邮箱" class="pass-text-input">
+    <input type="password" id="TANGRAM__PSP_password" name="password" placeholder="密码" class="pass-text-input">
+    
+    <button type="submit">登录</button>
+  </form>
+</main>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#TANGRAM__PSP_userName", "password": "#TANGRAM__PSP_password"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "login", "icon": "#TANGRAM__PSP_userName", "fields": {"username": "#TANGRAM__PSP_userName", "password": "#TANGRAM__PSP_password"}, "state": ["username", "password"], "note": "", "title": "Chinese portal: phone/username/email placeholder, 密码"}</script>
+</body>
+</html>

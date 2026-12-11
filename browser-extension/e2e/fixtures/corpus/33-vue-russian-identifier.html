@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vue portal, Russian: Логин then Пароль</title>
+<link rel="stylesheet" href="corpus.css">
+<script src="../vendor/vue-3.5.13.global.prod.js"></script>
+</head>
+<body>
+<main id="app">
+  <h1>Войти</h1>
+  <form @submit.prevent>
+    <template v-if="step === 1">
+      <label for="passp-field-login">Логин или email</label>
+    <input type="text" id="passp-field-login" name="login" autocomplete="username" v-model="s.username">
+      <button type="button" id="next" @click="s.username && (step = 2)">Войти</button>
+    </template>
+    <template v-else>
+      <p id="who">{{ s.username }}</p>
+      <label for="passp-field-passwd">Пароль</label>
+    <input type="password" id="passp-field-passwd" name="passwd" autocomplete="current-password" v-model="s.password">
+      <button type="submit" id="sign-in">Продолжить</button>
+    </template>
+  </form>
+  <pre id="state">{{ JSON.stringify(s) }}</pre>
+</main>
+<script>
+  Vue.createApp({ data: () => ({ step: 1, s: { username: "", password: "" } }) }).mount('#app');
+</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vue", "flow": "identifier-first", "icon": "#passp-field-login", "fields": {"password": "#passp-field-passwd"}, "state": ["username", "password"], "note": "", "next": "#next", "icon2": "#passp-field-passwd", "title": "Vue portal, Russian: Логин then Пароль"}</script>
+</body>
+</html>

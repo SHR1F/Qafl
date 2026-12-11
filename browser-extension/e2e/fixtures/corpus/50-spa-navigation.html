@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Single-page app: the login view is rendered after a client-side navigation</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <nav><a href="#" id="go-login" class="link">Sign in</a></nav>
+  <div id="view"><h1>Welcome</h1><p>Browse our catalogue.</p></div>
+</main>
+<script>
+  document.getElementById('go-login').addEventListener('click', event => {
+    event.preventDefault();
+    history.pushState({}, '', location.pathname + '#/login');
+    setTimeout(() => {
+      document.getElementById('view').innerHTML = '<h1>Sign in</h1>'
+        + '<div class="login-box"><label for="spa-user">Email</label><input id="spa-user" type="email" autocomplete="username">'
+        + '<label for="spa-pass">Password</label><input id="spa-pass" type="password" autocomplete="current-password">'
+        + '<div class="button" role="button" id="spa-submit">Sign in</div></div>';
+    }, 200);
+  });
+</script>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#spa-user", "password": "#spa-pass"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "login", "open": "#go-login", "icon": "#spa-user", "fields": {"username": "#spa-user", "password": "#spa-pass"}, "state": ["username", "password"], "title": "Single-page app: the login view is rendered after a client-side navigation"}</script>
+</body>
+</html>

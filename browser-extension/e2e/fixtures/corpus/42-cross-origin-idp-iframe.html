@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign-in widget served by an identity provider in a cross-origin iframe</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Sign in to the store</h1>
+  <iframe id="idp-frame" src="https://idp.qafl-auth.test:{{PORT}}/fixtures/corpus/frames/42-idp.html" title="Sign in" style="width:440px;height:360px;border:1px solid #ccc;border-radius:8px"></iframe>
+</main>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "login", "frame": "#idp-frame", "entryHost": "idp.qafl-auth.test", "icon": "#account_name_text_field", "fields": {"username": "#account_name_text_field", "password": "#password_text_field"}, "state": ["username", "password"], "title": "Sign-in widget served by an identity provider in a cross-origin iframe"}</script>
+</body>
+</html>

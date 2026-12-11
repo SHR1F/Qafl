@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portuguese portal: E-mail and Senha with placeholders only</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Entrar na sua conta</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    
+    <input type="email" id="login" name="login" placeholder="E-mail ou usuário">
+    <input type="password" id="senha" name="senha" placeholder="Senha">
+    
+    <button type="submit">Entrar</button>
+  </form>
+</main>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#login", "password": "#senha"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "login", "icon": "#login", "fields": {"username": "#login", "password": "#senha"}, "state": ["username", "password"], "note": "", "title": "Portuguese portal: E-mail and Senha with placeholders only"}</script>
+</body>
+</html>

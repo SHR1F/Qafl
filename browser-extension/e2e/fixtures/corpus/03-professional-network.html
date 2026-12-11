@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Professional network: session_key fields and a Show button in the password</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    
+    <div class="float"><input type="email" id="username" name="session_key" autocomplete="username"><label for="username">Email or phone</label></div>
+    <div class="float"><div class="field"><input type="password" id="password" name="session_password" autocomplete="current-password"><button type="button" class="eye" aria-label="Show"></button></div><label for="password">Password</label></div>
+    <div class="row"><input type="checkbox" id="remember" name="remember" checked><label for="remember" style="margin:0">Keep me logged in</label></div>
+    <button type="submit">Sign in</button>
+  </form>
+</main>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#username", "password": "#password"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "login", "icon": "#username", "fields": {"username": "#username", "password": "#password"}, "state": ["username", "password"], "note": "", "title": "Professional network: session_key fields and a Show button in the password"}</script>
+</body>
+</html>

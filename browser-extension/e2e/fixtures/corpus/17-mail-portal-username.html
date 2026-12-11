@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mail portal: username, Next, password on a new view</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    <div id="step-1">
+      <label for="login-username">Username, email, or mobile</label>
+    <input type="text" id="login-username" name="username" autocomplete="username">
+      <button type="button" id="next">Next</button>
+    </div>
+    <div id="step-2"></div>
+  </form>
+</main>
+<script>
+  const user = document.querySelector("#login-username");
+  const step2Html = "<label for=\"login-passwd\">Password</label>\n    <input type=\"password\" id=\"login-passwd\" name=\"password\" autocomplete=\"current-password\">\n<button type=\"submit\" id=\"sign-in\">Sign in</button>";
+  document.getElementById('next').addEventListener('click', event => {
+    event.preventDefault();
+    if (!user.value) return;
+    const who = document.createElement('p');
+    who.id = 'who';
+    who.textContent = user.value;
+    document.getElementById('step-1').replaceWith(who);
+    setTimeout(() => { document.getElementById('step-2').innerHTML = step2Html; }, 150);
+  });
+</script>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#login-username", "password": "#login-passwd"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "identifier-first", "icon": "#login-username", "next": "#next", "icon2": "#login-passwd", "fields": {"password": "#login-passwd"}, "state": ["username", "password"], "note": "", "title": "Mail portal: username, Next, password on a new view"}</script>
+</body>
+</html>

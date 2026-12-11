@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payments: email stays, password appears under it</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    <div id="step-1">
+      <label for="email">Email or mobile number</label>
+    <input type="email" id="email" name="login_email" autocomplete="username">
+      <button type="button" id="next">Next</button>
+    </div>
+    <div id="step-2" class="hidden">
+      <label for="password">Password</label>
+    <input type="password" id="password" name="login_password" autocomplete="current-password">
+      <button type="submit" id="sign-in">Log In</button>
+    </div>
+  </form>
+</main>
+<script>
+  const user = document.querySelector("#email");
+  document.getElementById('next').addEventListener('click', event => {
+    event.preventDefault();
+    if (!user.value) return;
+    document.getElementById('next').classList.add('hidden');
+    document.getElementById('step-2').classList.remove('hidden');
+  });
+</script>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#email", "password": "#password"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "identifier-first", "icon": "#email", "next": "#next", "icon2": "#password", "fields": {"username": "#email", "password": "#password"}, "state": ["username", "password"], "note": "", "title": "Payments: email stays, password appears under it"}</script>
+</body>
+</html>

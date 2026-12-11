@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spanish marketplace: Continuar</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Ingresa tu e-mail, teléfono o usuario</h1>
+  <form id="login" method="post" action="/submit-login" novalidate>
+    <div id="step-1">
+      <label for="user_id">E-mail, teléfono o usuario</label>
+    <input type="text" id="user_id" name="user_id" autocomplete="username">
+      <button type="button" id="next">Continuar</button>
+    </div>
+    <div id="step-2" class="hidden">
+      <p id="who"></p>
+      <label for="password">Contraseña</label>
+    <input type="password" id="password" name="password" autocomplete="current-password">
+      <button type="submit" id="sign-in">Iniciar sesión</button>
+    </div>
+  </form>
+</main>
+<script>
+  const user = document.querySelector("#user_id");
+  document.getElementById('next').addEventListener('click', event => {
+    event.preventDefault();
+    if (!user.value) return;
+    document.getElementById('who').textContent = user.value;
+    document.getElementById('step-1').classList.add('hidden');
+    document.getElementById('step-2').classList.remove('hidden');
+  });
+</script>
+<script src="report.js"></script>
+<script>qaflReport({"username": "#user_id", "password": "#password"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "identifier-first", "icon": "#user_id", "next": "#next", "icon2": "#password", "fields": {"username": "#user_id", "password": "#password"}, "state": ["username", "password"], "note": "", "title": "Spanish marketplace: Continuar"}</script>
+</body>
+</html>
