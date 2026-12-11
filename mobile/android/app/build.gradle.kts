@@ -101,6 +101,18 @@ val copyTestFixtures by tasks.registering(Copy::class) {
     into(qaflTestFixtures.resolve("fixtures"))
 }
 
+// Robolectric's Android 15 runtime, fetched by Gradle (cached, with retries) rather
+// than by Robolectric itself at test time.
+val robolectricRuntime: Configuration by configurations.creating
+dependencies {
+    robolectricRuntime("org.robolectric:android-all-instrumented:${libs.versions.robolectricAndroidAll.get()}")
+}
+val robolectricJars: File = generatedDir.resolve("robolectric")
+val copyRobolectricRuntime by tasks.registering(Copy::class) {
+    from(robolectricRuntime)
+    into(robolectricJars)
+}
+
 android {
     namespace = "app.qafl"
     compileSdk = 35
@@ -156,7 +168,9 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
-                it.dependsOn(cargoHost)
+                it.dependsOn(cargoHost, copyRobolectricRuntime)
+                it.systemProperty("robolectric.offline", "true")
+                it.systemProperty("robolectric.dependency.dir", robolectricJars.absolutePath)
                 it.systemProperty("jna.library.path", hostLibDir.absolutePath)
                 it.systemProperty("qafl.repoRoot", repoRoot.absolutePath)
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")

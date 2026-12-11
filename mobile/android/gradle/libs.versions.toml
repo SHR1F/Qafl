@@ -13,6 +13,8 @@ jna = "5.19.1"
 zxing = "3.5.3"
 junit = "4.13.2"
 robolectric = "4.16.1"
+# The Android 15 (SDK 35) runtime Robolectric 4.16.1 uses.
+robolectricAndroidAll = "15-robolectric-13954326-i7"
 roborazzi = "1.49.0"
 androidxTestCore = "1.6.1"
 androidxTestExt = "1.2.1"
