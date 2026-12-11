@@ -43,13 +43,17 @@ import javax.crypto.spec.GCMParameterSpec
  */
 class BiometricKeys(private val context: Context) {
     private val dir = File(context.noBackupFilesDir, "biometric").apply { mkdirs() }
-    private val keyStore: KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+    /** Opened on first use; null where there is no Android Keystore (JVM tests). */
+    private val keyStore: KeyStore? by lazy {
+        runCatching { KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) } }.getOrNull()
+    }
     private val times = context.getSharedPreferences("password_unlocks", Context.MODE_PRIVATE)
 
     fun available(): Boolean =
         BiometricManager.from(context).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
 
-    fun hasKey(vaultUri: String): Boolean = file(vaultUri).exists() && keyStore.containsAlias(alias(vaultUri))
+    fun hasKey(vaultUri: String): Boolean =
+        file(vaultUri).exists() && keyStore?.containsAlias(alias(vaultUri)) == true
 
     /** Records an unlock with the master password (the "every N days" rule). */
     fun notePasswordUnlock(vaultUri: String, nowMillis: Long = System.currentTimeMillis()) {
@@ -64,7 +68,8 @@ class BiometricKeys(private val context: Context) {
 
     /** A cipher to wrap a new key; the biometric prompt must approve it. Null if the key is unusable. */
     fun encryptCipher(vaultUri: String): Cipher? = try {
-        val key = keyStore.getKey(alias(vaultUri), null) as SecretKey? ?: createKey(alias(vaultUri))
+        val store = keyStore ?: return null
+        val key = store.getKey(alias(vaultUri), null) as SecretKey? ?: createKey(alias(vaultUri))
         Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key) }
     } catch (e: KeyPermanentlyInvalidatedException) {
         delete(vaultUri)
@@ -78,7 +83,7 @@ class BiometricKeys(private val context: Context) {
         val bytes = stored.readBytes()
         if (bytes.size <= IV_BYTES) return null
         return try {
-            val key = keyStore.getKey(alias(vaultUri), null) as SecretKey? ?: return null
+            val key = keyStore?.getKey(alias(vaultUri), null) as SecretKey? ?: return null
             Cipher.getInstance(TRANSFORMATION).apply {
                 init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes.copyOfRange(0, IV_BYTES)))
             }
@@ -110,13 +115,14 @@ class BiometricKeys(private val context: Context) {
 
     fun delete(vaultUri: String) {
         file(vaultUri).delete()
-        runCatching { keyStore.deleteEntry(alias(vaultUri)) }
+        runCatching { keyStore?.deleteEntry(alias(vaultUri)) }
     }
 
     fun deleteAll() {
         dir.listFiles()?.forEach { it.delete() }
-        for (alias in keyStore.aliases().toList()) {
-            if (alias.startsWith(ALIAS_PREFIX)) runCatching { keyStore.deleteEntry(alias) }
+        val store = keyStore ?: return
+        for (alias in store.aliases().toList()) {
+            if (alias.startsWith(ALIAS_PREFIX)) runCatching { store.deleteEntry(alias) }
         }
     }
 
