@@ -766,7 +766,7 @@ namespace Qafl::SettingsPages
         titleLabel->setTextFormat(Qt::PlainText);
         titleLabel->setWordWrap(true);
         titleLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-        Type::apply(titleLabel, Type::bodyStrong);
+        Type::apply(titleLabel, Type::bodyMedium);
         textCol->addWidget(titleLabel);
 
         if (!description.isEmpty()) {
@@ -903,7 +903,7 @@ namespace Qafl::SettingsPages
             label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
             label->setWordWrap(true);
             label->setBuddy(control);
-            Type::apply(label, Type::bodyStrong);
+            Type::apply(label, Type::bodyMedium);
             textCol->addWidget(label);
             if (control->accessibleName().isEmpty()) {
                 control->setAccessibleName(stripMnemonic(label->text()));

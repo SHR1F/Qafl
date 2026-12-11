@@ -80,6 +80,7 @@
 #include <QRegularExpression>
 #include <QScopeGuard>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSet>
 #include <QSignalSpy>
 #include <QSlider>
@@ -1350,6 +1351,66 @@ private slots:
             QCOMPARE(toggleAct->text(), QStringLiteral("Hide Qafl"));
             window.hide();
         }
+    }
+
+    // Every row title was as bold as its section heading, so a page had no hierarchy
+    // (desktop audit 2026-12, finding 20). Headings stay DemiBold; row titles are Medium.
+    void settingsRowTitlesAreLighterThanHeadings()
+    {
+        applyTheme(QStringLiteral("light"));
+        ApplicationSettingsWidget settings;
+        settings.resize(880, 690);
+        settings.show();
+        QCoreApplication::processEvents();
+        const auto headings = settings.findChildren<QLabel*>(QStringLiteral("qaflSettingsSectionHeading"));
+        const auto rows = settings.findChildren<QLabel*>(QStringLiteral("qaflRowTitle"));
+        QVERIFY(!headings.isEmpty());
+        QVERIFY(!rows.isEmpty());
+        int buddyRows = 0;
+        for (auto* label : settings.findChildren<QLabel*>()) {
+            if (label->buddy() && label->font().weight() == QFont::Medium) {
+                ++buddyRows;
+            }
+        }
+        QVERIFY(buddyRows > 0);
+        for (auto* row : rows) {
+            QCOMPARE(row->font().weight(), QFont::Medium);
+            for (auto* heading : headings) {
+                QVERIFY2(row->font().weight() < heading->font().weight(), qPrintable(row->text()));
+            }
+        }
+    }
+
+    // A stylesheet rule meant for each page's content ("QScrollArea > QWidget > QWidget") also
+    // matched the vertical scroll bar inside its container, so the bar was drawn as a black strip
+    // in the light theme (desktop audit 2026-12, finding 21).
+    void settingsScrollBarHasNoDarkTrack()
+    {
+        applyTheme(QStringLiteral("light"));
+        ApplicationSettingsWidget settings;
+        settings.resize(880, 690);
+        settings.show();
+        settings.setCurrentPage(1);
+        QCoreApplication::processEvents();
+        QScrollBar* bar = nullptr;
+        for (auto* area : settings.findChildren<QScrollArea*>()) {
+            if (area->property("qaflSettingsPage").toBool() && area->isVisible()
+                && area->verticalScrollBar()->isVisible()) {
+                bar = area->verticalScrollBar();
+                break;
+            }
+        }
+        QVERIFY2(bar, "no visible Settings scroll bar; make the window shorter");
+        QVERIFY(bar->styleSheet().isEmpty());
+        const QImage image = settings.grab(QRect(bar->mapTo(&settings, QPoint()), bar->size())).toImage();
+        int dark = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                dark += qGray(image.pixel(x, y)) < 60 ? 1 : 0;
+            }
+        }
+        const int total = image.width() * image.height();
+        QVERIFY2(dark * 10 < total, qPrintable(QStringLiteral("%1 of %2 scroll bar pixels are near black").arg(dark).arg(total)));
     }
 
     void settingsFlatSections()

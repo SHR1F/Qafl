@@ -223,6 +223,7 @@ private:
         } styles[] = {{Type::caption(), qMax(9.0, baseSize - 1), QFont::Normal},
                       {Type::body(), baseSize, QFont::Normal},
                       {Type::bodyStrong(), baseSize, QFont::DemiBold},
+                      {Type::bodyMedium(), baseSize, QFont::Medium},
                       {Type::subtitle(), baseSize + 1, QFont::DemiBold},
                       {Type::title(), baseSize + 4, QFont::DemiBold},
                       {Type::display(), baseSize + 10, QFont::DemiBold}};

@@ -31,6 +31,7 @@ namespace Qafl::Type
     QFont captionStrong();
     QFont body();
     QFont bodyStrong();
+    QFont bodyMedium();
     QFont subtitle();
     QFont title();
     QFont display();
