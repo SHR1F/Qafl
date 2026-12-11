@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import app.qafl.R
 import app.qafl.ui.components.Crest
@@ -50,6 +51,7 @@ fun SkeletonScreen(modifier: Modifier = Modifier) {
         Crest(size = 78.dp)
         Text(stringResource(R.string.app_name), style = type.hero, color = colors.text)
         Text(stringResource(R.string.skeleton_line), style = type.subtitle, color = colors.textSecondary)
-        Text("482 913", style = type.code, color = colors.tintText)
+        // A code reads left to right in Arabic too.
+        Text("482 913", style = type.code.copy(textDirection = TextDirection.Ltr), color = colors.tintText)
     }
 }
