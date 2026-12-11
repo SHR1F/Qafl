@@ -168,6 +168,20 @@ jobs:
           key: qafl-android-gradle-${{ hashFiles('mobile/android/gradle/libs.versions.toml', 'mobile/android/**/*.gradle.kts', 'mobile/android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: qafl-android-gradle-
 
+      # Maven Central and the plugin portal sometimes refuse bursts of
+      # downloads from CI; fetch the plugins and Robolectric's runtime first,
+      # with retries, so a refused download doesn't fail the tests.
+      - name: Fetch Gradle plugins and the test runtime
+        working-directory: mobile/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          for attempt in 1 2 3 4; do
+            if ./gradlew --no-daemon --quiet :app:copyRobolectricRuntime; then exit 0; fi
+            echo "Download attempt $attempt failed; trying again in $((attempt * 45)) s"
+            sleep $((attempt * 45))
+          done
+          exit 1
+
       - name: Unit tests, screenshots, lint and the debug APK
         working-directory: mobile/android
         run: |
