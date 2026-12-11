@@ -143,6 +143,10 @@ namespace Qafl
         QScrollArea* m_scroll = nullptr;
         QWidget* m_resultsHost = nullptr;
         QVBoxLayout* m_resultsLayout = nullptr;
+        // The selected item's action chips, kept across keystrokes while their set of chips
+        // and direction stay the same: rebuilding and polishing them was most of a keystroke.
+        QPointer<QWidget> m_actionBar;
+        int m_actionBarShape = -1;
         QWidget* m_footer = nullptr;
         QWidget* m_footerContent = nullptr;
         QLabel* m_footerShortcut = nullptr;
