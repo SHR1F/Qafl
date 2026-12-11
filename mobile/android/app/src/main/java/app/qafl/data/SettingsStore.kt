@@ -43,6 +43,8 @@ data class AppSettings(
     val keyboardOnVault: Boolean = false,
     val inlineSuggestions: Boolean = true,
     val autofillInBrowsers: Boolean = true,
+    /** Offer "Save to Qafl" after a sign-in with a new password (Android's save prompt). */
+    val offerToSave: Boolean = true,
 ) {
     companion object {
         val PASSWORD_EVERY_DAYS = listOf(7, 14, 30)
@@ -67,6 +69,7 @@ class SettingsStore(private val context: Context) {
         val keyboardOnVault = booleanPreferencesKey("keyboard_on_vault")
         val inlineSuggestions = booleanPreferencesKey("inline_suggestions")
         val autofillInBrowsers = booleanPreferencesKey("autofill_in_browsers")
+        val offerToSave = booleanPreferencesKey("offer_to_save")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map(::read)
@@ -85,6 +88,7 @@ class SettingsStore(private val context: Context) {
             keyboardOnVault = p[Keys.keyboardOnVault] ?: d.keyboardOnVault,
             inlineSuggestions = p[Keys.inlineSuggestions] ?: d.inlineSuggestions,
             autofillInBrowsers = p[Keys.autofillInBrowsers] ?: d.autofillInBrowsers,
+            offerToSave = p[Keys.offerToSave] ?: d.offerToSave,
         )
     }
 
@@ -103,6 +107,7 @@ class SettingsStore(private val context: Context) {
             p[Keys.keyboardOnVault] = next.keyboardOnVault
             p[Keys.inlineSuggestions] = next.inlineSuggestions
             p[Keys.autofillInBrowsers] = next.autofillInBrowsers
+            p[Keys.offerToSave] = next.offerToSave
         }
     }
 }

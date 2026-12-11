@@ -31,6 +31,21 @@ object AssistReader {
         return out
     }
 
+    /** The text typed into the given fields (for the save prompt). */
+    fun values(structure: AssistStructure, ids: Set<AutofillId>): Map<AutofillId, String> {
+        val out = mutableMapOf<AutofillId, String>()
+        fun walk(node: AssistStructure.ViewNode) {
+            val id = node.autofillId
+            if (id != null && id in ids) {
+                val value = node.autofillValue
+                if (value != null && value.isText) out[id] = value.textValue.toString()
+            }
+            for (i in 0 until node.childCount) walk(node.getChildAt(i))
+        }
+        for (i in 0 until structure.windowNodeCount) walk(structure.getWindowNodeAt(i).rootViewNode)
+        return out
+    }
+
     private fun visit(
         node: AssistStructure.ViewNode,
         parentVisible: Boolean,

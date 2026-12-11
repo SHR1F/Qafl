@@ -133,4 +133,18 @@ class MainActivity : FragmentActivity(), Host {
             controller.toast.show(getString(R.string.autofill_settings_missing))
         }
     }
+
+    override fun openPasskeySettings() {
+        // Android 14+: Passwords, passkeys and accounts, where Qafl can be chosen.
+        val intent = Intent("android.settings.CREDENTIAL_PROVIDER").setData(Uri.parse("package:$packageName"))
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (e2: ActivityNotFoundException) {
+                controller.toast.show(getString(R.string.autofill_settings_missing))
+            }
+        }
+    }
 }

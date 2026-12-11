@@ -1,0 +1,110 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package app.qafl.autofill
+
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import app.qafl.QaflApplication
+import app.qafl.R
+import app.qafl.data.UnlockResult
+import app.qafl.data.VaultRef
+import kotlinx.coroutines.launch
+
+/**
+ * Unlocking from a sheet over another app (the passkey and save sheets): the fingerprint
+ * key when it is set up, or the master password. [onState] reports work and errors.
+ */
+class SheetUnlocker(
+    private val activity: FragmentActivity,
+    private val onState: (working: Boolean, error: String?) -> Unit,
+) {
+    private val graph get() = (activity.application as QaflApplication).graph
+    private var errors = 0
+
+    fun biometricReady(ref: VaultRef): Boolean {
+        val s = graph.settings.value
+        val bio = graph.biometric
+        return s.biometric && bio.available() && bio.hasKey(ref.uri) && !bio.passwordDue(ref.uri, s.passwordEveryDays)
+    }
+
+    fun password(ref: VaultRef, password: ByteArray) {
+        onState(true, null)
+        activity.lifecycleScope.launch {
+            val result = graph.session.unlockWithPassword(ref, password, null)
+            if (result == UnlockResult.Success) {
+                graph.biometric.notePasswordUnlock(ref.uri)
+                onState(false, null)
+            } else {
+                errors++
+                onState(false, activity.getString(R.string.error_wrong_password))
+            }
+        }
+    }
+
+    fun biometric(ref: VaultRef, title: String) {
+        if (!biometricReady(ref)) return
+        val cipher = graph.biometric.decryptCipher(ref.uri) ?: return
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setSubtitle(activity.getString(R.string.biometric_unlock_sub))
+            .setNegativeButtonText(activity.getString(R.string.biometric_use_password))
+            .setAllowedAuthenticators(BIOMETRIC_STRONG)
+            .setConfirmationRequired(false)
+            .build()
+        BiometricPrompt(
+            activity,
+            ContextCompat.getMainExecutor(activity),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    val approved = result.cryptoObject?.cipher ?: return
+                    val raw = runCatching { graph.biometric.load(ref.uri, approved) }.getOrNull() ?: return
+                    activity.lifecycleScope.launch {
+                        onState(true, null)
+                        graph.session.unlockWithRawKey(ref, raw)
+                        onState(false, null)
+                    }
+                }
+            },
+        ).authenticate(info, BiometricPrompt.CryptoObject(cipher))
+    }
+
+    /**
+     * Confirm it is the phone's owner (fingerprint, face or screen lock) before a passkey
+     * is used: a passkey response says the user was verified.
+     */
+    fun verifyUser(title: String, subtitle: String, onVerified: () -> Unit, onCancel: () -> Unit) {
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setSubtitle(subtitle)
+            .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL)
+            .setConfirmationRequired(false)
+            .build()
+        BiometricPrompt(
+            activity,
+            ContextCompat.getMainExecutor(activity),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onVerified()
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = onCancel()
+            },
+        ).authenticate(info)
+    }
+}

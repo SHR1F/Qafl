@@ -149,6 +149,12 @@ pub struct ScannedCodeView {
     /// An existing item without a code that looks like this account
     /// (same title as the issuer), suggested as the place to add it.
     pub suggested_item: Option<String>,
+    /// That item's title.
+    pub suggested_title: Option<String>,
+    /// The tile letter for the code's title.
+    pub tile_letter: String,
+    /// The tile colour index for the code's title.
+    pub tile_hue: u32,
 }
 
 /// What reading a QR code found.
@@ -1420,23 +1426,30 @@ impl QaflVault {
             let mut views = Vec::with_capacity(codes.len());
             for code in &codes {
                 let wanted = code.title().trim().to_lowercase();
-                let mut suggested = None;
+                let mut suggested: Option<(String, String)> = None;
                 if !wanted.is_empty() {
                     for_each_entry(&state.vault, |entry, _| {
                         if suggested.is_none()
                             && !totp::has_totp(entry)
                             && entry.title().trim().to_lowercase() == wanted
                         {
-                            suggested = Some(entry.uuid.to_string());
+                            suggested = Some((entry.uuid.to_string(), entry.title().to_owned()));
                         }
                     });
                 }
+                let (suggested_item, suggested_title) = match suggested {
+                    Some((id, title)) => (Some(id), Some(title)),
+                    None => (None, None),
+                };
                 views.push(ScannedCodeView {
                     issuer: code.issuer.clone(),
                     account: code.account.clone(),
                     digits: code.settings.digits,
                     period: code.settings.period,
-                    suggested_item: suggested,
+                    suggested_item,
+                    suggested_title,
+                    tile_letter: tile::letter(code.title()),
+                    tile_hue: tile::hue(code.title()),
                 });
             }
             Ok(ScanPreview {
@@ -1491,6 +1504,62 @@ impl QaflVault {
             }
             state.rebuild();
             Ok(changed)
+        })
+    }
+
+    /// Save a sign-in Android's save prompt offered (MOBILE.md §6.2): onto `item_id`
+    /// (the new password, the user name when the item had none, and the app link),
+    /// or as a new login. Secrets are wiped here. Returns the item id.
+    pub fn save_login(
+        &self,
+        item_id: Option<String>,
+        title: String,
+        username: Vec<u8>,
+        password: Vec<u8>,
+        web_host: Option<String>,
+        package: Option<String>,
+    ) -> Result<String> {
+        let username = utf8(username)?;
+        let password = utf8(password)?;
+        if password.is_empty() {
+            return Err(QaflError::Invalid {
+                reason: "no password to save".to_owned(),
+            });
+        }
+        self.with(|state| {
+            let id = match item_id {
+                Some(id) => {
+                    let uuid = parse_id(&id)?;
+                    state.vault.edit_entry(&uuid, |entry| {
+                        entry.set_password(password.as_str().to_owned());
+                        if entry.username().trim().is_empty() && !username.is_empty() {
+                            entry.set_username(username.as_str().to_owned());
+                        }
+                        if let Some(package) = &package {
+                            domain::link_app(entry, package);
+                        }
+                    })?;
+                    id
+                }
+                None => {
+                    let mut entry = Entry::new();
+                    entry.set_title(title.trim().to_owned());
+                    entry.set_username(username.as_str().to_owned());
+                    entry.set_password(password.as_str().to_owned());
+                    if let Some(host) = web_host.as_deref().map(str::trim).filter(|h| !h.is_empty())
+                    {
+                        entry.set_url(format!("https://{host}"));
+                    } else if let Some(package) = &package {
+                        domain::link_app(&mut entry, package);
+                    }
+                    let id = entry.uuid.to_string();
+                    let root = state.vault.root_group.uuid;
+                    state.vault.add_entry(&root, entry)?;
+                    id
+                }
+            };
+            state.rebuild();
+            Ok(id)
         })
     }
 
@@ -1957,6 +2026,75 @@ mod tests {
         assert_eq!(new_shop.title, "New Shop");
         assert!(new_shop.has_code);
         assert!(reopened.code(made[0].clone(), 59).unwrap().is_some());
+    }
+
+    #[test]
+    fn save_login_new_and_update() {
+        let vault = QaflVault::unlock(fixture(), Some(b"qafl-core".to_vec()), None, 256).unwrap();
+        let new_id = vault
+            .save_login(
+                None,
+                "shop.example".into(),
+                b"sara".to_vec(),
+                b"saved-from-the-prompt".to_vec(),
+                Some("shop.example".into()),
+                None,
+            )
+            .unwrap();
+        assert_eq!(
+            vault
+                .field_value(new_id.clone(), "Password".into())
+                .unwrap(),
+            b"saved-from-the-prompt"
+        );
+        assert_eq!(
+            vault.matches_for_host("shop.example".into()).unwrap(),
+            vec![new_id.clone()]
+        );
+
+        let app_id = vault
+            .save_login(
+                None,
+                "Mail".into(),
+                b"me".to_vec(),
+                b"p1".to_vec(),
+                None,
+                Some("com.example.mailer".into()),
+            )
+            .unwrap();
+        assert_eq!(
+            vault.matches_for_app("com.example.mailer".into()).unwrap(),
+            vec![app_id.clone()]
+        );
+
+        // Updating keeps the old password in history and leaves the user name alone.
+        vault
+            .save_login(
+                Some(new_id.clone()),
+                String::new(),
+                b"other".to_vec(),
+                b"changed".to_vec(),
+                None,
+                None,
+            )
+            .unwrap();
+        assert_eq!(
+            vault
+                .field_value(new_id.clone(), "Password".into())
+                .unwrap(),
+            b"changed"
+        );
+        assert_eq!(
+            vault
+                .field_value(new_id.clone(), "UserName".into())
+                .unwrap(),
+            b"sara"
+        );
+        assert_eq!(vault.item(new_id.clone()).unwrap().history_count, 1);
+        assert!(matches!(
+            vault.save_login(None, "x".into(), Vec::new(), Vec::new(), None, None),
+            Err(QaflError::Invalid { .. })
+        ));
     }
 
     #[test]
