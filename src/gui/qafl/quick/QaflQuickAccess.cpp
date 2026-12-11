@@ -800,7 +800,7 @@ namespace Qafl
         fillText->setStyleSheet(
             QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.accentSubtleText)));
         fillLayout->addWidget(fillText);
-        fillLayout->addWidget(makeKeycap(tr("Enter"), QStringLiteral("qaflQuickFillKeycap")));
+        fillLayout->addWidget(makeKeycap(tr("Enter"), QStringLiteral("qaflQuickFillKeycap")), 0, Qt::AlignVCenter);
         layout->addLayout(fillLayout, 0);
 
         return card;
@@ -870,7 +870,9 @@ namespace Qafl
         label->setAttribute(Qt::WA_TransparentForMouseEvents);
         layout->addWidget(label);
         auto* cap = makeKeycap(keycap);
-        layout->addWidget(cap);
+        // Centred at its own height: stretched to the chip's height, the keycap's border ran along the
+        // chip's own border and read as a second, broken outline (desktop audit 2026-12, finding 18).
+        layout->addWidget(cap, 0, Qt::AlignVCenter);
         layout->addStretch(0);
         // A QPushButton sizes itself from its own (empty) text, not its child layout:
         // take the layout's width once the label and keycap styles are applied.
