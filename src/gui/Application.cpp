@@ -35,6 +35,7 @@
 #include <QFileOpenEvent>
 #include <QLibraryInfo>
 #include <QLocalSocket>
+#include <QLocale> // QAFL-HOOK: start-up trace of the locale lookup
 #include <QLockFile>
 #include <QMessageBox>
 #include <QPushButton>
@@ -202,10 +203,21 @@ bool Application::confirmLegacySettingsImport()
 void Application::bootstrap(const QString& uiLanguage)
 {
     const Qafl::Trace::Scope trace("cold-bootstrap"); // QAFL-HOOK: cold-start trace scopes
-    Bootstrap::bootstrap(uiLanguage);
+    if (Qafl::Trace::enabled()) { // QAFL-HOOK: time the locale and Qt path lookups the translators make first
+        const Qafl::Trace::Scope localeTrace("cold-bootstrap-locale-lookup"); // QAFL-HOOK
+        [[maybe_unused]] const auto uiLanguages = QLocale().uiLanguages(); // QAFL-HOOK
+        [[maybe_unused]] const auto qtTranslations = QLibraryInfo::path(QLibraryInfo::TranslationsPath); // QAFL-HOOK
+    } // QAFL-HOOK
+    {                                                                       // QAFL-HOOK
+        const Qafl::Trace::Scope coreTrace("cold-bootstrap-core"); // QAFL-HOOK: core dumps off, search paths, translators
+        Bootstrap::bootstrap(uiLanguage);
+    } // QAFL-HOOK
 
-    osUtils->registerNativeEventFilter();
-    MessageBox::initializeButtonDefs();
+    {                                                                          // QAFL-HOOK
+        const Qafl::Trace::Scope filterTrace("cold-bootstrap-native-filter"); // QAFL-HOOK
+        osUtils->registerNativeEventFilter();
+    } // QAFL-HOOK
+    // QAFL-HOOK: MessageBox reads its button texts when it first shows a message box, not here.
 
 #ifdef Q_OS_MACOS
     // Force showing icons and shortcuts in menus with macOS

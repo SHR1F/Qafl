@@ -21,6 +21,8 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFile>
+#include <QFontDatabase> // QAFL-HOOK: start-up font trace
+#include <QFontMetrics> // QAFL-HOOK: start-up font trace
 #include <QThreadPool>
 #include <QWindow>
 
@@ -205,6 +207,14 @@ int main(int argc, char** argv)
 
     Application::bootstrap(config()->get(Config::GUI_Language).toString());
     Qafl::applyUiLayoutDirection(); // QAFL-HOOK: layout direction from the UI language
+    if (Qafl::Trace::enabled()) { // QAFL-HOOK: time the first font lookups on their own, before any widget
+        {                                                                  // QAFL-HOOK
+            const Qafl::Trace::Scope fontsTrace("cold-font-families"); // QAFL-HOOK
+            [[maybe_unused]] const auto families = QFontDatabase::families(); // QAFL-HOOK
+        } // QAFL-HOOK
+        const Qafl::Trace::Scope engineTrace("cold-font-engine"); // QAFL-HOOK
+        [[maybe_unused]] const int height = QFontMetrics(QApplication::font()).height(); // QAFL-HOOK
+    } // QAFL-HOOK
 
     MainWindow mainWindow;
 #ifdef Q_OS_WIN

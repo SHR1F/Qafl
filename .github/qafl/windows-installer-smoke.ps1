@@ -77,21 +77,54 @@ try {
     $probe.ArgumentList.Add($smokeGlobal)
     $probe.ArgumentList.Add('--localconfig')
     $probe.ArgumentList.Add((Join-Path $log 'smoke-local.ini'))
+    # On a fresh GitHub-hosted runner, Qafl's first font engine load took 8 to 21 s, while later
+    # launches on the same runner (tests, screenshots) start quickly, most likely because the
+    # runner's disk is still cold. Read the system fonts once first, timed and without Qafl, so the
+    # window check below measures Qafl's start-up rather than the runner's first disk reads.
+    $fontWarmup = [Diagnostics.Stopwatch]::StartNew()
+    $fontBytes = 0L
+    foreach ($font in Get-ChildItem -LiteralPath (Join-Path $env:WINDIR 'Fonts') -File -ErrorAction SilentlyContinue) {
+        try { $fontBytes += [IO.File]::ReadAllBytes($font.FullName).LongLength } catch { }
+    }
+    Write-Host ("Read {0:N0} MB of system fonts in {1:N1} s before the first launch." -f ($fontBytes / 1MB), $fontWarmup.Elapsed.TotalSeconds)
+    # Keep the app's own start-up timings (QAFL_TRACE) so a slow first window shows where the time
+    # went: inside Qafl's start-up, or before main() ran at all. They hold timings only, no vault data.
+    $probe.Environment['QAFL_TRACE'] = '1'
+    $probe.Environment['QT_FORCE_STDERR_LOGGING'] = '1'
+    $probe.RedirectStandardError = $true
+    $guiLog = Join-Path $log 'first-gui-launch.txt'
+    $deadline = [Diagnostics.Stopwatch]::StartNew()
     $app = [Diagnostics.Process]::Start($probe)
+    $err = $app.StandardError.ReadToEndAsync()
     try {
-        $deadline = [Diagnostics.Stopwatch]::StartNew()
         while (!$app.HasExited -and $app.MainWindowHandle -eq [IntPtr]::Zero -and $deadline.Elapsed.TotalSeconds -lt 20) {
             Start-Sleep -Milliseconds 200
             $app.Refresh()
         }
-        if ($app.HasExited -or $app.MainWindowHandle -eq [IntPtr]::Zero) { throw 'Installed Qafl did not open its main window.' }
-        Write-Host "Installed Qafl opened its main window '$($app.MainWindowTitle)'."
+        $waited = [math]::Round($deadline.Elapsed.TotalSeconds, 1)
+        if ($app.HasExited) { throw "Installed Qafl exited with code $($app.ExitCode) after $waited s without opening its main window." }
+        if ($app.MainWindowHandle -eq [IntPtr]::Zero) { throw "Installed Qafl did not open its main window within $waited s." }
+        Write-Host "Installed Qafl opened its main window '$($app.MainWindowTitle)' after $waited s."
         if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) {
             throw 'Installed Qafl did not close cleanly after first launch.'
         }
     } finally {
         if (!$app.HasExited) { $app.Kill($true); $app.WaitForExit() }
         $app.Dispose()
+        try {
+            if ($err.Wait(5000)) {
+                $err.Result | Set-Content -LiteralPath $guiLog
+                $trace = @($err.Result -split "`r?`n" | Where-Object { $_ -match '\[qafl-trace\]' })
+                if ($trace.Count -eq 0) {
+                    Write-Host 'Qafl wrote no start-up timings to its log.'
+                } else {
+                    Write-Host 'Start-up timings Qafl wrote on its first launch (the full log is in ci-logs/installer):'
+                    $trace | ForEach-Object { Write-Host "  $_" }
+                }
+            }
+        } catch {
+            Write-Host "Could not read Qafl's start-up log: $($_.Exception.Message)"
+        }
     }
     (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash | Set-Content (Join-Path $log 'installed-app-sha256.txt')
 } finally {
