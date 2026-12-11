@@ -142,10 +142,12 @@ namespace Qafl::Layout
             m_passkeyRow->setVisible(m_passkeyVisible);
             bool anyVisible = m_showUsernameRow || m_showPasswordRow || m_showNoPasswordRow || m_showWebsiteRow
                               || m_totpVisible
-                              || m_passkeyVisible || (m_noTotpRow && m_noTotpRow->isVisible())
-                              || (m_safety && m_safety->isVisible()) || !m_customRows.isEmpty()
+                              || m_passkeyVisible || (m_noTotpRow && !m_noTotpRow->isHidden())
+                              || (m_safety && !m_safety->isHidden()) || !m_customRows.isEmpty()
                               || !m_extraUrlRows.isEmpty();
             m_fieldsCard->setVisible(anyVisible);
+            // Dividers follow each row's own shown/hidden state (isHidden), not isVisible(): the
+            // item pane is often refreshed while it is hidden, and then every row reads as invisible.
             bool havePreviousRow = false;
             HairlineDivider* pendingDivider = nullptr;
             for (int i = 0; i < m_fieldsLayout->count(); ++i) {
@@ -162,10 +164,10 @@ namespace Qafl::Layout
                     continue;
                 }
                 if (pendingDivider) {
-                    pendingDivider->setVisible(havePreviousRow && widget->isVisible());
+                    pendingDivider->setVisible(havePreviousRow && !widget->isHidden());
                     pendingDivider = nullptr;
                 }
-                if (widget->isVisible()) {
+                if (!widget->isHidden()) {
                     havePreviousRow = true;
                 }
             }

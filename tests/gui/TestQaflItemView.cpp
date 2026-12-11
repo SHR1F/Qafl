@@ -44,6 +44,7 @@
 #include <QDir>
 #include <QFontMetrics>
 #include <QLabel>
+#include <QLayout>
 #include <QLocale>
 #include <QPushButton>
 #include <QStandardPaths>
@@ -144,6 +145,45 @@ private slots:
         QVERIFY(visible("qaflUsernameRow"));
         QVERIFY(visible("qaflPasswordRow"));
         QVERIFY(!visible("qaflNoPasswordRow"));
+    }
+
+    // Each pair of neighbouring rows in the fields card has exactly one hairline between them, also
+    // when the item was chosen while the item pane was hidden.
+    void testDividersBetweenEveryRow()
+    {
+        auto* preview = m_vault->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget"));
+        QVERIFY(preview);
+        for (const bool hiddenWhileChosen : {false, true}) {
+            if (hiddenWhileChosen) {
+                preview->hide();
+                m_vault->entryView()->setCurrentEntry(m_onlyPassword);
+                QCoreApplication::processEvents();
+                m_vault->entryView()->setCurrentEntry(m_full);
+                QCoreApplication::processEvents();
+                preview->show();
+                QCoreApplication::processEvents();
+            } else {
+                select(m_full);
+            }
+            auto* card = m_vault->findChild<QWidget*>(QStringLiteral("qaflFieldsCard"));
+            QVERIFY(card && card->isVisible() && card->layout());
+            int rows = 0;
+            int dividers = 0;
+            for (int i = 0; i < card->layout()->count(); ++i) {
+                auto* widget = card->layout()->itemAt(i)->widget();
+                // The safety line at the top draws its own bottom rule.
+                if (!widget || !widget->isVisible() || widget->objectName() == QLatin1String("qaflSafetySummary")) {
+                    continue;
+                }
+                (widget->height() == 1 ? dividers : rows) += 1;
+            }
+            QVERIFY2(rows >= 3, qPrintable(QString::number(rows)));
+            QVERIFY2(dividers == rows - 1,
+                     qPrintable(QStringLiteral("%1 rows, %2 dividers (chosen while hidden: %3)")
+                                    .arg(rows)
+                                    .arg(dividers)
+                                    .arg(hiddenWhileChosen)));
+        }
     }
 
     void testAddPasswordOpensEditor()

@@ -915,6 +915,12 @@ namespace Qafl::Layout
                 }
             });
             fieldsLayout->insertWidget(0, m_safety);
+            // The safety line shows and hides on its own (after its analysis); keep the dividers in step.
+            new WidgetObserver(m_safety, [this](QEvent::Type event) {
+                if (m_active && (event == QEvent::ShowToParent || event == QEvent::HideToParent)) {
+                    updateFieldsCardVisibility();
+                }
+            });
             m_dividerAfterSafety = new HairlineDivider(m_fieldsCard);
             m_dividerAfterSafety->hide();
             fieldsLayout->insertWidget(1, m_dividerAfterSafety);
