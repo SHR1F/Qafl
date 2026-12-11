@@ -537,7 +537,8 @@ namespace Qafl::Layout
             if (m_noTotpSetupBtn) {
                 m_noTotpSetupBtn->setEnabled(canEditEntry(m_preview, entry));
             }
-            rebuildMetaTags(entry);
+            rebuildContextChips(entry);
+            refreshSubtitle(entry);
             updateFieldsCardVisibility();
             const bool hasNotes = !entry->notes().isEmpty();
             m_notesExpanded = false;
@@ -944,8 +945,15 @@ namespace Qafl::Layout
             const auto userLeading = (m_usernameAlignment & Qt::AlignVertical_Mask) | leading;
             m_ui->entryUsernameLabel->setAlignment(m_active ? userLeading : m_usernameAlignment);
             if (m_active) {
-                m_itemType->setAlignment(Qt::AlignVCenter | leading);
-                m_groupPath->setAlignment(Qt::AlignVCenter | leading);
+                if (m_subtitleUsername) {
+                    m_subtitleUsername->setAlignment(Qt::AlignVCenter | leading);
+                }
+                if (m_subtitleDomain) {
+                    m_subtitleDomain->setAlignment(Qt::AlignVCenter | leading);
+                }
+                if (m_subtitleFolder) {
+                    m_subtitleFolder->setAlignment(Qt::AlignVCenter | leading);
+                }
                 m_totpTitleLabel->setAlignment(Qt::AlignVCenter | leading);
                 m_passkeyTitleLabel->setAlignment(Qt::AlignVCenter | leading);
                 m_passkeyDetailLabel->setAlignment(Qt::AlignVCenter | leading);

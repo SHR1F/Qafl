@@ -5083,6 +5083,10 @@ Would you like to overwrite the existing attachment?</source>
         <translation>آخر تعديل %1</translation>
     </message>
 
+    <message>
+        <source>Open %1</source>
+        <translation>فتح %1</translation>
+    </message>
 </context>
 <context>
     <name>EntryURLModel</name>

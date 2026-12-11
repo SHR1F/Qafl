@@ -1602,12 +1602,12 @@ private slots:
         auto* editButton = dbWidget->findChild<QPushButton*>("qaflEditButton");
         auto* favoriteButton = dbWidget->findChild<QToolButton*>("qaflFavoriteButton");
         auto* moreButton = dbWidget->findChild<QToolButton*>("qaflItemMoreButton");
-        auto* breadcrumb = dbWidget->findChild<QLabel*>("qaflEntryGroupPath");
+        auto* title = dbWidget->findChild<QLabel*>("entryTitleLabel");
         auto* newItemButton = window.findChild<QToolButton*>("qaflListNewItem");
-        QVERIFY(autoTypeAction && editAction && fillButton && editButton && favoriteButton && moreButton && breadcrumb
+        QVERIFY(autoTypeAction && editAction && fillButton && editButton && favoriteButton && moreButton && title
                 && newItemButton);
 
-        // The breadcrumb sits above the action bar, with Fill leading and the star trailing.
+        // The identity row (title, trailing star) sits above the action row: Fill, Open site, Edit, more.
         QVERIFY(autoTypeAction->isEnabled());
         QVERIFY(fillButton->isVisible());
         QVERIFY(fillButton->isEnabled());
@@ -1631,17 +1631,19 @@ private slots:
         QVERIFY(!editButton->property("qaflPrimaryButton").toBool());
         QVERIFY(editButton->property("qaflSecondaryButton").toBool());
 
-        QTRY_VERIFY(breadcrumb->isVisible() && breadcrumb->width() > 0);
-        const int crumbY = breadcrumb->mapTo(&window, QPoint(0, 0)).y();
+        QTRY_VERIFY(title->isVisible() && title->width() > 0);
+        const int titleY = title->mapTo(&window, QPoint(0, 0)).y();
+        const int starY = favoriteButton->mapTo(&window, QPoint(0, 0)).y();
         const int fillY = fillButton->mapTo(&window, QPoint(0, 0)).y();
         const int starX = favoriteButton->mapTo(&window, QPoint(0, 0)).x();
         const int fillX = fillButton->mapTo(&window, QPoint(0, 0)).x();
         const int editX = editButton->mapTo(&window, QPoint(0, 0)).x();
         const int moreX = moreButton->mapTo(&window, QPoint(0, 0)).x();
-        QVERIFY(crumbY < fillY);
+        QVERIFY(titleY < fillY);
+        QVERIFY(starY < fillY);
         QVERIFY(fillX < editX);
-        QVERIFY(editX < starX);
-        QVERIFY(starX < moreX);
+        QVERIFY(editX < moreX);
+        QVERIFY(starX > editX);
 
         // Fill and New item are primary accent buttons. Edit uses the secondary style.
         QVERIFY(newItemButton->property("qaflPrimaryButton").toBool());

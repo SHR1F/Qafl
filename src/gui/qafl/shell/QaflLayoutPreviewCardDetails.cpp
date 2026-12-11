@@ -126,44 +126,105 @@ namespace Qafl::Layout
             m_ui->entryTitleLabel->setToolTip(m_active ? m_title : QString());
             if (m_active) {
                 m_ui->entryTitleLabel->setLayoutDirection(hasRtl(m_title) ? Qt::RightToLeft : Qt::LeftToRight);
-                m_itemType->setText(m_entry ? NewItem::typeName(NewItem::detectType(m_entry)) : QString());
-                m_itemType->hide();
-                m_groupPath->setRawText(m_path);
-                m_groupPath->setToolTip(m_path);
-                const bool hasPath = !m_groupPath->rawText().isEmpty();
-                m_folderIcon->setVisible(hasPath);
-                m_groupPath->setVisible(true);
+                refreshSubtitle(m_entry.data());
             } else {
-                m_folderIcon->hide();
-                m_groupPath->hide();
+                refreshSubtitle(nullptr);
+                if (m_chipsHost) {
+                    m_chipsHost->hide();
+                }
             }
         }
 
-        void PreviewCard::rebuildMetaTags(const Entry* entry)
+        void PreviewCard::refreshSubtitle(const Entry* entry)
         {
-            if (!m_metaTagsLayout) {
+            if (!m_subtitleHost || !m_subtitleUsername || !m_subtitleDomain || !m_subtitleFolder) {
                 return;
             }
-            while (auto* item = m_metaTagsLayout->takeAt(0)) {
+            const bool showUser = m_active && entry && !visibleSubtitleUsername(entry).isEmpty();
+            const QString username = showUser ? visibleSubtitleUsername(entry) : QString();
+            const QString domain = (m_active && entry) ? subtitleDomain(entry) : QString();
+            const bool showDomain = !domain.isEmpty();
+            const QString folder = (m_active && entry && !showUser && !showDomain) ? leafFolderName(entry) : QString();
+            if (showUser) {
+                m_subtitleUsername->setRawText(isolateBidi(username));
+                m_subtitleUsername->updateGeometry();
+                m_subtitleUsername->setToolTip(username);
+                m_subtitleUsername->setAccessibleName(EntryPreviewWidget::tr("Copy username"));
+                m_subtitleUsername->setVisible(true);
+            } else {
+                m_subtitleUsername->setRawText({});
+                m_subtitleUsername->setToolTip({});
+                m_subtitleUsername->setAccessibleName({});
+                m_subtitleUsername->hide();
+            }
+            if (showDomain) {
+                m_subtitleDomain->setRawText(isolateLtr(domain));
+                m_subtitleDomain->updateGeometry();
+                m_subtitleDomain->setToolTip(domain);
+                m_subtitleDomain->setAccessibleName(EntryPreviewWidget::tr("Open %1").arg(domain));
+                m_subtitleDomain->setVisible(true);
+            } else {
+                m_subtitleDomain->setRawText({});
+                m_subtitleDomain->setToolTip({});
+                m_subtitleDomain->setAccessibleName({});
+                m_subtitleDomain->hide();
+            }
+            if (m_subtitleSeparator) {
+                m_subtitleSeparator->setVisible(showUser && showDomain);
+            }
+            if (!folder.isEmpty()) {
+                m_subtitleFolder->setText(isolateBidi(folder));
+                m_subtitleFolder->setToolTip(folder);
+                m_subtitleFolder->setAccessibleName(folder);
+                m_subtitleFolder->setVisible(true);
+            } else {
+                m_subtitleFolder->clear();
+                m_subtitleFolder->setToolTip({});
+                m_subtitleFolder->setAccessibleName({});
+                m_subtitleFolder->hide();
+            }
+            m_subtitleHost->setVisible(m_active && entry && (showUser || showDomain || !folder.isEmpty()));
+        }
+
+        void PreviewCard::rebuildContextChips(const Entry* entry)
+        {
+            if (!m_chipsLayout || !m_chipsHost) {
+                return;
+            }
+            m_folderChipIcon.clear();
+            while (auto* item = m_chipsLayout->takeAt(0)) {
                 delete item->widget();
                 delete item;
             }
+            int chipCount = 0;
+            const QString folderName = entry ? leafFolderName(entry) : QString();
+            if (!folderName.isEmpty()) {
+                auto* chip = new FolderChip(m_chipsHost);
+                chip->setText(folderName);
+                chip->setToolTip(m_path);
+                const QPointer<Group> folder(const_cast<Group*>(entry->group()));
+                chip->setActivateCallback([this, folder] {
+                    if (!m_active || !folder) {
+                        return;
+                    }
+                    if (auto* database = databaseWidget(m_preview);
+                        database && !database->isLocked() && database->groupView()) {
+                        database->groupView()->setCurrentGroup(folder.data());
+                    }
+                });
+                m_folderChipIcon = chip->iconLabel();
+                m_chipsLayout->addWidget(chip);
+                ++chipCount;
+            }
             const auto tags = entry ? previewTags(entry) : QStringList{};
-            const int shown = qMin(3, tags.size());
-            for (int i = 0; i < shown; ++i) {
-                auto* chip = new MetaTagChip(m_metaTagsHost);
-                chip->setText(tags.at(i));
-                chip->setToolTip(tags.at(i));
-                m_metaTagsLayout->addWidget(chip, 0, Qt::AlignVCenter);
+            for (const auto& tag : tags) {
+                auto* chip = new MetaTagChip(m_chipsHost);
+                chip->setText(tag);
+                chip->setToolTip(tag);
+                m_chipsLayout->addWidget(chip);
+                ++chipCount;
             }
-            if (tags.size() > shown) {
-                auto* chip = new MetaTagChip(m_metaTagsHost);
-                chip->setObjectName(QStringLiteral("qaflMetaTagOverflow"));
-                chip->setText(QStringLiteral("+%1").arg(tags.size() - shown));
-                chip->setToolTip(tags.join(QStringLiteral(", ")));
-                m_metaTagsLayout->addWidget(chip, 0, Qt::AlignVCenter);
-            }
-            m_metaTagsHost->setVisible(shown > 0);
+            m_chipsHost->setVisible(m_active && chipCount > 0);
         }
 
         void PreviewCard::showPasswordLargeType()
