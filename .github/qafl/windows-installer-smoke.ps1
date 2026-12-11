@@ -77,6 +77,16 @@ try {
     $probe.ArgumentList.Add($smokeGlobal)
     $probe.ArgumentList.Add('--localconfig')
     $probe.ArgumentList.Add((Join-Path $log 'smoke-local.ini'))
+    # On a fresh GitHub-hosted runner, Qafl's first font engine load took 8 to 21 s, while later
+    # launches on the same runner (tests, screenshots) start quickly, most likely because the
+    # runner's disk is still cold. Read the system fonts once first, timed and without Qafl, so the
+    # window check below measures Qafl's start-up rather than the runner's first disk reads.
+    $fontWarmup = [Diagnostics.Stopwatch]::StartNew()
+    $fontBytes = 0L
+    foreach ($font in Get-ChildItem -LiteralPath (Join-Path $env:WINDIR 'Fonts') -File -ErrorAction SilentlyContinue) {
+        try { $fontBytes += [IO.File]::ReadAllBytes($font.FullName).LongLength } catch { }
+    }
+    Write-Host ("Read {0:N0} MB of system fonts in {1:N1} s before the first launch." -f ($fontBytes / 1MB), $fontWarmup.Elapsed.TotalSeconds)
     # Keep the app's own start-up timings (QAFL_TRACE) so a slow first window shows where the time
     # went: inside Qafl's start-up, or before main() ran at all. They hold timings only, no vault data.
     $probe.Environment['QAFL_TRACE'] = '1'
