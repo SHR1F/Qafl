@@ -38,6 +38,7 @@
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
+#include <QDateTimeEdit>
 #include <QCoreApplication>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -47,6 +48,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QLocale>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
@@ -103,6 +105,12 @@ namespace Qafl::Edit
             const auto categories = editor->findChild<QListWidget*>("categoryList");
             SettingsPages::configureCategoryList(categories);
             SettingsPages::updateSidebarWidth(categories);
+            if (categories) {
+                // The list carries CategoryListWidget's own style, so the stylesheet's "no frame"
+                // never reached it: it sat in a white framed box that Settings doesn't have.
+                categories->setFrameShape(QFrame::NoFrame);
+                categories->viewport()->setAutoFillBackground(false);
+            }
             SettingsPages::polishUpstreamWidgets(editor);
             auto headline = editor->headlineLabel();
             headline->setWordWrap(true);
@@ -120,7 +128,7 @@ namespace Qafl::Edit
                     form->setRowStretch(form->rowCount(), 1);
                 }
             }
-            for (const auto* name : {"notesEdit", "attributesEdit"}) {
+            for (const auto* name : {"notesEdit", "attributesEdit", "tagsList"}) {
                 if (const auto field = editor->findChild<QAbstractScrollArea*>(QLatin1String(name))) {
                     SettingsPages::styleProperty(field, "qaflEditorField", true);
                 }
@@ -142,6 +150,35 @@ namespace Qafl::Edit
         }
         if (auto* attrsBox = editor->findChild<QGroupBox*>(QStringLiteral("attributesBox"))) {
             attrsBox->setTitle(QCoreApplication::translate("Qafl::Edit::Card", "Extra fields"));
+        }
+
+        // A date and time is one left-to-right run; mirrored, "11 Dec 2026 14:27:36" read
+        // "36:27:14 2026 Dec 11" in Arabic.
+        if (auto* expiry = editor->findChild<QDateTimeEdit*>(QStringLiteral("expireDatePicker"))) {
+            const bool mirrored = expiry->isRightToLeft();
+            expiry->setLayoutDirection(Qt::LeftToRight);
+            if (mirrored) {
+                // Qt built the format mirrored ("ss:mm:HH yyyy MMM d"); start again from the locale's.
+                expiry->setDisplayFormat(expiry->locale().dateTimeFormat(QLocale::ShortFormat));
+            }
+            if (auto* text = expiry->findChild<QLineEdit*>()) {
+                text->setLayoutDirection(Qt::LeftToRight);
+            }
+        }
+
+        // Form labels read like the rest of Qafl: "Username", not "Username:". The mnemonic stays.
+        for (auto* label : editor->findChildren<QLabel*>()) {
+            if (!label->buddy() || label == editor->headlineLabel()) {
+                continue;
+            }
+            QString text = label->text();
+            while (text.endsWith(QLatin1Char(' ')) || text.endsWith(QLatin1Char(':'))
+                   || text.endsWith(QChar(0xFF1A))) {
+                text.chop(1);
+            }
+            if (!text.isEmpty() && text != label->text()) {
+                label->setText(text);
+            }
         }
 
         // The standard buttons are recreated when the editor switches to or from history.

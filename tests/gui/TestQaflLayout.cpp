@@ -77,6 +77,7 @@
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHeaderView>
+#include <QDateTimeEdit>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
@@ -3224,13 +3225,29 @@ private slots:
         QVERIFY(actions && actions->button(QDialogButtonBox::Ok));
         QVERIFY(!actions->button(QDialogButtonBox::Apply));
         QCOMPARE(actions->button(QDialogButtonBox::Ok)->text(), QStringLiteral("Save"));
-        QCOMPARE(upstream->findChild<QLabel*>("urlLabel")->text(), QStringLiteral("&Website:"));
+        QCOMPARE(upstream->findChild<QLabel*>("urlLabel")->text(), QStringLiteral("&Website"));
         QCOMPARE(upstream->findChild<QCheckBox*>("excludeReportsCheckBox")->text(),
                  QStringLiteral("Exclude from Safety check"));
         QCOMPARE(upstream->findChild<QGroupBox*>("attributesBox")->title(), QStringLiteral("Extra fields"));
         QCOMPARE(upstream->findChild<QLineEdit*>("urlEdit")->layoutDirection(), Qt::LeftToRight);
         auto* notes = upstream->findChild<QPlainTextEdit*>("notesEdit");
         QVERIFY(notes && notes->property("qaflEditorField").toBool());
+        // Desktop audit 2026-12, finding 13: no framed menu, a rounded Tags box, no colons.
+        QCOMPARE(categories->frameShape(), QFrame::NoFrame);
+        QVERIFY(!categories->viewport()->autoFillBackground());
+        auto* expiry = upstream->findChild<QDateTimeEdit*>("expireDatePicker");
+        QVERIFY(expiry);
+        QCOMPARE(expiry->layoutDirection(), Qt::LeftToRight);
+        QVERIFY(expiry->findChild<QLineEdit*>());
+        QCOMPARE(expiry->findChild<QLineEdit*>()->layoutDirection(), Qt::LeftToRight);
+        QVERIFY2(!expiry->displayFormat().startsWith(QLatin1String("ss")), qPrintable(expiry->displayFormat()));
+        auto* tags = upstream->findChild<QAbstractScrollArea*>("tagsList");
+        QVERIFY(tags && tags->property("qaflEditorField").toBool());
+        for (auto* label : upstream->findChildren<QLabel*>()) {
+            if (label->buddy() && label->isVisibleTo(upstream)) {
+                QVERIFY2(!label->text().endsWith(QLatin1Char(':')), qPrintable(label->text()));
+            }
+        }
         QCOMPARE(notes->maximumHeight(), 224);
         categories->setCurrentRow(1);
         QTRY_VERIFY(upstream->findChild<QListView*>("attributesView")->isVisible());
@@ -3720,6 +3737,11 @@ private slots:
                     QCoreApplication::processEvents();
                     return m_mainWindow->grab().save(directory.filePath(name.arg(theme)));
                 };
+                // Desktop audit 2026-12: the expiry date stays one left-to-right run in Arabic too.
+                auto* expiry = editor->findChild<QDateTimeEdit*>("expireDatePicker");
+                QVERIFY(expiry && expiry->findChild<QLineEdit*>());
+                QCOMPARE(expiry->findChild<QLineEdit*>()->layoutDirection(), Qt::LeftToRight);
+                QVERIFY2(expiry->displayFormat().startsWith(QLatin1Char('d')), qPrintable(expiry->displayFormat()));
                 QVERIFY(savePage(QStringLiteral("editor-full-%1.png")));
                 categories->setCurrentRow(1);
                 QTRY_VERIFY(editor->findChild<QListView*>("attributesView")->isVisible());
