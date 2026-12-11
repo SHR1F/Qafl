@@ -39,6 +39,7 @@
 #include <QElapsedTimer>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPointer>
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QSignalSpy>
@@ -441,6 +442,46 @@ private slots:
         searchEdit()->setText(QStringLiteral("ced"));
         QVERIFY(panel()->resultTitles().first().startsWith(QStringLiteral("Cedar")));
         QVERIFY2(median < 8.0, qPrintable(QStringLiteral("median keystroke %.3f ms exceeds 8 ms budget").arg(median)));
+    }
+
+    void actionChipsStayWhileTyping()
+    {
+        const auto database = makeDatabase(QStringLiteral("Chips"));
+        for (int i = 0; i < 3; ++i) {
+            auto* entry = addEntry(database->rootGroup(), QString("Chip Portal %1").arg(i), QString("chip-%1").arg(i));
+            entry->setUrl(QString("https://chip-%1.example").arg(i));
+        }
+        auto* plain = addEntry(database->rootGroup(), "Chip Notes", "chip-notes");
+        addTab(database);
+        QCoreApplication::processEvents();
+
+        panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
+        QCoreApplication::processEvents();
+        QVERIFY(panel()->isVisible());
+
+        // Typing on to another item that needs the same chips keeps the chips: building and
+        // polishing them again on every keystroke was most of the time a keystroke took.
+        searchEdit()->setText(QStringLiteral("chip portal 0"));
+        const QPointer<QPushButton> copy = button(QStringLiteral("qaflQuickCopyPasswordButton"));
+        const QPointer<QPushButton> site = button(QStringLiteral("qaflQuickOpenSiteButton"));
+        QVERIFY(copy);
+        QVERIFY(site);
+        searchEdit()->setText(QStringLiteral("chip portal 1"));
+        QCOMPARE(panel()->selectedEntry()->title(), QStringLiteral("Chip Portal 1"));
+        QVERIFY2(copy && button(QStringLiteral("qaflQuickCopyPasswordButton")) == copy.data(),
+                 "typing built the Copy password chip again");
+        QVERIFY2(site && button(QStringLiteral("qaflQuickOpenSiteButton")) == site.data(),
+                 "typing built the Open site chip again");
+        QVERIFY(copy->isVisibleTo(panel()));
+        QCOMPARE(panel()->findChildren<QPushButton*>(QStringLiteral("qaflQuickCopyPasswordButton")).size(), 1);
+
+        // An item that needs other chips gets its own, with none left over from the last item.
+        searchEdit()->setText(QStringLiteral("chip notes"));
+        QCOMPARE(panel()->selectedEntry(), plain);
+        QVERIFY(button(QStringLiteral("qaflQuickCopyPasswordButton")));
+        QVERIFY(!button(QStringLiteral("qaflQuickOpenSiteButton")));
+        QVERIFY(!site);
+        QCOMPARE(panel()->findChildren<QPushButton*>(QStringLiteral("qaflQuickCopyPasswordButton")).size(), 1);
     }
 
     void rtlMirrors()

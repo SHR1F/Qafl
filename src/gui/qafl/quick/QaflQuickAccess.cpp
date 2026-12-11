@@ -332,6 +332,8 @@ namespace Qafl
         installThemeRefresh(this, [this] {
             applyStaticStyles();
             m_card->update();
+            // Chip widths come from the fonts, which a zoom change alters: build them again.
+            m_actionBarShape = -1;
             if (isVisible()) {
                 m_resultsHost->setProperty("qaflBuiltKey", QString());
                 rebuildResults();
@@ -882,7 +884,25 @@ namespace Qafl
 
     QWidget* QaflQuickAccess::makeActionButtons(const ResultItem& item)
     {
+        Entry* entry = item.entry.data();
+        const bool hasCode = entry && entry->hasValidTotp();
+        const bool hasSite = entry && !entry->resolvePlaceholder(entry->url()).isEmpty();
+        const int shape = (entry ? 1 : 0) | (hasCode ? 2 : 0) | (hasSite ? 4 : 0)
+                          | (layoutDirection() == Qt::RightToLeft ? 8 : 0);
+        // The chips act on the selected item when pressed, so the same chips serve any item
+        // that needs the same set of them.
+        if (m_actionBar && m_actionBarShape == shape) {
+            m_actionBar->show();
+            return m_actionBar;
+        }
+        if (m_actionBar) {
+            m_actionBar->hide();
+            m_actionBar->deleteLater();
+        }
+
         auto* host = new QWidget(m_resultsHost);
+        m_actionBar = host;
+        m_actionBarShape = shape;
         host->setObjectName(QStringLiteral("qaflQuickActions"));
         auto* layout = new QHBoxLayout(host);
         const int indent = s(Metrics::Space3 + 40 + Metrics::Space3);
@@ -893,7 +913,6 @@ namespace Qafl
         }
         layout->setSpacing(Metrics::s(Metrics::Space2));
 
-        Entry* entry = item.entry.data();
         if (!entry) {
             return host;
         }
@@ -906,13 +925,13 @@ namespace Qafl
             QStringLiteral("qaflQuickCopyUsernameButton"), tr("Copy username"), QStringLiteral("Ctrl+B"), [this] {
                 copyFromSelected(QStringLiteral("username"));
             }));
-        if (entry->hasValidTotp()) {
+        if (hasCode) {
             layout->addWidget(makeActionButton(
                 QStringLiteral("qaflQuickCopyCodeButton"), tr("Copy code"), QStringLiteral("Ctrl+T"), [this] {
                     copyFromSelected(QStringLiteral("totp"));
                 }));
         }
-        if (!entry->resolvePlaceholder(entry->url()).isEmpty()) {
+        if (hasSite) {
             layout->addWidget(makeActionButton(
                 QStringLiteral("qaflQuickOpenSiteButton"), tr("Open site"), QStringLiteral("Ctrl+O"), [this] {
                     openSelectedUrl();
@@ -929,7 +948,9 @@ namespace Qafl
                 // Hide first so a pending deferred deletion can neither be focused
                 // nor picked up by the tab-order/focus scans below.
                 widget->hide();
-                widget->deleteLater();
+                if (widget != m_actionBar) {
+                    widget->deleteLater();
+                }
             }
             delete child;
         }
