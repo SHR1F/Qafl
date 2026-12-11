@@ -112,6 +112,34 @@ describe('inline menu page', () => {
     expect(selects[0].isTrusted).toBe(false); // synthetic click in jsdom
   });
 
+  it('in a frame from another site, a choice asks first and only the confirm button sends it', async () => {
+    await loadMenu('username', '&xframe=idp.example.net&xtop=shop.example.com');
+    expect(doc().querySelector('.cross-notice')!.textContent)
+      .toBe('This sign-in form comes from idp.example.net, inside shop.example.com.');
+    // Site names stay whole and left-to-right, so a hyphen never splits one.
+    expect([...doc().querySelectorAll('.cross-notice bdi.host')].map(host => host.textContent))
+      .toEqual(['idp.example.net', 'shop.example.com']);
+    doc().querySelectorAll<HTMLButtonElement>('.entry-row')[0].click();
+    expect(parentMessages('qafl:menu-select')).toHaveLength(0);
+    const confirm = doc().querySelector<HTMLButtonElement>('.confirm-fill')!;
+    expect(confirm.textContent).toBe('Fill on idp.example.net');
+    doc().querySelector<HTMLButtonElement>('.confirm-cancel')!.click();
+    expect(doc().querySelector('.confirm-fill')).toBeNull();
+    expect(parentMessages('qafl:menu-select')).toHaveLength(0);
+    doc().querySelectorAll<HTMLButtonElement>('.entry-row')[0].click();
+    doc().querySelector<HTMLButtonElement>('.confirm-fill')!.click();
+    const selects = parentMessages('qafl:menu-select');
+    expect(selects).toHaveLength(1);
+    expect(selects[0]).toMatchObject({ uuid: 'u1', confirmed: true });
+  });
+
+  it('a same-site menu sends a choice at once, unconfirmed', async () => {
+    await loadMenu('username');
+    expect(doc().querySelector('.cross-notice')).toBeNull();
+    doc().querySelectorAll<HTMLButtonElement>('.entry-row')[0].click();
+    expect(parentMessages('qafl:menu-select')[0]).toMatchObject({ uuid: 'u1', confirmed: false });
+  });
+
   it('newPassword kind puts Use a strong password first with a preview, logins after', async () => {
     await loadMenu('newPassword');
     const generated = doc().querySelector('.generated-row')!;

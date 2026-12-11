@@ -32,62 +32,89 @@
   --font-sans: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
   --font-mono: "IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
   --motion: 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* Letter tiles have softly cut, octagon-like corners (24% cut). */
+  --tile-shape: polygon(24% 0, 76% 0, 100% 24%, 100% 76%, 76% 100%, 24% 100%, 0 76%, 0 24%);
 }
 
+/* Identity C (DESIGN.md section 18): warm sand (light) and night teal (dark).
+   Every text and control pair is checked in tests/tokens.test.ts. */
 [data-theme="light"] {
   color-scheme: light;
-  --bg-window: #F3EFE7;
-  --bg-shell: #F8F5EE;
+  --bg-window: #F7F4EE;
+  --bg-shell: #FBF8F3;
   --bg-surface: #FFFDF9;
-  --bg-surface-alt: #FAF7F0;
-  --bg-elevated: #FFFFFF;
-  --bg-control: #EFEAE0;
-  --bg-control-hover: #E6DFD2;
+  --bg-surface-alt: #FAF7F1;
+  --bg-elevated: #FFFDF9;
+  --bg-control: #F1ECE3;
+  --bg-control-hover: #E8E1D5;
   --border-subtle: #E8E1D5;
   --border-strong: #D3C8B6;
   --border-input: #857B6C;
-  --text-primary: #1B1814;
-  --text-secondary: #5B544A;
+  --text-primary: #1F1B16;
+  --text-secondary: #5E574D;
   --text-placeholder: #6B6357;
-  --accent: #097B60;
-  --accent-hover: #06634D;
+  --accent: #007866;
+  --accent-hover: #005F51;
   --accent-on: #FFFFFF;
   --accent-subtle: #DDF1E9;
   --accent-subtle-text: #0A5C4E;
+  --brass: #8A6A28;
   --danger: #C23434;
   --warning: #8F5B00;
-  --success: #0B7F63;
-  --pw-letter: #1B1814;
+  --warning-icon: #A86C00;
+  --success: #007866;
+  --pw-letter: #1F1B16;
   --pw-digit: #007866;
-  --pw-symbol: #B25600;
+  --pw-symbol: #A34F00;
+  --lattice: color-mix(in srgb, var(--accent) 14%, transparent);
+  /* Letter tiles: lagoon, blue, indigo, violet, pink, red, orange, green. */
+  --tile-0-bg: #CBE6EE; --tile-0-fg: #0F5566;
+  --tile-1-bg: #D8E8F9; --tile-1-fg: #194D7F;
+  --tile-2-bg: #E0E5FB; --tile-2-fg: #393E88;
+  --tile-3-bg: #EEE5FA; --tile-3-fg: #5B3A8A;
+  --tile-4-bg: #F8E3EF; --tile-4-fg: #822F63;
+  --tile-5-bg: #FADCD8; --tile-5-fg: #8A2E28;
+  --tile-6-bg: #FCDFC6; --tile-6-fg: #7A3D0C;
+  --tile-7-bg: #DCEFD6; --tile-7-fg: #2F5A26;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-window: #081212;
-  --bg-shell: #0C1818;
-  --bg-surface: #112121;
-  --bg-surface-alt: #0E1D1D;
-  --bg-elevated: #182F2F;
-  --bg-control: #1A3131;
-  --bg-control-hover: #213D3D;
-  --border-subtle: #1E2A2A;
-  --border-strong: #2D4242;
+  --bg-window: #0D1919;
+  --bg-shell: #0F1D1D;
+  --bg-surface: #122121;
+  --bg-surface-alt: #102020;
+  --bg-elevated: #182A2A;
+  --bg-control: #1B2E2E;
+  --bg-control-hover: #233A3A;
+  --border-subtle: #203434;
+  --border-strong: #2E4545;
   --border-input: #6F837F;
-  --text-primary: #ECF3F1;
-  --text-secondary: #9BB3AE;
+  --text-primary: #E6EEEC;
+  --text-secondary: #9DB1AD;
   --text-placeholder: #8FA39F;
-  --accent: #3FBF94;
-  --accent-hover: #57D1A7;
-  --accent-on: #04221A;
-  --accent-subtle: #15392F;
+  --accent: #2CC9A0;
+  --accent-hover: #4DD8B3;
+  --accent-on: #04261C;
+  --accent-subtle: #16382F;
   --accent-subtle-text: #A7F0D6;
-  --danger: #F87B7B;
-  --warning: #F5C451;
-  --success: #3FBF94;
-  --pw-letter: #ECF3F1;
+  --brass: #CDB27A;
+  --danger: #F47C7C;
+  --warning: #F2C14E;
+  --warning-icon: #F2C14E;
+  --success: #2CC9A0;
+  --pw-letter: #E6EEEC;
   --pw-digit: #4BD9B3;
-  --pw-symbol: #F5C451;
+  --pw-symbol: #F2C14E;
+  --lattice: color-mix(in srgb, var(--accent) 20%, transparent);
+  --tile-0-bg: #1D4A5A; --tile-0-fg: #B9E6F5;
+  --tile-1-bg: #1F3B55; --tile-1-fg: #B2D9FD;
+  --tile-2-bg: #2B3153; --tile-2-fg: #C6CEFF;
+  --tile-3-bg: #382D52; --tile-3-fg: #DCC8FF;
+  --tile-4-bg: #492D41; --tile-4-fg: #F4BCD9;
+  --tile-5-bg: #4A2A2A; --tile-5-fg: #F6B8B2;
+  --tile-6-bg: #493521; --tile-6-fg: #F5D0A3;
+  --tile-7-bg: #2F4526; --tile-7-fg: #C9E6BD;
 }
 
 @media (prefers-reduced-motion: reduce) {

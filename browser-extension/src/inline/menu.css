@@ -46,3 +46,13 @@ body {
 #status { padding: 5px 7px 2px; font-size: 11px; color: var(--text-secondary); }
 #status.error { color: var(--danger); }
 button { border-radius: 8px; }
+
+.cross-notice {
+  margin: 2px 2px 6px; padding: 8px 10px; border-radius: 8px;
+  background: var(--bg-sunken, var(--accent-subtle)); color: var(--text-secondary); font-size: 12px;
+}
+.host { white-space: nowrap; }
+.cross-confirm .confirm-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cross-confirm { display: flex; gap: 8px; padding: 8px 2px 2px; border-top: 1px solid var(--border-subtle); margin-top: 6px; }
+.cross-confirm .confirm-fill { flex: 1; min-height: 36px; }
+.cross-confirm .confirm-cancel { min-height: 36px; }

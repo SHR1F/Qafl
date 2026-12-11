@@ -7,6 +7,7 @@ This is the source of truth for the extension rebuild. It covers what the extens
 2. **Never surprising.** Nothing is filled without a user gesture. Nothing is saved without asking. Every prompt says which site and which account.
 3. **Whole vault, not only this site.** Search finds any item; copy and fill work from anywhere.
 4. **Same product as the desktop.** The same tokens (`src/shared/tokens.css`), the same words, the same calm look. Light and dark follow the system. Arabic is RTL.
+   The tokens are identity C from DESIGN.md section 18 (warm sand and night teal), letter tiles use its eight-hue palette with cut corners, the popup header, field icon and save card show the approved ق app icon, and the mashrabiya lattice appears only on the locked and setup cards. `tests/tokens.test.ts` checks every text pair at 4.5:1 and every border, ring and dot at 3:1; `e2e/screens.spec.ts` saves a picture of every surface in light, dark and Arabic to `e2e/test-results/screens/`.
 5. **Fast.** The popup is interactive in under 100 ms after the desktop answers. A content-script scan costs under 2 ms per mutation batch.
 
 ## Architecture
@@ -105,6 +106,7 @@ EntrySummary = { uuid, title, username, url, group, database, hasTotp, hasPasske
 - **one-time-code fields:** the matching item's code, large, with its ring, and "Fill code". Split code boxes fill one digit per box.
 - **locked:** one row "Unlock Qafl to fill", which triggers unlock and refreshes in place
 - **keyboard:** the field keeps focus; ↓ enters the menu, ↑ ↓ move, Enter fills, Esc closes. It opens on focus only when the site has matches and the user has not dismissed it for this page.
+- **frames from another site:** when the field sits in a frame whose site differs from the page's (an embedded sign-in from an identity provider, or something posing as one), the menu opens with a notice, "This sign-in form comes from {frame}, inside {top}.", and a choice shows a bar with **Fill on {frame}** and **Cancel**. Only that button sends the choice; the background refuses an unconfirmed choice from such a frame. Esc cancels the bar first, then closes the menu.
 
 **Save and update prompt**, an iframe card of 360 px, top-trailing, 16 px from the viewport edges:
 - **Save:** "Save login for {site}?", then the editable username, the password masked with reveal, the folder (a dropdown of the desktop groups; default "Browser"), and a title prefilled with the site name. Buttons: **Save**, **Not now**, and a menu `⋯ → Never for this site`.

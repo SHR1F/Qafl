@@ -32,6 +32,10 @@ const params = new URLSearchParams(location.hash.replace(/^#/, ''));
 const token = params.get('token') ?? '';
 const kind = (params.get('kind') ?? 'password') as FieldKind;
 const url = params.get('url') ?? '';
+// Set when the field sits in a frame from another site than the page: the
+// person sees both sites and confirms before anything is filled there.
+const crossFrame = params.get('xframe') ?? '';
+const crossTop = params.get('xtop') ?? '';
 const language: MenuLanguage = (params.get('lang') ?? (navigator.language.startsWith('ar') ? 'ar' : 'en')) as MenuLanguage;
 
 const entriesEl = document.querySelector<HTMLElement>('#entries')!;
@@ -99,12 +103,89 @@ function moveSelection(delta: number): void {
   paintSelection();
 }
 
+let confirmEl: HTMLElement | undefined;
+
+function clearConfirm(): void {
+  confirmEl?.remove();
+  confirmEl = undefined;
+  reportHeight();
+}
+
+/**
+ * In a frame from another site, a choice first asks: the bar names the
+ * frame's site and only its own button (a trusted click or Enter) sends
+ * the choice, marked as confirmed.
+ */
+function confirmThen(send: (isTrusted: boolean, confirmed: boolean) => void, isTrusted: boolean): void {
+  if (!crossFrame) {
+    send(isTrusted, false);
+    return;
+  }
+  clearConfirm();
+  const bar = node('div', 'cross-confirm');
+  bar.setAttribute('role', 'group');
+  // One inline label inside the button, so the flex gap never doubles the space before the site name.
+  const fill = node('button', 'primary confirm-fill',
+    withHosts(node('span', 'confirm-label'), t(language, 'crossFill', { frame: crossFrame }), [crossFrame]));
+  fill.type = 'button';
+  fill.addEventListener('click', event => send(event.isTrusted, true));
+  fill.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      event.stopPropagation();
+      send(event.isTrusted, true);
+    }
+  });
+  const cancel = node('button', 'ghost confirm-cancel', t(language, 'cancel'));
+  cancel.type = 'button';
+  cancel.addEventListener('click', () => clearConfirm());
+  bar.append(fill, cancel);
+  document.querySelector('#menu')?.append(bar);
+  confirmEl = bar;
+  fill.focus();
+  reportHeight();
+}
+
 function selectEntry(uuid: string, isTrusted: boolean): void {
-  postToParent({ type: 'qafl:menu-select', uuid, isTrusted });
+  confirmThen((trusted, confirmed) =>
+    postToParent({ type: 'qafl:menu-select', uuid, isTrusted: trusted, confirmed }), isTrusted);
 }
 
 function selectGenerated(password: string, isTrusted: boolean): void {
-  postToParent({ type: 'qafl:menu-generated', password, isTrusted });
+  confirmThen((trusted, confirmed) =>
+    postToParent({ type: 'qafl:menu-generated', password, isTrusted: trusted, confirmed }), isTrusted);
+}
+
+/**
+ * Text with the site names kept whole: each host is an isolated, unbroken
+ * left-to-right run, so "idp.example-auth.net" never splits at its hyphen
+ * and keeps its order inside Arabic text.
+ */
+function withHosts(element: HTMLElement, text: string, hosts: string[]): HTMLElement {
+  const names = hosts.filter(Boolean);
+  let rest = text;
+  while (rest) {
+    let at = -1;
+    let found = '';
+    for (const name of names) {
+      const index = rest.indexOf(name);
+      if (index >= 0 && (at < 0 || index < at)) { at = index; found = name; }
+    }
+    if (at < 0) {
+      element.append(rest);
+      break;
+    }
+    if (at > 0) element.append(rest.slice(0, at));
+    element.append(node('bdi', 'host tech', found));
+    rest = rest.slice(at + found.length);
+  }
+  return element;
+}
+
+function crossNotice(): HTMLElement | undefined {
+  if (!crossFrame) return undefined;
+  const text = t(language, 'crossNotice', { frame: crossFrame, top: crossTop || '?' });
+  return withHosts(node('p', 'cross-notice'), text, [crossFrame, crossTop]);
 }
 
 function closeMenu(): void {
@@ -295,6 +376,9 @@ async function load(): Promise<void> {
   selected = -1;
   entriesEl.replaceChildren();
   statusEl.textContent = '';
+  document.querySelector('.cross-notice')?.remove();
+  const notice = crossNotice();
+  if (notice) entriesEl.before(notice);
   applyAppearance();
   try {
     const session: SessionState = await request('getSession', {});
@@ -345,9 +429,11 @@ document.addEventListener('keydown', event => {
   // refuses untrusted selection. Arrows/Esc only move or close.
   if (event.key === 'Escape') {
     event.preventDefault();
-    closeMenu();
+    if (confirmEl) clearConfirm();
+    else closeMenu();
     return;
   }
+  if (confirmEl) return;
   if (event.key === 'ArrowDown') {
     event.preventDefault();
     moveSelection(1);

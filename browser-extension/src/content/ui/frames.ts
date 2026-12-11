@@ -79,6 +79,7 @@ export interface FrameMessageData {
   uuid?: unknown;
   password?: unknown;
   isTrusted?: unknown;
+  confirmed?: unknown;
 }
 
 export function frameData(event: MessageEvent): FrameMessageData | undefined {

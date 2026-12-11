@@ -37,6 +37,11 @@ export interface InlineMenuHooks {
    * and before the fill arrives, so the caller can pin the field it fills.
    */
   onSelect?: (anchor: HTMLInputElement) => void;
+  /**
+   * Set when this frame's site differs from the page's: the menu names
+   * both and asks before it fills.
+   */
+  crossOrigin?: { frame: string; top: string };
 }
 
 interface OpenMenu extends MenuGate {
@@ -63,7 +68,12 @@ export function openInlineMenu(
 
   const iframe = doc.createElement('iframe');
   iframe.title = t(languageOf(doc), 'menuTitle');
-  iframe.src = extensionUrl('menu.html', { token, kind, url, lang: languageOf(doc) });
+  const params: Record<string, string> = { token, kind, url, lang: languageOf(doc) };
+  if (hooks.crossOrigin) {
+    params.xframe = hooks.crossOrigin.frame;
+    params.xtop = hooks.crossOrigin.top;
+  }
+  iframe.src = extensionUrl('menu.html', params);
   iframe.style.cssText = [
     'position: fixed !important',
     'inset: auto',
@@ -277,12 +287,13 @@ function onMessage(event: MessageEvent): void {
       if (decision.closeMenu) closeInlineMenu();
       return;
     }
+    const confirmed = data.confirmed === true;
     if (data.type === 'qafl:menu-select' && typeof data.uuid === 'string') {
       menu.hooks.onSelect?.(menu.anchor);
-      notifyBackground({ type: 'menuSelect', token: menu.token, uuid: data.uuid, isTrusted });
+      notifyBackground({ type: 'menuSelect', token: menu.token, uuid: data.uuid, isTrusted, confirmed });
     } else if (data.type === 'qafl:menu-generated' && typeof data.password === 'string') {
       menu.hooks.onSelect?.(menu.anchor);
-      notifyBackground({ type: 'menuUseGenerated', token: menu.token, password: data.password, isTrusted });
+      notifyBackground({ type: 'menuUseGenerated', token: menu.token, password: data.password, isTrusted, confirmed });
     } else {
       closeInlineMenu();
       return;

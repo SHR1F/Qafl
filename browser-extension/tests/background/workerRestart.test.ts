@@ -153,3 +153,34 @@ describe('fill replies', () => {
     expect(await filler.fillIntoFrame(42, 0, tabUrl, 'u1', 'login')).toBe(false);
   });
 });
+
+describe('frames from another site', () => {
+  const crossSender = {
+    id: runtimeId, url: 'https://idp.example.net/widget', origin: 'https://idp.example.net', frameId: 4,
+    documentId: 'doc-2', documentLifecycle: 'active', tab: { id: 42, url: tabUrl },
+  };
+
+  it('a choice in a cross-site frame fills only when the menu says it was confirmed', async () => {
+    const area = memoryArea();
+    const { deps, sendToFrame } = worker(area);
+    const idpSummary = { ...summary, url: 'https://idp.example.net/' };
+    (deps.session as unknown as { summaryFor: () => unknown }).summaryFor = () => idpSummary;
+    await handleMessage({ type: 'menuOpen', token: 'tok-x', kind: 'username', url: crossSender.url },
+      crossSender, deps);
+    expect(await handleMessage({ type: 'menuSelect', token: 'tok-x', uuid: 'u1', isTrusted: true },
+      crossSender, deps)).toMatchObject({ ok: false });
+    expect(sendToFrame).not.toHaveBeenCalled();
+    expect(await handleMessage({ type: 'menuSelect', token: 'tok-x', uuid: 'u1', isTrusted: true, confirmed: true },
+      crossSender, deps)).toEqual({ ok: true });
+    expect(sendToFrame).toHaveBeenCalledExactlyOnceWith(42, 4, expect.objectContaining({ type: 'fill' }));
+  });
+
+  it('a same-site frame needs no confirmation', async () => {
+    const area = memoryArea();
+    const { deps, sendToFrame } = worker(area);
+    await handleMessage({ type: 'menuOpen', token: 'tok-s', kind: 'username', url: tabUrl }, contentSender(2), deps);
+    expect(await handleMessage({ type: 'menuSelect', token: 'tok-s', uuid: 'u1', isTrusted: true },
+      contentSender(2), deps)).toEqual({ ok: true });
+    expect(sendToFrame).toHaveBeenCalledTimes(1);
+  });
+});

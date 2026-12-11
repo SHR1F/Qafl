@@ -69,6 +69,8 @@ export interface MenuSession {
   url: string;
   kind: string;
   expiresAt: number;
+  /** The frame's site differs from the tab's: a choice must be confirmed. */
+  crossOrigin?: boolean;
 }
 
 const REQUEST_TYPES = new Set<string>([
@@ -422,7 +424,7 @@ async function handleMenuMessage(
     await purgeExpiredMenus(menus);
     await menus.set(token, {
       tabId: context.tabId, frameId: context.frameId, url,
-      kind, expiresAt: Date.now() + 120_000,
+      kind, expiresAt: Date.now() + 120_000, crossOrigin: context.crossOrigin,
     });
     return true;
   }
@@ -442,6 +444,7 @@ async function handleMenuMessage(
     case 'menuSelect': {
       const uuid = boundedString(message.uuid, 128);
       if (!uuid || message.isTrusted !== true) return false;
+      if (session.crossOrigin && message.confirmed !== true) return false;
       // A choice consumes the menu: one token, one fill.
       await menus.delete(token);
       const kind = session.kind === 'otp' ? 'otp' : 'login';
@@ -450,6 +453,7 @@ async function handleMenuMessage(
     case 'menuUseGenerated': {
       const password = boundedString(message.password, 512);
       if (!password || message.isTrusted !== true) return false;
+      if (session.crossOrigin && message.confirmed !== true) return false;
       await menus.delete(token);
       return deps.filler.fillGeneratedFrame(session.tabId, session.frameId, password);
     }

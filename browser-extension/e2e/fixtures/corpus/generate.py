@@ -554,7 +554,7 @@ with open(os.path.join(OUT, 'frames', '41-inner.html'), 'w') as fh:
 page('42-cross-origin-idp-iframe', 'Sign-in widget served by an identity provider in a cross-origin iframe', '''<main>
   <h1>Sign in to the store</h1>
   <iframe id="idp-frame" src="https://idp.qafl-auth.test:{{PORT}}/fixtures/corpus/frames/42-idp.html" title="Sign in" style="width:440px;height:360px;border:1px solid #ccc;border-radius:8px"></iframe>
-</main>''', {'framework': 'vanilla', 'flow': 'login', 'frame': '#idp-frame', 'entryHost': 'idp.qafl-auth.test', 'icon': '#account_name_text_field',
+</main>''', {'framework': 'vanilla', 'flow': 'login', 'frame': '#idp-frame', 'entryHost': 'idp.qafl-auth.test', 'crossOrigin': True, 'icon': '#account_name_text_field',
    'fields': {'username': '#account_name_text_field', 'password': '#password_text_field'}, 'state': ['username', 'password']})
 with open(os.path.join(OUT, 'frames', '42-idp.html'), 'w') as fh:
     fh.write('''<!doctype html>

@@ -45,6 +45,8 @@ interface Manifest {
   open?: string;
   frame?: string;
   entryHost?: string;
+  /** The form is in a frame from another site: the menu asks before filling. */
+  crossOrigin?: boolean;
   fields: Record<string, string>;
   state: string[];
   note?: string;
@@ -146,6 +148,14 @@ for (const { file, manifest } of pages) {
         case 'login': {
           await clickFieldIcon(page, target.locator(manifest.icon).first(), target);
           await pickMenuLogin(page, entry.login);
+          if (manifest.crossOrigin) {
+            const menu = await menuFrame(page);
+            await expect(menu.locator('.cross-notice')).toContainText(manifest.entryHost ?? '');
+            // Nothing is filled before the person confirms the other site.
+            await page.waitForTimeout(300);
+            expect(await valueOf(target, manifest.fields.password)).toBe('');
+            await menu.locator('.confirm-fill').click();
+          }
           const expected: Record<string, string> = {};
           if (manifest.fields.username) expected.username = entry.login;
           expected.password = entry.password;
