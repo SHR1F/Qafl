@@ -926,6 +926,14 @@ namespace Qafl::Watchtower
                                                                        : QBoxLayout::LeftToRight;
             m_split->setDirection(direction);
             m_survivalLayout->setDirection(direction);
+            // Stacked, the protection buttons share one width instead of three ragged ones.
+            const Qt::Alignment survivalAlignment =
+                direction == QBoxLayout::TopToBottom ? Qt::Alignment() : Qt::Alignment(Qt::AlignLeading);
+            for (int i = 0; i < m_survivalLayout->count(); ++i) {
+                if (auto* action = m_survivalLayout->itemAt(i)->widget()) {
+                    m_survivalLayout->setAlignment(action, survivalAlignment);
+                }
+            }
         }
         if (event->type() == QEvent::KeyPress && m_categoryLayout) {
             auto* watchedButton = qobject_cast<QAbstractButton*>(watched);
@@ -1178,6 +1186,8 @@ namespace Qafl::Watchtower
                            : attentionCount == 1 ? Text::tr("1 item needs attention")
                                                  : Text::tr("%n items need attention", nullptr, attentionCount));
         m_cleanState->setVisible(clean);
+        // The clean state already says "Everything looks good" in the middle of the page.
+        m_summary->setVisible(!clean);
         if (clean && m_lastCheckedLabel) {
             m_lastCheckedLabel->setText(m_lastChecked.isValid()
                                             ? Text::tr("Last checked %1").arg(relativeCheckedText(m_lastChecked))

@@ -566,7 +566,8 @@ namespace Qafl::Dialogs
         }
         if (auto* advanced = generator->findChild<QPushButton*>("buttonAdvancedMode")) {
             styleProperty(advanced, "qaflGeneratorPill", true);
-            Type::apply(advanced, Type::controlLabelRegular);
+            // Same type as the character pills beside it, so the row reads as one set.
+            Type::apply(advanced, Type::bodyStrong);
         }
 
         for (auto slider : generator->findChildren<QSlider*>()) {

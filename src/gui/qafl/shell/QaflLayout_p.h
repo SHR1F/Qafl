@@ -256,7 +256,10 @@ namespace Qafl::Layout
             void paintEvent(QPaintEvent*) override
             {
                 QPainter painter(this);
-                painter.fillRect(rect(), QColor(current().borderSubtle));
+                // In Dark, border.subtle is almost the card colour (1.05:1), so the rows ran together.
+                // border.strong gives the same quiet step the light theme has (DESIGN.md v1.1).
+                const auto& tokens = current();
+                painter.fillRect(rect(), QColor(Qafl::isDark() ? tokens.borderStrong : tokens.borderSubtle));
             }
         };
 
@@ -1991,7 +1994,7 @@ namespace Qafl::Layout
                 setFixedHeight(Metrics::s(32));
                 setIconSize(Metrics::size(16, 16));
                 setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-                Type::apply(this, Type::bodyStrong);
+                Type::apply(this, Type::controlLabel); // Same size as Open site and Edit beside it.
                 refreshText();
                 refreshIcon();
                 installThemeRefresh(this, [this] {
@@ -2016,7 +2019,7 @@ namespace Qafl::Layout
                 setProperty("qaflPrimaryButton", true);
                 setProperty("qaflSecondaryButton", false);
                 setIconSize(cards ? Metrics::size(15, 15) : Metrics::size(16, 16));
-                Type::apply(this, Type::bodyStrong);
+                Type::apply(this, Type::controlLabel);
                 refreshIcon();
                 updateGeometry();
                 update();

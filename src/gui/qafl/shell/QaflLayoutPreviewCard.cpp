@@ -311,6 +311,10 @@ namespace Qafl::Layout
             m_subtitleSeparator->setTextFormat(Qt::PlainText);
             Type::apply(m_subtitleSeparator, Type::body);
             setColor(m_subtitleSeparator, &Tokens::textSecondary, {QPalette::WindowText});
+            // The username label asks for 3px of slack after its text (see SubtitleLinkLabel::sizeHint).
+            // The same 3px after the dot keeps the space even on both sides of it, in both directions.
+            m_subtitleSeparator->setAlignment(Qt::AlignTrailing | Qt::AlignVCenter);
+            m_subtitleSeparator->setIndent(3);
             m_subtitleDomain = new SubtitleLinkLabel(m_subtitleHost);
             m_subtitleDomain->setObjectName(QStringLiteral("qaflSubtitleDomain"));
             Type::apply(m_subtitleDomain, Type::body);
