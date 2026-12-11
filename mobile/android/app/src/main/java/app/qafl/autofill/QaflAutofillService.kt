@@ -30,6 +30,7 @@ import android.service.autofill.FillRequest
 import android.service.autofill.FillResponse
 import android.service.autofill.InlinePresentation
 import android.service.autofill.SaveCallback
+import android.service.autofill.SaveInfo
 import android.service.autofill.SaveRequest
 import android.view.autofill.AutofillId
 import android.view.autofill.AutofillValue
@@ -84,7 +85,20 @@ class QaflAutofillService : AutofillService() {
                 )
             }
         }
+        saveInfo(form)?.let { response.setSaveInfo(it) }
         return response.build()
+    }
+
+    /** Ask Android to offer "Save to Qafl" after a sign-in or sign-up is submitted. */
+    private fun saveInfo(form: ParsedForm<AutofillId>): SaveInfo? {
+        if (!graph.settings.value.offerToSave) return null
+        val password = form.newPasswords.lastOrNull() ?: form.password ?: return null
+        var type = SaveInfo.SAVE_DATA_TYPE_PASSWORD
+        if (form.username != null) type = type or SaveInfo.SAVE_DATA_TYPE_USERNAME
+        val builder = SaveInfo.Builder(type, arrayOf(password))
+        form.username?.let { builder.setOptionalIds(arrayOf(it)) }
+        builder.setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE)
+        return builder.build()
     }
 
     private fun matches(open: OpenVault, target: FillTarget): List<ItemSummary> {
@@ -160,8 +174,29 @@ class QaflAutofillService : AutofillService() {
     }.getOrDefault(packageName)
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
-        // Saving new logins arrives with editing (M4).
-        callback.onSuccess()
+        val sender = runCatching { saveSender(request) }.getOrNull()
+        if (sender == null) callback.onSuccess() else callback.onSuccess(sender)
+    }
+
+    /** Opens the save sheet with what was typed; the values wait in memory, never in the intent. */
+    private fun saveSender(request: SaveRequest): android.content.IntentSender? {
+        val structure = request.fillContexts.lastOrNull()?.structure ?: return null
+        val packageName = structure.activityComponent?.packageName ?: return null
+        if (packageName == this.packageName) return null
+        val form = FormParser.parse(AssistReader.read(structure))
+        val target = FillTarget.of(packageName, form.webDomain, graph.settings.value.autofillInBrowsers) ?: return null
+        val passwordId = form.newPasswords.lastOrNull() ?: form.password ?: return null
+        val values = AssistReader.values(structure, setOfNotNull(form.username, passwordId))
+        val password = values[passwordId]?.takeIf { it.isNotEmpty() } ?: return null
+        val username = form.username?.let { values[it] }.orEmpty()
+        val token = PendingSaves.put(PendingSave(target, username, password.encodeToByteArray()))
+        val intent = AutofillSaveActivity.intent(this, token)
+        return PendingIntent.getActivity(
+            this,
+            SAVE_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        ).intentSender
     }
 
     /** The keyboard's inline suggestion slots (Android 11+). */
@@ -195,5 +230,6 @@ class QaflAutofillService : AutofillService() {
 
     private companion object {
         const val REQUEST_CODE = 0x51
+        const val SAVE_REQUEST_CODE = 0x52
     }
 }

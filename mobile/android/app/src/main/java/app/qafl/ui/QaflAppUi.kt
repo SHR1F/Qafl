@@ -119,7 +119,7 @@ fun QaflAppUi(controller: AppController) {
                             onUrl = { v -> controller.updateEdit { it.copy(url = v) } },
                             onNotes = { v -> controller.updateEdit { it.copy(notes = v) } },
                             onOtp = { v -> controller.updateEdit { it.copy(otp = v) } },
-                            onScanOtp = null,
+                            onScanOtp = { controller.startScan(forEdit = true) },
                             onFavorite = { v -> controller.updateEdit { it.copy(favorite = v) } },
                             onFolder = { controller.openFolderPicker(null) },
                             onDiscard = controller::discardEdit,
@@ -127,6 +127,13 @@ fun QaflAppUi(controller: AppController) {
                         ),
                     )
                 }
+            }
+            current != null && top is Route.Scan -> androidx.compose.runtime.key(controller.scanAttempt) {
+                app.qafl.ui.screens.ScanScreen(
+                    onText = { controller.onScanned(it, top.forEdit) },
+                    onClose = { controller.back() },
+                    message = controller.scanMessage,
+                )
             }
             current != null && top is Route.Item -> ItemPage(controller, current, top.id)
             current != null && top is Route.LargeType -> {
@@ -248,6 +255,15 @@ fun QaflAppUi(controller: AppController) {
         is Sheet.Folders -> QaflSheet(onDismiss = { controller.sheet = null }) {
             app.qafl.ui.screens.FolderPickerContent(controller.folderChoices(), null) { id -> controller.pickFolder(sheet.itemId, id) }
         }
+        is Sheet.ScanResult -> QaflSheet(onDismiss = controller::cancelScan) {
+            app.qafl.ui.screens.ScanResultContent(
+                codes = controller.scanCodes,
+                saving = controller.scanSaving,
+                onToggle = controller::toggleScanTarget,
+                onAdd = controller::applyScan,
+                onCancel = controller::cancelScan,
+            )
+        }
         is Sheet.History -> QaflSheet(onDismiss = { controller.sheet = null }) {
             app.qafl.ui.screens.HistoryContent(sheet.rows) { i -> controller.copyHistory(sheet.itemId, i) }
         }
@@ -287,10 +303,10 @@ private fun MainTabs(controller: AppController, open: OpenVault) {
                     }
                     val rows = remember(tick.intValue, controller.codesQuery, open) { controller.codeRows(open) }
                     CodesTab(
-                        state = CodesTabState(rows, controller.codesQuery),
+                        state = CodesTabState(rows, controller.codesQuery, canScan = true),
                         onQuery = { controller.codesQuery = it },
                         onCopy = { controller.copyCode(it.id) },
-                        onScan = {},
+                        onScan = { controller.startScan() },
                         bottomPadding = 0.dp,
                     )
                 }
@@ -311,6 +327,7 @@ private fun MainTabs(controller: AppController, open: OpenVault) {
                             version = BuildConfig.VERSION_NAME,
                             showAutofill = true,
                             autofillEnabled = autofillEnabled(context),
+                            showPasskeys = android.os.Build.VERSION.SDK_INT >= 34,
                         ),
                         actions = SettingsActions(
                             onChange = controller::changeSettings,
@@ -321,6 +338,7 @@ private fun MainTabs(controller: AppController, open: OpenVault) {
                             onCreateVault = { controller.push(Route.Create) },
                             onLicences = { controller.push(Route.Licences) },
                             onVerifyRelease = { controller.toast.show(context.getString(R.string.verify_later)) },
+                            onPasskeySetup = { controller.host?.openPasskeySettings() },
                         ),
                         bottomPadding = 0.dp,
                     )

@@ -239,26 +239,39 @@ private fun SearchPart(state: SheetUiState, onQuery: (String) -> Unit, onFill: (
 
 @Composable
 private fun LockedPart(state: SheetUiState, onPassword: (ByteArray) -> Unit, onBiometric: () -> Unit) {
+    SheetUnlock(state.vaultName, state.biometricReady, state.working, state.error, onPassword, onBiometric)
+}
+
+/** Unlock inside a sheet: the fingerprint when it is set up, and the master password. */
+@Composable
+fun SheetUnlock(
+    vaultName: String,
+    biometricReady: Boolean,
+    working: Boolean,
+    error: String?,
+    onPassword: (ByteArray) -> Unit,
+    onBiometric: () -> Unit,
+) {
     val c = Qafl.colors
     var password by rememberSaveable { mutableStateOf("") }
-    Text(stringResource(R.string.autofill_locked, state.vaultName), style = Qafl.type.subtitle, color = c.textSecondary)
-    if (state.biometricReady) {
+    Text(stringResource(R.string.autofill_locked, vaultName), style = Qafl.type.subtitle, color = c.textSecondary)
+    if (biometricReady) {
         QaflButton(stringResource(R.string.unlock_touch), onBiometric, Modifier.fillMaxWidth(), icon = QaflIcons.FingerprintSmall)
     }
-    InputField(stringResource(R.string.unlock_master_password), password, { password = it }, QaflIcons.Lock, secret = true, error = state.error != null)
-    if (state.error != null) Text(state.error, style = Qafl.type.caption, color = c.danger)
+    InputField(stringResource(R.string.unlock_master_password), password, { password = it }, QaflIcons.Lock, secret = true, error = error != null)
+    if (error != null) Text(error, style = Qafl.type.caption, color = c.danger)
     QaflButton(
         stringResource(R.string.unlock_go),
         {
-            if (password.isNotEmpty() && !state.working) {
+            if (password.isNotEmpty() && !working) {
                 val bytes = password.encodeToByteArray()
                 password = ""
                 onPassword(bytes)
             }
         },
         Modifier.fillMaxWidth(),
-        primary = !state.biometricReady,
-        enabled = !state.working,
+        primary = !biometricReady,
+        enabled = !working,
     )
 }
 

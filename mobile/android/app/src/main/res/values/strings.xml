@@ -312,6 +312,54 @@
     <string name="toast_conflict">Saved on this phone. The file now needs a different password: unlock again to sync.</string>
     <string name="toast_deleted_bin">Moved to the recycle bin</string>
     <string name="toast_deleted">Deleted</string>
+    <string name="scan_point">Point the camera at the QR code</string>
+    <string name="scan_camera_needed">Qafl needs the camera to read the QR code</string>
+    <string name="scan_private">The picture stays on this phone and is not saved.</string>
+    <string name="scan_allow_camera">Allow the camera</string>
+    <string name="scan_from_picture">Choose a picture</string>
+    <string name="scan_no_code_in_picture">No QR code was found in that picture.</string>
+    <string name="scan_not_a_code">That QR code isn\'t a one-time code.</string>
+    <string name="scan_counter_based">That code counts sign-ins instead of using the time. Qafl makes time-based codes only.</string>
+    <string name="scan_unreadable">That export can\'t be read. Make a new one in the authenticator app and scan it again.</string>
+    <string name="scan_edit_one_code">Scan the QR code for this one account here. To import many codes, scan from the Codes tab.</string>
+    <string name="scan_found_note">Choose where each code goes. Nothing is saved until you add them.</string>
+    <string name="scan_add_to">Add to %1$s</string>
+    <string name="scan_new_item">New item</string>
+    <string name="scan_will_be_new">Saved as a new item</string>
+    <string name="passkey_provider_name">Qafl passkeys</string>
+    <string name="passkey_save_title">Save a passkey for %1$s</string>
+    <string name="passkey_sign_in_title">Sign in to %1$s with a passkey</string>
+    <string name="passkey_website">Website %1$s</string>
+    <string name="passkey_app">App %1$s</string>
+    <string name="passkey_app_note">This app asks for a passkey for %1$s. The site checks that the app is really theirs before it accepts the passkey.</string>
+    <string name="passkey_account">Account</string>
+    <string name="passkey_where">Save it in</string>
+    <string name="passkey_new_item">A new item</string>
+    <string name="passkey_save">Save passkey</string>
+    <string name="passkey_exists">You already have this passkey in Qafl.</string>
+    <string name="passkey_unsupported">This site asks for a kind of passkey Qafl can\'t make yet.</string>
+    <string name="passkey_unsupported_key">This passkey was made with a key type the phone can\'t use. Use it from Qafl desktop.</string>
+    <string name="passkey_wrong_site">This request doesn\'t match the website that sent it, so Qafl stopped it.</string>
+    <string name="passkey_browser_unknown">Qafl doesn\'t recognise this browser yet, so it can\'t be sure which website is asking. Nothing was saved or shared.</string>
+    <string name="passkey_failed">The passkey couldn\'t be saved. Nothing was changed.</string>
+    <string name="passkey_confirm_title">Confirm it\'s you</string>
+    <string name="passkey_confirm_sub">Sign in to %1$s as %2$s</string>
+    <string name="passkey_unlock_action">Unlock Qafl</string>
+    <string name="passkey_locked_entry">Unlock to see your passkeys</string>
+    <string name="passkey_count">%1$s · passkey</string>
+    <string name="settings_passkeys">Passkeys</string>
+    <string name="settings_passkeys_sub">Turn on Qafl in Passwords, passkeys and accounts</string>
+    <string name="settings_passkeys_on">Qafl can save and use passkeys</string>
+    <string name="settings_offer_save">Offer to save new passwords</string>
+    <string name="settings_offer_save_sub">After you sign in or sign up in an app or browser</string>
+    <string name="save_title">Save to Qafl</string>
+    <string name="save_for">For %1$s</string>
+    <string name="save_update">Update %1$s</string>
+    <string name="save_new">Save as a new item</string>
+    <string name="save_button">Save</string>
+    <string name="save_nothing">There was no password to save.</string>
+    <string name="save_done">Saved in Qafl</string>
+    <string name="save_item_title">Name</string>
     <plurals name="search_items">
         <item quantity="one">Search %d item</item>
         <item quantity="other">Search %d items</item>
@@ -347,5 +395,17 @@
     <plurals name="item_reused">
         <item quantity="one">This password is also used in %d other item.</item>
         <item quantity="other">This password is also used in %d other items.</item>
+    </plurals>
+    <plurals name="scan_found">
+        <item quantity="one">Found %d code</item>
+        <item quantity="other">Found %d codes</item>
+    </plurals>
+    <plurals name="scan_add_codes">
+        <item quantity="one">Add code</item>
+        <item quantity="other">Add %d codes</item>
+    </plurals>
+    <plurals name="toast_codes_added">
+        <item quantity="one">Code added</item>
+        <item quantity="other">%d codes added</item>
     </plurals>
 </resources>

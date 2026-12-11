@@ -65,6 +65,8 @@ sealed interface Route {
     data class SafetyList(val check: SafetyCheck) : Route
     data object Licences : Route
     data object Edit : Route
+    /** The camera, to add one-time codes ([forEdit]: one code into the open editor). */
+    data class Scan(val forEdit: Boolean) : Route
 }
 
 sealed interface Sheet {
@@ -78,6 +80,7 @@ sealed interface Sheet {
     /** Pick a folder: for the editor ([itemId] null) or to move an item. */
     data class Folders(val itemId: String?) : Sheet
     data class History(val itemId: String, val rows: List<Pair<String, Boolean>>) : Sheet
+    data object ScanResult : Sheet
 }
 
 /** Requests the activity carries out (pickers and the biometric prompt). */
@@ -88,6 +91,7 @@ interface Host {
     fun promptBiometric(cipher: javax.crypto.Cipher, purpose: BiometricPurpose, onResult: (javax.crypto.Cipher?) -> Unit)
     fun openUrl(url: String)
     fun openAutofillSettings()
+    fun openPasskeySettings()
 }
 
 enum class BiometricPurpose { Unlock, Enrol }
@@ -149,14 +153,6 @@ class AppController(private val context: Context, val graph: AppGraph) {
         private set
     private var pendingCreate: Pair<String, ByteArray>? = null
 
-    init {
-        scope.launch {
-            session.open.collect { open ->
-                if (open == null) onLocked()
-            }
-        }
-    }
-
     // ---------------------------------------------------------------- navigation
 
     fun push(route: Route) {
@@ -170,11 +166,13 @@ class AppController(private val context: Context, val graph: AppGraph) {
         }
         val top = routes.lastOrNull() ?: return false
         if (top is Route.Item || top is Route.LargeType) revealed.clear()
+        if (top is Route.Scan) scanMessage = null
         routes = routes.dropLast(1)
         return true
     }
 
     private fun onLocked() {
+        clearScan()
         sheet = null
         revealed.clear()
         routes = routes.filter { it is Route.HowTo || it is Route.Create }
@@ -855,6 +853,127 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     // ---------------------------------------------------------------- settings
 
+    // ---------------------------------------------------------------- scanning (M5)
+
+    /** A message on the camera screen ("not a one-time code"), cleared on the next try. */
+    var scanMessage by mutableStateOf<String?>(null)
+        private set
+    /** Bumped to restart the camera after a QR code that was not a code. */
+    var scanAttempt by mutableStateOf(0)
+        private set
+    var scanCodes by mutableStateOf<List<app.qafl.ui.screens.ScanCodeUi>>(emptyList())
+        private set
+    var scanSaving by mutableStateOf(false)
+        private set
+    private var scanText: ByteArray? = null
+    private var scanSuggested: List<String?> = emptyList()
+
+    fun startScan(forEdit: Boolean = false) {
+        scanMessage = null
+        push(Route.Scan(forEdit))
+    }
+
+    /** The camera or a picture found a QR code; [text] is wiped here. */
+    fun onScanned(text: ByteArray, forEdit: Boolean) {
+        val open = session.open.value
+        if (open == null) {
+            text.fill(0)
+            return
+        }
+        if (forEdit) {
+            val uri = text.decodeToString()
+            text.fill(0)
+            if (uri.startsWith("otpauth://totp", ignoreCase = true)) {
+                updateEdit { it.copy(otp = uri) }
+                back()
+            } else {
+                retryScan(context.getString(R.string.scan_edit_one_code))
+            }
+            return
+        }
+        scope.launch {
+            val preview = withContext(Dispatchers.Default) { runCatching { open.vault.previewScan(text.copyOf()) }.getOrNull() }
+            val problem = preview?.problem
+            if (preview == null || problem != null || preview.codes.isEmpty()) {
+                text.fill(0)
+                retryScan(
+                    context.getString(
+                        when (problem) {
+                            app.qafl.core.ScanProblem.COUNTER_BASED -> R.string.scan_counter_based
+                            app.qafl.core.ScanProblem.UNREADABLE -> R.string.scan_unreadable
+                            else -> R.string.scan_not_a_code
+                        },
+                    ),
+                )
+                return@launch
+            }
+            scanText?.fill(0)
+            scanText = text
+            scanSuggested = preview.codes.map { it.suggestedItem }
+            scanCodes = preview.codes.map {
+                app.qafl.ui.screens.ScanCodeUi(
+                    issuer = it.issuer,
+                    account = it.account,
+                    tileLetter = it.tileLetter,
+                    tileHue = it.tileHue.toInt(),
+                    suggestedTitle = it.suggestedTitle,
+                    toSuggested = it.suggestedItem != null,
+                )
+            }
+            routes = routes.filter { it !is Route.Scan }
+            scanMessage = null
+            tab = Tab.Codes
+            sheet = Sheet.ScanResult
+        }
+    }
+
+    private fun retryScan(message: String) {
+        scanMessage = message
+        scanAttempt++
+    }
+
+    fun toggleScanTarget(index: Int) {
+        scanCodes = scanCodes.mapIndexed { i, code -> if (i == index) code.copy(toSuggested = !code.toSuggested) else code }
+    }
+
+    fun applyScan() {
+        val text = scanText ?: return
+        if (scanSaving) return
+        val targets = scanCodes.mapIndexed { i, code ->
+            app.qafl.core.ScanTarget(i.toUInt(), if (code.toSuggested) scanSuggested.getOrNull(i) else null)
+        }
+        val count = targets.size
+        scanSaving = true
+        scope.launch {
+            val result = runCatching { session.change { it.applyScan(text.copyOf(), targets, null) } }.getOrNull()
+            clearScan()
+            sheet = null
+            if (result == null) {
+                toast.show(context.getString(R.string.error_save_failed))
+                return@launch
+            }
+            val outcome = result.second
+            if (outcome == app.qafl.data.SaveOutcome.Conflict || outcome == app.qafl.data.SaveOutcome.OfflineOnly) {
+                toastSave(outcome)
+            } else {
+                toast.show(context.resources.getQuantityString(R.plurals.toast_codes_added, count, count))
+            }
+        }
+    }
+
+    fun cancelScan() {
+        clearScan()
+        sheet = null
+    }
+
+    private fun clearScan() {
+        scanText?.fill(0)
+        scanText = null
+        scanSuggested = emptyList()
+        scanCodes = emptyList()
+        scanSaving = false
+    }
+
     fun changeSettings(change: (app.qafl.data.AppSettings) -> app.qafl.data.AppSettings) {
         val before = graph.settings.value
         val after = change(before)
@@ -864,4 +983,14 @@ class AppController(private val context: Context, val graph: AppGraph) {
     }
 
     private fun nowSeconds(): Long = System.currentTimeMillis() / 1000
+
+    // Last in the class: the first collection runs at once (Main.immediate) and may lock,
+    // which touches every piece of state declared above.
+    init {
+        scope.launch {
+            session.open.collect { open ->
+                if (open == null) onLocked()
+            }
+        }
+    }
 }

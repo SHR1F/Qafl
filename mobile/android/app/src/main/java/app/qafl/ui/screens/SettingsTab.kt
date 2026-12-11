@@ -78,6 +78,8 @@ data class SettingsTabState(
     val version: String,
     val showAutofill: Boolean = false,
     val autofillEnabled: Boolean = false,
+    /** Android 14+: Qafl can be the passkey provider. */
+    val showPasskeys: Boolean = false,
 )
 
 class SettingsActions(
@@ -89,6 +91,7 @@ class SettingsActions(
     val onCreateVault: () -> Unit,
     val onLicences: () -> Unit,
     val onVerifyRelease: () -> Unit,
+    val onPasskeySetup: () -> Unit = {},
 )
 
 /** The Settings tab (MOBILE.md §5.7): short, in the design's order. */
@@ -154,6 +157,19 @@ fun SettingsTab(state: SettingsTabState, actions: SettingsActions, bottomPadding
                 RowDivider()
                 ToggleRow(QaflIcons.Globe, stringResource(R.string.settings_browsers), null, s.autofillInBrowsers) { on ->
                     actions.onChange { it.copy(autofillInBrowsers = on) }
+                }
+                RowDivider()
+                ToggleRow(QaflIcons.Plus, stringResource(R.string.settings_offer_save), stringResource(R.string.settings_offer_save_sub), s.offerToSave) { on ->
+                    actions.onChange { it.copy(offerToSave = on) }
+                }
+                if (state.showPasskeys) {
+                    RowDivider()
+                    ActionRow(
+                        QaflIcons.Passkey,
+                        stringResource(R.string.settings_passkeys),
+                        stringResource(R.string.settings_passkeys_sub),
+                        actions.onPasskeySetup,
+                    )
                 }
             }
         }

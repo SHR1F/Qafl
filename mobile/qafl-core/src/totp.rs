@@ -248,7 +248,7 @@ fn sanitize_base32(input: &str) -> String {
         .collect()
 }
 
-fn base32_decode(input: &str) -> Option<Zeroizing<Vec<u8>>> {
+pub(crate) fn base32_decode(input: &str) -> Option<Zeroizing<Vec<u8>>> {
     let clean = Zeroizing::new(sanitize_base32(input));
     let mut out = Zeroizing::new(Vec::with_capacity(clean.len() * 5 / 8));
     let mut buffer: u64 = 0;
@@ -283,7 +283,7 @@ fn percent_encode(text: &str) -> String {
     out
 }
 
-fn percent_decode(text: &str) -> String {
+pub(crate) fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -302,7 +302,7 @@ fn percent_decode(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn query_pairs(query: &str) -> Vec<(String, Zeroizing<String>)> {
+pub(crate) fn query_pairs(query: &str) -> Vec<(String, Zeroizing<String>)> {
     query
         .split('&')
         .filter(|pair| !pair.is_empty())
@@ -316,7 +316,10 @@ fn query_pairs(query: &str) -> Vec<(String, Zeroizing<String>)> {
         .collect()
 }
 
-fn query_value<'a>(pairs: &'a [(String, Zeroizing<String>)], key: &str) -> Option<&'a str> {
+pub(crate) fn query_value<'a>(
+    pairs: &'a [(String, Zeroizing<String>)],
+    key: &str,
+) -> Option<&'a str> {
     pairs
         .iter()
         .find(|(k, _)| k == key)
