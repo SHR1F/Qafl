@@ -74,6 +74,10 @@ class PasskeyActivity : FragmentActivity() {
     /** Who asked: a website (via a privileged browser) or an app. */
     private data class Caller(val origin: String, val webHost: String?, val packageName: String)
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(app.qafl.ui.theme.LatinDigitsContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
