@@ -124,7 +124,8 @@ function confirmThen(send: (isTrusted: boolean, confirmed: boolean) => void, isT
   clearConfirm();
   const bar = node('div', 'cross-confirm');
   bar.setAttribute('role', 'group');
-  const fill = node('button', 'primary confirm-fill', t(language, 'crossFill', { frame: crossFrame }));
+  const fill = withHosts(node('button', 'primary confirm-fill'), t(language, 'crossFill', { frame: crossFrame }),
+    [crossFrame]) as HTMLButtonElement;
   fill.type = 'button';
   fill.addEventListener('click', event => send(event.isTrusted, true));
   fill.addEventListener('keydown', event => {
@@ -154,9 +155,36 @@ function selectGenerated(password: string, isTrusted: boolean): void {
     postToParent({ type: 'qafl:menu-generated', password, isTrusted: trusted, confirmed }), isTrusted);
 }
 
+/**
+ * Text with the site names kept whole: each host is an isolated, unbroken
+ * left-to-right run, so "idp.example-auth.net" never splits at its hyphen
+ * and keeps its order inside Arabic text.
+ */
+function withHosts(element: HTMLElement, text: string, hosts: string[]): HTMLElement {
+  const names = hosts.filter(Boolean);
+  let rest = text;
+  while (rest) {
+    let at = -1;
+    let found = '';
+    for (const name of names) {
+      const index = rest.indexOf(name);
+      if (index >= 0 && (at < 0 || index < at)) { at = index; found = name; }
+    }
+    if (at < 0) {
+      element.append(rest);
+      break;
+    }
+    if (at > 0) element.append(rest.slice(0, at));
+    element.append(node('bdi', 'host tech', found));
+    rest = rest.slice(at + found.length);
+  }
+  return element;
+}
+
 function crossNotice(): HTMLElement | undefined {
   if (!crossFrame) return undefined;
-  return node('p', 'cross-notice', t(language, 'crossNotice', { frame: crossFrame, top: crossTop || '?' }));
+  const text = t(language, 'crossNotice', { frame: crossFrame, top: crossTop || '?' });
+  return withHosts(node('p', 'cross-notice'), text, [crossFrame, crossTop]);
 }
 
 function closeMenu(): void {

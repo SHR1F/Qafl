@@ -48,7 +48,7 @@ function siteUrl(raw: string | undefined): URL | undefined {
 
 function hostOfOrigin(origin: string): string {
   try {
-    return new URL(origin).host;
+    return new URL(origin).hostname;
   } catch {
     return '';
   }
@@ -102,7 +102,7 @@ function start() {
   // A frame from another site than the page (an embedded identity
   // provider, or something pretending to be one): the menu names both.
   const crossOrigin = crossOriginFrame ? {
-    frame: location.host,
+    frame: location.hostname,
     top: hostOfOrigin(ancestorOrigins[ancestorOrigins.length - 1] ?? ''),
   } : undefined;
 

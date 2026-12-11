@@ -116,6 +116,9 @@ describe('inline menu page', () => {
     await loadMenu('username', '&xframe=idp.example.net&xtop=shop.example.com');
     expect(doc().querySelector('.cross-notice')!.textContent)
       .toBe('This sign-in form comes from idp.example.net, inside shop.example.com.');
+    // Site names stay whole and left-to-right, so a hyphen never splits one.
+    expect([...doc().querySelectorAll('.cross-notice bdi.host')].map(host => host.textContent))
+      .toEqual(['idp.example.net', 'shop.example.com']);
     doc().querySelectorAll<HTMLButtonElement>('.entry-row')[0].click();
     expect(parentMessages('qafl:menu-select')).toHaveLength(0);
     const confirm = doc().querySelector<HTMLButtonElement>('.confirm-fill')!;

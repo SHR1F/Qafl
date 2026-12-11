@@ -51,6 +51,8 @@ button { border-radius: 8px; }
   margin: 2px 2px 6px; padding: 8px 10px; border-radius: 8px;
   background: var(--bg-sunken, var(--accent-subtle)); color: var(--text-secondary); font-size: 12px;
 }
+.host { white-space: nowrap; }
+.cross-confirm .confirm-fill .host { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .cross-confirm { display: flex; gap: 8px; padding: 8px 2px 2px; border-top: 1px solid var(--border-subtle); margin-top: 6px; }
 .cross-confirm .confirm-fill { flex: 1; min-height: 36px; }
 .cross-confirm .confirm-cancel { min-height: 36px; }
