@@ -191,6 +191,21 @@ jobs:
           "$adb" shell settings put global transition_animation_scale 0
           "$adb" shell settings put global animator_duration_scale 0
           ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
+          echo "Speed budgets (MOBILE.md section 10, emulator allowance 2x):"
+          "$adb" logcat -d -s QaflSpeed:I | grep "QaflSpeed" || true
+
+      # Cold start, reported rather than enforced: this is a debug build on a
+      # software-rendered emulator, so it says little about a real phone.
+      - name: Cold start to the first screen (report only)
+        working-directory: mobile/android
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          "$adb" install -r app/build/outputs/apk/debug/app-debug.apk > /dev/null
+          for run in 1 2 3 4 5; do
+            "$adb" shell am force-stop app.qafl.debug
+            sleep 2
+            "$adb" shell am start -W -n app.qafl.debug/app.qafl.MainActivity | grep -E "TotalTime|WaitTime" | tr -d '\r' | sed "s/^/run $run: /"
+          done
 
       # Also in the log, so the images can be read where artifacts can't be downloaded.
       - name: Screenshots in the log (base64 tar)

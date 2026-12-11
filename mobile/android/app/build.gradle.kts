@@ -101,6 +101,20 @@ val copyTestFixtures by tasks.registering(Copy::class) {
     into(qaflTestFixtures.resolve("fixtures"))
 }
 
+// The 10,000-item vault the speed tests open (MOBILE.md §10), written by a
+// qafl-ffi example so no large file sits in the repository.
+val makeSpeedFixture by tasks.registering(Exec::class) {
+    group = "rust"
+    description = "Writes the 10,000-item vault for the speed tests."
+    dependsOn(cargoHost)
+    workingDir = ffiDir
+    val out = qaflTestFixtures.resolve("speed/speed-10000.kdbx")
+    commandLine("cargo", "run", "--release", "--locked", "--quiet", "--example", "speed_vault", "--", out.absolutePath)
+    inputs.file(ffiDir.resolve("examples/speed_vault.rs"))
+    outputs.file(out)
+    doFirst { out.parentFile.mkdirs() }
+}
+
 // Robolectric's Android 15 runtime, fetched by Gradle (cached, with retries) rather
 // than by Robolectric itself at test time.
 val robolectricRuntime: Configuration by configurations.creating
@@ -192,7 +206,7 @@ kotlin {
 }
 
 tasks.named("preBuild") {
-    dependsOn(uniffiBindings, cargoNdk, copyFonts, copyTestFixtures)
+    dependsOn(uniffiBindings, cargoNdk, copyFonts, copyTestFixtures, makeSpeedFixture)
 }
 
 roborazzi {
