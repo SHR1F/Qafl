@@ -58,12 +58,20 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: mobile/qafl-core
+          workspaces: |
+            mobile/qafl-core
+            mobile/qafl-ffi
 
       - name: Compare the Rust merge with keepassxc-cli merge
         env:
           QT_QPA_PLATFORM: offscreen
         run: bash scripts/merge-compat.sh "$RUNNER_TEMP/merge-compat"
+
+      - name: A vault edited by the phone opens in keepassxc-cli
+        working-directory: mobile/qafl-ffi
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: bash scripts/edit-compat.sh "$RUNNER_TEMP/edit-compat"
 
   ffi:
     name: Rust bindings (qafl-ffi)

@@ -64,12 +64,20 @@ sealed interface Route {
     data class LargeType(val id: String, val key: String) : Route
     data class SafetyList(val check: SafetyCheck) : Route
     data object Licences : Route
+    data object Edit : Route
 }
 
 sealed interface Sheet {
     data object Switcher : Sheet
     data class Quick(val item: ItemSummary) : Sheet
     data class WifiQr(val network: String, val payload: String) : Sheet
+    data class TypePicker(val showMore: Boolean = false) : Sheet
+    data object Generator : Sheet
+    data class ItemMenu(val item: ItemSummary, val hasHistory: Boolean) : Sheet
+    data class Delete(val item: ItemSummary, val toRecycleBin: Boolean) : Sheet
+    /** Pick a folder: for the editor ([itemId] null) or to move an item. */
+    data class Folders(val itemId: String?) : Sheet
+    data class History(val itemId: String, val rows: List<Pair<String, Boolean>>) : Sheet
 }
 
 /** Requests the activity carries out (pickers and the biometric prompt). */
@@ -127,6 +135,14 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     // Item page.
     val revealed = mutableStateMapOf<String, String>()
+
+    // Editing (M4).
+    var edit by mutableStateOf<app.qafl.ui.screens.EditState?>(null)
+        private set
+    private var editFolderId: String? = null
+    var generator by mutableStateOf(app.qafl.ui.screens.GeneratorState())
+        private set
+    private var generatorFor: String? = null
 
     // Create vault.
     var createState by mutableStateOf(CreateVaultState())
@@ -389,6 +405,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
                 null -> null
             },
             openKeyboard = graph.settings.value.keyboardOnVault,
+            canCreate = true,
         )
     }
 
@@ -524,6 +541,263 @@ class AppController(private val context: Context, val graph: AppGraph) {
             SafetyCheck.NoCode -> listOf(map(s.noCode))
             SafetyCheck.Expiring -> listOf(map(s.expired + s.expiring))
         }.filter { it.isNotEmpty() }
+    }
+
+
+    // ---------------------------------------------------------------- editing
+
+    private val ltrKeys = setOf("UserName", "Email", "Phone", "IBAN", "SWIFT/BIC", "Hostname", "Network name", "Key ID", "Card number", "Port")
+
+    private fun fieldUi(f: app.qafl.core.EditField): app.qafl.ui.screens.EditFieldUi {
+        val value = f.value.decodeToString()
+        f.value.fill(0)
+        return app.qafl.ui.screens.EditFieldUi(f.key, value, f.protected, ltr = f.key in ltrKeys)
+    }
+
+    fun startEdit(id: String) {
+        val open = session.open.value ?: return
+        val values = runCatching { open.vault.editValues(id) }.getOrNull() ?: return
+        val detail = runCatching { open.vault.item(id) }.getOrNull() ?: return
+        val folders = runCatching { open.vault.folders() }.getOrDefault(emptyList())
+        val folder = folders.firstOrNull { it.path.substringAfterLast(" / ") == detail.summary.folder && detail.summary.folder.isNotEmpty() }
+        editFolderId = folder?.id
+        edit = app.qafl.ui.screens.EditState(
+            itemId = id,
+            typeId = detail.summary.typeId,
+            title = values.title,
+            fields = values.fields.map(::fieldUi),
+            url = values.url,
+            notes = values.notes.decodeToString().also { values.notes.fill(0) },
+            otp = values.otp.decodeToString().also { values.otp.fill(0) },
+            favorite = values.favorite,
+            folderPath = folder?.path.orEmpty(),
+        )
+        refreshEditQuality()
+        push(Route.Edit)
+    }
+
+    fun startNew(typeId: String) {
+        sheet = null
+        editFolderId = null
+        edit = app.qafl.ui.screens.EditState(
+            itemId = null,
+            typeId = typeId,
+            title = "",
+            fields = app.qafl.core.newItemFields(typeId).map(::fieldUi),
+            url = "",
+            notes = "",
+            otp = "",
+            favorite = false,
+            folderPath = "",
+        )
+        push(Route.Edit)
+    }
+
+    fun updateEdit(change: (app.qafl.ui.screens.EditState) -> app.qafl.ui.screens.EditState) {
+        val current = edit ?: return
+        edit = change(current).copy(dirty = true, confirmDiscard = false)
+    }
+
+    fun setEditField(key: String, value: String) {
+        updateEdit { s -> s.copy(fields = s.fields.map { if (it.key == key) it.copy(value = value) else it }) }
+        if (key == "Password") refreshEditQuality()
+    }
+
+    fun toggleEditReveal(key: String) {
+        val current = edit ?: return
+        edit = current.copy(revealed = if (key in current.revealed) current.revealed - key else current.revealed + key)
+    }
+
+    private fun refreshEditQuality() {
+        val password = edit?.fields?.firstOrNull { it.key == "Password" }?.value ?: return
+        scope.launch {
+            val q = withContext(Dispatchers.Default) {
+                if (password.isEmpty()) null else runCatching { passwordQuality(password.encodeToByteArray()) }.getOrNull()
+            }
+            edit = edit?.copy(quality = q)
+        }
+    }
+
+    /** Back from the editor asks before dropping changes (§5.6). */
+    fun editBack() {
+        val current = edit ?: return
+        if (current.dirty && !current.confirmDiscard) {
+            edit = current.copy(confirmDiscard = true)
+        } else {
+            discardEdit()
+        }
+    }
+
+    fun discardEdit() {
+        edit = null
+        routes = routes.filterNot { it is Route.Edit }
+    }
+
+    fun saveEdit() {
+        val current = edit ?: return
+        edit = current.copy(saving = true, error = null)
+        val itemEdit = app.qafl.core.ItemEdit(
+            title = current.title,
+            fields = current.fields.map { app.qafl.core.EditField(it.key, it.value.encodeToByteArray(), it.protected) },
+            url = current.url,
+            notes = current.notes.encodeToByteArray(),
+            otp = current.otp.encodeToByteArray(),
+            favorite = current.favorite,
+        )
+        val folder = editFolderId
+        scope.launch {
+            val result = runCatching {
+                session.change { vault ->
+                    val id = current.itemId
+                    if (id == null) {
+                        vault.createItem(current.typeId, folder, itemEdit)
+                    } else {
+                        vault.updateItem(id, itemEdit)
+                        if (folder != null) runCatching { vault.moveItem(id, folder) }
+                        id
+                    }
+                }
+            }
+            itemEdit.fields.forEach { it.value.fill(0) }
+            itemEdit.notes.fill(0)
+            itemEdit.otp.fill(0)
+            val outcome = result.getOrNull()
+            if (outcome == null) {
+                val message = when (val e = result.exceptionOrNull()) {
+                    is QaflException.Invalid -> context.getString(R.string.error_invalid_code)
+                    else -> context.getString(R.string.error_save_failed)
+                }
+                edit = edit?.copy(saving = false, error = message)
+                return@launch
+            }
+            val (newId, saved) = outcome
+            edit = null
+            routes = routes.filterNot { it is Route.Edit }
+            if (current.itemId == null) push(Route.Item(newId))
+            toastSave(saved)
+        }
+    }
+
+    private fun toastSave(outcome: app.qafl.data.SaveOutcome?) {
+        val text = when (outcome) {
+            is app.qafl.data.SaveOutcome.Saved -> R.string.toast_saved
+            is app.qafl.data.SaveOutcome.Merged -> R.string.toast_merged
+            app.qafl.data.SaveOutcome.OfflineOnly -> R.string.toast_saved_phone
+            app.qafl.data.SaveOutcome.Conflict -> R.string.toast_conflict
+            null -> return
+        }
+        toast.show(context.getString(text))
+    }
+
+    fun openFolderPicker(itemId: String?) {
+        sheet = Sheet.Folders(itemId)
+    }
+
+    fun folderChoices(): List<Pair<String, String>> {
+        val open = session.open.value ?: return emptyList()
+        return runCatching { open.vault.folders() }.getOrDefault(emptyList()).map { it.id to it.path }
+    }
+
+    fun pickFolder(itemId: String?, folderId: String) {
+        sheet = null
+        if (itemId == null) {
+            editFolderId = folderId
+            val path = folderChoices().firstOrNull { it.first == folderId }?.second.orEmpty()
+            updateEdit { it.copy(folderPath = path) }
+        } else {
+            scope.launch { toastSave(session.change { it.moveItem(itemId, folderId) }?.second) }
+        }
+    }
+
+    fun openItemMenu(item: ItemSummary) {
+        val open = session.open.value ?: return
+        val hasHistory = runCatching { open.vault.history(item.id).any { it.passwordChanged } }.getOrDefault(false)
+        sheet = Sheet.ItemMenu(item, hasHistory)
+    }
+
+    fun duplicate(item: ItemSummary) {
+        sheet = null
+        val title = context.getString(R.string.copy_of, item.title)
+        scope.launch {
+            val result = session.change { it.duplicateItem(item.id, title) } ?: return@launch
+            push(Route.Item(result.first))
+            toastSave(result.second)
+        }
+    }
+
+    fun askDelete(item: ItemSummary) {
+        sheet = Sheet.Delete(item, true)
+    }
+
+    fun delete(item: ItemSummary) {
+        sheet = null
+        scope.launch {
+            val result = runCatching { session.change { it.deleteItem(item.id) } }.getOrNull() ?: return@launch
+            routes = routes.filterNot { it is Route.Item && it.id == item.id }
+            toast.show(context.getString(if (result.first) R.string.toast_deleted_bin else R.string.toast_deleted))
+        }
+    }
+
+    fun toggleFavorite(item: ItemSummary) {
+        scope.launch { toastSave(session.change { it.setFavorite(item.id, !item.favorite) }?.second) }
+    }
+
+    fun showHistory(item: ItemSummary) {
+        val open = session.open.value ?: return
+        val flags = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME
+        val rows = runCatching { open.vault.history(item.id) }.getOrDefault(emptyList()).map {
+            DateUtils.formatDateTime(context, it.modifiedUnix * 1000, flags) to it.passwordChanged
+        }
+        sheet = Sheet.History(item.id, rows)
+    }
+
+    fun copyHistory(itemId: String, index: Int) {
+        val open = session.open.value ?: return
+        val bytes = runCatching { open.vault.historyPassword(itemId, index.toUInt()) }.getOrNull() ?: return
+        graph.clipboard.copy(bytes, true, graph.settings.value.clipboardSeconds)
+        toast.show(context.getString(R.string.toast_copied, context.getString(R.string.field_password)), clearsIn())
+    }
+
+    // ---------------------------------------------------------------- generator
+
+    fun openGenerator(fieldKey: String) {
+        generatorFor = fieldKey
+        regenerate()
+        sheet = Sheet.Generator
+    }
+
+    fun changeGenerator(state: app.qafl.ui.screens.GeneratorState) {
+        val fixed = if (!state.upper && !state.lower && !state.digits && !state.symbols) state.copy(lower = true) else state
+        generator = fixed
+        regenerate()
+    }
+
+    fun regenerate() {
+        val g = generator
+        val bytes = runCatching {
+            if (g.passphrase) {
+                app.qafl.core.generatePassphrase(app.qafl.core.PassphraseSettings(g.words.toUInt(), " ", false))
+            } else {
+                app.qafl.core.generatePassword(
+                    app.qafl.core.GeneratorOptions(g.length.toUInt(), g.lower, g.upper, g.digits, g.symbols, true),
+                )
+            }
+        }.getOrNull() ?: return
+        val text = bytes.decodeToString()
+        bytes.fill(0)
+        val bits = if (g.passphrase) {
+            (g.words * 12.92).toInt() // log2(7,772) per word
+        } else {
+            val pool = (if (g.lower) 23 else 0) + (if (g.upper) 23 else 0) + (if (g.digits) 8 else 0) + (if (g.symbols) 29 else 0)
+            (g.length * kotlin.math.ln(pool.coerceAtLeast(2).toDouble()) / kotlin.math.ln(2.0)).toInt()
+        }
+        generator = g.copy(preview = text, entropyBits = bits)
+    }
+
+    fun useGenerated() {
+        val key = generatorFor ?: return
+        setEditField(key, generator.preview)
+        sheet = null
     }
 
     // ---------------------------------------------------------------- create

@@ -180,6 +180,22 @@ class VaultSession(
         outcome
     }
 
+    /**
+     * Runs [block] on the open vault (an edit), then saves through the pipeline.
+     * Returns the block's result and how the save ended.
+     */
+    suspend fun <T> change(block: (QaflVault) -> T): Pair<T, SaveOutcome?>? {
+        val current = _open.value ?: return null
+        val result = withContext(Dispatchers.Default) { block(current.vault) }
+        // Show the change at once; the save refreshes again when it ends.
+        withContext(Dispatchers.Default) {
+            val items = runCatching { current.vault.items() }.getOrDefault(current.items)
+            val latest = _open.value
+            if (latest != null && latest.vault === current.vault) _open.value = latest.copy(items = items)
+        }
+        return result to save()
+    }
+
     /** Links an app to an item (autofill, MOBILE.md §6.2) and saves. */
     suspend fun linkApp(id: String, packageName: String): Boolean {
         val current = _open.value ?: return false
