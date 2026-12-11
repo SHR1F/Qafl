@@ -1053,7 +1053,7 @@ fn entry_without_history_differs(before: &Entry, after: &Entry) -> bool {
 
 /// KeePassXC `Entry::truncateHistory`: keep the newest items within
 /// both limits. `-1` means unlimited for each limit.
-fn truncate_history(entry: &mut Entry, max_items: i64, max_size: i64) {
+pub(crate) fn truncate_history(entry: &mut Entry, max_items: i64, max_size: i64) {
     if max_items >= 0 {
         let keep = max_items as usize;
         if entry.history.len() > keep {

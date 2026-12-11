@@ -38,9 +38,11 @@ mod inner;
 mod xml_read;
 mod xml_write;
 
+pub mod compat;
 pub mod error;
 pub mod kdf;
 pub mod key;
+pub mod merge;
 pub mod model;
 pub mod secret;
 pub mod time;
@@ -49,6 +51,7 @@ pub mod variant;
 pub use error::{Error, Result};
 pub use kdf::{AesKdfSettings, Argon2Settings, KdfSettings};
 pub use key::CompositeKey;
+pub use merge::{MergeMode, MergeSummary};
 pub use model::{
     Attachment, AutoTypeAssociation, AutoTypeSettings, Cipher, Compression, CustomData,
     CustomDataItem, CustomIcon, DeletedObject, Entry, EntryField, Group, MemoryProtection,
