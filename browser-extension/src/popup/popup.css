@@ -1,17 +1,6 @@
 :root {
   --focus: var(--accent);
-  --tile-0-bg: color-mix(in srgb, var(--accent) 15%, var(--bg-surface));
-  --tile-0-fg: color-mix(in srgb, var(--accent) 75%, var(--text-primary));
-  --tile-1-bg: color-mix(in srgb, var(--warning) 15%, var(--bg-surface));
-  --tile-1-fg: color-mix(in srgb, var(--warning) 75%, var(--text-primary));
-  --tile-2-bg: color-mix(in srgb, var(--danger) 15%, var(--bg-surface));
-  --tile-2-fg: color-mix(in srgb, var(--danger) 75%, var(--text-primary));
-  --tile-3-bg: color-mix(in srgb, var(--pw-symbol) 15%, var(--bg-surface));
-  --tile-3-fg: color-mix(in srgb, var(--pw-symbol) 75%, var(--text-primary));
-  --tile-4-bg: color-mix(in srgb, color-mix(in srgb, var(--accent) 55%, var(--warning) 45%) 15%, var(--bg-surface));
-  --tile-4-fg: color-mix(in srgb, color-mix(in srgb, var(--accent) 55%, var(--warning) 45%) 75%, var(--text-primary));
-  --tile-5-bg: color-mix(in srgb, color-mix(in srgb, var(--danger) 55%, var(--warning) 45%) 15%, var(--bg-surface));
-  --tile-5-fg: color-mix(in srgb, color-mix(in srgb, var(--danger) 55%, var(--warning) 45%) 75%, var(--text-primary));
+  --lattice-l1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23000'%3E%3Crect x='15.33' width='1.33' height='32'/%3E%3Crect y='15.33' width='32' height='1.33'/%3E%3Ccircle cx='16' cy='16' r='2.6'/%3E%3Cellipse cx='16' cy='0' rx='1.7' ry='4.2'/%3E%3Cellipse cx='16' cy='32' rx='1.7' ry='4.2'/%3E%3Cellipse cx='0' cy='16' rx='4.2' ry='1.7'/%3E%3Cellipse cx='32' cy='16' rx='4.2' ry='1.7'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 html, body { width: 380px; height: 560px; margin: 0; overflow: hidden; }
@@ -32,6 +21,8 @@ body {
   border-radius: 8px; background: var(--bg-surface); color: var(--text-primary);
 }
 #popup-search::placeholder { color: var(--text-placeholder); }
+/* One 2 px accent ring made of the border and a 1 px shadow, not a ring around a border. */
+#popup-search:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 #popup-search:disabled { opacity: .55; }
 #popup-status { display: inline-flex; flex: none; padding: 4px; }
 #popup-status .status-dot { background: var(--border-input); }
@@ -59,16 +50,10 @@ body {
 [dir="rtl"] .row[data-selected="true"] { box-shadow: inset -3px 0 0 var(--accent); }
 
 .tile {
-  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px;
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; clip-path: var(--tile-shape);
   font-weight: 600; font-size: 14px; background: var(--tile-bg, var(--bg-control)); color: var(--tile-fg, var(--text-primary));
 }
-.tile-large { width: 48px; height: 48px; font-size: 20px; border-radius: 11px; }
-.tile-0 { --tile-bg: var(--tile-0-bg); --tile-fg: var(--tile-0-fg); }
-.tile-1 { --tile-bg: var(--tile-1-bg); --tile-fg: var(--tile-1-fg); }
-.tile-2 { --tile-bg: var(--tile-2-bg); --tile-fg: var(--tile-2-fg); }
-.tile-3 { --tile-bg: var(--tile-3-bg); --tile-fg: var(--tile-3-fg); }
-.tile-4 { --tile-bg: var(--tile-4-bg); --tile-fg: var(--tile-4-fg); }
-.tile-5 { --tile-bg: var(--tile-5-bg); --tile-fg: var(--tile-5-fg); }
+.tile-large { width: 48px; height: 48px; font-size: 20px; }
 
 .row-text { flex: 1; min-width: 0; display: grid; }
 .row-title { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -117,9 +102,22 @@ svg.ring .ring-arc { stroke: var(--accent); }
 }
 .version-card p { margin: 3px 0 0; color: var(--text-secondary); font-size: 12px; }
 .state-card {
+  position: relative; isolation: isolate; overflow: hidden;
   display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px;
   margin-top: 28px; padding: 22px 16px; background: var(--bg-surface);
   border: 1px solid var(--border-subtle); border-radius: 12px;
+}
+/* The mashrabiya lattice (DESIGN.md section 18, pattern L1): turned-wood bars
+   with a bead where they cross and a spindle in the middle of each bar, 32 px
+   cells. A brand moment only: it sits behind the glyph and fades out before
+   the title, never behind text or data. */
+.state-card::before {
+  content: ""; position: absolute; inset: 0 0 auto; block-size: 76px; z-index: -1;
+  background: var(--lattice);
+  -webkit-mask: var(--lattice-l1) center top / 32px 32px repeat, linear-gradient(#000, transparent);
+  -webkit-mask-composite: source-in;
+  mask: var(--lattice-l1) center top / 32px 32px repeat, linear-gradient(#000, transparent);
+  mask-composite: intersect;
 }
 .state-title { margin: 0; font-size: 16px; }
 .state-steps { margin: 0; padding-inline-start: 22px; text-align: start; display: grid; gap: 6px; color: var(--text-secondary); }

@@ -15,5 +15,6 @@ export default {
       return { code: outputText, map: sourceMapText ?? null };
     },
   }],
-  test: { pool: 'threads', maxWorkers: 2 },
+  // Stylesheets load as text so tests/tokens.test.ts can check the colours.
+  test: { pool: 'threads', maxWorkers: 2, css: { include: [/tokens\.css/] } },
 };

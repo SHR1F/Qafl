@@ -15,7 +15,7 @@
 
 import { request } from '../shared/contract';
 import type { Group, SaveDraft } from '../shared/contract';
-import { icon } from '../shared/ui';
+import { crest, icon } from '../shared/ui';
 import { t } from './strings';
 import type { PromptLanguage } from './strings';
 
@@ -108,6 +108,8 @@ async function render(draft: SaveDraft): Promise<void> {
   rendered = true;
   root.replaceChildren();
   const heading = node('h2', 'prompt-heading');
+  // The Qafl mark tells the person this card is Qafl's, not the page's.
+  const header = node('div', 'prompt-header', crest(20), heading);
   const statusEl = node('p', 'prompt-status');
   statusEl.id = 'prompt-status';
   statusEl.setAttribute('role', 'status');
@@ -138,7 +140,7 @@ async function render(draft: SaveDraft): Promise<void> {
     dismiss.type = 'button';
     dismiss.addEventListener('click', close);
     actions.append(saveButton, dismiss);
-    root.append(heading, oldField.labelEl, newField.labelEl, actions, statusEl);
+    root.append(header, oldField.labelEl, newField.labelEl, actions, statusEl);
   } else {
     heading.textContent = t(language, 'saveForSite', { site: draft.site });
     const username = node('input', 'tech');
@@ -225,7 +227,7 @@ async function render(draft: SaveDraft): Promise<void> {
     const fields = [labelled(t(language, 'username'), username), password.labelEl];
     if (groups.length) fields.push(labelled(t(language, 'folder'), folderSelect));
     fields.push(labelled(t(language, 'title'), title));
-    root.append(heading, ...fields, actions, statusEl);
+    root.append(header, ...fields, actions, statusEl);
   }
 
   saveButton.addEventListener('click', async () => {

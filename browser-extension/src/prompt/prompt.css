@@ -14,7 +14,9 @@ body {
   from { opacity: 0; translate: 0 -8px; }
   to { opacity: 1; translate: 0 0; }
 }
-.prompt-heading { margin: 0 0 12px; font-size: 14px; }
+.prompt-header { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.prompt-header svg { flex: none; }
+.prompt-heading { margin: 0; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
 .field { display: grid; gap: 4px; margin-bottom: 10px; font-weight: 600; }
 .field input, .field select { font-weight: 400; width: 100%; min-height: 34px; border-radius: 8px; }
 .field input { font-family: var(--font-sans); }

@@ -111,9 +111,9 @@ export function renderGenerator(
         const filled = strengthSegments(result.strengthBits);
         bar.setAttribute('aria-valuenow', String(result.strengthBits));
         bar.dataset.level = String(filled);
-        bar.setAttribute('aria-label', env.t('genStrength', { bits: result.strengthBits }));
+        bar.setAttribute('aria-label', env.t('genStrength', { bits: Math.round(result.strengthBits) }));
         bar.replaceChildren(...Array.from({ length: 5 }, (_, i) => el('span', i < filled ? 'active' : '')));
-        bitsLabel.textContent = env.t('genStrength', { bits: result.strengthBits });
+        bitsLabel.textContent = env.t('genStrength', { bits: Math.round(result.strengthBits) });
       })
       .catch(() => {
         if (mine === sequence) env.toast(env.t('error'), true);

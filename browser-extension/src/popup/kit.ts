@@ -15,6 +15,7 @@
 
 import type { EntrySummary, GeneratorOptions } from '../shared/contract';
 import type { Language } from '../shared/messages';
+import { crest } from '../shared/ui';
 import type { Translator } from './strings';
 
 export type { Translator };
@@ -70,6 +71,7 @@ const iconPaths = {
   refresh: 'M20 7v5h-5m5 0a8 8 0 1 0-2 6',
   check: 'm4 13 5 5L20 6',
   key: 'M14 10a5 5 0 1 0-4 4l-7 7h5l2-2v-2h2l2-2Z',
+  user: 'M20 21a8 8 0 0 0-16 0M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   link: 'm10 13 4-4m-6 6-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m4 2 2-2a4 4 0 0 1-6 0',
   external: 'M14 4h6v6M20 4 10 14M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',
 } as const;
@@ -93,31 +95,15 @@ export function icon(name: IconName, size = 16): SVGSVGElement {
   return svg;
 }
 
-/** The Qafl mark shown in the popup header. */
+/** The Qafl mark shown in the popup header: the approved app icon. */
 export function mark(size = 24): SVGSVGElement {
-  const svg = document.createElementNS(svgNS, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('width', String(size));
-  svg.setAttribute('height', String(size));
-  svg.setAttribute('aria-hidden', 'true');
-  const shield = document.createElementNS(svgNS, 'path');
-  shield.setAttribute('d', 'M12 1 21.5 4v7c0 5.6-4 9.8-9.5 12C6.5 20.8 2.5 16.6 2.5 11V4Z');
-  shield.setAttribute('fill', 'var(--accent)');
-  const letter = document.createElementNS(svgNS, 'path');
-  letter.setAttribute('d', 'M9 16.5v-6c0-1.4 1.1-2.5 2.5-2.5H14m0 0v8.5m0-5h2.5a1 1 0 0 1 1 1v4');
-  letter.setAttribute('stroke', 'var(--accent-on)');
-  letter.setAttribute('stroke-width', '1.9');
-  letter.setAttribute('stroke-linecap', 'round');
-  letter.setAttribute('stroke-linejoin', 'round');
-  letter.setAttribute('fill', 'none');
-  svg.append(shield, letter);
-  return svg;
+  return crest(size);
 }
 
 export function hashTint(title: string): number {
   let hash = 0x811c9dc5;
   for (const byte of new TextEncoder().encode(title)) hash = Math.imul(hash ^ byte, 0x01000193);
-  return (hash >>> 0) % 6;
+  return (hash >>> 0) % 8;
 }
 
 /**

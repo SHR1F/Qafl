@@ -24,32 +24,57 @@ const iconPaths = {
   x: 'm6 6 12 12M18 6 6 18',
 };
 
+/**
+ * The approved Qafl app icon (DESIGN.md section 13): the letter ق in white
+ * on the brand teal tile, drawn from docs/design/qafl-logo/qafl-app.svg.
+ * It keeps the brand colours in both themes, like the toolbar icon.
+ */
+export function crest(size = 16): SVGSVGElement {
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', '0 0 256 256');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('aria-hidden', 'true');
+  const tile = document.createElementNS(svgNS, 'rect');
+  tile.setAttribute('width', '256');
+  tile.setAttribute('height', '256');
+  tile.setAttribute('rx', '58');
+  tile.setAttribute('fill', '#0B7F63');
+  const letter = document.createElementNS(svgNS, 'g');
+  letter.setAttribute('transform', 'translate(128 134) scale(0.86) translate(-128 -134)');
+  letter.setAttribute('fill', 'none');
+  letter.setAttribute('stroke', '#FFFFFF');
+  const bowl = document.createElementNS(svgNS, 'circle');
+  for (const [key, value] of [['cx', '166'], ['cy', '104'], ['r', '28'], ['stroke-width', '26']]) bowl.setAttribute(key, value);
+  const tail = document.createElementNS(svgNS, 'path');
+  tail.setAttribute('d', 'M194 104 V146 A66 66 0 0 1 62 146 V128');
+  tail.setAttribute('stroke-width', '28');
+  tail.setAttribute('stroke-linecap', 'round');
+  letter.append(bowl, tail);
+  for (const cx of ['140', '184']) {
+    const dot = document.createElementNS(svgNS, 'circle');
+    for (const [key, value] of [['cx', cx], ['cy', '44'], ['r', '16'], ['fill', '#FFFFFF'], ['stroke', 'none']]) dot.setAttribute(key, value);
+    letter.append(dot);
+  }
+  svg.append(tile, letter);
+  return svg;
+}
+
 export function icon(name: keyof typeof iconPaths | 'crest', size = 16): SVGSVGElement {
+  if (name === 'crest') return crest(size);
   const svg = document.createElementNS(svgNS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('width', String(size));
   svg.setAttribute('height', String(size));
   svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.75');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
   const path = document.createElementNS(svgNS, 'path');
-  if (name === 'crest') {
-    path.setAttribute('d', 'M12 0 22.5 4v7c0 6-4.4 10.4-10.5 13C5.9 21.4 1.5 17 1.5 11V4z');
-    path.setAttribute('fill', '#097B60');
-    const letter = document.createElementNS(svgNS, 'path');
-    letter.setAttribute('d', 'M9 12c-2 0-3 1.2-3 2.7C6 17 8 18 11 18s5.5-1.4 5.5-4V11c0-1.6-1.1-2.4-2.3-2.4-1.5 0-2.5.9-2.5 2.1 0 1.4 1.2 2.1 2.5 2.1h2.3M12.8 6.2h.1m2.7 0h.1');
-    letter.setAttribute('stroke', '#fff');
-    letter.setAttribute('stroke-width', '1.8');
-    letter.setAttribute('stroke-linecap', 'round');
-    letter.setAttribute('fill', 'none');
-    svg.append(path, letter);
-  } else {
-    path.setAttribute('d', iconPaths[name]);
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '1.75');
-    svg.setAttribute('stroke-linecap', 'round');
-    svg.setAttribute('stroke-linejoin', 'round');
-    svg.append(path);
-  }
+  path.setAttribute('d', iconPaths[name]);
+  svg.append(path);
   return svg;
 }
 

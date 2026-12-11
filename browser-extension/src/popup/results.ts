@@ -53,7 +53,9 @@ function actionButton(
     button.append(ring.svg, icon('copy', 13));
     button.classList.add('row-totp');
   } else {
-    button.append(icon('copy', 15));
+    // Username and password get their own pictures, so the two copy
+    // buttons cannot be mistaken for each other.
+    button.append(icon(field === 'username' ? 'user' : 'key', 15));
   }
   button.addEventListener('click', event => {
     event.stopPropagation();
