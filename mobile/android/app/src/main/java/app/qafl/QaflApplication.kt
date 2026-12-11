@@ -27,6 +27,11 @@ class QaflApplication : Application() {
     lateinit var controller: AppController
         private set
 
+    override fun attachBaseContext(base: android.content.Context) {
+        // Western digits in every language (see LatinDigitsContext).
+        super.attachBaseContext(app.qafl.ui.theme.LatinDigitsContext(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
         graph = AppGraph(this)
