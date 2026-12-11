@@ -173,7 +173,7 @@ namespace Qafl::Layout
             m_topBar->setObjectName(QStringLiteral("qaflDetailsTopBar"));
             m_topBar->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
             m_topBarLayout = new QGridLayout(m_topBar);
-            m_topBarLayout->setContentsMargins(0, 0, 0, Metrics::s(Metrics::Space6));
+            m_topBarLayout->setContentsMargins(0, Metrics::s(Metrics::Space3), 0, Metrics::s(Metrics::Space4));
             m_topBarLayout->setHorizontalSpacing(6);
             m_topBarLayout->setVerticalSpacing(4);
             m_topBarLayout->setColumnStretch(1, 1);
@@ -278,54 +278,81 @@ namespace Qafl::Layout
                 Metrics::s(Metrics::Space6), Metrics::s(14), Metrics::s(Metrics::Space6), Metrics::s(18));
             m_cardsBody->setSpacing(0);
 
-            // Title and metadata share the hero alongside the entry tile.
+            // Identity row (tile, title/subtitle, favourite) above the context chips.
             m_titleWidget = new QWidget(m_cardsContainer);
             m_titleWidget->setObjectName(QStringLiteral("qaflTitleBlock"));
-            m_titleLayout = new QHBoxLayout(m_titleWidget);
-            m_titleLayout->setContentsMargins(0, 0, 0, Metrics::s(Metrics::Space6));
-            m_titleLayout->setSpacing(Metrics::s(Metrics::Space4));
+            m_titleLayout = new QVBoxLayout(m_titleWidget);
+            m_titleLayout->setContentsMargins(0, 0, 0, 0);
+            m_titleLayout->setSpacing(0);
+            m_identityRow = new QWidget(m_titleWidget);
+            m_identityRow->setObjectName(QStringLiteral("qaflIdentityRow"));
+            m_identityLayout = new QHBoxLayout(m_identityRow);
+            m_identityLayout->setContentsMargins(0, 0, 0, 0);
+            m_identityLayout->setSpacing(Metrics::s(Metrics::Space3));
             m_heroText = new QVBoxLayout;
+            m_heroText->setContentsMargins(0, 0, 0, 0);
             m_heroText->setSpacing(Metrics::s(3));
-            auto* metadata = new QWidget(m_titleWidget);
-            auto* metadataLayout = new QHBoxLayout(metadata);
-            metadataLayout->setContentsMargins(0, 0, 0, 0);
-            metadataLayout->setSpacing(Metrics::s(Metrics::Space2));
-            m_itemType = new QLabel(metadata);
-            m_itemType->setTextFormat(Qt::PlainText);
-            Type::apply(m_itemType, Type::metaText);
-            setColor(m_itemType, &Tokens::textSecondary, {QPalette::WindowText});
-            m_itemType->hide();
-            m_folderIcon = new QLabel(metadata);
-            m_folderIcon->setObjectName(QStringLiteral("qaflBreadcrumbIcon"));
-            m_folderIcon->setFixedSize(Metrics::s(14), Metrics::s(14));
-            metadataLayout->addWidget(m_folderIcon);
-            m_groupPath = new ElidedLabel(metadata);
-            m_groupPath->setObjectName(QStringLiteral("qaflEntryGroupPath"));
-            m_groupPath->setTextFormat(Qt::PlainText);
-            m_groupPath->setElideMode(Qt::ElideMiddle);
-            m_groupPath->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-            Type::apply(m_groupPath, Type::caption);
-            setColor(m_groupPath, &Tokens::textSecondary, {QPalette::WindowText});
-            new WidgetObserver(m_groupPath, [path = m_groupPath](QEvent::Type event) {
-                if (event == QEvent::FontChange || event == QEvent::Show) {
-                    QMetaObject::invokeMethod(path, "updateElidedText");
+            m_subtitleHost = new QWidget(m_titleWidget);
+            m_subtitleHost->setObjectName(QStringLiteral("qaflSubtitle"));
+            auto* subtitleLayout = new QHBoxLayout(m_subtitleHost);
+            subtitleLayout->setContentsMargins(0, 0, 0, 0);
+            subtitleLayout->setSpacing(Metrics::s(Metrics::Space1));
+            m_subtitleUsername = new SubtitleLinkLabel(m_subtitleHost);
+            m_subtitleUsername->setObjectName(QStringLiteral("qaflSubtitleUsername"));
+            Type::apply(m_subtitleUsername, Type::body);
+            setColor(m_subtitleUsername, &Tokens::textSecondary, {QPalette::WindowText});
+            m_subtitleUsername->setActivateCallback([this] {
+                if (m_active && m_entry && !visibleSubtitleUsername(m_entry).isEmpty() && m_copyUsername) {
+                    m_copyUsername->click();
                 }
             });
-            metadataLayout->addWidget(m_groupPath, 1);
-            m_metaTagsHost = new QWidget(metadata);
-            m_metaTagsLayout = new QHBoxLayout(m_metaTagsHost);
-            m_metaTagsLayout->setContentsMargins(0, 0, 0, 0);
-            m_metaTagsLayout->setSpacing(Metrics::s(Metrics::Space1));
-            m_metaTagsHost->hide();
-            metadataLayout->addWidget(m_metaTagsHost, 0, Qt::AlignVCenter);
-            m_heroText->addWidget(metadata);
+            m_subtitleSeparator = new QLabel(QStringLiteral("·"), m_subtitleHost);
+            m_subtitleSeparator->setObjectName(QStringLiteral("qaflSubtitleSeparator"));
+            m_subtitleSeparator->setTextFormat(Qt::PlainText);
+            Type::apply(m_subtitleSeparator, Type::body);
+            setColor(m_subtitleSeparator, &Tokens::textSecondary, {QPalette::WindowText});
+            m_subtitleDomain = new SubtitleLinkLabel(m_subtitleHost);
+            m_subtitleDomain->setObjectName(QStringLiteral("qaflSubtitleDomain"));
+            Type::apply(m_subtitleDomain, Type::body);
+            setColor(m_subtitleDomain, &Tokens::textSecondary, {QPalette::WindowText});
+            m_subtitleDomain->setActivateCallback([this] {
+                if (m_openSite) {
+                    m_openSite->click();
+                }
+            });
+            m_subtitleFolder = new QLabel(m_subtitleHost);
+            m_subtitleFolder->setObjectName(QStringLiteral("qaflSubtitleFolder"));
+            m_subtitleFolder->setTextFormat(Qt::PlainText);
+            m_subtitleFolder->setTextInteractionFlags(Qt::NoTextInteraction);
+            m_subtitleFolder->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+            m_subtitleFolder->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+            Type::apply(m_subtitleFolder, Type::body);
+            setColor(m_subtitleFolder, &Tokens::textSecondary, {QPalette::WindowText});
+            // Natural widths, then a spacer: the parts sit together and only shrink (eliding) when tight.
+            subtitleLayout->addWidget(m_subtitleUsername, 0);
+            subtitleLayout->addWidget(m_subtitleSeparator, 0, Qt::AlignVCenter);
+            subtitleLayout->addWidget(m_subtitleDomain, 0);
+            subtitleLayout->addWidget(m_subtitleFolder, 0);
+            subtitleLayout->addStretch(1);
+            m_subtitleHost->hide();
+            m_heroText->addWidget(m_subtitleHost);
             m_tagsBlock = new QWidget(m_titleWidget);
             m_tagsBlock->setObjectName(QStringLiteral("qaflTagsBlock"));
             m_tagsLayout = new QVBoxLayout(m_tagsBlock);
             m_tagsLayout->setContentsMargins(0, 0, 0, 0);
             m_tagsBlock->hide();
             m_heroText->addWidget(m_tagsBlock);
-            m_titleLayout->addLayout(m_heroText, 1);
+            m_identityLayout->addLayout(m_heroText, 1);
+            QWidget::setTabOrder(m_more, m_subtitleUsername);
+            QWidget::setTabOrder(m_subtitleUsername, m_subtitleDomain);
+            m_titleLayout->addWidget(m_identityRow);
+            m_chipsHost = new QWidget(m_titleWidget);
+            m_chipsHost->setObjectName(QStringLiteral("qaflContextChips"));
+            m_chipsHost->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+            m_chipsLayout = new FlowLayout(m_chipsHost, Metrics::s(Metrics::Space2), Metrics::s(Metrics::Space2));
+            m_chipsLayout->setContentsMargins(0, Metrics::s(Metrics::Space2), 0, 0);
+            m_chipsHost->hide();
+            m_titleLayout->addWidget(m_chipsHost);
             m_cardsBody->addWidget(m_titleWidget);
             m_cardsBody->addWidget(m_topBar);
 

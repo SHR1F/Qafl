@@ -1,159 +1,149 @@
 // @vitest-environment jsdom
 
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { defaults } from '../src/shared/messages';
+import {
+  entry,
+  fakeBackground,
+  installChrome,
+  keydown,
+  mountPopupDom,
+  typeSearch,
+  unlockedSession,
+} from './popupHarness';
 
-const entries = [
-  { uuid: 'uuid-alice', title: 'Example', username: 'alice@example.test', hasOtp: false, expired: false },
-  { uuid: 'uuid-bob', title: 'Example', username: 'bob@example.test', hasOtp: false, expired: false },
-  { uuid: 'uuid-carol', title: 'Other', username: 'carol@example.test', hasOtp: false, expired: false },
-];
-const passwords: Record<string, string> = {
-  'uuid-alice': 'alice-fixture-password', 'uuid-bob': 'bob-fixture-password', 'uuid-carol': 'carol-fixture-password',
-};
-const state = {
-  connection: 'connected', vaultName: 'Vault', id: 'pair', settings: { ...defaults },
-};
-const sendMessage = vi.fn(async (message: { type: string; uuid?: string }) => {
-  switch (message.type) {
-    case 'matches':
-      return { ok: true, value: { entries, url: 'https://site.example/sign-in', host: 'site.example', tabId: 42, state } };
-    case 'popupFill': return { ok: true, value: true };
-    case 'copyPassword': return { ok: true, value: passwords[message.uuid ?? ''] };
-    case 'save': return { ok: true, value: true };
-    case 'armClipboardClear': return { ok: true, value: true };
-    default: return { ok: true, value: state };
-  }
-});
-const writeText = vi.fn(async () => {});
-const close = vi.fn();
-let storageValues: Record<string, unknown> = {};
+const alice = entry('uuid-alice', { username: 'alice@example.com' });
+const bob = entry('uuid-bob', { username: 'bob@example.com', hasTotp: true });
+const carol = entry('uuid-carol', { title: 'Other', username: 'carol@other.test', url: 'https://other.test/' });
+const all = [alice, bob, carol];
 
-function keydown(target: HTMLElement, init: KeyboardEventInit) {
-  target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+let fake: ReturnType<typeof fakeBackground>;
+let close: ReturnType<typeof vi.fn>;
+
+function activeUuid(): string | undefined {
+  return document.querySelector<HTMLElement>('.row[data-selected="true"]')?.dataset.uuid;
 }
 
-function activeUuid() {
-  return document.querySelector<HTMLElement>('.login[data-active="true"]')?.dataset.uuid;
+function search(): HTMLInputElement {
+  return document.querySelector<HTMLInputElement>('#popup-search')!;
 }
 
 beforeAll(async () => {
   vi.resetModules();
-  storageValues = {};
-  document.body.innerHTML = '<header id="toolbar"></header><nav id="tabs" role="tablist"></nav>'
-    + '<main id="panel"></main><div id="feedback" role="status" aria-live="polite" hidden></div>';
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false, media: '', onchange: null,
-    addEventListener: () => {}, removeEventListener: () => {},
-    addListener: () => {}, removeListener: () => {}, dispatchEvent: () => true,
-  }));
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-  Object.defineProperty(window, 'close', { value: close, configurable: true });
-  vi.stubGlobal('chrome', {
-    runtime: {
-      id: 'fixture', getURL: (path: string) => 'chrome-extension://fixture/' + path,
-      sendMessage, onMessage: { addListener: () => {} }, openOptionsPage: async () => {},
-    },
-    storage: {
-      local: {
-        get: async (key: string) => ({ [key]: storageValues[key] }),
-        remove: async (key: string) => { delete storageValues[key]; },
-        set: async (values: Record<string, unknown>) => { Object.assign(storageValues, values); },
-      },
-    },
-    tabs: {
-      get: async () => ({ id: 42, title: 'Example sign in' }),
-      onActivated: { addListener: () => {} }, onUpdated: { addListener: () => {} },
-    },
+  mountPopupDom();
+  fake = fakeBackground({
+    session: () => unlockedSession(),
+    home: { site: 'example.com', forSite: all, favorites: [], recent: [] },
+    search: needle =>
+      all.filter(e => `${e.title} ${e.username}`.toLowerCase().includes(needle.toLowerCase())),
+    secrets: uuid => ({ uuid, username: 'fixture-user', password: 'fixture-password', totp: '123456', totpPeriod: 30, totpRemaining: 21 }),
   });
+  const installed = installChrome(fake);
+  close = installed.close;
   await import('../src/popup/popup');
-  await vi.waitFor(() => expect(document.querySelectorAll('.login')).toHaveLength(3));
+  await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(3));
 });
 
-describe('popup keyboard navigation', () => {
-  it('starts focused in the filter with the first login selected', () => {
-    const search = document.querySelector<HTMLInputElement>('#search')!;
-    expect(document.activeElement).toBe(search);
+describe('popup keyboard shortcuts', () => {
+  it('debounces search and replaces home with the results list', async () => {
+    typeSearch('a');
+    typeSearch('al');
+    typeSearch('ali');
+    expect(fake.calls('search')).toHaveLength(0);
+    await new Promise(resolve => setTimeout(resolve, 120));
+    expect(fake.calls('search')).toEqual([{ type: 'search', query: 'ali', limit: 50 }]);
+    await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(1));
+    expect(document.querySelector('.section-title')).toBeNull();
     expect(activeUuid()).toBe('uuid-alice');
-    expect(search.getAttribute('aria-activedescendant')).toBe('login-option-0');
   });
 
-  it('filters while typing and moves the selection with the arrow keys', () => {
-    const search = document.querySelector<HTMLInputElement>('#search')!;
-    search.focus();
-    search.value = 'bob';
-    search.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(document.querySelectorAll('.login')).toHaveLength(1);
+  it('moves with arrows, wrapping at the ends', async () => {
+    typeSearch('');
+    await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(3));
+    const box = search();
+    keydown(box, { key: 'ArrowDown' });
     expect(activeUuid()).toBe('uuid-bob');
-
-    search.value = '';
-    search.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(document.querySelectorAll('.login')).toHaveLength(3);
+    keydown(box, { key: 'ArrowDown' });
+    keydown(box, { key: 'ArrowDown' });
     expect(activeUuid()).toBe('uuid-alice');
-
-    keydown(search, { key: 'ArrowDown' });
-    expect(activeUuid()).toBe('uuid-bob');
-    keydown(search, { key: 'ArrowDown' });
+    keydown(box, { key: 'ArrowUp' });
     expect(activeUuid()).toBe('uuid-carol');
-    keydown(search, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(box);
+  });
+
+  it('opens the detail view with ArrowRight and with Space, Esc returns', async () => {
+    const box = search();
+    box.value = '';
+    // Previous test left carol selected; ArrowDown wraps to alice.
+    keydown(box, { key: 'ArrowDown' });
+    expect(activeUuid()).toBe('uuid-alice');
+
+    keydown(box, { key: 'ArrowRight' });
+    await vi.waitFor(() => expect(document.querySelector<HTMLElement>('#popup-detail')?.hidden).toBe(false));
+    expect(document.activeElement?.classList.contains('detail-back')).toBe(true);
+
+    keydown(document.activeElement as HTMLElement, { key: 'Escape' });
+    await vi.waitFor(() => expect(document.querySelector<HTMLElement>('#popup-detail')?.hidden).toBe(true));
+    expect(document.activeElement).toBe(box);
+
+    keydown(box, { key: ' ' });
+    await vi.waitFor(() => expect(document.querySelector<HTMLElement>('#popup-detail')?.hidden).toBe(false));
+    keydown(document.activeElement as HTMLElement, { key: 'Escape' });
+    await vi.waitFor(() => expect(document.querySelector<HTMLElement>('#popup-detail')?.hidden).toBe(true));
+  });
+
+  it('copies password, username and code with Ctrl+C / Ctrl+B / Ctrl+T', async () => {
+    const box = search();
+    keydown(box, { key: 'ArrowDown' }); // bob (has TOTP)
     expect(activeUuid()).toBe('uuid-bob');
-    expect(document.querySelector<HTMLInputElement>('#search')?.getAttribute('aria-activedescendant'))
-      .toBe('login-option-1');
-    expect(document.activeElement?.id).toBe('search');
+    keydown(box, { key: 'c', ctrlKey: true });
+    await vi.waitFor(() =>
+      expect(fake.calls('copy')).toContainEqual({ type: 'copy', uuid: 'uuid-bob', field: 'password' }),
+    );
+    await vi.waitFor(() =>
+      expect(document.querySelector('#popup-toast')?.textContent).toBe('Copied · clears in 30 s'),
+    );
+    keydown(box, { key: 'b', ctrlKey: true });
+    await vi.waitFor(() =>
+      expect(fake.calls('copy')).toContainEqual({ type: 'copy', uuid: 'uuid-bob', field: 'username' }),
+    );
+    keydown(box, { key: 't', ctrlKey: true });
+    await vi.waitFor(() =>
+      expect(fake.calls('copy')).toContainEqual({ type: 'copy', uuid: 'uuid-bob', field: 'totp' }),
+    );
   });
 
-  it('copies the selected password with Ctrl+C and arms the clipboard clear', async () => {
-    const search = document.querySelector<HTMLInputElement>('#search')!;
-    sendMessage.mockClear();
-    writeText.mockClear();
-    keydown(search, { key: 'c', ctrlKey: true });
-    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(passwords['uuid-bob']));
-    await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledWith({
-      type: 'armClipboardClear', hash: expect.stringMatching(/^[0-9a-f]{64}$/),
-    }));
-    expect(sendMessage.mock.calls.some(([message]) => message.type === 'copyPassword'
-      && (message as { uuid?: string }).uuid === 'uuid-bob')).toBe(true);
-  });
-
-  it('copies the selected username with Ctrl+B without arming a clear', async () => {
-    const search = document.querySelector<HTMLInputElement>('#search')!;
-    sendMessage.mockClear();
-    writeText.mockClear();
-    keydown(search, { key: 'b', ctrlKey: true });
-    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('bob@example.test'));
-    await flush();
-    expect(sendMessage.mock.calls.some(([message]) => message.type === 'armClipboardClear')).toBe(false);
-  });
-
-  it('fills the selected login with Enter', async () => {
-    const search = document.querySelector<HTMLInputElement>('#search')!;
-    sendMessage.mockClear();
+  it('fills the selected row with Enter and closes', async () => {
     close.mockClear();
-    keydown(search, { key: 'Enter' });
-    await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'popupFill', uuid: 'uuid-bob', expectedUrl: 'https://site.example/sign-in', tabId: 42,
-    })));
+    keydown(search(), { key: 'Enter' });
+    await vi.waitFor(() =>
+      expect(fake.calls('fillTab')).toContainEqual({ type: 'fillTab', tabId: 7, uuid: 'uuid-bob', kind: 'login' }),
+    );
     await vi.waitFor(() => expect(close).toHaveBeenCalled());
   });
 
-  it('clears the filter on the first Escape and closes on the second', () => {
-    const search = document.querySelector<HTMLInputElement>('#search')!;
+  it('clears the query on first Escape and closes on the second', async () => {
     close.mockClear();
-    search.focus();
-    search.value = 'ali';
-    search.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(document.querySelectorAll('.login')).toHaveLength(1);
-
-    keydown(search, { key: 'Escape' });
-    expect(search.value).toBe('');
-    expect(document.querySelectorAll('.login')).toHaveLength(3);
+    const box = typeSearch('ali');
+    await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(1));
+    keydown(box, { key: 'Escape' });
+    expect(box.value).toBe('');
+    await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(3));
     expect(close).not.toHaveBeenCalled();
-
-    keydown(search, { key: 'Escape' });
+    keydown(box, { key: 'Escape' });
     expect(close).toHaveBeenCalledTimes(1);
   });
-});
 
-async function flush() {
-  await new Promise(resolve => setTimeout(resolve, 0));
-}
+  it('focuses search with / from outside a field', () => {
+    const box = search();
+    box.blur();
+    keydown(document.querySelector('#tab-vault')!, { key: '/' });
+    expect(document.activeElement).toBe(box);
+  });
+
+  it('hides the copy toast after 1.6 s', async () => {
+    keydown(search(), { key: 'c', ctrlKey: true });
+    const toast = document.querySelector<HTMLElement>('#popup-toast')!;
+    await vi.waitFor(() => expect(toast.hidden).toBe(false));
+    await vi.waitFor(() => expect(toast.hidden).toBe(true), { timeout: 3000 });
+  });
+});

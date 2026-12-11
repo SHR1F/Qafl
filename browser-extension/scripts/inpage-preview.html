@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qafl in-page UI preview</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 32px; color: #1b1814; background: #f8f5ee; }
+    form { display: grid; gap: 12px; max-width: 340px; margin-bottom: 36px; }
+    h1 { font-size: 16px; }
+    label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+    input { min-height: 36px; padding: 6px 10px; font: inherit; border: 1px solid #857b6c; border-radius: 6px; }
+    button[type="submit"] { min-height: 36px; border: 0; border-radius: 6px; background: #097b60; color: #fff; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Sign in</h1>
+  <form id="login-form">
+    <label>Username <input id="login-username" name="username" autocomplete="username"></label>
+    <label>Password <input id="login-password" name="password" type="password" autocomplete="current-password"></label>
+    <button type="submit">Sign in</button>
+  </form>
+
+  <h1>Create account</h1>
+  <form id="signup-form">
+    <label>Email <input id="signup-email" name="email" type="email" autocomplete="email"></label>
+    <label>New password <input id="signup-password" name="new-password" type="password" autocomplete="new-password"></label>
+    <label>Confirm password <input id="signup-confirm" name="confirm" type="password" autocomplete="new-password"></label>
+    <button type="submit">Create account</button>
+  </form>
+
+  <h1>Two-step verification</h1>
+  <form id="otp-form">
+    <label>One-time code <input id="otp-code" name="code" inputmode="numeric" autocomplete="one-time-code"></label>
+    <button type="submit">Verify</button>
+  </form>
+
+  <script type="module" src="inpage-preview.js"></script>
+</body>
+</html>

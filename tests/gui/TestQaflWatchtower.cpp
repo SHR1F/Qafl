@@ -363,7 +363,7 @@ private slots:
         page.setLayoutDirection(Qt::RightToLeft);
         QCoreApplication::processEvents();
         QVERIFY(scroll->widget()->width() <= scroll->viewport()->width());
-        QCOMPARE(page.findChild<QLabel*>("qaflRadarBreachSplit")->layoutDirection(), Qt::LeftToRight);
+        QVERIFY(page.findChild<QLabel*>("qaflRadarBreachExplain")->wordWrap());
     }
 
     void virtualizedFiveThousandReusedEntries()
@@ -577,16 +577,20 @@ private slots:
         QCOMPARE(started.size(), 0);
         QCOMPARE(page.report().count(Category::Breached), 0);
 
-        auto* example = page.findChild<QLabel*>("qaflRadarBreachSplit");
-        QVERIFY(example);
-        QCOMPARE(example->text(), QStringLiteral("SHA-1(password) = [5BAA6: sent to HIBP] + [35 chars stay offline]"));
-        QCOMPARE(example->layoutDirection(), Qt::LeftToRight);
+        // The card speaks plainly; the technical detail lives in the consent dialog.
+        QVERIFY(!page.findChild<QLabel*>("qaflRadarBreachSplit"));
+        auto* explain = page.findChild<QLabel*>("qaflRadarBreachExplain");
+        QVERIFY(explain);
+        QVERIFY(!explain->text().contains(QStringLiteral("SHA-1")));
+        QVERIFY(explain->text().contains(QStringLiteral("leaves this device")));
         auto* run = page.findChild<QPushButton*>("qaflWatchtowerBreachButton");
 #ifdef KPXC_FEATURE_NETWORK
         QCOMPARE(network.urls.size(), 0);
         run->click();
         auto* consent = page.findChild<QMessageBox*>("qaflRadarBreachConsent");
         QVERIFY(consent && consent->isVisible());
+        QVERIFY(consent->text().contains(QStringLiteral("SHA-1")));
+        QVERIFY(consent->text().contains(QStringLiteral("Have I Been Pwned")));
         QCOMPARE(network.urls.size(), 0);
         consent->button(QMessageBox::Cancel)->click();
         QCOMPARE(started.size(), 0);

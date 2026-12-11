@@ -1,0 +1,392 @@
+import { describe, expect, it, vi } from 'vitest';
+import { Session } from '../../src/background/session';
+import type { NativeClientLike, Pairing } from '../../src/background/session';
+import { NativeError } from '../../src/protocol/nativeClient';
+import type { NativeEvent } from '../../src/protocol/nativeClient';
+import type { JsonObject } from '../../src/protocol/crypto';
+
+type Handler = (fields: JsonObject, triggerUnlock: boolean) => JsonObject | Promise<JsonObject>;
+
+class FakeNative implements NativeClientLike {
+  calls: Array<{ action: string; fields: JsonObject; triggerUnlock: boolean }> = [];
+  handlers = new Map<string, Handler>();
+  event?: (event: NativeEvent) => void;
+  onRequest?: (action: string) => void;
+
+  async request(action: string, fields: JsonObject = {}, triggerUnlock = false): Promise<JsonObject> {
+    this.calls.push({ action, fields, triggerUnlock });
+    this.onRequest?.(action);
+    const handler = this.handlers.get(action);
+    if (!handler) throw new NativeError(9);
+    return handler(fields, triggerUnlock);
+  }
+
+  disconnect(): void {}
+
+  actions(): string[] {
+    return this.calls.map(call => call.action);
+  }
+}
+
+const pairing: Pairing = { id: 'pair', idKey: 'key', dbHash: 'hash', vaultName: 'Vault' };
+
+function makeSession(fake: FakeNative, stored?: Pairing) {
+  const savePairing = vi.fn(async (_pairing?: Pairing) => {});
+  const delay = vi.fn(async (_ms: number) => {});
+  const session = new Session({
+    createClient: onEvent => {
+      fake.event = onEvent;
+      return fake;
+    },
+    loadPairing: async () => stored,
+    savePairing,
+    delay,
+  });
+  return { session, savePairing, delay };
+}
+
+function unlockedFake(overrides: Partial<Record<string, Handler>> = {}): FakeNative {
+  const fake = new FakeNative();
+  fake.handlers.set('get-databasehash', () => ({ hash: 'hash', version: '1.2.1' }));
+  fake.handlers.set('test-associate', () => ({ id: 'pair', hash: 'hash', version: '1.2.1' }));
+  fake.handlers.set('qafl-capabilities', () => ({ protocol: 2, appVersion: '1.2.1', features: ['search'] }));
+  for (const [action, handler] of Object.entries(overrides)) {
+    if (handler) fake.handlers.set(action, handler);
+  }
+  return fake;
+}
+
+describe('session transitions and protocol negotiation', () => {
+  it('connects lazily: no native call until first use', async () => {
+    const fake = unlockedFake();
+    const { session } = makeSession(fake, pairing);
+    expect(fake.calls).toEqual([]);
+    const state = await session.refresh();
+    expect(state.connection).toEqual({ kind: 'unlocked', databases: ['Vault'] });
+    expect(fake.actions()).toEqual(['get-databasehash', 'test-associate', 'qafl-capabilities']);
+  });
+
+  it('protocol 2 when capabilities answers, with version and compat', async () => {
+    const fake = unlockedFake();
+    const { session } = makeSession(fake, pairing);
+    const state = await session.init();
+    expect(state.protocol).toBe(2);
+    expect(state.desktopVersion).toBe('1.2.1');
+    expect(state.compatibility).toBe('ok');
+  });
+
+  it('protocol 1 fallback when capabilities errors (old desktop)', async () => {
+    const fake = unlockedFake({ 'qafl-capabilities': () => {
+      throw new NativeError(9);
+    } });
+    const { session } = makeSession(fake, pairing);
+    const state = await session.init();
+    expect(state.protocol).toBe(1);
+    expect(state.connection.kind).toBe('unlocked');
+    expect(state.desktopVersion).toBe('1.2.1');
+    await expect(session.search('x', 5)).resolves.toEqual([]);
+    expect(fake.actions()).not.toContain('qafl-search');
+  });
+
+  it('falls back to protocol 1 when capabilities has no protocol field', async () => {
+    const fake = unlockedFake({ 'qafl-capabilities': () => ({ appVersion: '2.0.0' }) });
+    const { session } = makeSession(fake, pairing);
+    const state = await session.init();
+    expect(state.protocol).toBe(1);
+    expect(state.desktopVersion).toBe('2.0.0');
+  });
+
+  it('reports desktopTooOld compatibility from the reply version', async () => {
+    const fake = unlockedFake({
+      'get-databasehash': () => ({ hash: 'hash', version: '1.2.0' }),
+      'test-associate': () => ({ id: 'pair', hash: 'hash', version: '1.2.0' }),
+      'qafl-capabilities': () => {
+        throw new NativeError(9);
+      },
+    });
+    const { session } = makeSession(fake, pairing);
+    const state = await session.init();
+    expect(state.compatibility).toBe('desktopTooOld');
+  });
+
+  it('unassociated when there is no pairing but the desktop answers', async () => {
+    const fake = unlockedFake();
+    const { session } = makeSession(fake, undefined);
+    const state = await session.init();
+    expect(state.connection).toEqual({ kind: 'unassociated' });
+    expect(state.protocol).toBe(1);
+    expect(fake.actions()).toEqual(['get-databasehash']);
+  });
+
+  it('locked when the desktop reports database not opened', async () => {
+    const fake = unlockedFake({
+      'get-databasehash': () => {
+        throw new NativeError(1);
+      },
+    });
+    const { session } = makeSession(fake, pairing);
+    const state = await session.init();
+    expect(state.connection).toEqual({ kind: 'locked' });
+  });
+
+  it('disconnected noHost when the host is missing, hostError otherwise', async () => {
+    const missing = unlockedFake({
+      'get-databasehash': () => {
+        throw new Error('Specified native messaging host not found');
+      },
+    });
+    const first = makeSession(missing, pairing);
+    expect((await first.session.init()).connection).toEqual({ kind: 'disconnected', reason: 'noHost' });
+
+    const broken = unlockedFake({
+      'get-databasehash': () => {
+        throw new Error('socket exploded');
+      },
+    });
+    const second = makeSession(broken, pairing);
+    expect((await second.session.init()).connection).toEqual({ kind: 'disconnected', reason: 'hostError' });
+  });
+
+  it('broadcasts sessionChanged on transitions', async () => {
+    const fake = unlockedFake();
+    const changes: unknown[] = [];
+    const session = new Session({
+      createClient: onEvent => {
+        fake.event = onEvent;
+        return fake;
+      },
+      loadPairing: async () => pairing,
+      savePairing: async () => {},
+      onChanged: state => changes.push(state),
+    });
+    await session.init();
+    expect(changes.length).toBeGreaterThan(0);
+    expect(changes.at(-1)).toMatchObject({ protocol: 2 });
+    fake.event?.('database-locked');
+    expect(session.getState().connection).toEqual({ kind: 'locked' });
+    expect(changes.at(-1)).toMatchObject({ connection: { kind: 'locked' } });
+  });
+
+  it('adopts the desktop clipboard timeout from capabilities when reported', async () => {
+    const fake = unlockedFake({
+      'qafl-capabilities': () => ({ protocol: 2, appVersion: '1.2.1', clipboardClearSeconds: 10 }),
+    });
+    const { session } = makeSession(fake, pairing);
+    await session.init();
+    expect(session.clipboardClearSeconds).toBe(10);
+  });
+
+  it('defaults the clipboard timeout to 30 seconds', async () => {
+    const fake = unlockedFake();
+    const { session } = makeSession(fake, pairing);
+    await session.init();
+    expect(session.clipboardClearSeconds).toBe(30);
+  });
+});
+
+describe('associate and unlock', () => {
+  it('associate stores the pairing and reaches unlocked', async () => {
+    const fake = new FakeNative();
+    fake.handlers.set('get-databasehash', () => ({ hash: 'hash', version: '1.2.1' }));
+    fake.handlers.set('associate', () => ({ id: 'pair', hash: 'hash', version: '1.2.1' }));
+    fake.handlers.set('qafl-capabilities', () => {
+      throw new NativeError(9);
+    });
+    const { session, savePairing } = makeSession(fake, undefined);
+    const state = await session.associate();
+    expect(state.connection).toEqual({ kind: 'unlocked', databases: ['pair'] });
+    expect(savePairing).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'pair', dbHash: 'hash', vaultName: 'pair',
+    }));
+    const associateCall = fake.calls.find(call => call.action === 'associate');
+    expect(typeof associateCall?.fields.idKey).toBe('string');
+    expect(associateCall?.triggerUnlock).toBe(true);
+  });
+
+  it('unlock triggers the desktop unlock screen and polls until unlocked', async () => {
+    const fake = new FakeNative();
+    let locked = true;
+    let probes = 0;
+    fake.handlers.set('get-databasehash', (_fields, triggerUnlock) => {
+      if (triggerUnlock) return { hash: 'hash', version: '1.2.1' };
+      probes++;
+      if (probes <= 2) throw new NativeError(1);
+      return { hash: 'hash', version: '1.2.1' };
+    });
+    fake.handlers.set('test-associate', () => ({ id: 'pair', hash: 'hash' }));
+    fake.handlers.set('qafl-capabilities', () => {
+      locked = false;
+      throw new NativeError(9);
+    });
+    const { session, delay } = makeSession(fake, pairing);
+    const state = await session.unlock();
+    expect(state.connection.kind).toBe('unlocked');
+    expect(fake.calls[0]).toMatchObject({ action: 'get-databasehash', triggerUnlock: true });
+    expect(delay).toHaveBeenCalledWith(1000);
+    expect(locked).toBe(false);
+  });
+
+  it('unlock gives up after the polling budget', async () => {
+    const fake = new FakeNative();
+    fake.handlers.set('get-databasehash', (_fields, triggerUnlock) => {
+      if (triggerUnlock) return { hash: 'hash' };
+      throw new NativeError(1);
+    });
+    const { session, delay } = makeSession(fake, pairing);
+    const state = await session.unlock();
+    expect(state.connection).toEqual({ kind: 'locked' });
+    expect(delay.mock.calls.length).toBe(60);
+    expect(delay).toHaveBeenCalledWith(1000);
+  });
+});
+
+describe('vault data operations', () => {
+  const summary = {
+    uuid: 'u1', title: 'Example', username: 'alice', url: 'https://site.example/',
+    group: 'Web', database: 'Vault', hasTotp: true, hasPasskey: false, favorite: true, expired: false,
+  };
+
+  it('search (protocol 2) parses summaries and skips malformed entries', async () => {
+    const fake = unlockedFake({
+      'qafl-search': () => ({ entries: [summary, { nope: true }, { uuid: 'u2' }] }),
+    });
+    const { session } = makeSession(fake, pairing);
+    await session.init();
+    const results = await session.search('alice', 10);
+    expect(results).toHaveLength(2);
+    expect(results[0]).toEqual(summary);
+    expect(fake.calls.find(call => call.action === 'qafl-search')?.fields).toEqual({
+      query: 'alice', limit: 10, keys: [{ id: 'pair', key: 'key' }],
+    });
+    expect(session.summaryFor('u1')).toEqual(summary);
+  });
+
+  it('siteLogins strips passwords from get-logins replies', async () => {
+    const fake = unlockedFake({
+      'get-logins': () => ({
+        entries: [{
+          uuid: 'u1', name: 'Example', login: 'alice', password: 'fixture-secret', totp: 'present',
+        }],
+      }),
+    });
+    const { session } = makeSession(fake, pairing);
+    const logins = await session.siteLogins('https://site.example/sign-in');
+    expect(logins).toEqual([expect.objectContaining({ uuid: 'u1', username: 'alice', hasTotp: true })]);
+    expect(JSON.stringify(logins)).not.toContain('fixture-secret');
+    expect(JSON.stringify(logins)).not.toContain('password');
+  });
+
+  it('protocol 1 secrets come from get-logins for the listed site only', async () => {
+    const fake = unlockedFake({
+      'qafl-capabilities': () => {
+        throw new NativeError(9);
+      },
+      'get-logins': () => ({
+        entries: [{ uuid: 'u1', name: 'Example', login: 'alice', password: 'fixture-secret' }],
+      }),
+      'get-totp': () => ({ totp: '654321' }),
+    });
+    const { session } = makeSession(fake, pairing);
+    await session.init();
+    expect(session.getState().protocol).toBe(1);
+    await session.siteLogins('https://site.example/sign-in');
+    const secrets = await session.entrySecrets('u1', ['username', 'password', 'totp']);
+    expect(secrets).toEqual({ uuid: 'u1', username: 'alice', password: 'fixture-secret', totp: '654321' });
+    await expect(session.entrySecrets('unknown', ['password'])).rejects.toThrow('not available');
+  });
+
+  it('protocol 2 secrets ask qafl-entry for exactly the requested fields', async () => {
+    const fake = unlockedFake({
+      'qafl-entry': fields => {
+        expect(fields).toEqual({ uuid: 'u1', fields: ['password'], keys: [{ id: 'pair', key: 'key' }] });
+        return { uuid: 'u1', password: 'fixture-secret', username: 'alice' };
+      },
+    });
+    const { session } = makeSession(fake, pairing);
+    await session.init();
+    expect(await session.entrySecrets('u1', ['password'])).toEqual({ uuid: 'u1', password: 'fixture-secret' });
+  });
+
+  it('a lock landing mid-request invalidates the reply', async () => {
+    const fake = unlockedFake({
+      'get-logins': () => ({ entries: [{ uuid: 'u1', login: 'alice', password: 'x' }] }),
+    });
+    const { session } = makeSession(fake, pairing);
+    await session.init();
+    fake.onRequest = action => {
+      if (action === 'get-logins') fake.event?.('database-locked');
+    };
+    await expect(session.siteLogins('https://site.example/')).rejects.toThrow('Vault changed');
+    expect(session.getState().connection).toEqual({ kind: 'locked' });
+  });
+
+  it('groups flattens the nested desktop tree with paths', async () => {
+    const fake = unlockedFake({
+      'get-database-groups': () => ({
+        groups: [{
+          name: 'Vault', uuid: 'root', children: [
+            { name: 'Web', uuid: 'g1', children: [{ name: 'Shops', uuid: 'g2', children: [] }] },
+            { name: 'Browser', uuid: 'g3', children: [] },
+          ],
+        }],
+      }),
+    });
+    const { session } = makeSession(fake, pairing);
+    await session.init();
+    expect(await session.groups()).toEqual([
+      { name: 'Vault', uuid: 'root', path: 'Vault' },
+      { name: 'Web', uuid: 'g1', path: 'Vault / Web' },
+      { name: 'Shops', uuid: 'g2', path: 'Vault / Web / Shops' },
+      { name: 'Browser', uuid: 'g3', path: 'Vault / Browser' },
+    ]);
+  });
+
+  it('saveLogin sends set-login with title, group and update uuid', async () => {
+    const fake = unlockedFake({
+      'set-login': fields => {
+        expect(fields).toMatchObject({
+          url: 'https://site.example/sign-in', login: 'alice', password: 'changed-fixture',
+          id: 'pair', title: 'Example', uuid: 'u1', groupUuid: 'g3', group: 'g3',
+        });
+        return { error: 'success' };
+      },
+    });
+    const { session } = makeSession(fake, pairing);
+    await session.init();
+    await session.saveLogin({
+      url: 'https://site.example/sign-in', username: 'alice', password: 'changed-fixture',
+      title: 'Example', uuid: 'u1', groupUuid: 'g3',
+    });
+  });
+
+  it('saveLogin surfaces a desktop refusal', async () => {
+    const fake = unlockedFake({ 'set-login': () => ({ error: 'error' }) });
+    const { session } = makeSession(fake, pairing);
+    await session.init();
+    await expect(session.saveLogin({
+      url: 'https://site.example/', username: 'a', password: 'b', title: 'T',
+    })).rejects.toThrow('could not save');
+  });
+
+  it('findForSave returns candidates internally (pipeline only)', async () => {
+    const fake = unlockedFake({
+      'get-logins': () => ({ entries: [{ uuid: 'u1', login: 'alice', password: 'fixture-secret' }] }),
+    });
+    const { session } = makeSession(fake, pairing);
+    expect(await session.findForSave('https://site.example/')).toEqual([
+      { uuid: 'u1', username: 'alice', password: 'fixture-secret' },
+    ]);
+  });
+
+  it('operations refuse while locked', async () => {
+    const fake = unlockedFake({
+      'get-databasehash': () => {
+        throw new NativeError(1);
+      },
+    });
+    const { session } = makeSession(fake, pairing);
+    await session.init();
+    await expect(session.search('x', 1)).rejects.toThrow('locked');
+    await expect(session.siteLogins('https://site.example/')).rejects.toThrow('locked');
+  });
+});

@@ -52,6 +52,7 @@
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/qafl/settings/QaflSettings.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/tag/TagsEdit.h"
 #include "gui/widgets/ElidedLabel.h"
@@ -63,6 +64,7 @@
 #include <QAction>
 #include <QClipboard>
 #include <QCheckBox>
+#include <QCryptographicHash>
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -636,6 +638,8 @@ private slots:
         auto header = view->header();
         DatabaseWidgetStateSync sync;
         sync.setActive(&widget);
+
+
         header->resizeSection(EntryModel::Title, 137);
         header->resizeSection(EntryModel::Username, 113);
         header->moveSection(header->visualIndex(EntryModel::Username), header->visualIndex(EntryModel::Title));
@@ -720,9 +724,15 @@ private slots:
         QTRY_COMPARE(preview->width(), qBound(300, qRound(available() * 0.48), 620));
 
         auto title = preview->findChild<ElidedLabel*>("entryTitleLabel");
-        auto path = preview->findChild<ElidedLabel*>("qaflEntryGroupPath");
         QCOMPARE(title->rawText(), sample->title());
-        QCOMPARE(path->rawText(), QString("Personal"));
+        // H1: no breadcrumb at the root; the masked username stays out of the subtitle.
+        auto* subtitleUser = preview->findChild<QWidget*>("qaflSubtitleUsername");
+        auto* subtitleDomain = preview->findChild<QLabel*>("qaflSubtitleDomain");
+        QVERIFY(subtitleUser && subtitleDomain);
+        QVERIFY(subtitleUser->isHidden());
+        QVERIFY(subtitleDomain->isVisible());
+        QVERIFY(subtitleDomain->text().contains(QStringLiteral("cedar.example")));
+        QVERIFY(!preview->findChild<QWidget*>("qaflFolderChip"));
         auto user = preview->findChild<QLineEdit*>("entryUsernameLabel");
         auto password = preview->findChild<QLabel*>("entryPasswordLabel");
         const auto mask = QString(QChar(0x25cf)).repeated(6);
@@ -745,7 +755,7 @@ private slots:
         QCOMPARE(splitter->orientation(), Qt::Vertical);
         QCOMPARE(preview->height(), 265);
         QCOMPARE(title->rawText(), QString("Personal / Cedar Health Portal"));
-        QVERIFY(path->isHidden());
+        QVERIFY(preview->findChild<QWidget*>("qaflSubtitle")->isHidden());
         QCOMPARE(password->text(), revealed);
         setListStyle(ListStyle::Cards);
         QTRY_COMPARE(preview->width(), 402);
@@ -788,7 +798,9 @@ private slots:
         setListStyle(ListStyle::Cards);
         Entry* sample = nullptr;
         auto db = makeCardsDatabase(sample);
-        sample->setTitle("HHHH");
+        // Second in the "C" letter group (after Cloudberry), so no D1 letter
+        // strip is added above this row and the card stays 58px tall.
+        sample->setTitle("Cloudshine");
         sample->setUsername({});
         DatabaseWidget widget(db);
         auto view = widget.entryView();
@@ -846,7 +858,9 @@ private slots:
         config()->set(Config::GUI_ApplicationTheme, theme);
         kpxcApp->applyTheme();
         setListStyle(ListStyle::Cards);
-        Qafl::Settings::setTagsExpanded(expanded);
+        // D1: Tags disclosure is per-vault and collapsed by default; the
+        // "expanded" row below expands it by clicking its header instead of
+        // writing the old global MainWindow/TagsExpanded setting.
 
         const auto translators = installTestLanguage(direction == Qt::RightToLeft ? "ar" : "en");
         QCOMPARE(QApplication::layoutDirection(), direction);
@@ -885,27 +899,40 @@ private slots:
         QCOMPARE(widget->isSearchActive(), search);
         QCOMPARE(view->model()->rowCount(), search ? 3 : 5);
         QCOMPARE(preview->x() > view->x(), direction == Qt::LeftToRight);
-        QVERIFY(view->uniformRowHeights());
+        // D1: letter-group strips make title-sort rows non-uniform (and are
+        // absent during search, where rows return to the plain 58px height).
+        QVERIFY(!view->uniformRowHeights());
         QVERIFY(view->header()->isHidden());
         const auto row = view->visualRect(view->indexFromEntry(sample));
-        QCOMPARE(row.height(), 58);
+        QCOMPARE(row.height(), search ? 58 : 58 + 28);
         QCOMPARE(row.width(), view->viewport()->width());
         QCOMPARE(view->horizontalScrollBar()->maximum(), 0);
         const auto tagView = widget->findChild<QListView*>("tagView");
-        const auto foldersTab = widget->findChild<QToolButton*>("qaflRailTabFolders");
-        const auto tagsTab = widget->findChild<QToolButton*>("qaflRailTabTags");
+        const auto tagsHeader = widget->findChild<QAbstractButton*>("qaflTagsHeader");
         const auto settings = widget->findChild<QToolButton*>("qaflRailSettings");
-        QVERIFY(tagView && foldersTab && tagsTab && settings);
-        QVERIFY(foldersTab->isChecked());
+        QVERIFY(tagView && tagsHeader && settings);
+        QVERIFY(!widget->findChild<QWidget*>("qaflRailTabFolders"));
+        QVERIFY(!widget->findChild<QWidget*>("qaflRailTabTags"));
+        QVERIFY(!tagsHeader->isChecked());
         QVERIFY(!tagView->isVisible());
-        tagsTab->click();
+        if (expanded) {
+            tagsHeader->click();
+            QCoreApplication::processEvents();
+        }
         QCOMPARE(tagView->isVisible(), expanded);
         QTRY_COMPARE(tagView->model()->rowCount(), 8);
         const auto tagsSection = tagView->parentWidget();
-        const auto sidebar = tagsSection->parentWidget();
+        // Settings shares its footer row with the collapse toggle.
+        QCOMPARE(settings->parentWidget()->objectName(), QStringLiteral("qaflSidebarFooterRow"));
+        const auto sidebar = settings->parentWidget()->parentWidget();
         QTRY_COMPARE(sidebar->height(), sidebar->parentWidget()->contentsRect().height());
-        QTRY_VERIFY(tagsSection->geometry().bottom() < settings->geometry().top());
-        QCOMPARE(settings->geometry().bottom(), sidebar->contentsRect().bottom());
+        // D1: the tags section lives in the scroll content after the folder tree;
+        // the footer (settings) is pinned below the scroll area.
+        const auto* scrollContent = widget->groupView()->parentWidget();
+        QCOMPARE(tagsSection->parentWidget(), scrollContent);
+        QVERIFY(tagsSection->mapTo(scrollContent, QPoint(0, 0)).y()
+                > widget->groupView()->mapTo(scrollContent, QPoint(0, 0)).y());
+        QCOMPARE(settings->parentWidget()->geometry().bottom(), sidebar->contentsRect().bottom());
         if (expanded) {
             QCOMPARE(tagView->verticalScrollBar()->maximum(), 0);
         }
@@ -1143,7 +1170,7 @@ private slots:
         const auto expectedTile = [](const Entry* entry, const QWidget* host, int size) {
             return letterTile(letters(entry->title()), letterTileHue(entry->title()), size, host->devicePixelRatioF());
         };
-        QCOMPARE(label->size(), cards ? QSize(48, 48) : QSize(24, 24));
+        QCOMPARE(label->size(), cards ? QSize(56, 56) : QSize(24, 24));
         QTRY_COMPARE(label->pixmap().toImage(), expectedTile(sample, label, label->width()).toImage());
         QCOMPARE(listIcon(sample).toImage(), expectedTile(sample, view, ColumnTileSize).toImage());
         QCOMPARE(listIcon(sample, QIcon::Selected).toImage(), listIcon(sample).toImage());
@@ -1273,7 +1300,7 @@ private slots:
         QCOMPARE(custom->iconUuid(), customUuid);
 
         setListStyle(cards ? ListStyle::Columns : ListStyle::Cards);
-        QTRY_COMPARE(label->size(), cards ? QSize(24, 24) : QSize(48, 48));
+        QTRY_COMPARE(label->size(), cards ? QSize(24, 24) : QSize(56, 56));
         QTRY_COMPARE(label->pixmap().toImage(), expectedTile(sample, label, label->width()).toImage());
 
         // Tiles continue to follow the Qafl palette when the built-in icon style is Classic.
@@ -1354,6 +1381,9 @@ private slots:
         option.initFrom(view);
         option.widget = view;
         option.rect = QRect(0, 0, 500, 56);
+        // D1: this sample is first in its letter group, so the row carries a
+        // 28px letter strip above the card; size the manual rect from the delegate.
+        option.rect.setHeight(view->itemDelegateForIndex(index)->sizeHint(option, index).height());
         option.state = QStyle::State_Enabled | QStyle::State_Selected | QStyle::State_HasFocus;
         const auto render = [&] {
             QImage image(option.rect.size(), QImage::Format_RGB32);
@@ -1366,7 +1396,13 @@ private slots:
         const auto idle = render();
         option.state |= QStyle::State_KeyboardFocusChange;
         const auto focused = render();
-        QCOMPARE(focused.pixelColor(option.rect.center().x(), 1), QColor(Qafl::current().accent));
+        // Focus ring sits on the card pill, below any letter strip: scan the
+        // centre column for the accent ring near the top of the card.
+        bool foundRing = false;
+        for (int y = 0; y < qMin(40, focused.height()) && !foundRing; ++y) {
+            foundRing = focused.pixelColor(option.rect.center().x(), y) == QColor(Qafl::current().accent);
+        }
+        QVERIFY(foundRing);
         QVERIFY(focused != idle);
     }
 
@@ -1403,8 +1439,13 @@ private slots:
         auto* sort = fixture.widget->findChild<QToolButton*>("qaflCardSort");
         auto* view = fixture.widget->entryView();
         auto* typeFilter = fixture.widget->findChild<QToolButton*>("qaflTypeFilter");
-        QVERIFY(sort && typeFilter);
-        QTRY_VERIFY(sort->isVisible() && typeFilter->isVisible());
+        auto* newButton = fixture.widget->findChild<QToolButton*>("qaflListNewItem");
+        QVERIFY(sort && typeFilter && newButton);
+        QTRY_VERIFY(sort->isVisible() && typeFilter->isVisible() && newButton->isVisible());
+        // The label fits: padding + icon + gap + text + padding.
+        QVERIFY(newButton->width()
+                >= Qafl::Metrics::s(24) + newButton->iconSize().width() + Qafl::Metrics::s(6)
+                       + QFontMetrics(Qafl::Type::bodyStrong()).horizontalAdvance(newButton->text()));
         sort->setFocus(Qt::TabFocusReason);
         QTRY_VERIFY(sort->hasFocus());
         QTest::keyClick(sort, Qt::Key_Space);
@@ -1417,9 +1458,11 @@ private slots:
         QTest::keyClick(sort, Qt::Key_Tab);
         QCOMPARE(QApplication::focusWidget(), typeFilter);
         QTest::keyClick(typeFilter, Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), newButton);
+        QTest::keyClick(newButton, Qt::Key_Tab);
         QCOMPARE(QApplication::focusWidget(), view);
         QTest::keyClick(view, Qt::Key_Tab, Qt::ShiftModifier);
-        QCOMPARE(QApplication::focusWidget(), typeFilter);
+        QCOMPARE(QApplication::focusWidget(), newButton);
     }
 
     void testFavorites_data()
@@ -1707,7 +1750,11 @@ private slots:
         QCOMPARE(menu->actions().size(), 3);
         menu->actions().at(1)->trigger();
         QCOMPARE(Qafl::Settings::cardSort(), CardSort::Modified);
-        QVERIFY(sort->text().startsWith(menu->actions().at(1)->text())); // the button shows the current sort
+        // D1: the icon-only sort button shows the current sort in its tooltip
+        // (localized "Sort: <choice>" in the RTL row).
+        QCOMPARE(sort->toolTip(), sort->accessibleName());
+        QVERIFY(sort->toolTip().contains(menu->actions().at(1)->text()));
+        QCOMPARE(sort->text(), QString());
         QSettings ini(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
         QCOMPARE(ini.value("MainWindow/CardSort").toString(), QStringLiteral("modified"));
 
@@ -2016,6 +2063,16 @@ private slots:
         DatabaseWidgetStateSync sync;
         sync.setActive(&widget);
 
+        const auto tagsVaultKey = [&widget] {
+            const auto db = widget.database();
+            const QString identity = !db->filePath().isEmpty()
+                                         ? QFileInfo(db->filePath()).absoluteFilePath()
+                                         : QStringLiteral("uuid:%1").arg(db->uuid().toString());
+            return QStringLiteral("Sidebar/TagsExpanded/%1")
+                .arg(QString::fromLatin1(
+                    QCryptographicHash::hash(identity.toUtf8(), QCryptographicHash::Sha256).toHex().left(16)));
+        };
+
         const auto tags = widget.findChild<QListView*>("tagView");
         const auto header = widget.findChild<QAbstractButton*>("qaflTagsHeader");
         QVERIFY(tags);
@@ -2027,6 +2084,11 @@ private slots:
         const auto section = tags->parentWidget();
         const auto splitter = qobject_cast<QSplitter*>(section->parentWidget());
         QVERIFY(splitter);
+        // D1: collapsed by default for this vault.
+        QVERIFY(!header->isChecked());
+        QVERIFY(!tags->isVisible());
+        header->click();
+        QCoreApplication::processEvents();
         QVERIFY(header->isChecked());
         QVERIFY(tags->isVisible());
         QTRY_COMPARE(tags->model()->rowCount(), 8);
@@ -2066,9 +2128,13 @@ private slots:
         QVERIFY(!header->isChecked());
         QVERIFY(!tags->isVisible());
         QTRY_COMPARE(section->height(), header->sizeHint().height() + 4);
-        QVERIFY(!Qafl::Settings::tagsExpanded());
-        QVERIFY(ini.contains("MainWindow/TagsExpanded"));
-        QCOMPARE(ini.value("MainWindow/TagsExpanded").toBool(), false);
+        {
+            // D1: remembered per vault, not in the old global key.
+            QSettings checkIni(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
+            QVERIFY(checkIni.contains(tagsVaultKey()));
+            QCOMPARE(checkIni.value(tagsVaultKey()).toBool(), false);
+            QVERIFY(!checkIni.contains("MainWindow/TagsExpanded"));
+        }
 
         DatabaseWidget reopened(makeDatabase());
         const auto reopenedTags = reopened.findChild<QListView*>("tagView");
@@ -2082,8 +2148,12 @@ private slots:
         QVERIFY(tags->isVisible());
         QVERIFY(reopenedTags->isHidden());
         QTRY_COMPARE(section->height(), expandedHeight);
-        QVERIFY(Qafl::Settings::tagsExpanded());
-        QCOMPARE(ini.value("MainWindow/TagsExpanded").toBool(), true);
+        {
+            QSettings checkIni(m_configDir.filePath("qafl.ini"), QSettings::IniFormat);
+            QVERIFY(checkIni.contains(tagsVaultKey()));
+            QCOMPARE(checkIni.value(tagsVaultKey()).toBool(), true);
+            QVERIFY(!checkIni.contains("MainWindow/TagsExpanded"));
+        }
         QTest::mouseClick(header, Qt::LeftButton);
         QVERIFY(!tags->isVisible());
         QTest::mouseClick(header, Qt::LeftButton);
@@ -2855,7 +2925,12 @@ private slots:
         QTRY_VERIFY(preview->isVisible());
         const auto idx = view->indexFromEntry(withTotp);
         QVERIFY(idx.isValid());
-        QCOMPARE(view->visualRect(idx).height(), 58);
+        // D1: the only entry in this group is first in its letter group, so its
+        // row carries the 28px letter strip (58 + 28).
+        QCOMPARE(view->visualRect(idx).height(), 58 + 28);
+        // The manual delegate paints below assume a bare 56px card; turn the
+        // letter strips off for the rest of this details-focused test.
+        view->setProperty("qaflLetterHeaders", false);
         const auto* delegate = view->itemDelegateForIndex(idx);
         QVERIFY(delegate);
         {
@@ -2887,7 +2962,10 @@ private slots:
 
         // 2. The hero precedes the action bar, with item controls on the trailing edge.
         auto* topBar = preview->findChild<QWidget*>("qaflDetailsTopBar");
-        auto* breadcrumb = preview->findChild<ElidedLabel*>("qaflEntryGroupPath");
+        auto* subtitle = preview->findChild<QWidget*>("qaflSubtitle");
+        auto* subtitleUser = preview->findChild<QWidget*>("qaflSubtitleUsername");
+        auto* chips = preview->findChild<QWidget*>("qaflContextChips");
+        auto* folderChip = preview->findChild<QWidget*>("qaflFolderChip");
         auto* star = preview->findChild<QToolButton*>("qaflFavoriteButton");
         auto* fill = preview->findChild<QPushButton*>("qaflFillButton");
         auto* openSite = preview->findChild<QPushButton*>("qaflOpenSiteButton");
@@ -2914,24 +2992,31 @@ private slots:
         auto* expirationLabel = preview->findChild<QLabel*>("entryExpirationLabel");
         auto* attributesBlock = preview->findChild<QWidget*>("qaflAttributesBlock");
         auto* attachmentsBlock = preview->findChild<QWidget*>("qaflAttachmentsBlock");
-        QVERIFY(topBar && breadcrumb && star && fill && openSite && edit && more && icon && title && fieldsCard && usernameRow
-                && passwordRow && totpRow && totpValue && totpRing && strengthWord && strengthDot && urlLabel
-                && notesEdit && tagsList && safety && lastEdited && timestampsDetails && createdLabel && modifiedLabel
-                && expirationLabel && attributesBlock && attachmentsBlock);
+        QVERIFY(topBar && subtitle && subtitleUser && chips && folderChip && star && fill && openSite && edit && more
+                && icon && title && fieldsCard && usernameRow && passwordRow && totpRow && totpValue && totpRing
+                && strengthWord && strengthDot && urlLabel && notesEdit && tagsList && safety && lastEdited
+                && timestampsDetails && createdLabel && modifiedLabel && expirationLabel && attributesBlock
+                && attachmentsBlock);
+        // H1: the star lives in the identity row, not the action row.
+        QVERIFY(!topBar->findChild<QWidget*>("qaflFavoriteButton"));
+        QCOMPARE(folderChip->accessibleName(), QStringLiteral("Health"));
+        QCOMPARE(folderChip->toolTip(), Qafl::formatBreadcrumb(withTotp->group()->hierarchy(), false));
 
         const auto xOf = [preview](QWidget* w) { return w->mapTo(preview, QPoint(0, 0)).x(); };
         const auto yOf = [preview](QWidget* w) { return w->mapTo(preview, QPoint(0, 0)).y(); };
-        QVERIFY(yOf(title) < yOf(breadcrumb));
-        QVERIFY(yOf(breadcrumb) < yOf(topBar));
+        QVERIFY(yOf(title) < yOf(subtitle));
+        QVERIFY(yOf(subtitle) < yOf(chips));
+        QVERIFY(yOf(chips) < yOf(topBar));
         QVERIFY(xOf(fill) < xOf(openSite));
         QVERIFY(xOf(openSite) < xOf(edit));
-        QVERIFY(xOf(edit) < xOf(star));
-        QVERIFY(xOf(star) < xOf(more));
+        QVERIFY(xOf(edit) < xOf(more));
+        QVERIFY(xOf(star) > xOf(title));
+        QVERIFY(qAbs((yOf(star) + star->height() / 2) - (yOf(icon) + icon->height() / 2)) <= 2);
         QVERIFY(fill->property("qaflPrimaryButton").toBool());
         QVERIFY(edit->property("qaflSecondaryButton").toBool());
 
-        // 3. Title block (48 px icon, Title type) and bordered fields card (>= 44 px rows).
-        QCOMPARE(icon->size(), QSize(48, 48));
+        // 3. Title block (56 px icon, Title type) and bordered fields card (>= 44 px rows).
+        QCOMPARE(icon->size(), QSize(56, 56));
         QCOMPARE(title->font().weight(), QFont::DemiBold);
         QVERIFY(title->font().pointSizeF() > Qafl::Type::body().pointSizeF());
         QVERIFY(fieldsCard->isVisible());
@@ -3008,7 +3093,7 @@ private slots:
         QVERIFY(!attributesBlock->isVisible());
         QVERIFY(!attachmentsBlock->isVisible());
         QCOMPARE(preview->findChild<QWidget*>("qaflDetailsTopBar"), topBar);
-        QCOMPARE(preview->findChild<ElidedLabel*>("qaflEntryGroupPath"), breadcrumb);
+        QCOMPARE(preview->findChild<QWidget*>("qaflSubtitleUsername"), subtitleUser);
         QCOMPARE(preview->findChild<QToolButton*>("qaflFavoriteButton"), star);
         QCOMPARE(preview->findChild<QPushButton*>("qaflFillButton"), fill);
         QCOMPARE(preview->findChild<QPushButton*>("qaflEditButton"), edit);
@@ -3046,16 +3131,17 @@ private slots:
             QCOMPARE(m_mainWindow->layoutDirection(), Qt::RightToLeft);
             QTRY_VERIFY(xOf(fill) > xOf(openSite));
             QVERIFY(xOf(openSite) > xOf(edit));
-            QVERIFY(xOf(edit) > xOf(star));
-            QVERIFY(xOf(star) > xOf(more));
+            QVERIFY(xOf(edit) > xOf(more));
+            // H1 identity row mirrors: tile on the right, star on the left.
+            QVERIFY(xOf(icon) > xOf(star));
             QCOMPARE(preview->findChild<QLineEdit*>("entryUsernameLabel")->layoutDirection(), Qt::LeftToRight);
             QCOMPARE(preview->findChild<QLabel*>("entryPasswordLabel")->layoutDirection(), Qt::LeftToRight);
             QCOMPARE(urlLabel->layoutDirection(), Qt::LeftToRight);
             QCOMPARE(totpValue->layoutDirection(), Qt::LeftToRight);
 
-            // Breadcrumb uses free width in the hero metadata row.
-            QTRY_VERIFY2(breadcrumb->width() >= 150, qPrintable(QString::number(breadcrumb->width())));
-            QVERIFY2(!breadcrumb->text().endsWith(QChar(0x2026)), qPrintable(breadcrumb->text()));
+            // At the vault root there is no folder chip; the subtitle still shows.
+            QVERIFY(!preview->findChild<QWidget*>("qaflFolderChip"));
+            QVERIFY(subtitleUser->isVisible());
 
             // Collapsed disclosure chevron points left in RTL (tip x < arm x inside leading chevron box).
             QVERIFY(!lastEdited->isChecked());
@@ -3664,22 +3750,24 @@ private slots:
             }
         }
         auto* title = preview->findChild<ElidedLabel*>(QStringLiteral("entryTitleLabel"));
-        auto* breadcrumb = preview->findChild<ElidedLabel*>(QStringLiteral("qaflEntryGroupPath"));
-        QVERIFY(title && breadcrumb);
+        auto* subtitleUser = preview->findChild<QLabel*>(QStringLiteral("qaflSubtitleUsername"));
+        auto* subtitleDomain = preview->findChild<QLabel*>(QStringLiteral("qaflSubtitleDomain"));
+        QVERIFY(title && subtitleUser && subtitleDomain);
         QCOMPARE(title->toolTip(), QStringLiteral("Cedar Health Portal"));
-        QCOMPARE(breadcrumb->toolTip(), breadcrumb->rawText());
-        QCOMPARE(breadcrumb->elideMode(), Qt::ElideMiddle);
-        QCOMPARE(preview->findChild<QLabel*>(QStringLiteral("entryIcon"))->size(), QSize(48, 48));
+        QCOMPARE(title->elideMode(), Qt::ElideRight);
+        QVERIFY(subtitleUser->text().contains(QStringLiteral("alex.morgan")));
+        QVERIFY(subtitleDomain->text().contains(QStringLiteral("cedar.example")));
+        // H1: the sample sits at the vault root, so there is no folder chip.
+        QVERIFY(!preview->findChild<QWidget*>("qaflFolderChip"));
+        QCOMPARE(preview->findChild<QLabel*>(QStringLiteral("entryIcon"))->size(), QSize(56, 56));
 
-        // Meta line carries up to three tag chips, then a +N overflow chip.
+        // Context chips carry one chip per tag (no overflow cap).
         QCOMPARE(preview->findChildren<QLabel*>(QStringLiteral("qaflMetaTagChip")).size(), 2);
         sample->setTags(QStringLiteral("One; Two; Three; Four; Five"));
         preview->setEntry(sample);
         QCoreApplication::processEvents();
-        QCOMPARE(preview->findChildren<QLabel*>(QStringLiteral("qaflMetaTagChip")).size(), 3);
-        auto* overflow = preview->findChild<QLabel*>(QStringLiteral("qaflMetaTagOverflow"));
-        QVERIFY(overflow && overflow->isVisible());
-        QCOMPARE(overflow->text(), QStringLiteral("+2"));
+        QCOMPARE(preview->findChildren<QLabel*>(QStringLiteral("qaflMetaTagChip")).size(), 5);
+        QVERIFY(!preview->findChild<QWidget*>("qaflMetaTagOverflow"));
 
         // Copy stays hidden until the row is hovered/focused; the eye is always shown.
         auto* copyUser = preview->findChild<QToolButton*>(QStringLiteral("qaflCopyUsername"));
@@ -3713,6 +3801,201 @@ private slots:
         usernameRow->setFocus();
         QTest::keyClick(usernameRow, Qt::Key_C, Qt::ControlModifier);
         QCOMPARE(QApplication::clipboard()->text(), sample->username());
+    }
+
+    void testItemHeaderIdentity()
+    {
+        setListStyle(ListStyle::Cards);
+        const auto restoreClip = qScopeGuard([] {
+            config()->remove(Config::Security_ClearClipboard);
+            config()->remove(Config::Security_ClearClipboardTimeout);
+            clipboard()->clearCopiedText();
+        });
+        config()->set(Config::Security_ClearClipboard, true);
+        config()->set(Config::Security_ClearClipboardTimeout, 8);
+
+        Entry* sample = nullptr;
+        auto db = makeCardsDatabase(sample);
+        auto* finance = new Group();
+        finance->setName(QStringLiteral("Finance"));
+        finance->setParent(db->rootGroup());
+        auto* leaf = new Group();
+        leaf->setName(QStringLiteral("Leaf 14"));
+        leaf->setParent(finance);
+        auto* both = addEntry(leaf, QStringLiteral("Both Item"), QStringLiteral("alex.morgan"));
+        both->setPassword(QStringLiteral("Both#Pass77!"));
+        both->setUrl(QStringLiteral("https://www.cedar.example:8443/login?next=1"));
+        both->setTags(QStringLiteral("Work; Travel"));
+        auto* userOnly = addEntry(leaf, QStringLiteral("User Only"), QStringLiteral("solo@example.com"));
+        userOnly->setPassword(QStringLiteral("User#Pass77!"));
+        auto* domainOnly = addEntry(leaf, QStringLiteral("Domain Only"), QString());
+        domainOnly->setPassword(QStringLiteral("Dom#Pass77!"));
+        domainOnly->setUrl(QStringLiteral("https://bank.example"));
+        addEntry(leaf, QStringLiteral("Plain Item"), QString());
+
+        DatabaseWidget widget(db);
+        widget.resize(1280, 800);
+        widget.show();
+        widget.groupView()->setCurrentGroup(leaf);
+        auto* preview = widget.findChild<EntryPreviewWidget*>();
+        QVERIFY(preview);
+        QTRY_VERIFY(preview->isVisible());
+        auto* view = widget.entryView();
+        const auto select = [&view](Entry* entry) {
+            // Focus the list first: switching entries while a subtitle link that
+            // is about to hide holds focus trips a re-entrant preview refresh.
+            view->setFocus();
+            view->setCurrentEntry(entry);
+            QCoreApplication::processEvents();
+        };
+        const auto plainText = [](const QString& text) {
+            QString result = text;
+            for (const QChar ch : {QChar(0x2066), QChar(0x2068), QChar(0x2069), QChar(0x200E), QChar(0x200F)}) {
+                result.remove(ch);
+            }
+            return result;
+        };
+
+        auto* userLabel = preview->findChild<QLabel*>("qaflSubtitleUsername");
+        auto* domainLabel = preview->findChild<QLabel*>("qaflSubtitleDomain");
+        auto* separator = preview->findChild<QWidget*>("qaflSubtitleSeparator");
+        auto* folderLabel = preview->findChild<QLabel*>("qaflSubtitleFolder");
+        auto* subtitleHost = preview->findChild<QWidget*>("qaflSubtitle");
+        auto* icon = preview->findChild<QLabel*>("entryIcon");
+        auto* star = preview->findChild<QToolButton*>("qaflFavoriteButton");
+        auto* topBar = preview->findChild<QWidget*>("qaflDetailsTopBar");
+        QVERIFY(userLabel && domainLabel && separator && folderLabel && subtitleHost && icon && star && topBar);
+
+        // Username and domain: www., port and path are stripped from the domain.
+        select(both);
+        QTRY_VERIFY(userLabel->isVisible() && domainLabel->isVisible());
+        QCOMPARE(plainText(userLabel->text()), QStringLiteral("alex.morgan"));
+        QCOMPARE(plainText(domainLabel->text()), QStringLiteral("cedar.example"));
+        QVERIFY(separator->isVisible());
+        QVERIFY(folderLabel->isHidden());
+        QCOMPARE(userLabel->accessibleName(), QStringLiteral("Copy username"));
+        QCOMPARE(domainLabel->accessibleName(), QStringLiteral("Open cedar.example"));
+        QCOMPARE(userLabel->cursor().shape(), Qt::PointingHandCursor);
+        QCOMPARE(domainLabel->cursor().shape(), Qt::PointingHandCursor);
+        QCOMPARE(icon->size(), QSize(Qafl::Metrics::s(56), Qafl::Metrics::s(56)));
+
+        // The star sits in the identity row, vertically centred on the tile.
+        QVERIFY(!topBar->findChild<QWidget*>("qaflFavoriteButton"));
+        const auto centreY = [preview](QWidget* w) { return w->mapTo(preview, QPoint(0, 0)).y() + w->height() / 2; };
+        QVERIFY(qAbs(centreY(star) - centreY(icon)) <= 2);
+        QVERIFY(star->x() > icon->x());
+
+        // Folder chip: leaf name only, full path as tooltip, one chip per tag.
+        auto* folderChip = preview->findChild<QWidget*>("qaflFolderChip");
+        QVERIFY(folderChip && folderChip->isVisible());
+        QCOMPARE(folderChip->accessibleName(), QStringLiteral("Leaf 14"));
+        QCOMPARE(folderChip->toolTip(), Qafl::formatBreadcrumb(both->group()->hierarchy(), false));
+        QCOMPARE(preview->findChildren<QLabel*>("qaflMetaTagChip").size(), 2);
+
+        // Clicking the username copies through the fields-card path (clear timer applies).
+        clipboard()->clearCopiedText();
+        QTest::mouseClick(userLabel, Qt::LeftButton);
+        QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("alex.morgan"));
+        QCOMPARE(clipboard()->secondsToClear(), 8);
+
+        // Clicking the domain activates the same Open site button as the action row.
+        auto* openSite = preview->findChild<QPushButton*>("qaflOpenSiteButton");
+        QVERIFY(openSite);
+        QObject::disconnect(openSite, &QPushButton::clicked, nullptr, nullptr);
+        QSignalSpy openSpy(openSite, &QPushButton::clicked);
+        QTest::mouseClick(domainLabel, Qt::LeftButton);
+        QCOMPARE(openSpy.size(), 1);
+
+        // Username only.
+        select(userOnly);
+        QTRY_VERIFY(userLabel->isVisible());
+        QCOMPARE(plainText(userLabel->text()), QStringLiteral("solo@example.com"));
+        QVERIFY(domainLabel->isHidden());
+        QVERIFY(separator->isHidden());
+
+        // Domain only.
+        select(domainOnly);
+        QTRY_VERIFY(domainLabel->isVisible());
+        QCOMPARE(plainText(domainLabel->text()), QStringLiteral("bank.example"));
+        QVERIFY(userLabel->isHidden());
+        QVERIFY(separator->isHidden());
+
+        // Neither: the subtitle falls back to the folder name.
+        auto* plainItem = leaf->entries().constLast();
+        select(plainItem);
+        QTRY_VERIFY(folderLabel->isVisible());
+        QCOMPARE(plainText(folderLabel->text()), QStringLiteral("Leaf 14"));
+        QVERIFY(userLabel->isHidden() && domainLabel->isHidden());
+
+        // Protected or hidden usernames never reach the subtitle.
+        select(both);
+        QTRY_VERIFY(userLabel->isVisible());
+        both->attributes()->set(QStringLiteral("UserName"), QStringLiteral("alex.morgan"), true);
+        preview->refresh();
+        QCoreApplication::processEvents();
+        QVERIFY(userLabel->isHidden());
+        QVERIFY(domainLabel->isVisible());
+        both->attributes()->set(QStringLiteral("UserName"), QStringLiteral("alex.morgan"), false);
+        preview->refresh();
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(userLabel->isVisible());
+        {
+            const auto restoreHide = qScopeGuard([] { config()->remove(Config::GUI_HideUsernames); });
+            config()->set(Config::GUI_HideUsernames, true);
+            preview->refresh();
+            QCoreApplication::processEvents();
+            QVERIFY(userLabel->isHidden());
+            QVERIFY(domainLabel->isVisible());
+        }
+        preview->refresh();
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(userLabel->isVisible());
+
+        // Clicking the folder chip selects the item's folder in the sidebar. The
+        // DatabaseWidget reaction is disconnected so the preview stays up while
+        // the sidebar selection is moved away first.
+        QVERIFY(QObject::disconnect(widget.groupView(), &GroupView::groupSelectionChanged, &widget, nullptr));
+        widget.groupView()->setCurrentGroup(finance);
+        QCoreApplication::processEvents();
+        QCOMPARE(widget.groupView()->currentGroup(), finance);
+        auto* chipNow = preview->findChild<QWidget*>("qaflFolderChip");
+        QVERIFY(chipNow && chipNow->isVisible());
+        QTest::mouseClick(chipNow, Qt::LeftButton);
+        QCoreApplication::processEvents();
+        QCOMPARE(widget.groupView()->currentGroup(), leaf);
+
+        // RTL: tile on the right, star on the left, values stay isolated LTR.
+        {
+            const auto translators = installTestLanguage("ar");
+            preview->refresh();
+            QCoreApplication::processEvents();
+            QVERIFY(domainLabel->text().contains(QStringLiteral("cedar.example")));
+            QVERIFY(userLabel->text().startsWith(QChar(0x2068)));
+            QVERIFY(userLabel->text().endsWith(QChar(0x2069)));
+            const auto xOf = [preview](QWidget* w) { return w->mapTo(preview, QPoint(0, 0)).x(); };
+            QVERIFY(xOf(icon) > xOf(star));
+        }
+    }
+
+    void testItemHeaderRootSubtitleHidden()
+    {
+        setListStyle(ListStyle::Cards);
+        Entry* sample = nullptr;
+        auto db = makeCardsDatabase(sample);
+        auto* rootItem = addEntry(db->rootGroup(), QStringLiteral("Root Item"), QString());
+        rootItem->setPassword(QStringLiteral("Root#Pass77!"));
+
+        DatabaseWidget widget(db);
+        widget.resize(1280, 800);
+        widget.show();
+        auto* preview = widget.findChild<EntryPreviewWidget*>();
+        QVERIFY(preview);
+        QTRY_VERIFY(preview->isVisible());
+        widget.entryView()->setCurrentEntry(rootItem);
+        QCoreApplication::processEvents();
+        QVERIFY(preview->findChild<QWidget*>("qaflSubtitle")->isHidden());
+        QVERIFY(!preview->findChild<QWidget*>("qaflFolderChip"));
+        QVERIFY(!preview->findChild<QWidget*>("qaflContextChips")->isVisible());
     }
 
     void testItemViewAddTotpRowAndSafetyRow()
@@ -4112,10 +4395,12 @@ private slots:
 
         auto* preview = widget.findChild<EntryPreviewWidget*>();
         QVERIFY(preview);
-        auto* breadcrumb = preview->findChild<ElidedLabel*>("qaflEntryGroupPath");
-        QVERIFY(breadcrumb);
-        QVERIFY(breadcrumb->rawText().startsWith(QChar(0x200F)));
-        QVERIFY(breadcrumb->rawText().contains(QStringLiteral(" \u2039 ")));
+        // H1: the leaf folder chip carries the full RTL path as its tooltip.
+        auto* folderChip = preview->findChild<QWidget*>("qaflFolderChip");
+        QVERIFY(folderChip && folderChip->isVisible());
+        QCOMPARE(folderChip->accessibleName(), QStringLiteral("Shopping"));
+        QVERIFY(folderChip->toolTip().startsWith(QChar(0x200F)));
+        QVERIFY(folderChip->toolTip().contains(QStringLiteral(" \u2039 ")));
 
         auto* expiration = preview->findChild<QLabel*>("entryExpirationLabel");
         QVERIFY(expiration);
@@ -4332,6 +4617,12 @@ private:
                 QVERIFY(row);
                 QVERIFY2(!button->isVisible(), name);
                 QTest::mouseMove(row, QPoint(8, 8));
+                QCoreApplication::processEvents();
+                if (!button->isVisible()) {
+                    // QTest keeps the mouse position between data rows; when it already
+                    // sits over this row the first move generates no MouseMove event.
+                    QTest::mouseMove(row, QPoint(9, 9));
+                }
                 QTRY_VERIFY2(button->isVisible(), name);
             } else {
                 QVERIFY2(button->isVisible(), name);

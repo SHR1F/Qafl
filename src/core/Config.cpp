@@ -238,7 +238,11 @@ static const QHash<Config::ConfigKey, ConfigDirective> configStrings = {
 
     // Messages
     {Config::Messages_NoLegacyKeyFileWarning, {QS("Messages/NoLegacyKeyFileWarning"), Roaming, false}},
-    {Config::Messages_HidePreReleaseWarning, {QS("Messages/HidePreReleaseWarning"), Local, {}}}};
+    {Config::Messages_HidePreReleaseWarning, {QS("Messages/HidePreReleaseWarning"), Local, {}}},
+
+    // Quick Access
+    {Config::QuickAccess_Enabled, {QS("QuickAccess/Enabled"), Roaming, true}},
+    {Config::QuickAccess_Shortcut, {QS("QuickAccess/Shortcut"), Roaming, QS("Ctrl+Shift+Space")}}};
 
 // clang-format on
 

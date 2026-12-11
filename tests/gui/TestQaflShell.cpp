@@ -46,7 +46,12 @@
 #include "gui/group/GroupView.h"
 #include "gui/reports/ReportsDialog.h"
 #include "gui/tag/TagView.h"
+#ifdef KPXC_FEATURE_BROWSER
+#include "browser/BrowserService.h"
+#include "browser/BrowserSettings.h"
+#endif
 #include "gui/styles/qafl/QaflCards.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/qafl/entry/QaflEdit.h"
 #include "gui/qafl/home/QaflHome.h"
 #include "gui/qafl/shell/QaflLanguage.h"
@@ -89,6 +94,7 @@
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QScopeGuard>
+#include <QScrollArea>
 #include <QSet>
 #include <QSettings>
 #include <QShortcut>
@@ -616,14 +622,17 @@ private slots:
         QVERIFY(toolbar);
         QCOMPARE(toolbar->height(), 52);
 
+        // D1: no New item button in the top bar (it lives in the list header now),
+        // and the sync chip is hidden for this non-cloud vault.
+        QVERIFY(!toolbar->findChild<QWidget*>("qaflNewItem"));
+        QVERIFY(!toolbar->findChild<QWidget*>("qaflListNewItem"));
         const auto cleanWidgets = visibleToolbarWidgets(toolbar);
-        QCOMPARE(cleanWidgets.size(), 6);
+        QCOMPARE(cleanWidgets.size(), 5);
         QCOMPARE(cleanWidgets.at(0)->objectName(), QString("qaflVaultSwitcher"));
         QCOMPARE(cleanWidgets.at(1)->objectName(), QString("SearchWidget"));
-        QCOMPARE(cleanWidgets.at(2)->objectName(), QString("qaflNewItem"));
-        QCOMPARE(cleanWidgets.at(3)->objectName(), QString("qaflLock"));
-        QCOMPARE(cleanWidgets.at(4)->objectName(), QString("qaflLockCountdown"));
-        QCOMPARE(cleanWidgets.at(5)->objectName(), QString("qaflMore"));
+        QCOMPARE(cleanWidgets.at(2)->objectName(), QString("qaflLock"));
+        QCOMPARE(cleanWidgets.at(3)->objectName(), QString("qaflLockCountdown"));
+        QCOMPARE(cleanWidgets.at(4)->objectName(), QString("qaflMore"));
 
         QVERIFY(!qaflWindow.findChild<QWidget*>("qaflCommandChip"));
         QVERIFY(!qaflWindow.findChild<QWidget*>("qaflSave"));
@@ -636,7 +645,7 @@ private slots:
         auto* searchField = qaflWindow.findChild<QWidget*>("qaflSearchField");
         auto* searchEdit = qaflWindow.findChild<QLineEdit*>("searchEdit");
         auto* searchHint = searchEdit ? searchEdit->findChild<QWidget*>("qaflSearchHint") : nullptr;
-        auto* add = qaflWindow.findChild<QToolButton*>("qaflNewItem");
+        auto* add = qaflWindow.findChild<QToolButton*>("qaflListNewItem");
         auto* lock = qaflWindow.findChild<QToolButton*>("qaflLock");
         auto* more = qaflWindow.findChild<QToolButton*>("qaflMore");
         QVERIFY(switcher && searchField && searchEdit && searchHint && add && lock && more);
@@ -654,7 +663,9 @@ private slots:
         QCOMPARE(searchHint->layoutDirection(), Qt::LeftToRight);
         QVERIFY(searchHint->x() > searchEdit->width() / 2);
         QCOMPARE(add->height(), 32);
-        QCOMPARE(add->text(), QString("New item"));
+        QCOMPARE(add->text(), QString("New"));
+        QCOMPARE(add->accessibleName(), QString("New item"));
+        QVERIFY(add->toolTip().startsWith(QStringLiteral("New item")));
         QVERIFY(!add->icon().isNull());
         QCOMPARE(add->iconSize(), QSize(14, 14));
         QCOMPARE(add->toolButtonStyle(), Qt::ToolButtonTextBesideIcon);
@@ -696,18 +707,18 @@ private slots:
         // switcher subtitle shows "Unsaved changes" only in that state.
         db->markAsModified();
         QCoreApplication::processEvents();
-        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 6);
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 5);
         QTRY_COMPARE(switcher->accessibleDescription(), QStringLiteral("Unsaved changes"));
         db->markAsClean();
         QCoreApplication::processEvents();
-        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 6);
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 5);
         QTRY_COMPARE(switcher->accessibleDescription(), QString());
 
-        auto* countdown = cleanWidgets.at(4);
+        auto* countdown = cleanWidgets.at(3);
         config()->set(Config::Security_LockDatabaseIdle, false);
         const auto restoreIdleLock = qScopeGuard([] { config()->set(Config::Security_LockDatabaseIdle, true); });
         QTRY_VERIFY(countdown->isHidden());
-        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 5);
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 4);
 
         // Classic theme toolbar stays unchanged (upstream actions visible, no Qafl shell buttons).
         config()->set(Config::GUI_ApplicationTheme, "classic");
@@ -951,7 +962,7 @@ private slots:
         QCoreApplication::processEvents();
 
         auto* toolbar = window.findChild<QToolBar*>("toolBar");
-        auto* newItemButton = window.findChild<QToolButton*>("qaflNewItem");
+        auto* newItemButton = window.findChild<QToolButton*>("qaflListNewItem");
         auto* lockButton = window.findChild<QToolButton*>("qaflLock");
         auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
         auto* saveAction = window.findChild<QAction*>("actionDatabaseSave");
@@ -1209,11 +1220,12 @@ private slots:
         auto* tagView = dbWidget->findChild<TagView*>("tagView");
         QVERIFY(home && all && favorites && safety && foldersHeader && recycle && tagsHeader && tagView);
 
-        QCOMPARE(home->height(), 34);
-        QCOMPARE(all->height(), 34);
-        QCOMPARE(favorites->height(), 34);
-        QCOMPARE(safety->height(), 34);
-        QCOMPARE(recycle->height(), 34);
+        // D1: nav rows are s(36) tall.
+        QCOMPARE(home->height(), 36);
+        QCOMPARE(all->height(), 36);
+        QCOMPARE(favorites->height(), 36);
+        QCOMPARE(safety->height(), 36);
+        QCOMPARE(recycle->height(), 36);
         QVERIFY(recycle->isVisible());
         QCOMPARE(tagsHeader->text(), QStringLiteral("Tags"));
         QCOMPARE(tagsHeader->accessibleName(), QStringLiteral("Tags"));
@@ -1232,7 +1244,10 @@ private slots:
         auto* trashed = addEntry(bin, QStringLiteral("Old Account"), QStringLiteral("old.user"));
         QVERIFY(trashed);
         db->metadata()->addSavedSearch(QStringLiteral("Custom Search"), QStringLiteral("title:Cedar"));
-        dbWidget->findChild<QToolButton*>("qaflRailTabTags")->click();
+        // D1: tags start collapsed; expanding the Tags heading reveals them.
+        QVERIFY(!tagsHeader->isChecked());
+        tagsHeader->click();
+        QCoreApplication::processEvents();
         QTRY_VERIFY(tagView->isVisible());
 
         const auto visibleRows = [](TagView* view) {
@@ -1263,7 +1278,6 @@ private slots:
         QVERIFY(yOf(tagsHeader) < yOf(recycle));
         QVERIFY(yOf(savedSearches) < yOf(recycle));
 
-        dbWidget->findChild<QToolButton*>("qaflRailTabFolders")->click();
         QTRY_VERIFY(dbWidget->groupView()->isVisible());
         QVERIFY(yOf(home) < yOf(all));
         QVERIFY(yOf(all) < yOf(favorites));
@@ -1358,8 +1372,9 @@ private slots:
         window.show();
         QCoreApplication::processEvents();
 
-        // Every toolbar button has accessible name & tooltip; shortcutted buttons include their shortcut.
-        for (const auto* name : {"qaflVaultSwitcher", "qaflNewItem", "qaflLock", "qaflLockCountdown", "qaflMore"}) {
+        // Every toolbar button (plus the D1 list-header New button) has an
+        // accessible name & tooltip; shortcutted buttons include their shortcut.
+        for (const auto* name : {"qaflVaultSwitcher", "qaflLock", "qaflLockCountdown", "qaflMore", "qaflListNewItem"}) {
             auto* button = window.findChild<QToolButton*>(QLatin1String(name));
             QVERIFY2(button, name);
             QVERIFY2(!button->accessibleName().isEmpty(), name);
@@ -1372,19 +1387,18 @@ private slots:
         auto verifyCycle = [&] {
             auto* searchEdit = window.findChild<QLineEdit*>("searchEdit");
             auto* switcher = window.findChild<QToolButton*>("qaflVaultSwitcher");
-            auto* add = window.findChild<QToolButton*>("qaflNewItem");
             auto* more = window.findChild<QToolButton*>("qaflMore");
             auto* home = dbWidget->findChild<QToolButton*>("qaflHome");
             auto* all = dbWidget->findChild<QToolButton*>("qaflAllItems");
             auto* entryView = dbWidget->entryView();
             auto* preview = dbWidget->findChild<QWidget*>("previewWidget");
-            QVERIFY(searchEdit && switcher && add && more && home && all && entryView && preview);
+            QVERIFY(searchEdit && switcher && more && home && all && entryView && preview);
 
             auto* countdown = window.findChild<QToolButton*>("qaflLockCountdown");
             QVERIFY(countdown);
             QTest::keyClick(&window, Qt::Key_F6);
             QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(home));
-            QList<QWidget*> firstStops{switcher, searchEdit, add};
+            QList<QWidget*> firstStops{switcher, searchEdit};
             for (const auto* name : {"qaflThemeLight", "qaflThemeDark", "qaflThemeAuto", "qaflThemeCycle"}) {
                 if (auto* themeBtn = window.findChild<QWidget*>(QLatin1String(name));
                     themeBtn && themeBtn->isVisible()) {
@@ -1410,7 +1424,7 @@ private slots:
             bool sawList = false;
             bool sawDetails = false;
             bool wrappedToToolbar = false;
-            for (int step = 0; step < 40; ++step) {
+            for (int step = 0; step < 60; ++step) {
                 QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
                 QCoreApplication::processEvents();
                 QWidget* focused = QApplication::focusWidget();
@@ -1458,30 +1472,32 @@ private slots:
         QCoreApplication::processEvents();
 
         auto* switcher = window.findChild<QToolButton*>("qaflVaultSwitcher");
-        auto* add = window.findChild<QToolButton*>("qaflNewItem");
+        auto* add = window.findChild<QToolButton*>("qaflListNewItem");
         auto* more = window.findChild<QToolButton*>("qaflMore");
         auto* searchEdit = window.findChild<QLineEdit*>("searchEdit");
         auto* searchHint = searchEdit ? searchEdit->findChild<QWidget*>("qaflSearchHint") : nullptr;
         auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
         auto* tagsHeader = dbWidget->findChild<QAbstractButton*>("qaflTagsHeader");
         auto* settings = dbWidget->findChild<QToolButton*>("qaflRailSettings");
-        auto* foldersTab = dbWidget->findChild<QToolButton*>("qaflRailTabFolders");
-        auto* typesTab = dbWidget->findChild<QToolButton*>("qaflRailTabTypes");
-        auto* tagsTab = dbWidget->findChild<QToolButton*>("qaflRailTabTags");
+        auto* categoriesHeader = dbWidget->findChild<QLabel*>("qaflCategoriesHeader");
+        auto* foldersHeader = dbWidget->findChild<QLabel*>("qaflFoldersHeader");
         QVERIFY(switcher && add && more && searchEdit && searchHint && safety && tagsHeader
-                && settings && foldersTab && typesTab && tagsTab);
+                && settings && categoriesHeader && foldersHeader);
+        // D1: the segmented Folders/Types/Tags tabs are gone.
+        QVERIFY(!dbWidget->findChild<QWidget*>("qaflRailTabFolders"));
+        QVERIFY(!dbWidget->findChild<QWidget*>("qaflRailTabTypes"));
+        QVERIFY(!dbWidget->findChild<QWidget*>("qaflRailTabTags"));
+        QVERIFY(!dbWidget->findChild<QWidget*>("qaflRailTabs"));
 
-        QCOMPARE(add->text(), QStringLiteral("عنصر جديد"));
+        QCOMPARE(add->text(), QStringLiteral("جديد"));
         QVERIFY(!add->icon().isNull());
         QCOMPARE(add->iconSize(), QSize(14, 14));
         QCOMPARE(searchEdit->placeholderText(), QStringLiteral("ابحث في الخزنة الشخصية"));
         QCOMPARE(safety->text(), QStringLiteral("فحص الأمان"));
         QCOMPARE(tagsHeader->text(), QStringLiteral("الوسوم"));
         QCOMPARE(settings->text(), QStringLiteral("الإعدادات"));
-        QCOMPARE(foldersTab->text(), QStringLiteral("المجلدات"));
-        QCOMPARE(typesTab->text(), QStringLiteral("الأنواع"));
-        QCOMPARE(tagsTab->text(), QStringLiteral("الوسوم"));
-        QVERIFY(foldersTab->isChecked());
+        QCOMPARE(categoriesHeader->text(), QStringLiteral("الفئات"));
+        QCOMPARE(foldersHeader->text(), QStringLiteral("المجلدات"));
         QCOMPARE(searchHint->layoutDirection(), Qt::LeftToRight);
         QVERIFY(searchHint->isVisible());
         QVERIFY(searchHint->x() < searchEdit->width() / 2);
@@ -1584,12 +1600,12 @@ private slots:
         auto* editButton = dbWidget->findChild<QPushButton*>("qaflEditButton");
         auto* favoriteButton = dbWidget->findChild<QToolButton*>("qaflFavoriteButton");
         auto* moreButton = dbWidget->findChild<QToolButton*>("qaflItemMoreButton");
-        auto* breadcrumb = dbWidget->findChild<QLabel*>("qaflEntryGroupPath");
-        auto* newItemButton = window.findChild<QToolButton*>("qaflNewItem");
-        QVERIFY(autoTypeAction && editAction && fillButton && editButton && favoriteButton && moreButton && breadcrumb
+        auto* title = dbWidget->findChild<QLabel*>("entryTitleLabel");
+        auto* newItemButton = window.findChild<QToolButton*>("qaflListNewItem");
+        QVERIFY(autoTypeAction && editAction && fillButton && editButton && favoriteButton && moreButton && title
                 && newItemButton);
 
-        // The breadcrumb sits above the action bar, with Fill leading and the star trailing.
+        // The identity row (title, trailing star) sits above the action row: Fill, Open site, Edit, more.
         QVERIFY(autoTypeAction->isEnabled());
         QVERIFY(fillButton->isVisible());
         QVERIFY(fillButton->isEnabled());
@@ -1613,17 +1629,19 @@ private slots:
         QVERIFY(!editButton->property("qaflPrimaryButton").toBool());
         QVERIFY(editButton->property("qaflSecondaryButton").toBool());
 
-        QTRY_VERIFY(breadcrumb->isVisible() && breadcrumb->width() > 0);
-        const int crumbY = breadcrumb->mapTo(&window, QPoint(0, 0)).y();
+        QTRY_VERIFY(title->isVisible() && title->width() > 0);
+        const int titleY = title->mapTo(&window, QPoint(0, 0)).y();
+        const int starY = favoriteButton->mapTo(&window, QPoint(0, 0)).y();
         const int fillY = fillButton->mapTo(&window, QPoint(0, 0)).y();
         const int starX = favoriteButton->mapTo(&window, QPoint(0, 0)).x();
         const int fillX = fillButton->mapTo(&window, QPoint(0, 0)).x();
         const int editX = editButton->mapTo(&window, QPoint(0, 0)).x();
         const int moreX = moreButton->mapTo(&window, QPoint(0, 0)).x();
-        QVERIFY(crumbY < fillY);
+        QVERIFY(titleY < fillY);
+        QVERIFY(starY < fillY);
         QVERIFY(fillX < editX);
-        QVERIFY(editX < starX);
-        QVERIFY(starX < moreX);
+        QVERIFY(editX < moreX);
+        QVERIFY(starX > editX);
 
         // Fill and New item are primary accent buttons. Edit uses the secondary style.
         QVERIFY(newItemButton->property("qaflPrimaryButton").toBool());
@@ -1795,7 +1813,7 @@ private slots:
         window.activateWindow();
         QTRY_VERIFY(window.isActiveWindow());
 
-        auto* button = window.findChild<QToolButton*>("qaflNewItem");
+        auto* button = window.findChild<QToolButton*>("qaflListNewItem");
         auto* picker = button->findChild<QWidget*>("qaflNewItemPicker");
         auto* search = picker->findChild<QLineEdit*>("qaflNewItemSearch");
         auto* card = picker->findChild<QWidget*>("qaflNewItemCard");
@@ -1888,7 +1906,7 @@ private slots:
         window.activateWindow();
         QTRY_VERIFY(window.isActiveWindow());
 
-        auto* button = window.findChild<QToolButton*>("qaflNewItem");
+        auto* button = window.findChild<QToolButton*>("qaflListNewItem");
         auto* picker = button->findChild<QWidget*>("qaflNewItemPicker");
         auto* search = picker->findChild<QLineEdit*>("qaflNewItemSearch");
         auto* more = picker->findChild<QAbstractButton*>("qaflNewItemMore");
@@ -2064,7 +2082,7 @@ private slots:
         auto* picker = window.findChild<QWidget*>("qaflNewItemPicker");
         if (theme == QStringLiteral("classic")) {
             QVERIFY(!picker);
-            QVERIFY(!window.findChild<QToolButton*>("qaflNewItem"));
+            QVERIFY(!window.findChild<QToolButton*>("qaflListNewItem"));
             auto* toolbar = window.findChild<QToolBar*>("toolBar");
             auto* action = window.findChild<QAction*>("actionEntryNew");
             auto* button = toolbar->widgetForAction(action);
@@ -2129,7 +2147,7 @@ private slots:
             QTRY_VERIFY(window.isActiveWindow());
             database->entryView()->setCurrentEntry(selected);
 
-            auto* button = window.findChild<QToolButton*>("qaflNewItem");
+            auto* button = window.findChild<QToolButton*>("qaflListNewItem");
             auto* picker = button->findChild<QWidget*>("qaflNewItemPicker");
             auto* search = picker->findChild<QLineEdit*>("qaflNewItemSearch");
             QVERIFY(button && picker && search);
@@ -2238,7 +2256,13 @@ private slots:
         QVERIFY(Qafl::Home::isVisibleFor(dbWidget));
         auto* tagView = dbWidget->findChild<TagView*>("tagView");
         QVERIFY(tagView && tagView->model() && tagView->model()->rowCount() > 0);
-        dbWidget->findChild<QToolButton*>("qaflRailTabTags")->click();
+        // D1: tags start collapsed; expand via the Tags heading.
+        auto* tagsHeaderBtn = dbWidget->findChild<QAbstractButton*>("qaflTagsHeader");
+        QVERIFY(tagsHeaderBtn);
+        if (!tagsHeaderBtn->isChecked()) {
+            tagsHeaderBtn->click();
+            QCoreApplication::processEvents();
+        }
         QTRY_VERIFY(tagView->isVisible());
         const auto tagIndex = tagView->indexAt(QPoint(5, 5));
         QVERIFY(tagIndex.isValid());
@@ -3008,9 +3032,7 @@ private slots:
         for (const auto& view : views) {
             auto* button = database->findChild<QToolButton*>(view.button);
             QVERIFY(button);
-            if (button->property("qaflCategoryType").isValid()) {
-                database->findChild<QToolButton*>("qaflRailTabTypes")->click();
-            }
+            // D1: category rows are always visible in the scrolling sidebar.
             QTRY_VERIFY(button->isVisible());
             button->click();
             QTRY_COMPARE(title->accessibleName(), QStringLiteral("%1 · %2").arg(QLatin1String(view.title)).arg(view.count));
@@ -3064,7 +3086,7 @@ private slots:
         QCoreApplication::processEvents();
 
         auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
-        auto* catHeader = dbWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
+        auto* catHeader = dbWidget->findChild<QLabel*>("qaflCategoriesHeader");
         auto* catList = dbWidget->findChild<QWidget*>("qaflCategoriesList");
         auto* foldersHeader = dbWidget->findChild<QLabel*>("qaflFoldersHeader");
         auto* allBtn = dbWidget->findChild<QToolButton*>("qaflAllItems");
@@ -3078,16 +3100,15 @@ private slots:
         QVERIFY(safety && catHeader && catList && foldersHeader && allBtn && favBtn && recycleBtn && homeBtn
                 && headerTitle && typeFilterBtn && typeFilterMenu && view);
 
-        // Types shows only non-empty, non-recycled categories.
-        QVERIFY(catHeader->isHidden());
-        dbWidget->findChild<QToolButton*>("qaflRailTabTypes")->click();
+        // D1: Categories (static heading + rows) and Folders are all visible at once
+        // in the scrolling column; only non-empty, non-recycled categories get rows.
         QVERIFY(catHeader->isVisible());
-        QVERIFY(catHeader->isChecked());
         QVERIFY(catList->isVisible());
         const auto yOf = [&](QWidget* w) { return w->mapTo(&window, QPoint(0, 0)).y(); };
         QVERIFY(yOf(safety) < yOf(catHeader));
         QVERIFY(yOf(catHeader) < yOf(catList));
-        QVERIFY(foldersHeader->isHidden());
+        QVERIFY(foldersHeader->isVisible());
+        QVERIFY(yOf(catList) < yOf(foldersHeader));
 
         auto* loginCat = dbWidget->findChild<QToolButton*>("qaflCategory_login");
         auto* noteCat = dbWidget->findChild<QToolButton*>("qaflCategory_secure-note");
@@ -3115,18 +3136,10 @@ private slots:
         QCOMPARE(apiCat->accessibleName(), expectedCategoryA11y(QStringLiteral("API key"), 1));
         QCOMPARE(wifiCat->accessibleName(), expectedCategoryA11y(QStringLiteral("Wi-Fi"), 1));
 
-        // 2. Collapse & expand Categories header persists in settings.
-        catHeader->click();
-        QCoreApplication::processEvents();
-        QVERIFY(!catHeader->isChecked());
-        QVERIFY(catList->isHidden());
-        QCOMPARE(Qafl::Settings::categoriesExpanded(), false);
-
-        catHeader->click();
-        QCoreApplication::processEvents();
-        QVERIFY(catHeader->isChecked());
+        // 2. D1: the Categories heading is a static label (no collapse toggle);
+        // the rows stay visible.
         QVERIFY(catList->isVisible());
-        QCOMPARE(Qafl::Settings::categoriesExpanded(), true);
+        QCOMPARE(catHeader->text(), QStringLiteral("Categories"));
 
         // 3. Selecting a category filters vault-wide (excluding Recycle Bin) and sets list header title.
         cardCat->click();
@@ -3276,9 +3289,8 @@ private slots:
         // 7. Empty vault hides the Categories section completely.
         auto emptyDb = makeVault("EmptyTypedVault", true, false);
         auto* emptyWidget = addOpenVault(window, emptyDb);
-        emptyWidget->findChild<QToolButton*>("qaflRailTabTypes")->click();
         QCoreApplication::processEvents();
-        auto* emptyCatHeader = emptyWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
+        auto* emptyCatHeader = emptyWidget->findChild<QLabel*>("qaflCategoriesHeader");
         auto* emptyCatList = emptyWidget->findChild<QWidget*>("qaflCategoriesList");
         QVERIFY(emptyCatHeader && emptyCatList);
         QVERIFY(emptyCatHeader->isHidden());
@@ -3351,7 +3363,7 @@ private slots:
             QCoreApplication::processEvents();
 
             auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
-            auto* catHeader = dbWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
+            auto* catHeader = dbWidget->findChild<QLabel*>("qaflCategoriesHeader");
             auto* loginCat = dbWidget->findChild<QToolButton*>("qaflCategory_login");
             auto* noteCat = dbWidget->findChild<QToolButton*>("qaflCategory_secure-note");
             auto* cardCat = dbWidget->findChild<QToolButton*>("qaflCategory_card");
@@ -3361,16 +3373,12 @@ private slots:
             auto* sortBar = dbWidget->findChild<QWidget*>("qaflCardSortBar");
             QVERIFY(safety && catHeader && loginCat && noteCat && cardCat && allBtn && typeFilterBtn && typeFilterMenu
                     && sortBar);
-            dbWidget->findChild<QToolButton*>("qaflRailTabTypes")->click();
 
-            // Arrow navigation from Safety check -> Categories header -> Login -> Secure note -> Card.
+            // D1 arrow navigation skips static headings:
+            // Safety check -> Login (Categories rows) -> Secure note.
             safety->setFocus();
             QCoreApplication::processEvents();
             QTest::keyClick(safety, Qt::Key_Down);
-            QCoreApplication::processEvents();
-            QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(catHeader));
-
-            QTest::keyClick(catHeader, Qt::Key_Down);
             QCoreApplication::processEvents();
             QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(loginCat));
 
@@ -3382,44 +3390,27 @@ private slots:
             QCoreApplication::processEvents();
             QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(loginCat));
 
-            // Space collapses Categories; Down skips the hidden rows and reaches the footer.
-            catHeader->setFocus();
-            QCoreApplication::processEvents();
-            QTest::keyClick(catHeader, Qt::Key_Space);
-            QCoreApplication::processEvents();
-            QVERIFY(!catHeader->isChecked());
-            QTest::keyClick(catHeader, Qt::Key_Down);
-            QCoreApplication::processEvents();
-            QCOMPARE(QApplication::focusWidget(), dbWidget->findChild<QWidget*>("qaflRecycleBin"));
-
-            // Re-expand and activate a category with Return.
-            catHeader->setFocus();
-            QCoreApplication::processEvents();
-            QTest::keyClick(catHeader, Qt::Key_Space);
-            QCoreApplication::processEvents();
-            QVERIFY(catHeader->isChecked());
+            // Activate a category with Return.
             cardCat->setFocus();
             QCoreApplication::processEvents();
             QTest::keyClick(cardCat, Qt::Key_Return);
             QCoreApplication::processEvents();
             QCOMPARE(dbWidget->getCurrentSearch(), Qafl::Layout::typeQuery("card"));
 
-            // Tab order includes Categories header, visible categories, and qaflTypeFilter.
+            // Tab order reaches the visible categories (the static heading itself
+            // is not focusable) and then qaflTypeFilter.
             allBtn->click();
             QCoreApplication::processEvents();
             safety->setFocus();
             QCoreApplication::processEvents();
-            bool sawCatHeader = false;
             bool sawLoginCat = false;
             bool sawTypeFilter = false;
-            for (int step = 0; step < 20; ++step) {
+            for (int step = 0; step < 40; ++step) {
                 QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
                 QCoreApplication::processEvents();
                 QWidget* focused = QApplication::focusWidget();
-                if (focused == catHeader) {
-                    sawCatHeader = true;
-                } else if (focused == loginCat) {
-                    QVERIFY(sawCatHeader);
+                QVERIFY(focused != static_cast<QWidget*>(catHeader));
+                if (focused == loginCat) {
                     sawLoginCat = true;
                 } else if (focused == typeFilterBtn) {
                     QVERIFY(sawLoginCat);
@@ -3427,7 +3418,6 @@ private slots:
                     break;
                 }
             }
-            QVERIFY(sawCatHeader);
             QVERIFY(sawLoginCat);
             QVERIFY(sawTypeFilter);
 
@@ -3483,7 +3473,7 @@ private slots:
             arWindow.show();
             QCoreApplication::processEvents();
 
-            auto* arCatHeader = arWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
+            auto* arCatHeader = arWidget->findChild<QLabel*>("qaflCategoriesHeader");
             auto* arLoginCat = arWidget->findChild<QToolButton*>("qaflCategory_login");
             auto* arAllBtn = arWidget->findChild<QToolButton*>("qaflAllItems");
             auto* arSortBtn = arWidget->findChild<QToolButton*>("qaflCardSort");
@@ -3491,7 +3481,6 @@ private slots:
             auto* arTypeMenu = arWidget->findChild<QMenu*>("qaflTypeFilterMenu");
             QVERIFY(arCatHeader && arLoginCat && arAllBtn && arSortBtn && arTypeBtn && arTypeMenu);
 
-            arWidget->findChild<QToolButton*>("qaflRailTabTypes")->click();
             arAllBtn->click();
             QCoreApplication::processEvents();
             QCOMPARE(arCatHeader->text(), QStringLiteral("الفئات"));
@@ -4607,7 +4596,6 @@ private slots:
                 auto db = makeTypedVault("Personal", selected, work, finance, false);
                 auto* dbWidget = addOpenVault(window, db);
                 window.show();
-                dbWidget->findChild<QToolButton*>("qaflRailTabTypes")->click();
                 dbWidget->findChild<QToolButton*>("qaflAllItems")->click();
                 showPreview(dbWidget, selected);
                 saveCompositeShot(window, nullptr, dir.filePath("types-sidebar-light.png"));
@@ -4641,7 +4629,6 @@ private slots:
                 auto db = makeTypedVault("Personal", selected, work, finance, false);
                 auto* dbWidget = addOpenVault(window, db);
                 window.show();
-                dbWidget->findChild<QToolButton*>("qaflRailTabTypes")->click();
                 dbWidget->findChild<QToolButton*>("qaflCategory_card")->click();
                 QCoreApplication::processEvents();
                 QTest::qWait(20);
@@ -4667,7 +4654,6 @@ private slots:
                 auto db = makeTypedVault(QStringLiteral("الخزنة الشخصية"), selected, work, finance, true);
                 auto* dbWidget = addOpenVault(window, db);
                 window.show();
-                dbWidget->findChild<QToolButton*>("qaflRailTabTypes")->click();
                 dbWidget->findChild<QToolButton*>("qaflAllItems")->click();
                 showPreview(dbWidget, selected);
                 saveCompositeShot(window, nullptr, dir.filePath("types-sidebar-ar.png"));
@@ -4827,7 +4813,9 @@ private slots:
         QVERIFY(workIndex.isValid());
 
         QCOMPARE(groups->indentation(), 16);
-        QCOMPARE(groups->visualRect(rootIndex).height(), 32);
+        // D1: the root group row is not shown; its children are the top level.
+        QCOMPARE(groups->visualRect(rootIndex).height(), 0);
+        QVERIFY(groups->visualRect(workIndex).height() == 32);
 
         const auto trailingDarkPixels = [&groups](const QModelIndex& index) {
             const QRect rect = groups->visualRect(index);
@@ -4851,19 +4839,19 @@ private slots:
         searchEdit->setFocus();
         groups->viewport()->repaint();
         QCoreApplication::processEvents();
-        QCOMPARE(trailingDarkPixels(rootIndex), 0);
+        QCOMPARE(trailingDarkPixels(workIndex), 0);
 
-        const QRect rootRect = groups->visualRect(rootIndex);
-        QMouseEvent hover(QEvent::MouseMove, QPointF(rootRect.center()), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        const QRect hoverRect = groups->visualRect(workIndex);
+        QMouseEvent hover(QEvent::MouseMove, QPointF(hoverRect.center()), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
         QCoreApplication::sendEvent(groups->viewport(), &hover);
         QTest::qWait(160);
         QCoreApplication::processEvents();
-        QVERIFY2(trailingDarkPixels(rootIndex) > 0, "Folder count stays hidden while the row is hovered");
+        QVERIFY2(trailingDarkPixels(workIndex) > 0, "Folder count stays hidden while the row is hovered");
 
-        groups->selectionModel()->setCurrentIndex(rootIndex, QItemSelectionModel::NoUpdate);
+        groups->selectionModel()->setCurrentIndex(workIndex, QItemSelectionModel::NoUpdate);
         groups->setFocus();
         QCoreApplication::processEvents();
-        QVERIFY(trailingDarkPixels(rootIndex) > 0);
+        QVERIFY(trailingDarkPixels(workIndex) > 0);
 
         // Custom folder icons render only when the folder-icons setting is on.
         const auto restoreIcons = qScopeGuard([] { Qafl::Settings::setShowCustomFolderIcons(false); });
@@ -4907,97 +4895,73 @@ private slots:
         entry->setTags(QStringLiteral("Important"));
         QCoreApplication::processEvents();
 
-        auto* tabFolders = dbWidget->findChild<QToolButton*>("qaflRailTabFolders");
-        auto* tabTypes = dbWidget->findChild<QToolButton*>("qaflRailTabTypes");
-        auto* tabTags = dbWidget->findChild<QToolButton*>("qaflRailTabTags");
         auto* collapseBtn = dbWidget->findChild<QToolButton*>("qaflRailCollapse");
-        auto* railTabs = dbWidget->findChild<QWidget*>("qaflRailTabs");
         auto* catHeader = dbWidget->findChild<QWidget*>("qaflCategoriesHeader");
         auto* catList = dbWidget->findChild<QWidget*>("qaflCategoriesList");
         auto* foldersHeader = dbWidget->findChild<QWidget*>("qaflFoldersHeader");
         auto* tagsSection = dbWidget->findChild<QWidget*>("tagWidget");
+        auto* tagsHeader = dbWidget->findChild<QAbstractButton*>("qaflTagsHeader");
         auto* recycle = dbWidget->findChild<QToolButton*>("qaflRecycleBin");
+        auto* browserBtn = dbWidget->findChild<QToolButton*>("qaflBrowserStatus");
         auto* settings = dbWidget->findChild<QToolButton*>("qaflRailSettings");
         auto* groupView = dbWidget->groupView();
-        auto* groupSplitter = qobject_cast<QSplitter*>(groupView->parentWidget()->parentWidget());
         auto* focusMode = window.findChild<QAction*>("qaflFocusMode");
-        QVERIFY(tabFolders && tabTypes && tabTags && collapseBtn && railTabs && catHeader && catList
-                && foldersHeader && groupView && groupSplitter && focusMode && tagsSection && recycle && settings);
+        QVERIFY(collapseBtn && catHeader && catList && foldersHeader && groupView && focusMode && tagsSection
+                && tagsHeader && recycle && browserBtn && settings);
 
-        // Folders is the sole active tab at launch.
-        QVERIFY(tabFolders->isChecked());
-        QVERIFY(!tabTypes->isChecked());
-        QVERIFY(!tabTags->isChecked());
+        // D1: no segmented rail tabs; every section is visible in the one column.
+        QVERIFY(!dbWidget->findChild<QWidget*>("qaflRailTabFolders"));
+        QVERIFY(!dbWidget->findChild<QWidget*>("qaflRailTabTypes"));
+        QVERIFY(!dbWidget->findChild<QWidget*>("qaflRailTabTags"));
+        QVERIFY(!dbWidget->findChild<QWidget*>("qaflRailTabs"));
         QVERIFY(foldersHeader->isVisible());
         QVERIFY(groupView->isVisible());
-        QVERIFY(catHeader->isHidden());
-        QVERIFY(catList->isHidden());
-        QVERIFY(tagsSection->isHidden());
-        const auto* sidebar = groupView->parentWidget();
-        QCOMPARE(tagsSection->parentWidget(), sidebar);
+        QVERIFY(catHeader->isVisible());
+        QVERIFY(catList->isVisible());
+        QTRY_VERIFY(tagsSection->isVisible());
+        QVERIFY(!tagsHeader->isChecked());
+        // Settings shares the footer row with the collapse toggle.
+        const auto* sidebar = settings->parentWidget()->parentWidget();
+        QVERIFY(sidebar);
+        QCOMPARE(tagsSection->parentWidget(), groupView->parentWidget());
+        auto* groupSplitter = qobject_cast<QSplitter*>(sidebar->parentWidget());
+        QVERIFY(groupSplitter);
         QCOMPARE(groupSplitter->minimumWidth(), 220);
         QCOMPARE(groupSplitter->maximumWidth(), 320);
 
-        const auto activePill = tabFolders->grab();
-        const auto pixelRatio = activePill.devicePixelRatio();
-        QCOMPARE(activePill.toImage().pixelColor(activePill.width() / 2, qRound(3 * pixelRatio)),
-                 QColor(Qafl::current().bgSurface));
-
-        const auto footerY = settings->y();
-        QCOMPARE(settings->geometry().bottom(), sidebar->contentsRect().bottom());
-
-        tabTypes->click();
-        QCoreApplication::processEvents();
-        QVERIFY(!tabFolders->isChecked());
-        QVERIFY(tabTypes->isChecked());
-        QVERIFY(catHeader->isVisible());
-        QVERIFY(catList->isVisible());
-        QVERIFY(foldersHeader->isHidden());
-        QVERIFY(groupView->isHidden());
-        QVERIFY(tagsSection->isHidden());
-        // The footer stays pinned to the sidebar bottom in every rail mode.
-        QCOMPARE(settings->geometry().bottom(), sidebar->contentsRect().bottom());
-        QVERIFY(settings->y() <= footerY);
-
-        tabTags->click();
-        QCoreApplication::processEvents();
-        QVERIFY(!tabTypes->isChecked());
-        QVERIFY(tabTags->isChecked());
-        QVERIFY(foldersHeader->isHidden());
-        QVERIFY(groupView->isHidden());
-        QVERIFY(catHeader->isHidden());
-        QVERIFY(catList->isHidden());
-        QTRY_VERIFY(tagsSection->isVisible());
-        QVERIFY(tagsSection->geometry().bottom() < recycle->geometry().top());
-        QVERIFY(recycle->geometry().bottom() < settings->geometry().top());
-        QCOMPARE(settings->geometry().bottom(), sidebar->contentsRect().bottom());
-        QVERIFY(settings->y() <= footerY);
-
-        tabTags->click();
-        QCoreApplication::processEvents();
-        QVERIFY(tabTags->isChecked());
-        QVERIFY(tagsSection->isVisible());
-        tabFolders->click();
-        QVERIFY(!tabTags->isChecked());
-        QVERIFY(tabFolders->isChecked());
-        QVERIFY(foldersHeader->isVisible());
-        QVERIFY(catHeader->isHidden());
-        QVERIFY(tagsSection->isHidden());
+        // Compare scroll-column positions in content coordinates (window Y
+        // would be misleading once the column overflows the viewport).
+        const auto* scrollContent = groupView->parentWidget();
+        const auto topOf = [&](QWidget* w) { return w->mapTo(scrollContent, QPoint(0, 0)).y(); };
+        auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
+        QVERIFY(safety);
+        QVERIFY(topOf(safety) < topOf(catHeader));
+        QVERIFY(topOf(catHeader) < topOf(catList));
+        QVERIFY(topOf(catList) < topOf(foldersHeader));
+        QVERIFY(topOf(foldersHeader) < topOf(groupView));
+        QVERIFY(topOf(groupView) < topOf(tagsSection));
+        QVERIFY(recycle->geometry().top() < browserBtn->geometry().top());
+        QVERIFY(browserBtn->geometry().top() < settings->parentWidget()->geometry().top());
+        QCOMPARE(settings->parentWidget()->geometry().bottom(), sidebar->contentsRect().bottom());
 
         // 3. Collapsing locks sidebar to 60px rail and expanding restores resizable bounds.
         collapseBtn->click();
         QCoreApplication::processEvents();
         QCOMPARE(groupSplitter->width(), 60);
-        QVERIFY(railTabs->isHidden());
+        QVERIFY(catHeader->isHidden());
+        QVERIFY(catList->isHidden());
+        QVERIFY(!foldersHeader->isVisible());
         QVERIFY(groupView->isHidden());
+        QVERIFY(tagsSection->isHidden());
         QVERIFY(dbWidget->findChild<QToolButton*>("qaflHome")->isVisible());
+        QVERIFY(browserBtn->isVisible());
 
         collapseBtn->click();
         QCoreApplication::processEvents();
         QCOMPARE(groupSplitter->minimumWidth(), 220);
         QCOMPARE(groupSplitter->maximumWidth(), 320);
         QVERIFY(groupSplitter->width() >= 200);
-        QVERIFY(railTabs->isVisible());
+        QVERIFY(catHeader->isVisible());
         QVERIFY(groupView->isVisible());
 
         // 4. Focus mode hides the sidebar and restores it cleanly on toggle-off.
@@ -5021,36 +4985,587 @@ private slots:
         const auto hideWindow = qScopeGuard([&] { window.hide(); });
         QCoreApplication::processEvents();
 
-        auto* newItemBtn = window.findChild<QToolButton*>(QStringLiteral("qaflNewItem"));
+        // D1: there is no New item button in the top bar in any state.
+        QVERIFY(!window.findChild<QToolButton*>(QStringLiteral("qaflNewItem")));
         auto* lockBtn = window.findChild<QToolButton*>(QStringLiteral("qaflLock"));
         auto* countdownBtn = window.findChild<QToolButton*>(QStringLiteral("qaflLockCountdown"));
         auto* search = window.findChild<SearchWidget*>();
-        QVERIFY(newItemBtn && lockBtn && countdownBtn && search);
+        QVERIFY(lockBtn && countdownBtn && search);
 
-        // On welcome screen (no unlocked vault), New Item, Lock, and countdown are hidden.
-        QTRY_VERIFY(newItemBtn->isHidden());
+        // On welcome screen (no unlocked vault), Lock and countdown are hidden.
         QVERIFY(lockBtn->isHidden());
         QVERIFY(countdownBtn->isHidden());
         QVERIFY(search->isHidden());
 
-        // Unlock a vault -> New Item and Lock appear.
+        // Unlock a vault -> Lock appears, and the list-header New button appears with the list.
         auto db = makeVault(QStringLiteral("LockStateVault"));
         db->markAsClean();
         auto* dbWidget = addOpenVault(window, db);
         QVERIFY(dbWidget);
-        QTRY_VERIFY(newItemBtn->isVisible());
-        QVERIFY(lockBtn->isVisible());
+        QTRY_VERIFY(lockBtn->isVisible());
         QVERIFY(search->isVisible());
+        auto* allBtn = dbWidget->findChild<QToolButton*>("qaflAllItems");
+        auto* listNewBtn = dbWidget->findChild<QToolButton*>("qaflListNewItem");
+        QVERIFY(allBtn && listNewBtn);
+        allBtn->click();
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(listNewBtn->isVisible());
 
-        // Lock vault -> New Item, Lock, and countdown hide again.
+        // Lock vault -> Lock, countdown, and the list-header New button hide again.
         db->markAsClean();
         QVERIFY(dbWidget->lock());
         QCoreApplication::processEvents();
-        QTRY_VERIFY(newItemBtn->isHidden());
+        QTRY_VERIFY(!listNewBtn->isVisible());
         QVERIFY(lockBtn->isHidden());
         QVERIFY(countdownBtn->isHidden());
         QVERIFY(search->isHidden());
     }
+
+    void testD1NoSegmentedControlAndSectionOrder()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1280, 800);
+        Entry* selected = nullptr;
+        Group* work = nullptr;
+        Group* finance = nullptr;
+        auto orderDb = makeTypedVault("D1Order", selected, work, finance);
+        selected->setTags(QStringLiteral("Favorite; Important"));
+        orderDb->updateTagList();
+        auto* dbWidget = addOpenVault(window, orderDb);
+        window.show();
+        QCoreApplication::processEvents();
+
+        QVERIFY(!dbWidget->findChild<QWidget*>("qaflRailTabs"));
+        QVERIFY(!dbWidget->findChild<QWidget*>("qaflRailTabFolders"));
+        QVERIFY(!dbWidget->findChild<QWidget*>("qaflRailTabTypes"));
+        QVERIFY(!dbWidget->findChild<QWidget*>("qaflRailTabTags"));
+
+        auto* scroll = dbWidget->findChild<QScrollArea*>("qaflSidebarScroll");
+        auto* content = dbWidget->findChild<QWidget*>("qaflSidebarScrollContent");
+        QVERIFY(scroll && content);
+
+        const auto topInContent = [&](QWidget* w) { return w->mapTo(content, QPoint(0, 0)).y(); };
+        auto* home = dbWidget->findChild<QToolButton*>("qaflHome");
+        auto* all = dbWidget->findChild<QToolButton*>("qaflAllItems");
+        auto* favorites = dbWidget->findChild<QToolButton*>("qaflFavorites");
+        auto* codes = dbWidget->findChild<QToolButton*>("qaflOneTimeCodes");
+        auto* passkeys = dbWidget->findChild<QToolButton*>("qaflPasskeys");
+        auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
+        auto* catHeader = dbWidget->findChild<QLabel*>("qaflCategoriesHeader");
+        auto* catList = dbWidget->findChild<QWidget*>("qaflCategoriesList");
+        auto* foldersHeader = dbWidget->findChild<QLabel*>("qaflFoldersHeader");
+        auto* tagsHeader = dbWidget->findChild<QAbstractButton*>("qaflTagsHeader");
+        auto* browserBtn = dbWidget->findChild<QToolButton*>("qaflBrowserStatus");
+        auto* settings = dbWidget->findChild<QToolButton*>("qaflRailSettings");
+        QVERIFY(home && all && favorites && codes && passkeys && safety && catHeader && catList && foldersHeader
+                && tagsHeader && browserBtn && settings);
+        QVERIFY(dbWidget->findChild<QToolButton*>("qaflNewFolderBtn"));
+
+        QVERIFY(topInContent(home) < topInContent(all));
+        QVERIFY(topInContent(all) < topInContent(favorites));
+        QVERIFY(topInContent(favorites) < topInContent(codes));
+        QVERIFY(topInContent(codes) < topInContent(passkeys));
+        QVERIFY(topInContent(passkeys) < topInContent(safety));
+        QVERIFY(topInContent(safety) < topInContent(catHeader));
+        QVERIFY(topInContent(catHeader) < topInContent(catList));
+        QVERIFY(topInContent(catList) < topInContent(foldersHeader));
+        QVERIFY(topInContent(foldersHeader) < topInContent(dbWidget->groupView()));
+        QVERIFY(topInContent(dbWidget->groupView()) < topInContent(tagsHeader));
+
+        // Categories heading: s(28) tall with Space3 above.
+        QCOMPARE(catHeader->height(), Qafl::Metrics::s(28) + Qafl::Metrics::s(Qafl::Metrics::Space3));
+
+        // Root group row is not shown; its children are the top level.
+        auto* groupModel = qobject_cast<GroupModel*>(dbWidget->groupView()->model());
+        QVERIFY(groupModel);
+        const QModelIndex rootIndex = groupModel->index(dbWidget->database()->rootGroup());
+        QCOMPARE(dbWidget->groupView()->rootIndex(), rootIndex);
+        QVERIFY(dbWidget->groupView()->visualRect(rootIndex).isEmpty());
+        const QModelIndex firstChild = dbWidget->groupView()->indexBelow(rootIndex);
+        QVERIFY(firstChild.isValid());
+        QCOMPARE(firstChild.parent(), rootIndex);
+
+        // Browser status and Settings are pinned below the scroll area.
+        // Settings sits in a footer row (with the collapse toggle) below the browser status.
+        auto* footerRow = settings->parentWidget();
+        QCOMPARE(footerRow->objectName(), QStringLiteral("qaflSidebarFooterRow"));
+        QCOMPARE(browserBtn->parentWidget(), footerRow->parentWidget());
+        QVERIFY(browserBtn->parentWidget() != content);
+        QVERIFY(browserBtn->geometry().bottom() < footerRow->geometry().top());
+        QCOMPARE(footerRow->geometry().bottom(), footerRow->parentWidget()->contentsRect().bottom());
+    }
+
+    void testD1TagsSectionHiddenAndCollapsedByDefault()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+
+        // Vault with no tags: the Tags heading does not appear.
+        auto noTagsDb = makeVault("D1NoTags", true);
+        addEntry(noTagsDb->rootGroup(), QStringLiteral("Plain Entry"), QStringLiteral("user"));
+        noTagsDb->updateTagList();
+        auto* noTagsWidget = addOpenVault(window, noTagsDb);
+        window.show();
+        QCoreApplication::processEvents();
+        auto* hiddenHeader = noTagsWidget->findChild<QAbstractButton*>("qaflTagsHeader");
+        QVERIFY(hiddenHeader);
+        QVERIFY(hiddenHeader->isHidden());
+
+        // Vault with a tag: heading shown, collapsed by default.
+        Entry* selected = nullptr;
+        auto taggedDb = makeDemoVault("D1Tagged", selected);
+        auto* taggedWidget = addOpenVault(window, taggedDb);
+        QCoreApplication::processEvents();
+        auto* header = taggedWidget->findChild<QAbstractButton*>("qaflTagsHeader");
+        auto* tagView = taggedWidget->findChild<TagView*>("tagView");
+        QVERIFY(header && tagView);
+        QVERIFY(header->isVisible());
+        QVERIFY(!header->isChecked());
+        QVERIFY(tagView->isHidden());
+        header->click();
+        QCoreApplication::processEvents();
+        QVERIFY(header->isChecked());
+        QTRY_VERIFY(tagView->isVisible());
+        header->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!header->isChecked());
+        QVERIFY(tagView->isHidden());
+    }
+
+    void testD1CodesAndPasskeysFilterAndCounts()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        auto db = makeVault("D1CodesPasskeys", true);
+        auto* root = db->rootGroup();
+        auto* totpEntry = addEntry(root, QStringLiteral("Totp Account"), QStringLiteral("totp.user"));
+        totpEntry->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
+        addEntry(root, QStringLiteral("Plain Account"), QStringLiteral("plain.user"));
+        auto* passkeyEntry = addEntry(root, QStringLiteral("Passkey Account"), QStringLiteral("pass.user"));
+        passkeyEntry->attributes()->set(QStringLiteral("KPEX_PASSKEY_CREDENTIAL_ID"), QStringLiteral("cred-1"));
+        auto* recycledTotp = addEntry(db->metadata()->recycleBin(), QStringLiteral("Old Totp"),
+                                      QStringLiteral("old.user"));
+        recycledTotp->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
+        db->updateTagList();
+        db->markAsClean();
+
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+        auto* codes = dbWidget->findChild<QToolButton*>("qaflOneTimeCodes");
+        auto* passkeys = dbWidget->findChild<QToolButton*>("qaflPasskeys");
+        auto* title = dbWidget->findChild<QLabel*>("qaflListHeaderTitle");
+        auto* view = dbWidget->entryView();
+        QVERIFY(codes && passkeys && title && view);
+        QCOMPARE(codes->property("qaflCount").toInt(), 1);
+        QCOMPARE(passkeys->property("qaflCount").toInt(), 1);
+        QCOMPARE(codes->text(), QStringLiteral("One-time codes"));
+        QCOMPARE(passkeys->text(), QStringLiteral("Passkeys"));
+
+        codes->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(dbWidget->getCurrentSearch(), Qafl::Shell::codesQuery());
+        QVERIFY(codes->isChecked());
+        QCOMPARE(Qafl::Cards::entryCount(view), 1);
+        QTRY_COMPARE(title->accessibleName(), QStringLiteral("One-time codes · 1"));
+        QCOMPARE(view->currentEntry()->title(), QStringLiteral("Totp Account"));
+
+        passkeys->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(dbWidget->getCurrentSearch(), Qafl::Shell::passkeysQuery());
+        QVERIFY(passkeys->isChecked());
+        QCOMPARE(Qafl::Cards::entryCount(view), 1);
+        QTRY_COMPARE(title->accessibleName(), QStringLiteral("Passkeys · 1"));
+        QCOMPARE(view->currentEntry()->title(), QStringLiteral("Passkey Account"));
+
+        // No TOTP/passkey items: counts stay hidden (qaflCount -1).
+        auto emptyDb = makeVault("D1NoCodes", true);
+        addEntry(emptyDb->rootGroup(), QStringLiteral("Only Plain"), QStringLiteral("only.user"));
+        emptyDb->markAsClean();
+        auto* emptyWidget = addOpenVault(window, emptyDb);
+        QCoreApplication::processEvents();
+        auto* emptyCodes = emptyWidget->findChild<QToolButton*>("qaflOneTimeCodes");
+        auto* emptyPasskeys = emptyWidget->findChild<QToolButton*>("qaflPasskeys");
+        QVERIFY(emptyCodes && emptyPasskeys);
+        QCOMPARE(emptyCodes->property("qaflCount").toInt(), -1);
+        QCOMPARE(emptyPasskeys->property("qaflCount").toInt(), -1);
+        QVERIFY(emptyCodes->isVisible());
+        QVERIFY(emptyPasskeys->isVisible());
+    }
+
+    void testD1BrowserStatusRowStates()
+    {
+        // Mapping for all three states (the connected state needs a real proxy
+        // connection to drive end-to-end, so it is verified here at the mapping
+        // the production row uses).
+        const auto setup = Qafl::Shell::browserStatusInfo(false, 0, QStringLiteral("Firefox"));
+        QCOMPARE(setup.text, QStringLiteral("Set up browser filling"));
+        QCOMPARE(setup.dotKind, 1);
+        const auto off = Qafl::Shell::browserStatusInfo(true, 0, QStringLiteral("Firefox"));
+        QCOMPARE(off.text, QStringLiteral("Browser extension off"));
+        QCOMPARE(off.dotKind, 0);
+        const auto connected = Qafl::Shell::browserStatusInfo(true, 2, QStringLiteral("Firefox"));
+        QCOMPARE(connected.text, QStringLiteral("Firefox connected"));
+        QCOMPARE(connected.dotKind, 2);
+        const auto connectedUnknown = Qafl::Shell::browserStatusInfo(true, 1, QString());
+        QCOMPARE(connectedUnknown.text, QStringLiteral("Browser connected"));
+        QCOMPARE(connectedUnknown.dotKind, 2);
+
+#ifdef KPXC_FEATURE_BROWSER
+        const auto restoreBrowser = qScopeGuard([] {
+            if (auto* service = BrowserService::instance()) {
+                service->setEnabled(false);
+            }
+            if (auto* settings = browserSettings()) {
+                settings->setEnabled(false);
+            }
+        });
+        if (auto* settings = browserSettings()) {
+            settings->setEnabled(false);
+        }
+        if (auto* service = BrowserService::instance()) {
+            service->setEnabled(false);
+        }
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        Entry* selected = nullptr;
+        auto* dbWidget = addOpenVault(window, makeDemoVault("D1Browser", selected));
+        window.show();
+        QCoreApplication::processEvents();
+        auto* browserBtn = dbWidget->findChild<QToolButton*>("qaflBrowserStatus");
+        QVERIFY(browserBtn);
+        QTRY_COMPARE(browserBtn->text(), QStringLiteral("Set up browser filling"));
+
+        browserSettings()->setEnabled(true);
+        BrowserService::instance()->setEnabled(true);
+        QCoreApplication::processEvents();
+        QTRY_COMPARE(browserBtn->text(), QStringLiteral("Browser extension off"));
+
+        // Clicking the row opens the Browser & passkeys page.
+        browserBtn->click();
+        QCoreApplication::processEvents();
+        auto* hubHost = dbWidget->findChild<QWidget*>("qaflBrowserHubHost");
+        QVERIFY(hubHost);
+        QTRY_VERIFY(hubHost->isVisible());
+        QVERIFY(browserBtn->isChecked());
+#else
+        QVERIFY(false);
+#endif
+    }
+
+    void testD1TopBarHasNoNewItemAndSyncChip()
+    {
+        // Sync-chip mapping for every state (the chip itself needs a configured
+        // cloud engine to appear, verified below as hidden without one).
+        QVERIFY(!Qafl::Shell::syncChipInfo(1, false, QString()).visible);
+        const auto synced = Qafl::Shell::syncChipInfo(1, true, QString());
+        QVERIFY(synced.visible);
+        QCOMPARE(synced.kind, 0);
+        QCOMPARE(synced.text, QStringLiteral("Synced"));
+        const auto syncing = Qafl::Shell::syncChipInfo(5, true, QString());
+        QCOMPARE(syncing.kind, 1);
+        QCOMPARE(syncing.text, QStringLiteral("Syncing…"));
+        const auto paused = Qafl::Shell::syncChipInfo(0, true, QString());
+        QCOMPARE(paused.kind, 2);
+        QCOMPARE(paused.text, QStringLiteral("Sync paused"));
+        const auto queued = Qafl::Shell::syncChipInfo(6, true, QString());
+        QCOMPARE(queued.kind, 2);
+        QCOMPARE(queued.text, QStringLiteral("Sync paused"));
+        const auto error = Qafl::Shell::syncChipInfo(9, true, QStringLiteral("boom"));
+        QCOMPARE(error.kind, 3);
+        QCOMPARE(error.text, QStringLiteral("Sync error"));
+        QCOMPARE(error.toolTip, QStringLiteral("boom"));
+        const auto auth = Qafl::Shell::syncChipInfo(7, true, QStringLiteral("sign in"));
+        QCOMPARE(auth.kind, 3);
+        QCOMPARE(auth.toolTip, QStringLiteral("sign in"));
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        Entry* selected = nullptr;
+        auto* dbWidget = addOpenVault(window, makeDemoVault("D1TopBar", selected));
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* toolbar = window.findChild<QToolBar*>("toolBar");
+        QVERIFY(toolbar);
+        QVERIFY(!toolbar->findChild<QWidget*>("qaflNewItem"));
+        QVERIFY(!window.findChild<QToolButton*>("qaflNewItem"));
+        auto* chip = window.findChild<QToolButton*>("qaflSyncChip");
+        QVERIFY(chip);
+        QVERIFY(chip->isHidden());
+        QCOMPARE(chip->height(), 28);
+
+        // The New button lives in the list header instead.
+        auto* all = dbWidget->findChild<QToolButton*>("qaflAllItems");
+        QVERIFY(all);
+        all->click();
+        QCoreApplication::processEvents();
+        auto* listNew = dbWidget->findChild<QToolButton*>("qaflListNewItem");
+        QVERIFY(listNew);
+        QTRY_VERIFY(listNew->isVisible());
+        QCOMPARE(listNew->height(), 32);
+        QCOMPARE(listNew->text(), QStringLiteral("New"));
+        QVERIFY(listNew->property("qaflPrimaryButton").toBool());
+    }
+
+    void testD1ListHeaderNewButtonCreatesItem()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        Entry* selected = nullptr;
+        auto db = makeDemoVault("D1NewItem", selected);
+        const QString vaultPath = m_configDir.filePath("d1-new-item.kdbx");
+        QVERIFY(db->saveAs(vaultPath));
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        window.activateWindow();
+        QCoreApplication::processEvents();
+
+        auto* all = dbWidget->findChild<QToolButton*>("qaflAllItems");
+        auto* listNew = dbWidget->findChild<QToolButton*>("qaflListNewItem");
+        QVERIFY(all && listNew);
+        all->click();
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(listNew->isVisible());
+
+        const int beforeCount = db->rootGroup()->entries().size();
+        listNew->click();
+        auto* pickerSearch = listNew->findChild<QLineEdit*>("qaflNewItemSearch");
+        QVERIFY(pickerSearch && pickerSearch->isVisible());
+        QTest::keyClick(pickerSearch, Qt::Key_Return);
+        QTRY_VERIFY(Qafl::Edit::isEditing(dbWidget));
+        auto* editCard = dbWidget->findChild<QWidget*>("qaflEditCard");
+        QVERIFY(editCard && editCard->isVisible());
+        auto* titleEdit = editCard->findChild<QLineEdit*>("qaflEditTitle");
+        auto* passwordEdit = editCard->findChild<QLineEdit*>("qaflEditPassword");
+        auto* saveBtn = editCard->findChild<QPushButton*>("qaflEditSave");
+        QVERIFY(titleEdit && passwordEdit && saveBtn);
+        titleEdit->setText(QStringLiteral("D1 Created Item"));
+        passwordEdit->setText(QStringLiteral("D1Created#Pass99!"));
+        saveBtn->click();
+        QTRY_VERIFY(!Qafl::Edit::isEditing(dbWidget));
+        QCoreApplication::processEvents();
+        QCOMPARE(db->rootGroup()->entries().size(), beforeCount + 1);
+        bool found = false;
+        for (Entry* entry : db->rootGroup()->entries()) {
+            found = found || entry->title() == QStringLiteral("D1 Created Item");
+        }
+        QVERIFY(found);
+    }
+
+    void testD1LetterHeaders()
+    {
+        QCOMPARE(Qafl::Cards::letterGroupKey(QStringLiteral("apple")), QStringLiteral("A"));
+        QCOMPARE(Qafl::Cards::letterGroupKey(QStringLiteral("Banana")), QStringLiteral("B"));
+        QCOMPARE(Qafl::Cards::letterGroupKey(QStringLiteral("123 Bank")), QStringLiteral("#"));
+        QCOMPARE(Qafl::Cards::letterGroupKey(QStringLiteral("#tag")), QStringLiteral("#"));
+        QCOMPARE(Qafl::Cards::letterGroupKey(QString()), QStringLiteral("#"));
+        QCOMPARE(Qafl::Cards::letterGroupKey(QStringLiteral("تفاحة")), QStringLiteral("ت"));
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        auto db = makeVault("D1Letters", true);
+        auto* root = db->rootGroup();
+        addEntry(root, QStringLiteral("Apple"), QStringLiteral("a.user"));
+        auto* avocado = addEntry(root, QStringLiteral("Avocado"), QStringLiteral("av.user"));
+        addEntry(root, QStringLiteral("Banana"), QStringLiteral("b.user"));
+        addEntry(root, QStringLiteral("berry"), QStringLiteral("be.user"));
+        addEntry(root, QStringLiteral("123 Bank"), QStringLiteral("num.user"));
+        addEntry(root, QStringLiteral("456 Credit"), QStringLiteral("num2.user"));
+        addEntry(root, QStringLiteral("#hashtag"), QStringLiteral("hash.user"));
+        addEntry(root, QStringLiteral("تفاحة"), QStringLiteral("ar1.user"));
+        addEntry(root, QStringLiteral("تفاحتان"), QStringLiteral("ar2.user"));
+        addEntry(root, QStringLiteral("Zebra"), QStringLiteral("z.user"));
+        db->markAsClean();
+
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+        auto* all = dbWidget->findChild<QToolButton*>("qaflAllItems");
+        QVERIFY(all);
+        all->click();
+        QCoreApplication::processEvents();
+
+        auto* view = dbWidget->entryView();
+        const int base = Qafl::Metrics::listRowHeight();
+        const int strip = Qafl::Metrics::s(28);
+        QVERIFY(view->model()->rowCount() > 0);
+        const auto checkHeaders = [&](bool expectedEnabled) {
+            QString previousKey;
+            for (int row = 0; row < view->model()->rowCount(); ++row) {
+                const auto index = view->model()->index(row, EntryModel::Title);
+                if (Qafl::Cards::isSectionHeader(index)) {
+                    continue;
+                }
+                const QString key = Qafl::Cards::letterGroupKey(index.data(Qt::DisplayRole).toString());
+                const bool header = expectedEnabled && (row == 0 || key != previousKey);
+                QCOMPARE(view->sizeHintForRow(row), base + (header ? strip : 0));
+                previousKey = key;
+            }
+        };
+        QTRY_VERIFY(view->sizeHintForRow(0) == base + strip);
+        checkHeaders(true);
+
+        // Keyboard Down moves from the last "A" row to the first "B" row directly.
+        view->setCurrentEntry(avocado);
+        QCoreApplication::processEvents();
+        const int avocadoRow = view->currentIndex().row();
+        const QString nextTitle =
+            view->model()->index(avocadoRow + 1, EntryModel::Title).data(Qt::DisplayRole).toString();
+        QTest::keyClick(view, Qt::Key_Down);
+        QCoreApplication::processEvents();
+        QCOMPARE(view->currentIndex().row(), avocadoRow + 1);
+        QCOMPARE(view->currentEntry()->title(), nextTitle);
+        QVERIFY(nextTitle.startsWith(QStringLiteral("B"), Qt::CaseInsensitive)
+                || nextTitle.startsWith(QStringLiteral("b")));
+
+        // Absent during text search.
+        dbWidget->search(QStringLiteral("Apple"));
+        QCoreApplication::processEvents();
+        QTRY_COMPARE(view->sizeHintForRow(0), base);
+        checkHeaders(false);
+
+        // Absent for date sort.
+        dbWidget->endSearch();
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Modified);
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(Qafl::Cards::hasDateSections(view));
+        checkHeaders(false);
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title);
+        QCoreApplication::processEvents();
+    }
+
+    void testD1LetterHeadersRtl()
+    {
+        const auto translators = installTestLanguage("ar");
+        kpxcApp->applyTheme();
+        QCOMPARE(QApplication::layoutDirection(), Qt::RightToLeft);
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        auto db = makeVault(QStringLiteral("الخزنة"), true);
+        auto* root = db->rootGroup();
+        addEntry(root, QStringLiteral("تفاحة"), QStringLiteral("ar1.user"));
+        addEntry(root, QStringLiteral("تفاحتان"), QStringLiteral("ar2.user"));
+        addEntry(root, QStringLiteral("مكتبة"), QStringLiteral("ar3.user"));
+        addEntry(root, QStringLiteral("موز"), QStringLiteral("ar4.user"));
+        addEntry(root, QStringLiteral("باب"), QStringLiteral("ar5.user"));
+        db->updateTagList();
+        db->markAsClean();
+
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+        auto* all = dbWidget->findChild<QToolButton*>("qaflAllItems");
+        QVERIFY(all);
+        all->click();
+        QCoreApplication::processEvents();
+
+        // Sidebar mirrors to the right of the list in RTL.
+        auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
+        QVERIFY(safety);
+        QVERIFY(safety->mapTo(&window, QPoint(0, 0)).x() > dbWidget->entryView()->mapTo(&window, QPoint(0, 0)).x());
+
+        auto* view = dbWidget->entryView();
+        const int base = Qafl::Metrics::listRowHeight();
+        const int strip = Qafl::Metrics::s(28);
+        QVERIFY(view->model()->rowCount() > 0);
+        QTRY_VERIFY(view->sizeHintForRow(0) == base + strip);
+        QString previousKey;
+        for (int row = 0; row < view->model()->rowCount(); ++row) {
+            const auto index = view->model()->index(row, EntryModel::Title);
+            const QString key = Qafl::Cards::letterGroupKey(index.data(Qt::DisplayRole).toString());
+            const bool header = row == 0 || key != previousKey;
+            QCOMPARE(view->sizeHintForRow(row), base + (header ? strip : 0));
+            previousKey = key;
+        }
+
+        // The letter strip is right-aligned (leading edge) in RTL.
+        view->scrollToTop();
+        QCoreApplication::processEvents();
+        const QRect firstRow = view->visualRect(view->model()->index(0, EntryModel::Title));
+        QVERIFY(firstRow.height() == base + strip);
+        const QImage image = view->viewport()->grab().toImage().convertToFormat(QImage::Format_ARGB32);
+        QVERIFY(!image.isNull());
+        const QColor bg = image.pixelColor(2, 2);
+        int minX = image.width();
+        int maxX = -1;
+        for (int y = firstRow.top(); y < firstRow.top() + strip && y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                const QColor c = image.pixelColor(x, y);
+                const int diff = qAbs(c.red() - bg.red()) + qAbs(c.green() - bg.green()) + qAbs(c.blue() - bg.blue());
+                if (diff > 60) {
+                    minX = qMin(minX, x);
+                    maxX = qMax(maxX, x);
+                }
+            }
+        }
+        QVERIFY(maxX >= 0);
+        QVERIFY2((minX + maxX) / 2 > image.width() / 2,
+                 qPrintable(QStringLiteral("letter strip x range %1..%2 of %3").arg(minX).arg(maxX).arg(image.width())));
+    }
+
+    void testD1SidebarKeyboardAcrossSections()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        Entry* selected = nullptr;
+        Group* work = nullptr;
+        Group* finance = nullptr;
+        auto keyboardDb = makeTypedVault("D1Keyboard", selected, work, finance);
+        selected->setTags(QStringLiteral("Favorite; Important"));
+        keyboardDb->updateTagList();
+        auto* dbWidget = addOpenVault(window, keyboardDb);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* favorites = dbWidget->findChild<QToolButton*>("qaflFavorites");
+        auto* codes = dbWidget->findChild<QToolButton*>("qaflOneTimeCodes");
+        auto* passkeys = dbWidget->findChild<QToolButton*>("qaflPasskeys");
+        auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
+        auto* loginCat = dbWidget->findChild<QToolButton*>("qaflCategory_login");
+        QVERIFY(favorites && codes && passkeys && safety && loginCat);
+
+        favorites->setFocus();
+        QTest::keyClick(favorites, Qt::Key_Down);
+        QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(codes));
+        QTest::keyClick(codes, Qt::Key_Down);
+        QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(passkeys));
+        QTest::keyClick(passkeys, Qt::Key_Down);
+        QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(safety));
+        // Down skips the static Categories heading and lands on its first row.
+        QTest::keyClick(safety, Qt::Key_Down);
+        QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(loginCat));
+
+        // Space/Enter on a nav row activates it.
+        codes->setFocus();
+        QTest::keyClick(codes, Qt::Key_Return);
+        QCoreApplication::processEvents();
+        QVERIFY(codes->isChecked());
+
+        // The Tags heading toggles its section with Space.
+        auto* tagsHeader = dbWidget->findChild<QAbstractButton*>("qaflTagsHeader");
+        auto* tagView = dbWidget->findChild<TagView*>("tagView");
+        QVERIFY(tagsHeader && tagView);
+        tagsHeader->setFocus();
+        QCoreApplication::processEvents();
+        const bool wasChecked = tagsHeader->isChecked();
+        QTest::keyClick(tagsHeader, Qt::Key_Space);
+        QCoreApplication::processEvents();
+        QCOMPARE(tagsHeader->isChecked(), !wasChecked);
+        QCOMPARE(tagView->isVisible(), !wasChecked);
+    }
+
 
 private:
     Q_INVOKABLE void ignoreClassicUrl(const QUrl&)

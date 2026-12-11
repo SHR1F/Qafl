@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qafl popup preview</title>
+  <link rel="stylesheet" href="../dist/tokens.css">
+  <link rel="stylesheet" href="../dist/ui.css">
+  <link rel="stylesheet" href="../dist/popup.css">
+  <script>
+    // In-page fake background for visual review. Query params:
+    // ?state=unlocked|locked|disconnected|unassociated|mismatch-desktop|mismatch-extension|protocol1
+    // &lang=en|ar &theme=light|dark   (plus #generator for the generator tab)
+    (() => {
+      const params = new URLSearchParams(location.search);
+      const stateName = params.get('state') ?? 'unlocked';
+      const lang = params.get('lang') ?? 'en';
+      const theme = params.get('theme') ?? 'light';
+      const clipboardWrites = [];
+      window.__previewClipboard = clipboardWrites;
+
+      const settings = {
+        fieldIcon: true, openMenuOnFocus: false, offerToSave: true,
+        fieldIconOffSites: [], neverSaveSites: [],
+        generator: {
+          mode: 'password', length: 20, letters: true, digits: true, symbols: true,
+          avoidLookAlikes: true, words: 4, separator: '-', capitalize: true,
+        },
+      };
+      const unlocked = { connection: { kind: 'unlocked', databases: ['Personal'] }, desktopVersion: '2.8.0', protocol: 2, compatibility: 'ok' };
+      let session = structuredClone(unlocked);
+      if (stateName === 'locked') session = { connection: { kind: 'locked' }, desktopVersion: '2.8.0', protocol: 2, compatibility: 'ok' };
+      if (stateName === 'disconnected') session = { connection: { kind: 'disconnected', reason: 'noHost' }, protocol: 2, compatibility: 'unknown' };
+      if (stateName === 'unassociated') session = { connection: { kind: 'unassociated', databaseName: 'Personal.kdbx' }, desktopVersion: '2.8.0', protocol: 2, compatibility: 'ok' };
+      if (stateName === 'mismatch-desktop') session = { ...structuredClone(unlocked), compatibility: 'desktopTooOld' };
+      if (stateName === 'mismatch-extension') session = { ...structuredClone(unlocked), compatibility: 'extensionTooOld' };
+      if (stateName === 'protocol1') session = { ...structuredClone(unlocked), protocol: 1 };
+
+      const entry = (uuid, extra) => ({
+        uuid, title: '', username: '', url: 'https://example.com/', group: 'Browser',
+        database: 'Personal', hasTotp: false, hasPasskey: false, favorite: false, expired: false, ...extra,
+      });
+      const entries = [
+        entry('uuid-gh-alice', { title: 'GitHub', username: 'alice@work.example', url: 'https://github.com/login', hasTotp: true }),
+        entry('uuid-gh-work', { title: 'GitHub', username: 'alice-dev@work.example', url: 'https://github.com/login' }),
+        entry('uuid-bank', { title: 'Bank', username: 'alice@bank.example', url: 'https://bank.example/', favorite: true }),
+        entry('uuid-bank-ar', { title: 'البنك الأهلي', username: 'alice@alahli.example', url: 'https://alahli.example/', favorite: true }),
+        entry('uuid-mail', { title: 'Mail', username: 'alice@mail.example', url: 'https://mail.example/', favorite: true }),
+        entry('uuid-shop', { title: 'Corner Shop', username: 'alice@shop.example', url: 'https://shop.example/' }),
+      ];
+      const secrets = {
+        'uuid-gh-alice': { username: 'alice@work.example', password: 'preview-fixture-password', totp: '482910', totpPeriod: 30, totpRemaining: 17, notes: 'Preview fixture note.' },
+        'uuid-gh-work': { username: 'alice-dev@work.example', password: 'preview-fixture-password' },
+        'uuid-bank': { username: 'alice@bank.example', password: 'preview-fixture-password', totp: '112233', totpPeriod: 30, totpRemaining: 9 },
+        'uuid-bank-ar': { username: 'alice@alahli.example', password: 'preview-fixture-password' },
+        'uuid-mail': { username: 'alice@mail.example', password: 'preview-fixture-password' },
+        'uuid-shop': { username: 'alice@shop.example', password: 'preview-fixture-password' },
+      };
+      const home = {
+        site: 'github.com',
+        forSite: entries.slice(0, 2),
+        favorites: entries.slice(2, 5),
+        recent: entries.slice(5),
+      };
+
+      async function sendMessage(message) {
+        const reply = value => ({ ok: true, value });
+        switch (message.type) {
+          case 'getSession': return reply(structuredClone(session));
+          case 'getSettings': return reply(structuredClone(settings));
+          case 'setSettings': Object.assign(settings, message.patch); return reply(structuredClone(settings));
+          case 'connect': case 'unlock': session = structuredClone(unlocked); return reply(structuredClone(session));
+          case 'popupHome': return reply(structuredClone(home));
+          case 'search': {
+            const q = message.query.toLowerCase();
+            return reply(entries.filter(e => `${e.title} ${e.username} ${e.url}`.toLowerCase().includes(q)).slice(0, message.limit));
+          }
+          case 'secrets': {
+            const found = secrets[message.uuid] ?? {};
+            const picked = { uuid: message.uuid };
+            for (const field of message.fields) if (found[field] !== undefined) picked[field] = found[field];
+            if (message.fields.includes('totp') && picked.totpPeriod === undefined && found.totpPeriod) {
+              picked.totpPeriod = found.totpPeriod;
+              picked.totpRemaining = found.totpRemaining;
+            }
+            if (message.fields.includes('totp') && message.fields.length === 1 && found.totp) {
+              picked.totp = '482910'; picked.totpPeriod = 30; picked.totpRemaining = 30;
+            }
+            return reply(picked);
+          }
+          case 'copy': return reply({ clearsInSeconds: 30 });
+          case 'fillTab': case 'fillGenerated': return reply({ filled: true });
+          case 'openInQafl': return reply({});
+          case 'generate': {
+            const o = message.options;
+            if (o.mode === 'passphrase') return reply({ password: 'Rivera-Cobalt-Harbor-Tundra', strengthBits: 64 });
+            const alphabet = 'Ab3#xY9kLm2$pQ7wZx4vN8sD6fGhJk8!';
+            return reply({ password: alphabet.repeat(3).slice(0, o.length), strengthBits: 96 });
+          }
+          default: return reply({});
+        }
+      }
+
+      window.matchMedia = query => ({
+        matches: theme === 'dark' && query.includes('dark'),
+        media: query, onchange: null,
+        addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
+        dispatchEvent: () => true,
+      });
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async text => { clipboardWrites.push(text); } },
+        configurable: true,
+      });
+      window.close = () => {};
+      window.chrome = {
+        runtime: {
+          id: 'preview',
+          getURL: path => path,
+          getManifest: () => ({ version: '1.2.0' }),
+          sendMessage,
+          onMessage: { addListener() {} },
+          openOptionsPage: async () => {},
+        },
+        i18n: { getUILanguage: () => lang },
+        tabs: {
+          query: async () => [{ id: 7, url: 'https://github.com/login', title: 'Sign in' }],
+          create: async () => {},
+          onActivated: { addListener() {} },
+          onUpdated: { addListener() {} },
+        },
+        commands: { getAll: async () => [] },
+      };
+    })();
+  </script>
+</head>
+<body>
+  <header id="popup-header">
+    <input id="popup-search" type="search" autocomplete="off" spellcheck="false">
+    <span id="popup-status" role="img"><span class="status-dot"></span></span>
+  </header>
+  <main id="popup-body">
+    <div id="popup-list"></div>
+    <section id="popup-detail" hidden></section>
+  </main>
+  <div id="popup-hints" hidden></div>
+  <footer id="popup-footer" role="tablist" aria-label="Qafl">
+    <button id="tab-vault" type="button" role="tab"></button>
+    <button id="tab-generator" type="button" role="tab"></button>
+    <button id="tab-settings" type="button" role="tab"></button>
+  </footer>
+  <div id="popup-toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="../dist/popup.js"></script>
+</body>
+</html>

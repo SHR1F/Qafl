@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  fakeBackground,
+  installChrome,
+  SETTINGS,
+  unlockedSession,
+} from './popupHarness';
+
+let fake: ReturnType<typeof fakeBackground>;
+let createTab: ReturnType<typeof vi.fn>;
+
+function toggle(id: string, checked: boolean): void {
+  const input = document.querySelector<HTMLInputElement>(id)!;
+  input.checked = checked;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+beforeAll(async () => {
+  vi.resetModules();
+  document.body.innerHTML = '<main id="settings"></main><aside id="feedback" hidden></aside>';
+  fake = fakeBackground({
+    session: () => unlockedSession(),
+    settings: {
+      ...structuredClone(SETTINGS),
+      fieldIconOffSites: ['a.example'],
+      neverSaveSites: ['b.example', 'c.example'],
+    },
+  });
+  const installed = installChrome(fake);
+  createTab = installed.createTab;
+  await import('../src/options/options');
+  await vi.waitFor(() => expect(document.querySelector('#field-icon')).toBeTruthy());
+});
+
+describe('options page', () => {
+  it('shows every spec section', () => {
+    const titles = [...document.querySelectorAll('.card-title')].map(t => t.textContent);
+    expect(titles).toEqual(['Autofill', 'Saving', 'Clipboard', 'Shortcuts', 'About']);
+  });
+
+  it('round-trips every toggle through setSettings', async () => {
+    expect(document.querySelector<HTMLInputElement>('#field-icon')?.checked).toBe(true);
+    expect(document.querySelector<HTMLInputElement>('#open-menu-on-focus')?.checked).toBe(false);
+    expect(document.querySelector<HTMLInputElement>('#offer-to-save')?.checked).toBe(true);
+
+    toggle('#field-icon', false);
+    await vi.waitFor(() =>
+      expect(fake.calls('setSettings')).toContainEqual({ type: 'setSettings', patch: { fieldIcon: false } }),
+    );
+    await vi.waitFor(() =>
+      expect(document.querySelector<HTMLInputElement>('#field-icon')?.checked).toBe(false),
+    );
+
+    toggle('#open-menu-on-focus', true);
+    await vi.waitFor(() =>
+      expect(fake.calls('setSettings')).toContainEqual({ type: 'setSettings', patch: { openMenuOnFocus: true } }),
+    );
+    await vi.waitFor(() =>
+      expect(document.querySelector<HTMLInputElement>('#open-menu-on-focus')?.checked).toBe(true),
+    );
+
+    toggle('#offer-to-save', false);
+    await vi.waitFor(() =>
+      expect(fake.calls('setSettings')).toContainEqual({ type: 'setSettings', patch: { offerToSave: false } }),
+    );
+  });
+
+  it('removes sites from both lists through setSettings', async () => {
+    const removeA = [...document.querySelectorAll<HTMLButtonElement>('button')]
+      .find(b => b.getAttribute('aria-label') === 'Remove a.example')!;
+    removeA.click();
+    await vi.waitFor(() =>
+      expect(fake.calls('setSettings')).toContainEqual({ type: 'setSettings', patch: { fieldIconOffSites: [] } }),
+    );
+    await vi.waitFor(() => expect(document.body.textContent).toContain('No exceptions'));
+
+    const removeB = [...document.querySelectorAll<HTMLButtonElement>('button')]
+      .find(b => b.getAttribute('aria-label') === 'Remove b.example')!;
+    removeB.click();
+    await vi.waitFor(() =>
+      expect(fake.calls('setSettings')).toContainEqual({ type: 'setSettings', patch: { neverSaveSites: ['c.example'] } }),
+    );
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain('b.example'));
+  });
+
+  it('shows that the clipboard follows the desktop timeout', () => {
+    expect(document.body.textContent).toContain('Clears with the timeout set in Qafl for desktop');
+  });
+
+  it('shows current shortcut keys and links to the browser shortcut page', async () => {
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Ctrl+Shift+L'));
+    expect(document.body.textContent).toContain('Open the Qafl popup');
+    expect(document.body.textContent).toContain('Fill the best matching login');
+    expect(document.body.textContent).toContain('Not set');
+    const manage = [...document.querySelectorAll<HTMLButtonElement>('button')]
+      .find(b => b.textContent?.includes('Open browser shortcut settings'))!;
+    manage.click();
+    expect(createTab).toHaveBeenCalledWith({ url: 'chrome://extensions/shortcuts' });
+  });
+
+  it('shows extension and desktop versions, protocol, compatibility and connection', () => {
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('1.2.0');
+    expect(text).toContain('2.8.0');
+    expect(text).toContain('Compatible');
+    expect(text).toContain('Unlocked');
+  });
+});

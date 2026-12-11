@@ -458,19 +458,12 @@ void AutoType::startGlobalAutoType(const QString& search)
     emit globalAutoTypeTriggered(search);
 }
 
-/**
- * Global Autotype entry-point function
- * Perform global Auto-Type on the active window
- */
-void AutoType::performGlobalAutoType(const QList<QSharedPointer<Database>>& dbList, const QString& search)
+QList<AutoTypeMatch> AutoType::matchesForWindowTitle(const QList<QSharedPointer<Database>>& dbList,
+                                                      const QString& windowTitle) const
 {
-    if (!m_platform || !m_inGlobalAutoTypeDialog.tryLock()) {
-        return;
-    }
-
     QList<AutoTypeMatch> matchList;
     // Generate entry/sequence match list if there is a valid window title
-    if (!m_windowTitleForGlobal.isEmpty()) {
+    if (!windowTitle.isEmpty()) {
         bool hideExpired = config()->get(Config::AutoTypeHideExpiredEntry).toBool();
         for (const auto& db : dbList) {
             const QList<Entry*> dbEntries = db->rootGroup()->entriesRecursive();
@@ -483,15 +476,30 @@ void AutoType::performGlobalAutoType(const QList<QSharedPointer<Database>>& dbLi
                 if (hideExpired && entry->isExpired()) {
                     continue;
                 }
-                const QSet<QString> sequences = Tools::asSet(entry->autoTypeSequences(m_windowTitleForGlobal));
+                const QSet<QString> sequences = Tools::asSet(entry->autoTypeSequences(windowTitle));
                 for (const auto& sequence : sequences) {
                     matchList << AutoTypeMatch(entry, sequence);
                 }
             }
         }
-    } else {
+    }
+    return matchList;
+}
+
+/**
+ * Global Autotype entry-point function
+ * Perform global Auto-Type on the active window
+ */
+void AutoType::performGlobalAutoType(const QList<QSharedPointer<Database>>& dbList, const QString& search)
+{
+    if (!m_platform || !m_inGlobalAutoTypeDialog.tryLock()) {
+        return;
+    }
+
+    if (m_windowTitleForGlobal.isEmpty()) {
         qWarning() << "Auto-Type: Window title was empty from the operating system";
     }
+    QList<AutoTypeMatch> matchList = matchesForWindowTitle(dbList, m_windowTitleForGlobal);
 
     // Show the selection dialog if we always ask, have multiple matches, no matches, or the window title was empty
     if (getMainWindow()

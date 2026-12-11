@@ -1,0 +1,180 @@
+import { describe, expect, it, vi } from 'vitest';
+import { SavePipeline } from '../../src/background/savePipeline';
+import type { SessionStorageLike } from '../../src/background/savePipeline';
+import type { SaveDraft, Settings } from '../../src/shared/contract';
+import { DEFAULT_SETTINGS } from '../../src/shared/settings';
+import type { Session } from '../../src/background/session';
+
+function fakeStorage(): SessionStorageLike & { data: Map<string, unknown> } {
+  const data = new Map<string, unknown>();
+  return {
+    data,
+    get: async key => ({ [key]: data.get(key) }),
+    set: async items => {
+      for (const [key, value] of Object.entries(items)) data.set(key, value);
+    },
+    remove: async key => {
+      data.delete(key);
+    },
+  };
+}
+
+interface Candidate {
+  uuid: string;
+  username: string;
+  password: string;
+}
+
+function setup(options: {
+  existing?: Candidate[];
+  settings?: Settings;
+  now?: () => number;
+} = {}) {
+  const storage = fakeStorage();
+  const sent: Array<{ tabId: number; draft: SaveDraft }> = [];
+  let current = options.now?.() ?? 1_000_000;
+  const pipeline = new SavePipeline({
+    session: {
+      findForSave: vi.fn(async () => options.existing ?? []),
+    } as unknown as Session,
+    getSettings: async () => options.settings ?? DEFAULT_SETTINGS,
+    storage,
+    sendToTopFrame: async (tabId, draft) => {
+      sent.push({ tabId, draft });
+    },
+    now: () => current,
+  });
+  return {
+    pipeline, storage, sent,
+    advance: (ms: number) => {
+      current += ms;
+    },
+  };
+}
+
+const signIn = 'https://shop.example.co.uk/sign-in';
+
+describe('save pipeline', () => {
+  it('offers a save after loginSucceeded', async () => {
+    const { pipeline, sent, storage } = setup();
+    pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice', password: 'new-secret' });
+    await pipeline.onLoginSucceeded(42);
+    expect(sent).toEqual([{
+      tabId: 42,
+      draft: { site: 'example.co.uk', url: signIn, username: 'alice', password: 'new-secret' },
+    }]);
+    expect(await pipeline.getDraft(42)).toEqual(sent[0].draft);
+    expect(storage.data.has('draft:42')).toBe(true);
+  });
+
+  it('offers a save on navigation within 10 s with no failure', async () => {
+    const { pipeline, sent, advance } = setup();
+    pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice', password: 'new-secret' });
+    advance(9_000);
+    await pipeline.onNavigation(42);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('does not offer after a failed login, even on navigation', async () => {
+    const { pipeline, sent, advance } = setup();
+    pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice', password: 'wrong' });
+    pipeline.onLoginFailed(42);
+    advance(1_000);
+    await pipeline.onNavigation(42);
+    await pipeline.onLoginSucceeded(42);
+    expect(sent).toEqual([]);
+  });
+
+  it('does not offer on a navigation after the 10 s window', async () => {
+    const { pipeline, sent, advance } = setup();
+    pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice', password: 'new-secret' });
+    advance(11_000);
+    await pipeline.onNavigation(42);
+    expect(sent).toEqual([]);
+  });
+
+  it('never offers for never-save sites', async () => {
+    const { pipeline, sent } = setup({
+      settings: { ...DEFAULT_SETTINGS, neverSaveSites: ['example.co.uk'] },
+    });
+    pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice', password: 'new-secret' });
+    await pipeline.onLoginSucceeded(42);
+    expect(sent).toEqual([]);
+  });
+
+  it('never offers when offerToSave is off', async () => {
+    const { pipeline, sent } = setup({
+      settings: { ...DEFAULT_SETTINGS, offerToSave: false },
+    });
+    pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice', password: 'new-secret' });
+    await pipeline.onLoginSucceeded(42);
+    expect(sent).toEqual([]);
+  });
+
+  it('does not offer when the exact login already exists', async () => {
+    const { pipeline, sent } = setup({
+      existing: [{ uuid: 'u1', username: 'alice', password: 'new-secret' }],
+    });
+    pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice', password: 'new-secret' });
+    await pipeline.onLoginSucceeded(42);
+    expect(sent).toEqual([]);
+  });
+
+  it('sets updateUuid when the username exists with another password', async () => {
+    const { pipeline, sent } = setup({
+      existing: [{ uuid: 'u1', username: 'alice', password: 'old-secret' }],
+    });
+    pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice', password: 'new-secret' });
+    await pipeline.onLoginSucceeded(42);
+    expect(sent[0].draft).toMatchObject({ username: 'alice', updateUuid: 'u1' });
+  });
+
+  it('uses the remembered identifier (2 min, same site) on a password-only step', async () => {
+    const { pipeline, sent, advance } = setup();
+    pipeline.onIdentifierEntered(42, { url: 'https://shop.example.co.uk/start', username: 'alice' });
+    advance(30_000);
+    pipeline.onLoginSubmitted(42, { url: signIn, username: '', password: 'new-secret' });
+    await pipeline.onLoginSucceeded(42);
+    expect(sent[0].draft.username).toBe('alice');
+  });
+
+  it('does not reuse an identifier from another site or after expiry', async () => {
+    const { pipeline, sent, advance } = setup();
+    pipeline.onIdentifierEntered(42, { url: 'https://other.example/start', username: 'mallory' });
+    pipeline.onLoginSubmitted(42, { url: signIn, username: '', password: 'new-secret' });
+    await pipeline.onLoginSucceeded(42);
+    expect(sent[0].draft.username).toBe('');
+
+    const second = setup();
+    second.pipeline.onIdentifierEntered(42, { url: signIn, username: 'alice' });
+    second.advance(121_000);
+    second.pipeline.onLoginSubmitted(42, { url: signIn, username: '', password: 'new-secret' });
+    await second.pipeline.onLoginSucceeded(42);
+    expect(second.sent[0].draft.username).toBe('');
+  });
+
+  it('expires stored drafts after 2 minutes', async () => {
+    const { pipeline, advance } = setup();
+    pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice', password: 'new-secret' });
+    await pipeline.onLoginSucceeded(42);
+    advance(119_000);
+    expect(await pipeline.getDraft(42)).toBeDefined();
+    advance(2_000);
+    expect(await pipeline.getDraft(42)).toBeUndefined();
+  });
+
+  it('draft survives via session storage independently of pipeline memory', async () => {
+    const first = setup();
+    first.pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice', password: 'new-secret' });
+    await first.pipeline.onLoginSucceeded(42);
+    // A fresh pipeline over the same storage (service worker restart) still sees it.
+    const restarted = new SavePipeline({
+      session: { findForSave: async () => [] } as unknown as Session,
+      getSettings: async () => DEFAULT_SETTINGS,
+      storage: first.storage,
+      sendToTopFrame: async () => {},
+      now: () => 1_060_000,
+    });
+    expect(await restarted.getDraft(42)).toMatchObject({ username: 'alice' });
+  });
+});

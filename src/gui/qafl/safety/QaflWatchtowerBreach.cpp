@@ -173,7 +173,7 @@ namespace Qafl::Watchtower
         m_breachQueue.clear();
         m_breachHits.clear();
         m_breachButton->setEnabled(true);
-        m_breachStatus->setText(Text::tr("Off · Runs only when you choose to check."));
+        m_breachStatus->setText(Text::tr("Not checked yet. Runs only when you choose."));
 #else
         m_breachButton->setEnabled(false);
         m_breachStatus->setText(Text::tr("Off · Online breach checks are unavailable in this build."));
@@ -192,14 +192,15 @@ namespace Qafl::Watchtower
         if (!m_breachAllowed) {
             auto* prompt = new QMessageBox(
                 QMessageBox::Question,
-                Text::tr("Run an online breach check?"),
-                Text::tr("Qafl will send only the first five characters of each password’s SHA-1 hash to Have I Been "
-                         "Pwned using your proxy settings. The remaining 35 characters are compared locally."),
+                Text::tr("Check for leaked passwords?"),
+                Text::tr("Qafl sends only the first 5 characters of each password’s SHA-1 fingerprint to Have I Been "
+                         "Pwned, using your proxy settings. Your passwords and the rest of each fingerprint stay "
+                         "on this device."),
                 QMessageBox::Yes | QMessageBox::Cancel, this);
             prompt->setObjectName(QStringLiteral("qaflRadarBreachConsent"));
             prompt->setAttribute(Qt::WA_DeleteOnClose);
             prompt->setDefaultButton(QMessageBox::Cancel);
-            prompt->button(QMessageBox::Yes)->setText(Text::tr("Run breach check"));
+            prompt->button(QMessageBox::Yes)->setText(Text::tr("Check now"));
             m_breachConsent = prompt;
             connect(prompt, &QMessageBox::finished, this, [this](int choice) {
                 m_breachConsent.clear();

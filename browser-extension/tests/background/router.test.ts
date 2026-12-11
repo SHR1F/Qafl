@@ -1,0 +1,356 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { handleMessage } from '../../src/background/router';
+import type { RouterDeps } from '../../src/background/router';
+import { Filler, FrameRegistry } from '../../src/background/fill';
+import { SavePipeline } from '../../src/background/savePipeline';
+import { DEFAULT_SETTINGS } from '../../src/shared/settings';
+import { clipboardDigest } from '../../src/shared/clipboard';
+import type { Session } from '../../src/background/session';
+import type { EntrySummary, SessionState } from '../../src/shared/contract';
+
+const runtimeId = 'fixture-extension-id';
+const extensionOrigin = 'chrome-extension://' + runtimeId;
+const tabUrl = 'https://app.example/sign-in';
+
+const unlockedState: SessionState = {
+  connection: { kind: 'unlocked', databases: ['Vault'] },
+  desktopVersion: '1.2.1',
+  protocol: 2,
+  compatibility: 'ok',
+};
+
+const summary: EntrySummary = {
+  uuid: 'u1', title: 'Example', username: 'alice', url: 'https://app.example/sign-in',
+  group: '', database: 'Vault', hasTotp: false, hasPasskey: false, favorite: false, expired: false,
+};
+
+function fakeSession() {
+  return {
+    clipboardClearSeconds: 30,
+    refresh: vi.fn(async () => unlockedState),
+    associate: vi.fn(async () => unlockedState),
+    unlock: vi.fn(async () => unlockedState),
+    popupHome: vi.fn(async () => ({ site: 'app.example', forSite: [summary], favorites: [], recent: [] })),
+    search: vi.fn(async () => [summary]),
+    siteLogins: vi.fn(async () => [summary]),
+    entrySecrets: vi.fn(async (uuid: string) => ({ uuid, username: 'alice', password: 'fixture-secret' })),
+    secretValue: vi.fn(async () => 'fixture-secret'),
+    groups: vi.fn(async () => [{ name: 'Browser', uuid: 'g1', path: 'Browser' }]),
+    saveLogin: vi.fn(async () => {}),
+    showEntry: vi.fn(async () => {}),
+    summaryFor: vi.fn(() => summary),
+    findForSave: vi.fn(async () => []),
+    getState: vi.fn(() => unlockedState),
+    passkey: vi.fn(async () => ({ type: 'public-key', id: 'cred-1' })),
+  };
+}
+
+function setup(target: 'background' | 'offscreen' = 'background') {
+  const session = fakeSession();
+  const frames = new FrameRegistry();
+  const sendToFrame = vi.fn(async (_tabId: number, _frameId: number, _message: unknown) => true);
+  const filler = new Filler({
+    session: session as unknown as Session,
+    frames,
+    getTab: async () => ({ url: tabUrl }),
+    sendToFrame,
+  });
+  const storageData = new Map<string, unknown>();
+  const sendDraft = vi.fn(async () => true);
+  const pipeline = new SavePipeline({
+    session: session as unknown as Session,
+    getSettings: async () => DEFAULT_SETTINGS,
+    storage: {
+      get: async key => ({ [key]: storageData.get(key) }),
+      set: async items => {
+        for (const [k, v] of Object.entries(items)) storageData.set(k, v);
+      },
+      remove: async key => {
+        storageData.delete(key);
+      },
+    },
+    sendToTopFrame: sendDraft,
+  });
+  const deps: RouterDeps = {
+    session: session as unknown as Session,
+    filler,
+    frames,
+    pipeline,
+    getSettings: async () => DEFAULT_SETTINGS,
+    setSettings: vi.fn(async patch => ({ ...DEFAULT_SETTINGS, ...patch })),
+    getTab: async () => ({ url: tabUrl }),
+    clipboardTarget: target,
+    writeViaOffscreen: vi.fn(async () => true),
+    writeDirect: vi.fn(async () => {}),
+    armBackgroundClear: vi.fn(),
+    armOffscreen: vi.fn(async () => true),
+  };
+  return { session, frames, sendToFrame, sendDraft, deps };
+}
+
+const extensionSender = {
+  id: runtimeId, url: extensionOrigin + '/popup.html', origin: extensionOrigin,
+};
+const menuSender = {
+  id: runtimeId, url: extensionOrigin + '/menu.html', origin: extensionOrigin,
+  frameId: 9, tab: { id: 42, url: tabUrl },
+};
+function contentSender(overrides: Record<string, unknown> = {}) {
+  return {
+    id: runtimeId, url: tabUrl, origin: 'https://app.example', frameId: 0,
+    documentId: 'doc-1', documentLifecycle: 'active', tab: { id: 42, url: tabUrl },
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.stubGlobal('chrome', { runtime: { id: runtimeId } });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('router validation and trust boundaries', () => {
+  it('unknown types from an extension page get { ok: false }', async () => {
+    const { deps } = setup();
+    expect(await handleMessage({ type: 'teleport' }, extensionSender, deps))
+      .toEqual({ ok: false, error: 'Unknown message type' });
+  });
+
+  it('drops messages from foreign extensions and shapeless input', async () => {
+    const { deps } = setup();
+    expect(await handleMessage({ type: 'getSession' }, { ...extensionSender, id: 'other' }, deps)).toBeUndefined();
+    expect(await handleMessage('getSession', extensionSender, deps)).toBeUndefined();
+    expect(await handleMessage(null, extensionSender, deps)).toBeUndefined();
+    expect(await handleMessage({ type: 42 }, extensionSender, deps)).toBeUndefined();
+  });
+
+  it('content scripts cannot use Requests', async () => {
+    const { deps, session } = setup();
+    const reply = await handleMessage({ type: 'getSession' }, contentSender(), deps);
+    expect(reply).toMatchObject({ ok: false });
+    expect(session.refresh).not.toHaveBeenCalled();
+    const secrets = await handleMessage({ type: 'secrets', uuid: 'u1', fields: ['password'] }, contentSender(), deps);
+    expect(secrets).toMatchObject({ ok: false });
+    expect(session.entrySecrets).not.toHaveBeenCalled();
+  });
+
+  it('refuses malformed request fields without touching the session', async () => {
+    const { deps, session } = setup();
+    const bad: unknown[] = [
+      { type: 'search', query: 'x', limit: 'ten' },
+      { type: 'search', query: 5, limit: 10 },
+      { type: 'secrets', uuid: 'u1', fields: 'password' },
+      { type: 'secrets', uuid: 'u1', fields: ['ruby'] },
+      { type: 'secrets', uuid: 'u1', fields: [] },
+      { type: 'copy', uuid: 'u1', field: 'notes' },
+      { type: 'fillTab', tabId: '42', uuid: 'u1', kind: 'login' },
+      { type: 'fillTab', tabId: 42, uuid: 'u1', kind: 'magic' },
+      { type: 'popupHome', tabId: -1 },
+      { type: 'siteLogins', url: 'file:///etc/passwd' },
+      { type: 'generate', options: { mode: 'password' } },
+      { type: 'setSettings', patch: { fieldIcon: 'yes' } },
+      { type: 'saveLogin', draft: { site: 'app.example' }, title: 'T' },
+      { type: 'neverSave', site: 7 },
+    ];
+    for (const message of bad) {
+      const reply = await handleMessage(message, extensionSender, deps) as { ok: boolean };
+      expect(reply.ok, JSON.stringify(message)).toBe(false);
+    }
+    expect(session.search).not.toHaveBeenCalled();
+    expect(session.entrySecrets).not.toHaveBeenCalled();
+    expect(session.secretValue).not.toHaveBeenCalled();
+    expect(session.saveLogin).not.toHaveBeenCalled();
+  });
+
+  it('rejects opaque-origin and non-active content senders for page events', async () => {
+    const { deps } = setup();
+    const message = { type: 'fieldsDetected', intent: 'login', kinds: ['password'] };
+    expect(await handleMessage(message, contentSender({ origin: 'null' }), deps)).toMatchObject({ ok: false });
+    expect(await handleMessage(message, contentSender({ documentLifecycle: 'prerender' }), deps)).toMatchObject({ ok: false });
+    expect(await handleMessage(message, contentSender({
+      origin: 'http://app.example', url: 'http://app.example/sign-in',
+    }), deps)).toMatchObject({ ok: false });
+  });
+});
+
+describe('router requests', () => {
+  it('getSession/search/popupHome round-trip typed replies', async () => {
+    const { deps } = setup();
+    expect(await handleMessage({ type: 'getSession' }, extensionSender, deps))
+      .toEqual({ ok: true, value: unlockedState });
+    expect(await handleMessage({ type: 'search', query: 'ali', limit: 5 }, extensionSender, deps))
+      .toEqual({ ok: true, value: [summary] });
+    expect(await handleMessage({ type: 'popupHome', tabId: 42 }, extensionSender, deps))
+      .toMatchObject({ ok: true, value: { site: 'app.example', forSite: [summary] } });
+  });
+
+  it('generate runs locally and returns strength bits', async () => {
+    const { deps } = setup();
+    const reply = await handleMessage({
+      type: 'generate',
+      options: {
+        mode: 'password', length: 20, letters: true, digits: true, symbols: true,
+        avoidLookAlikes: true, words: 4, separator: '-', capitalize: false,
+      },
+    }, extensionSender, deps) as { ok: boolean; value: { password: string; strengthBits: number } };
+    expect(reply.ok).toBe(true);
+    expect(reply.value.password).toHaveLength(20);
+    expect(reply.value.strengthBits).toBeGreaterThan(100);
+  });
+
+  it('copy (Firefox path) writes directly and arms by hash, never storing the secret', async () => {
+    const { deps } = setup('background');
+    const reply = await handleMessage(
+      { type: 'copy', uuid: 'u1', field: 'password' }, extensionSender, deps,
+    );
+    expect(reply).toEqual({ ok: true, value: { clearsInSeconds: 30 } });
+    expect(deps.writeDirect).toHaveBeenCalledExactlyOnceWith('fixture-secret');
+    expect(deps.armBackgroundClear).toHaveBeenCalledExactlyOnceWith(
+      await clipboardDigest('fixture-secret'), 30_000,
+    );
+    expect(deps.writeViaOffscreen).not.toHaveBeenCalled();
+  });
+
+  it('copy (Chromium path) writes through offscreen', async () => {
+    const { deps } = setup('offscreen');
+    await handleMessage({ type: 'copy', uuid: 'u1', field: 'password' }, extensionSender, deps);
+    expect(deps.writeViaOffscreen).toHaveBeenCalledExactlyOnceWith(
+      'fixture-secret', await clipboardDigest('fixture-secret'), 30_000,
+    );
+    expect(deps.writeDirect).not.toHaveBeenCalled();
+  });
+
+  it('fillTab fills through the filler and reports the outcome', async () => {
+    const { deps, sendToFrame } = setup();
+    const reply = await handleMessage(
+      { type: 'fillTab', tabId: 42, uuid: 'u1', kind: 'login' }, extensionSender, deps,
+    );
+    expect(reply).toEqual({ ok: true, value: { filled: true } });
+    expect(sendToFrame).toHaveBeenCalledExactlyOnceWith(42, 0, {
+      type: 'fill', uuid: 'u1', username: 'alice', password: 'fixture-secret',
+    });
+  });
+
+  it('saveLogin maps a desktop refusal to { saved: false }', async () => {
+    const { deps, session } = setup();
+    session.saveLogin.mockRejectedValueOnce(new Error('Desktop could not save the login'));
+    const reply = await handleMessage({
+      type: 'saveLogin',
+      draft: { site: 'app.example', url: tabUrl, username: 'alice', password: 'fixture-secret' },
+      title: 'Example',
+    }, { ...menuSender, url: extensionOrigin + '/prompt.html' }, deps);
+    expect(reply).toEqual({ ok: true, value: { saved: false } });
+  });
+
+  it('setSettings validates and merges a valid patch', async () => {
+    const { deps } = setup();
+    const reply = await handleMessage(
+      { type: 'setSettings', patch: { fieldIcon: false, generator: { length: 32 } } },
+      extensionSender, deps,
+    ) as { ok: boolean; value: { fieldIcon: boolean; generator: { length: number } } };
+    expect(reply.ok).toBe(true);
+    expect(reply.value.fieldIcon).toBe(false);
+    expect(deps.setSettings).toHaveBeenCalledWith(expect.objectContaining({
+      fieldIcon: false, generator: { length: 32 },
+    }));
+  });
+
+  it('session errors become typed failures, without secret text', async () => {
+    const { deps, session } = setup();
+    session.search.mockRejectedValueOnce(new Error('Vault is locked'));
+    const reply = await handleMessage({ type: 'search', query: 'x', limit: 1 }, extensionSender, deps);
+    expect(reply).toEqual({ ok: false, error: 'Vault is locked' });
+  });
+});
+
+describe('router page events and menu relays', () => {
+  it('fieldsDetected records the frame for fill preference', async () => {
+    const { deps, frames, sendToFrame } = setup();
+    const ack = await handleMessage(
+      { type: 'fieldsDetected', intent: 'login', kinds: ['username', 'password'] },
+      contentSender({ frameId: 4 }), deps,
+    );
+    expect(ack).toEqual({ ok: true });
+    expect(frames.candidates(42, tabUrl, 'login')[0].frameId).toBe(4);
+    await handleMessage({ type: 'fillTab', tabId: 42, uuid: 'u1', kind: 'login' }, extensionSender, deps);
+    expect(sendToFrame).toHaveBeenCalledWith(42, 4, expect.objectContaining({ type: 'fill' }));
+  });
+
+  it('loginSubmitted + loginSucceeded produces a saveDraft to the top frame', async () => {
+    const { deps, sendDraft } = setup();
+    await handleMessage({
+      type: 'loginSubmitted', url: tabUrl, username: 'alice', password: 'new-secret', intent: 'login',
+    }, contentSender(), deps);
+    await handleMessage({ type: 'loginSucceeded', url: tabUrl }, contentSender(), deps);
+    expect(sendDraft).toHaveBeenCalledExactlyOnceWith(42, expect.objectContaining({
+      site: 'app.example', username: 'alice',
+    }));
+  });
+
+  it('menu relay: menuOpen from content, menuSelect from the menu iframe fills that frame', async () => {
+    const { deps, sendToFrame } = setup();
+    const token = 'tok-1234567890';
+    expect(await handleMessage(
+      { type: 'menuOpen', token, kind: 'password', url: tabUrl }, contentSender({ frameId: 6 }), deps,
+    )).toEqual({ ok: true });
+    const picked = await handleMessage(
+      { type: 'menuSelect', token, uuid: 'u1', isTrusted: true }, menuSender, deps,
+    );
+    expect(picked).toEqual({ ok: true });
+    expect(sendToFrame).toHaveBeenCalledExactlyOnceWith(42, 6, {
+      type: 'fill', uuid: 'u1', username: 'alice', password: 'fixture-secret',
+    });
+  });
+
+  it('menu relay refuses untrusted clicks, wrong tabs and unknown tokens', async () => {
+    const { deps, sendToFrame } = setup();
+    const token = 'tok-abcdef';
+    await handleMessage(
+      { type: 'menuOpen', token, kind: 'password', url: tabUrl }, contentSender({ frameId: 6 }), deps,
+    );
+    expect(await handleMessage(
+      { type: 'menuSelect', token, uuid: 'u1', isTrusted: false }, menuSender, deps,
+    )).toMatchObject({ ok: false });
+    expect(await handleMessage(
+      { type: 'menuSelect', token, uuid: 'u1', isTrusted: true },
+      { ...menuSender, tab: { id: 7, url: tabUrl } }, deps,
+    )).toMatchObject({ ok: false });
+    expect(await handleMessage(
+      { type: 'menuSelect', token: 'nope', uuid: 'u1', isTrusted: true }, menuSender, deps,
+    )).toMatchObject({ ok: false });
+    expect(sendToFrame).not.toHaveBeenCalled();
+  });
+});
+
+describe('router passkey relay', () => {
+  const publicKey = { challenge: 'AAECAwQFBgcICQoLDA0ODw', rpId: 'app.example', allowCredentials: [] };
+
+  it('relays a top-frame request with the sender origin, never the message one', async () => {
+    const { deps, session } = setup();
+    const reply = await handleMessage(
+      { type: 'passkey', action: 'passkeys-get', publicKey, origin: 'https://evil.example' }, contentSender(), deps);
+    expect(reply).toEqual({ ok: true, value: { type: 'public-key', id: 'cred-1' } });
+    expect(session.passkey).toHaveBeenCalledWith('passkeys-get', 'https://app.example', publicKey);
+  });
+
+  it('refuses subframes, extension pages, unknown actions and invalid keys', async () => {
+    const { deps, session } = setup();
+    const ask = (message: Record<string, unknown>, sender: Record<string, unknown>) =>
+      handleMessage({ type: 'passkey', ...message }, sender, deps);
+    expect(await ask({ action: 'passkeys-get', publicKey }, contentSender({ frameId: 3 })))
+      .toMatchObject({ ok: false });
+    expect(await ask({ action: 'passkeys-get', publicKey }, extensionSender)).toMatchObject({ ok: false });
+    expect(await ask({ action: 'passkeys-delete', publicKey }, contentSender())).toMatchObject({ ok: false });
+    expect(await ask({ action: 'passkeys-get', publicKey: { challenge: '' } }, contentSender()))
+      .toMatchObject({ ok: false });
+    expect(session.passkey).not.toHaveBeenCalled();
+  });
+
+  it('answers null when the desktop declines', async () => {
+    const { deps, session } = setup();
+    session.passkey.mockRejectedValueOnce(new Error('declined'));
+    expect(await handleMessage({ type: 'passkey', action: 'passkeys-get', publicKey }, contentSender(), deps))
+      .toEqual({ ok: true, value: null });
+  });
+});

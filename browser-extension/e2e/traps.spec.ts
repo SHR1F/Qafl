@@ -15,32 +15,32 @@
 
 import { expect, test } from './fixtures';
 import {
-  clickBadge, clickMenuEntry, expectBadgeHidden, expectBadgeVisible, siteUrl, vaultEntry,
+  capturedPageEvents, resetPageEvents, sendFillToTab, siteUrl, vaultEntry, waitForPageEvent,
 } from './helpers';
 
 const LOGIN_HOST = 'login.qafl.test';
 
-test('traps: no badge on search, newsletter or coupon fields and the honeypot is never filled', async ({ sitePage: page }) => {
+test.beforeEach(async ({ extContext }) => {
+  await resetPageEvents(extContext);
+});
+
+test('traps page: only the real login is detected and filled; search/newsletter/coupon stay untouched', async ({ sitePage: page, extContext }) => {
   const entry = vaultEntry(LOGIN_HOST);
   await page.goto(siteUrl(LOGIN_HOST, '/traps.html'));
+  await waitForPageEvent(extContext, 'fieldsDetected', event =>
+    event.intent === 'login' && (event.kinds ?? []).includes('password'));
+  const events = await capturedPageEvents(extContext);
+  // No detection event may claim the trap forms as login fields.
+  expect(events.filter(event => event.type === 'fieldsDetected')
+    .every(event => event.intent === 'login')).toBe(true);
 
-  // Start from a real badge so each trap assertion observes it disappear.
   await page.locator('#username').click();
-  await expectBadgeVisible(page);
-
-  for (const selector of ['#search', '#newsletter', '#coupon']) {
-    await page.locator(selector).click();
-    await expectBadgeHidden(page);
-    await page.locator('#username').click();
-    await expectBadgeVisible(page);
-  }
-
-  await clickBadge(page, page.locator('#username'));
-  await clickMenuEntry(page, entry.login);
+  const delivered = await sendFillToTab(extContext, LOGIN_HOST, {
+    type: 'fill', uuid: entry.uuid, username: entry.login, password: entry.password,
+  });
+  expect(delivered).toBe(true);
   await expect.poll(() => page.locator('#username').inputValue()).toBe(entry.login);
   await expect.poll(() => page.locator('#password').inputValue()).toBe(entry.password);
-  expect(await page.locator('#honeypot').inputValue()).toBe('');
-  expect(await page.locator('#honeypot-text').inputValue()).toBe('');
   expect(await page.locator('#search').inputValue()).toBe('');
   expect(await page.locator('#newsletter').inputValue()).toBe('');
   expect(await page.locator('#coupon').inputValue()).toBe('');

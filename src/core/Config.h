@@ -213,6 +213,9 @@ public:
         Messages_NoLegacyKeyFileWarning,
         Messages_HidePreReleaseWarning,
 
+        QuickAccess_Enabled,
+        QuickAccess_Shortcut,
+
         // Special internal value
         Deleted
     };

@@ -1,0 +1,264 @@
+// Copyright (C) 2026 Qafl contributors
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+import { request } from '../shared/contract';
+import type { Group, SaveDraft } from '../shared/contract';
+import { icon } from '../shared/ui';
+import { t } from './strings';
+import type { PromptLanguage } from './strings';
+
+/**
+ * Save/update prompt page (360 px card in an extension-origin iframe).
+ * The draft arrives from the content script by postMessage; the group list,
+ * the old password (update only) and the save itself are requested from the
+ * background. Closing posts `qafl:prompt-close` to the content script,
+ * which removes the iframe and sends `promptDone`.
+ */
+
+const params = new URLSearchParams(location.hash.replace(/^#/, ''));
+const token = params.get('token') ?? '';
+const language: PromptLanguage = (params.get('lang')
+  ?? (navigator.language.startsWith('ar') ? 'ar' : 'en')) as PromptLanguage;
+
+const root = document.querySelector<HTMLElement>('#prompt')!;
+let rendered = false;
+
+const parentOrigin = () => location.ancestorOrigins?.[0] ?? '*';
+
+function postToParent(message: Record<string, unknown>): void {
+  window.parent.postMessage({ token, ...message }, parentOrigin());
+}
+
+function reportHeight(): void {
+  // Measure the card, not the document: scrollHeight floors at the viewport.
+  const card = document.querySelector('#prompt');
+  const height = card ? card.getBoundingClientRect().height : document.body.getBoundingClientRect().height;
+  if (height > 0) postToParent({ type: 'qafl:resize', height });
+}
+
+function applyAppearance(): void {
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.lang = language;
+  document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+  root.setAttribute('aria-label', t(language, 'promptLabel'));
+}
+
+function node<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  element.append(...children);
+  return element;
+}
+
+function close(): void {
+  postToParent({ type: 'qafl:prompt-close' });
+}
+
+function status(message: string): void {
+  const el = root.querySelector<HTMLElement>('#prompt-status');
+  if (el) el.textContent = message;
+  reportHeight();
+}
+
+function labelled(label: string, control: HTMLElement): HTMLElement {
+  return node('label', 'field', label, control);
+}
+
+function secretLabel(label: string, value: string, readOnly = false): { labelEl: HTMLElement; input: HTMLInputElement } {
+  const input = node('input', 'tech');
+  input.type = 'password';
+  input.value = value;
+  input.readOnly = readOnly;
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.setAttribute('aria-label', label);
+  const wrap = node('span', 'secret-row');
+  const reveal = node('button', 'ghost icon-button reveal');
+  reveal.type = 'button';
+  const paint = () => {
+    const visible = input.type === 'text';
+    reveal.replaceChildren(icon(visible ? 'eye' : 'eyeOff', 16));
+    const text = t(language, visible ? 'hide' : 'reveal');
+    reveal.setAttribute('aria-label', text);
+    reveal.title = text;
+  };
+  paint();
+  reveal.addEventListener('click', () => {
+    input.type = input.type === 'password' ? 'text' : 'password';
+    paint();
+  });
+  wrap.append(input, reveal);
+  return { labelEl: node('label', 'field', label, wrap), input };
+}
+
+async function render(draft: SaveDraft): Promise<void> {
+  rendered = true;
+  root.replaceChildren();
+  const heading = node('h2', 'prompt-heading');
+  const statusEl = node('p', 'prompt-status');
+  statusEl.id = 'prompt-status';
+  statusEl.setAttribute('role', 'status');
+  const actions = node('div', 'actions');
+  let saveButton: HTMLButtonElement;
+  let notify: () => Promise<void>;
+
+  if (draft.updateUuid) {
+    heading.textContent = t(language, 'updateForUser', { username: draft.username });
+    let oldPassword = '';
+    try {
+      oldPassword = (await request('secrets', { uuid: draft.updateUuid, fields: ['password'] })).password ?? '';
+    } catch {
+      oldPassword = '';
+    }
+    if (!rendered) return;
+    const oldField = secretLabel(t(language, 'currentPassword'), oldPassword, true);
+    const newField = secretLabel(t(language, 'newPassword'), draft.password);
+    saveButton = node('button', 'primary', t(language, 'update'));
+    saveButton.type = 'button';
+    notify = async () => {
+      await request('saveLogin', {
+        draft: { ...draft, password: newField.input.value },
+        title: draft.site,
+      });
+    };
+    const dismiss = node('button', 'ghost', t(language, 'notNow'));
+    dismiss.type = 'button';
+    dismiss.addEventListener('click', close);
+    actions.append(saveButton, dismiss);
+    root.append(heading, oldField.labelEl, newField.labelEl, actions, statusEl);
+  } else {
+    heading.textContent = t(language, 'saveForSite', { site: draft.site });
+    const username = node('input', 'tech');
+    username.type = 'text';
+    username.value = draft.username;
+    username.autocomplete = 'off';
+    username.spellcheck = false;
+    username.setAttribute('aria-label', t(language, 'username'));
+    const password = secretLabel(t(language, 'password'), draft.password);
+    const title = node('input');
+    title.type = 'text';
+    title.value = draft.site;
+    title.autocomplete = 'off';
+    title.spellcheck = false;
+    title.setAttribute('aria-label', t(language, 'title'));
+
+    const folderSelect = node('select', 'folder-select');
+    folderSelect.setAttribute('aria-label', t(language, 'folder'));
+    let groups: Group[] = [];
+    try {
+      groups = await request('groups', {});
+    } catch {
+      groups = [];
+    }
+    if (!rendered) return;
+    for (const group of groups) {
+      const option = node('option', '', group.path || group.name);
+      option.value = group.uuid;
+      folderSelect.append(option);
+    }
+    const preferred = groups.find(group => group.name === 'Browser')
+      ?? groups.find(group => !group.path)
+      ?? groups[0];
+    if (preferred) folderSelect.value = preferred.uuid;
+
+    saveButton = node('button', 'primary', t(language, 'save'));
+    saveButton.type = 'button';
+    notify = async () => {
+      await request('saveLogin', {
+        draft: { ...draft, username: username.value, password: password.input.value },
+        title: title.value,
+        groupUuid: folderSelect.value || undefined,
+      });
+    };
+    const dismiss = node('button', 'ghost', t(language, 'notNow'));
+    dismiss.type = 'button';
+    dismiss.addEventListener('click', close);
+
+    const moreWrap = node('span', 'more-wrap');
+    const more = node('button', 'ghost icon-button more-button', '⋯');
+    more.type = 'button';
+    more.setAttribute('aria-label', t(language, 'more'));
+    more.title = t(language, 'more');
+    more.setAttribute('aria-haspopup', 'menu');
+    const moreMenu = node('div', 'more-menu');
+    moreMenu.hidden = true;
+    moreMenu.setAttribute('role', 'menu');
+    const never = node('button', 'ghost more-item', t(language, 'neverForSite'));
+    never.type = 'button';
+    never.setAttribute('role', 'menuitem');
+    never.addEventListener('click', async () => {
+      try {
+        await request('neverSave', { site: draft.site });
+        close();
+      } catch {
+        status(t(language, 'error'));
+      }
+    });
+    moreMenu.append(never);
+    moreWrap.append(more, moreMenu);
+    more.addEventListener('click', event => {
+      event.stopPropagation();
+      moreMenu.hidden = !moreMenu.hidden;
+      reportHeight();
+    });
+    document.addEventListener('pointerdown', () => {
+      if (!moreMenu.hidden) {
+        moreMenu.hidden = true;
+        reportHeight();
+      }
+    });
+
+    actions.append(saveButton, dismiss, moreWrap);
+    const fields = [labelled(t(language, 'username'), username), password.labelEl];
+    if (groups.length) fields.push(labelled(t(language, 'folder'), folderSelect));
+    fields.push(labelled(t(language, 'title'), title));
+    root.append(heading, ...fields, actions, statusEl);
+  }
+
+  saveButton.addEventListener('click', async () => {
+    saveButton.disabled = true;
+    try {
+      await notify();
+      close();
+    } catch {
+      saveButton.disabled = false;
+      status(t(language, 'error'));
+    }
+  });
+  reportHeight();
+}
+
+window.addEventListener('message', event => {
+  if (event.source !== window.parent) return;
+  const data = event.data as { type?: unknown; token?: unknown; draft?: unknown } | null;
+  if (!data || typeof data !== 'object' || data.token !== token) return;
+  if (data.type === 'qafl:prompt-draft' && !rendered) {
+    const draft = data.draft as SaveDraft | undefined;
+    if (draft && typeof draft.site === 'string') void render(draft).catch(() => status(t(language, 'error')));
+  }
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    close();
+  }
+});
+
+applyAppearance();
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(reportHeight).observe(document.body);
+postToParent({ type: 'qafl:prompt-ready' });
+reportHeight();

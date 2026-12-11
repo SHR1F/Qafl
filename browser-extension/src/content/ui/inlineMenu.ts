@@ -1,0 +1,258 @@
+// Copyright (C) 2026 Qafl contributors
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+import type { FieldKind } from '../../shared/contract';
+import { extensionUrl, frameData, messageFromFrame, notifyBackground, randomToken } from './frames';
+import { languageOf, t } from './strings';
+import { authorizeMenuClick } from './visibility';
+import type { MenuGate } from './visibility';
+
+/**
+ * The inline menu iframe (320 px wide), hung under the anchor field and
+ * flipped above it when there is no room below. The iframe asks the
+ * background for its own data; selection comes back here by postMessage,
+ * passes the visibility + 300 ms click-delay gate, and only then goes to
+ * the background as `menuSelect`, which answers with a `fill` event.
+ */
+
+const MENU_WIDTH = 320;
+
+interface OpenMenu extends MenuGate {
+  anchor: HTMLInputElement;
+  iframe: HTMLIFrameElement;
+  height: number;
+  observer?: IntersectionObserver;
+  pending: boolean;
+  resizeObserver?: ResizeObserver;
+}
+
+let open: OpenMenu | undefined;
+
+export function openInlineMenu(anchor: HTMLInputElement, kind: FieldKind, url: string): void {
+  closeInlineMenu();
+  const doc = anchor.ownerDocument;
+  const view = doc.defaultView;
+  if (!view) return;
+  const token = randomToken();
+  notifyBackground({ type: 'menuOpen', token, kind, url });
+
+  const iframe = doc.createElement('iframe');
+  iframe.title = t(languageOf(doc), 'menuTitle');
+  iframe.src = extensionUrl('menu.html', { token, kind, url, lang: languageOf(doc) });
+  iframe.style.cssText = [
+    'position: fixed !important',
+    'inset: auto',
+    'margin: 0 !important',
+    'padding: 0 !important',
+    'border: 0 !important',
+    'border-radius: 12px',
+    'background: transparent',
+    'overflow: hidden',
+    'z-index: 2147483647 !important',
+    'pointer-events: auto',
+    'box-shadow: 0 12px 34px rgba(0,0,0,0.22), 0 2px 8px rgba(0,0,0,0.14)',
+  ].join('; ');
+  iframe.style.width = MENU_WIDTH + 'px';
+  iframe.style.height = '120px';
+
+  const menu: OpenMenu = {
+    token, anchor, iframe, visibleAt: Date.now(),
+    height: 120, intersectionTracked: false, pending: false,
+  };
+  open = menu;
+  doc.documentElement.append(iframe);
+  trackIntersection(menu);
+  if (typeof ResizeObserver !== 'undefined') {
+    menu.resizeObserver = new ResizeObserver(schedulePosition);
+    menu.resizeObserver.observe(anchor);
+  }
+  doc.addEventListener('keydown', onKeydown, true);
+  doc.addEventListener('focusin', onFocusin, true);
+  doc.addEventListener('pointerdown', onPointerdown, true);
+  view.addEventListener('scroll', schedulePosition, { passive: true, capture: true });
+  view.addEventListener('resize', schedulePosition, { passive: true });
+  window.addEventListener('message', onMessage);
+  position();
+}
+
+export function closeInlineMenu(): void {
+  const menu = open;
+  if (!menu) return;
+  open = undefined;
+  const doc = menu.anchor.ownerDocument;
+  const view = doc.defaultView;
+  menu.observer?.disconnect();
+  menu.resizeObserver?.disconnect();
+  menu.pending = false;
+  doc.removeEventListener('keydown', onKeydown, true);
+  doc.removeEventListener('focusin', onFocusin, true);
+  doc.removeEventListener('pointerdown', onPointerdown, true);
+  view?.removeEventListener('scroll', schedulePosition, { capture: true });
+  view?.removeEventListener('resize', schedulePosition);
+  window.removeEventListener('message', onMessage);
+  const focusInMenu = doc.activeElement === menu.iframe;
+  menu.iframe.remove();
+  notifyBackground({ type: 'menuClose', token: menu.token });
+  if (focusInMenu && menu.anchor.isConnected) menu.anchor.focus();
+}
+
+function schedulePosition(): void {
+  const menu = open;
+  if (!menu || menu.pending) return;
+  const view = menu.anchor.ownerDocument.defaultView;
+  if (!view) return;
+  menu.pending = true;
+  view.requestAnimationFrame(() => {
+    menu.pending = false;
+    position();
+  });
+}
+
+function position(): void {
+  const menu = open;
+  if (!menu) return;
+  const { anchor, iframe } = menu;
+  const doc = anchor.ownerDocument;
+  const view = doc.defaultView;
+  if (!view) return;
+  const rect = anchor.getBoundingClientRect();
+  const offScreen = !anchor.isConnected || rect.width === 0
+    || rect.bottom <= 0 || rect.top >= view.innerHeight || rect.left >= view.innerWidth || rect.right <= 0;
+  if (offScreen) {
+    closeInlineMenu();
+    return;
+  }
+  const computed = view.getComputedStyle(anchor);
+  const rtl = computed.direction === 'rtl' || anchor.closest('[dir="rtl"]') !== null;
+  const width = Math.min(MENU_WIDTH, view.innerWidth - 16);
+  const height = Math.min(menu.height, view.innerHeight - 16);
+  iframe.style.width = width + 'px';
+  iframe.style.height = height + 'px';
+  const left = Math.max(8, Math.min(view.innerWidth - width - 8, rtl ? rect.right - width : rect.left));
+  const below = rect.bottom + 6;
+  const above = rect.top - height - 6;
+  const top = below + height <= view.innerHeight - 8 ? below
+    : above >= 8 ? above : Math.max(8, Math.min(below, view.innerHeight - height - 8));
+  iframe.style.left = left + 'px';
+  iframe.style.top = top + 'px';
+}
+
+function trackIntersection(menu: OpenMenu): void {
+  if (typeof IntersectionObserver === 'undefined') return;
+  const report = (entries: IntersectionObserverEntry[]) => {
+    for (const entry of entries) {
+      if (entry.target === menu.iframe) {
+        menu.intersectionVisible = (entry as IntersectionObserverEntry & { isVisible?: boolean }).isVisible
+          ?? entry.isIntersecting;
+      }
+    }
+  };
+  try {
+    const options = { threshold: [0, 0.5, 1], trackVisibility: true, delay: 100 } as IntersectionObserverInit;
+    menu.observer = new IntersectionObserver(report, options);
+    menu.intersectionTracked = true;
+  } catch {
+    try {
+      menu.observer = new IntersectionObserver(report, { threshold: [0, 0.5, 1] });
+    } catch {
+      menu.observer = undefined;
+      menu.intersectionTracked = false;
+    }
+  }
+  menu.observer?.observe(menu.iframe);
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  const menu = open;
+  if (!menu) return;
+  // No isTrusted check here: this handler only moves focus into the menu or
+  // closes it. Selection is gated in onMessage (trusted + delay + visibility).
+  const doc = menu.anchor.ownerDocument;
+  if (event.key === 'ArrowDown' && doc.activeElement === menu.anchor) {
+    event.preventDefault();
+    event.stopPropagation();
+    menu.iframe.focus();
+    try {
+      menu.iframe.contentWindow?.postMessage(
+        { type: 'qafl:menu-focus', token: menu.token },
+        new URL(menu.iframe.src).origin,
+      );
+    } catch {
+      // The iframe has no readable origin yet (still loading); its own
+      // keydown handler selects the first row, so this is only a shortcut.
+    }
+    return;
+  }
+  if (event.key === 'Escape' && doc.activeElement === menu.anchor) {
+    event.preventDefault();
+    closeInlineMenu();
+  }
+}
+
+function onFocusin(event: FocusEvent): void {
+  const menu = open;
+  if (!menu) return;
+  const target = event.target;
+  if (target === menu.anchor || target === menu.iframe) return;
+  closeInlineMenu();
+}
+
+function onPointerdown(event: PointerEvent): void {
+  const menu = open;
+  if (!menu || !event.isTrusted) return;
+  if (event.composedPath().includes(menu.iframe) || event.composedPath()[0] === menu.anchor) return;
+  closeInlineMenu();
+}
+
+function onMessage(event: MessageEvent): void {
+  const menu = open;
+  if (!menu) return;
+  const data = frameData(event);
+  if (!data || data.token !== menu.token) return;
+  if (typeof data.type !== 'string' || !messageFromFrame(event, menu.iframe)) return;
+
+  if (data.type === 'qafl:resize') {
+    const height = typeof data.height === 'number' && Number.isFinite(data.height) ? data.height : 0;
+    if (height > 0) {
+      menu.height = height;
+      position();
+    }
+    return;
+  }
+  if (data.type === 'qafl:menu-close') {
+    closeInlineMenu();
+    return;
+  }
+  if (data.type === 'qafl:menu-select' || data.type === 'qafl:menu-generated') {
+    const isTrusted = data.isTrusted === true;
+    const decision = authorizeMenuClick(
+      {
+        token: menu.token, visibleAt: menu.visibleAt, iframe: menu.iframe,
+        intersectionTracked: menu.intersectionTracked, intersectionVisible: menu.intersectionVisible,
+      },
+      { token: menu.token, isTrusted },
+    );
+    if (!decision.allowed) {
+      if (decision.closeMenu) closeInlineMenu();
+      return;
+    }
+    if (data.type === 'qafl:menu-select' && typeof data.uuid === 'string') {
+      notifyBackground({ type: 'menuSelect', token: menu.token, uuid: data.uuid, isTrusted });
+    } else if (data.type === 'qafl:menu-generated' && typeof data.password === 'string') {
+      notifyBackground({ type: 'menuUseGenerated', token: menu.token, password: data.password, isTrusted });
+    }
+    closeInlineMenu();
+  }
+}

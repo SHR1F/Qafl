@@ -1,8 +1,0 @@
-<form action="/register" method="post">
-  <label for="f1">Full name</label><input id="f1" type="text" autocomplete="name">
-  <label for="f2">Email</label><input id="f2" type="email" autocomplete="email">
-  <label for="f3">New password</label><input id="f3" type="password" autocomplete="new-password">
-  <label for="f4">Confirm password</label><input id="f4" type="password">
-  <button type="submit">Create account</button>
-</form>
-<script type="application/json" id="expected">{"username":"f2","password":null,"newPasswords":["f3","f4"],"otp":null,"otpGroup":null,"kinds":{"f1":null,"f2":"username","f3":"new-password","f4":"new-password"}}</script>

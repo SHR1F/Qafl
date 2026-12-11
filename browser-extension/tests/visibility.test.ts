@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { authorizeMenuClick, hostVisibility } from '../src/content/visibility';
+import { authorizeMenuClick, hostVisibility } from '../src/content/ui/visibility';
 
 function hostElement(html: string): HTMLElement {
   document.body.innerHTML = html;

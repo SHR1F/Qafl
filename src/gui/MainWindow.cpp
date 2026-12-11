@@ -52,6 +52,7 @@
 #include "gui/styles/qafl/QaflCards.h" // QAFL-HOOK: count entries independently of date sections
 #include "gui/qafl/shell/QaflLayout.h" // QAFL-HOOK: recognize the reserved Favorites tag
 #include "gui/qafl/shell/QaflLanguage.h" // QAFL-HOOK: LTR isolation for release versions
+#include "gui/qafl/quick/QaflQuickAccess.h" // QAFL-HOOK: Ctrl+Shift+Space quick access panel
 #include "gui/qafl/shell/QaflCommandPalette.h" // QAFL-HOOK: in-app quick search
 #include "gui/qafl/entry/QaflEmergencySheet.h" // QAFL-HOOK: emergency sheet action
 #include "gui/qafl/shell/QaflLinks.h" // QAFL-HOOK: declare the Qafl issue tracker URL
@@ -295,6 +296,21 @@ MainWindow::MainWindow()
         static_cast<Qt::KeyboardModifiers>(config()->get(Config::GlobalAutoTypeModifiers).toInt());
     if (globalAutoTypeKey > 0 && globalAutoTypeModifiers > 0) {
         autoType()->registerGlobalShortcut(globalAutoTypeKey, globalAutoTypeModifiers);
+    }
+
+    if (Qafl::isActive()) {
+        m_quickAccess = new Qafl::QaflQuickAccess(this);
+        connect(osUtils, &OSUtilsBase::globalShortcutTriggered, this, [this](const QString& name, const QString&) {
+            if (name == QStringLiteral("quickaccess")) {
+                showQuickAccessPanel();
+            }
+        });
+        connect(config(), &Config::changed, this, [this](Config::ConfigKey key) {
+            if (key == Config::QuickAccess_Enabled || key == Config::QuickAccess_Shortcut) {
+                applyQuickAccessShortcut();
+            }
+        });
+        applyQuickAccessShortcut();
     }
 
     m_ui->toolbarSeparator->setVisible(false);
@@ -789,6 +805,9 @@ MainWindow::MainWindow()
 
 MainWindow::~MainWindow()
 {
+    if (m_quickAccess) {
+        m_quickAccess->unregisterShortcut();
+    }
     if (g_MainWindow == this) {
         g_MainWindow = nullptr;
     }
@@ -843,6 +862,20 @@ void MainWindow::restoreConfigState()
                 config()->remove(Config::LastActiveDatabase);
             }
         }
+    }
+}
+
+void MainWindow::applyQuickAccessShortcut()
+{
+    if (m_quickAccess) {
+        m_quickAccess->refreshRegistration();
+    }
+}
+
+void MainWindow::showQuickAccessPanel()
+{
+    if (m_quickAccess) {
+        m_quickAccess->showForActiveWindow();
     }
 }
 

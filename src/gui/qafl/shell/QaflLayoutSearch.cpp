@@ -169,7 +169,9 @@ namespace Qafl::Layout
 
     bool isSidebarQuery(const QString& query)
     {
-        return isActive() && (query == u"*" || isFavoritesQuery(query) || typeFromQuery(query));
+        return isActive()
+               && (query == u"*" || isFavoritesQuery(query) || typeFromQuery(query) || Shell::isCodesQuery(query)
+                   || Shell::isPasskeysQuery(query));
     }
 
     void prependFavoritesSearch(QList<QPair<QString, QString>>& searches)
@@ -201,6 +203,18 @@ namespace Qafl::Layout
                 root, bin, [type](const Entry* entry) { return &NewItem::detectType(entry) == type; }, results);
             return results;
         }
+        if (Shell::isCodesQuery(query)) {
+            const auto* bin = metadata && metadata->recycleBinEnabled() ? recycleBin : nullptr;
+            collectMatchingEntries(
+                root, bin, [](const Entry* entry) { return entry && entry->hasTotp(); }, results);
+            return results;
+        }
+        if (Shell::isPasskeysQuery(query)) {
+            const auto* bin = metadata && metadata->recycleBinEnabled() ? recycleBin : nullptr;
+            collectMatchingEntries(
+                root, bin, [](const Entry* entry) { return entry && entry->hasPasskey(); }, results);
+            return results;
+        }
         if (Qafl::isActive() && query.trimmed() == u"*") {
             // A bare wildcard has no terms. Preserve the selected scope and each
             // group's search setting without loading every entry's custom fields.
@@ -219,6 +233,12 @@ namespace Qafl::Layout
         }
         if (typeFromQuery(query)) {
             return DatabaseWidget::tr("No items in this category.");
+        }
+        if (Shell::isCodesQuery(query)) {
+            return DatabaseWidget::tr("No one-time codes yet.");
+        }
+        if (Shell::isPasskeysQuery(query)) {
+            return DatabaseWidget::tr("No passkeys yet.");
         }
         return defaultText;
     }

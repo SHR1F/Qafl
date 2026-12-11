@@ -93,9 +93,18 @@ namespace
     // QAFL-HOOK: a test run must never rewrite the owner's real browser registrations.
     // ctest sets QAFL_NATIVE_MESSAGING_TEST_ROOT for every test. When it is set, registry
     // keys move under HKCU\Software\QaflTests\ and manifest files under that folder.
+    // A test binary started by hand (outside ctest) has no such variable, so any executable
+    // whose name starts with "test" is treated as a test run and redirected to a temp folder.
     QString nativeMessagingTestRoot()
     {
-        return qEnvironmentVariable("QAFL_NATIVE_MESSAGING_TEST_ROOT");
+        const auto root = qEnvironmentVariable("QAFL_NATIVE_MESSAGING_TEST_ROOT");
+        if (!root.isEmpty()) {
+            return root;
+        }
+        static const bool isTestBinary = QFileInfo(QCoreApplication::applicationFilePath())
+                                             .baseName()
+                                             .startsWith(QStringLiteral("test"), Qt::CaseInsensitive);
+        return isTestBinary ? QDir::tempPath() + QStringLiteral("/qafl-native-messaging-tests") : QString();
     }
 
     QString redirectRegistryForTests(const QString& key)

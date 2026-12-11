@@ -16,6 +16,31 @@ class QWidget;
 
 namespace Qafl::Shell
 {
+    // Internal sidebar search queries (vault-wide, like Layout::typeQuery).
+    QString codesQuery();
+    QString passkeysQuery();
+    bool isCodesQuery(const QString& query);
+    bool isPasskeysQuery(const QString& query);
+
+    // D1 browser status row: dotKind 0 = muted, 1 = accent, 2 = success.
+    struct BrowserStatusInfo
+    {
+        QString text;
+        int dotKind = 0;
+    };
+    BrowserStatusInfo browserStatusInfo(bool enabled, int activeProxies, const QString& browserName);
+
+    // D1 sync chip: kind 0 = synced, 1 = syncing, 2 = paused, 3 = error.
+    // syncState is a Qafl::Cloud::SyncState value.
+    struct SyncChipInfo
+    {
+        bool visible = false;
+        int kind = 2;
+        QString text;
+        QString toolTip;
+    };
+    SyncChipInfo syncChipInfo(int syncState, bool configured, const QString& lastError);
+
     void install(MainWindow* window, DatabaseTabWidget* tabs);
     bool moveFocus(MainWindow* window, DatabaseWidget* database, bool next);
     void insertSidebarInFocusOrder(QList<QWidget*>& sequence, QWidget* groupView);

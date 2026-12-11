@@ -1,53 +1,158 @@
 // @vitest-environment jsdom
 
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { defaults } from '../src/shared/messages';
+import type { GeneratorOptions } from '../src/shared/contract';
+import {
+  entry,
+  fakeBackground,
+  installChrome,
+  mountPopupDom,
+  unlockedSession,
+} from './popupHarness';
 
-const state = {
-  connection: 'connected', vaultName: 'Vault', id: 'pair', settings: { ...defaults },
-};
-let stored: Record<string, unknown> = { popupView: 'generator' };
+let fake: ReturnType<typeof fakeBackground>;
+let close: ReturnType<typeof vi.fn>;
+let writeText: ReturnType<typeof vi.fn>;
+
+const generated: GeneratorOptions[] = [];
 
 beforeAll(async () => {
   vi.resetModules();
-  document.body.innerHTML = '<header id="toolbar"></header><nav id="tabs" role="tablist"></nav>'
-    + '<main id="panel"></main><div id="feedback" role="status" aria-live="polite" hidden></div>';
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false, media: '', onchange: null,
-    addEventListener: () => {}, removeEventListener: () => {},
-    addListener: () => {}, removeListener: () => {}, dispatchEvent: () => true,
-  }));
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} }, configurable: true });
-  Object.defineProperty(window, 'close', { value: vi.fn(), configurable: true });
-  vi.stubGlobal('chrome', {
-    runtime: {
-      id: 'fixture', getURL: (path: string) => 'chrome-extension://fixture/' + path,
-      sendMessage: async (message: { type: string }) => message.type === 'matches'
-        ? { ok: true, value: { entries: [], url: 'https://site.example/sign-in', host: 'site.example', tabId: 42, state } }
-        : { ok: true, value: state },
-      onMessage: { addListener: () => {} }, openOptionsPage: async () => {},
-    },
-    storage: {
-      local: {
-        get: async (key: string) => ({ [key]: stored[key] }),
-        remove: async (key: string) => { delete stored[key]; },
-        set: async () => {},
-      },
-    },
-    tabs: {
-      get: async () => ({ id: 42, title: 'Example sign in' }),
-      onActivated: { addListener: () => {} }, onUpdated: { addListener: () => {} },
+  mountPopupDom();
+  window.location.hash = '#generator';
+  fake = fakeBackground({
+    session: () => unlockedSession(),
+    home: { site: 'example.com', forSite: [entry('uuid-alice')], favorites: [], recent: [] },
+    generate: options => {
+      generated.push(structuredClone(options));
+      return options.mode === 'passphrase'
+        ? { password: 'Rivera-Cobalt-Harbor-Tundra', strengthBits: 64 }
+        : { password: 'Ab3#xY9kLm2$pQ7wZx4vN8sD', strengthBits: 96 };
     },
   });
+  const installed = installChrome(fake);
+  close = installed.close;
+  writeText = installed.writeText;
   await import('../src/popup/popup');
-  await vi.waitFor(() => expect(document.getElementById('generator-copy')).toBeTruthy());
+  await vi.waitFor(() => expect(generated.length).toBeGreaterThan(0));
 });
 
-describe('popup generator view', () => {
-  it('opens on the generator when the generate-password command set the flag, and clears it', () => {
-    expect(document.getElementById('tab-generator')?.getAttribute('aria-selected')).toBe('true');
-    expect(document.querySelector('.secret-preview')?.textContent?.trim()).toBeTruthy();
-    expect(document.activeElement?.id).toBe('generator-copy');
-    expect(stored.popupView).toBeUndefined();
+function lastOptions(): GeneratorOptions {
+  return generated[generated.length - 1];
+}
+
+function setRange(id: string, value: string): void {
+  const range = document.querySelector<HTMLInputElement>(id)!;
+  range.value = value;
+  range.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function setNumber(id: string, value: string): void {
+  const number = document.querySelector<HTMLInputElement>(id)!;
+  number.value = value;
+  number.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function setToggle(id: string, checked: boolean): void {
+  const toggle = document.querySelector<HTMLInputElement>(id)!;
+  toggle.checked = checked;
+  toggle.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+describe('popup generator tab', () => {
+  it('opens directly from #generator with the settings defaults', async () => {
+    expect(document.querySelector('#tab-generator')?.getAttribute('aria-selected')).toBe('true');
+    expect(lastOptions()).toEqual({
+      mode: 'password', length: 20, letters: true, digits: true, symbols: true,
+      avoidLookAlikes: true, words: 4, separator: '-', capitalize: true,
+    });
+    await vi.waitFor(() =>
+      expect(document.querySelector('.gen-output')?.textContent).toContain('Ab3#'),
+    );
+  });
+
+  it('tints digits and symbols and shows a strength meter', () => {
+    const output = document.querySelector('.gen-output')!;
+    expect(output.querySelector('.pw-digit')?.textContent).toMatch(/[0-9]/);
+    expect(output.querySelector('.pw-symbol')?.textContent).toMatch(/[^A-Za-z0-9]/);
+    const meter = document.querySelector('.strength-bar')!;
+    expect(meter.getAttribute('role')).toBe('meter');
+    expect(meter.getAttribute('aria-valuenow')).toBe('96');
+    expect(meter.querySelectorAll('span.active')).toHaveLength(5);
+  });
+
+  it('maps the length slider and number field to options.length, clamped', async () => {
+    setRange('#gen-length-range', '32');
+    await vi.waitFor(() => expect(lastOptions().length).toBe(32));
+    expect(document.querySelector<HTMLInputElement>('#gen-length-number')?.value).toBe('32');
+
+    setNumber('#gen-length-number', '12');
+    await vi.waitFor(() => expect(lastOptions().length).toBe(12));
+    expect(document.querySelector<HTMLInputElement>('#gen-length-range')?.value).toBe('12');
+
+    setNumber('#gen-length-number', '500');
+    await vi.waitFor(() => expect(lastOptions().length).toBe(64));
+  });
+
+  it('maps the character toggles', async () => {
+    setToggle('#gen-digits', false);
+    await vi.waitFor(() => expect(lastOptions().digits).toBe(false));
+    setToggle('#gen-symbols', false);
+    await vi.waitFor(() => expect(lastOptions().symbols).toBe(false));
+    setToggle('#gen-avoid', false);
+    await vi.waitFor(() => expect(lastOptions().avoidLookAlikes).toBe(false));
+    setToggle('#gen-letters', false);
+    await vi.waitFor(() => expect(lastOptions().letters).toBe(false));
+  });
+
+  it('maps the passphrase controls', async () => {
+    document.querySelector<HTMLButtonElement>('#gen-mode-passphrase')!.click();
+    await vi.waitFor(() => expect(lastOptions().mode).toBe('passphrase'));
+    expect(document.querySelector('#gen-mode-passphrase')?.getAttribute('aria-pressed')).toBe('true');
+
+    setRange('#gen-words-range', '6');
+    await vi.waitFor(() => expect(lastOptions().words).toBe(6));
+
+    const separator = document.querySelector<HTMLInputElement>('#gen-separator')!;
+    separator.value = '::';
+    separator.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => expect(lastOptions().separator).toBe('::'));
+
+    setToggle('#gen-capitalise', false);
+    await vi.waitFor(() => expect(lastOptions().capitalize).toBe(false));
+    await vi.waitFor(() =>
+      expect(document.querySelector('.gen-output')?.textContent).toContain('Rivera'),
+    );
+  });
+
+  it('regenerates on demand and persists the options through setSettings', async () => {
+    const before = generated.length;
+    document.querySelector<HTMLButtonElement>('#gen-regenerate')!.click();
+    await vi.waitFor(() => expect(generated.length).toBeGreaterThan(before));
+    await vi.waitFor(() =>
+      expect(fake.calls('setSettings').some(call =>
+        JSON.stringify(call).includes('"mode":"passphrase"'),
+      )).toBe(true),
+    );
+  });
+
+  it('copies locally and fills through fillGenerated, then closes', async () => {
+    document.querySelector<HTMLButtonElement>('#gen-mode-password')!.click();
+    await vi.waitFor(() => expect(lastOptions().mode).toBe('password'));
+    await vi.waitFor(() =>
+      expect(document.querySelector('.gen-output')?.textContent).toContain('Ab3#'),
+    );
+    document.querySelector<HTMLButtonElement>('#gen-copy')!.click();
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('Ab3#xY9kLm2$pQ7wZx4vN8sD'));
+    expect(document.querySelector('#popup-toast')?.textContent).toBe('Copied');
+
+    close.mockClear();
+    document.querySelector<HTMLButtonElement>('#gen-fill')!.click();
+    await vi.waitFor(() =>
+      expect(fake.calls('fillGenerated')).toContainEqual({
+        type: 'fillGenerated', tabId: 7, password: 'Ab3#xY9kLm2$pQ7wZx4vN8sD',
+      }),
+    );
+    await vi.waitFor(() => expect(close).toHaveBeenCalled());
   });
 });

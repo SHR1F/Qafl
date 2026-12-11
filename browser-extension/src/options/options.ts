@@ -1,187 +1,266 @@
-import { defaults, request } from '../shared/messages';
-import type { FrameMessage, Language, Settings, Theme, ViewState } from '../shared/messages';
-import type { MessageKey } from '../shared/i18n';
-import { appearance, button, darkScheme, icon, localizer, node, statusDot } from '../shared/ui';
-import type { ClipboardClear } from '../shared/messages';
+// Copyright (C) 2026 Qafl contributors
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+import {
+  request,
+  type BackgroundEvent,
+  type SessionState,
+  type Settings,
+} from '../shared/contract';
+import type { Language } from '../shared/messages';
+import { makeTranslator, type OptionsKey, type Translator } from './strings';
 
 const main = document.querySelector<HTMLElement>('#settings')!;
 const feedback = document.querySelector<HTMLElement>('#feedback')!;
-let view: ViewState = { connection: 'disconnected', vaultName: '', id: '', settings: defaults };
-let working = true;
-let timer: ReturnType<typeof setTimeout> | undefined;
-let commands: chrome.commands.Command[] = [];
-render();
-void request<ViewState>({ type: 'state' }).then(state => { view = state; }).catch(showError).finally(() => {
-  working = false;
-  render();
-});
-void (async () => {
-  try {
-    commands = await chrome.commands?.getAll() ?? [];
-  } catch {
-    commands = [];
-  }
-  render();
-})();
 
-function showError() {
-  feedback.textContent = localizer(view.settings)('error');
-  feedback.hidden = false;
-  clearTimeout(timer);
-  timer = setTimeout(() => { feedback.hidden = true; }, 3500);
+function detectLanguage(): Language {
+  const ui = (globalThis as { chrome?: { i18n?: { getUILanguage?: () => string } } })
+    .chrome?.i18n?.getUILanguage?.();
+  return (ui ?? navigator.language ?? 'en').toLowerCase().startsWith('ar') ? 'ar' : 'en';
 }
 
-async function change(operation: () => Promise<ViewState>, focusId: string) {
+const language = detectLanguage();
+const t: Translator = makeTranslator(language);
+
+let session: SessionState | null = null;
+let settings: Settings | null = null;
+let commands: chrome.commands.Command[] = [];
+let working = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+function applyTheme(): void {
+  document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches
+    ? 'dark'
+    : 'light';
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className = '',
+  ...children: (Node | string)[]
+): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  element.append(...children);
+  return element;
+}
+
+function showError(): void {
+  feedback.textContent = t('error');
+  feedback.hidden = false;
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    feedback.hidden = true;
+  }, 3500);
+}
+
+async function patch(patchValue: Partial<Settings>, focusId?: string): Promise<void> {
   if (working) return;
   working = true;
   render();
   try {
-    view = await operation();
+    settings = await request('setSettings', { patch: patchValue });
   } catch {
     showError();
   } finally {
     working = false;
     render();
-    document.getElementById(focusId)?.focus();
+    if (focusId) document.getElementById(focusId)?.focus();
   }
 }
 
-function card(title: string, graphic: 'link' | 'settings' | 'key' | 'globe', ...rows: HTMLElement[]) {
-  return node('section', 'card', node('h2', '', icon(graphic), title), ...rows);
+function section(title: OptionsKey, ...rows: HTMLElement[]): HTMLElement {
+  return el('section', 'card', el('h2', 'card-title', t(title)), ...rows);
 }
 
-function render() {
-  const t = localizer(view.settings);
-  appearance(document.documentElement, view.settings);
-  document.title = t('brand') + ' · ' + t('settings');
-  const status = node('strong', '', statusDot(view.connection), t(view.connection));
-  const pairing = node('div', 'connection-meta', status);
-  if (view.vaultName || view.id) {
-    if (view.vaultName) pairing.append(node('span', '', view.vaultName));
-    if (view.id) pairing.append(node('small', '', t('vaultId') + ' ', node('bdi', 'tech', view.id)));
+function toggle(
+  id: string,
+  key: 'fieldIcon' | 'openMenuOnFocus' | 'offerToSave',
+  label: OptionsKey,
+): HTMLElement {
+  const input = el('input', 'setting-toggle');
+  input.id = id;
+  input.type = 'checkbox';
+  input.checked = settings?.[key] ?? false;
+  input.disabled = working || !settings;
+  input.addEventListener('change', () => void patch({ [key]: input.checked }, id));
+  const text = el('label', '', t(label));
+  text.htmlFor = id;
+  return el('div', 'row', text, input);
+}
+
+function siteList(
+  heading: OptionsKey,
+  headingId: string,
+  sites: string[],
+  emptyText: OptionsKey,
+  patchFor: (sites: string[]) => Partial<Settings>,
+): HTMLElement[] {
+  const title = el('h3', 'list-title', t(heading));
+  title.id = headingId;
+  title.tabIndex = -1;
+  if (!sites.length) {
+    return [el('div', 'row', el('p', 'empty', t(emptyText)))];
   }
+  return [
+    el('div', 'row list-heading-row', title),
+    ...sites.map(site => {
+      const remove = el('button', 'ghost remove-site', t('remove'));
+      remove.type = 'button';
+      remove.setAttribute('aria-label', t('removeSite', { site }));
+      remove.disabled = working;
+      remove.addEventListener('click', () =>
+        void patch(patchFor(sites.filter(item => item !== site)), headingId),
+      );
+      return el('div', 'row', el('bdi', 'site tech', site), remove);
+    }),
+  ];
+}
 
-  const operation = view.connection === 'locked' ? 'unlock' : view.connection === 'unpaired' ? 'pair' : 'retry';
-  const connect = button(t(operation === 'retry' ? 'reconnect' : operation), operation === 'unlock' ? 'unlock' : 'link', 'primary');
-  const disconnect = button(t('disconnect'), undefined, 'ghost');
-  connect.id = 'connect';
-  disconnect.id = 'disconnect';
-  connect.disabled = working;
-  disconnect.disabled = working || (!view.id && view.connection === 'disconnected');
-  connect.addEventListener('click', event => {
-    if (event.isTrusted) void change(() => request({ type: operation }), connect.id);
-  });
-  disconnect.addEventListener('click', event => {
-    if (event.isTrusted) void change(() => request({ type: 'disconnect' }), connect.id);
-  });
-  const pairingRow = node('div', 'row connection', pairing, node('div', 'actions', connect, disconnect));
-  if (working) status.append(node('span', 'visually-hidden', t('working')));
+function commandLabel(command: chrome.commands.Command): string {
+  if (command.name === '_execute_action') return t('shortcutOpenPopup');
+  if (command.name === 'fill-login') return t('shortcutFillLogin');
+  if (command.name === 'generate-password') return t('shortcutGeneratePassword');
+  return command.description || command.name || '';
+}
 
-  function preferences(patch: Partial<Settings>, focusId: string) {
-    void change(() => request({ type: 'preferences', patch }), focusId);
-  }
+function valueRow(label: OptionsKey, value: string): HTMLElement {
+  return el('div', 'row', el('span', 'row-label', t(label)), el('span', 'row-value tech', value));
+}
 
-  function select<K extends 'theme' | 'language'>(key: K, values: [Settings[K], MessageKey][]) {
-    const label = node('label', '', t(key));
-    const select = node('select');
-    label.htmlFor = select.id = key;
-    select.disabled = working;
-    for (const [value, name] of values) {
-      const option = node('option', '', t(name));
-      option.value = value;
-      select.append(option);
-    }
-    select.value = view.settings[key];
-    select.addEventListener('change', () => preferences({ [key]: select.value }, key));
-    return node('div', 'row', label, select);
-  }
+function render(): void {
+  applyTheme();
+  document.title = `${t('brand')} · ${t('settingsTitle')}`;
+  main.replaceChildren();
 
-  function toggle(key: 'inline' | 'save' | 'otp' | 'passkeys' | 'autoSubmit', label: MessageKey, caption?: MessageKey) {
-    const control = node('input');
-    control.type = 'checkbox';
-    control.id = key;
-    control.setAttribute('role', 'switch');
-    control.disabled = working;
-    control.checked = view.settings[key];
-    control.addEventListener('change', () => preferences({ [key]: control.checked }, key));
-    const text = node('label', '', t(label));
-    text.htmlFor = key;
-    if (caption) {
-      const hint = node('small', 'caption', t(caption));
-      hint.id = key + '-hint';
-      text.append(hint);
-      control.setAttribute('aria-describedby', hint.id);
-    }
-    return node('div', 'row', text, node('span', 'toggle', control, node('span', 'track')));
-  }
+  const pageTitle = el(
+    'div',
+    'page-title',
+    el('h1', '', t('settingsTitle')),
+    el('p', '', t('brand')),
+  );
+  main.append(pageTitle);
 
-  const themes: [Theme, MessageKey][] = [['system', 'system'], ['light', 'light'], ['dark', 'dark']];
-  const languages: [Language, MessageKey][] = [['en', 'english'], ['ar', 'arabic']];
-  const clearRow = (() => {
-    const label = node('label', '', t('clipboardClearTitle'));
-    const select = node('select');
-    label.htmlFor = select.id = 'clipboardClear';
-    select.disabled = working;
-    for (const [value, name] of [[10, 'clearIn10'], [30, 'clearIn30'], [60, 'clearIn60'], [0, 'clearNever']] as const) {
-      const option = node('option', '', t(name));
-      option.value = String(value);
-      select.append(option);
-    }
-    select.value = String(view.settings.clipboardClear);
-    select.addEventListener('change', () => {
-      const value = Number(select.value) as ClipboardClear;
-      preferences({ clipboardClear: value }, 'clipboardClear');
-    });
-    return node('div', 'row', label, select);
-  })();
-  const exclusions = view.settings.neverAsk.map((site, index) => {
-    const remove = button(t('remove'), 'x', 'ghost');
-    remove.id = 'remove-' + index;
-    remove.setAttribute('aria-label', t('removeSite', { site }));
-    remove.disabled = working;
-    remove.addEventListener('click', event => {
-      if (event.isTrusted) preferences({ neverAsk: view.settings.neverAsk.filter(origin => site !== origin) }, 'never-title');
-    });
-    return node('div', 'row', node('span', 'origin', icon('globe'), node('bdi', 'tech', site)), remove);
-  });
-  const never = card(t('neverAsk'), 'globe', ...exclusions.length ? exclusions
-    : [node('div', 'row', node('p', 'exclusion-empty', t('noExclusions')))]);
-  const neverTitle = never.querySelector('h2')!;
-  neverTitle.id = 'never-title';
-  neverTitle.tabIndex = -1;
-  const commandLabel = (command: chrome.commands.Command) => {
-    if (command.name === '_execute_action') return t('shortcutOpenPopup');
-    if (command.name === 'fill-login') return t('shortcutFillLogin');
-    if (command.name === 'generate-password') return t('shortcutGeneratePassword');
-    return command.description || command.name || '';
-  };
-  const shortcutRows = commands.map(command => node('div', 'row',
-    node('span', '', commandLabel(command)),
-    command.shortcut?.trim()
-      ? node('kbd', 'shortcut-key tech', command.shortcut)
-      : node('span', 'caption', t('shortcutNotSet'))));
-  const manage = button(t('manageShortcuts'), undefined, 'ghost link-button');
+  main.append(
+    section(
+      'autofill',
+      toggle('field-icon', 'fieldIcon', 'fieldIcon'),
+      toggle('open-menu-on-focus', 'openMenuOnFocus', 'openMenuOnFocus'),
+      ...siteList(
+        'iconExceptions',
+        'icon-exceptions-title',
+        settings?.fieldIconOffSites ?? [],
+        'noExceptions',
+        sites => ({ fieldIconOffSites: sites }),
+      ),
+    ),
+    section(
+      'saving',
+      toggle('offer-to-save', 'offerToSave', 'offerToSave'),
+      ...siteList(
+        'neverSaveSites',
+        'never-save-title',
+        settings?.neverSaveSites ?? [],
+        'noNeverSaveSites',
+        sites => ({ neverSaveSites: sites }),
+      ),
+    ),
+    section(
+      'clipboard',
+      el(
+        'div',
+        'row',
+        el('span', 'row-label', t('clipboard')),
+        el('span', 'row-value clipboard-value', t('clipboardFollowsDesktop')),
+      ),
+    ),
+  );
+
+  const manage = el('button', 'ghost manage-shortcuts', t('manageShortcuts'));
+  manage.type = 'button';
   manage.addEventListener('click', () => {
-    void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+    void chrome.tabs?.create({ url: 'chrome://extensions/shortcuts' })?.catch(() => {});
   });
-  const shortcuts = card(t('shortcuts'), 'key',
-    ...(shortcutRows.length ? shortcutRows : [node('div', 'row', node('span', 'caption', t('shortcutNotSet')))]),
-    node('div', 'row', node('span', ''), manage));
+  main.append(
+    section(
+      'shortcuts',
+      ...(commands.length
+        ? commands.map(command =>
+            el(
+              'div',
+              'row',
+              el('span', '', commandLabel(command)),
+              command.shortcut?.trim()
+                ? el('kbd', 'shortcut-key tech', command.shortcut)
+                : el('span', 'caption', t('shortcutNotSet')),
+            ),
+          )
+        : [el('div', 'row', el('span', 'caption', t('shortcutNotSet')))]),
+      el('div', 'row', el('span', ''), manage),
+    ),
+  );
 
-  main.replaceChildren(
-    node('header', 'page-title', icon('crest', 36), node('div', '', node('h1', '', t('settings')), node('p', '', t('brand')))),
-    card(t('connection'), 'link', pairingRow),
-    card(t('appearance'), 'settings', select('theme', themes), select('language', languages)),
-    card(t('autofill'), 'key', toggle('inline', 'inlineIcon'), toggle('save', 'saveLogins'),
-      toggle('otp', 'otp'), toggle('passkeys', 'passkeys'), toggle('autoSubmit', 'autoSubmit', 'autoSubmitHint'), clearRow),
-    shortcuts,
-    never,
+  let compatibility = t('compatUnknown');
+  if (session?.compatibility === 'ok') compatibility = t('compatOk');
+  else if (session?.compatibility === 'desktopTooOld') compatibility = t('compatDesktopTooOld');
+  else if (session?.compatibility === 'extensionTooOld') compatibility = t('compatExtensionTooOld');
+  const connection =
+    session?.connection.kind === 'unlocked'
+      ? t('statusUnlocked')
+      : session?.connection.kind === 'locked'
+        ? t('statusLocked')
+        : session?.connection.kind === 'unassociated'
+          ? t('statusUnassociated')
+          : t('statusDisconnected');
+  const extensionVersion = chrome.runtime.getManifest?.().version ?? t('unknown');
+  main.append(
+    section(
+      'about',
+      valueRow('extensionVersion', extensionVersion),
+      valueRow('desktopVersion', session?.desktopVersion ?? t('unknown')),
+      valueRow('protocol', session ? String(session.protocol) : t('unknown')),
+      valueRow('compatibility', compatibility),
+      valueRow('connection', connection),
+    ),
   );
 }
 
-darkScheme().addEventListener('change', render);
-chrome.runtime.onMessage.addListener((message: FrameMessage, sender) => {
-  if (sender.id !== chrome.runtime.id || sender.tab || message?.type !== 'stateChanged') return;
-  view = message.state;
+async function boot(): Promise<void> {
+  document.documentElement.lang = language;
+  document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+  applyTheme();
+  render();
+  const [sessionResult, settingsResult] = await Promise.allSettled([
+    request('getSession', {}),
+    request('getSettings', {}),
+  ]);
+  if (sessionResult.status === 'fulfilled') session = sessionResult.value;
+  if (settingsResult.status === 'fulfilled') settings = settingsResult.value;
+  try {
+    commands = (await chrome.commands?.getAll?.()) ?? [];
+  } catch {
+    commands = [];
+  }
+  render();
+}
+
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+chrome.runtime.onMessage.addListener((message: BackgroundEvent) => {
+  if (message?.type !== 'sessionChanged') return;
+  session = message.session;
   render();
 });
+
+void boot();

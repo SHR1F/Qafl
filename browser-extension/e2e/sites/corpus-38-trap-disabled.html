@@ -1,0 +1,7 @@
+<form action="/login" method="post">
+  <label for="f1">Username</label><input id="f1" type="text" name="username" disabled>
+  <label for="f2">Email</label><input id="f2" type="email" autocomplete="email">
+  <label for="f3">Password</label><input id="f3" type="password" autocomplete="current-password">
+  <button type="submit">Sign in</button>
+</form>
+<script type="application/json" id="expect">{"intent": "login", "username": "f2", "password": "f3", "newPasswords": [], "otp": null, "otpGroup": null, "kinds": {"f1": null, "f2": "username", "f3": "password"}}</script>

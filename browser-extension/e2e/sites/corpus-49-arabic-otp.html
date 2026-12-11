@@ -1,0 +1,6 @@
+<form lang="ar" dir="rtl" action="/verify" method="post">
+  <label for="f1">رمز التحقق</label>
+  <input id="f1" type="text" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
+  <button type="submit">تأكيد</button>
+</form>
+<script type="application/json" id="expect">{"intent": "otp", "username": null, "password": null, "newPasswords": [], "otp": "f1", "otpGroup": null, "kinds": {"f1": "otp"}}</script>

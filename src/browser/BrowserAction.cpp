@@ -20,6 +20,7 @@
 #include "BrowserPasskeys.h"
 #include "BrowserSettings.h"
 #include "PasskeyUtils.h"
+#include "QaflBrowserSearch.h"
 #include "core/Global.h"
 #include "core/Tools.h"
 
@@ -45,6 +46,9 @@ static const QString BROWSER_REQUEST_ENROLL_TOTP = QStringLiteral("enroll-totp")
 static const QString BROWSER_REQUEST_REQUEST_AUTOTYPE = QStringLiteral("request-autotype");
 static const QString BROWSER_REQUEST_SET_LOGIN = QStringLiteral("set-login");
 static const QString BROWSER_REQUEST_TEST_ASSOCIATE = QStringLiteral("test-associate");
+static const QString BROWSER_REQUEST_QAFL_CAPABILITIES = QStringLiteral("qafl-capabilities");
+static const QString BROWSER_REQUEST_QAFL_SEARCH = QStringLiteral("qafl-search");
+static const QString BROWSER_REQUEST_QAFL_ENTRY = QStringLiteral("qafl-entry");
 
 QJsonObject BrowserAction::processClientMessage(QLocalSocket* socket, const QJsonObject& json)
 {
@@ -116,6 +120,12 @@ QJsonObject BrowserAction::handleAction(QLocalSocket* socket, const QJsonObject&
         return handlePasskeysRegister(json, action);
     } else if (action.compare(BROWSER_REQUEST_ENROLL_TOTP) == 0) {
         return handleEnrollTotp(json, action);
+    } else if (action.compare(BROWSER_REQUEST_QAFL_CAPABILITIES) == 0) {
+        return handleQaflCapabilities(json, action);
+    } else if (action.compare(BROWSER_REQUEST_QAFL_SEARCH) == 0) {
+        return handleQaflSearch(json, action);
+    } else if (action.compare(BROWSER_REQUEST_QAFL_ENTRY) == 0) {
+        return handleQaflEntry(json, action);
     }
 
     // Action was not recognized
@@ -672,5 +682,78 @@ QJsonObject BrowserAction::handleEnrollTotp(const QJsonObject& json, const QStri
 
     const Parameters params{{"enrolled", res.value("enrolled").toString(FALSE_STR)},
                             {"uuid", res.value("uuid").toString()}};
+    return buildResponse(action, browserRequest.incrementedNonce, params);
+}
+
+QJsonObject BrowserAction::handleQaflCapabilities(const QJsonObject& json, const QString& action)
+{
+    if (!m_associated) {
+        return getErrorReply(action, ERROR_KEEPASS_ASSOCIATION_FAILED);
+    }
+
+    const auto browserRequest = decodeRequest(json);
+    if (browserRequest.isEmpty()) {
+        return getErrorReply(action, ERROR_KEEPASS_CANNOT_DECRYPT_MESSAGE);
+    }
+
+    const auto capabilities = QaflBrowserSearch::capabilities();
+    Parameters params;
+    for (auto it = capabilities.begin(); it != capabilities.end(); ++it) {
+        params[it.key()] = it.value().toVariant();
+    }
+    return buildResponse(action, browserRequest.incrementedNonce, params);
+}
+
+QJsonObject BrowserAction::handleQaflSearch(const QJsonObject& json, const QString& action)
+{
+    if (!m_associated) {
+        return getErrorReply(action, ERROR_KEEPASS_ASSOCIATION_FAILED);
+    }
+
+    const auto browserRequest = decodeRequest(json);
+    if (browserRequest.isEmpty()) {
+        return getErrorReply(action, ERROR_KEEPASS_CANNOT_DECRYPT_MESSAGE);
+    }
+
+    const auto query = browserRequest.getString("query");
+    const int limit = browserRequest.decrypted.value(QStringLiteral("limit")).toInt(QaflBrowserSearch::DefaultLimit);
+    const auto keyList = getConnectionKeys(browserRequest);
+    const auto entries = QaflBrowserSearch::search(browserService()->getOpenDatabases(), keyList, query, limit);
+
+    const Parameters params{{"entries", entries}};
+    return buildResponse(action, browserRequest.incrementedNonce, params);
+}
+
+QJsonObject BrowserAction::handleQaflEntry(const QJsonObject& json, const QString& action)
+{
+    if (!m_associated) {
+        return getErrorReply(action, ERROR_KEEPASS_ASSOCIATION_FAILED);
+    }
+
+    const auto browserRequest = decodeRequest(json);
+    if (browserRequest.isEmpty()) {
+        return getErrorReply(action, ERROR_KEEPASS_CANNOT_DECRYPT_MESSAGE);
+    }
+
+    const auto uuid = browserRequest.getString("uuid");
+    if (!Tools::isValidUuid(uuid)) {
+        return getErrorReply(action, ERROR_KEEPASS_NO_VALID_UUID_PROVIDED);
+    }
+
+    QStringList fields;
+    for (const auto& field : browserRequest.getArray("fields")) {
+        fields.append(field.toString());
+    }
+
+    const auto result = QaflBrowserSearch::fetchEntry(
+        browserService()->getOpenDatabases(), getConnectionKeys(browserRequest), uuid, fields);
+    if (!result.found) {
+        return getErrorReply(action, ERROR_KEEPASS_NO_LOGINS_FOUND);
+    }
+
+    Parameters params;
+    for (auto it = result.fields.begin(); it != result.fields.end(); ++it) {
+        params[it.key()] = it.value().toVariant();
+    }
     return buildResponse(action, browserRequest.incrementedNonce, params);
 }
