@@ -1086,16 +1086,30 @@ mod tests {
         let b = QaflVault::unlock(fixture(), Some(b"qafl-core".to_vec()), None, 256).unwrap();
         let mine = a.items().unwrap()[0].id.clone();
         assert!(a.link_app(mine.clone(), "com.example.bank".into()).unwrap());
-        assert!(!a.link_app(mine.clone(), "com.example.bank".into()).unwrap(), "already linked");
-        assert_eq!(a.matches_for_app("com.example.bank".into()).unwrap(), vec![mine.clone()]);
+        assert!(
+            !a.link_app(mine.clone(), "com.example.bank".into()).unwrap(),
+            "already linked"
+        );
+        assert_eq!(
+            a.matches_for_app("com.example.bank".into()).unwrap(),
+            vec![mine.clone()]
+        );
 
         // The same file changed on another device.
         let theirs_id = b.items().unwrap()[1].id.clone();
-        assert!(b.link_app(theirs_id.clone(), "org.example.mail".into()).unwrap());
+        assert!(b
+            .link_app(theirs_id.clone(), "org.example.mail".into())
+            .unwrap());
         let view = a.merge_file(b.save().unwrap(), 256).unwrap();
         assert!(view.changed);
-        assert_eq!(a.matches_for_app("org.example.mail".into()).unwrap(), vec![theirs_id]);
-        assert_eq!(a.matches_for_app("com.example.bank".into()).unwrap(), vec![mine]);
+        assert_eq!(
+            a.matches_for_app("org.example.mail".into()).unwrap(),
+            vec![theirs_id]
+        );
+        assert_eq!(
+            a.matches_for_app("com.example.bank".into()).unwrap(),
+            vec![mine]
+        );
         // Merging the same copy again changes nothing.
         assert!(!a.merge_file(b.save().unwrap(), 256).unwrap().changed);
     }
