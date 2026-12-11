@@ -41,6 +41,9 @@ enum KeyPart {
 #[derive(Clone, PartialEq, Eq)]
 pub struct CompositeKey {
     parts: Vec<KeyPart>,
+    /// A raw composite key restored with [`CompositeKey::from_raw`]
+    /// (for example after a biometric unlock); replaces the parts.
+    raw: Option<Zeroizing<[u8; 32]>>,
 }
 
 impl std::fmt::Debug for CompositeKey {
@@ -53,7 +56,30 @@ impl CompositeKey {
     /// An empty composite key (its raw key is SHA-256 of nothing,
     /// matching KeePassXC databases opened with no credentials).
     pub fn new() -> Self {
-        Self { parts: Vec::new() }
+        Self {
+            parts: Vec::new(),
+            raw: None,
+        }
+    }
+
+    /// A composite key from its raw form, as [`CompositeKey::raw_bytes`]
+    /// returned it. The phone keeps this (wrapped by an Android
+    /// Keystore key that needs a biometric) so a biometric unlock still
+    /// runs the vault's key derivation (MOBILE.md §7).
+    pub fn from_raw(raw: &[u8; 32]) -> Self {
+        let mut stored = Zeroizing::new([0u8; 32]);
+        stored.copy_from_slice(raw);
+        Self {
+            parts: Vec::new(),
+            raw: Some(stored),
+        }
+    }
+
+    /// The raw composite key (SHA-256 over the parts, before key
+    /// derivation). Treat it as secret: it opens the vault together
+    /// with the file.
+    pub fn raw_bytes(&self) -> Zeroizing<[u8; 32]> {
+        self.raw_key()
     }
 
     /// A composite key from a single password part. An empty
@@ -66,7 +92,7 @@ impl CompositeKey {
 
     /// Whether no parts have been added.
     pub fn is_empty(&self) -> bool {
-        self.parts.is_empty()
+        self.parts.is_empty() && self.raw.is_none()
     }
 
     /// Add a password part.
@@ -88,6 +114,9 @@ impl CompositeKey {
 
     /// The raw composite key: SHA-256 over the part bytes in order.
     pub(crate) fn raw_key(&self) -> Zeroizing<[u8; 32]> {
+        if let Some(raw) = &self.raw {
+            return raw.clone();
+        }
         let mut hasher = Sha256::new();
         for part in &self.parts {
             match part {

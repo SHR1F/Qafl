@@ -238,3 +238,101 @@ fn heavy_kdf_is_refused_before_deriving() {
         "no key derivation ran"
     );
 }
+
+#[test]
+fn safety_check_like_the_desktop() {
+    use qafl_core::safety::{analyze, Weakness};
+    let mut vault = corpus::base();
+    let now = corpus::at(60 * 24 * 400);
+    // Two unrelated sites share a password; two Google sites share one.
+    corpus::add_entry(
+        &mut vault,
+        1,
+        login(
+            90,
+            "Shop",
+            "a",
+            "same-Passw0rd!x7",
+            "https://shop.example",
+            1,
+        ),
+    );
+    corpus::add_entry(
+        &mut vault,
+        1,
+        login(
+            91,
+            "Forum",
+            "b",
+            "same-Passw0rd!x7",
+            "https://forum.example",
+            2,
+        ),
+    );
+    corpus::add_entry(
+        &mut vault,
+        1,
+        login(
+            92,
+            "Gmail",
+            "c",
+            "g00gle-Family#Pw9",
+            "https://mail.google.com",
+            3,
+        ),
+    );
+    corpus::add_entry(
+        &mut vault,
+        1,
+        login(
+            93,
+            "YouTube",
+            "c",
+            "g00gle-Family#Pw9",
+            "https://youtube.com",
+            4,
+        ),
+    );
+    // A site from the 2FA directory without a code.
+    corpus::add_entry(
+        &mut vault,
+        1,
+        login(
+            94,
+            "1Password",
+            "d",
+            "kX9#mQ2$vL7@pR4!",
+            "https://1password.com",
+            5,
+        ),
+    );
+    // Expired.
+    let mut expired = login(95, "Old VPN", "e", "Zq8!rT3#wY6$uI1@", "", 6);
+    expired.times.expires = true;
+    expired.times.expiry_time = corpus::at(60 * 24 * 399);
+    corpus::add_entry(&mut vault, 1, expired);
+    let report = analyze(&vault, now);
+
+    assert_eq!(report.reused, vec![vec![id(90), id(91)]]);
+    assert_eq!(report.reused_with(&id(90)), 1);
+    assert_eq!(
+        report.reused_with(&id(92)),
+        0,
+        "one sign-in family is not reuse"
+    );
+    assert!(report.no_code.contains(&id(94)));
+    assert!(
+        !report.no_code.contains(&id(106)),
+        "GitHub already has a code"
+    );
+    assert_eq!(report.expired, vec![id(95)]);
+    assert_eq!(
+        report.weakness(&id(101)),
+        Some(Weakness::VeryWeak),
+        "m-1 is very weak"
+    );
+    assert!(report.old.contains(&id(101)), "unchanged for over a year");
+    let score = report.score.unwrap();
+    assert!(score < 60, "{score}");
+    assert!(report.attention >= 8);
+}

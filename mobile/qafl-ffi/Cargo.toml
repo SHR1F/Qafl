@@ -1,0 +1,31 @@
+[package]
+name = "qafl-ffi"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+description = "UniFFI bindings from the Qafl Rust core to the Android app"
+publish = false
+
+[lib]
+name = "qafl_ffi"
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "uniffi-bindgen.rs"
+
+[dependencies]
+qafl-core = { path = "../qafl-core" }
+thiserror = "2.0.21"
+uniffi = { version = "0.33.0", features = ["cli"] }
+uuid = "1.29.3"
+zeroize = "1.9.2"
+zeroizing-alloc = "0.1.1"
+
+[profile.release]
+debug = false
+lto = true
+codegen-units = 1
+opt-level = "s"
+strip = "debuginfo"
+panic = "unwind"

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 Qafl contributors
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 2 or (at your option)
+    version 3 of the License.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+-->
+<!-- The ق crest from docs/design/qafl-logo/qafl-app.svg (256 units), centred in
+     the 108 dp adaptive icon's 66 dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.2578"
+        android:scaleY="0.2578"
+        android:translateX="21"
+        android:translateY="21">
+        <path
+            android:pathData="M138,104 a28,28 0 1,0 56,0 a28,28 0 1,0 -56,0"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="26" />
+        <path
+            android:pathData="M194,104 V146 A66,66 0 0,1 62,146 V128"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="28"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M124,44 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0"
+            android:fillColor="#FFFFFF" />
+        <path
+            android:pathData="M168,44 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0"
+            android:fillColor="#FFFFFF" />
+    </group>
+</vector>

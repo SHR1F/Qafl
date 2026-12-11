@@ -43,6 +43,16 @@ impl KdbxTime {
         self.0
     }
 
+    /// Seconds since 1970-01-01T00:00:00Z.
+    pub const fn to_unix(self) -> i64 {
+        self.0 - SECONDS_YEAR1_TO_UNIX
+    }
+
+    /// A time from seconds since 1970-01-01T00:00:00Z.
+    pub const fn from_unix(seconds: i64) -> Self {
+        Self(seconds.saturating_add(SECONDS_YEAR1_TO_UNIX))
+    }
+
     /// The current UTC time.
     pub fn now() -> Self {
         match SystemTime::now().duration_since(UNIX_EPOCH) {
