@@ -204,6 +204,9 @@ class QaflAutofillService : AutofillService() {
     private class InlineRequest(request: FillRequest) {
         private val specs: List<InlinePresentationSpec> = request.inlineSuggestionsRequest?.inlinePresentationSpecs.orEmpty()
 
+        // InlineSuggestionUi's Content has no public way to hand Android its Slice; reading
+        // .slice is how AndroidX's own inline-suggestion samples do it.
+        @android.annotation.SuppressLint("RestrictedApi")
         fun presentation(service: AutofillService, title: String, subtitle: String, index: Int, attribution: PendingIntent?): InlinePresentation? {
             if (specs.isEmpty()) return null
             val spec = specs[minOf(index, specs.lastIndex)]
