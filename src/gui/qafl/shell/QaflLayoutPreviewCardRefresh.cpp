@@ -188,13 +188,13 @@ namespace Qafl::Layout
             }
             m_handledAttributes.clear();
             clearDynamicRows();
-            rebuildMetaTags(nullptr);
+            rebuildContextChips(nullptr);
+            refreshSubtitle(nullptr);
             m_notesExpanded = false;
             m_title.clear();
             m_fullTitle.clear();
             m_path.clear();
             m_pathParts.clear();
-            m_groupPath->setRawText({});
             m_ui->entryTitleLabel->setRawText({});
         }
 
@@ -246,8 +246,8 @@ namespace Qafl::Layout
                 m_ui->entryTabWidget->setCurrentIndex(0);
             }
             m_ui->groupTabWidget->setDocumentMode(cards);
-            m_ui->entryIcon->setFixedSize(cards ? Metrics::s(48) : Metrics::s(24),
-                                          cards ? Metrics::s(48) : Metrics::s(24));
+            m_ui->entryIcon->setFixedSize(cards ? Metrics::s(56) : Metrics::s(24),
+                                          cards ? Metrics::s(56) : Metrics::s(24));
             m_ui->groupIcon->setFixedSize(cards ? Metrics::s(32) : Metrics::s(24),
                                           cards ? Metrics::s(32) : Metrics::s(24));
 
@@ -293,13 +293,13 @@ namespace Qafl::Layout
                 m_ui->entryHorizontalLayout->removeWidget(m_favorite);
                 m_ui->entryCloseButton->hide();
                 m_topBarActions->insertWidget(0, m_fill, 0, Qt::AlignVCenter);
-                m_trailingActions->addWidget(m_favorite, 0, Qt::AlignVCenter);
+                m_identityLayout->addWidget(m_favorite, 0, Qt::AlignVCenter);
                 m_trailingActions->addWidget(m_more, 0, Qt::AlignVCenter);
 
                 m_ui->horizontalLayout->removeWidget(m_ui->entryIcon);
                 m_ui->horizontalLayout->removeWidget(m_ui->entryTitleLabel);
                 m_ui->entryTitleLabel->setMinimumWidth(0);
-                m_titleLayout->insertWidget(0, m_ui->entryIcon, 0, Qt::AlignTop);
+                m_identityLayout->insertWidget(0, m_ui->entryIcon, 0, Qt::AlignVCenter);
                 m_heroText->insertWidget(0, m_ui->entryTitleLabel);
 
                 // Capture upstream grids and place fields into Cards containers.
@@ -447,13 +447,15 @@ namespace Qafl::Layout
                 m_ui->gridLayout->setRowStretch(3, 1);
 
                 m_topBar->hide();
-                m_groupPath->hide();
-                m_folderIcon->hide();
+                refreshSubtitle(nullptr);
+                if (m_chipsHost) {
+                    m_chipsHost->hide();
+                }
                 m_favorite->show();
-                m_trailingActions->removeWidget(m_favorite);
+                m_identityLayout->removeWidget(m_favorite);
                 m_topBarActions->removeWidget(m_fill);
                 m_trailingActions->removeWidget(m_more);
-                m_titleLayout->removeWidget(m_ui->entryIcon);
+                m_identityLayout->removeWidget(m_ui->entryIcon);
                 m_heroText->removeWidget(m_ui->entryTitleLabel);
                 m_ui->horizontalLayout->addWidget(m_ui->entryIcon);
                 m_ui->horizontalLayout->addWidget(m_ui->entryTitleLabel);
@@ -779,9 +781,11 @@ namespace Qafl::Layout
         void PreviewCard::refreshStaticIcons()
         {
             const auto colors = current();
-            m_folderIcon->setPixmap(
-                icons()->icon(QStringLiteral("document-open"), true, QColor(colors.textPlaceholder))
-                    .pixmap(m_folderIcon->size(), m_folderIcon->devicePixelRatioF()));
+            if (m_folderChipIcon) {
+                m_folderChipIcon->setPixmap(
+                    icons()->icon(QStringLiteral("folder"), true, QColor(colors.textSecondary))
+                        .pixmap(m_folderChipIcon->size(), m_folderChipIcon->devicePixelRatioF()));
+            }
             m_largeTypePassword->setIcon(
                 icons()->icon(QStringLiteral("monitor"), true, QColor(colors.textSecondary)));
             if (m_passkeyPlate) {

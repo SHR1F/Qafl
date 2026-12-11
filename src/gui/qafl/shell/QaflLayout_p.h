@@ -82,6 +82,7 @@
 #include <QHeaderView>
 #include <QIconEngine>
 #include <QKeyEvent>
+#include <QLayout>
 #include <QLineEdit>
 #include <QListView>
 #include <QLocale>
@@ -89,6 +90,7 @@
 #include <QMouseEvent>
 #include <QMimeData>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPushButton>
 #include <QSettings>
 #include <QRegularExpressionValidator>
@@ -1125,6 +1127,447 @@ namespace Qafl::Layout
             }
         };
 
+        class SubtitleLinkLabel final : public ElidedLabel
+        {
+        public:
+            explicit SubtitleLinkLabel(QWidget* parent)
+                : ElidedLabel(parent)
+            {
+                setTextFormat(Qt::PlainText);
+                setTextInteractionFlags(Qt::NoTextInteraction);
+                setCursor(Qt::PointingHandCursor);
+                setFocusPolicy(Qt::TabFocus);
+                setAttribute(Qt::WA_Hover, true);
+                setElideMode(Qt::ElideRight);
+                setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+                setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+            }
+
+            void setActivateCallback(std::function<void()> callback)
+            {
+                m_activate = std::move(callback);
+            }
+
+            QSize sizeHint() const override
+            {
+                const auto margins = contentsMargins();
+                // ElidedLabel elides to width() - 2; ask for that slack (plus rounding) so a fitting text never elides.
+                const int textWidth = fontMetrics().horizontalAdvance(rawText()) + 3;
+                const int height = ElidedLabel::sizeHint().height();
+                return {textWidth + margins.left() + margins.right(), height};
+            }
+
+            QSize minimumSizeHint() const override
+            {
+                return {0, ElidedLabel::minimumSizeHint().height()};
+            }
+
+        protected:
+            bool event(QEvent* event) override
+            {
+                if (event->type() == QEvent::HoverEnter) {
+                    m_hovered = true;
+                    update();
+                } else if (event->type() == QEvent::HoverLeave) {
+                    m_hovered = false;
+                    update();
+                }
+                return ElidedLabel::event(event);
+            }
+
+            void focusInEvent(QFocusEvent* event) override
+            {
+                QLabel::focusInEvent(event);
+                update();
+            }
+
+            void focusOutEvent(QFocusEvent* event) override
+            {
+                QLabel::focusOutEvent(event);
+                update();
+            }
+
+            void mousePressEvent(QMouseEvent* event) override
+            {
+                // Mouse activation deliberately does not take focus: hiding a
+                // focused subtitle link during the next entry's refresh proved
+                // fragile. Keyboard users Tab to the link and press Enter/Space.
+                if (event->button() == Qt::LeftButton) {
+                    event->accept();
+                    return;
+                }
+                QLabel::mousePressEvent(event);
+            }
+
+            void mouseReleaseEvent(QMouseEvent* event) override
+            {
+                if (event->button() == Qt::LeftButton && rect().contains(event->pos())) {
+                    activate();
+                    event->accept();
+                    return;
+                }
+                QLabel::mouseReleaseEvent(event);
+            }
+
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter || event->key() == Qt::Key_Space)
+                    && !event->isAutoRepeat()) {
+                    activate();
+                    event->accept();
+                    return;
+                }
+                QLabel::keyPressEvent(event);
+            }
+
+            void paintEvent(QPaintEvent* event) override
+            {
+                ElidedLabel::paintEvent(event);
+                if (!isEnabled()) {
+                    return;
+                }
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing, true);
+                const auto colors = current();
+                if (hasFocus()) {
+                    painter.setPen(QPen(QColor(colors.accent), 1.0));
+                    painter.setBrush(Qt::NoBrush);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                                            Metrics::sf(Metrics::RadiusControl),
+                                            Metrics::sf(Metrics::RadiusControl));
+                }
+                if (m_hovered || hasFocus()) {
+                    const QFontMetrics metrics(font());
+                    const int textWidth = metrics.horizontalAdvance(text());
+                    if (textWidth > 0) {
+                        const int x = isRightToLeft() ? width() - textWidth : 0;
+                        const int y = (height() - metrics.height()) / 2 + metrics.ascent() + Metrics::s(2);
+                        painter.setPen(QPen(palette().color(QPalette::WindowText), 1.0));
+                        painter.drawLine(x, y, x + textWidth, y);
+                    }
+                }
+            }
+
+        private:
+            void activate()
+            {
+                if (m_activate) {
+                    m_activate();
+                }
+            }
+
+            std::function<void()> m_activate;
+            bool m_hovered = false;
+        };
+
+        class FolderChip final : public QWidget
+        {
+        public:
+            explicit FolderChip(QWidget* parent)
+                : QWidget(parent)
+            {
+                setObjectName(QStringLiteral("qaflFolderChip"));
+                setCursor(Qt::PointingHandCursor);
+                setFocusPolicy(Qt::TabFocus);
+                setAttribute(Qt::WA_Hover, true);
+                setFixedHeight(Metrics::s(20));
+                auto* layout = new QHBoxLayout(this);
+                layout->setContentsMargins(Metrics::s(Metrics::Space2), 0, Metrics::s(Metrics::Space2), 0);
+                layout->setSpacing(Metrics::s(Metrics::Space1));
+                m_icon = new QLabel(this);
+                m_icon->setObjectName(QStringLiteral("qaflFolderChipIcon"));
+                m_icon->setFixedSize(Metrics::s(14), Metrics::s(14));
+                m_icon->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+                m_text = new QLabel(this);
+                m_text->setObjectName(QStringLiteral("qaflFolderChipText"));
+                m_text->setTextFormat(Qt::PlainText);
+                m_text->setTextInteractionFlags(Qt::NoTextInteraction);
+                m_text->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+                m_text->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+                Type::apply(m_text, Type::caption);
+                setColor(m_text, &Tokens::textSecondary, {QPalette::WindowText});
+                layout->addWidget(m_icon, 0, Qt::AlignVCenter);
+                layout->addWidget(m_text, 0, Qt::AlignVCenter);
+                refreshIcon();
+                installThemeRefresh(this, [this] { refreshIcon(); });
+            }
+
+            void setText(const QString& text)
+            {
+                m_text->setText(text);
+                setAccessibleName(text);
+            }
+
+            QLabel* iconLabel() const
+            {
+                return m_icon;
+            }
+
+            void setActivateCallback(std::function<void()> callback)
+            {
+                m_activate = std::move(callback);
+            }
+
+        protected:
+            bool event(QEvent* event) override
+            {
+                if (event->type() == QEvent::HoverEnter) {
+                    m_hovered = true;
+                    update();
+                } else if (event->type() == QEvent::HoverLeave) {
+                    m_hovered = false;
+                    update();
+                }
+                return QWidget::event(event);
+            }
+
+            void focusInEvent(QFocusEvent* event) override
+            {
+                QWidget::focusInEvent(event);
+                update();
+            }
+
+            void focusOutEvent(QFocusEvent* event) override
+            {
+                QWidget::focusOutEvent(event);
+                update();
+            }
+
+            void mousePressEvent(QMouseEvent* event) override
+            {
+                if (event->button() == Qt::LeftButton) {
+                    event->accept();
+                    return;
+                }
+                QWidget::mousePressEvent(event);
+            }
+
+            void mouseReleaseEvent(QMouseEvent* event) override
+            {
+                if (event->button() == Qt::LeftButton && rect().contains(event->pos()) && m_activate) {
+                    m_activate();
+                    event->accept();
+                    return;
+                }
+                QWidget::mouseReleaseEvent(event);
+            }
+
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter || event->key() == Qt::Key_Space)
+                    && !event->isAutoRepeat() && m_activate) {
+                    m_activate();
+                    event->accept();
+                    return;
+                }
+                QWidget::keyPressEvent(event);
+            }
+
+            void paintEvent(QPaintEvent* event) override
+            {
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                const auto colors = current();
+                painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
+                painter.setBrush(QColor(m_hovered ? colors.bgControlHover : colors.bgControl));
+                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+                                        Metrics::sf(10.0),
+                                        Metrics::sf(10.0));
+                if (hasFocus()) {
+                    painter.setPen(QPen(QColor(colors.accent), 1.0));
+                    painter.setBrush(Qt::NoBrush);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5),
+                                            Metrics::sf(9.0),
+                                            Metrics::sf(9.0));
+                }
+                QWidget::paintEvent(event);
+            }
+
+        private:
+            void refreshIcon()
+            {
+                // The Qafl outline folder (same glyph as the sidebar tree), tinted to the chip's text colour.
+                QPixmap pixmap = IconTheme::outlineIcon(QStringLiteral("folder"))
+                                     .pixmap(m_icon->size(), devicePixelRatioF(), QIcon::Normal);
+                if (!pixmap.isNull()) {
+                    QPainter painter(&pixmap);
+                    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+                    painter.fillRect(pixmap.rect(), QColor(current().textSecondary));
+                }
+                m_icon->setPixmap(pixmap);
+            }
+
+            QLabel* m_icon = nullptr;
+            QLabel* m_text = nullptr;
+            std::function<void()> m_activate;
+            bool m_hovered = false;
+        };
+
+        class FlowLayout final : public QLayout
+        {
+        public:
+            FlowLayout(QWidget* parent, int horizontalSpacing, int verticalSpacing)
+                : QLayout(parent)
+                , m_horizontalSpacing(horizontalSpacing)
+                , m_verticalSpacing(verticalSpacing)
+            {
+                setContentsMargins(0, 0, 0, 0);
+            }
+
+            ~FlowLayout() override
+            {
+                clearItems();
+            }
+
+            void addItem(QLayoutItem* item) override
+            {
+                m_items.append(item);
+            }
+
+            Qt::Orientations expandingDirections() const override
+            {
+                return {};
+            }
+
+            bool hasHeightForWidth() const override
+            {
+                return true;
+            }
+
+            int heightForWidth(int width) const override
+            {
+                return doLayout(QRect(0, 0, width, 0), true);
+            }
+
+            int count() const override
+            {
+                return m_items.count();
+            }
+
+            QLayoutItem* itemAt(int index) const override
+            {
+                return m_items.value(index);
+            }
+
+            QSize minimumSize() const override
+            {
+                QSize size;
+                for (auto* item : m_items) {
+                    size = size.expandedTo(item->minimumSize());
+                }
+                const auto margins = contentsMargins();
+                size += QSize(margins.left() + margins.right(), margins.top() + margins.bottom());
+                return size;
+            }
+
+            void setGeometry(const QRect& rect) override
+            {
+                QLayout::setGeometry(rect);
+                doLayout(rect, false);
+            }
+
+            QSize sizeHint() const override
+            {
+                return minimumSize();
+            }
+
+            QLayoutItem* takeAt(int index) override
+            {
+                if (index < 0 || index >= m_items.count()) {
+                    return nullptr;
+                }
+                return m_items.takeAt(index);
+            }
+
+        private:
+            void clearItems()
+            {
+                while (!m_items.isEmpty()) {
+                    delete m_items.takeFirst();
+                }
+            }
+
+            int doLayout(const QRect& rect, bool testOnly) const
+            {
+                const auto margins = contentsMargins();
+                const int innerWidth = rect.width() - margins.left() - margins.right();
+                const bool rtl = parentWidget() && parentWidget()->isRightToLeft();
+                int x = 0;
+                int y = margins.top();
+                int lineHeight = 0;
+                for (auto* item : m_items) {
+                    if (!item->widget() || item->widget()->isHidden()) {
+                        continue;
+                    }
+                    const QSize itemSize = item->sizeHint();
+                    const int nextX = x + itemSize.width() + m_horizontalSpacing;
+                    if (x > 0 && nextX - m_horizontalSpacing > innerWidth) {
+                        x = 0;
+                        y += lineHeight + m_verticalSpacing;
+                        lineHeight = 0;
+                    }
+                    if (!testOnly) {
+                        const int itemX = rtl ? rect.x() + rect.width() - margins.right() - x - itemSize.width()
+                                              : rect.x() + margins.left() + x;
+                        item->setGeometry(QRect(itemX, y, itemSize.width(), itemSize.height()));
+                    }
+                    x = nextX;
+                    lineHeight = qMax(lineHeight, itemSize.height());
+                }
+                return y + lineHeight + margins.bottom();
+            }
+
+            QList<QLayoutItem*> m_items;
+            int m_horizontalSpacing = 0;
+            int m_verticalSpacing = 0;
+        };
+
+        inline void applyTileMask(QLabel* label)
+        {
+            if (!label || label->width() <= 0 || label->height() <= 0) {
+                return;
+            }
+            const qreal radius =
+                qMin(Metrics::sf(Metrics::RadiusContainer), qMin(label->width(), label->height()) / 2.0);
+            QPainterPath path;
+            path.addRoundedRect(QRectF(label->rect()), radius, radius);
+            label->setMask(QRegion(path.toFillPolygon().toPolygon()));
+        }
+
+        inline QString leafFolderName(const Entry* entry)
+        {
+            const auto* group = entry ? entry->group() : nullptr;
+            if (!group || !group->parentGroup()) {
+                return {};
+            }
+            if (entry->database() && entry->database()->rootGroup() == group) {
+                return {};
+            }
+            return group->name();
+        }
+
+        inline QString subtitleDomain(const Entry* entry)
+        {
+            QString host = IconTheme::normalizedOrigin(entry).host();
+            if (host.startsWith(QStringLiteral("www."), Qt::CaseInsensitive)) {
+                host = host.mid(4);
+            }
+            return host;
+        }
+
+        inline QString visibleSubtitleUsername(const Entry* entry)
+        {
+            if (!entry || !entry->attributes()) {
+                return {};
+            }
+            const auto* metadata = entry->database() ? entry->database()->metadata() : nullptr;
+            if (config()->get(Config::GUI_HideUsernames).toBool() || (metadata && metadata->protectUsername())
+                || entry->attributes()->isProtected(EntryAttributes::UserNameKey)) {
+                return {};
+            }
+            return entry->resolveMultiplePlaceholders(entry->username()).trimmed();
+        }
+
         inline void polishSidebarView(QAbstractItemView* view)
         {
             view->setFrameShape(QFrame::NoFrame);
@@ -1448,6 +1891,9 @@ namespace Qafl::Layout
         {
             // ElidedLabel can shrink below the width of its current text.
             title->setSizePolicy(QSizePolicy::Ignored, title->sizePolicy().verticalPolicy());
+            if (auto* elided = qobject_cast<ElidedLabel*>(title)) {
+                elided->setElideMode(Qt::ElideRight);
+            }
             Type::apply(title, Type::title);
             // The preview sets the entry or group pixmap on each refresh. Scale the display only.
             icon->setFixedSize(Metrics::s(24), Metrics::s(24));
@@ -2113,7 +2559,9 @@ namespace Qafl::Layout
 
             void moveDetectedNoteSecret();
 
-            void rebuildMetaTags(const Entry* entry);
+            void rebuildContextChips(const Entry* entry);
+
+            void refreshSubtitle(const Entry* entry);
 
             void rebuildCustomRows(const Entry* entry);
 
@@ -2164,16 +2612,21 @@ namespace Qafl::Layout
             QWidget* m_trailingActionsHost = nullptr;
             QHBoxLayout* m_trailingActions = nullptr;
             bool m_headerActionsStacked = false;
-            QLabel* m_itemType = nullptr;
-            QLabel* m_folderIcon = nullptr;
-            ElidedLabel* m_groupPath = nullptr;
-            QWidget* m_metaTagsHost = nullptr;
-            QHBoxLayout* m_metaTagsLayout = nullptr;
             QWidget* m_cardsContainer = nullptr;
             QVBoxLayout* m_cardsBody = nullptr;
             QWidget* m_titleWidget = nullptr;
-            QHBoxLayout* m_titleLayout = nullptr;
+            QVBoxLayout* m_titleLayout = nullptr;
+            QWidget* m_identityRow = nullptr;
+            QHBoxLayout* m_identityLayout = nullptr;
             QVBoxLayout* m_heroText = nullptr;
+            QWidget* m_subtitleHost = nullptr;
+            SubtitleLinkLabel* m_subtitleUsername = nullptr;
+            QLabel* m_subtitleSeparator = nullptr;
+            SubtitleLinkLabel* m_subtitleDomain = nullptr;
+            QLabel* m_subtitleFolder = nullptr;
+            QWidget* m_chipsHost = nullptr;
+            FlowLayout* m_chipsLayout = nullptr;
+            QPointer<QLabel> m_folderChipIcon;
             QWidget* m_rotationWrap = nullptr;
             QVBoxLayout* m_rotationLayout = nullptr;
             QPointer<Cockpit::GuidedRotationBar> m_rotationBar;

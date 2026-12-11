@@ -130,6 +130,12 @@ namespace Qafl::Layout
             if (!locked && entry) {
                 setEntryPreviewIcon(ui->entryIcon, entry);
             }
+            const int tile = Metrics::s(56);
+            if (ui->entryIcon->width() == tile && ui->entryIcon->height() == tile) {
+                applyTileMask(ui->entryIcon);
+            } else {
+                ui->entryIcon->setMask(QRegion());
+            }
         };
         QObject::connect(&Settings::changes(), &Settings::Changes::letterTilesChanged, preview, refreshEntryIcon);
         IconTheme::watchDatabaseIcons(preview, [ui, &group, &locked, refreshEntryIcon] {
