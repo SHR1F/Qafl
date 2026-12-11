@@ -245,6 +245,8 @@ private fun MainTabs(controller: AppController, open: OpenVault) {
                             places = vaults.associate { it.uri to controller.placeName(it.place) },
                             currentVaultUri = open.ref.uri,
                             version = BuildConfig.VERSION_NAME,
+                            showAutofill = true,
+                            autofillEnabled = autofillEnabled(context),
                         ),
                         actions = SettingsActions(
                             onChange = controller::changeSettings,
@@ -264,6 +266,11 @@ private fun MainTabs(controller: AppController, open: OpenVault) {
         QaflNavBar(controller.tab) { controller.tab = it }
     }
 }
+
+private fun autofillEnabled(context: android.content.Context): Boolean =
+    runCatching {
+        context.getSystemService(android.view.autofill.AutofillManager::class.java)?.hasEnabledAutofillServices() == true
+    }.getOrDefault(false)
 
 private fun copyName(context: android.content.Context, key: String): String = fieldLabel(context, key)
 
