@@ -1,0 +1,1019 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+//! The thin UniFFI layer between `qafl-core` and the Android app
+//! (MOBILE.md §2, "the secret boundary").
+//!
+//! - The decrypted vault lives only here, in Rust memory, inside a
+//!   [`QaflVault`]. [`QaflVault::lock`] drops it.
+//! - Lists and the item page get display data only. A password, card
+//!   number, one-time code or other protected value crosses only
+//!   through a call made for one action (copy, reveal, fill), as a byte
+//!   array that the app wipes after use. Passwords going in are byte
+//!   arrays too, wiped here after use.
+//! - Every heap allocation this library frees is zeroed first
+//!   (`zeroizing-alloc`), including the buffers UniFFI uses to hand
+//!   byte arrays to Kotlin.
+//! - Errors carry no titles, values or paths.
+
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use qafl_core::domain::{self, DomainIndex};
+use qafl_core::health::{self, Quality};
+use qafl_core::item_type::{self, TYPE_ATTRIBUTE};
+use qafl_core::model::{Entry, Group};
+use qafl_core::passgen::{self, PassphraseOptions, PasswordOptions};
+use qafl_core::safety::{self, SafetyReport};
+use qafl_core::search::{split_tags, SearchIndex};
+use qafl_core::{
+    tile, totp, Argon2Settings, Cipher, CompositeKey, Compression, Error, KdbxTime, KdfSettings,
+    Vault,
+};
+use uuid::Uuid;
+use zeroize::{Zeroize, Zeroizing};
+
+#[global_allocator]
+static ALLOCATOR: zeroizing_alloc::ZeroAlloc<std::alloc::System> =
+    zeroizing_alloc::ZeroAlloc(std::alloc::System);
+
+uniffi::setup_scaffolding!();
+
+/// Errors the app shows. None of them carries vault content.
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum QaflError {
+    /// The password or key file does not open this vault.
+    #[error("wrong password or key file")]
+    WrongKey,
+    /// The file is damaged or is not a KDBX vault.
+    #[error("the file is damaged or is not a vault")]
+    Corrupt,
+    /// KDBX 3.1 or older, or a cipher or KDF the core cannot run.
+    #[error("unsupported vault format")]
+    UnsupportedFormat,
+    /// The key derivation needs more memory than the phone allows.
+    #[error("key derivation needs {required_mib} MiB; {allowed_mib} MiB allowed")]
+    NeedsTooMuchMemory {
+        /// What the vault asks for, in MiB.
+        required_mib: u64,
+        /// What the phone allows, in MiB.
+        allowed_mib: u64,
+    },
+    /// The key file could not be read in any supported format.
+    #[error("invalid key file")]
+    InvalidKeyFile,
+    /// The vault was locked; open it again.
+    #[error("the vault is locked")]
+    Locked,
+    /// No item with that id.
+    #[error("no such item")]
+    NotFound,
+    /// Input that cannot be used (the reason is a fixed English text).
+    #[error("invalid input: {reason}")]
+    Invalid {
+        /// Why.
+        reason: String,
+    },
+}
+
+impl From<Error> for QaflError {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::InvalidKey => Self::WrongKey,
+            Error::Corrupt(_) => Self::Corrupt,
+            Error::UnsupportedVersion { .. } | Error::UnsupportedCipher | Error::UnsupportedKdf => {
+                Self::UnsupportedFormat
+            }
+            Error::KdfMemoryTooHigh {
+                required_bytes,
+                allowed_bytes,
+            } => Self::NeedsTooMuchMemory {
+                required_mib: required_bytes.div_ceil(1024 * 1024),
+                allowed_mib: allowed_bytes / (1024 * 1024),
+            },
+            Error::InvalidKeyFile(_) => Self::InvalidKeyFile,
+            Error::EntryNotFound(_) | Error::GroupNotFound(_) => Self::NotFound,
+            Error::InvalidOptions(reason) => Self::Invalid {
+                reason: reason.to_owned(),
+            },
+            Error::RandomSource(_) => Self::Invalid {
+                reason: "random source failed".to_owned(),
+            },
+        }
+    }
+}
+
+type Result<T> = std::result::Result<T, QaflError>;
+
+/// The desktop's password quality bands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum PasswordQuality {
+    /// Empty or trivial.
+    Bad,
+    /// Under 40 bits.
+    Poor,
+    /// Under 75 bits.
+    Weak,
+    /// Under 100 bits.
+    Good,
+    /// 100 bits or more.
+    Excellent,
+}
+
+impl From<Quality> for PasswordQuality {
+    fn from(quality: Quality) -> Self {
+        match quality {
+            Quality::Bad => Self::Bad,
+            Quality::Poor => Self::Poor,
+            Quality::Weak => Self::Weak,
+            Quality::Good => Self::Good,
+            Quality::Excellent => Self::Excellent,
+        }
+    }
+}
+
+/// What kind of value a field holds, for how the app shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FieldKind {
+    /// Plain text.
+    Text,
+    /// Username or email: shown left-to-right.
+    Username,
+    /// A password or other protected value: shown as dots.
+    Secret,
+    /// A web address.
+    Url,
+    /// Notes (several lines).
+    Notes,
+}
+
+/// The vault's name and size.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct VaultInfo {
+    /// Database name (may be empty).
+    pub name: String,
+    /// Items outside the recycle bin.
+    pub item_count: u32,
+    /// Argon2 memory, MiB (0 for AES-KDF).
+    pub kdf_memory_mib: u64,
+}
+
+/// One row of a list: display data only.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ItemSummary {
+    /// UUID, hyphenated.
+    pub id: String,
+    /// Title.
+    pub title: String,
+    /// The type's main visible field (username, cardholder, network...);
+    /// empty when that field is protected.
+    pub subtitle: String,
+    /// The subtitle is an address, a number or a name in Latin script
+    /// that stays left-to-right in Arabic.
+    pub subtitle_is_ltr: bool,
+    /// Host of the URL, if any.
+    pub host: Option<String>,
+    /// The `Qafl type` id (`login`, `card`, ...).
+    pub type_id: String,
+    /// The tile's letter.
+    pub tile_letter: String,
+    /// The tile's hue, 0 to 7 (the desktop palette).
+    pub tile_hue: u8,
+    /// Tagged Favorite.
+    pub favorite: bool,
+    /// Has a one-time code.
+    pub has_code: bool,
+    /// Has a KeePassXC passkey.
+    pub has_passkey: bool,
+    /// The field the row's copy button copies (`Password`, `Card number`...).
+    pub copy_key: String,
+    /// Name of the folder holding the item (empty for the root).
+    pub folder: String,
+    /// Tags other than Favorite.
+    pub tags: Vec<String>,
+    /// Last modification, Unix seconds.
+    pub modified_unix: i64,
+    /// Last use (access), Unix seconds.
+    pub used_unix: i64,
+}
+
+/// One field on the item page.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FieldView {
+    /// The attribute key (`UserName`, `Password`, `Card number`...).
+    pub key: String,
+    /// The value when it is not protected; `None` for a secret.
+    pub value: Option<String>,
+    /// Protected: the app shows dots and fetches the value on demand.
+    pub protected: bool,
+    /// How to show it.
+    pub kind: FieldKind,
+}
+
+/// A passkey saved on an item.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct PasskeyView {
+    /// The website the passkey is for.
+    pub relying_party: String,
+    /// The account name.
+    pub username: String,
+}
+
+/// Everything the item page shows, without secrets.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ItemDetail {
+    /// The list data.
+    pub summary: ItemSummary,
+    /// Fields in display order (type fields first, custom fields after).
+    pub fields: Vec<FieldView>,
+    /// The URL field, if any (not a secret unless protected).
+    pub url: Option<String>,
+    /// Notes, when not protected.
+    pub notes: Option<String>,
+    /// Notes exist but are protected.
+    pub notes_protected: bool,
+    /// The passkey, if any.
+    pub passkey: Option<PasskeyView>,
+    /// Attachment names.
+    pub attachments: Vec<String>,
+    /// Creation, Unix seconds.
+    pub created_unix: i64,
+    /// Expiry, Unix seconds, when the item expires.
+    pub expires_unix: Option<i64>,
+    /// Number of history versions.
+    pub history_count: u32,
+}
+
+/// The password's health, for the item page's strength word and note.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ItemHealth {
+    /// Strength band, `None` without a password.
+    pub quality: Option<PasswordQuality>,
+    /// How many other items share this password.
+    pub reused_with: u32,
+    /// The site supports one-time codes and none is saved.
+    pub missing_code: bool,
+}
+
+/// A one-time code. `code` and `next_code` are secrets: wipe them.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct CodeView {
+    /// The code, UTF-8.
+    pub code: Vec<u8>,
+    /// The next code (the Codes tab copies it in the last 5 seconds).
+    pub next_code: Vec<u8>,
+    /// Seconds until the next code.
+    pub remaining: u32,
+    /// Seconds per code.
+    pub period: u32,
+    /// A Steam code (5 characters, shown as is).
+    pub steam: bool,
+}
+
+/// The Safety tab's data.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct SafetyView {
+    /// 0 to 100; `None` when no item has a password.
+    pub score: Option<u8>,
+    /// Items with a password.
+    pub eligible: u32,
+    /// Items that need attention.
+    pub attention: u32,
+    /// Groups of item ids sharing a password, largest first.
+    pub reused: Vec<Vec<String>>,
+    /// Items with weak passwords.
+    pub weak: Vec<String>,
+    /// Expired items.
+    pub expired: Vec<String>,
+    /// Items expiring within 30 days.
+    pub expiring: Vec<String>,
+    /// Passwords unchanged for a year.
+    pub old: Vec<String>,
+    /// Logins for sites that offer codes, without one.
+    pub no_code: Vec<String>,
+    /// Logins for sites that offer passkeys, without one.
+    pub no_passkey: Vec<String>,
+}
+
+/// Password generator options.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct GeneratorOptions {
+    /// Length in characters.
+    pub length: u32,
+    /// a-z.
+    pub lower: bool,
+    /// A-Z.
+    pub upper: bool,
+    /// 0-9.
+    pub digits: bool,
+    /// Symbols.
+    pub symbols: bool,
+    /// Leave out look-alike characters.
+    pub exclude_look_alike: bool,
+}
+
+/// Passphrase options.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct PassphraseSettings {
+    /// Number of words.
+    pub words: u32,
+    /// Text between words.
+    pub separator: String,
+    /// Capitalise each word.
+    pub capitalize: bool,
+}
+
+struct State {
+    vault: Vault,
+    key: CompositeKey,
+    search: SearchIndex,
+    domains: DomainIndex,
+    safety: Option<SafetyReport>,
+}
+
+/// An open vault. Every method fails with [`QaflError::Locked`] after
+/// [`QaflVault::lock`].
+#[derive(uniffi::Object)]
+pub struct QaflVault {
+    state: Mutex<Option<State>>,
+}
+
+fn password_from(mut bytes: Vec<u8>) -> Result<Zeroizing<String>> {
+    let text = match std::str::from_utf8(&bytes) {
+        Ok(text) => Zeroizing::new(text.to_owned()),
+        Err(_) => {
+            bytes.zeroize();
+            return Err(QaflError::Invalid {
+                reason: "password is not UTF-8".to_owned(),
+            });
+        }
+    };
+    bytes.zeroize();
+    Ok(text)
+}
+
+fn parse_id(id: &str) -> Result<Uuid> {
+    id.parse().map_err(|_| QaflError::NotFound)
+}
+
+fn secret_bytes(value: &str) -> Vec<u8> {
+    value.as_bytes().to_vec()
+}
+
+fn recycle_bin(vault: &Vault) -> Option<Uuid> {
+    vault
+        .metadata
+        .recycle_bin_enabled
+        .then_some(vault.metadata.recycle_bin_uuid)
+        .filter(|uuid| !uuid.is_nil())
+}
+
+/// Walk entries outside the recycle bin with their group.
+fn for_each_entry<'a>(vault: &'a Vault, mut visit: impl FnMut(&'a Entry, &'a Group)) {
+    fn walk<'a>(group: &'a Group, bin: Option<Uuid>, visit: &mut impl FnMut(&'a Entry, &'a Group)) {
+        if Some(group.uuid) == bin {
+            return;
+        }
+        for entry in &group.entries {
+            visit(entry, group);
+        }
+        for child in &group.children {
+            walk(child, bin, visit);
+        }
+    }
+    walk(&vault.root_group, recycle_bin(vault), &mut visit);
+}
+
+fn find_with_group<'a>(vault: &'a Vault, uuid: &Uuid) -> Option<(&'a Entry, &'a Group)> {
+    let mut found = None;
+    for_each_entry(vault, |entry, group| {
+        if found.is_none() && &entry.uuid == uuid {
+            found = Some((entry, group));
+        }
+    });
+    found
+}
+
+fn is_hidden_key(key: &str) -> bool {
+    matches!(
+        key,
+        "Title"
+            | "URL"
+            | "Notes"
+            | TYPE_ATTRIBUTE
+            | totp::ATTRIBUTE_OTP
+            | totp::ATTRIBUTE_SEED
+            | totp::ATTRIBUTE_SETTINGS
+    ) || key.starts_with("KPEX_PASSKEY")
+        || key.starts_with("TimeOtp-")
+        || key.starts_with(domain::ADDITIONAL_URL_PREFIX)
+}
+
+fn field_protected(vault: &Vault, entry: &Entry, key: &str) -> bool {
+    let protection = &vault.metadata.memory_protection;
+    let implied = match key {
+        "Title" => protection.protect_title,
+        "UserName" => protection.protect_user_name,
+        "Password" => true,
+        "URL" => protection.protect_url,
+        "Notes" => protection.protect_notes,
+        _ => false,
+    };
+    implied || entry.fields.iter().any(|f| f.key == key && f.protected)
+}
+
+fn summary(vault: &Vault, entry: &Entry, group: &Group) -> ItemSummary {
+    let item_type = item_type::detect(entry);
+    let keys = item_type::keys(item_type);
+    let subtitle_key = keys.subtitle;
+    let subtitle = if field_protected(vault, entry, subtitle_key) || subtitle_key == "Notes" {
+        String::new()
+    } else {
+        entry.field_value(subtitle_key).unwrap_or("").to_owned()
+    };
+    let subtitle_is_ltr = matches!(
+        subtitle_key,
+        "UserName" | "Email" | "Network name" | "Hostname" | "Key ID"
+    ) || subtitle.chars().all(|c| c.is_ascii() || !c.is_alphabetic());
+    let mut copy_key = keys.secret;
+    if entry.field_value(copy_key).is_none_or(str::is_empty) && copy_key != "Password" {
+        copy_key = "Password";
+    }
+    let mut favorite = false;
+    let mut tags = Vec::new();
+    for tag in split_tags(&entry.tags) {
+        if tag.eq_ignore_ascii_case("favorite") {
+            favorite = true;
+        } else {
+            tags.push(tag.to_owned());
+        }
+    }
+    let title = entry.title();
+    ItemSummary {
+        id: entry.uuid.to_string(),
+        title: title.to_owned(),
+        subtitle,
+        subtitle_is_ltr,
+        host: domain::url_host(entry.url()),
+        type_id: item_type.id.to_owned(),
+        tile_letter: tile::letter(title),
+        tile_hue: tile::hue(title) as u8,
+        favorite,
+        has_code: totp::has_totp(entry),
+        has_passkey: item_type::passkey_info(entry).is_some(),
+        copy_key: copy_key.to_owned(),
+        folder: if group.uuid == vault.root_group.uuid {
+            String::new()
+        } else {
+            group.name.clone()
+        },
+        tags,
+        modified_unix: entry.times.last_modification_time.to_unix(),
+        used_unix: entry
+            .times
+            .last_access_time
+            .max(entry.times.last_modification_time)
+            .to_unix(),
+    }
+}
+
+fn kind_of(key: &str, protected: bool) -> FieldKind {
+    if protected {
+        return FieldKind::Secret;
+    }
+    match key {
+        "UserName" | "Email" | "Phone" | "IBAN" | "SWIFT/BIC" | "Hostname" | "Network name"
+        | "Key ID" => FieldKind::Username,
+        _ => FieldKind::Text,
+    }
+}
+
+fn detail(vault: &Vault, entry: &Entry, group: &Group) -> ItemDetail {
+    let item_type = item_type::detect(entry);
+    let mut order: Vec<&str> = Vec::new();
+    if matches!(item_type.id, "login" | "api-key" | "wifi" | "server") {
+        order.extend(["UserName", "Password"]);
+    }
+    order.extend(item_type.fields.iter().map(|f| f.name));
+    if !matches!(item_type.id, "login" | "api-key" | "wifi" | "server") {
+        order.extend(["UserName", "Password"]);
+    }
+    let mut fields = Vec::new();
+    let mut push = |key: &str| {
+        if fields.iter().any(|f: &FieldView| f.key == key) {
+            return;
+        }
+        let Some(value) = entry.field_value(key) else {
+            return;
+        };
+        if value.is_empty() {
+            return; // Empty fields are hidden in view mode.
+        }
+        let protected = field_protected(vault, entry, key);
+        fields.push(FieldView {
+            key: key.to_owned(),
+            value: (!protected).then(|| value.to_owned()),
+            protected,
+            kind: kind_of(key, protected),
+        });
+    };
+    for key in &order {
+        push(key);
+    }
+    for field in &entry.fields {
+        if !is_hidden_key(&field.key) {
+            push(&field.key);
+        }
+    }
+    let notes = entry.notes();
+    let notes_protected = !notes.is_empty() && field_protected(vault, entry, "Notes");
+    let url = entry.url();
+    ItemDetail {
+        summary: summary(vault, entry, group),
+        fields,
+        url: (!url.is_empty() && !field_protected(vault, entry, "URL")).then(|| url.to_owned()),
+        notes: (!notes.is_empty() && !notes_protected).then(|| notes.to_owned()),
+        notes_protected,
+        passkey: item_type::passkey_info(entry).map(|p| PasskeyView {
+            relying_party: p.relying_party,
+            username: p.username,
+        }),
+        attachments: entry.attachments.iter().map(|a| a.key.clone()).collect(),
+        created_unix: entry.times.creation_time.to_unix(),
+        expires_unix: entry
+            .times
+            .expires
+            .then(|| entry.times.expiry_time.to_unix()),
+        history_count: entry.history.len() as u32,
+    }
+}
+
+fn ids(list: &[Uuid]) -> Vec<String> {
+    list.iter().map(Uuid::to_string).collect()
+}
+
+/// Escape a value for the `WIFI:` QR format.
+fn wifi_escape(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for c in value.chars() {
+        if matches!(c, '\\' | ';' | ',' | ':' | '"') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+impl QaflVault {
+    fn new(vault: Vault, key: CompositeKey) -> Arc<Self> {
+        let search = SearchIndex::build(&vault);
+        let domains = DomainIndex::build(&vault);
+        Arc::new(Self {
+            state: Mutex::new(Some(State {
+                vault,
+                key,
+                search,
+                domains,
+                safety: None,
+            })),
+        })
+    }
+
+    fn lock_state(&self) -> MutexGuard<'_, Option<State>> {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn with<T>(&self, f: impl FnOnce(&mut State) -> Result<T>) -> Result<T> {
+        let mut guard = self.lock_state();
+        let state = guard.as_mut().ok_or(QaflError::Locked)?;
+        f(state)
+    }
+}
+
+#[uniffi::export]
+impl QaflVault {
+    /// Open a vault file with a password (UTF-8 bytes, wiped here) and
+    /// an optional key file. Refuses before deriving when the vault's
+    /// Argon2 memory is above `max_kdf_memory_mib`.
+    #[uniffi::constructor]
+    pub fn unlock(
+        file: Vec<u8>,
+        password: Option<Vec<u8>>,
+        key_file: Option<Vec<u8>>,
+        max_kdf_memory_mib: u64,
+    ) -> Result<Arc<Self>> {
+        let mut key = CompositeKey::new();
+        if let Some(password) = password {
+            key.add_password(&password_from(password)?);
+        }
+        if let Some(mut bytes) = key_file {
+            let added = key.add_keyfile(&bytes);
+            bytes.zeroize();
+            added?;
+        }
+        let vault = Vault::open_with_memory_limit(
+            &file,
+            &key,
+            max_kdf_memory_mib.saturating_mul(1024 * 1024),
+        )?;
+        Ok(Self::new(vault, key))
+    }
+
+    /// Open a vault file with the raw composite key that
+    /// [`QaflVault::raw_key`] returned (after a biometric unlock).
+    #[uniffi::constructor]
+    pub fn unlock_with_raw_key(
+        file: Vec<u8>,
+        mut raw_key: Vec<u8>,
+        max_kdf_memory_mib: u64,
+    ) -> Result<Arc<Self>> {
+        let Ok(raw): std::result::Result<[u8; 32], _> = raw_key.as_slice().try_into() else {
+            raw_key.zeroize();
+            return Err(QaflError::Invalid {
+                reason: "raw key must be 32 bytes".to_owned(),
+            });
+        };
+        let mut raw = Zeroizing::new(raw);
+        raw_key.zeroize();
+        let key = CompositeKey::from_raw(&raw);
+        raw.zeroize();
+        let vault = Vault::open_with_memory_limit(
+            &file,
+            &key,
+            max_kdf_memory_mib.saturating_mul(1024 * 1024),
+        )?;
+        Ok(Self::new(vault, key))
+    }
+
+    /// A new, empty vault (MOBILE.md §5.8): Argon2id with `memory_mib`
+    /// and `iterations`, ChaCha20, gzip. Save it with [`QaflVault::save`].
+    #[uniffi::constructor]
+    pub fn create(
+        name: String,
+        password: Vec<u8>,
+        memory_mib: u32,
+        iterations: u32,
+    ) -> Result<Arc<Self>> {
+        let password = password_from(password)?;
+        let kdf = KdfSettings::Argon2id(Argon2Settings {
+            salt: None,
+            version: 0x13,
+            iterations: u64::from(iterations.max(1)),
+            memory_kib: u64::from(memory_mib.max(8)) * 1024,
+            parallelism: 2,
+        });
+        let mut vault = Vault::create(Cipher::ChaCha20, Compression::GZip, kdf)?;
+        vault.metadata.name = name.clone();
+        vault.root_group.name = if name.is_empty() {
+            "Root".to_owned()
+        } else {
+            name
+        };
+        vault.metadata.recycle_bin_enabled = true;
+        Ok(Self::new(vault, CompositeKey::password(&password)))
+    }
+
+    /// Wipe the decrypted vault and the key. Every later call fails with
+    /// [`QaflError::Locked`].
+    pub fn lock(&self) {
+        let mut guard = self.lock_state();
+        *guard = None;
+    }
+
+    /// Whether [`QaflVault::lock`] was called.
+    pub fn is_locked(&self) -> bool {
+        self.lock_state().is_none()
+    }
+
+    /// The raw composite key (32 bytes, secret: the app wraps it with a
+    /// Keystore key that needs a biometric, then wipes it).
+    pub fn raw_key(&self) -> Result<Vec<u8>> {
+        self.with(|state| Ok(state.key.raw_bytes().to_vec()))
+    }
+
+    /// The encrypted file bytes to write (fresh seeds and IVs).
+    pub fn save(&self) -> Result<Vec<u8>> {
+        self.with(|state| Ok(state.vault.save(&state.key)?))
+    }
+
+    /// Name and size.
+    pub fn info(&self) -> Result<VaultInfo> {
+        self.with(|state| {
+            Ok(VaultInfo {
+                name: state.vault.metadata.name.clone(),
+                item_count: state.search.len() as u32,
+                kdf_memory_mib: state.vault.kdf_settings().memory_bytes() / (1024 * 1024),
+            })
+        })
+    }
+
+    /// Every item outside the recycle bin.
+    pub fn items(&self) -> Result<Vec<ItemSummary>> {
+        self.with(|state| {
+            let mut out = Vec::with_capacity(state.search.len());
+            for_each_entry(&state.vault, |entry, group| {
+                out.push(summary(&state.vault, entry, group))
+            });
+            Ok(out)
+        })
+    }
+
+    /// Item ids matching `query`, best first.
+    pub fn search(&self, query: String, limit: u32) -> Result<Vec<String>> {
+        self.with(|state| Ok(ids(&state.search.search(&query, limit as usize))))
+    }
+
+    /// The item page's data (no secrets).
+    pub fn item(&self, id: String) -> Result<ItemDetail> {
+        let uuid = parse_id(&id)?;
+        self.with(|state| {
+            let (entry, group) = find_with_group(&state.vault, &uuid).ok_or(QaflError::NotFound)?;
+            Ok(detail(&state.vault, entry, group))
+        })
+    }
+
+    /// One field's value for one action (copy, reveal, fill). Secret:
+    /// the app wipes the bytes after use.
+    pub fn field_value(&self, id: String, key: String) -> Result<Vec<u8>> {
+        let uuid = parse_id(&id)?;
+        self.with(|state| {
+            let entry = state
+                .vault
+                .find_entry_by_uuid(&uuid)
+                .ok_or(QaflError::NotFound)?;
+            let value = entry.field_value(&key).ok_or(QaflError::NotFound)?;
+            Ok(secret_bytes(value))
+        })
+    }
+
+    /// The item's one-time code at `unix_time`, if it has one.
+    pub fn code(&self, id: String, unix_time: u64) -> Result<Option<CodeView>> {
+        let uuid = parse_id(&id)?;
+        self.with(|state| {
+            let entry = state
+                .vault
+                .find_entry_by_uuid(&uuid)
+                .ok_or(QaflError::NotFound)?;
+            let Some(settings) = totp::from_entry(entry) else {
+                return Ok(None);
+            };
+            let (Some(now), Some(next)) = (
+                settings.code_at(unix_time),
+                settings.code_at(unix_time + u64::from(settings.period)),
+            ) else {
+                return Ok(None);
+            };
+            Ok(Some(CodeView {
+                code: secret_bytes(&now.code),
+                next_code: secret_bytes(&next.code),
+                remaining: now.remaining,
+                period: now.period,
+                steam: settings.encoder == totp::Encoder::Steam,
+            }))
+        })
+    }
+
+    /// The `WIFI:` QR payload of a Wi-Fi item (secret: it holds the
+    /// password). Made on the phone, shown as a QR code for guests.
+    pub fn wifi_qr_payload(&self, id: String) -> Result<Vec<u8>> {
+        let uuid = parse_id(&id)?;
+        self.with(|state| {
+            let entry = state
+                .vault
+                .find_entry_by_uuid(&uuid)
+                .ok_or(QaflError::NotFound)?;
+            let ssid = entry
+                .field_value("Network name")
+                .filter(|s| !s.is_empty())
+                .unwrap_or(entry.title());
+            let password = entry.password();
+            let security = match entry
+                .field_value("Security type")
+                .unwrap_or("")
+                .to_ascii_uppercase()
+            {
+                s if s.contains("WEP") => "WEP",
+                _ if password.is_empty() => "nopass",
+                _ => "WPA",
+            };
+            let payload = Zeroizing::new(format!(
+                "WIFI:T:{security};S:{};P:{};;",
+                wifi_escape(ssid),
+                wifi_escape(password)
+            ));
+            Ok(secret_bytes(&payload))
+        })
+    }
+
+    /// The Safety check at `unix_now` (cached until the vault changes).
+    pub fn safety(&self, unix_now: i64) -> Result<SafetyView> {
+        self.with(|state| {
+            if state.safety.is_none() {
+                state.safety = Some(safety::analyze(&state.vault, KdbxTime::from_unix(unix_now)));
+            }
+            let report = state.safety.as_ref().expect("computed above");
+            Ok(SafetyView {
+                score: report.score,
+                eligible: report.eligible as u32,
+                attention: report.attention as u32,
+                reused: report.reused.iter().map(|group| ids(group)).collect(),
+                weak: report.weak.iter().map(|(id, _)| id.to_string()).collect(),
+                expired: ids(&report.expired),
+                expiring: ids(&report.expiring),
+                old: ids(&report.old),
+                no_code: ids(&report.no_code),
+                no_passkey: ids(&report.no_passkey),
+            })
+        })
+    }
+
+    /// The item's password health, for its page.
+    pub fn item_health(&self, id: String, unix_now: i64) -> Result<ItemHealth> {
+        let uuid = parse_id(&id)?;
+        self.with(|state| {
+            if state.safety.is_none() {
+                state.safety = Some(safety::analyze(&state.vault, KdbxTime::from_unix(unix_now)));
+            }
+            let entry = state
+                .vault
+                .find_entry_by_uuid(&uuid)
+                .ok_or(QaflError::NotFound)?;
+            let password = entry.password();
+            let report = state.safety.as_ref().expect("computed above");
+            Ok(ItemHealth {
+                quality: (!password.is_empty()).then(|| health::quality(password).into()),
+                reused_with: report.reused_with(&uuid) as u32,
+                missing_code: report.no_code.contains(&uuid),
+            })
+        })
+    }
+
+    /// Items for a web page on `host`, best first (exact host, then the
+    /// same registrable domain).
+    pub fn matches_for_host(&self, host: String) -> Result<Vec<String>> {
+        self.with(|state| Ok(ids(&state.domains.lookup_web(&host).all())))
+    }
+
+    /// Items linked to an Android app package.
+    pub fn matches_for_app(&self, package: String) -> Result<Vec<String>> {
+        self.with(|state| Ok(ids(&state.domains.lookup_app(&package).all())))
+    }
+}
+
+/// Argon2 memory of a vault file, MiB, read without a key (0 for AES-KDF).
+#[uniffi::export]
+pub fn kdf_memory_mib(file: Vec<u8>) -> Result<u64> {
+    Ok(Vault::peek_kdf(&file)?.memory_bytes().div_ceil(1024 * 1024))
+}
+
+/// Milliseconds one Argon2id derivation takes here with these settings,
+/// to pick iterations for about one second when creating a vault.
+#[uniffi::export]
+pub fn measure_argon2_millis(memory_mib: u32, iterations: u32) -> Result<u64> {
+    let kdf = KdfSettings::Argon2id(Argon2Settings {
+        salt: None,
+        version: 0x13,
+        iterations: u64::from(iterations.max(1)),
+        memory_kib: u64::from(memory_mib.max(8)) * 1024,
+        parallelism: 2,
+    });
+    let vault = Vault::create(Cipher::ChaCha20, Compression::None, kdf)?;
+    let started = std::time::Instant::now();
+    vault.save(&CompositeKey::password("measure"))?;
+    Ok(started.elapsed().as_millis() as u64)
+}
+
+/// A new random password (UTF-8, secret).
+#[uniffi::export]
+pub fn generate_password(options: GeneratorOptions) -> Result<Vec<u8>> {
+    let password = passgen::generate_password(&PasswordOptions {
+        length: options.length as usize,
+        lower: options.lower,
+        upper: options.upper,
+        digits: options.digits,
+        symbols: options.symbols,
+        exclude_look_alike: options.exclude_look_alike,
+    })?;
+    Ok(secret_bytes(&password))
+}
+
+/// A new passphrase (UTF-8, secret).
+#[uniffi::export]
+pub fn generate_passphrase(settings: PassphraseSettings) -> Result<Vec<u8>> {
+    let phrase = passgen::generate_passphrase(&PassphraseOptions {
+        words: settings.words as usize,
+        separator: settings.separator,
+        capitalize: settings.capitalize,
+    })?;
+    Ok(secret_bytes(&phrase))
+}
+
+/// The strength band of a password (UTF-8 bytes, wiped here).
+#[uniffi::export]
+pub fn password_quality(password: Vec<u8>) -> Result<PasswordQuality> {
+    let text = password_from(password)?;
+    Ok(health::quality(&text).into())
+}
+
+/// Group a code for display: `482 913`.
+#[uniffi::export]
+pub fn format_code(code: String) -> String {
+    totp::format_code(&code)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture() -> Vec<u8> {
+        std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/data/qafl-core/rust-written.kdbx"
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn unlock_list_search_copy_lock() {
+        let vault = QaflVault::unlock(fixture(), Some(b"qafl-core".to_vec()), None, 256).unwrap();
+        let items = vault.items().unwrap();
+        assert_eq!(items.len(), 5);
+        let arabic = items.iter().find(|i| i.title == "حساب البنك").unwrap();
+        assert_eq!(arabic.tile_letter, "ح");
+        assert_eq!(
+            vault.search("حساب".into(), 10).unwrap(),
+            vec![arabic.id.clone()]
+        );
+        let detail = vault.item(arabic.id.clone()).unwrap();
+        let password = detail.fields.iter().find(|f| f.key == "Password").unwrap();
+        assert!(
+            password.protected && password.value.is_none(),
+            "no secret in the item page"
+        );
+        let mut secret = vault
+            .field_value(arabic.id.clone(), "Password".into())
+            .unwrap();
+        assert_eq!(secret, b"bank-pass-123");
+        secret.zeroize();
+        vault.lock();
+        assert!(vault.is_locked());
+        assert!(matches!(vault.items(), Err(QaflError::Locked)));
+    }
+
+    #[test]
+    fn wrong_password_and_raw_key() {
+        assert!(matches!(
+            QaflVault::unlock(fixture(), Some(b"nope".to_vec()), None, 256),
+            Err(QaflError::WrongKey)
+        ));
+        let vault = QaflVault::unlock(fixture(), Some(b"qafl-core".to_vec()), None, 256).unwrap();
+        let raw = vault.raw_key().unwrap();
+        let again = QaflVault::unlock_with_raw_key(fixture(), raw, 256).unwrap();
+        assert_eq!(again.items().unwrap().len(), 5);
+    }
+
+    #[test]
+    fn memory_limit() {
+        let heavy = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/data/KeyFileProtected.kdbx"
+        ))
+        .unwrap();
+        assert_eq!(kdf_memory_mib(heavy.clone()).unwrap(), 128);
+        assert!(matches!(
+            QaflVault::unlock(heavy, Some(b"a".to_vec()), None, 64),
+            Err(QaflError::NeedsTooMuchMemory {
+                required_mib: 128,
+                allowed_mib: 64
+            })
+        ));
+    }
+
+    #[test]
+    fn create_save_reopen() {
+        let vault = QaflVault::create("Phone".into(), b"pw".to_vec(), 8, 1).unwrap();
+        let bytes = vault.save().unwrap();
+        let reopened = QaflVault::unlock(bytes, Some(b"pw".to_vec()), None, 64).unwrap();
+        assert_eq!(reopened.info().unwrap().name, "Phone");
+    }
+
+    #[test]
+    fn wifi_payload_escapes() {
+        assert_eq!(wifi_escape(r#"my;net:"x""#), r#"my\;net\:\"x\""#);
+    }
+}

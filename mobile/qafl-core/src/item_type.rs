@@ -65,7 +65,7 @@ const fn p(name: &'static str) -> TypeField {
 }
 
 /// Every type, in the desktop's order. Index 0 is Login, the default.
-pub const ITEM_TYPES: [ItemType; 10] = [
+pub static ITEM_TYPES: [ItemType; 10] = [
     ItemType {
         id: "login",
         name: "Login",

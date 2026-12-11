@@ -148,3 +148,17 @@ open 1114.5 ms, save 1062.9 ms.
 `--release` test binary (`tests/fixtures.rs`): 2,737,612 bytes.
 A minimal linked example binary using the same library:
 2,194,940 bytes.
+
+## Safety and tiles
+
+`safety::analyze(&vault, now)` reports reused, weak, expired, expiring and
+old passwords, and which sites offer two-factor sign-in or passkeys, with the
+same score formula as the desktop Watchtower. Reuse is found through salted
+hashes that are wiped afterwards; no password leaves the function.
+
+`tile::hue` and `tile::letter` give an item's letter tile the same colour and
+letter as the desktop (FNV-1a of the title, and the Arabic article ال
+skipped).
+
+`CompositeKey::raw_bytes` and `CompositeKey::from_raw` let the phone keep the
+derived composite key under a biometric Keystore key instead of the password.

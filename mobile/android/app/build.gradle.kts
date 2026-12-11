@@ -1,0 +1,238 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import org.gradle.internal.os.OperatingSystem
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.roborazzi)
+}
+
+// The Rust core and its UniFFI bindings live next to this project.
+val repoRoot: File = rootDir.resolve("../..").canonicalFile
+val ffiDir: File = repoRoot.resolve("mobile/qafl-ffi")
+val generatedDir: File = layout.buildDirectory.dir("generated").get().asFile
+val rustJniLibs: File = generatedDir.resolve("rustJniLibs")
+val uniffiKotlin: File = generatedDir.resolve("uniffi")
+val qaflFonts: File = generatedDir.resolve("qaflFonts")
+val qaflTestFixtures: File = generatedDir.resolve("qaflTestFixtures")
+val hostLibName = when {
+    OperatingSystem.current().isWindows -> "qafl_ffi.dll"
+    OperatingSystem.current().isMacOsX -> "libqafl_ffi.dylib"
+    else -> "libqafl_ffi.so"
+}
+val hostLibDir: File = ffiDir.resolve("target/release")
+
+// Host build of the Rust library: generates the bindings and runs the
+// JVM unit tests (Robolectric loads it through JNA).
+val cargoHost by tasks.registering(Exec::class) {
+    group = "rust"
+    description = "Builds qafl-ffi for this computer (bindings and JVM tests)."
+    workingDir = ffiDir
+    commandLine("cargo", "build", "--release", "--locked", "--lib")
+    inputs.dir(ffiDir.resolve("src"))
+    inputs.dir(repoRoot.resolve("mobile/qafl-core/src"))
+    inputs.file(ffiDir.resolve("Cargo.toml"))
+    outputs.file(hostLibDir.resolve(hostLibName))
+}
+
+val uniffiBindings by tasks.registering(Exec::class) {
+    group = "rust"
+    description = "Generates the Kotlin bindings (package app.qafl.core) with UniFFI."
+    dependsOn(cargoHost)
+    workingDir = ffiDir
+    val out = uniffiKotlin
+    doFirst { out.deleteRecursively() }
+    commandLine(
+        "cargo", "run", "--locked", "--quiet", "--bin", "uniffi-bindgen", "--",
+        "generate", "--library", hostLibDir.resolve(hostLibName).absolutePath,
+        "--language", "kotlin", "--no-format", "--out-dir", out.absolutePath,
+    )
+    inputs.file(hostLibDir.resolve(hostLibName))
+    inputs.file(ffiDir.resolve("uniffi.toml"))
+    outputs.dir(out)
+}
+
+// Android builds of the Rust library, 64-bit only (MOBILE.md §2).
+val cargoNdk by tasks.registering(Exec::class) {
+    group = "rust"
+    description = "Builds qafl-ffi for arm64-v8a and x86_64 with cargo-ndk."
+    workingDir = ffiDir
+    val out = rustJniLibs
+    commandLine(
+        "cargo", "ndk", "-t", "arm64-v8a", "-t", "x86_64", "--platform", "28",
+        "-o", out.absolutePath, "build", "--release", "--locked", "--lib",
+    )
+    inputs.dir(ffiDir.resolve("src"))
+    inputs.dir(repoRoot.resolve("mobile/qafl-core/src"))
+    inputs.file(ffiDir.resolve("Cargo.toml"))
+    outputs.dir(out)
+}
+
+// IBM Plex, copied unmodified (with its licence) from the desktop's fonts.
+val copyFonts by tasks.registering(Copy::class) {
+    from(repoRoot.resolve("share/fonts/qafl")) {
+        include("IBMPlexSans-*.ttf", "IBMPlexSansArabic-*.ttf", "IBMPlexMono-*.ttf", "LICENSE.OFL.txt")
+    }
+    into(qaflFonts.resolve("fonts"))
+}
+
+// KeePassXC and core fixtures for the instrumented test.
+val copyTestFixtures by tasks.registering(Copy::class) {
+    from(repoRoot.resolve("tests/data")) {
+        include("qafl-core/rust-written.kdbx", "Format400.kdbx", "KeyFileProtected.kdbx")
+    }
+    into(qaflTestFixtures.resolve("fixtures"))
+}
+
+// Robolectric's Android 15 runtime, fetched by Gradle (cached, with retries) rather
+// than by Robolectric itself at test time.
+val robolectricRuntime: Configuration by configurations.creating
+dependencies {
+    robolectricRuntime("org.robolectric:android-all-instrumented:${libs.versions.robolectricAndroidAll.get()}")
+}
+val robolectricJars: File = generatedDir.resolve("robolectric")
+val copyRobolectricRuntime by tasks.registering(Copy::class) {
+    from(robolectricRuntime)
+    into(robolectricJars)
+}
+
+android {
+    namespace = "app.qafl"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "app.qafl"
+        minSdk = 28
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+    }
+
+    buildTypes {
+        debug {
+            // Debug builds only: no release signing config exists in this repository.
+            applicationIdSuffix = ".debug"
+        }
+        release {
+            isMinifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    sourceSets {
+        getByName("main") {
+            java.srcDir(uniffiKotlin)
+            jniLibs.srcDir(rustJniLibs)
+            assets.srcDir(qaflFonts)
+        }
+        getByName("androidTest") {
+            assets.srcDir(qaflTestFixtures)
+        }
+    }
+
+    packaging {
+        resources.excludes += setOf("META-INF/AL2.0", "META-INF/LGPL2.1")
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                it.dependsOn(cargoHost, copyRobolectricRuntime)
+                it.systemProperty("robolectric.offline", "true")
+                it.systemProperty("robolectric.dependency.dir", robolectricJars.absolutePath)
+                it.systemProperty("jna.library.path", hostLibDir.absolutePath)
+                it.systemProperty("qafl.repoRoot", repoRoot.absolutePath)
+                it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                it.maxHeapSize = "3g"
+            }
+        }
+    }
+
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = false
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn(uniffiBindings, cargoNdk, copyFonts, copyTestFixtures)
+}
+
+roborazzi {
+    outputDir.set(layout.projectDirectory.dir("src/test/screenshots"))
+}
+
+dependencies {
+    implementation(platform(libs.compose.bom))
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.process)
+    implementation(libs.androidx.fragment.ktx)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.zxing.core)
+    implementation("net.java.dev.jna:jna:${libs.versions.jna.get()}@aar")
+    debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.jna)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+}

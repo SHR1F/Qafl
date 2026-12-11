@@ -1,0 +1,5 @@
+[bindings.kotlin]
+package_name = "app.qafl.core"
+cdylib_name = "qafl_ffi"
+# Android before 13 has no java.lang.ref.Cleaner: use JNA's cleaner there.
+android = true

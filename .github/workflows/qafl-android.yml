@@ -1,4 +1,6 @@
-# Qafl for Android: the Rust core's KeePassXC compatibility checks.
+# Qafl for Android: the Rust core's KeePassXC compatibility checks, the
+# UniFFI layer, and the app itself (unit and screenshot tests, a debug APK,
+# and instrumented tests on an emulator). Debug builds only: no signing keys.
 #
 # Security model (same as qafl-ci.yml):
 # - Default token permissions are empty; each job grants only what it needs.
@@ -62,3 +64,198 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: bash scripts/merge-compat.sh "$RUNNER_TEMP/merge-compat"
+
+  ffi:
+    name: Rust bindings (qafl-ffi)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: mobile/qafl-ffi
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: mobile/qafl-ffi
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked
+
+  app:
+    name: Android app (tests, APK, emulator)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    env:
+      AVD_IMAGE: system-images;android-35;google_apis;x86_64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The emulator boots while Rust and Gradle build.
+      - name: Start an emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" --install emulator "platform-tools" "$AVD_IMAGE" | tail -n 3
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n qafl -k "$AVD_IMAGE" -d pixel_6 \
+            -p "$ANDROID_AVD_HOME/qafl.avd" --force
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          "$ANDROID_HOME/emulator/emulator" -accel-check || true
+          nohup "$ANDROID_HOME/emulator/emulator" -avd qafl -no-window -no-audio -no-boot-anim -accel on \
+            -gpu swiftshader_indirect -no-snapshot -camera-back none -camera-front none \
+            > "$RUNNER_TEMP/emulator.log" 2>&1 &
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: 1.100.1
+          targets: aarch64-linux-android, x86_64-linux-android
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: mobile/qafl-ffi
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --version 4.1.2 --locked
+
+      # Gradle's downloads (Android libraries, Robolectric's 200 MB Android
+      # runtime, the wrapper): fetched once instead of on every run, which
+      # also keeps Maven Central from rate-limiting parallel jobs.
+      - name: Cache Gradle downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: qafl-android-gradle-${{ hashFiles('mobile/android/gradle/libs.versions.toml', 'mobile/android/**/*.gradle.kts', 'mobile/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: qafl-android-gradle-
+
+      # Maven Central and the plugin portal sometimes refuse bursts of
+      # downloads from CI; fetch the plugins and Robolectric's runtime first,
+      # with retries, so a refused download doesn't fail the tests.
+      - name: Fetch Gradle plugins and the test runtime
+        working-directory: mobile/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          for attempt in 1 2 3 4; do
+            if ./gradlew --no-daemon --quiet :app:copyRobolectricRuntime; then exit 0; fi
+            echo "Download attempt $attempt failed; trying again in $((attempt * 45)) s"
+            sleep $((attempt * 45))
+          done
+          exit 1
+
+      - name: Unit tests, screenshots, lint and the debug APK
+        working-directory: mobile/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          ./gradlew --no-daemon --stacktrace \
+            testDebugUnitTest -Proborazzi.test.record=true \
+            lintDebug assembleDebug assembleDebugAndroidTest
+          sha256sum ~/.gradle/wrapper/dists/gradle-*-bin/*/gradle-*-bin.zip || true
+
+      - name: The APK asks for no network access
+        working-directory: mobile/android/app/build/outputs/apk/debug
+        run: |
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          "$aapt2" dump permissions app-debug.apk | tee "$RUNNER_TEMP/permissions.txt"
+          if grep -E "android.permission.(INTERNET|ACCESS_NETWORK_STATE)" "$RUNNER_TEMP/permissions.txt"; then
+            echo "::error::The APK requests network access"
+            exit 1
+          fi
+          ls -l app-debug.apk
+
+      - name: Instrumented tests on the emulator
+        working-directory: mobile/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          adb="$ANDROID_HOME/platform-tools/adb"
+          timeout 600 "$adb" wait-for-device
+          booted() { "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r'; }
+          for _ in $(seq 120); do [ "$(booted)" = 1 ] && break; sleep 5; done
+          if [ "$(booted)" != 1 ]; then echo "::error::The emulator did not boot"; exit 1; fi
+          "$adb" shell settings put global window_animation_scale 0
+          "$adb" shell settings put global transition_animation_scale 0
+          "$adb" shell settings put global animator_duration_scale 0
+          ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
+
+      # Also in the log, so the images can be read where artifacts can't be downloaded.
+      - name: Screenshots in the log (base64 tar)
+        if: always()
+        working-directory: mobile/android/app/src/test
+        run: |
+          if [ -d screenshots ]; then
+            echo "QAFL-SCREENSHOTS-BEGIN"
+            tar -czf - screenshots | base64 -w 0
+            echo
+            echo "QAFL-SCREENSHOTS-END"
+          fi
+
+      - name: Emulator log
+        if: failure()
+        run: |
+          tail -n 80 "$RUNNER_TEMP/emulator.log" || true
+          "$ANDROID_HOME/platform-tools/adb" devices || true
+
+      - name: Lint report
+        if: failure()
+        working-directory: mobile/android/app/build
+        run: cat intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt 2>/dev/null || true
+
+      - name: Upload the debug APK
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qafl-android-debug-apk
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: ignore
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qafl-android-screenshots
+          path: mobile/android/app/src/test/screenshots/
+          if-no-files-found: ignore
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qafl-android-reports
+          path: |
+            mobile/android/app/build/reports/
+            mobile/android/app/build/outputs/androidTest-results/
+            ${{ runner.temp }}/emulator.log
+          if-no-files-found: ignore
