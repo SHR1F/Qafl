@@ -22,16 +22,16 @@ Status column: the pull request that fixes the finding, **Open** for one still t
 | 10 | Link buttons ("Change password", "Add one-time code") are underlined at rest, with a wide gap after the "+" | Medium | Item view | #19 |
 | 11 | Dark theme: the hairlines between field rows are almost invisible | Medium | Item view (dark) | #27 |
 | 12 | Safety Check: three stacked grey buttons of different widths, and "Everything looks good" said twice | Medium | Safety Check | #27 |
-| 13 | Full item editor still looks like the upstream app: labels with colons, a square Tags box, a framed left menu, "•" in the title | Medium | Item editor | #29 (the "•" is still open) |
+| 13 | Full item editor still looks like the upstream app: labels with colons, a square Tags box, a framed left menu, "•" in the title | Medium | Item editor | #29 (the "•" kept) |
 | 13b | Arabic: the item editor's expiry date reads "36:27:14 2026 Dec 11" | Medium | Item editor (Arabic) | #29 |
 | 14 | "Fill" uses a smaller font than "Open site" and "Edit" next to it | Medium | Item view | #27 |
 | 15 | Arabic: the recent-files box reads "5أحدث ملفات", with no space | Medium | Settings › General (Arabic) | #27 |
 | 16 | Password generator: "Advanced" is in a bigger font than "Close" and "Use password" | Low | Generator | #27 |
 | 17 | Item header subtitle has uneven space around "·" ("alex.morgan  · cedar.example") | Low | Item view | #27 |
-| 18 | Quick Access: the key badges inside "Copy password Ctrl+C" draw a second border at the end of the chip | Low | Quick Access | Open |
+| 18 | Quick Access: the key badges inside "Copy password Ctrl+C" draw a second border at the end of the chip | Low | Quick Access | #30 |
 | 19 | Sidebar shows a "Folders" heading with nothing under it; only "Tags" has a chevron | Low | Sidebar | Kept |
-| 20 | Settings: every row label is bold, so nothing stands out | Low | Settings | Open |
-| 21 | Settings: the page scroll bar reads as a black strip in the screenshots | Low (check on Windows) | Settings | Open |
+| 20 | Settings: every row label is bold, so nothing stands out | Low | Settings | #32 |
+| 21 | Settings: the page scroll bar is drawn on a black strip | Medium | Settings, Vault settings | #32 |
 | 22 | Six Qafl source files are over the 1,500-line limit (DESIGN.md §20) | Code health | `src/gui/qafl/` | Open |
 
 ## High
@@ -88,7 +88,7 @@ When nothing needs attention the page says "Everything looks good" twice (subtit
 
 ### 13. Full item editor (mostly fixed in #29)
 
-The full editor (Edit › More, or Advanced) is the upstream form with Qafl colours: right-aligned labels with colons, a square Tags box next to rounded inputs, a framed left menu that Settings doesn't have, "•" between the breadcrumb parts where the rest of the app uses "·", and a Presets button whose arrow sits apart from its label. #29 removes the frame and the colons and rounds the Tags box. The "•" stays for now because the window title shares it and two tests assert it; the Presets arrow is still open.
+The full editor (Edit › More, or Advanced) is the upstream form with Qafl colours: right-aligned labels with colons, a square Tags box next to rounded inputs, a framed left menu that Settings doesn't have, "•" between the breadcrumb parts where the rest of the app uses "·", and a Presets button whose arrow sits apart from its label. #29 removes the frame and the colons and rounds the Tags box. The "•" stays: it's a readable breadcrumb separator, and the upstream `TestGui` asserts it. The Presets arrow is still the base style's small triangle; it is drawn inside the stylesheet's button path, which a Qafl painter hook doesn't reach, so it's left for a later pass.
 
 While checking this screen in Arabic: Qt mirrors a date edit's format in right-to-left layouts, so the expiry date read "36:27:14 2026 Dec 11". #29 keeps it one left-to-right run.
 
@@ -117,9 +117,9 @@ The suffix translation has no leading space, so the box reads "5أحدث ملف�
 
 The username and domain under the item title are two labels with a separate "·", so the space before the dot was 7px and after it 4px. Both are now the same, in both directions.
 
-### 18. Quick Access key badges (open)
+### 18. Quick Access key badges (fixed in #30)
 
-Each action chip ends with a key badge whose border doubles up with the chip's own border.
+Each action chip ends with a key badge whose border doubles up with the chip's own border. The keycaps stretched to the full chip height; #30 centres them at their own height.
 
 ![Quick Access](desktop-audit-2026-12/quick-access.png)
 
@@ -127,15 +127,15 @@ Each action chip ends with a key badge whose border doubles up with the chip's o
 
 "Folders" shows even when a vault has no folders, and "Tags" is the only heading with a chevron. On a closer look both are right: the Folders heading carries the "New folder" button, which is how you make the first folder, and Tags is the only section that collapses.
 
-### 20. Settings labels all bold (open)
+### 20. Settings labels all bold (fixed in #32)
 
-Every row title in Settings is semibold, the same weight as the section headings, so the page has no hierarchy.
+Every row title in Settings is semibold, the same weight as the section headings, so the page has no hierarchy. #32 makes row titles Medium.
 
 ![Settings Appearance](desktop-audit-2026-12/settings-appearance-light.png)
 
-### 21. Settings scroll bar (open, check on Windows)
+### 21. Settings scroll bar (fixed in #32)
 
-In the offscreen screenshots the Settings scroll bar is a black strip. That may be how the offscreen platform grabs a transparent groove; it needs a look on a real Windows screen before changing anything.
+The Settings scroll bar is a black strip. A closer look showed it is real: Qafl paints the track in the colour of the view behind it, and the Settings pages use a see-through view whose palette says black. #32 takes the colour from the first ancestor that paints a background.
 
 ## Code health
 
