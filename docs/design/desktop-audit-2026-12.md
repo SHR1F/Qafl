@@ -22,7 +22,8 @@ Status column: the pull request that fixes the finding, **Open** for one still t
 | 10 | Link buttons ("Change password", "Add one-time code") are underlined at rest, with a wide gap after the "+" | Medium | Item view | #19 |
 | 11 | Dark theme: the hairlines between field rows are almost invisible | Medium | Item view (dark) | #27 |
 | 12 | Safety Check: three stacked grey buttons of different widths, and "Everything looks good" said twice | Medium | Safety Check | #27 |
-| 13 | Full item editor still looks like the upstream app: labels with colons, a square Tags box, a framed left menu, "•" in the title | Medium | Item editor | Open |
+| 13 | Full item editor still looks like the upstream app: labels with colons, a square Tags box, a framed left menu, "•" in the title | Medium | Item editor | #29 (the "•" is still open) |
+| 13b | Arabic: the item editor's expiry date reads "36:27:14 2026 Dec 11" | Medium | Item editor (Arabic) | #29 |
 | 14 | "Fill" uses a smaller font than "Open site" and "Edit" next to it | Medium | Item view | #27 |
 | 15 | Arabic: the recent-files box reads "5أحدث ملفات", with no space | Medium | Settings › General (Arabic) | #27 |
 | 16 | Password generator: "Advanced" is in a bigger font than "Close" and "Use password" | Low | Generator | #27 |
@@ -85,9 +86,11 @@ When nothing needs attention the page says "Everything looks good" twice (subtit
 
 ![Safety Check](desktop-audit-2026-12/safety-check-light.png)
 
-### 13. Full item editor (open)
+### 13. Full item editor (mostly fixed in #29)
 
-The full editor (Edit › More, or Advanced) is the upstream form with Qafl colours: right-aligned labels with colons, a square Tags box next to rounded inputs, a framed left menu that Settings doesn't have, "•" between the breadcrumb parts where the rest of the app uses "·", and a Presets button whose arrow sits apart from its label.
+The full editor (Edit › More, or Advanced) is the upstream form with Qafl colours: right-aligned labels with colons, a square Tags box next to rounded inputs, a framed left menu that Settings doesn't have, "•" between the breadcrumb parts where the rest of the app uses "·", and a Presets button whose arrow sits apart from its label. #29 removes the frame and the colons and rounds the Tags box. The "•" stays for now because the window title shares it and two tests assert it; the Presets arrow is still open.
+
+While checking this screen in Arabic: Qt mirrors a date edit's format in right-to-left layouts, so the expiry date read "36:27:14 2026 Dec 11". #29 keeps it one left-to-right run.
 
 ![Full editor, light](desktop-audit-2026-12/editor-full-light.png)
 ![Full editor, dark](desktop-audit-2026-12/editor-full-dark.png)
