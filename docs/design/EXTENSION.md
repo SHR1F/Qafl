@@ -7,6 +7,7 @@ This is the source of truth for the extension rebuild. It covers what the extens
 2. **Never surprising.** Nothing is filled without a user gesture. Nothing is saved without asking. Every prompt says which site and which account.
 3. **Whole vault, not only this site.** Search finds any item; copy and fill work from anywhere.
 4. **Same product as the desktop.** The same tokens (`src/shared/tokens.css`), the same words, the same calm look. Light and dark follow the system. Arabic is RTL.
+   The tokens are identity C from DESIGN.md section 18 (warm sand and night teal), letter tiles use its eight-hue palette with cut corners, the popup header, field icon and save card show the approved ق app icon, and the mashrabiya lattice appears only on the locked and setup cards. `tests/tokens.test.ts` checks every text pair at 4.5:1 and every border, ring and dot at 3:1; `e2e/screens.spec.ts` saves a picture of every surface in light, dark and Arabic to `e2e/test-results/screens/`.
 5. **Fast.** The popup is interactive in under 100 ms after the desktop answers. A content-script scan costs under 2 ms per mutation batch.
 
 ## Architecture
