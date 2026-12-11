@@ -844,7 +844,7 @@ private slots:
         window->repaint();
 
         bool themesOk = true;
-        const auto sample = QaflPerf::withinBudget(QStringLiteral("Theme switch (10,000 entries)"), 100.0, [&] {
+        const auto sample = QaflPerf::withinBudget(QStringLiteral("Theme switch (10,000 entries)"), 100.0 * QaflPerf::machineBudgetScale(), [&] {
             QVector<double> samples;
             samples.reserve(20);
             for (int i = 0; i < 20; ++i) {
@@ -868,11 +868,12 @@ private slots:
         QVERIFY(themesOk);
         QVERIFY(Qafl::isActive() && !Qafl::isDark());
         QCOMPARE(entries->model()->rowCount(), 10000);
-        QVERIFY2(sample.p95 <= 100.0,
-                 qPrintable(QStringLiteral("Theme switch p50=%1 p95=%2 max=%3 budget=100.00 ms")
+        QVERIFY2(sample.p95 <= 100.0 * QaflPerf::machineBudgetScale(),
+                 qPrintable(QStringLiteral("Theme switch p50=%1 p95=%2 max=%3 budget=%4 ms")
                                 .arg(sample.p50, 0, 'f', 2)
                                 .arg(sample.p95, 0, 'f', 2)
-                                .arg(sample.max, 0, 'f', 2)));
+                                .arg(sample.max, 0, 'f', 2)
+                                .arg(100.0 * QaflPerf::machineBudgetScale(), 0, 'f', 2)));
     }
 
     void themeRoundTripPixelIdentical()
@@ -1214,7 +1215,7 @@ private slots:
 
         // Warm up, then measure 20 full 5,000-entry sidebar category refreshes.
         Qafl::Shell::refreshCategoriesNow(vault);
-        const auto sample = QaflPerf::withinBudget(QStringLiteral("Categories refresh (5,000 items)"), 15.0, [&] {
+        const auto sample = QaflPerf::withinBudget(QStringLiteral("Categories refresh (5,000 items)"), 15.0 * QaflPerf::machineBudgetScale(), [&] {
             QVector<double> samples;
             samples.reserve(20);
             for (int i = 0; i < 20; ++i) {
@@ -1229,11 +1230,12 @@ private slots:
                                  .arg(sample.p50, 0, 'f', 2)
                                  .arg(sample.p95, 0, 'f', 2)
                                  .arg(sample.max, 0, 'f', 2);
-        QVERIFY2(sample.p95 <= 15.0,
-                 qPrintable(QStringLiteral("Categories refresh p50=%1 p95=%2 max=%3 budget=15.00 ms")
+        QVERIFY2(sample.p95 <= 15.0 * QaflPerf::machineBudgetScale(),
+                 qPrintable(QStringLiteral("Categories refresh p50=%1 p95=%2 max=%3 budget=%4 ms")
                                 .arg(sample.p50, 0, 'f', 2)
                                 .arg(sample.p95, 0, 'f', 2)
-                                .arg(sample.max, 0, 'f', 2)));
+                                .arg(sample.max, 0, 'f', 2)
+                                .arg(15.0 * QaflPerf::machineBudgetScale(), 0, 'f', 2)));
     }
 
     void largeVaultInteractions()
@@ -1763,7 +1765,7 @@ private slots:
         QVERIFY(results->model()->rowCount() > 1);
 
         bool paletteOk = true;
-        const auto sample = QaflPerf::withinBudget(QStringLiteral("Search keystroke (10,000 entries)"), 8.0, [&] {
+        const auto sample = QaflPerf::withinBudget(QStringLiteral("Search keystroke (10,000 entries)"), 8.0 * QaflPerf::machineBudgetScale(), [&] {
             QVector<double> samples;
             samples.reserve(5 * queries.size());
             for (int repeat = 0; repeat < 5; ++repeat) {
@@ -1790,11 +1792,12 @@ private slots:
         search->setText(QStringLiteral("account"));
         drainEvents();
         QVERIFY(results->model()->rowCount() > 1);
-        QVERIFY2(sample.p95 <= 8.0,
-                 qPrintable(QStringLiteral("Search keystroke p50=%1 p95=%2 max=%3 budget=8.00 ms")
+        QVERIFY2(sample.p95 <= 8.0 * QaflPerf::machineBudgetScale(),
+                 qPrintable(QStringLiteral("Search keystroke p50=%1 p95=%2 max=%3 budget=%4 ms")
                                 .arg(sample.p50, 0, 'f', 2)
                                 .arg(sample.p95, 0, 'f', 2)
-                                .arg(sample.max, 0, 'f', 2)));
+                                .arg(sample.max, 0, 'f', 2)
+                                .arg(8.0 * QaflPerf::machineBudgetScale(), 0, 'f', 2)));
     }
 
     void unlockToList10k()
@@ -1876,7 +1879,7 @@ private slots:
 
         bool cyclesOk = true;
         const auto sample =
-            QaflPerf::withinBudget(QStringLiteral("Unlock to entry list paint (10,000 entries)"), 50.0, [&] {
+            QaflPerf::withinBudget(QStringLiteral("Unlock to entry list paint (10,000 entries)"), 50.0 * QaflPerf::machineBudgetScale(), [&] {
                 QVector<double> samples;
                 samples.reserve(10);
                 for (int i = 0; i < 10; ++i) {
@@ -1897,11 +1900,12 @@ private slots:
                                  .arg(sample.p95, 0, 'f', 2)
                                  .arg(sample.max, 0, 'f', 2);
         QVERIFY(cyclesOk);
-        QVERIFY2(sample.p95 <= 50.0,
-                 qPrintable(QStringLiteral("Unlock to list paint p50=%1 p95=%2 max=%3 budget=50.00 ms")
+        QVERIFY2(sample.p95 <= 50.0 * QaflPerf::machineBudgetScale(),
+                 qPrintable(QStringLiteral("Unlock to list paint p50=%1 p95=%2 max=%3 budget=%4 ms")
                                 .arg(sample.p50, 0, 'f', 2)
                                 .arg(sample.p95, 0, 'f', 2)
-                                .arg(sample.max, 0, 'f', 2)));
+                                .arg(sample.max, 0, 'f', 2)
+                                .arg(50.0 * QaflPerf::machineBudgetScale(), 0, 'f', 2)));
     }
 
     void screenshots()

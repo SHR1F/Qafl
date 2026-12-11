@@ -48,8 +48,8 @@
 // duration, so the default stays well below the watchdog limit.
 namespace QaflPerf
 {
-    // Whole-process budgets (cold start) depend on the machine far more than per-operation
-    // ones. GitHub's shared Windows runners measure about 1.6x slower than a developer machine,
+    // Wall-clock budgets depend on the machine. The targets are set for a developer machine;
+    // GitHub's shared Windows runners measure about 1.3-1.6x slower (2 vCPU, noisy neighbours),
     // so these budgets are doubled there. QAFL_PERF_CI_SCALE (>= 1) overrides the factor.
     inline double machineBudgetScale()
     {
