@@ -122,9 +122,12 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$sdkmanager" --licenses > /dev/null || true
-          "$sdkmanager" --install emulator "platform-tools" "$AVD_IMAGE" > /dev/null
+          "$sdkmanager" --install emulator "platform-tools" "$AVD_IMAGE" | tail -n 3
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n qafl -k "$AVD_IMAGE" -d pixel_6 --force
-          nohup "$ANDROID_HOME/emulator/emulator" -avd qafl -no-window -no-audio -no-boot-anim \
+          "$ANDROID_HOME/emulator/emulator" -accel-check || true
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd qafl -no-window -no-audio -no-boot-anim -accel on \
             -gpu swiftshader_indirect -no-snapshot -camera-back none -camera-front none \
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
 
@@ -189,6 +192,12 @@ jobs:
             echo
             echo "QAFL-SCREENSHOTS-END"
           fi
+
+      - name: Emulator log
+        if: failure()
+        run: |
+          tail -n 80 "$RUNNER_TEMP/emulator.log" || true
+          "$ANDROID_HOME/platform-tools/adb" devices || true
 
       - name: Lint report
         if: failure()
