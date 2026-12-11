@@ -494,7 +494,7 @@ private slots:
         QVERIFY(full && full->isVisible());
         auto* buttonBox = full->findChild<QDialogButtonBox*>("buttonBox");
         QVERIFY(buttonBox && !buttonBox->button(QDialogButtonBox::Apply));
-        QCOMPARE(full->findChild<QLabel*>("urlLabel")->text(), QStringLiteral("&Website:"));
+        QCOMPARE(full->findChild<QLabel*>("urlLabel")->text(), QStringLiteral("&Website"));
         QCOMPARE(full->findChild<QCheckBox*>("excludeReportsCheckBox")->text(),
                  QStringLiteral("Exclude from Safety check"));
         QCOMPARE(full->findChild<QGroupBox*>("attributesBox")->title(), QStringLiteral("Extra fields"));
