@@ -872,8 +872,16 @@ namespace Qafl::Painter
         {
             for (auto w = widget ? widget->parentWidget() : nullptr; w; w = w->parentWidget()) {
                 if (auto area = qobject_cast<const QAbstractScrollArea*>(w)) {
-                    if (auto viewport = area->viewport()) {
+                    auto viewport = area->viewport();
+                    if (viewport && viewport->autoFillBackground()) {
                         return viewport->palette().color(viewport->backgroundRole());
+                    }
+                    // A see-through view (Settings pages, cards) shows whatever is behind it, and its
+                    // palette can say black. Use the first ancestor that really paints a background.
+                    for (auto behind = area->parentWidget(); behind; behind = behind->parentWidget()) {
+                        if (behind->autoFillBackground() || behind->isWindow()) {
+                            return behind->palette().color(behind->backgroundRole());
+                        }
                     }
                     break;
                 }

@@ -186,6 +186,13 @@ namespace Qafl::Type
         return uiFont(0, QFont::DemiBold);
     }
 
+    // Row titles in a list of settings: a step lighter than section headings (DemiBold), so a
+    // page reads heading > row > description instead of every line in bold.
+    QFont bodyMedium()
+    {
+        return uiFont(0, QFont::Medium);
+    }
+
     QFont subtitle()
     {
         return uiFont(1, QFont::DemiBold);
