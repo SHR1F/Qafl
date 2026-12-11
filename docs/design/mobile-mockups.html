@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Qafl for Android: mockups</title>
+<!-- Mockups for docs/design/MOBILE.md. Colours are the identity C tokens from DESIGN.md §18. -->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9E5DD; font-family: Roboto, "Segoe UI", system-ui, sans-serif; padding: 32px; color: #1F1B16; }
+  h1 { font-size: 22px; font-weight: 600; margin-bottom: 4px; }
+  .sub { font-size: 14px; color: #5E574D; margin-bottom: 28px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 360px); gap: 40px 48px; }
+  figure figcaption { font-size: 13px; color: #5E574D; margin-top: 10px; text-align: center; }
+
+  .light { --win:#F7F4EE; --surf:#FFFDF9; --ctrl:#F1ECE3; --elev:#FFFDF9; --bs:#E8E1D5; --bst:#D3C8B6; --binput:#857B6C;
+           --t1:#1F1B16; --t2:#5E574D; --acc:#007866; --accon:#FFFFFF; --accsub:#DDF1E9; --accsubt:#0A5C4E;
+           --brass:#8A6A28; --warn:#8F5B00; --warnicon:#A86C00; --danger:#C23434; --lat:rgba(0,120,102,.14); --scrim:rgba(31,27,22,.32); }
+  .dark  { --win:#0D1919; --surf:#122121; --ctrl:#1B2E2E; --elev:#182A2A; --bs:#203434; --bst:#2E4545; --binput:#6F837F;
+           --t1:#E6EEEC; --t2:#9DB1AD; --acc:#2CC9A0; --accon:#04261C; --accsub:#16382F; --accsubt:#A7F0D6;
+           --brass:#CDB27A; --warn:#F2C14E; --warnicon:#F2C14E; --danger:#F47C7C; --lat:rgba(44,201,160,.20); --scrim:rgba(0,0,0,.5); }
+
+  .phone { width: 360px; height: 760px; border-radius: 36px; background: var(--win); color: var(--t1); position: relative;
+           overflow: hidden; box-shadow: 0 0 0 10px #1C1C1C, 0 18px 40px rgba(0,0,0,.25); display: flex; flex-direction: column; }
+  .status { height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 13px; font-weight: 500; flex: none; }
+  .status .r { display: flex; gap: 6px; align-items: center; }
+  .status i { display: inline-block; width: 15px; height: 9px; border: 1.5px solid currentColor; border-radius: 2px; }
+  [dir=rtl] .status { flex-direction: row-reverse; }
+
+  svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  svg.s { width: 20px; height: 20px; }
+
+  .topbar { height: 56px; display: flex; align-items: center; padding: 0 8px 0 12px; gap: 4px; flex: none; }
+  [dir=rtl] .topbar { padding: 0 12px 0 8px; }
+  .crest { width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--brass); display: grid; place-items: center;
+           color: var(--acc); font: 600 19px/1 "Segoe UI", "Noto Naskh Arabic", serif; padding-bottom: 3px; flex: none; }
+  .vault { display: flex; align-items: center; gap: 2px; font-size: 18px; font-weight: 600; margin-inline-start: 8px; }
+  .vault svg { width: 18px; height: 18px; color: var(--t2); }
+  .spacer { flex: 1; }
+  .iconbtn { width: 48px; height: 48px; display: grid; place-items: center; color: var(--t1); border-radius: 24px; }
+
+  .content { flex: 1; overflow: hidden; padding: 0 16px; }
+  .search { height: 56px; border-radius: 28px; background: var(--ctrl); display: flex; align-items: center; gap: 12px; padding: 0 16px;
+            color: var(--t2); font-size: 16px; margin: 4px 0 20px; }
+  .greet { font: 600 26px/34px "IBM Plex Sans", "Segoe UI", sans-serif; margin-bottom: 14px; letter-spacing: -.2px; }
+  [lang=ar] .greet { font-family: "Reem Kufi", "Segoe UI", "Noto Kufi Arabic", sans-serif; font-weight: 600; }
+  .strip { display: flex; align-items: center; gap: 12px; background: var(--surf); border: 1px solid var(--bs); border-radius: 16px;
+           padding: 12px 12px 12px 14px; margin-bottom: 22px; font-size: 14px; }
+  .ring { width: 36px; height: 36px; flex: none; }
+  .strip b { font-weight: 600; display: block; font-size: 15px; }
+  .strip span { color: var(--t2); }
+  .strip .chev { margin-inline-start: auto; color: var(--t2); }
+  [dir=rtl] .chev, [dir=rtl] .back { transform: scaleX(-1); }
+
+  h3 { font-size: 15px; font-weight: 600; color: var(--t2); margin: 0 0 4px 0; letter-spacing: .1px; }
+  .row { height: 64px; display: flex; align-items: center; gap: 14px; }
+  .row .tx { flex: 1; min-width: 0; }
+  .row .t { font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .u { font-size: 13px; color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ltr { direction: ltr; unicode-bidi: isolate; }
+  [dir=rtl] .ltr { text-align: right; }
+  .starf { color: var(--brass); }
+  .starf svg { fill: var(--brass); stroke: var(--brass); width: 18px; height: 18px; }
+
+  .tile { width: 40px; height: 40px; display: grid; place-items: center; font-weight: 600; font-size: 17px; flex: none;
+          clip-path: polygon(24% 0, 76% 0, 100% 24%, 100% 76%, 76% 100%, 24% 100%, 0 76%, 0 24%); border-radius: 3px; }
+  .tile.big { width: 56px; height: 56px; font-size: 24px; }
+  .light .lagoon { background:#CBE6EE; color:#0F5566 } .dark .lagoon { background:#1D4A5A; color:#B9E6F5 }
+  .light .blue { background:#D8E8F9; color:#194D7F } .dark .blue { background:#1F3B55; color:#B2D9FD }
+  .light .indigo { background:#E0E5FB; color:#393E88 } .dark .indigo { background:#2B3153; color:#C6CEFF }
+  .light .violet { background:#EEE5FA; color:#5B3A8A } .dark .violet { background:#382D52; color:#DCC8FF }
+  .light .pink { background:#F8E3EF; color:#822F63 } .dark .pink { background:#492D41; color:#F4BCD9 }
+  .light .red { background:#FADCD8; color:#8A2E28 } .dark .red { background:#4A2A2A; color:#F6B8B2 }
+  .light .orange { background:#FCDFC6; color:#7A3D0C } .dark .orange { background:#493521; color:#F5D0A3 }
+  .light .green { background:#DCEFD6; color:#2F5A26 } .dark .green { background:#2F4526; color:#C9E6BD }
+
+  .fab { position: absolute; inset-inline-end: 16px; bottom: 96px; width: 56px; height: 56px; border-radius: 16px; background: var(--acc);
+         color: var(--accon); display: grid; place-items: center; }
+  .nav { height: 80px; background: var(--surf); border-top: 1px solid var(--bs); display: flex; flex: none; padding-bottom: 8px; }
+  .nav div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--t2); }
+  .nav .pill { width: 64px; height: 32px; border-radius: 16px; display: grid; place-items: center; }
+  .nav .on { color: var(--t1); }
+  .nav .on .pill { background: var(--accsub); color: var(--accsubt); }
+  .gesture { position: absolute; bottom: 6px; left: 50%; width: 108px; height: 4px; margin-left: -54px; border-radius: 2px; background: var(--t1); opacity: .35; }
+
+  /* Unlock */
+  .lattice { position: absolute; inset: 0 0 auto 0; height: 250px; pointer-events: none;
+             -webkit-mask-image: linear-gradient(to bottom, #000 20%, transparent 92%); mask-image: linear-gradient(to bottom, #000 20%, transparent 92%); }
+  .unlock { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 96px 24px 0; position: relative; }
+  .crest.big { width: 72px; height: 72px; font-size: 42px; border-width: 2px; background: var(--surf); padding-bottom: 6px; }
+  .unlock .greet { margin: 22px 0 4px; }
+  .unlock .where { color: var(--t2); font-size: 14px; margin-bottom: 36px; }
+  .field { width: 100%; height: 56px; border: 1px solid var(--binput); border-radius: 12px; background: var(--surf); display: flex; align-items: center;
+           padding: 0 4px 0 16px; position: relative; }
+  .field.focus { border: 2px solid var(--acc); }
+  .field .lab { position: absolute; top: -9px; inset-inline-start: 12px; background: var(--surf); padding: 0 4px; font-size: 12px; color: var(--acc); }
+  .dots { flex: 1; font: 20px/1 monospace; letter-spacing: 3px; color: var(--t1); }
+  .btn { width: 100%; height: 52px; border-radius: 26px; display: grid; place-items: center; font-size: 16px; font-weight: 600; margin-top: 16px; }
+  .btn.pri { background: var(--acc); color: var(--accon); }
+  .btn.sec { background: transparent; color: var(--acc); border: 1px solid var(--bst); display: flex; gap: 8px; justify-content: center; align-items: center; }
+  .link { margin-top: auto; margin-bottom: 40px; color: var(--acc); font-size: 15px; font-weight: 500; }
+
+  /* Item page */
+  .ihead { display: flex; align-items: center; gap: 16px; margin: 4px 0 20px; }
+  .ihead .t { font-size: 22px; font-weight: 600; line-height: 28px; }
+  .ihead .u { font-size: 14px; color: var(--t2); display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--ctrl); color: var(--t2); font-size: 12px; }
+  .card { background: var(--surf); border: 1px solid var(--bs); border-radius: 16px; overflow: hidden; margin-bottom: 14px; }
+  .frow { min-height: 64px; display: flex; align-items: center; padding: 8px 8px 8px 16px; gap: 8px; border-bottom: 1px solid var(--bs); }
+  .frow:last-child { border-bottom: 0; }
+  .frow .tx { flex: 1; min-width: 0; }
+  .frow .l { font-size: 12px; color: var(--t2); font-weight: 500; margin-bottom: 2px; }
+  .frow .v { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .frow .v.mono { font-family: "Cascadia Mono", Consolas, monospace; }
+  .frow .v.code { font: 500 24px/30px "Cascadia Mono", Consolas, monospace; letter-spacing: 1px; color: var(--acc); }
+  .strength { font-size: 12px; color: var(--accsubt); background: var(--accsub); border-radius: 10px; padding: 2px 8px; margin-inline-end: 4px; }
+  .timer { width: 40px; height: 40px; position: relative; display: grid; place-items: center; font-size: 12px; color: var(--t2); margin-inline-end: 8px; }
+  .timer svg { position: absolute; inset: 0; width: 40px; height: 40px; transform: rotate(-90deg); }
+  .snack { position: absolute; left: 16px; right: 16px; bottom: 28px; min-height: 48px; border-radius: 12px; background: #2E2A24; color: #F7F4EE;
+           display: flex; align-items: center; padding: 0 16px; font-size: 14px; gap: 10px; }
+  .dark .snack { background: #E6EEEC; color: #0D1919; }
+  .snack .gr { opacity: .75; }
+
+  /* Autofill */
+  .app { flex: 1; background: #FFFFFF; color: #222; padding: 24px 24px 0; font-family: "Segoe UI", sans-serif; }
+  .app .logo { width: 44px; height: 44px; border-radius: 12px; background: #2F3A8F; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 20px; }
+  .app h2 { font-size: 22px; margin: 18px 0 20px; font-weight: 600; }
+  .app .in { height: 52px; border: 1px solid #9AA0A6; border-radius: 8px; padding: 0 14px; display: flex; align-items: center; font-size: 15px; color: #777; margin-bottom: 14px; }
+  .app .in.f { border: 2px solid #2F3A8F; color: #222; }
+  .app .caret { width: 1.5px; height: 22px; background: #2F3A8F; margin-left: 1px; }
+  .kbd { height: 300px; background: #E8EAED; flex: none; padding: 6px 4px 0; position: relative; }
+  .sugg { height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 6px; margin-bottom: 6px; }
+  .ichip { height: 40px; border-radius: 20px; background: #FFFFFF; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 4px; font-size: 14px; color: #1F1B16;
+           box-shadow: 0 0 0 1px #D3C8B6; white-space: nowrap; }
+  .ichip .tile { width: 32px; height: 32px; font-size: 14px; }
+  .ichip small { color: #5E574D; font-size: 13px; }
+  .ichip.lockc { padding: 0 12px; gap: 6px; color: #007866; }
+  .krow { display: flex; gap: 5px; justify-content: center; margin-bottom: 9px; }
+  .krow i { width: 30px; height: 42px; background: #fff; border-radius: 6px; display: block; box-shadow: 0 1px 0 #BDC1C6; }
+  .krow i.w { width: 150px; } .krow i.m { width: 46px; background: #D2D5DA; }
+  .from { position: absolute; top: 236px; left: 24px; right: 24px; font-size: 12px; color: #5E574D; display: flex; align-items: center; gap: 6px; }
+
+  .note { font-size: 12px; color: var(--t2); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></symbol>
+    <symbol id="home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="items" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 21s7-3.5 7-9V6l-7-2.5L5 6v6c0 5.5 7 9 7 9z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4z"/></symbol>
+    <symbol id="more" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="18.5" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="finger" viewBox="0 0 24 24"><path d="M7.5 5.5A8 8 0 0 1 20 12v1.5M4 12a8 8 0 0 1 1.3-4.4M8 20a13 13 0 0 1-1.5-6v-2a5.5 5.5 0 0 1 11 0v1.5a14 14 0 0 1-.6 4M12 12v2a13 13 0 0 0 2 7M9.5 12a2.5 2.5 0 0 1 5 0v1"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v8.3a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/></symbol>
+  </defs>
+</svg>
+
+<h1>Qafl for Android</h1>
+<p class="sub">Mockups for docs/design/MOBILE.md · identity C · 360 × 760 dp</p>
+
+<div class="grid">
+
+<!-- 1. Unlock -->
+<figure>
+<div class="phone light">
+  <svg class="lattice" style="color:var(--lat)" width="360" height="250"><defs>
+    <pattern id="l1" width="32" height="32" patternUnits="userSpaceOnUse">
+      <g fill="none" stroke-width="1.33">
+        <path d="M0 0H32M0 0V32" stroke="currentColor"/>
+        <ellipse cx="16" cy="0" rx="3.2" ry="1.6" fill="currentColor" stroke="none"/>
+        <ellipse cx="0" cy="16" rx="1.6" ry="3.2" fill="currentColor" stroke="none"/>
+        <ellipse cx="16" cy="32" rx="3.2" ry="1.6" fill="currentColor" stroke="none"/>
+        <ellipse cx="32" cy="16" rx="1.6" ry="3.2" fill="currentColor" stroke="none"/>
+      </g>
+      <g fill="currentColor"><circle cx="0" cy="0" r="2.6"/><circle cx="32" cy="0" r="2.6"/><circle cx="0" cy="32" r="2.6"/><circle cx="32" cy="32" r="2.6"/></g>
+    </pattern>
+</defs><rect width="360" height="250" fill="url(#l1)"/></svg>
+  <div class="status"><span>9:41</span><span class="r">5G <i></i></span></div>
+  <div class="unlock">
+    <div class="crest big">ق</div>
+    <div class="greet">Welcome back</div>
+    <div class="where">Personal · Google Drive</div>
+    <div class="field focus"><span class="lab">Master password</span><span class="dots">••••••••••••</span><span class="iconbtn"><svg class="i"><use href="#eye"/></svg></span></div>
+    <div class="btn pri">Unlock</div>
+    <div class="btn sec"><svg class="i s"><use href="#finger"/></svg>Unlock with fingerprint</div>
+    <div class="link">Open another vault</div>
+  </div>
+  <div class="gesture"></div>
+</div>
+<figcaption>Unlock · the fingerprint prompt opens on its own when set up</figcaption>
+</figure>
+
+<!-- 2. Home light -->
+<figure>
+<div class="phone light">
+  <div class="status"><span>9:41</span><span class="r">5G <i></i></span></div>
+  <div class="topbar"><div class="crest">ق</div><div class="vault">Personal<svg class="i"><use href="#down"/></svg></div><div class="spacer"></div><div class="iconbtn"><svg class="i"><use href="#lock"/></svg></div></div>
+  <div class="content">
+    <div class="search"><svg class="i"><use href="#search"/></svg>Search Personal</div>
+    <div class="greet">Good evening, Sara</div>
+    <div class="strip">
+      <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--ctrl)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="var(--acc)" stroke-width="4" stroke-dasharray="81 95" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg>
+      <div><b>Safety 86</b><span>2 reused passwords</span></div><svg class="i chev"><use href="#chev"/></svg>
+    </div>
+    <h3>Recently used</h3>
+    <div class="row"><div class="tile lagoon">G</div><div class="tx"><div class="t">GitHub</div><div class="u ltr">sara.k@example.com</div></div></div>
+    <div class="row"><div class="tile orange">A</div><div class="tx"><div class="t">Acme Bank</div><div class="u ltr">sara.khalil</div></div><span class="starf"><svg class="i"><use href="#star"/></svg></span></div>
+    <div class="row"><div class="tile green">W</div><div class="tx"><div class="t">Home Wi-Fi</div><div class="u">Wi-Fi · Khalil-5G</div></div></div>
+    <h3 style="margin-top:14px">Favorites</h3>
+    <div class="row"><div class="tile violet">M</div><div class="tx"><div class="t">Mail</div><div class="u ltr">sara@example.org</div></div><span class="starf"><svg class="i"><use href="#star"/></svg></span></div>
+  </div>
+  <div class="fab"><svg class="i"><use href="#plus"/></svg></div>
+  <div class="nav"><div class="on"><span class="pill"><svg class="i"><use href="#home"/></svg></span>Home</div><div><span class="pill"><svg class="i"><use href="#items"/></svg></span>Items</div><div><span class="pill"><svg class="i"><use href="#shield"/></svg></span>Safety</div></div>
+  <div class="gesture"></div>
+</div>
+<figcaption>Home · search on top, safety strip, recent and favorites</figcaption>
+</figure>
+
+<!-- 3. Item page -->
+<figure>
+<div class="phone light">
+  <div class="status"><span>9:41</span><span class="r">5G <i></i></span></div>
+  <div class="topbar"><div class="iconbtn back"><svg class="i"><use href="#back"/></svg></div><div class="spacer"></div>
+    <div class="iconbtn starf"><svg class="i"><use href="#star"/></svg></div><div class="iconbtn"><svg class="i"><use href="#edit"/></svg></div><div class="iconbtn"><svg class="i"><use href="#more"/></svg></div></div>
+  <div class="content">
+    <div class="ihead"><div class="tile big lagoon">G</div><div><div class="t">GitHub</div><div class="u"><span class="ltr">github.com</span><span class="chip"><svg class="i s" style="width:14px;height:14px"><use href="#folder"/></svg>Work</span></div></div></div>
+    <div class="card">
+      <div class="frow"><div class="tx"><div class="l">Username</div><div class="v ltr">sara.k@example.com</div></div><span class="iconbtn" style="color:var(--t2)"><svg class="i s"><use href="#copy"/></svg></span></div>
+      <div class="frow"><div class="tx"><div class="l">Password</div><div class="v mono">••••••••••••••</div></div><span class="strength">Strong</span><span class="iconbtn"><svg class="i s"><use href="#eye"/></svg></span></div>
+      <div class="frow"><div class="tx"><div class="l">One-time code</div><div class="v code">482 913</div></div>
+        <div class="timer"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="var(--ctrl)" stroke-width="3"/><circle cx="20" cy="20" r="17" fill="none" stroke="var(--acc)" stroke-width="3" stroke-dasharray="64 107"/></svg>18</div></div>
+    </div>
+    <div class="card">
+      <div class="frow"><div class="tx"><div class="l">Website</div><div class="v ltr" style="color:var(--acc)">https://github.com/login</div></div></div>
+      <div class="frow"><div class="tx"><div class="l">Passkey</div><div class="v">Passkey for github.com</div></div></div>
+    </div>
+    <p class="note">Tap a row to copy it. Long-press the password for Large type.</p>
+  </div>
+  <div class="snack"><span>Password copied</span><span class="gr">· clears in 30 s</span></div>
+  <div class="gesture"></div>
+</div>
+<figcaption>Item · tap a row to copy, live one-time code</figcaption>
+</figure>
+
+<!-- 4. Autofill -->
+<figure>
+<div class="phone light">
+  <div class="status" style="background:#fff;color:#222"><span>9:41</span><span class="r">5G <i></i></span></div>
+  <div class="app">
+    <div class="logo">A</div>
+    <h2>Sign in to Acme Bank</h2>
+    <div class="in f">sara.khalil<span class="caret"></span></div>
+    <div class="in">Password</div>
+  </div>
+  <div class="kbd">
+    <div class="sugg">
+      <div class="ichip"><div class="tile orange">A</div>Acme Bank <small>sara.khalil</small></div>
+      <div class="ichip lockc"><svg class="i s"><use href="#search"/></svg>Qafl</div>
+    </div>
+    <div class="krow"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="krow"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="krow"><i class="m"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="m"></i></div>
+    <div class="krow"><i class="m"></i><i class="m"></i><i class="w"></i><i class="m"></i><i class="m"></i></div>
+  </div>
+</div>
+<figcaption>Autofill · inline suggestion for a linked, verified app</figcaption>
+</figure>
+
+<!-- 5. Home dark -->
+<figure>
+<div class="phone dark">
+  <div class="status"><span>21:41</span><span class="r">5G <i></i></span></div>
+  <div class="topbar"><div class="crest">ق</div><div class="vault">Personal<svg class="i"><use href="#down"/></svg></div><div class="spacer"></div><div class="iconbtn"><svg class="i"><use href="#lock"/></svg></div></div>
+  <div class="content">
+    <div class="search"><svg class="i"><use href="#search"/></svg>Search Personal</div>
+    <div class="greet">Good evening, Sara</div>
+    <div class="strip">
+      <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--ctrl)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="var(--acc)" stroke-width="4" stroke-dasharray="81 95" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg>
+      <div><b>Safety 86</b><span>2 reused passwords</span></div><svg class="i chev"><use href="#chev"/></svg>
+    </div>
+    <h3>Recently used</h3>
+    <div class="row"><div class="tile lagoon">G</div><div class="tx"><div class="t">GitHub</div><div class="u ltr">sara.k@example.com</div></div></div>
+    <div class="row"><div class="tile orange">A</div><div class="tx"><div class="t">Acme Bank</div><div class="u ltr">sara.khalil</div></div><span class="starf"><svg class="i"><use href="#star"/></svg></span></div>
+    <div class="row"><div class="tile green">W</div><div class="tx"><div class="t">Home Wi-Fi</div><div class="u">Wi-Fi · Khalil-5G</div></div></div>
+    <h3 style="margin-top:14px">Favorites</h3>
+    <div class="row"><div class="tile violet">M</div><div class="tx"><div class="t">Mail</div><div class="u ltr">sara@example.org</div></div><span class="starf"><svg class="i"><use href="#star"/></svg></span></div>
+  </div>
+  <div class="fab"><svg class="i"><use href="#plus"/></svg></div>
+  <div class="nav"><div class="on"><span class="pill"><svg class="i"><use href="#home"/></svg></span>Home</div><div><span class="pill"><svg class="i"><use href="#items"/></svg></span>Items</div><div><span class="pill"><svg class="i"><use href="#shield"/></svg></span>Safety</div></div>
+  <div class="gesture"></div>
+</div>
+<figcaption>Home · night teal</figcaption>
+</figure>
+
+<!-- 6. Home Arabic dark -->
+<figure>
+<div class="phone dark" dir="rtl" lang="ar">
+  <div class="status"><span>21:41</span><span class="r">5G <i></i></span></div>
+  <div class="topbar"><div class="crest">ق</div><div class="vault">شخصي<svg class="i"><use href="#down"/></svg></div><div class="spacer"></div><div class="iconbtn"><svg class="i"><use href="#lock"/></svg></div></div>
+  <div class="content">
+    <div class="search"><svg class="i"><use href="#search"/></svg>ابحث في «شخصي»</div>
+    <div class="greet">مساء الخير، سارة</div>
+    <div class="strip">
+      <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--ctrl)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="var(--acc)" stroke-width="4" stroke-dasharray="81 95" stroke-linecap="round" transform="rotate(-90 18 18) scale(1,-1) translate(0,-36)"/></svg>
+      <div><b>الأمان 86</b><span>كلمتا مرور مكررتان</span></div><svg class="i chev"><use href="#chev"/></svg>
+    </div>
+    <h3>المستخدمة مؤخرًا</h3>
+    <div class="row"><div class="tile lagoon">G</div><div class="tx"><div class="t">GitHub</div><div class="u ltr">sara.k@example.com</div></div></div>
+    <div class="row"><div class="tile orange">ب</div><div class="tx"><div class="t">بنك أكمي</div><div class="u ltr">sara.khalil</div></div><span class="starf"><svg class="i"><use href="#star"/></svg></span></div>
+    <div class="row"><div class="tile green">و</div><div class="tx"><div class="t">واي فاي المنزل</div><div class="u">واي فاي · <span class="ltr">Khalil-5G</span></div></div></div>
+    <h3 style="margin-top:14px">المفضلة</h3>
+    <div class="row"><div class="tile violet">ب</div><div class="tx"><div class="t">البريد</div><div class="u ltr">sara@example.org</div></div><span class="starf"><svg class="i"><use href="#star"/></svg></span></div>
+  </div>
+  <div class="fab"><svg class="i"><use href="#plus"/></svg></div>
+  <div class="nav"><div class="on"><span class="pill"><svg class="i"><use href="#home"/></svg></span>الرئيسية</div><div><span class="pill"><svg class="i"><use href="#items"/></svg></span>العناصر</div><div><span class="pill"><svg class="i"><use href="#shield"/></svg></span>الأمان</div></div>
+  <div class="gesture"></div>
+</div>
+<figcaption>Home · Arabic, mirrored; emails and network names stay left-to-right</figcaption>
+</figure>
+
+</div>
+</body>
+</html>
