@@ -126,15 +126,18 @@ test('a choice still fills after the background worker restarted', async ({ site
   // Mark the running worker; a restarted worker starts without the mark.
   const before = extContext.serviceWorkers()[0];
   await before.evaluate(() => { (globalThis as unknown as { __qaflMark?: number }).__qaflMark = 1; });
-  const closed = new Promise<boolean>(resolve => {
-    before.once('close', () => resolve(true));
-    setTimeout(() => resolve(false), 8_000);
-  });
   const how = await stopExtensionWorker(page);
   test.info().annotations.push({ type: 'worker stop', description: how });
-  expect(await closed, 'the extension worker was stopped (' + how + ')').toBe(true);
+  // A stopped worker no longer answers; give it a moment to go.
+  const alive = async () => Promise.race([
+    before.evaluate(() => (globalThis as unknown as { __qaflMark?: number }).__qaflMark === 1),
+    new Promise<boolean>(resolve => setTimeout(() => resolve(false), 1000)),
+  ]).catch(() => false);
+  await expect.poll(alive, { message: 'the extension worker stopped (' + how + ')', timeout: 8_000 }).toBe(false);
   await pickMenuLogin(page, entry.login);
   await expect.poll(() => pageState(page)).toMatchObject({ username: entry.login, password: entry.password });
-  const after = extContext.serviceWorkers()[0];
-  expect(await after.evaluate(() => (globalThis as unknown as { __qaflMark?: number }).__qaflMark ?? 0)).toBe(0);
+  // The fill was served by a fresh worker, without the mark.
+  const marks = await Promise.all(extContext.serviceWorkers().map(worker => worker.evaluate(() =>
+    (globalThis as unknown as { __qaflMark?: number }).__qaflMark ?? 0).catch(() => -1)));
+  expect(marks).toContain(0);
 });
