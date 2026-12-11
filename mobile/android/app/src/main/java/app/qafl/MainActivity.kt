@@ -58,6 +58,10 @@ class MainActivity : FragmentActivity(), Host {
         controller.onCreateFilePicked(uri)
     }
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(app.qafl.ui.theme.LatinDigitsContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val app = application as QaflApplication
         controller = app.controller

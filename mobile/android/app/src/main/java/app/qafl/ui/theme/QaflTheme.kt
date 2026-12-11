@@ -25,8 +25,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 
 /**
  * Identity C tokens for the phone (MOBILE.md §3.1, DESIGN.md §18): warm sand (light) and
@@ -242,7 +245,10 @@ fun QaflTheme(
         ThemeMode.Dark -> true
     }
     val colors = qaflColors(dark, accent)
-    CompositionLocalProvider(LocalQaflColors provides colors) {
+    val base = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val context = remember(base, configuration) { if (base is LatinDigitsContext) base else LatinDigitsContext(base) }
+    CompositionLocalProvider(LocalQaflColors provides colors, LocalContext provides context) {
         MaterialTheme(
             colorScheme = materialScheme(colors),
             typography = qaflMaterialTypography(),
