@@ -123,10 +123,13 @@ jobs:
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$sdkmanager" --licenses > /dev/null || true
           "$sdkmanager" --install emulator "platform-tools" "$AVD_IMAGE" | tail -n 3
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n qafl -k "$AVD_IMAGE" -d pixel_6 --force
-          "$ANDROID_HOME/emulator/emulator" -accel-check || true
           export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n qafl -k "$AVD_IMAGE" -d pixel_6 \
+            -p "$ANDROID_AVD_HOME/qafl.avd" --force
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          "$ANDROID_HOME/emulator/emulator" -accel-check || true
           nohup "$ANDROID_HOME/emulator/emulator" -avd qafl -no-window -no-audio -no-boot-anim -accel on \
             -gpu swiftshader_indirect -no-snapshot -camera-back none -camera-front none \
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
