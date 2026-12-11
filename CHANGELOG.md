@@ -3,6 +3,15 @@
 All notable changes to Qafl are listed here. Full release notes with download verification steps live in
 [`docs/releases/`](docs/releases/). Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] - 2026-12-11
+
+Bug-fix release. [Release notes](docs/releases/v1.3.1.md)
+
+### Fixed
+- Release builds were configured as snapshots because the version tag starts with "v"; they are releases again.
+- The "development snapshot" warning banner is removed.
+- "Failed to block screenshot capture on a top-level window" is no longer shown as an error; it is logged.
+
 ## [1.3.0] - 2026-12-11
 
 Feature release. [Release notes](docs/releases/v1.3.0.md)
