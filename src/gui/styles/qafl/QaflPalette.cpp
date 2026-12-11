@@ -50,6 +50,7 @@
 #include <QToolButton>
 #include <QMainWindow>
 #include <QMenuBar>
+#include <QSet>
 #include <QToolBar>
 #include <QWidget>
 
@@ -109,9 +110,31 @@ namespace Qafl
         // repaints correctly from the palette change alone: custom painters read the current
         // tokens at paint time, and ThemeRefresh callbacks re-apply baked-color stylesheets.
         // Repolishing every visible widget used to dominate the theme-switch time.
+        // Object names that the application stylesheet styles with an ID selector ("#name").
+        // Qt resolves palette(...) in those rules once, at polish time, and paints plain widgets
+        // (the list header, for one) straight from its rule cache, so they need a repolish too.
+        const QSet<QString>& styledObjectNames()
+        {
+            static QString sheet;
+            static QSet<QString> names;
+            if (qApp && qApp->styleSheet() != sheet) {
+                sheet = qApp->styleSheet();
+                names.clear();
+                static const QRegularExpression id(QStringLiteral(R"(#([A-Za-z_][A-Za-z0-9_-]*))"));
+                auto it = id.globalMatch(sheet);
+                while (it.hasNext()) {
+                    names.insert(it.next().captured(1));
+                }
+            }
+            return names;
+        }
+
         bool needsThemeRepolish(const QWidget* widget)
         {
             if (widget->isWindow() || !widget->styleSheet().isEmpty()) {
+                return true;
+            }
+            if (const auto name = widget->objectName(); !name.isEmpty() && styledObjectNames().contains(name)) {
                 return true;
             }
             for (const auto& name : widget->dynamicPropertyNames()) {
@@ -615,6 +638,10 @@ namespace Qafl
                     if (!widget) {
                         continue;
                     }
+                    // A brush that still holds the old theme's colour means someone styled this
+                    // widget from a cached palette: most often a stylesheet rule with palette(...),
+                    // which Qt resolves once at polish time and keeps in its rule cache.
+                    bool styledFromOldTheme = false;
                     const QPalette wp = widget->palette();
                     if (wp.resolveMask() != 0) {
                         bool anyStale = false;
@@ -636,13 +663,14 @@ namespace Qafl
                         }
                         if (anyStale) {
                             widget->setPalette(anyCustom ? updated : QPalette());
+                            styledFromOldTheme = true;
                         }
                     }
                     if (widget->isVisible() && widget->style()) {
                         // Application::applyTheme wraps this in ThemeApplyScope, which disables
                         // updates on top-level windows until the switch completes, so the
                         // repolishes above are batched into a single repaint per top-level.
-                        const bool themeRepolish = needsThemeRepolish(widget);
+                        const bool themeRepolish = styledFromOldTheme || needsThemeRepolish(widget);
                         widget->setProperty("qaflPalGen", nextGen);
                         if (themeRepolish) {
                             Qafl::repolish(widget);

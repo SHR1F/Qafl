@@ -92,6 +92,7 @@ add_unit_test(NAME testqaflcockpit SOURCES TestQaflCockpit.cpp LIBS ${TEST_LIBRA
 add_dependencies(testqaflcockpit translations)
 add_unit_test(NAME testqafllivetheme SOURCES TestQaflLiveTheme.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: pixel-verify live theme switching across mixed panes
 add_dependencies(testqafllivetheme translations)
+add_unit_test(NAME testqaflthemeswitch SOURCES TestQaflThemeSwitch.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Light/Dark/Match Windows round trips repaint the whole window chrome
 add_unit_test(NAME testqaflpixels SOURCES TestQaflPixels.cpp ../util/QaflBenchVault.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: golden pixel regression + 125% zoom growth
 target_compile_definitions(testqaflpixels PRIVATE QAFL_GOLDEN_DIR="${CMAKE_BINARY_DIR}/qafl-golden")
 add_dependencies(testqaflpixels translations)
