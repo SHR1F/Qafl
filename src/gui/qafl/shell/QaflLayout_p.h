@@ -850,8 +850,10 @@ namespace Qafl::Layout
                 constexpr int ChevronBox = 14;
                 constexpr int Gap = 6;
                 constexpr int TrailingPad = 8;
+                // horizontalAdvance() rounds, while eliding compares fractional widths: add a few pixels
+                // of slack so a label that fits is never cut ("Last edited 2026-12-11 12:…").
                 const int width = Metrics::s(LeadingPad) + Metrics::s(ChevronBox) + Metrics::s(Gap)
-                                  + fontMetrics().horizontalAdvance(text()) + Metrics::s(TrailingPad);
+                                  + fontMetrics().horizontalAdvance(text()) + Metrics::s(TrailingPad) + 3;
                 return {width, qMax(minimumHeight(), fontMetrics().height() + Metrics::s(8))};
             }
 

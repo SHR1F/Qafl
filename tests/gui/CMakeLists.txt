@@ -78,6 +78,7 @@ add_unit_test(NAME testqaflemergencysheet SOURCES TestQaflEmergencySheet.cpp LIB
 add_dependencies(testqaflemergencysheet translations) # QAFL-HOOK: exercise Arabic emergency sheet translations
 add_unit_test(NAME testqaflwatchtower SOURCES TestQaflWatchtower.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: test the Qafl Watchtower page
 add_dependencies(testqaflwatchtower translations) # QAFL-HOOK: exercise Arabic Watchtower translations
+add_unit_test(NAME testqaflpolish SOURCES TestQaflPolish.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: small visual bugs from the December 2026 desktop audit
 add_unit_test(NAME testqaflsafetysummary SOURCES TestQaflSafetySummary.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: test the Qafl account safety summary
 add_dependencies(testqaflsafetysummary translations) # QAFL-HOOK: exercise Arabic safety summary translations
 add_unit_test(NAME testqafldialogs SOURCES TestQaflDialogs.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: test Qafl generator and settings

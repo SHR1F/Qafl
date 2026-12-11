@@ -811,7 +811,7 @@ namespace Qafl::Shell
                 m_codes->setIcon(icons()->icon(QStringLiteral("totp")));
                 m_passkeysBtn->setIcon(icons()->icon(QStringLiteral("passkey")));
                 m_safety->setIcon(icons()->icon(QStringLiteral("security-high")));
-                m_recycle->setIcon(icons()->icon(QStringLiteral("user-trash")));
+                m_recycle->setIcon(icons()->icon(QStringLiteral("trash")));
                 m_settingsBtn->setIcon(icons()->icon(QStringLiteral("configure")));
                 updateNewFolderReveal();
                 m_railCollapse->setIcon(icons()->icon(panelIconName(this)));
