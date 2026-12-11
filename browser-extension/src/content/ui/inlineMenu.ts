@@ -16,6 +16,7 @@
 import type { FieldKind } from '../../shared/contract';
 import { liveInput } from '../fill';
 import { extensionUrl, frameData, frameOrigin, messageFromFrame, notifyBackground, randomToken } from './frames';
+import { overlayParent } from './layer';
 import { languageOf, t } from './strings';
 import { authorizeMenuClick } from './visibility';
 import type { MenuGate } from './visibility';
@@ -84,7 +85,7 @@ export function openInlineMenu(
     height: 120, intersectionTracked: false, pending: false,
   };
   open = menu;
-  doc.documentElement.append(iframe);
+  overlayParent(anchor).append(iframe);
   trackIntersection(menu);
   if (typeof ResizeObserver !== 'undefined') {
     menu.resizeObserver = new ResizeObserver(schedulePosition);

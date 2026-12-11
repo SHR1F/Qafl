@@ -74,7 +74,10 @@ function rowHintParts(input: HTMLInputElement): string[] {
 function formHintParts(input: HTMLInputElement): string[] {
   const form = input.form ?? input.closest('form');
   if (!form) return [];
-  return [camelSplit(form.id), camelSplit(form.className ?? ''), form.getAttribute('action') ?? '',
+  // Attributes, not properties: a field named "id" or "action" shadows
+  // form.id and form.action (a real pattern, for example name="id").
+  return [camelSplit(form.getAttribute('id') ?? ''), camelSplit(form.getAttribute('class') ?? ''),
+    form.getAttribute('action') ?? '',
     form.getAttribute('title') ?? '', form.getAttribute('aria-label') ?? ''];
 }
 

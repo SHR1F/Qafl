@@ -20,6 +20,15 @@ import { collectInputs, collectMatching, containsDeep } from './collect';
 import { hintsOf, hits } from './lexicon';
 import { findOtpGroups, isOtpBox } from './otp';
 
+/**
+ * A form's controls, read through the prototype: a field named "elements"
+ * would otherwise shadow form.elements.
+ */
+function formControls(form: HTMLFormElement): HTMLFormControlsCollection {
+  const getter = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements')?.get;
+  return (getter ? getter.call(form) : form.elements) as HTMLFormControlsCollection;
+}
+
 export interface FormFields {
   username?: HTMLInputElement;
   password?: HTMLInputElement;
@@ -118,7 +127,7 @@ export function fieldsIn(scope: ParentNode, anchor?: HTMLInputElement): FormFiel
   if (scope instanceof HTMLFormElement) {
     inputs = collectInputs(scope);
     const seen = new Set(inputs);
-    for (const control of Array.from(scope.elements)) {
+    for (const control of Array.from(formControls(scope))) {
       if (control instanceof HTMLInputElement && !seen.has(control)) {
         seen.add(control);
         inputs.push(control);
@@ -300,7 +309,7 @@ export function safeFormDestination(input: HTMLInputElement): boolean {
   try {
     const doc = input.ownerDocument;
     return sameSiteDestination(form.getAttribute('action') ?? '', doc)
-      && [...form.elements].every(control => !control.hasAttribute('formaction')
+      && [...formControls(form)].every(control => !control.hasAttribute('formaction')
         || sameSiteDestination(control.getAttribute('formaction') ?? '', doc));
   } catch {
     return false;

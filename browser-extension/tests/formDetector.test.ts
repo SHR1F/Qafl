@@ -81,6 +81,18 @@ describe('form detection', () => {
     expect(changes).toEqual(['input:fixture', 'change:fixture']);
   });
 
+  it('a field named "id" or "elements" does not break detection (form.id and form.elements are shadowed)', () => {
+    const [user, pass] = markup(`<form id="frm" class="login-form" action="/login">
+      <input type="text" id="id" name="id" placeholder="Username">
+      <input type="password" id="pw" name="pw" placeholder="Password">
+      <input type="hidden" name="elements" value="x"></form>`);
+    expect(fieldKind(user)).toBe('username');
+    expect(fieldKind(pass)).toBe('password');
+    const fields = fieldsIn(scopeFor(pass), pass);
+    expect([fields.username, fields.password]).toEqual([user, pass]);
+    expect(safeFormDestination(pass)).toBe(true);
+  });
+
   it('rejects cross-origin form actions including externally associated submit controls', () => {
     const [password] = markup(`<form id="auth" action="/local"><input type="password"></form>
       <button form="auth" formaction="https://other.example">Submit</button>`);
