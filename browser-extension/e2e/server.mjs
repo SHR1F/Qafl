@@ -23,7 +23,7 @@ import { extname, resolve, sep } from 'node:path';
  * so each host is a real distinct origin. The navigation-success login
  * POSTs here and is redirected to /welcome.html.
  */
-export function createServer({ cert, key, sitesDir }) {
+export function createServer({ cert, key, sitesDir, fixturesDir }) {
   const server = createHttpsServer({ cert, key }, async (request, response) => {
     try {
       const url = new URL(request.url, 'https://localhost');
@@ -39,18 +39,26 @@ export function createServer({ cert, key, sitesDir }) {
         response.end();
         return;
       }
-      const relative = url.pathname === '/' ? 'login.html' : url.pathname.slice(1);
-      const file = resolve(sitesDir, relative);
-      if (!file.startsWith(resolve(sitesDir) + sep)) {
+      // /fixtures/... is the real-world fill corpus (e2e/fixtures, with its
+      // vendored framework builds); everything else is e2e/sites.
+      const inFixtures = !!fixturesDir && url.pathname.startsWith('/fixtures/');
+      const baseDir = inFixtures ? fixturesDir : sitesDir;
+      const relative = inFixtures ? url.pathname.slice('/fixtures/'.length)
+        : url.pathname === '/' ? 'login.html' : url.pathname.slice(1);
+      const file = resolve(baseDir, relative);
+      if (!file.startsWith(resolve(baseDir) + sep)) {
         response.writeHead(403);
         response.end();
         return;
       }
       const address = server.address();
       const port = address && typeof address === 'object' ? String(address.port) : '';
-      const body = Buffer.from((await readFile(file)).toString('utf8').replaceAll('{{PORT}}', port), 'utf8');
+      const raw = await readFile(file);
+      const body = extname(file) === '.html'
+        ? Buffer.from(raw.toString('utf8').replaceAll('{{PORT}}', port), 'utf8') : raw;
+      const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
       response.writeHead(200, {
-        'content-type': extname(file) === '.html' ? 'text/html; charset=utf-8' : 'application/octet-stream',
+        'content-type': types[extname(file)] ?? 'application/octet-stream',
         'cache-control': 'no-store',
         ...(extname(file) === '.html' ? { 'x-qafl-e2e-host': String(request.headers.host ?? '') } : {}),
       });

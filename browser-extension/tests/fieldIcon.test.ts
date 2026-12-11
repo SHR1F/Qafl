@@ -99,6 +99,24 @@ describe('field icon', () => {
     detach();
   });
 
+  it('steps inwards past a page control at the trailing edge (a show-password eye)', () => {
+    const el = input();
+    const eye = document.createElement('button');
+    document.body.append(eye);
+    // The eye covers the trailing 32 px of the field (x 308-340).
+    Object.defineProperty(document, 'elementsFromPoint', {
+      value: (x: number) => (x >= 308 ? [eye, el, document.body] : [el, document.body]),
+      configurable: true,
+    });
+    const detach = attachFieldIcon(el, 'password', vi.fn());
+    const host = hostOf(el);
+    el.focus();
+    el.dispatchEvent(new Event('focus'));
+    expect(host.style.visibility).toBe('visible');
+    expect(host.style.left).toBe('280px'); // 312 - 32: one step inwards
+    detach();
+  });
+
   it('opens the menu when the mark is clicked, and detach removes everything', () => {
     const el = input();
     const onOpen = vi.fn();

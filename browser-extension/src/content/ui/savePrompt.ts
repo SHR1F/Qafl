@@ -14,7 +14,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import type { SaveDraft } from '../../shared/contract';
-import { extensionOrigin, extensionUrl, frameData, messageFromFrame, notifyBackground, randomToken } from './frames';
+import { extensionUrl, frameData, frameOrigin, messageFromFrame, notifyBackground, randomToken } from './frames';
 import { languageOf, t } from './strings';
 
 /**
@@ -87,7 +87,7 @@ function sendDraft(prompt: OpenPrompt): void {
   try {
     prompt.iframe.contentWindow?.postMessage(
       { type: 'qafl:prompt-draft', token: prompt.token, draft: prompt.draft },
-      extensionOrigin(),
+      frameOrigin(),
     );
   } catch {
     // Iframe not loaded yet; the prompt-ready handshake resends the draft.

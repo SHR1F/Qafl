@@ -33,6 +33,21 @@ export function extensionOrigin(): string {
   }
 }
 
+/**
+ * The origin our extension-origin iframes (menu, save prompt) actually run
+ * at. With `use_dynamic_url`, Chromium loads them from a per-session
+ * dynamic URL (the one getURL returns), but the document inside reports
+ * the extension's real origin, chrome-extension://<extension id>. Messages
+ * from the frame carry that origin, and messages to it must target it, or
+ * the browser drops them without a word.
+ */
+export function frameOrigin(): string {
+  const origin = extensionOrigin();
+  const id = (globalThis.chrome as typeof chrome | undefined)?.runtime?.id;
+  if (origin.startsWith('chrome-extension://') && id && /^[a-p]{32}$/.test(id)) return 'chrome-extension://' + id;
+  return origin;
+}
+
 export function extensionUrl(page: string, params: Record<string, string>): string {
   const query = new URLSearchParams(params).toString();
   return chrome.runtime.getURL(page) + '#' + query;
@@ -53,7 +68,7 @@ export function notifyBackground(message: Record<string, unknown>): void {
  * the iframe it claims to be. The per-open token is checked by the caller.
  */
 export function messageFromFrame(event: MessageEvent, iframe: HTMLIFrameElement): boolean {
-  if (event.origin !== extensionOrigin()) return false;
+  if (!event.origin || (event.origin !== frameOrigin() && event.origin !== extensionOrigin())) return false;
   return !!iframe.contentWindow && event.source === iframe.contentWindow;
 }
 

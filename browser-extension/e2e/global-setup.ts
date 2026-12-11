@@ -184,6 +184,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       cert: readFileSync(certPath, 'utf8'),
       key: readFileSync(keyPath, 'utf8'),
       sitesDir: resolve(e2eDir, 'sites'),
+      fixturesDir: resolve(e2eDir, 'fixtures'),
     }) as typeof server & { listen(port: number, host: string, callback: () => void): void; address(): { port: number } };
     server = listening;
     const port = await new Promise<number>((resolvePort, rejectPort) => {

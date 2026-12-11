@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign-in that re-renders its fields</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 48px; }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; }
+  input { width: 320px; height: 40px; padding: 0 40px 0 10px; box-sizing: border-box; font-size: 16px; }
+</style>
+</head>
+<body>
+<h1>Sign in</h1>
+<form id="login" action="javascript:void(0)">
+  <div id="slot-username"></div>
+  <div id="slot-password"></div>
+  <button type="submit">Sign in</button>
+</form>
+<pre id="state"></pre>
+<script>
+  // A keyed re-render on every blur and on every focus: the input elements
+  // are replaced by fresh ones that carry the model value. A fill that keeps
+  // a reference to the old element, or that focuses a field after choosing
+  // it, writes into a detached node.
+  const model = { username: '', password: '' };
+  const specs = {
+    username: { type: 'text', autocomplete: 'username', label: 'Username' },
+    password: { type: 'password', autocomplete: 'current-password', label: 'Password' },
+  };
+  function render(name) {
+    const spec = specs[name];
+    const slot = document.getElementById('slot-' + name);
+    const label = document.createElement('label');
+    label.htmlFor = name;
+    label.textContent = spec.label;
+    const input = document.createElement('input');
+    input.id = name;
+    input.name = name;
+    input.type = spec.type;
+    input.autocomplete = spec.autocomplete;
+    input.value = model[name];
+    input.addEventListener('input', () => { model[name] = input.value; report(); });
+    input.addEventListener('blur', () => setTimeout(() => render(name), 0));
+    slot.replaceChildren(label, input);
+  }
+  function report() {
+    document.getElementById('state').textContent = JSON.stringify(model);
+  }
+  render('username');
+  render('password');
+  report();
+</script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>React sign-in (controlled inputs)</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 48px; }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; }
+  input { width: 320px; height: 40px; padding: 0 40px 0 10px; box-sizing: border-box; font-size: 16px; }
+  button { margin-top: 18px; padding: 8px 18px; }
+</style>
+<script src="vendor/react-18.3.1.min.js"></script>
+<script src="vendor/react-dom-18.3.1.min.js"></script>
+</head>
+<body>
+<h1>Sign in</h1>
+<div id="root"></div>
+<pre id="state"></pre>
+<script>
+  // Controlled inputs: React owns the value. A fill that React does not see
+  // is reverted on the next render, exactly as on real React sites.
+  const h = React.createElement;
+  function App() {
+    const [email, setEmail] = React.useState('');
+    const [password, setPassword] = React.useState('');
+    React.useEffect(() => {
+      document.getElementById('state').textContent = JSON.stringify({ username: email, password });
+    }, [email, password]);
+    return h('form', { onSubmit: event => event.preventDefault(), noValidate: true },
+      h('label', { htmlFor: 'username' }, 'Email'),
+      h('input', { id: 'username', type: 'email', autoComplete: 'username', value: email,
+        onChange: event => setEmail(event.target.value) }),
+      h('label', { htmlFor: 'password' }, 'Password'),
+      h('input', { id: 'password', type: 'password', autoComplete: 'current-password', value: password,
+        onChange: event => setPassword(event.target.value) }),
+      h('button', { type: 'submit', disabled: !email || !password }, 'Sign in'));
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+</script>
+</body>
+</html>

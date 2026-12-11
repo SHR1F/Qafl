@@ -121,6 +121,36 @@ describe('inline menu host', () => {
     expect(document.querySelector('iframe')).toBeNull();
   });
 
+  it('a choice pins the field first and sends no close that could race the fill', () => {
+    const realNow = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(realNow);
+    const pinned: HTMLInputElement[] = [];
+    openInlineMenu(anchor(), 'password', 'https://example.com/', { onSelect: field => pinned.push(field) });
+    const iframe = document.querySelector<HTMLIFrameElement>('iframe')!;
+    const token = tokenOf(iframe);
+    vi.spyOn(Date, 'now').mockReturnValue(realNow + 400);
+    messageToMenu(iframe, { type: 'qafl:menu-select', token, uuid: 'u1', isTrusted: true });
+    expect(pinned).toEqual([anchor()]);
+    expect(sent.filter(m => m.type === 'menuSelect')).toHaveLength(1);
+    expect(sent.some(m => m.type === 'menuClose')).toBe(false);
+    expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('follows the field when the page replaces it while the menu is open', () => {
+    document.body.innerHTML = '<input id="pw" name="password" type="password" autocomplete="current-password">';
+    openInlineMenu(anchor(), 'password', 'https://example.com/');
+    const fresh = document.createElement('input');
+    fresh.id = 'pw';
+    fresh.type = 'password';
+    anchor().replaceWith(fresh);
+    window.dispatchEvent(new Event('resize'));
+    // The menu stays open and now hangs under the new field.
+    expect(document.querySelector('iframe')).toBeTruthy();
+    window.dispatchEvent(new KeyboardEvent('keydown'));
+    fresh.focus();
+    expect(document.querySelector('iframe')).toBeTruthy();
+  });
+
   it('refuses selection when the menu is covered, and closes', () => {
     const realNow = Date.now();
     vi.spyOn(Date, 'now').mockReturnValue(realNow);
