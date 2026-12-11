@@ -17,27 +17,120 @@
 
 package app.qafl
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import androidx.biometric.BiometricPrompt
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
-import app.qafl.ui.SkeletonScreen
+import app.qafl.ui.AppController
+import app.qafl.ui.BiometricPurpose
+import app.qafl.ui.Host
+import app.qafl.ui.QaflAppUi
 import app.qafl.ui.theme.QaflTheme
+import javax.crypto.Cipher
 
 /**
  * The single activity. A [FragmentActivity] because the biometric prompt needs one.
- * Screenshots and the recent-apps preview are blocked (MOBILE.md §7).
+ * Screenshots and the recent-apps preview are blocked unless the user allows them
+ * (MOBILE.md §7).
  */
-class MainActivity : FragmentActivity() {
+class MainActivity : FragmentActivity(), Host {
+    private lateinit var controller: AppController
+
+    private val openVault = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) controller.onVaultFilePicked(uri)
+    }
+    private val openKeyFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) controller.onKeyFilePicked(uri)
+    }
+    private val createVault = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        controller.onCreateFilePicked(uri)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        val app = application as QaflApplication
+        controller = app.controller
+        controller.host = this
+        applySecureFlag(!app.graph.settings.value.allowScreenshots)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            QaflTheme {
-                SkeletonScreen()
+            val settings by app.graph.settings.collectAsState()
+            LaunchedEffect(settings.allowScreenshots) { applySecureFlag(!settings.allowScreenshots) }
+            QaflTheme(mode = settings.theme, accent = settings.accent) {
+                QaflAppUi(controller)
             }
+        }
+    }
+
+    override fun onDestroy() {
+        if (controller.host === this) controller.host = null
+        super.onDestroy()
+    }
+
+    private fun applySecureFlag(secure: Boolean) {
+        if (secure) {
+            window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    override fun pickVaultFile() = openVault.launch(arrayOf("*/*"))
+
+    override fun pickKeyFile() = openKeyFile.launch(arrayOf("*/*"))
+
+    override fun createVaultFile(suggestedName: String) = createVault.launch(suggestedName)
+
+    override fun promptBiometric(cipher: Cipher, purpose: BiometricPurpose, onResult: (Cipher?) -> Unit) {
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(getString(if (purpose == BiometricPurpose.Unlock) R.string.biometric_unlock_title else R.string.biometric_enrol_title))
+            .setSubtitle(getString(if (purpose == BiometricPurpose.Unlock) R.string.biometric_unlock_sub else R.string.biometric_enrol_sub))
+            .setNegativeButtonText(getString(if (purpose == BiometricPurpose.Unlock) R.string.biometric_use_password else R.string.not_now))
+            .setAllowedAuthenticators(BIOMETRIC_STRONG)
+            .setConfirmationRequired(false)
+            .build()
+        val prompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    onResult(result.cryptoObject?.cipher)
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    onResult(null)
+                }
+            },
+        )
+        prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
+    }
+
+    override fun openUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (e: ActivityNotFoundException) {
+            controller.toast.show(getString(R.string.no_browser))
+        }
+    }
+
+    override fun openAutofillSettings() {
+        val intent = Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).setData(Uri.parse("package:$packageName"))
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            controller.toast.show(getString(R.string.autofill_settings_missing))
         }
     }
 }
