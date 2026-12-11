@@ -140,11 +140,11 @@ namespace Qafl::Layout
                 m_noTotpRow->setVisible(m_showNoTotpRow && !m_totpVisible);
             }
             m_passkeyRow->setVisible(m_passkeyVisible);
+            // The safety line explains the rows above it, so it never keeps the card open on its own
+            // (a Wi-Fi or API key card shows its secret, and its safety note, in the type card instead).
             bool anyVisible = m_showUsernameRow || m_showPasswordRow || m_showNoPasswordRow || m_showWebsiteRow
-                              || m_totpVisible
-                              || m_passkeyVisible || (m_noTotpRow && !m_noTotpRow->isHidden())
-                              || (m_safety && !m_safety->isHidden()) || !m_customRows.isEmpty()
-                              || !m_extraUrlRows.isEmpty();
+                              || m_totpVisible || m_passkeyVisible || (m_noTotpRow && !m_noTotpRow->isHidden())
+                              || !m_customRows.isEmpty() || !m_extraUrlRows.isEmpty();
             m_fieldsCard->setVisible(anyVisible);
             // Dividers follow each row's own shown/hidden state (isHidden), not isVisible(): the
             // item pane is often refreshed while it is hidden, and then every row reads as invisible.
