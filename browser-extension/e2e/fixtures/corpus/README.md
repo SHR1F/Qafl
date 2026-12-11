@@ -21,7 +21,8 @@ checks the field values and what the page's own code received (`#state`).
 | Same-origin and cross-origin iframes | 41, 42 |
 | One-time codes (split boxes and single field) | 43-46 |
 | Sign-up and change password | 47-49 |
-| Client-side navigation, modal, no form element | 08, 09, 26, 34, 50 |
+| Client-side navigation, modal, no form element | 08, 09, 26, 34, 50, 56 |
+| Unlinked and floating labels, unstyled inputs, phone-number login, Traditional Chinese | 53-58 |
 
 A page the extension does not handle yet gets `"known": "<why>"` in its
 manifest. It then runs as an expected failure and counts against the score,

@@ -59,12 +59,14 @@ describe('form detection', () => {
   });
 
   it('excludes small, disabled, readonly and invisible inputs', () => {
-    const inputs = markup(`<input type="password" data-w="109"><input type="password" data-h="21">
+    // 18 px tall is the floor: an unstyled Chromium input is 21 px.
+    const inputs = markup(`<input type="password" data-w="109"><input type="password" data-h="17">
       <input type="password" readonly><input type="password" disabled><input type="hidden">
       <div hidden><input type="password"></div><fieldset disabled><input type="password"></fieldset>
       <input type="password" style="display:none"><input type="password" style="visibility:hidden">
-      <input type="password" style="opacity:0"><input type="password" data-w="110" data-h="22">`);
-    expect(inputs.map(usable)).toEqual([...Array(10).fill(false), true]);
+      <input type="password" style="opacity:0"><input type="password" data-w="110" data-h="18">
+      <input type="password" data-w="153" data-h="21">`);
+    expect(inputs.map(usable)).toEqual([...Array(10).fill(false), true, true]);
   });
 
   it('uses the native setter and bubbling input/change events with a React-style own setter', () => {

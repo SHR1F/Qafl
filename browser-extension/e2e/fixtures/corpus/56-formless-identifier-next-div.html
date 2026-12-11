@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Identifier step drawn with divs and a Next div, no form</title>
+<link rel="stylesheet" href="corpus.css">
+</head>
+<body>
+<main>
+  <h1>Sign in</h1>
+  <div>
+    <div id="step-1">
+      <input type="email" aria-label="Email or phone" data-testid="identifier">
+      <div class="button" role="button" tabindex="0" id="next">Next</div>
+    </div>
+    <div id="step-2" class="hidden">
+      <p id="who"></p>
+      <input type="password" aria-label="Enter your password" data-testid="secret">
+      <button type="submit" id="sign-in">Sign in</button>
+    </div>
+  </div>
+</main>
+<script>
+  const user = document.querySelector("[data-testid=\"identifier\"]");
+  document.getElementById('next').addEventListener('click', event => {
+    event.preventDefault();
+    if (!user.value) return;
+    document.getElementById('who').textContent = user.value;
+    document.getElementById('step-1').classList.add('hidden');
+    document.getElementById('step-2').classList.remove('hidden');
+  });
+</script>
+<script src="report.js"></script>
+<script>qaflReport({"username": "[data-testid=\"identifier\"]", "password": "[data-testid=\"secret\"]"});</script>
+<script type="application/json" id="qafl-fixture">{"framework": "vanilla", "flow": "identifier-first", "icon": "[data-testid=\"identifier\"]", "next": "#next", "icon2": "[data-testid=\"secret\"]", "fields": {"username": "[data-testid=\"identifier\"]", "password": "[data-testid=\"secret\"]"}, "state": ["username", "password"], "note": "", "title": "Identifier step drawn with divs and a Next div, no form"}</script>
+</body>
+</html>

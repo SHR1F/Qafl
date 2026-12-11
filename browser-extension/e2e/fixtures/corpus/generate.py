@@ -63,6 +63,8 @@ def vanilla_field(f, binding=''):
         return f'<div class="float">{inp}<label for="{esc(f.get("id",""))}">{esc(lab)}</label></div>'
     if mode == 'text' and lab:
         return f'<div class="row-label">{esc(lab)}</div>\n    {inp}'
+    if mode == 'after' and lab:
+        return f'<div class="form-floating">{inp}<label>{esc(lab)}</label></div>'
     return inp
 
 def page(name, title, body, manifest, lang='en', dir_='ltr', head=''):
@@ -212,6 +214,8 @@ def react_field_code(f, key):
         return f"h('label', {{ htmlFor: {json.dumps(f.get('id'))} }}, {json.dumps(lab, ensure_ascii=False)}), {inp}"
     if mode == 'float' and lab:
         return f"h('div', {{ className: 'float' }}, {inp}, h('label', {{ htmlFor: {json.dumps(f.get('id'))} }}, {json.dumps(lab, ensure_ascii=False)}))"
+    if mode == 'text' and lab:
+        return f"h('div', {{ className: 'Field' }}, h('span', {{ className: 'Field-label' }}, {json.dumps(lab, ensure_ascii=False)}), {inp})"
     return inp
 
 def react_page(name, title, keys_fields, *, flow, lang='en', dir_='ltr', heading='Sign in', submit='Sign in',
@@ -675,5 +679,40 @@ vanilla_login('52-bank-autocomplete-off', 'Bank-style: autocomplete=off, labels 
   U(id='customer-id', name='customerId', ac='off', label='Customer ID', mode='wrap'),
   P(id='customer-password', name='customerPassword', ac='off', label='Password', mode='wrap'),
   form_attrs={'autocomplete': 'off'}, heading='Online banking', submit='Log on')
+
+
+
+# 53-58: patterns the classifier learned (unlinked labels, form-less blocks, phone logins)
+page('53-unstyled-router-login', 'Plain admin page with unstyled inputs (21 px tall)', '''<div style="font: 13px sans-serif">
+  <p>Administrator login</p>
+  <form method="post" action="/submit-login" style="all: revert">
+    <table style="all: revert"><tr><td>User Name:</td><td><input style="all: revert" type="text" name="usr" id="usr"></td></tr>
+    <tr><td>Password:</td><td><input style="all: revert" type="password" name="pws" id="pws"></td></tr></table>
+    <input style="all: revert" type="submit" value="Login">
+  </form>
+</div>
+''' + report_script({'username': '#usr', 'password': '#pws'}),
+  {'framework': 'vanilla', 'flow': 'login', 'icon': '#usr', 'fields': {'username': '#usr', 'password': '#pws'},
+   'state': ['username', 'password']})
+react_page('54-react-unlinked-labels', 'React design system: labels with no for attribute, no names',
+  [('username', U(testid='email-input', label='Email', mode='text', attrs={'className': 'Input'})),
+   ('password', P(testid='password-input', label='Password', mode='text', attrs={'className': 'Input'}))],
+  flow='login', wrapper='div', submit='Sign in')
+vanilla_login('55-phone-number-login-ar', 'Egyptian wallet: phone number and password, no autocomplete',
+  U(id='msisdn', name='msisdn', type='tel', label='رقم الموبايل', inputmode='tel'),
+  P(id='secret', name='secret', label='كلمة السر'),
+  lang='ar', dir_='rtl', heading='تسجيل الدخول', submit='دخول')
+vanilla_idfirst('56-formless-identifier-next-div', 'Identifier step drawn with divs and a Next div, no form',
+  U(testid='identifier', type='email', aria='Email or phone', mode='none'),
+  P(testid='secret', aria='Enter your password', mode='none'),
+  next_kind='div', formless=True, mode='toggle')
+vanilla_login('57-bootstrap-floating', 'Bootstrap floating labels after the inputs, labels without for',
+  U(id='floatingInput', name='u', ph=' ', mode='after', label='Username', attrs={'class': 'form-control'}),
+  P(id='floatingPassword', name='p', ph=' ', mode='after', label='Password', attrs={'class': 'form-control'}),
+  note='Labels follow each input without a for attribute.')
+vanilla_login('58-traditional-chinese', 'Traditional Chinese portal: 帳號 and 密碼',
+  U(id='acct', name='acct', ph='帳號', mode='none'),
+  P(id='pwd', name='pwd', ph='密碼', mode='none'),
+  lang='zh-TW', heading='會員登入', submit='登入')
 
 print(len(fixtures), 'pages')

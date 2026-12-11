@@ -121,6 +121,11 @@ EntrySummary = { uuid, title, username, url, group, database, hasTotp, hasPasske
   - multilingual token lists: en, ar, fr, de, es, pt, it, ru, tr, zh, ja, ko
 - **Form intent:** login (1 password field), signup (2 new passwords, or new-password plus email), change password (current plus new), OTP only, identifier-first step (a username field with no password, with a submit button), and search or newsletter, which is ignored.
 - **Walks:** open shadow roots, same-origin iframes, and dynamically inserted forms (a `MutationObserver` batched with `requestIdleCallback`, under 2 ms per batch).
+- **Sign-in blocks without a `<form>`:** the smallest wrapper of a field that holds a control naming the action (Sign in, Next, Continue, in any supported language) and at most 6 inputs is treated as the form. A control that names no action (a show-password eye) does not make a block. This keeps a search box elsewhere on the page out of the login and recognises a lone identifier step.
+- **Labels the page did not tie to the field:** a `<label>` without `for`, or a label-like element (a `label`, `legend`, or an element whose class or id says label, caption or title) right before the field, right after it (floating labels) or one wrapper up, counts as the field's label.
+- **Account field inference:** in a sign-in block, a plain text, email or phone field right before the password is the account field (phone-number logins, fields with no semantic name).
+- **Newsletter boxes:** an email box whose block's buttons say Subscribe (or the like), with no password field in the block, is never a username, with or without a `<form>`.
+- **Size floor:** a field must be at least 110 × 18 px (an unstyled Chromium input is 21 px tall). Split code boxes keep their own 20 × 20 px floor.
 - **Multi-step login:** the username typed on step 1 is remembered for 2 minutes per tab and used to pick the login on step 2.
 - **Filling:**
   - Each field is filled the way typing reaches a page: focus, `keydown`/`keypress` (no key named), `beforeinput`, the native value setter (which bypasses React's value tracker), `input`, `keyup`, `change`. React, Vue, Angular (including `updateOn: 'blur'`) and plain listeners all see it. It respects `maxlength`, ends with focus on the last field, and never fills hidden or off-screen fields.

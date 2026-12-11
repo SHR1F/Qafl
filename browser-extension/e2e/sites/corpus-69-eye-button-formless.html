@@ -1,0 +1,6 @@
+<div class="signin">
+  <label for="f1">Username</label><input id="f1" type="text" autocomplete="username">
+  <div class="pw"><input id="f2" type="password" autocomplete="current-password"><button aria-label="Show password"></button></div>
+  <button class="primary">Log in</button>
+</div>
+<script type="application/json" id="expect">{"intent": "login", "anchor": "f2", "username": "f1", "password": "f2", "newPasswords": [], "otp": null, "otpGroup": null, "kinds": {"f1": "username", "f2": "password"}}</script>

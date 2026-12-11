@@ -1,0 +1,6 @@
+<form action="/session" method="post">
+  <div class="field"><label>Email address</label><div class="control"><input id="f1" type="text" name="a1"></div></div>
+  <div class="field"><div class="field-label">Password</div><input id="f2" type="password" name="a2"></div>
+  <button type="submit">Log in</button>
+</form>
+<script type="application/json" id="expect">{"intent": "login", "username": "f1", "password": "f2", "newPasswords": [], "otp": null, "otpGroup": null, "kinds": {"f1": "username", "f2": "password"}}</script>

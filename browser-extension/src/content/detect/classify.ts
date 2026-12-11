@@ -36,10 +36,49 @@ export function camelSplit(value: string): string {
   return value.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
 }
 
+function shortText(element: Element): string | undefined {
+  if (element.querySelector('input, select, textarea, button')) return undefined;
+  const text = (element.textContent ?? '').replace(/\s+/g, ' ').trim();
+  return text && text.length <= 60 ? text : undefined;
+}
+
+function labelLike(element: Element): boolean {
+  if (element instanceof HTMLLabelElement || element.localName === 'legend') return true;
+  const marks = ((element.getAttribute('class') ?? '') + ' ' + (element.id ?? '')).toLowerCase();
+  return /label|caption|title/.test(marks);
+}
+
+/**
+ * Labels the page did not tie to the field: a <label> without `for`, or a
+ * label-like element right before the field (or right after it, where
+ * floating-label designs put it), also one wrapper level up. Frameworks
+ * draw these often; they read exactly like a real label.
+ */
+function nearbyLabelParts(input: HTMLInputElement): { strong: string[]; weak: string[] } {
+  const strong: string[] = [];
+  const weak: string[] = [];
+  const own = new Set(Array.from(input.labels ?? []));
+  const consider = (element: Element | null, allowWeak: boolean) => {
+    if (!element || own.has(element as HTMLLabelElement)) return;
+    if (element instanceof HTMLLabelElement && element.htmlFor && element.htmlFor !== input.id) return;
+    const text = shortText(element);
+    if (!text) return;
+    if (labelLike(element)) strong.push(text);
+    else if (allowWeak) weak.push(text);
+  };
+  consider(input.previousElementSibling, true);
+  const next = input.nextElementSibling;
+  if (next && (next instanceof HTMLLabelElement || labelLike(next))) consider(next, false);
+  const wrapper = input.parentElement;
+  if (wrapper && wrapper.firstElementChild === input) consider(wrapper.previousElementSibling, true);
+  return { strong, weak };
+}
+
 function strongHintParts(input: HTMLInputElement): string[] {
   const parts = [camelSplit(input.name), camelSplit(input.id), camelSplit(input.className ?? ''),
     input.getAttribute('aria-label') ?? '', input.placeholder ?? '', input.title ?? ''];
   for (const label of input.labels ?? []) parts.push(label.textContent ?? '');
+  parts.push(...nearbyLabelParts(input).strong);
   const labelledBy = input.getAttribute('aria-labelledby');
   if (labelledBy) {
     const root = input.getRootNode() as Document | ShadowRoot;
@@ -52,6 +91,11 @@ function strongHintParts(input: HTMLInputElement): string[] {
 
 /** Nearby text: the row/fieldset text, else own-text up to two DOM levels up. */
 function rowHintParts(input: HTMLInputElement): string[] {
+  const nearby = nearbyLabelParts(input).weak;
+  return [...rowTextParts(input), ...nearby];
+}
+
+function rowTextParts(input: HTMLInputElement): string[] {
   const row = input.closest('tr, li, fieldset');
   if (row) {
     const text = (row.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -68,6 +112,30 @@ function rowHintParts(input: HTMLInputElement): string[] {
   }
   const text = parts.join(' ').replace(/\s+/g, ' ').trim().slice(0, 200);
   return text ? [text] : [];
+}
+
+/**
+ * The words on the buttons of the block the field sits in (its form, or
+ * the nearest wrapper with a button, up to three levels). A lone email box
+ * whose button says "Subscribe" or "Notify me" is a newsletter box, with or
+ * without a <form>.
+ */
+function actionHintParts(input: HTMLInputElement): string[] {
+  let block: Element | null = input.form ?? input.parentElement;
+  for (let level = 0; block && level < 3; level++) {
+    const controls = Array.from(block.querySelectorAll<HTMLElement>(
+      'button, input[type="submit"], input[type="button"], [role="button"]'));
+    if (controls.length) {
+      // A block with a password field is a sign-in or sign-up, whatever
+      // else its buttons say.
+      if (block.querySelector('input[type="password"]')) return [];
+      return controls.slice(0, 4).map(control => [control.textContent, control.getAttribute('aria-label'),
+        control instanceof HTMLInputElement ? control.value : ''].filter(Boolean).join(' '));
+    }
+    if (block === input.form) break;
+    block = block.parentElement;
+  }
+  return [];
 }
 
 /** Weak form-level signal from the form's action, id, class and title. */
@@ -131,7 +199,9 @@ export function scoreField(input: HTMLInputElement): FieldScore {
   const captchaHit = hits(strong, 'captcha');
   const phoneHit = hits(strong, 'phone');
   const rowNegative = (hits(row, 'search') || hits(row, 'newsletter')) && !userStrong;
-  const formSearchHit = hits(form, 'search') || hits(form, 'newsletter');
+  const actions: TextHints = hintsOf(actionHintParts(input));
+  const actionNewsletter = hits(actions, 'newsletter') && !hits(actions, 'nextButton') && type !== 'password';
+  const formSearchHit = hits(form, 'search') || hits(form, 'newsletter') || actionNewsletter;
   const formPaymentHit = hits(form, 'payment');
   const formLoginHit = hits(form, 'username') || hits(form, 'password');
 
@@ -181,11 +251,11 @@ export function scoreField(input: HTMLInputElement): FieldScore {
 
   const suppressed = new Set<FieldKind>();
   if (paymentHit) { suppressed.add('username'); suppressed.add('password'); suppressed.add('newPassword'); suppressed.add('otp'); }
-  if (searchHit || newsletterHit) suppressed.add('username');
+  if (searchHit || newsletterHit || actionNewsletter) suppressed.add('username');
   if (couponHit || captchaHit) suppressed.add('otp');
   if (captchaHit) suppressed.add('username');
   if (addressStrongHit && !acEmail && !acUsername) suppressed.add('username');
-  const blocked = paymentHit || searchHit || newsletterHit || couponHit || captchaHit
+  const blocked = paymentHit || searchHit || newsletterHit || actionNewsletter || couponHit || captchaHit
     || addressStrongHit || type === 'search';
 
   const allowed: FieldKind[] = [];

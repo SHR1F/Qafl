@@ -1,0 +1,6 @@
+<form action="/ar/login" method="post" dir="rtl">
+  <label for="f1">رقم الموبايل</label><input id="f1" type="tel" name="msisdn" inputmode="tel">
+  <label for="f2">كلمة السر</label><input id="f2" type="password" name="secret">
+  <button type="submit">دخول</button>
+</form>
+<script type="application/json" id="expect">{"intent": "login", "username": "f1", "password": "f2", "newPasswords": [], "otp": null, "otpGroup": null, "kinds": {"f2": "password"}}</script>
