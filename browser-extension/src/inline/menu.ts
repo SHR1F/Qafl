@@ -124,8 +124,9 @@ function confirmThen(send: (isTrusted: boolean, confirmed: boolean) => void, isT
   clearConfirm();
   const bar = node('div', 'cross-confirm');
   bar.setAttribute('role', 'group');
-  const fill = withHosts(node('button', 'primary confirm-fill'), t(language, 'crossFill', { frame: crossFrame }),
-    [crossFrame]) as HTMLButtonElement;
+  // One inline label inside the button, so the flex gap never doubles the space before the site name.
+  const fill = node('button', 'primary confirm-fill',
+    withHosts(node('span', 'confirm-label'), t(language, 'crossFill', { frame: crossFrame }), [crossFrame]));
   fill.type = 'button';
   fill.addEventListener('click', event => send(event.isTrusted, true));
   fill.addEventListener('keydown', event => {
