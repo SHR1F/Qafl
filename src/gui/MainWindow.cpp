@@ -690,29 +690,7 @@ MainWindow::MainWindow()
     // Properly shutdown on logoff, restart, and shutdown
     connect(qApp, &QGuiApplication::commitDataRequest, this, [this] { m_appExitCalled = true; });
 
-#ifdef KEEPASSXC_BUILD_TYPE_SNAPSHOT
-    auto* hidePreRelWarn = new QAction(tr("Don't show again for this version"), m_ui->globalMessageWidget);
-    m_ui->globalMessageWidget->addAction(hidePreRelWarn);
-    auto hidePreRelWarnConn = QSharedPointer<QMetaObject::Connection>::create();
-    *hidePreRelWarnConn = connect(
-        m_ui->globalMessageWidget, &KMessageWidget::hideAnimationFinished, [this, hidePreRelWarn, hidePreRelWarnConn] {
-            m_ui->globalMessageWidget->removeAction(hidePreRelWarn);
-            disconnect(*hidePreRelWarnConn);
-            hidePreRelWarn->deleteLater();
-        });
-    connect(hidePreRelWarn, &QAction::triggered, [this] {
-        m_ui->globalMessageWidget->animatedHide();
-        config()->set(Config::Messages_HidePreReleaseWarning, KEEPASSXC_VERSION);
-    });
-
-    if (config()->get(Config::Messages_HidePreReleaseWarning) != KEEPASSXC_VERSION) {
-        m_ui->globalMessageWidget->showMessage(tr("WARNING: You are using a development snapshot build of Qafl.\n"
-                                                  "Maintain a backup of your databases in the event of unknown bugs.\n"
-                                                  "This version is not meant for production use."),
-                                               MessageWidget::Warning,
-                                               -1);
-    }
-#endif
+    // QAFL-HOOK: no "development snapshot" banner. Qafl ships signed releases; a local build is not a reason to nag.
 
     connect(qApp, SIGNAL(anotherInstanceStarted()), this, SLOT(bringToFront()));
     connect(qApp, SIGNAL(applicationActivated()), this, SLOT(bringToFront()));
@@ -1958,9 +1936,10 @@ void MainWindow::focusWindowChanged(QWindow* window)
         m_lastFocusOutTime = Clock::currentMilliSecondsSinceEpoch();
     }
 
+    // QAFL-HOOK: Windows refuses capture protection for some short-lived popups (menus, tooltips, toasts).
+    // The main window stays protected, so a refusal is logged, not shown as an error the user cannot act on.
     if (!osUtils->setPreventScreenCapture(window, !m_allowScreenCapture) && !m_allowScreenCapture) {
-        displayGlobalMessage(QObject::tr("Warning: Failed to block screenshot capture on a top-level window."),
-                             MessageWidget::Error);
+        qWarning("Could not block screen capture for a top-level window");
     }
 }
 

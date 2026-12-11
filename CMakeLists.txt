@@ -128,6 +128,8 @@ execute_process(COMMAND git tag --points-at HEAD
         OUTPUT_VARIABLE GIT_TAG
         ERROR_QUIET)
 string(REGEX REPLACE "latest" "" GIT_TAG "${GIT_TAG}")
+# QAFL-HOOK: Qafl tags are "v1.3.0"; drop the "v" so a tagged build is a Release, not a Snapshot.
+string(REGEX REPLACE "(^|\n)v([0-9])" "\\1\\2" GIT_TAG "${GIT_TAG}")
 if(GIT_TAG MATCHES "[0-9]+\.[0-9]+\.[0-9]+")
     string(STRIP "${GIT_TAG}" GIT_TAG)
     set(OVERRIDE_VERSION ${GIT_TAG})
