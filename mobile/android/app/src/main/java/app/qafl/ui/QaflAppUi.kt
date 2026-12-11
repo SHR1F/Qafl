@@ -201,8 +201,8 @@ private fun MainTabs(controller: AppController, open: OpenVault) {
                 Tab.Vault -> VaultTab(
                     state = controller.vaultTabState(open),
                     actions = VaultTabActions(
-                        onQuery = controller::setQuery,
-                        onFilter = controller::setFilter,
+                        onQuery = controller::changeQuery,
+                        onFilter = controller::changeFilter,
                         onOpen = { controller.push(Route.Item(it.id)) },
                         onLongPress = { controller.sheet = Sheet.Quick(it) },
                         onCopy = { controller.copyField(it.id, it.copyKey, copyName(context, it.copyKey)) },

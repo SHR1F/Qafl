@@ -331,7 +331,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     // ---------------------------------------------------------------- vault tab
 
-    fun setQuery(text: String) {
+    fun changeQuery(text: String) {
         query = text
         searchJob?.cancel()
         val open = session.open.value ?: return
@@ -349,7 +349,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         }
     }
 
-    fun setFilter(value: String) {
+    fun changeFilter(value: String) {
         filter = value
     }
 
