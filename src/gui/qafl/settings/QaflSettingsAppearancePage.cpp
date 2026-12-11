@@ -455,18 +455,23 @@ namespace Qafl::SettingsPages
                 });
                 addLabeledOption(page, themeSection, neutralsLabel, m_neutrals, QString());
 
-                // Density segmented pill (Comfortable | Compact).
+                // Density segmented pill (Comfortable | Balanced | Compact). Balanced is the default.
                 m_densitySeg = new SettingsSegmented(themeSection.card);
                 m_densitySeg->setObjectName(QStringLiteral("qaflDensitySegmented"));
                 auto* comfBtn = m_densitySeg->addSegment(QStringLiteral("qaflDensityComfortable"),
                                                          Text::tr("Comfortable"),
                                                          int(Settings::Density::Comfortable),
                                                          Text::tr("Use two-line item rows with generous spacing."));
+                auto* balBtn = m_densitySeg->addSegment(QStringLiteral("qaflDensityBalanced"),
+                                                        Text::tr("Balanced"),
+                                                        int(Settings::Density::Balanced),
+                                                        Text::tr("Use two-line item rows with calm, even spacing."));
                 auto* compBtn = m_densitySeg->addSegment(QStringLiteral("qaflDensityCompact"),
                                                          Text::tr("Compact"),
                                                          int(Settings::Density::Compact),
                                                          Text::tr("Show more items on screen with tighter spacing."));
                 connect(comfBtn, &QToolButton::clicked, this, [] { Settings::setDensity(Settings::Density::Comfortable); });
+                connect(balBtn, &QToolButton::clicked, this, [] { Settings::setDensity(Settings::Density::Balanced); });
                 connect(compBtn, &QToolButton::clicked, this, [] { Settings::setDensity(Settings::Density::Compact); });
                 connect(&Settings::changes(), &Settings::Changes::densityChanged, m_densitySeg, [this] {
                     m_densitySeg->setCurrentValue(int(Settings::density()));
@@ -474,6 +479,7 @@ namespace Qafl::SettingsPages
                 m_densitySeg->setCurrentValue(int(Settings::density()));
                 addSettingsRow(page, themeSection, Text::tr("Density"), QString(), m_densitySeg);
                 page.tabOrder.append(comfBtn);
+                page.tabOrder.append(balBtn);
                 page.tabOrder.append(compBtn);
 
                 // Interface Zoom / Text Size (85%..150% live slider + -/+ + Reset).

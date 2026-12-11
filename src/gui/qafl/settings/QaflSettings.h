@@ -36,7 +36,8 @@ namespace Qafl::Settings
     enum class ThemeOverride { None, HighContrastLight, HighContrastDark };
     enum class OpenTo { Home, AllItems };
     enum class Accent { Teal, Blue, Indigo, Slate };
-    enum class Density { Comfortable, Compact };
+    // Values are stored as text ("comfortable", "balanced", "compact"); the numbers are only used in the UI.
+    enum class Density { Comfortable, Compact, Balanced };
     enum class UnlockPreset { Convenient, Balanced, Strict };
 
     constexpr int MinUiZoomPercent = 85;

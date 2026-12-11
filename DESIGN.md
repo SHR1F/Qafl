@@ -1,9 +1,11 @@
 # Qafl Design System & Redesign Plan
 
-> Status: **v1.0** (2026-12-09). The design system as shipped in Qafl 1.2, plus the rules for Qafl 2.0: code layout, speed budgets and keyboard-first use (§20–§22).
+> Status: **v1.1** (2026-12-11). The design system as shipped in Qafl 1.2, plus the rules for Qafl 2.0: code layout, speed budgets and keyboard-first use (§20–§22).
 > Qafl (قفل, Arabic for "lock") is an unofficial, AI-assisted UI redesign fork of [KeePassXC](https://keepassxc.org).
 > Scope: the **UI layer only** (`src/gui/**`, `share/icons/**`, stylesheets, `.ui` layouts).
 > Crypto, file format, keys, database logic and browser integration are **off-limits**.
+
+**Changes in v1.1:** the December 2026 desktop audit (`docs/design/desktop-audit-2026-12.md`). New installs start on **Balanced** density (list rows 52px, sidebar rows 32px, field rows 48px, settings rows 50px), between Comfortable and Compact; anyone who already used Qafl keeps their size (§4, §16). The item view shows only fields that have a value, with one quiet "Add password" link for a login without one; the website shows its domain in the accent color with the full address on hover; link buttons are underlined only on hover; every pair of shown field rows has one hairline; the title-bar sync status keeps whole parts and puts the full text in a tooltip (§5). Switching Light/Dark restyles every surface the stylesheet names (top bar, list header), so nothing keeps the old theme (§7).
 
 **Changes in v1.0:** describes the app as it ships rather than as planned. Adds the 2.0 code layout (feature screens in `src/gui/qafl/<area>/`, the design system alone in `src/gui/styles/qafl/`, no file over 1,500 lines) (§20), speed budgets enforced by tests (§21), and the keyboard-first rules (§22). §11 and §12 point to the new folders.
 
@@ -39,7 +41,7 @@
 1. **Calm by default.** Neutral surfaces, one accent color, few borders. Color is used to say something (selected, primary action, warning), never just to decorate.
 2. **Trust through clarity.** A password manager must look precise. Aligned edges, a consistent 4px grid, no visual noise around secrets.
 3. **Native on Windows 11.** Segoe UI Variable, Fluent-like 6–8px radii, a real dark mode, and the Windows light/dark setting is followed automatically.
-4. **Balanced density.** Comfortable 32px rows: easy to scan, still efficient for vaults with thousands of entries.
+4. **Balanced density.** Two-line rows with calm, even spacing (Balanced is the default): easy to scan, still efficient for vaults with thousands of entries.
 5. **Accessible and bidirectional.** WCAG 2.1 AA contrast (script-verified), visible keyboard focus everywhere, Windows High Contrast still goes to "classic" mode, and every screen works mirrored right-to-left (Arabic).
 
 Inspiration (the feel, not copied): 1Password/Bitwarden (vault layout), Linear/Raycast (calm surfaces, quiet chrome), Windows 11 inbox apps (native metrics).
@@ -152,7 +154,16 @@ Fixes made by the script run (v0.1 → v0.2):
 
 - **Grid:** 4px. Allowed spacing values: `4, 8, 12, 16, 24, 32`.
 - **Control height:** 32px (buttons, inputs, combo boxes). Compact controls: 28px.
-- **List row height:** 32px.
+- **Row heights by density (v1.1):**
+
+  | Row | Compact | Balanced (default) | Comfortable |
+  |---|---|---|---|
+  | Item list (two lines) | 42 | 52 | 58 |
+  | Sidebar | 28 | 32 | 34 |
+  | Item view field | 44 | 48 | 52 |
+  | Settings row | 44 | 50 | 56 |
+
+  New installs get Balanced; an existing install with no saved density keeps Comfortable (`Appearance/DefaultsVersion` in `qafl.ini` records that this was decided once).
 - **Radius:** `4px` small (checkbox), **`6px` controls**, **`8px` containers** (cards, dialogs, menus, unlock card). Tags are pill-shaped.
 - **Borders:** 1px. Inputs use `border.input`, containers use `border.subtle`/`border.strong`. No grooves, no bevels, no 3D.
 - **Focus:** 2px `accent.default` ring drawn *inside* the control's bounds with a 1px surface-colored gap (see §9 for why).

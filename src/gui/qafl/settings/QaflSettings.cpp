@@ -58,6 +58,9 @@ namespace Qafl::Settings
         constexpr auto HomeNameAskedKey = "Home/NameAsked";
         constexpr auto AccentKey = "Appearance/Accent";
         constexpr auto DensityKey = "Appearance/Density";
+        // Which set of appearance defaults this settings file was started with (see migrateDefaults).
+        constexpr auto DefaultsVersionKey = "Appearance/DefaultsVersion";
+        constexpr int CurrentDefaultsVersion = 2;
         constexpr auto UiZoomPercentKey = "Appearance/UiZoomPercent";
         constexpr auto ShowCustomFolderIconsKey = "Appearance/ShowCustomFolderIcons";
         constexpr auto ReduceMotionKey = "Accessibility/ReduceMotion";
@@ -74,12 +77,32 @@ namespace Qafl::Settings
         constexpr auto OpenToControl = "qaflOpenTo";
         constexpr auto FetchSiteLogosControl = "qaflFetchSiteLogos";
 
+        // Defaults version 2 changed the default density from Comfortable to Balanced. That is a default for new
+        // installs only: someone who already used Qafl keeps the size they are used to, and anything
+        // they saved themselves is never touched.
+        void migrateDefaults(QSettings& settings, bool fileExisted)
+        {
+            if (settings.value(QLatin1String(DefaultsVersionKey)).toInt() >= CurrentDefaultsVersion) {
+                return;
+            }
+            const bool hadQaflSettings = fileExisted && !settings.allKeys().isEmpty();
+            const bool openedVaultsBefore = !config()->get(Config::LastDatabases).toStringList().isEmpty()
+                                            || !config()->get(Config::LastOpenedDatabases).toStringList().isEmpty();
+            if ((hadQaflSettings || openedVaultsBefore) && !settings.contains(QLatin1String(DensityKey))) {
+                settings.setValue(QLatin1String(DensityKey), QStringLiteral("comfortable"));
+            }
+            settings.setValue(QLatin1String(DefaultsVersionKey), CurrentDefaultsVersion);
+            settings.sync(); // Write it now, so a later vault can never make this look like an old install.
+        }
+
         QSettings& store()
         {
             static std::unique_ptr<QSettings> settings;
             const auto fileName = QFileInfo(config()->getFileName()).absoluteDir().filePath(QStringLiteral("qafl.ini"));
             if (!settings || settings->fileName() != fileName) {
+                const bool existed = QFileInfo::exists(fileName);
                 settings = std::make_unique<QSettings>(fileName, QSettings::IniFormat);
+                migrateDefaults(*settings, existed);
             }
             return *settings;
         }
@@ -456,16 +479,23 @@ namespace Qafl::Settings
 
     Density density()
     {
-        return store().value(QLatin1String(DensityKey)).toString() == QLatin1String("compact")
-                   ? Density::Compact
-                   : Density::Comfortable;
+        const auto stored = store().value(QLatin1String(DensityKey)).toString();
+        if (stored == QLatin1String("compact")) {
+            return Density::Compact;
+        }
+        if (stored == QLatin1String("comfortable")) {
+            return Density::Comfortable;
+        }
+        return Density::Balanced;
     }
 
     void setDensity(Density value)
     {
         const auto previous = density();
         store().setValue(QLatin1String(DensityKey),
-                         value == Density::Compact ? QStringLiteral("compact") : QStringLiteral("comfortable"));
+                         value == Density::Compact       ? QStringLiteral("compact")
+                         : value == Density::Comfortable ? QStringLiteral("comfortable")
+                                                         : QStringLiteral("balanced"));
         if (previous != value) {
             emit changes().densityChanged();
         }
