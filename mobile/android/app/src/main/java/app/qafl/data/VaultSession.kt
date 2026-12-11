@@ -1,0 +1,227 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package app.qafl.data
+
+import android.app.ActivityManager
+import android.content.Context
+import app.qafl.core.ItemSummary
+import app.qafl.core.QaflException
+import app.qafl.core.QaflVault
+import app.qafl.core.SafetyView
+import app.qafl.core.VaultInfo
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+
+/** An unlocked vault and what the screens show from it. Never holds a secret value. */
+data class OpenVault(
+    val ref: VaultRef,
+    val vault: QaflVault,
+    val info: VaultInfo,
+    val items: List<ItemSummary>,
+    val safety: SafetyView?,
+    val fileModifiedMillis: Long?,
+    /** SHA-256 of the file as last read or written: the save pipeline compares with it. */
+    val fingerprint: ByteArray? = null,
+    /** Shown while the vault came from the offline copy or holds unsynced edits. */
+    val banner: VaultBanner? = null,
+)
+
+enum class VaultBanner { OfflineCopy, SavedOnPhone, Merged }
+
+sealed interface UnlockResult {
+    data object Success : UnlockResult
+    data object WrongKey : UnlockResult
+    data class NeedsTooMuchMemory(val requiredMib: Long, val allowedMib: Long) : UnlockResult
+    data object UnsupportedFormat : UnlockResult
+    data object Damaged : UnlockResult
+    data object InvalidKeyFile : UnlockResult
+    data object FileUnavailable : UnlockResult
+}
+
+/**
+ * The one vault that is open. Locking wipes the Rust vault (its keys and every
+ * decrypted value) and drops every screen that showed it.
+ */
+class VaultSession(
+    private val context: Context,
+    private val files: VaultFiles,
+    private val clipboard: SecureClipboard,
+) {
+    val saver = VaultSaver(context, files)
+    private val _open = MutableStateFlow<OpenVault?>(null)
+    val open: StateFlow<OpenVault?> = _open.asStateFlow()
+
+    /** The vault the unlock screen shows (the last one opened). */
+    private val _selected = MutableStateFlow(files.known().firstOrNull())
+    val selected: StateFlow<VaultRef?> = _selected.asStateFlow()
+
+    fun select(ref: VaultRef?) {
+        _selected.value = ref
+    }
+
+    fun knownVaults(): List<VaultRef> = files.known()
+
+    /** Argon2 memory Qafl lets a vault ask for on this phone, in MiB (MOBILE.md §7, heavy KDF). */
+    fun allowedKdfMemoryMib(): Long {
+        val am = context.getSystemService(ActivityManager::class.java)
+        val info = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        val mib = minOf(info.totalMem / 4, info.availMem / 2) / (1024 * 1024)
+        return mib.coerceIn(64, 1024)
+    }
+
+    suspend fun unlockWithPassword(ref: VaultRef, password: ByteArray?, keyFile: ByteArray?): UnlockResult =
+        unlock(ref) { bytes, limit -> QaflVault.unlock(bytes, password, keyFile, limit.toULong()) }
+            .also {
+                password?.fill(0)
+                keyFile?.fill(0)
+            }
+
+    suspend fun unlockWithRawKey(ref: VaultRef, rawKey: ByteArray): UnlockResult =
+        unlock(ref) { bytes, limit -> QaflVault.unlockWithRawKey(bytes, rawKey, limit.toULong()) }
+            .also { rawKey.fill(0) }
+
+    private suspend fun unlock(ref: VaultRef, open: (ByteArray, Long) -> QaflVault): UnlockResult =
+        withContext(Dispatchers.Default) {
+            // Prefer the file; fall back to the offline copy when it can't be reached (§8).
+            val fromFile = try {
+                files.read(ref.uri)
+            } catch (e: IOException) {
+                null
+            } catch (e: SecurityException) {
+                null
+            }
+            val bytes = fromFile ?: saver.readOfflineCopy(ref.uri) ?: return@withContext UnlockResult.FileUnavailable
+            val vault = try {
+                open(bytes, allowedKdfMemoryMib())
+            } catch (e: QaflException.WrongKey) {
+                return@withContext UnlockResult.WrongKey
+            } catch (e: QaflException.NeedsTooMuchMemory) {
+                return@withContext UnlockResult.NeedsTooMuchMemory(e.requiredMib.toLong(), e.allowedMib.toLong())
+            } catch (e: QaflException.UnsupportedFormat) {
+                return@withContext UnlockResult.UnsupportedFormat
+            } catch (e: QaflException.InvalidKeyFile) {
+                return@withContext UnlockResult.InvalidKeyFile
+            } catch (e: QaflException) {
+                return@withContext UnlockResult.Damaged
+            }
+            val info = vault.info()
+            val items = vault.items()
+            val updated = ref.copy(
+                name = info.name.ifBlank { ref.name },
+                lastOpenedMillis = System.currentTimeMillis(),
+            )
+            files.remember(updated)
+            _selected.value = updated
+            _open.value = OpenVault(
+                updated, vault, info, items, null, files.info(ref.uri).lastModifiedMillis,
+                fingerprint = fromFile?.let(VaultSaver::sha256),
+                banner = if (fromFile == null) VaultBanner.OfflineCopy else null,
+            )
+            // Edits saved only on this phone last time: merge them in and sync now.
+            if (fromFile != null && saver.hasPendingEdits(ref.uri)) {
+                val offline = saver.readOfflineCopy(ref.uri)
+                if (offline != null && runCatching { vault.mergeFile(offline, allowedKdfMemoryMib().toULong()) }.isSuccess) {
+                    save()
+                }
+            }
+            refreshSafety()
+            UnlockResult.Success
+        }
+
+    /** Takes a vault that is already open in Rust (a vault just created on the phone). */
+    suspend fun adoptOpen(ref: VaultRef, vault: QaflVault) = withContext(Dispatchers.Default) {
+        lock()
+        val info = vault.info()
+        val updated = ref.copy(name = info.name.ifBlank { ref.name }, lastOpenedMillis = System.currentTimeMillis())
+        files.remember(updated)
+        _selected.value = updated
+        val fingerprint = runCatching { VaultSaver.sha256(files.read(ref.uri)) }.getOrNull()
+        _open.value = OpenVault(updated, vault, info, vault.items(), null, files.info(ref.uri).lastModifiedMillis, fingerprint)
+        refreshSafety()
+    }
+
+    /**
+     * Saves the open vault through the pipeline and refreshes what the screens show.
+     * Returns how it ended. Runs off the main thread.
+     */
+    suspend fun save(): SaveOutcome? = withContext(Dispatchers.IO) {
+        val current = _open.value ?: return@withContext null
+        val outcome = saver.save(current.ref.uri, current.vault, current.fingerprint, allowedKdfMemoryMib())
+        val latest = _open.value ?: return@withContext outcome
+        if (latest.vault !== current.vault) return@withContext outcome
+        val items = runCatching { latest.vault.items() }.getOrDefault(latest.items)
+        val info = runCatching { latest.vault.info() }.getOrDefault(latest.info)
+        _open.value = when (outcome) {
+            is SaveOutcome.Saved -> latest.copy(items = items, info = info, fingerprint = outcome.fingerprint, banner = null)
+            is SaveOutcome.Merged -> latest.copy(items = items, info = info, fingerprint = outcome.fingerprint, banner = VaultBanner.Merged)
+            SaveOutcome.OfflineOnly -> latest.copy(items = items, info = info, banner = VaultBanner.SavedOnPhone)
+            SaveOutcome.Conflict -> latest.copy(items = items, info = info, banner = VaultBanner.SavedOnPhone)
+        }
+        refreshSafety()
+        outcome
+    }
+
+    /** Links an app to an item (autofill, MOBILE.md §6.2) and saves. */
+    suspend fun linkApp(id: String, packageName: String): Boolean {
+        val current = _open.value ?: return false
+        val changed = withContext(Dispatchers.Default) {
+            runCatching { current.vault.linkApp(id, packageName) }.getOrDefault(false)
+        }
+        if (!changed) return true
+        val outcome = save()
+        return outcome != null && outcome != SaveOutcome.Conflict
+    }
+
+    /** Safety runs after the list is on screen; it hashes every password once. */
+    private suspend fun refreshSafety() = withContext(Dispatchers.Default) {
+        val current = _open.value ?: return@withContext
+        val report = runCatching { current.vault.safety(System.currentTimeMillis() / 1000) }.getOrNull()
+        if (_open.value === current) _open.value = current.copy(safety = report)
+    }
+
+    fun lock() {
+        val current = _open.value ?: return
+        _open.value = null
+        clipboard.clearNow()
+        current.vault.lock()
+        current.vault.destroy()
+    }
+
+    fun rememberKeyFileUse(ref: VaultRef, usesKeyFile: Boolean) {
+        if (ref.usesKeyFile != usesKeyFile) {
+            val updated = ref.copy(usesKeyFile = usesKeyFile)
+            files.remember(updated)
+            if (_selected.value?.uri == ref.uri) _selected.value = updated
+        }
+    }
+
+    fun forget(ref: VaultRef) {
+        if (_open.value?.ref?.uri == ref.uri) lock()
+        files.forget(ref.uri)
+        _selected.value = files.known().firstOrNull()
+    }
+
+    fun adopt(ref: VaultRef) {
+        files.remember(ref)
+        _selected.value = ref
+    }
+}

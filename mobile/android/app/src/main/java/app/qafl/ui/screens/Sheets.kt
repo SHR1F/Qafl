@@ -1,0 +1,397 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package app.qafl.ui.screens
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.qafl.R
+import app.qafl.core.ItemSummary
+import app.qafl.data.VaultRef
+import app.qafl.ui.components.BarRow
+import app.qafl.ui.components.Crest
+import app.qafl.ui.components.GhostIconButton
+import app.qafl.ui.components.LetterTile
+import app.qafl.ui.components.LtrText
+import app.qafl.ui.components.QIcon
+import app.qafl.ui.components.QaflIcons
+import app.qafl.ui.components.SoftIcon
+import app.qafl.ui.theme.Qafl
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+
+/** A Qafl sheet: 30 dp top corners on a scrim, with the grab handle (MOBILE.md §3.3). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QaflSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val c = Qafl.colors
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = c.sheet,
+        scrimColor = c.scrim,
+        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+        dragHandle = { SheetHandle() },
+    ) {
+        Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp), content = content)
+    }
+}
+
+@Composable
+fun SheetHandle() {
+    Box(
+        Modifier
+            .padding(top = 10.dp, bottom = 14.dp)
+            .size(width = 40.dp, height = 5.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(Qafl.colors.strong),
+    )
+}
+
+/** A sheet as drawn for screenshot tests and previews (no window, no scrim). */
+@Composable
+fun SheetFrame(content: @Composable ColumnScope.() -> Unit) {
+    val c = Qafl.colors
+    Box(Modifier.fillMaxSize().background(c.scrim), contentAlignment = Alignment.BottomCenter) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                .background(c.sheet)
+                .navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            SheetHandle()
+            Column(Modifier.fillMaxWidth(), content = content)
+        }
+    }
+}
+
+@Composable
+private fun SheetTitle(title: String, subtitle: String? = null) {
+    val c = Qafl.colors
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Crest(42.dp)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.semantics { heading() })
+            if (subtitle != null) Text(subtitle, style = Qafl.type.caption, color = c.textSecondary)
+        }
+    }
+}
+
+@Composable
+private fun SheetAction(icon: ImageVector, text: String, onClick: () -> Unit, danger: Boolean = false) {
+    val c = Qafl.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        SoftIcon(icon, if (danger) c.attention else c.tint, if (danger) c.danger else c.tintText)
+        Text(text, style = Qafl.type.bodyStrong, color = if (danger) c.danger else c.text)
+    }
+}
+
+/** Long-press on a Vault row (MOBILE.md §5.2). */
+@Composable
+fun QuickActionsContent(
+    item: ItemSummary,
+    hasUsername: Boolean,
+    hasPassword: Boolean,
+    onAction: (QuickAction) -> Unit,
+) {
+    val c = Qafl.colors
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        LetterTile(item.tileLetter, item.tileHue.toInt())
+        Column(Modifier.weight(1f)) {
+            Text(item.title, style = Qafl.type.sheetTitle, color = c.text, maxLines = 1)
+            if (item.subtitle.isNotEmpty()) {
+                if (item.subtitleIsLtr) LtrText(item.subtitle, Qafl.type.caption, c.textSecondary) else Text(item.subtitle, style = Qafl.type.caption, color = c.textSecondary)
+            }
+        }
+    }
+    Column(Modifier.padding(top = 10.dp)) {
+        if (hasUsername) SheetAction(QaflIcons.Login, stringResource(R.string.copy_username), { onAction(QuickAction.CopyUsername) })
+        if (hasPassword) SheetAction(QaflIcons.Copy, stringResource(R.string.copy_password), { onAction(QuickAction.CopyPassword) })
+        if (item.hasCode) SheetAction(QaflIcons.Timer, stringResource(R.string.copy_code), { onAction(QuickAction.CopyCode) })
+        if (item.host != null) SheetAction(QaflIcons.Open, stringResource(R.string.open_site), { onAction(QuickAction.OpenSite) })
+        SheetAction(
+            if (item.favorite) QaflIcons.StarFilled else QaflIcons.Star,
+            stringResource(if (item.favorite) R.string.unfavorite else R.string.favorite),
+            { onAction(QuickAction.Favorite) },
+        )
+    }
+}
+
+enum class QuickAction { CopyUsername, CopyPassword, CopyCode, OpenSite, Favorite }
+
+/** The vault switcher (tap the vault name). */
+@Composable
+fun VaultSwitcherContent(
+    vaults: List<VaultRef>,
+    places: Map<String, String>,
+    currentUri: String?,
+    onPick: (VaultRef) -> Unit,
+    onOpenAnother: () -> Unit,
+    onCreate: () -> Unit,
+) {
+    val c = Qafl.colors
+    SheetTitle(stringResource(R.string.switcher_title))
+    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (v in vaults) {
+            val current = v.uri == currentUri
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(if (current) c.tint else c.sheet)
+                    .border(if (current) 2.dp else 1.dp, if (current) c.accent else c.hairline, RoundedCornerShape(18.dp))
+                    .clickable(role = Role.Button) { onPick(v) }
+                    .heightIn(min = 70.dp)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SoftIcon(QaflIcons.Vault, if (current) c.accent else c.tint, if (current) c.onAccent else c.tintText)
+                Column(Modifier.weight(1f)) {
+                    Text(v.name, style = Qafl.type.bodyStrong.copy(fontWeight = if (current) FontWeight.SemiBold else FontWeight.Medium), color = c.text, maxLines = 1)
+                    Text(places[v.uri].orEmpty(), style = Qafl.type.caption, color = c.textSecondary, maxLines = 1)
+                }
+                if (current) QIcon(QaflIcons.Check, c.tintText)
+            }
+        }
+    }
+    Column(Modifier.padding(top = 8.dp)) {
+        SheetAction(QaflIcons.File, stringResource(R.string.open_another_vault), onOpenAnother)
+        SheetAction(QaflIcons.Plus, stringResource(R.string.create_vault), onCreate)
+    }
+}
+
+/** A Wi-Fi item's QR code for guests, in the standard WIFI: format, made on the phone. */
+@Composable
+fun WifiQrContent(network: String, payload: String) {
+    val c = Qafl.colors
+    val matrix = remember(payload) {
+        QRCodeWriter().encode(
+            payload,
+            BarcodeFormat.QR_CODE,
+            0,
+            0,
+            mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 0),
+        )
+    }
+    val description = stringResource(R.string.wifi_qr_description, network)
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.wifi_qr_title), style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.semantics { heading() })
+        LtrText(network, Qafl.type.subtitle, c.textSecondary, modifier = Modifier.padding(top = 2.dp))
+        // Dark modules on white with a quiet zone, in both themes, so any camera reads it.
+        Box(
+            Modifier
+                .padding(top = 18.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.White)
+                .padding(20.dp)
+                .semantics { contentDescription = description },
+        ) {
+            Canvas(Modifier.size(232.dp)) {
+                val cell = size.width / matrix.width
+                for (y in 0 until matrix.height) {
+                    for (x in 0 until matrix.width) {
+                        if (matrix.get(x, y)) {
+                            drawRect(Color(0xFF1F1B16), Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+                        }
+                    }
+                }
+            }
+        }
+        Text(
+            stringResource(R.string.wifi_qr_hint),
+            style = Qafl.type.caption.copy(fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center),
+            color = c.textSecondary,
+            modifier = Modifier.padding(top = 14.dp, start = 12.dp, end = 12.dp),
+        )
+    }
+}
+
+/**
+ * Large type (MOBILE.md §5.3): the whole secret, grouped in fours, with the position of
+ * each group's first character under it. Digits and symbols are coloured so look-alikes
+ * (O and 0, l and 1) can be told apart.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun LargeTypeScreen(label: String, value: String, onClose: () -> Unit) {
+    val c = Qafl.colors
+    val chars = value.codePoints().toArray().map { String(Character.toChars(it)) }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(c.card)
+            .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+    ) {
+        BarRow {
+            GhostIconButton(QaflIcons.Close, stringResource(R.string.close), c.text, onClose, size = 24.dp)
+            Text(label, style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.padding(start = 4.dp))
+        }
+        FlowRow(
+            Modifier.fillMaxWidth().padding(top = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            chars.chunked(4).forEachIndexed { g, group ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row {
+                        for (ch in group) {
+                            val color = when {
+                                ch.all { it.isDigit() } -> c.tintText
+                                ch.all { it.isLetter() } -> c.text
+                                else -> c.attentionText
+                            }
+                            Text(
+                                ch,
+                                style = Qafl.type.secret.copy(fontSize = 34.sp, lineHeight = 44.sp),
+                                color = color,
+                                modifier = Modifier.width(26.dp),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                    Text((g * 4 + 1).toString(), style = Qafl.type.caption, color = c.textSecondary)
+                }
+            }
+        }
+    }
+}
+
+/** The items behind one Safety check. */
+@Composable
+fun SafetyListScreen(
+    title: String,
+    explanation: String,
+    groups: List<List<ItemSummary>>,
+    onBack: () -> Unit,
+    onOpen: (ItemSummary) -> Unit,
+) {
+    val c = Qafl.colors
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(c.screen)
+            .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        BarRow { GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = 24.dp, directional = true) }
+        Text(title, style = Qafl.type.largeTitle.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.text, modifier = Modifier.semantics { heading() })
+        Text(explanation, style = Qafl.type.subtitle, color = c.textSecondary)
+        for (group in groups) {
+            app.qafl.ui.components.GroupCard {
+                group.forEachIndexed { i, item ->
+                    app.qafl.ui.components.ItemRow(
+                        item = item,
+                        onOpen = { onOpen(item) },
+                        onLongPress = { onOpen(item) },
+                        onCopy = { onOpen(item) },
+                        showDivider = i > 0,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Licences: Qafl's GPL and the fonts' OFL, read from the bundled files. */
+@Composable
+fun LicencesScreen(text: String, onBack: () -> Unit) {
+    val c = Qafl.colors
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(c.screen)
+            .safeDrawingPadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+    ) {
+        BarRow {
+            GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = 24.dp, directional = true)
+            Text(stringResource(R.string.settings_licences), style = Qafl.type.sheetTitle, color = c.text)
+        }
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
+            LtrText(text, Qafl.type.caption, c.text, maxLines = Int.MAX_VALUE)
+        }
+    }
+}

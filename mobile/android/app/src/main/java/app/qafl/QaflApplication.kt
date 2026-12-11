@@ -18,6 +18,24 @@
 package app.qafl
 
 import android.app.Application
+import app.qafl.data.AppGraph
+import app.qafl.ui.AppController
 
-/** The process: holds nothing secret until a vault is unlocked. */
-class QaflApplication : Application()
+class QaflApplication : Application() {
+    lateinit var graph: AppGraph
+        private set
+    lateinit var controller: AppController
+        private set
+
+    override fun attachBaseContext(base: android.content.Context) {
+        // Western digits in every language (see LatinDigitsContext).
+        super.attachBaseContext(app.qafl.ui.theme.LatinDigitsContext(base))
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        graph = AppGraph(this)
+        graph.autoLock.start()
+        controller = AppController(this, graph)
+    }
+}

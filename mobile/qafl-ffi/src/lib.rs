@@ -41,7 +41,7 @@ use qafl_core::safety::{self, SafetyReport};
 use qafl_core::search::{split_tags, SearchIndex};
 use qafl_core::{
     tile, totp, Argon2Settings, Cipher, CompositeKey, Compression, Error, KdbxTime, KdfSettings,
-    Vault,
+    MergeMode, Vault,
 };
 use uuid::Uuid;
 use zeroize::{Zeroize, Zeroizing};
@@ -342,6 +342,30 @@ struct State {
     search: SearchIndex,
     domains: DomainIndex,
     safety: Option<SafetyReport>,
+}
+
+impl State {
+    /// Rebuild the indexes after a change (search, autofill matching, Safety).
+    fn rebuild(&mut self) {
+        self.search = SearchIndex::build(&self.vault);
+        self.domains = DomainIndex::build(&self.vault);
+        self.safety = None;
+    }
+}
+
+/// What a merge with another copy of the vault file changed.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct MergeView {
+    /// Items and folders added from the other copy.
+    pub added: u32,
+    /// Items and folders whose content changed.
+    pub modified: u32,
+    /// Items and folders moved.
+    pub moved: u32,
+    /// Items and folders removed by the other copy's deletions.
+    pub deleted: u32,
+    /// Whether anything changed at all.
+    pub changed: bool,
 }
 
 /// An open vault. Every method fails with [`QaflError::Locked`] after
@@ -761,6 +785,50 @@ impl QaflVault {
         })
     }
 
+    /// Link an Android app to an item with an `androidapp://` URL in the
+    /// next free `KP2A_URL` field (the convention KeePassXC, KeePassDX and
+    /// Keepass2Android read). The old version goes to history. Returns
+    /// whether the item changed (false when it was already linked).
+    pub fn link_app(&self, id: String, package: String) -> Result<bool> {
+        let uuid = parse_id(&id)?;
+        self.with(|state| {
+            let mut linked = false;
+            state
+                .vault
+                .edit_entry(&uuid, |entry| linked = domain::link_app(entry, &package))?;
+            if linked {
+                state.rebuild();
+            }
+            Ok(linked)
+        })
+    }
+
+    /// Merge another copy of this vault file (changed elsewhere since it
+    /// was read) into this one with KeePassXC's synchronize rules: the
+    /// newer change wins per item, both histories are kept and deletions
+    /// are honoured. The other copy must open with this vault's key.
+    pub fn merge_file(&self, other: Vec<u8>, max_kdf_memory_mib: u64) -> Result<MergeView> {
+        self.with(|state| {
+            let theirs = Vault::open_with_memory_limit(
+                &other,
+                &state.key,
+                max_kdf_memory_mib.saturating_mul(1024 * 1024),
+            )?;
+            let summary = state.vault.merge_from(&theirs, MergeMode::Synchronize);
+            let changed = summary.changed();
+            if changed {
+                state.rebuild();
+            }
+            Ok(MergeView {
+                added: summary.added as u32,
+                modified: summary.modified as u32,
+                moved: summary.moved as u32,
+                deleted: summary.deleted as u32,
+                changed,
+            })
+        })
+    }
+
     /// The item's one-time code at `unix_time`, if it has one.
     pub fn code(&self, id: String, unix_time: u64) -> Result<Option<CodeView>> {
         let uuid = parse_id(&id)?;
@@ -1010,6 +1078,40 @@ mod tests {
         let bytes = vault.save().unwrap();
         let reopened = QaflVault::unlock(bytes, Some(b"pw".to_vec()), None, 64).unwrap();
         assert_eq!(reopened.info().unwrap().name, "Phone");
+    }
+
+    #[test]
+    fn link_app_and_merge_another_copy() {
+        let a = QaflVault::unlock(fixture(), Some(b"qafl-core".to_vec()), None, 256).unwrap();
+        let b = QaflVault::unlock(fixture(), Some(b"qafl-core".to_vec()), None, 256).unwrap();
+        let mine = a.items().unwrap()[0].id.clone();
+        assert!(a.link_app(mine.clone(), "com.example.bank".into()).unwrap());
+        assert!(
+            !a.link_app(mine.clone(), "com.example.bank".into()).unwrap(),
+            "already linked"
+        );
+        assert_eq!(
+            a.matches_for_app("com.example.bank".into()).unwrap(),
+            vec![mine.clone()]
+        );
+
+        // The same file changed on another device.
+        let theirs_id = b.items().unwrap()[1].id.clone();
+        assert!(b
+            .link_app(theirs_id.clone(), "org.example.mail".into())
+            .unwrap());
+        let view = a.merge_file(b.save().unwrap(), 256).unwrap();
+        assert!(view.changed);
+        assert_eq!(
+            a.matches_for_app("org.example.mail".into()).unwrap(),
+            vec![theirs_id]
+        );
+        assert_eq!(
+            a.matches_for_app("com.example.bank".into()).unwrap(),
+            vec![mine]
+        );
+        // Merging the same copy again changes nothing.
+        assert!(!a.merge_file(b.save().unwrap(), 256).unwrap().changed);
     }
 
     #[test]

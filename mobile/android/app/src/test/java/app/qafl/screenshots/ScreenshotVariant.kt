@@ -21,7 +21,7 @@ import org.robolectric.RuntimeEnvironment
 
 /**
  * The eight looks every screen is captured in: light and dark, English and Arabic
- * (right to left), at font scale 1.0 and 2.0. The window is a 411 × 891 dp phone at
+ * (right to left), at font scale 1.0 and 2.0. The window is a 390 × 844 dp phone at
  * xxhdpi, the size of the mockups.
  */
 enum class ScreenshotVariant(val dark: Boolean, val arabic: Boolean, val fontScale: Float) {
@@ -46,7 +46,7 @@ enum class ScreenshotVariant(val dark: Boolean, val arabic: Boolean, val fontSca
     fun apply() {
         val locale = if (arabic) "ar-ldrtl" else "en-ldltr"
         val night = if (dark) "night" else "notnight"
-        RuntimeEnvironment.setQualifiers("$locale-w411dp-h891dp-port-$night-xxhdpi")
+        RuntimeEnvironment.setQualifiers("$locale-w390dp-h844dp-port-$night-xxhdpi")
         RuntimeEnvironment.setFontScale(fontScale)
     }
 
