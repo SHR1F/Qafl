@@ -117,7 +117,7 @@ describe('inline menu host', () => {
     expect(document.querySelector('iframe')).toBeTruthy();
     nowSpy.mockReturnValue(realNow + 400);
     messageToMenu(iframe, { type: 'qafl:menu-select', token, uuid: 'u1', isTrusted: true });
-    expect(sent).toContainEqual({ type: 'menuSelect', token, uuid: 'u1', isTrusted: true });
+    expect(sent).toContainEqual({ type: 'menuSelect', token, uuid: 'u1', isTrusted: true, confirmed: false });
     expect(document.querySelector('iframe')).toBeNull();
   });
 

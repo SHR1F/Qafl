@@ -46,6 +46,14 @@ function siteUrl(raw: string | undefined): URL | undefined {
   }
 }
 
+function hostOfOrigin(origin: string): string {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return '';
+  }
+}
+
 /** Registrable-domain approximation for per-site settings keys. */
 function siteKey(hostname: string): string {
   const parts = hostname.split('.').filter(Boolean);
@@ -91,8 +99,16 @@ function start() {
     menuQuietUntil = Math.max(menuQuietUntil, Date.now() + ms);
   }
 
+  // A frame from another site than the page (an embedded identity
+  // provider, or something pretending to be one): the menu names both.
+  const crossOrigin = crossOriginFrame ? {
+    frame: location.host,
+    top: hostOfOrigin(ancestorOrigins[ancestorOrigins.length - 1] ?? ''),
+  } : undefined;
+
   function openMenu(input: HTMLInputElement, kind: FieldKind): void {
     openInlineMenu(input, kind, location.href, {
+      crossOrigin,
       onSelect: anchor => {
         pinnedField = { input: anchor, until: Date.now() + 15_000 };
         quietMenu(2000);

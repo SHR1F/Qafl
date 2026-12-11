@@ -26,6 +26,9 @@ export const en = {
   error: 'Could not complete the request. Try again.',
   menuLabel: 'Qafl logins',
   codeRefreshes: 'Code refreshes in {seconds} seconds',
+  crossNotice: 'This sign-in form comes from {frame}, inside {top}.',
+  crossFill: 'Fill on {frame}',
+  cancel: 'Cancel',
 };
 
 export const ar: Record<keyof typeof en, string> = {
@@ -41,6 +44,9 @@ export const ar: Record<keyof typeof en, string> = {
   error: 'تعذّر إكمال الطلب. حاول مجددًا.',
   menuLabel: 'بيانات دخول قفل',
   codeRefreshes: 'يتجدد الرمز خلال {seconds} ث',
+  crossNotice: 'نموذج الدخول هذا من {frame} داخل {top}.',
+  crossFill: 'ملء في {frame}',
+  cancel: 'إلغاء',
 };
 
 export type MenuLanguage = 'en' | 'ar';

@@ -105,6 +105,7 @@ EntrySummary = { uuid, title, username, url, group, database, hasTotp, hasPasske
 - **one-time-code fields:** the matching item's code, large, with its ring, and "Fill code". Split code boxes fill one digit per box.
 - **locked:** one row "Unlock Qafl to fill", which triggers unlock and refreshes in place
 - **keyboard:** the field keeps focus; ↓ enters the menu, ↑ ↓ move, Enter fills, Esc closes. It opens on focus only when the site has matches and the user has not dismissed it for this page.
+- **frames from another site:** when the field sits in a frame whose site differs from the page's (an embedded sign-in from an identity provider, or something posing as one), the menu opens with a notice, "This sign-in form comes from {frame}, inside {top}.", and a choice shows a bar with **Fill on {frame}** and **Cancel**. Only that button sends the choice; the background refuses an unconfirmed choice from such a frame. Esc cancels the bar first, then closes the menu.
 
 **Save and update prompt**, an iframe card of 360 px, top-trailing, 16 px from the viewport edges:
 - **Save:** "Save login for {site}?", then the editable username, the password masked with reveal, the folder (a dropdown of the desktop groups; default "Browser"), and a title prefilled with the site name. Buttons: **Save**, **Not now**, and a menu `⋯ → Never for this site`.
