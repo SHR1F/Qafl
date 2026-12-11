@@ -84,9 +84,9 @@ object QaflFonts {
 /** The phone type scale (MOBILE.md §3.2). */
 @Immutable
 data class QaflType(
-    /** 32/38, SemiBold, −0.6: tab titles (Codes, Safety). */
+    /** 32/38, SemiBold: tab titles (Codes, Safety). */
     val largeTitle: TextStyle,
-    /** 28/36, SemiBold, −0.4: item name, vault name on Unlock. */
+    /** 28/36, SemiBold: item name, vault name on Unlock. */
     val hero: TextStyle,
     /** 22/28, SemiBold: the vault name in the top bar. */
     val screenTitle: TextStyle,
@@ -126,9 +126,11 @@ fun qaflTypeFor(sans: FontFamily, mono: FontFamily): QaflType {
         lineHeightStyle = trim,
     )
     return QaflType(
-        largeTitle = s(32, 38, FontWeight.SemiBold, -0.6),
-        hero = s(28, 36, FontWeight.SemiBold, -0.4),
-        screenTitle = s(22, 28, FontWeight.SemiBold, -0.3),
+        // No negative tracking: Android measures joined Arabic letters with it and then
+        // breaks a short Arabic word (a title such as "قفل") across two lines.
+        largeTitle = s(32, 38, FontWeight.SemiBold),
+        hero = s(28, 36, FontWeight.SemiBold),
+        screenTitle = s(22, 28, FontWeight.SemiBold),
         sheetTitle = s(18, 24, FontWeight.SemiBold),
         bodyStrong = s(16, 24, FontWeight.Medium),
         body = s(16, 24, FontWeight.Normal),
