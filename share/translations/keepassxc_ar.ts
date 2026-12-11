@@ -436,7 +436,7 @@
     </message>
     <message>
         <source> recent files</source>
-        <translation>أحدث ملفات</translation>
+        <translation> ملفات حديثة</translation>
     </message>
     <message>
         <source>Load previously open databases on startup</source>
@@ -630,7 +630,7 @@
     <message>
         <source> ms</source>
         <comment>Milliseconds</comment>
-        <translation>مل.ثانية</translation>
+        <translation> مل.ثانية</translation>
     </message>
     <message>
         <source>Auto-Type typing delay:</source>
@@ -654,7 +654,7 @@
     </message>
     <message>
         <source>On database unlock, show entries that will expire within </source>
-        <translation>عند فتح قاعدة البيانات، اعرض الإدخالات التي ستنتهي صلاحيتها خلال</translation>
+        <translation>عند فتح قاعدة البيانات، اعرض الإدخالات التي ستنتهي صلاحيتها خلال </translation>
     </message>
     <message>
         <source> days</source>
@@ -2395,7 +2395,7 @@ If you keep this number, your database will not be protected from brute force at
     <message numerus="yes">
         <source> MiB</source>
         <comment>Abbreviation for Mebibytes (KDF settings)</comment>
-        <translation><numerusform>مبيبايت</numerusform><numerusform>مبيبايت</numerusform><numerusform>مبيبايت</numerusform><numerusform>مبيبايت</numerusform><numerusform>مبيبايت</numerusform><numerusform>مبيبايت</numerusform></translation>
+        <translation><numerusform> مبيبايت</numerusform><numerusform> مبيبايت</numerusform><numerusform> مبيبايت</numerusform><numerusform> مبيبايت</numerusform><numerusform> مبيبايت</numerusform><numerusform> مبيبايت</numerusform></translation>
     </message>
     <message numerus="yes">
         <source> thread(s)</source>
@@ -2823,7 +2823,7 @@ The command has to exit. In case of `sftp` as last command `exit` has to be sent
     </message>
     <message>
         <source> seconds</source>
-        <translation>ثواني</translation>
+        <translation> ثواني</translation>
     </message>
 </context>
 <context>
@@ -3793,7 +3793,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source> seconds</source>
-        <translation>ثواني</translation>
+        <translation> ثواني</translation>
     </message>
     <message>
         <source>Clear agent</source>
@@ -4535,7 +4535,7 @@ Would you like to overwrite the existing attachment?</source>
     <message>
         <source>Ref: </source>
         <comment>Reference abbreviation</comment>
-        <translation>المرجع:</translation>
+        <translation>المرجع: </translation>
     </message>
     <message>
         <source>Never</source>
@@ -8799,15 +8799,15 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>UUID: </source>
-        <translation>UUID:</translation>
+        <translation>UUID: </translation>
     </message>
     <message>
         <source>Name: </source>
-        <translation>الاسم:</translation>
+        <translation>الاسم: </translation>
     </message>
     <message>
         <source>Description: </source>
-        <translation>الوصف:</translation>
+        <translation>الوصف: </translation>
     </message>
     <message>
         <source>Cipher: </source>
@@ -9416,15 +9416,15 @@ Please consider generating a new key file.</source>
     </message>
     <message>
         <source>Enter password to encrypt database (optional): </source>
-        <translation>أدخل كلمة المرور لتعمية قاعدة البيانات (اختياري):</translation>
+        <translation>أدخل كلمة المرور لتعمية قاعدة البيانات (اختياري): </translation>
     </message>
     <message>
         <source>Do you want to create a database with an empty password? [y/N]: </source>
-        <translation>هل تريد إنشاء قاعدة بيانات بكلمة مرور فارغة؟ [y/N]:</translation>
+        <translation>هل تريد إنشاء قاعدة بيانات بكلمة مرور فارغة؟ [y/N]: </translation>
     </message>
     <message>
         <source>Repeat password: </source>
-        <translation>اعِد كلمة المرور:</translation>
+        <translation>اعِد كلمة المرور: </translation>
     </message>
     <message>
         <source>Error: Passwords do not match.</source>
@@ -10349,23 +10349,23 @@ This option is deprecated, use --set-key-file instead.</source>
     <name>QtIOCompressor</name>
     <message>
         <source>Internal zlib error when compressing: </source>
-        <translation>خطأ zlib داخلي عند الضغط:</translation>
+        <translation>خطأ zlib داخلي عند الضغط: </translation>
     </message>
     <message>
         <source>Error writing to underlying device: </source>
-        <translation>حدث خطأ أثناء الكتابة إلى الجهاز الأساسي:</translation>
+        <translation>حدث خطأ أثناء الكتابة إلى الجهاز الأساسي: </translation>
     </message>
     <message>
         <source>Error opening underlying device: </source>
-        <translation>حدث خطأ أثناء فتح الجهاز الأساسي:</translation>
+        <translation>حدث خطأ أثناء فتح الجهاز الأساسي: </translation>
     </message>
     <message>
         <source>Error reading data from underlying device: </source>
-        <translation>حدث خطأ أثناء قراءة البيانات من الجهاز الأساسي:</translation>
+        <translation>حدث خطأ أثناء قراءة البيانات من الجهاز الأساسي: </translation>
     </message>
     <message>
         <source>Internal zlib error when decompressing: </source>
-        <translation>خطأ zlib داخلي عند فك الضغط:</translation>
+        <translation>خطأ zlib داخلي عند فك الضغط: </translation>
     </message>
 </context>
 <context>
@@ -10376,7 +10376,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Internal zlib error: </source>
-        <translation>خطأ zlib داخلي:</translation>
+        <translation>خطأ zlib داخلي: </translation>
     </message>
 </context>
 <context>

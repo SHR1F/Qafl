@@ -321,6 +321,9 @@ PAIRS += [
     ("icon.disabled", "bg.window", INFO, "disabled toolbar icon (exempt)"),
     ("border.subtle", "bg.surface", INFO, "divider (decorative, exempt)"),
     ("border.strong", "bg.surface", INFO, "container outline (decorative, exempt)"),
+    # Item card hairline (v1.1): border.subtle in Light, border.strong in Dark, both on bg.elevated.
+    ("border.subtle", "bg.elevated", INFO, "item card hairline, light (decorative, exempt)"),
+    ("border.strong", "bg.elevated", INFO, "item card hairline, dark (decorative, exempt)"),
 ]
 for role in ("letter", "digit", "symbol"):
     PAIRS.append((f"pw.{role}", "bg.surface", TEXT, "password syntax"))

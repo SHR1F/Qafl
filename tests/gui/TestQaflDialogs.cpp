@@ -599,6 +599,26 @@ private slots:
         }
     }
 
+    // "Advanced" sits in the same row as the character pills and toggles like them, so it uses
+    // their type, not a larger button font (desktop audit 2026-12, finding 16).
+    void generatorAdvancedMatchesCharacterPills()
+    {
+        PasswordGeneratorWidget generator;
+        auto* advanced = generator.findChild<QPushButton*>("buttonAdvancedMode");
+        QVERIFY(advanced);
+        QPushButton* pill = nullptr;
+        for (auto* button : generator.findChild<QGroupBox*>("groupBox")->findChildren<QPushButton*>()) {
+            if (button->isCheckable()) {
+                pill = button;
+                break;
+            }
+        }
+        QVERIFY(pill);
+        QCOMPARE(advanced->font().pixelSize(), pill->font().pixelSize());
+        QCOMPARE(advanced->font().pointSizeF(), pill->font().pointSizeF());
+        QCOMPARE(advanced->font().weight(), pill->font().weight());
+    }
+
     void generatorPasswordUsesLtrTextInRtl()
     {
         applyTheme("light");

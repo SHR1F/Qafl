@@ -1114,6 +1114,50 @@ private slots:
         QTRY_COMPARE(summary->text(), QStringLiteral("Everything looks good"));
     }
 
+    // The clean state says "Everything looks good" in the middle of the page; the line under the
+    // title said it a second time (desktop audit 2026-12, finding 12).
+    void allClearSaysItOnce()
+    {
+        auto database = makeDatabase();
+        addEntry(database, "Strong unique", strong("once"));
+        database->markAsClean();
+
+        Radar::Widget page;
+        page.resize(900, 700);
+        page.load(database);
+        page.show();
+        QTRY_VERIFY(page.isLoaded());
+        QTRY_VERIFY(page.findChild<QWidget*>("qaflRadarCleanState")->isVisible());
+        QVERIFY(page.findChild<QLabel*>("qaflRadarSummary")->isHidden());
+    }
+
+    // In a narrow window the three protection buttons stack. They then share one width; side by
+    // side they keep their natural widths (desktop audit 2026-12, finding 12).
+    void protectionButtonsShareWidthWhenStacked()
+    {
+        auto database = makeDatabase();
+        addEntry(database, "Weak stacked", "password");
+        database->markAsClean();
+
+        Radar::Widget page;
+        page.resize(560, 900);
+        page.load(database);
+        page.show();
+        QTRY_VERIFY(page.isLoaded());
+        QCoreApplication::processEvents();
+        auto* backup = page.findChild<QPushButton*>("qaflRadarBackup");
+        auto* emergency = page.findChild<QPushButton*>("qaflRadarEmergency");
+        auto* reports = page.findChild<QPushButton*>("qaflRadarAdvancedReports");
+        QVERIFY(backup && emergency && reports);
+        QTRY_VERIFY(backup->y() < emergency->y() && emergency->y() < reports->y());
+        QTRY_COMPARE(backup->width(), emergency->width());
+        QCOMPARE(emergency->width(), reports->width());
+
+        page.resize(1100, 900);
+        QTRY_COMPARE(backup->y(), emergency->y());
+        QTRY_VERIFY(emergency->width() != reports->width() || emergency->width() < page.width() / 3);
+    }
+
     void recheckRerunsAnalysis()
     {
         auto database = makeDatabase();

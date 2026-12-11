@@ -69,6 +69,8 @@ endforeach()
 add_dependencies(testqaflshell translations) # QAFL-HOOK: exercise Arabic shell translations
 add_unit_test(NAME testqafltype SOURCES TestQaflType.cpp LIBS ${TEST_LIBRARIES})
 target_compile_definitions(testqafltype PRIVATE QAFL_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_unit_test(NAME testqaflitemheader SOURCES TestQaflItemHeader.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: item header and field card details from the December 2026 audit
+target_compile_definitions(testqaflitemheader PRIVATE QAFL_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_unit_test(NAME testqaflcommandpalette SOURCES TestQaflCommandPalette.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Qafl quick search test
 add_dependencies(testqaflcommandpalette translations) # QAFL-HOOK: exercise Arabic palette translations
 add_unit_test(NAME testqaflquickaccess SOURCES TestQaflQuickAccess.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: Ctrl+Shift+Space quick access test
