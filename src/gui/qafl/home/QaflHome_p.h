@@ -503,8 +503,9 @@ namespace Qafl::Home
             painter.setRenderHint(QPainter::Antialiasing);
             const auto colors = current();
             if (m_showSeparator) {
-                painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-                painter.drawLine(0, 0, width(), 0);
+                // A crisp 1 px rule on the row's first pixel row. An antialiased line at y = 0 straddles
+                // the edge and drew at half strength, so it came and went from row to row.
+                painter.fillRect(QRect(0, 0, width(), 1), QColor(colors.borderSubtle));
             }
             const QRectF pill =
                 QRectF(rect()).adjusted(Metrics::sf(2.0), Metrics::sf(2.0), Metrics::sf(-2.0), Metrics::sf(-2.0));
@@ -927,10 +928,12 @@ namespace Qafl::Home
         {
             QWidget::paintEvent(event);
             if (m_showSeparator) {
+                // Separators go above every row but the first (setShowSeparator(i > 0)), so draw on the
+                // top edge. Drawing on the bottom edge put the rule under the wrong rows: none between
+                // the first two, and one under the last row, against the card border.
                 QPainter painter(this);
-                painter.setPen(QPen(QColor(current().borderSubtle), 1.0));
                 const int inset = Metrics::s(12);
-                painter.drawLine(inset, height() - 1, qMax(inset, width() - inset), height() - 1);
+                painter.fillRect(QRect(inset, 0, qMax(0, width() - 2 * inset), 1), QColor(current().borderSubtle));
             }
         }
 
