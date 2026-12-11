@@ -4643,6 +4643,10 @@ private:
             QVERIFY(button->autoRaise());
             QCOMPARE(button->icon().pixmap(iconSize).toImage(), expected);
             auto value = preview->findChild<QWidget*>(valueName);
+            if (cardsMode && QLatin1String(valueName) == QLatin1String("entryUrlLabel")) {
+                // In cards mode the website row shows the domain link in place of the raw URL label.
+                value = preview->findChild<QWidget*>("qaflWebsiteLink");
+            }
             QVERIFY(value);
             QCOMPARE(button->x() > value->x(), direction == Qt::LeftToRight);
             if (valueName == QLatin1String("passwordScrollArea")) {

@@ -5055,6 +5055,10 @@ Would you like to overwrite the existing attachment?</source>
         <translation>أضف رمزًا لمرة واحدة</translation>
     </message>
     <message>
+        <source>Add password</source>
+        <translation>أضف كلمة مرور</translation>
+    </message>
+    <message>
         <source>History</source>
         <translation>التاريخ</translation>
     </message>

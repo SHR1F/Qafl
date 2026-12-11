@@ -1,0 +1,274 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+// The item view shows only fields that have a value, the website as a clean domain, and the
+// vault switcher keeps a long sync status readable.
+
+#include "config-keepassx-tests.h"
+#include "core/Config.h"
+#include "core/Database.h"
+#include "core/Entry.h"
+#include "core/Group.h"
+#include "core/Metadata.h"
+#include "crypto/Crypto.h"
+#include "gui/Application.h"
+#include "gui/DatabaseTabWidget.h"
+#include "gui/DatabaseWidget.h"
+#include "gui/EntryPreviewWidget.h"
+#include "gui/MainWindow.h"
+#include "gui/entry/EntryModel.h"
+#include "gui/entry/EntryView.h"
+#include "gui/qafl/settings/QaflSettings.h"
+#include "gui/qafl/shell/QaflShell.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/widgets/ElidedLabel.h"
+#include "keys/CompositeKey.h"
+#include "keys/PasswordKey.h"
+#include "QaflScreenshotFont.h"
+
+#include <QApplication>
+#include <QDir>
+#include <QFontMetrics>
+#include <QLabel>
+#include <QLocale>
+#include <QPushButton>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QToolButton>
+
+#include <memory>
+
+namespace
+{
+    Entry* addEntry(Group* group, const QString& title, const QString& username, const QString& password, const QString& url)
+    {
+        auto* entry = new Entry();
+        entry->setUuid(QUuid::createUuid());
+        entry->setTitle(title);
+        entry->setUsername(username);
+        entry->setPassword(password);
+        entry->setUrl(url);
+        entry->setGroup(group);
+        return entry;
+    }
+} // namespace
+
+class TestQaflItemView final : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase()
+    {
+        QVERIFY(Crypto::init());
+        QVERIFY(m_configDir.isValid());
+        Config::createConfigFromFile(m_configDir.filePath(QStringLiteral("keepassxc.ini")),
+                                     m_configDir.filePath(QStringLiteral("keepassxc-local.ini")));
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        Qafl::Settings::setOpenTo(Qafl::Settings::OpenTo::AllItems);
+        kpxcApp->bootstrap(QStringLiteral("en_US"));
+        kpxcApp->applyTheme();
+        QVERIFY(Qafl::isActive());
+
+        m_window = std::make_unique<MainWindow>();
+        m_window->resize(1280, 800);
+        m_window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+
+        m_db = QSharedPointer<Database>::create();
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("test-master-password")));
+        m_db->setKey(key);
+        m_db->metadata()->setName(QStringLiteral("Item view vault"));
+        auto* root = m_db->rootGroup();
+        m_full = addEntry(root,
+                          QStringLiteral("A GitHub"),
+                          QStringLiteral("sherif@example.com"),
+                          QStringLiteral("correct horse battery staple"),
+                          QStringLiteral("https://github.com/sessions/verified-device"));
+        m_noPassword = addEntry(root,
+                                QStringLiteral("B Forum"),
+                                QStringLiteral("sherif"),
+                                QString(),
+                                QStringLiteral("https://www.forum.example.org/login?next=%2Fhome"));
+        m_onlyPassword = addEntry(root, QStringLiteral("C Router"), QString(), QStringLiteral("s3cret-value"), QString());
+        m_localPath = addEntry(root,
+                               QStringLiteral("D Script"),
+                               QStringLiteral("admin"),
+                               QStringLiteral("another-secret"),
+                               QStringLiteral("cmd://notepad.exe"));
+        m_db->markAsClean();
+
+        auto* tabs = m_window->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs);
+        m_vault = new DatabaseWidget(m_db, tabs);
+        tabs->addDatabaseTab(m_vault);
+        auto* all = m_vault->findChild<QToolButton*>(QStringLiteral("qaflAllItems"));
+        QVERIFY(all);
+        all->click();
+        QCoreApplication::processEvents();
+    }
+
+    void testEmptyFieldsAreHidden()
+    {
+        select(m_onlyPassword);
+        QVERIFY(!visible("qaflUsernameRow"));
+        QVERIFY(visible("qaflPasswordRow"));
+        QVERIFY(!visible("qaflNoPasswordRow"));
+        QVERIFY(!visible("qaflWebsiteBlock"));
+
+        select(m_noPassword);
+        QVERIFY(visible("qaflUsernameRow"));
+        QVERIFY(!visible("qaflPasswordRow"));
+        QVERIFY2(visible("qaflNoPasswordRow"), "a login without a password offers one Add password link");
+        auto* add = m_vault->findChild<QPushButton*>(QStringLiteral("qaflNoPasswordBtn"));
+        QVERIFY(add);
+        QCOMPARE(add->text(), QStringLiteral("Add password"));
+
+        select(m_full);
+        QVERIFY(visible("qaflUsernameRow"));
+        QVERIFY(visible("qaflPasswordRow"));
+        QVERIFY(!visible("qaflNoPasswordRow"));
+    }
+
+    void testAddPasswordOpensEditor()
+    {
+        select(m_noPassword);
+        auto* add = m_vault->findChild<QPushButton*>(QStringLiteral("qaflNoPasswordBtn"));
+        QVERIFY(add && add->isVisible());
+        add->click();
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(m_vault->isEntryEditActive() || m_vault->findChild<QWidget*>(QStringLiteral("qaflEditBody")));
+        if (auto* cancel = m_vault->findChild<QPushButton*>(QStringLiteral("qaflEditCancel")); cancel && cancel->isVisible()) {
+            cancel->click();
+        } else {
+            m_vault->switchToMainView();
+        }
+        QCoreApplication::processEvents();
+        QCOMPARE(m_noPassword->password(), QString());
+    }
+
+    void testWebsiteShowsDomain()
+    {
+        select(m_full);
+        auto* link = m_vault->findChild<ElidedLabel*>(QStringLiteral("qaflWebsiteLink"));
+        QVERIFY(link && link->isVisible());
+        QCOMPARE(stripBidi(link->rawText()), QStringLiteral("github.com"));
+        QCOMPARE(link->toolTip(), QStringLiteral("https://github.com/sessions/verified-device"));
+        QVERIFY2(!link->font().underline(), "the domain is not underlined until hover or focus");
+        auto* upstreamUrl = m_vault->findChild<ElidedLabel*>(QStringLiteral("entryUrlLabel"));
+        QVERIFY(upstreamUrl);
+        QVERIFY2(!upstreamUrl->isVisible(), "the raw underlined URL is replaced");
+        QVERIFY2(!upstreamUrl->url().isEmpty(), "opening the site still goes through the original URL");
+
+        select(m_noPassword);
+        QCOMPARE(stripBidi(link->rawText()), QStringLiteral("forum.example.org"));
+
+        // A target that is not a web address keeps its own text.
+        select(m_localPath);
+        QVERIFY(link->isVisible());
+        QCOMPARE(stripBidi(link->rawText()), QStringLiteral("cmd://notepad.exe"));
+    }
+
+    void testCompactSyncStatus()
+    {
+        const QFontMetrics metrics(QApplication::font());
+        const QString full = QStringLiteral("Synced · Google Drive · Cloud only · just now");
+        QCOMPARE(Qafl::Shell::compactStatus(full, metrics, metrics.horizontalAdvance(full)), full);
+        const QString two = QStringLiteral("Synced · Google Drive");
+        QCOMPARE(Qafl::Shell::compactStatus(full, metrics, metrics.horizontalAdvance(two) + 2), two);
+        QCOMPARE(Qafl::Shell::compactStatus(full, metrics, metrics.horizontalAdvance(QStringLiteral("Synced")) + 2),
+                 QStringLiteral("Synced"));
+        // Never cut inside a word except when even the first part cannot fit.
+        const QString tiny = Qafl::Shell::compactStatus(full, metrics, metrics.horizontalAdvance(QStringLiteral("Syn")));
+        QVERIFY(tiny.endsWith(QChar(0x2026)));
+
+        // The switcher's tooltip always carries the whole line.
+        Qafl::Shell::setCloudSyncStatus(m_vault, full, 1);
+        QCoreApplication::processEvents();
+        auto* switcher = m_window->findChild<QToolButton*>(QStringLiteral("qaflVaultSwitcher"));
+        QVERIFY(switcher);
+        QTRY_VERIFY(switcher->toolTip().contains(full));
+        Qafl::Shell::setCloudSyncStatus(m_vault, QString(), 0);
+    }
+
+    void cleanupTestCase()
+    {
+        if (m_db) {
+            m_db->markAsClean();
+        }
+        m_window.release();
+    }
+
+private:
+    static QString stripBidi(QString text)
+    {
+        for (const QChar mark : {QChar(0x2066), QChar(0x2067), QChar(0x2068), QChar(0x2069), QChar(0x200E), QChar(0x200F)}) {
+            text.remove(mark);
+        }
+        return text;
+    }
+
+    void select(Entry* entry)
+    {
+        auto* view = m_vault->entryView();
+        view->setCurrentEntry(entry);
+        QCoreApplication::processEvents();
+        QCOMPARE(m_vault->currentSelectedEntry(), entry);
+        auto* preview = m_vault->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget"));
+        QVERIFY(preview);
+        preview->show();
+        QCoreApplication::processEvents();
+        // With QAFL_SHOT_DIR set, keep a picture of the item pane for before/after review.
+        if (const auto dir = qEnvironmentVariable("QAFL_SHOT_DIR"); !dir.isEmpty()) {
+            QDir().mkpath(dir);
+            QString name = entry->title().toLower();
+            name.replace(QLatin1Char(' '), QLatin1Char('-'));
+            preview->grab().save(QDir(dir).filePath(QStringLiteral("item-view-%1.png").arg(name)));
+        }
+    }
+
+    bool visible(const char* name) const
+    {
+        auto* widget = m_vault->findChild<QWidget*>(QLatin1String(name));
+        return widget && widget->isVisible();
+    }
+
+    QTemporaryDir m_configDir;
+    std::unique_ptr<MainWindow> m_window;
+    QSharedPointer<Database> m_db;
+    DatabaseWidget* m_vault = nullptr;
+    Entry* m_full = nullptr;
+    Entry* m_noPassword = nullptr;
+    Entry* m_onlyPassword = nullptr;
+    Entry* m_localPath = nullptr;
+};
+
+int main(int argc, char** argv)
+{
+    QStandardPaths::setTestModeEnabled(true);
+    Application app(argc, argv);
+    Qafl::Test::applyScreenshotFont();
+    app.setQuitOnLastWindowClosed(false);
+    QLocale::setDefault(QLocale::c());
+    TestQaflItemView test;
+    QTEST_SET_MAIN_SOURCE_PATH
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "TestQaflItemView.moc"

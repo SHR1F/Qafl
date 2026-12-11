@@ -469,6 +469,38 @@ namespace Qafl::Layout
                 updatePasswordActionChips();
             });
 
+            // A Login without a password (and without a passkey) shows one quiet "Add password"
+            // link instead of an empty Password row. Empty fields are never shown in view mode.
+            m_noPasswordRow = new QWidget(m_fieldsCard);
+            m_noPasswordRow->setObjectName(QStringLiteral("qaflNoPasswordRow"));
+            m_noPasswordRow->setMinimumHeight(Metrics::detailFieldMinHeight());
+            auto* noPasswordLayout = new QHBoxLayout(m_noPasswordRow);
+            noPasswordLayout->setContentsMargins(
+                Metrics::s(Metrics::Space4), Metrics::s(7), Metrics::s(14), Metrics::s(7));
+            noPasswordLayout->setSpacing(Metrics::s(Metrics::Space2));
+            m_noPasswordIcon = new QLabel(m_noPasswordRow);
+            m_noPasswordIcon->setObjectName(QStringLiteral("qaflNoPasswordIcon"));
+            m_noPasswordIcon->setFixedSize(Metrics::s(16), Metrics::s(16));
+            m_noPasswordBtn = new QPushButton(EntryPreviewWidget::tr("Add password"), m_noPasswordRow);
+            m_noPasswordBtn->setObjectName(QStringLiteral("qaflNoPasswordBtn"));
+            m_noPasswordBtn->setProperty("qaflLinkButton", true);
+            m_noPasswordBtn->setAutoDefault(false);
+            m_noPasswordBtn->setCursor(Qt::PointingHandCursor);
+            Type::apply(m_noPasswordBtn, Type::bodyStrong);
+            connect(m_noPasswordBtn, &QPushButton::clicked, this, [this] {
+                if (m_edit && m_edit->isEnabled()) {
+                    m_edit->click();
+                }
+            });
+            noPasswordLayout->addWidget(m_noPasswordIcon, 0, Qt::AlignVCenter);
+            noPasswordLayout->addWidget(m_noPasswordBtn, 0, Qt::AlignVCenter);
+            noPasswordLayout->addStretch(1);
+            m_noPasswordRow->hide();
+            auto* dividerBeforeAddPassword = new HairlineDivider(m_fieldsCard);
+            dividerBeforeAddPassword->hide();
+            fieldsLayout->addWidget(dividerBeforeAddPassword);
+            fieldsLayout->addWidget(m_noPasswordRow);
+
             m_dividerBeforeWebsite = new HairlineDivider(m_fieldsCard);
             fieldsLayout->addWidget(m_dividerBeforeWebsite);
             auto* websiteHoverRow = new HoverCopyRow(m_fieldsCard);
@@ -483,6 +515,25 @@ namespace Qafl::Layout
                 Metrics::s(Metrics::Space4), Metrics::s(7), Metrics::s(14), Metrics::s(7));
             m_websiteLayout->setSpacing(Metrics::s(2));
             fieldsLayout->addWidget(m_websiteBlock);
+            // The website value reads as a quiet link: the domain in the link colour, underlined only on
+            // hover or keyboard focus, the full address in the tooltip (identity C link style).
+            m_websiteLink = new SubtitleLinkLabel(m_websiteBlock);
+            m_websiteLink->setObjectName(QStringLiteral("qaflWebsiteLink"));
+            Type::apply(m_websiteLink, Type::fieldValue);
+            setColor(m_websiteLink, &Tokens::accentSubtleText, {QPalette::WindowText});
+            m_websiteLink->setActivateCallback([this] {
+                if (m_active && m_entry && !m_ui->entryUrlLabel->url().isEmpty()) {
+                    emit m_ui->entryUrlLabel->linkActivated(m_ui->entryUrlLabel->url());
+                }
+            });
+            m_websiteLink->hide();
+            m_urlRow->insertWidget(0, m_websiteLink, 1);
+            // Copy URL follows whichever of the two labels shows the address.
+            new WidgetObserver(m_websiteLink, [this](QEvent::Type event) {
+                if (event == QEvent::Show || event == QEvent::Hide) {
+                    syncWebsiteCopyVisibility();
+                }
+            });
             m_cardsBody->addWidget(m_fieldsCard);
 
             m_verificationBlock = new QWidget(m_cardsContainer);
@@ -1103,7 +1154,7 @@ namespace Qafl::Layout
 
             const auto refreshDetailMetrics = [this] {
                 const int rowH = Metrics::detailFieldMinHeight();
-                for (auto* row : {m_usernameRow, m_passwordRow, m_websiteBlock, m_totpRow, m_noTotpRow, m_passkeyRow}) {
+                for (auto* row : {m_usernameRow, m_passwordRow, m_websiteBlock, m_totpRow, m_noTotpRow, m_noPasswordRow, m_passkeyRow}) {
                     if (row) {
                         row->setMinimumHeight(rowH);
                     }

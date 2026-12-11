@@ -2562,6 +2562,8 @@ namespace Qafl::Layout
             void rebuildContextChips(const Entry* entry);
 
             void refreshSubtitle(const Entry* entry);
+            void refreshWebsiteLink(const Entry* entry);
+            void syncWebsiteCopyVisibility();
 
             void rebuildCustomRows(const Entry* entry);
 
@@ -2656,6 +2658,10 @@ namespace Qafl::Layout
             QHBoxLayout* m_totpActions = nullptr;
             QLabel* m_totpTitleLabel = nullptr;
             QWidget* m_noTotpRow = nullptr;
+            QWidget* m_noPasswordRow = nullptr;
+            QLabel* m_noPasswordIcon = nullptr;
+            QPushButton* m_noPasswordBtn = nullptr;
+            SubtitleLinkLabel* m_websiteLink = nullptr;
             QLabel* m_noTotpIcon = nullptr;
             QPushButton* m_noTotpSetupBtn = nullptr;
             HairlineDivider* m_dividerBeforePasskey = nullptr;
@@ -2724,6 +2730,7 @@ namespace Qafl::Layout
             bool m_showWebsiteRow = false;
             bool m_showPasswordRow = true;
             bool m_showNoTotpRow = false;
+            bool m_showNoPasswordRow = false;
             bool m_totpVisible = false;
             bool m_active = false;
             QWidget* m_recoveryBlock = nullptr;

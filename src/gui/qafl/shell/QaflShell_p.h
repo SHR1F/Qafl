@@ -662,7 +662,7 @@ namespace Qafl::Shell
                     painter.setFont(Type::caption());
                     painter.setPen(QColor(m_statusKind == StatusKind::Failed ? colors.danger : colors.textSecondary));
                     const int subAvail = (std::max)(0, width() - subStart - TrailingPad);
-                    const QString elidedSub = painter.fontMetrics().elidedText(m_subtitle, Qt::ElideRight, subAvail);
+                    const QString elidedSub = Shell::compactStatus(m_subtitle, painter.fontMetrics(), subAvail);
                     painter.drawText(visual(QRect(subStart, top + titleHeight, subAvail, subtitleHeight)),
                                      QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
                                      elidedSub);
