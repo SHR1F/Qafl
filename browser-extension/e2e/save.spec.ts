@@ -79,3 +79,18 @@ test('save after navigation success: loginSubmitted is reported before the redir
   // the draft from loginSubmitted and offers it on the new page itself.
   await waitForPageEvent(extContext, 'loginSubmitted', event => event.username === NAV_USERNAME);
 });
+
+test('save prompt: the card receives the draft and shows the typed username', async ({ sitePage: page, extContext }) => {
+  // The card is an extension-origin iframe; the draft reaches it by
+  // postMessage. A message aimed at the wrong origin is dropped silently,
+  // which left the card empty in real Chromium.
+  const username = 'prompt-user-' + Date.now() + '@qafl.test';
+  await page.goto(siteUrl(LOGIN_HOST, '/spa.html'));
+  await typeCredentials(page, username, 'e2e-prompt-password-1');
+  await page.locator('#sign-in').click();
+  await waitForPageEvent(extContext, 'loginSucceeded');
+  await expect.poll(() => page.frames().some(frame => frame.url().includes('/prompt.html')),
+    { timeout: 10_000 }).toBe(true);
+  const prompt = page.frames().find(frame => frame.url().includes('/prompt.html'))!;
+  await expect(prompt.locator('input.tech').first()).toHaveValue(username, { timeout: 10_000 });
+});

@@ -15,7 +15,7 @@
 
 import type { FieldKind } from '../../shared/contract';
 import { liveInput } from '../fill';
-import { extensionUrl, frameData, messageFromFrame, notifyBackground, randomToken } from './frames';
+import { extensionUrl, frameData, frameOrigin, messageFromFrame, notifyBackground, randomToken } from './frames';
 import { languageOf, t } from './strings';
 import { authorizeMenuClick } from './visibility';
 import type { MenuGate } from './visibility';
@@ -215,7 +215,7 @@ function onKeydown(event: KeyboardEvent): void {
     try {
       menu.iframe.contentWindow?.postMessage(
         { type: 'qafl:menu-focus', token: menu.token },
-        new URL(menu.iframe.src).origin,
+        frameOrigin(),
       );
     } catch {
       // The iframe has no readable origin yet (still loading); its own
