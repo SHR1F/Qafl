@@ -27,10 +27,11 @@ plugins {
 // The Rust core and its UniFFI bindings live next to this project.
 val repoRoot: File = rootDir.resolve("../..").canonicalFile
 val ffiDir: File = repoRoot.resolve("mobile/qafl-ffi")
-val rustJniLibs = layout.buildDirectory.dir("generated/rustJniLibs")
-val uniffiKotlin = layout.buildDirectory.dir("generated/uniffi")
-val qaflFonts = layout.buildDirectory.dir("generated/qaflFonts")
-val testFixtures = layout.buildDirectory.dir("generated/testFixtures")
+val generatedDir: File = layout.buildDirectory.dir("generated").get().asFile
+val rustJniLibs: File = generatedDir.resolve("rustJniLibs")
+val uniffiKotlin: File = generatedDir.resolve("uniffi")
+val qaflFonts: File = generatedDir.resolve("qaflFonts")
+val qaflTestFixtures: File = generatedDir.resolve("qaflTestFixtures")
 val hostLibName = when {
     OperatingSystem.current().isWindows -> "qafl_ffi.dll"
     OperatingSystem.current().isMacOsX -> "libqafl_ffi.dylib"
@@ -56,7 +57,7 @@ val uniffiBindings by tasks.registering(Exec::class) {
     description = "Generates the Kotlin bindings (package app.qafl.core) with UniFFI."
     dependsOn(cargoHost)
     workingDir = ffiDir
-    val out = uniffiKotlin.get().asFile
+    val out = uniffiKotlin
     doFirst { out.deleteRecursively() }
     commandLine(
         "cargo", "run", "--locked", "--quiet", "--bin", "uniffi-bindgen", "--",
@@ -73,7 +74,7 @@ val cargoNdk by tasks.registering(Exec::class) {
     group = "rust"
     description = "Builds qafl-ffi for arm64-v8a and x86_64 with cargo-ndk."
     workingDir = ffiDir
-    val out = rustJniLibs.get().asFile
+    val out = rustJniLibs
     commandLine(
         "cargo", "ndk", "-t", "arm64-v8a", "-t", "x86_64", "--platform", "28",
         "-o", out.absolutePath, "build", "--release", "--locked", "--lib",
@@ -89,7 +90,7 @@ val copyFonts by tasks.registering(Copy::class) {
     from(repoRoot.resolve("share/fonts/qafl")) {
         include("IBMPlexSans-*.ttf", "IBMPlexSansArabic-*.ttf", "IBMPlexMono-*.ttf", "LICENSE.OFL.txt")
     }
-    into(qaflFonts.map { it.dir("fonts") })
+    into(qaflFonts.resolve("fonts"))
 }
 
 // KeePassXC and core fixtures for the instrumented test.
@@ -97,7 +98,7 @@ val copyTestFixtures by tasks.registering(Copy::class) {
     from(repoRoot.resolve("tests/data")) {
         include("qafl-core/rust-written.kdbx", "Format400.kdbx", "KeyFileProtected.kdbx")
     }
-    into(testFixtures.map { it.dir("fixtures") })
+    into(qaflTestFixtures.resolve("fixtures"))
 }
 
 android {
@@ -143,7 +144,7 @@ android {
             assets.srcDir(qaflFonts)
         }
         getByName("androidTest") {
-            assets.srcDir(testFixtures)
+            assets.srcDir(qaflTestFixtures)
         }
     }
 
