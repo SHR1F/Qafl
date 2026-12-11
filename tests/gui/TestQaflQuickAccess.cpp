@@ -213,6 +213,20 @@ private slots:
         QVERIFY(button(QStringLiteral("qaflQuickCopyPasswordButton")));
         QVERIFY(button(QStringLiteral("qaflQuickCopyUsernameButton")));
         QVERIFY(button(QStringLiteral("qaflQuickOpenSiteButton")));
+        // Each chip's keycap sits inside the chip with room above and below, so its border never
+        // runs along the chip's own border (desktop audit 2026-12, finding 18).
+        for (const auto* name : {"qaflQuickCopyPasswordButton", "qaflQuickCopyUsernameButton", "qaflQuickOpenSiteButton"}) {
+            auto* chip = button(QLatin1String(name));
+            auto* cap = chip->findChild<QLabel*>(QStringLiteral("qaflQuickKeycap"));
+            QVERIFY2(cap, name);
+            QVERIFY2(cap->y() >= 3 && cap->geometry().bottom() <= chip->height() - 4,
+                     qPrintable(QStringLiteral("%1: keycap y %2..%3 in a %4 px chip")
+                                    .arg(QLatin1String(name))
+                                    .arg(cap->y())
+                                    .arg(cap->geometry().bottom())
+                                    .arg(chip->height())));
+        }
+        QVERIFY(fill->height() < fill->parentWidget()->height());
         // Every action shows its whole label (the button holds a label and a keycap).
         for (const auto* name :
              {"qaflQuickCopyPasswordButton", "qaflQuickCopyUsernameButton", "qaflQuickOpenSiteButton"}) {
@@ -440,7 +454,7 @@ private slots:
         qInfo("10,000 entries, quick access keystroke median %.3f ms", median);
         searchEdit()->setText(QStringLiteral("ced"));
         QVERIFY(panel()->resultTitles().first().startsWith(QStringLiteral("Cedar")));
-        QVERIFY2(median < 8.0, qPrintable(QStringLiteral("median keystroke %.3f ms exceeds 8 ms budget").arg(median)));
+        QVERIFY2(median < 8.0, qPrintable(QStringLiteral("median keystroke %1 ms exceeds 8 ms budget").arg(median, 0, 'f', 3)));
     }
 
     void rtlMirrors()
