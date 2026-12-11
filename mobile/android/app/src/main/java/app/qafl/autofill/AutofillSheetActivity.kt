@@ -63,6 +63,10 @@ class AutofillSheetActivity : FragmentActivity() {
 
     private var state by mutableStateOf(SheetUiState())
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(app.qafl.ui.theme.LatinDigitsContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
