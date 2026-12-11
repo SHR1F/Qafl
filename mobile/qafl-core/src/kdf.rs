@@ -124,6 +124,14 @@ pub(crate) const KDF_AES_KDBX3: [u8; 16] = [
 ];
 
 impl KdfSettings {
+    /// Memory the key derivation needs, in bytes (0 for AES-KDF).
+    pub fn memory_bytes(&self) -> u64 {
+        match self {
+            KdfSettings::Argon2d(s) | KdfSettings::Argon2id(s) => s.memory_kib.saturating_mul(1024),
+            KdfSettings::AesKdf(_) => 0,
+        }
+    }
+
     /// Generate a random salt/seed when the settings do not carry one.
     pub(crate) fn fill_random(&mut self) -> Result<()> {
         match self {

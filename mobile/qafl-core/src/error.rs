@@ -61,6 +61,21 @@ pub enum Error {
     #[error("group not found: {0}")]
     GroupNotFound(uuid::Uuid),
 
+    /// The vault's key derivation needs more memory than this device
+    /// allows, so it was refused before deriving (MOBILE.md §7).
+    #[error("key derivation needs {required_bytes} bytes of memory; {allowed_bytes} allowed")]
+    KdfMemoryTooHigh {
+        /// Memory the vault's Argon2 settings ask for.
+        required_bytes: u64,
+        /// Memory the caller allows.
+        allowed_bytes: u64,
+    },
+
+    /// Options that cannot produce a result (for example a generator
+    /// with no character classes).
+    #[error("invalid options: {0}")]
+    InvalidOptions(&'static str),
+
     /// The operating system random source failed.
     #[error("random source failure: {0}")]
     RandomSource(String),

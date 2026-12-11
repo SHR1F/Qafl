@@ -69,6 +69,33 @@ history limits, custom icons and custom data, Arabic text, and a
   runs it on Ubuntu with KeePassXC from apt
   (`.github/workflows/qafl-android.yml`).
 
+## Search, one-time codes, generator and the autofill index
+
+- `search::SearchIndex`: built at unlock; searches titles, usernames,
+  URLs, tags and notes with the desktop's rules (case- and
+  accent-insensitive; Arabic alef forms, taa marbuta, alef maksura,
+  tashkeel and tatweel folded; `title:`, `user:`, `url:`, `tag:`
+  prefixes). Passwords, protected fields and fields the vault's memory
+  protection covers are never indexed. 10,000 items: about 2 ms per
+  keystroke in a release build (`cargo run --release --example speed`).
+- `totp`: RFC 6238 (SHA-1/256/512, 1-10 digits) and Steam codes. Reads
+  KeePassXC's `otp` URI, the legacy `TOTP Seed` / `TOTP Settings`
+  (including KeeOtp's form) and KeePass 2's `TimeOtp-*`; writes the
+  `otp` form, as KeePassXC does. Tested with the RFC 6238 vectors and
+  KeePassXC's Steam vectors.
+- `passgen`: passwords with the desktop's character groups and
+  look-alike rules (one character from every group, then shuffled),
+  and passphrases from the desktop's EFF wordlist, compiled in.
+- `health`: zxcvbn entropy with the desktop's quality bands.
+- `domain::DomainIndex`: hosts, registrable domains (eTLD+1 from the
+  bundled public suffix list) and `androidapp://` links from the URL
+  field and `KP2A_URL*` fields, for autofill. `link_app` adds a link.
+- `item_type`: the desktop's ten item types (`Qafl type` attribute,
+  same fields and protection) and KeePassXC's `KPEX_PASSKEY_*` passkeys.
+- `Vault::peek_kdf` and `Vault::open_with_memory_limit`: read the KDF
+  without a key, and refuse a vault whose Argon2 memory is above what
+  the phone allows (`Error::KdfMemoryTooHigh`) before deriving.
+
 ## API sketch
 
 ```rust
