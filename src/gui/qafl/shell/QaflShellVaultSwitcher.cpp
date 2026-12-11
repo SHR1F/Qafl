@@ -163,8 +163,10 @@ namespace Qafl::Shell
                 }
                 button->setVaultLabel(name, subtitle, status);
                 button->setAccessibleName(current ? Text::tr("Switch vault (%1)").arg(name) : name);
-                button->setToolTip(current ? Text::tr("Switch vault (%1, Ctrl+1–9)").arg(name)
-                                           : Text::tr("Open or create a vault"));
+                const QString switchTip = current ? Text::tr("Switch vault (%1, Ctrl+1–9)").arg(name)
+                                                  : Text::tr("Open or create a vault");
+                // The status line may be shortened to fit; the tooltip always carries all of it.
+                button->setToolTip(subtitle.isEmpty() ? switchTip : switchTip + QLatin1Char('\n') + subtitle);
             };
             const auto watchVault = [button, saveStates, refreshLabel](DatabaseWidget* vault) {
                 if (!vault || saveStates->contains(vault)) {

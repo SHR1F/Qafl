@@ -386,7 +386,13 @@ namespace Qafl::Layout
                 syncAttributesDeduplication();
                 m_showUsernameRow = true;
                 m_showPasswordRow = true;
+                m_showNoPasswordRow = false;
                 m_showWebsiteRow = false;
+                if (m_websiteLink) {
+                    m_websiteLink->hide();
+                }
+                m_ui->entryUrlLabel->show();
+                syncWebsiteCopyVisibility();
                 m_totpVisible = false;
                 updateFieldsCardVisibility();
 
@@ -738,6 +744,9 @@ namespace Qafl::Layout
             if (m_noTotpSetupBtn) {
                 m_noTotpSetupBtn->setText(EntryPreviewWidget::tr("Add one-time code"));
             }
+            if (m_noPasswordBtn) {
+                m_noPasswordBtn->setText(EntryPreviewWidget::tr("Add password"));
+            }
             if (m_historyLinkBtn) {
                 m_historyLinkBtn->setText(EntryPreviewWidget::tr("History"));
             }
@@ -795,6 +804,11 @@ namespace Qafl::Layout
                 m_noTotpIcon->setPixmap(
                     icons()->icon(QStringLiteral("entry-new"), true, QColor(colors.accent))
                         .pixmap(m_noTotpIcon->size(), m_noTotpIcon->devicePixelRatioF()));
+            }
+            if (m_noPasswordIcon) {
+                m_noPasswordIcon->setPixmap(
+                    icons()->icon(QStringLiteral("entry-new"), true, QColor(colors.accent))
+                        .pixmap(m_noPasswordIcon->size(), m_noPasswordIcon->devicePixelRatioF()));
             }
             if (m_recoveryReveal) {
                 m_recoveryReveal->setIcon(

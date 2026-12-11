@@ -116,3 +116,4 @@ if(KPXC_FEATURE_FDOSECRETS)
                   LIBS ${TEST_LIBRARIES}
                   LAUNCHER dbus-run-session --config-file ${CMAKE_CURRENT_SOURCE_DIR}/../data/dbus/session.conf -- sh -c "exec ./$0")
 endif()
+add_unit_test(NAME testqaflitemview SOURCES TestQaflItemView.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: item view hides empty fields, clean website link, compact sync status

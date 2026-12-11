@@ -13,6 +13,7 @@ class DatabaseTabWidget;
 class DatabaseWidget;
 class MainWindow;
 class QWidget;
+class QFontMetrics;
 
 namespace Qafl::Shell
 {
@@ -51,6 +52,10 @@ namespace Qafl::Shell
     QString sidebarSearchTitle(const QString& query);
     void refreshCategoriesNow(DatabaseWidget* database);
     QString formatLockCountdown(int remainingMs);
+    // The vault switcher's status line is narrow. A long cloud status such as
+    // "Synced · Google Drive · Cloud only · just now" keeps as many whole " · " parts as fit
+    // instead of being cut inside a word. The full line goes in the tooltip.
+    QString compactStatus(const QString& full, const QFontMetrics& metrics, int width);
     void setCloudSyncStatus(DatabaseWidget* database, const QString& subtitle, int statusKind = 0);
     void setBrowserHubWidget(DatabaseWidget* database, QWidget* hubWidget);
     void showBrowserHub(DatabaseWidget* database);

@@ -58,6 +58,7 @@
 #include "gui/group/GroupView.h"
 #include "gui/tag/TagView.h"
 
+#include <QFontMetrics>
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
@@ -748,6 +749,22 @@ namespace Qafl::Shell
     {
         const int minutes = countdownMinutes(remainingMs);
         return minutes ? Text::tr("Locks in %n min", nullptr, minutes) : Text::tr("Locks in under a minute");
+    }
+
+    QString compactStatus(const QString& full, const QFontMetrics& metrics, int width)
+    {
+        static const QString separator = QStringLiteral(" · ");
+        if (metrics.horizontalAdvance(full) <= width) {
+            return full;
+        }
+        const auto parts = full.split(separator);
+        for (auto count = parts.size() - 1; count >= 1; --count) {
+            const QString candidate = parts.mid(0, count).join(separator);
+            if (metrics.horizontalAdvance(candidate) <= width) {
+                return candidate;
+            }
+        }
+        return metrics.elidedText(parts.value(0), Qt::ElideRight, width);
     }
 
     void setCloudSyncStatus(DatabaseWidget* database, const QString& subtitle, int statusKind)

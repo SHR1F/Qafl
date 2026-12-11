@@ -129,6 +129,9 @@ namespace Qafl::Layout
             }
             m_usernameRow->setVisible(m_showUsernameRow);
             m_passwordRow->setVisible(m_showPasswordRow);
+            if (m_noPasswordRow) {
+                m_noPasswordRow->setVisible(m_showNoPasswordRow && !m_showPasswordRow);
+            }
             m_websiteBlock->setVisible(m_showWebsiteRow);
             if (m_totpRow) {
                 m_totpRow->setVisible(m_totpVisible);
@@ -137,35 +140,83 @@ namespace Qafl::Layout
                 m_noTotpRow->setVisible(m_showNoTotpRow && !m_totpVisible);
             }
             m_passkeyRow->setVisible(m_passkeyVisible);
-            bool anyVisible = m_showUsernameRow || m_showPasswordRow || m_showWebsiteRow || m_totpVisible
-                              || m_passkeyVisible || (m_noTotpRow && m_noTotpRow->isVisible())
-                              || (m_safety && m_safety->isVisible()) || !m_customRows.isEmpty()
-                              || !m_extraUrlRows.isEmpty();
+            // The safety line explains the rows above it, so it never keeps the card open on its own
+            // (a Wi-Fi or API key card shows its secret, and its safety note, in the type card instead).
+            bool anyVisible = m_showUsernameRow || m_showPasswordRow || m_showNoPasswordRow || m_showWebsiteRow
+                              || m_totpVisible || m_passkeyVisible || (m_noTotpRow && !m_noTotpRow->isHidden())
+                              || !m_customRows.isEmpty() || !m_extraUrlRows.isEmpty();
             m_fieldsCard->setVisible(anyVisible);
+            // Dividers follow each row's own shown/hidden state (isHidden), not isVisible(): the
+            // item pane is often refreshed while it is hidden, and then every row reads as invisible.
             bool havePreviousRow = false;
-            HairlineDivider* pendingDivider = nullptr;
+            QList<HairlineDivider*> pending;
             for (int i = 0; i < m_fieldsLayout->count(); ++i) {
                 auto* widget = m_fieldsLayout->itemAt(i)->widget();
                 if (!widget) {
                     continue;
                 }
                 if (auto* divider = dynamic_cast<HairlineDivider*>(widget)) {
-                    pendingDivider = divider;
+                    pending.append(divider);
                     continue;
                 }
-                if (pendingDivider) {
-                    pendingDivider->setVisible(havePreviousRow && widget->isVisible());
-                    pendingDivider = nullptr;
+                if (widget->isHidden()) {
+                    // A hidden row keeps the dividers around it pending for the next shown row.
+                    continue;
                 }
-                if (widget->isVisible()) {
-                    havePreviousRow = true;
+                // Exactly one hairline between two shown rows: the one nearest the lower row.
+                for (qsizetype d = 0; d < pending.size(); ++d) {
+                    pending[d]->setVisible(havePreviousRow && d == pending.size() - 1);
                 }
+                pending.clear();
+                havePreviousRow = true;
             }
-            if (pendingDivider) {
-                pendingDivider->setVisible(false);
+            for (auto* divider : pending) {
+                divider->setVisible(false);
             }
             if (m_verificationBlock) {
                 m_verificationBlock->hide();
+            }
+        }
+
+        void PreviewCard::refreshWebsiteLink(const Entry* entry)
+        {
+            if (!m_websiteLink) {
+                return;
+            }
+            const QString full = (m_active && entry) ? entry->displayUrl().trimmed() : QString();
+            if (full.isEmpty()) {
+                m_websiteLink->setRawText({});
+                m_websiteLink->setToolTip({});
+                m_websiteLink->hide();
+                m_ui->entryUrlLabel->setVisible(!m_active);
+                syncWebsiteCopyVisibility();
+                return;
+            }
+            // The domain when the address has one; otherwise (a file path, cmd://, a bare word) the text as stored.
+            QString shown = subtitleDomain(entry);
+            if (shown.isEmpty()) {
+                shown = full;
+            }
+            m_websiteLink->setRawText(isolateLtr(shown));
+            m_websiteLink->setToolTip(full);
+            m_websiteLink->setAccessibleName(EntryPreviewWidget::tr("Open %1").arg(shown));
+            m_websiteLink->setAccessibleDescription(full);
+            m_ui->entryUrlLabel->hide();
+            m_websiteLink->show();
+            syncWebsiteCopyVisibility();
+        }
+
+        void PreviewCard::syncWebsiteCopyVisibility()
+        {
+            if (!m_copyUrl) {
+                return;
+            }
+            const bool shown = (m_websiteLink && m_websiteLink->isVisible()) || m_ui->entryUrlLabel->isVisible();
+            m_copyUrl->setProperty("qaflValueVisible", shown);
+            if (auto* hoverRow = hoverCopyRowFor(m_copyUrl)) {
+                hoverRow->syncCopyVisibility();
+            } else {
+                m_copyUrl->setVisible(shown && m_copyUrl->property(CopyHasValueProperty).toBool());
             }
         }
 
@@ -530,9 +581,14 @@ namespace Qafl::Layout
 
             const auto& itemType = NewItem::detectType(entry);
             const bool isLogin = QLatin1String(itemType.id) == QLatin1String("login");
-            m_showUsernameRow = isLogin || !entry->username().isEmpty();
-            m_showPasswordRow = (isLogin || !entry->password().isEmpty()) && !TypeCards::handlesPassword(entry);
+            // View mode shows only fields that have a value. A Login without a password gets one
+            // "Add password" link where it helps: not for passkey logins, the Recycle Bin or read-only vaults.
+            m_showUsernameRow = !entry->username().isEmpty();
+            m_showPasswordRow = !entry->password().isEmpty() && !TypeCards::handlesPassword(entry);
+            m_showNoPasswordRow = isLogin && entry->password().isEmpty() && !TypeCards::handlesPassword(entry)
+                                  && !m_passkeyVisible && !entry->isRecycled() && canEditEntry(m_preview, entry);
             m_showWebsiteRow = !entry->url().isEmpty();
+            refreshWebsiteLink(entry);
             m_showNoTotpRow = isLogin && !entry->hasTotp() && !entry->isRecycled();
             if (m_noTotpSetupBtn) {
                 m_noTotpSetupBtn->setEnabled(canEditEntry(m_preview, entry));
