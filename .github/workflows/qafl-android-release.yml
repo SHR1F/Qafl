@@ -30,6 +30,10 @@ on:
 
 permissions: {}
 
+env:
+  # Public fingerprint of the owner's Android signing certificate (also in docs/security/ANDROID_APK.md).
+  QAFL_CERT_SHA256: 5b32e11947567bd2a91363d05794dc7f132478d93b0aa0b84eeda81de6ac85c6
+
 jobs:
   apk:
     name: Signed APK
@@ -115,7 +119,10 @@ jobs:
           apk=app-release.apk
           test -f "$apk" || { echo "::error::app-release.apk missing (was it left unsigned?)"; ls; exit 1; }
           "$bt/apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/signer.txt"
-          grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/signer.txt"
+          # minSdk 28 understands v3, so the build tools may leave v2 out.
+          grep -qE 'Verified using v(2|3) scheme \(APK Signature Scheme v(2|3)\): true' "$RUNNER_TEMP/signer.txt"
+          # The owner's release key. Android refuses updates signed with any other key, so stop here if it differs.
+          grep -q "certificate SHA-256 digest: $QAFL_CERT_SHA256" "$RUNNER_TEMP/signer.txt"
           "$bt/aapt2" dump badging "$apk" | head -1 | tee "$RUNNER_TEMP/badging.txt"
           grep -q "package: name='app.qafl' versionCode='$QAFL_CODE' versionName='$QAFL_VER'" "$RUNNER_TEMP/badging.txt"
           "$bt/aapt2" dump permissions "$apk" | tee "$RUNNER_TEMP/permissions.txt"
@@ -127,7 +134,7 @@ jobs:
           {
             echo "### Qafl Android $QAFL_VER (version code $QAFL_CODE)"
             echo '```'
-            grep -E 'Signer #1 certificate (SHA-256|DN)' "$RUNNER_TEMP/signer.txt"
+            grep -E 'certificate (SHA-256 digest|DN)' "$RUNNER_TEMP/signer.txt"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
