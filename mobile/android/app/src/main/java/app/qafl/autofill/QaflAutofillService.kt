@@ -63,30 +63,100 @@ class QaflAutofillService : AutofillService() {
         val packageName = structure.activityComponent?.packageName ?: return null
         if (packageName == this.packageName) return null // Never fill Qafl itself.
         val form = FormParser.parse(AssistReader.read(structure))
-        if (!form.fillable) return null
+        if (!form.fillable && !form.signUp) return null
         val settings = graph.settings.value
         val target = FillTarget.of(packageName, form.webDomain, settings.autofillInBrowsers) ?: return null
-        val ids = listOfNotNull(form.username, form.password)
         val inline = if (Build.VERSION.SDK_INT >= 30 && settings.inlineSuggestions) InlineRequest(request) else null
+        noteSignInStep(structure, form, target)
 
         val open = graph.session.open.value
         val response = FillResponse.Builder()
         val label = target.webHost ?: appLabel(packageName)
+        val fillIds = listOfNotNull(form.username, form.password, form.otp)
+        // Room on the strip for items, keeping the last slot for "Open Qafl".
+        val room = ((inline?.maxSuggestions ?: 0) - 1).takeIf { it > 0 }?.coerceAtMost(MAX_ITEMS) ?: MAX_ITEMS
+        var index = 0
         if (open == null) {
-            // Locked: one suggestion that opens the sheet, which asks for the fingerprint.
-            response.addDataset(sheetDataset(ids, form, target, getString(R.string.autofill_unlock), label, inline, 0))
+            // Locked: one suggestion that opens the sheet; after the fingerprint it fills
+            // the clear match by itself.
+            if (fillIds.isNotEmpty()) {
+                response.addDataset(sheetDataset(fillIds, form, target, getString(R.string.autofill_unlock), label, inline, index++, autoFill = true))
+            }
         } else {
             val matches = matches(open, target)
-            when (matches.size) {
-                1 -> response.addDataset(fillDataset(open, matches.first(), form, inline, 0) ?: return null)
-                0 -> response.addDataset(sheetDataset(ids, form, target, getString(R.string.autofill_search), label, inline, 0))
-                else -> response.addDataset(
-                    sheetDataset(ids, form, target, getString(R.string.autofill_choose, matches.size), label, inline, 0),
-                )
+            val session = SignInSessions.get(target.sessionKey)
+            when {
+                form.otp != null && form.password == null -> {
+                    val item = session?.itemId?.let { id -> matches.firstOrNull { it.id == id } }
+                        ?: matches.singleOrNull { it.hasCode }
+                    if (item != null && item.hasCode) {
+                        codeDataset(open, item, form.otp, inline, index++)?.let { response.addDataset(it) }
+                    }
+                }
+                form.signUp -> {
+                    strongPasswordDataset(form, inline, index++)?.let { response.addDataset(it) }
+                }
+                else -> {
+                    val plan = Suggestions.plan(
+                        matches = matches,
+                        webHost = target.webHost,
+                        session = session,
+                        passwordStep = form.password != null && form.username == null,
+                        max = room,
+                    )
+                    for (item in plan.items) {
+                        fillDataset(open, item, form, target, inline, index)?.let {
+                            response.addDataset(it)
+                            index++
+                        }
+                    }
+                    val (title, subtitle) = when (plan.openLabel) {
+                        Suggestions.OpenLabel.OpenQafl -> getString(R.string.autofill_open_qafl) to getString(R.string.autofill_open_qafl_sub)
+                        Suggestions.OpenLabel.OtherAccounts -> getString(R.string.autofill_other_accounts) to label
+                        Suggestions.OpenLabel.NoSavedPassword ->
+                            getString(R.string.autofill_no_saved, plan.identifier.orEmpty()) to getString(R.string.autofill_search_or_save)
+                    }
+                    if (fillIds.isNotEmpty()) {
+                        response.addDataset(sheetDataset(fillIds, form, target, title, subtitle, inline, index++, autoFill = false))
+                    }
+                }
+            }
+            // Always end with "Open Qafl" on one-time code and sign-up screens too.
+            if ((form.otp != null && form.password == null) || form.signUp) {
+                val ids = fillIds.ifEmpty { form.newPasswords }
+                if (ids.isNotEmpty()) {
+                    response.addDataset(
+                        sheetDataset(ids, form, target, getString(R.string.autofill_open_qafl), getString(R.string.autofill_open_qafl_sub), inline, index++, autoFill = false),
+                    )
+                }
             }
         }
+        if (index == 0) return null
         saveInfo(form)?.let { response.setSaveInfo(it) }
         return response.build()
+    }
+
+    /**
+     * Remembers what step one of a sign-in picked or typed (MOBILE.md §6), so the password
+     * step offers that account: the item chosen on the strip last time, and the user name
+     * typed now. Nothing secret is kept.
+     */
+    private fun noteSignInStep(structure: android.app.assist.AssistStructure, form: ParsedForm<AutofillId>, target: FillTarget) {
+        val key = target.sessionKey
+        runCatching {
+            fillEventHistory?.events
+                ?.lastOrNull { it.type == android.service.autofill.FillEventHistory.Event.TYPE_DATASET_SELECTED }
+                ?.datasetId
+                ?.takeIf { it.startsWith(ITEM_PREFIX) }
+                ?.let { id ->
+                    val itemId = id.removePrefix(ITEM_PREFIX)
+                    val known = SignInSessions.get(key)
+                    if (known?.itemId != itemId) SignInSessions.picked(key, itemId, null)
+                }
+        }
+        val usernameId = form.username ?: return
+        val typed = runCatching { AssistReader.values(structure, setOf(usernameId))[usernameId] }.getOrNull()
+        if (!typed.isNullOrBlank()) SignInSessions.typed(key, typed)
     }
 
     /** Ask Android to offer "Save to Qafl" after a sign-in or sign-up is submitted. */
@@ -110,30 +180,97 @@ class QaflAutofillService : AutofillService() {
     }
 
     @Suppress("DEPRECATION")
-    private fun fillDataset(open: OpenVault, item: ItemSummary, form: ParsedForm<AutofillId>, inline: InlineRequest?, index: Int): Dataset? {
+    private fun fillDataset(
+        open: OpenVault,
+        item: ItemSummary,
+        form: ParsedForm<AutofillId>,
+        target: FillTarget,
+        inline: InlineRequest?,
+        index: Int,
+    ): Dataset? {
         val presentation = remoteViews(item.title, item.subtitle)
         val builder = Dataset.Builder(presentation)
+        builder.setId(ITEM_PREFIX + item.id)
         if (Build.VERSION.SDK_INT >= 30) {
             inline?.presentation(this, item.title, item.subtitle, index, null)?.let { builder.setInlinePresentation(it) }
+        }
+        val ids = listOfNotNull(form.username, form.password)
+        if (ids.isEmpty()) return null
+        if (item.hasCode && graph.settings.value.copyCodeAfterFill) {
+            // Items with a one-time code fill through a screen with nothing on it, which
+            // fills and copies the code in the same tap (no extra step for the user).
+            val hasValue = listOf("UserName" to form.username, "Password" to form.password).any { (key, id) ->
+                id != null && (runCatching { open.vault.fieldValue(item.id, key) }.getOrNull()?.let { v -> v.isNotEmpty().also { v.fill(0) } } == true)
+            }
+            if (!hasValue) return null
+            for (id in ids) builder.setValue(id, null)
+            val intent = AutofillFillActivity.intent(this, target, item.id, form.username, form.password)
+            val sender = PendingIntent.getActivity(
+                this,
+                FILL_REQUEST_CODE + index,
+                intent,
+                PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE,
+            ).intentSender
+            builder.setAuthentication(sender)
+            return builder.build()
         }
         var any = false
         form.username?.let { id ->
             val v = runCatching { open.vault.fieldValue(item.id, "UserName") }.getOrNull()
             if (v != null && v.isNotEmpty()) {
                 builder.setValue(id, AutofillValue.forText(v.decodeToString()))
-                v.fill(0)
                 any = true
             }
+            v?.fill(0)
         }
         form.password?.let { id ->
             val v = runCatching { open.vault.fieldValue(item.id, "Password") }.getOrNull()
             if (v != null && v.isNotEmpty()) {
                 builder.setValue(id, AutofillValue.forText(v.decodeToString()))
-                v.fill(0)
                 any = true
             }
+            v?.fill(0)
         }
         return if (any) builder.build() else null
+    }
+
+    /** The item's current one-time code for a code field (the next one in its last 5 seconds). */
+    @Suppress("DEPRECATION")
+    private fun codeDataset(open: OpenVault, item: ItemSummary, otpId: AutofillId, inline: InlineRequest?, index: Int): Dataset? {
+        val view = runCatching { open.vault.code(item.id, (System.currentTimeMillis() / 1000).toULong()) }.getOrNull() ?: return null
+        val bytes = if (view.remaining.toInt() <= 5) view.nextCode else view.code
+        val code = bytes.decodeToString()
+        view.code.fill(0)
+        view.nextCode.fill(0)
+        if (code.isEmpty()) return null
+        val title = getString(R.string.autofill_one_time_code)
+        val builder = Dataset.Builder(remoteViews(title, item.title))
+        builder.setId(CODE_PREFIX + item.id)
+        if (Build.VERSION.SDK_INT >= 30) {
+            inline?.presentation(this, title, item.title, index, null)?.let { builder.setInlinePresentation(it) }
+        }
+        builder.setValue(otpId, AutofillValue.forText(code))
+        return builder.build()
+    }
+
+    /** A new strong password for a sign-up form, filled into every new password field. */
+    @Suppress("DEPRECATION")
+    private fun strongPasswordDataset(form: ParsedForm<AutofillId>, inline: InlineRequest?, index: Int): Dataset? {
+        if (form.newPasswords.isEmpty()) return null
+        val bytes = runCatching {
+            app.qafl.core.generatePassword(app.qafl.core.GeneratorOptions(20u, true, true, true, true, true))
+        }.getOrNull() ?: return null
+        val password = bytes.decodeToString()
+        bytes.fill(0)
+        val title = getString(R.string.autofill_strong_password)
+        val subtitle = getString(R.string.autofill_strong_password_sub)
+        val builder = Dataset.Builder(remoteViews(title, subtitle))
+        builder.setId(GENERATED_ID)
+        if (Build.VERSION.SDK_INT >= 30) {
+            inline?.presentation(this, title, subtitle, index, null)?.let { builder.setInlinePresentation(it) }
+        }
+        for (id in form.newPasswords) builder.setValue(id, AutofillValue.forText(password))
+        return builder.build()
     }
 
     @Suppress("DEPRECATION")
@@ -145,8 +282,9 @@ class QaflAutofillService : AutofillService() {
         subtitle: String,
         inline: InlineRequest?,
         index: Int,
+        autoFill: Boolean,
     ): Dataset {
-        val intent = AutofillSheetActivity.intent(this, target, form.username, form.password)
+        val intent = AutofillSheetActivity.intent(this, target, form.username, form.password, form.otp, autoFill)
         val sender = PendingIntent.getActivity(
             this,
             REQUEST_CODE,
@@ -204,6 +342,9 @@ class QaflAutofillService : AutofillService() {
     private class InlineRequest(request: FillRequest) {
         private val specs: List<InlinePresentationSpec> = request.inlineSuggestionsRequest?.inlinePresentationSpecs.orEmpty()
 
+        /** How many suggestions the keyboard shows; 0 when it has no strip. */
+        val maxSuggestions: Int = if (specs.isEmpty()) 0 else request.inlineSuggestionsRequest?.maxSuggestionCount ?: 0
+
         // InlineSuggestionUi's Content has no public way to hand Android its Slice; reading
         // .slice is how AndroidX's own inline-suggestion samples do it.
         @android.annotation.SuppressLint("RestrictedApi")
@@ -231,5 +372,12 @@ class QaflAutofillService : AutofillService() {
     private companion object {
         const val REQUEST_CODE = 0x51
         const val SAVE_REQUEST_CODE = 0x52
+        const val FILL_REQUEST_CODE = 0x100
+
+        /** Items offered directly when the keyboard doesn't say how many fit. */
+        const val MAX_ITEMS = 5
+        const val ITEM_PREFIX = "item:"
+        const val CODE_PREFIX = "code:"
+        const val GENERATED_ID = "generated"
     }
 }

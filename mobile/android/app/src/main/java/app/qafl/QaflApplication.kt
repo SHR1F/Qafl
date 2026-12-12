@@ -37,5 +37,6 @@ class QaflApplication : Application() {
         graph = AppGraph(this)
         graph.autoLock.start()
         controller = AppController(this, graph)
+        Shortcuts.publish(this)
     }
 }
