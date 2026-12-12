@@ -361,6 +361,18 @@ describe('router: a suggested password is kept at once', () => {
   });
 });
 
+describe('router: the toolbar count comes only from asks the extension made anyway', () => {
+  it('a page\'s own count (top frame only) and the popup\'s list report the number of logins', async () => {
+    const { deps } = setup();
+    const counts: Array<[number, string, number]> = [];
+    deps.onLoginCount = (tabId, url, count) => counts.push([tabId, url, count]);
+    await handleMessage({ type: 'pageLoginCount' }, contentSender(), deps);
+    await handleMessage({ type: 'pageLoginCount' }, contentSender({ frameId: 4 }), deps);
+    await handleMessage({ type: 'popupHome', tabId: 42 }, extensionSender, deps);
+    expect(counts).toEqual([[42, tabUrl, 1], [42, tabUrl, 1]]);
+  });
+});
+
 describe('router: the save card\'s choices', () => {
   const promptSender = {
     id: runtimeId, url: extensionOrigin + '/prompt.html', origin: extensionOrigin, frameId: 3, tab: { id: 42, url: tabUrl },

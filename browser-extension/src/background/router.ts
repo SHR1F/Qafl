@@ -50,6 +50,8 @@ export interface RouterDeps {
   autoSignIn?: AutoSignIn;
   /** Open a page in a new, focused tab; resolves to its tab id. */
   openTab?(url: string): Promise<number | undefined>;
+  /** The number of logins the page in a tab has, when it was asked anyway (toolbar badge). */
+  onLoginCount?(tabId: number, url: string, count: number): void;
 }
 
 interface SenderLike {
@@ -346,6 +348,7 @@ async function handleRequest(
       const tab = await deps.getTab(tabId).catch(() => undefined);
       const url = tab?.url && webUrl(tab.url) ? webUrl(tab.url)!.href : undefined;
       const home = await deps.session.popupHome(url);
+      if (url) deps.onLoginCount?.(tabId, url, home.forSite.length);
       if (!url || !home.forSite.length) return home;
       const match = resolveAccount(home.forSite, await signInsOf(deps).hints(tabId, url));
       if (match.mode === 'open') return home;
@@ -724,6 +727,7 @@ export async function handleMessage(
       // Only how many logins this frame's own site has, so the menu knows
       // whether to open on focus. No names, no secrets.
       const entries = await deps.session.siteLogins(context.url.href).catch(() => []);
+      if (context.frameId === 0) deps.onLoginCount?.(context.tabId, context.url.href, entries.length);
       return { ok: true, value: { count: entries.length } };
     } catch {
       return fail('Request failed');

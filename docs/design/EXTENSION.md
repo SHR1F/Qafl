@@ -60,6 +60,10 @@ EntrySummary = { uuid, title, username, url, group, database, hasTotp, hasPasske
 - Summaries never carry secrets. `qafl-entry` is the only action that returns a secret, and only the fields that were asked for.
 - The extension falls back to protocol 1 (`get-logins` for this site only) when `qafl-capabilities` is unknown. Search then shows "Update Qafl for desktop to search your whole vault."
 
+## Toolbar button
+
+The button tells the state at a glance. Unlocked, it uses the normal icon and shows a small badge with the number of saved logins for the page in the tab (nothing when there are none, `9+` past nine); its tooltip reads "Qafl: 2 logins for example.com". Locked or not connected, it switches to the locked or disconnected icon, shows no count, and the tooltip says why. The count is a number only. The toolbar never asks the vault by itself, because asking for a site's logins can make the desktop show its access dialog: it shows the count the extension already got for its own reasons (a page with a sign-in form asking whether to open the menu, or the popup listing the site's logins), and clears it when the tab goes to another page or the vault locks.
+
 ## Popup (380 × 560)
 **Header**, 56 px:
 - the Qafl mark (24 px)
