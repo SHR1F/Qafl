@@ -135,21 +135,41 @@ android {
         applicationId = "app.qafl"
         minSdk = 28
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Release builds pass the Qafl version (see qafl-android-release.yml).
+        versionCode = (findProperty("qaflVersionCode") as String?)?.toInt() ?: 1
+        versionName = (findProperty("qaflVersionName") as String?) ?: "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
     }
 
+    // The release key never enters the repository. The release workflow decodes it from a GitHub
+    // secret into a temporary file and passes its path and password through the environment.
+    val releaseKeystore = System.getenv("QAFL_ANDROID_KEYSTORE_FILE")
+    signingConfigs {
+        if (!releaseKeystore.isNullOrBlank()) {
+            create("qaflRelease") {
+                storeFile = file(releaseKeystore)
+                storeType = "PKCS12"
+                storePassword = System.getenv("QAFL_ANDROID_KEY_PASSWORD")
+                keyAlias = System.getenv("QAFL_ANDROID_KEY_ALIAS") ?: "qafl"
+                keyPassword = System.getenv("QAFL_ANDROID_KEY_PASSWORD")
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         debug {
-            // Debug builds only: no release signing config exists in this repository.
             applicationIdSuffix = ".debug"
         }
         release {
             isMinifyEnabled = false
+            if (!releaseKeystore.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("qaflRelease")
+            }
         }
     }
 
