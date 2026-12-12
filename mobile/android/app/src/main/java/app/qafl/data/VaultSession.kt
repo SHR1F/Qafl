@@ -25,7 +25,12 @@ import app.qafl.core.QaflVault
 import app.qafl.core.SafetyView
 import app.qafl.core.VaultInfo
 import java.io.IOException
+import android.util.Log
+import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,6 +70,8 @@ class VaultSession(
     private val context: Context,
     private val files: VaultFiles,
     private val clipboard: SecureClipboard,
+    /** Where Safety runs after the list is on screen (tests pass a controlled one). */
+    private val background: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
     val saver = VaultSaver(context, files)
     private val _open = MutableStateFlow<OpenVault?>(null)
@@ -88,6 +95,10 @@ class VaultSession(
         return mib.coerceIn(64, 1024)
     }
 
+    /** When the current unlock started (System.nanoTime), until its first frame is drawn. */
+    @Volatile
+    var unlockStartedNanos: Long = 0L
+
     suspend fun unlockWithPassword(ref: VaultRef, password: ByteArray?, keyFile: ByteArray?): UnlockResult =
         unlock(ref) { bytes, limit -> QaflVault.unlock(bytes, password, keyFile, limit.toULong()) }
             .also {
@@ -101,6 +112,8 @@ class VaultSession(
 
     private suspend fun unlock(ref: VaultRef, open: (ByteArray, Long) -> QaflVault): UnlockResult =
         withContext(Dispatchers.Default) {
+            val started = System.nanoTime()
+            unlockStartedNanos = started
             // Prefer the file; fall back to the offline copy when it can't be reached (§8).
             val fromFile = try {
                 files.read(ref.uri)
@@ -110,6 +123,7 @@ class VaultSession(
                 null
             }
             val bytes = fromFile ?: saver.readOfflineCopy(ref.uri) ?: return@withContext UnlockResult.FileUnavailable
+            val readDone = System.nanoTime()
             val vault = try {
                 open(bytes, allowedKdfMemoryMib())
             } catch (e: QaflException.WrongKey) {
@@ -123,8 +137,10 @@ class VaultSession(
             } catch (e: QaflException) {
                 return@withContext UnlockResult.Damaged
             }
+            val opened = System.nanoTime()
             val info = vault.info()
             val items = vault.items()
+            val listed = System.nanoTime()
             val updated = ref.copy(
                 name = info.name.ifBlank { ref.name },
                 lastOpenedMillis = System.currentTimeMillis(),
@@ -143,7 +159,17 @@ class VaultSession(
                     save()
                 }
             }
-            refreshSafety()
+            // The list shows now; Safety follows in the background (it hashes every password).
+            launchSafety()
+            val t = vault.unlockTimings()
+            // Times only, never anything from the vault.
+            Log.i(
+                TIMING_TAG,
+                "unlock: file %.1f, header %.1f, key derivation %.1f, decrypt %.1f, parse %.1f, indexes %.1f, item list %.1f, total %.1f ms (%d items)".format(
+                    Locale.ROOT, ms(readDone - started), t.headerMs, t.kdfMs, t.decryptMs, t.parseMs, t.indexMs,
+                    ms(listed - opened), ms(System.nanoTime() - started), items.size,
+                ),
+            )
             UnlockResult.Success
         }
 
@@ -156,7 +182,7 @@ class VaultSession(
         _selected.value = updated
         val fingerprint = runCatching { VaultSaver.sha256(files.read(ref.uri)) }.getOrNull()
         _open.value = OpenVault(updated, vault, info, vault.items(), null, files.info(ref.uri).lastModifiedMillis, fingerprint)
-        refreshSafety()
+        launchSafety()
     }
 
     /**
@@ -176,7 +202,7 @@ class VaultSession(
             SaveOutcome.OfflineOnly -> latest.copy(items = items, info = info, banner = VaultBanner.SavedOnPhone)
             SaveOutcome.Conflict -> latest.copy(items = items, info = info, banner = VaultBanner.SavedOnPhone)
         }
-        refreshSafety()
+        launchSafety()
         outcome
     }
 
@@ -207,11 +233,23 @@ class VaultSession(
         return outcome != null && outcome != SaveOutcome.Conflict
     }
 
+    private val safetyRuns = java.util.concurrent.atomic.AtomicLong()
+
     /** Safety runs after the list is on screen; it hashes every password once. */
-    private suspend fun refreshSafety() = withContext(Dispatchers.Default) {
-        val current = _open.value ?: return@withContext
+    private fun launchSafety() {
+        val run = safetyRuns.incrementAndGet()
+        background.launch { refreshSafety(run) }
+    }
+
+    private fun refreshSafety(run: Long) {
+        val current = _open.value ?: return
+        val started = System.nanoTime()
         val report = runCatching { current.vault.safety(System.currentTimeMillis() / 1000) }.getOrNull()
-        if (_open.value === current) _open.value = current.copy(safety = report)
+        Log.i(TIMING_TAG, "safety: %.1f ms".format(Locale.ROOT, ms(System.nanoTime() - started)))
+        val latest = _open.value ?: return
+        // Only the newest run may write; an edit may have replaced the item list
+        // meanwhile, so keep that list and add the report.
+        if (run == safetyRuns.get() && latest.vault === current.vault) _open.value = latest.copy(safety = report)
     }
 
     fun lock() {
@@ -241,3 +279,8 @@ class VaultSession(
         _selected.value = ref
     }
 }
+
+/** The log tag for unlock and Safety times (numbers only). */
+const val TIMING_TAG = "QaflUnlock"
+
+private fun ms(nanos: Long): Double = nanos / 1_000_000.0

@@ -20,6 +20,7 @@
 //! and the XML document.
 
 use std::io::{Read, Write as _};
+use std::time::{Duration, Instant};
 
 use aes::cipher::{block_padding::Pkcs7, BlockModeDecrypt, BlockModeEncrypt, KeyIvInit};
 use aes::Aes256;
@@ -506,6 +507,20 @@ fn required_version(vault: &Vault) -> u32 {
     required
 }
 
+/// How long each phase of opening a vault took. Times only: nothing here
+/// says anything about the vault's contents.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OpenTimings {
+    /// Reading the outer header.
+    pub header: Duration,
+    /// Key derivation (Argon2 or AES-KDF).
+    pub kdf: Duration,
+    /// Header HMAC, block HMACs, outer cipher and gzip.
+    pub decrypt: Duration,
+    /// Inner header and XML into the model.
+    pub parse: Duration,
+}
+
 impl Vault {
     /// Open a KDBX 4.0/4.1 vault from `bytes`.
     ///
@@ -532,6 +547,17 @@ impl Vault {
         key: &CompositeKey,
         max_kdf_memory_bytes: u64,
     ) -> Result<Self> {
+        Self::open_timed(bytes, key, max_kdf_memory_bytes).map(|(vault, _)| vault)
+    }
+
+    /// [`Vault::open_with_memory_limit`], also returning how long each phase
+    /// took (times only; nothing about the vault's contents).
+    pub fn open_timed(
+        bytes: &[u8],
+        key: &CompositeKey,
+        max_kdf_memory_bytes: u64,
+    ) -> Result<(Self, OpenTimings)> {
+        let started = Instant::now();
         let header = parse_header(bytes)?;
         let required = header.kdf.memory_bytes();
         if required > max_kdf_memory_bytes {
@@ -540,7 +566,9 @@ impl Vault {
                 allowed_bytes: max_kdf_memory_bytes,
             });
         }
+        let kdf_started = Instant::now();
         let transformed = header.kdf.transform(&key.raw_key())?;
+        let kdf_done = Instant::now();
         let base_key = hmac_base_key(&header.master_seed, &transformed);
         let checksums = bytes
             .get(header.header_end..header.header_end + 64)
@@ -559,11 +587,19 @@ impl Vault {
             Compression::None => plaintext,
             Compression::GZip => decompress_gzip(&plaintext)?,
         };
+        let decrypt_done = Instant::now();
         let inner = parse_inner_header(&decompressed)?;
         let xml_bytes = &decompressed[inner.xml_start..];
         let xml = std::str::from_utf8(xml_bytes).map_err(|_| corrupt("XML is not valid UTF-8"))?;
         let parsed = xml_read::parse_document(xml, inner.stream, inner.binary_pool)?;
-        Ok(Vault {
+        let parse_done = Instant::now();
+        let timings = OpenTimings {
+            header: kdf_started - started,
+            kdf: kdf_done - kdf_started,
+            decrypt: decrypt_done - kdf_done,
+            parse: parse_done - decrypt_done,
+        };
+        let vault = Vault {
             metadata: parsed.metadata,
             root_group: parsed.root_group,
             deleted_objects: parsed.deleted_objects,
@@ -578,7 +614,8 @@ impl Vault {
             kdf: header.kdf,
             kdf_params: header.kdf_params,
             unknown_header_fields: header.unknown_fields,
-        })
+        };
+        Ok((vault, timings))
     }
 
     /// Save the vault with `key`, generating a fresh master seed,
