@@ -2153,8 +2153,10 @@ void TestGui::testTrayRestoreHide()
     // Wait out window hide grace period before triggering tray icon again
     int gracePeriod = 250;
 #ifdef Q_OS_WIN
-    // Windows requires a shorter grace period
-    gracePeriod = 50;
+    // QAFL-HOOK: on Windows a tray click shows the window instead of hiding it when focus left the window
+    // within the last 500 ms (MainWindow::processTrayIconTrigger). Waiting only 50 ms made the result depend
+    // on runner timing; wait past that window so the second click always hides.
+    gracePeriod = 600;
 #endif
 
     Tools::wait(gracePeriod);
