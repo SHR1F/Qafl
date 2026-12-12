@@ -16,7 +16,8 @@
 import type {
   BackgroundEvent, FieldKind, PageEvent, SaveDraft, Settings,
 } from '../shared/contract';
-import { request } from '../shared/contract';
+import { loadSettings } from '../shared/settings';
+import { shownAccount } from './detect/account';
 import {
   classifyScope, detectIntent, fieldKind, fieldsIn, scopeFor,
 } from './detect/form';
@@ -71,15 +72,7 @@ const trustedFrame = !!siteUrl(location.href) && location.origin !== 'null'
 if (trustedFrame) start();
 
 function start() {
-  const fallbackSettings: Settings = {
-    fieldIcon: true, openMenuOnFocus: true, offerToSave: true,
-    fieldIconOffSites: [], neverSaveSites: [],
-    generator: {
-      mode: 'password', length: 20, letters: true, digits: true, symbols: true,
-      avoidLookAlikes: false, words: 4, separator: '-', capitalize: false,
-    },
-  };
-  let settings: Settings = fallbackSettings;
+  let settings: Settings | undefined;
   const gestures = new GestureTracker(5000);
   const icons = new Map<HTMLInputElement, { kind: FieldKind; detach: () => void }>();
   const matchesCache = new Map<string, { at: number; count: number }>();
@@ -87,6 +80,8 @@ function start() {
   let outcomeWatch: LoginOutcomeWatch | undefined;
   let lastCapture: { scope: ParentNode; at: number } | undefined;
   let rememberedIdentifier: { value: string; until: number } | undefined;
+  // The account this page shows on its sign-in step, last told to the background.
+  let sentAccount: string | undefined;
   // The field the user opened the inline menu from, pinned when they choose
   // an item so the fill lands there even if focus moved or the page
   // re-rendered the field in the meantime.
@@ -109,6 +104,7 @@ function start() {
   function openMenu(input: HTMLInputElement, kind: FieldKind): void {
     openInlineMenu(input, kind, location.href, {
       crossOrigin,
+      account: currentAccount(),
       onSelect: anchor => {
         pinnedField = { input: anchor, until: Date.now() + 15_000 };
         quietMenu(2000);
@@ -133,22 +129,58 @@ function start() {
     }
   }
 
+  // Settings are read from extension storage directly: the background serves
+  // its typed requests to extension pages only, never to a web page's frame.
   function refreshSettings(): void {
-    void request('getSettings', {}).then(value => {
+    void loadSettings().then(value => {
       settings = value;
       syncIcons(scanner.snapshot);
     }).catch(() => {
-      // Keep the current (fallback or last known) settings.
+      // Keep the last known settings.
     });
+  }
+
+  try {
+    chrome.storage?.onChanged?.addListener((changes, area) => {
+      if (area === 'sync' && changes.settings) refreshSettings();
+    });
+  } catch {
+    // Storage events are unavailable here; settings refresh on focus instead.
   }
 
   function matchesFor(url: string): Promise<number> {
     const cached = matchesCache.get(url);
     if (cached && Date.now() - cached.at < 60_000) return Promise.resolve(cached.count);
-    return request('siteLogins', { url }).then(entries => {
-      matchesCache.set(url, { at: Date.now(), count: entries.length });
-      return entries.length;
+    let reply: Promise<unknown>;
+    try {
+      reply = chrome.runtime.sendMessage({ type: 'pageLoginCount' }) as Promise<unknown>;
+    } catch {
+      return Promise.resolve(0);
+    }
+    return Promise.resolve(reply).then(value => {
+      const count = (value as { ok?: boolean; value?: { count?: unknown } } | undefined)?.value?.count;
+      const total = typeof count === 'number' && Number.isFinite(count) ? count : 0;
+      matchesCache.set(url, { at: Date.now(), count: total });
+      return total;
     }).catch(() => 0);
+  }
+
+  /** The account this page shows on its sign-in step ('' when it shows none). */
+  function currentAccount(): string {
+    for (const scope of scanner.snapshot?.scopes ?? []) {
+      if (scope.intent !== 'login' && scope.intent !== 'otp') continue;
+      const account = shownAccount(scope.scope, scope.fields);
+      if (account) return account;
+    }
+    return '';
+  }
+
+  function reportAccount(snapshot: ScanSnapshot): void {
+    if (snapshot.intent !== 'login' && snapshot.intent !== 'otp' && sentAccount === undefined) return;
+    const account = currentAccount();
+    if (account === sentAccount) return;
+    sentAccount = account;
+    sendPageEvent({ type: 'pageAccount', url: location.href, account });
   }
 
   function syncIcons(snapshot: ScanSnapshot | undefined): void {
@@ -160,7 +192,7 @@ function start() {
         icons.delete(input);
       }
     }
-    if (!settings.fieldIcon || siteListed(settings.fieldIconOffSites)) return;
+    if (settings && (!settings.fieldIcon || siteListed(settings.fieldIconOffSites))) return;
     for (const [input, kind] of detected) {
       if (icons.has(input)) continue;
       const detach = attachFieldIcon(input, kind, () => {
@@ -181,37 +213,23 @@ function start() {
       lastEmittedIntent = snapshot.intent;
       sendPageEvent({ type: 'fieldsDetected', intent: snapshot.intent, kinds: snapshot.kinds });
     }
+    reportAccount(snapshot);
     // Warm the match count so opening the menu on focus is instant.
     void matchesFor(location.href);
   }
 
   const scanner = new PageScanner(document, onScan);
 
+  // The typed account stays in this script's memory only. Across a page
+  // load, the background's sign-in session carries it (never the page's
+  // own storage, which the site can read).
   function rememberIdentifier(value: string): void {
     if (!value) return;
     rememberedIdentifier = { value, until: Date.now() + 120_000 };
-    try {
-      sessionStorage.setItem('qafl-identifier', JSON.stringify(rememberedIdentifier));
-    } catch {
-      // Storage can be unavailable (sandboxed frames); memory copy remains.
-    }
   }
 
   function recalledIdentifier(): string {
-    if (rememberedIdentifier && rememberedIdentifier.until > Date.now()) return rememberedIdentifier.value;
-    try {
-      const raw = sessionStorage.getItem('qafl-identifier');
-      if (raw) {
-        const parsed = JSON.parse(raw) as { value: string; until: number };
-        if (parsed.until > Date.now()) {
-          rememberedIdentifier = parsed;
-          return parsed.value;
-        }
-      }
-    } catch {
-      // Ignore malformed or unavailable storage.
-    }
-    return '';
+    return rememberedIdentifier && rememberedIdentifier.until > Date.now() ? rememberedIdentifier.value : '';
   }
 
   /** Sends identifierEntered / loginSubmitted and starts the outcome watch. */
@@ -272,7 +290,7 @@ function start() {
   }
 
   function maybeOpenMenuOnFocus(input: HTMLInputElement, kind: FieldKind): void {
-    if (!settings.openMenuOnFocus || Date.now() < menuQuietUntil) return;
+    if ((settings && !settings.openMenuOnFocus) || Date.now() < menuQuietUntil) return;
     void matchesFor(location.href).then(count => {
       if (count > 0 && deepActiveInput() === input && Date.now() >= menuQuietUntil) openMenu(input, kind);
     }).catch(() => {});
@@ -388,7 +406,7 @@ function start() {
     }
     if (message.type === 'saveDraft') {
       const draft: SaveDraft = message.draft;
-      if (settings.offerToSave && !siteListed(settings.neverSaveSites)) showSavePrompt(draft);
+      if (!settings || (settings.offerToSave && !siteListed(settings.neverSaveSites))) showSavePrompt(draft);
       return;
     }
     if (message.type === 'fill' || message.type === 'fillGenerated') {

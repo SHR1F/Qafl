@@ -25,6 +25,7 @@ import type { SettingsPatch } from '../shared/settings';
 import type { Filler, FrameRegistry } from './fill';
 import type { SavePipeline } from './savePipeline';
 import type { Session } from './session';
+import { resolveAccount, SignInSessions } from './signIn';
 import { PersistedMap } from './sessionStore';
 
 export interface RouterDeps {
@@ -42,6 +43,8 @@ export interface RouterDeps {
   armOffscreen(hash: string, delayMs: number): Promise<boolean>;
   /** Open inline-menu sessions; persisted so a worker restart keeps them. */
   menuSessions?: PersistedMap<MenuSession>;
+  /** Two-step sign-ins in progress, one per tab (see signIn.ts). */
+  signIns?: SignInSessions;
 }
 
 interface SenderLike {
@@ -71,16 +74,20 @@ export interface MenuSession {
   expiresAt: number;
   /** The frame's site differs from the tab's: a choice must be confirmed. */
   crossOrigin?: boolean;
+  /** The account the page showed when the menu opened ('' when none). */
+  account?: string;
 }
 
 const REQUEST_TYPES = new Set<string>([
   'getSession', 'connect', 'unlock', 'popupHome', 'search', 'siteLogins', 'secrets', 'copy',
   'fillTab', 'fillGenerated', 'openInQafl', 'generate', 'groups', 'saveLogin', 'neverSave',
-  'getSettings', 'setSettings',
+  'getSettings', 'setSettings', 'menuLogins',
 ]);
 const PAGE_EVENT_TYPES = new Set<string>([
-  'fieldsDetected', 'loginSubmitted', 'loginSucceeded', 'loginFailed', 'identifierEntered',
+  'fieldsDetected', 'loginSubmitted', 'loginSucceeded', 'loginFailed', 'identifierEntered', 'pageAccount',
 ]);
+/** Requests a content script may make about its own frame; never a secret in the reply. */
+const PAGE_REQUEST_TYPES = new Set<string>(['pageLoginCount']);
 const MENU_MESSAGE_TYPES = new Set<string>([
   'menuOpen', 'menuSelect', 'menuUseGenerated', 'menuClose', 'promptDone',
 ]);
@@ -89,6 +96,29 @@ const FORM_INTENTS = new Set<string>(['login', 'signup', 'changePassword', 'otp'
 const SECRET_FIELDS = new Set<string>(['username', 'password', 'totp', 'notes']);
 
 const memoryMenus = new PersistedMap<MenuSession>('menu:');
+const memorySignIns = new SignInSessions();
+
+function signInsOf(deps: RouterDeps): SignInSessions {
+  return deps.signIns ?? memorySignIns;
+}
+
+/** The person chose this item: the next step of the sign-in offers only its account. */
+async function notePick(deps: RouterDeps, tabId: number, url: string, uuid: string): Promise<void> {
+  const username = deps.session.summaryFor(uuid)?.username ?? '';
+  await signInsOf(deps).picked(tabId, url, uuid, username).catch(() => undefined);
+}
+
+/**
+ * The login the keyboard command fills: the signing-in account's when one
+ * is known (never another account), else the site's first login.
+ */
+export async function commandLogin(deps: Pick<RouterDeps, 'session' | 'signIns'>, tabId: number, url: string):
+Promise<string | undefined> {
+  const entries = await deps.session.siteLogins(url).catch(() => []);
+  const match = resolveAccount(entries, await (deps.signIns ?? memorySignIns).hints(tabId, url));
+  if (match.mode === 'none') return undefined;
+  return match.matches[0]?.uuid;
+}
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -264,7 +294,16 @@ async function handleRequest(
       if (tabId === undefined) throw new Error('Invalid tabId');
       const tab = await deps.getTab(tabId).catch(() => undefined);
       const url = tab?.url && webUrl(tab.url) ? webUrl(tab.url)!.href : undefined;
-      return deps.session.popupHome(url);
+      const home = await deps.session.popupHome(url);
+      if (!url || !home.forSite.length) return home;
+      const match = resolveAccount(home.forSite, await signInsOf(deps).hints(tabId, url));
+      if (match.mode === 'open') return home;
+      return {
+        ...home,
+        forSite: match.matches,
+        otherAccounts: match.others,
+        account: { mode: match.mode, identifier: match.identifier },
+      };
     }
     case 'search': {
       const query = boundedString(message.query, 500);
@@ -277,6 +316,19 @@ async function handleRequest(
       const parsed = url ? webUrl(url) : undefined;
       if (!parsed) throw new Error('Invalid url');
       return deps.session.siteLogins(parsed.href);
+    }
+    case 'menuLogins': {
+      const token = boundedString(message.token, 256);
+      if (!token || extensionPagePath(sender, (globalThis.chrome as typeof chrome).runtime.id) !== '/menu.html') {
+        throw new Error('Invalid menu request');
+      }
+      const menu = await menuSession(deps.menuSessions ?? memoryMenus, token);
+      if (!menu || sender.tab?.id !== menu.tabId) throw new Error('Menu closed');
+      const entries = await deps.session.siteLogins(menu.url);
+      const hints = await signInsOf(deps).hints(menu.tabId, menu.url);
+      // What the page shows right now beats anything remembered.
+      if (menu.account !== undefined) hints.pageAccount = menu.account || undefined;
+      return resolveAccount(entries, hints);
     }
     case 'secrets': {
       const uuid = boundedString(message.uuid, 128);
@@ -306,7 +358,13 @@ async function handleRequest(
       const uuid = boundedString(message.uuid, 128);
       const kind = message.kind === 'login' || message.kind === 'otp' ? message.kind : undefined;
       if (tabId === undefined || !uuid || !kind) throw new Error('Invalid fillTab request');
-      return { filled: await deps.filler.fillTab(tabId, uuid, kind) };
+      const filled = await deps.filler.fillTab(tabId, uuid, kind);
+      if (filled && kind === 'login') {
+        const tab = await deps.getTab(tabId).catch(() => undefined);
+        const tabUrl = tab?.url && webUrl(tab.url)?.href;
+        if (tabUrl) await notePick(deps, tabId, tabUrl, uuid);
+      }
+      return { filled };
     }
     case 'fillGenerated': {
       const tabId = intInRange(message.tabId, 0, Number.MAX_SAFE_INTEGER);
@@ -383,16 +441,23 @@ async function handlePageEvent(
       return true;
     }
     case 'loginSubmitted': {
-      const username = boundedString(message.username, 2048);
+      let username = boundedString(message.username, 2048);
       const password = boundedString(message.password, 4096);
       if (username === undefined || password === undefined || !FORM_INTENTS.has(message.intent as string)
         || boundedString(message.url, 2048) === undefined) return false;
+      if (!username) {
+        // A password step without an account field: the account the page
+        // shows, or the one picked or typed on the first step.
+        const hints = await signInsOf(deps).hints(context.tabId, url);
+        username = hints.pageAccount ?? hints.pickedUsername ?? hints.identifier ?? '';
+      }
       deps.pipeline.onLoginSubmitted(context.tabId, { url, username, password });
       return true;
     }
     case 'loginSucceeded':
       if (boundedString(message.url, 2048) === undefined) return false;
       await deps.pipeline.onLoginSucceeded(context.tabId);
+      await signInsOf(deps).end(context.tabId);
       return true;
     case 'loginFailed':
       if (boundedString(message.url, 2048) === undefined) return false;
@@ -402,6 +467,13 @@ async function handlePageEvent(
       const username = boundedString(message.username, 2048);
       if (!username || boundedString(message.url, 2048) === undefined) return false;
       deps.pipeline.onIdentifierEntered(context.tabId, { url, username });
+      await signInsOf(deps).typed(context.tabId, url, username);
+      return true;
+    }
+    case 'pageAccount': {
+      const account = typeof message.account === 'string' && message.account.length <= 254 ? message.account : undefined;
+      if (account === undefined) return false;
+      await signInsOf(deps).pageAccount(context.tabId, url, account.trim());
       return true;
     }
     default:
@@ -421,10 +493,12 @@ async function handleMenuMessage(
     const kind = boundedString(message.kind, 32);
     const url = boundedString(message.url, 2048);
     if (!kind || !url) return false;
+    const account = message.account === undefined ? undefined : boundedString(message.account, 254);
     await purgeExpiredMenus(menus);
     await menus.set(token, {
       tabId: context.tabId, frameId: context.frameId, url,
       kind, expiresAt: Date.now() + 120_000, crossOrigin: context.crossOrigin,
+      ...(account !== undefined ? { account: account.trim() } : {}),
     });
     return true;
   }
@@ -448,7 +522,9 @@ async function handleMenuMessage(
       // A choice consumes the menu: one token, one fill.
       await menus.delete(token);
       const kind = session.kind === 'otp' ? 'otp' : 'login';
-      return deps.filler.fillIntoFrame(session.tabId, session.frameId, session.url, uuid, kind);
+      const filled = await deps.filler.fillIntoFrame(session.tabId, session.frameId, session.url, uuid, kind);
+      if (filled && kind === 'login') await notePick(deps, session.tabId, session.url, uuid);
+      return filled;
     }
     case 'menuUseGenerated': {
       const password = boundedString(message.password, 512);
@@ -511,6 +587,18 @@ export async function handleMessage(
   if (MENU_MESSAGE_TYPES.has(type)) {
     const handled = await handleMenuMessage(type, message, sender, context, deps).catch(() => false);
     return handled ? { ok: true } : fail('Request rejected');
+  }
+
+  if (PAGE_REQUEST_TYPES.has(type)) {
+    if (!context) return fail('Request rejected');
+    try {
+      // Only how many logins this frame's own site has, so the menu knows
+      // whether to open on focus. No names, no secrets.
+      const entries = await deps.session.siteLogins(context.url.href).catch(() => []);
+      return { ok: true, value: { count: entries.length } };
+    } catch {
+      return fail('Request failed');
+    }
   }
 
   if (PAGE_EVENT_TYPES.has(type)) {
