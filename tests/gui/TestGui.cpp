@@ -2153,21 +2153,29 @@ void TestGui::testTrayRestoreHide()
     // Wait out window hide grace period before triggering tray icon again
     int gracePeriod = 250;
 #ifdef Q_OS_WIN
-    // QAFL-HOOK: on Windows a tray click shows the window instead of hiding it when focus left the window
-    // within the last 500 ms (MainWindow::processTrayIconTrigger). Waiting only 50 ms made the result depend
-    // on runner timing; wait past that window so the second click always hides.
-    gracePeriod = 600;
+    // Windows requires a shorter grace period
+    gracePeriod = 50;
 #endif
 
+    // QAFL-HOOK: a real click on the tray takes focus from the window first, and on Windows the window
+    // only hides when that happened within the last 500 ms (MainWindow::processTrayIconTrigger). Emitting
+    // activated() alone skips it, so the test relied on an older focus change still being recent enough.
+    auto clickTray = [trayIcon](QSystemTrayIcon::ActivationReason reason) {
+#ifdef Q_OS_WIN
+        emit qApp->focusWindowChanged(nullptr);
+#endif
+        trayIcon->activated(reason);
+    };
+
     Tools::wait(gracePeriod);
-    trayIcon->activated(QSystemTrayIcon::Trigger);
+    clickTray(QSystemTrayIcon::Trigger);
     QTRY_VERIFY(!m_mainWindow->isVisible());
 
     trayIcon->activated(QSystemTrayIcon::MiddleClick);
     QTRY_VERIFY(m_mainWindow->isVisible());
 
     Tools::wait(gracePeriod);
-    trayIcon->activated(QSystemTrayIcon::MiddleClick);
+    clickTray(QSystemTrayIcon::MiddleClick);
     QTRY_VERIFY(!m_mainWindow->isVisible());
 
     trayIcon->activated(QSystemTrayIcon::DoubleClick);
