@@ -17,6 +17,7 @@ const fixture = vi.hoisted(() => {
     summary,
     siteLogins: vi.fn(async () => [summary]),
     locked: false,
+    unlocks: 0,
   };
 });
 
@@ -34,6 +35,8 @@ vi.mock('../src/background/session', () => ({
       return fixture.state;
     }
     async unlock() {
+      fixture.unlocks += 1;
+      fixture.state = { ...fixture.state, connection: { kind: 'unlocked', databases: ['Vault'] } };
       return fixture.state;
     }
     siteLogins = fixture.siteLogins;
@@ -74,6 +77,8 @@ async function activateWorker() {
   vi.resetModules();
   vi.clearAllMocks();
   fixture.locked = false;
+  fixture.unlocks = 0;
+  fixture.state = { ...fixture.state, connection: { kind: 'unlocked', databases: ['Vault'] } };
   fixture.siteLogins.mockImplementation(async () => fixture.locked ? [] : [fixture.summary]);
   let onCommand: CommandListener = () => {};
   const tabSendMessage = vi.fn(async () => true);
@@ -137,6 +142,15 @@ describe('browser-wide commands', () => {
     await flush();
     await flush();
     expect(tabSendMessage).not.toHaveBeenCalled();
+  });
+
+  it('fill-login on a locked vault unlocks it in the desktop, then fills', async () => {
+    const { fire, tabSendMessage } = await activateWorker();
+    fixture.state = { ...fixture.state, connection: { kind: 'locked' } };
+    fire('fill-login');
+    await vi.waitFor(() => expect(tabSendMessage).toHaveBeenCalled());
+    expect(fixture.unlocks).toBe(1);
+    expect(tabSendMessage).toHaveBeenCalledWith(42, expect.objectContaining({ type: 'fill', uuid: fixture.summary.uuid }), { frameId: 0 });
   });
 
   it('generate-password sets the popupView storage flag and opens the popup', async () => {

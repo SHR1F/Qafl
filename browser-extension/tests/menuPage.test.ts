@@ -187,6 +187,34 @@ describe('inline menu page', () => {
     (row as HTMLButtonElement).click();
     await vi.waitFor(() => expect(doc().querySelectorAll('.entry-row').length).toBe(2));
     expect(sent.some(m => m.type === 'unlock')).toBe(true);
+    // Two logins and no account to go by: the person picks.
+    expect(parentMessages('qafl:menu-select')).toHaveLength(0);
+  });
+
+  it('after unlocking, the one login that fits is filled without asking again', async () => {
+    sessionKind = 'locked';
+    entries = [entry({ uuid: 'u1' })];
+    await loadMenu('password');
+    doc().querySelector<HTMLButtonElement>('.locked-row')!.click();
+    await vi.waitFor(() => expect(parentMessages('qafl:menu-select')).toHaveLength(1));
+    expect(parentMessages('qafl:menu-select')[0]).toMatchObject({ uuid: 'u1', confirmed: false });
+  });
+
+  it('after unlocking, the signing-in account\'s login is filled even with other accounts saved', async () => {
+    sessionKind = 'locked';
+    const [alice, bob] = entries;
+    menuMatch = { mode: 'exact', basis: 'typed', identifier: 'bob', matches: [bob], others: [alice] };
+    await loadMenu('password');
+    doc().querySelector<HTMLButtonElement>('.locked-row')!.click();
+    await vi.waitFor(() => expect(parentMessages('qafl:menu-select')).toHaveLength(1));
+    expect(parentMessages('qafl:menu-select')[0].uuid).toBe('u2');
+  });
+
+  it('a menu that opens already unlocked never fills by itself', async () => {
+    entries = [entry({ uuid: 'u1' })];
+    await loadMenu('password');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(parentMessages('qafl:menu-select')).toHaveLength(0);
   });
 
   it('keyboard: arrows move selection and Enter activates it', async () => {

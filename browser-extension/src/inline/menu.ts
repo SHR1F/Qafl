@@ -523,19 +523,33 @@ async function renderLocked(): Promise<void> {
   const row = node('button', 'row locked-row');
   row.type = 'button';
   row.append(t(language, 'unlockToFill'));
-  row.addEventListener('click', async () => {
+  const unlockThenFill = async (isTrusted: boolean) => {
     try {
       await request('unlock', {});
-      await load();
+      // "Unlock Qafl to fill": once unlocked, carry on with the fill the
+      // person asked for when one login is clearly the one.
+      await load(isTrusted);
     } catch {
       status(t(language, 'error'));
     }
-  });
-  selectables.push({ element: row, activate: () => row.click() });
+  };
+  row.addEventListener('click', event => void unlockThenFill(event.isTrusted));
+  selectables.push({ element: row, activate: isTrusted => void unlockThenFill(isTrusted) });
   entriesEl.append(row);
 }
 
-async function load(): Promise<void> {
+/**
+ * After "Unlock Qafl to fill": the login to fill without asking again, when
+ * exactly one fits (the signing-in account's, or the site's only login).
+ */
+function soleLogin(match: AccountMatch): EntrySummary | undefined {
+  if (match.mode === 'exact' && match.matches.length === 1) return match.matches[0];
+  if (match.mode === 'open' && match.matches.length === 1 && !match.others.length) return match.matches[0];
+  return undefined;
+}
+
+/** `afterUnlock`: set when the person just unlocked from this menu (with that click's trust). */
+async function load(afterUnlock?: boolean): Promise<void> {
   clearInterval(otpTimer);
   clearTimeout(searchTimer);
   searchSeq += 1;
@@ -559,6 +573,10 @@ async function load(): Promise<void> {
     } else if (kind === 'otp') {
       const match = await request('menuLogins', { token });
       if (!(await renderOtp(match.matches))) entriesEl.append(node('p', 'empty', t(language, 'noCode')));
+      else if (afterUnlock !== undefined) {
+        const withCode = match.matches.filter(item => item.hasTotp);
+        if (withCode.length === 1) selectEntry(withCode[0].uuid, afterUnlock);
+      }
     } else {
       // Only the account being signed in to, when one is known; the site's
       // other logins wait behind "Other accounts" and are never first.
@@ -576,6 +594,8 @@ async function load(): Promise<void> {
       if (match.mode !== 'open' && match.others.length) entriesEl.append(otherAccountsRow(match.others));
       entriesEl.append(divider());
       entriesEl.append(searchBox([...match.matches, ...match.others]));
+      const sole = afterUnlock !== undefined && kind !== 'newPassword' ? soleLogin(match) : undefined;
+      if (sole) selectEntry(sole.uuid, afterUnlock === true);
     }
   } catch {
     entriesEl.replaceChildren(node('p', 'empty', t(language, 'error')));

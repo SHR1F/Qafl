@@ -173,6 +173,14 @@ chrome.tabs.onRemoved.addListener(tabId => {
 async function fillBestLogin(): Promise<void> {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (tab?.id === undefined || !tab.url) return;
+  if (session.getState().connection.kind === 'locked') {
+    // The shortcut on a locked vault: unlock in the desktop, then carry on,
+    // but only if the same page is still in front.
+    const state = await session.unlock().catch(() => undefined);
+    if (state?.connection.kind !== 'unlocked') return;
+    const [front] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (front?.id !== tab.id || front.url !== tab.url) return;
+  }
   const uuid = await commandLogin(routerDeps, tab.id, tab.url);
   if (!uuid) return;
   const summary = session.summaryFor(uuid);
