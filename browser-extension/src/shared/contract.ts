@@ -32,6 +32,8 @@ export interface EntrySummary {
   hasPasskey: boolean;
   favorite: boolean;
   expired: boolean;
+  /** The item says never to submit its form automatically. */
+  skipAutoSubmit?: boolean;
 }
 
 export type SecretField = 'username' | 'password' | 'totp' | 'notes';
@@ -93,8 +95,12 @@ export interface Settings {
   fieldIcon: boolean;
   openMenuOnFocus: boolean;
   offerToSave: boolean;
+  /** After you pick a login, press Next / Sign in for you (see autoSignIn.ts). */
+  autoSignIn: boolean;
   fieldIconOffSites: string[];
   neverSaveSites: string[];
+  /** Sites where a pick only fills and never presses a button. */
+  autoSignInOffSites: string[];
   generator: GeneratorOptions;
 }
 
@@ -144,7 +150,7 @@ export type Reply<K extends RequestName> = { ok: true; value: Requests[K]['res']
 export type BackgroundEvent =
   | { type: 'sessionChanged'; session: SessionState }
   | { type: 'saveDraft'; draft: SaveDraft } // to the top frame of the tab: show the save/update prompt
-  | { type: 'fill'; uuid: string; username?: string; password?: string; totp?: string } // to the frame that asked
+  | { type: 'fill'; uuid: string; username?: string; password?: string; totp?: string; submit?: boolean } // to the frame that asked
   | { type: 'fillGenerated'; password: string };
 
 /** Events a content script sends about the page (fire-and-forget). */

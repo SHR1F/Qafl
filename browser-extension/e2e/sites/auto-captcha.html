@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in with a CAPTCHA</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 48px; }
+  input { width: 300px; height: 38px; padding: 0 36px 0 10px; box-sizing: border-box; font-size: 16px; display: block; margin: 8px 0; }
+  .g-recaptcha { width: 300px; height: 74px; border: 1px solid #ccc; }
+</style>
+</head>
+<body>
+<!-- A CAPTCHA on the page: fill, but never press. -->
+<h1>Sign in</h1>
+<form id="login" action="/submit-login" method="post">
+  <input id="username" name="username" autocomplete="username" aria-label="Email">
+  <input id="password" name="password" type="password" autocomplete="current-password" aria-label="Password">
+  <div class="g-recaptcha" data-sitekey="e2e-site-key"></div>
+  <button type="submit" id="sign-in">Sign in</button>
+</form>
+<pre id="state">{"submits":"0"}</pre>
+<script>
+  let submits = 0;
+  document.getElementById('login').addEventListener('submit', event => {
+    event.preventDefault();
+    submits++;
+    document.getElementById('state').textContent = JSON.stringify({ submits: String(submits) });
+  });
+</script>
+<script type="application/json" id="expect">{"intent": "login", "username": "username", "password": "password", "newPasswords": [], "otp": null, "otpGroup": null, "kinds": {"username": "username", "password": "password"}}</script>
+</body>
+</html>

@@ -1,0 +1,197 @@
+// Copyright (C) 2026 Qafl contributors
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+import type { EntrySummary, FieldKind, FormIntent, Settings } from '../shared/contract';
+import { hostOf, registrableDomain } from '../shared/psl';
+import type { FillOutcome } from './fill';
+import { PersistedMap } from './sessionStore';
+import type { KeyValueArea } from './sessionStore';
+
+/**
+ * "Sign in automatically": one pick signs you in. When the person picks a
+ * login, its frame fills the account and presses Next; when the password
+ * step appears (the same page or a new one), the password is filled and
+ * Sign in pressed; when a one-time code is asked for and the item has one,
+ * it is filled and submitted. Then it stops.
+ *
+ * It only ever continues a pick made in the last minute or so, never
+ * starts on a page load, presses each step's button once, and never
+ * retries a password: a password step that comes back after Sign in ends
+ * the run. CAPTCHAs, passkey prompts and anything the content script does
+ * not recognise stop it too; the person carries on by hand.
+ */
+
+export interface AutoRun {
+  tabId: number;
+  site: string;
+  uuid: string;
+  hasTotp: boolean;
+  /** The next step to fill and submit when its page appears. */
+  next: 'password' | 'otp';
+  passwordSubmitted: boolean;
+  until: number;
+}
+
+/** How long a step may take to appear after the previous press. */
+export const STEP_WINDOW_MS = 60_000;
+
+export interface AutoSignInDeps {
+  getSettings(): Promise<Settings>;
+  /** Fill one frame, pressing its button when `submit` is set. */
+  fillFrame(tabId: number, frameId: number, frameUrl: string, uuid: string, kind: 'login' | 'otp', submit: boolean):
+  Promise<FillOutcome>;
+  area?: KeyValueArea;
+  now?(): number;
+}
+
+function secure(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:'
+      || (parsed.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(parsed.hostname));
+  } catch {
+    return false;
+  }
+}
+
+function listed(list: string[], url: string): boolean {
+  const host = hostOf(url);
+  const site = registrableDomain(url);
+  return list.some(entry => entry === host || entry === site);
+}
+
+export class AutoSignIn {
+  private readonly runs: PersistedMap<AutoRun>;
+  /** One step at a time per tab, so two reports of a step can never both press. */
+  private readonly queues = new Map<number, Promise<unknown>>();
+
+  constructor(private readonly deps: AutoSignInDeps) {
+    this.runs = new PersistedMap<AutoRun>('auto:', deps.area);
+  }
+
+  private now(): number {
+    return this.deps.now?.() ?? Date.now();
+  }
+
+  /** Whether a pick of `entry` on `url` may press buttons. */
+  async allowed(url: string, entry: Pick<EntrySummary, 'skipAutoSubmit'> | undefined): Promise<boolean> {
+    if (!entry || entry.skipAutoSubmit || !secure(url)) return false;
+    const settings = await this.deps.getSettings().catch(() => undefined);
+    return !!settings?.autoSignIn && !listed(settings.autoSignInOffSites, url);
+  }
+
+  /** After a pick was filled: remember what comes next, or finish. */
+  async picked(tabId: number, url: string, entry: Pick<EntrySummary, 'uuid' | 'hasTotp'>, outcome: FillOutcome):
+  Promise<void> {
+    const site = registrableDomain(url);
+    if (!site || !outcome.filled || !outcome.submitted) {
+      await this.end(tabId);
+      return;
+    }
+    const passwordSubmitted = outcome.submitted !== 'identifier';
+    if (passwordSubmitted && !entry.hasTotp) {
+      // Nothing more to do: a one-step sign-in was submitted.
+      await this.runs.set(String(tabId), {
+        tabId, site, uuid: entry.uuid, hasTotp: false, next: 'otp', passwordSubmitted: true,
+        until: this.now() + STEP_WINDOW_MS,
+      });
+      return;
+    }
+    await this.runs.set(String(tabId), {
+      tabId, site, uuid: entry.uuid, hasTotp: entry.hasTotp,
+      next: passwordSubmitted ? 'otp' : 'password', passwordSubmitted,
+      until: this.now() + STEP_WINDOW_MS,
+    });
+  }
+
+  private async live(tabId: number, url: string): Promise<AutoRun | undefined> {
+    const run = await this.runs.get(String(tabId));
+    if (!run) return undefined;
+    if (run.until <= this.now() || run.site !== registrableDomain(url)) {
+      await this.end(tabId);
+      return undefined;
+    }
+    return run;
+  }
+
+  /**
+   * A frame of the tab reported its sign-in fields. Continue the run when
+   * this is the step it waits for; stop it when the password step is back
+   * after Sign in (a wrong password: never retried).
+   */
+  fieldsDetected(
+    tabId: number, frame: { frameId: number; url: string; intent: FormIntent; kinds: FieldKind[] },
+  ): Promise<FillOutcome | undefined> {
+    const previous = this.queues.get(tabId) ?? Promise.resolve();
+    const next = previous.catch(() => undefined).then(() => this.step(tabId, frame));
+    this.queues.set(tabId, next);
+    void next.finally(() => {
+      if (this.queues.get(tabId) === next) this.queues.delete(tabId);
+    }).catch(() => undefined);
+    return next;
+  }
+
+  private async step(
+    tabId: number, frame: { frameId: number; url: string; intent: FormIntent; kinds: FieldKind[] },
+  ): Promise<FillOutcome | undefined> {
+    const run = await this.live(tabId, frame.url);
+    if (!run) return undefined;
+    if (frame.intent === 'signup' || frame.intent === 'changePassword') {
+      await this.end(tabId);
+      return undefined;
+    }
+    if (frame.intent === 'login' && frame.kinds.includes('password')) {
+      if (run.passwordSubmitted) {
+        // The password step again after Sign in: wrong password. Stop for good.
+        await this.end(tabId);
+        return undefined;
+      }
+      if (run.next !== 'password') return undefined;
+      // Claim the step before filling, so a second report can never press twice.
+      await this.runs.set(String(tabId), { ...run, passwordSubmitted: true, next: 'otp', until: this.now() + STEP_WINDOW_MS });
+      const outcome = await this.deps.fillFrame(tabId, frame.frameId, frame.url, run.uuid, 'login', true);
+      if (!outcome.filled || outcome.submitted !== 'password' || !run.hasTotp) await this.end(tabId);
+      return outcome;
+    }
+    if (frame.intent === 'otp' && run.next === 'otp' && run.passwordSubmitted) {
+      await this.end(tabId);
+      if (!run.hasTotp) return undefined;
+      return this.deps.fillFrame(tabId, frame.frameId, frame.url, run.uuid, 'otp', true);
+    }
+    return undefined;
+  }
+
+  /** The page reported that the sign-in failed: never try again. */
+  async failed(tabId: number): Promise<void> {
+    await this.end(tabId);
+  }
+
+  async navigated(tabId: number, url: string): Promise<void> {
+    const run = await this.runs.get(String(tabId));
+    if (run && run.site !== registrableDomain(url)) await this.end(tabId);
+  }
+
+  async active(tabId: number): Promise<AutoRun | undefined> {
+    return this.runs.get(String(tabId));
+  }
+
+  async end(tabId: number): Promise<void> {
+    await this.runs.delete(String(tabId));
+  }
+
+  async endAll(): Promise<void> {
+    for (const [key] of await this.runs.entries()) await this.runs.delete(key);
+  }
+}

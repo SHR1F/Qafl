@@ -12,6 +12,8 @@ export const SETTINGS: Settings = {
   fieldIcon: true,
   openMenuOnFocus: false,
   offerToSave: true,
+  autoSignIn: true,
+  autoSignInOffSites: [],
   fieldIconOffSites: [],
   neverSaveSites: [],
   generator: {

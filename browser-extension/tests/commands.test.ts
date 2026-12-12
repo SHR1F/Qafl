@@ -120,12 +120,13 @@ afterEach(() => {
 });
 
 describe('browser-wide commands', () => {
-  it('fill-login fills the best match for the active tab', async () => {
+  it('fill-login fills the best match for the active tab and, by default, signs in', async () => {
     const { fire, tabSendMessage } = await activateWorker();
     fire('fill-login');
     await vi.waitFor(() => expect(tabSendMessage).toHaveBeenCalled());
+    // The shortcut is a pick: "Sign in automatically" (on by default) asks the page to press Sign in.
     expect(tabSendMessage).toHaveBeenCalledExactlyOnceWith(42, {
-      type: 'fill', uuid: fixture.summary.uuid, username: 'alice', password: 'fixture-secret',
+      type: 'fill', uuid: fixture.summary.uuid, username: 'alice', password: 'fixture-secret', submit: true,
     }, { frameId: 0 });
   });
 

@@ -20,8 +20,10 @@ export const DEFAULT_SETTINGS: Settings = {
   fieldIcon: true,
   openMenuOnFocus: true,
   offerToSave: true,
+  autoSignIn: true,
   fieldIconOffSites: [],
   neverSaveSites: [],
+  autoSignInOffSites: [],
   generator: { ...defaultGeneratorOptions },
 };
 
@@ -70,8 +72,10 @@ export function normalizeSettings(value: unknown): Settings {
     fieldIcon: boolOr(input.fieldIcon, DEFAULT_SETTINGS.fieldIcon),
     openMenuOnFocus: boolOr(input.openMenuOnFocus, DEFAULT_SETTINGS.openMenuOnFocus),
     offerToSave: boolOr(input.offerToSave, DEFAULT_SETTINGS.offerToSave),
+    autoSignIn: boolOr(input.autoSignIn, DEFAULT_SETTINGS.autoSignIn),
     fieldIconOffSites: siteList(input.fieldIconOffSites),
     neverSaveSites: siteList(input.neverSaveSites),
+    autoSignInOffSites: siteList(input.autoSignInOffSites),
     generator: generatorOr(input.generator),
   };
 }

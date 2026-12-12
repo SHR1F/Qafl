@@ -100,13 +100,37 @@ export class FrameRegistry {
   }
 }
 
+/** What a frame did with a fill: filled it, and maybe pressed its button. */
+export interface FillOutcome {
+  filled: boolean;
+  /** The step whose button was pressed ("Sign in automatically"). */
+  submitted?: 'identifier' | 'password' | 'otp';
+  /** Why the button was not pressed, when asked to press it. */
+  stop?: string;
+}
+
 /**
- * A content script answers a fill with true or false. Only an explicit
- * false means "nothing filled here"; a frame from an older build that
- * answers nothing is treated as filled, as before.
+ * A content script answers a fill with true or false, or with a
+ * FillOutcome. Only an explicit false means "nothing filled here"; a frame
+ * from an older build that answers nothing is treated as filled, as before.
  */
+export function fillOutcome(reply: unknown): FillOutcome {
+  if (reply === false) return { filled: false };
+  if (typeof reply === 'object' && reply !== null && 'filled' in reply) {
+    const value = reply as Record<string, unknown>;
+    const submitted = value.submitted === 'identifier' || value.submitted === 'password' || value.submitted === 'otp'
+      ? value.submitted : undefined;
+    return {
+      filled: value.filled === true,
+      ...(submitted ? { submitted } : {}),
+      ...(typeof value.stop === 'string' ? { stop: value.stop.slice(0, 32) } : {}),
+    };
+  }
+  return { filled: true };
+}
+
 function filledReply(reply: unknown): boolean {
-  return reply !== false;
+  return fillOutcome(reply).filled;
 }
 
 export function originOf(url: string): string {
@@ -185,16 +209,23 @@ export class Filler {
   constructor(private readonly deps: FillDeps) {}
 
   async fillTab(tabId: number, uuid: string, kind: 'login' | 'otp'): Promise<boolean> {
+    return (await this.fillTabDetailed(tabId, uuid, kind)).filled;
+  }
+
+  /** fillTab, also reporting the frame filled and whether its button was pressed. */
+  async fillTabDetailed(
+    tabId: number, uuid: string, kind: 'login' | 'otp', submit = false,
+  ): Promise<FillOutcome & { frameUrl?: string }> {
     const tab = await this.deps.getTab(tabId).catch(() => undefined);
     const tabUrl = tab?.url ?? '';
-    if (!tabUrl) return false;
+    if (!tabUrl) return { filled: false };
 
     let summary = this.deps.session.summaryFor(uuid);
     if (!summary) {
       const logins = await this.deps.session.siteLogins(tabUrl).catch(() => []);
       summary = logins.find(entry => entry.uuid === uuid);
     }
-    if (!summary || !siteMatches(summary.url, tabUrl)) return false;
+    if (!summary || !siteMatches(summary.url, tabUrl)) return { filled: false };
 
     const secrets = await this.deps.session.entrySecrets(
       uuid, kind === 'otp' ? ['totp'] : ['username', 'password'],
@@ -206,39 +237,49 @@ export class Filler {
       const event: BackgroundEvent = kind === 'otp'
         ? { type: 'fill', uuid, totp: secrets.totp }
         : { type: 'fill', uuid, username: secrets.username, password: secrets.password };
-      if (kind === 'otp' && !secrets.totp) return false;
+      if (submit) event.submit = true;
+      if (kind === 'otp' && !secrets.totp) return { filled: false };
       try {
         // The content script answers false when nothing in that frame could
         // be filled (or the value did not stick); try the next frame then.
-        if (filledReply(await this.deps.sendToFrame(tabId, frame.frameId, event))) return true;
+        const outcome = fillOutcome(await this.deps.sendToFrame(tabId, frame.frameId, event));
+        if (outcome.filled) return { ...outcome, frameUrl: frame.url };
       } catch {
         // No content script in that frame; try the next candidate.
       }
     }
-    return false;
+    return { filled: false };
   }
 
   /** Fill a specific frame that asked (inline menu selection). */
   async fillIntoFrame(
     tabId: number, frameId: number, frameUrl: string, uuid: string, kind: 'login' | 'otp',
   ): Promise<boolean> {
+    return (await this.fillFrameDetailed(tabId, frameId, frameUrl, uuid, kind)).filled;
+  }
+
+  /** fillIntoFrame, reporting whether the frame pressed its button (submit: true). */
+  async fillFrameDetailed(
+    tabId: number, frameId: number, frameUrl: string, uuid: string, kind: 'login' | 'otp', submit = false,
+  ): Promise<FillOutcome> {
     let summary = this.deps.session.summaryFor(uuid);
     if (!summary) {
       const logins = await this.deps.session.siteLogins(frameUrl).catch(() => []);
       summary = logins.find(entry => entry.uuid === uuid);
     }
-    if (!summary || !siteMatches(summary.url, frameUrl)) return false;
+    if (!summary || !siteMatches(summary.url, frameUrl)) return { filled: false };
     const secrets = await this.deps.session.entrySecrets(
       uuid, kind === 'otp' ? ['totp'] : ['username', 'password'],
     );
-    if (kind === 'otp' && !secrets.totp) return false;
+    if (kind === 'otp' && !secrets.totp) return { filled: false };
     const event: BackgroundEvent = kind === 'otp'
       ? { type: 'fill', uuid, totp: secrets.totp }
       : { type: 'fill', uuid, username: secrets.username, password: secrets.password };
+    if (submit) event.submit = true;
     try {
-      return filledReply(await this.deps.sendToFrame(tabId, frameId, event));
+      return fillOutcome(await this.deps.sendToFrame(tabId, frameId, event));
     } catch {
-      return false;
+      return { filled: false };
     }
   }
 

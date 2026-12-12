@@ -84,6 +84,7 @@ interface RawLogin extends SaveCandidate {
   title: string;
   hasTotp: boolean;
   expired: boolean;
+  skipAutoSubmit: boolean;
 }
 
 function parseRawLogin(value: unknown): RawLogin | undefined {
@@ -96,6 +97,8 @@ function parseRawLogin(value: unknown): RawLogin | undefined {
     password: value.password,
     hasTotp: typeof value.totp === 'string' && value.totp.length > 0,
     expired: value.expired === 'true' || value.expired === true,
+    // The item's own "never auto-submit" option in the desktop app.
+    skipAutoSubmit: value.skipAutoSubmit === 'true' || value.skipAutoSubmit === true,
   };
 }
 
@@ -254,6 +257,7 @@ export class Session {
       hasPasskey: false,
       favorite: false,
       expired: login.expired,
+      ...(login.skipAutoSubmit ? { skipAutoSubmit: true } : {}),
     }));
     this.remember(entries, url);
     return entries;

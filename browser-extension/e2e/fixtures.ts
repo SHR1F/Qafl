@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, expect, test as base } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
-import { resetRun } from './helpers';
+import { resetRun, setAutoSignIn } from './helpers';
 import { TEST_HOST, readState } from './state';
 
 interface E2EFixtures {
@@ -74,6 +74,8 @@ export const test = base.extend<{}, E2EFixtures>({
     });
     try {
       await pairViaPopup(context, state.extId);
+      // Fill tests check the filled form, so a pick must not submit it.
+      await setAutoSignIn(context, false);
       await use(context);
     } finally {
       await context.close().catch(() => {});
