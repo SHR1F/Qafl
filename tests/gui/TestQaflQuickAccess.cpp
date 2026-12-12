@@ -25,6 +25,7 @@
 #include "gui/Clipboard.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
+#include "gui/Icons.h"
 #include "gui/MainWindow.h"
 #include "gui/PasswordWidget.h"
 #include "gui/qafl/quick/QaflQuickAccess.h"
@@ -39,6 +40,7 @@
 #include <QElapsedTimer>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPainter>
 #include <QPointer>
 #include <QPushButton>
 #include <QScopeGuard>
@@ -125,6 +127,27 @@ private slots:
         QVERIFY(m_tabs);
         QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
         QVERIFY(panel());
+    }
+
+    // Quick Access shows the real app tile, not the letter typed in a font on a green square.
+    void brandMarkIsTheAppTile()
+    {
+        // Rendered without opening the panel, so focus and the hotkey state stay as the other tests expect.
+        auto* mark = panel()->findChild<QWidget*>(QStringLiteral("qaflQuickBrandMark"));
+        QVERIFY(mark);
+        QVERIFY(mark->width() > 0 && mark->width() == mark->height());
+
+        QImage drawn(mark->size(), QImage::Format_ARGB32_Premultiplied);
+        drawn.fill(Qt::transparent);
+        mark->render(&drawn, {}, {}, QWidget::DrawChildren);
+
+        QImage expected(mark->size(), QImage::Format_ARGB32_Premultiplied);
+        expected.fill(Qt::transparent);
+        {
+            QPainter painter(&expected);
+            icons()->applicationIcon().paint(&painter, QRect(QPoint(0, 0), mark->size()));
+        }
+        QCOMPARE(drawn, expected);
     }
 
     void cleanup()

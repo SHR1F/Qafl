@@ -63,6 +63,12 @@ namespace Qafl::IconTheme
     QIcon outlineIcon(const QString& iconName);
     QIcon homeIcon();
 
+    // The Qafl app tile (docs/design/qafl-logo). Draws qafl-app-small.svg when the icon is drawn at
+    // SmallAppIconMaxPx device pixels or less (title bar, taskbar list, 16 to 24 px rows), and the
+    // master qafl-app.svg above that. Every place that shows the logo uses this, never a typed letter.
+    constexpr int SmallAppIconMaxPx = 24;
+    QIcon appIcon();
+
     QStringList databaseIconNames();
     QPixmap databaseIcon(int index, int size);
 
