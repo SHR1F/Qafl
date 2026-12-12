@@ -127,6 +127,7 @@ const pipeline = new SavePipeline({
 });
 
 const routerDeps: RouterDeps = {
+  openTab: async url => (await chrome.tabs.create({ url, active: true })).id,
   session,
   filler,
   frames,

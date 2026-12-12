@@ -38,14 +38,21 @@ export interface AutoRun {
   site: string;
   uuid: string;
   hasTotp: boolean;
-  /** The next step to fill and submit when its page appears. */
-  next: 'password' | 'otp';
+  /**
+   * The next step to fill (and submit) when its page appears. `start` is
+   * Open and fill: the item's first sign-in step, whatever it is.
+   */
+  next: 'start' | 'password' | 'otp';
   passwordSubmitted: boolean;
   until: number;
+  /** For `start`: whether the first step may be pressed too. */
+  submit?: boolean;
 }
 
 /** How long a step may take to appear after the previous press. */
 export const STEP_WINDOW_MS = 60_000;
+/** How long Open and fill waits for the opened site's sign-in form. */
+export const OPEN_WINDOW_MS = 90_000;
 
 export interface AutoSignInDeps {
   getSettings(): Promise<Settings>;
@@ -139,6 +146,21 @@ export class AutoSignIn {
     });
   }
 
+  /**
+   * Open and fill: the person opened `url` from the popup to sign in with
+   * `entry`. Its first sign-in step is filled when it appears on that site
+   * (pressed only when `submit`), then the run carries on as after a pick.
+   */
+  async opened(tabId: number, url: string, entry: Pick<EntrySummary, 'uuid' | 'hasTotp'>, submit: boolean):
+  Promise<void> {
+    const site = registrableDomain(url);
+    if (!site) return;
+    await this.runs.set(String(tabId), {
+      tabId, site, uuid: entry.uuid, hasTotp: entry.hasTotp, next: 'start', passwordSubmitted: false, submit,
+      until: this.now() + OPEN_WINDOW_MS,
+    });
+  }
+
   private async live(tabId: number, url: string): Promise<AutoRun | undefined> {
     const run = await this.runs.get(String(tabId));
     if (!run) return undefined;
@@ -175,6 +197,16 @@ export class AutoSignIn {
     if (frame.intent === 'signup' || frame.intent === 'changePassword') {
       await this.end(tabId);
       return undefined;
+    }
+    if (run.next === 'start') {
+      if (frame.intent !== 'login' && frame.intent !== 'identifierFirst') return undefined;
+      // Claim the step first: a second report of the same form fills nothing.
+      await this.end(tabId);
+      const submit = run.submit === true;
+      const startedAt = this.now();
+      const outcome = await this.deps.fillFrame(tabId, frame.frameId, frame.url, run.uuid, 'login', submit);
+      if (submit) await this.picked(tabId, frame.url, run, outcome, startedAt);
+      return outcome;
     }
     if (frame.intent === 'login' && frame.kinds.includes('password')) {
       if (run.passwordSubmitted) {

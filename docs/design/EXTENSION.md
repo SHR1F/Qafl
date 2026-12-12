@@ -63,7 +63,7 @@ EntrySummary = { uuid, title, username, url, group, database, hasTotp, hasPasske
   The selected row has an accent-subtle background with a 3 px accent leading edge.
 - **Keyboard:**
   - ↑ ↓ move
-  - Enter fills the selected row into the active tab, then closes the popup
+  - Enter fills the selected row into the active tab, then closes the popup. When the row is a login for another site (a favourite, a search result, or any login while the tab shows no site), Enter is **Open and fill**: the login's site opens in a new tab and its sign-in is filled when it appears there, step by step, and pressed when "Sign in automatically" allows it. Shift+Enter always opens and fills. The detail view's main button says **Fill** or **Open and fill** to match. Only http(s) addresses open, and nothing fills on any other site than the login's own
   - → or Space opens the detail view
   - Ctrl+C copies the password, Ctrl+B the username, Ctrl+T the code
   - Esc clears the search, or closes the popup if it is already empty

@@ -48,6 +48,8 @@ export interface RouterDeps {
   signIns?: SignInSessions;
   /** "Sign in automatically" runs (see autoSignIn.ts); absent means fill only. */
   autoSignIn?: AutoSignIn;
+  /** Open a page in a new, focused tab; resolves to its tab id. */
+  openTab?(url: string): Promise<number | undefined>;
 }
 
 interface SenderLike {
@@ -83,7 +85,7 @@ export interface MenuSession {
 
 const REQUEST_TYPES = new Set<string>([
   'getSession', 'connect', 'unlock', 'popupHome', 'search', 'siteLogins', 'secrets', 'copy',
-  'fillTab', 'fillGenerated', 'openInQafl', 'generate', 'groups', 'saveLogin', 'neverSave',
+  'fillTab', 'fillGenerated', 'openInQafl', 'openAndFill', 'generate', 'groups', 'saveLogin', 'neverSave',
   'getSettings', 'setSettings', 'menuLogins', 'siteReport',
 ]);
 const PAGE_EVENT_TYPES = new Set<string>([
@@ -127,6 +129,18 @@ Promise<string | undefined> {
   const match = resolveAccount(entries, await (deps.signIns ?? memorySignIns).hints(tabId, url));
   if (match.mode === 'none') return undefined;
   return match.matches[0]?.uuid;
+}
+
+/** An item's address as a page to open: http(s) only, never javascript:, data: or a file. */
+export function openableUrl(raw: string): string | undefined {
+  try {
+    const url = new URL(raw.includes('://') ? raw : 'https://' + raw);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined;
+    if (!url.hostname || url.username || url.password) return undefined;
+    return url.href;
+  } catch {
+    return undefined;
+  }
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -397,6 +411,20 @@ async function handleRequest(
       if (!uuid) throw new Error('Invalid uuid');
       await deps.session.showEntry(uuid);
       return {};
+    }
+    case 'openAndFill': {
+      const uuid = boundedString(message.uuid, 128);
+      if (!uuid) throw new Error('Invalid uuid');
+      const summary = deps.session.summaryFor(uuid);
+      const target = summary ? openableUrl(summary.url) : undefined;
+      if (!summary || !target || !deps.openTab || !deps.autoSignIn) return { opened: false };
+      const tabId = await deps.openTab(target);
+      if (tabId === undefined) return { opened: false };
+      // The opened site's sign-in uses this item: its next step offers only this account.
+      await signInsOf(deps).picked(tabId, target, uuid, summary.username).catch(() => undefined);
+      const submit = await deps.autoSignIn.allowed(target, summary);
+      await deps.autoSignIn.opened(tabId, target, summary, submit);
+      return { opened: true };
     }
     case 'generate': {
       const options = validGeneratorOptions(message.options);

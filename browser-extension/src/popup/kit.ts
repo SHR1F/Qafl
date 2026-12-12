@@ -29,6 +29,10 @@ export interface PopupEnv {
   toast(text: string, error?: boolean): void;
   copyField(entry: EntrySummary, field: CopyField): Promise<void>;
   fillEntry(entry: EntrySummary, kind: 'login' | 'otp'): Promise<void>;
+  /** Open the item's site in a new tab and sign in there. */
+  openAndFill(entry: EntrySummary): Promise<void>;
+  /** Whether the item belongs to the page in the current tab. */
+  forThisSite(entry: EntrySummary): boolean;
   fillGenerated(password: string): Promise<void>;
   openDetail(entry: EntrySummary): void;
   closeDetail(): void;
