@@ -1,0 +1,129 @@
+# Builds the signed Qafl Android APK.
+#
+# Called by qafl-release.yml for every release tag, which adds the APK to the release and to the
+# signed SHA256SUMS.txt. Can also be run by hand (Actions > Qafl Android Release > Run workflow)
+# to get a signed test APK as a workflow artifact; nothing is published then.
+#
+# The signing key lives only in two repository secrets: QAFL_ANDROID_KEYSTORE (the PKCS12 file,
+# base64) and QAFL_ANDROID_KEY_PASSWORD. It is decoded into the runner's temp folder, used once,
+# and deleted. It is never printed or uploaded.
+name: Qafl Android Release
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "Release version without leading 'v'"
+        required: true
+        type: string
+    secrets:
+      QAFL_ANDROID_KEYSTORE:
+        required: true
+      QAFL_ANDROID_KEY_PASSWORD:
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version for the test APK (e.g. 1.5.0-test.1)"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  apk:
+    name: Signed APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Version and version code
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          ver="${VERSION#v}"
+          if ! [[ "$ver" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)([-.].*)?$ ]]; then
+            echo "::error::Invalid version: $ver"; exit 1
+          fi
+          major=${BASH_REMATCH[1]}; minor=${BASH_REMATCH[2]}; patch=${BASH_REMATCH[3]}; rest=${BASH_REMATCH[4]}
+          # A final release sorts after its pre-releases: 1.5.0-beta.2 -> ...02, 1.5.0 -> ...99.
+          if [ -z "$rest" ]; then n=99; else n=$(echo "$rest" | grep -oE '[0-9]+$' || echo 1); [ "$n" -gt 98 ] && n=98; fi
+          code=$(( major * 1000000 + minor * 10000 + patch * 100 + n ))
+          echo "QAFL_VER=$ver" >> "$GITHUB_ENV"
+          echo "QAFL_CODE=$code" >> "$GITHUB_ENV"
+          echo "Android version $ver, version code $code"
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: 1.100.1
+          targets: aarch64-linux-android, x86_64-linux-android
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --version 4.1.2 --locked
+
+      - name: Fetch Gradle plugins (with retries)
+        working-directory: mobile/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          for attempt in 1 2 3 4; do
+            if ./gradlew --no-daemon --quiet help; then exit 0; fi
+            echo "Download attempt $attempt failed; trying again in $((attempt * 45)) s"
+            sleep $((attempt * 45))
+          done
+          exit 1
+
+      - name: Build and sign the release APK
+        working-directory: mobile/android
+        env:
+          KEYSTORE_B64: ${{ secrets.QAFL_ANDROID_KEYSTORE }}
+          QAFL_ANDROID_KEY_PASSWORD: ${{ secrets.QAFL_ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$QAFL_ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::QAFL_ANDROID_KEYSTORE / QAFL_ANDROID_KEY_PASSWORD secrets are missing."; exit 1
+          fi
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          export QAFL_ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/qafl-android.p12"
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$QAFL_ANDROID_KEYSTORE_FILE"
+          trap 'shred -u "$QAFL_ANDROID_KEYSTORE_FILE" 2>/dev/null || rm -f "$QAFL_ANDROID_KEYSTORE_FILE"' EXIT
+          ./gradlew --no-daemon --stacktrace assembleRelease \
+            -PqaflVersionName="$QAFL_VER" -PqaflVersionCode="$QAFL_CODE"
+
+      - name: Verify the signature, version and permissions
+        working-directory: mobile/android/app/build/outputs/apk/release
+        run: |
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          apk=app-release.apk
+          test -f "$apk" || { echo "::error::app-release.apk missing (was it left unsigned?)"; ls; exit 1; }
+          "$bt/apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/signer.txt"
+          grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/signer.txt"
+          "$bt/aapt2" dump badging "$apk" | head -1 | tee "$RUNNER_TEMP/badging.txt"
+          grep -q "package: name='app.qafl' versionCode='$QAFL_CODE' versionName='$QAFL_VER'" "$RUNNER_TEMP/badging.txt"
+          "$bt/aapt2" dump permissions "$apk" | tee "$RUNNER_TEMP/permissions.txt"
+          if grep -E "android.permission.(INTERNET|ACCESS_NETWORK_STATE)" "$RUNNER_TEMP/permissions.txt"; then
+            echo "::error::The release APK asks for network access."; exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "$apk" "$RUNNER_TEMP/out/Qafl-Android-$QAFL_VER.apk"
+          {
+            echo "### Qafl Android $QAFL_VER (version code $QAFL_CODE)"
+            echo '```'
+            grep -E 'Signer #1 certificate (SHA-256|DN)' "$RUNNER_TEMP/signer.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qafl-android-apk
+          path: ${{ runner.temp }}/out/Qafl-Android-*.apk
+          if-no-files-found: error
+          retention-days: 30
