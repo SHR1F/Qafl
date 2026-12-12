@@ -15,10 +15,17 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package app.qafl.data
+package app.qafl
 
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.qafl.data.SecureClipboard
+import app.qafl.data.UnlockResult
+import app.qafl.data.VaultFiles
+import app.qafl.data.VaultRef
+import app.qafl.data.VaultSession
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -30,8 +37,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
  * Unlock hands the vault to the screens as soon as the item list is ready; the
@@ -39,16 +44,17 @@ import org.robolectric.annotation.Config
  * it used to add a whole extra step to every unlock.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@RunWith(AndroidJUnit4::class)
 class UnlockBeforeSafetyTest {
     @Test
     fun theListIsOpenBeforeSafetyRuns() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val background = TestScope(StandardTestDispatcher())
         val session = VaultSession(context, VaultFiles(context), SecureClipboard(context), background)
-        val source = File(System.getProperty("qafl.largeVault") ?: error("qafl.largeVault is not set"))
-        val file = File(context.filesDir, "large-640.kdbx").also { source.copyTo(it, overwrite = true) }
+        val file = File(context.filesDir, "large-640-session.kdbx")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("large/large-640.kdbx").use { input ->
+            file.outputStream().use { input.copyTo(it) }
+        }
         val ref = VaultRef(Uri.fromFile(file).toString(), file.name, "Large test vault", "This phone")
 
         val result = runBlocking { session.unlockWithPassword(ref, "large".toByteArray(), null) }
@@ -63,6 +69,6 @@ class UnlockBeforeSafetyTest {
         val report = session.open.value?.safety
         assertNotNull("Safety runs once the list is open", report)
         assertTrue(report!!.attention.toInt() in 300..420)
-        session.lock()
+        session.forget(ref)
     }
 }
