@@ -31,6 +31,9 @@ export const en = {
   hide: 'Hide password',
   error: 'Could not complete the request. Try again.',
   promptLabel: 'Qafl save login prompt',
+  saveTo: 'Save to',
+  saveAsNew: 'A new login',
+  updateItem: 'Update {title} ({username})',
 };
 
 export const ar: Record<keyof typeof en, string> = {
@@ -51,6 +54,9 @@ export const ar: Record<keyof typeof en, string> = {
   hide: 'إخفاء كلمة المرور',
   error: 'تعذّر إكمال الطلب. حاول مجددًا.',
   promptLabel: 'نافذة حفظ قفل',
+  saveTo: 'الحفظ في',
+  saveAsNew: 'بيانات دخول جديدة',
+  updateItem: 'تحديث {title} ({username})',
 };
 
 export type PromptLanguage = 'en' | 'ar';

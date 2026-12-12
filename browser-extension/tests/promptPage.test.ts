@@ -10,6 +10,7 @@ let sent: Record<string, unknown>[];
 let posted: Record<string, unknown>[];
 type PromptWindow = Window & {
   MessageEvent: typeof MessageEvent;
+  Event: typeof Event;
   HTMLElement: typeof HTMLElement;
   DOMRect: typeof DOMRect;
 };
@@ -53,9 +54,11 @@ function deliverDraft(draft: SaveDraft) {
 }
 
 let storedLanguage: 'en' | 'ar' | undefined;
+let targets: { uuid: string; title: string; username: string }[] = [];
 
 beforeEach(() => {
   storedLanguage = undefined;
+  targets = [];
   sent = [];
   posted = [];
   vi.stubGlobal('chrome', {
@@ -78,6 +81,7 @@ beforeEach(() => {
           case 'secrets': return reply({ uuid: message.uuid, password: 'old-secret' });
           case 'saveLogin': return reply({ saved: true });
           case 'neverSave': return reply({});
+          case 'saveTargets': return reply(targets);
           default: return reply(undefined);
         }
       },
@@ -177,5 +181,59 @@ describe('save prompt page', () => {
     await vi.waitFor(() => expect(heading()).toContain('example.com'));
     expect(doc().documentElement.dir).toBe('rtl');
     expect(doc().documentElement.lang).toBe('ar');
+  });
+});
+
+// Before this change the card offered only "save new" or "update the login
+// with this username": a password saved under an old email could not be
+// updated, and a second account could not be saved next to the first.
+describe('save card: choosing which login to update', () => {
+  it('lists the site\'s logins with "A new login" first, and saves as new by default', async () => {
+    targets = [{ uuid: 'u-work', title: 'Work', username: 'old@example.com' }];
+    await loadPrompt();
+    deliverDraft(saveDraft);
+    await vi.waitFor(() => expect(doc().querySelector('#save-target')).not.toBeNull());
+    const select = doc().querySelector<HTMLSelectElement>('#save-target')!;
+    expect([...select.options].map(option => option.textContent)).toEqual(['A new login', 'Update Work (old@example.com)']);
+    expect(select.value).toBe('');
+  });
+
+  it('picking a login switches the card to update it, keeping that login\'s username and title', async () => {
+    targets = [{ uuid: 'u-work', title: 'Work', username: 'old@example.com' }];
+    await loadPrompt();
+    deliverDraft(saveDraft);
+    await vi.waitFor(() => expect(doc().querySelector('#save-target')).not.toBeNull());
+    const select = doc().querySelector<HTMLSelectElement>('#save-target')!;
+    select.value = 'u-work';
+    select.dispatchEvent(new win.Event('change'));
+    await vi.waitFor(() => expect(heading()).toBe('Update password for old@example.com?'));
+    expect(sent).toContainEqual({ type: 'secrets', uuid: 'u-work', fields: ['password'] });
+    Array.from(doc().querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent === 'Update')!.click();
+    await vi.waitFor(() => expect(sent.some(m => m.type === 'saveLogin')).toBe(true));
+    const call = sent.find(m => m.type === 'saveLogin')!;
+    expect(call.draft).toMatchObject({ updateUuid: 'u-work', username: 'old@example.com', password: 'secret-1' });
+    expect(call.title).toBe('Work');
+  });
+
+  it('an update card can be turned into a new login', async () => {
+    targets = [{ uuid: 'u-existing', title: 'Example', username: 'alice' }];
+    await loadPrompt();
+    deliverDraft(updateDraft);
+    await vi.waitFor(() => expect(heading()).toContain('Update password'));
+    const select = doc().querySelector<HTMLSelectElement>('#save-target')!;
+    expect(select.value).toBe('u-existing');
+    select.value = '';
+    select.dispatchEvent(new win.Event('change'));
+    await vi.waitFor(() => expect(heading()).toBe('Save login for example.com?'));
+    Array.from(doc().querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent === 'Save')!.click();
+    await vi.waitFor(() => expect(sent.some(m => m.type === 'saveLogin')).toBe(true));
+    expect((sent.find(m => m.type === 'saveLogin')!.draft as SaveDraft).updateUuid).toBeUndefined();
+  });
+
+  it('with no saved login for the site there is nothing to choose', async () => {
+    await loadPrompt();
+    deliverDraft(saveDraft);
+    await vi.waitFor(() => expect(heading()).toContain('Save login'));
+    expect(doc().querySelector('#save-target')).toBeNull();
   });
 });

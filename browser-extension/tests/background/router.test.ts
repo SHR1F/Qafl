@@ -323,6 +323,46 @@ describe('router page events and menu relays', () => {
   });
 });
 
+describe('router: the save card\'s choices', () => {
+  const promptSender = {
+    id: runtimeId, url: extensionOrigin + '/prompt.html', origin: extensionOrigin, frameId: 3, tab: { id: 42, url: tabUrl },
+  };
+  const draft = { site: 'app.example', url: tabUrl, username: 'alice', password: 'new-secret' };
+
+  async function offerDraft(deps: RouterDeps, session: ReturnType<typeof fakeSession>) {
+    session.findForSave.mockResolvedValue([
+      { uuid: 'u-old', username: 'old@app.example', password: 'old-secret', title: 'Work' },
+    ] as never);
+    deps.pipeline.onLoginSubmitted(42, { url: tabUrl, username: 'alice', password: 'new-secret' });
+    await deps.pipeline.onLoginSucceeded(42);
+  }
+
+  it('lists the site\'s logins to the save card only, never their passwords', async () => {
+    const { deps, session } = setup();
+    await offerDraft(deps, session);
+    const reply = await handleMessage({ type: 'saveTargets' }, promptSender, deps);
+    expect(reply).toEqual({ ok: true, value: [{ uuid: 'u-old', title: 'Work', username: 'old@app.example' }] });
+    // The popup (or any other page) gets nothing.
+    expect(await handleMessage({ type: 'saveTargets' }, { ...extensionSender, tab: { id: 42, url: tabUrl } }, deps))
+      .toEqual({ ok: true, value: [] });
+    // A page cannot ask at all.
+    expect(await handleMessage({ type: 'saveTargets' }, contentSender(), deps)).toMatchObject({ ok: false });
+  });
+
+  it('updates only one of the site\'s own logins', async () => {
+    const { deps, session } = setup();
+    session.findForSave.mockResolvedValue([
+      { uuid: 'u-old', username: 'old@app.example', password: 'old-secret', title: 'Work' },
+    ] as never);
+    expect(await handleMessage({ type: 'saveLogin', draft: { ...draft, updateUuid: 'u-elsewhere' }, title: 'T' },
+      promptSender, deps)).toEqual({ ok: true, value: { saved: false } });
+    expect(session.saveLogin).not.toHaveBeenCalled();
+    expect(await handleMessage({ type: 'saveLogin', draft: { ...draft, updateUuid: 'u-old' }, title: 'Work' },
+      promptSender, deps)).toEqual({ ok: true, value: { saved: true } });
+    expect(session.saveLogin).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'u-old', password: 'new-secret' }));
+  });
+});
+
 describe('router: a login found by search for another site', () => {
   const elsewhere: EntrySummary = { ...summary, uuid: 'u9', url: 'https://other.example/login', username: 'carol' };
 

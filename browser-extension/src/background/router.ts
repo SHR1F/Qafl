@@ -86,7 +86,7 @@ export interface MenuSession {
 const REQUEST_TYPES = new Set<string>([
   'getSession', 'connect', 'unlock', 'popupHome', 'search', 'siteLogins', 'secrets', 'copy',
   'fillTab', 'fillGenerated', 'openInQafl', 'openAndFill', 'generate', 'groups', 'saveLogin', 'neverSave',
-  'getSettings', 'setSettings', 'menuLogins', 'siteReport',
+  'getSettings', 'setSettings', 'menuLogins', 'siteReport', 'saveTargets',
 ]);
 const PAGE_EVENT_TYPES = new Set<string>([
   'fieldsDetected', 'loginSubmitted', 'loginSucceeded', 'loginFailed', 'identifierEntered', 'pageAccount',
@@ -440,6 +440,11 @@ async function handleRequest(
       if (!draft || title === undefined || (message.groupUuid !== undefined && !groupUuid)) {
         throw new Error('Invalid saveLogin request');
       }
+      if (draft.updateUuid) {
+        // Only one of the site's own logins can be updated from a save card.
+        const own = await deps.session.findForSave(draft.url).catch(() => []);
+        if (!own.some(candidate => candidate.uuid === draft.updateUuid)) return { saved: false };
+      }
       try {
         await deps.session.saveLogin({
           url: draft.url, username: draft.username, password: draft.password,
@@ -451,6 +456,16 @@ async function handleRequest(
       const tabId = sender.tab?.id;
       if (tabId !== undefined) await deps.pipeline.clearDraft(tabId).catch(() => {});
       return { saved: true };
+    }
+    case 'saveTargets': {
+      // Asked by the save card itself; the content script never sees the list.
+      const tabId = sender.tab?.id;
+      const page = extensionPagePath(sender, (globalThis.chrome as typeof chrome).runtime.id);
+      if (tabId === undefined || page !== '/prompt.html') return [];
+      const draft = await deps.pipeline.getDraft(tabId);
+      if (!draft) return [];
+      const own = await deps.session.findForSave(draft.url).catch(() => []);
+      return own.slice(0, 8).map(({ uuid, title, username }) => ({ uuid, title: title ?? '', username }));
     }
     case 'neverSave': {
       const site = boundedString(message.site, 253);

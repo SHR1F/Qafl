@@ -14,7 +14,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import { request } from '../shared/contract';
-import type { Group, SaveDraft } from '../shared/contract';
+import type { Group, SaveDraft, SaveTarget } from '../shared/contract';
 import { crest, icon } from '../shared/ui';
 import { t } from './strings';
 import type { PromptLanguage } from './strings';
@@ -106,9 +106,47 @@ function secretLabel(label: string, value: string, readOnly = false): { labelEl:
   return { labelEl: node('label', 'field', label, wrap), input };
 }
 
+/** The site's saved logins, asked once per card; never their passwords. */
+let targets: Promise<SaveTarget[]> | undefined;
+
+/**
+ * "Save to": a new login, or one of the site's saved logins to update.
+ * Shown only when the site already has logins; changing it redraws the card.
+ */
+function saveTargetField(draft: SaveDraft, list: SaveTarget[]): HTMLElement | undefined {
+  if (!list.length) return undefined;
+  const select = node('select', 'target-select');
+  select.id = 'save-target';
+  select.setAttribute('aria-label', t(language, 'saveTo'));
+  const fresh = node('option', '', t(language, 'saveAsNew'));
+  fresh.value = '';
+  select.append(fresh);
+  for (const target of list) {
+    const option = node('option', '', t(language, 'updateItem', {
+      title: target.title || target.username, username: target.username || '—',
+    }));
+    option.value = target.uuid;
+    select.append(option);
+  }
+  select.value = draft.updateUuid ?? '';
+  select.addEventListener('change', () => {
+    const next: SaveDraft = { ...draft };
+    if (select.value) next.updateUuid = select.value;
+    else delete next.updateUuid;
+    lastDraft = next;
+    void render(next).then(() => root.querySelector<HTMLSelectElement>('#save-target')?.focus())
+      .catch(() => status(t(language, 'error')));
+  });
+  return labelled(t(language, 'saveTo'), select);
+}
+
 async function render(draft: SaveDraft): Promise<void> {
   rendered = true;
+  targets ??= request('saveTargets', {}).catch(() => []);
+  const answer = await targets;
+  const list = Array.isArray(answer) ? answer : [];
   root.replaceChildren();
+  const targetField = saveTargetField(draft, list);
   const heading = node('h2', 'prompt-heading');
   // The Qafl mark tells the person this card is Qafl's, not the page's.
   const header = node('div', 'prompt-header', crest(20), heading);
@@ -120,7 +158,8 @@ async function render(draft: SaveDraft): Promise<void> {
   let notify: () => Promise<void>;
 
   if (draft.updateUuid) {
-    heading.textContent = t(language, 'updateForUser', { username: draft.username });
+    const chosen = list.find(target => target.uuid === draft.updateUuid);
+    heading.textContent = t(language, 'updateForUser', { username: chosen?.username || draft.username });
     let oldPassword = '';
     try {
       oldPassword = (await request('secrets', { uuid: draft.updateUuid, fields: ['password'] })).password ?? '';
@@ -133,16 +172,17 @@ async function render(draft: SaveDraft): Promise<void> {
     saveButton = node('button', 'primary', t(language, 'update'));
     saveButton.type = 'button';
     notify = async () => {
+      // A login chosen by hand keeps its own username; only the password changes.
       await request('saveLogin', {
-        draft: { ...draft, password: newField.input.value },
-        title: draft.site,
+        draft: { ...draft, username: chosen?.username || draft.username, password: newField.input.value },
+        title: chosen?.title || draft.site,
       });
     };
     const dismiss = node('button', 'ghost', t(language, 'notNow'));
     dismiss.type = 'button';
     dismiss.addEventListener('click', close);
     actions.append(saveButton, dismiss);
-    root.append(header, oldField.labelEl, newField.labelEl, actions, statusEl);
+    root.append(header, ...(targetField ? [targetField] : []), oldField.labelEl, newField.labelEl, actions, statusEl);
   } else {
     heading.textContent = t(language, 'saveForSite', { site: draft.site });
     const username = node('input', 'tech');
@@ -229,7 +269,7 @@ async function render(draft: SaveDraft): Promise<void> {
     const fields = [labelled(t(language, 'username'), username), password.labelEl];
     if (groups.length) fields.push(labelled(t(language, 'folder'), folderSelect));
     fields.push(labelled(t(language, 'title'), title));
-    root.append(header, ...fields, actions, statusEl);
+    root.append(header, ...(targetField ? [targetField] : []), ...fields, actions, statusEl);
   }
 
   saveButton.addEventListener('click', async () => {

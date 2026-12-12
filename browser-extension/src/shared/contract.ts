@@ -117,6 +117,13 @@ export interface SaveDraft {
   updateUuid?: string;
 }
 
+/** A saved login of the site the save card could update instead (never its password). */
+export interface SaveTarget {
+  uuid: string;
+  title: string;
+  username: string;
+}
+
 export interface Group {
   name: string;
   uuid: string;
@@ -142,6 +149,8 @@ export interface Requests {
   openAndFill: { req: { uuid: string }; res: { opened: boolean } };
   generate: { req: { options: GeneratorOptions }; res: { password: string; strengthBits: number } };
   groups: { req: {}; res: Group[] };
+  /** The save card's choices: the logins already saved for the tab's pending sign-in. */
+  saveTargets: { req: {}; res: SaveTarget[] };
   saveLogin: { req: { draft: SaveDraft; title: string; groupUuid?: string }; res: { saved: boolean } };
   neverSave: { req: { site: string }; res: {} };
   getSettings: { req: {}; res: Settings };

@@ -374,7 +374,7 @@ describe('vault data operations', () => {
     });
     const { session } = makeSession(fake, pairing);
     expect(await session.findForSave('https://site.example/')).toEqual([
-      { uuid: 'u1', username: 'alice', password: 'fixture-secret' },
+      { uuid: 'u1', username: 'alice', password: 'fixture-secret', title: 'alice' },
     ]);
   });
 
