@@ -314,6 +314,13 @@ function start() {
       closeInlineMenu();
       return;
     }
+    // The person is typing their own value: the menu gets out of the way
+    // (it opened on focus and would otherwise cover the form's buttons).
+    if ((event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete')
+      && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      closeInlineMenu();
+      return;
+    }
     const kind = kindOf(input);
     if (event.key === 'ArrowDown' && kind) {
       openMenu(input, kind);
