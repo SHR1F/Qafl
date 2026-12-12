@@ -55,6 +55,7 @@ EntrySummary = { uuid, title, username, url, group, database, hasTotp, hasPasske
   2. A **"Favorites"** section with up to 5 rows.
   3. A **"Recently used"** section with up to 5 rows.
   A section with no rows is hidden. If the site has no match, show a slim row "No logins for {site}" with a "＋ Save a login" text button.
+  Under the lists, a folded **"Options for {site}"** holds three switches for that site only: **Show the Qafl icon in fields**, **Offer to save logins** and **Sign in automatically**. Turning one off adds the site to the matching list in Settings; turning it on takes the site (and its host) out. A switch that is off for every site in Settings shows off, cannot be changed here, and says so. Below it, the quiet **Report a problem on this site** link.
 - While typing: a single result list across the whole vault, best matches first, updated after a 60 ms debounce.
 - **Row**, 52 px:
   - a 32 px tile (site logo or initials, as on the desktop)

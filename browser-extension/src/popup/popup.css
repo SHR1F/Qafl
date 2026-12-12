@@ -225,6 +225,22 @@ svg.ring .ring-arc { stroke: var(--accent); }
 }
 #popup-toast[data-error="true"] { color: var(--danger); }
 
+/* "Options for {site}": folded switches under the lists. */
+.site-options { margin: 8px 12px 0; border-top: 1px solid var(--border-subtle); padding-top: 6px; }
+.site-options-summary {
+  cursor: pointer; padding: 6px 4px; border-radius: 6px; font-size: 12px; color: var(--text-secondary);
+  list-style-position: inside;
+}
+.site-options-summary:hover, .site-options-summary:focus-visible { color: var(--text-primary); background: var(--accent-subtle); }
+.site-option {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px;
+  min-height: 36px; padding: 4px 4px 4px 8px; cursor: pointer;
+}
+.site-option-text { font-size: 13px; }
+.site-option-toggle { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; margin: 0; }
+.site-option-toggle:disabled { opacity: .5; cursor: default; }
+.site-option-note { grid-column: 1 / -1; font-size: 11px; color: var(--text-secondary); }
+
 /* "Report a problem on this site": a quiet link under the lists. */
 .home-footer { display: flex; justify-content: center; padding: 10px 12px 6px; }
 .report-site-link {
