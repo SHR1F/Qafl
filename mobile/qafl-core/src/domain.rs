@@ -289,7 +289,10 @@ mod tests {
         );
         assert!(!link_web(&mut entry, "accounts.lumen.example"));
         assert!(link_web(&mut entry, "other.example"));
-        assert_eq!(entry.field_value("KP2A_URL_1"), Some("https://other.example"));
+        assert_eq!(
+            entry.field_value("KP2A_URL_1"),
+            Some("https://other.example")
+        );
         assert!(!link_web(&mut entry, "bad host/path"));
         assert!(!link_web(&mut entry, ""));
     }
