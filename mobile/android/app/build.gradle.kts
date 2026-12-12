@@ -217,14 +217,18 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
-                it.dependsOn(cargoHost, copyRobolectricRuntime, makeLargeFixture)
+                it.dependsOn(cargoHost, copyRobolectricRuntime)
                 it.systemProperty("robolectric.offline", "true")
                 it.systemProperty("robolectric.dependency.dir", robolectricJars.absolutePath)
                 it.systemProperty("jna.library.path", hostLibDir.absolutePath)
                 it.systemProperty("qafl.repoRoot", repoRoot.absolutePath)
-                it.systemProperty("qafl.largeVault", largeFixture.absolutePath)
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
                 it.maxHeapSize = "3g"
+                // The whole stack trace in the CI log, where the reports can't always be read.
+                it.testLogging {
+                    events("failed")
+                    exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                }
             }
         }
     }
