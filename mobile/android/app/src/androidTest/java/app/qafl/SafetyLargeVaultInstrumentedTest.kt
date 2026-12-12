@@ -53,7 +53,6 @@ import org.junit.runner.RunWith
  * item, go back, and do it again after rotating. Only counts and times are logged.
  */
 @RunWith(AndroidJUnit4::class)
-@org.junit.Ignore("temporary: memory diagnosis run")
 class SafetyLargeVaultInstrumentedTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()

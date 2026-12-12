@@ -50,7 +50,6 @@ import org.junit.runners.Parameterized
  * right and right to left, light and dark, at font scale 1.0 and 2.0.
  */
 @RunWith(Parameterized::class)
-@org.junit.Ignore("temporary: memory diagnosis run")
 class SafetyListLargeVaultTest(
     private val check: SafetyCheck,
     private val rtl: Boolean,
