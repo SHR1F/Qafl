@@ -4,50 +4,50 @@ body {
   font: 13px/1.45 var(--font-sans);
 }
 #menu {
-  padding: 6px; border: 1px solid var(--border-strong); border-radius: 12px;
+  padding: 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
   background: var(--bg-surface); overflow: hidden;
 }
 .row {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px;
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--row-h);
   padding: 6px 8px; text-align: start; justify-content: start;
-  background: transparent; border-radius: 8px;
+  background: transparent; border-radius: var(--radius);
 }
 .row:hover, .row[data-active="true"] { background: var(--accent-subtle); color: var(--accent-subtle-text); }
 .row-info { flex: 1; min-width: 0; display: grid; }
 .row strong, .row small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row small { color: var(--text-secondary); font-size: 11px; text-align: start; }
+.row small { color: var(--text-secondary); font-size: var(--text-xs); text-align: start; }
 .divider { height: 1px; margin: 5px 6px; background: var(--border-subtle); }
-.search-box { padding: 2px; border-radius: 8px; }
+.search-box { padding: 2px; border-radius: var(--radius); }
 .search-box[data-active="true"] { background: var(--accent-subtle); }
 .search-input {
-  width: 100%; box-sizing: border-box; min-height: 36px; padding: 6px 10px;
-  border: 1px solid var(--border-subtle); border-radius: 8px;
+  width: 100%; box-sizing: border-box; min-height: var(--control-h-lg); padding: 6px 10px;
+  border: 1px solid var(--border-subtle); border-radius: var(--radius);
   background: var(--bg-sunken, var(--bg-surface)); color: var(--text-primary); font: inherit;
 }
 .search-input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
 .search-results:empty { display: none; }
 .search-results { max-height: 264px; overflow-y: auto; margin-top: 4px; }
 .other-site-tag {
-  flex: none; padding: 1px 6px; border-radius: 999px; font-size: 10px;
+  flex: none; padding: 1px 6px; border-radius: var(--radius-pill); font-size: var(--text-xs);
   background: var(--bg-sunken, var(--accent-subtle)); color: var(--text-secondary);
 }
 .other-site-confirm { flex-wrap: wrap; }
-.other-site-question { flex: 1 0 100%; margin: 0 2px 4px; font-size: 12px; color: var(--text-secondary); }
+.other-site-question { flex: 1 0 100%; margin: 0 2px 4px; font-size: var(--text-sm); color: var(--text-secondary); }
 .confirm-actions { display: flex; flex: 1; gap: 8px; }
 .generated-row { padding: 0; }
 .generated-main {
   flex: 1; min-width: 0; display: grid; justify-items: start; gap: 2px;
-  min-height: 44px; padding: 6px 8px; background: transparent; border-radius: 8px;
+  min-height: var(--row-h); padding: 6px 8px; background: transparent; border-radius: var(--radius);
   text-align: start; justify-content: start; align-content: center;
 }
 .generated-row:hover .generated-main, .generated-row[data-active="true"] .generated-main {
   background: var(--accent-subtle); color: var(--accent-subtle-text);
 }
 .generated-row .regenerate { margin-inline-end: 4px; }
-.preview-slot { font-family: var(--font-mono); font-size: 12px; }
+.preview-slot { font-family: var(--font-mono); font-size: var(--text-sm); }
 .otp-box {
   display: grid; justify-items: center; gap: 8px; padding: 12px 8px 8px;
-  border-radius: 8px; text-align: center;
+  border-radius: var(--radius); text-align: center;
 }
 .otp-box[data-active="true"] { background: var(--accent-subtle); }
 .otp-code { font-family: var(--font-mono); font-size: 28px; font-weight: 600; letter-spacing: 2px; }
@@ -56,32 +56,32 @@ body {
 .otp-ring circle { fill: none; stroke-width: 3; }
 .ring-track { stroke: var(--border-subtle); }
 .ring-arc { stroke: var(--accent); stroke-linecap: round; }
-.fill-code { min-height: 36px; border-radius: 8px; }
+.fill-code { min-height: var(--control-h-lg); border-radius: var(--radius); }
 .locked-row { justify-content: center; font-weight: 600; }
 .empty { margin: 10px 8px; color: var(--text-secondary); }
-#status { padding: 5px 7px 2px; font-size: 11px; color: var(--text-secondary); }
+#status { padding: 5px 7px 2px; font-size: var(--text-xs); color: var(--text-secondary); }
 #status.error { color: var(--danger); }
-button { border-radius: 8px; }
+button { border-radius: var(--radius); }
 
 .cross-notice {
-  margin: 2px 2px 6px; padding: 8px 10px; border-radius: 8px;
-  background: var(--bg-sunken, var(--accent-subtle)); color: var(--text-secondary); font-size: 12px;
+  margin: 2px 2px 6px; padding: 8px 10px; border-radius: var(--radius);
+  background: var(--bg-sunken, var(--accent-subtle)); color: var(--text-secondary); font-size: var(--text-sm);
 }
 .host { white-space: nowrap; }
 .cross-confirm .confirm-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cross-confirm { display: flex; gap: 8px; padding: 8px 2px 2px; border-top: 1px solid var(--border-subtle); margin-top: 6px; }
-.cross-confirm .confirm-fill { flex: 1; min-height: 36px; }
-.cross-confirm .confirm-cancel { min-height: 36px; }
+.cross-confirm .confirm-fill { flex: 1; min-height: var(--control-h-lg); }
+.cross-confirm .confirm-cancel { min-height: var(--control-h-lg); }
 
 /* Two-step sign-in: the account being signed in to, and the folded rest. */
 .account-for, .account-none {
-  margin: 2px 8px 4px; font-size: 11px; color: var(--text-secondary);
+  margin: 2px 8px 4px; font-size: var(--text-xs); color: var(--text-secondary);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.account-none { margin: 8px 8px 2px; font-size: 13px; font-weight: 600; color: var(--text-primary); white-space: normal; }
-.save-later { margin-top: 2px; font-size: 12px; }
-.others-row { min-height: 36px; color: var(--text-secondary); justify-content: space-between; }
+.account-none { margin: 8px 8px 2px; font-size: var(--text-md); font-weight: 600; color: var(--text-primary); white-space: normal; }
+.save-later { margin-top: 2px; font-size: var(--text-sm); }
+.others-row { min-height: var(--control-h-lg); color: var(--text-secondary); justify-content: space-between; }
 .others-count {
-  min-width: 20px; padding: 0 6px; border-radius: 999px; text-align: center;
-  background: var(--bg-sunken, var(--accent-subtle)); font-size: 11px;
+  min-width: 20px; padding: 0 6px; border-radius: var(--radius-pill); text-align: center;
+  background: var(--bg-sunken, var(--accent-subtle)); font-size: var(--text-xs);
 }

@@ -34,6 +34,21 @@
   --motion: 120ms cubic-bezier(0.22, 1, 0.36, 1);
   /* Letter tiles have softly cut, octagon-like corners (24% cut). */
   --tile-shape: polygon(24% 0, 76% 0, 100% 24%, 100% 76%, 76% 100%, 24% 100%, 0 76%, 0 24%);
+  /* One standard for every surface (popup, inline menu, save card, options):
+     corners, text sizes and control heights come only from this scale. */
+  --radius-xs: 4px;   /* keycaps, small badges */
+  --radius-sm: 6px;   /* quiet text buttons and links */
+  --radius: 8px;      /* controls, rows, inner panels */
+  --radius-lg: 12px;  /* outer surfaces: menu, card, popup panels, settings sections */
+  --radius-pill: 999px;
+  --text-xs: 11px;    /* captions, hints, badges */
+  --text-sm: 12px;    /* secondary lines */
+  --text-md: 13px;    /* body */
+  --text-heading: 14px; /* card and section headings */
+  --text-lg: 16px;    /* page titles */
+  --control-h: 32px;  /* buttons and fields */
+  --control-h-lg: 36px; /* the main action of a card or bar */
+  --row-h: 44px;      /* a login row: the touch target */
 }
 
 /* Identity C (DESIGN.md section 18): warm sand (light) and night teal (dark).

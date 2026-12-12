@@ -4,7 +4,7 @@
 button, input, select { font: inherit; }
 button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 30px; padding: 0 10px; border: 1px solid transparent; border-radius: 7px;
+  min-height: var(--control-h); padding: 0 12px; border: 1px solid transparent; border-radius: var(--radius);
   color: var(--text-primary); background: var(--bg-control); cursor: pointer;
   transition: background var(--motion), border-color var(--motion), color var(--motion);
 }
@@ -15,12 +15,12 @@ button.primary { background: var(--accent); color: var(--accent-on); font-weight
 button.primary:hover { background: var(--accent-hover); }
 button.ghost { background: transparent; color: var(--text-secondary); }
 button.ghost:hover { background: var(--bg-control); color: var(--text-primary); }
-button.icon-button { inline-size: 30px; flex: none; padding: 0; }
+button.icon-button { inline-size: var(--control-h); flex: none; padding: 0; }
 svg { flex: none; vertical-align: middle; }
 :dir(rtl) .mirror { transform: scaleX(-1); }
 input:not([type="range"]):not([type="checkbox"]), select {
   color: var(--text-primary); background: var(--bg-surface); border: 1px solid var(--border-input);
-  border-radius: 7px; padding: 6px 9px; min-inline-size: 0;
+  border-radius: var(--radius); padding: 6px 9px; min-inline-size: 0;
 }
 input::placeholder { color: var(--text-placeholder); }
 input[type="range"], input[type="checkbox"] { accent-color: var(--accent); }
