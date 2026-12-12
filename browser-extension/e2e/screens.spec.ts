@@ -90,6 +90,19 @@ for (const look of LOOKS) {
     save(`popup-settings-${look}`, await page.screenshot());
   });
 
+  test(`screens: options (${look})`, async ({ sitePage: page }) => {
+    await dress(page, look);
+    await page.setViewportSize({ width: 900, height: 900 });
+    await page.goto('chrome-extension://' + readState().extId + '/options.html');
+    await expect(page.locator('.page-title svg')).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(400);
+    save(`options-${look}`, await page.screenshot());
+    save(`logo-options-${look}`, await page.locator('.page-title').screenshot());
+    await page.goto('chrome-extension://' + readState().extId + '/popup.html');
+    await page.waitForTimeout(600);
+    save(`logo-popup-${look}`, await page.locator('#popup-header, header').first().screenshot());
+  });
+
   test(`screens: inline menu (${look})`, async ({ sitePage: page }) => {
     test.setTimeout(120_000);
     await dress(page, look);

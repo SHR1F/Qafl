@@ -30,33 +30,29 @@ const iconPaths = {
  * It keeps the brand colours in both themes, like the toolbar icon.
  */
 export function crest(size = 16): SVGSVGElement {
+  // Element for element, the master artwork: docs/design/qafl-logo/qafl-app.svg
+  // (tests/logo.test.ts fails if the two ever differ).
   const svg = document.createElementNS(svgNS, 'svg');
   svg.setAttribute('viewBox', '0 0 256 256');
   svg.setAttribute('width', String(size));
   svg.setAttribute('height', String(size));
   svg.setAttribute('aria-hidden', 'true');
-  const tile = document.createElementNS(svgNS, 'rect');
-  tile.setAttribute('width', '256');
-  tile.setAttribute('height', '256');
-  tile.setAttribute('rx', '58');
-  tile.setAttribute('fill', '#0B7F63');
-  const letter = document.createElementNS(svgNS, 'g');
-  letter.setAttribute('transform', 'translate(128 134) scale(0.86) translate(-128 -134)');
-  letter.setAttribute('fill', 'none');
-  letter.setAttribute('stroke', '#FFFFFF');
-  const bowl = document.createElementNS(svgNS, 'circle');
-  for (const [key, value] of [['cx', '166'], ['cy', '104'], ['r', '28'], ['stroke-width', '26']]) bowl.setAttribute(key, value);
-  const tail = document.createElementNS(svgNS, 'path');
-  tail.setAttribute('d', 'M194 104 V146 A66 66 0 0 1 62 146 V128');
-  tail.setAttribute('stroke-width', '28');
-  tail.setAttribute('stroke-linecap', 'round');
-  letter.append(bowl, tail);
-  for (const cx of ['140', '184']) {
-    const dot = document.createElementNS(svgNS, 'circle');
-    for (const [key, value] of [['cx', cx], ['cy', '44'], ['r', '16'], ['fill', '#FFFFFF'], ['stroke', 'none']]) dot.setAttribute(key, value);
-    letter.append(dot);
-  }
-  svg.append(tile, letter);
+  const shape = (tag: string, attributes: Record<string, string>) => {
+    const element = document.createElementNS(svgNS, tag);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    return element;
+  };
+  const letter = shape('g', { transform: 'translate(128 134) scale(0.86) translate(-128 -134)' });
+  letter.append(
+    shape('circle', { cx: '166', cy: '104', r: '28', fill: 'none', stroke: '#FFFFFF', 'stroke-width': '26' }),
+    shape('path', {
+      d: 'M194 104 V146 A66 66 0 0 1 62 146 V128', fill: 'none', stroke: '#FFFFFF',
+      'stroke-width': '28', 'stroke-linecap': 'round',
+    }),
+    shape('circle', { cx: '140', cy: '44', r: '16', fill: '#FFFFFF' }),
+    shape('circle', { cx: '184', cy: '44', r: '16', fill: '#FFFFFF' }),
+  );
+  svg.append(shape('rect', { width: '256', height: '256', rx: '58', fill: '#0B7F63' }), letter);
   return svg;
 }
 
