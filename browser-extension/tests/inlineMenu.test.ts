@@ -117,8 +117,19 @@ describe('inline menu host', () => {
     expect(document.querySelector('iframe')).toBeTruthy();
     nowSpy.mockReturnValue(realNow + 400);
     messageToMenu(iframe, { type: 'qafl:menu-select', token, uuid: 'u1', isTrusted: true });
-    expect(sent).toContainEqual({ type: 'menuSelect', token, uuid: 'u1', isTrusted: true, confirmed: false });
+    expect(sent).toContainEqual({ type: 'menuSelect', token, uuid: 'u1', isTrusted: true, confirmed: false, otherSite: false });
     expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('relays a confirmed login for another site with its mark, through the same gate', () => {
+    const realNow = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(realNow);
+    openInlineMenu(anchor(), 'password', 'https://example.com/');
+    const iframe = document.querySelector<HTMLIFrameElement>('iframe')!;
+    const token = tokenOf(iframe);
+    vi.spyOn(Date, 'now').mockReturnValue(realNow + 400);
+    messageToMenu(iframe, { type: 'qafl:menu-select', token, uuid: 'far', isTrusted: true, confirmed: true, otherSite: true });
+    expect(sent).toContainEqual({ type: 'menuSelect', token, uuid: 'far', isTrusted: true, confirmed: true, otherSite: true });
   });
 
   it('a choice pins the field first and sends no close that could race the fill', () => {

@@ -251,23 +251,149 @@ function accountHeader(match: AccountMatch): HTMLElement | undefined {
   return withHosts(node('p', 'account-for'), t(language, 'signingInAs', { account: match.identifier }), [match.identifier]);
 }
 
-function searchRow(): HTMLElement {
-  const row = node('button', 'row search-row');
-  row.type = 'button';
-  row.append(t(language, 'searchQafl'));
-  row.addEventListener('click', () => {
-    try {
-      void chrome.action?.openPopup?.()?.catch?.(() => {});
-    } catch {
-      // Popup cannot be opened from here; closing the menu is enough.
+/** Where search results go; replaced on each query. */
+let resultsEl: HTMLElement | undefined;
+let searchInput: HTMLInputElement | undefined;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+let searchSeq = 0;
+
+/** Results come after the search box in the keyboard order. */
+function resultsStart(): number {
+  const box = selectables.findIndex(item => item.element.classList.contains('search-box'));
+  return box < 0 ? selectables.length : box + 1;
+}
+
+function pageHost(): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+}
+
+function matchesQuery(entry: EntrySummary, query: string): boolean {
+  const needle = query.toLocaleLowerCase();
+  return [entry.title, entry.username, hostOf(entry)].some(value => (value ?? '').toLocaleLowerCase().includes(needle));
+}
+
+/**
+ * A login saved for another site: filled here only after the person
+ * confirms on a bar naming both sites, never pressed for them, and never
+ * inside a frame from another site.
+ */
+function confirmOtherSite(entry: EntrySummary): void {
+  clearConfirm();
+  const saved = hostOf(entry) || entry.title;
+  const site = pageHost();
+  const bar = node('div', 'cross-confirm other-site-confirm');
+  bar.setAttribute('role', 'group');
+  const question = withHosts(node('p', 'other-site-question'), t(language, 'otherSiteFill', { saved, site }), [saved, site]);
+  const fill = node('button', 'primary confirm-fill', t(language, 'fillHere'));
+  fill.type = 'button';
+  const send = (trusted: boolean) => postToParent({
+    type: 'qafl:menu-select', uuid: entry.uuid, isTrusted: trusted, confirmed: true, otherSite: true,
+  });
+  fill.addEventListener('click', event => send(event.isTrusted));
+  fill.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      event.stopPropagation();
+      send(event.isTrusted);
     }
-    closeMenu();
   });
-  selectables.push({
-    element: row,
-    activate: () => row.click(),
-  });
+  const cancel = node('button', 'ghost confirm-cancel', t(language, 'cancel'));
+  cancel.type = 'button';
+  cancel.addEventListener('click', () => clearConfirm());
+  bar.append(question, node('span', 'confirm-actions', fill, cancel));
+  document.querySelector('#menu')?.append(bar);
+  confirmEl = bar;
+  fill.focus();
+  reportHeight();
+}
+
+function resultRow(entry: EntrySummary, forSite: boolean): HTMLElement {
+  const row = node('button', 'row entry-row result-row');
+  row.type = 'button';
+  row.setAttribute('role', 'option');
+  row.setAttribute('aria-selected', 'false');
+  const host = hostOf(entry);
+  const caption = [entry.username, host].filter(Boolean).join(' · ');
+  row.append(avatar(entry.title || entry.username), node('span', 'row-info',
+    node('strong', '', entry.title || entry.username),
+    node('small', 'tech', caption)));
+  if (!forSite) row.append(node('small', 'other-site-tag', t(language, 'otherSite')));
+  const activate = (isTrusted: boolean) => (forSite ? selectEntry(entry.uuid, isTrusted) : confirmOtherSite(entry));
+  row.addEventListener('click', event => activate(event.isTrusted));
+  row.dataset.uuid = entry.uuid;
+  selectables.push({ element: row, activate });
   return row;
+}
+
+async function runSearch(query: string, siteEntries: EntrySummary[]): Promise<void> {
+  const seq = ++searchSeq;
+  const siteIds = new Set(siteEntries.map(entry => entry.uuid));
+  let found: EntrySummary[] = [];
+  try {
+    found = await request('search', { query, limit: 8 });
+  } catch {
+    found = [];
+  }
+  if (seq !== searchSeq || !resultsEl) return;
+  // The site's own logins first (also when the desktop cannot search the vault).
+  const local = siteEntries.filter(entry => matchesQuery(entry, query));
+  const seen = new Set<string>();
+  const merged = [...local, ...found].filter(entry => !seen.has(entry.uuid) && !!seen.add(entry.uuid));
+  // Another site's login is never offered inside a frame from another site.
+  const offered = merged.filter(entry => siteIds.has(entry.uuid) || !crossFrame).slice(0, 6);
+  selectables = selectables.slice(0, resultsStart());
+  selected = -1;
+  resultsEl.replaceChildren();
+  if (!offered.length) {
+    resultsEl.append(node('p', 'empty no-results', t(language, 'noResults')));
+  } else {
+    for (const entry of offered) resultsEl.append(resultRow(entry, siteIds.has(entry.uuid)));
+  }
+  paintSelection();
+  reportHeight();
+}
+
+function clearSearch(): void {
+  clearTimeout(searchTimer);
+  searchSeq += 1;
+  if (searchInput) searchInput.value = '';
+  resultsEl?.replaceChildren();
+  selectables = selectables.slice(0, resultsStart());
+  clearConfirm();
+  reportHeight();
+}
+
+/** A search box over the whole vault; matches for another site ask before filling. */
+function searchBox(siteEntries: EntrySummary[]): HTMLElement {
+  const box = node('div', 'search-box');
+  const input = node('input', 'search-input');
+  input.type = 'search';
+  input.id = 'menu-search';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.placeholder = t(language, 'searchQafl');
+  input.setAttribute('aria-label', t(language, 'searchLabel'));
+  input.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    clearConfirm();
+    const query = input.value.trim();
+    if (!query) {
+      clearSearch();
+      return;
+    }
+    searchTimer = setTimeout(() => void runSearch(query, siteEntries), 120);
+  });
+  searchInput = input;
+  resultsEl = node('div', 'search-results');
+  resultsEl.setAttribute('role', 'group');
+  box.append(input);
+  selectables.push({ element: box, activate: () => input.focus() });
+  const wrap = node('div', 'search-wrap', box, resultsEl);
+  return wrap;
 }
 
 function divider(): HTMLElement {
@@ -411,6 +537,10 @@ async function renderLocked(): Promise<void> {
 
 async function load(): Promise<void> {
   clearInterval(otpTimer);
+  clearTimeout(searchTimer);
+  searchSeq += 1;
+  resultsEl = undefined;
+  searchInput = undefined;
   selectables = [];
   selected = -1;
   entriesEl.replaceChildren();
@@ -444,7 +574,8 @@ async function load(): Promise<void> {
       }
       if (match.mode === 'none') entriesEl.append(node('p', 'empty save-later', t(language, 'saveAfterSignIn')));
       if (match.mode !== 'open' && match.others.length) entriesEl.append(otherAccountsRow(match.others));
-      entriesEl.append(divider(), searchRow());
+      entriesEl.append(divider());
+      entriesEl.append(searchBox([...match.matches, ...match.others]));
     }
   } catch {
     entriesEl.replaceChildren(node('p', 'empty', t(language, 'error')));
@@ -480,9 +611,11 @@ window.addEventListener('message', event => {
 document.addEventListener('keydown', event => {
   // isTrusted is forwarded with Enter activation; the content script's gate
   // refuses untrusted selection. Arrows/Esc only move or close.
+  const inSearch = !!searchInput && event.target === searchInput;
   if (event.key === 'Escape') {
     event.preventDefault();
     if (confirmEl) clearConfirm();
+    else if (searchInput?.value) clearSearch();
     else closeMenu();
     return;
   }
@@ -493,8 +626,17 @@ document.addEventListener('keydown', event => {
   } else if (event.key === 'ArrowUp') {
     event.preventDefault();
     moveSelection(-1);
+  } else if (event.key === 'Enter' && inSearch) {
+    // Enter in the box takes the highlighted result, else the first one.
+    event.preventDefault();
+    const start = resultsStart();
+    const pick = selected >= start ? selected : (selectables.length > start ? start : -1);
+    if (pick >= 0) selectables[pick]?.activate(event.isTrusted);
   } else if (event.key === 'Enter' && selected >= 0) {
     event.preventDefault();
     selectables[selected]?.activate(event.isTrusted);
+  } else if (searchInput && !inSearch && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    // Typing anywhere in the menu starts a search.
+    searchInput.focus();
   }
 });

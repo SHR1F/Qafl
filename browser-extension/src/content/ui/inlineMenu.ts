@@ -292,7 +292,10 @@ function onMessage(event: MessageEvent): void {
     const confirmed = data.confirmed === true;
     if (data.type === 'qafl:menu-select' && typeof data.uuid === 'string') {
       menu.hooks.onSelect?.(menu.anchor);
-      notifyBackground({ type: 'menuSelect', token: menu.token, uuid: data.uuid, isTrusted, confirmed });
+      // A login saved for another site travels marked as such; the
+      // background fills it only when confirmed, and never presses for it.
+      const otherSite = data.otherSite === true;
+      notifyBackground({ type: 'menuSelect', token: menu.token, uuid: data.uuid, isTrusted, confirmed, otherSite });
     } else if (data.type === 'qafl:menu-generated' && typeof data.password === 'string') {
       menu.hooks.onSelect?.(menu.anchor);
       notifyBackground({ type: 'menuUseGenerated', token: menu.token, password: data.password, isTrusted, confirmed });

@@ -323,6 +323,50 @@ describe('router page events and menu relays', () => {
   });
 });
 
+describe('router: a login found by search for another site', () => {
+  const elsewhere: EntrySummary = { ...summary, uuid: 'u9', url: 'https://other.example/login', username: 'carol' };
+
+  async function openMenu(deps: RouterDeps, token: string, frameId = 6, url = tabUrl) {
+    const origin = new URL(url).origin;
+    await handleMessage({ type: 'menuOpen', token, kind: 'password', url },
+      contentSender({ frameId, url, origin, tab: { id: 42, url } }), deps);
+  }
+
+  it('is filled once the person confirmed it, and never pressed for them', async () => {
+    const { deps, session, sendToFrame } = setup();
+    session.summaryFor.mockImplementation(((uuid: string) => (uuid === 'u9' ? elsewhere : summary)) as never);
+    session.entrySecrets.mockImplementation(async (uuid: string) => ({ uuid, username: 'carol', password: 'fixture-secret' }));
+    await openMenu(deps, 'tok-other-1');
+    expect(await handleMessage(
+      { type: 'menuSelect', token: 'tok-other-1', uuid: 'u9', isTrusted: true, confirmed: true, otherSite: true }, menuSender, deps,
+    )).toEqual({ ok: true });
+    expect(sendToFrame).toHaveBeenCalledExactlyOnceWith(42, 6, {
+      type: 'fill', uuid: 'u9', username: 'carol', password: 'fixture-secret',
+    });
+  });
+
+  it('is refused without the confirm, without the other-site mark, and on a page that is not secure', async () => {
+    const { deps, session, sendToFrame } = setup();
+    session.summaryFor.mockImplementation(((uuid: string) => (uuid === 'u9' ? elsewhere : summary)) as never);
+    await openMenu(deps, 'tok-other-2');
+    expect(await handleMessage(
+      { type: 'menuSelect', token: 'tok-other-2', uuid: 'u9', isTrusted: true, otherSite: true }, menuSender, deps,
+    )).toMatchObject({ ok: false });
+    await openMenu(deps, 'tok-other-3');
+    // Without the mark, a login for another site still never fills here.
+    expect(await handleMessage(
+      { type: 'menuSelect', token: 'tok-other-3', uuid: 'u9', isTrusted: true, confirmed: true }, menuSender, deps,
+    )).toMatchObject({ ok: false });
+    const plain = 'http://app.example/sign-in';
+    await openMenu(deps, 'tok-other-4', 6, plain);
+    expect(await handleMessage(
+      { type: 'menuSelect', token: 'tok-other-4', uuid: 'u9', isTrusted: true, confirmed: true, otherSite: true },
+      { ...menuSender, tab: { id: 42, url: plain } }, deps,
+    )).toMatchObject({ ok: false });
+    expect(sendToFrame).not.toHaveBeenCalled();
+  });
+});
+
 describe('router passkey relay', () => {
   const publicKey = { challenge: 'AAECAwQFBgcICQoLDA0ODw', rpId: 'app.example', allowCredentials: [] };
 

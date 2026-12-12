@@ -561,14 +561,21 @@ async function handleMenuMessage(
       const uuid = boundedString(message.uuid, 128);
       if (!uuid || message.isTrusted !== true) return false;
       if (session.crossOrigin && message.confirmed !== true) return false;
+      // A login found by search for another site: only after the person
+      // confirmed it on the menu's own bar, only in the page's own frame,
+      // only for a login (never a code), and never pressed for them.
+      const otherSite = message.otherSite === true;
+      if (otherSite && (message.confirmed !== true || session.crossOrigin || session.kind === 'otp')) return false;
       // A choice consumes the menu: one token, one fill.
       await menus.delete(token);
       const kind = session.kind === 'otp' ? 'otp' : 'login';
       const summary = await summaryOf(deps, uuid, session.url);
-      const submit = kind === 'login' && !!deps.autoSignIn && await deps.autoSignIn.allowed(session.url, summary);
+      const submit = !otherSite && kind === 'login' && !!deps.autoSignIn && await deps.autoSignIn.allowed(session.url, summary);
       const startedAt = Date.now();
-      const outcome = await deps.filler.fillFrameDetailed(session.tabId, session.frameId, session.url, uuid, kind, submit);
-      if (outcome.filled && kind === 'login') {
+      const outcome = await deps.filler.fillFrameDetailed(
+        session.tabId, session.frameId, session.url, uuid, kind, submit, otherSite ? { otherSite: true } : undefined,
+      );
+      if (outcome.filled && kind === 'login' && !otherSite) {
         await notePick(deps, session.tabId, session.url, uuid);
         // Only a fill that was asked to press a button can start a run.
         if (summary) {

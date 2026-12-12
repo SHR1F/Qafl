@@ -15,6 +15,11 @@
 
 export const en = {
   searchQafl: 'Search Qafl…',
+  searchLabel: 'Search all your logins',
+  noResults: 'Nothing found',
+  otherSite: 'Other site',
+  otherSiteFill: 'This login is saved for {saved}. Fill it on {site}?',
+  fillHere: 'Fill here',
   strongPassword: 'Use a strong password',
   generateAnother: 'Generate another password',
   fillCode: 'Fill code',
@@ -37,6 +42,11 @@ export const en = {
 
 export const ar: Record<keyof typeof en, string> = {
   searchQafl: 'بحث في قفل…',
+  searchLabel: 'ابحث في كل بيانات دخولك',
+  noResults: 'لم يُعثر على شيء',
+  otherSite: 'موقع آخر',
+  otherSiteFill: 'بيانات الدخول هذه محفوظة لـ {saved}. هل تملؤها في {site}؟',
+  fillHere: 'املأ هنا',
   strongPassword: 'استخدم كلمة مرور قوية',
   generateAnother: 'إنشاء كلمة مرور أخرى',
   fillCode: 'ملء الرمز',
