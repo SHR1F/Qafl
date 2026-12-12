@@ -224,3 +224,11 @@ svg.ring .ring-arc { stroke: var(--accent); }
   color: var(--text-primary); box-shadow: 0 4px 16px color-mix(in srgb, var(--text-primary) 12%, transparent); pointer-events: none; text-align: center;
 }
 #popup-toast[data-error="true"] { color: var(--danger); }
+
+/* "Report a problem on this site": a quiet link under the lists. */
+.home-footer { display: flex; justify-content: center; padding: 10px 12px 6px; }
+.report-site-link {
+  background: transparent; border: 0; padding: 4px 8px; border-radius: 6px;
+  color: var(--text-secondary); font: inherit; font-size: 12px; cursor: pointer;
+}
+.report-site-link:hover, .report-site-link:focus-visible { color: var(--text-primary); background: var(--accent-subtle); }

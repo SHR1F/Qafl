@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Discord (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px;background:#313338;color:#ddd}input{display:block;width:400px;height:40px;margin:6px 0}.err{color:#f66}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure: a form whose fields the framework draws again on the first
+     input (new elements, same names), as controlled inputs with a key
+     change do. A fill must land in the field that is there afterwards. -->
+<form id="dc-form"><div id="fields"></div>
+  <div class="err" id="dc-err" hidden>Login or password is invalid.</div>
+  <button type="button">Forgot your password?</button>
+  <button type="submit" id="dc-submit"><div>Log In</div></button>
+  <p>Need an account? <a href="#">Register</a></p>
+</form>
+<script>
+  QaflFixture.accounts('discord');
+  const values = { email: '', password: '' };
+  let drawn = 0;
+  function draw() {
+    drawn++;
+    document.getElementById('fields').innerHTML = `
+      <label for="uid_${drawn}_e">Email or Phone Number</label>
+      <input id="uid_${drawn}_e" name="email" type="text" autocomplete="off" aria-label="Email or Phone Number" value="">
+      <label for="uid_${drawn}_p">Password</label>
+      <input id="uid_${drawn}_p" name="password" type="password" autocomplete="off" aria-label="Password" value="">`;
+    const email = document.querySelector('input[name=email]');
+    const password = document.querySelector('input[name=password]');
+    email.value = values.email; password.value = values.password;
+    for (const input of [email, password]) {
+      input.addEventListener('input', () => {
+        values[input.name] = input.value;
+        if (drawn === 1) { const focused = document.activeElement && document.activeElement.name; draw(); if (focused) document.querySelector(`input[name=${focused}]`).focus(); }
+      });
+    }
+  }
+  draw();
+  document.getElementById('dc-form').addEventListener('submit', event => {
+    event.preventDefault();
+    QaflFixture.submits();
+    const email = document.querySelector('input[name=email]').value;
+    const password = document.querySelector('input[name=password]').value;
+    if (QaflFixture.check(email, password)) QaflFixture.signedIn('discord', email);
+    else QaflFixture.wrong(document.getElementById('dc-err'));
+  });
+</script>
+</body></html>

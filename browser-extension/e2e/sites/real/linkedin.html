@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>LinkedIn Login (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}input[type=text],input[type=password]{display:block;width:320px;height:52px;margin:6px 0}.err{color:#c00}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure: social sign-in buttons above a one-page form with
+     floating labels after the fields and a "Sign in" submit button. -->
+<button type="button" class="alternate-signin__btn">Continue with Google</button>
+<button type="button" class="alternate-signin__btn">Sign in with Apple</button>
+<form class="login__form" action="/checkpoint/lg/login-submit" method="post" novalidate id="li-form">
+  <input name="csrfToken" value="fixture" type="hidden">
+  <div class="form__input--floating"><input id="username" name="session_key" type="text" autocomplete="username" required><label for="username">Email or phone</label></div>
+  <div class="form__input--floating"><input id="password" name="session_password" type="password" autocomplete="current-password" required><label for="password">Password</label>
+    <span id="password-visibility-toggle" role="button" tabindex="0">show</span></div>
+  <div class="err" id="error-for-password" hidden>Wrong password. Try again or use a sign-in link.</div>
+  <a href="#">Forgot password?</a>
+  <button class="btn__primary--large from__button--floating" data-litms-control-urn="login-submit" type="submit" aria-label="Sign in">Sign in</button>
+</form>
+<script>
+  QaflFixture.accounts('linkedin');
+  document.getElementById('li-form').addEventListener('submit', event => {
+    event.preventDefault();
+    QaflFixture.submits();
+    const account = document.getElementById('username').value;
+    if (QaflFixture.check(account, document.getElementById('password').value)) QaflFixture.signedIn('linkedin', account);
+    else QaflFixture.wrong(document.getElementById('error-for-password'));
+  });
+</script>
+</body></html>

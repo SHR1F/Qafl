@@ -143,6 +143,8 @@ export interface Requests {
   saveLogin: { req: { draft: SaveDraft; title: string; groupUuid?: string }; res: { saved: boolean } };
   neverSave: { req: { site: string }; res: {} };
   getSettings: { req: {}; res: Settings };
+  /** A description of the tab's sign-in structure, with no values, for the person to copy. */
+  siteReport: { req: { tabId: number }; res: { text: string } };
   setSettings: { req: { patch: Partial<Settings> }; res: Settings };
 }
 
@@ -155,7 +157,9 @@ export type BackgroundEvent =
   | { type: 'sessionChanged'; session: SessionState }
   | { type: 'saveDraft'; draft: SaveDraft } // to the top frame of the tab: show the save/update prompt
   | { type: 'fill'; uuid: string; username?: string; password?: string; totp?: string; submit?: boolean } // to the frame that asked
-  | { type: 'fillGenerated'; password: string };
+  | { type: 'fillGenerated'; password: string }
+  /** Ask a frame for its sign-in structure ("Report a problem on this site"); answered with text. */
+  | { type: 'describe' };
 
 /** Events a content script sends about the page (fire-and-forget). */
 export type PageEvent =

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Facebook - log in or sign up (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}input[type=text],input[type=password]{display:block;width:330px;height:48px;margin:6px 0;font-size:17px}.err{color:#c00}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure: one form, "Email address or phone number" and password by
+     placeholder only, a named "Log in" button and a Create new account
+     button next to it. -->
+<form id="login_form" action="/login/?privacy_mutation_token=fixture" method="post">
+  <input type="hidden" name="jazoest" value="2900">
+  <input type="hidden" name="lsd" value="fixture">
+  <input type="text" class="inputtext" name="email" id="email" placeholder="Email address or phone number" autofocus aria-label="Email address or phone number">
+  <input type="password" class="inputtext" name="pass" id="pass" placeholder="Password" aria-label="Password">
+  <div class="err" id="err" hidden>The password you've entered is incorrect.</div>
+  <button value="1" class="_42ft" name="login" type="submit" id="u_0_5">Log in</button>
+  <a href="#">Forgotten password?</a>
+  <a role="button" class="_42ft" href="#">Create new account</a>
+</form>
+<script>
+  QaflFixture.accounts('facebook');
+  document.getElementById('login_form').addEventListener('submit', event => {
+    event.preventDefault();
+    QaflFixture.submits();
+    const account = document.getElementById('email').value;
+    if (QaflFixture.check(account, document.getElementById('pass').value)) QaflFixture.signedIn('facebook', account);
+    else QaflFixture.wrong(document.getElementById('err'));
+  });
+</script>
+</body></html>

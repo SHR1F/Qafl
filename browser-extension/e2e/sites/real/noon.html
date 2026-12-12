@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><title>تسجيل الدخول | نون (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}input{display:block;width:320px;height:44px;margin:8px 0}.err{color:#c00}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure (Arabic, right-to-left): email or phone and "متابعة", then
+     in place the account shown and the password with "تسجيل الدخول". -->
+<h1>مرحبًا</h1>
+<div class="auth" id="noon-auth">
+  <div id="noon-step1">
+    <label for="emailInput">البريد الإلكتروني أو رقم الهاتف</label>
+    <input id="emailInput" type="text" name="email" autocomplete="username" dir="ltr">
+    <button type="button">المتابعة باستخدام جوجل</button>
+    <button type="button" id="noon-continue">متابعة</button>
+  </div>
+  <div id="noon-step2" hidden>
+    <p class="userEmail" id="noon-shown" dir="ltr"></p>
+    <label for="passwordInput">كلمة المرور</label>
+    <input id="passwordInput" type="password" name="password" autocomplete="current-password" dir="ltr">
+    <p class="err" id="noon-err" hidden>كلمة المرور غير صحيحة</p>
+    <a href="#">نسيت كلمة المرور؟</a>
+    <button type="button" id="noon-login">تسجيل الدخول</button>
+  </div>
+</div>
+<script>
+  QaflFixture.accounts('noon');
+  let account = '';
+  document.getElementById('noon-continue').addEventListener('click', () => {
+    account = document.getElementById('emailInput').value.trim();
+    if (!account) return;
+    setTimeout(() => {
+      document.getElementById('noon-step1').hidden = true;
+      document.getElementById('noon-step2').hidden = false;
+      document.getElementById('noon-shown').textContent = account;
+    }, 300);
+  });
+  document.getElementById('noon-login').addEventListener('click', () => {
+    QaflFixture.submits();
+    if (QaflFixture.check(account, document.getElementById('passwordInput').value)) QaflFixture.signedIn('noon', account);
+    else QaflFixture.wrong(document.getElementById('noon-err'));
+  });
+</script>
+</body></html>

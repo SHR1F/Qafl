@@ -19,6 +19,7 @@ import { mountRows, type MountedRows, type RowHandlers } from './results';
 
 export interface HomeHandlers extends RowHandlers {
   onSaveLogin(): void;
+  onReportSite?(): void;
 }
 
 const SECTION_LIMIT = 5;
@@ -77,6 +78,14 @@ export function renderHome(
   section([env.t('otherAccounts')], (home.otherAccounts ?? []).slice(0, SECTION_LIMIT), 'section-other-accounts');
   section([env.t('favorites')], home.favorites.slice(0, SECTION_LIMIT), 'section-favorites');
   section([env.t('recentlyUsed')], home.recent.slice(0, SECTION_LIMIT), 'section-recent');
+
+  if (home.site && handlers.onReportSite) {
+    const report = el('button', 'report-site-link', env.t('reportSite'));
+    report.type = 'button';
+    report.title = env.t('reportSiteHint');
+    report.addEventListener('click', () => handlers.onReportSite?.());
+    container.append(el('div', 'home-footer', report));
+  }
 
   return {
     ensureVisible(index: number) {

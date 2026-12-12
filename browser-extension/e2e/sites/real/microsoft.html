@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in to your Microsoft account (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}input[type=email],input[type=password]{display:block;width:320px;height:36px;margin:8px 0}
+.moveOffScreen{position:absolute;left:-9999px}.err{color:#c00}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure: one form, loginfmt then passwd in place, an identity banner
+     (#displayName) on the password step, submit inputs "Next"/"Sign in",
+     then a "Stay signed in?" page that must not be answered for the user. -->
+<form name="f1" id="i0281" method="post" action="/real/microsoft.html" novalidate>
+  <div id="loginHeader"><div role="heading">Sign in</div></div>
+  <div id="step-email">
+    <input type="email" name="loginfmt" id="i0116" autocomplete="username" placeholder="Email, phone, or Skype" aria-label="Enter your email, phone, or Skype.">
+    <a href="#" id="signup">No account? Create one!</a>
+    <input type="submit" id="idSIButton9" value="Next">
+  </div>
+  <div id="step-password" hidden>
+    <div class="identityBanner"><button type="button" class="backButton" aria-label="Back">←</button><div id="displayName" class="identity"></div></div>
+    <input type="password" name="passwd" id="i0118" autocomplete="current-password" placeholder="Password" aria-label="Enter the password">
+    <div class="err" id="passwordError" hidden>Your account or password is incorrect.</div>
+    <a href="#" id="idA_PWD_ForgotPassword">Forgot password?</a>
+    <input type="submit" id="idSIButton9b" value="Sign in">
+  </div>
+</form>
+<div id="kmsi" hidden><div role="heading">Stay signed in?</div><input type="button" value="No"><input type="button" id="kmsiYes" value="Yes"></div>
+<script>
+  QaflFixture.accounts('microsoft');
+  let account = '';
+  document.getElementById('i0281').addEventListener('submit', event => {
+    event.preventDefault();
+    if (!document.getElementById('step-email').hidden) {
+      account = document.getElementById('i0116').value.trim();
+      if (!account) return;
+      document.getElementById('i0116').classList.add('moveOffScreen');
+      document.getElementById('step-email').hidden = true;
+      document.getElementById('step-password').hidden = false;
+      document.getElementById('displayName').textContent = account;
+      document.getElementById('displayName').title = account;
+      return;
+    }
+    QaflFixture.submits();
+    const password = document.getElementById('i0118').value;
+    if (QaflFixture.check(account, password)) {
+      document.getElementById('i0281').hidden = true;
+      document.getElementById('kmsi').hidden = false;
+      QaflFixture.state({ signedIn: QaflFixture.normal(account) });
+    } else QaflFixture.wrong(document.getElementById('passwordError'));
+  });
+</script>
+</body></html>

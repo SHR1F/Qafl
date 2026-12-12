@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign In (fixture frame)</title>
+<style>body{font-family:system-ui,sans-serif;margin:16px}input{display:block;width:300px;height:40px;margin:6px 0}.err{color:#c00}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure: email, then an arrow button labelled "Continue"; the
+     password field appears under it in the same form; no <form> action. -->
+<div class="signin-form" id="sign-in-form">
+  <input type="text" id="account_name_text_field" autocomplete="username" aria-label="Email or Phone Number" can-field="accountName">
+  <div id="password-row" hidden>
+    <input type="password" id="password_text_field" autocomplete="current-password" aria-label="Password" can-field="password">
+  </div>
+  <div class="err" id="errMsg" hidden>Check the account information you entered and try again.</div>
+  <label><input type="checkbox" id="remember-me"> Keep me signed in</label>
+  <button id="sign-in" class="si-button" aria-label="Continue" type="button"><svg width="16" height="16" aria-hidden="true"><path d="M2 8h12"/></svg></button>
+  <a href="#" id="forgot">Forgot password?</a>
+</div>
+<script>
+  QaflFixture.accounts('apple');
+  let account = '';
+  document.getElementById('sign-in').addEventListener('click', () => {
+    const row = document.getElementById('password-row');
+    if (row.hidden) {
+      account = document.getElementById('account_name_text_field').value.trim();
+      if (!account) return;
+      document.getElementById('account_name_text_field').readOnly = true;
+      setTimeout(() => { row.hidden = false; }, 300);
+      return;
+    }
+    QaflFixture.submits();
+    if (QaflFixture.check(account, document.getElementById('password_text_field').value)) {
+      parent.postMessage({ type: 'fixture-signed-in', account: QaflFixture.normal(account) }, '*');
+      QaflFixture.state({ signedIn: QaflFixture.normal(account) });
+    } else QaflFixture.wrong(document.getElementById('errMsg'));
+  });
+</script>
+</body></html>

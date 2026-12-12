@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>QNB Internet Banking (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}input{display:block;width:300px;height:36px;margin:6px 0}.err{color:#c00}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure: user name and password on one page, then a one-time code
+     page (six digits). The item has a code, so it is filled and sent. -->
+<form id="qnb-form" method="post" action="/ib/login">
+  <label for="qnb-user">User Name</label>
+  <input id="qnb-user" name="username" type="text" autocomplete="username">
+  <label for="qnb-pass">Password</label>
+  <input id="qnb-pass" name="password" type="password" autocomplete="current-password">
+  <p class="err" id="qnb-err" hidden>Invalid login</p>
+  <button type="submit">Login</button>
+</form>
+<form id="qnb-otp" method="post" action="/ib/otp" hidden>
+  <label for="qnb-code">Enter the verification code sent to your phone</label>
+  <input id="qnb-code" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+  <button type="submit">Verify</button>
+</form>
+<script>
+  QaflFixture.accounts('qnb');
+  let account = '';
+  document.getElementById('qnb-form').addEventListener('submit', event => {
+    event.preventDefault();
+    QaflFixture.submits();
+    account = document.getElementById('qnb-user').value;
+    if (!QaflFixture.check(account, document.getElementById('qnb-pass').value)) return QaflFixture.wrong(document.getElementById('qnb-err'));
+    document.getElementById('qnb-form').remove();
+    document.getElementById('qnb-otp').hidden = false;
+  });
+  document.getElementById('qnb-otp').addEventListener('submit', event => {
+    event.preventDefault();
+    if (/^\d{6}$/.test(document.getElementById('qnb-code').value)) QaflFixture.signedIn('qnb', account);
+  });
+</script>
+</body></html>

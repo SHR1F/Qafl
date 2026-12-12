@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Checkout (fixture merchant)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- A merchant checkout that opens the payment provider's sign-in in a popup window. -->
+<h1>Your order</h1>
+<button type="button" id="pay-with-paypal">Pay with PayPal</button>
+<script>
+  document.getElementById('pay-with-paypal').addEventListener('click', () => {
+    window.open('https://paypal.qafl.test:{{PORT}}/real/paypal-login.html', 'qafl-popup', 'popup,width=480,height=640');
+  });
+  window.addEventListener('message', event => {
+    if (event.data && event.data.type === 'fixture-signed-in') QaflFixture.signedIn('paypal', event.data.account);
+  });
+</script>
+</body></html>

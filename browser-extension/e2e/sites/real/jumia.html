@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><title>جوميا - تسجيل الدخول (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}input{display:block;width:320px;height:44px;margin:8px 0}.err{color:#c00}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure (Arabic): one form, labels only, "تسجيل الدخول" submit, and
+     "إنشاء حساب" next to it. -->
+<form method="post" action="/customer/account/login/" id="jm-form">
+  <label for="input_identifierValue">البريد الإلكتروني أو رقم الموبايل</label>
+  <input id="input_identifierValue" name="identifierValue" type="text" dir="ltr">
+  <label for="input_password">كلمة المرور</label>
+  <input id="input_password" name="password" type="password" dir="ltr">
+  <p class="err" id="jm-err" hidden>بيانات الدخول غير صحيحة</p>
+  <button type="submit" id="jm-submit">تسجيل الدخول</button>
+  <a href="#" role="button">إنشاء حساب</a>
+</form>
+<script>
+  QaflFixture.accounts('jumia');
+  document.getElementById('jm-form').addEventListener('submit', event => {
+    event.preventDefault();
+    QaflFixture.submits();
+    const user = document.getElementById('input_identifierValue').value;
+    if (QaflFixture.check(user, document.getElementById('input_password').value)) QaflFixture.signedIn('jumia', user);
+    else QaflFixture.wrong(document.getElementById('jm-err'));
+  });
+</script>
+</body></html>

@@ -14,7 +14,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import { collectInputs, collectMatching } from './detect/collect';
-import { detectIntent, safeFormDestination } from './detect/form';
+import { controlLabel, detectIntent, safeFormDestination } from './detect/form';
 import type { FormFields } from './detect/form';
 import { hintsOf, hits } from './detect/lexicon';
 
@@ -75,9 +75,8 @@ function shown(element: Element): boolean {
 }
 
 function controlText(control: HTMLElement): string {
-  return [control.textContent, control.getAttribute('aria-label'), control.getAttribute('title'),
-    control instanceof HTMLInputElement ? control.value : '', control.getAttribute('data-testid') ?? '',
-    control.id].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  return [controlLabel(control), control.getAttribute('data-testid') ?? '', control.id]
+    .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
 }
 
 function disabled(control: HTMLElement): boolean {

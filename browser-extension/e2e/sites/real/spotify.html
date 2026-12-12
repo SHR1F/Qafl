@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Log in - Spotify (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}input{display:block;width:320px;height:44px;margin:8px 0}.err{color:#c00}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure: social sign-in buttons, then a form drawn without <form>
+     submit semantics: the button is type=button and the page handles it. -->
+<button type="button" data-testid="google-login">Continue with Google</button>
+<button type="button" data-testid="facebook-login">Continue with Facebook</button>
+<div id="login-block">
+  <label for="login-username">Email or username</label>
+  <input id="login-username" type="text" autocapitalize="off" autocomplete="username" data-testid="login-username">
+  <label for="login-password">Password</label>
+  <input id="login-password" type="password" autocomplete="current-password" data-testid="login-password">
+  <button type="button" aria-label="Show password" id="eye">👁</button>
+  <div class="err" id="sp-err" hidden>Incorrect username or password.</div>
+  <button id="login-button" type="button" data-testid="login-button"><span>Log In</span></button>
+  <a href="#">Forgot your password?</a>
+</div>
+<script>
+  QaflFixture.accounts('spotify');
+  document.getElementById('login-button').addEventListener('click', () => {
+    QaflFixture.submits();
+    const user = document.getElementById('login-username').value;
+    if (QaflFixture.check(user, document.getElementById('login-password').value)) QaflFixture.signedIn('spotify', user);
+    else QaflFixture.wrong(document.getElementById('sp-err'));
+  });
+</script>
+</body></html>

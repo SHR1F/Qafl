@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Amazon Sign-In (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}input[type=email],input[type=password]{display:block;width:300px;height:31px;margin:6px 0}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure: two pages. Page one: email or mobile, Continue (input
+     submit) posting to a new page. Page two: the email printed beside
+     "Change", a hidden email field, the password and Sign in. -->
+<h1>Sign in</h1>
+<form name="signIn" method="get" action="/real/amazon-password.html" novalidate>
+  <label for="ap_email">Email or mobile phone number</label>
+  <input type="email" maxlength="128" id="ap_email" name="email" autocomplete="username">
+  <span class="a-button"><input id="continue" class="a-button-input" type="submit" aria-labelledby="continue-announce"><span id="continue-announce">Continue</span></span>
+  <p>New to Amazon? <a href="#">Create your Amazon account</a></p>
+</form>
+<script>QaflFixture.accounts('amazon');</script>
+</body></html>

@@ -283,6 +283,16 @@ export class Filler {
     }
   }
 
+  /** A frame's sign-in structure as text (never values); '' when it has no content script. */
+  async describeFrame(tabId: number, frameId: number): Promise<string> {
+    try {
+      const reply = await this.deps.sendToFrame(tabId, frameId, { type: 'describe' });
+      return typeof reply === 'string' ? reply.slice(0, 20_000) : '';
+    } catch {
+      return '';
+    }
+  }
+
   async fillGeneratedFrame(tabId: number, frameId: number, password: string): Promise<boolean> {
     try {
       return filledReply(await this.deps.sendToFrame(tabId, frameId, { type: 'fillGenerated', password }));
