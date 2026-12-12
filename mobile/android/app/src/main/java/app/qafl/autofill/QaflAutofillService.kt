@@ -74,7 +74,8 @@ class QaflAutofillService : AutofillService() {
         val label = target.webHost ?: appLabel(packageName)
         val fillIds = listOfNotNull(form.username, form.password, form.otp)
         // Room on the strip for items, keeping the last slot for "Open Qafl".
-        val room = ((inline?.maxSuggestions ?: 0) - 1).takeIf { it > 0 }?.coerceAtMost(MAX_ITEMS) ?: MAX_ITEMS
+        val inlineMax = if (Build.VERSION.SDK_INT >= 30) inline?.maxSuggestions ?: 0 else 0
+        val room = (inlineMax - 1).takeIf { it > 0 }?.coerceAtMost(MAX_ITEMS) ?: MAX_ITEMS
         var index = 0
         if (open == null) {
             // Locked: one suggestion that opens the sheet; after the fingerprint it fills
