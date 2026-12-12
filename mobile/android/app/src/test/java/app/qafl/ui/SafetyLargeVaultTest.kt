@@ -59,9 +59,20 @@ class SafetyLargeVaultTest(private val variant: ScreenshotVariant, private val c
     @Before
     fun look() = variant.apply()
 
+    /** Opens the made-up vault and returns its list and Safety report, then locks it. */
+    private fun openLargeVault(): Pair<List<ItemSummary>, SafetyView> {
+        val path = System.getProperty("qafl.largeVault") ?: error("qafl.largeVault is not set")
+        val vault = QaflVault.unlock(File(path).readBytes(), "large".toByteArray(), null, 256uL)
+        try {
+            return vault.items() to vault.safety(System.currentTimeMillis() / 1000)
+        } finally {
+            vault.lock()
+        }
+    }
+
     @Test
     fun opensScrollsToTheEndAndOpensTheLastItem() {
-        val (items, safety) = data
+        val (items, safety) = openLargeVault()
         val groups = safetyGroups(items, safety, check)
         assertTrue("the large vault flags items for $check", groups.isNotEmpty())
         var opened: String? = null
@@ -77,15 +88,6 @@ class SafetyLargeVaultTest(private val variant: ScreenshotVariant, private val c
     }
 
     companion object {
-        /** The vault, opened once per test class loader; it holds made-up data only. */
-        private val data: Pair<List<ItemSummary>, SafetyView> by lazy {
-            val path = System.getProperty("qafl.largeVault") ?: error("qafl.largeVault is not set")
-            val vault = QaflVault.unlock(File(path).readBytes(), "large".toByteArray(), null, 256uL)
-            val pair = vault.items() to vault.safety(System.currentTimeMillis() / 1000)
-            vault.lock()
-            pair
-        }
-
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1}")
         fun params(): List<Array<Any>> =
