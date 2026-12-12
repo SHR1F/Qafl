@@ -29,6 +29,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import app.qafl.ui.components.groupedRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -351,34 +356,47 @@ fun SafetyListScreen(
     onOpen: (ItemSummary) -> Unit,
 ) {
     val c = Qafl.colors
-    Column(
+    // Lazy: only the rows on screen exist, so a check with hundreds of items opens at
+    // once. An item can sit in more than one group, so a key is its group and its id.
+    LazyColumn(
         Modifier
             .fillMaxSize()
             .background(c.screen)
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .safeDrawingPadding(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
     ) {
-        BarRow { GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = 24.dp, directional = true) }
-        Text(title, style = Qafl.type.largeTitle.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.text, modifier = Modifier.semantics { heading() })
-        Text(explanation, style = Qafl.type.subtitle, color = c.textSecondary)
+        item(key = "bar") {
+            BarRow { GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = 24.dp, directional = true) }
+        }
+        item(key = "title") {
+            Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(title, style = Qafl.type.largeTitle.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.text, modifier = Modifier.semantics { heading() })
+                Text(explanation, style = Qafl.type.subtitle, color = c.textSecondary)
+            }
+        }
         groups.forEachIndexed { g, group ->
-            app.qafl.ui.components.GroupCard {
-                group.forEachIndexed { i, item ->
-                    app.qafl.ui.components.ItemRow(
-                        item = item,
-                        onOpen = { onOpen(item) },
-                        onLongPress = { onOpen(item) },
-                        onCopy = { onOpen(item) },
-                        modifier = Modifier.testTag(safetyRowTag(g, i)),
-                        showDivider = i > 0,
-                    )
-                }
+            item(key = "gap$g") { Spacer(Modifier.height(14.dp)) }
+            itemsIndexed(group, key = { i, item -> safetyRowKey(g, i, item.id) }) { i, item ->
+                app.qafl.ui.components.ItemRow(
+                    item = item,
+                    onOpen = { onOpen(item) },
+                    onLongPress = { onOpen(item) },
+                    onCopy = { onOpen(item) },
+                    modifier = Modifier
+                        .groupedRow(i == 0, i == group.lastIndex, c.card, c.hairline)
+                        .testTag(safetyRowTag(g, i)),
+                    showDivider = i > 0,
+                )
             }
         }
     }
 }
+
+/**
+ * The lazy key of a Safety row: unique even when the same item is listed in two groups,
+ * or twice in one (a vault with a repeated item id).
+ */
+fun safetyRowKey(group: Int, index: Int, id: String) = "g$group:$index:$id"
 
 /** Licences: Qafl's GPL and the fonts' OFL, read from the bundled files. */
 @Composable
