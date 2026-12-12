@@ -105,11 +105,35 @@ jobs:
           npm run build:firefox
           node -e "const m = require('./dist-firefox/manifest.json'); if (m.browser_specific_settings?.gecko?.id !== 'browser@qafl.app') { console.error('missing gecko id'); process.exit(1); } if (m.background?.service_worker) { console.error('service_worker must be absent'); process.exit(1); } if (m.key) { console.error('key must be absent'); process.exit(1); } if ((m.permissions ?? []).includes('offscreen')) { console.error('offscreen must be absent'); process.exit(1); }"
 
+      - name: Package the built extension
+        run: |
+          (cd dist && zip -qr ../qafl-browser-chromium.zip .)
+          (cd dist-firefox && zip -qr ../qafl-browser-firefox.zip .)
+
+      - name: Upload the built extension
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qafl-browser-extension-${{ github.sha }}
+          path: |
+            browser-extension/qafl-browser-chromium.zip
+            browser-extension/qafl-browser-firefox.zip
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Install Chromium for e2e
         run: npx playwright install --with-deps chromium
 
       - name: End-to-end tests (real Chromium)
         run: xvfb-run -a npm run e2e
+
+      - name: Upload extension screens
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qafl-extension-screens-${{ github.sha }}
+          path: browser-extension/e2e/test-results/screens
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload Playwright report
         if: failure()
