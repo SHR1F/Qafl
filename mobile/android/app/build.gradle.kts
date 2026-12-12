@@ -115,6 +115,21 @@ val makeSpeedFixture by tasks.registering(Exec::class) {
     doFirst { out.parentFile.mkdirs() }
 }
 
+// The realistic 640-item vault (about 360 items flagged by Safety, odd titles and
+// missing fields) that the Safety and list tests open. Written by a qafl-ffi example
+// from made-up data, so no vault sits in the repository.
+val largeFixture: File = qaflTestFixtures.resolve("large/large-640.kdbx")
+val makeLargeFixture by tasks.registering(Exec::class) {
+    group = "rust"
+    description = "Writes the 640-item test vault."
+    dependsOn(cargoHost)
+    workingDir = ffiDir
+    commandLine("cargo", "run", "--release", "--locked", "--quiet", "--example", "large_vault", "--", largeFixture.absolutePath)
+    inputs.file(ffiDir.resolve("examples/large_vault.rs"))
+    outputs.file(largeFixture)
+    doFirst { largeFixture.parentFile.mkdirs() }
+}
+
 // Robolectric's Android 15 runtime, fetched by Gradle (cached, with retries) rather
 // than by Robolectric itself at test time.
 val robolectricRuntime: Configuration by configurations.creating
@@ -202,11 +217,12 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
-                it.dependsOn(cargoHost, copyRobolectricRuntime)
+                it.dependsOn(cargoHost, copyRobolectricRuntime, makeLargeFixture)
                 it.systemProperty("robolectric.offline", "true")
                 it.systemProperty("robolectric.dependency.dir", robolectricJars.absolutePath)
                 it.systemProperty("jna.library.path", hostLibDir.absolutePath)
                 it.systemProperty("qafl.repoRoot", repoRoot.absolutePath)
+                it.systemProperty("qafl.largeVault", largeFixture.absolutePath)
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
                 it.maxHeapSize = "3g"
             }
@@ -226,7 +242,7 @@ kotlin {
 }
 
 tasks.named("preBuild") {
-    dependsOn(uniffiBindings, cargoNdk, copyFonts, copyTestFixtures, makeSpeedFixture)
+    dependsOn(uniffiBindings, cargoNdk, copyFonts, copyTestFixtures, makeSpeedFixture, makeLargeFixture)
 }
 
 roborazzi {
@@ -274,4 +290,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
 }

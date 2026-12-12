@@ -52,6 +52,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -337,6 +338,9 @@ fun LargeTypeScreen(label: String, value: String, onClose: () -> Unit) {
     }
 }
 
+/** The test tag of row [index] in group [group] of a Safety list. */
+fun safetyRowTag(group: Int, index: Int) = "safety-row-$group-$index"
+
 /** The items behind one Safety check. */
 @Composable
 fun SafetyListScreen(
@@ -359,7 +363,7 @@ fun SafetyListScreen(
         BarRow { GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = 24.dp, directional = true) }
         Text(title, style = Qafl.type.largeTitle.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.text, modifier = Modifier.semantics { heading() })
         Text(explanation, style = Qafl.type.subtitle, color = c.textSecondary)
-        for (group in groups) {
+        groups.forEachIndexed { g, group ->
             app.qafl.ui.components.GroupCard {
                 group.forEachIndexed { i, item ->
                     app.qafl.ui.components.ItemRow(
@@ -367,6 +371,7 @@ fun SafetyListScreen(
                         onOpen = { onOpen(item) },
                         onLongPress = { onOpen(item) },
                         onCopy = { onOpen(item) },
+                        modifier = Modifier.testTag(safetyRowTag(g, i)),
                         showDivider = i > 0,
                     )
                 }
