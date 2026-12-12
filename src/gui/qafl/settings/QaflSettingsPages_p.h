@@ -94,18 +94,24 @@ namespace Qafl::SettingsPages::detail
             void registerPage(const QString& title, const char* iconName, QScrollArea* page);
             void buildGeneralPage(QWidget* generalWidget, QWidget* generalContents);
             void buildAppearancePage(QWidget* generalWidget, QWidget* generalContents);
-            void buildSecurityPage(QWidget* securityWidget);
+            void buildSecurityPage(QWidget* securityWidget, QWidget* generalContents);
             void buildBrowserPage(QWidget* browserWidget);
             void attachBrowserWidget(QWidget* browserWidget);
+            void buildBrowserRows(QWidget* browserWidget);
             void buildBackupsPage(QWidget* generalWidget, QWidget* generalContents);
-            void buildImportExportPage();
+            void buildImportExportPage(QPushButton* importSettingsBtn,
+                                       QPushButton* exportSettingsBtn,
+                                       QPushButton* resetSettingsBtn);
             void buildLanguageSection(CalmPage& page, QWidget* generalWidget, QWidget* generalContents);
             void buildAccessibilitySection(CalmPage& page);
             void buildSiteLogosSection(CalmPage& page, QWidget* generalContents);
-            void buildStartupAndSavingSection(CalmPage& page, QWidget* generalWidget, QWidget* generalContents);
             void buildLockingAndPrivacySection(CalmPage& page, QWidget* securityWidget);
             void buildDisplaySection(CalmPage& page, QWidget* generalContents);
-            void buildFilesSection(CalmPage& page, QWidget* generalWidget, QWidget* generalContents);
+            void buildItemsSection(CalmPage& page, QWidget* generalWidget, QWidget* generalContents);
+            void buildPowerSections(CalmPage& page,
+                                    QWidget* generalWidget,
+                                    QWidget* generalContents,
+                                    QWidget* securityWidget);
             void buildApplicationSettingsSection(CalmPage& page,
                                                  QPushButton* importSettingsBtn,
                                                  QPushButton* exportSettingsBtn,
@@ -113,9 +119,6 @@ namespace Qafl::SettingsPages::detail
             void buildAdvancedPage(QWidget* generalWidget,
                                    QWidget* generalContents,
                                    QWidget* securityWidget,
-                                   QPushButton* importSettingsBtn,
-                                   QPushButton* exportSettingsBtn,
-                                   QPushButton* resetSettingsBtn,
                                    const QVector<DetachedPage>& initialExtras);
             void addPowerTile(const QString& objectName,
                               const QString& iconName,

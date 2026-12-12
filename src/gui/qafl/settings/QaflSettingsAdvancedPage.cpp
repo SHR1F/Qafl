@@ -241,9 +241,6 @@ namespace Qafl::SettingsPages
             void SettingsController::buildAdvancedPage(QWidget* generalWidget,
                                                        QWidget* generalContents,
                                                        QWidget* securityWidget,
-                                                       QPushButton* importSettingsBtn,
-                                                       QPushButton* exportSettingsBtn,
-                                                       QPushButton* resetSettingsBtn,
                                                        const QVector<DetachedPage>& initialExtras)
             {
                 auto page = createScrollPage(m_stack, "qaflSettingsAdvancedScroll", "qaflSettingsAdvancedPage");
@@ -284,7 +281,7 @@ namespace Qafl::SettingsPages
                 ovLayout->setSpacing(Metrics::s(Metrics::Space4));
 
                 auto* intro = new QLabel(
-                    Text::tr("Specialist KeePassXC features. Nothing here is needed for everyday use."), overview);
+                    Text::tr("Options most people never need. The defaults are a good choice."), overview);
                 intro->setObjectName(QStringLiteral("qaflAdvancedIntro"));
                 intro->setTextFormat(Qt::PlainText);
                 intro->setWordWrap(true);
@@ -301,14 +298,9 @@ namespace Qafl::SettingsPages
                 overviewSections.layout->setSpacing(Metrics::s(SectionSpacing));
                 ovLayout->addWidget(overviewSections.column);
 
-                buildStartupAndSavingSection(overviewSections, generalWidget, generalContents);
-                buildLockingAndPrivacySection(overviewSections, securityWidget);
-                buildDisplaySection(overviewSections, generalContents);
-                buildSiteLogosSection(overviewSections, generalContents);
+                buildPowerSections(overviewSections, generalWidget, generalContents, securityWidget);
                 auto* autoTypeSections = buildAutoTypeSubPage(generalWidget, overviewSections.column);
                 overviewSections.layout->addWidget(autoTypeSections);
-                buildFilesSection(overviewSections, generalWidget, generalContents);
-                buildApplicationSettingsSection(overviewSections, importSettingsBtn, exportSettingsBtn, resetSettingsBtn);
                 recordTabOrder(overviewSections.tabOrder);
 
                 auto* moreHeading = new QLabel(Text::tr("More in Advanced"), overview);
@@ -341,46 +333,13 @@ namespace Qafl::SettingsPages
                 tabsHostLayout->addWidget(m_advancedTabs);
                 m_advancedStack->addWidget(tabsHost);
 
-                if (generalContents) {
-                    if (auto* generalGroup = generalContents->findChild<QGroupBox*>(QStringLiteral("generalGroup"))) {
-                        // Keep gridLayout_3 alive for load/saveAppearanceControls, while Classic toolbar/tray remain
-                        // accessible.
-                        pruneEmptySubLayouts(generalGroup->layout());
+                // Every option from the old General and Security tabs now has its own row on a Qafl page.
+                // The upstream widgets stay alive (they load and save the settings) but are never shown.
+                for (auto* hidden : {generalContents, generalWidget, securityWidget}) {
+                    if (hidden) {
+                        hidden->setParent(m_advancedHost);
+                        hidden->hide();
                     }
-                    for (const auto* groupName : {"startupGroup", "saveGroup", "entryGroup"}) {
-                        if (auto* group = generalContents->findChild<QGroupBox*>(QLatin1String(groupName))) {
-                            pruneEmptySubLayouts(group->layout());
-                        }
-                    }
-                    if (auto* contentsLayout = generalContents->layout()) {
-                        pruneEmptySubLayouts(contentsLayout);
-                        contentsLayout->setContentsMargins(Metrics::margins(0, 12));
-                        contentsLayout->setSpacing(Metrics::s(SectionSpacing));
-                    }
-                    addAdvancedTab(Text::tr("General"), generalContents);
-                }
-
-                if (generalWidget) {
-                    generalWidget->setParent(m_advancedHost);
-                    generalWidget->hide();
-                }
-
-                if (securityWidget) {
-                    if (auto* lockGroup = securityWidget->findChild<QGroupBox*>(QStringLiteral("lockOptionsGroup"))) {
-                        lockGroup->hide();
-                    }
-                    if (auto* timeoutsGrid = securityWidget->findChild<QGridLayout*>(QStringLiteral("gridLayout"))) {
-                        for (int i = 0; i < timeoutsGrid->count(); ++i) {
-                            if (auto* spacer = timeoutsGrid->itemAt(i)->spacerItem()) {
-                                spacer->changeSize(40, 0, QSizePolicy::Expanding, QSizePolicy::Fixed);
-                            }
-                        }
-                    }
-                    if (auto* secLayout = securityWidget->layout()) {
-                        secLayout->setContentsMargins(Metrics::margins(0, 12));
-                        secLayout->setSpacing(Metrics::s(SectionSpacing));
-                    }
-                    addAdvancedTab(Text::tr("Security"), securityWidget);
                 }
 
                 for (const auto& extra : initialExtras) {
@@ -404,25 +363,15 @@ namespace Qafl::SettingsPages
                                      }
                                  }
                              });
-                addPowerTile(QStringLiteral("qaflPowerClassicGeneral"),
-                             QStringLiteral("configure"),
-                             Text::tr("Classic UI & file mechanics"),
-                             Text::tr("Atomic saves, updates, double-click actions, and classic toolbars."),
-                             [this] { openAdvancedTabByTitle(Text::tr("General")); });
-                addPowerTile(QStringLiteral("qaflPowerSecurityAdvanced"),
-                             QStringLiteral("security-high"),
-                             Text::tr("Search timeout & advanced security"),
-                             Text::tr("Auto-clear search, empty placeholders, and favicon fallback."),
-                             [this] { openAdvancedTabByTitle(Text::tr("Security")); });
                 addPowerTile(QStringLiteral("qaflPowerExtras"),
                              QStringLiteral("keyboard-shortcuts"),
                              Text::tr("Shortcuts, SSH Agent & KeeShare"),
                              Text::tr("Custom shortcuts, SSH keys, KeeShare groups, and Secret Service."),
                              [this] {
-                                 if (m_advancedTabs && m_advancedTabs->count() > 2) {
-                                     m_advancedTabs->setCurrentIndex(2);
+                                 if (m_advancedTabs && m_advancedTabs->count() > 0) {
+                                     m_advancedTabs->setCurrentIndex(0);
                                  }
-                                 showAdvancedSubPage(1, Text::tr("Power settings"));
+                                 showAdvancedSubPage(1, Text::tr("Shortcuts, SSH Agent & KeeShare"));
                              });
                 addPowerTile(QStringLiteral("qaflPowerAbout"),
                              QStringLiteral("help-about"),

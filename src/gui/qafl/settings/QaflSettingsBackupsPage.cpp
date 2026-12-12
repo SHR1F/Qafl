@@ -207,7 +207,10 @@ namespace Qafl::SettingsPages
                 if (auto* backupBeforeSave =
                         findWidget<QCheckBox>(generalContents, "backupBeforeSaveCheckBox", generalWidget)) {
                     backupBeforeSave->setText(Text::tr("Back up before every save"));
-                    addCheckOption(page, autoBackups, backupBeforeSave, QString());
+                    addCheckOption(page,
+                                   autoBackups,
+                                   backupBeforeSave,
+                                   Text::tr("Keep a copy of the previous version each time the vault is saved."));
                 }
                 auto* backupLocationLabel = findWidget<QLabel>(generalContents, "label", generalWidget);
                 if (backupLocationLabel) {
@@ -228,8 +231,7 @@ namespace Qafl::SettingsPages
                 m_backupList->setObjectName(QStringLiteral("qaflSettingsBackupList"));
                 m_backupList->setAccessibleName(Text::tr("Recent backups"));
                 m_backupList->setAccessibleDescription(Text::tr("Local backup files found for the current vault."));
-                m_backupList->setMinimumHeight(Metrics::s(84));
-                m_backupList->setMaximumHeight(Metrics::s(164));
+                m_backupList->setFixedHeight(Metrics::s(40));
                 addOptionRow(history, m_backupList, false);
                 ++history.visibleOptions;
                 page.tabOrder.append(m_backupList);
@@ -305,14 +307,17 @@ namespace Qafl::SettingsPages
                     Text::tr("Cloud only"),
                     static_cast<int>(Qafl::Cloud::StorageMode::CloudOnly),
                     Text::tr("Kept in your cloud; the local cache is wiped on lock."));
-                modeRow->addWidget(modeLabel);
-                modeRow->addStretch(1);
-                modeRow->addWidget(storageModeSeg);
-                cloudLayout->addLayout(modeRow);
-
+                // Title and its one-line description on the left, the choice on the right, like every other row.
+                auto* modeText = new QVBoxLayout();
+                modeText->setContentsMargins(0, 0, 0, 0);
+                modeText->setSpacing(Metrics::s(2));
+                modeText->addWidget(modeLabel);
                 auto* modeCaption = makeCaption(cloudHost, {});
                 modeCaption->setObjectName(QStringLiteral("qaflCloudModeCaption"));
-                cloudLayout->addWidget(modeCaption);
+                modeText->addWidget(modeCaption);
+                modeRow->addLayout(modeText, 1);
+                modeRow->addWidget(storageModeSeg, 0, Qt::AlignVCenter);
+                cloudLayout->addLayout(modeRow);
 
                 // 2) Active vault status row
                 auto* statusRow = new QHBoxLayout();
@@ -546,6 +551,17 @@ namespace Qafl::SettingsPages
                 providerStack->addWidget(webdavPage);
 
                 providerWrapLayout->addWidget(providerStack);
+                // A stacked widget is as tall as its tallest page, which left a large empty gap under the
+                // short synced-folder page. Only the page in front takes part in the size.
+                const auto fitProviderStack = [providerStack](int current) {
+                    for (int i = 0; i < providerStack->count(); ++i) {
+                        providerStack->widget(i)->setSizePolicy(QSizePolicy::Preferred,
+                                                                i == current ? QSizePolicy::Preferred : QSizePolicy::Ignored);
+                    }
+                    providerStack->updateGeometry();
+                };
+                connect(providerStack, &QStackedWidget::currentChanged, providerStack, fitProviderStack);
+                fitProviderStack(providerStack->currentIndex());
                 cloudLayout->addWidget(providerWrap);
 
                 auto* cloudFeedback = makeCaption(cloudHost, {});
@@ -1239,17 +1255,25 @@ namespace Qafl::SettingsPages
                     }
                 }
                 const QString pattern = config()->get(Config::BackupFilePathPattern).toString();
+                // The list is only as tall as what it shows, so a one-line message isn't a big empty box.
+                const auto fitBackupList = [list = m_backupList] {
+                    const int rows = qMax(1, list->count());
+                    const int rowHeight = qMax(list->sizeHintForRow(0), Metrics::s(28));
+                    const int height = rows * rowHeight + 2 * list->frameWidth() + Metrics::s(8);
+                    list->setFixedHeight(qBound(Metrics::s(40), height, Metrics::s(164)));
+                };
                 if (vaultPath.isEmpty()) {
                     m_backupList->clear();
                     auto* empty = new QListWidgetItem(Text::tr("Open a vault to see its local backup history."), m_backupList);
                     empty->setFlags(Qt::NoItemFlags);
                     m_restoreBackupButton->setEnabled(false);
+                    fitBackupList();
                     return;
                 }
 
                 const quint64 generation = ++m_backupScanGen;
                 auto* watcher = new QFutureWatcher<QVector<BackupEntry>>(this);
-                connect(watcher, &QFutureWatcher<QVector<BackupEntry>>::finished, this, [this, watcher, generation] {
+                connect(watcher, &QFutureWatcher<QVector<BackupEntry>>::finished, this, [this, watcher, generation, fitBackupList] {
                     const QVector<BackupEntry> found = watcher->result();
                     watcher->deleteLater();
                     if (generation != m_backupScanGen || !m_backupList || !m_restoreBackupButton) {
@@ -1276,6 +1300,7 @@ namespace Qafl::SettingsPages
                         m_backupList->setCurrentRow(0);
                         m_restoreBackupButton->setEnabled(true);
                     }
+                    fitBackupList();
                 });
 
                 watcher->setFuture(QtConcurrent::run([vaultPath, pattern]() -> QVector<BackupEntry> {
@@ -1344,20 +1369,6 @@ namespace Qafl::SettingsPages
                     });
                     return results;
                 }));
-            }
-
-            void SettingsController::buildFilesSection(CalmPage& page, QWidget* generalWidget, QWidget* generalContents)
-            {
-                auto files = addSection(page, Text::tr("Files"), "qaflSectionAdvancedFiles");
-                if (auto* autoReload =
-                        findWidget<QCheckBox>(generalContents, "autoReloadOnChangeCheckBox", generalWidget)) {
-                    autoReload->setText(Text::tr("Reload when the file changes on disk"));
-                    addCheckOption(page,
-                                   files,
-                                   autoReload,
-                                   Text::tr("Reload your vault automatically when it changes on disk from another device."));
-                }
-                finalizeSection(files);
             }
     } // namespace detail
 } // namespace Qafl::SettingsPages

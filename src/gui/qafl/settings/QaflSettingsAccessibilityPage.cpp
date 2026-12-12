@@ -146,7 +146,10 @@ namespace Qafl::SettingsPages
                     const QSignalBlocker blocker(m_reduceMotionCheck);
                     m_reduceMotionCheck->setChecked(Settings::reduceMotion());
                 });
-                addCheckOption(page, accessSection, m_reduceMotionCheck, QString());
+                addCheckOption(page,
+                               accessSection,
+                               m_reduceMotionCheck,
+                               Text::tr("Turn off the small fades and slides between screens."));
 
                 m_focusRingsCheck = new QCheckBox(Text::tr("Always show focus outlines"), accessSection.card);
                 m_focusRingsCheck->setObjectName(QStringLiteral("qaflAlwaysShowFocusRingsCheckBox"));
@@ -156,33 +159,12 @@ namespace Qafl::SettingsPages
                     const QSignalBlocker blocker(m_focusRingsCheck);
                     m_focusRingsCheck->setChecked(Settings::alwaysShowFocusRings());
                 });
-                addCheckOption(page, accessSection, m_focusRingsCheck, QString());
+                addCheckOption(page,
+                               accessSection,
+                               m_focusRingsCheck,
+                               Text::tr("Outline the focused control even when you use the mouse."));
 
-                m_highContrastCombo = new QComboBox(accessSection.card);
-                m_highContrastCombo->setObjectName(QStringLiteral("qaflHighContrastCombo"));
-                m_highContrastCombo->addItem(Text::tr("System"), int(Settings::ThemeOverride::None));
-                m_highContrastCombo->addItem(MainWindow::tr("Light"), int(Settings::ThemeOverride::HighContrastLight));
-                m_highContrastCombo->addItem(MainWindow::tr("Dark"), int(Settings::ThemeOverride::HighContrastDark));
-                m_highContrastCombo->setCurrentIndex(m_highContrastCombo->findData(int(Settings::themeOverride())));
-                connect(m_highContrastCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int index) {
-                    const auto override =
-                        static_cast<Settings::ThemeOverride>(m_highContrastCombo->itemData(index).toInt());
-                    Settings::setThemeOverride(override);
-                    if (auto* app = kpxcApp) {
-                        app->applyTheme();
-                    }
-                });
-                connect(&Settings::changes(), &Settings::Changes::themeOverrideChanged, m_highContrastCombo, [this] {
-                    const QSignalBlocker blocker(m_highContrastCombo);
-                    m_highContrastCombo->setCurrentIndex(m_highContrastCombo->findData(int(Settings::themeOverride())));
-                });
-                auto* highContrastLabel = new QLabel(Text::tr("High contrast"), accessSection.card);
-                highContrastLabel->setObjectName(QStringLiteral("qaflHighContrastLabel"));
-                addLabeledOption(page,
-                                 accessSection,
-                                 highContrastLabel,
-                                 m_highContrastCombo,
-                                 Text::tr("Follow your system, or override with a high-contrast theme."));
+                // High contrast is one of the themes in Appearance › Theme; it is not repeated here.
                 finalizeSection(accessSection);
             }
     } // namespace detail

@@ -167,6 +167,7 @@ set(gui_SOURCES
         gui/qafl/settings/QaflSettingsLanguagePage.cpp # QAFL-HOOK: Qafl application settings language page
         gui/qafl/settings/QaflSettingsAccessibilityPage.cpp # QAFL-HOOK: Qafl application settings accessibility page
         gui/qafl/settings/QaflSettingsAdvancedPage.cpp # QAFL-HOOK: Qafl application settings advanced page
+        gui/qafl/settings/QaflSettingsMoreRows.cpp # QAFL-HOOK: Qafl settings rows for the old KeePassXC tabs
         gui/qafl/vault/QaflVaultSettings.cpp # QAFL-HOOK: Qafl calm vault settings
         gui/qafl/vault/QaflImport.cpp # QAFL-HOOK: Qafl calm import wizard
         gui/AboutDialog.cpp
