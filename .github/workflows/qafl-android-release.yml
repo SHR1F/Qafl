@@ -68,6 +68,17 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --version 4.1.2 --locked
 
+      # Read-only: reuse the Gradle downloads the Android CI cached, so a release does not depend on
+      # Maven Central answering a burst of requests. The release job never writes the cache.
+      - name: Restore Gradle downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: qafl-android-gradle-${{ hashFiles('mobile/android/gradle/libs.versions.toml', 'mobile/android/**/*.gradle.kts', 'mobile/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: qafl-android-gradle-
+
       - name: Fetch Gradle plugins (with retries)
         working-directory: mobile/android
         run: |
