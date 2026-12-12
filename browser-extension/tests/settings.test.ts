@@ -17,6 +17,7 @@ describe('settings', () => {
   it('defaults: icons and menu on, offer to save, sign in automatically, generator length 20', async () => {
     const settings = await loadSettings(fakeStorage());
     expect(settings).toEqual({
+      language: 'auto',
       fieldIcon: true,
       openMenuOnFocus: true,
       offerToSave: true,

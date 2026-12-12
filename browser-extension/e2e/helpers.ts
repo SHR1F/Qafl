@@ -267,6 +267,18 @@ export async function setAutoSignIn(context: import('@playwright/test').BrowserC
   }, on);
 }
 
+/** Settings → Language: 'auto' (the browser's language), 'en' or 'ar'. */
+export async function setLanguageSetting(
+  context: import('@playwright/test').BrowserContext, language: 'auto' | 'en' | 'ar',
+): Promise<void> {
+  const worker = await serviceWorker(context);
+  await worker.evaluate(async value => {
+    const data = await chrome.storage.sync.get('settings');
+    const settings = (data.settings ?? {}) as Record<string, unknown>;
+    await chrome.storage.sync.set({ settings: { ...settings, language: value } });
+  }, language);
+}
+
 export async function resetPageEvents(context: import('@playwright/test').BrowserContext): Promise<void> {
   const worker = await serviceWorker(context);
   await worker.evaluate(types => {

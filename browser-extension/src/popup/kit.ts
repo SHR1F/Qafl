@@ -14,7 +14,6 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import type { EntrySummary, GeneratorOptions } from '../shared/contract';
-import type { Language } from '../shared/messages';
 import { crest } from '../shared/ui';
 import type { Translator } from './strings';
 
@@ -39,12 +38,6 @@ export interface PopupEnv {
   persistGenerator(options: GeneratorOptions): void;
 }
 
-export function detectLanguage(): Language {
-  const ui = (globalThis as { chrome?: { i18n?: { getUILanguage?: () => string } } })
-    .chrome?.i18n?.getUILanguage?.();
-  const source = ui ?? navigator.language ?? 'en';
-  return source.toLowerCase().startsWith('ar') ? 'ar' : 'en';
-}
 
 export function applySystemTheme(root: HTMLElement): void {
   root.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';

@@ -70,7 +70,7 @@ export function openInlineMenu(
 
   const iframe = doc.createElement('iframe');
   iframe.title = t(languageOf(doc), 'menuTitle');
-  const params: Record<string, string> = { token, kind, url, lang: languageOf(doc) };
+  const params: Record<string, string> = { token, kind, url };
   if (hooks.crossOrigin) {
     params.xframe = hooks.crossOrigin.frame;
     params.xtop = hooks.crossOrigin.top;

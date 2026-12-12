@@ -31,6 +31,8 @@ import { planSubmit, pressOnce } from './autoSubmit';
 import type { FillTarget } from './fill';
 import { startPasskeyRelay } from './passkeyRelay';
 import { attachFieldIcon, closeInlineMenu, openInlineMenu, showSavePrompt } from './ui/index';
+import { setUiLanguage } from './ui/strings';
+import { resolveLanguage } from '../shared/language';
 
 /** http(s) page URL worth running on: https anywhere, http only on loopback. */
 function siteUrl(raw: string | undefined): URL | undefined {
@@ -74,6 +76,8 @@ if (trustedFrame) start();
 
 function start() {
   let settings: Settings | undefined;
+  let uiLanguage = resolveLanguage('auto');
+  setUiLanguage(uiLanguage);
   const gestures = new GestureTracker(5000);
   const icons = new Map<HTMLInputElement, { kind: FieldKind; detach: () => void }>();
   const matchesCache = new Map<string, { at: number; count: number }>();
@@ -135,6 +139,14 @@ function start() {
   function refreshSettings(): void {
     void loadSettings().then(value => {
       settings = value;
+      const language = resolveLanguage(value.language);
+      if (language !== uiLanguage) {
+        // Re-label the field icons in the new language at once.
+        uiLanguage = language;
+        setUiLanguage(language);
+        for (const attached of icons.values()) attached.detach();
+        icons.clear();
+      }
       syncIcons(scanner.snapshot);
     }).catch(() => {
       // Keep the last known settings.

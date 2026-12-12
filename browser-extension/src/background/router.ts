@@ -223,6 +223,10 @@ function validGeneratorOptions(value: unknown): GeneratorOptions | undefined {
 function validSettingsPatch(value: unknown): SettingsPatch | undefined {
   if (!isObject(value)) return undefined;
   const patch: SettingsPatch = {};
+  if (value.language !== undefined) {
+    if (value.language !== 'auto' && value.language !== 'en' && value.language !== 'ar') return undefined;
+    patch.language = value.language;
+  }
   for (const key of ['fieldIcon', 'openMenuOnFocus', 'offerToSave', 'autoSignIn'] as const) {
     if (value[key] !== undefined) {
       if (typeof value[key] !== 'boolean') return undefined;

@@ -28,7 +28,6 @@ import { renderHome, renderSaveForm, type SaveFormData } from './home';
 import {
   applySystemTheme,
   clampIndex,
-  detectLanguage,
   domainOf,
   el,
   mark,
@@ -37,6 +36,8 @@ import {
 } from './kit';
 import { renderResults, tickRowRings, type MountedRows } from './results';
 import { makeTranslator } from './strings';
+import { applyLanguage, resolveLanguage, watchLanguage, type UiLanguage } from '../shared/language';
+import { loadSettings } from '../shared/settings';
 import { renderState, versionCard } from './states';
 
 const DEFAULT_GENERATOR: GeneratorOptions = {
@@ -64,9 +65,17 @@ const vaultTab = document.querySelector<HTMLButtonElement>('#tab-vault')!;
 const generatorTab = document.querySelector<HTMLButtonElement>('#tab-generator')!;
 const settingsTab = document.querySelector<HTMLButtonElement>('#tab-settings')!;
 
-const language = detectLanguage();
-const t = makeTranslator(language);
-const rtl = language === 'ar';
+// Settings → Language decides (Automatic follows the browser); changing it
+// re-labels this popup at once.
+let language: UiLanguage = resolveLanguage('auto');
+let t = makeTranslator(language);
+let rtl = language === 'ar';
+
+function setLanguage(next: UiLanguage): void {
+  language = next;
+  t = makeTranslator(language);
+  rtl = language === 'ar';
+}
 
 let session: SessionState | null = null;
 let settings: Settings | null = null;
@@ -91,8 +100,10 @@ let toastTimer: ReturnType<typeof setTimeout> | undefined;
 let persistTimer: ReturnType<typeof setTimeout> | undefined;
 
 const env: PopupEnv = {
-  t,
-  rtl,
+  t: (key, values) => t(key, values),
+  get rtl() {
+    return rtl;
+  },
   get tabId() {
     return tabId;
   },
@@ -539,11 +550,10 @@ async function updateActiveTab(): Promise<void> {
   }
 }
 
-async function boot(): Promise<void> {
-  document.documentElement.lang = language;
-  document.documentElement.dir = rtl ? 'rtl' : 'ltr';
+/** The popup's fixed labels, in the current language. */
+function paintChrome(): void {
+  applyLanguage(document, language);
   document.title = t('vault');
-  headerEl.prepend(mark(24));
   searchInput.placeholder = t('searchPlaceholder');
   searchInput.setAttribute('aria-label', t('searchPlaceholder'));
   searchInput.setAttribute('role', 'combobox');
@@ -561,6 +571,19 @@ async function boot(): Promise<void> {
     chip(rtl ? '←' : '→', t('details')),
     chip('Esc', t('clear')),
   );
+}
+
+async function boot(): Promise<void> {
+  setLanguage(resolveLanguage((await loadSettings().catch(() => undefined))?.language));
+  headerEl.prepend(mark(24));
+  paintChrome();
+  watchLanguage(next => {
+    setLanguage(next);
+    paintChrome();
+    generatorRendered = false;
+    renderedDetailUuid = undefined;
+    render();
+  }, language);
 
   await updateActiveTab();
   const [sessionResult, settingsResult] = await Promise.allSettled([

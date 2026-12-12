@@ -21,6 +21,8 @@ import { avatar } from '../shared/ui';
 import { tokenizePassword } from '../shared/generator';
 import { t } from './strings';
 import type { MenuLanguage } from './strings';
+import { applyLanguage, resolveLanguage, watchLanguage } from '../shared/language';
+import { loadSettings } from '../shared/settings';
 
 /**
  * Inline menu page. Runs in an extension-origin iframe: it asks the
@@ -38,7 +40,8 @@ const url = params.get('url') ?? '';
 // person sees both sites and confirms before anything is filled there.
 const crossFrame = params.get('xframe') ?? '';
 const crossTop = params.get('xtop') ?? '';
-const language: MenuLanguage = (params.get('lang') ?? (navigator.language.startsWith('ar') ? 'ar' : 'en')) as MenuLanguage;
+// Settings → Language (Automatic follows the browser); never the page's language.
+let language: MenuLanguage = resolveLanguage('auto');
 
 const entriesEl = document.querySelector<HTMLElement>('#entries')!;
 const statusEl = document.querySelector<HTMLElement>('#status')!;
@@ -68,8 +71,7 @@ function reportHeight(): void {
 function applyAppearance(): void {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.documentElement.lang = language;
-  document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+  applyLanguage(document, language);
   entriesEl.setAttribute('aria-label', t(language, 'menuLabel'));
 }
 
@@ -456,7 +458,14 @@ if (typeof ResizeObserver !== 'undefined') {
   new ResizeObserver(reportHeight).observe(document.body);
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyAppearance);
-if (token) void load(); else status(t(language, 'error'));
+void loadSettings().catch(() => undefined).then(stored => {
+  language = resolveLanguage(stored?.language);
+  if (token) void load(); else status(t(language, 'error'));
+  watchLanguage(next => {
+    language = next;
+    if (token) void load();
+  }, language);
+});
 
 window.addEventListener('message', event => {
   const data = event.data as { type?: unknown; token?: unknown } | null;

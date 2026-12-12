@@ -52,10 +52,17 @@ function deliverDraft(draft: SaveDraft) {
   win.dispatchEvent(event);
 }
 
+let storedLanguage: 'en' | 'ar' | undefined;
+
 beforeEach(() => {
+  storedLanguage = undefined;
   sent = [];
   posted = [];
   vi.stubGlobal('chrome', {
+    storage: {
+      sync: { get: async () => ({ settings: storedLanguage ? { language: storedLanguage } : undefined }) },
+      onChanged: { addListener: () => {}, removeListener: () => {} },
+    },
     runtime: {
       id: 'fixture',
       sendMessage: async (message: Record<string, unknown>) => {
@@ -163,8 +170,9 @@ describe('save prompt page', () => {
     expect(password.type).toBe('password');
   });
 
-  it('Arabic renders RTL save heading', async () => {
-    await loadPrompt('&lang=ar');
+  it('Settings → Language العربية renders the RTL save heading', async () => {
+    storedLanguage = 'ar';
+    await loadPrompt();
     deliverDraft(saveDraft);
     await vi.waitFor(() => expect(heading()).toContain('example.com'));
     expect(doc().documentElement.dir).toBe('rtl');

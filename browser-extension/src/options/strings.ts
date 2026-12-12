@@ -18,6 +18,10 @@ import type { Language } from '../shared/messages';
 export const en = {
   brand: 'Qafl Browser',
   settingsTitle: 'Settings',
+  general: 'General',
+  language: 'Language',
+  languageAuto: 'Automatic (browser language)',
+  languageHint: "Automatic uses your browser's language. A website's language never changes it.",
   autofill: 'Autofill',
   fieldIcon: 'Show the Qafl icon in fields',
   openMenuOnFocus: 'Open the menu on focus',
@@ -64,6 +68,10 @@ export const en = {
 export const ar: Record<keyof typeof en, string> = {
   brand: 'قفل للمتصفح',
   settingsTitle: 'الإعدادات',
+  general: 'عام',
+  language: 'اللغة',
+  languageAuto: 'تلقائي (لغة المتصفح)',
+  languageHint: 'الوضع التلقائي يستخدم لغة متصفحك، ولا تغيّرها لغة أي موقع.',
   autofill: 'التعبئة التلقائية',
   fieldIcon: 'إظهار أيقونة قفل في الحقول',
   openMenuOnFocus: 'فتح القائمة عند التركيز',

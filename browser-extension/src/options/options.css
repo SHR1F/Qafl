@@ -53,3 +53,7 @@ main { width: min(680px, calc(100% - 40px)); margin-inline: auto; padding: 30px 
   background: var(--bg-surface); color: var(--text-primary); font: inherit;
 }
 .site-input[aria-invalid="true"] { border-color: var(--danger); }
+.language-select {
+  min-height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px;
+  background: var(--bg-surface); color: var(--text-primary); font: inherit;
+}

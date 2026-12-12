@@ -91,7 +91,11 @@ export interface GeneratorOptions {
   capitalize: boolean;
 }
 
+/** Settings → Language. 'auto' follows the browser's language, never the page's. */
+export type LanguageSetting = 'auto' | 'en' | 'ar';
+
 export interface Settings {
+  language: LanguageSetting;
   fieldIcon: boolean;
   openMenuOnFocus: boolean;
   offerToSave: boolean;
