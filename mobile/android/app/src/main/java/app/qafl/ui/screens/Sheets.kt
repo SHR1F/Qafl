@@ -52,6 +52,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -91,9 +92,20 @@ fun QaflSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
         dragHandle = { SheetHandle() },
     ) {
-        Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp), content = content)
+        // Scrolls, so a long folder list, a long password history, big text or landscape
+        // never pushes rows out of reach below the screen.
+        Column(
+            Modifier
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+                .testTag(SHEET_BODY_TAG),
+            content = content,
+        )
     }
 }
+
+const val SHEET_BODY_TAG = "qafl-sheet-body
 
 @Composable
 fun SheetHandle() {

@@ -144,6 +144,10 @@ class AppController(private val context: Context, val graph: AppGraph) {
     var edit by mutableStateOf<app.qafl.ui.screens.EditState?>(null)
         private set
     private var editFolderId: String? = null
+
+    /** Title of an edit that a lock discarded, told once after the next unlock. */
+    var droppedEdit by mutableStateOf<String?>(null)
+        private set
     var generator by mutableStateOf(app.qafl.ui.screens.GeneratorState())
         private set
     private var generatorFor: String? = null
@@ -175,6 +179,13 @@ class AppController(private val context: Context, val graph: AppGraph) {
         clearScan()
         sheet = null
         revealed.clear()
+        // Nothing from the vault stays in memory once it locks: an open edit and the
+        // generator's last password go too. The next unlock says so if changes were lost.
+        droppedEdit = edit?.takeIf { it.dirty }?.title?.ifBlank { context.getString(R.string.untitled) }
+        edit = null
+        editFolderId = null
+        generator = generator.copy(preview = "", entropyBits = 0)
+        generatorFor = null
         routes = routes.filter { it is Route.HowTo || it is Route.Create }
         query = ""
         results = null
@@ -320,6 +331,10 @@ class AppController(private val context: Context, val graph: AppGraph) {
             return
         }
         clearUnlock()
+        droppedEdit?.let { title ->
+            droppedEdit = null
+            toast.show(context.getString(R.string.toast_edit_dropped, title))
+        }
         if (viaPassword) {
             graph.biometric.notePasswordUnlock(ref.uri)
             offerBiometric(ref)
