@@ -159,7 +159,11 @@ async function render(draft: SaveDraft): Promise<void> {
 
   if (draft.updateUuid) {
     const chosen = list.find(target => target.uuid === draft.updateUuid);
-    heading.textContent = t(language, 'updateForUser', { username: chosen?.username || draft.username });
+    // A generated password kept before the account was typed: add the account.
+    const addingAccount = !!chosen && !chosen.username && !!draft.username;
+    heading.textContent = addingAccount
+      ? t(language, 'addAccount', { username: draft.username, site: draft.site })
+      : t(language, 'updateForUser', { username: chosen?.username || draft.username });
     let oldPassword = '';
     try {
       oldPassword = (await request('secrets', { uuid: draft.updateUuid, fields: ['password'] })).password ?? '';
@@ -167,9 +171,10 @@ async function render(draft: SaveDraft): Promise<void> {
       oldPassword = '';
     }
     if (!rendered) return;
+    const samePassword = oldPassword === draft.password;
     const oldField = secretLabel(t(language, 'currentPassword'), oldPassword, true);
-    const newField = secretLabel(t(language, 'newPassword'), draft.password);
-    saveButton = node('button', 'primary', t(language, 'update'));
+    const newField = secretLabel(t(language, samePassword ? 'password' : 'newPassword'), draft.password);
+    saveButton = node('button', 'primary', t(language, addingAccount ? 'save' : 'update'));
     saveButton.type = 'button';
     notify = async () => {
       // A login chosen by hand keeps its own username; only the password changes.
@@ -182,7 +187,9 @@ async function render(draft: SaveDraft): Promise<void> {
     dismiss.type = 'button';
     dismiss.addEventListener('click', close);
     actions.append(saveButton, dismiss);
-    root.append(header, ...(targetField ? [targetField] : []), oldField.labelEl, newField.labelEl, actions, statusEl);
+    // The same password twice tells the person nothing: show it once.
+    const passwords = samePassword ? [newField.labelEl] : [oldField.labelEl, newField.labelEl];
+    root.append(header, ...(targetField ? [targetField] : []), ...passwords, actions, statusEl);
   } else {
     heading.textContent = t(language, 'saveForSite', { site: draft.site });
     const username = node('input', 'tech');

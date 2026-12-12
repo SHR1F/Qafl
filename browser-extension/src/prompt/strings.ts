@@ -34,6 +34,7 @@ export const en = {
   saveTo: 'Save to',
   saveAsNew: 'A new login',
   updateItem: 'Update {title} ({username})',
+  addAccount: 'Add {username} to the new login for {site}?',
 };
 
 export const ar: Record<keyof typeof en, string> = {
@@ -57,6 +58,7 @@ export const ar: Record<keyof typeof en, string> = {
   saveTo: 'الحفظ في',
   saveAsNew: 'بيانات دخول جديدة',
   updateItem: 'تحديث {title} ({username})',
+  addAccount: 'إضافة {username} إلى بيانات الدخول الجديدة لـ{site}؟',
 };
 
 export type PromptLanguage = 'en' | 'ar';

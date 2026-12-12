@@ -236,4 +236,17 @@ describe('save card: choosing which login to update', () => {
     await vi.waitFor(() => expect(heading()).toContain('Save login'));
     expect(doc().querySelector('#save-target')).toBeNull();
   });
+
+  it('a suggested password kept before the account was typed: adds the account, password shown once', async () => {
+    targets = [{ uuid: 'u-new', title: 'example.com', username: '' }];
+    await loadPrompt();
+    deliverDraft({ ...saveDraft, password: 'old-secret', updateUuid: 'u-new' });
+    await vi.waitFor(() => expect(heading()).toBe('Add alice to the new login for example.com?'));
+    const labels = [...doc().querySelectorAll('#prompt input[type="password"]')].map(input => input.getAttribute('aria-label'));
+    expect(labels).toEqual(['Password']);
+    Array.from(doc().querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent === 'Save')!.click();
+    await vi.waitFor(() => expect(sent.some(m => m.type === 'saveLogin')).toBe(true));
+    expect(sent.find(m => m.type === 'saveLogin')!.draft).toMatchObject({ updateUuid: 'u-new', username: 'alice' });
+  });
 });
+

@@ -107,6 +107,18 @@ export interface FillOutcome {
   submitted?: 'identifier' | 'password' | 'otp';
   /** Why the button was not pressed, when asked to press it. */
   stop?: string;
+  /** For a generated password: the account typed in the same form. */
+  account?: string;
+  /** For a generated password: the form changes an existing password. */
+  change?: boolean;
+}
+
+/** Where a generated password went, and for which account. */
+export interface GeneratedFill {
+  filled: boolean;
+  frameUrl?: string;
+  account?: string;
+  change?: boolean;
 }
 
 /**
@@ -124,13 +136,11 @@ export function fillOutcome(reply: unknown): FillOutcome {
       filled: value.filled === true,
       ...(submitted ? { submitted } : {}),
       ...(typeof value.stop === 'string' ? { stop: value.stop.slice(0, 32) } : {}),
+      ...(typeof value.account === 'string' && value.account ? { account: value.account.slice(0, 256) } : {}),
+      ...(value.change === true ? { change: true } : {}),
     };
   }
   return { filled: true };
-}
-
-function filledReply(reply: unknown): boolean {
-  return fillOutcome(reply).filled;
 }
 
 export function originOf(url: string): string {
@@ -314,28 +324,36 @@ export class Filler {
   }
 
   async fillGeneratedFrame(tabId: number, frameId: number, password: string): Promise<boolean> {
+    return (await this.fillGeneratedFrameDetailed(tabId, frameId, password)).filled;
+  }
+
+  async fillGeneratedFrameDetailed(tabId: number, frameId: number, password: string): Promise<GeneratedFill> {
     try {
-      return filledReply(await this.deps.sendToFrame(tabId, frameId, { type: 'fillGenerated', password }));
+      const outcome = fillOutcome(await this.deps.sendToFrame(tabId, frameId, { type: 'fillGenerated', password }));
+      return outcome.filled ? { filled: true, account: outcome.account, change: outcome.change } : { filled: false };
     } catch {
-      return false;
+      return { filled: false };
     }
   }
 
   async fillGenerated(tabId: number, password: string): Promise<boolean> {
+    return (await this.fillGeneratedDetailed(tabId, password)).filled;
+  }
+
+  async fillGeneratedDetailed(tabId: number, password: string): Promise<GeneratedFill> {
     const tab = await this.deps.getTab(tabId).catch(() => undefined);
     const tabUrl = tab?.url ?? '';
-    if (!tabUrl) return false;
+    if (!tabUrl) return { filled: false };
     await this.deps.frames.hydrate(tabId);
     const candidates = this.deps.frames.candidates(tabId, tabUrl, 'generated');
     for (const frame of candidates) {
       try {
-        if (filledReply(await this.deps.sendToFrame(tabId, frame.frameId, { type: 'fillGenerated', password }))) {
-          return true;
-        }
+        const outcome = fillOutcome(await this.deps.sendToFrame(tabId, frame.frameId, { type: 'fillGenerated', password }));
+        if (outcome.filled) return { filled: true, frameUrl: frame.url, account: outcome.account, change: outcome.change };
       } catch {
         // Try the next candidate.
       }
     }
-    return false;
+    return { filled: false };
   }
 }

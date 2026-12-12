@@ -129,6 +129,15 @@ describe('save pipeline', () => {
     expect(sent[0].draft).toMatchObject({ username: 'alice', updateUuid: 'u1' });
   });
 
+  it('completes a generated password kept before the account was typed', async () => {
+    const { pipeline, sent } = setup({
+      existing: [{ uuid: 'u-new', username: '', password: 'gen-secret' }, { uuid: 'u1', username: 'bob', password: 'other' }],
+    });
+    pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice', password: 'gen-secret' });
+    await pipeline.onLoginSucceeded(42);
+    expect(sent[0].draft).toMatchObject({ username: 'alice', updateUuid: 'u-new' });
+  });
+
   it('uses the remembered identifier (2 min, same site) on a password-only step', async () => {
     const { pipeline, sent, advance } = setup();
     pipeline.onIdentifierEntered(42, { url: 'https://shop.example.co.uk/start', username: 'alice' });
