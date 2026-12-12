@@ -256,6 +256,18 @@ fun UnlockScreen(
                     }
                 }
             }
+            if (state.working) {
+                // Shown at once, so a slow key derivation never looks stuck.
+                Text(
+                    stringResource(R.string.unlock_opening),
+                    style = t.caption.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                    color = c.textSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .padding(top = 10.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
             if (state.error != null) {
                 Text(
                     state.error,

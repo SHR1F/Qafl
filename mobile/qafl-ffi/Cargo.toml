@@ -26,6 +26,6 @@ zeroizing-alloc = "0.1.1"
 debug = false
 lto = true
 codegen-units = 1
-opt-level = "s"
+opt-level = 3
 strip = "debuginfo"
 panic = "unwind"
