@@ -27,7 +27,7 @@ import { captureErrorSnapshot, watchLoginOutcome } from './detect/submitOutcome'
 import type { LoginOutcomeWatch } from './detect/submitOutcome';
 import { PageScanner } from './detect/scanner';
 import type { ScanSnapshot } from './detect/scanner';
-import { GestureTracker, fillFields, liveInput, verifyFill } from './fill';
+import { GestureTracker, fillFields, liveInput, refillRedrawn, verifyFill } from './fill';
 import { planSubmit, pressOnce } from './autoSubmit';
 import type { FillTarget } from './fill';
 import { startPasskeyRelay } from './passkeyRelay';
@@ -443,6 +443,11 @@ function start() {
       }, gestures, written)
       : fillFields(fields, { generated: message.password }, gestures, written);
     if (!filled) return false;
+    // A page that drew its fields again on the first input: fill the new ones.
+    const data = message.type === 'fill'
+      ? { username: message.username, password: message.password, otp: message.totp }
+      : { generated: message.password };
+    refillRedrawn(fields, () => fieldsIn(scope, anchor?.isConnected ? anchor : undefined), data, gestures, written);
     // Frameworks may put the old value back on their next render; check,
     // and write once more with the editing strategy when they did.
     const stuck = await verifyFill(written);

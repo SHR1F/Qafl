@@ -2,7 +2,8 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fieldsIn, scopeFor } from '../src/content/detect/form';
-import { GestureTracker, fillFields, fillValue } from '../src/content/fill';
+import { GestureTracker, fillFields, fillValue, refillRedrawn } from '../src/content/fill';
+import type { FillTarget } from '../src/content/fill';
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -93,5 +94,50 @@ describe('fill gating', () => {
     expect(fillValue(password, 'fixture')).toBe(true);
     expect(ownSetter).not.toHaveBeenCalled();
     expect(changes).toEqual(['input:fixture', 'change:fixture']);
+  });
+});
+
+// Before this change, on a page that draws its fields again on the first
+// input (new elements, same names), the password went into an element that
+// was gone: the sign-in had an empty password.
+describe('a page that draws its fields again on the first input', () => {
+  it('the password lands in the field that is there afterwards', () => {
+    document.body.innerHTML = '<form id="f"><div id="fields"></div><button type="submit">Log In</button></form>';
+    const values: Record<string, string> = { email: '', password: '' };
+    let drawn = 0;
+    const draw = () => {
+      drawn += 1;
+      document.getElementById('fields')!.innerHTML = `
+        <input id="e${drawn}" name="email" type="text" aria-label="Email">
+        <input id="p${drawn}" name="password" type="password" aria-label="Password">`;
+      for (const input of document.querySelectorAll<HTMLInputElement>('#fields input')) {
+        input.value = values[input.name];
+        input.addEventListener('input', () => {
+          values[input.name] = input.value;
+          if (drawn === 1) draw();
+        });
+      }
+    };
+    draw();
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, 240, 32));
+    const form = document.getElementById('f')!;
+    const fields = fieldsIn(form);
+    const written: FillTarget[] = [];
+    const data = { username: 'alice@example.com', password: 'secret-1' };
+    expect(fillFields(fields, data, undefined, written)).toBe(true);
+    expect(refillRedrawn(fields, () => fieldsIn(form), data, undefined, written)).toBe(true);
+    expect(document.querySelector<HTMLInputElement>('input[name=email]')!.value).toBe('alice@example.com');
+    expect(document.querySelector<HTMLInputElement>('input[name=password]')!.value).toBe('secret-1');
+    expect(values).toEqual({ email: 'alice@example.com', password: 'secret-1' });
+    expect(written.every(target => target.input.isConnected)).toBe(true);
+  });
+
+  it('does nothing on a page that keeps its fields', () => {
+    document.body.innerHTML = '<form id="g"><input name="email" aria-label="Email"><input name="password" type="password"></form>';
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, 240, 32));
+    const form = document.getElementById('g')!;
+    const fields = fieldsIn(form);
+    fillFields(fields, { username: 'a@b.example', password: 'x-secret' });
+    expect(refillRedrawn(fields, () => fieldsIn(form), { username: 'a@b.example', password: 'x-secret' })).toBe(false);
   });
 });

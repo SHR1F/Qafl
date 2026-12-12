@@ -26,7 +26,9 @@ import type { FormFields } from './form';
  * password field. A masked one ("s•••@mail.example") is ignored.
  */
 
-const EMAIL = /^[^\s@<>()]{1,64}@[^\s@<>()]{1,253}\.[^\s@<>()]{2,63}$/u;
+// Letters, digits and the usual address marks only: a "←" or "›" printed
+// next to the address (a back button) is not part of it.
+const EMAIL = /^[\p{L}\p{N}._%+'!#$&=?^`{|}~-]{1,64}@[\p{L}\p{N}.-]{1,253}\.[\p{L}\p{N}-]{2,63}$/u;
 const PHONE = /^\+?[\d\s().-]{7,22}$/;
 const ACCOUNT_NAMES = /(^|[^a-z])(user(name)?|e-?mail|identifier|login(id|name)?|account|acct|phone|msisdn|loginfmt|ap_email)([^a-z]|$)/i;
 const SHOWN_HINTS = /(identifier|display-?name|displayname|profile-?id|account-?(name|email|id)|user-?(email|name|id)|selected-?account|email-?(display|label|text)|signed-?in-?as|login-?id|identity)/i;
