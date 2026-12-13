@@ -105,7 +105,7 @@ fun QaflSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit
     }
 }
 
-const val SHEET_BODY_TAG = "qafl-sheet-body
+const val SHEET_BODY_TAG = "qafl-sheet-body"
 
 @Composable
 fun SheetHandle() {
