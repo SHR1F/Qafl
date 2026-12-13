@@ -30,7 +30,7 @@
         android:layout_width="32dp"
         android:layout_height="32dp"
         android:importantForAccessibility="no"
-        android:src="@drawable/ic_autofill_crest" />
+        android:src="@drawable/qafl_logo" />
 
     <LinearLayout
         android:layout_width="0dp"
