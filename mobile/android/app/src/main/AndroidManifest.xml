@@ -61,6 +61,15 @@
             android:theme="@style/Theme.Qafl.Sheet"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Fills an item that has a one-time code and copies the code, with nothing on screen. -->
+        <activity
+            android:name=".autofill.AutofillFillActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- "Save to Qafl" after a sign-in (Android's save prompt). -->
         <activity
             android:name=".autofill.AutofillSaveActivity"
@@ -95,6 +104,18 @@
             <meta-data
                 android:name="android.credentials.provider"
                 android:resource="@xml/credential_provider" />
+        </service>
+
+        <!-- Quick Settings tile: opens the vault. -->
+        <service
+            android:name=".QaflTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_tile"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
         </service>
 
         <service

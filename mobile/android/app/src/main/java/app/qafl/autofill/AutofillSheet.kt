@@ -288,9 +288,18 @@ private fun LinkQuestion(state: SheetUiState, item: ItemSummary, onConfirm: (Ite
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LetterTile(item.tileLetter, item.tileHue.toInt())
-            Text(stringResource(R.string.autofill_link_question, item.title, state.title), style = Qafl.type.bodyStrong, color = c.text, modifier = Modifier.weight(1f))
+            val question = if (state.web) {
+                stringResource(R.string.autofill_fill_unmatched, item.title.ifBlank { stringResource(R.string.untitled) }, state.title)
+            } else {
+                stringResource(R.string.autofill_link_question, item.title, state.title)
+            }
+            Text(question, style = Qafl.type.bodyStrong, color = c.text, modifier = Modifier.weight(1f))
         }
-        Text(stringResource(R.string.autofill_link_explain), style = Qafl.type.caption, color = c.textSecondary)
+        Text(
+            stringResource(if (state.web) R.string.autofill_link_explain_web else R.string.autofill_link_explain),
+            style = Qafl.type.caption,
+            color = c.textSecondary,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             QaflButton(stringResource(R.string.autofill_link_once), { onConfirm(item, false) }, Modifier.weight(1f), primary = false)
             QaflButton(stringResource(R.string.autofill_link_yes), { onConfirm(item, true) }, Modifier.weight(1f))

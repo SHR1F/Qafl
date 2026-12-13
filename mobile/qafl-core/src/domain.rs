@@ -248,9 +248,54 @@ pub fn link_app(entry: &mut Entry, package: &str) -> bool {
     true
 }
 
+/// Link a web site to an entry (the user filled it there and asked Qafl to
+/// remember): adds `https://<host>` as the next free `KP2A_URL` field,
+/// unless the entry's addresses already cover that exact host. Returns
+/// whether the entry changed.
+pub fn link_web(entry: &mut Entry, host: &str) -> bool {
+    let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
+    if host.is_empty()
+        || host.contains(['/', ' ', ':', '@', '?', '#'])
+        || url_host(&format!("https://{host}")).as_deref() != Some(host.as_str())
+    {
+        return false;
+    }
+    if entry_urls(entry).any(|url| url_host(url).as_deref() == Some(host.as_str())) {
+        return false;
+    }
+    let mut key = ADDITIONAL_URL_PREFIX.to_owned();
+    let mut n = 1;
+    while entry.fields.iter().any(|f| f.key == key) {
+        key = format!("{ADDITIONAL_URL_PREFIX}_{n}");
+        n += 1;
+    }
+    entry.set_field(&key, format!("https://{host}"));
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn link_web_adds_the_host_once() {
+        let mut entry = Entry::new();
+        entry.set_url("https://lumen.example/login");
+        assert!(!link_web(&mut entry, "lumen.example"));
+        assert!(link_web(&mut entry, "Accounts.Lumen.example"));
+        assert_eq!(
+            entry.field_value("KP2A_URL"),
+            Some("https://accounts.lumen.example")
+        );
+        assert!(!link_web(&mut entry, "accounts.lumen.example"));
+        assert!(link_web(&mut entry, "other.example"));
+        assert_eq!(
+            entry.field_value("KP2A_URL_1"),
+            Some("https://other.example")
+        );
+        assert!(!link_web(&mut entry, "bad host/path"));
+        assert!(!link_web(&mut entry, ""));
+    }
 
     #[test]
     fn hosts_like_the_desktop() {

@@ -72,6 +72,8 @@ data class SaveUiState(
     val error: String? = null,
     val choices: List<SaveChoice> = emptyList(),
     val chosen: String? = null,
+    /** An existing item will get the new password ("Update password"), not a new item. */
+    val updating: Boolean = false,
     val stop: String? = null,
 )
 
@@ -116,7 +118,7 @@ fun SaveSheet(
             ) {
                 Crest(42.dp)
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.save_title), style = t.sheetTitle, color = c.text, modifier = Modifier.semantics { heading() })
+                    Text(stringResource(if (state.updating) R.string.save_title_update else R.string.save_title), style = t.sheetTitle, color = c.text, modifier = Modifier.semantics { heading() })
                     Text(stringResource(R.string.save_for, state.title), style = t.caption, color = c.textSecondary, maxLines = 1)
                 }
             }
@@ -180,7 +182,7 @@ fun SaveSheet(
                         InputField(stringResource(R.string.save_item_title), state.itemTitle, onItemTitle, QaflIcons.Login)
                     }
                     if (state.error != null) Text(state.error, style = t.caption, color = c.danger)
-                    QaflButton(stringResource(R.string.save_button), onSave, Modifier.fillMaxWidth(), enabled = !state.working)
+                    QaflButton(stringResource(if (state.updating) R.string.save_button_update else R.string.save_button), onSave, Modifier.fillMaxWidth(), enabled = !state.working)
                 }
             }
         }

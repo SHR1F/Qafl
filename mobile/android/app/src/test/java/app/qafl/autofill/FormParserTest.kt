@@ -121,4 +121,32 @@ class FormParserTest {
         assertNull(FillTarget.of("org.mozilla.firefox", "lumenbank.example", browsersAllowed = false))
         assertTrue(FillTarget.KNOWN_BROWSERS.contains("com.sec.android.app.sbrowser"))
     }
+
+    @Test
+    fun oneTimeCodeFields() {
+        val byHint = FormParser.parse(listOf(FieldNode("c", autofillHints = listOf("smsOTPCode"))))
+        assertEquals("c", byHint.otp)
+        assertNull(byHint.username)
+        val byHtml = FormParser.parse(
+            listOf(FieldNode("c", inputType = text, html = mapOf("autocomplete" to "one-time-code"), webDomain = "x.example")),
+        )
+        assertEquals("c", byHtml.otp)
+        assertTrue(byHtml.fillable)
+        val signIn = FormParser.parse(
+            listOf(FieldNode("u", autofillHints = listOf("username")), FieldNode("p", autofillHints = listOf("password"))),
+        )
+        assertNull(signIn.otp)
+    }
+
+    @Test
+    fun signUpFormsAreRecognised() {
+        val form = FormParser.parse(
+            listOf(
+                FieldNode("e", html = mapOf("type" to "email")),
+                FieldNode("p", html = mapOf("type" to "password", "autocomplete" to "new-password")),
+            ),
+        )
+        assertTrue(form.signUp)
+        assertEquals(listOf("p"), form.newPasswords)
+    }
 }

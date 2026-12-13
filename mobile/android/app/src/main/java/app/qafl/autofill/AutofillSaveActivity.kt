@@ -80,7 +80,7 @@ class AutofillSaveActivity : FragmentActivity() {
                     onDismiss = { finish() },
                     onPassword = { bytes -> selected?.let { unlocker.password(it, bytes) } },
                     onBiometric = { selected?.let { unlocker.biometric(it, getString(R.string.save_title)) } },
-                    onChoose = { id -> state = state.copy(chosen = id) },
+                    onChoose = { id -> state = state.copy(chosen = id, updating = id != null) },
                     onItemTitle = { title -> state = state.copy(itemTitle = title) },
                     onSave = ::save,
                 )
@@ -100,9 +100,31 @@ class AutofillSaveActivity : FragmentActivity() {
             if (target.webHost != null) open.vault.matchesForHost(target.webHost) else open.vault.matchesForApp(target.packageName)
         }.getOrDefault(emptyList())
         val byId = open.items.associateBy { it.id }
-        val existing = ids.mapNotNull { byId[it] }.map { SaveChoice(it.id, it.title, it.subtitle, it.tileLetter, it.tileHue.toInt()) }
+        val matches = Suggestions.rank(ids.mapNotNull { byId[it] }, target.webHost)
+        val typedUser = pending?.username.orEmpty()
+        // A changed password: the item with the same user name. A new login: a new item.
+        val sameUser = matches.filter { typedUser.isNotBlank() && Suggestions.sameIdentifier(it.subtitle, typedUser) }
+        val password = pending?.password
+        if (password != null && sameUser.any { samePassword(open, it.id, password) }) {
+            // Nothing changed: that login is already saved with this password.
+            finish()
+            return
+        }
+        val existing = matches.map { SaveChoice(it.id, it.title, it.subtitle, it.tileLetter, it.tileHue.toInt()) }
         val fresh = SaveChoice(null, "", "", "", 0)
-        state = state.copy(choices = existing + fresh, chosen = existing.firstOrNull()?.itemId)
+        val chosen = when {
+            sameUser.isNotEmpty() -> sameUser.first().id
+            typedUser.isBlank() && matches.size == 1 -> matches.first().id
+            else -> null
+        }
+        state = state.copy(choices = existing + fresh, chosen = chosen, updating = chosen != null)
+    }
+
+    private fun samePassword(open: app.qafl.data.OpenVault, id: String, typed: ByteArray): Boolean {
+        val saved = runCatching { open.vault.fieldValue(id, "Password") }.getOrNull() ?: return false
+        val same = java.security.MessageDigest.isEqual(saved, typed)
+        saved.fill(0)
+        return same
     }
 
     private fun save() {
