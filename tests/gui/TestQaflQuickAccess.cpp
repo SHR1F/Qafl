@@ -632,8 +632,8 @@ private slots:
         auto* shortcut = settings.findChild<ShortcutWidget*>(QStringLiteral("qaflQuickAccessShortcut"));
         auto* errorLabel = settings.findChild<QLabel*>(QStringLiteral("qaflQuickAccessError"));
         QVERIFY(enabled && shortcut && errorLabel);
-        QVERIFY(settings.findChild<QWidget*>(QStringLiteral("qaflSectionStartup"))->isAncestorOf(enabled));
-        QVERIFY(settings.findChild<QWidget*>(QStringLiteral("qaflSectionStartup"))->isAncestorOf(shortcut));
+        QVERIFY(settings.findChild<QWidget*>(QStringLiteral("qaflSectionQuickAccess"))->isAncestorOf(enabled));
+        QVERIFY(settings.findChild<QWidget*>(QStringLiteral("qaflSectionQuickAccess"))->isAncestorOf(shortcut));
         QVERIFY(!enabled->isChecked());
 
         enabled->setChecked(true);

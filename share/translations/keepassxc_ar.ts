@@ -16202,6 +16202,562 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <source>Could not register the shortcut</source>
         <translation>تعذر تسجيل الاختصار</translation>
     </message>
+    <message>
+        <source>Ask DuckDuckGo for icons Qafl can't find</source>
+        <translation>طلب الأيقونات التي لا يجدها قفل من DuckDuckGo</translation>
+    </message>
+    <message>
+        <source>For a browser installed somewhere its usual folder can't be found.</source>
+        <translation>لمتصفح مثبَّت في مكان لا يوجد فيه مجلده المعتاد.</translation>
+    </message>
+    <message>
+        <source>For the browser's own sign-in boxes (HTTP Basic Auth).</source>
+        <translation>لنوافذ تسجيل الدخول التي يعرضها المتصفح نفسه (HTTP Basic Auth).</translation>
+    </message>
+    <message>
+        <source>Give new items their folder's icon</source>
+        <translation>منح العناصر الجديدة أيقونة مجلدها</translation>
+    </message>
+    <message>
+        <source>Give up on a website's icon after this many seconds.</source>
+        <translation>التوقف عن جلب أيقونة الموقع بعد هذا العدد من الثواني.</translation>
+    </message>
+    <message>
+        <source>Only when you download an icon yourself. It tells DuckDuckGo the website's name.</source>
+        <translation>فقط عندما تنزّل أيقونة بنفسك، ويُرسَل اسم الموقع إلى DuckDuckGo.</translation>
+    </message>
+    <message>
+        <source>A connected browser can read item titles and websites, never passwords.</source>
+        <translation>يستطيع المتصفح المتصل قراءة عناوين العناصر ومواقعها، ولا يقرأ كلمات المرور أبدًا.</translation>
+    </message>
+    <message>
+        <source>A login saved for an https:// address is offered only on https:// pages.</source>
+        <translation>بيانات الدخول المحفوظة لعنوان ⁦https://⁩ تُعرض فقط في صفحات ⁦https://⁩.</translation>
+    </message>
+    <message>
+        <source>A new item starts with the icon of the folder it is created in.</source>
+        <translation>يبدأ العنصر الجديد بأيقونة المجلد الذي يُنشأ فيه.</translation>
+    </message>
+    <message>
+        <source>After you unlock, list items that expire within this many days.</source>
+        <translation>بعد فتح القفل، اعرض العناصر التي تنتهي صلاحيتها خلال هذا العدد من الأيام.</translation>
+    </message>
+    <message>
+        <source>Allow passkeys on localhost</source>
+        <translation>السماح بمفاتيح المرور على localhost</translation>
+    </message>
+    <message>
+        <source>Also fill custom fields whose names begin with the KPH: prefix.</source>
+        <translation>املأ أيضًا الحقول المخصصة التي تبدأ أسماؤها بالبادئة KPH:</translation>
+    </message>
+    <message>
+        <source>Also offer pre-release versions. They may have bugs.</source>
+        <translation>اعرض الإصدارات التجريبية أيضًا، وقد تحتوي على أخطاء.</translation>
+    </message>
+    <message>
+        <source>Ask first when you move an item to the recycle bin.</source>
+        <translation>اسأل أولًا عند نقل عنصر إلى سلة المحذوفات.</translation>
+    </message>
+    <message>
+        <source>Ask to unlock</source>
+        <translation>طلب فتح القفل</translation>
+    </message>
+    <message>
+        <source>Brave</source>
+        <translation>Brave</translation>
+    </message>
+    <message>
+        <source>Bring up the unlock screen when the vault is locked.</source>
+        <translation>اعرض شاشة فتح القفل عندما تكون الخزنة مقفلة.</translation>
+    </message>
+    <message>
+        <source>Browser filling</source>
+        <translation>الملء في المتصفح</translation>
+    </message>
+    <message>
+        <source>Browser type</source>
+        <translation>نوع المتصفح</translation>
+    </message>
+    <message>
+        <source>Browsers</source>
+        <translation>المتصفحات</translation>
+    </message>
+    <message>
+        <source>Choose whether a double-click opens the website or copies its address.</source>
+        <translation>اختر هل يفتح النقر المزدوج الموقع أم ينسخ عنوانه.</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>اختر…</translation>
+    </message>
+    <message>
+        <source>Chrome, Brave and Vivaldi</source>
+        <translation>Chrome وBrave وVivaldi</translation>
+    </message>
+    <message>
+        <source>Chromium</source>
+        <translation>Chromium</translation>
+    </message>
+    <message>
+        <source>Clear the search after</source>
+        <translation>مسح البحث بعد</translation>
+    </message>
+    <message>
+        <source>Clicks and copying</source>
+        <translation>النقر والنسخ</translation>
+    </message>
+    <message>
+        <source>Clipboard</source>
+        <translation>الحافظة</translation>
+    </message>
+    <message>
+        <source>Copy a field by double-clicking it</source>
+        <translation>نسخ الحقل بالنقر المزدوج عليه</translation>
+    </message>
+    <message>
+        <source>Copy the address</source>
+        <translation>نسخ العنوان</translation>
+    </message>
+    <message>
+        <source>Custom extension ID</source>
+        <translation>هوية امتداد خاصة</translation>
+    </message>
+    <message>
+        <source>Custom setup</source>
+        <translation>إعداد مخصص</translation>
+    </message>
+    <message>
+        <source>Days before expiry</source>
+        <translation>الأيام قبل انتهاء الصلاحية</translation>
+    </message>
+    <message>
+        <source>Double-clicking a website</source>
+        <translation>النقر المزدوج على موقع</translation>
+    </message>
+    <message>
+        <source>Edit the item</source>
+        <translation>تعديل العنصر</translation>
+    </message>
+    <message>
+        <source>Empty the search box after it has not been used for a while.</source>
+        <translation>أفرغ مربع البحث بعد مدة من عدم استخدامه.</translation>
+    </message>
+    <message>
+        <source>Files and startup</source>
+        <translation>الملفات وبدء التشغيل</translation>
+    </message>
+    <message>
+        <source>Fill in a new random password when you create a login.</source>
+        <translation>املأ كلمة مرور عشوائية جديدة عند إنشاء بيانات دخول.</translation>
+    </message>
+    <message>
+        <source>Fill logins in your browser</source>
+        <translation>ملء بيانات الدخول في متصفحك</translation>
+    </message>
+    <message>
+        <source>Fill sign-in pop-ups without asking</source>
+        <translation>ملء نوافذ تسجيل الدخول دون سؤال</translation>
+    </message>
+    <message>
+        <source>Firefox and Tor Browser</source>
+        <translation>Firefox ومتصفح تور</translation>
+    </message>
+    <message>
+        <source>Firefox</source>
+        <translation>Firefox</translation>
+    </message>
+    <message>
+        <source>Follow your system, or choose light, dark or a high-contrast theme.</source>
+        <translation>اتبع نظامك، أو اختر سمة فاتحة أو داكنة أو عالية التباين.</translation>
+    </message>
+    <message>
+        <source>For a copy of the extension you built yourself.</source>
+        <translation>لنسخة من الامتداد بنيتها بنفسك.</translation>
+    </message>
+    <message>
+        <source>For web developers testing passkeys on their own computer.</source>
+        <translation>لمطوري الويب الذين يختبرون مفاتيح المرور على حواسيبهم.</translation>
+    </message>
+    <message>
+        <source>Get Qafl out of the way when it opens a website in your browser.</source>
+        <translation>أبعد قفل عن طريقك عندما يفتح موقعًا في متصفحك.</translation>
+    </message>
+    <message>
+        <source>Google Chrome</source>
+        <translation>Google Chrome</translation>
+    </message>
+    <message>
+        <source>Hide Qafl after copying</source>
+        <translation>إخفاء قفل بعد النسخ</translation>
+    </message>
+    <message>
+        <source>Hide whether an item has a password in the columns list.</source>
+        <translation>أخفِ في قائمة الأعمدة هل للعنصر كلمة مرور أم لا.</translation>
+    </message>
+    <message>
+        <source>How Qafl writes the file when the alternative method is on.</source>
+        <translation>طريقة كتابة قفل للملف عند تشغيل الطريقة البديلة.</translation>
+    </message>
+    <message>
+        <source>How much space rows get. Compact shows more items at once.</source>
+        <translation>مقدار المساحة لكل صف. الوضع المضغوط يعرض عناصر أكثر في وقت واحد.</translation>
+    </message>
+    <message>
+        <source>Icon download time limit</source>
+        <translation>مهلة تنزيل الأيقونة</translation>
+    </message>
+    <message>
+        <source>In the columns list, double-click a username or password to copy it.</source>
+        <translation>في قائمة الأعمدة، انقر نقرًا مزدوجًا على اسم المستخدم أو كلمة المرور لنسخها.</translation>
+    </message>
+    <message>
+        <source>Include logins whose expiry date has passed.</source>
+        <translation>أدرج بيانات الدخول التي انتهى تاريخ صلاحيتها.</translation>
+    </message>
+    <message>
+        <source>Include test versions</source>
+        <translation>تضمين الإصدارات التجريبية</translation>
+    </message>
+    <message>
+        <source>Item list</source>
+        <translation>قائمة العناصر</translation>
+    </message>
+    <message>
+        <source>Items</source>
+        <translation>العناصر</translation>
+    </message>
+    <message>
+        <source>Keep a Qafl icon by the clock for quick locking and opening.</source>
+        <translation>أبقِ أيقونة قفل بجانب الساعة للقفل والفتح بسرعة.</translation>
+    </message>
+    <message>
+        <source>Keep a copy of the previous version each time the vault is saved.</source>
+        <translation>احتفظ بنسخة من الإصدار السابق في كل مرة تُحفظ فيها الخزنة.</translation>
+    </message>
+    <message>
+        <source>Keep http and https apart</source>
+        <translation>الفصل بين http وhttps</translation>
+    </message>
+    <message>
+        <source>Keep things like expanded folders even when no item changed.</source>
+        <translation>احتفظ بأشياء مثل المجلدات المفتوحة حتى إن لم يتغير أي عنصر.</translation>
+    </message>
+    <message>
+        <source>Leave out logins whose website matches less closely.</source>
+        <translation>استبعد بيانات الدخول التي يطابق موقعها بدرجة أقل.</translation>
+    </message>
+    <message>
+        <source>Let a browser list all items</source>
+        <translation>السماح للمتصفح بسرد كل العناصر</translation>
+    </message>
+    <message>
+        <source>Lets the Qafl browser extension find, fill and save your logins.</source>
+        <translation>يتيح لامتداد قفل في المتصفح إيجاد بيانات دخولك وملأها وحفظها.</translation>
+    </message>
+    <message>
+        <source>List this many recently opened vaults on the start screen.</source>
+        <translation>اعرض هذا العدد من الخزنات المفتوحة مؤخرًا في شاشة البدء.</translation>
+    </message>
+    <message>
+        <source>Lock your vaults when the screen locks or the computer goes to sleep.</source>
+        <translation>اقفل خزناتك عندما تُقفل الشاشة أو يدخل الحاسوب في وضع السكون.</translation>
+    </message>
+    <message>
+        <source>Lock your vaults when you have not used your computer for this long.</source>
+        <translation>اقفل خزناتك إذا لم تستخدم حاسوبك طوال هذه المدة.</translation>
+    </message>
+    <message>
+        <source>Locking</source>
+        <translation>القفل</translation>
+    </message>
+    <message>
+        <source>Look for a new version once a day when Qafl starts.</source>
+        <translation>ابحث عن إصدار جديد مرة يوميًا عند بدء قفل.</translation>
+    </message>
+    <message>
+        <source>Look in all unlocked vaults, not only the one in front.</source>
+        <translation>ابحث في كل الخزنات المفتوحة، وليس في الخزنة الحالية فقط.</translation>
+    </message>
+    <message>
+        <source>Make all text in Qafl larger or smaller.</source>
+        <translation>كبّر كل النصوص في قفل أو صغّرها.</translation>
+    </message>
+    <message>
+        <source>Make everything in Qafl bigger or smaller.</source>
+        <translation>كبّر كل شيء في قفل أو صغّره.</translation>
+    </message>
+    <message>
+        <source>Menus and toolbar</source>
+        <translation>القوائم وشريط الأدوات</translation>
+    </message>
+    <message>
+        <source>Microsoft Edge</source>
+        <translation>Microsoft Edge</translation>
+    </message>
+    <message>
+        <source>Minimize after unlocking</source>
+        <translation>التصغير بعد فتح القفل</translation>
+    </message>
+    <message>
+        <source>Minimize the window</source>
+        <translation>تصغير النافذة</translation>
+    </message>
+    <message>
+        <source>Minimize when opening a website</source>
+        <translation>التصغير عند فتح موقع</translation>
+    </message>
+    <message>
+        <source>Minimizing hides the window to the tray instead of the taskbar.</source>
+        <translation>يُخفي التصغير النافذة في علبة النظام بدلًا من شريط المهام.</translation>
+    </message>
+    <message>
+        <source>Move it behind other windows</source>
+        <translation>نقلها خلف النوافذ الأخرى</translation>
+    </message>
+    <message>
+        <source>Never ask before giving a login</source>
+        <translation>عدم السؤال قبل إعطاء بيانات الدخول</translation>
+    </message>
+    <message>
+        <source>Never ask before updating a login</source>
+        <translation>عدم السؤال قبل تحديث بيانات الدخول</translation>
+    </message>
+    <message>
+        <source>Number of recent vaults</source>
+        <translation>عدد الخزنات الأخيرة</translation>
+    </message>
+    <message>
+        <source>Offer expired logins</source>
+        <translation>عرض بيانات الدخول المنتهية</translation>
+    </message>
+    <message>
+        <source>Offer only the best matches</source>
+        <translation>عرض أفضل التطابقات فقط</translation>
+    </message>
+    <message>
+        <source>Offer usernames and website addresses you have used before.</source>
+        <translation>اقترح أسماء المستخدمين وعناوين المواقع التي استخدمتها من قبل.</translation>
+    </message>
+    <message>
+        <source>Only if you moved the keepassxc-proxy program somewhere else.</source>
+        <translation>فقط إذا نقلت برنامج keepassxc-proxy إلى مكان آخر.</translation>
+    </message>
+    <message>
+        <source>Open Qafl when you sign in to this computer.</source>
+        <translation>افتح قفل عند تسجيل الدخول إلى هذا الحاسوب.</translation>
+    </message>
+    <message>
+        <source>Open it in your browser</source>
+        <translation>فتحه في متصفحك</translation>
+    </message>
+    <message>
+        <source>Open the vaults you had open last time when Qafl starts.</source>
+        <translation>افتح الخزنات التي كانت مفتوحة في المرة السابقة عند بدء قفل.</translation>
+    </message>
+    <message>
+        <source>Opening Qafl again brings the running window to the front.</source>
+        <translation>فتح قفل مرة أخرى يُظهر النافذة المفتوحة في المقدمة.</translation>
+    </message>
+    <message>
+        <source>Options most people never need. The defaults are a good choice.</source>
+        <translation>خيارات لا يحتاجها معظم الناس. القيم الافتراضية اختيار جيد.</translation>
+    </message>
+    <message>
+        <source>Outline the focused control even when you use the mouse.</source>
+        <translation>أظهر إطار التركيز حول العنصر المحدد حتى عند استخدام الفأرة.</translation>
+    </message>
+    <message>
+        <source>Permissions</source>
+        <translation>الأذونات</translation>
+    </message>
+    <message>
+        <source>Pick the icon that is easiest to see on your panel.</source>
+        <translation>اختر الأيقونة الأوضح على لوحتك.</translation>
+    </message>
+    <message>
+        <source>Press the shortcut in any app to search your vault and fill or copy.</source>
+        <translation>اضغط الاختصار في أي تطبيق للبحث في خزنتك والملء أو النسخ.</translation>
+    </message>
+    <message>
+        <source>Profile folder</source>
+        <translation>مجلد الملف الشخصي</translation>
+    </message>
+    <message>
+        <source>Proxy program location</source>
+        <translation>موقع برنامج الوكيل</translation>
+    </message>
+    <message>
+        <source>Qafl connects itself to the browsers you turn on here.</source>
+        <translation>يتصل قفل بالمتصفحات التي تفعّلها هنا.</translation>
+    </message>
+    <message>
+        <source>Recent vaults</source>
+        <translation>الخزنات الأخيرة</translation>
+    </message>
+    <message>
+        <source>Remove a copied password or code from the clipboard after this many seconds.</source>
+        <translation>احذف كلمة المرور أو الرمز المنسوخ من الحافظة بعد هذا العدد من الثواني.</translation>
+    </message>
+    <message>
+        <source>Repair browser connections at startup</source>
+        <translation>إصلاح اتصالات المتصفح عند بدء التشغيل</translation>
+    </message>
+    <message>
+        <source>Rewrite the files that link your browsers to Qafl each time it starts.</source>
+        <translation>أعد كتابة الملفات التي تربط متصفحاتك بقفل في كل مرة يبدأ فيها.</translation>
+    </message>
+    <message>
+        <source>Run only one copy of Qafl</source>
+        <translation>تشغيل نسخة واحدة فقط من قفل</translation>
+    </message>
+    <message>
+        <source>Save a changed password from the browser without asking. Less safe.</source>
+        <translation>احفظ كلمة المرور المتغيرة من المتصفح دون سؤال. أقل أمانًا.</translation>
+    </message>
+    <message>
+        <source>Save unsaved changes before a vault locks or closes.</source>
+        <translation>احفظ التغييرات غير المحفوظة قبل أن تُقفل الخزنة أو تُغلق.</translation>
+    </message>
+    <message>
+        <source>Save view changes when locking</source>
+        <translation>حفظ تغييرات العرض عند القفل</translation>
+    </message>
+    <message>
+        <source>Saving method</source>
+        <translation>طريقة الحفظ</translation>
+    </message>
+    <message>
+        <source>Search and icons</source>
+        <translation>البحث والأيقونات</translation>
+    </message>
+    <message>
+        <source>Search every open vault</source>
+        <translation>البحث في كل خزنة مفتوحة</translation>
+    </message>
+    <message>
+        <source>Search from anywhere</source>
+        <translation>البحث من أي مكان</translation>
+    </message>
+    <message>
+        <source>Send fields named KPH:</source>
+        <translation>إرسال الحقول المسماة KPH:</translation>
+    </message>
+    <message>
+        <source>Show dots for empty passwords</source>
+        <translation>إظهار نقاط لكلمات المرور الفارغة</translation>
+    </message>
+    <message>
+        <source>Show items that expire soon</source>
+        <translation>إظهار العناصر التي تنتهي صلاحيتها قريبًا</translation>
+    </message>
+    <message>
+        <source>Show the classic File, Edit and View menus at the top of the window.</source>
+        <translation>أظهر قوائم ملف وتحرير وعرض الكلاسيكية أعلى النافذة.</translation>
+    </message>
+    <message>
+        <source>Show the menu bar</source>
+        <translation>إظهار شريط القوائم</translation>
+    </message>
+    <message>
+        <source>Showing secrets</source>
+        <translation>إظهار الأسرار</translation>
+    </message>
+    <message>
+        <source>Skip the confirmation when a browser asks for a login. Less safe.</source>
+        <translation>تجاوز التأكيد عندما يطلب المتصفح بيانات دخول. أقل أمانًا.</translation>
+    </message>
+    <message>
+        <source>Start in the background instead of opening the window.</source>
+        <translation>ابدأ في الخلفية بدلًا من فتح النافذة.</translation>
+    </message>
+    <message>
+        <source>Step out of the way after you copy a username or password.</source>
+        <translation>ابتعد عن طريقك بعد نسخ اسم مستخدم أو كلمة مرور.</translation>
+    </message>
+    <message>
+        <source>Suggest a strong password for new items</source>
+        <translation>اقتراح كلمة مرور قوية للعناصر الجديدة</translation>
+    </message>
+    <message>
+        <source>Suggest usernames and websites while typing</source>
+        <translation>اقتراح أسماء المستخدمين والمواقع أثناء الكتابة</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>النص</translation>
+    </message>
+    <message>
+        <source>The browser family the custom folder belongs to.</source>
+        <translation>عائلة المتصفح التي ينتمي إليها المجلد المخصص.</translation>
+    </message>
+    <message>
+        <source>The colour of backgrounds and panels behind your items.</source>
+        <translation>لون الخلفيات واللوحات خلف عناصرك.</translation>
+    </message>
+    <message>
+        <source>The colour of buttons, links and selected items.</source>
+        <translation>لون الأزرار والروابط والعناصر المحددة.</translation>
+    </message>
+    <message>
+        <source>The first screen you see after unlocking a vault.</source>
+        <translation>أول شاشة تراها بعد فتح قفل الخزنة.</translation>
+    </message>
+    <message>
+        <source>The keepassxc-proxy file your browsers start.</source>
+        <translation>ملف keepassxc-proxy الذي تشغّله متصفحاتك.</translation>
+    </message>
+    <message>
+        <source>Tor Browser</source>
+        <translation>متصفح تور</translation>
+    </message>
+    <message>
+        <source>Tray icon colour</source>
+        <translation>لون أيقونة العلبة</translation>
+    </message>
+    <message>
+        <source>Try this only if saving fails on a network drive or a synced folder.</source>
+        <translation>جرّب هذا فقط إذا فشل الحفظ على محرك شبكة أو مجلد متزامن.</translation>
+    </message>
+    <message>
+        <source>Turn off the small fades and slides between screens.</source>
+        <translation>أوقف التلاشي والانزلاق الخفيف بين الشاشات.</translation>
+    </message>
+    <message>
+        <source>Use a custom browser profile folder</source>
+        <translation>استخدام مجلد ملف شخصي مخصص للمتصفح</translation>
+    </message>
+    <message>
+        <source>Use a custom proxy program</source>
+        <translation>استخدام برنامج وكيل مخصص</translation>
+    </message>
+    <message>
+        <source>Use the alternative saving method</source>
+        <translation>استخدام طريقة الحفظ البديلة</translation>
+    </message>
+    <message>
+        <source>Useful when you unlock only so browser filling can work.</source>
+        <translation>مفيد عندما تفتح القفل فقط ليعمل الملء في المتصفح.</translation>
+    </message>
+    <message>
+        <source>Vivaldi</source>
+        <translation>Vivaldi</translation>
+    </message>
+    <message>
+        <source>When a browser asks for a login</source>
+        <translation>عندما يطلب المتصفح بيانات دخول</translation>
+    </message>
+    <message>
+        <source>Where that browser keeps its native messaging files.</source>
+        <translation>المكان الذي يحفظ فيه ذلك المتصفح ملفات المراسلة الأصلية.</translation>
+    </message>
+    <message>
+        <source>Window and tray</source>
+        <translation>النافذة والعلبة</translation>
+    </message>
+    <message>
+        <source>Write every change to the vault file right away.</source>
+        <translation>اكتب كل تغيير في ملف الخزنة فورًا.</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Import</name>

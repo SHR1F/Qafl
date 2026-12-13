@@ -152,7 +152,7 @@ namespace Qafl::SettingsPages
 
             /// Builds the Security & privacy page: the unlock policy presets (Convenient, Balanced, Strict),
             /// Windows Hello unlock and the related options, bound to the existing application settings widgets.
-            void SettingsController::buildSecurityPage(QWidget* securityWidget)
+            void SettingsController::buildSecurityPage(QWidget* securityWidget, QWidget* generalContents)
             {
                 auto page = createScrollPage(m_stack, "qaflSettingsSecurityScroll", "qaflSettingsSecurityPage");
                 makePageTitle(page, Text::tr("Security & privacy"));
@@ -243,28 +243,46 @@ namespace Qafl::SettingsPages
                 syncUnlockPresetState();
                 finalizeSection(unlockSec);
 
-                auto locking = addSection(page, Text::tr("Clipboard and locking"), "qaflSectionLocking");
-                if (auto* clearClipboard = findWidget<QCheckBox>(securityWidget, "clearClipboardCheckBox")) {
-                    clearClipboard->setText(Text::tr("Clear clipboard after"));
-                    addCheckSpinOption(page,
-                                       locking,
-                                       clearClipboard,
-                                       findWidget<QSpinBox>(securityWidget, "clearClipboardSpinBox"),
-                                       QString());
-                }
+                auto locking = addSection(page, Text::tr("Locking"), "qaflSectionLocking");
                 if (auto* lockIdle = findWidget<QCheckBox>(securityWidget, "lockDatabaseIdleCheckBox")) {
                     lockIdle->setText(Text::tr("Lock after inactivity"));
                     addCheckSpinOption(page,
                                        locking,
                                        lockIdle,
                                        findWidget<QSpinBox>(securityWidget, "lockDatabaseIdleSpinBox"),
-                                       QString());
+                                       Text::tr("Lock your vaults when you have not used your computer for this long."));
                 }
                 if (auto* lockOnLock = findWidget<QCheckBox>(securityWidget, "lockDatabaseOnScreenLockCheckBox")) {
                     lockOnLock->setText(Text::tr("Lock when the computer locks"));
-                    addCheckOption(page, locking, lockOnLock, QString());
+                    addCheckOption(page,
+                                   locking,
+                                   lockOnLock,
+                                   Text::tr("Lock your vaults when the screen locks or the computer goes to sleep."));
+                }
+                if (auto* lockOnMinimize = findWidget<QCheckBox>(securityWidget, "lockDatabaseMinimizeCheckBox")) {
+                    lockOnMinimize->setText(Text::tr("Lock when minimized"));
+                    addCheckOption(page, locking, lockOnMinimize, Text::tr("Lock open vaults whenever you minimize Qafl."));
+                }
+                if (auto* lockOnSwitch = findWidget<QCheckBox>(securityWidget, "lockDatabasesOnUserSwitchCheckBox")) {
+                    lockOnSwitch->setText(Text::tr("Lock when switching users"));
+                    addCheckOption(
+                        page, locking, lockOnSwitch, Text::tr("Lock your vaults when switching to another user account."));
                 }
                 finalizeSection(locking);
+
+                auto clipboard = addSection(page, Text::tr("Clipboard"), "qaflSectionClipboard");
+                if (auto* clearClipboard = findWidget<QCheckBox>(securityWidget, "clearClipboardCheckBox")) {
+                    clearClipboard->setText(Text::tr("Clear clipboard after"));
+                    addCheckSpinOption(page,
+                                       clipboard,
+                                       clearClipboard,
+                                       findWidget<QSpinBox>(securityWidget, "clearClipboardSpinBox"),
+                                       Text::tr("Remove a copied password or code from the clipboard after this many seconds."));
+                }
+                finalizeSection(clipboard);
+
+                buildLockingAndPrivacySection(page, securityWidget);
+                buildSiteLogosSection(page, generalContents);
 
                 recordTabOrder(page.tabOrder);
                 registerPage(Text::tr("Security & privacy"), "security-high", page.scroll);
@@ -272,16 +290,7 @@ namespace Qafl::SettingsPages
 
             void SettingsController::buildLockingAndPrivacySection(CalmPage& page, QWidget* securityWidget)
             {
-                auto locking = addSection(page, Text::tr("Locking and privacy"), "qaflSectionAdvancedLocking");
-                if (auto* lockOnSwitch = findWidget<QCheckBox>(securityWidget, "lockDatabasesOnUserSwitchCheckBox")) {
-                    lockOnSwitch->setText(Text::tr("Lock when switching users"));
-                    addCheckOption(
-                        page, locking, lockOnSwitch, Text::tr("Lock your vaults when switching to another user account."));
-                }
-                if (auto* lockOnMinimize = findWidget<QCheckBox>(securityWidget, "lockDatabaseMinimizeCheckBox")) {
-                    lockOnMinimize->setText(Text::tr("Lock when minimized"));
-                    addCheckOption(page, locking, lockOnMinimize, Text::tr("Lock open vaults whenever you minimize Qafl."));
-                }
+                auto locking = addSection(page, Text::tr("Showing secrets"), "qaflSectionAdvancedLocking");
                 if (auto* passwordsHidden = findWidget<QCheckBox>(securityWidget, "passwordsHiddenCheckBox")) {
                     passwordsHidden->setText(Text::tr("Mask passwords while editing"));
                     addCheckOption(page,

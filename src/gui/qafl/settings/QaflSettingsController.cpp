@@ -231,8 +231,8 @@ namespace Qafl::SettingsPages
                     {QStringLiteral("general"), GeneralPage},
                     {QStringLiteral("appearance"), AppearancePage},
                     {QStringLiteral("security"), SecurityPage},
-                    {QStringLiteral("logos"), AdvancedPage},
-                    {QStringLiteral("sitelogos"), AdvancedPage},
+                    {QStringLiteral("logos"), SecurityPage},
+                    {QStringLiteral("sitelogos"), SecurityPage},
                     {QStringLiteral("browser"), BrowserPage},
                     {QStringLiteral("backups"), BackupsPage},
                     {QStringLiteral("import"), ImportExportPage},
@@ -425,12 +425,11 @@ namespace Qafl::SettingsPages
                 // rows moved off the primary pages, so it is built last.
                 buildGeneralPage(generalWidget, generalContents);
                 buildAppearancePage(generalWidget, generalContents);
-                buildSecurityPage(securityWidget);
+                buildSecurityPage(securityWidget, generalContents);
                 buildBrowserPage(browserWidget);
                 buildBackupsPage(generalWidget, generalContents);
-                buildImportExportPage();
-                buildAdvancedPage(
-                    generalWidget, generalContents, securityWidget, importButton, exportButton, resetButton, initialExtras);
+                buildImportExportPage(importButton, exportButton, resetButton);
+                buildAdvancedPage(generalWidget, generalContents, securityWidget, initialExtras);
                 reapplyTabOrders();
 
                 m_categories->setCurrentRow(GeneralPage);
