@@ -1145,7 +1145,7 @@ namespace Qafl::Layout
                 setAttribute(Qt::WA_Hover, true);
                 setElideMode(Qt::ElideRight);
                 setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
-                setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+                alignWithLayoutDirection();
             }
 
             void setActivateCallback(std::function<void()> callback)
@@ -1168,9 +1168,19 @@ namespace Qafl::Layout
             }
 
         protected:
+            // The text is a web address wrapped in an LTR isolate. QLabel aligns non-absolute
+            // flags by the text's own direction, so Qt::AlignLeading put the address on the left
+            // in Arabic. Align by the widget's direction instead, like every other field value.
+            void alignWithLayoutDirection()
+            {
+                setAlignment(Qt::AlignAbsolute | (isRightToLeft() ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignVCenter);
+            }
+
             bool event(QEvent* event) override
             {
-                if (event->type() == QEvent::HoverEnter) {
+                if (event->type() == QEvent::LayoutDirectionChange) {
+                    alignWithLayoutDirection();
+                } else if (event->type() == QEvent::HoverEnter) {
                     m_hovered = true;
                     update();
                 } else if (event->type() == QEvent::HoverLeave) {

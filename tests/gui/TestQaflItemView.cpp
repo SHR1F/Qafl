@@ -43,6 +43,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QFontMetrics>
+#include <QImage>
 #include <QLabel>
 #include <QLayout>
 #include <QLocale>
@@ -52,6 +53,7 @@
 #include <QTreeView>
 #include <QHeaderView>
 #include <QTemporaryDir>
+#include <QImage>
 #include <QTest>
 #include <QToolButton>
 
@@ -327,6 +329,46 @@ private slots:
         QCOMPARE(m_plainHttp->historyItems().size(), historyBefore + 1);
         QCOMPARE(m_plainHttp->historyItems().last()->url(), QStringLiteral("http://shop.example.net/account"));
         QTRY_VERIFY(!visible("qaflUseHttpsBtn"));
+    }
+
+    // In Arabic the website address sits on the right like every other field value. QLabel
+    // aligned the LTR-isolated address by its own direction, so it ended up on the left.
+    void testWebsiteFollowsLayoutDirection()
+    {
+        select(m_full);
+        auto* link = m_vault->findChild<ElidedLabel*>(QStringLiteral("qaflWebsiteLink"));
+        QVERIFY(link && link->isVisible());
+        const auto inkSpan = [link] {
+            const QImage image = link->grab().toImage();
+            const QRgb background = image.pixel(image.width() - 1, 0);
+            int first = image.width();
+            int last = -1;
+            for (int x = 0; x < image.width(); ++x) {
+                for (int y = 0; y < image.height(); ++y) {
+                    if (image.pixel(x, y) != background && image.pixel(x, y) != image.pixel(0, 0)) {
+                        first = std::min(first, x);
+                        last = std::max(last, x);
+                        break;
+                    }
+                }
+            }
+            return std::pair<int, int>{first, last};
+        };
+
+        link->setLayoutDirection(Qt::RightToLeft);
+        QCoreApplication::processEvents();
+        QVERIFY(link->alignment().testFlag(Qt::AlignAbsolute));
+        QVERIFY(link->alignment().testFlag(Qt::AlignRight));
+        const auto rtl = inkSpan();
+        QVERIFY2(rtl.second >= 0, "the address is drawn");
+        QVERIFY2(link->width() - 1 - rtl.second < rtl.first, "right-to-left: the address hugs the right edge");
+
+        link->setLayoutDirection(Qt::LeftToRight);
+        QCoreApplication::processEvents();
+        QVERIFY(link->alignment().testFlag(Qt::AlignLeft));
+        const auto ltr = inkSpan();
+        QVERIFY2(ltr.first < link->width() - 1 - ltr.second, "left-to-right: the address hugs the left edge");
+        link->unsetLayoutDirection();
     }
 
     void testCompactSyncStatus()
