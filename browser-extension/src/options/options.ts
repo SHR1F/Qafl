@@ -21,6 +21,7 @@ import {
 } from '../shared/contract';
 import type { Language } from '../shared/messages';
 import { makeTranslator, type OptionsKey, type Translator } from './strings';
+import { crest } from '../shared/ui';
 
 const main = document.querySelector<HTMLElement>('#settings')!;
 const feedback = document.querySelector<HTMLElement>('#feedback')!;
@@ -145,11 +146,12 @@ function render(): void {
   document.title = `${t('brand')} · ${t('settingsTitle')}`;
   main.replaceChildren();
 
+  // The real Qafl mark (docs/design/qafl-logo/qafl-app.svg), never a typed letter.
   const pageTitle = el(
     'div',
     'page-title',
-    el('h1', '', t('settingsTitle')),
-    el('p', '', t('brand')),
+    crest(40),
+    el('div', 'page-title-text', el('h1', '', t('settingsTitle')), el('p', '', t('brand'))),
   );
   main.append(pageTitle);
 

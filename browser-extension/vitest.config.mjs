@@ -4,6 +4,8 @@ export default {
   // Use the installed TypeScript compiler in-process so the test runner also works with restricted process pipes.
   esbuild: false,
   resolve: { preserveSymlinks: true },
+  // tests/logo.test.ts reads the master logo from docs/design/qafl-logo.
+  server: { fs: { allow: ['..'] } },
   plugins: [{
     name: 'qafl-test-typescript',
     transform(source, id) {

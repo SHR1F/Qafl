@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+
+declare global {
+  interface ImportMeta {
+    glob<T>(pattern: string | string[], options?: { query?: string; import?: string; eager?: boolean }): Record<string, T>;
+  }
+}
+
+import { describe, expect, it } from 'vitest';
+import { crest } from '../src/shared/ui';
+
+const master = Object.values(import.meta.glob<string>('../../docs/design/qafl-logo/qafl-app.svg', {
+  query: '?raw', import: 'default', eager: true,
+}))[0] ?? '';
+const sources = import.meta.glob<string>(['../src/**/*.ts', '../src/**/*.css', '../src/**/*.html'], {
+  query: '?raw', import: 'default', eager: true,
+});
+
+function shapes(svg: Element): string[] {
+  return [...svg.querySelectorAll('rect, circle, path, g')].map(node =>
+    node.tagName.toLowerCase() + ' ' + [...node.attributes]
+      .filter(attribute => attribute.name !== 'xmlns')
+      .map(attribute => `${attribute.name}=${attribute.value}`).sort().join(' '));
+}
+
+describe('the real Qafl logo in the extension', () => {
+  it('the mark drawn in the popup, save card, options and field icon is the master artwork', () => {
+    expect(master).toContain('<svg');
+    const parsed = new DOMParser().parseFromString(master, 'image/svg+xml').documentElement;
+    const drawn = crest(24);
+    expect(drawn.getAttribute('viewBox')).toBe(parsed.getAttribute('viewBox'));
+    // Same shapes with the same geometry and colours; colours compared case-insensitively.
+    const normal = (list: string[]) => list.map(line => line.toLowerCase());
+    expect(normal(shapes(drawn))).toEqual(normal(shapes(parsed)));
+  });
+
+  it('no extension UI draws the letter ق in a font as a logo', () => {
+    const offenders: string[] = [];
+    for (const [path, raw] of Object.entries(sources)) {
+      // Translation tables are words, not logos.
+      if (/\/(strings|i18n)\.ts$/.test(path)) continue;
+      const code = raw.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
+      if (/(['"`])ق\1|>\s*ق\s*<|content:\s*['"]ق['"]|textContent\s*=\s*['"`]ق/.test(code)) offenders.push(path);
+    }
+    expect(offenders).toEqual([]);
+    expect(Object.keys(sources).length).toBeGreaterThan(30);
+  });
+});
