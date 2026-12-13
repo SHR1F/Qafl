@@ -306,16 +306,18 @@ class AppController(private val context: Context, val graph: AppGraph) {
         }
         host?.promptBiometric(cipher, BiometricPurpose.Unlock) { approved ->
             if (approved == null) return@promptBiometric
+            // Show progress the moment the fingerprint is accepted.
+            unlockWorking = true
             val raw = try {
                 graph.biometric.load(ref.uri, approved)
             } catch (e: Exception) {
+                unlockWorking = false
                 graph.biometric.delete(ref.uri)
                 unlockError = context.getString(R.string.error_biometric_changed)
                 unlockErrorCount++
                 return@promptBiometric
             }
             scope.launch {
-                unlockWorking = true
                 val result = session.unlockWithRawKey(ref, raw)
                 unlockWorking = false
                 handle(result, ref, viaPassword = false)
@@ -554,7 +556,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
     // ---------------------------------------------------------------- safety
 
     fun safetyState(open: OpenVault): SafetyTabState {
-        val s = open.safety ?: return SafetyTabState(null, 0, emptyMap())
+        val s = open.safety ?: return SafetyTabState(null, 0, emptyMap(), checking = true)
         val counts = mapOf(
             SafetyCheck.Reused to s.reused.sumOf { it.size },
             SafetyCheck.Weak to s.weak.size,

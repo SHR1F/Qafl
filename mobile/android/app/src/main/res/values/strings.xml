@@ -151,6 +151,9 @@
     <string name="score_needs_work">Needs work</string>
     <string name="safety_all_good">%1$s · nothing to fix</string>
     <string name="safety_nothing_to_check">No passwords to check yet</string>
+    <string name="safety_checking">Checking your passwords…</string>
+    <string name="safety_checking_row">Checking…</string>
+    <string name="unlock_opening">Opening your vault…</string>
     <string name="safety_offline_note">Checked on this phone. Nothing leaves it.</string>
     <string name="check_reused">Reused passwords</string>
     <string name="check_reused_ok">Every password is used once</string>

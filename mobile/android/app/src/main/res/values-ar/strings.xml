@@ -151,6 +151,9 @@
     <string name="score_needs_work">يحتاج إلى عمل</string>
     <string name="safety_all_good">%1$s · لا شيء لإصلاحه</string>
     <string name="safety_nothing_to_check">لا كلمات مرور لفحصها بعد</string>
+    <string name="safety_checking">جارٍ فحص كلمات المرور…</string>
+    <string name="safety_checking_row">جارٍ الفحص…</string>
+    <string name="unlock_opening">جارٍ فتح الخزنة…</string>
     <string name="safety_offline_note">فُحص على هذا الهاتف. لا شيء يغادره.</string>
     <string name="check_reused">كلمات مرور مكررة</string>
     <string name="check_reused_ok">كل كلمة مرور مستخدمة مرة واحدة</string>

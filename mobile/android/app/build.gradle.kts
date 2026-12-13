@@ -130,6 +130,20 @@ val makeLargeFixture by tasks.registering(Exec::class) {
     doFirst { largeFixture.parentFile.mkdirs() }
 }
 
+// The same 640 items with a desktop-strength key derivation (Argon2id, 64 MiB,
+// 2 lanes, 3 passes), for the unlock speed test on the emulator.
+val largePhoneFixture: File = qaflTestFixtures.resolve("large/large-640-phone.kdbx")
+val makeLargePhoneFixture by tasks.registering(Exec::class) {
+    group = "rust"
+    description = "Writes the 640-item test vault with a desktop-strength key derivation."
+    dependsOn(cargoHost)
+    workingDir = ffiDir
+    commandLine("cargo", "run", "--release", "--locked", "--quiet", "--example", "large_vault", "--", largePhoneFixture.absolutePath, "phone")
+    inputs.file(ffiDir.resolve("examples/large_vault.rs"))
+    outputs.file(largePhoneFixture)
+    doFirst { largePhoneFixture.parentFile.mkdirs() }
+}
+
 // Robolectric's Android 15 runtime, fetched by Gradle (cached, with retries) rather
 // than by Robolectric itself at test time.
 val robolectricRuntime: Configuration by configurations.creating
@@ -246,7 +260,7 @@ kotlin {
 }
 
 tasks.named("preBuild") {
-    dependsOn(uniffiBindings, cargoNdk, copyFonts, copyTestFixtures, makeSpeedFixture, makeLargeFixture)
+    dependsOn(uniffiBindings, cargoNdk, copyFonts, copyTestFixtures, makeSpeedFixture, makeLargeFixture, makeLargePhoneFixture)
 }
 
 roborazzi {
@@ -296,4 +310,5 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
 }

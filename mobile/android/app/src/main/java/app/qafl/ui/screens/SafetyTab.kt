@@ -69,6 +69,8 @@ data class SafetyTabState(
     val toFix: Int,
     /** Items affected by each check. For Reused, every item that shares a password. */
     val counts: Map<SafetyCheck, Int>,
+    /** True while the check still runs after unlock (it starts once the list is on screen). */
+    val checking: Boolean = false,
 )
 
 @Composable
@@ -110,6 +112,7 @@ fun SafetyTab(state: SafetyTabState, onOpen: (SafetyCheck) -> Unit, bottomPaddin
                         color = c.text,
                     )
                     val label = when {
+                        state.checking -> stringResource(R.string.safety_checking)
                         state.score == null -> stringResource(R.string.safety_nothing_to_check)
                         state.toFix == 0 -> stringResource(R.string.safety_all_good, scoreWord(state.score))
                         else -> scoreWord(state.score) + " · " + pluralStringResource(R.plurals.things_to_fix, state.toFix, state.toFix)
@@ -128,7 +131,7 @@ fun SafetyTab(state: SafetyTabState, onOpen: (SafetyCheck) -> Unit, bottomPaddin
             )
             rows.forEachIndexed { i, (check, icon, title) ->
                 if (i > 0) RowDivider()
-                CheckRow(check, icon, stringResource(title), state.counts[check] ?: 0, onOpen)
+                CheckRow(check, icon, stringResource(title), state.counts[check] ?: 0, state.checking, onOpen)
             }
         }
         CalmNote(stringResource(R.string.safety_offline_note))
@@ -136,11 +139,11 @@ fun SafetyTab(state: SafetyTabState, onOpen: (SafetyCheck) -> Unit, bottomPaddin
 }
 
 @Composable
-private fun CheckRow(check: SafetyCheck, icon: ImageVector, title: String, count: Int, onOpen: (SafetyCheck) -> Unit) {
+private fun CheckRow(check: SafetyCheck, icon: ImageVector, title: String, count: Int, checking: Boolean, onOpen: (SafetyCheck) -> Unit) {
     val c = Qafl.colors
     val t = Qafl.type
     val ok = count == 0
-    val subtitle = when (check) {
+    val subtitle = if (checking) stringResource(R.string.safety_checking_row) else when (check) {
         SafetyCheck.Reused -> if (ok) stringResource(R.string.check_reused_ok) else pluralStringResource(R.plurals.check_reused_sub, count, count)
         SafetyCheck.Weak -> if (ok) stringResource(R.string.check_weak_ok) else stringResource(R.string.check_weak_sub)
         SafetyCheck.NoCode -> if (ok) stringResource(R.string.check_no_code_ok) else stringResource(R.string.check_no_code_sub)
@@ -149,7 +152,7 @@ private fun CheckRow(check: SafetyCheck, icon: ImageVector, title: String, count
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (ok) Modifier else Modifier.tapRow(onClick = { onOpen(check) }))
+            .then(if (ok || checking) Modifier else Modifier.tapRow(onClick = { onOpen(check) }))
             .testTag(safetyCheckTag(check))
             .heightIn(min = 68.dp)
             .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
@@ -161,7 +164,9 @@ private fun CheckRow(check: SafetyCheck, icon: ImageVector, title: String, count
             Text(title, style = t.bodyStrong, color = c.text)
             Text(subtitle, style = t.caption, color = c.textSecondary)
         }
-        if (ok) {
+        if (checking) {
+            Spacer(Modifier.width(58.dp))
+        } else if (ok) {
             Box(Modifier.size(width = 34.dp, height = 26.dp), contentAlignment = Alignment.Center) {
                 CountPillIcon()
             }
