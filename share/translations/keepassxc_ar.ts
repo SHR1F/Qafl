@@ -19356,5 +19356,9 @@ Replace it with the encrypted copy from %3?</source>
         <source>New Database</source>
         <translation>قبو جديد</translation>
     </message>
+    <message>
+        <source>Recently used</source>
+        <translation>المستخدمة مؤخرًا</translation>
+    </message>
 </context>
 </TS>

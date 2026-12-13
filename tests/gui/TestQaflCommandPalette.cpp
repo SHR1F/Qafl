@@ -701,7 +701,11 @@ private slots:
             });
         QVERIFY(palette()->isVisible());
         QVERIFY2(queriesOk, "Palette results for query \"c\" were wrong during measurement");
-        qInfo("5,000 entries, keystroke p50 %.3f ms, p95 %.3f ms, max %.3f ms", sample.p50, sample.p95, sample.max);
+        qInfo("%s",
+              qPrintable(QStringLiteral("5,000 entries, keystroke p50 %1 ms, p95 %2 ms, max %3 ms")
+                             .arg(sample.p50, 0, 'f', 3)
+                             .arg(sample.p95, 0, 'f', 3)
+                             .arg(sample.max, 0, 'f', 3)));
         QVERIFY2(sample.p95 <= 16.0,
                  qPrintable(QStringLiteral("Command palette keystroke p50=%1 p95=%2 max=%3 budget=16.00 ms")
                                 .arg(sample.p50, 0, 'f', 2)
