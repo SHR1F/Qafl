@@ -107,6 +107,7 @@ namespace Qafl
         };
 
         void buildUi();
+        void alignWithUi(QLabel* label) const;
         void applyStaticStyles();
         void collectUnlocked();
         void rebuildIndex();

@@ -172,7 +172,7 @@ private slots:
     void keysEscapeTabAndArrows()
     {
         const auto database = makeDatabase(QStringLiteral("Personal"));
-        addEntry(database->rootGroup(), "Keyboard Fixture", "key-user");
+        addEntry(database->rootGroup(), "Keyboard Fixture", "key-user")->setPassword("keyboard-fixture-pass");
         addTab(database);
         // Let the tab-add window activation settle before showing the panel, as a
         // real hotkey press would arrive after the main window activation finished.
@@ -283,6 +283,53 @@ private slots:
         QVERIFY(!button(QStringLiteral("qaflQuickCopyCodeButton")));
         QVERIFY(!button(QStringLiteral("qaflQuickOpenSiteButton")));
         QCOMPARE(panel()->selectedEntry(), entry);
+    }
+
+    // An item with no password or username used to offer Copy password and Copy username anyway
+    // (desktop audit, round 2). Chips now follow the fields the item has.
+    void copyChipsOnlyForFieldsTheItemHas()
+    {
+        const auto database = makeDatabase(QStringLiteral("Personal"));
+        auto* entry = addEntry(database->rootGroup(), "Code Only", QString());
+        addAssociation(entry, "CodeApp", "{TOTP}{ENTER}");
+        addTab(database);
+
+        panel()->showForWindowTitle(QStringLiteral("CodeApp - Verify"));
+        QCoreApplication::processEvents();
+        QVERIFY(panel()->isVisible());
+        QCOMPARE(panel()->selectedEntry(), entry);
+        QVERIFY(!button(QStringLiteral("qaflQuickCopyPasswordButton")));
+        QVERIFY(!button(QStringLiteral("qaflQuickCopyUsernameButton")));
+    }
+
+    // With nothing typed and no match for the window, the list is the items used most recently,
+    // under "Recently used", and a title in another script lines up with the rest of the row.
+    void recentItemsAndTitleAlignment()
+    {
+        const auto database = makeDatabase(QStringLiteral("Personal"));
+        auto* older = addEntry(database->rootGroup(), "Older Login", "older-user");
+        auto* newer = addEntry(database->rootGroup(), QString::fromUtf8("\u0627\u0644\u0628\u0631\u064a\u062f"), "newer-user");
+        auto olderTimes = older->timeInfo();
+        olderTimes.setLastAccessTime(QDateTime::currentDateTimeUtc().addDays(-30));
+        older->setTimeInfo(olderTimes);
+        auto newerTimes = newer->timeInfo();
+        newerTimes.setLastAccessTime(QDateTime::currentDateTimeUtc());
+        newer->setTimeInfo(newerTimes);
+        addTab(database);
+
+        panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
+        QCoreApplication::processEvents();
+        QVERIFY(panel()->isVisible());
+        QCOMPARE(panel()->selectedEntry(), newer);
+        bool heading = false;
+        for (auto* label : panel()->findChildren<QLabel*>()) {
+            heading = heading || label->text() == QStringLiteral("Recently used");
+        }
+        QVERIFY(heading);
+        for (auto* title : panel()->findChildren<QLabel*>(QStringLiteral("qaflQuickResultTitle"))) {
+            QVERIFY(title->alignment() & Qt::AlignAbsolute);
+            QVERIFY(title->alignment() & Qt::AlignLeft);
+        }
     }
 
     void searchAcrossTwoDatabasesAndVaultNames()
@@ -466,16 +513,22 @@ private slots:
         for (const auto& query : queries) {
             searchEdit()->setText(query);
         }
+        // Three rounds of the same keystrokes, so one slow moment on a shared CI machine moves the
+        // median less. The budget stays 8 ms.
         QVector<double> samples;
-        samples.reserve(queries.size());
-        for (const auto& query : queries) {
-            QElapsedTimer timer;
-            timer.start();
-            searchEdit()->setText(query);
-            samples.append(timer.nsecsElapsed() / 1000000.0);
+        samples.reserve(queries.size() * 3);
+        for (int round = 0; round < 3; ++round) {
+            for (const auto& query : queries) {
+                QElapsedTimer timer;
+                timer.start();
+                searchEdit()->setText(query);
+                samples.append(timer.nsecsElapsed() / 1000000.0);
+            }
         }
         const double median = medianOf(samples);
-        qInfo("10,000 entries, quick access keystroke median %.3f ms", median);
+        // Formatted by QString: on the Windows runners the printf-style form printed "%.3f" as is.
+        qInfo("%s",
+              qPrintable(QStringLiteral("10,000 entries, quick access keystroke median %1 ms").arg(median, 0, 'f', 3)));
         searchEdit()->setText(QStringLiteral("ced"));
         QVERIFY(panel()->resultTitles().first().startsWith(QStringLiteral("Cedar")));
         QVERIFY2(median < 8.0, qPrintable(QStringLiteral("median keystroke %1 ms exceeds 8 ms budget").arg(median, 0, 'f', 3)));
@@ -487,8 +540,10 @@ private slots:
         for (int i = 0; i < 3; ++i) {
             auto* entry = addEntry(database->rootGroup(), QString("Chip Portal %1").arg(i), QString("chip-%1").arg(i));
             entry->setUrl(QString("https://chip-%1.example").arg(i));
+            entry->setPassword(QString("chip-fixture-%1").arg(i));
         }
         auto* plain = addEntry(database->rootGroup(), "Chip Notes", "chip-notes");
+        plain->setPassword("chip-notes-fixture");
         addTab(database);
         QCoreApplication::processEvents();
 
