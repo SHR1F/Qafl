@@ -359,7 +359,7 @@ class QaflAutofillService : AutofillService() {
                 Intent(service, app.qafl.MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE,
             )
-            val icon = Icon.createWithResource(service, R.drawable.ic_autofill_crest).apply { setTintBlendMode(BlendMode.DST) }
+            val icon = Icon.createWithResource(service, R.drawable.qafl_logo_small).apply { setTintBlendMode(BlendMode.DST) }
             val slice = InlineSuggestionUi.newContentBuilder(pending)
                 .setTitle(title)
                 .setSubtitle(subtitle)

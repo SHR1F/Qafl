@@ -204,6 +204,7 @@ function flatRows(): EntrySummary[] {
   if (!home) return [];
   return [
     ...home.forSite,
+    ...(home.otherAccounts ?? []).slice(0, 5),
     ...home.favorites.slice(0, 5),
     ...home.recent.slice(0, 5),
   ];

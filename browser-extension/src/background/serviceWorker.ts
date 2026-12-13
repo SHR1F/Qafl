@@ -23,11 +23,12 @@ import { loadSettings, saveSettings } from '../shared/settings';
 import { Filler, FrameRegistry } from './fill';
 import { SavePipeline } from './savePipeline';
 import type { SessionStorageLike } from './savePipeline';
-import { handleMessage } from './router';
+import { commandLogin, handleMessage } from './router';
 import type { MenuSession, RouterDeps } from './router';
 import { PersistedMap, sessionArea } from './sessionStore';
 import { Session } from './session';
 import type { Pairing } from './session';
+import { SignInSessions } from './signIn';
 
 async function loadPairing(): Promise<Pairing | undefined> {
   try {
@@ -78,7 +79,11 @@ function draftStorage(): SessionStorageLike {
   };
 }
 
+const signIns = new SignInSessions(sessionArea());
+
 function broadcastSession(state: SessionState): void {
+  // Locking (or losing) the vault ends every sign-in in progress.
+  if (state.connection.kind !== 'unlocked') void signIns.endAll().catch(() => {});
   const event: BackgroundEvent = { type: 'sessionChanged', session: state };
   void chrome.runtime.sendMessage(event).catch(() => {});
   void chrome.tabs.query({}).then(tabs => Promise.allSettled(tabs.flatMap(tab =>
@@ -124,6 +129,7 @@ const routerDeps: RouterDeps = {
   armBackgroundClear: (hash, delayMs) => armBackgroundTimer(hash, delayMs),
   armOffscreen: armOffscreenClear,
   menuSessions,
+  signIns,
 };
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -138,19 +144,22 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
     void pipeline.onNavigation(tabId).catch(() => {});
     frames.forgetTab(tabId);
   }
+  if (change.url) void signIns.navigated(tabId, change.url).catch(() => {});
 });
 
 chrome.tabs.onRemoved.addListener(tabId => {
   frames.forgetTab(tabId);
   void pipeline.forgetTab(tabId).catch(() => {});
+  void signIns.end(tabId).catch(() => {});
 });
 
 async function fillBestLogin(): Promise<void> {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (tab?.id === undefined || !tab.url) return;
-  const logins = await session.siteLogins(tab.url).catch(() => []);
-  const best = logins[0];
-  if (best) await filler.fillTab(tab.id, best.uuid, 'login').catch(() => false);
+  const uuid = await commandLogin(routerDeps, tab.id, tab.url);
+  if (!uuid) return;
+  const filled = await filler.fillTab(tab.id, uuid, 'login').catch(() => false);
+  if (filled) await signIns.picked(tab.id, tab.url, uuid, session.summaryFor(uuid)?.username ?? '').catch(() => {});
 }
 
 async function openGeneratorPopup(): Promise<void> {

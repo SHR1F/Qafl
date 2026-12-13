@@ -4,6 +4,7 @@
 Writes (paths relative to the repo root):
   docs/design/qafl-logo/qafl-wordmark-{light,dark}[-english|-arabic].svg
   docs/design/qafl-logo/qafl-tray-{light,dark}-{locked,unlocked}.svg
+  docs/design/qafl-logo/qafl-app-small.svg   (the app tile for 16 to 24 px; also copied to docs/site/assets)
       "light"/"dark" = glyph colour. Icons::trayIcon() picks "light" when the taskbar is dark.
   docs/design/qafl-logo/kdbx/qafl-kdbx-{256,48,32,16}.svg  + docs/design/qafl-logo/qafl-kdbx.ico
   docs/design/qafl-logo/installer/*.svg  + share/windows/qafl-wix-{banner,dialog}.bmp, qafl-nsis-wizard.bmp
@@ -44,6 +45,18 @@ def placed(inner, x, y, size):
     return f'<g transform="translate({x} {y}) scale({size / 256:.6g})">{inner}</g>'
 
 TILE = f'<rect width="256" height="256" rx="58" fill="{TEAL}"/>' + qaf("#FFFFFF")
+
+# The small version of the app tile, for 16 to 24 px (title bar, taskbar list, favicon, ICO frames 16/20/24).
+# Same shape and colours; the glyph is drawn a little larger with heavier strokes and dots, so the bowl
+# stays open and the two dots stay apart at 16 px, where the master's 22 px strokes blur to 1.4 px.
+def qaf_small(color):
+    return (f'<g transform="translate(128 134) scale(0.92) translate(-128 -134)">'
+            f'<circle cx="166" cy="104" r="28" fill="none" stroke="{color}" stroke-width="32"/>'
+            f'<path d="M194 104 V146 A66 66 0 0 1 62 146 V128" fill="none" stroke="{color}" stroke-width="34" stroke-linecap="round"/>'
+            f'<circle cx="139" cy="44" r="19" fill="{color}"/><circle cx="185" cy="44" r="19" fill="{color}"/></g>')
+
+APP_SMALL = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">'
+             f'<rect width="256" height="256" rx="56" fill="{TEAL}"/>' + qaf_small("#FFFFFF") + '</svg>\n')
 
 def lattice(pid, color):
     """L1 turned-wood lattice, 24-unit cell drawn at 32 px."""
@@ -244,7 +257,7 @@ def render(exe, svg_path, w, h):
     return Image.open(io.BytesIO(png)).convert("RGBA")
 
 def main():
-    for name, text in {**WORDMARKS, **TRAY}.items():
+    for name, text in {**WORDMARKS, **TRAY, "qafl-app-small.svg": APP_SMALL}.items():
         write(os.path.join(LOGO, name), text)
     for size, text in KDBX.items():
         write(os.path.join(LOGO, "kdbx", f"qafl-kdbx-{size}.svg"), text)

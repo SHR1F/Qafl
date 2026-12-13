@@ -380,6 +380,68 @@ namespace
     };
 } // namespace
 
+namespace
+{
+    // Picks the small or the master artwork by the size it is drawn at, in device pixels.
+    class AppTileEngine final : public QIconEngine
+    {
+    public:
+        void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode, QIcon::State state) override
+        {
+            const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+            const int devicePx = qRound(qMin(rect.width(), rect.height()) * ratio);
+            artwork(devicePx).paint(painter, rect, Qt::AlignCenter, mode, state);
+        }
+
+        QPixmap pixmap(const QSize& size, QIcon::Mode mode, QIcon::State state) override
+        {
+            return artwork(qMin(size.width(), size.height())).pixmap(size, 1.0, mode, state);
+        }
+
+        QPixmap scaledPixmap(const QSize& size, QIcon::Mode mode, QIcon::State state, qreal scale) override
+        {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+            // Since Qt 6.8 QIcon passes the device-independent size here.
+            const QSize device(qRound(size.width() * scale), qRound(size.height() * scale));
+#else
+            // Before Qt 6.8 QIcon passed the size already in device pixels.
+            const QSize device = size;
+#endif
+            QPixmap pixmap = artwork(qMin(device.width(), device.height())).pixmap(device, 1.0, mode, state);
+            pixmap.setDevicePixelRatio(scale);
+            return pixmap;
+        }
+
+        QSize actualSize(const QSize& size, QIcon::Mode, QIcon::State) override
+        {
+            return size;
+        }
+
+        QList<QSize> availableSizes(QIcon::Mode, QIcon::State) override
+        {
+            return {QSize(16, 16), QSize(20, 20), QSize(24, 24), QSize(32, 32), QSize(48, 48), QSize(256, 256)};
+        }
+
+        QString key() const override
+        {
+            return QStringLiteral("QaflAppTile");
+        }
+
+        QIconEngine* clone() const override
+        {
+            return new AppTileEngine;
+        }
+
+    private:
+        static const QIcon& artwork(int devicePx)
+        {
+            static const QIcon master(QStringLiteral(":/qafl-brand/qafl-app.svg"));
+            static const QIcon small(QStringLiteral(":/qafl-brand/qafl-app-small.svg"));
+            return devicePx > 0 && devicePx <= Qafl::IconTheme::SmallAppIconMaxPx ? small : master;
+        }
+    };
+} // namespace
+
 namespace Qafl::IconTheme
 {
     QString name()
@@ -567,6 +629,12 @@ namespace Qafl::IconTheme
             }
             icon.addPixmap(pixmap);
         }
+        return icon;
+    }
+
+    QIcon appIcon()
+    {
+        static const QIcon icon(new AppTileEngine);
         return icon;
     }
 

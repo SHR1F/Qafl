@@ -17,65 +17,33 @@
 
 package app.qafl.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.qafl.ui.theme.Qafl
+import app.qafl.R
 
 /**
- * The crest: ق on a rounded accent square with a thin inner ring (MOBILE.md §3.3).
- * 36 dp in the top bar, 42 dp on the autofill sheet, 78 dp on Unlock. Decorative: no
- * TalkBack label (the screen title says where you are).
+ * The Qafl logo: the hand-drawn ق on the brand green tile, drawn from the master
+ * artwork (docs/design/qafl-logo/qafl-app.svg) and never typed in a font (MOBILE.md
+ * §3.3). 36 dp in the top bar, 42 dp on the sheets, 78 dp on Unlock and first run;
+ * the small version at 24 dp and below. Decorative: no TalkBack label (the screen
+ * title says where you are).
  */
 @Composable
 fun Crest(size: Dp, modifier: Modifier = Modifier) {
-    val colors = Qafl.colors
-    val corner = when {
-        size >= 70.dp -> 24.dp
-        size >= 42.dp -> 13.dp
-        else -> 11.dp
-    }
-    val ringCorner = corner - 3.dp
-    val ring = if (colors.isDark) Color(0x40042619) else Color(0x47FFFFFF)
-    // The letter keeps its size at any font scale: it is a mark, not text.
-    val letterSize = with(LocalDensity.current) { (size * 0.54f).toSp() }
-    Box(
+    Image(
+        painter = painterResource(if (size <= SMALL_LOGO_MAX) R.drawable.qafl_logo_small else R.drawable.qafl_logo),
+        contentDescription = null,
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(corner))
-            .background(colors.accent)
             .clearAndSetSemantics { },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .padding(3.dp)
-                .border(1.dp, ring, RoundedCornerShape(ringCorner)),
-        )
-        Text(
-            text = "ق",
-            color = colors.onAccent,
-            fontSize = letterSize,
-            lineHeight = letterSize,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = Qafl.type.hero.fontFamily,
-            textAlign = TextAlign.Center,
-        )
-    }
+    )
 }
+
+/** At this size and below the small version of the logo is used. */
+val SMALL_LOGO_MAX = 24.dp

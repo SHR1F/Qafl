@@ -165,8 +165,11 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
-          key: qafl-android-gradle-${{ hashFiles('mobile/android/gradle/libs.versions.toml', 'mobile/android/**/*.gradle.kts', 'mobile/android/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: qafl-android-gradle-
+          # v2: the wrapper now checks the distribution's SHA-256; starting the cache
+          # again makes it download, and so verify, Gradle once. The release workflow's
+          # "qafl-android-gradle-" prefix still finds these entries.
+          key: qafl-android-gradle-v2-${{ hashFiles('mobile/android/gradle/libs.versions.toml', 'mobile/android/**/*.gradle.kts', 'mobile/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: qafl-android-gradle-v2-
 
       # Maven Central and the plugin portal sometimes refuse bursts of
       # downloads from CI; fetch the plugins and Robolectric's runtime first,
