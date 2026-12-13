@@ -631,6 +631,9 @@ namespace Qafl::Layout
             groupView->setAccessibleName(QCoreApplication::translate("Qafl::Shell", "Folders"));
             tagView->setAccessibleName(QCoreApplication::translate("MainWindow", "Tags"));
             entryView->setAccessibleName(QCoreApplication::translate("Qafl::QaflCommandPalette", "Items"));
+            // With "stretch last section" also on, Qt keeps the only column as wide as its longest
+            // name, so a long folder name ran past the sidebar instead of ending in "…".
+            groupView->header()->setStretchLastSection(false);
             groupView->header()->setSectionResizeMode(QHeaderView::Stretch);
             groupSplitter->setMinimumWidth(Metrics::s(180));
             entryView->setFrameShape(QFrame::NoFrame);
