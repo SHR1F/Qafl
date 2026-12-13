@@ -233,15 +233,9 @@ namespace Qafl
         protected:
             void paintEvent(QPaintEvent*) override
             {
+                // The real app tile, never a letter typed in a font (DESIGN.md section 18).
                 QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-                const auto colors = current();
-                painter.setBrush(QColor(colors.accent));
-                painter.setPen(Qt::NoPen);
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), sf(8), sf(8));
-                painter.setFont(Type::title());
-                painter.setPen(QColor(colors.accentOn));
-                painter.drawText(rect(), Qt::AlignCenter, QStringLiteral("\u0642"));
+                IconTheme::appIcon().paint(&painter, rect());
             }
         };
 

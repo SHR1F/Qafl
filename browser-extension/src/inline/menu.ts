@@ -14,7 +14,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import { request } from '../shared/contract';
-import type { EntrySecrets, EntrySummary, FieldKind, GeneratorOptions, SessionState } from '../shared/contract';
+import type {
+  AccountMatch, EntrySecrets, EntrySummary, FieldKind, GeneratorOptions, SessionState,
+} from '../shared/contract';
 import { avatar } from '../shared/ui';
 import { tokenizePassword } from '../shared/generator';
 import { t } from './strings';
@@ -197,7 +199,7 @@ function status(message: string): void {
   reportHeight();
 }
 
-function loginRow(entry: EntrySummary): HTMLElement {
+function loginRow(entry: EntrySummary, register = true): HTMLElement {
   const row = node('button', 'row entry-row');
   row.type = 'button';
   row.setAttribute('role', 'option');
@@ -208,8 +210,43 @@ function loginRow(entry: EntrySummary): HTMLElement {
     node('strong', '', entry.title || entry.username),
     node('small', 'tech', caption)));
   row.addEventListener('click', event => selectEntry(entry.uuid, event.isTrusted));
-  selectables.push({ element: row, activate: isTrusted => selectEntry(entry.uuid, isTrusted) });
+  row.dataset.uuid = entry.uuid;
+  if (register) selectables.push({ element: row, activate: isTrusted => selectEntry(entry.uuid, isTrusted) });
   return row;
+}
+
+/**
+ * "Other accounts": the site's remaining logins, folded away. They are
+ * listed only after the person asks, and never first.
+ */
+function otherAccountsRow(others: EntrySummary[]): HTMLElement {
+  const row = node('button', 'row others-row');
+  row.type = 'button';
+  row.setAttribute('aria-expanded', 'false');
+  row.append(node('span', 'others-label', t(language, 'otherAccounts')), node('small', 'others-count', String(others.length)));
+  const expand = () => {
+    const at = Math.max(0, selectables.findIndex(item => item.element === row));
+    const shown = others.slice(0, 8);
+    const rows = shown.map(entry => loginRow(entry, false));
+    row.replaceWith(...rows);
+    selectables.splice(at, 1, ...rows.map((element, index) => ({
+      element, activate: (isTrusted: boolean) => selectEntry(shown[index].uuid, isTrusted),
+    })));
+    selected = at;
+    paintSelection();
+    reportHeight();
+  };
+  row.addEventListener('click', expand);
+  selectables.push({ element: row, activate: () => expand() });
+  return row;
+}
+
+function accountHeader(match: AccountMatch): HTMLElement | undefined {
+  if (!match.identifier || match.mode === 'open') return undefined;
+  if (match.mode === 'none') {
+    return withHosts(node('p', 'account-none'), t(language, 'noLoginFor', { account: match.identifier }), [match.identifier]);
+  }
+  return withHosts(node('p', 'account-for'), t(language, 'signingInAs', { account: match.identifier }), [match.identifier]);
 }
 
 function searchRow(): HTMLElement {
@@ -388,16 +425,23 @@ async function load(): Promise<void> {
       entriesEl.append(node('p', 'empty', t(language,
         session.connection.kind === 'disconnected' ? 'connectDesktop' : 'unavailable')));
     } else if (kind === 'otp') {
-      const entries = await request('siteLogins', { url });
-      if (!(await renderOtp(entries))) entriesEl.append(node('p', 'empty', t(language, 'noCode')));
+      const match = await request('menuLogins', { token });
+      if (!(await renderOtp(match.matches))) entriesEl.append(node('p', 'empty', t(language, 'noCode')));
     } else {
-      const entries = (await request('siteLogins', { url })).slice(0, 5);
+      // Only the account being signed in to, when one is known; the site's
+      // other logins wait behind "Other accounts" and are never first.
+      const match = await request('menuLogins', { token });
       if (kind === 'newPassword') await renderGenerated().catch(() => {});
-      if (!entries.length) {
+      const header = accountHeader(match);
+      if (header) entriesEl.append(header);
+      const offered = match.mode === 'open' ? match.matches.slice(0, 5) : match.matches;
+      if (!offered.length && match.mode !== 'none') {
         entriesEl.append(node('p', 'empty', t(language, 'noLogins')));
       } else {
-        for (const entry of entries) entriesEl.append(loginRow(entry));
+        for (const entry of offered) entriesEl.append(loginRow(entry));
       }
+      if (match.mode === 'none') entriesEl.append(node('p', 'empty save-later', t(language, 'saveAfterSignIn')));
+      if (match.mode !== 'open' && match.others.length) entriesEl.append(otherAccountsRow(match.others));
       entriesEl.append(divider(), searchRow());
     }
   } catch {

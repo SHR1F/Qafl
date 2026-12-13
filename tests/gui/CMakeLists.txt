@@ -27,6 +27,9 @@ set_tests_properties(testqaflperf PROPERTIES RUN_SERIAL TRUE) # QAFL-HOOK: isola
 add_unit_test(NAME testqaflunlockperf SOURCES TestQaflUnlockPerf.cpp LIBS ${TEST_LIBRARIES} Qt6::Concurrent) # QAFL-HOOK: async unlock & performance regression tests
 # Qafl: icon theme (DESIGN.md section 6).
 add_unit_test(NAME testqaflicons SOURCES TestQaflIcons.cpp LIBS ${TEST_LIBRARIES})
+# Qafl: the real logo everywhere, small version at 16 to 24 px, never a typed letter.
+add_unit_test(NAME testqafllogo SOURCES TestQaflLogo.cpp LIBS ${TEST_LIBRARIES})
+target_compile_definitions(testqafllogo PRIVATE QAFL_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 if(KPXC_FEATURE_NETWORK)
     add_unit_test(NAME testqaflsitelogos SOURCES TestQaflSiteLogos.cpp LIBS ${TEST_LIBRARIES})
     add_unit_test(NAME testqaflupdater SOURCES TestQaflUpdater.cpp LIBS ${TEST_LIBRARIES} Qt6::Network) # QAFL-HOOK: SHA-256 verified auto-updater tests

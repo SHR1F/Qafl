@@ -46,9 +46,30 @@ export interface EntrySecrets {
   notes?: string;
 }
 
+/**
+ * Which logins to offer on a page, given the account being signed in to.
+ * open: no account known, every login for the site is offered.
+ * exact / several: only the logins for that account are offered first.
+ * none: the account has no saved login; others is never offered first.
+ */
+export interface AccountMatch {
+  mode: 'open' | 'exact' | 'several' | 'none';
+  /** Where the account came from: an earlier pick, the page, or what was typed. */
+  basis?: 'picked' | 'page' | 'typed';
+  /** The account name, for "No saved password for ...". */
+  identifier?: string;
+  matches: EntrySummary[];
+  others: EntrySummary[];
+}
+
 export interface PopupHome {
   site?: string; // registrable domain of the active tab, when it is http(s)
+  /** Logins to offer for the site: only the signing-in account's when one is known. */
   forSite: EntrySummary[];
+  /** The site's other logins when an account is known (shown behind "Other accounts"). */
+  otherAccounts?: EntrySummary[];
+  /** The account being signed in to, when known. */
+  account?: { mode: AccountMatch['mode']; identifier?: string };
   favorites: EntrySummary[];
   recent: EntrySummary[];
 }
@@ -100,6 +121,8 @@ export interface Requests {
   popupHome: { req: { tabId: number }; res: PopupHome };
   search: { req: { query: string; limit: number }; res: EntrySummary[] };
   siteLogins: { req: { url: string }; res: EntrySummary[] };
+  /** The inline menu's logins, matched to the account being signed in to. */
+  menuLogins: { req: { token: string }; res: AccountMatch };
   secrets: { req: { uuid: string; fields: SecretField[] }; res: EntrySecrets };
   copy: { req: { uuid: string; field: 'username' | 'password' | 'totp' }; res: { clearsInSeconds: number } };
   fillTab: { req: { tabId: number; uuid: string; kind: 'login' | 'otp' }; res: { filled: boolean } };
@@ -130,7 +153,9 @@ export type PageEvent =
   | { type: 'loginSubmitted'; url: string; username: string; password: string; intent: FormIntent }
   | { type: 'loginSucceeded'; url: string }
   | { type: 'loginFailed'; url: string }
-  | { type: 'identifierEntered'; url: string; username: string };
+  | { type: 'identifierEntered'; url: string; username: string }
+  /** The account the page shows on a sign-in step ('' when it shows none). */
+  | { type: 'pageAccount'; url: string; account: string };
 
 /**
  * A WebAuthn call relayed from the page's top frame. The background takes the origin from the
@@ -144,7 +169,7 @@ export type PasskeyRequest = {
 
 /** Messages between a content script and its own inline-menu or prompt iframe (via the background). */
 export type MenuMessage =
-  | { type: 'menuOpen'; token: string; kind: FieldKind; url: string }
+  | { type: 'menuOpen'; token: string; kind: FieldKind; url: string; account?: string }
   | { type: 'menuSelect'; token: string; uuid: string; isTrusted: boolean }
   | { type: 'menuUseGenerated'; token: string; password: string; isTrusted: boolean }
   | { type: 'menuClose'; token: string }

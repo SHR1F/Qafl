@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Accounts: choose an account</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 48px; }
+  input { width: 300px; height: 38px; padding: 0 36px 0 10px; box-sizing: border-box; font-size: 16px; }
+  button { margin-top: 18px; padding: 8px 18px; font-size: 15px; }
+</style>
+</head>
+<body>
+<!-- Step one of a two-step sign-in, shaped like the large providers':
+     an identifier field and Next; the password step is a new page. -->
+<h1>Sign in</h1>
+<form id="identifier-form" action="/accounts-step2.html" method="get">
+  <label for="identifier">Email or phone</label>
+  <input id="identifier" name="identifier" type="email" autocomplete="username">
+  <button type="submit" id="next">Next</button>
+</form>
+<script type="application/json" id="expect">{"intent": "identifierFirst", "username": "identifier", "password": null, "newPasswords": [], "otp": null, "otpGroup": null, "kinds": {"identifier": "username"}}</script>
+</body>
+</html>

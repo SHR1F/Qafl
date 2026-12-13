@@ -384,12 +384,21 @@ private slots:
         QVERIFY(window.windowTitle().contains(QStringLiteral("Qafl")));
         QVERIFY(!window.windowTitle().contains(QStringLiteral("KeePassXC")));
         const auto icon = window.windowIcon();
+        // 16 to 24 device pixels use the small version of the tile, larger sizes the master.
         const QIcon master(QStringLiteral(":/qafl-brand/qafl-app.svg"));
+        const QIcon small(QStringLiteral(":/qafl-brand/qafl-app-small.svg"));
         for (const int size : {16, 20, 24, 32, 48}) {
             for (const qreal dpr : {1.0, 1.25, 1.5, 2.0}) {
+                const int device = qRound(size * dpr);
                 const auto rendered = icon.pixmap(QSize(size, size), dpr).toImage();
                 QVERIFY(!rendered.isNull());
-                QCOMPARE(rendered, master.pixmap(QSize(size, size), dpr).toImage());
+                QCOMPARE(rendered.size(), QSize(device, device));
+                const auto& expected = device <= 24 ? small : master;
+                auto got = rendered.convertToFormat(QImage::Format_ARGB32);
+                auto want = expected.pixmap(QSize(device, device), 1.0).toImage().convertToFormat(QImage::Format_ARGB32);
+                got.setDevicePixelRatio(1.0);
+                want.setDevicePixelRatio(1.0);
+                QCOMPARE(got, want);
             }
         }
         QVERIFY(icons()->trayIcon(false).pixmap(16).toImage() != icons()->trayIcon(true).pixmap(16).toImage());
@@ -643,7 +652,7 @@ private slots:
         QVERIFY(credit->alignment().testFlag(arabic ? Qt::AlignRight : Qt::AlignLeft));
         QCOMPARE(crest->size(), QSize(76, 76));
         QCOMPARE(crest->pixmap().toImage(),
-                 QIcon(":/qafl-brand/qafl-app.svg").pixmap(QSize(56, 56), crest->devicePixelRatioF()).toImage());
+                 icons()->applicationIcon().pixmap(QSize(56, 56), crest->devicePixelRatioF()).toImage());
         QVERIFY(credit->openExternalLinks() && links->openExternalLinks());
         QVERIFY(credit->text().contains("href=\"https://keepassxc.org\""));
         QVERIFY(credit->text().contains("href=\"https://www.gnu.org/licenses/\""));

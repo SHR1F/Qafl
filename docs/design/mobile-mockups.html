@@ -37,9 +37,9 @@ svg.i { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin
 
 .pad { padding: 60px 20px 0; display: flex; flex-direction: column; gap: 16px; }
 .bar { display: flex; align-items: center; justify-content: space-between; height: 44px; }
-.crest { border-radius: 11px; background: var(--accent); color: var(--ink); display: grid; place-items: center; font-family: "IBM Plex Sans Arabic", sans-serif; font-weight: 700; line-height: 1; flex: none; position: relative; }
-.crest::after { content: ""; position: absolute; inset: 3px; border-radius: 8px; border: 1px solid rgba(255,255,255,.28); }
-.dark .crest::after { border-color: rgba(4,38,28,.25); }
+/* The crest is the real logo (docs/design/qafl-logo/qafl-app.svg), never the letter typed in a font. */
+.crest { display: block; flex: none; }
+.crest svg { display: block; width: 100%; height: 100%; }
 .vname { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; letter-spacing: -.3px; }
 .vname .chev { color: var(--muted); }
 .sq { width: 44px; height: 44px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); display: grid; place-items: center; color: var(--text); }
@@ -209,7 +209,7 @@ const AR = { vault: 'الخزنة', codes: 'الرموز', safety: 'الأمان
 function vault(dark, L, rtl) {
   return `<div class="phone ${dark ? 'dark' : 'light'} ${rtl ? 'flip' : ''}" ${rtl ? 'dir="rtl" lang="ar"' : ''}>${sb(dark ? '21:41' : '9:41')}
   <div class="pad">
-    <div class="bar"><div class="vname"><span class="crest" style="width:36px;height:36px;font-size:20px">ق</span>${L.name}<span class="chev">${I('down', 16)}</span></div><span class="sq">${I('lock', 20)}</span></div>
+    <div class="bar"><div class="vname"><span class="crest" style="width:36px;height:36px"><svg viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="58" fill="#0B7F63"/><g transform="translate(128 134) scale(0.86) translate(-128 -134)"><circle cx="166" cy="104" r="28" fill="none" stroke="#FFFFFF" stroke-width="26"/><path d="M194 104 V146 A66 66 0 0 1 62 146 V128" fill="none" stroke="#FFFFFF" stroke-width="28" stroke-linecap="round"/><circle cx="140" cy="44" r="16" fill="#FFFFFF"/><circle cx="184" cy="44" r="16" fill="#FFFFFF"/></g></svg></span>${L.name}<span class="chev">${I('down', 16)}</span></div><span class="sq">${I('lock', 20)}</span></div>
     <div class="search">${I('search', 20)}${L.search}</div>
     <div class="chips">${L.chips.map((c, k) => `<span class="chip ${k ? '' : 'on'}">${c}</span>`).join('')}</div>
     <div class="attn"><span class="ic">${I('shieldwarn', 20)}</span><span><b>${L.attn}</b><span class="s">${L.attnSub}</span></span><span class="go" data-dir>${I('chev', 18)}</span></div>
@@ -235,7 +235,7 @@ function unlock(dark) {
   <mask id="fm-${dark ? 'd' : 'l'}"><rect width="390" height="460" fill="url(#fade-${dark ? 'd' : 'l'})"/></mask>
 </defs><rect width="390" height="460" fill="url(#l1-${dark ? 'd' : 'l'})" mask="url(#fm-${dark ? 'd' : 'l'})"/></svg>
   <div class="unlock">
-    <span class="crest" style="width:78px;height:78px;border-radius:24px;font-size:42px">ق</span>
+    <span class="crest" style="width:78px;height:78px"><svg viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="58" fill="#0B7F63"/><g transform="translate(128 134) scale(0.86) translate(-128 -134)"><circle cx="166" cy="104" r="28" fill="none" stroke="#FFFFFF" stroke-width="26"/><path d="M194 104 V146 A66 66 0 0 1 62 146 V128" fill="none" stroke="#FFFFFF" stroke-width="28" stroke-linecap="round"/><circle cx="140" cy="44" r="16" fill="#FFFFFF"/><circle cx="184" cy="44" r="16" fill="#FFFFFF"/></g></svg></span>
     <h1>Personal</h1>
     <div class="meta">${I('sync', 14)}Updated 2 min ago · Google Drive</div>
     <div style="flex:1"></div>
@@ -290,7 +290,7 @@ function autofill() {
   <section class="sheet">
     <span class="grab"></span>
     <div style="display:flex;align-items:center;gap:12px;padding:0 4px">
-      <span class="crest" style="width:42px;height:42px;font-size:22px;border-radius:13px">ق</span>
+      <span class="crest" style="width:42px;height:42px"><svg viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="58" fill="#0B7F63"/><g transform="translate(128 134) scale(0.86) translate(-128 -134)"><circle cx="166" cy="104" r="28" fill="none" stroke="#FFFFFF" stroke-width="26"/><path d="M194 104 V146 A66 66 0 0 1 62 146 V128" fill="none" stroke="#FFFFFF" stroke-width="28" stroke-linecap="round"/><circle cx="140" cy="44" r="16" fill="#FFFFFF"/><circle cx="184" cy="44" r="16" fill="#FFFFFF"/></g></svg></span>
       <span class="tx"><span style="display:block;font-size:18px;font-weight:600">Sign in to Lumen Bank</span>
       <span style="display:flex;align-items:center;gap:5px;font-size:13px;color:var(--muted)"><span style="color:var(--accent);display:flex">${I('shieldok', 14)}</span>Verified app · lumenbank.example</span></span>
     </div>

@@ -23,6 +23,20 @@
       "host": "idp.qafl-auth.test",
       "login": "ida@qafl-auth.test",
       "password": "e2e-idp-password-1"
+    },
+    {
+      "uuid": "44444444-4444-4444-8444-444444444444",
+      "name": "Accounts work",
+      "host": "accounts.qafl.test",
+      "login": "shefo.work@qafl.test",
+      "password": "e2e-accounts-work-1"
+    },
+    {
+      "uuid": "55555555-5555-4555-8555-555555555555",
+      "name": "Accounts home",
+      "host": "accounts.qafl.test",
+      "login": "shefo.home@qafl.test",
+      "password": "e2e-accounts-home-1"
     }
   ]
 }
