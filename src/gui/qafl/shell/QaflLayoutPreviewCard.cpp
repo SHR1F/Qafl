@@ -533,6 +533,32 @@ namespace Qafl::Layout
             });
             m_websiteLink->hide();
             m_urlRow->insertWidget(0, m_websiteLink, 1);
+            // A public website saved with http:// gets one quiet link to switch it to https://.
+            // The change goes through a normal item update, so the old address stays in its history.
+            m_useHttpsBtn = new QPushButton(EntryPreviewWidget::tr("Use https"), m_websiteBlock);
+            m_useHttpsBtn->setObjectName(QStringLiteral("qaflUseHttpsBtn"));
+            m_useHttpsBtn->setProperty("qaflLinkButton", true);
+            m_useHttpsBtn->setAutoDefault(false);
+            m_useHttpsBtn->setCursor(Qt::PointingHandCursor);
+            m_useHttpsBtn->setToolTip(EntryPreviewWidget::tr("This website is saved with http://. Switch it to https://."));
+            Type::apply(m_useHttpsBtn, Type::caption);
+            m_useHttpsBtn->hide();
+            m_urlRow->insertWidget(1, m_useHttpsBtn, 0, Qt::AlignVCenter);
+            connect(m_useHttpsBtn, &QPushButton::clicked, this, [this] {
+                auto* database = databaseWidget(m_preview);
+                if (!database || !m_entry || m_entry->isRecycled() || !canEditEntries(database)
+                    || database->currentSelectedEntry() != m_entry) {
+                    return;
+                }
+                const QString secure = Watchtower::httpsVersion(m_entry->url());
+                if (secure.isEmpty()) {
+                    return;
+                }
+                m_entry->beginUpdate();
+                m_entry->setUrl(secure);
+                m_entry->endUpdate();
+                Motion::showToast(m_preview->window(), EntryPreviewWidget::tr("Website now uses https"));
+            });
             // Copy URL follows whichever of the two labels shows the address.
             new WidgetObserver(m_websiteLink, [this](QEvent::Type event) {
                 if (event == QEvent::Show || event == QEvent::Hide) {

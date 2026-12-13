@@ -5091,6 +5091,18 @@ Would you like to overwrite the existing attachment?</source>
         <source>Open %1</source>
         <translation>فتح %1</translation>
     </message>
+    <message>
+        <source>Use https</source>
+        <translation>استخدم https</translation>
+    </message>
+    <message>
+        <source>This website is saved with http://. Switch it to https://.</source>
+        <translation>هذا الموقع محفوظ بعنوان http://‏. بدّله إلى https://‏.</translation>
+    </message>
+    <message>
+        <source>Website now uses https</source>
+        <translation>الموقع يستخدم https الآن</translation>
+    </message>
 </context>
 <context>
     <name>EntryURLModel</name>
@@ -12812,8 +12824,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>سجّل تاريخ انتهاء الصلاحية الجديد في الخزنة.</translation>
     </message>
     <message>
-        <source>2FA and passkey upgrades</source>
-        <translation>ترقيات المصادقة الثنائية ومفاتيح المرور</translation>
+        <source>Sign-in upgrades</source>
+        <translation>ترقيات تسجيل الدخول</translation>
     </message>
     <message>
         <source>The offline directory lists an upgrade for these logins.</source>
@@ -12828,8 +12840,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>افتح إعدادات الأمان في الموقع.</translation>
     </message>
     <message>
-        <source>Enable an available sign-in upgrade.</source>
-        <translation>فعّل ترقية تسجيل الدخول المتاحة.</translation>
+        <source>Turn on an available sign-in upgrade, or choose Use https on the item.</source>
+        <translation>فعّل ترقية تسجيل الدخول المتاحة، أو اختر «استخدم https» في العنصر.</translation>
     </message>
     <message>
         <source>Save the authenticator or passkey with the login.</source>
@@ -13132,8 +13144,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>ورقة الاسترداد الطارئة</translation>
     </message>
     <message>
-        <source>These sites support 2FA or passkeys. You may already use another authenticator app.</source>
-        <translation>تدعم هذه المواقع المصادقة الثنائية أو مفاتيح المرور. قد تستخدم بالفعل تطبيق مصادقة آخر.</translation>
+        <source>These sites support 2FA or passkeys, or are saved with http:// instead of https://.</source>
+        <translation>تدعم هذه المواقع المصادقة الثنائية أو مفاتيح المرور، أو محفوظة بعنوان http://‏ بدل https://‏.</translation>
     </message>
     <message>
         <source>Your vault is encrypted. Strong protection against password guessing is on.</source>
@@ -13353,6 +13365,10 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Nothing to check yet. Add a login and Safety Check will look at it.</source>
         <translation>لا يوجد ما يُفحص بعد. أضف تسجيل دخول وسيفحصه فحص الأمان.</translation>
+    </message>
+    <message>
+        <source>Website uses http, not https</source>
+        <translation>الموقع يستخدم http وليس https</translation>
     </message>
 </context>
 <context>

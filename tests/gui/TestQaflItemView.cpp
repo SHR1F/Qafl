@@ -117,6 +117,11 @@ private slots:
                                QStringLiteral("another-secret"),
                                QStringLiteral("cmd://notepad.exe"));
         m_untitled = addEntry(root, QString(), QStringLiteral("nameless@example.com"), QStringLiteral("untitled-secret"), QString());
+        m_plainHttp = addEntry(root,
+                               QStringLiteral("E Shop"),
+                               QStringLiteral("buyer"),
+                               QStringLiteral("shop-secret"),
+                               QStringLiteral("http://shop.example.net/account"));
         m_db->markAsClean();
 
         auto* tabs = m_window->findChild<DatabaseTabWidget*>();
@@ -301,6 +306,29 @@ private slots:
         QVERIFY(tree->header()->sectionSize(0) <= tree->viewport()->width());
     }
 
+    // A public website saved with http:// offers one link to switch it to https:// (1Password's
+    // "Use HTTPS"; round 2, D3). The old address stays in the item's history.
+    void testUseHttpsLink()
+    {
+        select(m_full);
+        QVERIFY(!visible("qaflUseHttpsBtn"));
+        select(m_localPath);
+        QVERIFY(!visible("qaflUseHttpsBtn"));
+
+        select(m_plainHttp);
+        QVERIFY(visible("qaflUseHttpsBtn"));
+        const int historyBefore = m_plainHttp->historyItems().size();
+        auto* button = m_vault->findChild<QPushButton*>(QStringLiteral("qaflUseHttpsBtn"));
+        QVERIFY(button);
+        QCOMPARE(button->text(), QStringLiteral("Use https"));
+        button->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(m_plainHttp->url(), QStringLiteral("https://shop.example.net/account"));
+        QCOMPARE(m_plainHttp->historyItems().size(), historyBefore + 1);
+        QCOMPARE(m_plainHttp->historyItems().last()->url(), QStringLiteral("http://shop.example.net/account"));
+        QTRY_VERIFY(!visible("qaflUseHttpsBtn"));
+    }
+
     void testCompactSyncStatus()
     {
         const QFontMetrics metrics(QApplication::font());
@@ -371,6 +399,7 @@ private:
     DatabaseWidget* m_vault = nullptr;
     Entry* m_full = nullptr;
     Entry* m_untitled = nullptr;
+    Entry* m_plainHttp = nullptr;
     Entry* m_noPassword = nullptr;
     Entry* m_onlyPassword = nullptr;
     Entry* m_localPath = nullptr;

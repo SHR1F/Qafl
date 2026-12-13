@@ -162,6 +162,11 @@ namespace Qafl::Watchtower
     QString attentionText(int count);
     bool countsForReuse(const Entry* entry, const QString& password);
     QDateTime passwordChangedAt(const Entry* entry);
+    // True for a public website saved with http:// (not localhost, a private address or a
+    // one-word intranet name), where switching to https:// is the safe default.
+    bool usesPlainHttp(const QString& url);
+    // The same address with https:// in place of http://, or an empty string when it doesn't apply.
+    QString httpsVersion(const QString& url);
 
     inline constexpr auto RecoveryCodesAttribute = "Recovery Codes";
 

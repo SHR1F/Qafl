@@ -183,6 +183,11 @@ namespace Qafl::Layout
             if (!m_websiteLink) {
                 return;
             }
+            if (m_useHttpsBtn) {
+                auto* database = databaseWidget(m_preview);
+                m_useHttpsBtn->setVisible(m_active && entry && !entry->isRecycled() && database
+                                          && canEditEntries(database) && Watchtower::usesPlainHttp(entry->url()));
+            }
             const QString full = (m_active && entry) ? entry->displayUrl().trimmed() : QString();
             if (full.isEmpty()) {
                 m_websiteLink->setRawText({});

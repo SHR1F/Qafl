@@ -1152,6 +1152,38 @@ private slots:
                  QStringLiteral("Nothing to check yet. Add a login and Safety Check will look at it."));
     }
 
+    // Logins saved with http:// on a public website are listed under the suggestions, with the
+    // reason. Local addresses, typed IPs and one-word intranet names are left alone (round 2, D3).
+    void plainHttpWebsitesSuggested()
+    {
+        QVERIFY(Radar::usesPlainHttp(QStringLiteral("http://shop.example.net/login")));
+        QVERIFY(Radar::usesPlainHttp(QStringLiteral("HTTP://Example.org")));
+        QVERIFY(!Radar::usesPlainHttp(QStringLiteral("https://shop.example.net")));
+        QVERIFY(!Radar::usesPlainHttp(QStringLiteral("http://192.168.1.1")));
+        QVERIFY(!Radar::usesPlainHttp(QStringLiteral("http://router")));
+        QVERIFY(!Radar::usesPlainHttp(QStringLiteral("http://localhost:8080")));
+        QVERIFY(!Radar::usesPlainHttp(QStringLiteral("http://nas.local")));
+        QVERIFY(!Radar::usesPlainHttp(QStringLiteral("cmd://notepad.exe")));
+        QCOMPARE(Radar::httpsVersion(QStringLiteral("http://shop.example.net/a?b=1")),
+                 QStringLiteral("https://shop.example.net/a?b=1"));
+        QVERIFY(Radar::httpsVersion(QStringLiteral("http://192.168.1.1")).isEmpty());
+
+        auto database = makeDatabase();
+        auto* plain = addEntry(database, "Plain shop", strong("plain-http"), QStringLiteral("http://shop.example.net"));
+        addEntry(database, "Router", strong("router-http"), QStringLiteral("http://192.168.1.1"));
+        addEntry(database, "Secure shop", strong("secure-https"), QStringLiteral("https://secure.example.net"));
+        database->markAsClean();
+        const auto report = Radar::analyze(database);
+        QStringList reasons;
+        for (const auto& item : report.of(Category::Upgrades)) {
+            if (!item.reason.isEmpty()) {
+                QCOMPARE(item.entry.data(), plain);
+                reasons << item.reason;
+            }
+        }
+        QCOMPARE(reasons, QStringList{QStringLiteral("Website uses http, not https")});
+    }
+
     // The clean state says "Everything looks good" in the middle of the page; the line under the
     // title said it a second time (desktop audit 2026-12, finding 12).
     void allClearSaysItOnce()

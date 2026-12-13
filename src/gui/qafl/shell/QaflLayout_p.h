@@ -2667,6 +2667,7 @@ namespace Qafl::Layout
             QLabel* m_noPasswordIcon = nullptr;
             QPushButton* m_noPasswordBtn = nullptr;
             SubtitleLinkLabel* m_websiteLink = nullptr;
+            QPushButton* m_useHttpsBtn = nullptr;
             QLabel* m_noTotpIcon = nullptr;
             QPushButton* m_noTotpSetupBtn = nullptr;
             HairlineDivider* m_dividerBeforePasskey = nullptr;
