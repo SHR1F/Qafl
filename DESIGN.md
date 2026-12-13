@@ -195,6 +195,7 @@ Fixes made by the script run (v0.1 → v0.2):
 | **Toolbar** | Flat, icon-only, 32px buttons, groups split by 8px space. |
 | **Search box** | 8px-radius input with leading search icon. |
 | **Progress / strength bar** | 4px tall, rounded, status colors + text label. |
+| **Item with no title** | Reads "Untitled" everywhere (item list in `text.secondary`, details card heading with its folder path underneath, Home, Quick Access, command palette). The folder path is never used as the heading. |
 
 ---
 

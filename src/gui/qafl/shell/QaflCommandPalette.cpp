@@ -572,7 +572,7 @@ namespace Qafl
         const auto addItem = [&](const SearchItem& item) {
             Row row;
             row.kind = RowKind::Entry;
-            row.title = item.title.isEmpty() ? tr("(Untitled)") : item.title;
+            row.title = item.title.isEmpty() ? QCoreApplication::translate("Qafl::Home", "Untitled") : item.title;
             row.username = item.username;
             row.host = item.host;
             row.entry = item.entry;

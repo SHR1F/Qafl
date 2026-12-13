@@ -113,6 +113,7 @@ private slots:
                                QStringLiteral("admin"),
                                QStringLiteral("another-secret"),
                                QStringLiteral("cmd://notepad.exe"));
+        m_untitled = addEntry(root, QString(), QStringLiteral("nameless@example.com"), QStringLiteral("untitled-secret"), QString());
         m_db->markAsClean();
 
         auto* tabs = m_window->findChild<DatabaseTabWidget*>();
@@ -228,6 +229,21 @@ private slots:
         QCOMPARE(stripBidi(link->rawText()), QStringLiteral("cmd://notepad.exe"));
     }
 
+    // An item with no title showed its folder path ("Item view vault") as the heading of the
+    // details card (desktop audit, round 2). It now reads "Untitled", like Home and Quick Access.
+    void testUntitledItemHeading()
+    {
+        select(m_untitled);
+        QCOMPARE(m_vault->currentSelectedEntry(), m_untitled);
+        auto* title = m_vault->findChild<ElidedLabel*>(QStringLiteral("entryTitleLabel"));
+        QVERIFY(title);
+        QCOMPARE(title->rawText(), QStringLiteral("Untitled"));
+        QVERIFY(!title->rawText().contains(QStringLiteral("Item view vault")));
+
+        select(m_full);
+        QCOMPARE(title->rawText(), QStringLiteral("A GitHub"));
+    }
+
     void testCompactSyncStatus()
     {
         const QFontMetrics metrics(QApplication::font());
@@ -297,6 +313,7 @@ private:
     QSharedPointer<Database> m_db;
     DatabaseWidget* m_vault = nullptr;
     Entry* m_full = nullptr;
+    Entry* m_untitled = nullptr;
     Entry* m_noPassword = nullptr;
     Entry* m_onlyPassword = nullptr;
     Entry* m_localPath = nullptr;
