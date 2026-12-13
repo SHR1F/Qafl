@@ -198,6 +198,7 @@ Fixes made by the script run (v0.1 → v0.2):
 | **Search box** | 8px-radius input with leading search icon. |
 | **Progress / strength bar** | 4px tall, rounded, status colors + text label. |
 | **Item with no title** | Reads "Untitled" everywhere (item list in `text.secondary`, details card heading with its folder path underneath, Home, Quick Access, command palette). The folder path is never used as the heading. |
+| **Item pane with nothing chosen** | Closes, so the list (and its empty state) takes the width. The KeePassXC folder details page is a Classic-theme view only. Empty-list messages say what goes there and how to add it, wrapped at 440px. |
 
 ---
 

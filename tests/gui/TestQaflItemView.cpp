@@ -48,6 +48,7 @@
 #include <QLocale>
 #include <QPushButton>
 #include <QStandardPaths>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QToolButton>
@@ -242,6 +243,47 @@ private slots:
 
         select(m_full);
         QCOMPARE(title->rawText(), QStringLiteral("A GitHub"));
+    }
+
+    // An empty vault showed the old KeePassXC folder details (General/Share tabs, "Searching:
+    // Enabled", "Autotype: Enabled") next to the empty list (desktop audit, round 2).
+    void testEmptyListHasNoFolderDetails()
+    {
+        auto db = QSharedPointer<Database>::create();
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("empty-master-password")));
+        db->setKey(key);
+        db->metadata()->setName(QStringLiteral("Empty vault"));
+        db->markAsClean();
+        auto* tabs = m_window->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs);
+        auto* empty = new DatabaseWidget(db, tabs);
+        tabs->addDatabaseTab(empty);
+        const auto closeTab = qScopeGuard([tabs, empty] {
+            tabs->closeDatabaseTab(empty);
+            QCoreApplication::processEvents();
+        });
+        auto* all = empty->findChild<QToolButton*>(QStringLiteral("qaflAllItems"));
+        QVERIFY(all);
+        all->click();
+        QCoreApplication::processEvents();
+        auto* preview = empty->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget"));
+        QVERIFY(preview);
+        QVERIFY(!preview->isVisible());
+        auto* folderTitle = preview->findChild<QLabel*>(QStringLiteral("groupTitleLabel"));
+        QVERIFY(folderTitle);
+        QVERIFY(!folderTitle->isVisible());
+
+        // The Passkeys list says where passkeys come from instead of only "No passkeys yet."
+        auto* passkeys = empty->findChild<QToolButton*>(QStringLiteral("qaflPasskeys"));
+        QVERIFY(passkeys);
+        passkeys->click();
+        QCoreApplication::processEvents();
+        auto* message = empty->findChild<QLabel*>(QStringLiteral("qaflEmptyMessage"));
+        QVERIFY(message);
+        QTRY_VERIFY(message->isVisible());
+        QVERIFY2(message->text().contains(QStringLiteral("browser extension")), qPrintable(message->text()));
+        QVERIFY(!preview->isVisible());
     }
 
     void testCompactSyncStatus()
