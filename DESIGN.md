@@ -407,10 +407,19 @@ Most styling is C++, so we keep our code **out of upstream's files** wherever po
 
 ## 13. Brand (logo chosen 2026-11-27)
 
-- **App icon: the letter ق** (concept B), white on the teal tile (`#0B7F63`, radius 58/256). A single master,
-  `docs/design/qafl-logo/qafl-app.svg`, preserves the same letterform at every size.
-- **Windows icon:** `qafl-logo/qafl.ico`, 16/20/24/32/40/48/64/128/256px, all rasterized from
-  the original SVG and checked frame by frame by `build_logo_ico.py`.
+- **App icon: the letter ق** (concept B), white on the teal tile (`#0B7F63`, radius 58/256). The master,
+  `docs/design/qafl-logo/qafl-app.svg`, is the only source of the shape.
+- **Small version (2026-12-12):** `qafl-logo/qafl-app-small.svg`, the same tile and colours with the glyph a
+  little larger and heavier, so the bowl stays open and the two dots stay apart at 16 to 24 px. It is generated
+  by `qafl-logo/tools/build_brand_assets.py`. `Qafl::IconTheme::appIcon()` (behind `icons()->applicationIcon()`)
+  draws it at 24 device pixels or less and the master above that; the docs site favicon uses it too.
+- **Never type the letter as a logo.** Every place that shows the logo draws `icons()->applicationIcon()`.
+  `TestQaflLogo` fails if desktop UI code draws a lone ق, and `TestQaflQuickAccess` checks the Quick Access mark.
+- **Windows icon:** `qafl-logo/qafl.ico`, 16/20/24/32/40/48/64/128/256px. The 16, 20 and 24 px frames come from
+  the small version and the rest from the master; `build_logo_ico.py` checks every frame.
+- **Leftover KeePassXC artwork:** the Linux hicolor files under `share/icons/application/` keep their upstream
+  names (packaging looks them up by name) but now hold the Qafl tile, tray and document icons. The
+  "Based on KeePassXC" credits in About and the README stay.
 - **Tray icon: concept A's padlock** (body = bowl of ق, keyhole = its two dots, stacked), monochrome,
   locked/unlocked, dark glyph on light taskbars and white on dark. B's unlocked state was too faint at 16px.
 - **Wordmark:** hand-drawn "Qafl" + "قفل" (no font, so no font license). Arabic checked by a native reader 2026-11-27: reads correctly. **Logo approved.**

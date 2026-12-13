@@ -29,6 +29,10 @@ export const en = {
   crossNotice: 'This sign-in form comes from {frame}, inside {top}.',
   crossFill: 'Fill on {frame}',
   cancel: 'Cancel',
+  otherAccounts: 'Other accounts',
+  noLoginFor: 'No saved password for {account}',
+  signingInAs: 'Signing in as {account}',
+  saveAfterSignIn: 'Sign in, and Qafl will offer to save it.',
 };
 
 export const ar: Record<keyof typeof en, string> = {
@@ -47,6 +51,10 @@ export const ar: Record<keyof typeof en, string> = {
   crossNotice: 'نموذج الدخول هذا من {frame} داخل {top}.',
   crossFill: 'ملء في {frame}',
   cancel: 'إلغاء',
+  otherAccounts: 'حسابات أخرى',
+  noLoginFor: 'لا توجد كلمة مرور محفوظة لـ {account}',
+  signingInAs: 'تسجيل الدخول باسم {account}',
+  saveAfterSignIn: 'سجّل الدخول وسيعرض عليك قفل حفظها.',
 };
 
 export type MenuLanguage = 'en' | 'ar';
