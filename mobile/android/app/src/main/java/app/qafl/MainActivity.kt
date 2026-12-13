@@ -69,6 +69,7 @@ class MainActivity : FragmentActivity(), Host {
         applySecureFlag(!app.graph.settings.value.allowScreenshots)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) controller.onShortcut(intent?.action)
         setContent {
             val settings by app.graph.settings.collectAsState()
             LaunchedEffect(settings.allowScreenshots) { applySecureFlag(!settings.allowScreenshots) }
@@ -76,6 +77,11 @@ class MainActivity : FragmentActivity(), Host {
                 QaflAppUi(controller)
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        controller.onShortcut(intent.action)
     }
 
     override fun onDestroy() {

@@ -233,6 +233,17 @@ class VaultSession(
         return outcome != null && outcome != SaveOutcome.Conflict
     }
 
+    /** Links a web site to an item (the user filled it there and chose to remember) and saves. */
+    suspend fun linkWeb(id: String, host: String): Boolean {
+        val current = _open.value ?: return false
+        val changed = withContext(Dispatchers.Default) {
+            runCatching { current.vault.linkWeb(id, host) }.getOrDefault(false)
+        }
+        if (!changed) return true
+        val outcome = save()
+        return outcome != null && outcome != SaveOutcome.Conflict
+    }
+
     private val safetyRuns = java.util.concurrent.atomic.AtomicLong()
 
     /** Safety runs after the list is on screen; it hashes every password once. */
@@ -253,6 +264,8 @@ class VaultSession(
     }
 
     fun lock() {
+        // Sign-in sessions (two-step autofill) end with the vault.
+        app.qafl.autofill.SignInSessions.clear()
         val current = _open.value ?: return
         _open.value = null
         clipboard.clearNow()

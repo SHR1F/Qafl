@@ -45,6 +45,8 @@ data class AppSettings(
     val autofillInBrowsers: Boolean = true,
     /** Offer "Save to Qafl" after a sign-in with a new password (Android's save prompt). */
     val offerToSave: Boolean = true,
+    /** Copy an item's one-time code when it is filled, for the next screen of the sign-in. */
+    val copyCodeAfterFill: Boolean = true,
 ) {
     companion object {
         val PASSWORD_EVERY_DAYS = listOf(7, 14, 30)
@@ -70,6 +72,7 @@ class SettingsStore(private val context: Context) {
         val inlineSuggestions = booleanPreferencesKey("inline_suggestions")
         val autofillInBrowsers = booleanPreferencesKey("autofill_in_browsers")
         val offerToSave = booleanPreferencesKey("offer_to_save")
+        val copyCodeAfterFill = booleanPreferencesKey("copy_code_after_fill")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map(::read)
@@ -89,6 +92,7 @@ class SettingsStore(private val context: Context) {
             inlineSuggestions = p[Keys.inlineSuggestions] ?: d.inlineSuggestions,
             autofillInBrowsers = p[Keys.autofillInBrowsers] ?: d.autofillInBrowsers,
             offerToSave = p[Keys.offerToSave] ?: d.offerToSave,
+            copyCodeAfterFill = p[Keys.copyCodeAfterFill] ?: d.copyCodeAfterFill,
         )
     }
 
@@ -108,6 +112,7 @@ class SettingsStore(private val context: Context) {
             p[Keys.inlineSuggestions] = next.inlineSuggestions
             p[Keys.autofillInBrowsers] = next.autofillInBrowsers
             p[Keys.offerToSave] = next.offerToSave
+            p[Keys.copyCodeAfterFill] = next.copyCodeAfterFill
         }
     }
 }
