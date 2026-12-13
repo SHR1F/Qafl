@@ -248,7 +248,9 @@ fun QaflTheme(
     val base = LocalContext.current
     val configuration = LocalConfiguration.current
     val context = remember(base, configuration) { if (base is LatinDigitsContext) base else LatinDigitsContext(base) }
-    CompositionLocalProvider(LocalQaflColors provides colors, LocalContext provides context) {
+    val arabic = configuration.locales[0]?.language == "ar"
+    val type = QaflFonts.type(base.assets, arabicFirst = arabic)
+    CompositionLocalProvider(LocalQaflColors provides colors, LocalContext provides context, LocalQaflType provides type) {
         MaterialTheme(
             colorScheme = materialScheme(colors),
             typography = qaflMaterialTypography(),
