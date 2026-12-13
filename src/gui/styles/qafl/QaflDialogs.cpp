@@ -71,7 +71,7 @@ namespace Qafl::Dialogs
                 setObjectName("qaflAboutCrest");
                 setFixedSize(Metrics::s(76), Metrics::s(76));
                 setAlignment(Qt::AlignCenter);
-                setPixmap(QIcon(":/qafl-brand/qafl-app.svg").pixmap(Metrics::size(56, 56), devicePixelRatioF()));
+                setPixmap(icons()->applicationIcon().pixmap(Metrics::size(56, 56), devicePixelRatioF()));
             }
 
         protected:

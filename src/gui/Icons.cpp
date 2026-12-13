@@ -55,8 +55,7 @@ Icons::Icons() = default;
 
 QIcon Icons::applicationIcon()
 {
-    static const QIcon appIcon(QStringLiteral(":/qafl-brand/qafl-app.svg"));
-    return appIcon;
+    return Qafl::IconTheme::appIcon(); // QAFL-HOOK: Qafl app tile, small version at 16-24 px
 }
 
 QString Icons::trayIconAppearance() const
