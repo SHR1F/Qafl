@@ -51,8 +51,13 @@ data class ParsedForm<Id>(
     val webDomain: String?,
     /** The field the user tapped, when the framework says. */
     val focused: Id?,
+    /** A one-time code field (two-step sign-in), when there is one. */
+    val otp: Id? = null,
 ) {
-    val fillable: Boolean get() = username != null || password != null
+    val fillable: Boolean get() = username != null || password != null || otp != null
+
+    /** A sign-up or change-password form: new password fields and no current one. */
+    val signUp: Boolean get() = newPasswords.isNotEmpty() && password == null
 }
 
 /**
@@ -89,13 +94,30 @@ object FormParser {
         val passwordIndex = password?.let { usable.indexOf(it) } ?: usable.size
         val username = usable.firstOrNull { isUsername(it, strict = true) && it !in passwords }
             ?: usable.take(passwordIndex).lastOrNull { isUsername(it, strict = false) && it !in passwords }
+        val otp = if (password == null && newOnes.isEmpty()) usable.firstOrNull { isOneTimeCode(it) } else null
         return ParsedForm(
-            username = username?.id,
+            username = username?.id?.takeIf { otp == null || username !== otp },
             password = password?.id,
             newPasswords = newOnes.map { it.id },
             webDomain = nodes.firstNotNullOfOrNull { it.webDomain?.takeIf { d -> d.isNotBlank() } },
             focused = nodes.firstOrNull { it.focused }?.id,
+            otp = otp?.id,
         )
+    }
+
+    private val OTP_WORDS = listOf(
+        "otp", "one-time", "onetime", "2fa", "totp", "mfa", "verification code", "security code", "auth code",
+        "authenticator", "رمز التحقق", "رمز الأمان", "الرمز المؤقت",
+    )
+
+    /** A field for a one-time code: hints first, then HTML, then words. */
+    fun isOneTimeCode(node: FieldNode<*>): Boolean {
+        val h = hints(node)
+        if (h.any { "otp" in it || "onetimecode" in it || "one-time-code" in it || "2fa" in it }) return true
+        if (h.isNotEmpty()) return false
+        if (node.html["autocomplete"]?.lowercase(Locale.ROOT)?.contains("one-time-code") == true) return true
+        val w = words(node)
+        return OTP_WORDS.any { it in w }
     }
 
     private fun words(node: FieldNode<*>): String = buildString {

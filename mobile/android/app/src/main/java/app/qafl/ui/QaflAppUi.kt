@@ -275,6 +275,7 @@ private fun MainTabs(controller: AppController, open: OpenVault) {
     val graph = controller.graph
     val settings by graph.settings.collectAsState()
     val context = LocalContext.current
+    LaunchedEffect(open.vault) { controller.runShortcut() }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             when (controller.tab) {

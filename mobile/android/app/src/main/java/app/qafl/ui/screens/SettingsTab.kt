@@ -162,6 +162,10 @@ fun SettingsTab(state: SettingsTabState, actions: SettingsActions, bottomPadding
                 ToggleRow(QaflIcons.Plus, stringResource(R.string.settings_offer_save), stringResource(R.string.settings_offer_save_sub), s.offerToSave) { on ->
                     actions.onChange { it.copy(offerToSave = on) }
                 }
+                RowDivider()
+                ToggleRow(QaflIcons.Timer, stringResource(R.string.settings_copy_code), stringResource(R.string.settings_copy_code_sub), s.copyCodeAfterFill) { on ->
+                    actions.onChange { it.copy(copyCodeAfterFill = on) }
+                }
                 if (state.showPasskeys) {
                     RowDivider()
                     ActionRow(
