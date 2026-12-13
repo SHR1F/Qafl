@@ -2,7 +2,7 @@
 
 import { JSDOM } from 'jsdom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EntrySummary } from '../src/shared/contract';
+import type { AccountMatch, EntrySummary } from '../src/shared/contract';
 
 const TOKEN = 'ab'.repeat(16);
 
@@ -10,6 +10,7 @@ let sent: Record<string, unknown>[];
 let posted: Record<string, unknown>[];
 let sessionKind: 'unlocked' | 'locked' | 'disconnected' = 'unlocked';
 let entries: EntrySummary[] = [];
+let menuMatch: AccountMatch | undefined;
 type MenuWindow = Window & {
   KeyboardEvent: typeof KeyboardEvent;
   HTMLElement: typeof HTMLElement;
@@ -55,6 +56,7 @@ beforeEach(() => {
   sent = [];
   posted = [];
   sessionKind = 'unlocked';
+  menuMatch = undefined;
   entries = [entry({ uuid: 'u1' }), entry({ uuid: 'u2', title: 'Other', username: 'bob', hasTotp: true })];
   vi.stubGlobal('chrome', {
     runtime: {
@@ -70,6 +72,7 @@ beforeEach(() => {
               protocol: 2, compatibility: 'ok',
             });
           case 'siteLogins': return reply(entries);
+          case 'menuLogins': return reply(menuMatch ?? { mode: 'open', matches: entries, others: [] });
           case 'secrets': return reply({ uuid: message.uuid, totp: '123456', totpPeriod: 30, totpRemaining: 21 });
           case 'generate': return reply({ password: 'x7#Kq9mZ2w!', strengthBits: 60 });
           case 'unlock':
@@ -202,5 +205,56 @@ describe('inline menu page', () => {
     expect(doc().documentElement.dir).toBe('rtl');
     expect(doc().documentElement.lang).toBe('ar');
     expect(doc().body.textContent).toContain('بحث في قفل…');
+  });
+});
+
+describe('inline menu: the account being signed in to', () => {
+  it('one exact match shows only that login, named, with Other accounts folded', async () => {
+    const [alice, bob] = entries;
+    menuMatch = { mode: 'exact', basis: 'typed', identifier: 'bob', matches: [bob], others: [alice] };
+    await loadMenu('password');
+    const rows = () => [...doc().querySelectorAll('.entry-row')].map(row => row.textContent);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toContain('bob');
+    expect(doc().querySelector('.account-for')!.textContent).toBe('Signing in as bob');
+    const others = doc().querySelector<HTMLButtonElement>('.others-row')!;
+    expect(others.textContent).toContain('Other accounts');
+    // The first row (and the keyboard's first stop) is the matching login.
+    const key = (k: string) => doc().dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    key('ArrowDown');
+    expect(doc().querySelector('#entries [data-active="true"]')!.textContent).toContain('bob');
+    others.click();
+    expect(rows()).toHaveLength(2);
+    expect(rows()[1]).toContain('alice');
+    expect(doc().querySelector('.others-row')).toBeNull();
+  });
+
+  it('no saved login for the account: says so, lists no login, never fills', async () => {
+    menuMatch = { mode: 'none', basis: 'typed', identifier: 'name@example.com', matches: [], others: entries };
+    await loadMenu('password');
+    expect(doc().querySelector('.account-none')!.textContent).toBe('No saved password for name@example.com');
+    expect(doc().querySelectorAll('.entry-row')).toHaveLength(0);
+    expect(doc().body.textContent).toContain('Search Qafl…');
+    expect(doc().body.textContent).toContain('Qafl will offer to save it');
+    const key = (k: string) => doc().dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    key('ArrowDown');
+    key('Enter');
+    expect(parentMessages('qafl:menu-select')).toHaveLength(0);
+  });
+
+  it('one-time codes come only from the matching account', async () => {
+    const [alice, bob] = entries;
+    menuMatch = { mode: 'exact', basis: 'page', identifier: 'alice', matches: [alice], others: [bob] };
+    await loadMenu('otp');
+    expect(doc().body.textContent).toContain('No one-time code for this site');
+    expect(sent.some(m => m.type === 'secrets')).toBe(false);
+  });
+
+  it('Arabic: the account names stay whole inside Arabic text', async () => {
+    menuMatch = { mode: 'none', basis: 'page', identifier: 'name@example.com', matches: [], others: entries };
+    await loadMenu('password', '&lang=ar');
+    const line = doc().querySelector('.account-none')!;
+    expect(line.textContent).toBe('لا توجد كلمة مرور محفوظة لـ name@example.com');
+    expect(line.querySelector('bdi')!.textContent).toBe('name@example.com');
   });
 });

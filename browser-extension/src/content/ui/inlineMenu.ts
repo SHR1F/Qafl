@@ -42,6 +42,8 @@ export interface InlineMenuHooks {
    * both and asks before it fills.
    */
   crossOrigin?: { frame: string; top: string };
+  /** The account the page shows on this step ('' when none). */
+  account?: string;
 }
 
 interface OpenMenu extends MenuGate {
@@ -64,7 +66,7 @@ export function openInlineMenu(
   const view = doc.defaultView;
   if (!view) return;
   const token = randomToken();
-  notifyBackground({ type: 'menuOpen', token, kind, url });
+  notifyBackground({ type: 'menuOpen', token, kind, url, account: hooks.account ?? '' });
 
   const iframe = doc.createElement('iframe');
   iframe.title = t(languageOf(doc), 'menuTitle');
