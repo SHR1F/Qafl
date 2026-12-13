@@ -166,7 +166,7 @@ chrome.tabs.onRemoved.addListener(tabId => {
   frames.forgetTab(tabId);
   void pipeline.forgetTab(tabId).catch(() => {});
   void signIns.end(tabId).catch(() => {});
-  void autoSignIn.end(tabId).catch(() => {});
+  void autoSignIn.forget(tabId).catch(() => {});
 });
 
 async function fillBestLogin(): Promise<void> {
@@ -176,10 +176,11 @@ async function fillBestLogin(): Promise<void> {
   if (!uuid) return;
   const summary = session.summaryFor(uuid);
   const submit = await autoSignIn.allowed(tab.url, summary);
+  const startedAt = Date.now();
   const outcome = await filler.fillTabDetailed(tab.id, uuid, 'login', submit).catch(() => ({ filled: false }));
   if (!outcome.filled) return;
   await signIns.picked(tab.id, tab.url, uuid, summary?.username ?? '').catch(() => {});
-  if (summary) await autoSignIn.picked(tab.id, tab.url, summary, submit ? outcome : { filled: false }).catch(() => {});
+  if (summary) await autoSignIn.picked(tab.id, tab.url, summary, submit ? outcome : { filled: false }, startedAt).catch(() => {});
 }
 
 async function openGeneratorPopup(): Promise<void> {

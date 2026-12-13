@@ -76,6 +76,14 @@ export class AutoSignIn {
   private readonly runs: PersistedMap<AutoRun>;
   /** One step at a time per tab, so two reports of a step can never both press. */
   private readonly queues = new Map<number, Promise<unknown>>();
+  /**
+   * The last sign-in step each tab reported. A page can show its next step
+   * (a code box, say) before the background has recorded the press that
+   * led there; that report is replayed once the press is recorded.
+   */
+  private readonly lastReport = new Map<number, {
+    frame: { frameId: number; url: string; intent: FormIntent; kinds: FieldKind[] }; at: number;
+  }>();
 
   constructor(private readonly deps: AutoSignInDeps) {
     this.runs = new PersistedMap<AutoRun>('auto:', deps.area);
@@ -93,7 +101,22 @@ export class AutoSignIn {
   }
 
   /** After a pick was filled: remember what comes next, or finish. */
-  async picked(tabId: number, url: string, entry: Pick<EntrySummary, 'uuid' | 'hasTotp'>, outcome: FillOutcome):
+  async picked(
+    tabId: number, url: string, entry: Pick<EntrySummary, 'uuid' | 'hasTotp'>, outcome: FillOutcome, startedAt?: number,
+  ): Promise<void> {
+    await this.record(tabId, url, entry, outcome);
+    // The next step may already be on screen: it was reported while the fill
+    // and its press were still on their way back. Take it now.
+    const last = this.lastReport.get(tabId);
+    const run = await this.runs.get(String(tabId));
+    if (!run || !last || startedAt === undefined || last.at < startedAt) return;
+    if (registrableDomain(last.frame.url) !== run.site) return;
+    const due = run.next === 'otp' ? last.frame.intent === 'otp'
+      : last.frame.intent === 'login' && last.frame.kinds.includes('password');
+    if (due) void this.fieldsDetected(tabId, last.frame).catch(() => undefined);
+  }
+
+  private async record(tabId: number, url: string, entry: Pick<EntrySummary, 'uuid' | 'hasTotp'>, outcome: FillOutcome):
   Promise<void> {
     const site = registrableDomain(url);
     if (!site || !outcome.filled || !outcome.submitted) {
@@ -134,6 +157,7 @@ export class AutoSignIn {
   fieldsDetected(
     tabId: number, frame: { frameId: number; url: string; intent: FormIntent; kinds: FieldKind[] },
   ): Promise<FillOutcome | undefined> {
+    this.lastReport.set(tabId, { frame, at: this.now() });
     const previous = this.queues.get(tabId) ?? Promise.resolve();
     const next = previous.catch(() => undefined).then(() => this.step(tabId, frame));
     this.queues.set(tabId, next);
@@ -189,6 +213,12 @@ export class AutoSignIn {
 
   async end(tabId: number): Promise<void> {
     await this.runs.delete(String(tabId));
+  }
+
+  /** The tab is gone: forget its last report too. */
+  async forget(tabId: number): Promise<void> {
+    this.lastReport.delete(tabId);
+    await this.end(tabId);
   }
 
   async endAll(): Promise<void> {

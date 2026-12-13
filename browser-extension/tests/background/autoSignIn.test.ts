@@ -130,6 +130,46 @@ describe('Sign in automatically: one pick, every step', () => {
   });
 });
 
+// Before this fix, a page that showed its next step (a code box) before the
+// background had recorded the press saw that step ignored for good: the
+// sign-in stopped at the code (seen on the QNB fixture in CI).
+describe('Sign in automatically: a next step that shows up before the press is recorded', () => {
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  it('the code step reported early is filled once the press is recorded', async () => {
+    const { auto, fills, advance } = setup();
+    const startedAt = 1_000_000;
+    advance(200);
+    await auto.fieldsDetected(7, otpFrame);
+    expect(fills).toEqual([]);
+    await auto.picked(7, step2, entry, { filled: true, submitted: 'password' }, startedAt);
+    await flush();
+    expect(fills).toEqual([{ frameId: 0, kind: 'otp', submit: true }]);
+  });
+
+  it('the password step reported early after the identifier press is filled once', async () => {
+    const { auto, fills, advance } = setup();
+    const startedAt = 1_000_000;
+    advance(150);
+    await auto.fieldsDetected(7, loginFrame());
+    await auto.picked(7, step1, entry, { filled: true, submitted: 'identifier' }, startedAt);
+    await flush();
+    expect(fills).toEqual([{ frameId: 0, kind: 'login', submit: true }]);
+    // The same report again changes nothing: the step was claimed.
+    await auto.fieldsDetected(7, loginFrame());
+    expect(fills).toHaveLength(1);
+  });
+
+  it('a report from before the fill started is never replayed', async () => {
+    const { auto, fills, advance } = setup();
+    await auto.fieldsDetected(7, otpFrame);
+    advance(500);
+    await auto.picked(7, step2, entry, { filled: true, submitted: 'password' }, 1_000_400);
+    await flush();
+    expect(fills).toEqual([]);
+  });
+});
+
 // Before this change the setting existed but nothing used it: a pick only filled.
 describe('Sign in automatically through the router', () => {
   const runtimeId = 'qafl-test';

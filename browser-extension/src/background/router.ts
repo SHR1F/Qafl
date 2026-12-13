@@ -371,11 +371,14 @@ async function handleRequest(
       const tabUrl = tab?.url && webUrl(tab.url)?.href;
       const summary = tabUrl ? await summaryOf(deps, uuid, tabUrl) : undefined;
       const submit = kind === 'login' && !!tabUrl && !!deps.autoSignIn && await deps.autoSignIn.allowed(tabUrl, summary);
+      const startedAt = Date.now();
       const outcome = await deps.filler.fillTabDetailed(tabId, uuid, kind, submit);
       if (outcome.filled && kind === 'login' && tabUrl) {
         await notePick(deps, tabId, outcome.frameUrl ?? tabUrl, uuid);
         // Only a fill that was asked to press a button can start a run.
-        if (summary) await deps.autoSignIn?.picked(tabId, outcome.frameUrl ?? tabUrl, summary, submit ? outcome : { filled: false });
+        if (summary) {
+          await deps.autoSignIn?.picked(tabId, outcome.frameUrl ?? tabUrl, summary, submit ? outcome : { filled: false }, startedAt);
+        }
       }
       return { filled: outcome.filled };
     }
@@ -541,11 +544,14 @@ async function handleMenuMessage(
       const kind = session.kind === 'otp' ? 'otp' : 'login';
       const summary = await summaryOf(deps, uuid, session.url);
       const submit = kind === 'login' && !!deps.autoSignIn && await deps.autoSignIn.allowed(session.url, summary);
+      const startedAt = Date.now();
       const outcome = await deps.filler.fillFrameDetailed(session.tabId, session.frameId, session.url, uuid, kind, submit);
       if (outcome.filled && kind === 'login') {
         await notePick(deps, session.tabId, session.url, uuid);
         // Only a fill that was asked to press a button can start a run.
-        if (summary) await deps.autoSignIn?.picked(session.tabId, session.url, summary, submit ? outcome : { filled: false });
+        if (summary) {
+          await deps.autoSignIn?.picked(session.tabId, session.url, summary, submit ? outcome : { filled: false }, startedAt);
+        }
       }
       return outcome.filled;
     }
