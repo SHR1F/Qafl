@@ -60,6 +60,9 @@ class AutofillSheetActivity : FragmentActivity() {
     private lateinit var target: FillTarget
     private var usernameId: AutofillId? = null
     private var passwordId: AutofillId? = null
+    private var otpId: AutofillId? = null
+    /** Fill the one clear match by itself once the vault is open (the "Unlock Qafl" chip). */
+    private var autoFill = false
 
     private var state by mutableStateOf(SheetUiState())
 
@@ -79,6 +82,8 @@ class AutofillSheetActivity : FragmentActivity() {
         target = FillTarget(pkg, intent.getStringExtra(EXTRA_HOST))
         usernameId = IntentCompat.getParcelableExtra(intent, EXTRA_USERNAME_ID, AutofillId::class.java)
         passwordId = IntentCompat.getParcelableExtra(intent, EXTRA_PASSWORD_ID, AutofillId::class.java)
+        otpId = IntentCompat.getParcelableExtra(intent, EXTRA_OTP_ID, AutofillId::class.java)
+        autoFill = intent.getBooleanExtra(EXTRA_AUTO_FILL, false)
         state = state.copy(title = target.webHost ?: appLabel(pkg), packageName = pkg, web = target.isWeb)
         setResult(Activity.RESULT_CANCELED)
 
@@ -119,8 +124,24 @@ class AutofillSheetActivity : FragmentActivity() {
             if (target.webHost != null) open.vault.matchesForHost(target.webHost!!) else open.vault.matchesForApp(target.packageName)
         }.getOrDefault(emptyList())
         val byId = open.items.associateBy { it.id }
-        val matches = ids.mapNotNull { byId[it] }
+        val found = ids.mapNotNull { byId[it] }
+        // The same order as the keyboard strip; on a password step, the account from step one.
+        val plan = Suggestions.plan(
+            matches = found,
+            webHost = target.webHost,
+            session = SignInSessions.get(target.sessionKey),
+            passwordStep = passwordId != null && usernameId == null,
+            max = found.size.coerceAtLeast(1),
+        )
+        val rest = Suggestions.rank(found, target.webHost).filterNot { m -> plan.items.any { it.id == m.id } }
+        val matches = plan.items + rest
         state = state.copy(matches = matches, searching = state.searching || matches.isEmpty())
+        if (autoFill) {
+            autoFill = false
+            // After "Unlock Qafl" and the fingerprint: fill the clear match with no extra tap.
+            val clear = plan.items.singleOrNull()?.takeIf { plan.openLabel == Suggestions.OpenLabel.OtherAccounts || found.size == 1 }
+            if (clear != null) finishWith(clear)
+        }
     }
 
     private fun search(query: String) {
@@ -141,8 +162,9 @@ class AutofillSheetActivity : FragmentActivity() {
 
     private fun pick(item: ItemSummary) {
         val matched = state.matches.any { it.id == item.id }
-        if (!matched && !target.isWeb) {
-            // Picked by search for an unlinked app: ask once before linking (§6.2).
+        if (!matched) {
+            // Picked by search for an app or site it isn't saved for: ask before filling,
+            // and offer to remember the link (§6.2).
             state = state.copy(confirmLink = item)
             return
         }
@@ -153,7 +175,8 @@ class AutofillSheetActivity : FragmentActivity() {
         state = state.copy(confirmLink = null)
         if (link) {
             lifecycleScope.launch {
-                val ok = graph.session.linkApp(item.id, target.packageName)
+                val host = target.webHost
+                val ok = if (host != null) graph.session.linkWeb(item.id, host) else graph.session.linkApp(item.id, target.packageName)
                 if (!ok) state = state.copy(message = getString(R.string.autofill_link_failed))
                 finishWith(item)
             }
@@ -180,7 +203,20 @@ class AutofillSheetActivity : FragmentActivity() {
             }
             bytes.fill(0)
         }
+        val otp = otpId
+        if (otp != null && item.hasCode) {
+            runCatching { open.vault.code(item.id, (System.currentTimeMillis() / 1000).toULong()) }.getOrNull()?.let { view ->
+                val code = (if (view.remaining.toInt() <= 5) view.nextCode else view.code).decodeToString()
+                view.code.fill(0)
+                view.nextCode.fill(0)
+                if (code.isNotEmpty()) {
+                    builder.setValue(otp, AutofillValue.forText(code))
+                    any = true
+                }
+            }
+        }
         if (any) {
+            SignInSessions.picked(target.sessionKey, item.id, item.subtitle.takeIf { it.isNotBlank() })
             setResult(Activity.RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, builder.build()))
         }
         finish()
@@ -237,12 +273,23 @@ class AutofillSheetActivity : FragmentActivity() {
         private const val EXTRA_HOST = "app.qafl.autofill.HOST"
         private const val EXTRA_USERNAME_ID = "app.qafl.autofill.USERNAME_ID"
         private const val EXTRA_PASSWORD_ID = "app.qafl.autofill.PASSWORD_ID"
+        private const val EXTRA_OTP_ID = "app.qafl.autofill.OTP_ID"
+        private const val EXTRA_AUTO_FILL = "app.qafl.autofill.AUTO_FILL"
 
-        fun intent(context: Context, target: FillTarget, username: AutofillId?, password: AutofillId?): Intent =
+        fun intent(
+            context: Context,
+            target: FillTarget,
+            username: AutofillId?,
+            password: AutofillId?,
+            otp: AutofillId? = null,
+            autoFill: Boolean = false,
+        ): Intent =
             Intent(context, AutofillSheetActivity::class.java)
                 .putExtra(EXTRA_PACKAGE, target.packageName)
                 .putExtra(EXTRA_HOST, target.webHost)
                 .putExtra(EXTRA_USERNAME_ID, username)
                 .putExtra(EXTRA_PASSWORD_ID, password)
+                .putExtra(EXTRA_OTP_ID, otp)
+                .putExtra(EXTRA_AUTO_FILL, autoFill)
     }
 }

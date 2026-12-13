@@ -1357,6 +1357,23 @@ impl QaflVault {
         })
     }
 
+    /// Link a web site to an item after the user filled it there and chose
+    /// to remember: adds `https://<host>` as the next free `KP2A_URL` field.
+    /// The old version goes to history. Returns whether the item changed.
+    pub fn link_web(&self, id: String, host: String) -> Result<bool> {
+        let uuid = parse_id(&id)?;
+        self.with(|state| {
+            let mut linked = false;
+            state
+                .vault
+                .edit_entry(&uuid, |entry| linked = domain::link_web(entry, &host))?;
+            if linked {
+                state.rebuild();
+            }
+            Ok(linked)
+        })
+    }
+
     /// Merge another copy of this vault file (changed elsewhere since it
     /// was read) into this one with KeePassXC's synchronize rules: the
     /// newer change wins per item, both histories are kept and deletions

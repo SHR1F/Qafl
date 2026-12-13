@@ -157,6 +157,40 @@ class AppController(private val context: Context, val graph: AppGraph) {
         private set
     private var pendingCreate: Pair<String, ByteArray>? = null
 
+    // ---------------------------------------------------------------- shortcuts
+
+    /** A launcher shortcut waiting for the vault to be open. */
+    private var pendingShortcut: String? = null
+
+    /** The Vault tab's search field takes focus once (the Search shortcut). */
+    var focusSearchOnce by mutableStateOf(false)
+        private set
+
+    /** A launcher shortcut's action ([app.qafl.Shortcuts]); runs now or right after unlock. */
+    fun onShortcut(action: String?) {
+        if (action !in setOf(app.qafl.Shortcuts.ACTION_SEARCH, app.qafl.Shortcuts.ACTION_NEW_ITEM, app.qafl.Shortcuts.ACTION_GENERATOR)) return
+        pendingShortcut = action
+        runShortcut()
+    }
+
+    /** Called when the vault opens: carries out a waiting shortcut. */
+    fun runShortcut() {
+        val action = pendingShortcut ?: return
+        if (session.open.value == null) return
+        pendingShortcut = null
+        routes = emptyList()
+        tab = Tab.Vault
+        when (action) {
+            app.qafl.Shortcuts.ACTION_SEARCH -> focusSearchOnce = true
+            app.qafl.Shortcuts.ACTION_NEW_ITEM -> sheet = Sheet.TypePicker()
+            app.qafl.Shortcuts.ACTION_GENERATOR -> {
+                generatorFor = null
+                regenerate()
+                sheet = Sheet.Generator
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- navigation
 
     fun push(route: Route) {
@@ -361,6 +395,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
     // ---------------------------------------------------------------- vault tab
 
     fun changeQuery(text: String) {
+        focusSearchOnce = false
         query = text
         searchJob?.cancel()
         val open = session.open.value ?: return
@@ -417,7 +452,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
                 app.qafl.data.VaultBanner.Merged -> context.getString(R.string.banner_merged)
                 null -> null
             },
-            openKeyboard = graph.settings.value.keyboardOnVault,
+            openKeyboard = graph.settings.value.keyboardOnVault || focusSearchOnce,
             canCreate = true,
         )
     }
@@ -808,7 +843,14 @@ class AppController(private val context: Context, val graph: AppGraph) {
     }
 
     fun useGenerated() {
-        val key = generatorFor ?: return
+        val key = generatorFor
+        if (key == null) {
+            // Opened on its own (the Generator shortcut): copy the password.
+            graph.clipboard.copyText(generator.preview, true, graph.settings.value.clipboardSeconds)
+            toast.show(context.getString(R.string.toast_copied, context.getString(R.string.field_password)), clearsIn())
+            sheet = null
+            return
+        }
         setEditField(key, generator.preview)
         sheet = null
     }
