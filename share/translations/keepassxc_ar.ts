@@ -13328,6 +13328,32 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Not checked yet. Runs only when you choose.</source>
         <translation>لم يتم التحقق بعد. لا يعمل إلا عندما تختار ذلك.</translation>
     </message>
+    <message numerus="yes">
+        <source>%n more to review</source>
+        <translation>
+            <numerusform>لا شيء آخر للمراجعة</numerusform>
+            <numerusform>وعنصر آخر للمراجعة</numerusform>
+            <numerusform>وعنصران آخران للمراجعة</numerusform>
+            <numerusform>و%n عناصر أخرى للمراجعة</numerusform>
+            <numerusform>و%n عنصرًا آخر للمراجعة</numerusform>
+            <numerusform>و%n عنصر آخر للمراجعة</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) to review</source>
+        <translation>
+            <numerusform>لا عناصر للمراجعة</numerusform>
+            <numerusform>عنصر واحد للمراجعة</numerusform>
+            <numerusform>عنصران للمراجعة</numerusform>
+            <numerusform>%n عناصر للمراجعة</numerusform>
+            <numerusform>%n عنصرًا للمراجعة</numerusform>
+            <numerusform>%n عنصر للمراجعة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Nothing to check yet. Add a login and Safety Check will look at it.</source>
+        <translation>لا يوجد ما يُفحص بعد. أضف تسجيل دخول وسيفحصه فحص الأمان.</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::SafetySummary</name>
