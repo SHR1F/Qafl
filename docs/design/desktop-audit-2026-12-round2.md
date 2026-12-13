@@ -42,15 +42,16 @@ Status column: the pull request that fixes the finding, **Open** for one still t
 | 3 | Quick Access: Copy password and Copy username show for items that have neither; with nothing typed it lists whatever comes first under "Other items"; Arabic titles sit on the wrong side in the English app (and English usernames in the Arabic app) | High | Quick Access | #69 |
 | 4 | Settings: about 35 options only in hidden KeePassXC tabs, rows without explanations, a duplicate High contrast picker, switches that do nothing, raw upstream Browser page | High | Settings | #62 |
 | 5 | Long folder names run past the sidebar and are cut mid-letter, at the start of the name in Arabic | Medium | Sidebar | #70 |
-| 6 | Safety Check says "343 items need attention" while the sidebar badge and Home say 294 | Medium | Safety Check, Home, sidebar | Open |
+| 6 | Safety Check says "343 items need attention" while the sidebar badge and Home say 294 | Medium | Safety Check, Home, sidebar | #72 |
 | 7 | Empty Passkeys and One-time codes lists say only "No passkeys yet." with no hint of how to add one | Medium | Passkeys, One-time codes | #68 |
-| 8 | Two words for the same thing: menus and dialogs say "2FA code", the sidebar, item view and editor say "one-time code" | Medium | ⋯ menu, item menu, palette, QR dialogs | Open |
-| 9 | Safety Check on an empty vault says "Everything looks good" | Low | Safety Check | Open |
-| 10 | Command palette footer offers "Ctrl C to copy password" when only actions are listed | Low | Command palette | Open |
+| 8 | Two words for the same thing: menus and dialogs say "2FA code", the sidebar, item view and editor say "one-time code" | Medium | ⋯ menu, item menu, palette, QR dialogs | #75 |
+| 9 | Safety Check on an empty vault says "Everything looks good" | Low | Safety Check | #72 |
+| 10 | Command palette footer offers "Ctrl C to copy password" when only actions are listed | Low | Command palette | #75 |
 | 11 | Long empty-list messages run in one line across the whole list | Low | Empty lists | #68 |
 | 12 | Quick Access at 150% on a small screen shows only one row and its chips | Low | Quick Access | Open (check on Windows) |
 | 13 | The sidebar scroll bar thumb is a wide dark bar in Light | Low | Sidebar | Open (check on Windows) |
 | 14 | Home shows "Add your name · Not now" with no question in front | — | Home | Kept |
+| 15 | In Arabic the website address in the item view sits on the left, while every other value sits on the right (found later, while testing Use https) | Medium | Item view | #74 |
 
 ## Findings
 
@@ -85,7 +86,7 @@ See `docs/design/settings-inventory-2026-12.md` for all 127 controls and the new
 
 The folder column was set to stretch and also to "stretch last section". With both, Qt keeps the column as wide as the longest name once a vault is opened from its file. Turning the second off makes names end in "…" inside the sidebar, in both directions.
 
-### 6. Safety Check counts disagree (Medium, Open)
+### 6. Safety Check counts disagree (Medium, #72)
 
 ![343 on the page, 294 in the sidebar](desktop-audit-2026-12-round2/04-safety-count-mismatch.png)
 
@@ -95,17 +96,17 @@ The sidebar badge and Home count items with weak or reused passwords (294). The 
 
 These lists said only "No passkeys yet." / "No one-time codes yet." They now say how to add one: open a login and choose Add one-time code, or let the Qafl browser extension save a passkey when a site offers to make one.
 
-### 8. "2FA code" and "one-time code" (Medium, Open)
+### 8. "2FA code" and "one-time code" (Medium, #75)
 
 The sidebar, item view, Home and editor say "one-time code". The ⋯ menu, the item menu, the palette's attach command and the QR dialogs say "2FA code" ("Copy 2FA code", "Show 2FA code", "Scan 2FA QR code…"). That is two names for one thing. Suggested fix: use "one-time code" everywhere. Keep "2FA" only in the editor's field label ("One-time code (2FA)"), where it explains the term.
 
-### 9. Safety Check on an empty vault (Low, Open)
+### 9. Safety Check on an empty vault (Low, #72)
 
 ![Everything looks good with nothing to check](desktop-audit-2026-12-round2/07-safety-empty-vault.png)
 
 With no items, Safety Check shows a green tick and "Everything looks good". Suggested text: "Nothing to check yet. Add a login and Safety Check will look at it."
 
-### 10. Command palette footer (Low, Open)
+### 10. Command palette footer (Low, #75)
 
 ![Palette footer](desktop-audit-2026-12-round2/09-palette-footer.png)
 
@@ -126,6 +127,10 @@ The sidebar's scroll bar thumb draws as a wide, dark taupe bar next to the folde
 ### 14. Home name prompt (Kept)
 
 Home shows "Add your name · Not now" under the greeting with no question in front. Round 1 made this one quiet line on purpose, so it doesn't push the Safety card down. Kept.
+
+### 15. Website address on the wrong side in Arabic (Medium, #74)
+
+The address is wrapped so it reads left to right, and the label then lined it up by the address's own direction. In Arabic it sat on the left of its row while the username and password sat on the right. It now lines up with the reading side, like every other value.
 
 ## What was checked and looks right
 
