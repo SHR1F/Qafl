@@ -20,14 +20,11 @@ package app.qafl
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.util.Log
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -37,6 +34,9 @@ import app.qafl.ui.Route
 import app.qafl.ui.components.Tab
 import app.qafl.ui.safetyGroups
 import app.qafl.ui.screens.SafetyCheck
+import app.qafl.ui.screens.SAFETY_LIST_TAG
+import app.qafl.ui.screens.safetyCheckTag
+import app.qafl.ui.screens.safetyRowKey
 import app.qafl.ui.screens.safetyRowTag
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -88,15 +88,17 @@ class SafetyLargeVaultInstrumentedTest {
             compose.runOnUiThread { app.controller.tab = Tab.Safety }
             compose.waitForIdle()
             val start = System.nanoTime()
-            compose.onAllNodesWithText(checkTitle(check)).onFirst().performClick()
+            // In landscape the lower checks sit below the fold: scroll to the row first.
+            compose.onNodeWithTag(safetyCheckTag(check)).performScrollTo().performClick()
             compose.waitForIdle()
+            assertEquals("$round: tapping ${checkTitle(check)} opens its list", Route.SafetyList(check), app.controller.routes.lastOrNull())
             val openMs = (System.nanoTime() - start) / 1_000_000
             Log.i("QaflSafety", "$round $check: ${groups.sumOf { it.size }} rows in ${groups.size} groups, opened in $openMs ms")
             val lastTag = safetyRowTag(groups.lastIndex, groups.last().lastIndex)
-            compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(lastTag))
+            compose.onNodeWithTag(SAFETY_LIST_TAG).performScrollToKey(safetyRowKey(groups.lastIndex, groups.last().lastIndex, groups.last().last().id))
             compose.onNodeWithTag(lastTag).performClick()
             compose.waitForIdle()
-            assertTrue(app.controller.routes.lastOrNull() is Route.Item)
+            assertTrue("$round $check: the last row opens its item", app.controller.routes.lastOrNull() is Route.Item)
             compose.runOnUiThread { app.controller.back() }
             compose.waitForIdle()
             assertTrue(app.controller.routes.lastOrNull() is Route.SafetyList)

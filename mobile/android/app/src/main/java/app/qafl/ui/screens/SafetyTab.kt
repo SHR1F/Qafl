@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -149,6 +150,7 @@ private fun CheckRow(check: SafetyCheck, icon: ImageVector, title: String, count
         Modifier
             .fillMaxWidth()
             .then(if (ok) Modifier else Modifier.tapRow(onClick = { onOpen(check) }))
+            .testTag(safetyCheckTag(check))
             .heightIn(min = 68.dp)
             .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -183,3 +185,6 @@ private fun CountPillIcon() {
         contentAlignment = Alignment.Center,
     ) { QIcon(QaflIcons.Check, c.tintText, size = 14.dp) }
 }
+
+/** Test tag of a check's row on the Safety tab. */
+fun safetyCheckTag(check: SafetyCheck) = "safety-check-${check.name}"
