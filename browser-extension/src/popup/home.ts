@@ -50,7 +50,15 @@ export function renderHome(
     offset += entries.length;
   };
 
-  if (home.site && home.forSite.length) {
+  if (home.site && home.account?.mode === 'none' && home.account.identifier) {
+    // A sign-in in progress for an account with no saved login: say so, and
+    // list the site's other logins only below, never first.
+    const save = el('button', 'save-login-link', env.t('saveLogin'));
+    save.type = 'button';
+    save.addEventListener('click', () => handlers.onSaveLogin());
+    container.append(el('section', 'home-section no-logins',
+      el('span', 'no-logins-text', env.t('noPasswordForPrefix'), el('bdi', 'tech', home.account.identifier)), save));
+  } else if (home.site && home.forSite.length) {
     section([env.t('forSitePrefix'), el('bdi', 'tech', home.site)], home.forSite, 'section-for-site');
   } else if (home.site) {
     const save = el('button', 'save-login-link', env.t('saveLogin'));
@@ -66,6 +74,7 @@ export function renderHome(
     );
   }
 
+  section([env.t('otherAccounts')], (home.otherAccounts ?? []).slice(0, SECTION_LIMIT), 'section-other-accounts');
   section([env.t('favorites')], home.favorites.slice(0, SECTION_LIMIT), 'section-favorites');
   section([env.t('recentlyUsed')], home.recent.slice(0, SECTION_LIMIT), 'section-recent');
 

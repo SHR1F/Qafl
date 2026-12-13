@@ -16,6 +16,6 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 -->
 <resources>
-    <!-- The desktop app icon's plate (docs/design/qafl-logo/qafl-app.svg), in the phone's teal. -->
-    <color name="qafl_launcher_background">#007866</color>
+    <!-- The desktop app icon's plate (docs/design/qafl-logo/qafl-app.svg), in the master's brand green. -->
+    <color name="qafl_launcher_background">#0B7F63</color>
 </resources>

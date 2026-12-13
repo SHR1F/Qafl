@@ -1,4 +1,7 @@
-"""Render every Windows app icon size from the one approved Qafl SVG.
+"""Render every Windows app icon size from the approved Qafl SVGs.
+
+The 16, 20 and 24 px frames come from qafl-app-small.svg (the small version of the
+same tile); every larger frame comes from the master qafl-app.svg.
 
 Requires rsvg-convert and Pillow; set RSVG_CONVERT if it is not on PATH.
 Usage: python -I docs/design/build_logo_ico.py <scratch_dir>
@@ -13,6 +16,11 @@ from PIL import Image
 
 LOGO = Path(__file__).resolve().parent / "qafl-logo"
 SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
+SMALL_MAX = 24
+
+
+def source_for(size):
+    return LOGO / ("qafl-app-small.svg" if size <= SMALL_MAX else "qafl-app.svg")
 
 
 def main(scratch):
@@ -25,7 +33,7 @@ def main(scratch):
     for size in SIZES:
         frame = scratch / f"qafl-app-{size}.png"
         subprocess.run(
-            [renderer, "-w", str(size), "-h", str(size), "-o", str(frame), str(LOGO / "qafl-app.svg")],
+            [renderer, "-w", str(size), "-h", str(size), "-o", str(frame), str(source_for(size))],
             check=True,
         )
         with Image.open(frame) as rendered:
@@ -44,7 +52,7 @@ def main(scratch):
             check.size = (size, size)
             check.load()
             assert check.convert("RGBA").tobytes() == expected.tobytes(), f"mismatched {size}px frame"
-    print(f"Verified {len(SIZES)} ICO frames against the approved Qafl SVG.")
+    print(f"Verified {len(SIZES)} ICO frames against the approved Qafl SVGs.")
 
 
 if __name__ == "__main__":

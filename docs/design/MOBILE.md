@@ -74,7 +74,7 @@ The identity C tokens from `DESIGN.md` §18, unchanged: **warm sand** (light) an
 - **Corners:** chips 18, fields and buttons 16–18, cards 20, sheets 30 (top corners), icon buttons 14, tiles 12 (40 dp) or 23 (76 dp). The + button is a 60 dp rounded square (20).
 - **Letter tiles:** solid tiles from the desktop tile palette (§18): in light, the palette's deep tone with a white letter; in dark, the dark tile with its light letter. Same hue for the same item on desktop and phone. Site logos are not fetched in 1.0 (that would be a network call).
 - **Elevation:** no shadows on cards. Only the + button and the toast have a soft shadow, and sheets sit on a scrim.
-- **The crest:** the ق on a rounded accent square, with a thin inner ring. 36 dp in the top bar, 42 dp on the autofill sheet, 78 dp on unlock.
+- **The crest (the logo):** the real Qafl logo, drawn from the only master, `docs/design/qafl-logo/qafl-app.svg`: the hand-drawn ق on the brand green tile (`#0B7F63`, corner 58 of 256, mark at 86 %). It is artwork, never the letter typed in a font, and it keeps the brand green whatever accent is chosen. 36 dp in the top bar, 42 dp on the sheets, 78 dp on Unlock and first run; at 24 dp and below the small version (`qafl-tray-dark-unlocked.svg`, inset tile) is used, as in the inline autofill chips. The launcher icon (round and themed) is the same tile and mark. In code: `Crest()` and `R.drawable.qafl_logo`; `LogoGuardTest` fails if the letter is typed as a logo again.
 - **The mashrabiya lattice (L1, the turned-wood grid):** only behind the top of the unlock screen and empty states, faded out before any text. Never behind lists or secrets, and never a star motif (§18).
 
 ### 3.4 Motion

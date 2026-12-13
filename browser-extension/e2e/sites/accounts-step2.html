@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Accounts: enter your password</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 48px; }
+  .identity { display: inline-block; padding: 4px 12px; border: 1px solid #ccc; border-radius: 16px; }
+  input { width: 300px; height: 38px; padding: 0 36px 0 10px; box-sizing: border-box; font-size: 16px; }
+  button { margin-top: 18px; padding: 8px 18px; font-size: 15px; }
+</style>
+</head>
+<body>
+<!-- Step two: the page prints the account chosen on step one (or the one
+     in ?shown=, to test that the page beats what was typed), keeps it in a
+     hidden field, and asks only for the password. -->
+<h1>Welcome</h1>
+<div class="identity"><div id="profileIdentifier"></div></div>
+<form id="password-form" action="/submit-login" method="post">
+  <input type="hidden" name="identifier" id="hidden-identifier">
+  <label for="password">Enter your password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password">
+  <button type="submit" id="sign-in">Next</button>
+</form>
+<script>
+  const params = new URLSearchParams(location.search);
+  const account = params.get('shown') || params.get('identifier') || '';
+  document.getElementById('profileIdentifier').textContent = account;
+  document.getElementById('hidden-identifier').value = account;
+</script>
+<script type="application/json" id="expect">{"intent": "login", "username": null, "password": "password", "newPasswords": [], "otp": null, "otpGroup": null, "kinds": {"password": "password"}}</script>
+</body>
+</html>

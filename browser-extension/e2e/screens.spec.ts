@@ -114,6 +114,17 @@ for (const look of LOOKS) {
     await expect(menu.locator('.confirm-fill')).toBeVisible();
     // The menu for a field inside a frame lives in that frame's document.
     await menuShot(page, `menu-cross-site-${look}`, idp);
+
+    // Two-step sign-in with two saved accounts: only the typed one.
+    for (const [account, name] of [['shefo.home@qafl.test', 'account'], ['new.person@qafl.test', 'no-account']]) {
+      await page.goto(siteUrl('accounts.qafl.test', '/accounts-step1.html'));
+      await page.locator('#identifier').click();
+      await page.keyboard.type(account);
+      await page.locator('#next').click();
+      await page.waitForURL(/accounts-step2\.html/);
+      await clickFieldIcon(page, page.locator('#password'));
+      await menuShot(page, `menu-${name}-${look}`);
+    }
   });
 }
 

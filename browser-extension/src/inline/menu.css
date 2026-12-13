@@ -56,3 +56,16 @@ button { border-radius: 8px; }
 .cross-confirm { display: flex; gap: 8px; padding: 8px 2px 2px; border-top: 1px solid var(--border-subtle); margin-top: 6px; }
 .cross-confirm .confirm-fill { flex: 1; min-height: 36px; }
 .cross-confirm .confirm-cancel { min-height: 36px; }
+
+/* Two-step sign-in: the account being signed in to, and the folded rest. */
+.account-for, .account-none {
+  margin: 2px 8px 4px; font-size: 11px; color: var(--text-secondary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.account-none { margin: 8px 8px 2px; font-size: 13px; font-weight: 600; color: var(--text-primary); white-space: normal; }
+.save-later { margin-top: 2px; font-size: 12px; }
+.others-row { min-height: 36px; color: var(--text-secondary); justify-content: space-between; }
+.others-count {
+  min-width: 20px; padding: 0 6px; border-radius: 999px; text-align: center;
+  background: var(--bg-sunken, var(--accent-subtle)); font-size: 11px;
+}
