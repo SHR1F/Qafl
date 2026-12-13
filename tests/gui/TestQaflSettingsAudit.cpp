@@ -291,6 +291,13 @@ private slots:
                                        QStringLiteral("browserTypeComboBox"),
                                        QStringLiteral("customBrowserLocation"),
 #endif
+#ifdef Q_OS_WIN
+                                       // On Windows these share Chrome's and Firefox's registration, so the
+                                       // "Chrome, Brave and Vivaldi" and "Firefox and Tor Browser" rows cover them.
+                                       QStringLiteral("braveSupport"),
+                                       QStringLiteral("vivaldiSupport"),
+                                       QStringLiteral("torBrowserSupport"),
+#endif
                                        QStringLiteral("customExtensionId")};
         QStringList orphans;
         for (auto* w : settings->findChildren<QWidget*>()) {
