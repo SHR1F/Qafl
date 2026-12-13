@@ -45,6 +45,7 @@
 3. **Native on Windows 11.** Segoe UI Variable, Fluent-like 6–8px radii, a real dark mode, and the Windows light/dark setting is followed automatically.
 4. **Balanced density.** Two-line rows with calm, even spacing (Balanced is the default): easy to scan, still efficient for vaults with thousands of entries.
 5. **Accessible and bidirectional.** WCAG 2.1 AA contrast (script-verified), visible keyboard focus everywhere, Windows High Contrast still goes to "classic" mode, and every screen works mirrored right-to-left (Arabic).
+6. **One word for one thing.** The six-digit code from an authenticator is a **one-time code** everywhere (sidebar, menus, palette, toasts, Safety Check; Arabic «رمز لمرة واحدة»). "2FA" names the sign-in method ("2FA Directory", "logins without 2FA", "2FA QR code"), never the code itself.
 
 Inspiration (the feel, not copied): 1Password/Bitwarden (vault layout), Linear/Raycast (calm surfaces, quiet chrome), Windows 11 inbox apps (native metrics).
 

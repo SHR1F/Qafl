@@ -562,7 +562,7 @@ private slots:
 
         search()->setText("otpauth://totp/Fixture?secret=JBSWY3DPEHPK3PXP");
         QVERIFY(search()->text().isEmpty());
-        QCOMPARE(results()->model()->index(0, 0).data().toString(), QStringLiteral("Attach 2FA code to an item…"));
+        QCOMPARE(results()->model()->index(0, 0).data().toString(), QStringLiteral("Attach one-time code to an item…"));
         QTest::keyClick(search(), Qt::Key_Return);
         QCOMPARE(results()->currentIndex().data().toString(), entry->title());
         QTest::keyClick(search(), Qt::Key_Return);
@@ -657,6 +657,31 @@ private slots:
         QVERIFY(titles().isEmpty());
         QTest::keyClick(search(), Qt::Key_Escape);
         search()->clear();
+    }
+
+    // The footer only offers Ctrl C (copy password) while items are listed; with actions alone
+    // the shortcut does nothing, so the hint must not promise it.
+    void footerHintMatchesRows()
+    {
+        auto widget = addTab(makeDatabase());
+        addEntry(widget->database()->rootGroup(), "Cedar Health Portal", "alex.morgan");
+        QVERIFY(openPalette());
+        QTRY_VERIFY(search()->hasFocus());
+        auto* footer = palette()->findChild<QLabel*>("qaflCommandFooter");
+        QVERIFY(footer);
+
+        QTest::keyClicks(search(), "Cedar");
+        QTRY_VERIFY(!titles().filter("Cedar Health Portal").isEmpty());
+        if (footer->isVisible()) {
+            QVERIFY2(footer->text().contains("Ctrl C"), qPrintable(footer->text()));
+        }
+
+        search()->clear();
+        QTest::keyClicks(search(), "generator");
+        QTRY_VERIFY(!titles().filter("Password generator").isEmpty());
+        QVERIFY(titles().filter("Cedar").isEmpty());
+        QVERIFY(footer->isVisible());
+        QVERIFY2(!footer->text().contains("Ctrl C"), qPrintable(footer->text()));
     }
 
     void keystrokePerformance()

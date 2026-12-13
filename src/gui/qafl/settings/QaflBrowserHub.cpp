@@ -304,7 +304,7 @@ namespace Qafl::BrowserHub
         col->addWidget(titleLabel);
 
         auto* subtitleLabel = new QLabel(
-            tr("Connect your browser extension over an encrypted local channel to fill logins, 2FA codes, and passkeys."),
+            tr("Connect your browser extension over an encrypted local channel to fill logins, one-time codes, and passkeys."),
             m_column);
         subtitleLabel->setWordWrap(true);
         subtitleLabel->setAlignment(Qt::AlignLeading | Qt::AlignTop);
@@ -532,7 +532,7 @@ namespace Qafl::BrowserHub
 
         const QStringList capabilities{
             tr("Fill logins and usernames on matching websites"),
-            tr("Fill time-based 2FA verification codes"),
+            tr("Fill one-time codes"),
             tr("Create and sign in with WebAuthn passkeys"),
             tr("Save new or updated logins from your browser"),
         };
@@ -939,7 +939,7 @@ namespace Qafl::BrowserHub
             return;
         }
         if (EnrollTotp::enrollFromUri(this, m_database, payload)) {
-            showScanFeedback(tr("2FA verification code saved to your vault."), false);
+            showScanFeedback(tr("One-time code saved to your vault."), false);
             refresh();
         }
     }

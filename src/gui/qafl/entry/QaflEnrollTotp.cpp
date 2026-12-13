@@ -303,7 +303,7 @@ namespace Qafl::EnrollTotp
         , m_rawUri(rawUri)
     {
         setObjectName(QStringLiteral("qaflEnrollTotpDialog"));
-        setWindowTitle(tr("Save 2FA authenticator code"));
+        setWindowTitle(tr("Save one-time code"));
         setModal(true);
         setMinimumWidth(Metrics::s(460));
 
@@ -316,7 +316,7 @@ namespace Qafl::EnrollTotp
         buildUi();
 
         if (!m_db) {
-            m_validationError = tr("Unlock a vault before saving a 2FA code.");
+            m_validationError = tr("Unlock a vault before saving a one-time code.");
             setState(State::InvalidUri);
         } else {
             m_parsed = parseAndValidateUri(m_rawUri, m_validationError);
@@ -531,7 +531,7 @@ namespace Qafl::EnrollTotp
         root->setContentsMargins(Metrics::margins(20, 20));
         root->setSpacing(Metrics::s(Metrics::Space3));
 
-        m_titleLabel = new QLabel(tr("Save 2FA code to your vault"), this);
+        m_titleLabel = new QLabel(tr("Save one-time code to your vault"), this);
         m_titleLabel->setWordWrap(true);
         Qafl::Type::apply(m_titleLabel, Qafl::Type::title);
         root->addWidget(m_titleLabel);
@@ -584,7 +584,7 @@ namespace Qafl::EnrollTotp
         auto* warnLayout = new QVBoxLayout(m_replaceWarning);
         warnLayout->setContentsMargins(Metrics::margins(12, 10));
         m_replaceWarningLabel = new QLabel(
-            tr("This login already has a 2FA code saved. Continuing will replace the existing secret."),
+            tr("This login already has a one-time code saved. Continuing will replace the existing secret."),
             m_replaceWarning);
         m_replaceWarningLabel->setWordWrap(true);
         warnLayout->addWidget(m_replaceWarningLabel);
@@ -715,7 +715,7 @@ namespace Qafl::EnrollTotp
             m_stateLabel->setText(tr("Cannot save this 2FA setup code."));
             m_errorLabel->setText(m_validationError);
             m_confirmButton->setEnabled(false);
-            m_confirmButton->setText(tr("Save 2FA code"));
+            m_confirmButton->setText(tr("Save one-time code"));
             if (m_previewTimer) {
                 m_previewTimer->stop();
             }
@@ -745,13 +745,13 @@ namespace Qafl::EnrollTotp
             break;
         }
         case State::ChooseOrCreate:
-            m_stateLabel->setText(tr("Choose which login item should store this 2FA code, or create a new item."));
+            m_stateLabel->setText(tr("Choose which login item should store this one-time code, or create a new item."));
             m_confirmButton->setEnabled(true);
             m_confirmButton->setText(tr("Continue"));
             break;
         case State::ReplaceWarning: {
             const QString targetName = m_targetEntry ? m_targetEntry->title() : tr("selected item");
-            m_stateLabel->setText(tr("Replace existing 2FA code on \"%1\"?").arg(targetName));
+            m_stateLabel->setText(tr("Replace existing one-time code on \"%1\"?").arg(targetName));
             m_confirmButton->setEnabled(true);
             m_confirmButton->setText(tr("Continue anyway"));
             break;
@@ -765,7 +765,7 @@ namespace Qafl::EnrollTotp
                     ? tr("Confirm the live code below to save it into a new login item \"%1\".").arg(targetName)
                     : tr("Confirm the live code below to save it to \"%1\".").arg(targetName));
             m_confirmButton->setEnabled(true);
-            m_confirmButton->setText(tr("Save 2FA code"));
+            m_confirmButton->setText(tr("Save one-time code"));
             updatePreview();
             if (m_previewTimer && !m_previewTimer->isActive()) {
                 m_previewTimer->start();
@@ -773,7 +773,7 @@ namespace Qafl::EnrollTotp
             break;
         }
         case State::Enrolled:
-            m_stateLabel->setText(tr("2FA code saved."));
+            m_stateLabel->setText(tr("One-time code saved."));
             m_confirmButton->setEnabled(false);
             if (m_previewTimer) {
                 m_previewTimer->stop();

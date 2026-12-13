@@ -4956,8 +4956,8 @@ Would you like to overwrite the existing attachment?</source>
         <translation>إعداد الرمز</translation>
     </message>
     <message>
-        <source>2FA verification code saved</source>
-        <translation>تم حفظ رمز التحقق الثنائي</translation>
+        <source>One-time code saved</source>
+        <translation>تم حفظ الرمز لمرة واحدة</translation>
     </message>
     <message>
         <source>Scan QR from screen</source>
@@ -5174,8 +5174,8 @@ Would you like to overwrite the existing attachment?</source>
         <translation>تصفية</translation>
     </message>
     <message>
-        <source>Has 2FA code</source>
-        <translation>يحتوي على رمز تحقق ثنائي</translation>
+        <source>Has one-time code</source>
+        <translation>يحتوي على رمز لمرة واحدة</translation>
     </message>
     <message>
         <source>Weak password</source>
@@ -11846,32 +11846,32 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>نسخ كلمة المرور</translation>
     </message>
     <message>
-        <source>Copy 2FA</source>
-        <translation>نسخ رمز التحقق الثنائي</translation>
+        <source>Copy one-time code</source>
+        <translation>نسخ الرمز لمرة واحدة</translation>
     </message>
     <message>
-        <source>Attach 2FA code to an item…</source>
-        <translation>إرفاق رمز تحقق ثنائي بعنصر…</translation>
+        <source>Attach one-time code to an item…</source>
+        <translation>إرفاق رمز لمرة واحدة بعنصر…</translation>
     </message>
     <message>
-        <source>Choose an item for the 2FA code.</source>
-        <translation>اختر عنصرًا لإرفاق رمز التحقق الثنائي.</translation>
+        <source>Choose an item for the one-time code.</source>
+        <translation>اختر عنصرًا لإرفاق الرمز لمرة واحدة به.</translation>
     </message>
     <message>
         <source>Create login for %1</source>
         <translation>إنشاء تسجيل دخول لموقع %1</translation>
     </message>
     <message>
-        <source>2FA code attached</source>
-        <translation>تم إرفاق رمز التحقق الثنائي</translation>
+        <source>One-time code attached</source>
+        <translation>تم إرفاق الرمز لمرة واحدة</translation>
     </message>
     <message>
-        <source>Replace 2FA code?</source>
-        <translation>هل تريد استبدال رمز التحقق الثنائي؟</translation>
+        <source>Replace one-time code?</source>
+        <translation>هل تريد استبدال الرمز لمرة واحدة؟</translation>
     </message>
     <message>
-        <source>This item already has a 2FA code.</source>
-        <translation>يحتوي هذا العنصر بالفعل على رمز تحقق ثنائي.</translation>
+        <source>This item already has a one-time code.</source>
+        <translation>يحتوي هذا العنصر بالفعل على رمز لمرة واحدة.</translation>
     </message>
     <message>
         <source>Unlock this vault to search its items.</source>
@@ -13424,8 +13424,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>تغيير إرشادي</translation>
     </message>
     <message>
-        <source>Add 2FA code</source>
-        <translation>إضافة رمز 2FA</translation>
+        <source>Add one-time code</source>
+        <translation>أضف رمزًا لمرة واحدة</translation>
     </message>
     <message>
         <source>History (%1)</source>
@@ -13722,8 +13722,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>مسح البحث</translation>
     </message>
     <message>
-        <source>Has 2FA code</source>
-        <translation>يحتوي على رمز تحقق ثنائي</translation>
+        <source>Has one-time code</source>
+        <translation>يحتوي على رمز لمرة واحدة</translation>
     </message>
     <message>
         <source>Weak password</source>
@@ -13906,8 +13906,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>تم مسح رمز QR للمصادقة الثنائية</translation>
     </message>
     <message>
-        <source>2FA verification code saved</source>
-        <translation>تم حفظ رمز التحقق الثنائي</translation>
+        <source>One-time code saved</source>
+        <translation>تم حفظ الرمز لمرة واحدة</translation>
     </message>
     <message>
         <source>2FA QR code decoded</source>
@@ -14238,8 +14238,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>الم&amp;جلد</translation>
     </message>
     <message>
-        <source>2FA code</source>
-        <translation>رمز التحقق الثنائي</translation>
+        <source>One-time code</source>
+        <translation>رمز لمرة واحدة</translation>
     </message>
     <message>
         <source>&amp;New vault…</source>
@@ -14318,24 +14318,24 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>نسخ الموقع</translation>
     </message>
     <message>
-        <source>Copy 2FA code</source>
-        <translation>نسخ رمز التحقق الثنائي</translation>
+        <source>Copy one-time code</source>
+        <translation>نسخ الرمز لمرة واحدة</translation>
     </message>
     <message>
-        <source>Copy password and 2FA code</source>
-        <translation>نسخ كلمة المرور ورمز التحقق الثنائي</translation>
+        <source>Copy password and one-time code</source>
+        <translation>نسخ كلمة المرور والرمز لمرة واحدة</translation>
     </message>
     <message>
-        <source>Show 2FA code</source>
-        <translation>إظهار رمز التحقق الثنائي</translation>
+        <source>Show one-time code</source>
+        <translation>إظهار الرمز لمرة واحدة</translation>
     </message>
     <message>
         <source>Show 2FA QR code</source>
         <translation>إظهار رمز QR للتحقق الثنائي</translation>
     </message>
     <message>
-        <source>Set up 2FA code…</source>
-        <translation>إعداد رمز التحقق الثنائي…</translation>
+        <source>Set up one-time code…</source>
+        <translation>إعداد رمز لمرة واحدة…</translation>
     </message>
     <message>
         <source>Get logo</source>
@@ -14378,8 +14378,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>خزنة KeePass 1…</translation>
     </message>
     <message>
-        <source>Auto-Type 2FA code</source>
-        <translation>كتابة رمز المصادقة الثنائية تلقائيًا</translation>
+        <source>Auto-Type one-time code</source>
+        <translation>كتابة الرمز لمرة واحدة تلقائيًا</translation>
     </message>
     <message>
         <source>Auto-Type website</source>
@@ -18341,12 +18341,12 @@ Your existing file at %1 will not be deleted automatically until you remove it y
 <context>
     <name>Qafl::EnrollTotp::Dialog</name>
     <message>
-        <source>Save 2FA authenticator code</source>
-        <translation>حفظ رمز المصادقة الثنائية</translation>
+        <source>Save one-time code</source>
+        <translation>حفظ الرمز لمرة واحدة</translation>
     </message>
     <message>
-        <source>Save 2FA code to your vault</source>
-        <translation>حفظ رمز المصادقة الثنائية في الخزنة</translation>
+        <source>Save one-time code to your vault</source>
+        <translation>حفظ الرمز لمرة واحدة في الخزنة</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -18357,24 +18357,20 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>متابعة</translation>
     </message>
     <message>
-        <source>Save 2FA code</source>
-        <translation>حفظ رمز 2FA</translation>
-    </message>
-    <message>
         <source>Live verification code preview</source>
         <translation>معاينة مباشرة لرمز التحقق</translation>
     </message>
     <message>
-        <source>Unlock a vault before saving a 2FA code.</source>
-        <translation>افتح خزنة أولًا قبل حفظ رمز المصادقة الثنائية.</translation>
+        <source>Unlock a vault before saving a one-time code.</source>
+        <translation>افتح خزنة أولًا قبل حفظ رمز لمرة واحدة.</translation>
     </message>
     <message>
         <source>Create a new login item for this account</source>
         <translation>إنشاء عنصر تسجيل دخول جديد لهذا الحساب</translation>
     </message>
     <message>
-        <source>This login already has a 2FA code saved. Continuing will replace the existing secret.</source>
-        <translation>يحتوي تسجيل الدخول هذا بالفعل على رمز مصادقة ثنائية محفوظ. ستؤدي المتابعة إلى استبدال السر الحالي.</translation>
+        <source>This login already has a one-time code saved. Continuing will replace the existing secret.</source>
+        <translation>يحتوي تسجيل الدخول هذا بالفعل على رمز لمرة واحدة محفوظ. ستؤدي المتابعة إلى استبدال السر الحالي.</translation>
     </message>
     <message>
         <source>(has 2FA)</source>
@@ -18401,16 +18397,16 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>عنصر تسجيل الدخول المطابق: %1</translation>
     </message>
     <message>
-        <source>Choose which login item should store this 2FA code, or create a new item.</source>
-        <translation>اختر عنصر تسجيل الدخول الذي سيُحفظ فيه رمز المصادقة الثنائية، أو أنشئ عنصرًا جديدًا.</translation>
+        <source>Choose which login item should store this one-time code, or create a new item.</source>
+        <translation>اختر عنصر تسجيل الدخول الذي سيُحفظ فيه الرمز لمرة واحدة، أو أنشئ عنصرًا جديدًا.</translation>
     </message>
     <message>
         <source>selected item</source>
         <translation>العنصر المحدد</translation>
     </message>
     <message>
-        <source>Replace existing 2FA code on &quot;%1&quot;?</source>
-        <translation>هل تريد استبدال رمز المصادقة الثنائية الحالي في &quot;%1&quot;؟</translation>
+        <source>Replace existing one-time code on &quot;%1&quot;?</source>
+        <translation>هل تريد استبدال الرمز لمرة واحدة الحالي في &quot;%1&quot;؟</translation>
     </message>
     <message>
         <source>Continue anyway</source>
@@ -18425,8 +18421,8 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>أكّد الرمز المباشر أدناه لحفظه في &quot;%1&quot;.</translation>
     </message>
     <message>
-        <source>2FA code saved.</source>
-        <translation>تم حفظ رمز المصادقة الثنائية.</translation>
+        <source>One-time code saved.</source>
+        <translation>تم حفظ الرمز لمرة واحدة.</translation>
     </message>
     <message>
         <source>Refreshes in %1 s</source>
@@ -18467,8 +18463,8 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>المتصفح ومفاتيح المرور</translation>
     </message>
     <message>
-        <source>Connect your browser extension over an encrypted local channel to fill logins, 2FA codes, and passkeys.</source>
-        <translation>اربط إضافة المتصفح عبر قناة محلية مشفّرة لتعبئة بيانات الدخول ورموز المصادقة الثنائية ومفاتيح المرور.</translation>
+        <source>Connect your browser extension over an encrypted local channel to fill logins, one-time codes, and passkeys.</source>
+        <translation>اربط إضافة المتصفح عبر قناة محلية مشفّرة لتعبئة بيانات الدخول والرموز لمرة واحدة ومفاتيح المرور.</translation>
     </message>
     <message>
         <source>Browser integration</source>
@@ -18555,8 +18551,8 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>تعبئة بيانات الدخول وأسماء المستخدمين في المواقع المطابقة</translation>
     </message>
     <message>
-        <source>Fill time-based 2FA verification codes</source>
-        <translation>تعبئة رموز التحقق الثنائي المؤقتة</translation>
+        <source>Fill one-time codes</source>
+        <translation>تعبئة الرموز لمرة واحدة</translation>
     </message>
     <message>
         <source>Create and sign in with WebAuthn passkeys</source>
@@ -18667,8 +18663,8 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>هذا النص ليس رابط otpauth:// أو مفتاحًا سريًا بصيغة Base32 صالحًا.</translation>
     </message>
     <message>
-        <source>2FA verification code saved to your vault.</source>
-        <translation>تم حفظ رمز التحقق الثنائي في خزنتك.</translation>
+        <source>One-time code saved to your vault.</source>
+        <translation>تم حفظ الرمز لمرة واحدة في خزنتك.</translation>
     </message>
     <message>
         <source>Chrome / Brave / Vivaldi / Opera</source>
