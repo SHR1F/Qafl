@@ -363,7 +363,8 @@ fun SafetyListScreen(
         Modifier
             .fillMaxSize()
             .background(c.screen)
-            .safeDrawingPadding(),
+            .safeDrawingPadding()
+            .testTag(SAFETY_LIST_TAG),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
     ) {
         item(key = "bar") {
@@ -398,6 +399,8 @@ fun SafetyListScreen(
  * or twice in one (a vault with a repeated item id).
  */
 fun safetyRowKey(group: Int, index: Int, id: String) = "g$group:$index:$id"
+
+const val SAFETY_LIST_TAG = "safety-list"
 
 /** Licences: Qafl's GPL and the fonts' OFL, read from the bundled files. */
 @Composable
