@@ -134,7 +134,7 @@ namespace Qafl
                 return QaflQuickAccess::tr("(Protected)");
             }
             const QString title = entry->resolvePlaceholder(entry->title());
-            return title.isEmpty() ? QaflQuickAccess::tr("(Untitled)") : title;
+            return title.isEmpty() ? QCoreApplication::translate("Qafl::Home", "Untitled") : title;
         }
 
         QString hostFor(const Entry* entry)
