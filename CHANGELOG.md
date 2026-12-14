@@ -3,6 +3,30 @@
 All notable changes to Qafl are listed here. Full release notes with download verification steps live in
 [`docs/releases/`](docs/releases/). Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-14
+
+Feature release. [Release notes](docs/releases/v1.5.0.md)
+
+### Added
+- Android app in every release as a signed APK.
+- Browser extension 2.2: a sign-in session per tab and site, so the menu, popup and fill shortcut offer only the account being signed in to.
+- "Sign in automatically" after picking a login (on by default, global and per-site switch, one press per step).
+- Extension language setting (Automatic, English, العربية), whole-vault search from the inline menu, open-and-fill and site options in the popup, fill after unlock, choosing the login a save updates, suggested passwords kept at once, toolbar lock state and login count, "Report a problem on this site".
+- Desktop: search across all settings, "Use https" in Safety Check and the item view, "Recently used" in Quick Access.
+- Android: up to five best matches on the keyboard plus a way into Qafl, one-time code copied after a fill, app shortcuts and a Quick Settings tile.
+
+### Changed
+- Desktop Settings regrouped by task, one sentence per option; existing config keys are kept.
+- The real Qafl logo on desktop, installer, Android and extension, with a small version for 16-24 px.
+- Android unlock: faster key derivation with the same result, and Safety runs after the vault is shown.
+- One design scale for the extension popup, menu, save prompt and settings.
+- "One-time code" replaces "2FA code" in the desktop app.
+
+### Fixed
+- Android: opening a Safety check closed the app on large vaults.
+- Android: bottom sheets did not scroll; locking during an edit kept unsaved values in memory.
+- Desktop: KeePassXC folder page on an empty list, Safety Check counts that disagreed, untitled items, long folder names, and the website side in Arabic.
+
 ## [1.4.0] - 2026-12-11
 
 Feature release. [Release notes](docs/releases/v1.4.0.md)
