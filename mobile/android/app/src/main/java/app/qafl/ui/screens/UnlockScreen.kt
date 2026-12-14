@@ -17,6 +17,9 @@
 
 package app.qafl.ui.screens
 
+import app.qafl.ui.theme.trackedFor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -136,12 +139,15 @@ fun UnlockScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Crest(78.dp)
+            // One line: a long name ends in "…" instead of wrapping or breaking a word.
             Text(
                 state.vaultName,
-                style = t.hero.copy(fontSize = 30.sp, letterSpacing = (-0.5).sp),
+                style = t.hero.copy(fontSize = 30.sp, letterSpacing = (-0.5).sp).trackedFor(state.vaultName),
                 color = c.text,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 26.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(top = 26.dp).testTag(UNLOCK_VAULT_NAME_TAG),
             )
             if (state.meta != null) {
                 Row(
@@ -323,3 +329,5 @@ internal fun TextLink(text: String, onClick: () -> Unit, modifier: Modifier = Mo
             .padding(horizontal = 12.dp, vertical = 14.dp),
     )
 }
+
+const val UNLOCK_VAULT_NAME_TAG = "unlock-vault-name"

@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 
 /**
@@ -225,3 +226,13 @@ fun qaflMaterialTypography(): Typography {
         )
     }
 }
+
+/**
+ * Letter spacing for [text]: none when it has Arabic letters. Arabic is never tracked,
+ * because spacing breaks its joins, and on Android a negative spacing makes the text
+ * measure narrower than it draws, so a short Arabic title wrapped in the middle of a word.
+ */
+fun TextStyle.trackedFor(text: String): TextStyle =
+    if (letterSpacing.isSpecified && letterSpacing.value != 0f && text.any(::isArabicLetter)) copy(letterSpacing = 0.sp) else this
+
+internal fun isArabicLetter(c: Char): Boolean = Character.UnicodeScript.of(c.code) == Character.UnicodeScript.ARABIC
