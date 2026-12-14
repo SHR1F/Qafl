@@ -84,7 +84,7 @@ export interface MenuSession {
 const REQUEST_TYPES = new Set<string>([
   'getSession', 'connect', 'unlock', 'popupHome', 'search', 'siteLogins', 'secrets', 'copy',
   'fillTab', 'fillGenerated', 'openInQafl', 'generate', 'groups', 'saveLogin', 'neverSave',
-  'getSettings', 'setSettings', 'menuLogins',
+  'getSettings', 'setSettings', 'menuLogins', 'siteReport',
 ]);
 const PAGE_EVENT_TYPES = new Set<string>([
   'fieldsDetected', 'loginSubmitted', 'loginSucceeded', 'loginFailed', 'identifierEntered', 'pageAccount',
@@ -436,6 +436,24 @@ async function handleRequest(
     }
     case 'getSettings':
       return deps.getSettings();
+    case 'siteReport': {
+      const tabId = intInRange(message.tabId, 0, Number.MAX_SAFE_INTEGER);
+      if (tabId === undefined) throw new Error('Invalid tabId');
+      const tab = await deps.getTab(tabId).catch(() => undefined);
+      const tabUrl = tab?.url && webUrl(tab.url)?.href;
+      if (!tabUrl) throw new Error('No web page');
+      await deps.frames.hydrate(tabId);
+      const parts: string[] = [];
+      for (const frame of deps.frames.candidates(tabId, tabUrl, 'login').sort((a, b) => a.frameId - b.frameId)) {
+        const text = await deps.filler.describeFrame(tabId, frame.frameId);
+        if (text) parts.push(text);
+      }
+      const version = (globalThis.chrome as typeof chrome | undefined)?.runtime?.getManifest?.().version ?? '';
+      return {
+        text: ['Qafl site report: structure only, no passwords or typed values.', `Extension ${version}`, '',
+          parts.join('\n\n') || 'No sign-in form found on this page.'].join('\n'),
+      };
+    }
     case 'setSettings': {
       const patch = validSettingsPatch(message.patch);
       if (!patch) throw new Error('Invalid settings patch');

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Reddit - Log In (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure: the fields are web components; each real <input> sits in
+     the component's open shadow root. The Log In button is in light DOM. -->
+<auth-flow-login>
+  <form id="login" method="post" action="/svc/shreddit/account/login" novalidate>
+    <faceplate-text-input id="login-username" name="username" label="Email or username"></faceplate-text-input>
+    <faceplate-text-input id="login-password" name="password" type="password" label="Password"></faceplate-text-input>
+    <p class="err" id="rd-err" hidden>Invalid username or password.</p>
+    <a href="#">Forgot password?</a>
+    <button type="button">Continue with Google</button>
+    <button type="submit" class="login" id="rd-submit">Log In</button>
+  </form>
+</auth-flow-login>
+<script>
+  QaflFixture.accounts('reddit');
+  class FaceplateTextInput extends HTMLElement {
+    connectedCallback() {
+      if (this.shadowRoot) return;
+      const root = this.attachShadow({ mode: 'open' });
+      const label = this.getAttribute('label') || '';
+      const type = this.getAttribute('type') || 'text';
+      const name = this.getAttribute('name') || '';
+      const auto = type === 'password' ? 'current-password' : 'username';
+      root.innerHTML = `<label><span>${label}</span><input id="${name}-input" name="${name}" type="${type}" autocomplete="${auto}" style="display:block;width:300px;height:40px"></label>`;
+    }
+    get value() { return this.shadowRoot.querySelector('input').value; }
+  }
+  customElements.define('faceplate-text-input', FaceplateTextInput);
+  document.getElementById('login').addEventListener('submit', event => {
+    event.preventDefault();
+    QaflFixture.submits();
+    const user = document.getElementById('login-username').value;
+    if (QaflFixture.check(user, document.getElementById('login-password').value)) QaflFixture.signedIn('reddit', user);
+    else QaflFixture.wrong(document.getElementById('rd-err'));
+  });
+</script>
+</body></html>

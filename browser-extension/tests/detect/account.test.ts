@@ -25,6 +25,18 @@ describe('accountText', () => {
     expect(accountText('s***@gmail.com')).toBe('');
     expect(accountText('support@example.com')).toBe('');
     expect(accountText('123')).toBe('');
+    // A back arrow printed right before the address is not part of it.
+    expect(accountText('←bob@example.com')).toBe('');
+    expect(accountText('مها@مثال.مصر')).toBe('مها@مثال.مصر');
+  });
+
+  it('Microsoft: a back button right next to the address does not change it', () => {
+    expect(accountOn(`
+      <form>
+        <div class="identityBanner"><button type="button" class="backButton" aria-label="Back">←</button><div id="displayName" class="identity">bob@example.com</div></div>
+        <input type="password" name="passwd" autocomplete="current-password">
+        <button type="submit">Sign in</button>
+      </form>`)).toBe('bob@example.com');
   });
 });
 

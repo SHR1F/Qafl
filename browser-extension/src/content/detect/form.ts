@@ -118,10 +118,21 @@ const MAX_CONTAINER_LEVELS = 6;
 const MAX_CONTAINER_INPUTS = 6;
 const MAX_CONTAINER_ELEMENTS = 400;
 
-function actionText(control: HTMLElement): string {
+/**
+ * What a control says: its text, aria-label, title, value, and the text of
+ * the elements its aria-labelledby names (Amazon's Continue is an empty
+ * submit input labelled by a span next to it).
+ */
+export function controlLabel(control: HTMLElement): string {
+  const labelledBy = (control.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean)
+    .map(id => (control.getRootNode() as Document | ShadowRoot).getElementById?.(id)?.textContent ?? '');
   return [control.textContent, control.getAttribute('aria-label'), control.getAttribute('title'),
-    control instanceof HTMLInputElement ? control.value : '']
+    control instanceof HTMLInputElement ? control.value : '', ...labelledBy]
     .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+}
+
+function actionText(control: HTMLElement): string {
+  return controlLabel(control);
 }
 
 /**
@@ -161,9 +172,7 @@ function autocompleteTokens(input: HTMLInputElement): string[] {
 /** Next/continue-style submit controls (lexicon button words, any language). */
 export function hasNextButton(scope: ParentNode): boolean {
   for (const control of collectMatching(scope, 'button, input[type="submit"], input[type="button"], [role="button"]')) {
-    const text = [control.textContent, control.getAttribute('aria-label'),
-      control instanceof HTMLInputElement ? control.value : '']
-      .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    const text = controlLabel(control);
     if (text && hits(hintsOf([text]), 'nextButton')) return true;
   }
   return false;

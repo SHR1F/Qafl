@@ -22,6 +22,7 @@ import {
   TEST_HOST, clearState, e2eDir, extensionRoot, registerWindowsHost, unregisterWindowsHost, writeState,
 } from './state';
 import type { RunState } from './state';
+import { realSiteEntries } from './realSites';
 // @ts-expect-error plain .mjs server without type declarations
 import { createServer } from './server.mjs';
 
@@ -134,7 +135,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const cert = spawnSync(openssl, [
       'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2',
       '-keyout', keyPath, '-out', certPath, '-subj', '/CN=login.qafl.test',
-      '-addext', 'subjectAltName=DNS:login.qafl.test,DNS:shop.qafl.test,DNS:idp.qafl-auth.test',
+      '-addext', 'subjectAltName=DNS:login.qafl.test,DNS:shop.qafl.test,DNS:idp.qafl-auth.test,'
+        + 'DNS:*.qafl.test,DNS:*.apple.qafl.test,DNS:*.qafl-auth.test',
     ], { encoding: 'utf8' });
     if (cert.status !== 0) throw new Error('Certificate generation failed: ' + (cert.stderr || ''));
 
@@ -142,7 +144,10 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const hostLog = join(runDir, 'host.log');
     const hostState = join(runDir, 'host-state.json');
     const controlPath = join(runDir, 'control.json');
-    const vaultPath = resolve(e2eDir, 'fake-host/vault.json');
+    // The base vault plus two fake accounts for every site fixture (realSites.ts).
+    const baseVault = JSON.parse(readFileSync(resolve(e2eDir, 'fake-host/vault.json'), 'utf8')) as { entries: unknown[] };
+    const vaultPath = join(runDir, 'vault.json');
+    writeFileSync(vaultPath, JSON.stringify({ ...baseVault, entries: [...baseVault.entries, ...realSiteEntries()] }, null, 2));
     const hostScript = resolve(e2eDir, 'fake-host/host.mjs');
     writeFileSync(hostLog, '');
     writeFileSync(hostState, '{}');

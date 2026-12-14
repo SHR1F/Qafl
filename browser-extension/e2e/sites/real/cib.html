@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>CIB Online Banking (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}input{display:block;width:300px;height:36px;margin:6px 0}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure: a bank's two-page sign-in. Page one: User ID and Next;
+     page two (a new page): the user ID shown, the password and Login. -->
+<h1>Online Banking</h1>
+<form method="get" action="/real/cib-password.html" id="cib-form">
+  <label for="userId">User ID</label>
+  <input id="userId" name="userId" type="text" autocomplete="username" maxlength="20">
+  <input type="submit" value="Next" id="cib-next">
+  <a href="#">Forgot User ID?</a> <a href="#">Register</a>
+</form>
+<script>QaflFixture.accounts('cib');</script>
+</body></html>

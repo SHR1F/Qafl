@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><title>الأهلي نت (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}input{display:block;width:300px;height:36px;margin:6px 0}.err{color:#c00}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure (Arabic): a bank sign-in with an image CAPTCHA. The login is
+     filled, but Sign in automatically must stop and leave the CAPTCHA and
+     the button to the person. -->
+<form id="nbe-form" method="post" action="/ahlynet/login">
+  <label for="nbe-user">اسم المستخدم</label>
+  <input id="nbe-user" name="userName" type="text" dir="ltr" autocomplete="username">
+  <label for="nbe-pass">كلمة المرور</label>
+  <input id="nbe-pass" name="password" type="password" dir="ltr" autocomplete="current-password">
+  <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="captcha" id="captchaImage" width="120" height="40">
+  <label for="captchaCode">أدخل الرموز الظاهرة في الصورة</label>
+  <input id="captchaCode" name="captcha" type="text" dir="ltr">
+  <button type="submit" id="nbe-submit">دخول</button>
+</form>
+<script>
+  QaflFixture.accounts('nbe');
+  document.getElementById('nbe-form').addEventListener('submit', event => {
+    event.preventDefault();
+    QaflFixture.submits();
+  });
+</script>
+</body></html>

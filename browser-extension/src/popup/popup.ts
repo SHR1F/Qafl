@@ -372,6 +372,7 @@ function render(): void {
         showSave = true;
         render();
       },
+      onReportSite: () => void reportSite(),
     });
   } else {
     listEl.append(el('div', 'state-card', el('p', 'state-loading', homeError ? t('error') : t('loading'))));
@@ -537,6 +538,20 @@ document.addEventListener('keydown', (event: KeyboardEvent) => {
     }
   }
 });
+
+/**
+ * "Report a problem on this site": copy a description of the page's sign-in
+ * structure (no values) for the person to paste into a report. Nothing is sent.
+ */
+async function reportSite(): Promise<void> {
+  try {
+    const { text } = await request('siteReport', { tabId });
+    await navigator.clipboard.writeText(text);
+    env.toast(t('reportCopied'));
+  } catch {
+    env.toast(t('error'), true);
+  }
+}
 
 async function updateActiveTab(): Promise<void> {
   try {

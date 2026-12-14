@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign In (Steam fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px;background:#1b2838;color:#ddd}input{display:block;width:300px;height:36px;margin:6px 0}.err{color:#f66}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure: drawn by script after load (late), no autocomplete or ids
+     that name the fields, only labels, plus a QR code sign-in. -->
+<div id="app">Loading…</div>
+<script>
+  QaflFixture.accounts('steam');
+  setTimeout(() => {
+    document.getElementById('app').innerHTML = `
+      <form class="newlogindialog_LoginForm" id="st-form">
+        <div class="field"><div class="label">Sign in with account name</div><input type="text" class="_2GBWeup5cttgbTw8FM3tfx" value=""></div>
+        <div class="field"><div class="label">Password</div><input type="password" class="_2GBWeup5cttgbTw8FM3tfx" value=""></div>
+        <label><input type="checkbox" checked> Remember me</label>
+        <button type="submit" class="DjSvCZoKKfoNSmarsEcTS">Sign in</button>
+        <div class="err" id="st-err" hidden>Please check your password and account name and try again.</div>
+        <a href="#">Help, I can't sign in</a>
+        <div class="qr"><img alt="QR code sign in" width="120" height="120"></div>
+      </form>`;
+    const [user, pass] = document.querySelectorAll('#st-form input[type=text], #st-form input[type=password]');
+    document.getElementById('st-form').addEventListener('submit', event => {
+      event.preventDefault();
+      QaflFixture.submits();
+      if (QaflFixture.check(user.value, pass.value)) QaflFixture.signedIn('steam', user.value);
+      else QaflFixture.wrong(document.getElementById('st-err'));
+    });
+  }, 1200);
+</script>
+</body></html>

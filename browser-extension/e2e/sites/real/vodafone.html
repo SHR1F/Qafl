@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><title>أنا فودافون - تسجيل الدخول (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}input{display:block;width:320px;height:44px;margin:8px 0}.err{color:#c00}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure (Arabic): a mobile-number login; the vault keeps the number
+     in international form (+20 …), the person types the local form (010…). -->
+<form id="vf-form" method="post" action="/auth/login">
+  <label for="username">رقم الموبايل</label>
+  <input id="username" name="username" type="tel" inputmode="numeric" dir="ltr" placeholder="01xxxxxxxxx">
+  <label for="password">كلمة السر</label>
+  <input id="password" name="password" type="password" dir="ltr">
+  <p class="err" id="vf-err" hidden>رقم الموبايل أو كلمة السر غير صحيحة</p>
+  <button type="submit" id="vf-submit">تسجيل الدخول</button>
+  <a href="#">نسيت كلمة السر؟</a>
+</form>
+<script>
+  QaflFixture.accounts('vodafone');
+  const local = value => { const digits = String(value).replace(/\D/g, ''); return digits.startsWith('20') ? '0' + digits.slice(2) : digits; };
+  document.getElementById('vf-form').addEventListener('submit', event => {
+    event.preventDefault();
+    QaflFixture.submits();
+    const user = local(document.getElementById('username').value);
+    if (QaflFixture.check(user, document.getElementById('password').value)) QaflFixture.signedIn('vodafone', user);
+    else QaflFixture.wrong(document.getElementById('vf-err'));
+  });
+</script>
+</body></html>

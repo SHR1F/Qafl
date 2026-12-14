@@ -233,6 +233,32 @@ function commitAndFocus(target: HTMLInputElement): void {
   }
 }
 
+/**
+ * After a fill, a page that draws its fields again on the first input (new
+ * elements, same names) leaves the later fields filled in elements that are
+ * gone. Find the fields again and fill those that do not hold the value yet.
+ * Returns whether anything was filled again.
+ */
+export function refillRedrawn(
+  before: FormFields,
+  findAgain: () => FormFields,
+  data: FillData,
+  gestures?: GestureTracker,
+  written?: FillTarget[],
+): boolean {
+  const gone = [before.username, before.password, ...before.newPasswords].some(input => input && !input.isConnected);
+  if (!gone || data.otp) return false;
+  const after = findAgain();
+  const again: FillData = {};
+  if (data.username !== undefined && after.username && after.username.value !== data.username) again.username = data.username;
+  if (data.password && after.password && after.password.value !== data.password) again.password = data.password;
+  if (data.generated && after.newPasswords.some(input => input.value !== data.generated)) again.generated = data.generated;
+  if (!Object.keys(again).length) return false;
+  const live = written?.filter(target => target.input.isConnected);
+  if (written && live) written.splice(0, written.length, ...live);
+  return fillFields(after, again, gestures, written);
+}
+
 export interface FillData {
   username?: string;
   password?: string;

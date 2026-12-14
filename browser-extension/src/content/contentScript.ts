@@ -18,6 +18,7 @@ import type {
 } from '../shared/contract';
 import { loadSettings } from '../shared/settings';
 import { shownAccount } from './detect/account';
+import { describePage } from './detect/describe';
 import {
   classifyScope, detectIntent, fieldKind, fieldsIn, scopeFor,
 } from './detect/form';
@@ -26,7 +27,7 @@ import { captureErrorSnapshot, watchLoginOutcome } from './detect/submitOutcome'
 import type { LoginOutcomeWatch } from './detect/submitOutcome';
 import { PageScanner } from './detect/scanner';
 import type { ScanSnapshot } from './detect/scanner';
-import { GestureTracker, fillFields, liveInput, verifyFill } from './fill';
+import { GestureTracker, fillFields, liveInput, refillRedrawn, verifyFill } from './fill';
 import { planSubmit, pressOnce } from './autoSubmit';
 import type { FillTarget } from './fill';
 import { startPasskeyRelay } from './passkeyRelay';
@@ -106,10 +107,22 @@ function start() {
     top: hostOfOrigin(ancestorOrigins[ancestorOrigins.length - 1] ?? ''),
   } : undefined;
 
+  /**
+   * The account for this menu: the one the page shows, else (opened on a
+   * password or code field) the account already typed in the same form,
+   * which is the one the form will sign in to.
+   */
+  function accountFor(input: HTMLInputElement, kind: FieldKind): string {
+    const shown = currentAccount();
+    if (shown || kind === 'username') return shown;
+    const typed = fieldsIn(scopeFor(input), input).username?.value.trim() ?? '';
+    return typed.length >= 2 && typed.length <= 254 ? typed : '';
+  }
+
   function openMenu(input: HTMLInputElement, kind: FieldKind): void {
     openInlineMenu(input, kind, location.href, {
       crossOrigin,
-      account: currentAccount(),
+      account: accountFor(input, kind),
       onSelect: anchor => {
         pinnedField = { input: anchor, until: Date.now() + 15_000 };
         quietMenu(2000);
@@ -430,6 +443,11 @@ function start() {
       }, gestures, written)
       : fillFields(fields, { generated: message.password }, gestures, written);
     if (!filled) return false;
+    // A page that drew its fields again on the first input: fill the new ones.
+    const data = message.type === 'fill'
+      ? { username: message.username, password: message.password, otp: message.totp }
+      : { generated: message.password };
+    refillRedrawn(fields, () => fieldsIn(scope, anchor?.isConnected ? anchor : undefined), data, gestures, written);
     // Frameworks may put the old value back on their next render; check,
     // and write once more with the editing strategy when they did.
     const stuck = await verifyFill(written);
@@ -452,6 +470,13 @@ function start() {
     if (message.type === 'fill' || message.type === 'fillGenerated') {
       runFill(message).then(sendResponse, () => sendResponse(false));
       return true;
+    }
+    if (message.type === 'describe') {
+      try {
+        sendResponse(describePage(document));
+      } catch {
+        sendResponse('');
+      }
     }
   });
 

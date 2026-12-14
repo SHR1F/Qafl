@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Instagram (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}input{display:block;width:260px;height:36px;margin:6px 0}.err{color:#c00}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure: the form is drawn by script after load (late), fields by
+     aria-label/name only, and "Log in" stays disabled until both fields
+     hold text, as the real page enables it from its own input handler. -->
+<div id="root"><p>Loading…</p></div>
+<script>
+  QaflFixture.accounts('instagram');
+  setTimeout(() => {
+    document.getElementById('root').innerHTML = `
+      <form id="loginForm" method="post">
+        <input aria-label="Phone number, username, or email" autocapitalize="off" autocorrect="off" maxlength="75" name="username" type="text" id="ig-user">
+        <input aria-label="Password" autocapitalize="off" autocorrect="off" name="password" type="password" id="ig-pass">
+        <button type="submit" id="ig-login" disabled><div>Log in</div></button>
+        <div class="err" id="ig-err" hidden>Sorry, your password was incorrect.</div>
+        <a href="#">Forgot password?</a>
+      </form>`;
+    const user = document.getElementById('ig-user');
+    const pass = document.getElementById('ig-pass');
+    const button = document.getElementById('ig-login');
+    const enable = () => { button.disabled = !(user.value && pass.value.length >= 6); };
+    user.addEventListener('input', enable);
+    pass.addEventListener('input', enable);
+    document.getElementById('loginForm').addEventListener('submit', event => {
+      event.preventDefault();
+      QaflFixture.submits();
+      if (QaflFixture.check(user.value, pass.value)) QaflFixture.signedIn('instagram', user.value);
+      else QaflFixture.wrong(document.getElementById('ig-err'));
+    });
+  }, 900);
+</script>
+</body></html>

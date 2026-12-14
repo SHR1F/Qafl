@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>X (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}[role=dialog]{border:1px solid #ccc;padding:24px;width:420px}
+input{display:block;width:360px;height:40px;margin:8px 0}[role=button]{display:inline-block;padding:8px 18px;border:1px solid #333;border-radius:20px;cursor:pointer;margin:6px 0}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure: a modal dialog with no <form>. Step one: "Phone, email, or
+     username" and a div role=button "Next"; step two: the account shown
+     in a disabled field, the password, and a div role=button "Log in". -->
+<div role="button" tabindex="0" id="open-login" data-testid="loginButton">Sign in</div>
+<div role="dialog" aria-modal="true" aria-labelledby="modal-header" id="dialog" hidden>
+  <h1 id="modal-header">Sign in to X</h1>
+  <div id="x-step1">
+    <div role="button" tabindex="0">Sign in with Google</div>
+    <div role="button" tabindex="0">Sign in with Apple</div>
+    <input autocomplete="username" autocapitalize="sentences" name="text" type="text" dir="auto" aria-label="Phone, email, or username" id="x-text">
+    <div role="button" tabindex="0" id="x-next"><span>Next</span></div>
+    <div role="button" tabindex="0"><span>Forgot password?</span></div>
+  </div>
+  <div id="x-step2" hidden>
+    <input type="text" disabled id="x-shown" name="username" aria-label="Username">
+    <input autocomplete="current-password" name="password" type="password" dir="auto" aria-label="Password" id="x-pass">
+    <div role="button" tabindex="0" id="x-login" data-testid="LoginForm_Login_Button"><span>Log in</span></div>
+    <div role="alert" id="x-err" hidden>Wrong password!</div>
+  </div>
+</div>
+<script>
+  QaflFixture.accounts('x');
+  let account = '';
+  document.getElementById('open-login').addEventListener('click', () => { document.getElementById('dialog').hidden = false; });
+  document.getElementById('x-next').addEventListener('click', () => {
+    account = document.getElementById('x-text').value.trim();
+    if (!account) return;
+    setTimeout(() => {
+      document.getElementById('x-step1').remove();
+      document.getElementById('x-step2').hidden = false;
+      document.getElementById('x-shown').value = account;
+    }, 350);
+  });
+  document.getElementById('x-login').addEventListener('click', () => {
+    QaflFixture.submits();
+    if (QaflFixture.check(account, document.getElementById('x-pass').value)) QaflFixture.signedIn('x', account);
+    else QaflFixture.wrong(document.getElementById('x-err'));
+  });
+</script>
+</body></html>

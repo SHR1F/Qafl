@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Apple Account (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}iframe{width:480px;height:360px;border:0}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure: the account page embeds the sign-in form from another
+     origin of the same company in an iframe. -->
+<h1>Apple Account</h1>
+<iframe id="aid-auth-widget-iFrame" title="Sign In with your Apple Account"
+  src="https://idmsa.apple.qafl.test:{{PORT}}/real/apple-frame.html"></iframe>
+<script>
+  window.addEventListener('message', event => {
+    if (event.data && event.data.type === 'fixture-signed-in') QaflFixture.signedIn('apple', event.data.account);
+  });
+</script>
+</body></html>

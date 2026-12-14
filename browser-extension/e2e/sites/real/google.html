@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><title>Sign in - Google Accounts (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:40px}input{display:block;width:320px;height:40px;margin:8px 0;font-size:16px}
+.chip{display:inline-block;padding:4px 12px;border:1px solid #ccc;border-radius:16px}.err{color:#c00}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure: one page, two steps drawn in place (URL changes), the
+     account printed in a chip with data-email on the password step, a
+     hidden identifier field, buttons that are type=button with a span. -->
+<div id="initialView">
+  <h1 id="headingText"><span>Sign in</span></h1>
+  <form method="post" novalidate id="challenge">
+    <section id="identifier-step">
+      <input type="email" id="identifierId" name="identifier" autocomplete="username" spellcheck="false" aria-label="Email or phone">
+      <div class="err" id="id-error" hidden>Couldn't find your Google Account</div>
+      <button type="button" jsname="Cuz2Ue"><span>Create account</span></button>
+      <button type="button" id="identifierNext"><span>Next</span></button>
+    </section>
+    <section id="password-step" hidden>
+      <div class="chip" data-email=""><div id="profileIdentifier" data-profile-identifier></div></div>
+      <input type="email" name="identifier" id="hiddenIdentifier" hidden>
+      <input type="password" name="Passwd" autocomplete="current-password" aria-label="Enter your password" id="passwd">
+      <div class="err" id="pw-error" hidden>Wrong password. Try again or click Forgot password to reset it.</div>
+      <button type="button"><span>Forgot password?</span></button>
+      <button type="button" id="passwordNext"><span>Next</span></button>
+    </section>
+  </form>
+</div>
+<script>
+  const [alice, bob] = QaflFixture.accounts('google');
+  let account = '';
+  document.getElementById('identifierNext').addEventListener('click', () => {
+    account = document.getElementById('identifierId').value.trim();
+    if (!account) return;
+    history.pushState({}, '', '/real/google.html?step=challenge/pwd');
+    setTimeout(() => {
+      document.getElementById('identifier-step').hidden = true;
+      document.getElementById('password-step').hidden = false;
+      document.querySelector('.chip').setAttribute('data-email', account);
+      document.getElementById('profileIdentifier').textContent = account;
+      document.getElementById('hiddenIdentifier').value = account;
+      document.getElementById('headingText').textContent = 'Welcome';
+    }, 400);
+  });
+  document.getElementById('passwordNext').addEventListener('click', () => {
+    QaflFixture.submits();
+    const password = document.getElementById('passwd').value;
+    if (QaflFixture.check(account, password)) QaflFixture.signedIn('google', account);
+    else QaflFixture.wrong(document.getElementById('pw-error'));
+  });
+</script>
+</body></html>

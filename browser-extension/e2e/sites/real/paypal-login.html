@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Log in to your PayPal account (fixture)</title>
+<style>body{font-family:system-ui,sans-serif;margin:24px}input{display:block;width:320px;height:44px;margin:8px 0}.err{color:#c00}</style>
+<script src="/real/fixture.js"></script></head>
+<body>
+<!-- Structure (in a popup window): one form split in two steps in place:
+     email and Next, then the email shown with "Change" and the password
+     with "Log In". -->
+<form action="/signin" method="post" class="proceed" novalidate id="pp-form">
+  <input type="hidden" name="_csrf" value="fixture">
+  <section id="splitEmail">
+    <input id="email" name="login_email" type="email" class="hasHelp" autocomplete="username" placeholder="Email or mobile number">
+    <button class="button actionContinue scTrack:unifiedlogin-login-click-next" type="submit" id="btnNext" name="btnNext" value="Next">Next</button>
+  </section>
+  <section id="splitPassword" hidden>
+    <div class="profileDisplayEmail"><span class="profileDisplayPhoneCode"></span><span id="pp-shown" class="profileDisplayEmail"></span> <a href="#" id="backToInputEmailLink">Change</a></div>
+    <input id="password" name="login_password" type="password" autocomplete="current-password" placeholder="Password">
+    <p class="err" id="pp-err" hidden>Some of your info isn't correct. Please try again.</p>
+    <a href="#" id="forgotPassword">Forgot password?</a>
+    <button class="button actionContinue" type="submit" id="btnLogin" name="btnLogin" value="Login">Log In</button>
+  </section>
+</form>
+<script>
+  QaflFixture.accounts('paypal');
+  let account = '';
+  document.getElementById('pp-form').addEventListener('submit', event => {
+    event.preventDefault();
+    if (!document.getElementById('splitEmail').hidden) {
+      account = document.getElementById('email').value.trim();
+      if (!account) return;
+      document.getElementById('splitEmail').hidden = true;
+      document.getElementById('splitPassword').hidden = false;
+      document.getElementById('pp-shown').textContent = account;
+      return;
+    }
+    QaflFixture.submits();
+    if (QaflFixture.check(account, document.getElementById('password').value)) QaflFixture.signedIn('paypal', account);
+    else QaflFixture.wrong(document.getElementById('pp-err'));
+  });
+</script>
+</body></html>
