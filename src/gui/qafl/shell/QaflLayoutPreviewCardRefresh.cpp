@@ -497,9 +497,12 @@ namespace Qafl::Layout
 
         void PreviewCard::setTitle(const QString& title, const QString& fullTitle, const Group* group)
         {
-            m_title = title.isEmpty() ? fullTitle : title;
-            m_fullTitle = fullTitle;
-            m_pathParts = (group && !title.isEmpty()) ? group->hierarchy() : QStringList{};
+            // An item with no title reads "Untitled" with its folder path underneath, never the
+            // path itself as the heading.
+            const bool untitled = title.trimmed().isEmpty();
+            m_title = untitled ? QCoreApplication::translate("Qafl::Home", "Untitled") : title;
+            m_fullTitle = untitled ? m_title : fullTitle;
+            m_pathParts = group ? group->hierarchy() : QStringList{};
             refreshBreadcrumb();
             updateHeading();
         }

@@ -117,7 +117,7 @@ QVariant TagModel::data(const QModelIndex& index, int role) const
                 return QCoreApplication::translate("Qafl::Shell", "Clear search");
             }
             if (query == u"has:totp") {
-                return QCoreApplication::translate("Qafl::Shell", "Has 2FA code");
+                return QCoreApplication::translate("Qafl::Shell", "Has one-time code");
             }
             if (query == u"is:weak") {
                 return QCoreApplication::translate("Qafl::Shell", "Weak password");

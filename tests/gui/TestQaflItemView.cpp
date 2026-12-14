@@ -48,6 +48,9 @@
 #include <QLocale>
 #include <QPushButton>
 #include <QStandardPaths>
+#include <QScopeGuard>
+#include <QTreeView>
+#include <QHeaderView>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QToolButton>
@@ -113,6 +116,7 @@ private slots:
                                QStringLiteral("admin"),
                                QStringLiteral("another-secret"),
                                QStringLiteral("cmd://notepad.exe"));
+        m_untitled = addEntry(root, QString(), QStringLiteral("nameless@example.com"), QStringLiteral("untitled-secret"), QString());
         m_db->markAsClean();
 
         auto* tabs = m_window->findChild<DatabaseTabWidget*>();
@@ -228,6 +232,75 @@ private slots:
         QCOMPARE(stripBidi(link->rawText()), QStringLiteral("cmd://notepad.exe"));
     }
 
+    // An item with no title showed its folder path ("Item view vault") as the heading of the
+    // details card (desktop audit, round 2). It now reads "Untitled", like Home and Quick Access.
+    void testUntitledItemHeading()
+    {
+        select(m_untitled);
+        QCOMPARE(m_vault->currentSelectedEntry(), m_untitled);
+        auto* title = m_vault->findChild<ElidedLabel*>(QStringLiteral("entryTitleLabel"));
+        QVERIFY(title);
+        QCOMPARE(title->rawText(), QStringLiteral("Untitled"));
+        QVERIFY(!title->rawText().contains(QStringLiteral("Item view vault")));
+
+        select(m_full);
+        QCOMPARE(title->rawText(), QStringLiteral("A GitHub"));
+    }
+
+    // An empty vault showed the old KeePassXC folder details (General/Share tabs, "Searching:
+    // Enabled", "Autotype: Enabled") next to the empty list (desktop audit, round 2).
+    void testEmptyListHasNoFolderDetails()
+    {
+        auto db = QSharedPointer<Database>::create();
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("empty-master-password")));
+        db->setKey(key);
+        db->metadata()->setName(QStringLiteral("Empty vault"));
+        db->markAsClean();
+        auto* tabs = m_window->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs);
+        auto* empty = new DatabaseWidget(db, tabs);
+        tabs->addDatabaseTab(empty);
+        const auto closeTab = qScopeGuard([tabs, empty] {
+            tabs->closeDatabaseTab(empty);
+            QCoreApplication::processEvents();
+        });
+        auto* all = empty->findChild<QToolButton*>(QStringLiteral("qaflAllItems"));
+        QVERIFY(all);
+        all->click();
+        QCoreApplication::processEvents();
+        auto* preview = empty->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget"));
+        QVERIFY(preview);
+        QVERIFY(!preview->isVisible());
+        auto* folderTitle = preview->findChild<QLabel*>(QStringLiteral("groupTitleLabel"));
+        QVERIFY(folderTitle);
+        QVERIFY(!folderTitle->isVisible());
+
+        // The Passkeys list says where passkeys come from instead of only "No passkeys yet."
+        auto* passkeys = empty->findChild<QToolButton*>(QStringLiteral("qaflPasskeys"));
+        QVERIFY(passkeys);
+        passkeys->click();
+        QCoreApplication::processEvents();
+        auto* message = empty->findChild<QLabel*>(QStringLiteral("qaflEmptyMessage"));
+        QVERIFY(message);
+        QTRY_VERIFY(message->isVisible());
+        QVERIFY2(message->text().contains(QStringLiteral("browser extension")), qPrintable(message->text()));
+        QVERIFY(!preview->isVisible());
+    }
+
+    // A long folder name ran past the sidebar instead of ending in "…" (round 2 audit). With
+    // "stretch last section" also on, Qt keeps the folder tree's only column as wide as its
+    // longest name once it has laid out a vault opened from its file; the column must only stretch.
+    void testLongFolderNameFitsSidebar()
+    {
+        auto* tree = m_vault->findChild<QTreeView*>(QStringLiteral("groupView"));
+        QVERIFY(tree);
+        QCOMPARE(tree->header()->sectionResizeMode(0), QHeaderView::Stretch);
+        QVERIFY(!tree->header()->stretchLastSection());
+        QCOMPARE(tree->textElideMode(), Qt::ElideRight);
+        QVERIFY(tree->header()->sectionSize(0) <= tree->viewport()->width());
+    }
+
     void testCompactSyncStatus()
     {
         const QFontMetrics metrics(QApplication::font());
@@ -297,6 +370,7 @@ private:
     QSharedPointer<Database> m_db;
     DatabaseWidget* m_vault = nullptr;
     Entry* m_full = nullptr;
+    Entry* m_untitled = nullptr;
     Entry* m_noPassword = nullptr;
     Entry* m_onlyPassword = nullptr;
     Entry* m_localPath = nullptr;

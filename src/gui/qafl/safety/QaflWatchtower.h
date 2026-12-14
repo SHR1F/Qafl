@@ -251,6 +251,8 @@ namespace Qafl::Watchtower
         QBoxLayout* m_categoryLayout = nullptr;
         QPushButton* m_passedRow = nullptr;
         QLabel* m_lastCheckedLabel = nullptr;
+        QLabel* m_cleanTitle = nullptr;
+        QLabel* m_cleanIcon = nullptr;
         int m_detailScroll = 0;
         int m_detailRow = -1;
         QLabel* m_summary;

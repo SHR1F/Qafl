@@ -26,6 +26,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -102,6 +103,16 @@ object QaflFonts {
         }
     }
 
+    private val types = HashMap<Boolean, QaflType>()
+
+    /**
+     * The type scale, built once per process for each script direction. Building it reads
+     * nine font files (about 2 MB) into memory, so it must never happen per composable.
+     */
+    @Synchronized
+    fun type(assets: AssetManager, arabicFirst: Boolean): QaflType =
+        types.getOrPut(arabicFirst) { qaflTypeFor(sans(assets, arabicFirst), mono(assets)) }
+
     /** Plex Mono for passwords and codes. */
     fun mono(assets: AssetManager): FontFamily = assetFamily(assets, "IBMPlexMono")
 
@@ -175,13 +186,21 @@ fun qaflTypeFor(sans: FontFamily, mono: FontFamily): QaflType {
     )
 }
 
+/** The type scale [QaflTheme] provides, so every screen reads one shared instance. */
+val LocalQaflType = staticCompositionLocalOf<QaflType?> { null }
+
+/**
+ * The type scale for this composition: the one [QaflTheme] provides, or (outside the
+ * theme) the process-wide one for the current script. The fonts are loaded once per
+ * process. They used to be loaded again at every place that read `Qafl.type`, about
+ * 2 MB per list row, which ran a Safety list of a few hundred items out of memory.
+ */
 @Composable
 fun qaflType(): QaflType {
+    LocalQaflType.current?.let { return it }
     val assets = LocalContext.current.assets
     val arabic = LocalConfiguration.current.locales[0]?.language == "ar"
-    return remember(assets, arabic) {
-        qaflTypeFor(QaflFonts.sans(assets, arabicFirst = arabic), QaflFonts.mono(assets))
-    }
+    return QaflFonts.type(assets, arabicFirst = arabic)
 }
 
 @Composable

@@ -481,7 +481,7 @@ private slots:
         QVERIFY(combo);
         QCOMPARE(combo->currentText(), QString("Cards"));
         QCOMPARE(combo->itemText(1), QString("Columns"));
-        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAdvancedPage");
+        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
         QVERIFY(appearance && appearance->isAncestorOf(combo));
         QVERIFY(!combo->isHidden());
         QVERIFY(combo->isEnabled());
@@ -506,7 +506,7 @@ private slots:
         QVERIFY(combo && listStyle);
         QCOMPARE(combo->currentText(), QString("Outline"));
         QCOMPARE(combo->itemText(1), QString("Classic"));
-        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAdvancedPage");
+        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
         QVERIFY(appearance && appearance->isAncestorOf(combo) && appearance->isAncestorOf(listStyle));
         const auto grid = settings.findChild<QGridLayout*>("gridLayout_3");
         QVERIFY(grid);
@@ -522,7 +522,7 @@ private slots:
     {
         ApplicationSettingsWidget settings;
         settings.loadSettings();
-        const auto* appearance = settings.findChild<QWidget*>("qaflSettingsAdvancedPage");
+        const auto* appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
         auto* toggle = settings.findChild<QCheckBox*>("qaflClassicSidebarSearches");
         QVERIFY(appearance && toggle && appearance->isAncestorOf(toggle));
         QVERIFY(!toggle->isChecked());
@@ -1258,7 +1258,7 @@ private slots:
         const auto choice = settings.findChild<QComboBox*>("qaflLetterTiles");
         const auto iconStyle = settings.findChild<QComboBox*>("qaflIconStyle");
         QVERIFY(choice && iconStyle);
-        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAdvancedPage");
+        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
         QVERIFY(appearance && appearance->isAncestorOf(choice) && appearance->isAncestorOf(iconStyle));
         QVERIFY(!choice->isHidden());
         QCOMPARE(choice->count(), 3);
@@ -2519,6 +2519,8 @@ private slots:
         preview->setGroup(group);
         group->setNotes("Example group notes");
         QCoreApplication::processEvents();
+        // Qafl never shows a folder's KeePassXC details in the item pane (round 2 audit).
+        QVERIFY(!preview->findChild<QWidget*>("pageGroup")->isVisible());
 
         widget.entryView()->selectionModel()->clear();
         widget.entryView()->setCurrentEntry(entry);
@@ -2527,13 +2529,7 @@ private slots:
         entry->setNotes("Example entry notes");
         QCoreApplication::processEvents();
 
-        for (const auto name : {"entryUsernameTitleLabel",
-                                "entryPasswordTitleLabel",
-                                "entryExpirationTitleLabel",
-                                "groupAutotypeTitleLabel",
-                                "groupSearchingTitleLabel",
-                                "groupNotesTitleLabel",
-                                "groupShareTypeLabel"}) {
+        for (const auto name : {"entryUsernameTitleLabel", "entryPasswordTitleLabel", "entryExpirationTitleLabel"}) {
             auto label = preview->findChild<QLabel*>(name);
             QVERIFY2(label, name);
             label->ensurePolished();

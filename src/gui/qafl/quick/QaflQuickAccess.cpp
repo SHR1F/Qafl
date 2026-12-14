@@ -134,7 +134,7 @@ namespace Qafl
                 return QaflQuickAccess::tr("(Protected)");
             }
             const QString title = entry->resolvePlaceholder(entry->title());
-            return title.isEmpty() ? QaflQuickAccess::tr("(Untitled)") : title;
+            return title.isEmpty() ? QCoreApplication::translate("Qafl::Home", "Untitled") : title;
         }
 
         QString hostFor(const Entry* entry)
@@ -742,6 +742,14 @@ namespace Qafl
         return label;
     }
 
+    // A title in another script (an Arabic title in the English app, or the other way round)
+    // stays on the same side as the rest of the row instead of following its own direction.
+    void QaflQuickAccess::alignWithUi(QLabel* label) const
+    {
+        const auto side = layoutDirection() == Qt::RightToLeft ? Qt::AlignRight : Qt::AlignLeft;
+        label->setAlignment(Qt::AlignAbsolute | side | Qt::AlignVCenter);
+    }
+
     QWidget* QaflQuickAccess::makeBestCard(const ResultItem& item, int itemIndex)
     {
         const auto colors = current();
@@ -764,6 +772,7 @@ namespace Qafl
 
         auto* title = new QLabel(displayTitle(item.entry.data()), card);
         title->setObjectName(QStringLiteral("qaflQuickBestTitle"));
+        alignWithUi(title);
         Type::apply(title, Type::bodyStrong);
         title->setStyleSheet(
             QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textPrimary)));
@@ -779,6 +788,7 @@ namespace Qafl
         }
         auto* subtitle = new QLabel(subtitleText, card);
         subtitle->setObjectName(QStringLiteral("qaflQuickBestSubtitle"));
+        alignWithUi(subtitle);
         Type::apply(subtitle, Type::caption);
         subtitle->setStyleSheet(
             QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textSecondary)));
@@ -824,6 +834,7 @@ namespace Qafl
 
         auto* title = new QLabel(displayTitle(item.entry.data()), row);
         title->setObjectName(QStringLiteral("qaflQuickResultTitle"));
+        alignWithUi(title);
         Type::apply(title, Type::bodyStrong);
         title->setStyleSheet(
             QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textPrimary)));
@@ -832,6 +843,7 @@ namespace Qafl
         const QString username = item.entry ? item.entry->resolvePlaceholder(item.entry->username()) : QString();
         auto* userLabel = new QLabel(username, row);
         userLabel->setObjectName(QStringLiteral("qaflQuickResultUsername"));
+        alignWithUi(userLabel);
         Type::apply(userLabel, Type::caption);
         userLabel->setStyleSheet(
             QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textSecondary)));
@@ -883,8 +895,12 @@ namespace Qafl
         Entry* entry = item.entry.data();
         const bool hasCode = entry && entry->hasValidTotp();
         const bool hasSite = entry && !entry->resolvePlaceholder(entry->url()).isEmpty();
+        // Offer a copy chip only for a field the item has; the password is checked for presence only.
+        const bool hasPassword = entry && !entry->password().isEmpty();
+        const bool hasUsername = entry && !entry->resolvePlaceholder(entry->username()).isEmpty();
         const int shape = (entry ? 1 : 0) | (hasCode ? 2 : 0) | (hasSite ? 4 : 0)
-                          | (layoutDirection() == Qt::RightToLeft ? 8 : 0);
+                          | (layoutDirection() == Qt::RightToLeft ? 8 : 0) | (hasPassword ? 16 : 0)
+                          | (hasUsername ? 32 : 0);
         // The chips act on the selected item when pressed, so the same chips serve any item
         // that needs the same set of them.
         if (m_actionBar && m_actionBarShape == shape) {
@@ -913,14 +929,18 @@ namespace Qafl
             return host;
         }
 
-        layout->addWidget(makeActionButton(
-            QStringLiteral("qaflQuickCopyPasswordButton"), tr("Copy password"), QStringLiteral("Ctrl+C"), [this] {
-                copyFromSelected(QStringLiteral("password"));
-            }));
-        layout->addWidget(makeActionButton(
-            QStringLiteral("qaflQuickCopyUsernameButton"), tr("Copy username"), QStringLiteral("Ctrl+B"), [this] {
-                copyFromSelected(QStringLiteral("username"));
-            }));
+        if (hasPassword) {
+            layout->addWidget(makeActionButton(
+                QStringLiteral("qaflQuickCopyPasswordButton"), tr("Copy password"), QStringLiteral("Ctrl+C"), [this] {
+                    copyFromSelected(QStringLiteral("password"));
+                }));
+        }
+        if (hasUsername) {
+            layout->addWidget(makeActionButton(
+                QStringLiteral("qaflQuickCopyUsernameButton"), tr("Copy username"), QStringLiteral("Ctrl+B"), [this] {
+                    copyFromSelected(QStringLiteral("username"));
+                }));
+        }
         if (hasCode) {
             layout->addWidget(makeActionButton(
                 QStringLiteral("qaflQuickCopyCodeButton"), tr("Copy code"), QStringLiteral("Ctrl+T"), [this] {
@@ -977,13 +997,20 @@ namespace Qafl
                 }
             }
             if (items.isEmpty()) {
+                // With nothing typed and no match for the window, show the items used most recently.
+                std::vector<Entry*> recent;
+                recent.reserve(m_index.size());
                 for (const auto& indexed : m_index) {
                     if (indexed.entry) {
-                        items.append({indexed.entry, indexed.entry->effectiveAutoTypeSequence()});
-                        if (items.size() >= 8) {
-                            break;
-                        }
+                        recent.push_back(indexed.entry.data());
                     }
+                }
+                const auto count = std::min<std::size_t>(recent.size(), 8);
+                std::partial_sort(recent.begin(), recent.begin() + count, recent.end(), [](Entry* a, Entry* b) {
+                    return a->timeInfo().lastAccessTime() > b->timeInfo().lastAccessTime();
+                });
+                for (std::size_t i = 0; i < count; ++i) {
+                    items.append({recent.at(i), recent.at(i)->effectiveAutoTypeSequence()});
                 }
             }
             m_items = items;
@@ -1189,7 +1216,7 @@ namespace Qafl
                 } else if (typing) {
                     m_resultsLayout->addWidget(makeSectionLabel(tr("Results")));
                 } else {
-                    m_resultsLayout->addWidget(makeSectionLabel(tr("Other items")));
+                    m_resultsLayout->addWidget(makeSectionLabel(tr("Recently used")));
                 }
                 for (int i = firstOther; i < m_items.size(); ++i) {
                     const bool selected = i == m_selectedIndex;

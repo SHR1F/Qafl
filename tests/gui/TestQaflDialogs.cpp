@@ -741,7 +741,7 @@ private slots:
         auto* stack = settings.findChild<QStackedWidget*>("stackedWidget");
         QVERIFY(stack);
 
-        // "Open to" sits in General > Startup; Site logos controls live on Advanced (page 6).
+        // "Open to" sits in General > Startup; Site logos controls live on Security & privacy (page 2).
         auto* openTo = settings.findChild<QComboBox*>("qaflOpenTo");
         QVERIFY(openTo);
         QVERIFY(stack->widget(0)->isAncestorOf(openTo));
@@ -751,11 +751,11 @@ private slots:
 #ifdef KPXC_FEATURE_NETWORK
         auto* backfill = settings.findChild<QPushButton*>("qaflBackfillSiteLogosButton");
         QVERIFY(backfill);
-        QVERIFY(stack->widget(6)->isAncestorOf(backfill));
+        QVERIFY(stack->widget(2)->isAncestorOf(backfill));
         QVERIFY(!backfill->isEnabled());
         auto* logos = settings.findChild<QCheckBox*>("qaflFetchSiteLogos");
         QVERIFY(logos);
-        QVERIFY(stack->widget(6)->isAncestorOf(logos));
+        QVERIFY(stack->widget(2)->isAncestorOf(logos));
         QVERIFY(settings.findChild<QWidget*>("qaflSectionLogos")->isAncestorOf(logos));
         QVERIFY(logos->isChecked());
         QCOMPARE(logos->accessibleDescription(), Qafl::Settings::fetchSiteLogosDescription());
@@ -879,9 +879,9 @@ private slots:
                 QVERIFY(stack->widget(2)->findChild<QSpinBox*>("clearClipboardSpinBox"));
                 QVERIFY(stack->widget(0)->findChild<QCheckBox*>("openPreviousDatabasesOnStartupCheckBox"));
                 QVERIFY(stack->widget(6)->findChild<QCheckBox*>("clearSearchCheckBox"));
-                QVERIFY(stack->widget(6)->findChild<QPushButton*>("resetSettingsButton"));
-                QVERIFY(stack->widget(6)->findChild<QPushButton*>("importSettingsButton"));
-                QVERIFY(stack->widget(6)->findChild<QPushButton*>("exportSettingsButton"));
+                QVERIFY(stack->widget(5)->findChild<QPushButton*>("resetSettingsButton"));
+                QVERIFY(stack->widget(5)->findChild<QPushButton*>("importSettingsButton"));
+                QVERIFY(stack->widget(5)->findChild<QPushButton*>("exportSettingsButton"));
             }
 
             // Clicking every page in the left list switches immediately.
@@ -1044,7 +1044,7 @@ private slots:
         auto* intro = stack->widget(6)->findChild<QLabel*>("qaflAdvancedIntro");
         QVERIFY(intro);
         QCOMPARE(intro->text(),
-                 QStringLiteral("Specialist KeePassXC features. Nothing here is needed for everyday use."));
+                 QStringLiteral("Options most people never need. The defaults are a good choice."));
 
         auto* aboutTile = stack->widget(6)->findChild<QAbstractButton*>("qaflPowerAbout");
         QVERIFY(aboutTile);
@@ -1573,11 +1573,13 @@ private slots:
             int page;
         };
         const QList<Case> cases{
-            {"systrayMinimizeOnStartup", "Start minimized", 6},
-            {"hideTotpCheckBox", "one-time codes", 6},
-            {"colorPasswordsCheckBox", "Colour password", 6},
-            {"qaflFetchSiteLogos", "Fetch site logos", 6},
-            {"autoReloadOnChangeCheckBox", "Reload when the file", 6},
+            {"systrayMinimizeOnStartup", "Start minimized", 0},
+            {"hideTotpCheckBox", "one-time codes", 2},
+            {"colorPasswordsCheckBox", "Colour password", 1},
+            {"qaflFetchSiteLogos", "Fetch site logos", 2},
+            {"autoReloadOnChangeCheckBox", "Reload when the file", 0},
+            {"clearSearchCheckBox", "Clear the search", 6},
+            {"resetSettingsButton", "Reset all settings", 5},
         };
         for (const auto& c : cases) {
             auto* target = settings.findChild<QWidget*>(QLatin1String(c.objectName));
@@ -1655,21 +1657,22 @@ private slots:
             }
             return nullptr;
         };
+        // Every row now carries one plain sentence under its title (Settings audit, round 2).
         struct Case
         {
             const char* objectName;
             const char* title;
-            bool hasDescription;
+            const char* description;
         };
         const QList<Case> cases{
-            {"qaflOpenTo", "Open to", false},
-            {"launchAtStartup", "Start when you sign in", false},
-            {"systrayShowCheckBox", "Show in system tray", false},
-            {"minimizeOnCloseCheckBox", "Keep running when closed", true},
-            {"autoSaveAfterEveryChangeCheckBox", "Save changes automatically", false},
-            {"ConfirmMoveEntryToRecycleBinCheckBox", "Ask before deleting items", false},
-            {"rememberLastDatabasesCheckBox", "Remember recent vaults", false},
-            {"openPreviousDatabasesOnStartupCheckBox", "Reopen them at startup", false},
+            {"qaflOpenTo", "Open to", nullptr},
+            {"launchAtStartup", "Start when you sign in", nullptr},
+            {"systrayShowCheckBox", "Show in system tray", "Keep a Qafl icon by the clock for quick locking and opening."},
+            {"minimizeOnCloseCheckBox", "Keep running when closed", "Browser autofill and cloud sync keep working. Quit from the tray."},
+            {"autoSaveAfterEveryChangeCheckBox", "Save changes automatically", nullptr},
+            {"ConfirmMoveEntryToRecycleBinCheckBox", "Ask before deleting items", nullptr},
+            {"rememberLastDatabasesCheckBox", "Remember recent vaults", nullptr},
+            {"openPreviousDatabasesOnStartupCheckBox", "Reopen them at startup", nullptr},
         };
         for (const auto& c : cases) {
             auto* control = settings.findChild<QWidget*>(QLatin1String(c.objectName));
@@ -1677,25 +1680,18 @@ private slots:
             auto* row = rowFor(control);
             QVERIFY2(row, c.objectName);
             QStringList rowLabelTexts;
-            for (auto* label : row->findChildren<QLabel*>(QString(), Qt::FindDirectChildrenOnly)) {
+            for (auto* label : row->findChildren<QLabel*>()) {
                 rowLabelTexts << label->text();
-            }
-            if (rowLabelTexts.isEmpty()) {
-                for (auto* label : row->findChildren<QLabel*>()) {
-                    rowLabelTexts << label->text();
-                }
             }
             QVERIFY2(rowLabelTexts.contains(QString::fromLatin1(c.title)), c.objectName);
             QVERIFY2(!QString::fromLatin1(c.title).endsWith(QLatin1Char(':')), c.objectName);
             auto* description = row->findChild<QLabel*>("qaflRowDescription");
-            QCOMPARE(description != nullptr, c.hasDescription);
-            if (c.hasDescription) {
-                QCOMPARE(description->text(),
-                         QStringLiteral("Browser autofill and cloud sync keep working. Quit from the tray."));
-                QVERIFY(row->minimumHeight() >= Qafl::Metrics::s(60));
-            } else {
-                QVERIFY2(row->minimumHeight() >= Qafl::Metrics::s(48), c.objectName);
+            QVERIFY2(description && !description->text().trimmed().isEmpty(), c.objectName);
+            QVERIFY2(description->text().trimmed().endsWith(QLatin1Char('.')), c.objectName);
+            if (c.description) {
+                QCOMPARE(description->text(), QString::fromLatin1(c.description));
             }
+            QVERIFY2(row->minimumHeight() >= Qafl::Metrics::s(48), c.objectName);
         }
     }
 
@@ -1751,9 +1747,9 @@ private slots:
 
         Qafl::SettingsPages::openSection(&settings, QStringLiteral("logos"));
         QCoreApplication::processEvents();
-        QCOMPARE(stack->currentIndex(), 6);
+        QCOMPARE(stack->currentIndex(), 2);
         auto* logosSection = settings.findChild<QWidget*>("qaflSectionLogos");
-        QVERIFY(logosSection && logosSection->isVisibleTo(stack->widget(6)));
+        QVERIFY(logosSection && logosSection->isVisibleTo(stack->widget(2)));
 
         Qafl::SettingsPages::openSection(&settings, QStringLiteral("language"));
         QCoreApplication::processEvents();

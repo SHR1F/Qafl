@@ -323,3 +323,81 @@ fn req_u64(map: &VariantMap, name: &str) -> Result<u64> {
         .and_then(VariantValue::as_u64)
         .ok_or_else(|| corrupt("missing or non-numeric KDF parameter"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Argon2 results for 1, 2, 4 and 8 lanes, from the reference C
+    /// implementation (argon2-cffi 23, `hash_secret_raw`): key bytes 0..32,
+    /// salt bytes 0x40..0x60, 2 passes, 4 MiB, version 0x13. Lanes now run in
+    /// parallel; the bytes must not change.
+    #[test]
+    fn argon2_lanes_match_the_reference() {
+        let key: [u8; 32] = core::array::from_fn(|i| i as u8);
+        let salt: [u8; 32] = core::array::from_fn(|i| 0x40 + i as u8);
+        let cases: [(bool, u32, &str); 8] = [
+            (
+                false,
+                1,
+                "2c51d2c5c7249479a1ed0f9fba93b604719d35d8ecebe26e6648045e61db947a",
+            ),
+            (
+                false,
+                2,
+                "53f4f234196fabb9edb7720a999151604d181ac872765d8406c4b316e54a177a",
+            ),
+            (
+                false,
+                4,
+                "2101588bf207f3d79f045d204b681bf90cb97068903f2601053e0535ca5ea7ca",
+            ),
+            (
+                false,
+                8,
+                "a8fadc2fee7cfc7f46e4ade5a2ebf3e7f64c6eb7c2be96985198e32fcbef0a67",
+            ),
+            (
+                true,
+                1,
+                "2b537a07fddb02d2f6eb807594f1fab5029972fe5b6bac15622b26c7cadc11e8",
+            ),
+            (
+                true,
+                2,
+                "8043c25a4aa2c045ceafd85d2cc45d8da9d1b19190dfe7b997ae8eadcbb44fce",
+            ),
+            (
+                true,
+                4,
+                "59ab566682a771a3e56a75e447cfc8ef853cd236b665a954fe5a3ec3e2b36f80",
+            ),
+            (
+                true,
+                8,
+                "2f85d65d7f975f8cbd769542ed07837763f251c5aa3161b7ae1d5014589c87a0",
+            ),
+        ];
+        for (id, lanes, expected) in cases {
+            let settings = Argon2Settings {
+                salt: Some(salt.to_vec()),
+                version: 0x13,
+                iterations: 2,
+                memory_kib: 4096,
+                parallelism: lanes,
+            };
+            let kdf = if id {
+                KdfSettings::Argon2id(settings)
+            } else {
+                KdfSettings::Argon2d(settings)
+            };
+            let out = kdf.transform(&key).expect("derive");
+            assert_eq!(
+                hex::encode(out.as_slice()),
+                expected,
+                "Argon2{} with {lanes} lanes",
+                if id { "id" } else { "d" }
+            );
+        }
+    }
+}

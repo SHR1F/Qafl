@@ -29,6 +29,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -276,6 +277,18 @@ private fun MainTabs(controller: AppController, open: OpenVault) {
     val settings by graph.settings.collectAsState()
     val context = LocalContext.current
     LaunchedEffect(open.vault) { controller.runShortcut() }
+    LaunchedEffect(open.vault) {
+        withFrameNanos { }
+        val started = graph.session.unlockStartedNanos
+        if (started != 0L) {
+            graph.session.unlockStartedNanos = 0L
+            // A time only, never anything from the vault.
+            android.util.Log.i(
+                app.qafl.data.TIMING_TAG,
+                "first frame: %.1f ms after unlock started".format(java.util.Locale.ROOT, (System.nanoTime() - started) / 1_000_000.0),
+            )
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             when (controller.tab) {

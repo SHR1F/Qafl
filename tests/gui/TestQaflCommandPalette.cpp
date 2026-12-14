@@ -562,7 +562,7 @@ private slots:
 
         search()->setText("otpauth://totp/Fixture?secret=JBSWY3DPEHPK3PXP");
         QVERIFY(search()->text().isEmpty());
-        QCOMPARE(results()->model()->index(0, 0).data().toString(), QStringLiteral("Attach 2FA code to an item…"));
+        QCOMPARE(results()->model()->index(0, 0).data().toString(), QStringLiteral("Attach one-time code to an item…"));
         QTest::keyClick(search(), Qt::Key_Return);
         QCOMPARE(results()->currentIndex().data().toString(), entry->title());
         QTest::keyClick(search(), Qt::Key_Return);
@@ -659,6 +659,31 @@ private slots:
         search()->clear();
     }
 
+    // The footer only offers Ctrl C (copy password) while items are listed; with actions alone
+    // the shortcut does nothing, so the hint must not promise it.
+    void footerHintMatchesRows()
+    {
+        auto widget = addTab(makeDatabase());
+        addEntry(widget->database()->rootGroup(), "Cedar Health Portal", "alex.morgan");
+        QVERIFY(openPalette());
+        QTRY_VERIFY(search()->hasFocus());
+        auto* footer = palette()->findChild<QLabel*>("qaflCommandFooter");
+        QVERIFY(footer);
+
+        QTest::keyClicks(search(), "Cedar");
+        QTRY_VERIFY(!titles().filter("Cedar Health Portal").isEmpty());
+        if (footer->isVisible()) {
+            QVERIFY2(footer->text().contains("Ctrl C"), qPrintable(footer->text()));
+        }
+
+        search()->clear();
+        QTest::keyClicks(search(), "generator");
+        QTRY_VERIFY(!titles().filter("Password generator").isEmpty());
+        QVERIFY(titles().filter("Cedar").isEmpty());
+        QVERIFY(footer->isVisible());
+        QVERIFY2(!footer->text().contains("Ctrl C"), qPrintable(footer->text()));
+    }
+
     void keystrokePerformance()
     {
         auto database = makeDatabase();
@@ -701,7 +726,11 @@ private slots:
             });
         QVERIFY(palette()->isVisible());
         QVERIFY2(queriesOk, "Palette results for query \"c\" were wrong during measurement");
-        qInfo("5,000 entries, keystroke p50 %.3f ms, p95 %.3f ms, max %.3f ms", sample.p50, sample.p95, sample.max);
+        qInfo("%s",
+              qPrintable(QStringLiteral("5,000 entries, keystroke p50 %1 ms, p95 %2 ms, max %3 ms")
+                             .arg(sample.p50, 0, 'f', 3)
+                             .arg(sample.p95, 0, 'f', 3)
+                             .arg(sample.max, 0, 'f', 3)));
         QVERIFY2(sample.p95 <= 16.0,
                  qPrintable(QStringLiteral("Command palette keystroke p50=%1 p95=%2 max=%3 budget=16.00 ms")
                                 .arg(sample.p50, 0, 'f', 2)

@@ -38,6 +38,7 @@
 
 use std::collections::HashMap;
 
+use rayon::prelude::*;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 use zeroize::Zeroize;
@@ -274,6 +275,7 @@ pub fn analyze(vault: &Vault, now: KdbxTime) -> SafetyReport {
     let mut clusters: HashMap<[u8; 32], Cluster> = HashMap::new();
     let mut qualities: HashMap<[u8; 32], (Quality, f64)> = HashMap::new();
     let mut hashes: Vec<Option<[u8; 32]>> = Vec::with_capacity(entries.len());
+    let mut unique: Vec<([u8; 32], &str)> = Vec::new();
     for entry in &entries {
         let password = entry.password();
         if entry.exclude_from_reports || password.is_empty() || password.starts_with("{REF:") {
@@ -297,11 +299,29 @@ pub fn analyze(vault: &Vault, now: KdbxTime) -> SafetyReport {
             cluster.mixed = true;
         }
         cluster.members.push(entry.uuid);
-        qualities.entry(hash).or_insert_with(|| {
-            let bits = health::entropy(password);
-            (Quality::from_entropy(bits), bits)
-        });
+        if let std::collections::hash_map::Entry::Vacant(slot) = qualities.entry(hash) {
+            slot.insert((Quality::Bad, 0.0));
+            unique.push((hash, password));
+        }
         hashes.push(Some(hash));
+    }
+    // The strength estimate is the slow part (about half a millisecond per
+    // password on a laptop, several times that on a phone): run it on every
+    // core, once per distinct password. The results are the same as one by one.
+    let estimates: Vec<([u8; 32], (Quality, f64))> = unique
+        .par_iter()
+        .map(|(hash, password)| {
+            let bits = health::entropy(password);
+            (*hash, (Quality::from_entropy(bits), bits))
+        })
+        .collect();
+    for (hash, _) in &mut unique {
+        hash.zeroize();
+    }
+    drop(unique);
+    for (mut hash, estimate) in estimates {
+        qualities.insert(hash, estimate);
+        hash.zeroize();
     }
 
     let mut report = SafetyReport::default();

@@ -925,7 +925,7 @@ private slots:
         QCOMPARE(page.currentCategory(), Category::Weak);
         QVERIFY(!page.findChild<QWidget*>("qaflRadarFixNext"));
         QVERIFY(!page.findChild<QPushButton*>("qaflRadarReview"));
-        QCOMPARE(page.findChild<QLabel*>("qaflRadarSummary")->text(), QStringLiteral("1 item needs attention"));
+        QCOMPARE(page.findChild<QLabel*>("qaflRadarSummary")->text(), QStringLiteral("1 item worth fixing"));
 
         auto* start = page.findChild<QPushButton*>("qaflRadarStartUpdate");
         QVERIFY(start && start->isVisible());
@@ -1114,6 +1114,44 @@ private slots:
         QTRY_COMPARE(summary->text(), QStringLiteral("Everything looks good"));
     }
 
+    // The heading said "343 items need attention" while the sidebar badge and Home said 294 (round 2
+    // audit). It now leads with the badge's number and adds the other findings after it.
+    void summaryMatchesBadgeNumber()
+    {
+        auto database = makeDatabase();
+        addEntry(database, "Weak one", "password");
+        auto* old = addEntry(database, "Old one", strong("old-summary"));
+        auto time = old->timeInfo();
+        time.setCreationTime(QDateTime::currentDateTime().addDays(-400));
+        old->setTimeInfo(time);
+        database->markAsClean();
+
+        Radar::Widget page;
+        page.resize(900, 700);
+        page.load(database);
+        page.show();
+        QTRY_VERIFY(page.isLoaded());
+        QCOMPARE(page.report().uniqueAttention, 1);
+        QCOMPARE(page.findChild<QLabel*>("qaflRadarSummary")->text(),
+                 QStringLiteral("1 item worth fixing \u00b7 1 more to review"));
+    }
+
+    // An empty vault showed a green tick and "Everything looks good" (round 2 audit).
+    void emptyVaultHasNothingToCheck()
+    {
+        auto database = makeDatabase();
+        database->markAsClean();
+
+        Radar::Widget page;
+        page.resize(900, 700);
+        page.load(database);
+        page.show();
+        QTRY_VERIFY(page.isLoaded());
+        QTRY_VERIFY(page.findChild<QWidget*>("qaflRadarCleanState")->isVisible());
+        QCOMPARE(page.findChild<QLabel*>("qaflRadarCleanTitle")->text(),
+                 QStringLiteral("Nothing to check yet. Add a login and Safety Check will look at it."));
+    }
+
     // The clean state says "Everything looks good" in the middle of the page; the line under the
     // title said it a second time (desktop audit 2026-12, finding 12).
     void allClearSaysItOnce()
@@ -1171,12 +1209,12 @@ private slots:
         QTRY_VERIFY(page.isLoaded());
 
         auto* summary = page.findChild<QLabel*>("qaflRadarSummary");
-        QCOMPARE(summary->text(), QStringLiteral("1 item needs attention"));
+        QCOMPARE(summary->text(), QStringLiteral("1 item worth fixing"));
         auto* recheck = page.findChild<QPushButton*>("qaflRadarRecheck");
         QVERIFY(recheck && recheck->isVisible() && recheck->isEnabled());
         recheck->click();
         QCOMPARE(summary->text(), QStringLiteral("Checking vault on this device…"));
-        QTRY_COMPARE(summary->text(), QStringLiteral("1 item needs attention"));
+        QTRY_COMPARE(summary->text(), QStringLiteral("1 item worth fixing"));
         QVERIFY(recheck->isEnabled());
         QCOMPARE(page.report().count(Category::Weak), 1);
     }

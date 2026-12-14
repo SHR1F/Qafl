@@ -155,25 +155,55 @@ namespace Qafl::SettingsPages
                     if (openToLabel) {
                         openToLabel->setText(Text::tr("Open to"));
                     }
-                    addLabeledOption(page, startup, openToLabel, openToCombo, QString());
+                    addLabeledOption(page,
+                                     startup,
+                                     openToLabel,
+                                     openToCombo,
+                                     Text::tr("The first screen you see after unlocking a vault."));
                 }
                 if (auto* launch = findWidget<QCheckBox>(generalContents, "launchAtStartup", generalWidget)) {
                     launch->setText(Text::tr("Start when you sign in"));
-                    addCheckOption(page, startup, launch, QString());
+                    addCheckOption(page, startup, launch, Text::tr("Open Qafl when you sign in to this computer."));
                 }
+                if (auto* minimizeOnStartup =
+                        findWidget<QCheckBox>(generalContents, "systrayMinimizeOnStartup", generalWidget)) {
+                    minimizeOnStartup->setText(Text::tr("Start minimized"));
+                    addCheckOption(page,
+                                   startup,
+                                   minimizeOnStartup,
+                                   Text::tr("Start in the background instead of opening the window."));
+                }
+                finalizeSection(startup);
+
+                auto tray = addSection(page, Text::tr("Window and tray"), "qaflSectionTray");
                 if (auto* systrayShow = findWidget<QCheckBox>(generalContents, "systrayShowCheckBox", generalWidget)) {
                     systrayShow->setText(Text::tr("Show in system tray"));
-                    addCheckOption(page, startup, systrayShow, QString());
+                    addCheckOption(page,
+                                   tray,
+                                   systrayShow,
+                                   Text::tr("Keep a Qafl icon by the clock for quick locking and opening."));
                 }
                 if (auto* minimizeOnClose =
                         findWidget<QCheckBox>(generalContents, "minimizeOnCloseCheckBox", generalWidget)) {
                     minimizeOnClose->setText(Text::tr("Keep running when closed"));
                     addCheckOption(page,
-                                   startup,
+                                   tray,
                                    minimizeOnClose,
                                    Text::tr("Browser autofill and cloud sync keep working. Quit from the tray."),
                                    true);
                 }
+                if (auto* minimizeToTray =
+                        findWidget<QCheckBox>(generalContents, "systrayMinimizeToTrayCheckBox", generalWidget)) {
+                    minimizeToTray->setText(Text::tr("Hide to tray when minimized"));
+                    addCheckOption(page,
+                                   tray,
+                                   minimizeToTray,
+                                   Text::tr("Minimizing hides the window to the tray instead of the taskbar."),
+                                   true);
+                }
+                finalizeSection(tray);
+
+                auto quick = addSection(page, Text::tr("Quick Access"), "qaflSectionQuickAccess");
 
                 // Quick Access: enable switch, shortcut recorder and inline registration error.
                 {
@@ -195,7 +225,7 @@ namespace Qafl::SettingsPages
                             : nullptr;
                     };
 
-                    auto* trailing = new QWidget(startup.card ? static_cast<QWidget*>(startup.card) : startup.widget);
+                    auto* trailing = new QWidget(quick.card ? static_cast<QWidget*>(quick.card) : quick.widget);
                     auto* trailingLayout = new QHBoxLayout(trailing);
                     trailingLayout->setContentsMargins(0, 0, 0, 0);
                     trailingLayout->setSpacing(Metrics::s(10));
@@ -233,20 +263,20 @@ namespace Qafl::SettingsPages
                     trailingLayout->addWidget(shortcutWidget, 0, Qt::AlignVCenter);
 
                     addSettingsRow(page,
-                                   startup,
-                                   Text::tr("Quick Access"),
-                                   Text::tr("Search and fill from any app."),
+                                   quick,
+                                   Text::tr("Search from anywhere"),
+                                   Text::tr("Press the shortcut in any app to search your vault and fill or copy."),
                                    trailing);
                     page.tabOrder.append(enabledCheck);
                     page.tabOrder.append(shortcutWidget);
 
-                    auto* errorLabel = new QLabel(startup.card ? static_cast<QWidget*>(startup.card) : startup.widget);
+                    auto* errorLabel = new QLabel(quick.card ? static_cast<QWidget*>(quick.card) : quick.widget);
                     errorLabel->setObjectName(QStringLiteral("qaflQuickAccessError"));
                     errorLabel->setWordWrap(true);
                     errorLabel->setStyleSheet(
                         QStringLiteral("QLabel { color: %1; }").arg(QColor(current().danger).name()));
                     errorLabel->hide();
-                    addOptionRow(startup, errorLabel, true, true);
+                    addOptionRow(quick, errorLabel, true, true);
 
                     const auto showError = [errorLabel](const QString& message) {
                         errorLabel->setText(message);
@@ -315,72 +345,65 @@ namespace Qafl::SettingsPages
                                 config()->set(Config::QuickAccess_Shortcut, sequence.toString());
                             });
                 }
-                finalizeSection(startup);
+                finalizeSection(quick);
 
                 auto saving = addSection(page, Text::tr("Saving"), "qaflSectionVaults");
                 if (auto* autoSave =
                         findWidget<QCheckBox>(generalContents, "autoSaveAfterEveryChangeCheckBox", generalWidget)) {
                     autoSave->setText(Text::tr("Save changes automatically"));
-                    addCheckOption(page, saving, autoSave, QString());
-                }
-                if (auto* confirmDelete =
-                        findWidget<QCheckBox>(generalContents, "ConfirmMoveEntryToRecycleBinCheckBox", generalWidget)) {
-                    confirmDelete->setText(Text::tr("Ask before deleting items"));
-                    addCheckOption(page, saving, confirmDelete, QString());
-                }
-                if (auto* remember =
-                        findWidget<QCheckBox>(generalContents, "rememberLastDatabasesCheckBox", generalWidget)) {
-                    remember->setText(Text::tr("Remember recent vaults"));
-                    addCheckSpinOption(page,
-                                       saving,
-                                       remember,
-                                       findWidget<QSpinBox>(generalContents, "rememberLastDatabasesSpinbox", generalWidget),
-                                       QString());
-                }
-                if (auto* reopen =
-                        findWidget<QCheckBox>(generalContents, "openPreviousDatabasesOnStartupCheckBox", generalWidget)) {
-                    reopen->setText(Text::tr("Reopen them at startup"));
-                    addCheckOption(page, saving, reopen, QString(), true);
-                }
-                finalizeSection(saving);
-
-                recordTabOrder(page.tabOrder);
-                registerPage(Text::tr("General"), "preferences-other", page.scroll);
-            }
-
-            void SettingsController::buildStartupAndSavingSection(CalmPage& page,
-                                                                  QWidget* generalWidget,
-                                                                  QWidget* generalContents)
-            {
-                auto startup = addSection(page, Text::tr("Startup and saving"), "qaflSectionAdvancedStartup");
-                if (auto* minimizeToTray =
-                        findWidget<QCheckBox>(generalContents, "systrayMinimizeToTrayCheckBox", generalWidget)) {
-                    minimizeToTray->setText(Text::tr("Hide to tray when minimized"));
-                    addCheckOption(
-                        page,
-                        startup,
-                        minimizeToTray,
-                        Text::tr("Hide the window to the notification area instead of the taskbar when minimized."));
-                }
-                if (auto* minimizeOnStartup =
-                        findWidget<QCheckBox>(generalContents, "systrayMinimizeOnStartup", generalWidget)) {
-                    minimizeOnStartup->setText(Text::tr("Start minimized"));
-                    addCheckOption(page, startup, minimizeOnStartup, Text::tr("Start Qafl minimized in the background."));
+                    addCheckOption(page, saving, autoSave, Text::tr("Write every change to the vault file right away."));
                 }
                 if (auto* saveOnExit = findWidget<QCheckBox>(generalContents, "autoSaveOnExitCheckBox", generalWidget)) {
                     saveOnExit->setText(Text::tr("Save before locking"));
                     addCheckOption(
-                        page, startup, saveOnExit, Text::tr("Save pending changes before locking or closing a vault."));
+                        page, saving, saveOnExit, Text::tr("Save unsaved changes before a vault locks or closes."), true);
+                }
+                if (auto* autoReload =
+                        findWidget<QCheckBox>(generalContents, "autoReloadOnChangeCheckBox", generalWidget)) {
+                    autoReload->setText(Text::tr("Reload when the file changes on disk"));
+                    addCheckOption(page,
+                                   saving,
+                                   autoReload,
+                                   Text::tr("Reload your vault automatically when it changes on disk from another device."));
+                }
+                finalizeSection(saving);
+
+                auto recent = addSection(page, Text::tr("Recent vaults"), "qaflSectionRecentVaults");
+                if (auto* remember =
+                        findWidget<QCheckBox>(generalContents, "rememberLastDatabasesCheckBox", generalWidget)) {
+                    remember->setText(Text::tr("Remember recent vaults"));
+                    auto* count = findWidget<QSpinBox>(generalContents, "rememberLastDatabasesSpinbox", generalWidget);
+                    if (count) {
+                        count->setAccessibleName(Text::tr("Number of recent vaults"));
+                    }
+                    addCheckSpinOption(page,
+                                       recent,
+                                       remember,
+                                       count,
+                                       Text::tr("List this many recently opened vaults on the start screen."));
+                }
+                if (auto* reopen =
+                        findWidget<QCheckBox>(generalContents, "openPreviousDatabasesOnStartupCheckBox", generalWidget)) {
+                    reopen->setText(Text::tr("Reopen them at startup"));
+                    addCheckOption(
+                        page, recent, reopen, Text::tr("Open the vaults you had open last time when Qafl starts."), true);
                 }
                 if (auto* rememberKeyFiles =
                         findWidget<QCheckBox>(generalContents, "rememberLastKeyFilesCheckBox", generalWidget)) {
                     rememberKeyFiles->setText(Text::tr("Remember key files and hardware keys"));
                     addCheckOption(page,
-                                   startup,
+                                   recent,
                                    rememberKeyFiles,
-                                   Text::tr("Pre-fill the last key file or hardware key used to unlock each vault."));
+                                   Text::tr("Pre-fill the last key file or hardware key used to unlock each vault."),
+                                   true);
                 }
-                finalizeSection(startup);
+                finalizeSection(recent);
+
+                buildItemsSection(page, generalWidget, generalContents);
+
+                recordTabOrder(page.tabOrder);
+                registerPage(Text::tr("General"), "preferences-other", page.scroll);
             }
+
     } // namespace detail
 } // namespace Qafl::SettingsPages

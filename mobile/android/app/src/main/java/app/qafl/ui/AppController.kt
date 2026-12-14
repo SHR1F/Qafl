@@ -317,16 +317,18 @@ class AppController(private val context: Context, val graph: AppGraph) {
         }
         host?.promptBiometric(cipher, BiometricPurpose.Unlock) { approved ->
             if (approved == null) return@promptBiometric
+            // Show progress the moment the fingerprint is accepted.
+            unlockWorking = true
             val raw = try {
                 graph.biometric.load(ref.uri, approved)
             } catch (e: Exception) {
+                unlockWorking = false
                 graph.biometric.delete(ref.uri)
                 unlockError = context.getString(R.string.error_biometric_changed)
                 unlockErrorCount++
                 return@promptBiometric
             }
             scope.launch {
-                unlockWorking = true
                 val result = session.unlockWithRawKey(ref, raw)
                 unlockWorking = false
                 handle(result, ref, viaPassword = false)
@@ -569,7 +571,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
     // ---------------------------------------------------------------- safety
 
     fun safetyState(open: OpenVault): SafetyTabState {
-        val s = open.safety ?: return SafetyTabState(null, 0, emptyMap())
+        val s = open.safety ?: return SafetyTabState(null, 0, emptyMap(), checking = true)
         val counts = mapOf(
             SafetyCheck.Reused to s.reused.sumOf { it.size },
             SafetyCheck.Weak to s.weak.size,
@@ -579,17 +581,8 @@ class AppController(private val context: Context, val graph: AppGraph) {
         return SafetyTabState(s.score?.toInt(), s.attention.toInt(), counts)
     }
 
-    fun safetyGroups(open: OpenVault, check: SafetyCheck): List<List<ItemSummary>> {
-        val s = open.safety ?: return emptyList()
-        val byId = open.items.associateBy { it.id }
-        fun map(ids: List<String>) = ids.mapNotNull { byId[it] }
-        return when (check) {
-            SafetyCheck.Reused -> s.reused.map(::map).filter { it.isNotEmpty() }
-            SafetyCheck.Weak -> listOf(map(s.weak))
-            SafetyCheck.NoCode -> listOf(map(s.noCode))
-            SafetyCheck.Expiring -> listOf(map(s.expired + s.expiring))
-        }.filter { it.isNotEmpty() }
-    }
+    fun safetyGroups(open: OpenVault, check: SafetyCheck): List<List<ItemSummary>> =
+        safetyGroups(open.items, open.safety, check)
 
 
     // ---------------------------------------------------------------- editing
@@ -1050,4 +1043,20 @@ class AppController(private val context: Context, val graph: AppGraph) {
             }
         }
     }
+}
+
+/**
+ * The items behind one Safety check, in the report's order: one group per shared
+ * password for Reused, one group otherwise. Ids the list doesn't know are left out.
+ */
+fun safetyGroups(items: List<ItemSummary>, safety: app.qafl.core.SafetyView?, check: SafetyCheck): List<List<ItemSummary>> {
+    val s = safety ?: return emptyList()
+    val byId = items.associateBy { it.id }
+    fun map(ids: List<String>) = ids.mapNotNull { byId[it] }
+    return when (check) {
+        SafetyCheck.Reused -> s.reused.map(::map)
+        SafetyCheck.Weak -> listOf(map(s.weak))
+        SafetyCheck.NoCode -> listOf(map(s.noCode))
+        SafetyCheck.Expiring -> listOf(map(s.expired + s.expiring))
+    }.filter { it.isNotEmpty() }
 }

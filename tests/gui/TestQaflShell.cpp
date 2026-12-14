@@ -1269,7 +1269,7 @@ private slots:
 
         Qafl::Settings::setClassicSidebarSearches(true);
         QTRY_VERIFY(classicSearches->isVisible());
-        QCOMPARE(visibleRows(classicSearches), (QStringList{"Clear search", "Expired", "Weak password", "Has 2FA code"}));
+        QCOMPARE(visibleRows(classicSearches), (QStringList{"Clear search", "Expired", "Weak password", "Has one-time code"}));
         Qafl::Settings::setClassicSidebarSearches(false);
         QTRY_VERIFY(classicSearches->isHidden());
 

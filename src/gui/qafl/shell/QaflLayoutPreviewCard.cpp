@@ -610,7 +610,7 @@ namespace Qafl::Layout
                     }
 #ifdef KPXC_FEATURE_BROWSER
                     if (EnrollTotp::enrollFromUri(m_preview, database, payload)) {
-                        Motion::showToast(m_preview->window(), EntryPreviewWidget::tr("2FA verification code saved"));
+                        Motion::showToast(m_preview->window(), EntryPreviewWidget::tr("One-time code saved"));
                         if (m_entry) {
                             setEntry(m_entry);
                         }
@@ -620,7 +620,7 @@ namespace Qafl::Layout
                         const auto parsed = Totp::parseSettings(payload);
                         if (parsed && !parsed->key.isEmpty()) {
                             editable->setTotp(parsed);
-                            Motion::showToast(m_preview->window(), EntryPreviewWidget::tr("2FA verification code saved"));
+                            Motion::showToast(m_preview->window(), EntryPreviewWidget::tr("One-time code saved"));
                             setEntry(m_entry);
                             return;
                         }

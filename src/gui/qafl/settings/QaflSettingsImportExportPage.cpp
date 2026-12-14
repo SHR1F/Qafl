@@ -135,7 +135,9 @@ namespace Qafl::SettingsPages
 
     namespace detail
     {
-            void SettingsController::buildImportExportPage()
+            void SettingsController::buildImportExportPage(QPushButton* importSettingsBtn,
+                                                           QPushButton* exportSettingsBtn,
+                                                           QPushButton* resetSettingsBtn)
             {
                 auto page = createScrollPage(m_stack, "qaflSettingsImportScroll", "qaflSettingsImportPage");
                 makePageTitle(page, Text::tr("Import & export"));
@@ -192,6 +194,7 @@ namespace Qafl::SettingsPages
                                exportCsvBtn);
                 page.tabOrder.append(exportCsvBtn);
                 finalizeSection(vaultSection);
+                buildApplicationSettingsSection(page, importSettingsBtn, exportSettingsBtn, resetSettingsBtn);
 
                 recordTabOrder(page.tabOrder);
                 registerPage(Text::tr("Import & export"), "document-import", page.scroll);

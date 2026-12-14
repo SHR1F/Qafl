@@ -60,6 +60,7 @@ pub mod variant;
 
 pub use domain::{DomainIndex, Matches};
 pub use error::{Error, Result};
+pub use format::OpenTimings;
 pub use kdf::{AesKdfSettings, Argon2Settings, KdfSettings};
 pub use key::CompositeKey;
 pub use merge::{MergeMode, MergeSummary};

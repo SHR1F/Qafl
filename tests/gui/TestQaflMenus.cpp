@@ -308,7 +308,7 @@ private slots:
         auto* help = window.findChild<QMenu*>("menuHelp");
         QVERIFY(website && totp && help);
         QCOMPARE(website->text(), QStringLiteral("Open website"));
-        QCOMPARE(totp->title(), QStringLiteral("2FA code"));
+        QCOMPARE(totp->title(), QStringLiteral("One-time code"));
         const auto helpOrder = orderOf(help);
         QVERIFY(helpOrder.indexOf("actionQaflHelp") < helpOrder.indexOf("actionGettingStarted"));
     }

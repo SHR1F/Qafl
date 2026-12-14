@@ -128,7 +128,7 @@ namespace Qafl
     };
 
     constexpr QuickAction quickActions[] = {
-        {TotpCopy, QT_TRANSLATE_NOOP("Qafl::QaflCommandPalette", "Copy 2FA"), "totp-copy"},
+        {TotpCopy, QT_TRANSLATE_NOOP("Qafl::QaflCommandPalette", "Copy one-time code"), "totp-copy"},
         {PasswordCopy, QT_TRANSLATE_NOOP("Qafl::QaflCommandPalette", "Copy Password"), "password-copy"},
     };
 

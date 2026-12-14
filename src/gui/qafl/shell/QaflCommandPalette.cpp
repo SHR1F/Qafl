@@ -572,7 +572,7 @@ namespace Qafl
         const auto addItem = [&](const SearchItem& item) {
             Row row;
             row.kind = RowKind::Entry;
-            row.title = item.title.isEmpty() ? tr("(Untitled)") : item.title;
+            row.title = item.title.isEmpty() ? QCoreApplication::translate("Qafl::Home", "Untitled") : item.title;
             row.username = item.username;
             row.host = item.host;
             row.entry = item.entry;
@@ -603,11 +603,11 @@ namespace Qafl
                         addItem(item);
                     }
                 }
-                m_hint->setText(rows.isEmpty() ? tr("No matching items.") : tr("Choose an item for the 2FA code."));
+                m_hint->setText(rows.isEmpty() ? tr("No matching items.") : tr("Choose an item for the one-time code."));
             } else {
                 Row attach;
                 attach.kind = RowKind::Action;
-                attach.title = tr("Attach 2FA code to an item…");
+                attach.title = tr("Attach one-time code to an item…");
                 attach.icon = icons()->icon("totp");
                 attach.command = Command::Choose2fa;
                 rows.append(std::move(attach));
@@ -810,7 +810,10 @@ namespace Qafl
             rows.append(std::move(commands));
         }
 
-        const QString navHint = m_database && !locked
+        // Ctrl C copies the selected item's password, so only offer it when items are listed.
+        const bool listsItems =
+            std::any_of(rows.cbegin(), rows.cend(), [](const Row& row) { return row.kind == RowKind::Entry; });
+        const QString navHint = m_database && !locked && listsItems
             ? tr("↑↓ to move · Enter to open · Ctrl C to copy password")
             : tr("↑↓ to move · Enter to open");
         const bool showAllRow = !rawQuery.isEmpty() && totalMatches > 0;
@@ -1169,14 +1172,14 @@ namespace Qafl
             dismiss();
             clearSearchSilently();
             if (row.entry->hasTotp()
-                && MessageBox::question(m_window, tr("Replace 2FA code?"), tr("This item already has a 2FA code."),
+                && MessageBox::question(m_window, tr("Replace one-time code?"), tr("This item already has a one-time code."),
                                         MessageBox::Yes | MessageBox::Cancel, MessageBox::Cancel) != MessageBox::Yes) {
                 return;
             }
             if (database && database == m_tabs->currentDatabaseWidget() && !database->isLocked()
                 && row.entry && !row.entry->isRecycled()) {
                 row.entry->setTotp(settings);
-                Motion::showToast(m_window, tr("2FA code attached"));
+                Motion::showToast(m_window, tr("One-time code attached"));
             }
             return;
         }

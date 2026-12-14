@@ -268,6 +268,16 @@ namespace Qafl::Layout
         }
     }
 
+    bool hideFolderPreview(const EntryPreviewWidget* preview)
+    {
+        if (!isActive()) {
+            return false;
+        }
+        // Two or more chosen items show the bulk actions on this page, so keep the pane then.
+        const auto* database = databaseWidget(const_cast<EntryPreviewWidget*>(preview));
+        return !database || database->numberOfSelectedEntries() < 2;
+    }
+
     void clearEntryPreviewSecrets(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui)
     {
         if (auto* card = previewCard(preview)) {

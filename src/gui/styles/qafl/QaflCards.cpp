@@ -303,7 +303,7 @@ namespace Qafl::Cards
             const char* icon;
         };
         constexpr FilterOption attributeFilters[] = {
-            {Has2fa, "totp", QT_TRANSLATE_NOOP("EntryView", "Has 2FA code"), "totp"},
+            {Has2fa, "totp", QT_TRANSLATE_NOOP("EntryView", "Has one-time code"), "totp"},
             {Expired, "expired", QT_TRANSLATE_NOOP("EntryView", "Expired"), "entry-expire"},
             {Weak, "weak", QT_TRANSLATE_NOOP("EntryView", "Weak password"), "password-copy"},
         };
@@ -1011,6 +1011,12 @@ namespace Qafl::Cards
                     m_view->inSearchMode() ? index.siblingAtColumn(EntryModel::ParentGroup).data(Qt::DisplayRole).toString()
                                            : QString();
 
+                // An item with no title shows the word "Untitled" in the secondary colour, like Home,
+                // Quick Access and the details card, instead of an empty line above the username.
+                const bool untitled = item.text.trimmed().isEmpty();
+                const QString titleText =
+                    untitled ? QCoreApplication::translate("Qafl::Home", "Untitled") : item.text;
+
                 auto titleFont = selected ? m_titleSelectedFont : m_titleFont;
                 const bool strikeOut = index.data(Qt::FontRole).value<QFont>().strikeOut();
                 if (strikeOut) {
@@ -1033,10 +1039,11 @@ namespace Qafl::Cards
                     const int top = contentRect.y() + (contentRect.height() - titleMetrics.height()) / 2;
                     const bool favorite = meta.isFavorite && width >= starSize + starGap;
                     const int titleMaxWidth = favorite ? width - starSize - starGap : width;
-                    const QString elidedTitle = titleMetrics.elidedText(item.text, Qt::ElideRight, titleMaxWidth);
+                    const QString elidedTitle = titleMetrics.elidedText(titleText, Qt::ElideRight, titleMaxWidth);
                     const int titleAdvance = titleMetrics.horizontalAdvance(elidedTitle);
                     painter->setFont(titleFont);
-                    painter->setPen(foreground.isValid() ? foreground : QColor(tokens.textPrimary));
+                    painter->setPen(untitled ? QColor(selected ? tokens.textSelectedSecondary : tokens.textSecondary)
+                                             : (foreground.isValid() ? foreground : QColor(tokens.textPrimary)));
                     painter->drawText(visual(QRect(leading, top, titleMaxWidth, titleMetrics.height())),
                                       alignment | Qt::TextSingleLine,
                                       isolated(elidedTitle));
@@ -1069,10 +1076,11 @@ namespace Qafl::Cards
                     const int subtitleHeight = hasSubtitle ? subtitleMetrics.height() : 0;
                     const int top = contentRect.y() + (contentRect.height() - titleMetrics.height() - subtitleHeight) / 2;
                     painter->setFont(titleFont);
-                    painter->setPen(foreground.isValid() ? foreground : QColor(tokens.textPrimary));
+                    painter->setPen(untitled ? QColor(selected ? tokens.textSelectedSecondary : tokens.textSecondary)
+                                             : (foreground.isValid() ? foreground : QColor(tokens.textPrimary)));
                     const bool favorite = meta.isFavorite && width >= starSize + starGap;
                     const int titleWidth = favorite ? width - starSize - starGap : width;
-                    const auto title = titleMetrics.elidedText(item.text, Qt::ElideRight, titleWidth);
+                    const auto title = titleMetrics.elidedText(titleText, Qt::ElideRight, titleWidth);
                     painter->drawText(visual(QRect(leading, top, titleWidth, titleMetrics.height())),
                                       alignment | Qt::TextSingleLine,
                                       isolated(title));

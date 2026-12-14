@@ -1,9 +1,11 @@
 # Qafl Design System & Redesign Plan
 
-> Status: **v1.1** (2026-12-11). The design system as shipped in Qafl 1.2, plus the rules for Qafl 2.0: code layout, speed budgets and keyboard-first use (§20–§22).
+> Status: **v1.2** (2026-12-12). The design system as shipped in Qafl 1.2, plus the rules for Qafl 2.0: code layout, speed budgets and keyboard-first use (§20–§22).
 > Qafl (قفل, Arabic for "lock") is an unofficial, AI-assisted UI redesign fork of [KeePassXC](https://keepassxc.org).
 > Scope: the **UI layer only** (`src/gui/**`, `share/icons/**`, stylesheets, `.ui` layouts).
 > Crypto, file format, keys, database logic and browser integration are **off-limits**.
+
+**Changes in v1.2:** Settings regrouped by what people look for (§17.1). Every option that only lived in the hidden KeePassXC tabs now has a row on the page where people expect it; the Advanced page lists the rare options as normal rows instead of opening old tabs; Browser & passkeys is a real Qafl page; every row has one plain sentence under its title; High contrast is picked only in Appearance › Theme; options that did nothing in Qafl (classic toolbar, "show notifications", the KeePassHTTP migration prompt, the tray icon colour on Windows and macOS) are no longer shown. Config keys are unchanged, and `TestQaflSettingsAudit` checks that every control saves, survives a reopen and a restart, and that old settings files still load.
 
 **Changes in v1.1:** the December 2026 desktop audit (`docs/design/desktop-audit-2026-12.md`). New installs start on **Balanced** density (list rows 52px, sidebar rows 32px, field rows 48px, settings rows 50px), between Comfortable and Compact; anyone who already used Qafl keeps their size (§4, §16). The item view shows only fields that have a value, with one quiet "Add password" link for a login without one; the website shows its domain in the accent color with the full address on hover; link buttons are underlined only on hover; every pair of shown field rows has one hairline; the title-bar sync status keeps whole parts and puts the full text in a tooltip (§5). Switching Light/Dark restyles every surface the stylesheet names (top bar, list header), so nothing keeps the old theme (§7). In Dark, item card hairlines use `border.strong`, because `border.subtle` is almost the card colour there (§2). The full item editor drops the colons after its labels and its framed menu, like Settings, and dates stay left-to-right in Arabic (§5, §8).
 
@@ -43,6 +45,7 @@
 3. **Native on Windows 11.** Segoe UI Variable, Fluent-like 6–8px radii, a real dark mode, and the Windows light/dark setting is followed automatically.
 4. **Balanced density.** Two-line rows with calm, even spacing (Balanced is the default): easy to scan, still efficient for vaults with thousands of entries.
 5. **Accessible and bidirectional.** WCAG 2.1 AA contrast (script-verified), visible keyboard focus everywhere, Windows High Contrast still goes to "classic" mode, and every screen works mirrored right-to-left (Arabic).
+6. **One word for one thing.** The six-digit code from an authenticator is a **one-time code** everywhere (sidebar, menus, palette, toasts, Safety Check; Arabic «رمز لمرة واحدة»). "2FA" names the sign-in method ("2FA Directory", "logins without 2FA", "2FA QR code"), never the code itself.
 
 Inspiration (the feel, not copied): 1Password/Bitwarden (vault layout), Linear/Raycast (calm surfaces, quiet chrome), Windows 11 inbox apps (native metrics).
 
@@ -195,6 +198,8 @@ Fixes made by the script run (v0.1 → v0.2):
 | **Toolbar** | Flat, icon-only, 32px buttons, groups split by 8px space. |
 | **Search box** | 8px-radius input with leading search icon. |
 | **Progress / strength bar** | 4px tall, rounded, status colors + text label. |
+| **Item with no title** | Reads "Untitled" everywhere (item list in `text.secondary`, details card heading with its folder path underneath, Home, Quick Access, command palette). The folder path is never used as the heading. |
+| **Item pane with nothing chosen** | Closes, so the list (and its empty state) takes the width. The KeePassXC folder details page is a Classic-theme view only. Empty-list messages say what goes there and how to add it, wrapped at 440px. |
 
 ---
 
@@ -482,6 +487,20 @@ The redesigned toolbar keeps vault switcher, search, + New item, lock and ⋯ Mo
 - **Folder right-click:** new, edit, duplicate, sort, download all icons, delete. Recycle bin: empty, restore.
 - **Ctrl F** and **Ctrl K** both focus the top-bar search field (`Ctrl K` opens the live popover with Favorites, Recent and every action when empty). **Every shortcut stays the same.** **Alt** shows the classic menu bar; View › Show menu bar keeps it on.
 - The full action-by-action map is on the canvas page "Where features live".
+
+### 17.1 Settings map (added v1.2)
+
+Most-used first; one sentence under every row; search finds every row on every page. Config keys did not change.
+
+| Page | Sections |
+|---|---|
+| General | Startup (Open to, Start when you sign in, Start minimized) · Window and tray · Quick Access · Saving (save automatically, save before locking, reload when the file changes) · Recent vaults · Items (ask before deleting, suggest a password, suggest usernames and websites, show items that expire soon, folder icon for new items) |
+| Appearance | Theme (cards, then the full list with High contrast) · Text (font, size, coloured password characters, monospace notes) · Item list (style, icons, letter tiles, folder icons, saved searches) · Language · Accessibility (reduce motion, focus outlines) · Personalise (surface, density, zoom, accent) |
+| Security & privacy | Unlock (presets) · Locking (idle, computer locks, minimized, switching users) · Clipboard · Showing secrets (passwords, codes, notes) · Site logos |
+| Browser & passkeys | Browser filling · Browsers (one switch per browser) · When a browser asks for a login · Permissions · Custom setup |
+| Backups & sync | Backups · Storage · Cloud sync |
+| Import & export | Vault import and export · Application settings (import, export, reset) |
+| Advanced | Clicks and copying · Files and startup · Menus and toolbar · Search and icons · Auto-Type · Shortcuts, SSH Agent & KeeShare · About |
 
 ## 18. Identity C: "Mashrabiya + Warm night" (chosen by the owner 2026-12-01)
 

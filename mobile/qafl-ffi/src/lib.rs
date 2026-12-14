@@ -43,7 +43,7 @@ use qafl_core::scan;
 use qafl_core::search::{split_tags, SearchIndex};
 use qafl_core::{
     tile, totp, Argon2Settings, Cipher, CompositeKey, Compression, Error, KdbxTime, KdfSettings,
-    MergeMode, Vault,
+    MergeMode, OpenTimings, Vault,
 };
 use uuid::Uuid;
 use zeroize::{Zeroize, Zeroizing};
@@ -665,6 +665,27 @@ fn folder_paths(group: &Group, prefix: &str, bin: Option<Uuid>, out: &mut Vec<Fo
 #[derive(uniffi::Object)]
 pub struct QaflVault {
     state: Mutex<Option<State>>,
+    timings: UnlockTimings,
+}
+
+/// How long the phases of the last unlock took, in milliseconds. Times only:
+/// the app logs them to find slow steps; they say nothing about the contents.
+#[derive(Clone, Copy, Debug, Default, PartialEq, uniffi::Record)]
+pub struct UnlockTimings {
+    /// Reading the outer header.
+    pub header_ms: f64,
+    /// Key derivation (Argon2 or AES-KDF).
+    pub kdf_ms: f64,
+    /// HMAC checks, outer cipher and gzip.
+    pub decrypt_ms: f64,
+    /// Inner header and XML.
+    pub parse_ms: f64,
+    /// Search and autofill indexes.
+    pub index_ms: f64,
+}
+
+fn millis(d: std::time::Duration) -> f64 {
+    d.as_secs_f64() * 1000.0
 }
 
 fn password_from(mut bytes: Vec<u8>) -> Result<Zeroizing<String>> {
@@ -905,8 +926,20 @@ fn wifi_escape(value: &str) -> String {
 
 impl QaflVault {
     fn new(vault: Vault, key: CompositeKey) -> Arc<Self> {
+        Self::new_timed(vault, key, OpenTimings::default())
+    }
+
+    fn new_timed(vault: Vault, key: CompositeKey, open: OpenTimings) -> Arc<Self> {
+        let started = std::time::Instant::now();
         let search = SearchIndex::build(&vault);
         let domains = DomainIndex::build(&vault);
+        let timings = UnlockTimings {
+            header_ms: millis(open.header),
+            kdf_ms: millis(open.kdf),
+            decrypt_ms: millis(open.decrypt),
+            parse_ms: millis(open.parse),
+            index_ms: millis(started.elapsed()),
+        };
         Arc::new(Self {
             state: Mutex::new(Some(State {
                 vault,
@@ -915,6 +948,7 @@ impl QaflVault {
                 domains,
                 safety: None,
             })),
+            timings,
         })
     }
 
@@ -952,12 +986,9 @@ impl QaflVault {
             bytes.zeroize();
             added?;
         }
-        let vault = Vault::open_with_memory_limit(
-            &file,
-            &key,
-            max_kdf_memory_mib.saturating_mul(1024 * 1024),
-        )?;
-        Ok(Self::new(vault, key))
+        let (vault, open) =
+            Vault::open_timed(&file, &key, max_kdf_memory_mib.saturating_mul(1024 * 1024))?;
+        Ok(Self::new_timed(vault, key, open))
     }
 
     /// Open a vault file with the raw composite key that
@@ -978,12 +1009,9 @@ impl QaflVault {
         raw_key.zeroize();
         let key = CompositeKey::from_raw(&raw);
         raw.zeroize();
-        let vault = Vault::open_with_memory_limit(
-            &file,
-            &key,
-            max_kdf_memory_mib.saturating_mul(1024 * 1024),
-        )?;
-        Ok(Self::new(vault, key))
+        let (vault, open) =
+            Vault::open_timed(&file, &key, max_kdf_memory_mib.saturating_mul(1024 * 1024))?;
+        Ok(Self::new_timed(vault, key, open))
     }
 
     /// A new, empty vault (MOBILE.md §5.8): Argon2id with `memory_mib`
@@ -1057,6 +1085,11 @@ impl QaflVault {
             });
             Ok(out)
         })
+    }
+
+    /// How long the phases of this vault's unlock took (times only).
+    pub fn unlock_timings(&self) -> UnlockTimings {
+        self.timings
     }
 
     /// Item ids matching `query`, best first.
