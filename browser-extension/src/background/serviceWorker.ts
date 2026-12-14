@@ -30,6 +30,9 @@ import { Session } from './session';
 import type { Pairing } from './session';
 import { SignInSessions } from './signIn';
 import { AutoSignIn } from './autoSignIn';
+import { Toolbar } from './toolbar';
+import type { ToolbarLook } from './toolbar';
+import { resolveLanguage } from '../shared/language';
 
 async function loadPairing(): Promise<Pairing | undefined> {
   try {
@@ -89,11 +92,32 @@ function broadcastSession(state: SessionState): void {
     void autoSignIn.endAll().catch(() => {});
   }
   const event: BackgroundEvent = { type: 'sessionChanged', session: state };
+  void toolbar.stateChanged().catch(() => {});
   void chrome.runtime.sendMessage(event).catch(() => {});
   void chrome.tabs.query({}).then(tabs => Promise.allSettled(tabs.flatMap(tab =>
     tab.id === undefined ? [] : [chrome.tabs.sendMessage(tab.id, event)],
   ))).catch(() => {});
 }
+
+const ICONS: Record<ToolbarLook, string> = { ready: 'qafl', locked: 'qafl-locked', disconnected: 'qafl-disconnected' };
+
+const toolbar = new Toolbar({
+  state: () => session.getState(),
+  language: async () => resolveLanguage((await loadSettings().catch(() => undefined))?.language),
+  setIcon: async look => {
+    const name = ICONS[look];
+    await chrome.action?.setIcon?.({
+      path: { 16: `icons/${name}-16.png`, 32: `icons/${name}-32.png`, 48: `icons/${name}-48.png`, 128: `icons/${name}-128.png` },
+    });
+  },
+  setBadge: async (tabId, text) => {
+    await chrome.action?.setBadgeBackgroundColor?.({ tabId, color: '#007866' });
+    await chrome.action?.setBadgeText?.({ tabId, text });
+  },
+  setTitle: async (tabId, title) => {
+    await chrome.action?.setTitle?.(tabId === undefined ? { title } : { tabId, title });
+  },
+});
 
 const session = new Session({
   createClient: onEvent => new NativeClient(onEvent),
@@ -143,6 +167,7 @@ const routerDeps: RouterDeps = {
   menuSessions,
   signIns,
   autoSignIn,
+  onLoginCount: (tabId, url, count) => void toolbar.loginCount(tabId, url, count).catch(() => {}),
 };
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -161,9 +186,11 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
     void signIns.navigated(tabId, change.url).catch(() => {});
     void autoSignIn.navigated(tabId, change.url).catch(() => {});
   }
+  if (change.url) void toolbar.navigated(tabId, change.url).catch(() => {});
 });
 
 chrome.tabs.onRemoved.addListener(tabId => {
+  toolbar.forget(tabId);
   frames.forgetTab(tabId);
   void pipeline.forgetTab(tabId).catch(() => {});
   void signIns.end(tabId).catch(() => {});
