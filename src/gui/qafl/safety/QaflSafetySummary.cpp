@@ -583,7 +583,7 @@ namespace Qafl::SafetySummary
         {
             switch (action) {
             case Action::RotatePassword: return Text::tr("Change password");
-            case Action::SetupTotp: return Text::tr("Add 2FA code");
+            case Action::SetupTotp: return Text::tr("Add one-time code");
             case Action::MoveNoteSecret: return Text::tr("Move to protected field");
             case Action::None: return {};
             }

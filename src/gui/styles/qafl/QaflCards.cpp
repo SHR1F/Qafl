@@ -303,7 +303,7 @@ namespace Qafl::Cards
             const char* icon;
         };
         constexpr FilterOption attributeFilters[] = {
-            {Has2fa, "totp", QT_TRANSLATE_NOOP("EntryView", "Has 2FA code"), "totp"},
+            {Has2fa, "totp", QT_TRANSLATE_NOOP("EntryView", "Has one-time code"), "totp"},
             {Expired, "expired", QT_TRANSLATE_NOOP("EntryView", "Expired"), "entry-expire"},
             {Weak, "weak", QT_TRANSLATE_NOOP("EntryView", "Weak password"), "password-copy"},
         };

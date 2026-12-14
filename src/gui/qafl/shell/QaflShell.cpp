@@ -410,7 +410,7 @@ namespace Qafl::Shell
 #ifdef KPXC_FEATURE_BROWSER
                 if (auto* current = tabs->currentDatabaseWidget(); current && !current->isLocked()) {
                     if (EnrollTotp::enrollFromUri(window, current, payload)) {
-                        Motion::showToast(window, Text::tr("2FA verification code saved"));
+                        Motion::showToast(window, Text::tr("One-time code saved"));
                     }
                 }
 #else
