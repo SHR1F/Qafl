@@ -17,6 +17,8 @@
 
 package app.qafl.ui.screens
 
+import app.qafl.ui.theme.trackedFor
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -94,12 +96,13 @@ fun FirstRunScreen(onOpen: () -> Unit, onCreate: () -> Unit, onHowTo: () -> Unit
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Crest(78.dp)
+            val title = stringResource(R.string.first_run_title)
             Text(
-                stringResource(R.string.first_run_title),
-                style = t.hero.copy(fontSize = 30.sp, letterSpacing = (-0.5).sp),
+                title,
+                style = t.hero.copy(fontSize = 30.sp, letterSpacing = (-0.5).sp).trackedFor(title),
                 color = c.text,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 26.dp).semantics { heading() },
+                modifier = Modifier.padding(top = 26.dp).semantics { heading() }.testTag(FIRST_RUN_TITLE_TAG),
             )
             Text(
                 stringResource(R.string.first_run_sub),
@@ -330,3 +333,5 @@ internal fun InputField(
         trailing?.invoke()
     }
 }
+
+const val FIRST_RUN_TITLE_TAG = "first-run-title"
