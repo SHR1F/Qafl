@@ -106,6 +106,8 @@ export function fakeBackground(handlers: {
         return reply({ filled: true });
       case 'openInQafl':
         return reply({});
+      case 'openAndFill':
+        return reply({ opened: true });
       case 'connect':
         return reply(handlers.onConnect ? handlers.onConnect() : handlers.session());
       case 'unlock':

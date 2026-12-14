@@ -52,7 +52,7 @@ export function renderDetail(
   container.replaceChildren(header, fields, status);
   back.focus();
 
-  const fill = el('button', 'primary detail-fill', env.t('fill'));
+  const fill = el('button', 'primary detail-fill', env.t(env.forThisSite(entry) ? 'fill' : 'openAndFill'));
   fill.type = 'button';
   fill.addEventListener('click', () => void env.fillEntry(entry, 'login').catch(() => env.toast(env.t('fillError'), true)));
   const open = el('button', 'ghost detail-open', env.t('openInQafl'));

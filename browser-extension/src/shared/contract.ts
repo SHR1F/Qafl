@@ -138,6 +138,8 @@ export interface Requests {
   fillTab: { req: { tabId: number; uuid: string; kind: 'login' | 'otp' }; res: { filled: boolean } };
   fillGenerated: { req: { tabId: number; password: string }; res: { filled: boolean } };
   openInQafl: { req: { uuid: string }; res: {} };
+  /** Open the item's site in a new tab and fill its sign-in there when it appears. */
+  openAndFill: { req: { uuid: string }; res: { opened: boolean } };
   generate: { req: { options: GeneratorOptions }; res: { password: string; strengthBits: number } };
   groups: { req: {}; res: Group[] };
   saveLogin: { req: { draft: SaveDraft; title: string; groupUuid?: string }; res: { saved: boolean } };

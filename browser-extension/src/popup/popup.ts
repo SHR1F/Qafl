@@ -123,7 +123,24 @@ const env: PopupEnv = {
     const result = await request('copy', { uuid: entry.uuid, field });
     env.toast(result.clearsInSeconds > 0 ? t('copiedClears', { seconds: result.clearsInSeconds }) : t('copied'));
   },
+  forThisSite(entry) {
+    return !!home && [...home.forSite, ...(home.otherAccounts ?? [])].some(item => item.uuid === entry.uuid);
+  },
+  async openAndFill(entry) {
+    try {
+      const result = await request('openAndFill', { uuid: entry.uuid });
+      if (result.opened) window.close();
+      else env.toast(t('openFailed'), true);
+    } catch {
+      env.toast(t('openFailed'), true);
+    }
+  },
   async fillEntry(entry, kind) {
+    // A login for another site is not filled here: its own site opens and signs in.
+    if (kind === 'login' && !env.forThisSite(entry)) {
+      await env.openAndFill(entry);
+      return;
+    }
     try {
       const result = await request('fillTab', { tabId, uuid: entry.uuid, kind });
       if (result.filled) window.close();
@@ -522,7 +539,9 @@ document.addEventListener('keydown', (event: KeyboardEvent) => {
     if (target?.closest('button')) return;
     if (entry) {
       event.preventDefault();
-      void env.fillEntry(entry, 'login');
+      // Shift+Enter always opens the item's site in a new tab.
+      if (event.shiftKey) void env.openAndFill(entry);
+      else void env.fillEntry(entry, 'login');
     }
     return;
   }

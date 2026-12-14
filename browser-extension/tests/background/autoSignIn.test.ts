@@ -237,4 +237,64 @@ describe('Sign in automatically through the router', () => {
     await handleMessage({ type: 'fieldsDetected', intent: 'login', kinds: ['password'] }, content(step2), deps);
     expect(sent).toHaveLength(1);
   });
+
+  describe('Open and fill', () => {
+    const popup = {
+      id: runtimeId, url: `chrome-extension://${runtimeId}/popup.html`, origin: `chrome-extension://${runtimeId}`,
+    };
+
+    function withTabs(settings: Partial<Settings> = {}) {
+      const setupResult = routerSetup(settings);
+      const opened: string[] = [];
+      setupResult.deps.openTab = async url => {
+        opened.push(url);
+        return 42;
+      };
+      return { ...setupResult, opened };
+    }
+
+    it('opens the item\'s site, then fills and signs in on each step as it appears', async () => {
+      const { deps, sent, opened } = withTabs();
+      expect(await handleMessage({ type: 'openAndFill', uuid: 'u1' }, popup, deps)).toEqual({ ok: true, value: { opened: true } });
+      expect(opened).toEqual([step1]);
+      // Nothing is filled before the site shows its sign-in.
+      expect(sent).toHaveLength(0);
+      await handleMessage({ type: 'fieldsDetected', intent: 'identifierFirst', kinds: ['username'] }, content(step1), deps);
+      expect(sent[0]).toMatchObject({ type: 'fill', uuid: 'u1', submit: true });
+      await handleMessage({ type: 'fieldsDetected', intent: 'login', kinds: ['password'] }, content(step2), deps);
+      expect(sent[1]).toMatchObject({ type: 'fill', uuid: 'u1', password: 'fixture-secret', submit: true });
+      // A third report changes nothing.
+      await handleMessage({ type: 'fieldsDetected', intent: 'login', kinds: ['password'] }, content(step2), deps);
+      expect(sent).toHaveLength(2);
+    });
+
+    it('with Sign in automatically off it fills the first step only and presses nothing', async () => {
+      const { deps, sent } = withTabs({ autoSignIn: false });
+      await handleMessage({ type: 'openAndFill', uuid: 'u1' }, popup, deps);
+      await handleMessage({ type: 'fieldsDetected', intent: 'identifierFirst', kinds: ['username'] }, content(step1), deps);
+      expect(sent).toHaveLength(1);
+      expect(sent[0].submit).toBeUndefined();
+      await handleMessage({ type: 'fieldsDetected', intent: 'login', kinds: ['password'] }, content(step2), deps);
+      expect(sent).toHaveLength(1);
+    });
+
+    it('fills nothing on another site, and refuses items whose address is not a web page', async () => {
+      const { deps, sent, opened } = withTabs();
+      await handleMessage({ type: 'openAndFill', uuid: 'u1' }, popup, deps);
+      const elsewhere = 'https://evil.example/login';
+      await handleMessage({ type: 'fieldsDetected', intent: 'login', kinds: ['password'] },
+        { ...content(elsewhere), origin: 'https://evil.example' }, deps);
+      expect(sent).toHaveLength(0);
+      const session = deps.session as unknown as { summaryFor: ReturnType<typeof vi.fn> };
+      session.summaryFor.mockReturnValue({ ...summary, url: 'javascript:alert(1)' });
+      expect(await handleMessage({ type: 'openAndFill', uuid: 'u1' }, popup, deps)).toEqual({ ok: true, value: { opened: false } });
+      expect(opened).toHaveLength(1);
+    });
+
+    it('is a popup request only: a page cannot ask for it', async () => {
+      const { deps, opened } = withTabs();
+      expect(await handleMessage({ type: 'openAndFill', uuid: 'u1' }, content(step1), deps)).toMatchObject({ ok: false });
+      expect(opened).toHaveLength(0);
+    });
+  });
 });
