@@ -49,6 +49,8 @@
 #include <QPushButton>
 #include <QStandardPaths>
 #include <QScopeGuard>
+#include <QTreeView>
+#include <QHeaderView>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QToolButton>
@@ -284,6 +286,19 @@ private slots:
         QTRY_VERIFY(message->isVisible());
         QVERIFY2(message->text().contains(QStringLiteral("browser extension")), qPrintable(message->text()));
         QVERIFY(!preview->isVisible());
+    }
+
+    // A long folder name ran past the sidebar instead of ending in "…" (round 2 audit). With
+    // "stretch last section" also on, Qt keeps the folder tree's only column as wide as its
+    // longest name once it has laid out a vault opened from its file; the column must only stretch.
+    void testLongFolderNameFitsSidebar()
+    {
+        auto* tree = m_vault->findChild<QTreeView*>(QStringLiteral("groupView"));
+        QVERIFY(tree);
+        QCOMPARE(tree->header()->sectionResizeMode(0), QHeaderView::Stretch);
+        QVERIFY(!tree->header()->stretchLastSection());
+        QCOMPARE(tree->textElideMode(), Qt::ElideRight);
+        QVERIFY(tree->header()->sectionSize(0) <= tree->viewport()->width());
     }
 
     void testCompactSyncStatus()
