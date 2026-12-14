@@ -2425,6 +2425,71 @@ private slots:
         QVERIFY(!db->isModified());
     }
 
+    // The greeting was cut off on Windows (round 2 feedback): the label took its narrow word-wrap
+    // size hint, wrapped "Good afternoon, Sherif" onto two lines and the header gave it the height
+    // of about one and a half. The greeting now uses the column's width, and when it does wrap
+    // (narrow window, long name, Arabic, 150%) the header grows to fit every line.
+    void testHomeGreetingIsNeverCut()
+    {
+        const auto clock = FixedClock::install(Clock::datetime(2026, 12, 14, 15, 4, 0));
+        Qafl::Settings::setHomeUserName(QStringLiteral("Sherif"));
+        Qafl::Settings::setHomeNameAsked(true);
+        const auto resetName = qScopeGuard([] {
+            Qafl::Settings::setHomeUserName({});
+            Qafl::Settings::setHomeNameAsked(false);
+        });
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1280, 800);
+        Entry* primary = nullptr;
+        auto db = makeDemoVault("GreetingVault", primary);
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+        auto* homeBtn = dbWidget->findChild<QToolButton*>("qaflHome");
+        QVERIFY(homeBtn);
+        homeBtn->click();
+        QCoreApplication::processEvents();
+
+        auto* greeting = dbWidget->findChild<QLabel*>("qaflHomeGreeting");
+        auto* header = dbWidget->findChild<QWidget*>("qaflHomeGreetingHeader");
+        QVERIFY(greeting && header);
+        QCOMPARE(greeting->text(), QStringLiteral("Good afternoon, Sherif"));
+
+        const auto fitsWholly = [&](const char* when) {
+            QCoreApplication::processEvents();
+            const QString context = QString::fromLatin1(when);
+            const int needed = greeting->heightForWidth(greeting->width());
+            QVERIFY2(greeting->height() >= needed,
+                     qPrintable(QStringLiteral("%1: greeting is %2 px tall, its text needs %3")
+                                    .arg(context)
+                                    .arg(greeting->height())
+                                    .arg(needed)));
+            const QRect inHeader(greeting->mapTo(header, QPoint(0, 0)), greeting->size());
+            QVERIFY2(header->rect().contains(inHeader),
+                     qPrintable(context + QStringLiteral(": greeting runs past its header")));
+        };
+
+        // A wide window keeps the greeting on one line.
+        const int textWidth = greeting->fontMetrics().horizontalAdvance(greeting->text());
+        QVERIFY2(greeting->width() >= textWidth,
+                 qPrintable(QStringLiteral("greeting got %1 px for %2 px of text").arg(greeting->width()).arg(textWidth)));
+        fitsWholly("wide window");
+
+        // A long name in a narrow window wraps, and the header grows with it.
+        Qafl::Settings::setHomeUserName(QStringLiteral("Sherif Abdelrahman Elfeshawy the Second"));
+        window.resize(820, 800);
+        QCoreApplication::processEvents();
+        QVERIFY(greeting->text().endsWith(QStringLiteral("the Second")));
+        fitsWholly("narrow window, long name");
+
+        // Right to left.
+        header->setLayoutDirection(Qt::RightToLeft);
+        fitsWholly("right to left");
+        header->unsetLayoutDirection();
+    }
+
     void testHomeAttentionRecentAndFavorites()
     {
         const auto clock = FixedClock::install(Clock::datetime(2026, 6, 18, 14, 0, 0));
