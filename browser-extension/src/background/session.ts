@@ -40,6 +40,7 @@ export interface SaveCandidate {
   uuid: string;
   username: string;
   password: string;
+  title?: string;
 }
 
 export interface SessionDeps {
@@ -365,7 +366,7 @@ export class Session {
   /** Existing logins (with passwords) for the save pipeline's exact-match check. Internal only. */
   async findForSave(url: string): Promise<SaveCandidate[]> {
     const raw = await this.rawLogins(url);
-    return raw.map(({ uuid, username, password }) => ({ uuid, username, password }));
+    return raw.map(({ uuid, username, password, title }) => ({ uuid, username, password, title }));
   }
 
   /**
