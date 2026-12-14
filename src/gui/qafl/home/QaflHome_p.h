@@ -341,10 +341,16 @@ namespace Qafl::Home
             m_label->setObjectName(QStringLiteral("qaflHomeGreeting"));
             m_label->setTextFormat(Qt::PlainText);
             m_label->setWordWrap(true);
-            m_label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-            m_label->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
+            m_label->setAlignment(Qt::AlignLeading | Qt::AlignTop);
+            // The greeting takes the whole column width and wraps only when it has to. Added without
+            // an alignment flag, so the layout asks it for its height at that width: with
+            // Qt::AlignLeading it got its narrow word-wrap size hint, wrapped early, and the header
+            // gave it one line's height, cutting both lines off (round 2 feedback, Windows 1.5.0).
+            QSizePolicy policy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+            policy.setHeightForWidth(true);
+            m_label->setSizePolicy(policy);
             Type::apply(m_label, Type::title);
-            layout->addWidget(m_label, 0, Qt::AlignLeading);
+            layout->addWidget(m_label);
         }
 
         void setGreeting(const QDateTime& now, const QString& name)
@@ -380,8 +386,8 @@ namespace Qafl::Home
             const int cornerWidth = qMin(260, bounds.width() / 2);
             const QRect cornerRect = QStyle::visualRect(
                 layoutDirection(), bounds, QRect(bounds.width() - cornerWidth, 0, cornerWidth, bounds.height()));
-            const QRect textExclusion = m_label->geometry()
-                                            .united(m_date->geometry())
+            const QRect textExclusion = textRect(m_label)
+                                            .united(textRect(m_date))
                                             .adjusted(Metrics::s(-24), Metrics::s(-12), Metrics::s(24), Metrics::s(12));
             const QRegion clip = QRegion(cornerRect).subtracted(textExclusion);
             if (clip.isEmpty()) {
@@ -432,6 +438,21 @@ namespace Qafl::Home
         }
 
     private:
+        // Where a label's text actually is: the labels span the column, and the lattice may fill
+        // the trailing corner beside the words, never behind them.
+        QRect textRect(const QLabel* label) const
+        {
+            const QRect area = label->geometry();
+            const int widest = label->fontMetrics()
+                                   .boundingRect(QRect(0, 0, area.width(), 100000),
+                                                 Qt::TextWordWrap | Qt::AlignLeft,
+                                                 label->text())
+                                   .width();
+            const int width = qMin(area.width(), widest);
+            return isRightToLeft() ? QRect(area.right() - width + 1, area.top(), width, area.height())
+                                   : QRect(area.left(), area.top(), width, area.height());
+        }
+
         QLabel* m_date = nullptr;
         QLabel* m_label = nullptr;
         QPixmap m_latticeCache;

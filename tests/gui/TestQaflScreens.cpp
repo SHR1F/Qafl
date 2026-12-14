@@ -22,10 +22,13 @@
 //   QAFL_SCREENS_OUT=<dir> QAFL_SCREENS_THEME=light|dark QAFL_SCREENS_LANG=en|ar \
 //   QT_SCALE_FACTOR=1|1.25|1.5 testqaflscreens
 //
+// Optional: QAFL_SCREENS_NAME=<name> sets the Home greeting name, QAFL_SCREENS_WIDTH=<px> the window width.
+//
 // Files are named <theme>-<lang>-<scale>-<vault>-<screen>.png.
 
 #include "config-keepassx.h"
 #include "core/Config.h"
+#include "gui/qafl/settings/QaflSettings.h"
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/Group.h"
@@ -231,6 +234,10 @@ private slots:
                                      m_dir.filePath(QStringLiteral("keepassxc-local.ini")));
         config()->set(Config::GUI_ApplicationTheme, qEnvironmentVariable("QAFL_SCREENS_THEME", QStringLiteral("light")));
         config()->set(Config::GUI_CheckForUpdates, false);
+        if (const auto name = qEnvironmentVariable("QAFL_SCREENS_NAME"); !name.isEmpty()) {
+            Qafl::Settings::setHomeUserName(name);
+            Qafl::Settings::setHomeNameAsked(true);
+        }
         config()->set(Config::UpdateCheckMessageShown, true);
         config()->set(Config::Messages_HidePreReleaseWarning, KEEPASSXC_VERSION);
         config()->set(Config::QuickAccess_Enabled, false);
@@ -308,7 +315,7 @@ private:
     {
         auto window = std::make_unique<MainWindow>();
         window->setAllowScreenCapture(true);
-        window->resize(1160, 760);
+        window->resize(qEnvironmentVariableIntValue("QAFL_SCREENS_WIDTH") > 0 ? qEnvironmentVariableIntValue("QAFL_SCREENS_WIDTH") : 1160, 760);
         window->show();
         window->activateWindow();
         settle(250);
