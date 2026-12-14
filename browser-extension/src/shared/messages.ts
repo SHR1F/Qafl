@@ -11,7 +11,6 @@ export const defaults = {
   save: true,
   otp: true,
   passkeys: true,
-  autoSubmit: false,
   clipboardClear: 30 as ClipboardClear,
   neverAsk: [] as string[],
 };
@@ -132,7 +131,6 @@ export function safeSettings(value: unknown): Settings {
     save: typeof input.save === 'boolean' ? input.save : defaults.save,
     otp: typeof input.otp === 'boolean' ? input.otp : defaults.otp,
     passkeys: typeof input.passkeys === 'boolean' ? input.passkeys : defaults.passkeys,
-    autoSubmit: input.autoSubmit === true,
     clipboardClear: [0, 10, 30, 60].includes(input.clipboardClear as ClipboardClear) ? input.clipboardClear! : defaults.clipboardClear,
     neverAsk: Array.isArray(input.neverAsk)
       ? [...new Set(input.neverAsk.flatMap(origin => typeof origin === 'string' && siteUrl(origin)?.origin === origin ? [origin] : []))]

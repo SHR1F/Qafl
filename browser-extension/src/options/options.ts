@@ -22,6 +22,7 @@ import {
 import type { Language } from '../shared/messages';
 import { makeTranslator, type OptionsKey, type Translator } from './strings';
 import { crest } from '../shared/ui';
+import { cleanSite } from './sites';
 
 const main = document.querySelector<HTMLElement>('#settings')!;
 const feedback = document.querySelector<HTMLElement>('#feedback')!;
@@ -88,8 +89,9 @@ function section(title: OptionsKey, ...rows: HTMLElement[]): HTMLElement {
 
 function toggle(
   id: string,
-  key: 'fieldIcon' | 'openMenuOnFocus' | 'offerToSave',
+  key: 'fieldIcon' | 'openMenuOnFocus' | 'offerToSave' | 'autoSignIn',
   label: OptionsKey,
+  hint?: OptionsKey,
 ): HTMLElement {
   const input = el('input', 'setting-toggle');
   input.id = id;
@@ -99,8 +101,44 @@ function toggle(
   input.addEventListener('change', () => void patch({ [key]: input.checked }, id));
   const text = el('label', '', t(label));
   text.htmlFor = id;
-  return el('div', 'row', text, input);
+  if (!hint) return el('div', 'row', text, input);
+  const hintEl = el('p', 'row-hint', t(hint));
+  hintEl.id = id + '-hint';
+  input.setAttribute('aria-describedby', hintEl.id);
+  return el('div', 'row row-with-hint', el('div', 'row-text', text, hintEl), input);
 }
+
+/** Add a site to a per-site list: a domain field and an Add button. */
+function addSiteRow(id: string, label: OptionsKey, sites: string[], patchFor: (sites: string[]) => Partial<Settings>): HTMLElement {
+  const input = el('input', 'site-input tech');
+  input.id = id;
+  input.type = 'text';
+  input.inputMode = 'url';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.dir = 'ltr';
+  input.placeholder = 'example.com';
+  input.disabled = working || !settings;
+  const add = el('button', 'ghost add-site', t('add'));
+  add.type = 'button';
+  add.disabled = working || !settings;
+  const submit = () => {
+    const site = cleanSite(input.value);
+    if (!site) {
+      input.setAttribute('aria-invalid', 'true');
+      return;
+    }
+    void patch(patchFor([...new Set([...sites, site])]), id);
+  };
+  add.addEventListener('click', submit);
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter') submit();
+  });
+  const text = el('label', '', t(label));
+  text.htmlFor = id;
+  return el('div', 'row add-site-row', text, el('div', 'add-site-controls', input, add));
+}
+
 
 function siteList(
   heading: OptionsKey,
@@ -160,6 +198,16 @@ function render(): void {
       'autofill',
       toggle('field-icon', 'fieldIcon', 'fieldIcon'),
       toggle('open-menu-on-focus', 'openMenuOnFocus', 'openMenuOnFocus'),
+      toggle('auto-sign-in', 'autoSignIn', 'autoSignIn', 'autoSignInHint'),
+      addSiteRow('auto-sign-in-off-site', 'autoSignInOffAdd', settings?.autoSignInOffSites ?? [],
+        sites => ({ autoSignInOffSites: sites })),
+      ...siteList(
+        'autoSignInOffSites',
+        'auto-sign-in-off-title',
+        settings?.autoSignInOffSites ?? [],
+        'noAutoSignInOffSites',
+        sites => ({ autoSignInOffSites: sites }),
+      ),
       ...siteList(
         'iconExceptions',
         'icon-exceptions-title',

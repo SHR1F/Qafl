@@ -29,6 +29,7 @@ import { PersistedMap, sessionArea } from './sessionStore';
 import { Session } from './session';
 import type { Pairing } from './session';
 import { SignInSessions } from './signIn';
+import { AutoSignIn } from './autoSignIn';
 
 async function loadPairing(): Promise<Pairing | undefined> {
   try {
@@ -83,7 +84,10 @@ const signIns = new SignInSessions(sessionArea());
 
 function broadcastSession(state: SessionState): void {
   // Locking (or losing) the vault ends every sign-in in progress.
-  if (state.connection.kind !== 'unlocked') void signIns.endAll().catch(() => {});
+  if (state.connection.kind !== 'unlocked') {
+    void signIns.endAll().catch(() => {});
+    void autoSignIn.endAll().catch(() => {});
+  }
   const event: BackgroundEvent = { type: 'sessionChanged', session: state };
   void chrome.runtime.sendMessage(event).catch(() => {});
   void chrome.tabs.query({}).then(tabs => Promise.allSettled(tabs.flatMap(tab =>
@@ -108,6 +112,13 @@ const filler = new Filler({
   sendToFrame: (tabId, frameId, message) => chrome.tabs.sendMessage(tabId, message, { frameId }),
 });
 
+const autoSignIn = new AutoSignIn({
+  getSettings: () => loadSettings(),
+  fillFrame: (tabId, frameId, frameUrl, uuid, kind, submit) =>
+    filler.fillFrameDetailed(tabId, frameId, frameUrl, uuid, kind, submit),
+  area: sessionArea(),
+});
+
 const pipeline = new SavePipeline({
   session,
   getSettings: () => loadSettings(),
@@ -130,6 +141,7 @@ const routerDeps: RouterDeps = {
   armOffscreen: armOffscreenClear,
   menuSessions,
   signIns,
+  autoSignIn,
 };
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -144,13 +156,17 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
     void pipeline.onNavigation(tabId).catch(() => {});
     frames.forgetTab(tabId);
   }
-  if (change.url) void signIns.navigated(tabId, change.url).catch(() => {});
+  if (change.url) {
+    void signIns.navigated(tabId, change.url).catch(() => {});
+    void autoSignIn.navigated(tabId, change.url).catch(() => {});
+  }
 });
 
 chrome.tabs.onRemoved.addListener(tabId => {
   frames.forgetTab(tabId);
   void pipeline.forgetTab(tabId).catch(() => {});
   void signIns.end(tabId).catch(() => {});
+  void autoSignIn.forget(tabId).catch(() => {});
 });
 
 async function fillBestLogin(): Promise<void> {
@@ -158,8 +174,13 @@ async function fillBestLogin(): Promise<void> {
   if (tab?.id === undefined || !tab.url) return;
   const uuid = await commandLogin(routerDeps, tab.id, tab.url);
   if (!uuid) return;
-  const filled = await filler.fillTab(tab.id, uuid, 'login').catch(() => false);
-  if (filled) await signIns.picked(tab.id, tab.url, uuid, session.summaryFor(uuid)?.username ?? '').catch(() => {});
+  const summary = session.summaryFor(uuid);
+  const submit = await autoSignIn.allowed(tab.url, summary);
+  const startedAt = Date.now();
+  const outcome = await filler.fillTabDetailed(tab.id, uuid, 'login', submit).catch(() => ({ filled: false }));
+  if (!outcome.filled) return;
+  await signIns.picked(tab.id, tab.url, uuid, summary?.username ?? '').catch(() => {});
+  if (summary) await autoSignIn.picked(tab.id, tab.url, summary, submit ? outcome : { filled: false }, startedAt).catch(() => {});
 }
 
 async function openGeneratorPopup(): Promise<void> {

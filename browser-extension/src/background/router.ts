@@ -15,7 +15,7 @@
 
 import { validPublicKey } from '../content/webauthn';
 import type {
-  FieldKind, FormIntent, GeneratorOptions, Reply, RequestName, SaveDraft, SecretField, Settings,
+  EntrySummary, FieldKind, FormIntent, GeneratorOptions, Reply, RequestName, SaveDraft, SecretField, Settings,
 } from '../shared/contract';
 import { generate } from '../shared/generator';
 import { registrableDomain } from '../shared/psl';
@@ -25,6 +25,7 @@ import type { SettingsPatch } from '../shared/settings';
 import type { Filler, FrameRegistry } from './fill';
 import type { SavePipeline } from './savePipeline';
 import type { Session } from './session';
+import type { AutoSignIn } from './autoSignIn';
 import { resolveAccount, SignInSessions } from './signIn';
 import { PersistedMap } from './sessionStore';
 
@@ -45,6 +46,8 @@ export interface RouterDeps {
   menuSessions?: PersistedMap<MenuSession>;
   /** Two-step sign-ins in progress, one per tab (see signIn.ts). */
   signIns?: SignInSessions;
+  /** "Sign in automatically" runs (see autoSignIn.ts); absent means fill only. */
+  autoSignIn?: AutoSignIn;
 }
 
 interface SenderLike {
@@ -100,6 +103,12 @@ const memorySignIns = new SignInSessions();
 
 function signInsOf(deps: RouterDeps): SignInSessions {
   return deps.signIns ?? memorySignIns;
+}
+
+/** The item's summary, asking the desktop again when a worker restart forgot it. */
+async function summaryOf(deps: RouterDeps, uuid: string, url: string): Promise<EntrySummary | undefined> {
+  return deps.session.summaryFor(uuid)
+    ?? (await deps.session.siteLogins(url).catch(() => [])).find(entry => entry.uuid === uuid);
 }
 
 /** The person chose this item: the next step of the sign-in offers only its account. */
@@ -214,13 +223,13 @@ function validGeneratorOptions(value: unknown): GeneratorOptions | undefined {
 function validSettingsPatch(value: unknown): SettingsPatch | undefined {
   if (!isObject(value)) return undefined;
   const patch: SettingsPatch = {};
-  for (const key of ['fieldIcon', 'openMenuOnFocus', 'offerToSave'] as const) {
+  for (const key of ['fieldIcon', 'openMenuOnFocus', 'offerToSave', 'autoSignIn'] as const) {
     if (value[key] !== undefined) {
       if (typeof value[key] !== 'boolean') return undefined;
       patch[key] = value[key] as boolean;
     }
   }
-  for (const key of ['fieldIconOffSites', 'neverSaveSites'] as const) {
+  for (const key of ['fieldIconOffSites', 'neverSaveSites', 'autoSignInOffSites'] as const) {
     if (value[key] !== undefined) {
       if (!Array.isArray(value[key]) || !value[key].every(site => typeof site === 'string' && site.length <= 253)) {
         return undefined;
@@ -358,13 +367,20 @@ async function handleRequest(
       const uuid = boundedString(message.uuid, 128);
       const kind = message.kind === 'login' || message.kind === 'otp' ? message.kind : undefined;
       if (tabId === undefined || !uuid || !kind) throw new Error('Invalid fillTab request');
-      const filled = await deps.filler.fillTab(tabId, uuid, kind);
-      if (filled && kind === 'login') {
-        const tab = await deps.getTab(tabId).catch(() => undefined);
-        const tabUrl = tab?.url && webUrl(tab.url)?.href;
-        if (tabUrl) await notePick(deps, tabId, tabUrl, uuid);
+      const tab = await deps.getTab(tabId).catch(() => undefined);
+      const tabUrl = tab?.url && webUrl(tab.url)?.href;
+      const summary = tabUrl ? await summaryOf(deps, uuid, tabUrl) : undefined;
+      const submit = kind === 'login' && !!tabUrl && !!deps.autoSignIn && await deps.autoSignIn.allowed(tabUrl, summary);
+      const startedAt = Date.now();
+      const outcome = await deps.filler.fillTabDetailed(tabId, uuid, kind, submit);
+      if (outcome.filled && kind === 'login' && tabUrl) {
+        await notePick(deps, tabId, outcome.frameUrl ?? tabUrl, uuid);
+        // Only a fill that was asked to press a button can start a run.
+        if (summary) {
+          await deps.autoSignIn?.picked(tabId, outcome.frameUrl ?? tabUrl, summary, submit ? outcome : { filled: false }, startedAt);
+        }
       }
-      return { filled };
+      return { filled: outcome.filled };
     }
     case 'fillGenerated': {
       const tabId = intInRange(message.tabId, 0, Number.MAX_SAFE_INTEGER);
@@ -434,10 +450,13 @@ async function handlePageEvent(
     case 'fieldsDetected': {
       if (!FORM_INTENTS.has(message.intent as string) || !Array.isArray(message.kinds) || message.kinds.length > 8
         || !message.kinds.every(kind => typeof kind === 'string' && FIELD_KINDS.has(kind))) return false;
-      deps.frames.record({
+      const frame = {
         tabId: context.tabId, frameId: context.frameId, url, origin: context.origin,
         intent: message.intent as FormIntent, kinds: message.kinds as FieldKind[], ts: Date.now(),
-      });
+      };
+      deps.frames.record(frame);
+      // The next step of a sign-in the person started with one pick.
+      await deps.autoSignIn?.fieldsDetected(context.tabId, frame).catch(() => undefined);
       return true;
     }
     case 'loginSubmitted': {
@@ -462,6 +481,7 @@ async function handlePageEvent(
     case 'loginFailed':
       if (boundedString(message.url, 2048) === undefined) return false;
       deps.pipeline.onLoginFailed(context.tabId);
+      await deps.autoSignIn?.failed(context.tabId);
       return true;
     case 'identifierEntered': {
       const username = boundedString(message.username, 2048);
@@ -522,9 +542,18 @@ async function handleMenuMessage(
       // A choice consumes the menu: one token, one fill.
       await menus.delete(token);
       const kind = session.kind === 'otp' ? 'otp' : 'login';
-      const filled = await deps.filler.fillIntoFrame(session.tabId, session.frameId, session.url, uuid, kind);
-      if (filled && kind === 'login') await notePick(deps, session.tabId, session.url, uuid);
-      return filled;
+      const summary = await summaryOf(deps, uuid, session.url);
+      const submit = kind === 'login' && !!deps.autoSignIn && await deps.autoSignIn.allowed(session.url, summary);
+      const startedAt = Date.now();
+      const outcome = await deps.filler.fillFrameDetailed(session.tabId, session.frameId, session.url, uuid, kind, submit);
+      if (outcome.filled && kind === 'login') {
+        await notePick(deps, session.tabId, session.url, uuid);
+        // Only a fill that was asked to press a button can start a run.
+        if (summary) {
+          await deps.autoSignIn?.picked(session.tabId, session.url, summary, submit ? outcome : { filled: false }, startedAt);
+        }
+      }
+      return outcome.filled;
     }
     case 'menuUseGenerated': {
       const password = boundedString(message.password, 512);

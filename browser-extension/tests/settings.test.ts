@@ -14,14 +14,16 @@ function fakeStorage(initial: Record<string, unknown> = {}): SettingsStorage & {
 }
 
 describe('settings', () => {
-  it('defaults: icons and menu on, offer to save, generator length 20', async () => {
+  it('defaults: icons and menu on, offer to save, sign in automatically, generator length 20', async () => {
     const settings = await loadSettings(fakeStorage());
     expect(settings).toEqual({
       fieldIcon: true,
       openMenuOnFocus: true,
       offerToSave: true,
+      autoSignIn: true,
       fieldIconOffSites: [],
       neverSaveSites: [],
+      autoSignInOffSites: [],
       generator: {
         mode: 'password', length: 20, letters: true, digits: true, symbols: true,
         avoidLookAlikes: true, words: 4, separator: '-', capitalize: false,

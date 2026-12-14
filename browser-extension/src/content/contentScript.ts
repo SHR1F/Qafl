@@ -27,6 +27,7 @@ import type { LoginOutcomeWatch } from './detect/submitOutcome';
 import { PageScanner } from './detect/scanner';
 import type { ScanSnapshot } from './detect/scanner';
 import { GestureTracker, fillFields, liveInput, verifyFill } from './fill';
+import { planSubmit, pressOnce } from './autoSubmit';
 import type { FillTarget } from './fill';
 import { startPasskeyRelay } from './passkeyRelay';
 import { attachFieldIcon, closeInlineMenu, openInlineMenu, showSavePrompt } from './ui/index';
@@ -383,7 +384,26 @@ function start() {
     return { scope: document };
   }
 
-  async function runFill(message: Extract<BackgroundEvent, { type: 'fill' | 'fillGenerated' }>): Promise<boolean> {
+  type FillReply = boolean | { filled: boolean; submitted?: 'identifier' | 'password' | 'otp'; stop?: string };
+
+  /**
+   * "Sign in automatically": after a pick filled this step, press its own
+   * Next or Sign in button once, when planSubmit finds that safe. The
+   * submit is recorded first, as a person's would be, so the save prompt
+   * and the outcome watch see it.
+   */
+  async function submitAfterFill(scope: ParentNode, anchor: HTMLInputElement | undefined, written: FillTarget[]):
+  Promise<FillReply> {
+    const filledInputs = written.map(target => liveInput(target.input)).filter((input): input is HTMLInputElement => !!input);
+    const fields = fieldsIn(scope, anchor);
+    const plan = planSubmit(scope, fields, filledInputs);
+    if (!plan.step || plan.stop) return { filled: true, stop: plan.stop ?? 'unknown' };
+    captureSubmit(scope, filledInputs[filledInputs.length - 1]);
+    const pressed = await pressOnce(plan);
+    return pressed ? { filled: true, submitted: plan.step } : { filled: true, stop: 'disabled' };
+  }
+
+  async function runFill(message: Extract<BackgroundEvent, { type: 'fill' | 'fillGenerated' }>): Promise<FillReply> {
     // Popup, menu and keyboard-command fills arrive mediated by the
     // background; that arrival is the external user gesture.
     gestures.markExternalGesture();
@@ -402,7 +422,8 @@ function start() {
     // and write once more with the editing strategy when they did.
     const stuck = await verifyFill(written);
     quietMenu(1000);
-    return stuck;
+    if (!stuck || message.type !== 'fill' || message.submit !== true) return stuck;
+    return submitAfterFill(scope, anchor, written);
   }
 
   chrome.runtime.onMessage.addListener((message: BackgroundEvent, sender, sendResponse) => {

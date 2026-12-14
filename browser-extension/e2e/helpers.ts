@@ -253,6 +253,20 @@ async function serviceWorker(context: import('@playwright/test').BrowserContext)
   return context.waitForEvent('serviceworker', { timeout: 15_000 });
 }
 
+/**
+ * Turn "Sign in automatically" on or off. The fill tests keep it off, so a
+ * pick fills and leaves the form on the page for them to check; the
+ * auto-sign-in tests turn it on.
+ */
+export async function setAutoSignIn(context: import('@playwright/test').BrowserContext, on: boolean): Promise<void> {
+  const worker = await serviceWorker(context);
+  await worker.evaluate(async value => {
+    const data = await chrome.storage.sync.get('settings');
+    const settings = (data.settings ?? {}) as Record<string, unknown>;
+    await chrome.storage.sync.set({ settings: { ...settings, autoSignIn: value } });
+  }, on);
+}
+
 export async function resetPageEvents(context: import('@playwright/test').BrowserContext): Promise<void> {
   const worker = await serviceWorker(context);
   await worker.evaluate(types => {
