@@ -16,10 +16,55 @@
 import type { EntrySummary, PopupHome } from '../shared/contract';
 import { el, type PopupEnv } from './kit';
 import { mountRows, type MountedRows, type RowHandlers } from './results';
+import type { PopupKey } from './strings';
+
+/** The three per-site switches under "Options for {site}". */
+export type SiteOption = 'fieldIcon' | 'offerToSave' | 'autoSignIn';
+
+export interface SiteOptions {
+  /** Each switch as it stands for this site (on = Qafl does it here). */
+  values: Record<SiteOption, boolean>;
+  /** Switches whose global setting is off: shown off and not changeable here. */
+  globallyOff: SiteOption[];
+}
 
 export interface HomeHandlers extends RowHandlers {
   onSaveLogin(): void;
   onReportSite?(): void;
+  /** The site's options, when settings are known. */
+  siteOptions?(): SiteOptions | undefined;
+  onSiteOption?(option: SiteOption, on: boolean): void;
+}
+
+const SITE_OPTION_LABELS: Record<SiteOption, PopupKey> = {
+  fieldIcon: 'siteShowIcon',
+  offerToSave: 'siteOfferSave',
+  autoSignIn: 'siteAutoSignIn',
+};
+
+/**
+ * "Options for {site}": the site's own switches, folded under the lists.
+ * Each one adds the site to (or removes it from) a list in Settings.
+ */
+function siteOptionsPanel(site: string, options: SiteOptions, env: PopupEnv, handlers: HomeHandlers): HTMLElement {
+  const panel = el('details', 'site-options');
+  const summary = el('summary', 'site-options-summary', env.t('siteOptionsPrefix'), el('bdi', 'tech', site));
+  panel.append(summary);
+  for (const option of ['fieldIcon', 'offerToSave', 'autoSignIn'] as const) {
+    const input = el('input', 'site-option-toggle');
+    input.type = 'checkbox';
+    input.setAttribute('role', 'switch');
+    input.id = `site-option-${option}`;
+    const globallyOff = options.globallyOff.includes(option);
+    input.checked = !globallyOff && options.values[option];
+    input.disabled = globallyOff;
+    input.addEventListener('change', () => handlers.onSiteOption?.(option, input.checked));
+    const label = el('label', 'site-option', el('span', 'site-option-text', env.t(SITE_OPTION_LABELS[option])), input);
+    label.htmlFor = input.id;
+    if (globallyOff) label.append(el('small', 'site-option-note', env.t('siteOffEverywhere')));
+    panel.append(label);
+  }
+  return panel;
 }
 
 const SECTION_LIMIT = 5;
@@ -78,6 +123,9 @@ export function renderHome(
   section([env.t('otherAccounts')], (home.otherAccounts ?? []).slice(0, SECTION_LIMIT), 'section-other-accounts');
   section([env.t('favorites')], home.favorites.slice(0, SECTION_LIMIT), 'section-favorites');
   section([env.t('recentlyUsed')], home.recent.slice(0, SECTION_LIMIT), 'section-recent');
+
+  const options = home.site ? handlers.siteOptions?.() : undefined;
+  if (home.site && options) container.append(siteOptionsPanel(home.site, options, env, handlers));
 
   if (home.site && handlers.onReportSite) {
     const report = el('button', 'report-site-link', env.t('reportSite'));

@@ -24,7 +24,7 @@ import {
 } from '../shared/contract';
 import { renderDetail } from './detail';
 import { renderGenerator } from './generator';
-import { renderHome, renderSaveForm, type SaveFormData } from './home';
+import { renderHome, renderSaveForm, type SaveFormData, type SiteOption, type SiteOptions } from './home';
 import {
   applySystemTheme,
   clampIndex,
@@ -390,6 +390,8 @@ function render(): void {
         render();
       },
       onReportSite: () => void reportSite(),
+      siteOptions: () => siteOptions(),
+      onSiteOption: (option, on) => void setSiteOption(option, on),
     });
   } else {
     listEl.append(el('div', 'state-card', el('p', 'state-loading', homeError ? t('error') : t('loading'))));
@@ -536,7 +538,7 @@ document.addEventListener('keydown', (event: KeyboardEvent) => {
   }
 
   if (event.key === 'Enter') {
-    if (target?.closest('button')) return;
+    if (target?.closest('button, summary, label, input[type="checkbox"]')) return;
     if (entry) {
       event.preventDefault();
       // Shift+Enter always opens the item's site in a new tab.
@@ -549,7 +551,7 @@ document.addEventListener('keydown', (event: KeyboardEvent) => {
   const openKey = rtl ? 'ArrowLeft' : 'ArrowRight';
   const spaceOpens =
     event.key === ' ' &&
-    (target === searchInput ? !query.trim() : !target?.closest('button, a, input, textarea, select'));
+    (target === searchInput ? !query.trim() : !target?.closest('button, a, input, textarea, select, summary, label'));
   if (event.key === openKey || spaceOpens) {
     if (entry) {
       event.preventDefault();
@@ -557,6 +559,56 @@ document.addEventListener('keydown', (event: KeyboardEvent) => {
     }
   }
 });
+
+const SITE_LISTS: Record<SiteOption, 'fieldIconOffSites' | 'neverSaveSites' | 'autoSignInOffSites'> = {
+  fieldIcon: 'fieldIconOffSites',
+  offerToSave: 'neverSaveSites',
+  autoSignIn: 'autoSignInOffSites',
+};
+const GLOBAL_SWITCH: Record<SiteOption, 'fieldIcon' | 'offerToSave' | 'autoSignIn'> = {
+  fieldIcon: 'fieldIcon',
+  offerToSave: 'offerToSave',
+  autoSignIn: 'autoSignIn',
+};
+
+/** The names a site goes by in the Settings lists: its site and its host. */
+function siteNames(): string[] {
+  const names = new Set<string>();
+  if (home?.site) names.add(home.site);
+  try {
+    const host = new URL(tabUrl).hostname.replace(/^www\./, '');
+    if (host) names.add(host);
+  } catch {
+    // No page in the tab: the site name alone.
+  }
+  return [...names];
+}
+
+function siteOptions(): SiteOptions | undefined {
+  if (!settings || !home?.site) return undefined;
+  const current = settings;
+  const names = siteNames();
+  const options = ['fieldIcon', 'offerToSave', 'autoSignIn'] as const;
+  const values = Object.fromEntries(options.map(option =>
+    [option, !current[SITE_LISTS[option]].some(entry => names.includes(entry))])) as Record<SiteOption, boolean>;
+  return { values, globallyOff: options.filter(option => !current[GLOBAL_SWITCH[option]]) };
+}
+
+/** Turn one of Qafl's behaviours on or off for this site only. */
+async function setSiteOption(option: SiteOption, on: boolean): Promise<void> {
+  if (!settings || !home?.site) return;
+  const key = SITE_LISTS[option];
+  const names = siteNames();
+  const without = settings[key].filter(entry => !names.includes(entry));
+  const next = on ? without : [...without, home.site];
+  try {
+    settings = await request('setSettings', { patch: { [key]: next } });
+    env.toast(t('siteOptionSaved'));
+  } catch {
+    env.toast(t('error'), true);
+    render();
+  }
+}
 
 /**
  * "Report a problem on this site": copy a description of the page's sign-in
