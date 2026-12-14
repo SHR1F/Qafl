@@ -19,7 +19,7 @@ Built on KeePassXC. Your vault is a standard KDBX 4 file that stays on your devi
 <br />
 
 <div align="center">
-  <img src="docs/screenshots/main-night-dark.png" alt="Qafl for Windows in the dark theme: sidebar, item list and item details" width="100%" />
+  <img src="docs/screenshots/desktop/main-dark.png" alt="Qafl for Windows in the dark theme: sidebar, item list and item details" width="100%" />
 </div>
 
 ## What is Qafl?
@@ -48,7 +48,9 @@ Qafl is an independent fork of [KeePassXC](https://keepassxc.org/). It is not af
 
 | Light · English | العربية · right to left |
 | :---: | :---: |
-| ![Qafl for Windows in the light theme](docs/screenshots/main-warm-light.png) | ![Qafl for Windows in Arabic, right to left](docs/screenshots/main-arabic-warm-light.png) |
+| ![Qafl for Windows in the light theme](docs/screenshots/desktop/main-light.png) | ![Qafl for Windows in Arabic, right to left](docs/screenshots/desktop/main-arabic.png) |
+| **Home · dark** | **Settings · light** |
+| ![Qafl Home in the dark theme with what needs attention](docs/screenshots/desktop/home-dark.png) | ![Qafl Settings with search and grouped pages](docs/screenshots/desktop/settings-light.png) |
 
 ## Browser extension
 
@@ -60,9 +62,9 @@ Qafl is an independent fork of [KeePassXC](https://keepassxc.org/). It is not af
 - **One-time codes and passkeys** from your vault, on the page that asks for them.
 - **Your language:** Automatic, English or العربية in Settings. The page's language never decides.
 
-| Popup | Menu in a sign-in field | Popup in Arabic |
+| Popup | Menu: only the account you are signing in to | Popup in Arabic |
 | :---: | :---: | :---: |
-| <img src="browser-extension/docs/screens/after/popup-home-dark.png" alt="Qafl extension popup, dark" width="260" /> | <img src="browser-extension/docs/screens/after/menu-logins-light.png" alt="Qafl menu under an email field" width="300" /> | <img src="browser-extension/docs/screens/after/popup-home-ar.png" alt="Qafl extension popup in Arabic" width="260" /> |
+| <img src="docs/screenshots/extension/popup-dark.png" alt="Qafl extension popup, dark" width="260" /> | <img src="docs/screenshots/extension/menu-account-light.png" alt="Qafl menu offering only the account being signed in to" width="300" /> | <img src="docs/screenshots/extension/popup-arabic.png" alt="Qafl extension popup in Arabic" width="260" /> |
 
 ## Android app
 
@@ -72,9 +74,9 @@ Qafl is an independent fork of [KeePassXC](https://keepassxc.org/). It is not af
 - **Shortcuts:** long-press the app icon for search, new item and generator, or add the Qafl tile to Quick Settings.
 - **No network access at all.** The app doesn't ask for the internet permission. It opens your vault file wherever you keep it, such as a synced folder.
 
-| Vault | Autofill in Arabic |
-| :---: | :---: |
-| <img src="docs/screenshots/android/vault-light.png" alt="Qafl for Android, vault tab" width="260" /> | <img src="docs/screenshots/android/autofill-arabic-dark.png" alt="Qafl for Android autofill sheet in Arabic" width="260" /> |
+| Vault | Safety Check | Unlock in Arabic | Autofill in Arabic |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/android/vault-light.png" alt="Qafl for Android, vault tab" width="200" /> | <img src="docs/screenshots/android/safety-light.png" alt="Qafl for Android, Safety Check" width="200" /> | <img src="docs/screenshots/android/unlock-arabic-dark.png" alt="Qafl for Android unlock screen in Arabic" width="200" /> | <img src="docs/screenshots/android/autofill-arabic-dark.png" alt="Qafl for Android autofill sheet in Arabic" width="200" /> |
 
 ## Download and install
 
