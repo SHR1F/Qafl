@@ -7,21 +7,21 @@ body {
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 main { width: min(680px, calc(100% - 40px)); margin-inline: auto; padding: 30px 0 42px; }
 .page-title { margin-bottom: 21px; display: flex; align-items: center; gap: 12px; }
-.page-title > svg { flex: none; border-radius: 9px; }
+.page-title > svg { flex: none; border-radius: var(--radius); }
 .page-title h1 { font-size: 25px; line-height: 1.2; margin: 0; font-weight: 600; }
-.page-title p { margin: 3px 0 0; color: var(--text-secondary); font-size: 12px; }
+.page-title p { margin: 3px 0 0; color: var(--text-secondary); font-size: var(--text-sm); }
 .card {
-  margin-bottom: 11px; border: 1px solid var(--border-subtle); border-radius: 10px;
+  margin-bottom: 11px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
   background: var(--bg-surface); overflow: hidden;
 }
 .card-title {
-  font-size: 14px; font-weight: 600; margin: 0; padding: 10px 14px;
+  font-size: var(--text-heading); font-weight: 600; margin: 0; padding: 10px 14px;
   background: var(--bg-surface-alt); border-bottom: 1px solid var(--border-subtle);
 }
-.row { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 42px; padding: 8px 14px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: var(--row-h); padding: 8px 14px; }
 .row + .row { border-top: 1px solid var(--border-subtle); }
 .list-heading-row { min-height: 0; padding-bottom: 2px; }
-.list-title { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.list-title { margin: 6px 0 0; font-size: var(--text-sm); font-weight: 600; color: var(--text-secondary); }
 .row-label { color: var(--text-primary); }
 .row-value { color: var(--text-secondary); text-align: end; }
 .clipboard-value { max-width: 340px; }
@@ -31,12 +31,12 @@ main { width: min(680px, calc(100% - 40px)); margin-inline: auto; padding: 30px 
 .setting-toggle:disabled { opacity: .5; cursor: default; }
 .site { overflow-wrap: anywhere; }
 .shortcut-key {
-  font-family: var(--font-mono); font-size: 13px; background: var(--bg-control);
-  border: 1px solid var(--border-subtle); border-radius: 4px; padding: 2px 6px;
+  font-family: var(--font-mono); font-size: var(--text-md); background: var(--bg-control);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-xs); padding: 2px 6px;
 }
 .manage-shortcuts { color: var(--accent-subtle-text); text-decoration: underline; }
 #feedback {
-  position: fixed; bottom: 16px; inset-inline-end: 16px; padding: 8px 12px; border-radius: 8px;
+  position: fixed; bottom: 16px; inset-inline-end: 16px; padding: 8px 12px; border-radius: var(--radius);
   color: var(--danger); background: var(--bg-elevated); border: 1px solid var(--border-strong);
 }
 @media (max-width: 460px) {
@@ -46,14 +46,14 @@ main { width: min(680px, calc(100% - 40px)); margin-inline: auto; padding: 30px 
 
 .row-with-hint { align-items: flex-start; }
 .row-text { display: grid; gap: 4px; min-width: 0; }
-.row-hint { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.5; max-width: 52ch; }
+.row-hint { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); line-height: 1.5; max-width: 52ch; }
 .add-site-controls { display: flex; gap: 8px; align-items: center; }
 .site-input {
-  width: 200px; min-height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px;
+  width: 200px; min-height: var(--control-h); padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius);
   background: var(--bg-surface); color: var(--text-primary); font: inherit;
 }
 .site-input[aria-invalid="true"] { border-color: var(--danger); }
 .language-select {
-  min-height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px;
+  min-height: var(--control-h); padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius);
   background: var(--bg-surface); color: var(--text-primary); font: inherit;
 }

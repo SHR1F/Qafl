@@ -6,15 +6,19 @@ declare global {
   }
 }
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { crest } from '../src/shared/ui';
 
 const master = Object.values(import.meta.glob<string>('../../docs/design/qafl-logo/qafl-app.svg', {
   query: '?raw', import: 'default', eager: true,
 }))[0] ?? '';
-const sources = import.meta.glob<string>(['../src/**/*.ts', '../src/**/*.css', '../src/**/*.html'], {
-  query: '?raw', import: 'default', eager: true,
-});
+// vitest hands CSS imports to tests as empty strings, so style sheets are read from disk.
+const sources = {
+  ...import.meta.glob<string>(['../src/**/*.ts', '../src/**/*.html'], { query: '?raw', import: 'default', eager: true }),
+  ...Object.fromEntries(Object.keys(import.meta.glob('../src/**/*.css'))
+    .map(file => [file, readFileSync(new URL(file, import.meta.url), 'utf8')])),
+};
 
 function shapes(svg: Element): string[] {
   return [...svg.querySelectorAll('rect, circle, path, g')].map(node =>

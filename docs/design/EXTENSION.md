@@ -10,6 +10,23 @@ This is the source of truth for the extension rebuild. It covers what the extens
    The tokens are identity C from DESIGN.md section 18 (warm sand and night teal), letter tiles use its eight-hue palette with cut corners, the popup header, field icon and save card show the approved ق app icon, and the mashrabiya lattice appears only on the locked and setup cards. `tests/tokens.test.ts` checks every text pair at 4.5:1 and every border, ring and dot at 3:1; `e2e/screens.spec.ts` saves a picture of every surface in light, dark and Arabic to `e2e/test-results/screens/`.
 5. **Fast.** The popup is interactive in under 100 ms after the desktop answers. A content-script scan costs under 2 ms per mutation batch.
 
+## One standard for every surface
+
+The popup, the inline menu, the save card and the settings page share one scale, defined once in `src/shared/tokens.css` and checked by `tests/designScale.test.ts`:
+
+| Token | Value | Used for |
+|---|---|---|
+| `--radius-xs` | 4 px | keycaps, small badges |
+| `--radius-sm` | 6 px | quiet text buttons and links |
+| `--radius` | 8 px | controls, rows, inner panels |
+| `--radius-lg` | 12 px | outer surfaces: the menu, the save card, popup panels, settings sections |
+| `--text-xs` / `--text-sm` / `--text-md` | 11 / 12 / 13 px | captions and hints / secondary lines / body |
+| `--text-heading` / `--text-lg` | 14 / 16 px | card and section headings / page titles |
+| `--control-h` / `--control-h-lg` | 32 / 36 px | buttons and fields / the main action of a card or bar |
+| `--row-h` | 44 px | a login row and a settings row: the touch target |
+
+Colours come only from the light and dark token sets (identity C), so every surface switches theme together; Arabic switches direction together through `applyLanguage`. A new surface uses these tokens and no raw corner value.
+
 ## Architecture
 ```
 content scripts ──┐                        ┌── popup (popup.html)
