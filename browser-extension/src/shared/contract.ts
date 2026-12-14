@@ -184,7 +184,7 @@ export type PasskeyRequest = {
 /** Messages between a content script and its own inline-menu or prompt iframe (via the background). */
 export type MenuMessage =
   | { type: 'menuOpen'; token: string; kind: FieldKind; url: string; account?: string }
-  | { type: 'menuSelect'; token: string; uuid: string; isTrusted: boolean }
+  | { type: 'menuSelect'; token: string; uuid: string; isTrusted: boolean; confirmed?: boolean; otherSite?: boolean }
   | { type: 'menuUseGenerated'; token: string; password: string; isTrusted: boolean }
   | { type: 'menuClose'; token: string }
   | { type: 'promptDone'; token: string };

@@ -101,7 +101,7 @@ EntrySummary = { uuid, title, username, url, group, database, hasTotp, hasPasske
 - the user can turn it off per site
 
 **Inline menu**, an iframe of 320 px wide that hangs under the field, flipping above it when there is no room:
-- **login fields:** up to 5 matching logins (rows as in the popup, 44 px), then a divider and "Search Qafl…", which opens the popup
+- **login fields:** up to 5 matching logins (rows as in the popup, 44 px), then a divider and a search box, "Search Qafl…", over the whole vault. Typing anywhere in the menu starts a search; up to 6 results show under the box, the site's own logins first. A result saved for another site carries an "Other site" tag, and choosing it shows a bar, "This login is saved for {saved}. Fill it on {site}?", with **Fill here** and **Cancel**. Only that button sends it, marked as another site's: the background fills it only when confirmed, only on an https page (or one on this computer), only in the page's own frame, and never presses a button for it. Inside a frame from another site, other sites' logins are not offered. Enter in the box takes the highlighted result, else the first; Esc clears the search first, then closes the menu.
 - **new-password fields:** at the top, "Use a strong password", with a preview such as `x7#Kq…` in mono; Enter fills both password fields of a signup or change form. Logins come after it.
 - **one-time-code fields:** the matching item's code, large, with its ring, and "Fill code". Split code boxes fill one digit per box.
 - **locked:** one row "Unlock Qafl to fill", which triggers unlock and refreshes in place

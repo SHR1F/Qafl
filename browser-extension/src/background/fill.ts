@@ -181,6 +181,17 @@ export function siteMatches(entryUrl: string, tabUrl: string): boolean {
  * receive a fill when it is served over https (the top page may be http
  * localhost, in which case its frames are same-origin anyway).
  */
+/** https, or a page on this computer. */
+export function secureFrame(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:'
+      || (parsed.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname));
+  } catch {
+    return false;
+  }
+}
+
 export function crossOriginAllowed(frameUrl: string, topUrl: string): boolean {
   let frame: URL;
   let top: URL;
@@ -261,13 +272,22 @@ export class Filler {
   /** fillIntoFrame, reporting whether the frame pressed its button (submit: true). */
   async fillFrameDetailed(
     tabId: number, frameId: number, frameUrl: string, uuid: string, kind: 'login' | 'otp', submit = false,
+    options: { otherSite?: boolean } = {},
   ): Promise<FillOutcome> {
     let summary = this.deps.session.summaryFor(uuid);
     if (!summary) {
       const logins = await this.deps.session.siteLogins(frameUrl).catch(() => []);
       summary = logins.find(entry => entry.uuid === uuid);
     }
-    if (!summary || !siteMatches(summary.url, frameUrl)) return { filled: false };
+    if (!summary) return { filled: false };
+    if (options.otherSite) {
+      // Confirmed by the person for this page: a login only, on a secure
+      // page, and never pressed for them.
+      if (kind !== 'login' || !secureFrame(frameUrl)) return { filled: false };
+      submit = false;
+    } else if (!siteMatches(summary.url, frameUrl)) {
+      return { filled: false };
+    }
     const secrets = await this.deps.session.entrySecrets(
       uuid, kind === 'otp' ? ['totp'] : ['username', 'password'],
     );

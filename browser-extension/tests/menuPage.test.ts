@@ -11,8 +11,10 @@ let posted: Record<string, unknown>[];
 let sessionKind: 'unlocked' | 'locked' | 'disconnected' = 'unlocked';
 let entries: EntrySummary[] = [];
 let menuMatch: AccountMatch | undefined;
+let searchResults: EntrySummary[] = [];
 type MenuWindow = Window & {
   KeyboardEvent: typeof KeyboardEvent;
+  Event: typeof Event;
   HTMLElement: typeof HTMLElement;
   DOMRect: typeof DOMRect;
 };
@@ -60,6 +62,7 @@ beforeEach(() => {
   posted = [];
   sessionKind = 'unlocked';
   menuMatch = undefined;
+  searchResults = [];
   entries = [entry({ uuid: 'u1' }), entry({ uuid: 'u2', title: 'Other', username: 'bob', hasTotp: true })];
   vi.stubGlobal('chrome', {
     storage: {
@@ -79,6 +82,7 @@ beforeEach(() => {
               protocol: 2, compatibility: 'ok',
             });
           case 'siteLogins': return reply(entries);
+          case 'search': return reply(searchResults);
           case 'menuLogins': return reply(menuMatch ?? { mode: 'open', matches: entries, others: [] });
           case 'secrets': return reply({ uuid: message.uuid, totp: '123456', totpPeriod: 30, totpRemaining: 21 });
           case 'generate': return reply({ password: 'x7#Kq9mZ2w!', strengthBits: 60 });
@@ -100,13 +104,13 @@ function parentMessages(type: string): Record<string, unknown>[] {
 const doc = () => win.document;
 
 describe('inline menu page', () => {
-  it('login kind lists up to 5 logins, then Search Qafl', async () => {
+  it('login kind lists up to 5 logins, then the search box', async () => {
     entries = Array.from({ length: 7 }, (_, i) => entry({ uuid: 'u' + i, username: 'user' + i }));
     await loadMenu('password');
     const rows = doc().querySelectorAll('.entry-row');
     expect(rows.length).toBe(5);
     expect(rows[0].textContent).toContain('user0');
-    expect(doc().body.textContent).toContain('Search Qafl…');
+    expect(doc().querySelector<HTMLInputElement>('#menu-search')!.placeholder).toBe('Search Qafl…');
     expect(parentMessages('qafl:resize').length).toBeGreaterThan(0);
     expect(parentMessages('qafl:resize')[0].token).toBe(TOKEN);
   });
@@ -212,7 +216,7 @@ describe('inline menu page', () => {
     await loadMenu('password');
     expect(doc().documentElement.dir).toBe('rtl');
     expect(doc().documentElement.lang).toBe('ar');
-    expect(doc().body.textContent).toContain('بحث في قفل…');
+    expect(doc().querySelector<HTMLInputElement>('#menu-search')!.placeholder).toBe('بحث في قفل…');
   });
 });
 
@@ -242,7 +246,7 @@ describe('inline menu: the account being signed in to', () => {
     await loadMenu('password');
     expect(doc().querySelector('.account-none')!.textContent).toBe('No saved password for name@example.com');
     expect(doc().querySelectorAll('.entry-row')).toHaveLength(0);
-    expect(doc().body.textContent).toContain('Search Qafl…');
+    expect(doc().querySelector('#menu-search')).not.toBeNull();
     expect(doc().body.textContent).toContain('Qafl will offer to save it');
     const key = (k: string) => doc().dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
     key('ArrowDown');
@@ -265,5 +269,82 @@ describe('inline menu: the account being signed in to', () => {
     const line = doc().querySelector('.account-none')!;
     expect(line.textContent).toBe('لا توجد كلمة مرور محفوظة لـ name@example.com');
     expect(line.querySelector('bdi')!.textContent).toBe('name@example.com');
+  });
+});
+
+describe('inline menu: searching the whole vault', () => {
+  const elsewhere = entry({ uuid: 'far', title: 'Work mail', username: 'carol', url: 'https://mail.example.org/' });
+  const key = (target: EventTarget, k: string) =>
+    target.dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+
+  async function search(text: string) {
+    const input = doc().querySelector<HTMLInputElement>('#menu-search')!;
+    input.value = text;
+    input.dispatchEvent(new win.Event('input', { bubbles: true }));
+    await vi.waitFor(() => expect(doc().querySelector('.search-results')!.children.length).toBeGreaterThan(0));
+    return input;
+  }
+
+  it('a match for this site fills at once; one for another site asks first, naming both sites', async () => {
+    searchResults = [elsewhere];
+    await loadMenu('password');
+    await search('bob');
+    // The site's own login comes from the menu's list even before the vault answers.
+    const rows = () => [...doc().querySelectorAll<HTMLButtonElement>('.result-row')];
+    expect(rows().map(row => row.dataset.uuid)).toEqual(['u2', 'far']);
+    expect(rows()[1].textContent).toContain('Other site');
+    expect(sent).toContainEqual(expect.objectContaining({ type: 'search', query: 'bob' }));
+
+    rows()[1].click();
+    expect(parentMessages('qafl:menu-select')).toHaveLength(0);
+    const question = doc().querySelector('.other-site-question')!;
+    expect(question.textContent).toBe('This login is saved for mail.example.org. Fill it on example.com?');
+    expect([...question.querySelectorAll('bdi.host')].map(host => host.textContent)).toEqual(['mail.example.org', 'example.com']);
+    doc().querySelector<HTMLButtonElement>('.other-site-confirm .confirm-fill')!.click();
+    expect(parentMessages('qafl:menu-select')).toEqual([
+      expect.objectContaining({ uuid: 'far', confirmed: true, otherSite: true }),
+    ]);
+
+    rows()[0].click();
+    expect(parentMessages('qafl:menu-select')[1]).toMatchObject({ uuid: 'u2', confirmed: false });
+    expect(parentMessages('qafl:menu-select')[1].otherSite).toBeUndefined();
+  });
+
+  it('Esc clears the search before it closes the menu; nothing found says so', async () => {
+    await loadMenu('password');
+    const input = await search('zzz');
+    expect(doc().querySelector('.no-results')!.textContent).toBe('Nothing found');
+    key(input, 'Escape');
+    expect(input.value).toBe('');
+    expect(doc().querySelectorAll('.result-row')).toHaveLength(0);
+    expect(parentMessages('qafl:menu-close')).toHaveLength(0);
+    key(input, 'Escape');
+    expect(parentMessages('qafl:menu-close')).toHaveLength(1);
+  });
+
+  it('Enter in the box takes the first result', async () => {
+    await loadMenu('password');
+    const input = await search('alice');
+    key(input, 'Enter');
+    expect(parentMessages('qafl:menu-select')[0]).toMatchObject({ uuid: 'u1' });
+  });
+
+  it('inside a frame from another site, logins saved for other sites are not offered', async () => {
+    searchResults = [elsewhere];
+    await loadMenu('password', '&xframe=idp.example.net&xtop=shop.example.com');
+    await search('carol');
+    expect(doc().querySelectorAll('.result-row')).toHaveLength(0);
+    expect(doc().querySelector('.no-results')).not.toBeNull();
+  });
+
+  it('Arabic: the question keeps both site names whole', async () => {
+    storedLanguage = 'ar';
+    searchResults = [elsewhere];
+    await loadMenu('password');
+    await search('carol');
+    doc().querySelector<HTMLButtonElement>('.result-row')!.click();
+    expect(doc().querySelector('.other-site-question')!.textContent)
+      .toBe('بيانات الدخول هذه محفوظة لـ mail.example.org. هل تملؤها في example.com؟');
+    expect(doc().querySelector('.confirm-fill')!.textContent).toBe('املأ هنا');
   });
 });

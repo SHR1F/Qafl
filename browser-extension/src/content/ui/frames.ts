@@ -80,6 +80,7 @@ export interface FrameMessageData {
   password?: unknown;
   isTrusted?: unknown;
   confirmed?: unknown;
+  otherSite?: unknown;
 }
 
 export function frameData(event: MessageEvent): FrameMessageData | undefined {
