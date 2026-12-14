@@ -128,3 +128,6 @@ add_unit_test(NAME testqaflitemview SOURCES TestQaflItemView.cpp LIBS ${TEST_LIB
 
 # Qafl: Settings audit. Changes every setting and checks it is kept after closing Settings and after a restart.
 add_unit_test(NAME testqaflsettingsaudit SOURCES TestQaflSettingsAudit.cpp LIBS ${TEST_LIBRARIES})
+
+# Qafl: design capture tool for the desktop audits. Skips unless QAFL_SCREENS_OUT is set.
+add_unit_test(NAME testqaflscreens SOURCES TestQaflScreens.cpp LIBS ${TEST_LIBRARIES})
