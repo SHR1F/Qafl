@@ -19,7 +19,7 @@
 <br />
 
 <div align="center">
-  <img src="screenshots/main-night-dark.png" alt="قفل على ويندوز بالمظهر الداكن: الشريط الجانبي وقائمة العناصر وتفاصيل العنصر" width="100%" />
+  <img src="screenshots/desktop/main-dark.png" alt="قفل على ويندوز بالمظهر الداكن: الشريط الجانبي وقائمة العناصر وتفاصيل العنصر" width="100%" />
 </div>
 
 <div dir="rtl">
@@ -50,7 +50,9 @@
 
 | فاتح · English | العربية · من اليمين إلى اليسار |
 | :---: | :---: |
-| ![قفل على ويندوز بالمظهر الفاتح](screenshots/main-warm-light.png) | ![قفل على ويندوز بالعربية](screenshots/main-arabic-warm-light.png) |
+| ![قفل على ويندوز بالمظهر الفاتح](screenshots/desktop/main-light.png) | ![قفل على ويندوز بالعربية](screenshots/desktop/main-arabic.png) |
+| **الرئيسية · داكن** | **الإعدادات · فاتح** |
+| ![الصفحة الرئيسية في قفل بالمظهر الداكن مع ما يحتاج انتباهك](screenshots/desktop/home-dark.png) | ![إعدادات قفل مع البحث والصفحات المرتبة](screenshots/desktop/settings-light.png) |
 
 ## إضافة المتصفح
 
@@ -62,9 +64,9 @@
 - **رموز التحقق لمرة واحدة ومفاتيح المرور** من خزنتك، في الصفحة التي تطلبها.
 - **لغتك أنت:** تلقائي أو English أو العربية من الإعدادات. لغة الصفحة لا تقرر عنك أبدًا.
 
-| النافذة المنبثقة | القائمة داخل حقل تسجيل الدخول | النافذة المنبثقة بالعربية |
+| النافذة المنبثقة | القائمة: الحساب الذي تسجّل الدخول به فقط | النافذة المنبثقة بالعربية |
 | :---: | :---: | :---: |
-| <img src="../browser-extension/docs/screens/after/popup-home-dark.png" alt="النافذة المنبثقة لإضافة قفل بالمظهر الداكن" width="260" /> | <img src="../browser-extension/docs/screens/after/menu-logins-light.png" alt="قائمة قفل تحت حقل البريد الإلكتروني" width="300" /> | <img src="../browser-extension/docs/screens/after/popup-home-ar.png" alt="النافذة المنبثقة لإضافة قفل بالعربية" width="260" /> |
+| <img src="screenshots/extension/popup-dark.png" alt="النافذة المنبثقة لإضافة قفل بالمظهر الداكن" width="260" /> | <img src="screenshots/extension/menu-account-light.png" alt="قائمة قفل تعرض الحساب الذي تسجّل الدخول به فقط" width="300" /> | <img src="screenshots/extension/popup-arabic.png" alt="النافذة المنبثقة لإضافة قفل بالعربية" width="260" /> |
 
 ## تطبيق أندرويد
 
@@ -74,9 +76,9 @@
 - **اختصارات:** اضغط مطولًا على أيقونة التطبيق للبحث أو إضافة عنصر أو المولّد، أو أضف مربع قفل إلى الإعدادات السريعة.
 - **بلا أي اتصال بالشبكة.** التطبيق لا يطلب إذن الإنترنت أصلًا، ويفتح ملف خزنتك من أي مكان تحفظه فيه، كمجلد متزامن.
 
-| الخزنة | الملء التلقائي بالعربية |
-| :---: | :---: |
-| <img src="screenshots/android/vault-light.png" alt="تبويب الخزنة في قفل على أندرويد" width="260" /> | <img src="screenshots/android/autofill-arabic-dark.png" alt="لوحة الملء التلقائي في قفل على أندرويد بالعربية" width="260" /> |
+| الخزنة | فحص الأمان | فتح القفل بالعربية | الملء التلقائي بالعربية |
+| :---: | :---: | :---: | :---: |
+| <img src="screenshots/android/vault-light.png" alt="تبويب الخزنة في قفل على أندرويد" width="200" /> | <img src="screenshots/android/safety-light.png" alt="فحص الأمان في قفل على أندرويد" width="200" /> | <img src="screenshots/android/unlock-arabic-dark.png" alt="شاشة فتح القفل في قفل على أندرويد بالعربية" width="200" /> | <img src="screenshots/android/autofill-arabic-dark.png" alt="لوحة الملء التلقائي في قفل على أندرويد بالعربية" width="200" /> |
 
 ## التنزيل والتثبيت
 
