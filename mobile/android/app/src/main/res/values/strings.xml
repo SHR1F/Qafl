@@ -324,6 +324,7 @@
     <string name="delete_forever_note">This vault has no recycle bin, so it is deleted for good.</string>
     <string name="error_invalid_code">That isn\'t a one-time code secret or otpauth:// link.</string>
     <string name="error_save_failed">The change couldn\'t be made.</string>
+    <string name="toast_edit_dropped">Qafl locked, so your unsaved changes to “%1$s” were not kept</string>
     <string name="toast_saved">Saved</string>
     <string name="toast_merged">Saved, with changes from another device merged in</string>
     <string name="toast_saved_phone">Saved on this phone; it syncs when the file can be reached</string>

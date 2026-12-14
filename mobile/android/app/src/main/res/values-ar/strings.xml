@@ -324,6 +324,7 @@
     <string name="delete_forever_note">لا تحتوي هذه الخزنة على سلة محذوفات، لذا سيُحذف نهائيًا.</string>
     <string name="error_invalid_code">هذا ليس سرًا لرمز لمرة واحدة ولا رابط otpauth://‎.</string>
     <string name="error_save_failed">تعذّر إجراء التغيير.</string>
+    <string name="toast_edit_dropped">أُقفل التطبيق، فلم تُحفظ تغييراتك على «%1$s»</string>
     <string name="toast_saved">حُفظ</string>
     <string name="toast_merged">حُفظ مع دمج تغييرات من جهاز آخر</string>
     <string name="toast_saved_phone">حُفظ على هذا الهاتف؛ سيُزامن عند الوصول إلى الملف</string>
