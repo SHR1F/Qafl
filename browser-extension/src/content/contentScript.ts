@@ -409,7 +409,8 @@ function start() {
     return { scope: document };
   }
 
-  type FillReply = boolean | { filled: boolean; submitted?: 'identifier' | 'password' | 'otp'; stop?: string };
+  type FillReply = boolean
+    | { filled: boolean; submitted?: 'identifier' | 'password' | 'otp'; stop?: string; account?: string; change?: boolean };
 
   /**
    * "Sign in automatically": after a pick filled this step, press its own
@@ -452,6 +453,13 @@ function start() {
     // and write once more with the editing strategy when they did.
     const stuck = await verifyFill(written);
     quietMenu(1000);
+    if (stuck && message.type === 'fillGenerated') {
+      // The account the new password is for, so it can be kept right away.
+      const account = (fields.username?.value ?? '').trim().slice(0, 256);
+      // A form with the current password too changes an existing login.
+      const change = !!fields.password && fields.newPasswords.length > 0;
+      return { filled: true, ...(account ? { account } : {}), ...(change ? { change } : {}) };
+    }
     if (!stuck || message.type !== 'fill' || message.submit !== true) return stuck;
     return submitAfterFill(scope, anchor, written);
   }

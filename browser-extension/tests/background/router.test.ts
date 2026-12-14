@@ -323,6 +323,44 @@ describe('router page events and menu relays', () => {
   });
 });
 
+// Before this change a suggested password lived only in the page until the
+// sign-up succeeded: a failed sign-up or a closed tab lost it for good.
+describe('router: a suggested password is kept at once', () => {
+  async function useGenerated(deps: RouterDeps, token: string, reply: unknown, sendToFrame: ReturnType<typeof setup>['sendToFrame']) {
+    sendToFrame.mockResolvedValue(reply as boolean);
+    await handleMessage({ type: 'menuOpen', token, kind: 'newPassword', url: tabUrl }, contentSender({ frameId: 6 }), deps);
+    return handleMessage({ type: 'menuUseGenerated', token, password: 'Gen-erated-1!', isTrusted: true }, menuSender, deps);
+  }
+
+  it('saves the new password with the account typed in the form', async () => {
+    const { deps, session, sendToFrame } = setup();
+    expect(await useGenerated(deps, 'tok-gen-1', { filled: true, account: 'alice@app.example' }, sendToFrame)).toEqual({ ok: true });
+    expect(session.saveLogin).toHaveBeenCalledExactlyOnceWith({
+      url: tabUrl, username: 'alice@app.example', password: 'Gen-erated-1!', title: 'app.example',
+    });
+  });
+
+  it('keeps nothing on a form that changes an existing password, where saving is off, or when nothing was filled', async () => {
+    const { deps, session, sendToFrame } = setup();
+    await useGenerated(deps, 'tok-gen-2', { filled: true, account: 'alice', change: true }, sendToFrame);
+    await useGenerated(deps, 'tok-gen-3', false, sendToFrame);
+    deps.getSettings = async () => ({ ...DEFAULT_SETTINGS, neverSaveSites: ['app.example'] });
+    await useGenerated(deps, 'tok-gen-4', { filled: true, account: 'alice' }, sendToFrame);
+    deps.getSettings = async () => ({ ...DEFAULT_SETTINGS, offerToSave: false });
+    await useGenerated(deps, 'tok-gen-5', { filled: true, account: 'alice' }, sendToFrame);
+    expect(session.saveLogin).not.toHaveBeenCalled();
+  });
+
+  it('the popup\'s generator fill keeps it too', async () => {
+    const { deps, session, frames, sendToFrame } = setup();
+    frames.record({ tabId: 42, frameId: 0, url: tabUrl, origin: 'https://app.example', intent: 'signup', kinds: ['newPassword'], ts: Date.now() });
+    sendToFrame.mockResolvedValue({ filled: true, account: 'bob' } as unknown as boolean);
+    expect(await handleMessage({ type: 'fillGenerated', tabId: 42, password: 'Gen-erated-2!' }, extensionSender, deps))
+      .toEqual({ ok: true, value: { filled: true } });
+    expect(session.saveLogin).toHaveBeenCalledWith(expect.objectContaining({ username: 'bob', password: 'Gen-erated-2!' }));
+  });
+});
+
 describe('router: the save card\'s choices', () => {
   const promptSender = {
     id: runtimeId, url: extensionOrigin + '/prompt.html', origin: extensionOrigin, frameId: 3, tab: { id: 42, url: tabUrl },

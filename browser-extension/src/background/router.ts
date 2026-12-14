@@ -18,7 +18,7 @@ import type {
   EntrySummary, FieldKind, FormIntent, GeneratorOptions, Reply, RequestName, SaveDraft, SecretField, Settings,
 } from '../shared/contract';
 import { generate } from '../shared/generator';
-import { registrableDomain } from '../shared/psl';
+import { hostOf, registrableDomain } from '../shared/psl';
 import { copyWithAutoClear } from '../shared/clipboard';
 import type { ClipboardTarget } from '../shared/clipboard';
 import type { SettingsPatch } from '../shared/settings';
@@ -129,6 +129,30 @@ Promise<string | undefined> {
   const match = resolveAccount(entries, await (deps.signIns ?? memorySignIns).hints(tabId, url));
   if (match.mode === 'none') return undefined;
   return match.matches[0]?.uuid;
+}
+
+/**
+ * A generated password the person just used goes into the vault at once,
+ * with the account typed in the form, so it is never lost if the sign-up
+ * fails or the tab closes. Not on a form that changes an existing password
+ * (the save card offers to update that login after it succeeds), and only
+ * where Qafl may offer to save. A locked or absent desktop keeps nothing;
+ * the save card still comes after the sign-up.
+ */
+async function keepGenerated(
+  deps: RouterDeps, url: string, password: string, fill: { account?: string; change?: boolean },
+): Promise<void> {
+  if (fill.change || !webUrl(url)) return;
+  const settings = await deps.getSettings().catch(() => undefined);
+  if (!settings?.offerToSave) return;
+  const site = registrableDomain(url);
+  const names = [site, hostOf(url), new URL(url).origin];
+  if (settings.neverSaveSites.some(entry => names.includes(entry))) return;
+  try {
+    await deps.session.saveLogin({ url, username: fill.account ?? '', password, title: site || hostOf(url) });
+  } catch {
+    // Nothing kept; the save card after the sign-up still offers it.
+  }
 }
 
 /** An item's address as a page to open: http(s) only, never javascript:, data: or a file. */
@@ -404,7 +428,9 @@ async function handleRequest(
       const tabId = intInRange(message.tabId, 0, Number.MAX_SAFE_INTEGER);
       const password = boundedString(message.password, 512);
       if (tabId === undefined || !password) throw new Error('Invalid fillGenerated request');
-      return { filled: await deps.filler.fillGenerated(tabId, password) };
+      const result = await deps.filler.fillGeneratedDetailed(tabId, password);
+      if (result.filled && result.frameUrl) await keepGenerated(deps, result.frameUrl, password, result);
+      return { filled: result.filled };
     }
     case 'openInQafl': {
       const uuid = boundedString(message.uuid, 128);
@@ -632,7 +658,9 @@ async function handleMenuMessage(
       if (!password || message.isTrusted !== true) return false;
       if (session.crossOrigin && message.confirmed !== true) return false;
       await menus.delete(token);
-      return deps.filler.fillGeneratedFrame(session.tabId, session.frameId, password);
+      const result = await deps.filler.fillGeneratedFrameDetailed(session.tabId, session.frameId, password);
+      if (result.filled) await keepGenerated(deps, session.url, password, result);
+      return result.filled;
     }
     default:
       return false;

@@ -146,13 +146,16 @@ export class SavePipeline {
     if (existing.some(entry => entry.username === pending.username && entry.password === pending.password)) {
       return; // already saved, unchanged
     }
-    const sameUser = existing.find(entry => entry.username === pending.username);
+    // The login with this username; else a generated password kept before
+    // the account was typed (same password, no username yet).
+    const target = existing.find(entry => entry.username === pending.username)
+      ?? existing.find(entry => !entry.username && entry.password === pending.password);
     const draft: SaveDraft = {
       site,
       url: pending.url,
       username: pending.username,
       password: pending.password,
-      ...(sameUser ? { updateUuid: sameUser.uuid } : {}),
+      ...(target ? { updateUuid: target.uuid } : {}),
     };
     const stored: StoredDraft = { draft, expiresAt: this.now() + DRAFT_TTL_MS };
     await this.deps.storage.set({ [draftKey(tabId)]: stored }).catch(() => {});
