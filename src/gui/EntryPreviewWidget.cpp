@@ -220,6 +220,8 @@ void EntryPreviewWidget::refresh()
             m_ui->entryTabWidget->isTabEnabled(m_selectedTabEntry) ? m_selectedTabEntry : GeneralTabIndex;
         Q_ASSERT(m_ui->entryTabWidget->isTabEnabled(GeneralTabIndex));
         m_ui->entryTabWidget->setCurrentIndex(tabIndex);
+    } else if (m_currentGroup && Qafl::Layout::hideFolderPreview(this)) { // QAFL-HOOK: no KeePassXC folder details in the item pane
+        hide();
     } else if (m_currentGroup) {
         updateGroupHeaderLine();
         updateGroupGeneralTab();

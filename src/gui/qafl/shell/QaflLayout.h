@@ -105,6 +105,9 @@ namespace Qafl::Layout
     QWidget* entryEditorHost(DatabaseWidget* database, Entry* entry, bool create = false);
     void showEntryEditor(DatabaseWidget* database, QWidget* editor);
     void clearEntryPreviewSecrets(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui);
+    // True when the item pane should close instead of showing a folder's KeePassXC details
+    // (no item chosen and no multi-item selection). Folder details are a classic-theme view.
+    bool hideFolderPreview(const EntryPreviewWidget* preview);
     void setEntryPreviewIcon(QLabel* label, const Entry* entry);
     void setEntryPreviewTitle(EntryPreviewWidget* preview,
                               ElidedLabel* label,

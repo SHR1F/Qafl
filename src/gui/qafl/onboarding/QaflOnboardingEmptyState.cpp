@@ -124,7 +124,7 @@ namespace Qafl
                 m_message->setObjectName("qaflEmptyMessage");
                 m_message->setAlignment(Qt::AlignCenter);
                 m_message->setProperty("qaflSecondary", true);
-                layout->addWidget(m_message);
+                layout->addWidget(m_message, 0, Qt::AlignHCenter);
                 m_create = addAction(layout, tr("Add your first login"), "qaflEmptyCreate", "actionEntryNew");
                 m_create->setDefault(true);
                 m_import = addAction(layout, tr("Import from another app"), "qaflEmptyImport", "actionImport");
@@ -239,7 +239,19 @@ namespace Qafl
                     m_message->setText(tr("No items in this group"));
                 }
                 setGeometry(m_view->viewport()->rect());
+                fitMessage();
                 show();
+            }
+
+            // Keep longer messages to a readable line length, wrapped and fully shown, instead of
+            // one line across the whole list.
+            void fitMessage()
+            {
+                const auto margins = layout()->contentsMargins();
+                const int available = (std::max)(Metrics::s(120), width() - margins.left() - margins.right());
+                const int width = (std::min)(available, Metrics::s(440));
+                m_message->setFixedWidth(width);
+                m_message->setFixedHeight(m_message->heightForWidth(width));
             }
 
             DatabaseWidget* const m_database;

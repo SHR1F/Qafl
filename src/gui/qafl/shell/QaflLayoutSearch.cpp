@@ -235,10 +235,10 @@ namespace Qafl::Layout
             return DatabaseWidget::tr("No items in this category.");
         }
         if (Shell::isCodesQuery(query)) {
-            return DatabaseWidget::tr("No one-time codes yet.");
+            return DatabaseWidget::tr("No one-time codes yet. Open a login and choose Add one-time code to set one up.");
         }
         if (Shell::isPasskeysQuery(query)) {
-            return DatabaseWidget::tr("No passkeys yet.");
+            return DatabaseWidget::tr("No passkeys yet. When a website offers to make a passkey, the Qafl browser extension can save it here.");
         }
         return defaultText;
     }

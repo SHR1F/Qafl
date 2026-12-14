@@ -3195,12 +3195,12 @@ Disable safe saves and try again?</source>
         <translation>أُغلقت نافذة الخزنة.</translation>
     </message>
     <message>
-        <source>No one-time codes yet.</source>
-        <translation>لا توجد رموز لمرة واحدة بعد.</translation>
+        <source>No one-time codes yet. Open a login and choose Add one-time code to set one up.</source>
+        <translation>لا توجد رموز لمرة واحدة بعد. افتح تسجيل دخول واختر «أضف رمزًا لمرة واحدة» لإعداده.</translation>
     </message>
     <message>
-        <source>No passkeys yet.</source>
-        <translation>لا توجد مفاتيح مرور بعد.</translation>
+        <source>No passkeys yet. When a website offers to make a passkey, the Qafl browser extension can save it here.</source>
+        <translation>لا توجد مفاتيح مرور بعد. عندما يعرض موقع إنشاء مفتاح مرور، يمكن لإضافة قفل للمتصفح حفظه هنا.</translation>
     </message>
 </context>
 <context>

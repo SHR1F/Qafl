@@ -2519,6 +2519,8 @@ private slots:
         preview->setGroup(group);
         group->setNotes("Example group notes");
         QCoreApplication::processEvents();
+        // Qafl never shows a folder's KeePassXC details in the item pane (round 2 audit).
+        QVERIFY(!preview->findChild<QWidget*>("pageGroup")->isVisible());
 
         widget.entryView()->selectionModel()->clear();
         widget.entryView()->setCurrentEntry(entry);
@@ -2527,13 +2529,7 @@ private slots:
         entry->setNotes("Example entry notes");
         QCoreApplication::processEvents();
 
-        for (const auto name : {"entryUsernameTitleLabel",
-                                "entryPasswordTitleLabel",
-                                "entryExpirationTitleLabel",
-                                "groupAutotypeTitleLabel",
-                                "groupSearchingTitleLabel",
-                                "groupNotesTitleLabel",
-                                "groupShareTypeLabel"}) {
+        for (const auto name : {"entryUsernameTitleLabel", "entryPasswordTitleLabel", "entryExpirationTitleLabel"}) {
             auto label = preview->findChild<QLabel*>(name);
             QVERIFY2(label, name);
             label->ensurePolished();
