@@ -45,6 +45,8 @@
 #endif
 
 #include <QAbstractListModel>
+#include <QHostAddress>
+#include <QUrl>
 #include <QAction>
 #include <QApplication>
 #include <QBoxLayout>
@@ -346,6 +348,10 @@ namespace Qafl::Watchtower
                     if (upgrade) {
                         append(Category::Upgrades, {i, 0, {}, totp, passkey});
                     }
+                    if (!entry.password.isEmpty() && usesPlainHttp(entry.url)) {
+                        append(Category::Upgrades, {i, 0, Text::tr("Website uses http, not https"), false, false});
+                        upgrade = true;
+                    }
                 }
                 const bool lowRecovery = entry.recoveryTotal > 0 && entry.recoveryRemaining <= 2;
                 if (lowRecovery) {
@@ -578,6 +584,36 @@ namespace Qafl::Watchtower
             return Text::tr("Nothing to fix right now");
         }
         return count == 1 ? Text::tr("1 item worth fixing") : Text::tr("%n items worth fixing", nullptr, count);
+    }
+
+    bool usesPlainHttp(const QString& url)
+    {
+        const QUrl parsed(url.trimmed());
+        if (!parsed.isValid() || parsed.scheme().compare(QLatin1String("http"), Qt::CaseInsensitive) != 0) {
+            return false;
+        }
+        const QString host = parsed.host().toLower();
+        if (host.isEmpty() || !host.contains(QLatin1Char('.')) || host == QLatin1String("localhost")
+            || host.endsWith(QLatin1String(".localhost")) || host.endsWith(QLatin1String(".local"))
+            || host.endsWith(QLatin1String(".lan")) || host.endsWith(QLatin1String(".internal"))
+            || host.endsWith(QLatin1String(".home.arpa"))) {
+            return false;
+        }
+        QHostAddress address;
+        if (address.setAddress(host)) {
+            // Any typed IP address is left alone: routers and home servers rarely offer https.
+            return false;
+        }
+        return true;
+    }
+
+    QString httpsVersion(const QString& url)
+    {
+        if (!usesPlainHttp(url)) {
+            return {};
+        }
+        const QString trimmed = url.trimmed();
+        return QStringLiteral("https") + trimmed.mid(trimmed.indexOf(QLatin1Char(':')));
     }
 
     QDateTime passwordChangedAt(const Entry* entry)
