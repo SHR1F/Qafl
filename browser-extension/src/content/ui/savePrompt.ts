@@ -43,7 +43,7 @@ export function showSavePrompt(draft: SaveDraft): void {
   const token = randomToken();
   const iframe = doc.createElement('iframe');
   iframe.title = t(languageOf(doc), 'menuTitle');
-  iframe.src = extensionUrl('prompt.html', { token, lang: languageOf(doc) });
+  iframe.src = extensionUrl('prompt.html', { token });
   iframe.style.cssText = [
     'position: fixed !important',
     'inset: auto',

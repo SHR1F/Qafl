@@ -52,13 +52,20 @@ async function loadMenu(kind: string, extra = '') {
   await vi.waitFor(() => expect(win.document.querySelector('#entries')!.children.length).toBeGreaterThan(0));
 }
 
+let storedLanguage: 'en' | 'ar' | undefined;
+
 beforeEach(() => {
+  storedLanguage = undefined;
   sent = [];
   posted = [];
   sessionKind = 'unlocked';
   menuMatch = undefined;
   entries = [entry({ uuid: 'u1' }), entry({ uuid: 'u2', title: 'Other', username: 'bob', hasTotp: true })];
   vi.stubGlobal('chrome', {
+    storage: {
+      sync: { get: async () => ({ settings: storedLanguage ? { language: storedLanguage } : undefined }) },
+      onChanged: { addListener: () => {}, removeListener: () => {} },
+    },
     runtime: {
       id: 'fixture',
       sendMessage: async (message: Record<string, unknown>) => {
@@ -200,8 +207,9 @@ describe('inline menu page', () => {
     expect(parentMessages('qafl:menu-close')).toHaveLength(1);
   });
 
-  it('Arabic lang param renders RTL with Arabic strings', async () => {
-    await loadMenu('password', '&lang=ar');
+  it('Settings → Language العربية renders RTL with Arabic strings', async () => {
+    storedLanguage = 'ar';
+    await loadMenu('password');
     expect(doc().documentElement.dir).toBe('rtl');
     expect(doc().documentElement.lang).toBe('ar');
     expect(doc().body.textContent).toContain('بحث في قفل…');
@@ -252,7 +260,8 @@ describe('inline menu: the account being signed in to', () => {
 
   it('Arabic: the account names stay whole inside Arabic text', async () => {
     menuMatch = { mode: 'none', basis: 'page', identifier: 'name@example.com', matches: [], others: entries };
-    await loadMenu('password', '&lang=ar');
+    storedLanguage = 'ar';
+    await loadMenu('password');
     const line = doc().querySelector('.account-none')!;
     expect(line.textContent).toBe('لا توجد كلمة مرور محفوظة لـ name@example.com');
     expect(line.querySelector('bdi')!.textContent).toBe('name@example.com');

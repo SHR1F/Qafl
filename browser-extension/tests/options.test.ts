@@ -37,7 +37,7 @@ beforeAll(async () => {
 describe('options page', () => {
   it('shows every spec section', () => {
     const titles = [...document.querySelectorAll('.card-title')].map(t => t.textContent);
-    expect(titles).toEqual(['Autofill', 'Saving', 'Clipboard', 'Shortcuts', 'About']);
+    expect(titles).toEqual(['General', 'Autofill', 'Saving', 'Clipboard', 'Shortcuts', 'About']);
   });
 
   it('round-trips every toggle through setSettings', async () => {
@@ -106,5 +106,28 @@ describe('options page', () => {
     expect(text).toContain('2.8.0');
     expect(text).toContain('Compatible');
     expect(text).toContain('Unlocked');
+  });
+});
+
+describe('options page: language and Sign in automatically', () => {
+  it('Language applies at once: العربية turns the page right-to-left and Arabic, then back', async () => {
+    const select = document.querySelector<HTMLSelectElement>('#language')!;
+    expect([...select.options].map(option => option.value)).toEqual(['auto', 'en', 'ar']);
+    select.value = 'ar';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(document.documentElement.lang).toBe('ar');
+    await vi.waitFor(() => expect(document.querySelector('.card-title')!.textContent).toBe('عام'));
+    const languageSelect = document.querySelector<HTMLSelectElement>('#language')!;
+    languageSelect.value = 'en';
+    languageSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(document.documentElement.dir).toBe('ltr');
+    await vi.waitFor(() => expect(document.querySelector('.card-title')!.textContent).toBe('General'));
+  });
+
+  it('shows the Sign in automatically switch with its explanation', () => {
+    const input = document.querySelector<HTMLInputElement>('#auto-sign-in')!;
+    expect(input.checked).toBe(true);
+    expect(document.querySelector('#auto-sign-in-hint')!.textContent).toContain('never submits sign-up');
   });
 });

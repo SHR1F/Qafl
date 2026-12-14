@@ -17,6 +17,7 @@ import type { GeneratorOptions, Settings } from './contract';
 import { defaultGeneratorOptions } from './generator';
 
 export const DEFAULT_SETTINGS: Settings = {
+  language: 'auto',
   fieldIcon: true,
   openMenuOnFocus: true,
   offerToSave: true,
@@ -69,6 +70,7 @@ function generatorOr(value: unknown): GeneratorOptions {
 export function normalizeSettings(value: unknown): Settings {
   const input = isObject(value) ? value : {};
   return {
+    language: input.language === 'en' || input.language === 'ar' ? input.language : 'auto',
     fieldIcon: boolOr(input.fieldIcon, DEFAULT_SETTINGS.fieldIcon),
     openMenuOnFocus: boolOr(input.openMenuOnFocus, DEFAULT_SETTINGS.openMenuOnFocus),
     offerToSave: boolOr(input.offerToSave, DEFAULT_SETTINGS.offerToSave),

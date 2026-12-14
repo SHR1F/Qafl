@@ -9,6 +9,7 @@ import type {
 } from '../src/shared/contract';
 
 export const SETTINGS: Settings = {
+  language: 'auto',
   fieldIcon: true,
   openMenuOnFocus: false,
   offerToSave: true,

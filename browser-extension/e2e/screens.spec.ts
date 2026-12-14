@@ -17,7 +17,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Frame, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { clickFieldIcon, fixtureUrl, menuFrame, pickMenuLogin, setHostLocked, siteUrl } from './helpers';
+import {
+  clickFieldIcon, fixtureUrl, menuFrame, pickMenuLogin, setHostLocked, setLanguageSetting, siteUrl,
+} from './helpers';
 import { e2eDir, readState } from './state';
 
 /**
@@ -40,6 +42,8 @@ function save(name: string, png: Buffer): void {
 
 async function dress(page: Page, look: Look): Promise<void> {
   await page.emulateMedia({ colorScheme: look === 'dark' ? 'dark' : 'light' });
+  // Settings → Language decides every surface; the page's language never does.
+  await setLanguageSetting(page.context(), look === 'ar' ? 'ar' : 'en');
   if (look === 'ar') {
     await page.addInitScript(() => {
       const scope = globalThis as unknown as { chrome?: { i18n?: { getUILanguage?: () => string } } };
@@ -141,7 +145,12 @@ for (const look of LOOKS) {
   });
 }
 
+test.afterAll(async ({ extContext }) => {
+  await setLanguageSetting(extContext, 'auto');
+});
+
 test('screens: save card and locked popup', async ({ sitePage: page }) => {
+  await setLanguageSetting(page.context(), 'en');
   await page.goto(siteUrl(LOGIN_HOST, '/spa.html'));
   await page.locator('#username').click();
   await page.keyboard.type('screens-' + Date.now() + '@qafl.test');

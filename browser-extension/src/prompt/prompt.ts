@@ -18,6 +18,8 @@ import type { Group, SaveDraft } from '../shared/contract';
 import { crest, icon } from '../shared/ui';
 import { t } from './strings';
 import type { PromptLanguage } from './strings';
+import { applyLanguage, resolveLanguage, watchLanguage } from '../shared/language';
+import { loadSettings } from '../shared/settings';
 
 /**
  * Save/update prompt page (360 px card in an extension-origin iframe).
@@ -29,8 +31,9 @@ import type { PromptLanguage } from './strings';
 
 const params = new URLSearchParams(location.hash.replace(/^#/, ''));
 const token = params.get('token') ?? '';
-const language: PromptLanguage = (params.get('lang')
-  ?? (navigator.language.startsWith('ar') ? 'ar' : 'en')) as PromptLanguage;
+// Settings → Language (Automatic follows the browser); never the page's language.
+let language: PromptLanguage = resolveLanguage('auto');
+let lastDraft: SaveDraft | undefined;
 
 const root = document.querySelector<HTMLElement>('#prompt')!;
 let rendered = false;
@@ -51,8 +54,7 @@ function reportHeight(): void {
 function applyAppearance(): void {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.documentElement.lang = language;
-  document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+  applyLanguage(document, language);
   root.setAttribute('aria-label', t(language, 'promptLabel'));
 }
 
@@ -249,7 +251,10 @@ window.addEventListener('message', event => {
   if (!data || typeof data !== 'object' || data.token !== token) return;
   if (data.type === 'qafl:prompt-draft' && !rendered) {
     const draft = data.draft as SaveDraft | undefined;
-    if (draft && typeof draft.site === 'string') void render(draft).catch(() => status(t(language, 'error')));
+    if (draft && typeof draft.site === 'string') {
+      lastDraft = draft;
+      void render(draft).catch(() => status(t(language, 'error')));
+    }
   }
 });
 
@@ -260,7 +265,16 @@ document.addEventListener('keydown', event => {
   }
 });
 
-applyAppearance();
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(reportHeight).observe(document.body);
-postToParent({ type: 'qafl:prompt-ready' });
-reportHeight();
+void loadSettings().catch(() => undefined).then(stored => {
+  language = resolveLanguage(stored?.language);
+  applyAppearance();
+  if (lastDraft) void render(lastDraft).catch(() => status(t(language, 'error')));
+  postToParent({ type: 'qafl:prompt-ready' });
+  reportHeight();
+  watchLanguage(next => {
+    language = next;
+    applyAppearance();
+    if (lastDraft) void render(lastDraft).catch(() => status(t(language, 'error')));
+  }, language);
+});

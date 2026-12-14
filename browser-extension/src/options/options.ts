@@ -19,7 +19,8 @@ import {
   type SessionState,
   type Settings,
 } from '../shared/contract';
-import type { Language } from '../shared/messages';
+import { applyLanguage, resolveLanguage, watchLanguage, type UiLanguage } from '../shared/language';
+import type { LanguageSetting } from '../shared/contract';
 import { makeTranslator, type OptionsKey, type Translator } from './strings';
 import { crest } from '../shared/ui';
 import { cleanSite } from './sites';
@@ -27,14 +28,14 @@ import { cleanSite } from './sites';
 const main = document.querySelector<HTMLElement>('#settings')!;
 const feedback = document.querySelector<HTMLElement>('#feedback')!;
 
-function detectLanguage(): Language {
-  const ui = (globalThis as { chrome?: { i18n?: { getUILanguage?: () => string } } })
-    .chrome?.i18n?.getUILanguage?.();
-  return (ui ?? navigator.language ?? 'en').toLowerCase().startsWith('ar') ? 'ar' : 'en';
-}
+let language: UiLanguage = resolveLanguage('auto');
+let t: Translator = makeTranslator(language);
 
-const language = detectLanguage();
-const t: Translator = makeTranslator(language);
+function setLanguage(next: UiLanguage): void {
+  language = next;
+  t = makeTranslator(language);
+  applyLanguage(document, language);
+}
 
 let session: SessionState | null = null;
 let settings: Settings | null = null;
@@ -168,6 +169,36 @@ function siteList(
   ];
 }
 
+/** Settings → Language: Automatic (the browser's language), English, العربية. */
+function languageRow(): HTMLElement {
+  const select = el('select', 'language-select');
+  select.id = 'language';
+  const options: Array<[LanguageSetting, string]> = [
+    ['auto', t('languageAuto')], ['en', 'English'], ['ar', 'العربية'],
+  ];
+  for (const [value, label] of options) {
+    const option = el('option', '', label);
+    option.value = value;
+    if (value === 'ar') option.lang = 'ar';
+    if (value === 'en') option.lang = 'en';
+    select.append(option);
+  }
+  select.value = settings?.language ?? 'auto';
+  select.disabled = working || !settings;
+  select.addEventListener('change', () => {
+    const value = select.value as LanguageSetting;
+    // Apply at once; the saved setting re-labels every other open surface.
+    setLanguage(resolveLanguage(value));
+    void patch({ language: value }, 'language');
+  });
+  const label = el('label', '', t('language'));
+  label.htmlFor = 'language';
+  const hint = el('p', 'row-hint', t('languageHint'));
+  hint.id = 'language-hint';
+  select.setAttribute('aria-describedby', hint.id);
+  return el('div', 'row row-with-hint', el('div', 'row-text', label, hint), select);
+}
+
 function commandLabel(command: chrome.commands.Command): string {
   if (command.name === '_execute_action') return t('shortcutOpenPopup');
   if (command.name === 'fill-login') return t('shortcutFillLogin');
@@ -192,6 +223,7 @@ function render(): void {
     el('div', 'page-title-text', el('h1', '', t('settingsTitle')), el('p', '', t('brand'))),
   );
   main.append(pageTitle);
+  main.append(section('general', languageRow()));
 
   main.append(
     section(
@@ -288,8 +320,7 @@ function render(): void {
 }
 
 async function boot(): Promise<void> {
-  document.documentElement.lang = language;
-  document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+  applyLanguage(document, language);
   applyTheme();
   render();
   const [sessionResult, settingsResult] = await Promise.allSettled([
@@ -297,7 +328,14 @@ async function boot(): Promise<void> {
     request('getSettings', {}),
   ]);
   if (sessionResult.status === 'fulfilled') session = sessionResult.value;
-  if (settingsResult.status === 'fulfilled') settings = settingsResult.value;
+  if (settingsResult.status === 'fulfilled') {
+    settings = settingsResult.value;
+    setLanguage(resolveLanguage(settings.language));
+  }
+  watchLanguage(next => {
+    setLanguage(next);
+    render();
+  }, language);
   try {
     commands = (await chrome.commands?.getAll?.()) ?? [];
   } catch {
