@@ -11013,6 +11013,20 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>%Ln more checks passed</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n more to review</source>
+        <translation>
+            <numerusform>%n more to review</numerusform>
+            <numerusform>%n more to review</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) to review</source>
+        <translation>
+            <numerusform>%n item to review</numerusform>
+            <numerusform>%n items to review</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>Qafl::SafetySummary</name>

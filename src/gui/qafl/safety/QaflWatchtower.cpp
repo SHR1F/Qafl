@@ -486,8 +486,11 @@ namespace Qafl::Watchtower
         refreshCleanIcon();
         cleanLayout->addWidget(cleanIcon, 0, Qt::AlignHCenter);
         auto* cleanTitle = label(m_cleanState, Text::tr("Everything looks good"), Type::subtitle);
+        cleanTitle->setObjectName(QStringLiteral("qaflRadarCleanTitle"));
         cleanTitle->setAlignment(Qt::AlignCenter);
         cleanLayout->addWidget(cleanTitle);
+        m_cleanTitle = cleanTitle;
+        m_cleanIcon = cleanIcon;
         m_lastCheckedLabel = label(m_cleanState, {}, Type::caption);
         m_lastCheckedLabel->setObjectName(QStringLiteral("qaflRadarLastChecked"));
         m_lastCheckedLabel->setProperty("qaflSecondary", true);
@@ -1181,10 +1184,38 @@ namespace Qafl::Watchtower
                 attentionCount = m_report.count(Category::Ignored);
             }
         }
-        m_summary->setText(!m_loaded || running  ? Text::tr("Checking vault on this device…")
-                           : clean               ? Text::tr("Everything looks good")
-                           : attentionCount == 1 ? Text::tr("1 item needs attention")
-                                                 : Text::tr("%n items need attention", nullptr, attentionCount));
+        // Lead with the same number as the sidebar badge and Home (weak or reused passwords),
+        // then the other findings, so the three places never seem to disagree.
+        const int worth = qMin(m_report.uniqueAttention, attentionCount);
+        const int review = attentionCount - worth;
+        QString summary;
+        if (worth > 0) {
+            summary = attentionText(worth);
+            if (review > 0) {
+                summary += QStringLiteral(" \u00b7 ") + Text::tr("%n more to review", nullptr, review);
+            }
+        } else {
+            summary = Text::tr("%n item(s) to review", nullptr, attentionCount);
+        }
+        m_summary->setText(!m_loaded || running ? Text::tr("Checking vault on this device…")
+                           : clean              ? Text::tr("Everything looks good")
+                                                : summary);
+        // With no passwords there is nothing to judge yet, so the page says so instead of a green tick.
+        const bool nothingToCheck = clean && m_report.eligible == 0;
+        if (m_cleanTitle) {
+            m_cleanTitle->setText(nothingToCheck ? Text::tr("Nothing to check yet. Add a login and Safety Check will look at it.")
+                                                 : Text::tr("Everything looks good"));
+            m_cleanTitle->setWordWrap(true);
+        }
+        if (m_cleanIcon) {
+            m_cleanIcon->setVisible(!nothingToCheck);
+        }
+        if (m_cleanRecheck) {
+            m_cleanRecheck->setVisible(!nothingToCheck);
+        }
+        if (m_lastCheckedLabel) {
+            m_lastCheckedLabel->setVisible(!nothingToCheck);
+        }
         m_cleanState->setVisible(clean);
         // The clean state already says "Everything looks good" in the middle of the page.
         m_summary->setVisible(!clean);
