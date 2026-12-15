@@ -15,6 +15,7 @@ const alice = entry('uuid-alice', { username: 'alice@example.com' });
 
 let session: SessionState = { connection: { kind: 'disconnected', reason: 'noHost' }, protocol: 2, compatibility: 'unknown' };
 let fake: ReturnType<typeof fakeBackground>;
+let openOptionsPage: ReturnType<typeof vi.fn>;
 
 beforeAll(async () => {
   vi.resetModules();
@@ -32,7 +33,7 @@ beforeAll(async () => {
       return session;
     },
   });
-  installChrome(fake);
+  openOptionsPage = installChrome(fake).openOptionsPage;
   await import('../src/popup/popup');
   await vi.waitFor(() => expect(document.querySelector('#state-action')).toBeTruthy());
 });
@@ -42,16 +43,25 @@ function stateAction(): HTMLButtonElement {
 }
 
 describe('popup connection states', () => {
-  it('disconnected: card with three steps and Try again re-asking the session', async () => {
-    expect(document.body.textContent).toContain('Connect Qafl for desktop');
-    const steps = document.querySelectorAll('.state-steps li');
-    expect(steps).toHaveLength(3);
-    expect(steps[0].textContent).toContain('Install or open Qafl');
-    expect(steps[1].textContent).toContain('Browser & passkeys');
-    expect(steps[2].textContent).toContain('Come back here');
-    const before = fake.calls('getSession').length;
+  it('disconnected: greyed 56 px mark, "Qafl isn\'t running", Try again calls connect, Setup help opens options', async () => {
+    expect(document.body.dataset.state).toBe('disconnected');
+    expect(document.querySelector<HTMLElement>('#popup-shell')?.hidden).toBe(true);
+    expect(document.querySelector<HTMLElement>('#popup-state')?.hidden).toBe(false);
+    const markSvg = document.querySelector('.state-mark-muted svg.qafl-mark')!;
+    expect(markSvg.getAttribute('width')).toBe('56');
+    expect(document.querySelector('.state-title')?.textContent).toBe("Qafl isn't running");
+    expect(document.querySelector('.state-body')?.textContent).toBe('Open the Qafl app on this computer, then try again.');
+    expect(stateAction().textContent).toBe('Try again');
+
+    const help = document.querySelector<HTMLButtonElement>('#state-help')!;
+    expect(help.textContent).toBe('Setup help');
+    help.click();
+    expect(openOptionsPage).toHaveBeenCalledTimes(1);
+
+    const before = fake.calls('connect').length;
     stateAction().click();
-    await vi.waitFor(() => expect(fake.calls('getSession').length).toBeGreaterThan(before));
+    await vi.waitFor(() => expect(fake.calls('connect').length).toBeGreaterThan(before));
+    await vi.waitFor(() => expect(document.querySelector('.row')).toBeTruthy());
   });
 
   it('unassociated: asks to connect this browser to the named database', async () => {
@@ -60,18 +70,20 @@ describe('popup connection states', () => {
       protocol: 2,
       compatibility: 'unknown',
     });
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Connect this browser to Main.kdbx?'));
+    await vi.waitFor(() => expect(document.querySelector('.state-title')?.textContent).toBe('Connect this browser to Main.kdbx?'));
+    const before = fake.calls('connect').length;
     stateAction().click();
-    await vi.waitFor(() => expect(fake.calls('connect')).toHaveLength(1));
+    await vi.waitFor(() => expect(fake.calls('connect').length).toBeGreaterThan(before));
     await vi.waitFor(() => expect(document.querySelector('.row')).toBeTruthy());
     expect(document.querySelector<HTMLInputElement>('#popup-search')?.disabled).toBe(false);
   });
 
-  it('locked: lock glyph, title, and Unlock runs the unlock request', async () => {
+  it('locked: 56 px Qafl mark, title, secondary copy, and Unlock Qafl runs unlock and switches to vault', async () => {
     fake.dispatch({ connection: { kind: 'locked' }, protocol: 2, compatibility: 'ok' });
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Qafl is locked'));
-    expect(document.querySelector('.state-glyph svg')).not.toBeNull();
-    expect(stateAction().textContent).toContain('Unlock Qafl');
+    await vi.waitFor(() => expect(document.querySelector('.state-title')?.textContent).toBe('Qafl is locked'));
+    expect(document.querySelector('.state-mark svg.qafl-mark')?.getAttribute('width')).toBe('56');
+    expect(document.querySelector('.state-body')?.textContent).toBe('Unlock the Qafl app to see your items.');
+    expect(stateAction().textContent).toBe('Unlock Qafl');
     stateAction().click();
     await vi.waitFor(() => expect(fake.calls('unlock')).toHaveLength(1));
     await vi.waitFor(() => expect(document.querySelector('.row')).toBeTruthy());

@@ -18,25 +18,25 @@ import { describe, expect, it, vi } from 'vitest';
 import { fakeBackground, installChrome, mountPopupDom, unlockedSession } from './popupHarness';
 
 describe('the generate-password shortcut', () => {
-  it('opens the popup on the generator, once', async () => {
+  it('opens the popup with the generator in the right pane, once', async () => {
     vi.resetModules();
     mountPopupDom();
     const fake = fakeBackground({ session: () => unlockedSession() });
     installChrome(fake);
-    // The shortcut leaves this flag in storage before it opens the popup.
     const remove = vi.fn(async () => {});
     const chromeStub = (globalThis as unknown as { chrome: Record<string, unknown> }).chrome;
     chromeStub.storage = { local: { get: vi.fn(async () => ({ popupView: 'generator' })), remove } };
     await import('../src/popup/popup');
     await vi.waitFor(() =>
-      expect(document.querySelector('#tab-generator')!.classList.contains('active')).toBe(true));
+      expect(document.querySelector('#open-generator')!.getAttribute('aria-pressed')).toBe('true'),
+    );
     expect(remove).toHaveBeenCalledWith('popupView');
-    await vi.waitFor(() => expect(document.querySelector('#gen-copy')).toBeTruthy());
+    await vi.waitFor(() => expect(document.querySelector('#popup-detail #gen-copy')).toBeTruthy());
   });
 });
 
 describe('the first paint', () => {
-  it('claims no connection state until Qafl answers', async () => {
+  it('shows the shell immediately without flashing skeletons before 150 ms', async () => {
     vi.resetModules();
     mountPopupDom();
     let answer: (() => void) | undefined;
@@ -49,10 +49,10 @@ describe('the first paint', () => {
     installChrome(fake);
     await import('../src/popup/popup');
     await vi.waitFor(() => expect(answer).toBeDefined());
-    // Painted at once (rows-shaped placeholders), with no status claimed yet.
-    expect(document.querySelector('#popup-status')!.hasAttribute('data-status')).toBe(false);
+    expect(document.body.dataset.state).toBe('loading');
+    expect(document.querySelector('#popup-header svg.qafl-mark')).toBeTruthy();
+    expect(document.querySelector('.skeleton-rows')).toBeNull();
     answer!();
-    await vi.waitFor(() => expect(document.querySelector('#popup-status')!.getAttribute('data-status')).toBe('unlocked'));
+    await vi.waitFor(() => expect(document.body.dataset.state).toBe('unlocked'));
   });
 });
-

@@ -89,11 +89,11 @@ async function forceState(page: Page, state: PopupState): Promise<void> {
 async function openPopup(page: Page, look: Look, state: PopupState = 'live'): Promise<void> {
   await dress(page, look);
   await forceState(page, state);
-  // The popup is 360 px wide; its height follows its content up to 560 px.
-  await page.setViewportSize({ width: 360, height: 560 });
+  // The popup is a fixed 680 x 500 px two-pane workspace.
+  await page.setViewportSize({ width: 680, height: 500 });
   await page.goto('chrome-extension://' + readState().extId + '/popup.html');
-  await expect.poll(() => page.locator('#popup-status').getAttribute('data-status'), { timeout: 15_000 })
-    .not.toBeNull();
+  await expect.poll(() => page.locator('body').getAttribute('data-state'), { timeout: 15_000 })
+    .not.toBe('loading');
   await page.waitForTimeout(500);
 }
 
@@ -120,24 +120,26 @@ for (const look of LOOKS) {
   test(`screens: popup (${look})`, async ({ sitePage: page }) => {
     await openPopup(page, look);
     save(`popup-home-${look}`, await page.screenshot());
-    // Keyboard focus: the ring on the search box, then on the first row.
+    // Keyboard focus: visible 2 px accent focus ring in the header.
     await page.keyboard.press('Tab');
     await page.waitForTimeout(200);
     save(`popup-focus-${look}`, await page.screenshot());
-    // An entry: arrow to the first row, open it.
+    // Detail pane: arrow to an item so the right pane renders its details.
     await page.locator('#popup-search').focus();
     await page.keyboard.press('ArrowDown');
-    await page.keyboard.press(look === 'ar' ? 'ArrowLeft' : 'ArrowRight');
-    await expect(page.locator('#popup-detail')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('#popup-detail .detail-title')).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(400);
     save(`popup-detail-${look}`, await page.screenshot());
-    await page.keyboard.press('Escape');
-    await page.locator('#tab-generator').click();
-    await page.waitForTimeout(500);
+    // Generator opens in the right pane via the header icon button.
+    await page.locator('#open-generator').click();
+    await expect(page.locator('#gen-copy')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(400);
     save(`popup-generator-${look}`, await page.screenshot());
+    // Settings opens via the header 3-dot overflow menu.
+    await page.locator('#header-menu-btn').click();
     const [optionsPage] = await Promise.all([
       page.context().waitForEvent('page'),
-      page.locator('#tab-settings').click(),
+      page.locator('#menu-settings').click(),
     ]);
     try {
       await optionsPage.waitForLoadState('domcontentloaded');
@@ -156,7 +158,7 @@ for (const look of LOOKS) {
       const page = await extContext.newPage();
       try {
         await openPopup(page, look, state);
-        await expect(page.locator('#popup-status')).toHaveAttribute('data-status',
+        await expect(page.locator('body')).toHaveAttribute('data-state',
           state === 'empty' ? 'unlocked' : state, { timeout: 15_000 });
         save(`popup-${state}-${look}`, await page.screenshot());
       } finally {
@@ -173,6 +175,7 @@ for (const look of LOOKS) {
     await page.waitForTimeout(400);
     save(`options-${look}`, await page.screenshot());
     save(`logo-options-${look}`, await page.locator('.page-title').screenshot());
+    await page.setViewportSize({ width: 680, height: 500 });
     await page.goto('chrome-extension://' + readState().extId + '/popup.html');
     await page.waitForTimeout(600);
     save(`logo-popup-${look}`, await page.locator('#popup-header, header').first().screenshot());
@@ -250,7 +253,7 @@ for (const look of LOOKS) {
     const popup = await extContext.newPage();
     try {
       await openPopup(popup, look);
-      await expect(popup.locator('#popup-status')).toHaveAttribute('data-status', 'locked', { timeout: 15_000 });
+      await expect(popup.locator('body')).toHaveAttribute('data-state', 'locked', { timeout: 15_000 });
       save(`popup-locked-${look}`, await popup.screenshot());
     } finally {
       await popup.close();

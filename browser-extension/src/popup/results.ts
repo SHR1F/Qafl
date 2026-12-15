@@ -14,7 +14,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import type { EntrySummary } from '../shared/contract';
-import { countdownRing, domainOf, el, icon, tile, type PopupEnv } from './kit';
+import { displayHost, el, siteTile, type PopupEnv } from './kit';
 
 export const ROW_HEIGHT = 52;
 /** Rows are virtualised only beyond this count; search returns at most 50. */
@@ -22,47 +22,8 @@ export const VIRTUALIZE_AT = 50;
 
 export interface RowHandlers {
   onSelect(index: number): void;
-  onOpen(entry: EntrySummary): void;
-}
-
-const rowRingSetters = new WeakMap<SVGSVGElement, (remaining: number, period: number) => void>();
-
-/** Updates every visible row countdown ring from the wall clock (30 s codes). */
-export function tickRowRings(root: ParentNode = document): void {
-  const remaining = 30 - (Math.floor(Date.now() / 1000) % 30);
-  for (const svg of root.querySelectorAll<SVGSVGElement>('.row svg.ring')) {
-    rowRingSetters.get(svg)?.(remaining, 30);
-  }
-}
-
-function actionButton(
-  env: PopupEnv,
-  entry: EntrySummary,
-  field: 'username' | 'password' | 'totp',
-  label: string,
-  withRing: boolean,
-): HTMLButtonElement {
-  const button = el('button', 'row-action');
-  button.type = 'button';
-  button.tabIndex = -1;
-  button.setAttribute('aria-label', label);
-  button.title = label;
-  if (withRing) {
-    const ring = countdownRing(18);
-    rowRingSetters.set(ring.svg, ring.set);
-    button.append(ring.svg, icon('copy', 13));
-    button.classList.add('row-totp');
-  } else {
-    // Username and password get their own pictures, so the two copy
-    // buttons cannot be mistaken for each other.
-    button.append(icon(field === 'username' ? 'user' : 'key', 15));
-  }
-  button.addEventListener('click', event => {
-    event.stopPropagation();
-    if (!event.isTrusted) return;
-    void env.copyField(entry, field).catch(() => env.toast(env.t('copyError'), true));
-  });
-  return button;
+  onActivate?(entry: EntrySummary): void;
+  onCreateQuery?(query: string): void;
 }
 
 export function rowElement(
@@ -72,48 +33,33 @@ export function rowElement(
   env: PopupEnv,
   handlers: RowHandlers,
 ): HTMLElement {
-  const domain = domainOf(entry.url);
-  const caption = [entry.username, domain].filter(Boolean).join(' · ');
+  const host = displayHost(entry.url);
+  const displayTitle = entry.title.trim() || host || entry.username;
+  const subtitle = entry.username || host;
+
   const row = el('div', 'row');
   row.id = `popup-row-${globalIndex}`;
   row.dataset.uuid = entry.uuid;
   row.dataset.index = String(globalIndex);
   row.dataset.selected = String(selected);
+  row.tabIndex = selected ? 0 : -1;
   row.setAttribute('role', 'option');
   row.setAttribute('aria-selected', String(selected));
-  const displayTitle = entry.title || entry.username;
-  const ariaParts = [displayTitle, caption, ...(entry.expired ? [env.t('expired')] : [])].filter(Boolean);
+  const ariaParts = [displayTitle, subtitle !== displayTitle ? subtitle : '', ...(entry.expired ? [env.t('expired')] : [])]
+    .filter(Boolean);
   row.setAttribute('aria-label', ariaParts.join(', '));
 
   const title = el('span', 'row-title', displayTitle);
-  const captionEl = el('span', `row-caption${entry.expired ? ' expired' : ''}`, caption);
-  if (entry.expired) captionEl.title = env.t('expired');
-  const text = el('div', 'row-text', title, captionEl);
+  const usernameEl = el('span', `row-username${entry.expired ? ' expired' : ''}`, subtitle);
+  if (entry.expired) usernameEl.title = env.t('expired');
+  const text = el('div', 'row-text', title, usernameEl);
 
-  const actions = el(
-    'div',
-    'row-actions',
-    actionButton(env, entry, 'username', env.t('copyUsername'), false),
-    actionButton(env, entry, 'password', env.t('copyPassword'), false),
-  );
-  if (entry.hasTotp) {
-    actions.append(actionButton(env, entry, 'totp', env.t('copyCode'), true));
-  }
-  // Fill: the row's main action, shown with the copy buttons on hover (Enter does the same).
-  const fill = el('button', 'row-action row-fill', env.t('fillAction'));
-  fill.type = 'button';
-  fill.tabIndex = -1;
-  fill.addEventListener('click', event => {
-    event.stopPropagation();
-    if (!event.isTrusted) return;
-    void env.fillEntry(entry, 'login').catch(() => env.toast(env.t('fillError'), true));
-  });
-  actions.append(fill);
-
-  row.append(tile(displayTitle), text, actions);
+  row.append(siteTile(entry, 'sm'), text);
   row.addEventListener('click', () => {
-    if (row.dataset.selected === 'true') handlers.onOpen(entry);
-    else handlers.onSelect(globalIndex);
+    handlers.onSelect(globalIndex);
+  });
+  row.addEventListener('dblclick', () => {
+    handlers.onActivate?.(entry);
   });
   return row;
 }
@@ -155,6 +101,7 @@ export function mountRows(
       if (prevRow) {
         prevRow.dataset.selected = 'false';
         prevRow.setAttribute('aria-selected', 'false');
+        prevRow.tabIndex = -1;
       }
     }
     if (nextSelected >= offset && nextSelected < offset + entries.length) {
@@ -162,13 +109,13 @@ export function mountRows(
       if (nextRow) {
         nextRow.dataset.selected = 'true';
         nextRow.setAttribute('aria-selected', 'true');
+        nextRow.tabIndex = 0;
       }
     }
   };
 
   if (entries.length <= VIRTUALIZE_AT) {
     container.replaceChildren(...entries.map((entry, i) => makeRow(entry, i)));
-    tickRowRings(container);
     return {
       ensureVisible(globalIndex: number) {
         const local = globalIndex - offset;
@@ -212,7 +159,6 @@ export function mountRows(
       ...entries.slice(start, end).map((entry, i) => makeRow(entry, start + i)),
       bottomSpacer,
     );
-    tickRowRings(container);
   };
   renderWindow();
   const onScroll = () => {
@@ -264,13 +210,21 @@ export function renderResults(
   selected: number,
   env: PopupEnv,
   handlers: RowHandlers,
+  query = '',
 ): MountedRows {
-  container.className = 'rows';
+  container.className = 'results-list';
   container.setAttribute('role', 'listbox');
   container.setAttribute('aria-label', env.t('vault'));
   if (!entries.length) {
-    container.replaceChildren(el('div', 'no-results', env.t('noResults')));
+    const trimmed = query.trim();
+    const message = el('p', 'no-results-text', env.t('noItemsMatchPrefix'), el('bdi', 'tech', trimmed));
+    const create = el('button', 'text-action create-query-btn', env.t('createQuery', { query: trimmed }));
+    create.type = 'button';
+    create.addEventListener('click', () => handlers.onCreateQuery?.(trimmed));
+    container.replaceChildren(el('div', 'no-results', message, create));
     return { ensureVisible() {}, setSelected() {}, destroy() {} };
   }
-  return mountRows(container, scrollEl, entries, 0, selected, env, handlers);
+  const rowsWrap = el('div', 'rows');
+  container.replaceChildren(rowsWrap);
+  return mountRows(rowsWrap, scrollEl, entries, 0, selected, env, handlers);
 }

@@ -101,8 +101,7 @@ test('the generate-password shortcut opens the popup on the Generator', async ({
   const popup = await context.newPage();
   try {
     await popup.goto('chrome-extension://' + readState().extId + '/popup.html');
-    await expect(popup.locator('#tab-generator')).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
-    await expect(popup.locator('.search-row')).toBeHidden();
+    await expect(popup.locator('#open-generator')).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
     await expect.poll(() => worker.evaluate(async () => (await chrome.storage.local.get('popupView')).popupView ?? null))
       .toBeNull();
   } finally {

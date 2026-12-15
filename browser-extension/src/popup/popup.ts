@@ -22,24 +22,35 @@ import {
   type SessionState,
   type Settings,
 } from '../shared/contract';
-import { renderDetail } from './detail';
+import { clipboardDigest } from '../shared/clipboard';
+import { applyLanguage, resolveLanguage, watchLanguage, type UiLanguage } from '../shared/language';
+import { renderDetail, renderEmptyDetail } from './detail';
 import { renderGenerator } from './generator';
-import { renderHome, renderSaveForm, type SaveFormData, type SiteOption, type SiteOptions } from './home';
+import {
+  homeBuckets,
+  renderHome,
+  renderSaveForm,
+  type SaveFormData,
+  type SiteOption,
+  type SiteOptions,
+} from './home';
 import {
   applySystemTheme,
   clampIndex,
-  domainOf,
+  displayHost,
   el,
   icon,
   mark,
   moveIndex,
+  wirePopoverMenu,
   type PopupEnv,
 } from './kit';
-import { renderResults, tickRowRings, type MountedRows } from './results';
-import { makeTranslator } from './strings';
-import { applyLanguage, resolveLanguage, watchLanguage, type UiLanguage } from '../shared/language';
-import { clipboardDigest } from '../shared/clipboard';
+import { renderResults, type MountedRows } from './results';
 import { renderState, versionCard } from './states';
+import { makeTranslator } from './strings';
+
+const SKELETON_DELAY_MS = 150;
+const SEARCH_DEBOUNCE_MS = 60;
 
 const DEFAULT_GENERATOR: GeneratorOptions = {
   mode: 'password',
@@ -53,25 +64,23 @@ const DEFAULT_GENERATOR: GeneratorOptions = {
   capitalize: true,
 };
 
-const headerEl = document.querySelector<HTMLElement>('#popup-header')!;
+const shellEl = document.querySelector<HTMLElement>('#popup-shell')!;
+const markEl = document.querySelector<HTMLElement>('#popup-mark')!;
+const searchIconEl = document.querySelector<HTMLElement>('#search-icon')!;
 const searchInput = document.querySelector<HTMLInputElement>('#popup-search')!;
-const statusEl = document.querySelector<HTMLElement>('#popup-status')!;
-const bodyEl = document.querySelector<HTMLElement>('#popup-body')!;
+const searchKbd = document.querySelector<HTMLElement>('#search-kbd')!;
+const searchClear = document.querySelector<HTMLButtonElement>('#search-clear')!;
+const generatorBtn = document.querySelector<HTMLButtonElement>('#open-generator')!;
+const newItemBtn = document.querySelector<HTMLButtonElement>('#new-item')!;
+const headerMenuBtn = document.querySelector<HTMLButtonElement>('#header-menu-btn')!;
+const headerMenuEl = document.querySelector<HTMLElement>('#header-menu')!;
+const noticeEl = document.querySelector<HTMLElement>('#popup-notice')!;
+const listPaneEl = document.querySelector<HTMLElement>('#popup-list-pane')!;
 const listEl = document.querySelector<HTMLElement>('#popup-list')!;
 const detailEl = document.querySelector<HTMLElement>('#popup-detail')!;
-const hintsEl = document.querySelector<HTMLElement>('#popup-hints')!;
-const footerEl = document.querySelector<HTMLElement>('#popup-footer')!;
+const stateEl = document.querySelector<HTMLElement>('#popup-state')!;
 const toastEl = document.querySelector<HTMLElement>('#popup-toast')!;
-const vaultTab = document.querySelector<HTMLButtonElement>('#tab-vault')!;
-const generatorTab = document.querySelector<HTMLButtonElement>('#tab-generator')!;
-const settingsTab = document.querySelector<HTMLButtonElement>('#tab-settings')!;
-const newItemButton = document.querySelector<HTMLButtonElement>('#new-item');
-const lockButton = document.querySelector<HTMLButtonElement>('#lock-vault');
-const vaultNameEl = document.querySelector<HTMLElement>('#vault-name');
-const searchRow = document.querySelector<HTMLElement>('.search-row');
 
-// Settings → Language decides (Automatic follows the browser); changing it
-// re-labels this popup at once.
 let language: UiLanguage = resolveLanguage('auto');
 let t = makeTranslator(language);
 let rtl = language === 'ar';
@@ -82,31 +91,46 @@ function setLanguage(next: UiLanguage): void {
   rtl = language === 'ar';
 }
 
+type RightMode = 'detail' | 'generator' | 'save';
+
 let session: SessionState | null = null;
 let settings: Settings | null = null;
 let tabId = -1;
 let tabUrl = '';
-let currentTab: 'vault' | 'generator' = location.hash === '#generator' ? 'generator' : 'vault';
 let home: PopupHome | null = null;
 let homeError = false;
+let loadingComplete = false;
+let showSkeletons = false;
+let skeletonTimer: ReturnType<typeof setTimeout> | undefined;
+
+let rightMode: RightMode = location.hash === '#generator' ? 'generator' : 'detail';
 let query = '';
 let results: EntrySummary[] = [];
+let searching = false;
 let selected = 0;
-let detailEntry: EntrySummary | null = null;
-let detailCleanup: (() => void) | undefined;
-let renderedDetailUuid: string | undefined;
-let generatorRendered = false;
-let showSave = false;
-let saveData: SaveFormData = { site: '', url: '', title: '', username: '', password: '' };
+
 let mounted: MountedRows | undefined;
+let detailCleanup: (() => void) | undefined;
+let stateCleanup: (() => void) | undefined;
+let renderedRightKey: string | undefined;
+let renderedStateKey: string | undefined;
+let saveData: SaveFormData = { site: '', url: '', title: '', username: '', password: '' };
 let firstRowsMarked = false;
+
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let searchSequence = 0;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 let persistTimer: ReturnType<typeof setTimeout> | undefined;
 
+function copiedToast(clearsInSeconds: number): string {
+  return clearsInSeconds > 0 ? t('copiedClears', { seconds: clearsInSeconds }) : t('copied');
+}
+
 const env: PopupEnv = {
   t: (key, values) => t(key, values),
+  get language() {
+    return language;
+  },
   get rtl() {
     return rtl;
   },
@@ -127,9 +151,9 @@ const env: PopupEnv = {
   },
   async copyField(entry, field) {
     const result = await request('copy', { uuid: entry.uuid, field });
-    env.toast(copiedToast(field === 'totp' ? 'code' : field, result.clearsInSeconds));
+    env.toast(copiedToast(result.clearsInSeconds));
   },
-  async copyText(value, kind = 'password') {
+  async copyText(value) {
     await navigator.clipboard.writeText(value);
     let clearsInSeconds = 0;
     try {
@@ -142,7 +166,15 @@ const env: PopupEnv = {
     } catch {
       // Clearing is best effort; copying already succeeded.
     }
-    env.toast(copiedToast(kind, clearsInSeconds));
+    env.toast(copiedToast(clearsInSeconds));
+  },
+  async copyPlainText(value, toastMessage) {
+    try {
+      await navigator.clipboard.writeText(value);
+      env.toast(toastMessage);
+    } catch {
+      env.toast(t('copyError'), true);
+    }
   },
   get supportsShowEntry() {
     return !!session?.features?.some(feature => feature === 'showEntry' || feature === 'show-entry');
@@ -160,7 +192,6 @@ const env: PopupEnv = {
     }
   },
   async fillEntry(entry, kind) {
-    // A login for another site is not filled here: its own site opens and signs in.
     if (kind === 'login' && !env.forThisSite(entry)) {
       await env.openAndFill(entry);
       return;
@@ -182,17 +213,51 @@ const env: PopupEnv = {
       env.toast(t('fillError'), true);
     }
   },
-  openDetail(entry) {
-    detailEntry = entry;
-    render();
+  async openInQafl(uuid) {
+    if (uuid) {
+      try {
+        await request('openInQafl', { uuid });
+        return;
+      } catch {
+        env.toast(t('openInQaflError'), true);
+        return;
+      }
+    }
+    const active = selectedEntry();
+    if (active) {
+      try {
+        await request('openInQafl', { uuid: active.uuid });
+        return;
+      } catch {
+        // Fall back to bringing the desktop window forward when showEntry is unavailable.
+      }
+    }
+    try {
+      await request('unlock', {});
+    } catch {
+      env.toast(t('openInQaflError'), true);
+    }
   },
-  closeDetail() {
-    detailCleanup?.();
-    detailCleanup = undefined;
-    renderedDetailUuid = undefined;
-    detailEntry = null;
-    detailEl.hidden = true;
-    render();
+  openOptions() {
+    if (typeof chrome.runtime?.openOptionsPage === 'function') void chrome.runtime.openOptionsPage();
+    else void chrome.tabs?.create({ url: chrome.runtime.getURL('options.html') });
+  },
+  openSaveForm(prefill) {
+    if (!isUnlocked()) return;
+    const site = prefill?.site ?? home?.site ?? displayHost(tabUrl);
+    const url = prefill?.url ?? tabUrl;
+    const title = prefill?.title ?? site;
+    saveData = { site, url, title, username: '', password: '' };
+    rightMode = 'save';
+    renderedRightKey = undefined;
+    renderRightPane();
+    updateHeaderChrome();
+  },
+  closeRightPane() {
+    rightMode = 'detail';
+    renderedRightKey = undefined;
+    renderRightPane();
+    updateHeaderChrome();
     searchInput.focus();
   },
   async refreshSession() {
@@ -207,6 +272,15 @@ const env: PopupEnv = {
     session = await request('unlock', {});
     await afterSessionChange();
   },
+  async lock() {
+    try {
+      session = await request('lock', {});
+      await afterSessionChange();
+      env.toast(t('vaultLocked'));
+    } catch {
+      env.toast(t('lockError'), true);
+    }
+  },
   persistGenerator(options) {
     if (settings) settings = { ...settings, generator: options };
     clearTimeout(persistTimer);
@@ -220,23 +294,46 @@ const env: PopupEnv = {
   },
 };
 
-/** "Password copied · clears in 30 s": the toast names what was copied. */
-function copiedToast(kind: 'password' | 'username' | 'code' | 'notes', clearsInSeconds: number): string {
-  const key = ({ password: 'passwordCopied', username: 'usernameCopied', code: 'codeCopied', notes: 'notesCopied' } as const)[kind];
-  return clearsInSeconds > 0 ? t(`${key}Clears`, { seconds: clearsInSeconds }) : t(key);
+const headerMenu = wirePopoverMenu(headerMenuBtn, headerMenuEl);
+
+function refreshHeaderMenuItems(): void {
+  headerMenu.setItems([
+    {
+      id: 'menu-open-qafl',
+      label: t('openQafl'),
+      icon: 'external',
+      onSelect: () => void env.openInQafl(),
+    },
+    {
+      id: 'menu-settings',
+      label: t('settings'),
+      icon: 'settings',
+      onSelect: () => env.openOptions(),
+    },
+    {
+      id: 'menu-lock-qafl',
+      label: t('lockQafl'),
+      icon: 'lock',
+      disabled: !isUnlocked(),
+      onSelect: () => void env.lock(),
+    },
+  ]);
 }
 
-/** Rows-shaped placeholders while the first answer from Qafl is on its way. */
-function loadingSkeleton(): HTMLElement {
-  const rows = el('div', 'skeleton-rows');
-  rows.setAttribute('role', 'status');
-  rows.setAttribute('aria-busy', 'true');
-  rows.setAttribute('aria-label', t('loading'));
-  for (let i = 0; i < 3; i++) {
-    rows.append(el('div', 'skeleton-row', el('span', 'skeleton-tile'),
-      el('span', 'skeleton-lines', el('span', 'skeleton-line'), el('span', 'skeleton-line short'))));
-  }
-  return rows;
+function isUnlocked(): boolean {
+  return session?.connection.kind === 'unlocked';
+}
+
+function flatRows(): EntrySummary[] {
+  if (query.trim()) return session?.protocol === 1 ? [] : results;
+  if (!home) return [];
+  return homeBuckets(home).flat;
+}
+
+function selectedEntry(): EntrySummary | undefined {
+  const rows = flatRows();
+  if (!rows.length) return undefined;
+  return rows[clampIndex(selected, rows.length)];
 }
 
 function clearMounted(): void {
@@ -244,43 +341,295 @@ function clearMounted(): void {
   mounted = undefined;
 }
 
-function updateSelection(nextIndex: number, scroll = false): void {
-  selected = clampIndex(nextIndex, flatRows().length);
-  mounted?.setSelected(selected);
-  if (scroll) mounted?.ensureVisible(selected);
-  const active = flatRows()[selected];
-  searchInput.setAttribute('aria-activedescendant', active ? `popup-row-${selected}` : '');
-}
-
-function hasTextSelection(target: HTMLElement | null): boolean {
-  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-    return target.selectionStart !== null && target.selectionEnd !== null
-      && target.selectionStart !== target.selectionEnd;
-  }
-  return !!window.getSelection()?.toString();
-}
-
-function isUnlocked(): boolean {
-  return session?.connection.kind === 'unlocked';
-}
-
-async function afterSessionChange(): Promise<void> {
-  clearMounted();
+function clearDetail(): void {
   detailCleanup?.();
   detailCleanup = undefined;
-  renderedDetailUuid = undefined;
-  detailEntry = null;
-  detailEl.hidden = true;
-  showSave = false;
-  results = [];
-  selected = 0;
-  if (isUnlocked()) {
-    await refreshHome();
-  } else {
-    home = null;
+  renderedRightKey = undefined;
+}
+
+function clearState(): void {
+  stateCleanup?.();
+  stateCleanup = undefined;
+  renderedStateKey = undefined;
+}
+
+function listSkeleton(): HTMLElement {
+  const rows = el('div', 'skeleton-rows');
+  rows.setAttribute('role', 'status');
+  rows.setAttribute('aria-busy', 'true');
+  rows.setAttribute('aria-label', t('loading'));
+  for (let i = 0; i < 4; i++) {
+    rows.append(
+      el(
+        'div',
+        'skeleton-row',
+        el('span', 'skeleton-tile'),
+        el('span', 'skeleton-lines', el('span', 'skeleton-line'), el('span', 'skeleton-line short')),
+      ),
+    );
   }
-  render();
-  focusDefault();
+  return rows;
+}
+
+function detailSkeleton(): HTMLElement {
+  return el(
+    'div',
+    'skeleton-detail',
+    el('div', 'skeleton-hero', el('span', 'skeleton-tile lg'), el('span', 'skeleton-lines', el('span', 'skeleton-line'), el('span', 'skeleton-line short'))),
+    el('div', 'skeleton-card', el('span', 'skeleton-line'), el('span', 'skeleton-line short'), el('span', 'skeleton-line')),
+  );
+}
+
+function updateSearchAffordances(): void {
+  const hasText = searchInput.value.length > 0;
+  searchKbd.hidden = hasText;
+  searchClear.hidden = !hasText;
+}
+
+function updateHeaderChrome(): void {
+  const unlocked = isUnlocked();
+  searchInput.disabled = !unlocked;
+  newItemBtn.disabled = !unlocked;
+  generatorBtn.setAttribute('aria-pressed', String(rightMode === 'generator'));
+  generatorBtn.classList.toggle('active', rightMode === 'generator');
+  refreshHeaderMenuItems();
+}
+
+function updateSelection(nextIndex: number, scroll = false, focusRow = false): void {
+  const rows = flatRows();
+  selected = clampIndex(nextIndex, rows.length);
+  mounted?.setSelected(selected);
+  if (scroll) mounted?.ensureVisible(selected);
+  const active = rows[selected];
+  searchInput.setAttribute('aria-activedescendant', active ? `popup-row-${selected}` : '');
+  if (focusRow && active) {
+    listEl.querySelector<HTMLElement>(`#popup-row-${selected}`)?.focus();
+  }
+  renderRightPane();
+}
+
+function renderRightPane(): void {
+  if (!loadingComplete && !session) {
+    if (rightMode === 'generator') {
+      // Wait for settings to avoid rendering twice with wrong defaults.
+      return;
+    }
+    clearDetail();
+    if (showSkeletons) {
+      detailEl.className = 'pane-surface';
+      detailEl.replaceChildren(detailSkeleton());
+    } else {
+      detailEl.replaceChildren();
+    }
+    return;
+  }
+
+  if (rightMode === 'generator') {
+    const key = `generator:${language}`;
+    if (renderedRightKey === key) return;
+    clearDetail();
+    renderedRightKey = key;
+    detailCleanup = renderGenerator(detailEl, env, settings?.generator ?? DEFAULT_GENERATOR);
+    return;
+  }
+
+  if (rightMode === 'save') {
+    const key = `save:${saveData.site}:${saveData.url}:${saveData.title}:${language}`;
+    if (renderedRightKey === key) return;
+    clearDetail();
+    renderedRightKey = key;
+    renderSaveForm(detailEl, env, saveData, {
+      generatorDefaults: () => settings?.generator ?? DEFAULT_GENERATOR,
+      onInput: data => {
+        saveData = data;
+      },
+      onSubmit: async data => {
+        saveData = data;
+        try {
+          await request('saveLogin', {
+            draft: { site: data.site, url: data.url, username: data.username, password: data.password },
+            title: data.title,
+          });
+          rightMode = 'detail';
+          renderedRightKey = undefined;
+          query = '';
+          searchInput.value = '';
+          results = [];
+          searching = false;
+          updateSearchAffordances();
+          env.toast(t('loginSaved'));
+          await refreshHome();
+          selected = clampIndex(selected, flatRows().length);
+          render();
+          searchInput.focus();
+        } catch {
+          env.toast(t('saveError'), true);
+        }
+      },
+      onCancel: () => {
+        env.closeRightPane();
+      },
+    });
+    return;
+  }
+
+  if (!home && !homeError && !query.trim()) {
+    clearDetail();
+    if (showSkeletons) {
+      detailEl.className = 'pane-surface';
+      detailEl.replaceChildren(detailSkeleton());
+    } else {
+      detailEl.replaceChildren();
+    }
+    return;
+  }
+
+  const entry = selectedEntry();
+  if (!entry) {
+    clearDetail();
+    renderedRightKey = `empty:${language}`;
+    renderEmptyDetail(detailEl, env);
+    return;
+  }
+
+  const key = `detail:${entry.uuid}:${env.forThisSite(entry)}:${language}`;
+  if (renderedRightKey === key) return;
+  clearDetail();
+  renderedRightKey = key;
+  detailCleanup = renderDetail(detailEl, entry, env);
+}
+
+function render(): void {
+  applySystemTheme(document.documentElement);
+  updateSearchAffordances();
+
+  // Standalone generator shortcut works even if the vault is locked/disconnected.
+  const lockedNonGenerator = !!session && !isUnlocked() && rightMode !== 'generator';
+
+  if (lockedNonGenerator && session) {
+    document.body.dataset.state = session.connection.kind;
+    headerMenu.close(false);
+    clearMounted();
+    clearDetail();
+    shellEl.hidden = true;
+    stateEl.hidden = false;
+    const stateKey = `${session.connection.kind}:${session.connection.kind === 'unassociated' ? session.connection.databaseName ?? '' : ''}:${language}`;
+    if (renderedStateKey !== stateKey) {
+      clearState();
+      renderedStateKey = stateKey;
+      stateCleanup = renderState(stateEl, session, env, {
+        onSession: async next => {
+          session = next;
+          await afterSessionChange();
+        },
+      });
+    }
+    return;
+  }
+
+  clearState();
+  stateEl.hidden = true;
+  shellEl.hidden = false;
+  document.body.dataset.state = session ? session.connection.kind : 'loading';
+  updateHeaderChrome();
+
+  const card = session ? versionCard(session, env) : null;
+  if (card) {
+    noticeEl.hidden = false;
+    noticeEl.replaceChildren(card);
+  } else {
+    noticeEl.hidden = true;
+    noticeEl.replaceChildren();
+  }
+
+  clearMounted();
+  listEl.removeAttribute('role');
+  listEl.removeAttribute('aria-label');
+  listEl.replaceChildren();
+
+  if (!session) {
+    if (showSkeletons) listEl.append(listSkeleton());
+    renderRightPane();
+    return;
+  }
+
+  if (!isUnlocked()) {
+    // Opened via generator shortcut while vault is locked/disconnected.
+    listEl.append(el('div', 'no-results', el('p', 'no-results-text', t(session.connection.kind === 'locked' ? 'lockedBody' : 'notRunningBody'))));
+    renderRightPane();
+    return;
+  }
+
+  selected = clampIndex(selected, flatRows().length);
+
+  if (query.trim()) {
+    if (session.protocol === 1) {
+      listEl.append(el('div', 'protocol1-notice', t('protocol1Search')));
+    } else if (!searching || results.length > 0) {
+      mounted = renderResults(
+        listEl,
+        listPaneEl,
+        results,
+        selected,
+        env,
+        {
+          onSelect: index => {
+            if (rightMode !== 'detail') {
+              rightMode = 'detail';
+              renderedRightKey = undefined;
+              updateHeaderChrome();
+            }
+            updateSelection(index);
+          },
+          onActivate: entry => void env.fillEntry(entry, 'login'),
+          onCreateQuery: needle => env.openSaveForm({ title: needle }),
+        },
+        query,
+      );
+    }
+  } else if (home) {
+    mounted = renderHome(listEl, listPaneEl, home, selected, env, {
+      onSelect: index => {
+        if (rightMode !== 'detail') {
+          rightMode = 'detail';
+          renderedRightKey = undefined;
+          updateHeaderChrome();
+        }
+        updateSelection(index);
+      },
+      onActivate: entry => void env.fillEntry(entry, 'login'),
+      onSaveLogin: () => env.openSaveForm(),
+      onReportSite: () => void reportSite(),
+      siteOptions: () => siteOptions(),
+      onSiteOption: (option, on) => void setSiteOption(option, on),
+    });
+  } else if (homeError) {
+    listEl.append(el('div', 'no-results', el('p', 'no-results-text', t('loadError'))));
+  } else if (showSkeletons) {
+    listEl.append(listSkeleton());
+  }
+
+  const rows = flatRows();
+  const active = rows[selected];
+  searchInput.setAttribute('aria-activedescendant', active ? `popup-row-${selected}` : '');
+  renderRightPane();
+
+  if (!firstRowsMarked && rows.length > 0) {
+    firstRowsMarked = true;
+    try {
+      performance.mark('qafl:popup-first-rows');
+      performance.measure('qafl:popup-open-to-rows', 'qafl:popup-boot-start', 'qafl:popup-first-rows');
+    } catch {}
+  }
+}
+
+function focusDefault(): void {
+  if (rightMode === 'generator') {
+    document.querySelector<HTMLElement>('#gen-copy')?.focus();
+    return;
+  }
+  if (isUnlocked()) searchInput.focus();
+  else document.querySelector<HTMLElement>('#state-action')?.focus();
 }
 
 async function refreshHome(): Promise<void> {
@@ -292,251 +641,105 @@ async function refreshHome(): Promise<void> {
   }
 }
 
-function flatRows(): EntrySummary[] {
-  if (query.trim()) return session?.protocol === 1 ? [] : results;
-  if (!home) return [];
-  return [
-    ...home.forSite,
-    ...(home.otherAccounts ?? []).slice(0, 5),
-    ...home.favorites.slice(0, 5),
-    ...home.recent.slice(0, 5),
-  ];
-}
-
-function updateStatus(): void {
-  if (!session) {
-    // Not known yet (the popup paints before Qafl answers): claim no state.
-    delete statusEl.dataset.status;
-    statusEl.removeAttribute('title');
-    statusEl.setAttribute('aria-label', t('loading'));
-    searchInput.disabled = true;
-    return;
+async function afterSessionChange(): Promise<void> {
+  loadingComplete = true;
+  if (skeletonTimer !== undefined) {
+    clearTimeout(skeletonTimer);
+    skeletonTimer = undefined;
   }
-  const kind = session.connection.kind;
-  const label =
-    kind === 'unlocked'
-      ? t('statusUnlocked')
-      : kind === 'locked'
-        ? t('statusLocked')
-        : kind === 'unassociated'
-          ? t('statusUnassociated')
-          : t('statusDisconnected');
-  statusEl.dataset.status = kind;
-  statusEl.title = label;
-  statusEl.setAttribute('aria-label', label);
-  searchInput.disabled = !isUnlocked();
-  // The open vault's name (the first database), and a lock button while it is open.
-  const databases = session?.connection.kind === 'unlocked' ? session.connection.databases : [];
-  if (vaultNameEl) {
-    vaultNameEl.textContent = databases[0] ?? 'Qafl';
-    vaultNameEl.title = databases.join(', ');
-  }
-  if (lockButton) lockButton.hidden = !isUnlocked();
-  if (newItemButton) newItemButton.disabled = !isUnlocked();
-}
-
-function updateHints(): void {
-  hintsEl.hidden = !(currentTab === 'vault' && !detailEntry && document.activeElement === searchInput);
-}
-
-function focusDefault(): void {
-  if (currentTab !== 'vault') return;
-  if (isUnlocked()) searchInput.focus();
-  else document.querySelector<HTMLElement>('#state-action')?.focus();
-}
-
-function render(): void {
-  applySystemTheme(document.documentElement);
-  updateStatus();
-  vaultTab.setAttribute('aria-selected', String(currentTab === 'vault'));
-  generatorTab.setAttribute('aria-selected', String(currentTab === 'generator'));
-  settingsTab.setAttribute('aria-selected', 'false');
-  vaultTab.classList.toggle('active', currentTab === 'vault');
-  generatorTab.classList.toggle('active', currentTab === 'generator');
-
-  if (searchRow) searchRow.hidden = currentTab === 'generator';
-  if (currentTab === 'generator') {
-    clearMounted();
-    detailCleanup?.();
-    detailCleanup = undefined;
-    detailEl.hidden = true;
-    listEl.hidden = false;
-    if (!generatorRendered) {
-      generatorRendered = true;
-      renderGenerator(listEl, env, settings?.generator ?? DEFAULT_GENERATOR);
-    }
-    updateHints();
-    return;
-  }
-
-  listEl.hidden = false;
-  if (detailEntry) {
-    clearMounted();
-    listEl.hidden = true;
-    detailEl.hidden = false;
-    detailEl.className = rtl ? 'detail detail-rtl' : 'detail';
-    detailEl.setAttribute('role', 'dialog');
-    detailEl.setAttribute('aria-label', detailEntry.title || detailEntry.username);
-    if (renderedDetailUuid !== detailEntry.uuid) {
-      detailCleanup?.();
-      renderedDetailUuid = detailEntry.uuid;
-      detailCleanup = renderDetail(detailEl, detailEntry, env);
-    }
-    updateHints();
-    return;
-  }
-  detailCleanup?.();
-  detailCleanup = undefined;
-  renderedDetailUuid = undefined;
-  detailEl.hidden = true;
-
+  showSkeletons = false;
   clearMounted();
-  listEl.removeAttribute('role');
-  listEl.removeAttribute('aria-label');
-  listEl.replaceChildren();
-
-  if (!session) {
-    listEl.append(loadingSkeleton());
-    updateHints();
-    return;
-  }
-
-  const card = versionCard(session, env);
-
-  if (!isUnlocked()) {
-    const wrap = el('div', 'state-host');
-    renderState(wrap, session, env);
-    listEl.append(wrap);
-    if (card) listEl.prepend(card);
-    updateHints();
-    return;
-  }
-
-  if (showSave) {
-    renderSaveForm(listEl, env, saveData, {
-      onInput: data => {
-        saveData = data;
-      },
-      onSubmit: async data => {
-        saveData = data;
-        try {
-          await request('saveLogin', {
-            draft: { site: data.site, url: data.url, username: data.username, password: data.password },
-            title: data.title,
-          });
-          showSave = false;
-          env.toast(t('loginSaved'));
-          await refreshHome();
-          selected = clampIndex(selected, flatRows().length);
-          render();
-          searchInput.focus();
-        } catch {
-          env.toast(t('saveError'), true);
-        }
-      },
-      onCancel: () => {
-        showSave = false;
-        render();
-        searchInput.focus();
-      },
-    });
-    if (card) listEl.prepend(card);
-    updateHints();
-    return;
-  }
-
-  selected = clampIndex(selected, flatRows().length);
-  if (query.trim()) {
-    if (session.protocol === 1) {
-      listEl.append(el('div', 'protocol1-notice', t('protocol1Search')));
-    } else {
-      mounted = renderResults(listEl, bodyEl, results, selected, env, {
-        onSelect: index => {
-          updateSelection(index);
-          searchInput.focus();
-        },
-        onOpen: entry => env.openDetail(entry),
-      });
-    }
-  } else if (home) {
-    mounted = renderHome(listEl, bodyEl, home, selected, env, {
-      onSelect: index => {
-        updateSelection(index);
-        searchInput.focus();
-      },
-      onOpen: entry => env.openDetail(entry),
-      onSaveLogin: () => {
-        const site = home?.site ?? domainOf(tabUrl);
-        saveData = { site, url: tabUrl, title: site, username: '', password: '' };
-        showSave = true;
-        render();
-      },
-      onReportSite: () => void reportSite(),
-      siteOptions: () => siteOptions(),
-      onSiteOption: (option, on) => void setSiteOption(option, on),
-    });
+  clearDetail();
+  clearState();
+  if (!isUnlocked() && rightMode === 'save') rightMode = 'detail';
+  results = [];
+  searching = false;
+  selected = 0;
+  if (isUnlocked()) {
+    await refreshHome();
   } else {
-    listEl.append(homeError ? el('div', 'state-card', el('p', 'state-loading', t('loadError'))) : loadingSkeleton());
+    home = null;
   }
-
-  if (card) listEl.prepend(card);
-  const rows = flatRows();
-  const active = rows[selected];
-  searchInput.setAttribute('aria-activedescendant', active ? `popup-row-${selected}` : '');
-  tickRowRings(document);
-  updateHints();
-  if (!firstRowsMarked && rows.length > 0) {
-    firstRowsMarked = true;
-    try {
-      performance.mark('qafl:popup-first-rows');
-      performance.measure('qafl:popup-open-to-rows', 'qafl:popup-boot-start', 'qafl:popup-first-rows');
-    } catch {}
-  }
-}
-
-function switchTab(tab: 'vault' | 'generator'): void {
-  currentTab = tab;
-  if (tab === 'vault') generatorRendered = false;
   render();
-  if (tab === 'vault') focusDefault();
-  else document.querySelector<HTMLElement>('#gen-copy')?.focus();
+  focusDefault();
 }
 
 async function runSearch(needle: string): Promise<void> {
   const mine = ++searchSequence;
-  if (session?.protocol === 1) return;
+  if (session?.protocol === 1) {
+    searching = false;
+    render();
+    return;
+  }
   try {
     const found = await request('search', { query: needle, limit: 50 });
     if (mine !== searchSequence || query.trim() !== needle) return;
     results = found;
+    searching = false;
     selected = 0;
+    renderedRightKey = undefined;
     render();
   } catch {
-    if (mine === searchSequence) env.toast(t('searchError'), true);
+    if (mine === searchSequence) {
+      searching = false;
+      env.toast(t('searchError'), true);
+      render();
+    }
   }
+}
+
+function clearSearchQuery(): void {
+  query = '';
+  searchInput.value = '';
+  searchSequence++;
+  clearTimeout(searchTimer);
+  searching = false;
+  results = [];
+  selected = 0;
+  renderedRightKey = undefined;
+  updateSearchAffordances();
+  render();
+  searchInput.focus();
 }
 
 function onSearchInput(): void {
   query = searchInput.value;
-  if (currentTab !== 'vault') {
-    currentTab = 'vault';
-    generatorRendered = false;
-  }
+  updateSearchAffordances();
   clearTimeout(searchTimer);
   const needle = query.trim();
   if (!needle) {
+    searchSequence++;
+    searching = false;
     results = [];
     selected = 0;
+    renderedRightKey = undefined;
     render();
     return;
   }
-  selected = 0;
-  render();
-  searchTimer = setTimeout(() => void runSearch(needle), 60);
+  if (rightMode !== 'detail') {
+    rightMode = 'detail';
+    renderedRightKey = undefined;
+    updateHeaderChrome();
+  }
+  if (session?.protocol === 1) {
+    searching = false;
+    render();
+    return;
+  }
+  searching = true;
+  searchTimer = setTimeout(() => void runSearch(needle), SEARCH_DEBOUNCE_MS);
+}
+
+function hasTextSelection(target: HTMLElement | null): boolean {
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+    return target.selectionStart !== null && target.selectionEnd !== null
+      && target.selectionStart !== target.selectionEnd;
+  }
+  return !!window.getSelection()?.toString();
 }
 
 function copySelected(field: 'username' | 'password' | 'totp'): void {
-  const entry = detailEntry ?? flatRows()[selected];
+  const entry = selectedEntry();
   if (!entry) return;
   if (field === 'totp' && !entry.hasTotp) return;
   void env.copyField(entry, field).catch(() => env.toast(t('copyError'), true));
@@ -544,115 +747,107 @@ function copySelected(field: 'username' | 'password' | 'totp'): void {
 
 document.addEventListener('keydown', (event: KeyboardEvent) => {
   const target = event.target instanceof HTMLElement ? event.target : null;
-  const inField = !!target?.closest('input, textarea, select');
-  const ctrl = event.ctrlKey && !event.metaKey && !event.altKey;
+  const inEditable = !!target?.closest('input:not([type="checkbox"]):not([type="range"]), textarea, select');
+  const inMenu = !!target?.closest('[role="menu"]');
+  const mod = (event.ctrlKey || event.metaKey) && !event.altKey;
 
-  if (detailEntry) {
-    const backKey = rtl ? 'ArrowRight' : 'ArrowLeft';
-    if (event.key === 'Escape' || event.key === backKey) {
-      event.preventDefault();
-      env.closeDetail();
-      return;
-    }
-    if (ctrl) {
-      const key = event.key.toLowerCase();
-      if (key === 'c') {
-        if (hasTextSelection(target)) return;
-        event.preventDefault();
-        copySelected('password');
-      }
-      else if (key === 'b') { event.preventDefault(); copySelected('username'); }
-      else if (key === 't') { event.preventDefault(); copySelected('totp'); }
-    }
-    return;
-  }
+  if (inMenu) return;
 
-  if (event.key === '/' && !inField && !event.ctrlKey && !event.metaKey && !event.altKey) {
+  if (event.key === '/' && !inEditable && !event.ctrlKey && !event.metaKey && !event.altKey && isUnlocked()) {
     event.preventDefault();
-    if (currentTab !== 'vault') switchTab('vault');
-    else searchInput.focus();
+    searchInput.focus();
     return;
   }
 
   if (event.key === 'Escape') {
-    if (currentTab !== 'vault') {
-      window.close();
-      return;
-    }
     event.preventDefault();
-    if (showSave) {
-      showSave = false;
-      render();
-      searchInput.focus();
+    if (rightMode === 'save' || rightMode === 'generator') {
+      env.closeRightPane();
       return;
     }
     if (query) {
-      query = '';
-      searchInput.value = '';
-      searchSequence++;
-      clearTimeout(searchTimer);
-      results = [];
-      selected = 0;
-      render();
-      searchInput.focus();
+      clearSearchQuery();
       return;
     }
     window.close();
     return;
   }
 
-  if (currentTab !== 'vault') return;
-  if (showSave) {
-    if (event.key === 'Enter' && target?.closest('form')) {
+  if (!isUnlocked()) return;
+
+  if (rightMode === 'save') {
+    if (event.key === 'Enter' && target?.closest('#save-form') && !target.closest('button')) {
       event.preventDefault();
       document.querySelector<HTMLButtonElement>('#save-submit')?.click();
     }
     return;
   }
-  if (!isUnlocked()) return;
 
   const rows = flatRows();
   const entry = rows[selected];
+  const inListOrSearch = target === searchInput || !!target?.closest('.row');
 
-  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+  if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && inListOrSearch) {
     if (!rows.length) return;
     event.preventDefault();
-    updateSelection(moveIndex(selected, rows.length, event.key === 'ArrowDown' ? 1 : -1), true);
-    searchInput.focus();
+    if (rightMode !== 'detail') {
+      rightMode = 'detail';
+      renderedRightKey = undefined;
+      updateHeaderChrome();
+    }
+    const nextIdx = moveIndex(selected, rows.length, event.key === 'ArrowDown' ? 1 : -1);
+    updateSelection(nextIdx, true, target !== searchInput);
     return;
   }
 
-  if (ctrl) {
+  if (mod) {
     const key = event.key.toLowerCase();
     if (key === 'c') {
       if (hasTextSelection(target)) return;
-      event.preventDefault();
-      copySelected('password');
+      if (rightMode === 'detail' && entry) {
+        event.preventDefault();
+        copySelected('password');
+      }
       return;
     }
-    if (key === 'b') { event.preventDefault(); copySelected('username'); return; }
-    if (key === 't') { event.preventDefault(); copySelected('totp'); return; }
+    if (key === 'b' && rightMode === 'detail' && entry) {
+      event.preventDefault();
+      copySelected('username');
+      return;
+    }
+    if (key === 't' && rightMode === 'detail' && entry) {
+      event.preventDefault();
+      copySelected('totp');
+      return;
+    }
   }
 
-  if (event.key === 'Enter') {
-    if (target?.closest('button, summary, label, input[type="checkbox"]')) return;
+  if (event.key === 'Enter' && inListOrSearch) {
+    if (target?.closest('button, a, summary, label, input[type="checkbox"]')) return;
     if (entry) {
       event.preventDefault();
-      // Shift+Enter always opens the item's site in a new tab.
       if (event.shiftKey) void env.openAndFill(entry);
       else void env.fillEntry(entry, 'login');
     }
     return;
   }
 
-  const openKey = rtl ? 'ArrowLeft' : 'ArrowRight';
-  const spaceOpens =
-    event.key === ' ' &&
-    (target === searchInput ? !query.trim() : !target?.closest('button, a, input, textarea, select, summary, label'));
-  if (event.key === openKey || spaceOpens) {
-    if (entry) {
+  const detailKey = rtl ? 'ArrowLeft' : 'ArrowRight';
+  const listKey = rtl ? 'ArrowRight' : 'ArrowLeft';
+  if (event.key === detailKey && inListOrSearch && rightMode === 'detail' && entry) {
+    if (target === searchInput && searchInput.value.length > 0) return;
+    const primary = detailEl.querySelector<HTMLElement>('.detail-fill, .detail-row-action');
+    if (primary) {
       event.preventDefault();
-      env.openDetail(entry);
+      primary.focus();
+    }
+    return;
+  }
+  if (event.key === listKey && !inEditable && target?.closest('#popup-detail') && !target.closest('input[type="range"]')) {
+    const activeRow = listEl.querySelector<HTMLElement>(`#popup-row-${selected}`);
+    if (activeRow) {
+      event.preventDefault();
+      activeRow.focus();
     }
   }
 });
@@ -668,16 +863,11 @@ const GLOBAL_SWITCH: Record<SiteOption, 'fieldIcon' | 'offerToSave' | 'autoSignI
   autoSignIn: 'autoSignIn',
 };
 
-/** The names a site goes by in the Settings lists: its site and its host. */
 function siteNames(): string[] {
   const names = new Set<string>();
   if (home?.site) names.add(home.site);
-  try {
-    const host = new URL(tabUrl).hostname.replace(/^www\./, '');
-    if (host) names.add(host);
-  } catch {
-    // No page in the tab: the site name alone.
-  }
+  const host = displayHost(tabUrl);
+  if (host) names.add(host);
   return [...names];
 }
 
@@ -686,12 +876,12 @@ function siteOptions(): SiteOptions | undefined {
   const current = settings;
   const names = siteNames();
   const options = ['fieldIcon', 'offerToSave', 'autoSignIn'] as const;
-  const values = Object.fromEntries(options.map(option =>
-    [option, !current[SITE_LISTS[option]].some(entry => names.includes(entry))])) as Record<SiteOption, boolean>;
+  const values = Object.fromEntries(
+    options.map(option => [option, !current[SITE_LISTS[option]].some(entry => names.includes(entry))]),
+  ) as Record<SiteOption, boolean>;
   return { values, globallyOff: options.filter(option => !current[GLOBAL_SWITCH[option]]) };
 }
 
-/** Turn one of Qafl's behaviours on or off for this site only. */
 async function setSiteOption(option: SiteOption, on: boolean): Promise<void> {
   if (!settings || !home?.site) return;
   const key = SITE_LISTS[option];
@@ -707,10 +897,6 @@ async function setSiteOption(option: SiteOption, on: boolean): Promise<void> {
   }
 }
 
-/**
- * "Report a problem on this site": copy a description of the page's sign-in
- * structure (no values) for the person to paste into a report. Nothing is sent.
- */
 async function reportSite(): Promise<void> {
   try {
     const { text } = await request('siteReport', { tabId });
@@ -733,33 +919,34 @@ async function updateActiveTab(): Promise<void> {
   }
 }
 
-/** The popup's fixed labels, in the current language. */
 function paintChrome(): void {
   applyLanguage(document, language);
   document.title = t('vault');
+  searchIconEl.replaceChildren(icon('search', 16));
   searchInput.placeholder = t('searchPlaceholder');
   searchInput.setAttribute('aria-label', t('searchPlaceholder'));
   searchInput.setAttribute('role', 'combobox');
   searchInput.setAttribute('aria-autocomplete', 'list');
   searchInput.setAttribute('aria-expanded', 'true');
   searchInput.setAttribute('aria-controls', 'popup-list');
-  vaultTab.textContent = t('vault');
-  generatorTab.textContent = t('generator');
-  settingsTab.replaceChildren(icon('settings', 16), el('span', '', t('settings')));
-  if (newItemButton) newItemButton.replaceChildren(icon('plus', 16), el('span', '', t('newItem')));
-  if (lockButton) {
-    lockButton.replaceChildren(icon('lock', 16));
-    lockButton.setAttribute('aria-label', t('lockVault'));
-    lockButton.title = t('lockVault');
-  }
-  const chip = (key: string, label: string) =>
-    el('span', 'hint-chip', el('kbd', '', key), ` ${label}`);
-  hintsEl.replaceChildren(
-    chip('↑↓', t('move')),
-    chip('Enter', t('fill')),
-    chip(rtl ? '←' : '→', t('details')),
-    chip('Esc', t('clear')),
-  );
+
+  searchClear.replaceChildren(icon('x', 14));
+  searchClear.setAttribute('aria-label', t('clearSearch'));
+  searchClear.title = t('clearSearch');
+
+  generatorBtn.replaceChildren(icon('dice', 16));
+  generatorBtn.setAttribute('aria-label', t('passwordGenerator'));
+  generatorBtn.title = t('passwordGenerator');
+
+  newItemBtn.replaceChildren(icon('plus', 16));
+  newItemBtn.setAttribute('aria-label', t('newItem'));
+  newItemBtn.title = t('newItem');
+
+  headerMenuBtn.replaceChildren(icon('more', 16));
+  headerMenuBtn.setAttribute('aria-label', t('moreOptions'));
+  headerMenuBtn.title = t('moreOptions');
+
+  refreshHeaderMenuItems();
 }
 
 async function consumePopupView(): Promise<'vault' | 'generator' | undefined> {
@@ -772,65 +959,92 @@ async function consumePopupView(): Promise<'vault' | 'generator' | undefined> {
       return 'generator';
     }
   } catch {
-    // Storage unavailable; keep default tab.
+    // Storage unavailable; keep default mode.
   }
   return undefined;
 }
 
 async function boot(): Promise<void> {
-  try { performance.mark('qafl:popup-boot-start'); } catch {}
-  headerEl.querySelector('.header-bar')?.prepend(mark(20)) ?? headerEl.prepend(mark(20));
+  try {
+    performance.mark('qafl:popup-boot-start');
+  } catch {}
+
+  // Render exactly one 20 px Qafl mark in the header.
+  markEl.replaceChildren(mark(20));
   paintChrome();
-  // Paint the shell immediately on open; never hold a blank popup on IPC.
-  if (currentTab === 'vault') render();
+
+  // Never show a blank popup; show skeletons only if loading exceeds 150 ms.
+  skeletonTimer = setTimeout(() => {
+    if (!loadingComplete) {
+      showSkeletons = true;
+      render();
+    }
+  }, SKELETON_DELAY_MS);
+  render();
+
   watchLanguage(next => {
     setLanguage(next);
     paintChrome();
-    generatorRendered = false;
-    renderedDetailUuid = undefined;
+    renderedRightKey = undefined;
+    renderedStateKey = undefined;
     render();
   }, language);
 
-  // Fire all independent queries in parallel (one settings fetch, zero waterfall).
   const tabPromise = updateActiveTab();
   const sessionPromise = request('getSession', {});
   const settingsPromise = request('getSettings', {});
   const viewPromise = consumePopupView();
 
   let homeRendered = false;
-  const applySettings = settingsPromise.then(loaded => {
-    settings = loaded;
-    const nextLanguage = resolveLanguage(loaded.language);
-    const languageChanged = nextLanguage !== language;
-    if (languageChanged) {
-      setLanguage(nextLanguage);
-      paintChrome();
-      generatorRendered = false;
-      renderedDetailUuid = undefined;
-    }
-    if (homeRendered && (languageChanged || currentTab === 'vault' || currentTab === 'generator')) {
-      if (currentTab === 'generator') generatorRendered = false;
-      render();
-    }
-  }).catch(() => {});
+  const applySettings = settingsPromise
+    .then(loaded => {
+      settings = loaded;
+      const nextLanguage = resolveLanguage(loaded.language);
+      const languageChanged = nextLanguage !== language;
+      if (languageChanged) {
+        setLanguage(nextLanguage);
+        paintChrome();
+        renderedRightKey = undefined;
+        renderedStateKey = undefined;
+      }
+      if (homeRendered && (languageChanged || rightMode === 'generator' || isUnlocked())) {
+        if (rightMode === 'generator') renderedRightKey = undefined;
+        render();
+      }
+    })
+    .catch(() => {});
 
   const [, sessionResult, viewResult] = await Promise.allSettled([
     tabPromise,
     sessionPromise,
     viewPromise,
   ]);
+
   if (viewResult.status === 'fulfilled' && viewResult.value === 'generator') {
-    currentTab = 'generator';
+    rightMode = 'generator';
   }
-  if (sessionResult.status === 'fulfilled') session = sessionResult.value;
-  if (currentTab === 'generator') {
+  if (sessionResult.status === 'fulfilled') {
+    session = sessionResult.value;
+  } else {
+    session = { connection: { kind: 'disconnected', reason: 'hostError' }, protocol: 1, compatibility: 'unknown' };
+  }
+
+  if (rightMode === 'generator') {
     await applySettings;
+    if (isUnlocked()) await refreshHome();
+    loadingComplete = true;
+    clearTimeout(skeletonTimer);
+    showSkeletons = false;
     homeRendered = true;
     render();
-    document.querySelector<HTMLElement>('#gen-copy')?.focus();
+    focusDefault();
     return;
   }
+
   if (isUnlocked()) await refreshHome();
+  loadingComplete = true;
+  clearTimeout(skeletonTimer);
+  showSkeletons = false;
   homeRendered = true;
   render();
   focusDefault();
@@ -838,61 +1052,63 @@ async function boot(): Promise<void> {
 }
 
 searchInput.addEventListener('input', onSearchInput);
-searchInput.addEventListener('focus', updateHints);
-searchInput.addEventListener('blur', updateHints);
-vaultTab.addEventListener('click', () => switchTab('vault'));
-generatorTab.addEventListener('click', () => switchTab('generator'));
-newItemButton?.addEventListener('click', () => {
-  if (!isUnlocked()) return;
-  currentTab = 'vault';
-  detailEntry = null;
-  const site = home?.site ?? domainOf(tabUrl);
-  saveData = { site, url: tabUrl, title: site, username: '', password: '' };
-  showSave = true;
-  render();
-  document.querySelector<HTMLElement>('#save-username, .save-form input')?.focus();
+searchClear.addEventListener('click', clearSearchQuery);
+
+generatorBtn.addEventListener('click', () => {
+  rightMode = rightMode === 'generator' ? 'detail' : 'generator';
+  renderedRightKey = undefined;
+  updateHeaderChrome();
+  renderRightPane();
+  if (rightMode === 'generator') document.querySelector<HTMLElement>('#gen-copy')?.focus();
 });
-lockButton?.addEventListener('click', async () => {
-  try {
-    session = await request('lock', {});
-    await afterSessionChange();
-    env.toast(t('vaultLocked'));
-  } catch {
-    env.toast(t('lockError'), true);
-  }
+
+newItemBtn.addEventListener('click', () => {
+  env.openSaveForm();
 });
-settingsTab.addEventListener('click', () => {
-  if (typeof chrome.runtime?.openOptionsPage === 'function') void chrome.runtime.openOptionsPage();
-  else void chrome.tabs?.create({ url: chrome.runtime.getURL('options.html') });
-});
+
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () =>
   applySystemTheme(document.documentElement),
 );
-setInterval(() => tickRowRings(document), 1000);
+
 chrome.runtime.onMessage.addListener((message: BackgroundEvent) => {
   if (message?.type !== 'sessionChanged') return;
   session = message.session;
   void afterSessionChange();
 });
+
 chrome.tabs?.onActivated?.addListener(() => {
   void updateActiveTab().then(async () => {
     if (isUnlocked()) {
       await refreshHome();
       selected = 0;
+      renderedRightKey = undefined;
       render();
     }
   });
 });
+
 chrome.tabs?.onUpdated?.addListener((id, change) => {
   if (id === tabId && change?.url) {
     tabUrl = change.url;
     if (isUnlocked()) {
       void refreshHome().then(() => {
         selected = 0;
+        renderedRightKey = undefined;
         render();
       });
     }
   }
+});
+
+window.addEventListener('unload', () => {
+  clearTimeout(skeletonTimer);
+  clearTimeout(searchTimer);
+  clearTimeout(toastTimer);
+  clearTimeout(persistTimer);
+  clearMounted();
+  clearDetail();
+  clearState();
+  headerMenu.destroy();
 });
 
 void boot();
