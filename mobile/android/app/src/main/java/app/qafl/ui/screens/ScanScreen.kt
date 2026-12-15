@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -52,7 +53,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -61,7 +64,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -93,6 +95,7 @@ fun ScanScreen(
 ) {
     val c = Qafl.colors
     val t = Qafl.type
+    val m = Qafl.metrics
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var granted by remember { mutableStateOf(camera && hasCamera(context)) }
@@ -107,20 +110,19 @@ fun ScanScreen(
             }
         }
     }
-    val white = Color.White
-    Box(Modifier.fillMaxSize().background(Color(0xFF0B0F0E))) {
+    Box(Modifier.fillMaxSize().background(c.cameraBackdrop)) {
         if (granted) CameraPreview(onText)
-        Viewfinder(c.accent, Modifier.align(Alignment.Center))
+        Viewfinder(c.accent, c.cameraFrame, Modifier.align(Alignment.Center))
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = m.space8, vertical = m.space8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GhostIconButton(QaflIcons.Close, stringResource(R.string.close), white, onClose)
+            GhostIconButton(QaflIcons.Close, stringResource(R.string.close), c.onCamera, onClose)
             Text(
                 stringResource(R.string.scan_code),
                 style = t.screenTitle,
-                color = white,
-                modifier = Modifier.padding(start = 4.dp).semantics { heading() },
+                color = c.onCamera,
+                modifier = Modifier.padding(start = m.space4).semantics { heading() },
             )
         }
         Column(
@@ -128,32 +130,32 @@ fun ScanScreen(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                .padding(start = m.space24, end = m.space24, bottom = m.space24),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(m.space12),
         ) {
             val shown = message ?: pictureError
             if (shown != null) {
                 Text(
                     shown,
                     style = t.bodyStrong,
-                    color = white,
+                    color = c.onDanger,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
-                        .background(c.danger.copy(alpha = 0.85f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .background(c.danger, RoundedCornerShape(m.radiusBanner))
+                        .padding(horizontal = m.space14, vertical = m.space10),
                 )
             }
             Text(
                 stringResource(if (granted || !camera) R.string.scan_point else R.string.scan_camera_needed),
                 style = t.bodyStrong,
-                color = white,
+                color = c.onCamera,
                 textAlign = TextAlign.Center,
             )
             Text(
                 stringResource(R.string.scan_private),
                 style = t.caption,
-                color = white.copy(alpha = 0.75f),
+                color = c.onCameraSecondary,
                 textAlign = TextAlign.Center,
             )
             if (!granted && camera) {
@@ -180,10 +182,11 @@ private fun hasCamera(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
 @Composable
-private fun Viewfinder(accent: Color, modifier: Modifier) {
-    Canvas(modifier.size(250.dp)) {
-        val w = 5.dp.toPx()
-        val len = 46.dp.toPx()
+private fun Viewfinder(accent: Color, frameColor: Color, modifier: Modifier) {
+    val m = Qafl.metrics
+    Canvas(modifier.size(m.viewfinderSize)) {
+        val w = m.viewfinderStroke.toPx()
+        val len = m.viewfinderCorner.toPx()
         val s = size.width
         fun corner(x: Float, y: Float, dx: Float, dy: Float) {
             drawLine(accent, Offset(x, y), Offset(x + dx * len, y), w, StrokeCap.Round)
@@ -195,11 +198,11 @@ private fun Viewfinder(accent: Color, modifier: Modifier) {
         corner(i, s - i, 1f, -1f)
         corner(s - i, s - i, -1f, -1f)
         drawRoundRect(
-            Color.White.copy(alpha = 0.18f),
+            frameColor,
             topLeft = Offset(i, i),
-            size = androidx.compose.ui.geometry.Size(s - w, s - w),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx()),
-            style = Stroke(1.dp.toPx()),
+            size = Size(s - w, s - w),
+            cornerRadius = CornerRadius(m.radiusViewfinder.toPx()),
+            style = Stroke(m.borderThin.toPx()),
         )
     }
 }

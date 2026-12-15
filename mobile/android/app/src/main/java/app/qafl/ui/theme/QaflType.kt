@@ -134,18 +134,28 @@ data class QaflType(
     val screenTitle: TextStyle,
     /** 18/24, SemiBold: sheet titles. */
     val sheetTitle: TextStyle,
-    /** 16/24, Medium: list row titles, buttons. */
+    /** 16/24, SemiBold: primary buttons, Save action, active vault title. */
+    val actionStrong: TextStyle,
+    /** 16/24, Medium: list row titles, secondary buttons. */
     val bodyStrong: TextStyle,
     /** 16/24, Regular: field values. */
     val body: TextStyle,
     /** 15/20, Regular: secondary lines on hero areas. */
     val subtitle: TextStyle,
+    /** 14/20, Medium: chips, toast messages. */
+    val bodySmallStrong: TextStyle,
+    /** 14/20, Regular: notes, banners, toast details, helper explanations. */
+    val bodySmall: TextStyle,
     /** 13/18, SemiBold: section labels ("Recently used"). */
     val label: TextStyle,
     /** 13/18, Regular: field labels, usernames in lists, metadata. */
     val caption: TextStyle,
+    /** 12/16, SemiBold: active bottom bar label. */
+    val tabActive: TextStyle,
     /** 12/16, Medium: bottom bar labels. */
     val tab: TextStyle,
+    /** 11/11, SemiBold: countdown ring seconds label. */
+    val micro: TextStyle,
     /** 26/32, Plex Mono Medium: a code on the item page. */
     val code: TextStyle,
     /** 24/30, Plex Mono Medium: a code in the Codes tab. */
@@ -154,6 +164,8 @@ data class QaflType(
     val secretDots: TextStyle,
     /** 18/26, Plex Mono: a revealed password. */
     val secret: TextStyle,
+    /** 34/44, Plex Mono: large-type password inspection characters. */
+    val secretLarge: TextStyle,
 )
 
 private val trim = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
@@ -174,16 +186,22 @@ fun qaflTypeFor(sans: FontFamily, mono: FontFamily): QaflType {
         hero = s(28, 36, FontWeight.SemiBold),
         screenTitle = s(22, 28, FontWeight.SemiBold),
         sheetTitle = s(18, 24, FontWeight.SemiBold),
+        actionStrong = s(16, 24, FontWeight.SemiBold),
         bodyStrong = s(16, 24, FontWeight.Medium),
         body = s(16, 24, FontWeight.Normal),
         subtitle = s(15, 20, FontWeight.Normal),
+        bodySmallStrong = s(14, 20, FontWeight.Medium),
+        bodySmall = s(14, 20, FontWeight.Normal),
         label = s(13, 18, FontWeight.SemiBold, 0.1),
         caption = s(13, 18, FontWeight.Normal),
+        tabActive = s(12, 16, FontWeight.SemiBold),
         tab = s(12, 16, FontWeight.Medium),
+        micro = s(11, 11, FontWeight.SemiBold),
         code = s(26, 32, FontWeight.Medium, 1.0, mono),
         codeList = s(24, 30, FontWeight.Medium, 1.0, mono),
         secretDots = s(18, 24, FontWeight.Normal, 2.5),
         secret = s(18, 26, FontWeight.Normal, 0.5, mono),
+        secretLarge = s(34, 44, FontWeight.Normal, 0.5, mono),
     )
 }
 

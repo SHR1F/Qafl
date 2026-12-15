@@ -32,13 +32,13 @@
     <string name="unlock_meta">Updated %1$s · %2$s</string>
     <string name="place_phone">This phone</string>
     <string name="key_file">Key file</string>
-    <string name="error_wrong_password">That password doesn\'t open this vault.</string>
-    <string name="error_wrong_key">That password and key file don\'t open this vault.</string>
+    <string name="error_wrong_password">Wrong password. Check Caps Lock and try again.</string>
+    <string name="error_wrong_key">Wrong password or key file. Check both and try again.</string>
     <string name="error_kdf_memory">This vault asks for %1$d MiB of memory to unlock, and this phone allows %2$d MiB. In Qafl desktop, open Vault settings, Encryption, and lower the memory to 64 MiB, then open it here again.</string>
     <string name="error_unsupported">This vault uses an older format (KDBX 3). Open it once in Qafl desktop or KeePassXC and save it to update it to KDBX 4.</string>
-    <string name="error_damaged">This file isn\'t a vault Qafl can read, or it is damaged.</string>
-    <string name="error_key_file_invalid">That key file can\'t be used.</string>
-    <string name="error_key_file_unreadable">The key file can\'t be opened.</string>
+    <string name="error_damaged">Qafl can\'t read this file. Choose a .kdbx vault or restore a backup.</string>
+    <string name="error_key_file_invalid">This file isn\'t a valid key file. Choose the key file created for this vault.</string>
+    <string name="error_key_file_unreadable">Qafl can\'t open that key file. Check that it\'s still on this phone and pick it again.</string>
     <string name="error_file_unavailable">Qafl can\'t reach this file right now. Check that its app is signed in, or open it again.</string>
     <string name="error_biometric_changed">Your fingerprints or face changed, so enter the master password once.</string>
     <string name="error_create_failed">The vault couldn\'t be saved there. Try another place.</string>
@@ -56,7 +56,7 @@
     <string name="first_run_create">Create a new vault</string>
     <string name="first_run_create_sub">Start fresh; it opens in Qafl desktop and KeePassXC too</string>
     <string name="first_run_howto">How do I get my vault onto this phone?</string>
-    <string name="first_run_howto_sub">Three steps with Qafl desktop</string>
+    <string name="first_run_howto_sub">Four steps with Qafl desktop</string>
     <string name="howto_title">Getting your vault onto this phone</string>
     <string name="howto_step1">In Qafl desktop, choose Save a copy and pick your Google Drive, Dropbox or OneDrive folder. Or keep the vault there from now on.</string>
     <string name="howto_step2">On this phone, install that app and sign in, so the file is visible to Android.</string>
@@ -95,7 +95,7 @@
     <string name="search_no_results_body">Search looks at titles, usernames, websites, tags and notes.</string>
     <string name="filter_empty">No items of this kind yet</string>
     <string name="vault_empty_title">This vault is empty</string>
-    <string name="vault_empty_body">Add items in Qafl desktop, or with the + button once editing arrives on the phone.</string>
+    <string name="vault_empty_body">Tap + to add your first login, or add items in Qafl desktop.</string>
     <string name="new_item">New item</string>
     <string name="open_item">Open</string>
     <string name="untitled">Untitled</string>
@@ -131,7 +131,6 @@
     <string name="never_used">Not used yet</string>
     <string name="item_dates">Created %1$s · Changed %2$s</string>
     <string name="item_expires">Expires %1$s</string>
-    <string name="edit_later">Editing comes in the next update</string>
     <string name="no_browser">No browser is installed to open this site</string>
     <string name="wifi_qr_title">Share Wi-Fi with a guest</string>
     <string name="wifi_qr_hint">Guests scan this with their phone camera to join. It holds the network password.</string>
@@ -210,7 +209,7 @@
     <string name="settings_licences">Licences</string>
     <string name="settings_verify">Verify this release</string>
     <string name="settings_verify_sub">Check the download against the signed SHA256SUMS</string>
-    <string name="verify_later">Release checks arrive with the first signed release</string>
+    <string name="verify_later">Compare this build\'s SHA-256 with the signed SHA256SUMS file from Qafl\'s releases page.</string>
     <string name="licence_intro">Qafl is free software under the GNU General Public License, version 2 or 3. It is based on KeePassXC. IBM Plex is used under the SIL Open Font License, below.</string>
     <string name="type_login">Login</string>
     <string name="type_note">Secure note</string>
@@ -254,7 +253,6 @@
     <string name="field_licensed_to">Licensed to</string>
     <string name="field_licence_key">Licence key</string>
     <string name="field_version">Version</string>
-    <string name="days_short">%1$d days</string>
     <string name="minutes_short">%1$d min</string>
     <string name="seconds_short">%1$d s</string>
     <string name="banner_offline_copy">Showing the copy saved on this phone. Qafl can\'t reach %1$s right now.</string>
@@ -323,7 +321,7 @@
     <string name="delete_recycle_note">It goes to the recycle bin, where Qafl desktop can restore it.</string>
     <string name="delete_forever_note">This vault has no recycle bin, so it is deleted for good.</string>
     <string name="error_invalid_code">That isn\'t a one-time code secret or otpauth:// link.</string>
-    <string name="error_save_failed">The change couldn\'t be made.</string>
+    <string name="error_save_failed">The change couldn\'t be saved. Try saving again.</string>
     <string name="toast_edit_dropped">Qafl locked, so your unsaved changes to “%1$s” were not kept</string>
     <string name="toast_saved">Saved</string>
     <string name="toast_merged">Saved, with changes from another device merged in</string>
@@ -360,7 +358,7 @@
     <string name="passkey_unsupported_key">This passkey was made with a key type the phone can\'t use. Use it from Qafl desktop.</string>
     <string name="passkey_wrong_site">This request doesn\'t match the website that sent it, so Qafl stopped it.</string>
     <string name="passkey_browser_unknown">Qafl doesn\'t recognise this browser yet, so it can\'t be sure which website is asking. Nothing was saved or shared.</string>
-    <string name="passkey_failed">The passkey couldn\'t be saved. Nothing was changed.</string>
+    <string name="passkey_failed">The passkey couldn\'t be saved. Nothing was changed; try again from the site or app.</string>
     <string name="passkey_confirm_title">Confirm it\'s you</string>
     <string name="passkey_confirm_sub">Sign in to %1$s as %2$s</string>
     <string name="passkey_unlock_action">Unlock Qafl</string>
@@ -383,6 +381,10 @@
     <string name="save_nothing">There was no password to save.</string>
     <string name="save_done">Saved in Qafl</string>
     <string name="save_item_title">Name</string>
+    <plurals name="days_short">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
     <plurals name="search_items">
         <item quantity="one">Search %d item</item>
         <item quantity="other">Search %d items</item>

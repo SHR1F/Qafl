@@ -19,15 +19,18 @@ package app.qafl
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -38,6 +41,7 @@ import app.qafl.ui.BiometricPurpose
 import app.qafl.ui.Host
 import app.qafl.ui.QaflAppUi
 import app.qafl.ui.theme.QaflTheme
+import app.qafl.ui.theme.ThemeMode
 import javax.crypto.Cipher
 
 /**
@@ -72,7 +76,20 @@ class MainActivity : FragmentActivity(), Host {
         if (savedInstanceState == null) controller.onShortcut(intent?.action)
         setContent {
             val settings by app.graph.settings.collectAsState()
+            val dark = when (settings.theme) {
+                ThemeMode.System -> isSystemInDarkTheme()
+                ThemeMode.Light -> false
+                ThemeMode.Dark -> true
+            }
             LaunchedEffect(settings.allowScreenshots) { applySecureFlag(!settings.allowScreenshots) }
+            LaunchedEffect(dark) {
+                val bar = if (dark) {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = bar, navigationBarStyle = bar)
+            }
             QaflTheme(mode = settings.theme, accent = settings.accent) {
                 QaflAppUi(controller)
             }

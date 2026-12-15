@@ -66,11 +66,27 @@ data class QaflColors(
     val attention: Color,
     val attentionText: Color,
     val danger: Color,
+    /** Text and icons on [danger]. */
+    val onDanger: Color,
+    /** Disabled button/control fill. */
+    val disabledContainer: Color,
+    /** Disabled button/control text and icons. */
+    val disabledContent: Color,
     /** Favorite stars only. */
     val brass: Color,
     /** The inverted toast. */
     val toast: Color,
     val toastText: Color,
+    /** Secondary detail line inside the toast. */
+    val toastDetail: Color,
+    /** Camera scanner backdrop and overlay inks (always dark so the viewfinder reads cleanly). */
+    val cameraBackdrop: Color,
+    val onCamera: Color,
+    val onCameraSecondary: Color,
+    val cameraFrame: Color,
+    /** High-contrast QR plate (always dark modules on white so cameras can scan in both themes). */
+    val qrBackground: Color,
+    val qrModule: Color,
     /** The mashrabiya lattice. */
     val lattice: Color,
     /** Soft shadow of the + button and the toast. */
@@ -126,9 +142,19 @@ fun qaflColors(dark: Boolean, accent: QaflAccent = QaflAccent.Teal): QaflColors 
             attention = Color(0xFFFBF2DE),
             attentionText = Color(0xFF8F5B00),
             danger = Color(0xFFC23434),
+            onDanger = Color.White,
+            disabledContainer = Color(0xFFF1ECE3),
+            disabledContent = Color(0xFF857B6C),
             brass = Color(0xFF8A6A28),
             toast = Color(0xFF1F1B16),
             toastText = Color(0xFFF7F4EE),
+            toastDetail = Color(0xB8F7F4EE),
+            cameraBackdrop = Color(0xFF0B0F0E),
+            onCamera = Color.White,
+            onCameraSecondary = Color(0xBFFFFFFF),
+            cameraFrame = Color(0x2EFFFFFF),
+            qrBackground = Color.White,
+            qrModule = Color(0xFF1F1B16),
             lattice = a.lattice,
             shadow = Color(0x291F1B16),
             scrim = Color(0x73090D12),
@@ -151,9 +177,19 @@ fun qaflColors(dark: Boolean, accent: QaflAccent = QaflAccent.Teal): QaflColors 
             attention = Color(0xFF3B2A14),
             attentionText = Color(0xFFF2C14E),
             danger = Color(0xFFF47C7C),
+            onDanger = Color(0xFF0D1919),
+            disabledContainer = Color(0xFF1B2E2E),
+            disabledContent = Color(0xFF6F837F),
             brass = Color(0xFFCDB27A),
             toast = Color(0xFFE6EEEC),
             toastText = Color(0xFF0D1919),
+            toastDetail = Color(0xB80D1919),
+            cameraBackdrop = Color(0xFF0B0F0E),
+            onCamera = Color.White,
+            onCameraSecondary = Color(0xBFFFFFFF),
+            cameraFrame = Color(0x2EFFFFFF),
+            qrBackground = Color.White,
+            qrModule = Color(0xFF1F1B16),
             lattice = a.lattice,
             shadow = Color(0x73000000),
             scrim = Color(0x8C000000),
@@ -222,7 +258,7 @@ private fun materialScheme(c: QaflColors): ColorScheme {
         outline = c.inputBorder,
         outlineVariant = c.hairline,
         error = c.danger,
-        onError = c.screen,
+        onError = c.onDanger,
         scrim = c.scrim,
         inverseSurface = c.toast,
         inverseOnSurface = c.toastText,
@@ -244,25 +280,37 @@ fun QaflTheme(
         ThemeMode.Light -> false
         ThemeMode.Dark -> true
     }
-    val colors = qaflColors(dark, accent)
+    val colors = remember(dark, accent) { qaflColors(dark, accent) }
+    val colorScheme = remember(colors) { materialScheme(colors) }
     val base = LocalContext.current
     val configuration = LocalConfiguration.current
-    val context = remember(base, configuration) { if (base is LatinDigitsContext) base else LatinDigitsContext(base) }
+    val context = remember(base, configuration.locales) { if (base is LatinDigitsContext) base else LatinDigitsContext(base) }
+    val reducedMotion = remember(base) { isReducedMotion(base) }
     val arabic = configuration.locales[0]?.language == "ar"
     val type = QaflFonts.type(base.assets, arabicFirst = arabic)
-    CompositionLocalProvider(LocalQaflColors provides colors, LocalContext provides context, LocalQaflType provides type) {
+    CompositionLocalProvider(
+        LocalQaflColors provides colors,
+        LocalQaflMetrics provides DefaultQaflMetrics,
+        LocalReducedMotion provides reducedMotion,
+        LocalContext provides context,
+        LocalQaflType provides type,
+    ) {
         MaterialTheme(
-            colorScheme = materialScheme(colors),
+            colorScheme = colorScheme,
             typography = qaflMaterialTypography(),
             content = content,
         )
     }
 }
 
-/** Shorthand: `Qafl.colors`, `Qafl.type`. */
+/** Shorthand: `Qafl.colors`, `Qafl.type`, `Qafl.metrics`, `Qafl.reducedMotion`. */
 object Qafl {
     val colors: QaflColors
         @Composable get() = LocalQaflColors.current
     val type: QaflType
         @Composable get() = qaflType()
+    val metrics: QaflMetrics
+        @Composable get() = LocalQaflMetrics.current
+    val reducedMotion: Boolean
+        @Composable get() = LocalReducedMotion.current
 }

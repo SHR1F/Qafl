@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -42,9 +43,14 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,21 +58,21 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.unit.dp
 import app.qafl.R
 import app.qafl.core.PasswordQuality
 import app.qafl.ui.components.BarRow
 import app.qafl.ui.components.GhostIconButton
 import app.qafl.ui.components.QIcon
+import app.qafl.ui.components.QaflButton
 import app.qafl.ui.components.QaflIcons
 import app.qafl.ui.components.SectionLabel
 import app.qafl.ui.components.fieldLabel
+import app.qafl.ui.components.focusRing
 import app.qafl.ui.components.typeIcon
 import app.qafl.ui.components.typeName
 import app.qafl.ui.theme.Qafl
@@ -116,6 +122,8 @@ class EditActions(
 fun EditItemScreen(state: EditState, actions: EditActions) {
     val c = Qafl.colors
     val t = Qafl.type
+    val m = Qafl.metrics
+    val cardShape = RoundedCornerShape(m.radiusInput)
     Column(
         Modifier
             .fillMaxSize()
@@ -123,47 +131,48 @@ fun EditItemScreen(state: EditState, actions: EditActions) {
             .safeDrawingPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(start = m.screenHorizontal, end = m.screenHorizontal, top = m.screenVertical, bottom = m.space32),
+        verticalArrangement = Arrangement.spacedBy(m.space12),
     ) {
         BarRow {
-            GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, actions.onBack, size = 24.dp, directional = true)
+            GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, actions.onBack, size = m.iconBar, directional = true)
             Text(
                 if (state.itemId == null) stringResource(R.string.new_type, typeName(state.typeId)) else stringResource(R.string.edit_item),
                 style = t.sheetTitle,
                 color = c.text,
-                modifier = Modifier.weight(1f).padding(start = 4.dp).semantics { heading() },
+                modifier = Modifier.weight(1f).padding(start = m.space4).semantics { heading() },
             )
             Text(
                 stringResource(R.string.save),
-                style = t.bodyStrong.copy(fontWeight = FontWeight.SemiBold),
-                color = if (state.dirty && !state.saving) c.tintText else c.textSecondary,
+                style = t.actionStrong,
+                color = if (state.dirty && !state.saving) c.tintText else c.disabledContent,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .focusRing(m.radiusIconButton)
+                    .clip(RoundedCornerShape(m.radiusIconButton))
                     .clickable(enabled = state.dirty && !state.saving, role = Role.Button, onClick = actions.onSave)
-                    .heightIn(min = 48.dp)
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                    .heightIn(min = m.minTouchTarget)
+                    .padding(horizontal = m.space12, vertical = m.space12),
             )
         }
         if (state.confirmDiscard) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(cardShape)
                     .background(c.attention)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(m.space16),
+                verticalArrangement = Arrangement.spacedBy(m.space10),
             ) {
                 Text(stringResource(R.string.discard_question), style = t.bodyStrong, color = c.text)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    app.qafl.ui.components.QaflButton(stringResource(R.string.keep_editing), actions.onKeepEditing, Modifier.weight(1f), primary = false)
-                    app.qafl.ui.components.QaflButton(stringResource(R.string.discard), actions.onDiscard, Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(m.space10)) {
+                    QaflButton(stringResource(R.string.keep_editing), actions.onKeepEditing, Modifier.weight(1f), primary = false)
+                    QaflButton(stringResource(R.string.discard), actions.onDiscard, Modifier.weight(1f))
                 }
             }
         }
         if (state.error != null) Text(state.error, style = t.caption, color = c.danger)
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.space10)) {
             QIcon(typeIcon(state.typeId), c.tintText)
             Text(typeName(state.typeId), style = t.label, color = c.tintText)
         }
@@ -178,6 +187,7 @@ fun EditItemScreen(state: EditState, actions: EditActions) {
                     onChange = { actions.onField(field.key, it) },
                     secret = !shown,
                     ltr = true,
+                    mono = true,
                     trailing = {
                         GhostIconButton(
                             if (shown) QaflIcons.EyeOff else QaflIcons.Eye,
@@ -203,6 +213,7 @@ fun EditItemScreen(state: EditState, actions: EditActions) {
                 actions.onOtp,
                 ltr = true,
                 secret = "otp" !in state.revealed,
+                mono = true,
                 trailing = {
                     GhostIconButton(
                         if ("otp" in state.revealed) QaflIcons.EyeOff else QaflIcons.Eye,
@@ -218,18 +229,19 @@ fun EditItemScreen(state: EditState, actions: EditActions) {
         }
         EditBox(fieldLabel("Notes"), state.notes, actions.onNotes, singleLine = false)
 
-        SectionLabel(stringResource(R.string.organise), Modifier.padding(top = 8.dp))
+        SectionLabel(stringResource(R.string.organise), Modifier.padding(top = m.space8))
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .focusRing(m.radiusInput)
+                .clip(cardShape)
                 .background(c.card)
-                .border(1.dp, c.hairline, RoundedCornerShape(16.dp))
+                .border(m.borderThin, c.hairline, cardShape)
                 .clickable(role = Role.Button, onClick = actions.onFolder)
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 16.dp),
+                .heightIn(min = m.inputHeight)
+                .padding(horizontal = m.space16),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(m.space10),
         ) {
             QIcon(QaflIcons.Folder, c.textSecondary)
             Text(stringResource(R.string.folder), style = t.body, color = c.text, modifier = Modifier.weight(1f))
@@ -238,14 +250,15 @@ fun EditItemScreen(state: EditState, actions: EditActions) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .focusRing(m.radiusInput)
+                .clip(cardShape)
                 .background(c.card)
-                .border(1.dp, c.hairline, RoundedCornerShape(16.dp))
-                .clickable(role = Role.Switch) { actions.onFavorite(!state.favorite) }
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 16.dp),
+                .border(m.borderThin, c.hairline, cardShape)
+                .toggleable(value = state.favorite, role = Role.Switch, onValueChange = actions.onFavorite)
+                .heightIn(min = m.inputHeight)
+                .padding(horizontal = m.space16),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(m.space10),
         ) {
             QIcon(if (state.favorite) QaflIcons.StarFilled else QaflIcons.Star, c.brass)
             Text(stringResource(R.string.favorite), style = t.body, color = c.text, modifier = Modifier.weight(1f))
@@ -261,30 +274,31 @@ fun EditItemScreen(state: EditState, actions: EditActions) {
                 ),
             )
         }
-        Spacer(Modifier.width(1.dp))
+        Spacer(Modifier.width(m.borderThin))
     }
 }
 
 @Composable
 private fun StrengthBar(quality: PasswordQuality?) {
     val c = Qafl.colors
+    val m = Qafl.metrics
     val (level, word, color) = when (quality) {
         PasswordQuality.EXCELLENT -> Triple(4, stringResource(R.string.strength_strong), c.accent)
         PasswordQuality.GOOD -> Triple(3, stringResource(R.string.strength_good), c.accent)
         PasswordQuality.WEAK -> Triple(2, stringResource(R.string.strength_weak), c.attentionText)
         else -> Triple(1, stringResource(R.string.strength_very_weak), c.danger)
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.space6)) {
         for (i in 1..4) {
             Box(
                 Modifier
                     .weight(1f)
-                    .heightIn(min = 6.dp, max = 6.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .heightIn(min = m.strengthBarHeight, max = m.strengthBarHeight)
+                    .clip(RoundedCornerShape(m.radiusXs))
                     .background(if (i <= level) color else c.hairline),
             )
         }
-        Text(word, style = Qafl.type.label, color = if (color == c.accent) c.tintText else color, modifier = Modifier.padding(start = 6.dp))
+        Text(word, style = Qafl.type.label, color = if (color == c.accent) c.tintText else color, modifier = Modifier.padding(start = m.space6))
     }
 }
 
@@ -296,20 +310,24 @@ fun EditBox(
     onChange: (String) -> Unit,
     secret: Boolean = false,
     ltr: Boolean = false,
+    mono: Boolean = false,
     singleLine: Boolean = true,
     keyboard: KeyboardType = KeyboardType.Text,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = Qafl.colors
     val t = Qafl.type
+    val m = Qafl.metrics
+    val shape = RoundedCornerShape(m.radiusInput)
+    var focused by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .heightIn(min = m.editBoxHeight)
+            .clip(shape)
             .background(c.card)
-            .border(1.dp, c.inputBorder, RoundedCornerShape(16.dp))
-            .padding(start = 16.dp, end = if (trailing != null) 4.dp else 16.dp, top = 8.dp, bottom = 8.dp),
+            .border(if (focused) m.focusRingWidth else m.borderThin, if (focused) c.accent else c.inputBorder, shape)
+            .padding(start = m.space16, end = if (trailing != null) m.space4 else m.space16, top = m.space8, bottom = m.space8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -319,9 +337,9 @@ fun EditBox(
                 onValueChange = onChange,
                 singleLine = singleLine,
                 minLines = if (singleLine) 1 else 3,
-                textStyle = (if (secret) t.body else t.body).copy(
+                textStyle = (if (mono && !secret) t.secret else t.body).copy(
                     color = c.text,
-                    textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content,
+                    textDirection = if (ltr || secret) TextDirection.Ltr else TextDirection.Content,
                 ),
                 cursorBrush = SolidColor(c.accent),
                 visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
@@ -330,10 +348,13 @@ fun EditBox(
                     imeAction = if (singleLine) ImeAction.Next else ImeAction.Default,
                     autoCorrectEnabled = !secret && !ltr,
                 ),
-                modifier = Modifier.fillMaxWidth().semantics {
-                    contentDescription = label
-                    if (secret) password()
-                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { focused = it.isFocused || it.hasFocus }
+                    .semantics {
+                        contentDescription = label
+                        if (secret) password()
+                    },
             )
         }
         trailing?.let { Row { it() } }

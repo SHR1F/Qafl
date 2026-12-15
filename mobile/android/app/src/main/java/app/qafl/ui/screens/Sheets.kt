@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,7 +57,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -64,10 +64,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextDirection
 import app.qafl.R
 import app.qafl.core.ItemSummary
 import app.qafl.data.VaultRef
@@ -79,6 +77,7 @@ import app.qafl.ui.components.LtrText
 import app.qafl.ui.components.QIcon
 import app.qafl.ui.components.QaflIcons
 import app.qafl.ui.components.SoftIcon
+import app.qafl.ui.components.focusRing
 import app.qafl.ui.theme.Qafl
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -90,12 +89,13 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 @Composable
 fun QaflSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val c = Qafl.colors
+    val m = Qafl.metrics
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.sheet,
         scrimColor = c.scrim,
-        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+        shape = RoundedCornerShape(topStart = m.radiusSheet, topEnd = m.radiusSheet),
         dragHandle = { SheetHandle() },
     ) {
         // Scrolls, so a long folder list, a long password history, big text or landscape
@@ -104,7 +104,7 @@ fun QaflSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit
             Modifier
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+                .padding(start = m.sheetHorizontal, end = m.sheetHorizontal, bottom = m.sheetBottom)
                 .testTag(SHEET_BODY_TAG),
             content = content,
         )
@@ -115,11 +115,12 @@ const val SHEET_BODY_TAG = "qafl-sheet-body"
 
 @Composable
 fun SheetHandle() {
+    val m = Qafl.metrics
     Box(
         Modifier
-            .padding(top = 10.dp, bottom = 14.dp)
-            .size(width = 40.dp, height = 5.dp)
-            .clip(RoundedCornerShape(3.dp))
+            .padding(top = m.space10, bottom = m.space14)
+            .size(width = m.handleWidth, height = m.handleHeight)
+            .clip(RoundedCornerShape(m.radiusXs))
             .background(Qafl.colors.strong),
     )
 }
@@ -128,14 +129,15 @@ fun SheetHandle() {
 @Composable
 fun SheetFrame(content: @Composable ColumnScope.() -> Unit) {
     val c = Qafl.colors
+    val m = Qafl.metrics
     Box(Modifier.fillMaxSize().background(c.scrim), contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                .clip(RoundedCornerShape(topStart = m.radiusSheet, topEnd = m.radiusSheet))
                 .background(c.sheet)
                 .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                .padding(start = m.sheetHorizontal, end = m.sheetHorizontal, bottom = m.sheetBottom),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             SheetHandle()
@@ -147,12 +149,13 @@ fun SheetFrame(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun SheetTitle(title: String, subtitle: String? = null) {
     val c = Qafl.colors
+    val m = Qafl.metrics
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+        Modifier.fillMaxWidth().padding(horizontal = m.space4, vertical = m.space2),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(m.space12),
     ) {
-        Crest(42.dp)
+        Crest(m.crestSheet)
         Column(Modifier.weight(1f)) {
             Text(title, style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.semantics { heading() })
             if (subtitle != null) Text(subtitle, style = Qafl.type.caption, color = c.textSecondary)
@@ -163,15 +166,17 @@ private fun SheetTitle(title: String, subtitle: String? = null) {
 @Composable
 private fun SheetAction(icon: ImageVector, text: String, onClick: () -> Unit, danger: Boolean = false) {
     val c = Qafl.colors
+    val m = Qafl.metrics
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .focusRing(m.radiusInput)
+            .clip(RoundedCornerShape(m.radiusInput))
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 8.dp),
+            .heightIn(min = m.sheetActionHeight)
+            .padding(horizontal = m.space8),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(m.space14),
     ) {
         SoftIcon(icon, if (danger) c.attention else c.tint, if (danger) c.danger else c.tintText)
         Text(text, style = Qafl.type.bodyStrong, color = if (danger) c.danger else c.text)
@@ -187,10 +192,11 @@ fun QuickActionsContent(
     onAction: (QuickAction) -> Unit,
 ) {
     val c = Qafl.colors
+    val m = Qafl.metrics
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().padding(horizontal = m.space4, vertical = m.space4),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(m.space12),
     ) {
         LetterTile(item.tileLetter, item.tileHue.toInt())
         Column(Modifier.weight(1f)) {
@@ -200,7 +206,7 @@ fun QuickActionsContent(
             }
         }
     }
-    Column(Modifier.padding(top = 10.dp)) {
+    Column(Modifier.padding(top = m.space10)) {
         if (hasUsername) SheetAction(QaflIcons.Login, stringResource(R.string.copy_username), { onAction(QuickAction.CopyUsername) })
         if (hasPassword) SheetAction(QaflIcons.Copy, stringResource(R.string.copy_password), { onAction(QuickAction.CopyPassword) })
         if (item.hasCode) SheetAction(QaflIcons.Timer, stringResource(R.string.copy_code), { onAction(QuickAction.CopyCode) })
@@ -226,32 +232,35 @@ fun VaultSwitcherContent(
     onCreate: () -> Unit,
 ) {
     val c = Qafl.colors
+    val m = Qafl.metrics
+    val rowShape = RoundedCornerShape(m.radiusField)
     SheetTitle(stringResource(R.string.switcher_title))
-    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(top = m.space12), verticalArrangement = Arrangement.spacedBy(m.space8)) {
         for (v in vaults) {
             val current = v.uri == currentUri
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .focusRing(m.radiusField)
+                    .clip(rowShape)
                     .background(if (current) c.tint else c.sheet)
-                    .border(if (current) 2.dp else 1.dp, if (current) c.accent else c.hairline, RoundedCornerShape(18.dp))
-                    .clickable(role = Role.Button) { onPick(v) }
-                    .heightIn(min = 70.dp)
-                    .padding(horizontal = 14.dp),
+                    .border(if (current) m.borderStrong else m.borderThin, if (current) c.accent else c.hairline, rowShape)
+                    .selectable(selected = current, role = Role.RadioButton) { onPick(v) }
+                    .heightIn(min = m.switcherRowHeight)
+                    .padding(horizontal = m.space14),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(m.space12),
             ) {
                 SoftIcon(QaflIcons.Vault, if (current) c.accent else c.tint, if (current) c.onAccent else c.tintText)
                 Column(Modifier.weight(1f)) {
-                    Text(v.name, style = Qafl.type.bodyStrong.copy(fontWeight = if (current) FontWeight.SemiBold else FontWeight.Medium), color = c.text, maxLines = 1)
+                    Text(v.name, style = if (current) Qafl.type.actionStrong else Qafl.type.bodyStrong, color = c.text, maxLines = 1)
                     Text(places[v.uri].orEmpty(), style = Qafl.type.caption, color = c.textSecondary, maxLines = 1)
                 }
                 if (current) QIcon(QaflIcons.Check, c.tintText)
             }
         }
     }
-    Column(Modifier.padding(top = 8.dp)) {
+    Column(Modifier.padding(top = m.space8)) {
         SheetAction(QaflIcons.File, stringResource(R.string.open_another_vault), onOpenAnother)
         SheetAction(QaflIcons.Plus, stringResource(R.string.create_vault), onCreate)
     }
@@ -261,6 +270,7 @@ fun VaultSwitcherContent(
 @Composable
 fun WifiQrContent(network: String, payload: String) {
     val c = Qafl.colors
+    val m = Qafl.metrics
     val matrix = remember(payload) {
         QRCodeWriter().encode(
             payload,
@@ -273,22 +283,22 @@ fun WifiQrContent(network: String, payload: String) {
     val description = stringResource(R.string.wifi_qr_description, network)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.wifi_qr_title), style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.semantics { heading() })
-        LtrText(network, Qafl.type.subtitle, c.textSecondary, modifier = Modifier.padding(top = 2.dp))
+        LtrText(network, Qafl.type.subtitle, c.textSecondary, modifier = Modifier.padding(top = m.space2))
         // Dark modules on white with a quiet zone, in both themes, so any camera reads it.
         Box(
             Modifier
-                .padding(top = 18.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.White)
-                .padding(20.dp)
+                .padding(top = m.space18)
+                .clip(RoundedCornerShape(m.radiusCard))
+                .background(c.qrBackground)
+                .padding(m.space20)
                 .semantics { contentDescription = description },
         ) {
-            Canvas(Modifier.size(232.dp)) {
+            Canvas(Modifier.size(m.qrSize)) {
                 val cell = size.width / matrix.width
                 for (y in 0 until matrix.height) {
                     for (x in 0 until matrix.width) {
                         if (matrix.get(x, y)) {
-                            drawRect(Color(0xFF1F1B16), Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+                            drawRect(c.qrModule, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
                         }
                     }
                 }
@@ -296,9 +306,10 @@ fun WifiQrContent(network: String, payload: String) {
         }
         Text(
             stringResource(R.string.wifi_qr_hint),
-            style = Qafl.type.caption.copy(fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center),
+            style = Qafl.type.bodySmall,
+            textAlign = TextAlign.Center,
             color = c.textSecondary,
-            modifier = Modifier.padding(top = 14.dp, start = 12.dp, end = 12.dp),
+            modifier = Modifier.padding(top = m.space14, start = m.space12, end = m.space12),
         )
     }
 }
@@ -312,6 +323,7 @@ fun WifiQrContent(network: String, payload: String) {
 @Composable
 fun LargeTypeScreen(label: String, value: String, onClose: () -> Unit) {
     val c = Qafl.colors
+    val m = Qafl.metrics
     val chars = value.codePoints().toArray().map { String(Character.toChars(it)) }
     Column(
         Modifier
@@ -319,16 +331,16 @@ fun LargeTypeScreen(label: String, value: String, onClose: () -> Unit) {
             .background(c.card)
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = m.screenHorizontal, vertical = m.screenVertical),
     ) {
         BarRow {
-            GhostIconButton(QaflIcons.Close, stringResource(R.string.close), c.text, onClose, size = 24.dp)
-            Text(label, style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.padding(start = 4.dp))
+            GhostIconButton(QaflIcons.Close, stringResource(R.string.close), c.text, onClose, size = m.iconBar)
+            Text(label, style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.padding(start = m.space4))
         }
         FlowRow(
-            Modifier.fillMaxWidth().padding(top = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            Modifier.fillMaxWidth().padding(top = m.space24),
+            horizontalArrangement = Arrangement.spacedBy(m.space14, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(m.space18),
         ) {
             chars.chunked(4).forEachIndexed { g, group ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -341,9 +353,9 @@ fun LargeTypeScreen(label: String, value: String, onClose: () -> Unit) {
                             }
                             Text(
                                 ch,
-                                style = Qafl.type.secret.copy(fontSize = 34.sp, lineHeight = 44.sp),
+                                style = Qafl.type.secretLarge,
                                 color = color,
-                                modifier = Modifier.width(26.dp),
+                                modifier = Modifier.width(m.largeTypeCharWidth),
                                 textAlign = TextAlign.Center,
                             )
                         }
@@ -368,6 +380,7 @@ fun SafetyListScreen(
     onOpen: (ItemSummary) -> Unit,
 ) {
     val c = Qafl.colors
+    val m = Qafl.metrics
     // Lazy: only the rows on screen exist, so a check with hundreds of items opens at
     // once. An item can sit in more than one group, so a key is its group and its id.
     LazyColumn(
@@ -376,19 +389,19 @@ fun SafetyListScreen(
             .background(c.screen)
             .safeDrawingPadding()
             .testTag(SAFETY_LIST_TAG),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = m.screenHorizontal, vertical = m.screenVertical),
     ) {
         item(key = "bar") {
-            BarRow { GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = 24.dp, directional = true) }
+            BarRow { GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = m.iconBar, directional = true) }
         }
         item(key = "title") {
-            Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(title, style = Qafl.type.largeTitle.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.text, modifier = Modifier.semantics { heading() })
+            Column(Modifier.padding(top = m.space14), verticalArrangement = Arrangement.spacedBy(m.space14)) {
+                Text(title, style = Qafl.type.hero, color = c.text, modifier = Modifier.semantics { heading() })
                 Text(explanation, style = Qafl.type.subtitle, color = c.textSecondary)
             }
         }
         groups.forEachIndexed { g, group ->
-            item(key = "gap$g") { Spacer(Modifier.height(14.dp)) }
+            item(key = "gap$g") { Spacer(Modifier.height(m.space14)) }
             itemsIndexed(group, key = { i, item -> safetyRowKey(g, i, item.id) }) { i, item ->
                 app.qafl.ui.components.ItemRow(
                     item = item,
@@ -417,19 +430,24 @@ const val SAFETY_LIST_TAG = "safety-list"
 @Composable
 fun LicencesScreen(text: String, onBack: () -> Unit) {
     val c = Qafl.colors
+    val m = Qafl.metrics
     Column(
         Modifier
             .fillMaxSize()
             .background(c.screen)
             .safeDrawingPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = m.screenHorizontal, vertical = m.screenVertical),
     ) {
         BarRow {
-            GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = 24.dp, directional = true)
+            GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = m.iconBar, directional = true)
             Text(stringResource(R.string.settings_licences), style = Qafl.type.sheetTitle, color = c.text)
         }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
-            LtrText(text, Qafl.type.caption, c.text, maxLines = Int.MAX_VALUE)
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(top = m.space8)) {
+            Text(
+                text,
+                style = Qafl.type.caption.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Left),
+                color = c.text,
+            )
         }
     }
 }

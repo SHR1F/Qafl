@@ -32,13 +32,13 @@
     <string name="unlock_meta">حُدِّثت %1$s · %2$s</string>
     <string name="place_phone">هذا الهاتف</string>
     <string name="key_file">ملف المفتاح</string>
-    <string name="error_wrong_password">كلمة المرور هذه لا تفتح هذه الخزنة.</string>
-    <string name="error_wrong_key">كلمة المرور وملف المفتاح هذان لا يفتحان هذه الخزنة.</string>
+    <string name="error_wrong_password">كلمة المرور غير صحيحة. تحقّق من الأحرف وحاول مرة أخرى.</string>
+    <string name="error_wrong_key">كلمة المرور أو ملف المفتاح غير صحيح. تحقّق منهما وحاول مرة أخرى.</string>
     <string name="error_kdf_memory">تحتاج هذه الخزنة إلى %1$d م.ب من الذاكرة لفتحها، ويسمح هذا الهاتف بـ %2$d م.ب. في قفل لسطح المكتب افتح إعدادات الخزنة ثم التشفير، وخفّض الذاكرة إلى 64 م.ب، ثم افتحها هنا مجددًا.</string>
     <string name="error_unsupported">تستخدم هذه الخزنة تنسيقًا أقدم (KDBX 3). افتحها مرة في قفل لسطح المكتب أو KeePassXC واحفظها لتحديثها إلى KDBX 4.</string>
-    <string name="error_damaged">هذا الملف ليس خزنة يستطيع قفل قراءتها، أو أنه تالف.</string>
-    <string name="error_key_file_invalid">لا يمكن استخدام ملف المفتاح هذا.</string>
-    <string name="error_key_file_unreadable">تعذّر فتح ملف المفتاح.</string>
+    <string name="error_damaged">لا يستطيع قفل قراءة هذا الملف. اختر خزنة ‎.kdbx أو استعد نسخة احتياطية.</string>
+    <string name="error_key_file_invalid">هذا الملف ليس ملف مفتاح صالحًا. اختر ملف المفتاح الخاص بهذه الخزنة.</string>
+    <string name="error_key_file_unreadable">تعذّر فتح ملف المفتاح. تأكّد من وجوده على هذا الهاتف واختره من جديد.</string>
     <string name="error_file_unavailable">لا يستطيع قفل الوصول إلى هذا الملف الآن. تأكّد من تسجيل الدخول في تطبيقه، أو افتحه من جديد.</string>
     <string name="error_biometric_changed">تغيّرت بصماتك أو وجهك، فأدخل كلمة المرور الرئيسية مرة واحدة.</string>
     <string name="error_create_failed">تعذّر حفظ الخزنة هناك. جرّب مكانًا آخر.</string>
@@ -56,7 +56,7 @@
     <string name="first_run_create">أنشئ خزنة جديدة</string>
     <string name="first_run_create_sub">ابدأ من جديد؛ وتفتح أيضًا في قفل لسطح المكتب وKeePassXC</string>
     <string name="first_run_howto">كيف أنقل خزنتي إلى هذا الهاتف؟</string>
-    <string name="first_run_howto_sub">ثلاث خطوات مع قفل لسطح المكتب</string>
+    <string name="first_run_howto_sub">أربع خطوات مع قفل لسطح المكتب</string>
     <string name="howto_title">نقل خزنتك إلى هذا الهاتف</string>
     <string name="howto_step1">في قفل لسطح المكتب اختر حفظ نسخة وحدّد مجلد Google Drive أو Dropbox أو OneDrive. أو احتفظ بالخزنة هناك من الآن.</string>
     <string name="howto_step2">على هذا الهاتف ثبّت ذلك التطبيق وسجّل الدخول، ليظهر الملف لنظام أندرويد.</string>
@@ -95,7 +95,7 @@
     <string name="search_no_results_body">يبحث في العناوين وأسماء المستخدمين والمواقع والوسوم والملاحظات.</string>
     <string name="filter_empty">لا عناصر من هذا النوع بعد</string>
     <string name="vault_empty_title">هذه الخزنة فارغة</string>
-    <string name="vault_empty_body">أضف العناصر في قفل لسطح المكتب، أو بزر + عندما يصل التعديل إلى الهاتف.</string>
+    <string name="vault_empty_body">اضغط + لإضافة أول تسجيل دخول، أو أضف العناصر في قفل لسطح المكتب.</string>
     <string name="new_item">عنصر جديد</string>
     <string name="open_item">فتح</string>
     <string name="untitled">بلا عنوان</string>
@@ -131,7 +131,6 @@
     <string name="never_used">لم يُستخدم بعد</string>
     <string name="item_dates">أُنشئ %1$s · عُدّل %2$s</string>
     <string name="item_expires">ينتهي %1$s</string>
-    <string name="edit_later">التعديل قادم في التحديث التالي</string>
     <string name="no_browser">لا يوجد متصفح مثبت لفتح هذا الموقع</string>
     <string name="wifi_qr_title">شارك الواي فاي مع ضيف</string>
     <string name="wifi_qr_hint">يمسح الضيوف هذا الرمز بكاميرا هواتفهم للاتصال. يحتوي على كلمة مرور الشبكة.</string>
@@ -210,7 +209,7 @@
     <string name="settings_licences">التراخيص</string>
     <string name="settings_verify">تحقق من هذا الإصدار</string>
     <string name="settings_verify_sub">طابق التنزيل مع ملف SHA256SUMS الموقّع</string>
-    <string name="verify_later">يصل التحقق مع أول إصدار موقّع</string>
+    <string name="verify_later">قارن بصمة SHA-256 لهذا الإصدار مع ملف SHA256SUMS الموقّع في صفحة إصدارات قفل.</string>
     <string name="licence_intro">قفل برنامج حر بموجب رخصة جنو العمومية، الإصدار 2 أو 3، ومبني على KeePassXC. يُستخدم خط IBM Plex بموجب رخصة SIL للخطوط المفتوحة أدناه.</string>
     <string name="type_login">تسجيل دخول</string>
     <string name="type_note">ملاحظة آمنة</string>
@@ -254,7 +253,6 @@
     <string name="field_licensed_to">مرخّص لـ</string>
     <string name="field_licence_key">مفتاح الترخيص</string>
     <string name="field_version">الإصدار</string>
-    <string name="days_short">%1$d يومًا</string>
     <string name="minutes_short">%1$d د</string>
     <string name="seconds_short">%1$d ث</string>
     <string name="banner_offline_copy">تُعرض النسخة المحفوظة على هذا الهاتف. لا يستطيع قفل الوصول إلى %1$s الآن.</string>
@@ -323,7 +321,7 @@
     <string name="delete_recycle_note">سينتقل إلى سلة المحذوفات، حيث يستطيع قفل لسطح المكتب استعادته.</string>
     <string name="delete_forever_note">لا تحتوي هذه الخزنة على سلة محذوفات، لذا سيُحذف نهائيًا.</string>
     <string name="error_invalid_code">هذا ليس سرًا لرمز لمرة واحدة ولا رابط otpauth://‎.</string>
-    <string name="error_save_failed">تعذّر إجراء التغيير.</string>
+    <string name="error_save_failed">تعذّر حفظ التغيير. حاول الحفظ مرة أخرى.</string>
     <string name="toast_edit_dropped">أُقفل التطبيق، فلم تُحفظ تغييراتك على «%1$s»</string>
     <string name="toast_saved">حُفظ</string>
     <string name="toast_merged">حُفظ مع دمج تغييرات من جهاز آخر</string>
@@ -360,7 +358,7 @@
     <string name="passkey_unsupported_key">صُنع مفتاح المرور هذا بنوع مفتاح لا يستطيع الهاتف استخدامه. استخدمه من قفل لسطح المكتب.</string>
     <string name="passkey_wrong_site">لا يطابق هذا الطلب الموقع الذي أرسله، فأوقفه قفل.</string>
     <string name="passkey_browser_unknown">لا يتعرّف قفل على هذا المتصفح بعد، فلا يمكنه التأكد من الموقع الذي يطلب. لم يُحفظ شيء ولم يُشارَك شيء.</string>
-    <string name="passkey_failed">تعذّر حفظ مفتاح المرور. لم يتغيّر شيء.</string>
+    <string name="passkey_failed">تعذّر حفظ مفتاح المرور. لم يتغيّر شيء؛ حاول مرة أخرى من الموقع أو التطبيق.</string>
     <string name="passkey_confirm_title">أكّد أنك أنت</string>
     <string name="passkey_confirm_sub">تسجيل الدخول إلى %1$s باسم %2$s</string>
     <string name="passkey_unlock_action">فتح قفل</string>
@@ -383,6 +381,14 @@
     <string name="save_nothing">لم تكن هناك كلمة مرور لحفظها.</string>
     <string name="save_done">حُفظ في قفل</string>
     <string name="save_item_title">الاسم</string>
+    <plurals name="days_short">
+        <item quantity="zero">%d يوم</item>
+        <item quantity="one">يوم واحد</item>
+        <item quantity="two">يومان</item>
+        <item quantity="few">%d أيام</item>
+        <item quantity="many">%d يومًا</item>
+        <item quantity="other">%d يوم</item>
+    </plurals>
     <plurals name="search_items">
         <item quantity="zero">ابحث في %d عنصر</item>
         <item quantity="one">ابحث في عنصر واحد</item>
