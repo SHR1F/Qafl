@@ -130,6 +130,8 @@ data class QaflType(
     val largeTitle: TextStyle,
     /** 28/36, SemiBold: item name, vault name on Unlock. */
     val hero: TextStyle,
+    /** 32/38, SemiBold: big counts on the Safety cards and the score. */
+    val stat: TextStyle,
     /** 22/28, SemiBold: the vault name in the top bar. */
     val screenTitle: TextStyle,
     /** 18/24, SemiBold: sheet titles. */
@@ -186,6 +188,7 @@ fun qaflTypeFor(sans: FontFamily, mono: FontFamily): QaflType {
         // breaks a short Arabic word (a title such as "قفل") across two lines.
         largeTitle = s(32, 38, FontWeight.SemiBold),
         hero = s(28, 36, FontWeight.SemiBold),
+        stat = s(32, 38, FontWeight.SemiBold),
         screenTitle = s(22, 28, FontWeight.SemiBold),
         sheetTitle = s(18, 24, FontWeight.SemiBold),
         actionStrong = s(16, 24, FontWeight.SemiBold),

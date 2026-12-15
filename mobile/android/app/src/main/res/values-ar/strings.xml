@@ -401,6 +401,13 @@
     <string name="section_expand">فتح %1$s</string>
     <string name="move_up">انقل لأعلى</string>
     <string name="move_down">انقل لأسفل</string>
+    <string name="check_old">كلمات مرور قديمة</string>
+    <string name="check_old_sub">لم تتغير منذ أكثر من سنة</string>
+    <string name="check_old_ok">لا شيء أقدم من سنة</string>
+    <string name="check_old_explain">لم تتغير كلمات المرور هذه منذ أكثر من سنة. ابدأ بتغيير كلمات مرور الحسابات المهمة.</string>
+    <string name="show_items">عرض العناصر</string>
+    <string name="all_good">كل شيء جيد</string>
+    <string name="safety_explain">مبني على كلمات المرور المكررة والضعيفة والقديمة في هذه الخزنة. لا شيء يغادر هاتفك.</string>
     <plurals name="days_short">
         <item quantity="zero">%d يوم</item>
         <item quantity="one">يوم واحد</item>

@@ -75,6 +75,7 @@ class SafetyLargeVaultInstrumentedTest {
         when (check) {
             SafetyCheck.Reused -> R.string.check_reused
             SafetyCheck.Weak -> R.string.check_weak
+            SafetyCheck.Old -> R.string.check_old
             SafetyCheck.NoCode -> R.string.check_no_code
             SafetyCheck.Expiring -> R.string.check_expiring
         },

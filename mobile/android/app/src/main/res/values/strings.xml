@@ -401,6 +401,13 @@
     <string name="section_expand">Unfold %1$s</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
+    <string name="check_old">Old passwords</string>
+    <string name="check_old_sub">Not changed in over a year</string>
+    <string name="check_old_ok">None older than a year</string>
+    <string name="check_old_explain">These passwords haven\'t changed in over a year. Change the ones for important accounts first.</string>
+    <string name="show_items">Show items</string>
+    <string name="all_good">All good</string>
+    <string name="safety_explain">Based on reused, weak and old passwords in this vault. Nothing leaves your phone.</string>
     <plurals name="days_short">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
