@@ -83,6 +83,7 @@ class ScrollJankInstrumentedTest {
         repeat(swipes) {
             compose.onNodeWithTag(tag).performTouchInput { swipeUp(durationMillis = 250) }
         }
+        step("swiped $tag")
         compose.waitForIdle()
         compose.activityRule.scenario.onActivity { stats?.isTrackingEnabled = false }
         return frames.toList()
@@ -109,9 +110,13 @@ class ScrollJankInstrumentedTest {
         )
     }
 
+    /** Progress marks, so a hang in CI shows where it stopped. */
+    private fun step(name: String) = Log.i("QaflJank", "step: $name")
+
     @Test
     fun scrollingTheLargeVaultAndSafetyListIsMeasured() {
         openLargeVault()
+        step("vault open")
         compose.runOnUiThread { app.controller.tab = Tab.Vault }
         compose.waitForIdle()
         val vault = framesWhileScrolling(VAULT_LIST_TAG)
@@ -120,8 +125,10 @@ class ScrollJankInstrumentedTest {
 
         compose.runOnUiThread { app.controller.tab = Tab.Safety }
         compose.waitForIdle()
+        step("safety tab shown")
         compose.onNodeWithTag(safetyCheckTag(SafetyCheck.Reused)).performScrollTo().performClick()
         compose.waitForIdle()
+        step("reused list shown")
         val safety = framesWhileScrolling(SAFETY_LIST_TAG)
         report("safety list, reused", safety)
         assertTrue("frames were drawn while scrolling the Safety list", safety.isNotEmpty())

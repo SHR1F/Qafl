@@ -207,6 +207,7 @@ jobs:
           ls -l app-debug.apk
 
       - name: Instrumented tests on the emulator
+        timeout-minutes: 25
         working-directory: mobile/android
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
@@ -255,6 +256,8 @@ jobs:
         run: |
           tail -n 80 "$RUNNER_TEMP/emulator.log" || true
           "$ANDROID_HOME/platform-tools/adb" devices || true
+          # Which test was running when it failed or hung (test names and crashes only).
+          "$ANDROID_HOME/platform-tools/adb" logcat -d -s TestRunner:I AndroidRuntime:E QaflJank:I | tail -n 120 || true
 
       - name: Lint report
         if: failure()
