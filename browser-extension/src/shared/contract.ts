@@ -109,8 +109,13 @@ export interface Settings {
   neverSaveSites: string[];
   /** Sites where a pick only fills and never presses a button. */
   autoSignInOffSites: string[];
+  /** Seconds before a copied password, code or note is cleared from the clipboard; 0 = never. */
+  clipboardClearSeconds: ClipboardClearSeconds;
   generator: GeneratorOptions;
 }
+
+export type ClipboardClearSeconds = 0 | 10 | 30 | 60;
+export const CLIPBOARD_CLEAR_CHOICES: readonly ClipboardClearSeconds[] = [10, 30, 60, 0];
 
 export interface SaveDraft {
   site: string;

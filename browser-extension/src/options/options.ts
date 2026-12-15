@@ -20,8 +20,8 @@ import {
   type Settings,
 } from '../shared/contract';
 import { applyLanguage, resolveLanguage, watchLanguage, type UiLanguage } from '../shared/language';
-import type { LanguageSetting } from '../shared/contract';
-import { makeTranslator, type OptionsKey, type Translator } from './strings';
+import { CLIPBOARD_CLEAR_CHOICES, type ClipboardClearSeconds, type LanguageSetting } from '../shared/contract';
+import { en as STRINGS_EN, makeTranslator, type OptionsKey, type Translator } from './strings';
 import { crest } from '../shared/ui';
 import { cleanSite } from './sites';
 
@@ -84,8 +84,51 @@ async function patch(patchValue: Partial<Settings>, focusId?: string): Promise<v
   }
 }
 
+/**
+ * A settings section in the Linear style (polish guide §D): a heading and a
+ * one-line explanation on the canvas, then one bordered card of rows.
+ */
 function section(title: OptionsKey, ...rows: HTMLElement[]): HTMLElement {
-  return el('section', 'card', el('h2', 'card-title', t(title)), ...rows);
+  const descriptionKey = (title + 'Description') as OptionsKey;
+  const heading = el('h2', 'card-title', t(title));
+  heading.id = 'section-' + title;
+  const head = el('div', 'section-head', heading);
+  if (descriptionKey in STRINGS_EN) head.append(el('p', 'section-description', t(descriptionKey)));
+  const card = el('div', 'card', ...rows);
+  const wrap = el('section', 'settings-section', head, card);
+  wrap.setAttribute('aria-labelledby', heading.id);
+  return wrap;
+}
+
+/** A segmented control: one pressed pill on a grey track (polish rule 6). */
+function segmented<T extends string | number>(
+  id: string, label: string, choices: Array<[T, string, string?]>, current: T, onPick: (value: T) => void,
+): HTMLElement {
+  const group = el('div', 'segmented');
+  group.id = id;
+  group.setAttribute('role', 'radiogroup');
+  group.setAttribute('aria-label', label);
+  for (const [value, text, lang] of choices) {
+    const option = el('button', 'segment', text);
+    option.type = 'button';
+    option.setAttribute('role', 'radio');
+    option.dataset.value = String(value);
+    option.setAttribute('aria-checked', String(value === current));
+    option.tabIndex = value === current ? 0 : -1;
+    option.disabled = working || !settings;
+    if (lang) option.lang = lang;
+    option.addEventListener('click', () => { if (value !== current) onPick(value); });
+    option.addEventListener('keydown', event => {
+      const keys = document.documentElement.dir === 'rtl' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowRight', 'ArrowLeft'];
+      const step = event.key === keys[0] ? 1 : event.key === keys[1] ? -1 : 0;
+      if (!step) return;
+      event.preventDefault();
+      const index = (choices.findIndex(([choice]) => choice === value) + step + choices.length) % choices.length;
+      onPick(choices[index][0]);
+    });
+    group.append(option);
+  }
+  return group;
 }
 
 function toggle(
@@ -97,6 +140,7 @@ function toggle(
   const input = el('input', 'setting-toggle');
   input.id = id;
   input.type = 'checkbox';
+  input.setAttribute('role', 'switch');
   input.checked = settings?.[key] ?? false;
   input.disabled = working || !settings;
   input.addEventListener('change', () => void patch({ [key]: input.checked }, id));
@@ -192,32 +236,32 @@ function siteList(
 
 /** Settings → Language: Automatic (the browser's language), English, العربية. */
 function languageRow(): HTMLElement {
-  const select = el('select', 'language-select');
-  select.id = 'language';
-  const options: Array<[LanguageSetting, string]> = [
-    ['auto', t('languageAuto')], ['en', 'English'], ['ar', 'العربية'],
-  ];
-  for (const [value, label] of options) {
-    const option = el('option', '', label);
-    option.value = value;
-    if (value === 'ar') option.lang = 'ar';
-    if (value === 'en') option.lang = 'en';
-    select.append(option);
-  }
-  select.value = settings?.language ?? 'auto';
-  select.disabled = working || !settings;
-  select.addEventListener('change', () => {
-    const value = select.value as LanguageSetting;
+  const current = settings?.language ?? 'auto';
+  const control = segmented<LanguageSetting>('language', t('language'), [
+    ['auto', t('languageAutoShort')], ['en', 'English', 'en'], ['ar', 'العربية', 'ar'],
+  ], current, value => {
     // Apply at once; the saved setting re-labels every other open surface.
     setLanguage(resolveLanguage(value));
     void patch({ language: value }, 'language');
   });
-  const label = el('label', '', t('language'));
-  label.htmlFor = 'language';
+  const label = el('span', 'row-label', t('language'));
+  label.id = 'language-label';
   const hint = el('p', 'row-hint', t('languageHint'));
   hint.id = 'language-hint';
-  select.setAttribute('aria-describedby', hint.id);
-  return el('div', 'row row-with-hint', el('div', 'row-text', label, hint), select);
+  control.setAttribute('aria-describedby', hint.id);
+  return el('div', 'row row-with-hint', el('div', 'row-text', label, hint), control);
+}
+
+function clipboardRow(): HTMLElement {
+  const current = settings?.clipboardClearSeconds ?? 30;
+  const choices = CLIPBOARD_CLEAR_CHOICES.map(seconds =>
+    [seconds, seconds ? t('seconds', { seconds }) : t('never')] as [ClipboardClearSeconds, string]);
+  const control = segmented<ClipboardClearSeconds>('clipboard-clear', t('clipboardClear'), choices, current,
+    value => void patch({ clipboardClearSeconds: value }, 'clipboard-clear'));
+  const hint = el('p', 'row-hint', t('clipboardClearHint'));
+  hint.id = 'clipboard-clear-hint';
+  control.setAttribute('aria-describedby', hint.id);
+  return el('div', 'row row-with-hint', el('div', 'row-text', el('span', 'row-label', t('clipboardClear')), hint), control);
 }
 
 function commandLabel(command: chrome.commands.Command): string {
@@ -250,7 +294,7 @@ function render(): void {
     'div',
     'page-title',
     crest(40),
-    el('div', 'page-title-text', el('h1', '', t('settingsTitle')), el('p', '', t('brand'))),
+    el('div', 'page-title-text', el('h1', '', t('settingsTitle')), el('p', '', t('pageDescription'))),
   );
   main.append(pageTitle);
   main.append(section('general', languageRow()));
@@ -258,8 +302,8 @@ function render(): void {
   main.append(
     section(
       'autofill',
-      toggle('field-icon', 'fieldIcon', 'fieldIcon'),
-      toggle('open-menu-on-focus', 'openMenuOnFocus', 'openMenuOnFocus'),
+      toggle('field-icon', 'fieldIcon', 'fieldIcon', 'fieldIconHint'),
+      toggle('open-menu-on-focus', 'openMenuOnFocus', 'openMenuOnFocus', 'openMenuOnFocusHint'),
       toggle('auto-sign-in', 'autoSignIn', 'autoSignIn', 'autoSignInHint'),
       addSiteRow('auto-sign-in-off-site', 'autoSignInOffAdd', settings?.autoSignInOffSites ?? [],
         sites => ({ autoSignInOffSites: sites })),
@@ -280,7 +324,7 @@ function render(): void {
     ),
     section(
       'saving',
-      toggle('offer-to-save', 'offerToSave', 'offerToSave'),
+      toggle('offer-to-save', 'offerToSave', 'offerToSave', 'offerToSaveHint'),
       ...siteList(
         'neverSaveSites',
         'never-save-title',
@@ -289,15 +333,7 @@ function render(): void {
         sites => ({ neverSaveSites: sites }),
       ),
     ),
-    section(
-      'clipboard',
-      el(
-        'div',
-        'row',
-        el('span', 'row-label', t('clipboard')),
-        el('span', 'row-value clipboard-value', t('clipboardFollowsDesktop')),
-      ),
-    ),
+    section('clipboard', clipboardRow()),
   );
 
   const shortcutsFooter = isFirefoxBrowser()

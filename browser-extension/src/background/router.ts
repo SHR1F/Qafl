@@ -160,6 +160,18 @@ async function keepGenerated(
 
 export { openableUrl };
 
+/**
+ * How long a copy stays on the clipboard: Settings → Clear clipboard after
+ * (10, 30 or 60 s, or never). The desktop's own value is used only if the
+ * settings cannot be read.
+ */
+async function clipboardSeconds(deps: Pick<RouterDeps, 'getSettings' | 'session'>): Promise<number> {
+  const settings = await deps.getSettings().catch(() => undefined);
+  if (settings) return settings.clipboardClearSeconds;
+  const desktop = deps.session.clipboardClearSeconds;
+  return desktop > 0 ? Math.trunc(desktop) : 0;
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -271,6 +283,11 @@ function validSettingsPatch(value: unknown): SettingsPatch | undefined {
       }
       patch[key] = value[key] as string[];
     }
+  }
+  if (value.clipboardClearSeconds !== undefined) {
+    const seconds = value.clipboardClearSeconds;
+    if (seconds !== 0 && seconds !== 10 && seconds !== 30 && seconds !== 60) return undefined;
+    patch.clipboardClearSeconds = seconds;
   }
   if (value.generator !== undefined) {
     if (!isObject(value.generator)) return undefined;
@@ -392,7 +409,7 @@ async function handleRequest(
       if (!uuid || !field) throw new Error('Invalid copy request');
       const value = await deps.session.secretValue(uuid, field);
       const clearsInSeconds = await copyWithAutoClear(value, {
-        seconds: deps.session.clipboardClearSeconds,
+        seconds: await clipboardSeconds(deps),
         target: deps.clipboardTarget,
         writeViaOffscreen: deps.writeViaOffscreen,
         writeDirect: deps.writeDirect,
@@ -692,7 +709,7 @@ export async function handleMessage(
   if (type === 'armClipboardClear') {
     if (!pagePath || pagePath === '/offscreen.html') return fail('Request rejected');
     const hash = boundedString(message.hash, 64);
-    const defaultSeconds = deps.session.clipboardClearSeconds > 0 ? Math.trunc(deps.session.clipboardClearSeconds) : 0;
+    const defaultSeconds = await clipboardSeconds(deps);
     const delayMs = message.delayMs === undefined
       ? defaultSeconds * 1000
       : intInRange(message.delayMs, 0, 600_000);

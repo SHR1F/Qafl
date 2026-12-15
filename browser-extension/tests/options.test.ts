@@ -85,8 +85,25 @@ describe('options page', () => {
     await vi.waitFor(() => expect(document.body.textContent).not.toContain('b.example'));
   });
 
-  it('shows that the clipboard follows the desktop timeout', () => {
-    expect(document.body.textContent).toContain('Clears with the timeout set in Qafl for desktop');
+  it('Clear clipboard after: 10 s, 30 s (chosen by default), 60 s or Never, saved through setSettings', async () => {
+    const segments = () => [...document.querySelectorAll<HTMLButtonElement>('#clipboard-clear .segment')];
+    expect(segments().map(button => button.textContent)).toEqual(['10 s', '30 s', '60 s', 'Never']);
+    expect(segments().find(button => button.getAttribute('aria-checked') === 'true')!.textContent).toBe('30 s');
+    segments()[3].click();
+    await vi.waitFor(() =>
+      expect(fake.calls('setSettings')).toContainEqual({ type: 'setSettings', patch: { clipboardClearSeconds: 0 } }));
+    await vi.waitFor(() =>
+      expect(segments().find(button => button.getAttribute('aria-checked') === 'true')!.textContent).toBe('Never'));
+  });
+
+  it('every switch is a real switch with a one-line explanation', () => {
+    for (const id of ['field-icon', 'open-menu-on-focus', 'auto-sign-in', 'offer-to-save']) {
+      const input = document.querySelector<HTMLInputElement>('#' + id)!;
+      expect(input.getAttribute('role')).toBe('switch');
+      const hint = document.getElementById(input.getAttribute('aria-describedby')!)!;
+      expect(hint.textContent!.length).toBeGreaterThan(10);
+      expect(hint.textContent!.split('. ').length).toBe(1);
+    }
   });
 
   it('shows current shortcut keys and links to the browser shortcut page', async () => {
@@ -111,16 +128,16 @@ describe('options page', () => {
 
 describe('options page: language and Sign in automatically', () => {
   it('Language applies at once: العربية turns the page right-to-left and Arabic, then back', async () => {
-    const select = document.querySelector<HTMLSelectElement>('#language')!;
-    expect([...select.options].map(option => option.value)).toEqual(['auto', 'en', 'ar']);
-    select.value = 'ar';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const option = (value: string) => document.querySelector<HTMLButtonElement>(`#language .segment[data-value="${value}"]`)!;
+    expect([...document.querySelectorAll<HTMLButtonElement>('#language .segment')].map(button => button.dataset.value))
+      .toEqual(['auto', 'en', 'ar']);
+    expect(document.querySelector('#language')!.getAttribute('role')).toBe('radiogroup');
+    option('ar').click();
     expect(document.documentElement.dir).toBe('rtl');
     expect(document.documentElement.lang).toBe('ar');
     await vi.waitFor(() => expect(document.querySelector('.card-title')!.textContent).toBe('عام'));
-    const languageSelect = document.querySelector<HTMLSelectElement>('#language')!;
-    languageSelect.value = 'en';
-    languageSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.waitFor(() => expect(option('en').disabled).toBe(false));
+    option('en').click();
     expect(document.documentElement.dir).toBe('ltr');
     await vi.waitFor(() => expect(document.querySelector('.card-title')!.textContent).toBe('General'));
   });
@@ -129,6 +146,7 @@ describe('options page: language and Sign in automatically', () => {
     const input = document.querySelector<HTMLInputElement>('#auto-sign-in')!;
     expect(input.checked).toBe(true);
     expect(document.querySelector('#auto-sign-in-hint')!.textContent).toContain('never submits sign-up');
+    expect(document.querySelector('label[for="auto-sign-in"]')!.textContent).toBe('Sign in automatically after filling');
   });
 
   it('a bad site name is explained under the field, and the error clears as you type', async () => {
