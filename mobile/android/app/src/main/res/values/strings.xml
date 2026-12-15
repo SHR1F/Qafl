@@ -23,7 +23,8 @@
     <string name="tab_safety">Safety</string>
     <string name="tab_settings">Settings</string>
     <string name="unlock_touch">Touch to unlock</string>
-    <string name="unlock_enter_password">Enter your master password</string>
+    <string name="unlock_title">Unlock Qafl</string>
+    <string name="unlock_use_fingerprint">Use fingerprint</string>
     <string name="unlock_master_password">Master password</string>
     <string name="unlock_go">Unlock</string>
     <string name="unlock_switch_vault">Switch vault</string>
