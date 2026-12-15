@@ -22,7 +22,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +33,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,7 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -58,13 +58,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.qafl.R
+import app.qafl.ui.theme.DefaultQaflMetrics
 import app.qafl.ui.theme.Qafl
+import app.qafl.ui.theme.motionDurationMs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -77,6 +76,7 @@ enum class Tab { Vault, Codes, Safety, Settings }
 @Composable
 fun QaflNavBar(selected: Tab, onSelect: (Tab) -> Unit) {
     val c = Qafl.colors
+    val m = Qafl.metrics
     val items = listOf(
         Triple(Tab.Vault, QaflIcons.Vault, R.string.tab_vault),
         Triple(Tab.Codes, QaflIcons.Timer, R.string.tab_codes),
@@ -84,38 +84,38 @@ fun QaflNavBar(selected: Tab, onSelect: (Tab) -> Unit) {
         Triple(Tab.Settings, QaflIcons.Gear, R.string.tab_settings),
     )
     Column(Modifier.fillMaxWidth().background(c.card)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
+        Box(Modifier.fillMaxWidth().height(m.borderThin).background(c.hairline))
         Row(
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = m.space12, vertical = m.space6),
         ) {
             for ((tab, icon, label) in items) {
                 val on = tab == selected
                 Column(
                     Modifier
                         .weight(1f)
-                        .heightIn(min = 56.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(role = Role.Tab) { onSelect(tab) }
-                        .semantics { this.selected = on }
-                        .padding(vertical = 4.dp),
+                        .heightIn(min = m.navItemHeight)
+                        .focusRing(m.radiusInput)
+                        .clip(RoundedCornerShape(m.radiusInput))
+                        .selectable(selected = on, role = Role.Tab) { onSelect(tab) }
+                        .padding(vertical = m.space4),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(m.space4),
                 ) {
                     Box(
                         Modifier
-                            .size(width = 60.dp, height = 32.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .size(width = m.navPillWidth, height = m.navPillHeight)
+                            .clip(RoundedCornerShape(m.radiusInput))
                             .background(if (on) c.tint else Color.Transparent),
                         contentAlignment = Alignment.Center,
                     ) {
-                        QIcon(icon, if (on) c.tintText else c.textSecondary, size = 22.dp)
+                        QIcon(icon, if (on) c.tintText else c.textSecondary, size = m.iconNav)
                     }
                     Text(
                         stringResource(label),
-                        style = Qafl.type.tab.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
+                        style = if (on) Qafl.type.tabActive else Qafl.type.tab,
                         color = if (on) c.tintText else c.textSecondary,
                         maxLines = 1,
                     )
@@ -144,32 +144,35 @@ class ToastState(private val scope: CoroutineScope) {
     }
 }
 
-/** The toast: a pill above the bottom bar, fading in and out in 120 ms. */
+/** The toast: a pill above the bottom bar, fading in and out in 120 ms (instant under reduced motion). */
 @Composable
 fun QaflToast(message: ToastMessage?, modifier: Modifier = Modifier) {
     val c = Qafl.colors
+    val m = Qafl.metrics
+    val duration = motionDurationMs(m.motionToastMs, Qafl.reducedMotion)
     AnimatedVisibility(
         visible = message != null,
-        enter = fadeIn(tween(120)),
-        exit = fadeOut(tween(120)),
+        enter = fadeIn(tween(duration)),
+        exit = fadeOut(tween(duration)),
         modifier = modifier,
     ) {
-        val m = message ?: return@AnimatedVisibility
+        val msg = message ?: return@AnimatedVisibility
+        val shape = RoundedCornerShape(m.radiusToast)
         Row(
             Modifier
-                .shadow(12.dp, RoundedCornerShape(23.dp), ambientColor = c.shadow, spotColor = c.shadow)
-                .clip(RoundedCornerShape(23.dp))
+                .shadow(m.toastElevation, shape, ambientColor = c.shadow, spotColor = c.shadow)
+                .clip(shape)
                 .background(c.toast)
-                .heightIn(min = 46.dp)
-                .padding(start = 16.dp, end = 20.dp)
+                .heightIn(min = m.toastHeight)
+                .padding(start = m.space16, end = m.space20)
                 .semantics { liveRegion = LiveRegionMode.Polite },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(m.space8),
         ) {
-            QIcon(QaflIcons.Check, c.toastText, size = 18.dp)
-            Text(m.text, style = Qafl.type.caption.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium), color = c.toastText)
-            if (m.detail != null) {
-                Text("· " + m.detail, style = Qafl.type.caption.copy(fontSize = 14.sp), color = c.toastText.copy(alpha = 0.72f))
+            QIcon(QaflIcons.Check, c.toastText, size = m.iconSmall)
+            Text(msg.text, style = Qafl.type.bodySmallStrong, color = c.toastText)
+            if (msg.detail != null) {
+                Text("· " + msg.detail, style = Qafl.type.bodySmall, color = c.toastDetail)
             }
         }
     }
@@ -183,53 +186,58 @@ fun QaflToast(message: ToastMessage?, modifier: Modifier = Modifier) {
 fun Modifier.lattice(color: Color, fadeHeightFraction: Float = 1f): Modifier =
     this
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            val cell = 32.dp.toPx()
-            val bar = 1.33.dp.toPx()
+        .drawWithCache {
+            val metrics = DefaultQaflMetrics
+            val cell = metrics.latticeCell.toPx()
+            val bar = metrics.latticeBar.toPx()
+            val bead = metrics.latticeBead.toPx()
+            val spindleLong = metrics.latticeSpindleLong.toPx()
+            val spindleShort = metrics.latticeSpindleShort.toPx()
             val height = size.height * fadeHeightFraction
-            var y = 0f
-            while (y <= height) {
-                drawLine(color, Offset(0f, y), Offset(size.width, y), bar)
-                y += cell
+            if (size.width <= 0f || height <= 0f) {
+                return@drawWithCache onDrawWithContent { drawContent() }
             }
-            var x = 0f
-            while (x <= size.width) {
-                drawLine(color, Offset(x, 0f), Offset(x, height), bar)
-                x += cell
-            }
-            val bead = 2.7.dp.toPx()
-            val spindleLong = 3.4.dp.toPx()
-            val spindleShort = 1.7.dp.toPx()
-            y = 0f
-            while (y <= height) {
-                x = 0f
+            // DstIn alpha mask: opaque for the top quarter, then fading out to transparent.
+            val fadeMask = Brush.verticalGradient(
+                0f to Color.Black,
+                0.25f to Color.Black,
+                1f to Color.Transparent,
+                startY = 0f,
+                endY = height.coerceAtLeast(1f),
+            )
+            onDrawWithContent {
+                var y = 0f
+                while (y <= height) {
+                    drawLine(color, Offset(0f, y), Offset(size.width, y), bar)
+                    y += cell
+                }
+                var x = 0f
                 while (x <= size.width) {
-                    drawCircle(color, bead, Offset(x, y))
-                    drawOval(color, Offset(x + cell / 2 - spindleLong, y - spindleShort), Size(spindleLong * 2, spindleShort * 2))
-                    drawOval(color, Offset(x - spindleShort, y + cell / 2 - spindleLong), Size(spindleShort * 2, spindleLong * 2))
+                    drawLine(color, Offset(x, 0f), Offset(x, height), bar)
                     x += cell
                 }
-                y += cell
+                y = 0f
+                while (y <= height) {
+                    x = 0f
+                    while (x <= size.width) {
+                        drawCircle(color, bead, Offset(x, y))
+                        drawOval(color, Offset(x + cell / 2 - spindleLong, y - spindleShort), Size(spindleLong * 2, spindleShort * 2))
+                        drawOval(color, Offset(x - spindleShort, y + cell / 2 - spindleLong), Size(spindleShort * 2, spindleLong * 2))
+                        x += cell
+                    }
+                    y += cell
+                }
+                drawRect(fadeMask, blendMode = BlendMode.DstIn)
+                drawContent()
             }
-            // Fade: opaque for the top quarter, then out to nothing.
-            drawRect(
-                Brush.verticalGradient(
-                    0f to Color.Black,
-                    0.25f to Color.Black,
-                    1f to Color.Transparent,
-                    startY = 0f,
-                    endY = height,
-                ),
-                blendMode = BlendMode.DstIn,
-            )
-            drawContent()
         }
 
 /** A labelled icon square (Safety rows, settings rows). */
 @Composable
 fun SoftIcon(icon: ImageVector, background: Color, tint: Color) {
+    val m = Qafl.metrics
     Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(background),
+        Modifier.size(m.softIcon).clip(RoundedCornerShape(m.radiusIconButton)).background(background),
         contentAlignment = Alignment.Center,
     ) { QIcon(icon, tint) }
 }

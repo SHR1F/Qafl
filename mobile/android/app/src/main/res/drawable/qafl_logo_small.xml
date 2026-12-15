@@ -15,9 +15,9 @@
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 -->
-<!-- The small Qafl logo for 16 to 24 dp (inline autofill chips), from the master's
-     small versions, docs/design/qafl-logo/qafl-tray-dark-unlocked.svg: the same tile
-     and mark inset by 8 units so the edge stays crisp at small sizes. -->
+<!-- The small Qafl logo for 16 to 24 dp (inline autofill chips), path for path from
+     docs/design/qafl-logo/qafl-app-small.svg (DESIGN.md §13): heavier strokes and larger
+     dots at 92 % scale so the bowl and dots stay crisp at small sizes. See LogoGuardTest. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -25,32 +25,26 @@
     android:viewportHeight="256">
     <path
         android:fillColor="#0B7F63"
-        android:pathData="M64,8 H192 A56,56 0 0,1 248,64 V192 A56,56 0 0,1 192,248 H64 A56,56 0 0,1 8,192 V64 A56,56 0 0,1 64,8 Z" />
+        android:pathData="M56,0 H200 A56,56 0 0,1 256,56 V200 A56,56 0 0,1 200,256 H56 A56,56 0 0,1 0,200 V56 A56,56 0 0,1 56,0 Z" />
     <group
-        android:translateX="8"
-        android:translateY="8"
-        android:scaleX="0.9375"
-        android:scaleY="0.9375">
-        <group
-            android:pivotX="128"
-            android:pivotY="134"
-            android:scaleX="0.86"
-            android:scaleY="0.86">
-            <path
-                android:pathData="M138,104 a28,28 0 1,0 56,0 a28,28 0 1,0 -56,0"
-                android:strokeColor="#FFFFFF"
-                android:strokeWidth="26" />
-            <path
-                android:pathData="M194,104 V146 A66,66 0 0,1 62,146 V128"
-                android:strokeColor="#FFFFFF"
-                android:strokeWidth="28"
-                android:strokeLineCap="round" />
-            <path
-                android:pathData="M124,44 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0"
-                android:fillColor="#FFFFFF" />
-            <path
-                android:pathData="M168,44 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0"
-                android:fillColor="#FFFFFF" />
-        </group>
+        android:pivotX="128"
+        android:pivotY="134"
+        android:scaleX="0.92"
+        android:scaleY="0.92">
+        <path
+            android:pathData="M138,104 a28,28 0 1,0 56,0 a28,28 0 1,0 -56,0"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="32" />
+        <path
+            android:pathData="M194,104 V146 A66,66 0 0,1 62,146 V128"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="34"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M120,44 a19,19 0 1,0 38,0 a19,19 0 1,0 -38,0"
+            android:fillColor="#FFFFFF" />
+        <path
+            android:pathData="M166,44 a19,19 0 1,0 38,0 a19,19 0 1,0 -38,0"
+            android:fillColor="#FFFFFF" />
     </group>
 </vector>

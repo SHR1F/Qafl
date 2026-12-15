@@ -135,8 +135,12 @@ fun GeneratorContent(state: GeneratorState, actions: GeneratorActions) {
         }
         Text(stringResource(R.string.generator_bits, state.entropyBits), style = t.caption, color = c.textSecondary, modifier = Modifier.padding(horizontal = 4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QaflChip(stringResource(R.string.generator_password), !state.passphrase) { actions.onChange(state.copy(passphrase = false)) }
-            QaflChip(stringResource(R.string.generator_passphrase), state.passphrase) { actions.onChange(state.copy(passphrase = true)) }
+            QaflChip(stringResource(R.string.generator_password), !state.passphrase, role = Role.RadioButton) {
+                actions.onChange(state.copy(passphrase = false))
+            }
+            QaflChip(stringResource(R.string.generator_passphrase), state.passphrase, role = Role.RadioButton) {
+                actions.onChange(state.copy(passphrase = true))
+            }
         }
         val sliderColors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent, inactiveTrackColor = c.hairline)
         if (!state.passphrase) {
@@ -148,10 +152,10 @@ fun GeneratorContent(state: GeneratorState, actions: GeneratorActions) {
                 colors = sliderColors,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QaflChip("A-Z", state.upper) { actions.onChange(state.copy(upper = !state.upper)) }
-                QaflChip("a-z", state.lower) { actions.onChange(state.copy(lower = !state.lower)) }
-                QaflChip("0-9", state.digits) { actions.onChange(state.copy(digits = !state.digits)) }
-                QaflChip("#$%", state.symbols) { actions.onChange(state.copy(symbols = !state.symbols)) }
+                QaflChip("A-Z", state.upper, role = Role.Checkbox) { actions.onChange(state.copy(upper = !state.upper)) }
+                QaflChip("a-z", state.lower, role = Role.Checkbox) { actions.onChange(state.copy(lower = !state.lower)) }
+                QaflChip("0-9", state.digits, role = Role.Checkbox) { actions.onChange(state.copy(digits = !state.digits)) }
+                QaflChip("#$%", state.symbols, role = Role.Checkbox) { actions.onChange(state.copy(symbols = !state.symbols)) }
             }
         } else {
             Text(stringResource(R.string.generator_words, state.words), style = t.bodyStrong, color = c.text)

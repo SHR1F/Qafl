@@ -19,13 +19,13 @@ package app.qafl.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +46,7 @@ import app.qafl.ui.components.LtrText
 import app.qafl.ui.components.QIcon
 import app.qafl.ui.components.QaflButton
 import app.qafl.ui.components.QaflIcons
+import app.qafl.ui.components.focusRing
 import app.qafl.ui.theme.Qafl
 
 /** One code read from a QR code, and where it will go. */
@@ -137,10 +138,11 @@ private fun Choice(text: String, selected: Boolean, modifier: Modifier, onClick:
     val c = Qafl.colors
     Row(
         modifier
+            .focusRing(Qafl.metrics.radiusSquareButton)
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected) c.tint else c.card)
             .border(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.hairline, RoundedCornerShape(14.dp))
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 48.dp)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

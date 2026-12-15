@@ -17,8 +17,6 @@
 
 package app.qafl.ui.screens
 
-import app.qafl.ui.theme.trackedFor
-import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,18 +39,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -64,8 +64,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextDirection
 import app.qafl.R
 import app.qafl.core.PasswordQuality
 import app.qafl.ui.components.BarRow
@@ -76,6 +75,7 @@ import app.qafl.ui.components.QIcon
 import app.qafl.ui.components.QaflButton
 import app.qafl.ui.components.QaflIcons
 import app.qafl.ui.components.SoftIcon
+import app.qafl.ui.components.focusRing
 import app.qafl.ui.components.lattice
 import app.qafl.ui.theme.Qafl
 
@@ -84,6 +84,7 @@ import app.qafl.ui.theme.Qafl
 fun FirstRunScreen(onOpen: () -> Unit, onCreate: () -> Unit, onHowTo: () -> Unit) {
     val c = Qafl.colors
     val t = Qafl.type
+    val m = Qafl.metrics
     Box(Modifier.fillMaxSize().background(c.screen)) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.5f).lattice(c.lattice))
         Column(
@@ -91,36 +92,36 @@ fun FirstRunScreen(onOpen: () -> Unit, onCreate: () -> Unit, onHowTo: () -> Unit
                 .fillMaxSize()
                 .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(top = 68.dp, bottom = 24.dp),
+                .padding(horizontal = m.screenHorizontal)
+                .padding(top = m.space68, bottom = m.space24),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Crest(78.dp)
+            Crest(m.crestFirstRun)
             val title = stringResource(R.string.first_run_title)
             Text(
                 title,
-                style = t.hero.copy(fontSize = 30.sp, letterSpacing = (-0.5).sp).trackedFor(title),
+                style = t.hero,
                 color = c.text,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 26.dp).semantics { heading() }.testTag(FIRST_RUN_TITLE_TAG),
+                modifier = Modifier.padding(top = m.space26).semantics { heading() }.testTag(FIRST_RUN_TITLE_TAG),
             )
             Text(
                 stringResource(R.string.first_run_sub),
                 style = t.subtitle,
                 color = c.textSecondary,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = m.space8),
             )
-            Spacer(Modifier.height(40.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.height(m.space40))
+            Column(verticalArrangement = Arrangement.spacedBy(m.space12)) {
                 Choice(QaflIcons.File, stringResource(R.string.first_run_open), stringResource(R.string.first_run_open_sub), true, onOpen)
                 Choice(QaflIcons.Plus, stringResource(R.string.first_run_create), stringResource(R.string.first_run_create_sub), false, onCreate)
                 Choice(QaflIcons.Info, stringResource(R.string.first_run_howto), stringResource(R.string.first_run_howto_sub), false, onHowTo)
             }
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(m.space28))
             Text(
                 stringResource(R.string.skeleton_line),
-                style = t.caption.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                style = t.bodySmall,
                 color = c.textSecondary,
                 textAlign = TextAlign.Center,
             )
@@ -132,24 +133,27 @@ fun FirstRunScreen(onOpen: () -> Unit, onCreate: () -> Unit, onHowTo: () -> Unit
 private fun Choice(icon: ImageVector, title: String, subtitle: String, primary: Boolean, onClick: () -> Unit) {
     val c = Qafl.colors
     val t = Qafl.type
+    val m = Qafl.metrics
+    val shape = RoundedCornerShape(m.radiusCard)
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .focusRing(m.radiusCard)
+            .clip(shape)
             .background(if (primary) c.tint else c.card)
-            .border(if (primary) 2.dp else 1.dp, if (primary) c.accent else c.hairline, RoundedCornerShape(20.dp))
+            .border(if (primary) m.borderStrong else m.borderThin, if (primary) c.accent else c.hairline, shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 76.dp)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .heightIn(min = m.choiceHeight)
+            .padding(horizontal = m.space16, vertical = m.space14),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(m.space14),
     ) {
         SoftIcon(icon, if (primary) c.accent else c.tint, if (primary) c.onAccent else c.tintText)
         Column(Modifier.weight(1f)) {
-            Text(title, style = t.bodyStrong.copy(fontSize = 17.sp), color = c.text)
+            Text(title, style = t.bodyStrong, color = c.text)
             Text(subtitle, style = t.caption, color = c.textSecondary)
         }
-        DirectionalIcon(QaflIcons.Chevron, c.textSecondary, size = 18.dp)
+        DirectionalIcon(QaflIcons.Chevron, c.textSecondary, size = m.iconSmall)
     }
 }
 
@@ -158,28 +162,29 @@ private fun Choice(icon: ImageVector, title: String, subtitle: String, primary: 
 fun HowToScreen(onBack: () -> Unit, onOpen: () -> Unit) {
     val c = Qafl.colors
     val t = Qafl.type
+    val m = Qafl.metrics
     Column(
         Modifier
             .fillMaxSize()
             .background(c.screen)
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = m.screenHorizontal, vertical = m.screenVertical),
+        verticalArrangement = Arrangement.spacedBy(m.space16),
     ) {
-        BarRow { GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = 24.dp, directional = true) }
-        Text(stringResource(R.string.howto_title), style = t.largeTitle.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.text, modifier = Modifier.semantics { heading() })
+        BarRow { GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = m.iconBar, directional = true) }
+        Text(stringResource(R.string.howto_title), style = t.hero, color = c.text, modifier = Modifier.semantics { heading() })
         val steps = listOf(R.string.howto_step1, R.string.howto_step2, R.string.howto_step3, R.string.howto_step4)
         steps.forEachIndexed { i, step ->
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(m.space14)) {
                 Box(
-                    Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(c.tint),
+                    Modifier.size(m.stepBadge).clip(RoundedCornerShape(m.radiusSm)).background(c.tint),
                     contentAlignment = Alignment.Center,
                 ) { Text((i + 1).toString(), style = t.label, color = c.tintText) }
                 Text(stringResource(step), style = t.body, color = c.text, modifier = Modifier.weight(1f))
             }
         }
-        Text(stringResource(R.string.howto_note), style = t.caption.copy(fontSize = 14.sp, lineHeight = 20.sp), color = c.textSecondary)
+        Text(stringResource(R.string.howto_note), style = t.bodySmall, color = c.textSecondary)
         QaflButton(stringResource(R.string.first_run_open), onOpen, Modifier.fillMaxWidth(), icon = QaflIcons.File)
     }
 }
@@ -201,6 +206,7 @@ fun CreateVaultScreen(
 ) {
     val c = Qafl.colors
     val t = Qafl.type
+    val m = Qafl.metrics
     var name by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var confirm by rememberSaveable { mutableStateOf("") }
@@ -214,11 +220,11 @@ fun CreateVaultScreen(
             .safeDrawingPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(horizontal = m.screenHorizontal, vertical = m.screenVertical),
+        verticalArrangement = Arrangement.spacedBy(m.space14),
     ) {
-        BarRow { GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = 24.dp, directional = true) }
-        Text(stringResource(R.string.create_title), style = t.largeTitle.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.text, modifier = Modifier.semantics { heading() })
+        BarRow { GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = m.iconBar, directional = true) }
+        Text(stringResource(R.string.create_title), style = t.hero, color = c.text, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.create_sub), style = t.subtitle, color = c.textSecondary)
         InputField(stringResource(R.string.create_name), name, { name = it }, QaflIcons.Vault)
         InputField(
@@ -230,6 +236,8 @@ fun CreateVaultScreen(
             },
             QaflIcons.Lock,
             secret = !show,
+            ltr = true,
+            mono = true,
             trailing = {
                 GhostIconButton(
                     if (show) QaflIcons.EyeOff else QaflIcons.Eye,
@@ -240,31 +248,39 @@ fun CreateVaultScreen(
             },
         )
         StrengthMeter(state.quality, password.isNotEmpty())
-        InputField(stringResource(R.string.create_confirm), confirm, { confirm = it }, QaflIcons.Lock, secret = !show, error = mismatch)
+        InputField(
+            stringResource(R.string.create_confirm),
+            confirm,
+            { confirm = it },
+            QaflIcons.Lock,
+            secret = !show,
+            ltr = true,
+            mono = true,
+            error = mismatch,
+        )
         if (mismatch) Text(stringResource(R.string.create_mismatch), style = t.caption, color = c.danger)
         if (state.error != null) Text(state.error, style = t.caption, color = c.danger)
-        Text(stringResource(R.string.create_note), style = t.caption.copy(fontSize = 14.sp, lineHeight = 20.sp), color = c.textSecondary)
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            QaflButton(
-                stringResource(R.string.create_choose_place),
-                {
-                    if (ready) {
-                        val bytes = password.encodeToByteArray()
-                        onCreate(name.trim(), bytes)
-                    }
-                },
-                Modifier.fillMaxWidth(),
-                icon = QaflIcons.File,
-                enabled = ready,
-            )
-            if (state.working) CircularProgressIndicator(color = c.onAccent, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
-        }
+        Text(stringResource(R.string.create_note), style = t.bodySmall, color = c.textSecondary)
+        QaflButton(
+            text = stringResource(R.string.create_choose_place),
+            onClick = {
+                if (ready) {
+                    val bytes = password.encodeToByteArray()
+                    onCreate(name.trim(), bytes)
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            icon = QaflIcons.File,
+            enabled = ready,
+            loading = state.working,
+        )
     }
 }
 
 @Composable
 private fun StrengthMeter(quality: PasswordQuality?, visible: Boolean) {
     val c = Qafl.colors
+    val m = Qafl.metrics
     if (!visible) return
     val (level, word, color) = when (quality) {
         PasswordQuality.EXCELLENT -> Triple(4, stringResource(R.string.strength_strong), c.accent)
@@ -272,17 +288,17 @@ private fun StrengthMeter(quality: PasswordQuality?, visible: Boolean) {
         PasswordQuality.WEAK -> Triple(2, stringResource(R.string.strength_weak), c.attentionText)
         else -> Triple(1, stringResource(R.string.strength_very_weak), c.danger)
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.space6)) {
         for (i in 1..4) {
             Box(
                 Modifier
                     .weight(1f)
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .height(m.strengthBarHeight)
+                    .clip(RoundedCornerShape(m.radiusXs))
                     .background(if (i <= level) color else c.hairline),
             )
         }
-        Text(word, style = Qafl.type.label, color = if (color == c.accent) c.tintText else color, modifier = Modifier.padding(start = 6.dp))
+        Text(word, style = Qafl.type.label, color = if (color == c.accent) c.tintText else color, modifier = Modifier.padding(start = m.space6))
     }
 }
 
@@ -293,21 +309,31 @@ internal fun InputField(
     onChange: (String) -> Unit,
     icon: ImageVector,
     secret: Boolean = false,
+    ltr: Boolean = false,
+    mono: Boolean = false,
     error: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = Qafl.colors
     val t = Qafl.type
+    val m = Qafl.metrics
+    val shape = RoundedCornerShape(m.radiusInput)
+    var focused by remember { mutableStateOf(false) }
+    val borderColor = when {
+        error -> c.danger
+        focused -> c.accent
+        else -> c.inputBorder
+    }
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .heightIn(min = m.inputHeight)
+            .clip(shape)
             .background(c.card)
-            .border(1.dp, if (error) c.danger else c.inputBorder, RoundedCornerShape(16.dp))
-            .padding(start = 16.dp, end = if (trailing != null) 4.dp else 16.dp),
+            .border(if (focused || error) m.borderStrong else m.borderThin, borderColor, shape)
+            .padding(start = m.space16, end = if (trailing != null) m.space4 else m.space16),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(m.space10),
     ) {
         QIcon(icon, c.textSecondary)
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -316,18 +342,24 @@ internal fun InputField(
                 value = value,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = t.body.copy(color = c.text),
+                textStyle = (if (mono && !secret) t.secret else t.body).copy(
+                    color = c.text,
+                    textDirection = if (ltr || secret) TextDirection.Ltr else TextDirection.Content,
+                ),
                 cursorBrush = SolidColor(c.accent),
                 visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = if (secret) KeyboardType.Password else KeyboardType.Text,
                     imeAction = ImeAction.Next,
-                    autoCorrectEnabled = !secret,
+                    autoCorrectEnabled = !secret && !ltr,
                 ),
-                modifier = Modifier.fillMaxWidth().semantics {
-                    contentDescription = label
-                    if (secret) password()
-                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { focused = it.isFocused || it.hasFocus }
+                    .semantics {
+                        contentDescription = label
+                        if (secret) password()
+                    },
             )
         }
         trailing?.invoke()

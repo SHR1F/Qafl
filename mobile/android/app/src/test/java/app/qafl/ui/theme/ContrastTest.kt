@@ -18,9 +18,13 @@
 package app.qafl.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -78,6 +82,11 @@ class ContrastTest {
                 check("$t text on attention", c.text, c.attention, 4.5)
                 check("$t secondary on attention", c.textSecondary, c.attention, 4.5)
                 check("$t toast text on toast", c.toastText, c.toast, 4.5)
+                check("$t toast detail on toast", c.toastDetail, c.toast, 4.5)
+                check("$t on-danger on danger", c.onDanger, c.danger, 4.5)
+                check("$t on-camera on camera backdrop", c.onCamera, c.cameraBackdrop, 4.5)
+                check("$t on-camera secondary on camera backdrop", c.onCameraSecondary, c.cameraBackdrop, 4.5)
+                check("$t qr module on qr background", c.qrModule, c.qrBackground, 4.5)
                 check("$t chip label on selected chip", c.screen, c.text, 4.5)
             }
             for ((i, tile) in allTileColors(dark).withIndex()) {
@@ -106,5 +115,31 @@ class ContrastTest {
             val (name, actual) = named
             assertTrue(name, actual.first == Color(expected.first) && actual.second == Color(expected.second))
         }
+    }
+
+    @Test
+    fun latinDigitsRespectsExplicitLocalePreference() {
+        val defaultArabic = LatinDigitsContext.latin(Locale.forLanguageTag("ar-EG"))
+        assertEquals("latn", defaultArabic.getUnicodeLocaleType("nu"))
+
+        val explicitArab = LatinDigitsContext.latin(Locale.forLanguageTag("ar-EG-u-nu-arab"))
+        assertEquals("arab", explicitArab.getUnicodeLocaleType("nu"))
+    }
+
+    @Test
+    fun reducedMotionMakesDurationsInstant() {
+        val m = DefaultQaflMetrics
+        assertEquals(m.motionToastMs, motionDurationMs(m.motionToastMs, reducedMotion = false))
+        assertEquals(0, motionDurationMs(m.motionToastMs, reducedMotion = true))
+        assertEquals(0, motionDurationMs(m.motionScreenMs, reducedMotion = true))
+    }
+
+    @Test
+    fun arabicTextDropsLetterSpacing() {
+        val base = qaflTypeFor(FontFamily.SansSerif, FontFamily.Monospace)
+        assertEquals(0.sp, base.largeTitle.letterSpacing)
+        assertEquals(0.sp, base.hero.letterSpacing)
+        assertEquals(0.sp, base.label.trackedFor("المفضلة").letterSpacing)
+        assertEquals(0.1.sp, base.label.trackedFor("Favorites").letterSpacing)
     }
 }

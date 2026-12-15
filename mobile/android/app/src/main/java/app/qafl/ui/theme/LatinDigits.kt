@@ -25,9 +25,9 @@ import android.os.LocaleList
 import java.util.Locale
 
 /**
- * Western digits (0–9) in every language, as in the mockups: counts, dates and times in
- * Arabic read "214", not "٢١٤", like the codes and passwords next to them. The language
- * and right-to-left layout are unchanged; only the numbering system is set to Latin.
+ * Western digits (0–9) by default in every language, unless the system locale explicitly
+ * specifies a numbering system (Unicode `nu` keyword, redesign-spec-2026-12.md §4). The
+ * language and right-to-left layout are unchanged.
  */
 class LatinDigitsContext(base: Context) : ContextWrapper(base) {
     private var cachedFor: LocaleList? = null
@@ -50,6 +50,10 @@ class LatinDigitsContext(base: Context) : ContextWrapper(base) {
             LocaleList(*Array(locales.size()) { i -> latin(locales[i]) })
 
         fun latin(locale: Locale): Locale =
-            Locale.Builder().setLocale(locale).setUnicodeLocaleKeyword("nu", "latn").build()
+            if (!locale.getUnicodeLocaleType("nu").isNullOrEmpty()) {
+                locale
+            } else {
+                Locale.Builder().setLocale(locale).setUnicodeLocaleKeyword("nu", "latn").build()
+            }
     }
 }

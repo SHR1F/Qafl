@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
@@ -44,11 +46,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
@@ -63,6 +65,7 @@ import app.qafl.ui.components.QaflIcons
 import app.qafl.ui.components.RowDivider
 import app.qafl.ui.components.SectionLabel
 import app.qafl.ui.components.SoftIcon
+import app.qafl.ui.components.focusRing
 import app.qafl.ui.theme.Qafl
 import app.qafl.ui.theme.QaflAccent
 import app.qafl.ui.theme.ThemeMode
@@ -123,7 +126,7 @@ fun SettingsTab(state: SettingsTabState, actions: SettingsActions, bottomPadding
             ChoiceRow(
                 QaflIcons.Key,
                 stringResource(R.string.settings_password_every),
-                AppSettings.PASSWORD_EVERY_DAYS.map { it to stringResource(R.string.days_short, it) },
+                AppSettings.PASSWORD_EVERY_DAYS.map { it to pluralStringResource(R.plurals.days_short, it, it) },
                 s.passwordEveryDays,
             ) { v -> actions.onChange { it.copy(passwordEveryDays = v) } }
             RowDivider()
@@ -277,7 +280,13 @@ private fun ToggleRow(
 ) {
     val c = Qafl.colors
     val t = Qafl.type
-    RowShell(icon, Modifier.clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }) {
+    val m = Qafl.metrics
+    RowShell(
+        icon,
+        Modifier
+            .focusRing(m.radiusIconButton)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+    ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = t.bodyStrong, color = if (enabled) c.text else c.textSecondary)
             if (subtitle != null) Text(subtitle, style = t.caption, color = c.textSecondary)
@@ -306,7 +315,7 @@ private fun <T> ChoiceRow(icon: ImageVector, title: String, options: List<Pair<T
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = t.bodyStrong, color = c.text)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((value, label) in options) QaflChip(label, value == selected) { onSelect(value) }
+                for ((value, label) in options) QaflChip(label, value == selected, role = Role.RadioButton) { onSelect(value) }
             }
         }
     }
@@ -316,7 +325,11 @@ private fun <T> ChoiceRow(icon: ImageVector, title: String, options: List<Pair<T
 private fun ActionRow(icon: ImageVector, title: String, subtitle: String?, onClick: (() -> Unit)?) {
     val c = Qafl.colors
     val t = Qafl.type
-    RowShell(icon, if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier) {
+    val m = Qafl.metrics
+    RowShell(
+        icon,
+        if (onClick != null) Modifier.focusRing(m.radiusIconButton).clickable(role = Role.Button, onClick = onClick) else Modifier,
+    ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = t.bodyStrong, color = c.text)
             if (!subtitle.isNullOrEmpty()) Text(subtitle, style = t.caption, color = c.textSecondary)
@@ -349,11 +362,11 @@ private fun AccentRow(selected: QaflAccent, onSelect: (QaflAccent) -> Unit) {
                     Box(
                         Modifier
                             .size(48.dp)
+                            .focusRing(Qafl.metrics.radiusToast)
                             .clip(CircleShape)
-                            .clickable(role = Role.RadioButton) { onSelect(accent) }
+                            .selectable(selected = on, role = Role.RadioButton) { onSelect(accent) }
                             .semantics {
                                 contentDescription = name
-                                this.selected = on
                                 stateDescription = name
                             },
                         contentAlignment = Alignment.Center,

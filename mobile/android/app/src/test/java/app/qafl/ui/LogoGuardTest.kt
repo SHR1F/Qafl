@@ -63,4 +63,19 @@ class LogoGuardTest {
         val launcher = File(app, "res/values/launcher.xml").readText()
         assertTrue("launcher plate $fill", launcher.contains(fill, ignoreCase = true))
     }
+
+    @Test
+    fun theSmallLogoDrawableMatchesTheSmallMaster() {
+        val master = File(repo, "docs/design/qafl-logo/qafl-app-small.svg").readText()
+        val drawable = File(app, "res/drawable/qafl_logo_small.xml").readText()
+        val fill = Regex("fill=\"(#[0-9A-Fa-f]{6})\"").find(master)!!.groupValues[1]
+        val corner = Regex("rx=\"(\\d+)\"").find(master)!!.groupValues[1]
+        val scale = Regex("scale\\(([0-9.]+)\\)").find(master)!!.groupValues[1]
+        assertTrue("small tile colour $fill", drawable.contains("android:fillColor=\"$fill\"", ignoreCase = true))
+        assertTrue("small tile corner $corner", drawable.contains("M$corner,0 "))
+        assertTrue("small mark scale $scale", drawable.contains("android:scaleX=\"$scale\""))
+        for (part in listOf("A66,66 0 0,1 62,146 V128", "a28,28 0 1,0 56,0", "strokeWidth=\"32\"", "strokeWidth=\"34\"", "M120,44", "M166,44")) {
+            assertTrue("small mark part $part", drawable.contains(part))
+        }
+    }
 }
