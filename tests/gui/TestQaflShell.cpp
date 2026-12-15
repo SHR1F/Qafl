@@ -5105,16 +5105,21 @@ private slots:
         window.resize(1280, 800);
         QTRY_VERIFY(!collapseBtn->isChecked());
         // A manual expand while narrow wins until the window crosses the breakpoint again.
+        // Native windows apply a resize asynchronously, so wait for each width to land before
+        // judging the switch; otherwise a late resize event lands after the click.
         window.resize(1000, 700);
+        QTRY_COMPARE(window.width(), 1000);
         QTRY_VERIFY(collapseBtn->isChecked());
+        QTest::qWait(50);
         collapseBtn->click();
         QVERIFY(!collapseBtn->isChecked());
         window.resize(1050, 700);
-        QCoreApplication::processEvents();
-        QVERIFY(!collapseBtn->isChecked());
+        QTRY_COMPARE(window.width(), 1050);
+        QTest::qWait(50);
+        QVERIFY2(!collapseBtn->isChecked(), qPrintable(QString::number(window.width())));
         window.resize(1280, 800);
-        QCoreApplication::processEvents();
-        QVERIFY(!collapseBtn->isChecked());
+        QTRY_COMPARE(window.width(), 1280);
+        QTRY_VERIFY2(!collapseBtn->isChecked(), qPrintable(QString::number(window.width())));
 
         // Categories collapses from its heading and remembers it.
         QVERIFY(catHeader->isChecked());
