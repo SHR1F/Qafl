@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.qafl.R
 import app.qafl.ui.components.LetterTile
 import app.qafl.ui.components.LtrText
@@ -80,7 +79,7 @@ fun ScanResultContent(
     )
     Text(
         stringResource(R.string.scan_found_note),
-        style = t.caption.copy(fontSize = 14.sp),
+        style = t.bodySmall,
         color = c.textSecondary,
         modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
     )
@@ -149,6 +148,6 @@ private fun Choice(text: String, selected: Boolean, modifier: Modifier, onClick:
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (selected) QIcon(QaflIcons.Check, c.tintText, size = 16.dp)
-        Text(text, style = Qafl.type.caption.copy(fontSize = 14.sp), color = if (selected) c.tintText else c.text, maxLines = 2)
+        Text(text, style = Qafl.type.bodySmall, color = if (selected) c.tintText else c.text, maxLines = 2)
     }
 }

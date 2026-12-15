@@ -41,9 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.qafl.R
 import app.qafl.ui.components.GhostIconButton
 import app.qafl.ui.components.LtrText
@@ -132,7 +130,7 @@ fun GeneratorContent(state: GeneratorState, actions: GeneratorActions) {
                 .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LtrText(state.preview, t.secret.copy(fontSize = 18.sp), c.text, Modifier.weight(1f), maxLines = 4)
+            LtrText(state.preview, t.secret, c.text, Modifier.weight(1f), maxLines = 4)
             GhostIconButton(QaflIcons.Sync, stringResource(R.string.generate_again), c.tintText, actions.onRegenerate)
         }
         Text(stringResource(R.string.generator_bits, state.entropyBits), style = t.caption, color = c.textSecondary, modifier = Modifier.padding(horizontal = 4.dp))
@@ -205,7 +203,7 @@ fun DeleteContent(title: String, toRecycleBin: Boolean, onDelete: () -> Unit, on
     Text(stringResource(R.string.delete_question, title), style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.padding(horizontal = 4.dp))
     Text(
         stringResource(if (toRecycleBin) R.string.delete_recycle_note else R.string.delete_forever_note),
-        style = Qafl.type.caption.copy(fontSize = 14.sp),
+        style = Qafl.type.bodySmall,
         color = c.textSecondary,
         modifier = Modifier.padding(4.dp),
     )
@@ -221,7 +219,7 @@ fun DeleteContent(title: String, toRecycleBin: Boolean, onDelete: () -> Unit, on
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.delete), style = Qafl.type.bodyStrong.copy(fontWeight = FontWeight.SemiBold), color = c.screen)
+            Text(stringResource(R.string.delete), style = Qafl.type.actionStrong, color = c.screen)
         }
     }
 }

@@ -51,7 +51,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.qafl.R
 import app.qafl.core.ItemSummary
 import app.qafl.ui.components.Crest
@@ -195,7 +194,7 @@ fun AutofillSheet(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             QIcon(QaflIcons.Search, c.tintText, size = 18.dp)
-                            Text(stringResource(R.string.autofill_search_all), style = t.bodyStrong.copy(fontSize = 15.sp), color = c.tintText)
+                            Text(stringResource(R.string.autofill_search_all), style = t.bodyStrong, color = c.tintText)
                         }
                         Spacer(Modifier.weight(1f))
                         if (state.biometricReady) {
@@ -244,7 +243,7 @@ private fun OptionRow(item: ItemSummary, best: Boolean, onFill: (ItemSummary) ->
                     .padding(horizontal = 14.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(stringResource(R.string.autofill_fill), style = t.bodyStrong.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = c.onAccent)
+                Text(stringResource(R.string.autofill_fill), style = t.actionStrong, color = c.onAccent)
             }
         }
     }

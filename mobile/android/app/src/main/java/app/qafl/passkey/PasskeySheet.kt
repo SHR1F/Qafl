@@ -20,6 +20,7 @@ package app.qafl.passkey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +47,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.qafl.R
 import app.qafl.autofill.SheetUnlock
 import app.qafl.ui.components.Crest
@@ -174,7 +174,7 @@ private fun LazyListScope.createPart(state: PasskeyUiState, onChoose: (String?) 
             val t = Qafl.type
             Text(
                 stringResource(R.string.passkey_app_note, state.site),
-                style = t.caption.copy(fontSize = 14.sp),
+                style = t.bodySmall,
                 color = c.textSecondary,
                 modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp),
             )
@@ -216,7 +216,7 @@ private fun LazyListScope.createPart(state: PasskeyUiState, onChoose: (String?) 
                 .clip(RoundedCornerShape(18.dp))
                 .background(if (selected) c.tint else c.sheet)
                 .border(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.hairline, RoundedCornerShape(18.dp))
-                .clickable(role = Role.RadioButton) { onChoose(choice.itemId) }
+                .selectable(selected = selected, role = Role.RadioButton) { onChoose(choice.itemId) }
                 .heightIn(min = 64.dp)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
