@@ -772,18 +772,18 @@ namespace Qafl::Shell
             sequence.insert(pos++, m_codes);
             sequence.insert(pos++, m_passkeysBtn);
             sequence.insert(pos++, m_safety);
-            if (m_railCollapse && !m_railCollapse->isHidden()) {
-                sequence.insert(pos++, m_railCollapse);
-            }
             for (auto* btn : m_pinnedButtons) {
                 if (btn && !btn->isHidden()) {
                     sequence.insert(pos++, btn);
                 }
             }
-            if (!m_categoriesHeader->isHidden() && !m_categoriesContainer->isHidden()) {
-                for (auto* btn : m_categoryButtons) {
-                    if (!btn->isHidden()) {
-                        sequence.insert(pos++, btn);
+            if (!m_categoriesHeader->isHidden()) {
+                sequence.insert(pos++, m_categoriesHeader);
+                if (!m_categoriesContainer->isHidden()) {
+                    for (auto* btn : m_categoryButtons) {
+                        if (!btn->isHidden()) {
+                            sequence.insert(pos++, btn);
+                        }
                     }
                 }
             }
@@ -802,6 +802,9 @@ namespace Qafl::Shell
             }
             if (m_settingsBtn && !m_settingsBtn->isHidden()) {
                 sequence.insert(footerPos++, m_settingsBtn);
+            }
+            if (m_railCollapse && !m_railCollapse->isHidden()) {
+                sequence.insert(footerPos++, m_railCollapse);
             }
             if (m_returnBar && m_returnBar->isVisible()) {
                 const auto entryIndex = sequence.indexOf(m_database->entryView());

@@ -118,7 +118,7 @@ namespace Qafl
 
         bool isProtectedTitle(const Entry* entry)
         {
-            if (!entry) {
+            if (!entry || !entry->attributes()) {
                 return true;
             }
             const auto* database = entry->database();
@@ -128,25 +128,54 @@ namespace Qafl
             return entry->attributes()->isProtected(EntryAttributes::TitleKey);
         }
 
+        QString publicAttribute(const Entry* entry, const QString& key, bool vaultProtected)
+        {
+            if (!entry || !entry->attributes()) {
+                return {};
+            }
+            // The raw attribute is deliberate. Resolving a reference could read a password or another secret.
+            const auto* attributes = entry->attributes();
+            return vaultProtected || attributes->isProtected(key) ? QString{} : attributes->value(key);
+        }
+
+        QString urlHost(const QString& url)
+        {
+            if (url.isEmpty()) {
+                return {};
+            }
+            if (!url.contains(QStringLiteral("://")) && !url.startsWith(QStringLiteral("//"))) {
+                return QUrl(QStringLiteral("//") + url, QUrl::StrictMode).host();
+            }
+            return QUrl(url, QUrl::StrictMode).host();
+        }
+
+        QString visibleUsername(const Entry* entry)
+        {
+            if (!entry || !entry->attributes() || config()->get(Config::GUI_HideUsernames).toBool()) {
+                return {};
+            }
+            const auto* database = entry->database();
+            const bool vaultProtected = database && database->metadata() && database->metadata()->protectUsername();
+            return publicAttribute(entry, EntryAttributes::UserNameKey, vaultProtected);
+        }
+
         QString displayTitle(const Entry* entry)
         {
             if (!entry || isProtectedTitle(entry)) {
                 return QaflQuickAccess::tr("(Protected)");
             }
-            const QString title = entry->resolvePlaceholder(entry->title());
+            const QString title = entry->attributes()->value(EntryAttributes::TitleKey);
             return title.isEmpty() ? QCoreApplication::translate("Qafl::Home", "Untitled") : title;
         }
 
         QString hostFor(const Entry* entry)
         {
-            if (!entry) {
+            if (!entry || !entry->attributes()) {
                 return {};
             }
-            const QString host = QUrl(entry->resolveUrl()).host();
-            if (!host.isEmpty()) {
-                return host;
-            }
-            return QUrl(entry->resolvePlaceholder(entry->url())).host();
+            const auto* database = entry->database();
+            const bool vaultProtected = database && database->metadata() && database->metadata()->protectUrl();
+            return urlHost(publicAttribute(entry, EntryAttributes::URLKey, vaultProtected));
         }
 
         QString elideTo40(const QString& text)
@@ -657,20 +686,25 @@ namespace Qafl
     {
         m_index.clear();
         m_index.reserve(1024);
+        const bool hideUsernames = config()->get(Config::GUI_HideUsernames).toBool();
         for (const auto& database : m_unlockedDatabases) {
             if (!database || !database->rootGroup()) {
                 continue;
             }
+            const auto* metadata = database->metadata();
+            const bool protectTitle = metadata && metadata->protectTitle();
+            const bool protectUsername = hideUsernames || (metadata && metadata->protectUsername());
+            const bool protectUrl = metadata && metadata->protectUrl();
             for (auto* entry : database->rootGroup()->entriesRecursive()) {
-                if (!entry || entry->isRecycled() || isProtectedTitle(entry)) {
+                if (!entry || entry->isRecycled()) {
                     continue;
                 }
                 IndexedEntry item;
                 item.entry = entry;
-                item.titleKey = normalizedSearchKey(entry->resolvePlaceholder(entry->title()));
-                item.usernameKey = normalizedSearchKey(entry->resolvePlaceholder(entry->username()));
-                const QString url = entry->resolvePlaceholder(entry->url());
-                item.urlKey = normalizedSearchKey(url + QLatin1Char(' ') + QUrl(entry->resolveUrl()).host());
+                item.titleKey = normalizedSearchKey(publicAttribute(entry, EntryAttributes::TitleKey, protectTitle));
+                item.usernameKey =
+                    normalizedSearchKey(publicAttribute(entry, EntryAttributes::UserNameKey, protectUsername));
+                item.urlKey = normalizedSearchKey(urlHost(publicAttribute(entry, EntryAttributes::URLKey, protectUrl)));
                 for (const auto& tag : entry->tagList()) {
                     item.tagKeys.append(normalizedSearchKey(tag));
                 }
@@ -700,6 +734,8 @@ namespace Qafl
         auto* label = new QLabel(text, this);
         label->setObjectName(objectName.isEmpty() ? QStringLiteral("qaflQuickKeycap") : objectName);
         label->setProperty("qaflKeycap", true);
+        label->setTextFormat(Qt::PlainText);
+        label->setLayoutDirection(Qt::LeftToRight);
         label->setStyleSheet(keycapStyleSheet());
         label->setAlignment(Qt::AlignCenter);
         Type::apply(label, Type::keycap);
@@ -750,14 +786,16 @@ namespace Qafl
         label->setAlignment(Qt::AlignAbsolute | side | Qt::AlignVCenter);
     }
 
-    QWidget* QaflQuickAccess::makeBestCard(const ResultItem& item, int itemIndex)
+    QWidget* QaflQuickAccess::makeBestCard(const ResultItem& item, int itemIndex, bool selected)
     {
         const auto colors = current();
         auto* card = new QFrame(m_resultsHost);
         card->setObjectName(QStringLiteral("qaflQuickBestCard"));
         card->setProperty("qaflQuickIndex", itemIndex);
-        card->setStyleSheet(QStringLiteral("QFrame { background: %1; border-radius: %2px; }")
-                                .arg(hex(colors.accentSubtle), QString::number(s(12))));
+        card->setProperty("qaflQuickSelected", selected);
+        card->setStyleSheet(
+            QStringLiteral("QFrame { background: %1; border-radius: %2px; }")
+                .arg(selected ? hex(colors.accentSubtle) : QStringLiteral("transparent"), QString::number(s(12))));
         card->installEventFilter(this);
 
         auto* layout = new QHBoxLayout(card);
@@ -772,6 +810,7 @@ namespace Qafl
 
         auto* title = new QLabel(displayTitle(item.entry.data()), card);
         title->setObjectName(QStringLiteral("qaflQuickBestTitle"));
+        title->setTextFormat(Qt::PlainText);
         alignWithUi(title);
         Type::apply(title, Type::bodyStrong);
         title->setStyleSheet(
@@ -779,33 +818,38 @@ namespace Qafl
         textLayout->addWidget(title);
 
         QString subtitleText;
-        const QString username = item.entry ? item.entry->resolvePlaceholder(item.entry->username()) : QString();
+        const QString username = visibleUsername(item.entry.data());
         const QString host = hostFor(item.entry.data());
         if (!username.isEmpty() && !host.isEmpty()) {
             subtitleText = QStringLiteral("%1 \u00b7 %2").arg(username, host);
         } else {
             subtitleText = username.isEmpty() ? host : username;
         }
-        auto* subtitle = new QLabel(subtitleText, card);
-        subtitle->setObjectName(QStringLiteral("qaflQuickBestSubtitle"));
-        alignWithUi(subtitle);
-        Type::apply(subtitle, Type::caption);
-        subtitle->setStyleSheet(
-            QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textSecondary)));
-        textLayout->addWidget(subtitle);
+        if (!subtitleText.isEmpty()) {
+            auto* subtitle = new QLabel(subtitleText, card);
+            subtitle->setObjectName(QStringLiteral("qaflQuickBestSubtitle"));
+            subtitle->setTextFormat(Qt::PlainText);
+            alignWithUi(subtitle);
+            Type::apply(subtitle, Type::caption);
+            subtitle->setStyleSheet(
+                QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textSecondary)));
+            textLayout->addWidget(subtitle);
+        }
         layout->addLayout(textLayout, 1);
 
-        auto* fillLayout = new QHBoxLayout();
-        fillLayout->setContentsMargins(0, 0, 0, 0);
-        fillLayout->setSpacing(Metrics::s(Metrics::Space2));
-        auto* fillText = new QLabel(tr("Fill"), card);
-        fillText->setObjectName(QStringLiteral("qaflQuickFillText"));
-        Type::apply(fillText, Type::bodyStrong);
-        fillText->setStyleSheet(
-            QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.accentSubtleText)));
-        fillLayout->addWidget(fillText);
-        fillLayout->addWidget(makeKeycap(tr("Enter"), QStringLiteral("qaflQuickFillKeycap")), 0, Qt::AlignVCenter);
-        layout->addLayout(fillLayout, 0);
+        if (selected) {
+            auto* fillLayout = new QHBoxLayout();
+            fillLayout->setContentsMargins(0, 0, 0, 0);
+            fillLayout->setSpacing(Metrics::s(Metrics::Space2));
+            auto* fillText = new QLabel(tr("Fill"), card);
+            fillText->setObjectName(QStringLiteral("qaflQuickFillText"));
+            Type::apply(fillText, Type::bodyStrong);
+            fillText->setStyleSheet(
+                QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.accentSubtleText)));
+            fillLayout->addWidget(fillText);
+            fillLayout->addWidget(makeKeycap(tr("Enter"), QStringLiteral("qaflQuickFillKeycap")), 0, Qt::AlignVCenter);
+            layout->addLayout(fillLayout, 0);
+        }
 
         return card;
     }
@@ -816,6 +860,7 @@ namespace Qafl
         auto* row = new QFrame(m_resultsHost);
         row->setObjectName(QStringLiteral("qaflQuickRow"));
         row->setProperty("qaflQuickIndex", itemIndex);
+        row->setProperty("qaflQuickSelected", selected);
         row->setFixedHeight(Metrics::s(54));
         row->setStyleSheet(
             QStringLiteral("QFrame { background: %1; border-radius: %2px; }")
@@ -834,20 +879,24 @@ namespace Qafl
 
         auto* title = new QLabel(displayTitle(item.entry.data()), row);
         title->setObjectName(QStringLiteral("qaflQuickResultTitle"));
+        title->setTextFormat(Qt::PlainText);
         alignWithUi(title);
         Type::apply(title, Type::bodyStrong);
         title->setStyleSheet(
             QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textPrimary)));
         textLayout->addWidget(title);
 
-        const QString username = item.entry ? item.entry->resolvePlaceholder(item.entry->username()) : QString();
-        auto* userLabel = new QLabel(username, row);
-        userLabel->setObjectName(QStringLiteral("qaflQuickResultUsername"));
-        alignWithUi(userLabel);
-        Type::apply(userLabel, Type::caption);
-        userLabel->setStyleSheet(
-            QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textSecondary)));
-        textLayout->addWidget(userLabel);
+        const QString username = visibleUsername(item.entry.data());
+        if (!username.isEmpty()) {
+            auto* userLabel = new QLabel(username, row);
+            userLabel->setObjectName(QStringLiteral("qaflQuickResultUsername"));
+            userLabel->setTextFormat(Qt::PlainText);
+            alignWithUi(userLabel);
+            Type::apply(userLabel, Type::caption);
+            userLabel->setStyleSheet(
+                QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textSecondary)));
+            textLayout->addWidget(userLabel);
+        }
         layout->addLayout(textLayout, 1);
         return row;
     }
@@ -893,11 +942,12 @@ namespace Qafl
     QWidget* QaflQuickAccess::makeActionButtons(const ResultItem& item)
     {
         Entry* entry = item.entry.data();
+        const auto* attributes = entry ? entry->attributes() : nullptr;
         const bool hasCode = entry && entry->hasValidTotp();
-        const bool hasSite = entry && !entry->resolvePlaceholder(entry->url()).isEmpty();
+        const bool hasSite = attributes && !attributes->value(EntryAttributes::URLKey).isEmpty();
         // Offer a copy chip only for a field the item has; the password is checked for presence only.
         const bool hasPassword = entry && !entry->password().isEmpty();
-        const bool hasUsername = entry && !entry->resolvePlaceholder(entry->username()).isEmpty();
+        const bool hasUsername = attributes && !attributes->value(EntryAttributes::UserNameKey).isEmpty();
         const int shape = (entry ? 1 : 0) | (hasCode ? 2 : 0) | (hasSite ? 4 : 0)
                           | (layoutDirection() == Qt::RightToLeft ? 8 : 0) | (hasPassword ? 16 : 0)
                           | (hasUsername ? 32 : 0);
@@ -1202,8 +1252,9 @@ namespace Qafl
             if (m_bestMode && !m_items.isEmpty()) {
                 m_resultsLayout->addWidget(
                     makeSectionLabel(tr("Best match \u00b7 for %1").arg(elideTo40(m_windowTitle))));
-                m_resultsLayout->addWidget(makeBestCard(m_items.at(0), 0));
-                if (m_selectedIndex == 0) {
+                const bool bestSelected = m_selectedIndex == 0;
+                m_resultsLayout->addWidget(makeBestCard(m_items.at(0), 0, bestSelected));
+                if (bestSelected) {
                     m_resultsLayout->addWidget(makeActionButtons(m_items.at(0)));
                 }
                 firstOther = 1;

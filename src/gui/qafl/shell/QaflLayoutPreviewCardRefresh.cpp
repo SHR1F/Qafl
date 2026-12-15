@@ -698,7 +698,11 @@ namespace Qafl::Layout
                 auto* bar = m_rotationBar.data();
                 if (auto* focused = QApplication::focusWidget();
                     focused && (focused == bar || bar->isAncestorOf(focused))) {
-                    if (m_copyPassword && m_copyPassword->isVisible() && m_copyPassword->isEnabled()) {
+                    if (m_passwordRow && m_passwordRow->isVisible() && m_passwordRow->isEnabled()
+                        && (m_passwordRow->focusPolicy() & Qt::TabFocus) != 0) {
+                        m_passwordRow->setFocus(Qt::OtherFocusReason);
+                    } else if (m_copyPassword && m_copyPassword->isVisible() && m_copyPassword->isEnabled()
+                               && m_copyPassword->focusPolicy() != Qt::NoFocus) {
                         m_copyPassword->setFocus(Qt::OtherFocusReason);
                     } else if (m_edit && m_edit->isVisible() && m_edit->isEnabled()) {
                         m_edit->setFocus(Qt::OtherFocusReason);

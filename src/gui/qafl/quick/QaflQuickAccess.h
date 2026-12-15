@@ -125,7 +125,7 @@ namespace Qafl
         DatabaseWidget* firstUnlockedWidget() const;
         DatabaseWidget* firstLockedWidget() const;
         QWidget* makeSectionLabel(const QString& text);
-        QWidget* makeBestCard(const ResultItem& item, int itemIndex);
+        QWidget* makeBestCard(const ResultItem& item, int itemIndex, bool selected);
         QWidget* makeResultRow(const ResultItem& item, int itemIndex, bool selected);
         QWidget* makeActionButtons(const ResultItem& item);
         QPushButton* makeActionButton(const QString& objectName,

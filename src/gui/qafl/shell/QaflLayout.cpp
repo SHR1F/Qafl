@@ -799,35 +799,39 @@ namespace Qafl::Layout
                     auto* detailsBody = preview->findChild<QWidget*>(QStringLiteral("qaflDetailsBody"));
                     if (detailsBody && !detailsBody->isHidden()) {
                         // Replace EntryPreviewWidget itself (whose hidden tabBar cannot take focus)
-                        // with the Cards details controls in Tab order so Tab wraps cleanly back to search.
+                        // with the visible Cards details controls in layout order so Tab hits every
+                        // interactive row, chip, link, and action without dead or hidden NoFocus names.
                         sequence.removeAt(i);
                         int insertAt = i;
-                        const char* const order[] = {
-                            "qaflClipboardCountdown",
-                            "qaflFavoriteButton",
-                            "qaflFillButton",
-                            "qaflOpenSiteButton",
-                            "qaflEditButton",
-                            "qaflRestoreButton",
-                            "qaflItemMoreButton",
-                            "toggleUsernameButton",
-                            "qaflCopyUsername",
-                            "togglePasswordButton",
-                            "qaflLargeTypePassword",
-                            "qaflCopyPassword",
-                            "entryTotpButton",
-                            "qaflCopyTotp",
-                            "qaflCopyUrl",
-                            "toggleEntryNotesButton",
-                            "qaflAttentionAction",
-                            "qaflPasswordMeta",
-                            "qaflLastEditedToggle",
-                            "groupTabWidget",
-                        };
-                        for (const char* name : order) {
-                            if (auto* w = preview->findChild<QWidget*>(QLatin1String(name))) {
-                                sequence.insert(insertAt++, w);
+                        const auto appendFocusable = [&](auto&& self, QWidget* widget) -> void {
+                            if (!widget || widget->isHidden() || qobject_cast<QAbstractScrollArea*>(widget)) {
+                                return;
                             }
+                            if ((widget->focusPolicy() & Qt::TabFocus) != 0 && !sequence.contains(widget)) {
+                                sequence.insert(insertAt++, widget);
+                            }
+                            const auto walkLayout = [&](auto&& walkSelf, QLayout* layout) -> void {
+                                if (!layout) {
+                                    return;
+                                }
+                                for (int idx = 0; idx < layout->count(); ++idx) {
+                                    auto* item = layout->itemAt(idx);
+                                    if (!item) {
+                                        continue;
+                                    }
+                                    if (auto* child = item->widget()) {
+                                        self(self, child);
+                                    } else if (auto* sub = item->layout()) {
+                                        walkSelf(walkSelf, sub);
+                                    }
+                                }
+                            };
+                            walkLayout(walkLayout, widget->layout());
+                        };
+                        appendFocusable(appendFocusable, detailsBody);
+                        if (auto* groupTabs = preview->findChild<QWidget*>(QStringLiteral("groupTabWidget"));
+                            groupTabs && !groupTabs->isHidden() && !sequence.contains(groupTabs)) {
+                            sequence.insert(insertAt++, groupTabs);
                         }
                     } else if (auto* fill = preview->findChild<QWidget*>(QStringLiteral("qaflFillButton"))) {
                         sequence.insert(i, fill);
