@@ -2723,6 +2723,11 @@ private slots:
             QApplication::clipboard()->clear();
             QTest::keyPress(itemBtn, Qt::Key_B, Qt::ControlModifier);
             QTRY_COMPARE(QGuiApplication::clipboard()->text(), byAccessDesc.at(1)->username());
+            // Ctrl+T copies the one-time code, like the main list.
+            byAccessDesc.at(1)->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
+            QApplication::clipboard()->clear();
+            QTest::keyPress(itemBtn, Qt::Key_T, Qt::ControlModifier);
+            QTRY_COMPARE(QGuiApplication::clipboard()->text(), byAccessDesc.at(1)->totp());
             QTest::keyPress(itemBtn, Qt::Key_Return);
             QCoreApplication::processEvents();
             QVERIFY(!Qafl::Home::isVisibleFor(dbWidget));

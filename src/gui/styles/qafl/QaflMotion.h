@@ -44,6 +44,12 @@ namespace Qafl::Motion
 
     void showPalette(QWidget* window);
     void showToast(QWidget* parent, const QString& message);
+
+    enum class CopiedField { Password, Username, OneTimeCode, Website, Value };
+    // Spec 9: "Password copied · clears in 30 s". The clearing part follows the
+    // clipboard settings and is left out when clearing is off.
+    QString copiedText(CopiedField field);
+    void showCopiedToast(QWidget* parent, CopiedField field);
     QWidget* showActionToast(QWidget* owner,
                              const QString& message,
                              const QString& actionText,

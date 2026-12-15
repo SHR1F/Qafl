@@ -83,7 +83,7 @@ namespace Qafl
     constexpr int MaximumRecent = 8;
 
     enum class RowKind { Heading, Entry, Action, FooterAction };
-    enum class Command { None, SwitchStyle, Unlock, NewItemNamed, ShowAll, ToggleTheme, Language, Website, Choose2fa, Zoom };
+    enum class Command { None, SwitchStyle, Unlock, NewItemNamed, ShowAll, ToggleTheme, Language, Website, Choose2fa, Zoom, ToggleSidebar };
 
     inline int rowHeight(RowKind kind)
     {
@@ -113,7 +113,13 @@ namespace Qafl
         QPointer<Entry> entry;
         QPointer<QAction> action;
         QIcon icon;
+        // Shown for synthetic rows backed by a QShortcut rather than a QAction.
+        QKeySequence shortcut;
         Command command = Command::None;
+        // Long-tail actions only match a plain search at the start of a word, so typing an
+        // item name does not fill the list with loose subsequence hits. Command mode (">")
+        // still matches them loosely.
+        bool wordStartOnly = false;
     };
 
     enum Role { UsernameRole = Qt::UserRole, HostRole, HighlightsRole, ShortcutRole, KindRole, HintRole, CopyCapabilitiesRole };
@@ -134,11 +140,12 @@ namespace Qafl
 
     inline QRect quickActionRect(QRect row, CopyCapability capability, int capabilities)
     {
-        constexpr int ButtonWidth = 28;
-        constexpr int Gap = 4;
-        const int offset = capability == PasswordCopy && (capabilities & TotpCopy) ? ButtonWidth + Gap : 0;
-        return QRect(row.right() - 10 - ButtonWidth - offset, row.center().y() - ButtonWidth / 2,
-                     ButtonWidth, ButtonWidth);
+        // Follow the app zoom like every other palette measurement.
+        const int buttonWidth = Metrics::s(28);
+        const int gap = Metrics::s(4);
+        const int offset = capability == PasswordCopy && (capabilities & TotpCopy) ? buttonWidth + gap : 0;
+        return QRect(row.right() - Metrics::s(10) - buttonWidth - offset, row.center().y() - buttonWidth / 2,
+                     buttonWidth, buttonWidth);
     }
 
     inline const QuickAction* hitQuickAction(QListView* view, const QModelIndex& index, const QPoint& point)
@@ -245,6 +252,19 @@ namespace Qafl
         }
         // Keep every successful subsequence above NoMatch, including long, sparse matches.
         return qMax(0, 40 + bonus - qMin(16, static_cast<int>(text.size() - query.size())));
+    }
+
+    inline bool matchesAtWordStart(const QString& text, const QString& query)
+    {
+        if (query.isEmpty()) {
+            return false;
+        }
+        for (int at = text.indexOf(query); at >= 0; at = text.indexOf(query, at + 1)) {
+            if (at == 0 || !text.at(at - 1).isLetterOrNumber()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     inline QString publicAttribute(const Entry* entry, const QString& key, bool vaultProtected)
@@ -362,10 +382,12 @@ namespace Qafl
         const QColor trackColor = selected ? selectedTrack : QColor(colors.borderSubtle);
         const QColor textColor(selected ? colors.accentOn : (urgent ? colors.danger : colors.textSecondary));
 
-        constexpr int RingSize = 12;
-        constexpr int PadX = 6;
-        constexpr int Gap = 5;
-        const QRectF pillRect(rect.left(), rect.center().y() - 10, rect.width(), 20);
+        // Scale with the app zoom so the chip keeps its proportions at 90-150%.
+        const qreal RingSize = Metrics::sf(12);
+        const qreal PadX = Metrics::sf(6);
+        const qreal Gap = Metrics::sf(5);
+        const qreal pillHeight = Metrics::sf(20);
+        const QRectF pillRect(rect.left(), rect.center().y() - pillHeight / 2.0, rect.width(), pillHeight);
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
         painter->setPen(Qt::NoPen);
@@ -374,11 +396,12 @@ namespace Qafl
 
         const QRectF ringRect(pillRect.left() + PadX, pillRect.center().y() - RingSize / 2.0, RingSize, RingSize);
         painter->setBrush(Qt::NoBrush);
-        painter->setPen(QPen(trackColor, 1.8));
+        const qreal ringStroke = Metrics::sf(1.8);
+        painter->setPen(QPen(trackColor, ringStroke));
         painter->drawEllipse(ringRect.adjusted(1.0, 1.0, -1.0, -1.0));
 
         const qreal fraction = stepSec > 0 ? qBound(0.0, qreal(remainingSec) / qreal(stepSec), 1.0) : 1.0;
-        painter->setPen(QPen(ringColor, 1.8, Qt::SolidLine, Qt::RoundCap));
+        painter->setPen(QPen(ringColor, ringStroke, Qt::SolidLine, Qt::RoundCap));
         // Start at 12 o'clock (90 deg * 16) and sweep clockwise.
         painter->drawArc(ringRect.adjusted(1.0, 1.0, -1.0, -1.0), 90 * 16, -qRound(fraction * 360.0 * 16.0));
 
@@ -520,7 +543,8 @@ namespace Qafl
             case HostRole: return item.host;
             case HighlightsRole: return QVariant::fromValue(item.highlights);
             case ShortcutRole:
-                return item.action ? item.action->shortcut().toString(QKeySequence::NativeText) : QString{};
+                return item.action ? item.action->shortcut().toString(QKeySequence::NativeText)
+                                   : item.shortcut.toString(QKeySequence::NativeText);
             case KindRole: return static_cast<int>(item.kind);
             case HintRole: return item.hint;
             case CopyCapabilitiesRole:

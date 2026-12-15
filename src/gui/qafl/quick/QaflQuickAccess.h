@@ -26,6 +26,7 @@
 #include <functional>
 
 #include "autotype/AutoTypeMatch.h"
+#include "gui/styles/qafl/QaflMotion.h"
 
 class Database;
 class DatabaseTabWidget;
@@ -117,7 +118,7 @@ namespace Qafl
         void fillSelected();
         void copyFromSelected(const QString& kind);
         void openSelectedUrl();
-        void showCopiedToast();
+        void showCopiedToast(Motion::CopiedField field);
         void restoreCapturedWindow();
         void hideAndRestoreFocus();
         bool registerWithRegistrar(const QKeySequence& sequence, QString* error);
@@ -125,6 +126,7 @@ namespace Qafl
         DatabaseWidget* firstUnlockedWidget() const;
         DatabaseWidget* firstLockedWidget() const;
         QWidget* makeSectionLabel(const QString& text);
+        QWidget* makeRow(const ResultItem& item, int itemIndex, bool selected, bool best);
         QWidget* makeBestCard(const ResultItem& item, int itemIndex, bool selected);
         QWidget* makeResultRow(const ResultItem& item, int itemIndex, bool selected);
         QWidget* makeActionButtons(const ResultItem& item);

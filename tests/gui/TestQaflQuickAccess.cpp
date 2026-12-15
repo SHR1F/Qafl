@@ -20,6 +20,7 @@
 #include "core/EntryAttributes.h"
 #include "core/Totp.h"
 #include "crypto/Crypto.h"
+#include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
 #include "gui/Clipboard.h"
@@ -373,7 +374,7 @@ private slots:
         config()->set(Config::Security_ClearClipboardTimeout, 10);
         QSignalSpy countdown(clipboard(), &Clipboard::updateCountdown);
 
-        const auto verifyCopy = [&](Qt::Key key, const QString& expected) {
+        const auto verifyCopy = [&](Qt::Key key, const QString& expected, const QString& toastText) {
             panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
             QCoreApplication::processEvents();
             QVERIFY(panel()->isVisible());
@@ -388,13 +389,13 @@ private slots:
             QCOMPARE(clipboard()->secondsToClear(), 10);
             auto* toast = label(QStringLiteral("qaflQuickToast"));
             QVERIFY(toast && toast->isVisible());
-            QCOMPARE(toast->text(), QStringLiteral("Copied"));
+            QCOMPARE(toast->text(), toastText);
             QTRY_VERIFY_WITH_TIMEOUT(!panel()->isVisible(), 2500);
             clipboard()->clearCopiedText();
         };
-        verifyCopy(Qt::Key_C, entry->password());
-        verifyCopy(Qt::Key_B, entry->username());
-        verifyCopy(Qt::Key_T, entry->totp());
+        verifyCopy(Qt::Key_C, entry->password(), QStringLiteral("Password copied · clears in 10 s"));
+        verifyCopy(Qt::Key_B, entry->username(), QStringLiteral("Username copied · clears in 10 s"));
+        verifyCopy(Qt::Key_T, entry->totp(), QStringLiteral("One-time code copied · clears in 10 s"));
 
         QDesktopServices::setUrlHandler("https", this, "captureUrl");
         const auto restoreHandler = qScopeGuard([] { QDesktopServices::unsetUrlHandler("https"); });
@@ -782,6 +783,15 @@ private slots:
         QVERIFY(rowTitle);
         QVERIFY(qAbs(rowTitle->geometry().center().y() - secondRow->rect().center().y()) <= 2);
 
+        // Rows follow the main list: density row height and the list icon tile size.
+        QCOMPARE(secondRow->height(), Qafl::Metrics::listRowHeight());
+        QCOMPARE(bestCard->height(), Qafl::Metrics::listRowHeight());
+        auto* tile = secondRow->findChild<QLabel*>(QStringLiteral("qaflQuickTile"));
+        QVERIFY(tile);
+        QCOMPARE(tile->width(), Qafl::Metrics::listIconTileSize());
+        QVERIFY(bestCard->findChild<QLabel*>(QStringLiteral("qaflQuickTotpIndicator")) == nullptr
+                || best->hasValidTotp());
+
         // Arrowing down clears the highlight and Fill [Enter] hint on the best-match card.
         QTest::keyClick(searchEdit(), Qt::Key_Down);
         QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
@@ -790,7 +800,6 @@ private slots:
         secondRow = panel()->findChild<QFrame*>(QStringLiteral("qaflQuickRow"));
         QVERIFY(bestCard && secondRow);
         QCOMPARE(bestCard->property("qaflQuickSelected").toBool(), false);
-        QVERIFY(bestCard->styleSheet().contains(QStringLiteral("transparent")));
         QVERIFY(!label(QStringLiteral("qaflQuickFillKeycap")));
         QVERIFY(!label(QStringLiteral("qaflQuickFillText")));
         QCOMPARE(secondRow->property("qaflQuickSelected").toBool(), true);

@@ -647,6 +647,11 @@ namespace Qafl::Home
                         event->accept();
                         return;
                     }
+                    if (row && event->key() == Qt::Key_T) {
+                        row->copyTotp();
+                        event->accept();
+                        return;
+                    }
                 }
                 QAbstractButton::keyPressEvent(event);
             }
@@ -852,7 +857,7 @@ namespace Qafl::Home
                 return;
             }
             Clipboard::instance()->setText(m_entry.data()->resolveMultiplePlaceholders(m_entry.data()->username()));
-            showCopiedToast();
+            showCopiedToast(Motion::CopiedField::Username);
         }
 
         void copyPassword()
@@ -861,7 +866,16 @@ namespace Qafl::Home
                 return;
             }
             Clipboard::instance()->setText(m_entry.data()->resolveMultiplePlaceholders(m_entry.data()->password()));
-            showCopiedToast();
+            showCopiedToast(Motion::CopiedField::Password);
+        }
+
+        void copyTotp()
+        {
+            if (!m_entry || !m_entry.data()->hasValidTotp()) {
+                return;
+            }
+            Clipboard::instance()->setText(m_entry.data()->totp());
+            showCopiedToast(Motion::CopiedField::OneTimeCode);
         }
 
         void openUrl()
@@ -911,11 +925,12 @@ namespace Qafl::Home
         {
             const auto* widget = qobject_cast<QWidget*>(watched);
             if (widget == m_item && event->type() == QEvent::ShortcutOverride) {
-                // Keep the window copy shortcuts from preempting Ctrl+C/Ctrl+B on a
+                // Keep the window copy shortcuts from preempting Ctrl+C/Ctrl+B/Ctrl+T on a
                 // focused row; ItemButton::keyPressEvent handles them for this entry.
                 auto* key = static_cast<QKeyEvent*>(event);
                 const auto modifiers = key->modifiers() & ~Qt::KeypadModifier;
-                if (modifiers == Qt::ControlModifier && (key->key() == Qt::Key_C || key->key() == Qt::Key_B)) {
+                if (modifiers == Qt::ControlModifier
+                    && (key->key() == Qt::Key_C || key->key() == Qt::Key_B || key->key() == Qt::Key_T)) {
                     event->accept();
                     return false;
                 }
@@ -966,11 +981,9 @@ namespace Qafl::Home
                    && !trimmed.startsWith(QStringLiteral("kdbx://"));
         }
 
-        void showCopiedToast()
+        void showCopiedToast(Motion::CopiedField field)
         {
-            if (auto* top = window()) {
-                Motion::showToast(top, QCoreApplication::translate("Qafl::Home", "Copied to clipboard"));
-            }
+            Motion::showCopiedToast(window(), field);
         }
 
         void updateActionsVisibility()

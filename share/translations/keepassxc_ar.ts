@@ -11914,7 +11914,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Copy one-time code</source>
-        <translation>نسخ الرمز لمرة واحدة</translation>
+        <translation>نسخ رمز الاستخدام لمرة واحدة</translation>
     </message>
     <message>
         <source>Attach one-time code to an item…</source>
@@ -11967,6 +11967,146 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Reset zoom to 100%</source>
         <translation>إعادة التكبير إلى 100%</translation>
+    </message>
+    <message>
+        <source>Edit item</source>
+        <translation>تحرير العنصر</translation>
+    </message>
+    <message>
+        <source>Duplicate item</source>
+        <translation>تكرار العنصر</translation>
+    </message>
+    <message>
+        <source>Delete item</source>
+        <translation>حذف العنصر</translation>
+    </message>
+    <message>
+        <source>Restore item</source>
+        <translation>استعادة العنصر</translation>
+    </message>
+    <message>
+        <source>Mark item as expired</source>
+        <translation>تعليم العنصر كمنتهي الصلاحية</translation>
+    </message>
+    <message>
+        <source>Fill with Auto-Type</source>
+        <translation>تعبئة بالكتابة التلقائية</translation>
+    </message>
+    <message>
+        <source>Open website</source>
+        <translation>فتح الموقع</translation>
+    </message>
+    <message>
+        <source>Copy username</source>
+        <translation>نسخ اسم المستخدم</translation>
+    </message>
+    <message>
+        <source>Copy password</source>
+        <translation>نسخ كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Set up one-time code</source>
+        <translation>إعداد رمز لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>Show one-time code as QR code</source>
+        <translation>عرض الرمز لمرة واحدة كرمز QR</translation>
+    </message>
+    <message>
+        <source>New folder</source>
+        <translation>مجلد جديد</translation>
+    </message>
+    <message>
+        <source>Edit folder</source>
+        <translation>تحرير المجلد</translation>
+    </message>
+    <message>
+        <source>Empty Recently deleted</source>
+        <translation>إفراغ المحذوفة مؤخرًا</translation>
+    </message>
+    <message>
+        <source>Passkeys</source>
+        <translation>مفاتيح المرور</translation>
+    </message>
+    <message>
+        <source>Reports</source>
+        <translation>التقارير</translation>
+    </message>
+    <message>
+        <source>New vault</source>
+        <translation>خزنة جديدة</translation>
+    </message>
+    <message>
+        <source>Save vault</source>
+        <translation>حفظ الخزنة</translation>
+    </message>
+    <message>
+        <source>Save vault as…</source>
+        <translation>حفظ الخزنة باسم…</translation>
+    </message>
+    <message>
+        <source>Close vault</source>
+        <translation>إغلاق الخزنة</translation>
+    </message>
+    <message>
+        <source>Merge from another vault…</source>
+        <translation>دمج من خزنة أخرى…</translation>
+    </message>
+    <message>
+        <source>Vault settings</source>
+        <translation>إعدادات الخزنة</translation>
+    </message>
+    <message>
+        <source>Vault security</source>
+        <translation>أمان الخزنة</translation>
+    </message>
+    <message>
+        <source>Export as CSV…</source>
+        <translation>تصدير بصيغة CSV…</translation>
+    </message>
+    <message>
+        <source>Export as HTML…</source>
+        <translation>تصدير بصيغة HTML…</translation>
+    </message>
+    <message>
+        <source>Export as XML…</source>
+        <translation>تصدير بصيغة XML…</translation>
+    </message>
+    <message>
+        <source>Lock all vaults</source>
+        <translation>قفل كل الخزنات</translation>
+    </message>
+    <message>
+        <source>Keep window on top</source>
+        <translation>إبقاء النافذة فوق النوافذ الأخرى</translation>
+    </message>
+    <message>
+        <source>Hide usernames</source>
+        <translation>إخفاء أسماء المستخدمين</translation>
+    </message>
+    <message>
+        <source>Hide passwords</source>
+        <translation>إخفاء كلمات المرور</translation>
+    </message>
+    <message>
+        <source>User guide</source>
+        <translation>دليل المستخدم</translation>
+    </message>
+    <message>
+        <source>About Qafl</source>
+        <translation>حول قفل</translation>
+    </message>
+    <message>
+        <source>Quit Qafl</source>
+        <translation>إغلاق قفل</translation>
+    </message>
+    <message>
+        <source>Expand sidebar</source>
+        <translation>توسيع الشريط الجانبي</translation>
+    </message>
+    <message>
+        <source>Collapse sidebar</source>
+        <translation>طي الشريط الجانبي</translation>
     </message>
 </context>
 <context>
@@ -20053,6 +20193,18 @@ Replace it with the encrypted copy from %3?</source>
         <source>Recently used</source>
         <translation>المستخدمة مؤخرًا</translation>
     </message>
+    <message>
+        <source>Favourite</source>
+        <translation>مفضّل</translation>
+    </message>
+    <message>
+        <source>Has a one-time code</source>
+        <translation>فيه رمز لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>Needs attention in Safety check</source>
+        <translation>يحتاج انتباهك في فحص الأمان</translation>
+    </message>
 </context>
 <context>
     <name>GroupView</name>
@@ -20074,6 +20226,33 @@ Replace it with the encrypted copy from %3?</source>
     <message>
         <source>Select an item or press %1</source>
         <translation>اختر عنصرًا أو اضغط %1</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Motion</name>
+    <message>
+        <source>Password copied</source>
+        <translation>تم نسخ كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Username copied</source>
+        <translation>تم نسخ اسم المستخدم</translation>
+    </message>
+    <message>
+        <source>One-time code copied</source>
+        <translation>تم نسخ الرمز لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>Website copied</source>
+        <translation>تم نسخ الموقع</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>تم النسخ</translation>
+    </message>
+    <message>
+        <source>%1 · clears in %2 s</source>
+        <translation>%1 · يُمسح خلال %2 ث</translation>
     </message>
 </context>
 </TS>
