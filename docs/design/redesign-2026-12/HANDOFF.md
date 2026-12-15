@@ -22,8 +22,8 @@ The owner wants Qafl to be the best password manager on Android, Windows and the
 | Branch | Content | State |
 |---|---|---|
 | `redesign/android-t1` | Android Task 1: tokens, `QaflMetrics`, contrast, focus, logo, Arabic tracking | Implementer reported it done. Not built: the local `JAVA_HOME` was broken. |
-| `redesign/desktop-t1` | Windows Task 1: unified tokens, the system font (Segoe UI Variable) as default, a shared 2 px focus ring, toggle/menu zoom fixes, warning callout, live theme | Implementer reported it done. Not built. |
-| `redesign/ext-t1` | Extension Task 1: tokens, font, logo, contrast | The run was interrupted, so it may be partial. Finish it. |
+| `redesign/desktop-t1` | Windows Task 1: unified tokens, the system font (Segoe UI Variable) as default, a shared 2 px focus ring, toggle/menu zoom fixes, warning callout, live theme | **Does not compile:** `QaflPainter.cpp` lines 341 and 1149, `'combo' was not declared in this scope`. Fix this first. |
+| `redesign/ext-t1` | Extension Task 1: tokens, font, logo, contrast | Checked: it typechecks, all 519 unit tests pass, and it builds for Chromium and Firefox. Playwright e2e has not run yet. |
 | `redesign/android-speed` | The brief `brief-android-speed.txt` | Interrupted partway (quota). Review it and finish it. |
 | `redesign/desktop-bugs` | The brief `brief-desktop-bugs.txt` | Interrupted partway. Review it and finish it. |
 | `redesign/ext-autosignin` | The brief `brief-ext-autosignin.txt`: one pick signs in through email → Continue → password → Sign in → code, with a fixture corpus and Playwright tests, plus 13 bugs | Interrupted partway. Review it and finish it. |
