@@ -49,6 +49,9 @@ namespace Qafl::SettingsPages
     constexpr int ToggleTextIndent = 44;
     constexpr int ComboMinWidth = 180;
 
+    // Turns a check box into the animated pill switch used on every settings row.
+    void makeToggleSwitch(QAbstractButton* control);
+
     struct CalmPage
     {
         QScrollArea* scroll = nullptr;

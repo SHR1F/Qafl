@@ -241,7 +241,10 @@ namespace Qafl::SettingsPages
             void SettingsController::buildAdvancedPage(QWidget* generalWidget,
                                                        QWidget* generalContents,
                                                        QWidget* securityWidget,
-                                                       const QVector<DetachedPage>& initialExtras)
+                                                       const QVector<DetachedPage>& initialExtras,
+                                                       QPushButton* importSettingsBtn,
+                                                       QPushButton* exportSettingsBtn,
+                                                       QPushButton* resetSettingsBtn)
             {
                 auto page = createScrollPage(m_stack, "qaflSettingsAdvancedScroll", "qaflSettingsAdvancedPage");
                 m_advancedHost = page.host;
@@ -298,6 +301,7 @@ namespace Qafl::SettingsPages
                 overviewSections.layout->setSpacing(Metrics::s(SectionSpacing));
                 ovLayout->addWidget(overviewSections.column);
 
+                buildImportExportSections(overviewSections, importSettingsBtn, exportSettingsBtn, resetSettingsBtn);
                 buildPowerSections(overviewSections, generalWidget, generalContents, securityWidget);
                 auto* autoTypeSections = buildAutoTypeSubPage(generalWidget, overviewSections.column);
                 overviewSections.layout->addWidget(autoTypeSections);
@@ -346,10 +350,6 @@ namespace Qafl::SettingsPages
                     addAdvancedTab(extra.title, extra.widget);
                 }
 
-                // Sub-page 2: About Qafl & credits.
-                auto* aboutSub = buildAboutSubPage(m_advancedStack);
-                m_advancedStack->addWidget(aboutSub);
-
                 // Populate the 2-column Power tools tile grid.
                 addPowerTile(QStringLiteral("qaflPowerVaultSettings"),
                              QStringLiteral("database-settings"),
@@ -373,14 +373,18 @@ namespace Qafl::SettingsPages
                                  }
                                  showAdvancedSubPage(1, Text::tr("Shortcuts, SSH Agent & KeeShare"));
                              });
-                addPowerTile(QStringLiteral("qaflPowerAbout"),
-                             QStringLiteral("help-about"),
-                             Text::tr("About Qafl & credits"),
-                             Text::tr("Version, KeePassXC attribution, safety notes, and GPL license."),
-                             [this] { showAdvancedSubPage(2, Text::tr("About Qafl")); });
-
                 m_advancedStack->setCurrentIndex(0);
-                registerPage(Text::tr("Advanced"), "database-settings", page.scroll);
+                registerPage(AdvancedPage, Text::tr("Advanced"), "database-settings", page.scroll);
+            }
+
+            /// Spec 2.3: About is its own section (version, KeePassXC attribution, safety notes, licence).
+            void SettingsController::buildAboutPage()
+            {
+                auto page = createScrollPage(m_stack, "qaflSettingsAboutScroll", "qaflSettingsAboutPage");
+                makePageTitle(page, Text::tr("About"));
+                page.layout->addWidget(buildAboutSubPage(page.column));
+                recordTabOrder(page.tabOrder);
+                registerPage(AboutPage, Text::tr("About"), "help-about", page.scroll);
             }
 
             void SettingsController::addPowerTile(const QString& objectName,

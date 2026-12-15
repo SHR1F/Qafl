@@ -482,7 +482,7 @@ private slots:
         QVERIFY(settingsAction && settings);
         const auto closeSettings = qScopeGuard([settingsAction] { settingsAction->setChecked(false); });
         settingsAction->trigger();
-        settings->setCurrentPage(1);
+        settings->setCurrentPage(3); // Appearance
         auto* combo = settings->findChild<QComboBox*>("qaflTheme");
         QVERIFY(combo);
         QTRY_VERIFY(combo->isVisible());
@@ -527,7 +527,7 @@ private slots:
         QApplication::processEvents();
         QVERIFY(saveShot(window, QStringLiteral("hc-light-main.png")));
         settingsAction->trigger();
-        settings->setCurrentPage(1);
+        settings->setCurrentPage(3); // Appearance
         previousPaints = probe.paints;
         select(QStringLiteral("high-contrast-dark"));
         const auto dark = Qafl::HighContrastDarkTokens;

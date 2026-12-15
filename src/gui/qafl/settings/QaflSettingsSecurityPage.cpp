@@ -150,12 +150,12 @@ namespace Qafl::SettingsPages
                 return {};
             }
 
-            /// Builds the Security & privacy page: the unlock policy presets (Convenient, Balanced, Strict),
+            /// Builds the Security page: the unlock policy presets (Convenient, Balanced, Strict),
             /// Windows Hello unlock and the related options, bound to the existing application settings widgets.
             void SettingsController::buildSecurityPage(QWidget* securityWidget, QWidget* generalContents)
             {
                 auto page = createScrollPage(m_stack, "qaflSettingsSecurityScroll", "qaflSettingsSecurityPage");
-                makePageTitle(page, Text::tr("Security & privacy"));
+                makePageTitle(page, Text::tr("Security"));
 
                 auto unlockSec = addSection(page, Text::tr("Unlock"), "qaflSectionUnlock");
                 m_unlockPresetSeg = new SettingsSegmented(unlockSec.card);
@@ -285,7 +285,7 @@ namespace Qafl::SettingsPages
                 buildSiteLogosSection(page, generalContents);
 
                 recordTabOrder(page.tabOrder);
-                registerPage(Text::tr("Security & privacy"), "security-high", page.scroll);
+                registerPage(SecurityPage, Text::tr("Security"), "security-high", page.scroll);
             }
 
             void SettingsController::buildLockingAndPrivacySection(CalmPage& page, QWidget* securityWidget)

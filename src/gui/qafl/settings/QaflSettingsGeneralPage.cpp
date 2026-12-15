@@ -143,6 +143,8 @@ namespace Qafl::SettingsPages
                 auto page = createScrollPage(m_stack, "qaflSettingsGeneralScroll", "qaflSettingsGeneralPage");
                 m_generalScroll = page.scroll;
                 makePageTitle(page, Text::tr("General"));
+                // Spec 2.3: Language belongs to General.
+                buildLanguageSection(page, generalWidget, generalContents);
 
                 auto startup = addSection(page, Text::tr("Startup"), "qaflSectionStartup");
                 if (auto* openToCombo = findWidget<QComboBox>(generalContents, "qaflOpenTo")) {
@@ -235,13 +237,11 @@ namespace Qafl::SettingsPages
                     enabledCheck->setAccessibleName(Text::tr("Quick Access"));
                     enabledCheck->setAccessibleDescription(Text::tr("Search and fill from any app."));
                     enabledCheck->setCursor(Qt::PointingHandCursor);
-                    enabledCheck->setProperty("qaflToggleSwitch", true);
-                    enabledCheck->setProperty("qaflToggleOnly", true);
-                    enabledCheck->setFixedSize(Metrics::s(44), Metrics::s(28));
                     enabledCheck->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
                     const bool quickEnabled = config()->get(Config::QuickAccess_Enabled).toBool();
                     enabledCheck->setChecked(quickEnabled);
-                    enabledCheck->setProperty("qaflToggleProgress", quickEnabled ? 1.0 : 0.0);
+                    // Same animated switch as every other settings row (desktop audit Task 5).
+                    makeToggleSwitch(enabledCheck);
                     trailingLayout->addWidget(enabledCheck, 0, Qt::AlignVCenter);
 
                     auto* shortcutWidget = new ShortcutWidget(trailing);
@@ -406,7 +406,7 @@ namespace Qafl::SettingsPages
                 buildItemsSection(page, generalWidget, generalContents);
 
                 recordTabOrder(page.tabOrder);
-                registerPage(Text::tr("General"), "preferences-other", page.scroll);
+                registerPage(GeneralPage, Text::tr("General"), "preferences-other", page.scroll);
             }
 
     } // namespace detail

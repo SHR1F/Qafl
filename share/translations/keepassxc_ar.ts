@@ -12755,6 +12755,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Automatic backups are off. Turn them on in Settings, under Backups &amp; sync.</source>
         <translation>النسخ الاحتياطي التلقائي متوقف. شغّله من الإعدادات، في قسم النسخ الاحتياطي والمزامنة.</translation>
     </message>
+    <message>
+        <source>Automatic backups are off. Turn them on in Settings, under Backup.</source>
+        <translation>النسخ الاحتياطي التلقائي متوقف. شغّله من الإعدادات، في قسم النسخ الاحتياطي.</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Watchtower</name>
@@ -17018,6 +17022,26 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>Write every change to the vault file right away.</source>
         <translation>اكتب كل تغيير في ملف الخزنة فورًا.</translation>
+    </message>
+    <message>
+        <source>Backup</source>
+        <translation>النسخ الاحتياطي</translation>
+    </message>
+    <message>
+        <source>Sync</source>
+        <translation>المزامنة</translation>
+    </message>
+    <message>
+        <source>Looking for synced folders…</source>
+        <translation>جارٍ البحث عن المجلدات المتزامنة…</translation>
+    </message>
+    <message>
+        <source>Checking where this vault is stored…</source>
+        <translation>جارٍ التحقق من مكان حفظ هذه الخزنة…</translation>
+    </message>
+    <message>
+        <source>Autofill &amp; browser</source>
+        <translation>التعبئة التلقائية والمتصفح</translation>
     </message>
 </context>
 <context>

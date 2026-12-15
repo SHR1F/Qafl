@@ -412,7 +412,7 @@ private slots:
         settingsAction->trigger();
         auto settings = window.findChild<ApplicationSettingsWidget*>("settingsWidget");
         QVERIFY(settings);
-        settings->setCurrentPage(1);
+        settings->setCurrentPage(3); // Appearance
         auto choice = settings->findChild<QComboBox*>("qaflNeutrals");
         auto theme = settings->findChild<QComboBox*>("qaflTheme");
         QVERIFY(choice && theme);

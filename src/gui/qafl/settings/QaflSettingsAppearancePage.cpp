@@ -505,11 +505,10 @@ namespace Qafl::SettingsPages
                 finalizeSection(themeSection);
                 buildDisplaySection(page, generalContents);
 
-                buildLanguageSection(page, generalWidget, generalContents);
                 buildAccessibilitySection(page);
 
                 recordTabOrder(page.tabOrder);
-                registerPage(Text::tr("Appearance"), "preferences-desktop-icons", page.scroll);
+                registerPage(AppearancePage, Text::tr("Appearance"), "preferences-desktop-icons", page.scroll);
             }
 
             void SettingsController::buildDisplaySection(CalmPage& page, QWidget* generalContents)

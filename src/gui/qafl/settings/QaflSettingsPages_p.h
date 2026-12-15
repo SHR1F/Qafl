@@ -44,16 +44,18 @@ class ApplicationSettingsWidget;
 
 namespace Qafl::SettingsPages::detail
 {
+        // Redesign spec 2.3: the eight Settings sections, in this order.
         enum PageIndex
         {
             GeneralPage = 0,
-            AppearancePage = 1,
-            SecurityPage = 2,
-            BrowserPage = 3,
-            BackupsPage = 4,
-            ImportExportPage = 5,
+            SecurityPage = 1,
+            BrowserPage = 2,
+            AppearancePage = 3,
+            SyncPage = 4,
+            BackupsPage = 5,
             AdvancedPage = 6,
-            PageCount = 7
+            AboutPage = 7,
+            PageCount = 8
         };
 
         void addOptionRow(Section& section, QWidget* row, bool indented, bool initiallyHidden = false);
@@ -91,7 +93,7 @@ namespace Qafl::SettingsPages::detail
             void buildPages();
             void recordTabOrder(const QVector<QWidget*>& order);
             void reapplyTabOrders();
-            void registerPage(const QString& title, const char* iconName, QScrollArea* page);
+            void registerPage(PageIndex id, const QString& title, const char* iconName, QScrollArea* page);
             void buildGeneralPage(QWidget* generalWidget, QWidget* generalContents);
             void buildAppearancePage(QWidget* generalWidget, QWidget* generalContents);
             void buildSecurityPage(QWidget* securityWidget, QWidget* generalContents);
@@ -99,9 +101,11 @@ namespace Qafl::SettingsPages::detail
             void attachBrowserWidget(QWidget* browserWidget);
             void buildBrowserRows(QWidget* browserWidget);
             void buildBackupsPage(QWidget* generalWidget, QWidget* generalContents);
-            void buildImportExportPage(QPushButton* importSettingsBtn,
-                                       QPushButton* exportSettingsBtn,
-                                       QPushButton* resetSettingsBtn);
+            void buildImportExportSections(CalmPage& page,
+                                           QPushButton* importSettingsBtn,
+                                           QPushButton* exportSettingsBtn,
+                                           QPushButton* resetSettingsBtn);
+            void buildAboutPage();
             void buildLanguageSection(CalmPage& page, QWidget* generalWidget, QWidget* generalContents);
             void buildAccessibilitySection(CalmPage& page);
             void buildSiteLogosSection(CalmPage& page, QWidget* generalContents);
@@ -119,7 +123,10 @@ namespace Qafl::SettingsPages::detail
             void buildAdvancedPage(QWidget* generalWidget,
                                    QWidget* generalContents,
                                    QWidget* securityWidget,
-                                   const QVector<DetachedPage>& initialExtras);
+                                   const QVector<DetachedPage>& initialExtras,
+                                   QPushButton* importSettingsBtn,
+                                   QPushButton* exportSettingsBtn,
+                                   QPushButton* resetSettingsBtn);
             void addPowerTile(const QString& objectName,
                               const QString& iconName,
                               const QString& title,
@@ -155,6 +162,7 @@ namespace Qafl::SettingsPages::detail
             QVector<QVector<QPointer<QWidget>>> m_pageTabOrders;
             QScrollArea* m_generalScroll = nullptr;
             QScrollArea* m_backupsScroll = nullptr;
+            QVector<int> m_registeredPages;
             QComboBox* m_neutrals = nullptr;
             QVector<QPointer<AccentSwatchButton>> m_accentButtons;
             QPointer<QLabel> m_accentCaption;
