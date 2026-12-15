@@ -1595,6 +1595,7 @@ namespace Qafl::Shell
             void clearSafety();
 
             void openSafetyEntry(Entry* entry, bool rotate);
+            void openSafetyList(Watchtower::Category category);
 
             void bindSafetyAnalysis();
 

@@ -780,6 +780,9 @@ namespace Qafl::Shell
         if (isPasskeysQuery(query)) {
             return Text::tr("Passkeys");
         }
+        if (Watchtower::isListQuery(query)) {
+            return Watchtower::listTitle(query);
+        }
         const auto* type = Layout::typeFromQuery(query);
         return type ? NewItem::typeName(*type) : QString();
     }

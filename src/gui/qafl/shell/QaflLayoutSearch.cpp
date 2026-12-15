@@ -171,7 +171,7 @@ namespace Qafl::Layout
     {
         return isActive()
                && (query == u"*" || isFavoritesQuery(query) || typeFromQuery(query) || Shell::isCodesQuery(query)
-                   || Shell::isPasskeysQuery(query));
+                   || Shell::isPasskeysQuery(query) || Watchtower::isListQuery(query));
     }
 
     void prependFavoritesSearch(QList<QPair<QString, QString>>& searches)
@@ -209,6 +209,9 @@ namespace Qafl::Layout
                 root, bin, [](const Entry* entry) { return entry && entry->hasTotp(); }, results);
             return results;
         }
+        if (Watchtower::isListQuery(query)) {
+            return Watchtower::listEntries(db, query);
+        }
         if (Shell::isPasskeysQuery(query)) {
             const auto* bin = metadata && metadata->recycleBinEnabled() ? recycleBin : nullptr;
             collectMatchingEntries(
@@ -236,6 +239,9 @@ namespace Qafl::Layout
         }
         if (Shell::isCodesQuery(query)) {
             return DatabaseWidget::tr("No one-time codes yet. Open a login and choose Add one-time code to set one up.");
+        }
+        if (Watchtower::isListQuery(query)) {
+            return DatabaseWidget::tr("Nothing left in this list. Safety Check updates after you save.");
         }
         if (Shell::isPasskeysQuery(query)) {
             return DatabaseWidget::tr("No passkeys yet. When a website offers to make a passkey, the Qafl browser extension can save it here.");
