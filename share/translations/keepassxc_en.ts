@@ -11197,6 +11197,150 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>Show all %n matching items</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Edit item</source>
+        <translation>Edit item</translation>
+    </message>
+    <message>
+        <source>Duplicate item</source>
+        <translation>Duplicate item</translation>
+    </message>
+    <message>
+        <source>Delete item</source>
+        <translation>Delete item</translation>
+    </message>
+    <message>
+        <source>Restore item</source>
+        <translation>Restore item</translation>
+    </message>
+    <message>
+        <source>Mark item as expired</source>
+        <translation>Mark item as expired</translation>
+    </message>
+    <message>
+        <source>Fill with Auto-Type</source>
+        <translation>Fill with Auto-Type</translation>
+    </message>
+    <message>
+        <source>Open website</source>
+        <translation>Open website</translation>
+    </message>
+    <message>
+        <source>Copy username</source>
+        <translation>Copy username</translation>
+    </message>
+    <message>
+        <source>Copy password</source>
+        <translation>Copy password</translation>
+    </message>
+    <message>
+        <source>Copy one-time code</source>
+        <translation>Copy one-time code</translation>
+    </message>
+    <message>
+        <source>Set up one-time code</source>
+        <translation>Set up one-time code</translation>
+    </message>
+    <message>
+        <source>Show one-time code as QR code</source>
+        <translation>Show one-time code as QR code</translation>
+    </message>
+    <message>
+        <source>New folder</source>
+        <translation>New folder</translation>
+    </message>
+    <message>
+        <source>Edit folder</source>
+        <translation>Edit folder</translation>
+    </message>
+    <message>
+        <source>Empty Recently deleted</source>
+        <translation>Empty Recently deleted</translation>
+    </message>
+    <message>
+        <source>Passkeys</source>
+        <translation>Passkeys</translation>
+    </message>
+    <message>
+        <source>Reports</source>
+        <translation>Reports</translation>
+    </message>
+    <message>
+        <source>New vault</source>
+        <translation>New vault</translation>
+    </message>
+    <message>
+        <source>Save vault</source>
+        <translation>Save vault</translation>
+    </message>
+    <message>
+        <source>Save vault as…</source>
+        <translation>Save vault as…</translation>
+    </message>
+    <message>
+        <source>Close vault</source>
+        <translation>Close vault</translation>
+    </message>
+    <message>
+        <source>Merge from another vault…</source>
+        <translation>Merge from another vault…</translation>
+    </message>
+    <message>
+        <source>Vault settings</source>
+        <translation>Vault settings</translation>
+    </message>
+    <message>
+        <source>Vault security</source>
+        <translation>Vault security</translation>
+    </message>
+    <message>
+        <source>Export as CSV…</source>
+        <translation>Export as CSV…</translation>
+    </message>
+    <message>
+        <source>Export as HTML…</source>
+        <translation>Export as HTML…</translation>
+    </message>
+    <message>
+        <source>Export as XML…</source>
+        <translation>Export as XML…</translation>
+    </message>
+    <message>
+        <source>Lock all vaults</source>
+        <translation>Lock all vaults</translation>
+    </message>
+    <message>
+        <source>Keep window on top</source>
+        <translation>Keep window on top</translation>
+    </message>
+    <message>
+        <source>Hide usernames</source>
+        <translation>Hide usernames</translation>
+    </message>
+    <message>
+        <source>Hide passwords</source>
+        <translation>Hide passwords</translation>
+    </message>
+    <message>
+        <source>User guide</source>
+        <translation>User guide</translation>
+    </message>
+    <message>
+        <source>About Qafl</source>
+        <translation>About Qafl</translation>
+    </message>
+    <message>
+        <source>Quit Qafl</source>
+        <translation>Quit Qafl</translation>
+    </message>
+    <message>
+        <source>Expand sidebar</source>
+        <translation>Expand sidebar</translation>
+    </message>
+    <message>
+        <source>Collapse sidebar</source>
+        <translation>Collapse sidebar</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Shell</name>
@@ -11278,6 +11422,48 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Edit item</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::QaflQuickAccess</name>
+    <message>
+        <source>Favourite</source>
+        <translation>Favourite</translation>
+    </message>
+    <message>
+        <source>Has a one-time code</source>
+        <translation>Has a one-time code</translation>
+    </message>
+    <message>
+        <source>Needs attention in Safety check</source>
+        <translation>Needs attention in Safety check</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Motion</name>
+    <message>
+        <source>Password copied</source>
+        <translation>Password copied</translation>
+    </message>
+    <message>
+        <source>Username copied</source>
+        <translation>Username copied</translation>
+    </message>
+    <message>
+        <source>One-time code copied</source>
+        <translation>One-time code copied</translation>
+    </message>
+    <message>
+        <source>Website copied</source>
+        <translation>Website copied</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Copied</translation>
+    </message>
+    <message>
+        <source>%1 · clears in %2 s</source>
+        <translation>%1 · clears in %2 s</translation>
     </message>
 </context>
 </TS>

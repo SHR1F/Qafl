@@ -57,6 +57,7 @@
 #include <QSet>
 #include <QShortcut>
 #include <QSignalBlocker>
+#include <QToolButton>
 #include <QStyledItemDelegate>
 #include <QTextLayout>
 #include <QTimer>
@@ -208,7 +209,7 @@ namespace
                         button.adjusted(
                             Qafl::Metrics::s(6), Qafl::Metrics::s(6), Qafl::Metrics::s(-6), Qafl::Metrics::s(-6)),
                         primary);
-                    textRect.adjust(0, 0, -32, 0);
+                    textRect.adjust(0, 0, -Qafl::Metrics::s(32), 0);
                 }
             }
 
@@ -221,11 +222,11 @@ namespace
                     const qint64 nowSec = QDateTime::currentSecsSinceEpoch();
                     const int remaining = step - int(nowSec % step);
                     const int codeW = QFontMetrics(Qafl::Type::mono()).horizontalAdvance(formatTotpCode(code));
-                    const int chipW = 6 + 12 + 5 + codeW + 6;
-                    if (textRect.width() >= chipW + 120) {
+                    const int chipW = Qafl::Metrics::s(6 + 12 + 5) + codeW + Qafl::Metrics::s(6);
+                    if (textRect.width() >= chipW + Qafl::Metrics::s(120)) {
                         const QRect chipLogical(textRect.right() - chipW + 1, rect.top(), chipW, rect.height());
                         drawLiveTotpChip(painter, visual(chipLogical), code, remaining, step, selected, colors);
-                        textRect.adjust(0, 0, -chipW - 8, 0);
+                        textRect.adjust(0, 0, -chipW - Qafl::Metrics::s(8), 0);
                     }
                 }
             }
@@ -236,7 +237,7 @@ namespace
                 const int width = QFontMetrics(shortcutFont).horizontalAdvance(shortcut) + 2;
                 const auto shortcutRect = QRect(textRect.right() - width + 1, rect.top(), width, rect.height());
                 drawText(painter, visual(shortcutRect), shortcut, shortcutFont, secondary, Qt::LeftToRight);
-                textRect.adjust(0, 0, -width - 12, 0);
+                textRect.adjust(0, 0, -width - Qafl::Metrics::s(12), 0);
             }
 
             const auto highlights = index.data(HighlightsRole).value<QList<int>>();
@@ -686,6 +687,7 @@ namespace Qafl
         }
 
         QList<Row> commands;
+        bool wordStartOnly = false;
         const auto addAction = [&](const QString& name,
                                    const char* actionName,
                                    const QStringList& keywords = {},
@@ -697,6 +699,7 @@ namespace Qafl
                 row.title = name;
                 row.keywords = keywords;
                 row.action = existing;
+                row.wordStartOnly = wordStartOnly;
                 if (existing->icon().isNull() && fallbackIcon) {
                     row.icon = icons()->icon(QLatin1String(fallbackIcon));
                 }
@@ -729,6 +732,46 @@ namespace Qafl
                    QStringLiteral("تصوير الشاشه")},
                   "monitor");
         if (commandMode || !query.isEmpty()) {
+            // Spec 2.2: every action is reachable from the palette, with its shortcut shown.
+            // These stay out of the short list shown before anything is typed.
+            wordStartOnly = true;
+            addAction(tr("Edit item"), "actionEntryEdit", {QStringLiteral("edit"), QStringLiteral("تعديل")});
+            addAction(tr("Duplicate item"), "actionEntryClone", {QStringLiteral("clone"), QStringLiteral("copy item"), QStringLiteral("تكرار")});
+            addAction(tr("Delete item"), "actionEntryDelete", {QStringLiteral("remove"), QStringLiteral("حذف")});
+            addAction(tr("Restore item"), "actionEntryRestore", {QStringLiteral("undelete"), QStringLiteral("استعاده")});
+            addAction(tr("Mark item as expired"), "actionEntryExpire", {QStringLiteral("expire"), QStringLiteral("انتهاء")});
+            addAction(tr("Fill with Auto-Type"), "actionEntryAutoType", {QStringLiteral("autotype"), QStringLiteral("auto-type"), QStringLiteral("type"), QStringLiteral("تعبئه")});
+            addAction(tr("Open website"), "actionEntryOpenUrl", {QStringLiteral("url"), QStringLiteral("browser"), QStringLiteral("موقع"), QStringLiteral("فتح الموقع")});
+            addAction(tr("Copy username"), "actionEntryCopyUsername", {QStringLiteral("user"), QStringLiteral("نسخ اسم المستخدم")});
+            addAction(tr("Copy password"), "actionEntryCopyPassword", {QStringLiteral("pass"), QStringLiteral("نسخ كلمه المرور")});
+            addAction(tr("Copy one-time code"), "actionEntryCopyTotp", {QStringLiteral("totp"), QStringLiteral("2fa"), QStringLiteral("otp"), QStringLiteral("نسخ الرمز")});
+            addAction(tr("Set up one-time code"), "actionEntrySetupTotp", {QStringLiteral("totp"), QStringLiteral("2fa"), QStringLiteral("otp"), QStringLiteral("رمز لمره واحده")});
+            addAction(tr("Show one-time code as QR code"), "actionEntryTotpQRCode", {QStringLiteral("qr"), QStringLiteral("رمز QR")});
+            addAction(tr("New folder"), "actionGroupNew", {QStringLiteral("group"), QStringLiteral("folder"), QStringLiteral("مجلد جديد")});
+            addAction(tr("Edit folder"), "actionGroupEdit", {QStringLiteral("group"), QStringLiteral("rename folder"), QStringLiteral("تعديل المجلد")});
+            addAction(tr("Empty Recently deleted"), "actionGroupEmptyRecycleBin", {QStringLiteral("trash"), QStringLiteral("recycle bin"), QStringLiteral("سله المحذوفات"), QStringLiteral("افراغ")});
+            addAction(tr("Passkeys"), "actionPasskeys", {QStringLiteral("passkey"), QStringLiteral("webauthn"), QStringLiteral("مفاتيح المرور")});
+            addAction(tr("Reports"), "actionReports", {QStringLiteral("health"), QStringLiteral("hibp"), QStringLiteral("تقارير")});
+            addAction(tr("New vault"), "actionDatabaseNew", {QStringLiteral("database"), QStringLiteral("create"), QStringLiteral("خزنه جديده")});
+            addAction(tr("Save vault"), "actionDatabaseSave", {QStringLiteral("save"), QStringLiteral("حفظ")});
+            addAction(tr("Save vault as…"), "actionDatabaseSaveAs", {QStringLiteral("save as"), QStringLiteral("حفظ باسم")});
+            addAction(tr("Close vault"), "actionDatabaseClose", {QStringLiteral("close"), QStringLiteral("اغلاق")});
+            addAction(tr("Merge from another vault…"), "actionDatabaseMerge", {QStringLiteral("merge"), QStringLiteral("دمج")});
+            addAction(tr("Vault settings"), "actionDatabaseSettings", {QStringLiteral("database settings"), QStringLiteral("اعدادات الخزنه")});
+            addAction(tr("Vault security"), "actionDatabaseSecurity", {QStringLiteral("master password"), QStringLiteral("key"), QStringLiteral("امان الخزنه")});
+            addAction(tr("Export as CSV…"), "actionExportCsv", {QStringLiteral("export"), QStringLiteral("csv"), QStringLiteral("تصدير")});
+            addAction(tr("Export as HTML…"), "actionExportHtml", {QStringLiteral("export"), QStringLiteral("html"), QStringLiteral("تصدير")});
+            addAction(tr("Export as XML…"), "actionExportXML", {QStringLiteral("export"), QStringLiteral("xml"), QStringLiteral("تصدير")});
+            addAction(tr("Lock all vaults"), "actionLockAllDatabases", {QStringLiteral("lock all"), QStringLiteral("قفل الكل")});
+            addAction(tr("Keep window on top"), "actionAlwaysOnTop", {QStringLiteral("always on top"), QStringLiteral("pin"), QStringLiteral("فوق النوافذ")});
+            addAction(tr("Hide usernames"), "actionHideUsernames", {QStringLiteral("privacy"), QStringLiteral("اخفاء اسماء المستخدمين")});
+            addAction(tr("Hide passwords"), "actionHidePasswords", {QStringLiteral("privacy"), QStringLiteral("اخفاء كلمات المرور")});
+            addAction(tr("User guide"), "actionUserGuide", {QStringLiteral("help"), QStringLiteral("docs"), QStringLiteral("مساعده"), QStringLiteral("دليل")});
+            addAction(tr("About Qafl"), "actionAbout", {QStringLiteral("version"), QStringLiteral("حول")});
+            addAction(tr("Quit Qafl"), "actionQuit", {QStringLiteral("exit"), QStringLiteral("خروج")});
+            wordStartOnly = false;
+        }
+        if (commandMode || !query.isEmpty()) {
             const bool dark = kpxcApp->isDarkTheme();
             Row theme;
             theme.kind = RowKind::Action;
@@ -750,7 +793,21 @@ namespace Qafl
                              QStringLiteral("تكبير"), QStringLiteral("حجم")};
             zoom.icon = icons()->icon(QStringLiteral("configure"));
             zoom.command = Command::Zoom;
+            zoom.shortcut = zoomTarget == 110 ? QKeySequence(Qt::CTRL | Qt::Key_Equal) : QKeySequence(Qt::CTRL | Qt::Key_0);
             commands.append(std::move(zoom));
+
+            if (auto* railCollapse = m_window->findChild<QToolButton*>(QStringLiteral("qaflRailCollapse"));
+                railCollapse && railCollapse->isVisible()) {
+                Row sidebar;
+                sidebar.kind = RowKind::Action;
+                sidebar.title = railCollapse->isChecked() ? tr("Expand sidebar") : tr("Collapse sidebar");
+                sidebar.keywords = {QStringLiteral("sidebar"), QStringLiteral("panel"), QStringLiteral("الشريط الجانبي")};
+                sidebar.icon = railCollapse->icon();
+                sidebar.shortcut = QKeySequence(Qt::CTRL | Qt::Key_Backslash);
+                sidebar.command = Command::ToggleSidebar;
+                sidebar.wordStartOnly = true;
+                commands.append(std::move(sidebar));
+            }
 
             Row language;
             language.kind = RowKind::Action;
@@ -785,10 +842,15 @@ namespace Qafl
             commands.prepend(std::move(unlock));
         }
         if (!query.isEmpty()) {
-            const auto score = [&query](const Row& row) {
-                auto best = fuzzyScore(normalized(row.title), query);
+            const auto score = [&query, commandMode](const Row& row) {
+                const bool strict = row.wordStartOnly && !commandMode;
+                const auto scoreText = [&](const QString& text) {
+                    const QString folded = normalized(text);
+                    return strict && !matchesAtWordStart(folded, query) ? NoMatch : fuzzyScore(folded, query);
+                };
+                auto best = scoreText(row.title);
                 for (const auto& keyword : row.keywords) {
-                    best = qMax(best, fuzzyScore(normalized(keyword), query));
+                    best = qMax(best, scoreText(keyword));
                 }
                 return best;
             };
@@ -1114,6 +1176,10 @@ namespace Qafl
                 if (auto* theme = action(kpxcApp->isDarkTheme() ? "actionThemeLight" : "actionThemeDark")) {
                     theme->trigger();
                 }
+            } else if (row.command == Command::ToggleSidebar) {
+                if (auto* railCollapse = m_window->findChild<QToolButton*>(QStringLiteral("qaflRailCollapse"))) {
+                    railCollapse->click();
+                }
             } else if (row.command == Command::Zoom) {
                 const int target = Settings::uiZoomPercent() == 110 ? 100 : 110;
                 Settings::setUiZoomPercent(target);
@@ -1214,11 +1280,12 @@ namespace Qafl
         view->scrollTo(view->indexFromEntry(row.entry));
         view->setFocus(Qt::ShortcutFocusReason);
 
+        Motion::CopiedField copied = Motion::CopiedField::Value;
         switch (operation) {
-        case Operation::CopyUsername: database->copyUsername(); break;
-        case Operation::CopyPassword: database->copyPassword(); break;
-        case Operation::CopyUrl: database->copyURL(); break;
-        case Operation::CopyTotp: database->copyTotp(); break;
+        case Operation::CopyUsername: database->copyUsername(); copied = Motion::CopiedField::Username; break;
+        case Operation::CopyPassword: database->copyPassword(); copied = Motion::CopiedField::Password; break;
+        case Operation::CopyUrl: database->copyURL(); copied = Motion::CopiedField::Website; break;
+        case Operation::CopyTotp: database->copyTotp(); copied = Motion::CopiedField::OneTimeCode; break;
         case Operation::OpenUrl:
             if (auto* existing = action("actionEntryOpenUrl"); existing && existing->isEnabled()) {
                 existing->trigger();
@@ -1226,6 +1293,6 @@ namespace Qafl
             return;
         case Operation::Select: return;
         }
-        Motion::showToast(m_window, tr("Copied to clipboard"));
+        Motion::showCopiedToast(m_window, copied);
     }
 } // namespace Qafl

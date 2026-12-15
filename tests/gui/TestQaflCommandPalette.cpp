@@ -483,7 +483,7 @@ private slots:
         QVERIFY(palette()->isVisible());
         QVERIFY(countdown.isEmpty());
 
-        const auto verifyCopy = [&](Qt::Key key, const QString& expected)
+        const auto verifyCopy = [&](Qt::Key key, const QString& expected, const QString& toastText)
         {
             QVERIFY(palette()->isVisible() || openPalette());
             search()->setText(entry->title());
@@ -495,16 +495,16 @@ private slots:
             QCOMPARE(clipboard()->secondsToClear(), 10);
             const auto toast = m_window->findChild<QLabel*>("qaflToast");
             QVERIFY(toast && toast->isVisible());
-            QCOMPARE(toast->text(), QString("Copied to clipboard"));
+            QCOMPARE(toast->text(), toastText);
             if (QGuiApplication::platformName() == "offscreen") {
                 // Windows native clipboard content can be inaccessible to test processes in the sandbox.
                 QVERIFY(QApplication::clipboard()->text() == expected);
             }
         };
-        verifyCopy(Qt::Key_B, entry->username());
-        verifyCopy(Qt::Key_C, entry->password());
-        verifyCopy(Qt::Key_U, entry->url());
-        verifyCopy(Qt::Key_T, entry->totp());
+        verifyCopy(Qt::Key_B, entry->username(), QStringLiteral("Username copied · clears in 10 s"));
+        verifyCopy(Qt::Key_C, entry->password(), QStringLiteral("Password copied · clears in 10 s"));
+        verifyCopy(Qt::Key_U, entry->url(), QStringLiteral("Website copied · clears in 10 s"));
+        verifyCopy(Qt::Key_T, entry->totp(), QStringLiteral("One-time code copied · clears in 10 s"));
 
         QDesktopServices::setUrlHandler("https", this, "captureUrl");
         const auto restore = qScopeGuard([] { QDesktopServices::unsetUrlHandler("https"); });
@@ -580,6 +580,55 @@ private slots:
         QCOMPARE(title->text(), QStringLiteral("example.test"));
         cancelButton->click();
         QTRY_VERIFY(!widget->isEntryEditActive());
+    }
+
+    void everyActionReachable()
+    {
+        // Spec 2.2: every action is reachable from the palette with its shortcut shown.
+        const auto database = makeDatabase();
+        addEntry(database->rootGroup(), "Github");
+        addTab(database);
+        QVERIFY(openPalette());
+
+        const auto shortcutFor = [this](const QString& title) {
+            const auto model = results()->model();
+            for (int row = 0; row < model->rowCount(); ++row) {
+                const auto index = model->index(row, 0);
+                if (index.data().toString() == title) {
+                    return index.data(Qt::UserRole + 3).toString();
+                }
+            }
+            return QStringLiteral("<missing>");
+        };
+
+        search()->setText("export");
+        QVERIFY(titles().contains(QStringLiteral("Export as CSV…")));
+        QVERIFY(titles().contains(QStringLiteral("Export as XML…")));
+
+        search()->setText("save");
+        const auto saveAction = m_window->findChild<QAction*>("actionDatabaseSave");
+        QVERIFY(saveAction);
+        if (saveAction->isEnabled()) {
+            QCOMPARE(shortcutFor(QStringLiteral("Save vault")), saveAction->shortcut().toString(QKeySequence::NativeText));
+        }
+
+        search()->setText("new folder");
+        QVERIFY(titles().contains(QStringLiteral("New folder")));
+
+        search()->setText("zoom");
+        QVERIFY(!shortcutFor(QStringLiteral("Zoom 110%")).isEmpty());
+        QVERIFY(shortcutFor(QStringLiteral("Zoom 110%")) != QStringLiteral("<missing>"));
+
+        // Loose subsequence hits from the long tail stay out of a plain item search.
+        search()->setText("gb");
+        for (const auto& title : titles()) {
+            QVERIFY2(!title.startsWith(QStringLiteral("Merge")) && !title.startsWith(QStringLiteral("Empty")),
+                     qPrintable(title));
+        }
+        // Command mode still matches them loosely.
+        search()->setText(">mrgvlt");
+        QVERIFY(titles().contains(QStringLiteral("Merge from another vault…")));
+        QTest::keyClick(search(), Qt::Key_Escape);
     }
 
     void actionsAndLockedDatabase()

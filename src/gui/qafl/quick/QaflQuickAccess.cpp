@@ -29,8 +29,12 @@
 #include "gui/MainWindow.h"
 #include "gui/PasswordWidget.h"
 #include "gui/osutils/OSUtils.h"
+#include "gui/qafl/safety/QaflWatchtower.h"
+#include "gui/qafl/shell/QaflLayout.h"
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflType.h"
 
@@ -201,13 +205,11 @@ namespace Qafl
             const auto colors = current();
             return QStringLiteral("QPushButton { background: %1; color: %2; border: 1px solid %3; "
                                   "border-radius: 6px; padding: 0px 10px; } "
-                                  "QPushButton:hover { background: %4; } "
-                                  "QPushButton:focus { border: 1px solid %5; }")
+                                  "QPushButton:hover { background: %4; } ")
                 .arg(hex(colors.bgSurfaceAlt),
                      hex(colors.textPrimary),
                      hex(colors.borderSubtle),
-                     hex(colors.bgControlHover),
-                     hex(colors.accent));
+                     hex(colors.bgControlHover));
         }
 
         QString secondaryButtonStyleSheet()
@@ -223,6 +225,36 @@ namespace Qafl
                                   "QPushButton:hover { background: %3; }")
                 .arg(hex(colors.accent), hex(colors.accentOn), hex(colors.accentHover));
         }
+
+        // Quick Access buttons draw the shared keyboard focus ring (polish guide section B):
+        // keyboard-only, 2 px, in accentOn on the teal primary button so it stays visible.
+        class FocusRingButton final : public QPushButton
+        {
+        public:
+            FocusRingButton(const QString& text, QWidget* parent, bool primary)
+                : QPushButton(text, parent)
+                , m_primary(primary)
+            {
+            }
+
+        protected:
+            void paintEvent(QPaintEvent* event) override
+            {
+                QPushButton::paintEvent(event);
+                if (hasFocus() && Painter::shouldDrawFocusRing(this)) {
+                    QPainter painter(this);
+                    const auto colors = current();
+                    Painter::drawFocusRing(painter,
+                                           QRectF(rect()),
+                                           Metrics::sf(6),
+                                           false,
+                                           m_primary ? QColor(colors.accentOn) : QColor(colors.accent));
+                }
+            }
+
+        private:
+            bool m_primary = false;
+        };
 
         class CardFrame final : public QFrame
         {
@@ -304,6 +336,81 @@ namespace Qafl
             }
             return terms;
         }
+
+        // One result row, painted like the main item list (QaflCards): accentSelected pill with a
+        // 3 px leading bar when selected, a light lift and teal tint on hover, 8 px radius.
+        class QuickRowFrame final : public QFrame
+        {
+        public:
+            explicit QuickRowFrame(QWidget* parent)
+                : QFrame(parent)
+            {
+                setAttribute(Qt::WA_Hover);
+                setAttribute(Qt::WA_StyledBackground, false);
+                setFrameShape(QFrame::NoFrame);
+            }
+
+            void setSelected(bool selected)
+            {
+                m_selected = selected;
+                update();
+            }
+
+        protected:
+            bool event(QEvent* event) override
+            {
+                if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave) {
+                    m_hovered = event->type() == QEvent::HoverEnter;
+                    update();
+                }
+                return QFrame::event(event);
+            }
+
+            void paintEvent(QPaintEvent*) override
+            {
+                if (!m_selected && !m_hovered) {
+                    return;
+                }
+                const auto tokens = current();
+                const qreal radius = Metrics::sf(8);
+                const QRectF pill = QRectF(rect()).adjusted(0, 1, 0, -1);
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setPen(Qt::NoPen);
+                if (m_selected) {
+                    painter.setBrush(QColor(tokens.accentSelected));
+                    painter.drawRoundedRect(pill, radius, radius);
+                    const QRect pr = pill.toRect();
+                    const int insetV = Metrics::d(9, 7);
+                    QRect bar(pr.left(), pr.top() + insetV, Metrics::s(3), qMax(Metrics::s(8), pr.height() - insetV * 2));
+                    if (layoutDirection() == Qt::RightToLeft) {
+                        bar.moveRight(pr.right());
+                    }
+                    painter.setBrush(QColor(tokens.accent));
+                    painter.drawRoundedRect(QRectF(bar), Metrics::sf(1.5), Metrics::sf(1.5));
+                    return;
+                }
+                const bool dark = isDark();
+                const bool highContrast = isHighContrast();
+                QColor lift(tokens.textPrimary);
+                lift.setAlpha(dark ? 14 : 10);
+                QColor tint(tokens.accent);
+                tint.setAlpha(dark ? 30 : 22);
+                painter.setBrush(lift);
+                painter.drawRoundedRect(pill, radius, radius);
+                painter.setBrush(tint);
+                painter.drawRoundedRect(pill, radius, radius);
+                QColor stroke(highContrast ? tokens.borderStrong : tokens.accent);
+                stroke.setAlpha(highContrast ? 220 : (dark ? 65 : 55));
+                painter.setPen(QPen(stroke, 1.0));
+                painter.setBrush(Qt::NoBrush);
+                painter.drawRoundedRect(pill.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+            }
+
+        private:
+            bool m_selected = false;
+            bool m_hovered = false;
+        };
 
     } // namespace
 } // namespace Qafl
@@ -743,11 +850,10 @@ namespace Qafl
         return label;
     }
 
-    QLabel* QaflQuickAccess::makeTile(const ResultItem& item, int tileSize)
+    QLabel* QaflQuickAccess::makeTile(const ResultItem& item, int side)
     {
         auto* label = new QLabel(m_resultsHost);
         label->setObjectName(QStringLiteral("qaflQuickTile"));
-        const int side = s(tileSize);
         label->setFixedSize(side, side);
         label->setAlignment(Qt::AlignCenter);
         if (item.entry) {
@@ -761,6 +867,22 @@ namespace Qafl
                 const auto size = pixmap.deviceIndependentSize().toSize();
                 if (size != QSize(side, side)) {
                     pixmap = pixmap.scaled(side, side, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                }
+                if (!item.entry->iconUuid().isNull()) {
+                    // Custom icons get the same 8 px rounded clip as the main list.
+                    const qreal dpr = pixmap.devicePixelRatio();
+                    QPixmap clipped(pixmap.size());
+                    clipped.setDevicePixelRatio(dpr);
+                    clipped.fill(Qt::transparent);
+                    QPainter painter(&clipped);
+                    painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+                    QPainterPath clip;
+                    const QSizeF logical = QSizeF(pixmap.size()) / dpr;
+                    clip.addRoundedRect(QRectF(QPointF(0, 0), logical), Metrics::sf(8), Metrics::sf(8));
+                    painter.setClipPath(clip);
+                    painter.drawPixmap(0, 0, pixmap);
+                    painter.end();
+                    pixmap = clipped;
                 }
                 label->setPixmap(pixmap);
             }
@@ -786,119 +908,123 @@ namespace Qafl
         label->setAlignment(Qt::AlignAbsolute | side | Qt::AlignVCenter);
     }
 
-    QWidget* QaflQuickAccess::makeBestCard(const ResultItem& item, int itemIndex, bool selected)
+    QWidget* QaflQuickAccess::makeRow(const ResultItem& item, int itemIndex, bool selected, bool best)
     {
+        // Same row design as the main item list (QaflCards): density row height, 32 px tile with
+        // an 8 px clip, listTitle/listSecondary type, favourite star, TOTP and safety indicators.
         const auto colors = current();
-        auto* card = new QFrame(m_resultsHost);
-        card->setObjectName(QStringLiteral("qaflQuickBestCard"));
-        card->setProperty("qaflQuickIndex", itemIndex);
-        card->setProperty("qaflQuickSelected", selected);
-        card->setStyleSheet(
-            QStringLiteral("QFrame { background: %1; border-radius: %2px; }")
-                .arg(selected ? hex(colors.accentSubtle) : QStringLiteral("transparent"), QString::number(s(12))));
-        card->installEventFilter(this);
+        auto* row = new QuickRowFrame(m_resultsHost);
+        row->setObjectName(best ? QStringLiteral("qaflQuickBestCard") : QStringLiteral("qaflQuickRow"));
+        row->setProperty("qaflQuickIndex", itemIndex);
+        row->setProperty("qaflQuickSelected", selected);
+        row->setSelected(selected);
+        row->setFixedHeight(Metrics::listRowHeight());
+        row->installEventFilter(this);
+        Entry* entry = item.entry.data();
 
-        auto* layout = new QHBoxLayout(card);
-        layout->setContentsMargins(Metrics::margins(Metrics::Space3, Metrics::Space3));
-        layout->setSpacing(Metrics::s(Metrics::Space3));
+        auto* layout = new QHBoxLayout(row);
+        layout->setContentsMargins(Metrics::margins(12, 0));
+        layout->setSpacing(Metrics::s(12));
 
-        layout->addWidget(makeTile(item, 40));
+        layout->addWidget(makeTile(item, Metrics::listIconTileSize()), 0, Qt::AlignVCenter);
 
         auto* textLayout = new QVBoxLayout();
         textLayout->setContentsMargins(0, 0, 0, 0);
-        textLayout->setSpacing(Metrics::s(2));
+        textLayout->setSpacing(0);
 
-        auto* title = new QLabel(displayTitle(item.entry.data()), card);
-        title->setObjectName(QStringLiteral("qaflQuickBestTitle"));
+        auto* titleRow = new QHBoxLayout();
+        titleRow->setContentsMargins(0, 0, 0, 0);
+        titleRow->setSpacing(Metrics::s(6));
+        auto* title = new QLabel(displayTitle(entry), row);
+        title->setObjectName(best ? QStringLiteral("qaflQuickBestTitle") : QStringLiteral("qaflQuickResultTitle"));
         title->setTextFormat(Qt::PlainText);
         alignWithUi(title);
-        Type::apply(title, Type::bodyStrong);
-        title->setStyleSheet(
-            QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textPrimary)));
-        textLayout->addWidget(title);
+        Type::apply(title, selected ? Type::listTitleSelected : Type::listTitle);
+        title->setStyleSheet(QStringLiteral("QLabel { color: %1; background: transparent; }")
+                                 .arg(hex(colors.textPrimary)));
+        titleRow->addWidget(title, 0);
+        if (entry && Layout::isFavorite(entry)) {
+            auto* star = new QLabel(row);
+            star->setObjectName(QStringLiteral("qaflQuickFavorite"));
+            const int side = Metrics::s(12);
+            star->setFixedSize(side, side);
+            star->setPixmap(IconTheme::favoriteStar(true).pixmap(QSize(side, side), devicePixelRatioF()));
+            star->setAccessibleName(tr("Favourite"));
+            titleRow->addWidget(star, 0, Qt::AlignVCenter);
+        }
+        titleRow->addStretch(1);
+        textLayout->addLayout(titleRow);
 
-        QString subtitleText;
-        const QString username = visibleUsername(item.entry.data());
-        const QString host = hostFor(item.entry.data());
-        if (!username.isEmpty() && !host.isEmpty()) {
-            subtitleText = QStringLiteral("%1 \u00b7 %2").arg(username, host);
-        } else {
-            subtitleText = username.isEmpty() ? host : username;
+        const QString username = visibleUsername(entry);
+        QString subtitleText = username;
+        if (best) {
+            const QString host = hostFor(entry);
+            if (!username.isEmpty() && !host.isEmpty()) {
+                subtitleText = QStringLiteral("%1 \u00b7 %2").arg(username, host);
+            } else if (username.isEmpty()) {
+                subtitleText = host;
+            }
         }
         if (!subtitleText.isEmpty()) {
-            auto* subtitle = new QLabel(subtitleText, card);
-            subtitle->setObjectName(QStringLiteral("qaflQuickBestSubtitle"));
+            auto* subtitle = new QLabel(subtitleText, row);
+            subtitle->setObjectName(best ? QStringLiteral("qaflQuickBestSubtitle")
+                                         : QStringLiteral("qaflQuickResultUsername"));
             subtitle->setTextFormat(Qt::PlainText);
             alignWithUi(subtitle);
-            Type::apply(subtitle, Type::caption);
-            subtitle->setStyleSheet(
-                QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textSecondary)));
+            Type::apply(subtitle, Type::listSecondary);
+            subtitle->setStyleSheet(QStringLiteral("QLabel { color: %1; background: transparent; }")
+                                        .arg(hex(selected ? colors.textSelectedSecondary : colors.textSecondary)));
             textLayout->addWidget(subtitle);
         }
         layout->addLayout(textLayout, 1);
 
-        if (selected) {
+        const int indicator = Metrics::s(16);
+        const auto addIndicator = [&](const QString& objectName, const QIcon& icon, const QString& name) {
+            auto* label = new QLabel(row);
+            label->setObjectName(objectName);
+            label->setFixedSize(indicator, indicator);
+            label->setPixmap(icon.pixmap(QSize(indicator, indicator), devicePixelRatioF()));
+            label->setAccessibleName(name);
+            label->setToolTip(name);
+            layout->addWidget(label, 0, Qt::AlignVCenter);
+        };
+        if (entry && entry->hasValidTotp()) {
+            addIndicator(QStringLiteral("qaflQuickTotpIndicator"), icons()->icon(QStringLiteral("totp")),
+                         tr("Has a one-time code"));
+        }
+        if (entry) {
+            const auto* safety = Watchtower::Analysis::cachedReport(entry->database());
+            if (safety && safety->affectedEntries.contains(entry->uuid())) {
+                addIndicator(QStringLiteral("qaflQuickSafetyIndicator"),
+                             icons()->icon(QStringLiteral("shield-alert"), true, QColor(colors.warningIcon)),
+                             tr("Needs attention in Safety check"));
+            }
+        }
+
+        if (best && selected) {
             auto* fillLayout = new QHBoxLayout();
             fillLayout->setContentsMargins(0, 0, 0, 0);
             fillLayout->setSpacing(Metrics::s(Metrics::Space2));
-            auto* fillText = new QLabel(tr("Fill"), card);
+            auto* fillText = new QLabel(tr("Fill"), row);
             fillText->setObjectName(QStringLiteral("qaflQuickFillText"));
-            Type::apply(fillText, Type::bodyStrong);
+            Type::apply(fillText, Type::captionStrong);
             fillText->setStyleSheet(
                 QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.accentSubtleText)));
             fillLayout->addWidget(fillText);
             fillLayout->addWidget(makeKeycap(tr("Enter"), QStringLiteral("qaflQuickFillKeycap")), 0, Qt::AlignVCenter);
             layout->addLayout(fillLayout, 0);
         }
+        return row;
+    }
 
-        return card;
+    QWidget* QaflQuickAccess::makeBestCard(const ResultItem& item, int itemIndex, bool selected)
+    {
+        return makeRow(item, itemIndex, selected, true);
     }
 
     QWidget* QaflQuickAccess::makeResultRow(const ResultItem& item, int itemIndex, bool selected)
     {
-        const auto colors = current();
-        auto* row = new QFrame(m_resultsHost);
-        row->setObjectName(QStringLiteral("qaflQuickRow"));
-        row->setProperty("qaflQuickIndex", itemIndex);
-        row->setProperty("qaflQuickSelected", selected);
-        row->setFixedHeight(Metrics::s(54));
-        row->setStyleSheet(
-            QStringLiteral("QFrame { background: %1; border-radius: %2px; }")
-                .arg(selected ? hex(colors.accentSubtle) : QStringLiteral("transparent"), QString::number(s(12))));
-        row->installEventFilter(this);
-
-        auto* layout = new QHBoxLayout(row);
-        layout->setContentsMargins(Metrics::margins(Metrics::Space3, 0));
-        layout->setSpacing(Metrics::s(Metrics::Space3));
-
-        layout->addWidget(makeTile(item, 36));
-
-        auto* textLayout = new QVBoxLayout();
-        textLayout->setContentsMargins(0, 0, 0, 0);
-        textLayout->setSpacing(Metrics::s(2));
-
-        auto* title = new QLabel(displayTitle(item.entry.data()), row);
-        title->setObjectName(QStringLiteral("qaflQuickResultTitle"));
-        title->setTextFormat(Qt::PlainText);
-        alignWithUi(title);
-        Type::apply(title, Type::bodyStrong);
-        title->setStyleSheet(
-            QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textPrimary)));
-        textLayout->addWidget(title);
-
-        const QString username = visibleUsername(item.entry.data());
-        if (!username.isEmpty()) {
-            auto* userLabel = new QLabel(username, row);
-            userLabel->setObjectName(QStringLiteral("qaflQuickResultUsername"));
-            userLabel->setTextFormat(Qt::PlainText);
-            alignWithUi(userLabel);
-            Type::apply(userLabel, Type::caption);
-            userLabel->setStyleSheet(
-                QStringLiteral("QLabel { color: %1; background: transparent; }").arg(hex(colors.textSecondary)));
-            textLayout->addWidget(userLabel);
-        }
-        layout->addLayout(textLayout, 1);
-        return row;
+        return makeRow(item, itemIndex, selected, false);
     }
 
     QPushButton* QaflQuickAccess::makeActionButton(const QString& objectName,
@@ -906,7 +1032,7 @@ namespace Qafl
                                                    const QString& keycap,
                                                    const std::function<void()>& activate)
     {
-        auto* button = new QPushButton(m_resultsHost);
+        auto* button = new FocusRingButton(QString(), m_resultsHost, false);
         button->setObjectName(objectName);
         button->setProperty("qaflQuickAction", true);
         button->setFixedHeight(Metrics::s(32));
@@ -981,25 +1107,25 @@ namespace Qafl
 
         if (hasPassword) {
             layout->addWidget(makeActionButton(
-                QStringLiteral("qaflQuickCopyPasswordButton"), tr("Copy password"), QStringLiteral("Ctrl+C"), [this] {
+                QStringLiteral("qaflQuickCopyPasswordButton"), tr("Copy password"), QKeySequence(Qt::CTRL | Qt::Key_C).toString(QKeySequence::NativeText), [this] {
                     copyFromSelected(QStringLiteral("password"));
                 }));
         }
         if (hasUsername) {
             layout->addWidget(makeActionButton(
-                QStringLiteral("qaflQuickCopyUsernameButton"), tr("Copy username"), QStringLiteral("Ctrl+B"), [this] {
+                QStringLiteral("qaflQuickCopyUsernameButton"), tr("Copy username"), QKeySequence(Qt::CTRL | Qt::Key_B).toString(QKeySequence::NativeText), [this] {
                     copyFromSelected(QStringLiteral("username"));
                 }));
         }
         if (hasCode) {
             layout->addWidget(makeActionButton(
-                QStringLiteral("qaflQuickCopyCodeButton"), tr("Copy code"), QStringLiteral("Ctrl+T"), [this] {
+                QStringLiteral("qaflQuickCopyCodeButton"), tr("Copy code"), QKeySequence(Qt::CTRL | Qt::Key_T).toString(QKeySequence::NativeText), [this] {
                     copyFromSelected(QStringLiteral("totp"));
                 }));
         }
         if (hasSite) {
             layout->addWidget(makeActionButton(
-                QStringLiteral("qaflQuickOpenSiteButton"), tr("Open site"), QStringLiteral("Ctrl+O"), [this] {
+                QStringLiteral("qaflQuickOpenSiteButton"), tr("Open site"), QKeySequence(Qt::CTRL | Qt::Key_O).toString(QKeySequence::NativeText), [this] {
                     openSelectedUrl();
                 }));
         }
@@ -1164,7 +1290,7 @@ namespace Qafl
             label->setStyleSheet(QStringLiteral("QLabel { color: %1; }").arg(hex(colors.textSecondary)));
             m_resultsLayout->addWidget(label);
 
-            auto* unlock = new QPushButton(tr("Unlock"), m_resultsHost);
+            auto* unlock = new FocusRingButton(tr("Unlock"), m_resultsHost, true);
             unlock->setObjectName(QStringLiteral("qaflQuickUnlockButton"));
             unlock->setStyleSheet(primaryButtonStyleSheet());
             unlock->setFixedHeight(Metrics::s(32));
@@ -1204,7 +1330,7 @@ namespace Qafl
             label->setStyleSheet(QStringLiteral("QLabel { color: %1; }").arg(hex(colors.textSecondary)));
             m_resultsLayout->addWidget(label);
 
-            auto* create = new QPushButton(tr("Create item"), m_resultsHost);
+            auto* create = new FocusRingButton(tr("Create item"), m_resultsHost, true);
             create->setObjectName(QStringLiteral("qaflQuickCreateButton"));
             create->setStyleSheet(secondaryButtonStyleSheet());
             create->setFixedHeight(Metrics::s(32));
@@ -1328,15 +1454,32 @@ namespace Qafl
         const int shadowX = s(24);
         const int shadowTop = s(12);
         const int shadowBottom = s(30);
-        const int cardWidth = s(680);
-        const int maxCardHeight = qMax(s(120), qRound(available.height() * 0.6));
+        // Round 2 #12: at 150% on a small screen the panel must stay on screen. Clamp the width,
+        // keep at least three result rows by giving up the footer and the 60% cap first, and pull
+        // the panel up when it would run past the bottom edge.
+        const int edge = s(8);
+        const int cardWidth = qMax(qMin(s(360), available.width()),
+                                   qMin(s(680), available.width() - shadowX * 2 - edge * 2));
+        const int screenRoom = qMax(s(120), available.height() - shadowTop - shadowBottom - edge * 2);
+        int maxCardHeight = qMin(screenRoom, qMax(s(120), qRound(available.height() * 0.6)));
 
         if (m_card->layout()) {
             m_card->layout()->activate();
         }
         m_resultsLayout->activate();
         const int idealResultsHeight = m_resultsLayout->sizeHint().height();
-        const int chromeHeight = s(68) + 1 + 1 + m_footer->sizeHint().height();
+        const int minimumRows = qMin(idealResultsHeight, Metrics::listRowHeight() * 3 + s(28));
+        const int searchChrome = s(68) + 1 + 1;
+        bool showFooter = true;
+        int chromeHeight = searchChrome + m_footer->sizeHint().height();
+        if (maxCardHeight - chromeHeight < minimumRows) {
+            maxCardHeight = screenRoom;
+        }
+        if (maxCardHeight - chromeHeight < minimumRows) {
+            showFooter = false;
+            chromeHeight = searchChrome;
+        }
+        m_footer->setVisible(showFooter);
         const int shownResultsHeight = qMin(idealResultsHeight, qMax(0, maxCardHeight - chromeHeight));
         const int cardHeight = chromeHeight + shownResultsHeight;
 
@@ -1349,7 +1492,8 @@ namespace Qafl
         const int panelWidth = cardWidth + shadowX * 2;
         const int panelHeight = cardHeight + shadowTop + shadowBottom;
         const int x = available.left() + qMax(0, (available.width() - panelWidth) / 2);
-        const int y = available.top() + qRound(available.height() * 0.22) - shadowTop;
+        int y = available.top() + qRound(available.height() * 0.22) - shadowTop;
+        y = qMax(available.top() - shadowTop, qMin(y, available.bottom() + 1 + shadowBottom - panelHeight));
         setGeometry(x, y, panelWidth, panelHeight);
         update();
     }
@@ -1604,7 +1748,9 @@ namespace Qafl
             return;
         }
         clipboard()->setText(value);
-        showCopiedToast();
+        showCopiedToast(kind == QStringLiteral("password")   ? Motion::CopiedField::Password
+                        : kind == QStringLiteral("username") ? Motion::CopiedField::Username
+                                                             : Motion::CopiedField::OneTimeCode);
     }
 
     void QaflQuickAccess::openSelectedUrl()
@@ -1626,8 +1772,11 @@ namespace Qafl
         QTimer::singleShot(0, this, [url] { QDesktopServices::openUrl(url); });
     }
 
-    void QaflQuickAccess::showCopiedToast()
+    void QaflQuickAccess::showCopiedToast(Motion::CopiedField field)
     {
+        m_toast->setText(Motion::copiedText(field));
+        // The footer can be dropped on a small screen at 150%; the copy feedback still shows.
+        m_footer->show();
         m_footerContent->hide();
         m_footerShortcut->hide();
         m_toast->show();

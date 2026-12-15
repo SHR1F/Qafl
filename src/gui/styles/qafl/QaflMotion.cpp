@@ -21,8 +21,10 @@
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/styles/qafl/QaflType.h"
+#include "core/Config.h"
 
 #include <QAction>
+#include <QCoreApplication>
 #include <QCloseEvent>
 #include <QElapsedTimer>
 #include <QHBoxLayout>
@@ -384,6 +386,34 @@ namespace Qafl::Motion
     void showPalette(QWidget* window)
     {
         fadeWindow(window, 0.0, 1.0, Duration::Palette);
+    }
+
+    QString copiedText(CopiedField field)
+    {
+        const char* const context = "Qafl::Motion";
+        QString what;
+        switch (field) {
+        case CopiedField::Password: what = QCoreApplication::translate(context, "Password copied"); break;
+        case CopiedField::Username: what = QCoreApplication::translate(context, "Username copied"); break;
+        case CopiedField::OneTimeCode: what = QCoreApplication::translate(context, "One-time code copied"); break;
+        case CopiedField::Website: what = QCoreApplication::translate(context, "Website copied"); break;
+        case CopiedField::Value: what = QCoreApplication::translate(context, "Copied"); break;
+        }
+        if (!config()->get(Config::Security_ClearClipboard).toBool()) {
+            return what;
+        }
+        const int seconds = config()->get(Config::Security_ClearClipboardTimeout).toInt();
+        if (seconds <= 0) {
+            return what;
+        }
+        return QCoreApplication::translate(context, "%1 · clears in %2 s").arg(what).arg(seconds);
+    }
+
+    void showCopiedToast(QWidget* parent, CopiedField field)
+    {
+        if (parent) {
+            showToast(parent, copiedText(field));
+        }
     }
 
     void showToast(QWidget* parent, const QString& message)
