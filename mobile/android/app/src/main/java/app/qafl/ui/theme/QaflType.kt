@@ -158,6 +158,8 @@ data class QaflType(
     val micro: TextStyle,
     /** 26/32, Plex Mono Medium: a code on the item page. */
     val code: TextStyle,
+    /** 28/34, Plex Mono Medium: a code on its own card in the Codes tab. */
+    val codeLarge: TextStyle,
     /** 24/30, Plex Mono Medium: a code in the Codes tab. */
     val codeList: TextStyle,
     /** 18/24, +2.5: hidden password dots. */
@@ -198,6 +200,7 @@ fun qaflTypeFor(sans: FontFamily, mono: FontFamily): QaflType {
         tab = s(12, 16, FontWeight.Medium),
         micro = s(11, 11, FontWeight.SemiBold),
         code = s(26, 32, FontWeight.Medium, 1.0, mono),
+        codeLarge = s(28, 34, FontWeight.Medium, 1.5, mono),
         codeList = s(24, 30, FontWeight.Medium, 1.0, mono),
         secretDots = s(18, 24, FontWeight.Normal, 2.5),
         secret = s(18, 26, FontWeight.Normal, 0.5, mono),
