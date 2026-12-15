@@ -259,14 +259,40 @@ describe('inline menu: the account being signed in to', () => {
     expect(doc().querySelector('.account-for')!.textContent).toBe('Signing in as bob');
     const others = doc().querySelector<HTMLButtonElement>('.others-row')!;
     expect(others.textContent).toContain('Other accounts');
-    // The first row (and the keyboard's first stop) is the matching login.
-    const key = (k: string) => doc().dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
-    key('ArrowDown');
+    // Step two: the matching login is already chosen, so ↓ then Enter fills it.
     expect(doc().querySelector('#entries [data-active="true"]')!.textContent).toContain('bob');
+    expect(parentMessages('qafl:menu-select')).toHaveLength(0);
     others.click();
     expect(rows()).toHaveLength(2);
     expect(rows()[1]).toContain('alice');
     expect(doc().querySelector('.others-row')).toBeNull();
+  });
+
+  it('no account known: the site label, the login last used here first and tagged', async () => {
+    const [alice, bob] = entries;
+    menuMatch = { mode: 'open', lastUsed: bob.uuid, matches: [bob, alice], others: [] };
+    await loadMenu('password');
+    expect(doc().querySelector('.section-label')!.textContent).toBe('For example.com');
+    const rows = [...doc().querySelectorAll<HTMLElement>('.entry-row')];
+    expect(rows[0].dataset.uuid).toBe(bob.uuid);
+    expect(rows[0].querySelector('.last-used-tag')!.textContent).toBe('Last used here');
+    expect(rows[1].querySelector('.last-used-tag')).toBeNull();
+    // Nothing is chosen until the person moves or clicks.
+    expect(doc().querySelector('#entries [data-active="true"]')).toBeNull();
+  });
+
+  it('the footer opens Qafl, and offers Generate password on a new-password field', async () => {
+    const openPopup = vi.fn(async () => {});
+    (globalThis as unknown as { chrome: { action: { openPopup: unknown } } }).chrome.action.openPopup = openPopup;
+    await loadMenu('password');
+    const footer = () => [...doc().querySelectorAll<HTMLButtonElement>('.menu-footer .footer-action')]
+      .map(button => button.textContent);
+    expect(footer()).toEqual(['Open Qafl', 'Search all logins']);
+    doc().querySelector<HTMLButtonElement>('.menu-footer .footer-action')!.click();
+    await vi.waitFor(() => expect(openPopup).toHaveBeenCalled());
+    await vi.waitFor(() => expect(parentMessages('qafl:menu-close')).toHaveLength(1));
+    await loadMenu('newPassword');
+    expect(footer()).toEqual(['Open Qafl', 'Generate password']);
   });
 
   it('no saved login for the account: says so, lists no login, never fills', async () => {

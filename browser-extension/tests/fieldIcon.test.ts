@@ -59,6 +59,23 @@ describe('field icon', () => {
     detach();
   });
 
+  it('stays shown, at full strength with a teal ring, while the keyboard is on the icon itself', () => {
+    const el = input();
+    const detach = attachFieldIcon(el, 'password', vi.fn());
+    const host = hostOf(el);
+    el.focus();
+    el.dispatchEvent(new Event('focus'));
+    const button = shadows.get(host)!.querySelector('button')!;
+    el.dispatchEvent(new Event('blur'));
+    button.dispatchEvent(new Event('focus'));
+    expect(host.style.visibility).toBe('visible');
+    expect(host.style.opacity).toBe('1');
+    expect(shadows.get(host)!.querySelector('style')!.textContent).toMatch(/focus-visible \{ outline: 2px solid #0B7F63; outline-offset: 2px; \}/);
+    button.dispatchEvent(new Event('blur'));
+    expect(host.style.visibility).toBe('hidden');
+    detach();
+  });
+
   it('moves to full opacity on hover', () => {
     const el = input();
     const detach = attachFieldIcon(el, 'password', vi.fn());

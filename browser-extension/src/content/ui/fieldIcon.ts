@@ -14,7 +14,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import type { FieldKind } from '../../shared/contract';
-import { icon } from '../../shared/ui';
+import { BRAND_TEAL, icon } from '../../shared/ui';
 import { overlayParent } from './layer';
 import { languageOf, t } from './strings';
 
@@ -57,7 +57,7 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
       margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer;
       border-radius: 6px; color: inherit; font: inherit; pointer-events: auto;
     }
-    button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+    button:focus-visible { outline: 2px solid ${BRAND_TEAL}; outline-offset: 2px; }
   `;
   const button = doc.createElement('button');
   button.type = 'button';
@@ -80,6 +80,8 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
   })();
   let iconHover = false;
   let focused = doc.activeElement === input;
+  // Keyboard focus on the icon itself keeps it shown (a blur of the field would hide it).
+  let iconFocused = false;
   let detached = false;
   let pending = false;
 
@@ -124,7 +126,7 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
     const rect = input.getBoundingClientRect();
     const shown = input.isConnected && rect.width > 0 && rect.height >= 20
       && rect.bottom > 0 && rect.top < view!.innerHeight && rect.right > 0 && rect.left < view!.innerWidth
-      && (inputHover || iconHover || focused);
+      && (inputHover || iconHover || focused || iconFocused);
     if (!shown) {
       host.style.setProperty('opacity', '0', 'important');
       host.style.setProperty('pointer-events', 'none', 'important');
@@ -158,7 +160,7 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
     host.style.setProperty('top', y + 'px', 'important');
     host.style.setProperty('visibility', 'visible', 'important');
     host.style.setProperty('pointer-events', 'auto', 'important');
-    host.style.setProperty('opacity', inputHover || iconHover ? '1' : '0.6', 'important');
+    host.style.setProperty('opacity', inputHover || iconHover || iconFocused ? '1' : '0.6', 'important');
   };
 
   const schedule = () => {
@@ -176,6 +178,8 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
   const onIconLeave = () => { iconHover = false; schedule(); };
   const onFocus = () => { focused = true; schedule(); };
   const onBlur = () => { focused = false; schedule(); };
+  const onIconFocus = () => { iconFocused = true; update(); };
+  const onIconBlur = () => { iconFocused = false; schedule(); };
   const onScrollOrResize = () => schedule();
   const onPress = (event: Event) => { event.preventDefault(); };
   const onClick = () => { if (!detached) onOpen(); };
@@ -188,6 +192,8 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
   host.addEventListener('pointerleave', onIconLeave);
   host.addEventListener('pointerdown', onPress);
   button.addEventListener('click', onClick);
+  button.addEventListener('focus', onIconFocus);
+  button.addEventListener('blur', onIconBlur);
   view?.addEventListener('scroll', onScrollOrResize, { passive: true, capture: true });
   view?.addEventListener('resize', onScrollOrResize, { passive: true });
 
@@ -208,6 +214,8 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
     host.removeEventListener('pointerleave', onIconLeave);
     host.removeEventListener('pointerdown', onPress);
     button.removeEventListener('click', onClick);
+    button.removeEventListener('focus', onIconFocus);
+    button.removeEventListener('blur', onIconBlur);
     view?.removeEventListener('scroll', onScrollOrResize, { capture: true });
     view?.removeEventListener('resize', onScrollOrResize);
     host.remove();

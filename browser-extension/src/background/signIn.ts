@@ -87,6 +87,8 @@ export function sameAccount(saved: string, seen: string): boolean {
 }
 
 export interface AccountHints {
+  /** The item last picked on this site in this browser session ("Last used here"). */
+  lastUsedUuid?: string;
   pickedUuid?: string;
   pickedUsername?: string;
   pageAccount?: string;
@@ -128,6 +130,9 @@ export function resolveAccount(entries: EntrySummary[], hints: AccountHints): Ac
   }
   const typed = hints.identifier?.trim();
   if (typed) return byAccount(typed, 'typed');
+  // No account known: every login, the one last used on this site first.
+  const last = hints.lastUsedUuid ? entries.find(entry => entry.uuid === hints.lastUsedUuid) : undefined;
+  if (last) return { mode: 'open', lastUsed: last.uuid, matches: [last, ...entries.filter(entry => entry !== last)], others: [] };
   return { mode: 'open', matches: entries, others: [] };
 }
 
@@ -137,7 +142,11 @@ export class SignInSessions {
 
   constructor(area?: KeyValueArea, private readonly now: () => number = Date.now) {
     this.map = new PersistedMap<SignInSession>('signin:', area);
+    this.last = new PersistedMap<string>('lastused:', area);
   }
+
+  /** Per site: the item last picked there, until the browser closes (session storage). */
+  private readonly last: PersistedMap<string>;
 
   /** The tab's live session for the site of `url`, if any. */
   async get(tabId: number, url: string): Promise<SignInSession | undefined> {
@@ -168,7 +177,9 @@ export class SignInSessions {
   }
 
   /** The person picked an item (inline menu, popup or keyboard command). */
-  picked(tabId: number, url: string, uuid: string, username: string): Promise<SignInSession | undefined> {
+  async picked(tabId: number, url: string, uuid: string, username: string): Promise<SignInSession | undefined> {
+    const site = registrableDomain(url);
+    if (site) await this.last.set(site, uuid);
     return this.update(tabId, url, { pickedUuid: uuid, pickedUsername: username, identifier: username || undefined });
   }
 
@@ -202,9 +213,13 @@ export class SignInSessions {
 
   /** The hints to resolve an account with, for a page of this tab. */
   async hints(tabId: number, url: string): Promise<AccountHints> {
+    const site = registrableDomain(url);
+    const lastUsedUuid = site ? await this.last.get(site) : undefined;
+    const last = lastUsedUuid ? { lastUsedUuid } : {};
     const session = await this.get(tabId, url);
-    if (!session) return {};
+    if (!session) return last;
     return {
+      ...last,
       pickedUuid: session.pickedUuid,
       pickedUsername: session.pickedUsername,
       pageAccount: session.pageAccount,

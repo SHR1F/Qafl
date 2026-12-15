@@ -38,6 +38,13 @@ export const en = {
   noLoginFor: 'No saved password for {account}',
   signingInAs: 'Signing in as {account}',
   saveAfterSignIn: 'Sign in, and Qafl will offer to save it.',
+  lastUsedHere: 'Last used here',
+  fillHint: 'Fill ↵',
+  forSite: 'For {site}',
+  openQaflAction: 'Open Qafl',
+  openQaflFailed: 'Click the Qafl button in the toolbar to open it.',
+  generatePassword: 'Generate password',
+  searchAll: 'Search all logins',
 };
 
 export const ar: Record<keyof typeof en, string> = {
@@ -65,6 +72,13 @@ export const ar: Record<keyof typeof en, string> = {
   noLoginFor: 'لا توجد كلمة مرور محفوظة لـ {account}',
   signingInAs: 'تسجيل الدخول باسم {account}',
   saveAfterSignIn: 'سجّل الدخول وسيعرض عليك قفل حفظها.',
+  lastUsedHere: 'آخر ما استُخدم هنا',
+  fillHint: 'تعبئة ↵',
+  forSite: 'لموقع {site}',
+  openQaflAction: 'فتح قفل',
+  openQaflFailed: 'انقر زر قفل في شريط الأدوات لفتحه.',
+  generatePassword: 'إنشاء كلمة مرور',
+  searchAll: 'البحث في كل بيانات الدخول',
 };
 
 export type MenuLanguage = 'en' | 'ar';

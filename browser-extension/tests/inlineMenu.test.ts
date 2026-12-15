@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { closeInlineMenu, openInlineMenu } from '../src/content/ui/inlineMenu';
+import { closeInlineMenu, menuWidth, openInlineMenu } from '../src/content/ui/inlineMenu';
+import { setUiLanguage } from '../src/content/ui/strings';
 
 const EXT = 'chrome-extension://fixture';
 
@@ -64,14 +65,14 @@ afterEach(() => {
 const anchor = () => document.querySelector<HTMLInputElement>('input')!;
 
 describe('inline menu host', () => {
-  it('opens a 320px extension iframe under the field and registers menuOpen', () => {
+  it('opens an extension iframe as wide as the field (at least 280px) under it and registers menuOpen', () => {
     openInlineMenu(anchor(), 'password', 'https://example.com/login');
     const iframe = document.querySelector<HTMLIFrameElement>('iframe')!;
     expect(iframe).toBeTruthy();
     expect(iframe.src).toContain('menu.html#');
     expect(new URLSearchParams(iframe.src.split('#')[1]).get('kind')).toBe('password');
     expect(new URLSearchParams(iframe.src.split('#')[1]).get('url')).toBe('https://example.com/login');
-    expect(iframe.style.width).toBe('320px');
+    expect(iframe.style.width).toBe('280px'); // a 240px field: the 280px minimum
     expect(iframe.style.top).toBe('82px'); // 40 + 36 + 6
     expect(iframe.style.left).toBe('100px');
     expect(sent).toContainEqual(expect.objectContaining({
@@ -119,6 +120,34 @@ describe('inline menu host', () => {
     messageToMenu(iframe, { type: 'qafl:menu-select', token, uuid: 'u1', isTrusted: true });
     expect(sent).toContainEqual({ type: 'menuSelect', token, uuid: 'u1', isTrusted: true, confirmed: false, otherSite: false });
     expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('a menu covered and then uncovered needs another 300 ms in view before a choice counts', () => {
+    let report: ((entries: IntersectionObserverEntry[]) => void) | undefined;
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: (entries: IntersectionObserverEntry[]) => void) { report = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    const realNow = Date.now();
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(realNow);
+    openInlineMenu(anchor(), 'password', 'https://example.com/');
+    const iframe = document.querySelector<HTMLIFrameElement>('iframe')!;
+    const token = tokenOf(iframe);
+    const seen = (isVisible: boolean) =>
+      report?.([{ target: iframe, isIntersecting: isVisible, isVisible } as unknown as IntersectionObserverEntry]);
+    seen(true);
+    nowSpy.mockReturnValue(realNow + 1000);
+    seen(false); // the page covered the menu ...
+    nowSpy.mockReturnValue(realNow + 1100);
+    seen(true); // ... and uncovered it just before the click
+    nowSpy.mockReturnValue(realNow + 1200);
+    messageToMenu(iframe, { type: 'qafl:menu-select', token, uuid: 'u1', isTrusted: true });
+    expect(sent.some(m => m.type === 'menuSelect')).toBe(false);
+    nowSpy.mockReturnValue(realNow + 1450);
+    messageToMenu(iframe, { type: 'qafl:menu-select', token, uuid: 'u1', isTrusted: true });
+    expect(sent.some(m => m.type === 'menuSelect')).toBe(true);
+    vi.unstubAllGlobals();
   });
 
   it('relays a confirmed login for another site with its mark, through the same gate', () => {
@@ -209,12 +238,29 @@ describe('inline menu host', () => {
     expect(document.activeElement).toBe(anchor());
   });
 
-  it('RTL: the menu aligns its trailing edge with the field', () => {
+  it('Arabic (Settings → Language): the menu aligns its trailing edge with the field', () => {
+    setUiLanguage('ar');
+    try {
+      openInlineMenu(anchor(), 'username', 'https://example.com/');
+      const iframe = document.querySelector<HTMLIFrameElement>('iframe')!;
+      expect(iframe.style.left).toBe('60px'); // 100 + 240 - 280
+    } finally {
+      setUiLanguage('en');
+    }
+  });
+
+  it('a right-to-left page does not mirror an English menu', () => {
     document.body.innerHTML = '<div dir="rtl"><input type="text" autocomplete="username"></div>';
     const el = document.querySelector<HTMLInputElement>('input')!;
     openInlineMenu(el, 'username', 'https://example.com/');
-    const iframe = document.querySelector<HTMLIFrameElement>('iframe')!;
-    expect(iframe.style.left).toBe('20px'); // 100 + 240 - 320
+    expect(document.querySelector<HTMLIFrameElement>('iframe')!.style.left).toBe('100px');
+  });
+
+  it('menu width follows the field between 280 and 360 px, inside the window', () => {
+    expect(menuWidth(240, 1024)).toBe(280);
+    expect(menuWidth(300, 1024)).toBe(300);
+    expect(menuWidth(640, 1024)).toBe(360);
+    expect(menuWidth(640, 300)).toBe(284);
   });
 
   it('closeInlineMenu removes the iframe and notifies the background', () => {
