@@ -269,12 +269,14 @@ private slots:
         settle(400);
         shot(window.get(), QStringLiteral("large-unlock"));
         // Wrong password: the error state.
-        if (auto* edit = window->findChild<QLineEdit*>(QStringLiteral("editPassword"))) {
-            edit->setText(QStringLiteral("not-the-password"));
-            QTest::keyClick(edit, Qt::Key_Return);
-            settle(800);
-            shot(window.get(), QStringLiteral("large-unlock-error"));
-        }
+        // The unlock field is a PasswordWidget named "editPassword"; its inner QLineEdit is "passwordEdit".
+        auto* edit = window->findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
+        QVERIFY2(edit, "unlock password field not found");
+        edit->setText(QStringLiteral("not-the-password"));
+        QTest::keyClick(edit, Qt::Key_Return);
+        QTRY_VERIFY_WITH_TIMEOUT(edit->property("qaflUnlockError").toBool(), 15000);
+        settle(400);
+        shot(window.get(), QStringLiteral("large-unlock-error"));
     }
 
     void largeVault()

@@ -18,6 +18,8 @@
 
 #include "GroupView.h"
 
+#include "gui/qafl/shell/QaflShortcuts.h" // QAFL-HOOK: Ctrl+/ sheet labels
+
 #include <QDragMoveEvent>
 #include <QMimeData>
 #include <QShortcut>
@@ -46,9 +48,14 @@ GroupView::GroupView(Database* db, QWidget* parent)
     // clang-format on
 
     new QShortcut(Qt::CTRL | Qt::Key_F10, this, SLOT(contextMenuShortcutPressed()), nullptr, Qt::WidgetShortcut);
-    new QShortcut(
-        Qt::CTRL | Qt::SHIFT | Qt::Key_PageUp, this, SLOT(selectPreviousGroup()), nullptr, Qt::WindowShortcut);
-    new QShortcut(Qt::CTRL | Qt::SHIFT | Qt::Key_PageDown, this, SLOT(selectNextGroup()), nullptr, Qt::WindowShortcut);
+    // QAFL-HOOK: label window shortcuts for the generated Ctrl+/ sheet.
+    Qafl::Shortcuts::describe(
+        new QShortcut(
+            Qt::CTRL | Qt::SHIFT | Qt::Key_PageUp, this, SLOT(selectPreviousGroup()), nullptr, Qt::WindowShortcut),
+        tr("Previous folder"));
+    Qafl::Shortcuts::describe(
+        new QShortcut(Qt::CTRL | Qt::SHIFT | Qt::Key_PageDown, this, SLOT(selectNextGroup()), nullptr, Qt::WindowShortcut),
+        tr("Next folder"));
 
     // keyboard shortcuts to sort children of a group
     auto shortcut = new QShortcut(Qt::CTRL | Qt::Key_Down, this, nullptr, nullptr, Qt::WidgetShortcut);

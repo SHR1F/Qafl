@@ -353,7 +353,13 @@ namespace Qafl
         const QFont monoFont = Qafl::Type::mono();
         const bool urgent = remainingSec <= 5;
         const QColor ringColor(selected ? colors.accentOn : (urgent ? colors.danger : colors.accent));
-        const QColor trackColor = selected ? QColor(255, 255, 255, 64) : QColor(colors.borderSubtle);
+        // On the selected (accent) row, tint from accentOn so the chip keeps contrast in light
+        // and dark themes alike (dark teal rows take dark text, light teal rows take white).
+        QColor selectedTrack(colors.accentOn);
+        selectedTrack.setAlpha(64);
+        QColor selectedFill(colors.accentOn);
+        selectedFill.setAlpha(32);
+        const QColor trackColor = selected ? selectedTrack : QColor(colors.borderSubtle);
         const QColor textColor(selected ? colors.accentOn : (urgent ? colors.danger : colors.textSecondary));
 
         constexpr int RingSize = 12;
@@ -363,7 +369,7 @@ namespace Qafl
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
         painter->setPen(Qt::NoPen);
-        painter->setBrush(selected ? QColor(255, 255, 255, 32) : QColor(colors.bgControl));
+        painter->setBrush(selected ? selectedFill : QColor(colors.bgControl));
         painter->drawRoundedRect(pillRect, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
 
         const QRectF ringRect(pillRect.left() + PadX, pillRect.center().y() - RingSize / 2.0, RingSize, RingSize);
@@ -380,7 +386,9 @@ namespace Qafl
                               pillRect.right() - PadX - (ringRect.right() + Gap), pillRect.height());
         painter->setFont(monoFont);
         painter->setPen(textColor);
-        painter->drawText(codeRect, Qt::AlignLeft | Qt::AlignVCenter, formatted);
+        // Codes keep Latin digit order in Arabic.
+        painter->drawText(codeRect, Qt::AlignAbsolute | Qt::AlignLeft | Qt::AlignVCenter | Qt::TextForceLeftToRight,
+                          formatted);
         painter->restore();
     }
 

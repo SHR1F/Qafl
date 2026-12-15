@@ -221,6 +221,9 @@ namespace Qafl::Motion
                     fade->setStartValue(0.0);
                     fade->setEndValue(1.0);
                     fade->setDuration(Duration::Toast);
+                    // An opacity effect renders the toast offscreen on every paint. Drop it once
+                    // the fade is done instead of keeping it for the toast's whole 8 s life.
+                    connect(fade, &QAbstractAnimation::finished, this, [this] { setGraphicsEffect(nullptr); });
                     fade->start(QAbstractAnimation::DeleteWhenStopped);
                 }
                 QTimer::singleShot(8000, this, &ActionToast::dismiss);

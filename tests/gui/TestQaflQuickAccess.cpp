@@ -760,6 +760,8 @@ private slots:
 
         auto* second = addEntry(database->rootGroup(), QStringLiteral("No Username Entry"), QString());
         second->setPassword(QStringLiteral("pass-2"));
+        // Best-match mode lists only items that match the window, so the second item matches too.
+        addAssociation(second, QStringLiteral("GitHub*"), QStringLiteral("{PASSWORD}{ENTER}"));
         addTab(database);
 
         panel()->showForWindowTitle(QStringLiteral("GitHub - Sign in"));

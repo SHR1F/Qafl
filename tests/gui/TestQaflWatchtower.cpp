@@ -1102,11 +1102,14 @@ private slots:
         QVERIFY(lastChecked->text().contains(QStringLiteral("just now")));
 
         QPushButton* visibleRecheck = nullptr;
-        for (auto* candidate : page.findChildren<QPushButton*>(QStringLiteral("qaflRadarRecheck"))) {
-            if (candidate->isVisible()) {
+        for (const auto* name : {"qaflRadarRecheck", "qaflRadarCleanRecheck"}) {
+            auto* candidate = page.findChild<QPushButton*>(QLatin1String(name));
+            if (candidate && candidate->isVisible()) {
                 visibleRecheck = candidate;
             }
         }
+        // Object names are unique, so tests and accessibility tools find the right button.
+        QCOMPARE(page.findChildren<QPushButton*>(QStringLiteral("qaflRadarRecheck")).size(), 1);
         QVERIFY(visibleRecheck);
         visibleRecheck->click();
         QCOMPARE(summary->text(), QStringLiteral("Checking vault on this device…"));

@@ -59,6 +59,7 @@
 #include "gui/styles/qafl/QaflMotion.h" // QAFL-HOOK: interface zoom toast feedback
 #include "gui/qafl/safety/QaflWatchtower.h" // QAFL-HOOK: Watchtower action
 #include "gui/qafl/onboarding/QaflOnboarding.h" // QAFL-HOOK: welcome cards
+#include "gui/qafl/shell/QaflShortcuts.h" // QAFL-HOOK: label window shortcuts for the Ctrl+/ sheet
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme guard
 #include "gui/styles/qafl/QaflTrace.h" // QAFL-HOOK: cold-start trace scopes
 #include "gui/qafl/settings/QaflSettings.h" // QAFL-HOOK: sync theme actions on live switch
@@ -337,18 +338,25 @@ MainWindow::MainWindow()
     connect(m_ui->menuGroups, SIGNAL(aboutToHide()), SLOT(releaseContextFocusLock()));
 
     // Control window state
-    new QShortcut(Qt::CTRL | Qt::Key_M, this, SLOT(minimizeOrHide()));
-    new QShortcut(Qt::CTRL | Qt::SHIFT | Qt::Key_M, this, SLOT(hideWindow()));
+    // QAFL-HOOK: every window shortcut carries a label for the generated Ctrl+/ sheet.
+    Qafl::Shortcuts::describe(new QShortcut(Qt::CTRL | Qt::Key_M, this, SLOT(minimizeOrHide())), tr("Minimize window"));
+    Qafl::Shortcuts::describe(new QShortcut(Qt::CTRL | Qt::SHIFT | Qt::Key_M, this, SLOT(hideWindow())),
+                              tr("Hide window"));
     // Control database tabs
     // Ctrl+Tab is broken on Mac, so use Alt (i.e. the Option key) - https://bugreports.qt.io/browse/QTBUG-8596
     auto dbTabModifier2 = Qt::CTRL;
 #ifdef Q_OS_MACOS
     dbTabModifier2 = Qt::ALT;
 #endif
-    new QShortcut(dbTabModifier2 | Qt::Key_Tab, this, SLOT(selectNextDatabaseTab()));
-    new QShortcut(Qt::CTRL | Qt::Key_PageDown, this, SLOT(selectNextDatabaseTab()));
-    new QShortcut(dbTabModifier2 | Qt::SHIFT | Qt::Key_Tab, this, SLOT(selectPreviousDatabaseTab()));
-    new QShortcut(Qt::CTRL | Qt::Key_PageUp, this, SLOT(selectPreviousDatabaseTab()));
+    Qafl::Shortcuts::describe(new QShortcut(dbTabModifier2 | Qt::Key_Tab, this, SLOT(selectNextDatabaseTab())),
+                              tr("Next vault"));
+    Qafl::Shortcuts::describe(new QShortcut(Qt::CTRL | Qt::Key_PageDown, this, SLOT(selectNextDatabaseTab())),
+                              tr("Next vault"));
+    Qafl::Shortcuts::describe(
+        new QShortcut(dbTabModifier2 | Qt::SHIFT | Qt::Key_Tab, this, SLOT(selectPreviousDatabaseTab())),
+        tr("Previous vault"));
+    Qafl::Shortcuts::describe(new QShortcut(Qt::CTRL | Qt::Key_PageUp, this, SLOT(selectPreviousDatabaseTab())),
+                              tr("Previous vault"));
 
     // Tab selection by number, Windows uses Ctrl, macOS uses Command,
     // and Linux uses Alt to emulate a browser-like experience
@@ -356,24 +364,18 @@ MainWindow::MainWindow()
 #ifdef Q_OS_LINUX
     dbTabModifier = Qt::ALT;
 #endif
-    auto shortcut = new QShortcut(dbTabModifier | Qt::Key_1, this);
-    connect(shortcut, &QShortcut::activated, [this]() { selectDatabaseTab(0); });
-    shortcut = new QShortcut(dbTabModifier | Qt::Key_2, this);
-    connect(shortcut, &QShortcut::activated, [this]() { selectDatabaseTab(1); });
-    shortcut = new QShortcut(dbTabModifier | Qt::Key_3, this);
-    connect(shortcut, &QShortcut::activated, [this]() { selectDatabaseTab(2); });
-    shortcut = new QShortcut(dbTabModifier | Qt::Key_4, this);
-    connect(shortcut, &QShortcut::activated, [this]() { selectDatabaseTab(3); });
-    shortcut = new QShortcut(dbTabModifier | Qt::Key_5, this);
-    connect(shortcut, &QShortcut::activated, [this]() { selectDatabaseTab(4); });
-    shortcut = new QShortcut(dbTabModifier | Qt::Key_6, this);
-    connect(shortcut, &QShortcut::activated, [this]() { selectDatabaseTab(5); });
-    shortcut = new QShortcut(dbTabModifier | Qt::Key_7, this);
-    connect(shortcut, &QShortcut::activated, [this]() { selectDatabaseTab(6); });
-    shortcut = new QShortcut(dbTabModifier | Qt::Key_8, this);
-    connect(shortcut, &QShortcut::activated, [this]() { selectDatabaseTab(7); });
-    shortcut = new QShortcut(dbTabModifier | Qt::Key_9, this);
-    connect(shortcut, &QShortcut::activated, [this]() { selectDatabaseTab(m_ui->tabWidget->count() - 1); });
+    static constexpr Qt::Key tabKeys[] = {
+        Qt::Key_1, Qt::Key_2, Qt::Key_3, Qt::Key_4, Qt::Key_5, Qt::Key_6, Qt::Key_7, Qt::Key_8, Qt::Key_9};
+    for (int i = 0; i < 9; ++i) {
+        auto* shortcut = new QShortcut(dbTabModifier | tabKeys[i], this);
+        if (i < 8) {
+            connect(shortcut, &QShortcut::activated, [this, i]() { selectDatabaseTab(i); });
+            Qafl::Shortcuts::describe(shortcut, tr("Go to vault %1").arg(i + 1));
+        } else {
+            connect(shortcut, &QShortcut::activated, [this]() { selectDatabaseTab(m_ui->tabWidget->count() - 1); });
+            Qafl::Shortcuts::describe(shortcut, tr("Go to last vault"));
+        }
+    }
 
     {
         const Qafl::Trace::Scope trace("cold-icons"); // QAFL-HOOK: cold-start trace scopes
@@ -753,18 +755,15 @@ MainWindow::MainWindow()
             Qafl::Motion::showToast(this, tr("Zoom %1%").arg(Qafl::Settings::uiZoomPercent()));
         }
     };
-    connect(new QShortcut(QKeySequence::ZoomIn, this), &QShortcut::activated, this, [adjustZoom] {
-        adjustZoom(10, false);
-    });
-    connect(new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Equal), this), &QShortcut::activated, this, [adjustZoom] {
-        adjustZoom(10, false);
-    });
-    connect(new QShortcut(QKeySequence::ZoomOut, this), &QShortcut::activated, this, [adjustZoom] {
-        adjustZoom(-10, false);
-    });
-    connect(new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_0), this), &QShortcut::activated, this, [adjustZoom] {
-        adjustZoom(0, true);
-    });
+    const auto addZoomShortcut = [this, adjustZoom](const QKeySequence& key, int delta, bool reset, const QString& label) {
+        auto* zoomShortcut = new QShortcut(key, this);
+        connect(zoomShortcut, &QShortcut::activated, this, [adjustZoom, delta, reset] { adjustZoom(delta, reset); });
+        Qafl::Shortcuts::describe(zoomShortcut, label);
+    };
+    addZoomShortcut(QKeySequence::ZoomIn, 10, false, tr("Zoom in"));
+    addZoomShortcut(QKeySequence(Qt::CTRL | Qt::Key_Equal), 10, false, tr("Zoom in"));
+    addZoomShortcut(QKeySequence::ZoomOut, -10, false, tr("Zoom out"));
+    addZoomShortcut(QKeySequence(Qt::CTRL | Qt::Key_0), 0, true, tr("Reset zoom"));
     connect(&Qafl::Settings::changes(),
             &Qafl::Settings::Changes::themeActiveChanged,
             this,

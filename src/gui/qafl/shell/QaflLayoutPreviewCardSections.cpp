@@ -253,6 +253,7 @@ namespace Qafl::Layout
             };
             clearRows(m_customRows);
             if (!entry || !entry->attributes() || !m_active) {
+                m_extraRowsSignature.clear();
                 return;
             }
             const auto* attrs = entry->attributes();
@@ -292,8 +293,12 @@ namespace Qafl::Layout
                 setColor(label, &Tokens::textSecondary, {QPalette::WindowText});
                 auto* valueLabel = new QLabel(row);
                 valueLabel->setTextFormat(Qt::PlainText);
-                valueLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+                // The value keeps its own reading direction (Latin stays LTR) but sits on the UI's
+                // leading side, so rows mirror in Arabic.
                 valueLabel->setLayoutDirection(hasRtl(value) ? Qt::RightToLeft : Qt::LeftToRight);
+                valueLabel->setAlignment(Qt::AlignAbsolute | Qt::AlignVCenter
+                                         | (m_preview->layoutDirection() == Qt::RightToLeft ? Qt::AlignRight
+                                                                                              : Qt::AlignLeft));
                 Type::apply(valueLabel, protect ? Type::fieldValueMono : Type::fieldValue);
                 setColor(valueLabel, &Tokens::textPrimary, {QPalette::WindowText});
                 valueLabel->setText(protect ? QString(8, QChar(0x2022)) : value);
@@ -372,6 +377,7 @@ namespace Qafl::Layout
             };
             clearRows(m_extraUrlRows);
             if (!entry || !m_active) {
+                m_extraRowsSignature.clear();
                 return;
             }
             const auto urls = entry->getAdditionalUrls();
@@ -402,7 +408,11 @@ namespace Qafl::Layout
                 valueLabel->setTextFormat(Qt::RichText);
                 valueLabel->setOpenExternalLinks(true);
                 valueLabel->setTextInteractionFlags(Qt::LinksAccessibleByMouse);
-                valueLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+                // Web addresses read LTR but sit on the UI's leading side.
+                valueLabel->setLayoutDirection(Qt::LeftToRight);
+                valueLabel->setAlignment(Qt::AlignAbsolute | Qt::AlignVCenter
+                                         | (m_preview->layoutDirection() == Qt::RightToLeft ? Qt::AlignRight
+                                                                                              : Qt::AlignLeft));
                 const QUrl linkUrl = QUrl::fromUserInput(url);
                 valueLabel->setText(QStringLiteral("<a href=\"%1\">%2</a>")
                                         .arg(linkUrl.toString(QUrl::FullyEncoded).toHtmlEscaped(), url.toHtmlEscaped()));
@@ -621,8 +631,33 @@ namespace Qafl::Layout
             const bool hasAutoType = !entry->defaultAutoTypeSequence().isEmpty()
                                      || !entry->autoTypeAssociations()->getAll().isEmpty();
             syncAttributesDeduplication();
-            rebuildExtraUrlRows(entry);
-            rebuildCustomRows(entry);
+            // Rebuilding these rows tears down widgets. Do it only when the item, its last edit,
+            // the language direction, zoom or theme changed since they were built.
+            const QString extraRowsSignature =
+                QStringLiteral("%1|%2|%3|%4|%5|%6")
+                    .arg(entry->uuidToHex(),
+                         QString::number(entry->timeInfo().lastModificationTime().toMSecsSinceEpoch()),
+                         QString::number(int(m_preview->layoutDirection())),
+                         QString::number(Metrics::zoomFactor()),
+                         QString::number(int(isDark())),
+                         QString::number(m_handledAttributes.size()));
+            const bool rowsAlive = std::all_of(m_customRows.cbegin(), m_customRows.cend(), [](const auto& row) { return !row.isNull(); })
+                                   && std::all_of(m_extraUrlRows.cbegin(), m_extraUrlRows.cend(), [](const auto& row) { return !row.isNull(); });
+            // Values with placeholders can resolve through other items, so always rebuild those.
+            bool hasPlaceholders = false;
+            if (const auto* attrs = entry->attributes()) {
+                for (const auto& key : attrs->keys()) {
+                    if (!EntryAttributes::isDefaultAttribute(key) && attrs->value(key).contains(QLatin1Char('{'))) {
+                        hasPlaceholders = true;
+                        break;
+                    }
+                }
+            }
+            if (hasPlaceholders || !rowsAlive || extraRowsSignature != m_extraRowsSignature) {
+                rebuildExtraUrlRows(entry);
+                rebuildCustomRows(entry);
+                m_extraRowsSignature = extraRowsSignature;
+            }
             m_attachmentsBlock->setVisible(hasAttachments);
             if (m_attachmentsCard) {
                 // Card visibility is synchronous; only its rows are deferred.
@@ -1006,11 +1041,16 @@ namespace Qafl::Layout
             const auto userLeading = (m_usernameAlignment & Qt::AlignVertical_Mask) | leading;
             m_ui->entryUsernameLabel->setAlignment(m_active ? userLeading : m_usernameAlignment);
             if (m_active) {
+                // Username and domain hold Latin text in an LTR isolate. Align them by the UI's
+                // direction with an absolute side, or QLabel would align by the text's own direction.
+                const auto absoluteLeading =
+                    Qt::AlignAbsolute
+                    | (m_preview->layoutDirection() == Qt::RightToLeft ? Qt::AlignRight : Qt::AlignLeft);
                 if (m_subtitleUsername) {
-                    m_subtitleUsername->setAlignment(Qt::AlignVCenter | leading);
+                    m_subtitleUsername->setAlignment(Qt::AlignVCenter | absoluteLeading);
                 }
                 if (m_subtitleDomain) {
-                    m_subtitleDomain->setAlignment(Qt::AlignVCenter | leading);
+                    m_subtitleDomain->setAlignment(Qt::AlignVCenter | absoluteLeading);
                 }
                 if (m_subtitleFolder) {
                     m_subtitleFolder->setAlignment(Qt::AlignVCenter | leading);
