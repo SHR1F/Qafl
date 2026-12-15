@@ -291,7 +291,7 @@ namespace Qafl::QrScanner
             }
         }
 
-        result.error = Text::tr("No 2FA QR code was found on screen.");
+        result.error = Text::tr("No one-time code QR was found on screen.");
         return result;
 #endif
     }
@@ -314,7 +314,7 @@ namespace Qafl::QrScanner
                 return res;
             }
         }
-        finalRes.error = Text::tr("No 2FA QR code was found on screen.");
+        finalRes.error = Text::tr("No one-time code QR was found on screen.");
         return finalRes;
     }
 

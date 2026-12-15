@@ -383,7 +383,7 @@ namespace Qafl::Shell
         focusMode->setIcon(icons()->icon(QStringLiteral("panel-left")));
         window->addAction(focusMode);
 
-        auto* scanQrAction = new QAction(Text::tr("Scan 2FA QR code…"), window);
+        auto* scanQrAction = new QAction(Text::tr("Scan one-time code QR…"), window);
         scanQrAction->setObjectName(QStringLiteral("qaflActionScanQr"));
         scanQrAction->setIcon(icons()->icon(QStringLiteral("qrcode")));
         installThemeRefresh(window, [scanQrAction = QPointer<QAction>(scanQrAction)] {
@@ -404,7 +404,7 @@ namespace Qafl::Shell
                 if (otpTarget) {
                     otpTarget->setText(payload);
                     emit otpTarget->textEdited(payload);
-                    Motion::showToast(window, Text::tr("2FA QR code scanned"));
+                    Motion::showToast(window, Text::tr("One-time code QR scanned"));
                     return;
                 }
 #ifdef KPXC_FEATURE_BROWSER
@@ -415,7 +415,7 @@ namespace Qafl::Shell
                 }
 #else
                 Q_UNUSED(tabs)
-                Motion::showToast(window, Text::tr("2FA QR code decoded"));
+                Motion::showToast(window, Text::tr("One-time code QR read"));
 #endif
             };
 

@@ -603,7 +603,7 @@ namespace Qafl::SettingsPages
                                customFolderIcons,
                                Text::tr("Use imported folder icons instead of outline folders."));
                 if (auto* colorPasswords = findWidget<QCheckBox>(generalContents, "colorPasswordsCheckBox")) {
-                    colorPasswords->setText(Text::tr("Colour password characters"));
+                    colorPasswords->setText(Text::tr("Color password characters"));
                     addCheckOption(page,
                                    textSection,
                                    colorPasswords,

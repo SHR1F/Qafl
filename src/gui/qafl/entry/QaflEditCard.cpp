@@ -247,8 +247,8 @@ namespace Qafl::Edit::detail
         addNotes(isNote ? Metrics::s(120) : Metrics::s(54));
 
         m_moreOptions = new MoreOptionsButton(m_bodyWidget);
-        m_moreOptions->setText(tr("More options"));
-        m_moreOptions->setAccessibleName(tr("More options"));
+        m_moreOptions->setText(tr("Show more options"));
+        m_moreOptions->setAccessibleName(tr("Show more options"));
         m_body->addWidget(m_moreOptions);
         m_moreOptionsBody = new QWidget(m_bodyWidget);
         m_moreOptionsBody->setObjectName(QStringLiteral("qaflEditMoreOptionsBody"));
@@ -340,7 +340,7 @@ namespace Qafl::Edit::detail
                 addNewAttribute(label, protect);
             });
         }
-        menu->addAction(icons()->icon(QStringLiteral("totp")), tr("One-time code (2FA)"), this, &Card::openTotp);
+        menu->addAction(icons()->icon(QStringLiteral("totp")), tr("One-time code"), this, &Card::openTotp);
         menu->addAction(icons()->icon(QStringLiteral("database-change-key")),
                         tr("Password"),
                         this,

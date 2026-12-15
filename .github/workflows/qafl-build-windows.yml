@@ -268,15 +268,20 @@ jobs:
           $mb = [math]::Round(((Get-ChildItem $stage -Recurse -File | Measure-Object Length -Sum).Sum) / 1MB, 1)
           Write-Host "Staged app: $stage ($mb MB)"
 
-      - name: Screenshots (light, dark, Arabic RTL)
+      - name: Screenshots (light, dark, Arabic RTL at 1280x800 and 900x600)
         if: always() && steps.stage.outcome == 'success'
         continue-on-error: true
         shell: pwsh
         run: |
-          & .github/qafl/screenshots.ps1 `
-            -App "$env:QAFL_STAGE\Qafl.exe" `
-            -DemoDb share/demo.kdbx `
-            -OutDir "$env:GITHUB_WORKSPACE\qafl-screenshots\app"
+          # Redesign spec section 5: every screen at the default size and at the minimum window size.
+          foreach ($size in @(@{ W = 1280; H = 800 }, @{ W = 900; H = 600 })) {
+            & .github/qafl/screenshots.ps1 `
+              -App "$env:QAFL_STAGE\Qafl.exe" `
+              -DemoDb share/demo.kdbx `
+              -OutDir "$env:GITHUB_WORKSPACE\qafl-screenshots\app-$($size.W)x$($size.H)" `
+              -WindowWidth $size.W `
+              -WindowHeight $size.H
+          }
 
       - name: Capture verified native Qt screens
         if: always() && steps.tests.outcome == 'success'

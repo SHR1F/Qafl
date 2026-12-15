@@ -239,7 +239,7 @@ namespace Qafl::SettingsPages::detail
                              window,
                              rowLabel(window.card,
                                       findWidget<QLabel>(generalContents, "trayIconAppearanceLabel", generalWidget),
-                                      Text::tr("Tray icon colour")),
+                                      Text::tr("Tray icon color")),
                              trayIcon,
                              Text::tr("Pick the icon that is easiest to see on your panel."));
         }

@@ -11406,6 +11406,18 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Saving…</source>
         <translation>Saving…</translation>
     </message>
+    <message>
+        <source>Scan one-time code QR…</source>
+        <translation>Scan one-time code QR…</translation>
+    </message>
+    <message>
+        <source>One-time code QR scanned</source>
+        <translation>One-time code QR scanned</translation>
+    </message>
+    <message>
+        <source>One-time code QR read</source>
+        <translation>One-time code QR read</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::BrowserHub::Widget</name>
@@ -11415,6 +11427,14 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>%n browser connection paired with this vault.</numerusform>
             <numerusform>%n browser connections paired with this vault.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>One-time code from a QR code</source>
+        <translation>One-time code from a QR code</translation>
+    </message>
+    <message>
+        <source>Add a one-time code from any QR code on your screen, in your clipboard or in an image file. Nothing leaves your device.</source>
+        <translation>Add a one-time code from any QR code on your screen, in your clipboard or in an image file. Nothing leaves your device.</translation>
     </message>
 </context>
 <context>
@@ -11450,6 +11470,14 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Edit item</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show more options</source>
+        <translation>Show more options</translation>
+    </message>
+    <message>
+        <source>One-time code</source>
+        <translation>One-time code</translation>
     </message>
 </context>
 <context>
@@ -11522,6 +11550,53 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Autofill &amp; browser</source>
         <translation>Autofill &amp; browser</translation>
+    </message>
+    <message>
+        <source>Color password characters</source>
+        <translation>Color password characters</translation>
+    </message>
+    <message>
+        <source>Tray icon color</source>
+        <translation>Tray icon color</translation>
+    </message>
+</context>
+<context>
+    <name>QaflEnrollTotp</name>
+    <message>
+        <source>New login with a one-time code</source>
+        <translation>New login with a one-time code</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::EnrollTotp::Dialog</name>
+    <message>
+        <source>(has a one-time code)</source>
+        <translation>(has a one-time code)</translation>
+    </message>
+    <message>
+        <source>Can&apos;t save this one-time code setup.</source>
+        <translation>Can&apos;t save this one-time code setup.</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::QrScanner</name>
+    <message>
+        <source>No one-time code QR was found on screen.</source>
+        <translation>No one-time code QR was found on screen.</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::TypeCards</name>
+    <message>
+        <source>Show in large type</source>
+        <translation>Show in large type</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::UnlockCard</name>
+    <message>
+        <source>Wrong password. Check Caps Lock and try again.</source>
+        <translation>Wrong password. Check Caps Lock and try again.</translation>
     </message>
 </context>
 </TS>

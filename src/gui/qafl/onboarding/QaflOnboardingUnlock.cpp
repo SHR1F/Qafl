@@ -1507,7 +1507,7 @@ namespace Qafl
                 // Wrong password: inline error under the field, focus kept, text selected.
                 ui.messageWidget->hideMessage();
                 if (auto* errorLabel = ui.mainPage->findChild<QLabel*>("qaflUnlockErrorLabel")) {
-                    errorLabel->setText(QCoreApplication::translate("Qafl::UnlockCard", "Wrong password. Try again."));
+                    errorLabel->setText(QCoreApplication::translate("Qafl::UnlockCard", "Wrong password. Check Caps Lock and try again."));
                     errorLabel->setVisible(true);
                 }
             } else if (!error.isEmpty()) {

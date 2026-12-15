@@ -503,7 +503,7 @@ private slots:
         QTest::mouseClick(unlock, Qt::LeftButton);
         auto* inlineError = card->findChild<QLabel*>("qaflUnlockErrorLabel");
         QTRY_VERIFY(inlineError && inlineError->isVisible());
-        QCOMPARE(inlineError->text(), QStringLiteral("Wrong password. Try again."));
+        QCOMPARE(inlineError->text(), QStringLiteral("Wrong password. Check Caps Lock and try again."));
         QVERIFY(vault->isLocked());
         QCOMPARE(finished.count(), 0);
         QVERIFY(!message->isVisible());
