@@ -203,6 +203,7 @@ namespace Qafl::Watchtower
 
     signals:
         void entryActivated(Entry* entry, bool rotate);
+        void showItemsRequested(Category category);
         void advancedReportsRequested();
         void backupSettingsRequested();
         void emergencySheetRequested();
@@ -252,6 +253,7 @@ namespace Qafl::Watchtower
         QLabel* m_detailHeading;
         QLabel* m_detailDescription;
         QPushButton* m_startUpdate;
+        QPushButton* m_showItems = nullptr;
         QPointer<Entry> m_priorityEntry;
         QBoxLayout* m_categoryLayout = nullptr;
         QPushButton* m_passedRow = nullptr;
@@ -261,6 +263,7 @@ namespace Qafl::Watchtower
         int m_detailScroll = 0;
         int m_detailRow = -1;
         QLabel* m_summary;
+        QWidget* m_scoreRing = nullptr;
         QPushButton* m_recheck;
         QPushButton* m_cleanRecheck = nullptr;
         QLabel* m_encryption;
@@ -277,6 +280,13 @@ namespace Qafl::Watchtower
         bool m_breachAllowed = false;
 #endif
     };
+
+    // "Show items" (desktop audit Task 6): an internal list query that filters the main item list
+    // to one Safety Check category, from the latest cached report.
+    QString listQuery(Category category);
+    bool isListQuery(const QString& query);
+    QString listTitle(const QString& query);
+    QList<Entry*> listEntries(const Database* database, const QString& query);
 
     // Compatibility hook used by ReportsDialog. The Qafl overview is installed by Shell.
     void install(ReportsDialog* dialog);

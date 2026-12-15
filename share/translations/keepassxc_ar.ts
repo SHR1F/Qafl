@@ -3202,6 +3202,10 @@ Disable safe saves and try again?</source>
         <source>No passkeys yet. When a website offers to make a passkey, the Qafl browser extension can save it here.</source>
         <translation>لا توجد مفاتيح مرور بعد. عندما يعرض موقع إنشاء مفتاح مرور، يمكن لإضافة قفل للمتصفح حفظه هنا.</translation>
     </message>
+    <message>
+        <source>Nothing left in this list. Safety Check updates after you save.</source>
+        <translation>لم يتبقَّ شيء في هذه القائمة. يتحدث فحص الأمان بعد الحفظ.</translation>
+    </message>
 </context>
 <context>
     <name>EditEntryAttachmentsDialog</name>
@@ -12908,7 +12912,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Show items</source>
-        <translation>عرض العناصر</translation>
+        <translation>اعرض العناصر</translation>
     </message>
     <message>
         <source>Reuse chains</source>
@@ -13572,6 +13576,22 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Website uses http, not https</source>
         <translation>الموقع يستخدم http وليس https</translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>جارٍ الفحص</translation>
+    </message>
+    <message>
+        <source>Safety score %1 out of 100</source>
+        <translation>درجة الأمان %1 من 100</translation>
+    </message>
+    <message>
+        <source>Based on reused, weak and old passwords in this vault. Nothing leaves your device.</source>
+        <translation>مبنية على كلمات المرور المكررة والضعيفة والقديمة في هذه الخزنة. لا يغادر أي شيء جهازك.</translation>
+    </message>
+    <message>
+        <source>Show these items in the item list.</source>
+        <translation>اعرض هذه العناصر في قائمة العناصر.</translation>
     </message>
 </context>
 <context>

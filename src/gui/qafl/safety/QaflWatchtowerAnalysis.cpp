@@ -103,7 +103,7 @@ namespace Qafl::Watchtower
             const auto title = database.metadata()->protectTitle() || attributes->isProtected(key)
                                    ? QString()
                                    : attributes->value(key);
-            return title.trimmed().isEmpty() ? Text::tr("Untitled item") : title;
+            return title.trimmed().isEmpty() ? Text::tr("Untitled") : title;
         }
 
         QString entryUsername(const Entry* entry, const Database& database)

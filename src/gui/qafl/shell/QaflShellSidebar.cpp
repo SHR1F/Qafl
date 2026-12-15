@@ -336,6 +336,7 @@ namespace Qafl::Shell
                 });
 #endif
                 connect(m_safetyPage, &Watchtower::Widget::entryActivated, this, &Sidebar::openSafetyEntry);
+                connect(m_safetyPage, &Watchtower::Widget::showItemsRequested, this, &Sidebar::openSafetyList);
                 connect(m_safetyPage, &Watchtower::Widget::advancedReportsRequested,
                         database, &DatabaseWidget::switchToDatabaseReports);
                 connect(m_safetyPage, &Watchtower::Widget::backupSettingsRequested,

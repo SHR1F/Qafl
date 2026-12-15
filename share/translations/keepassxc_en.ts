@@ -2995,6 +2995,10 @@ Disable safe saves and try again?</source>
             <numerusform>Moved %n items to Recycle bin</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Nothing left in this list. Safety Check updates after you save.</source>
+        <translation>Nothing left in this list. Safety Check updates after you save.</translation>
+    </message>
 </context>
 <context>
     <name>EditEntryAttachmentsDialog</name>
@@ -11033,6 +11037,30 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>%n item to review</numerusform>
             <numerusform>%n items to review</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Checking</source>
+        <translation>Checking</translation>
+    </message>
+    <message>
+        <source>Safety score %1 out of 100</source>
+        <translation>Safety score %1 out of 100</translation>
+    </message>
+    <message>
+        <source>Based on reused, weak and old passwords in this vault. Nothing leaves your device.</source>
+        <translation>Based on reused, weak and old passwords in this vault. Nothing leaves your device.</translation>
+    </message>
+    <message>
+        <source>Show these items in the item list.</source>
+        <translation>Show these items in the item list.</translation>
+    </message>
+    <message>
+        <source>Show items</source>
+        <translation>Show items</translation>
+    </message>
+    <message>
+        <source>Untitled</source>
+        <translation>Untitled</translation>
     </message>
 </context>
 <context>

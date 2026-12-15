@@ -23,6 +23,7 @@
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflTrace.h"
+#include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflType.h"
 
 #include "core/Config.h"
@@ -68,6 +69,7 @@
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QTimer>
 #include <QPainterPath>
 #include <QPersistentModelIndex>
 #include <QPushButton>
@@ -417,6 +419,98 @@ namespace Qafl::Watchtower
             layout->setSpacing(Metrics::s(7));
             return layout;
         }
+        // Safety score ring (desktop audit Task 6): teal arc for the score with the number in the
+        // middle; while a check runs, a short arc sweeps around (static when motion is off).
+        class ScoreRing final : public QWidget
+        {
+        public:
+            explicit ScoreRing(QWidget* parent)
+                : QWidget(parent)
+            {
+                setObjectName(QStringLiteral("qaflRadarScoreRing"));
+                setFixedSize(Metrics::s(56), Metrics::s(56));
+                setFocusPolicy(Qt::NoFocus);
+                m_spin.setInterval(16);
+                QObject::connect(&m_spin, &QTimer::timeout, this, [this] {
+                    m_angle = (m_angle + 6) % 360;
+                    update();
+                });
+            }
+
+            void setChecking()
+            {
+                m_checking = true;
+                setAccessibleName(Text::tr("Checking"));
+                if (Motion::enabled() && isVisible()) {
+                    m_spin.start();
+                }
+                update();
+            }
+
+            void setScore(int score)
+            {
+                m_checking = false;
+                m_spin.stop();
+                m_score = qBound(0, score, 100);
+                setAccessibleName(Text::tr("Safety score %1 out of 100").arg(m_score));
+                update();
+            }
+
+            bool checking() const
+            {
+                return m_checking;
+            }
+
+            int score() const
+            {
+                return m_score;
+            }
+
+        protected:
+            void showEvent(QShowEvent* event) override
+            {
+                QWidget::showEvent(event);
+                if (m_checking && Motion::enabled()) {
+                    m_spin.start();
+                }
+            }
+
+            void hideEvent(QHideEvent* event) override
+            {
+                m_spin.stop();
+                QWidget::hideEvent(event);
+            }
+
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto colors = current();
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                const qreal stroke = Metrics::sf(5);
+                const QRectF ring = QRectF(rect()).adjusted(stroke / 2 + 1, stroke / 2 + 1, -stroke / 2 - 1, -stroke / 2 - 1);
+                painter.setPen(QPen(QColor(colors.borderSubtle), stroke));
+                painter.drawEllipse(ring);
+                painter.setPen(QPen(QColor(colors.accent), stroke, Qt::SolidLine, Qt::RoundCap));
+                if (m_checking) {
+                    painter.drawArc(ring, (90 - m_angle) * 16, -90 * 16);
+                    return;
+                }
+                if (m_score > 0) {
+                    painter.drawArc(ring, 90 * 16, -qRound(m_score * 3.6 * 16));
+                }
+                painter.setPen(QColor(colors.textPrimary));
+                painter.setFont(Type::subtitle());
+                // Digits read the same way in both directions.
+                painter.drawText(rect(), Qt::AlignCenter | Qt::TextForceLeftToRight, QString::number(m_score));
+            }
+
+        private:
+            QTimer m_spin;
+            int m_angle = 0;
+            int m_score = 100;
+            bool m_checking = true;
+        };
+
     } // namespace
 
     /// Creates the Safety check page: summary, finding categories and the findings list.
@@ -449,9 +543,19 @@ namespace Qafl::Watchtower
 
         auto* header = new QHBoxLayout;
         header->setSpacing(Metrics::s(Metrics::Space3));
+        auto* scoreRing = new ScoreRing(content);
+        m_scoreRing = scoreRing;
+        header->addWidget(scoreRing, 0, Qt::AlignVCenter);
         auto* words = new QVBoxLayout;
         words->setSpacing(Metrics::s(2));
         words->addWidget(label(content, Text::tr("Safety Check"), Type::title));
+        auto* privacy = label(content,
+                              Text::tr("Based on reused, weak and old passwords in this vault. Nothing leaves your device."),
+                              Type::caption);
+        privacy->setObjectName(QStringLiteral("qaflRadarPrivacy"));
+        privacy->setProperty("qaflSecondary", true);
+        privacy->setWordWrap(true);
+        words->addWidget(privacy);
         m_summary = label(content, {}, Type::caption);
         m_summary->setObjectName(QStringLiteral("qaflRadarSummary"));
         m_summary->setProperty("qaflSecondary", true);
@@ -507,6 +611,7 @@ namespace Qafl::Watchtower
                     m_cleanRecheck->setEnabled(false);
                 }
                 m_summary->setText(Text::tr("Checking vault on this device…"));
+                static_cast<ScoreRing*>(m_scoreRing)->setChecking();
             }
         };
         connect(m_recheck, &QPushButton::clicked, this, requestRecheck);
@@ -560,7 +665,21 @@ namespace Qafl::Watchtower
         m_startUpdate = button(detailSurface, Text::tr("Start guided update"), "qaflRadarStartUpdate");
         m_startUpdate->setProperty("qaflPrimaryButton", true);
         m_startUpdate->setFixedHeight(Metrics::s(32));
-        details->addWidget(m_startUpdate, 0, Qt::AlignLeading);
+        m_showItems = button(detailSurface, Text::tr("Show items"), "qaflRadarShowItems");
+        m_showItems->setFixedHeight(Metrics::s(32));
+        m_showItems->setAccessibleDescription(Text::tr("Show these items in the item list."));
+        auto* detailActions = new QHBoxLayout;
+        detailActions->setContentsMargins(0, 0, 0, 0);
+        detailActions->setSpacing(Metrics::s(Metrics::Space2));
+        detailActions->addWidget(m_startUpdate, 0);
+        detailActions->addWidget(m_showItems, 0);
+        detailActions->addStretch(1);
+        details->addLayout(detailActions);
+        connect(m_showItems, &QPushButton::clicked, this, [this] {
+            if (m_loaded && !m_report.of(m_category).isEmpty()) {
+                emit showItemsRequested(m_category);
+            }
+        });
         connect(m_startUpdate, &QPushButton::clicked, this, [this] {
             if (m_priorityEntry) {
                 activateEntry(m_priorityEntry, true);
@@ -1191,6 +1310,13 @@ namespace Qafl::Watchtower
         } else {
             summary = Text::tr("%n item(s) to review", nullptr, attentionCount);
         }
+        if (auto* ring = static_cast<ScoreRing*>(m_scoreRing)) {
+            if (!m_loaded || running) {
+                ring->setChecking();
+            } else {
+                ring->setScore(m_report.score);
+            }
+        }
         m_summary->setText(!m_loaded || running ? Text::tr("Checking vault on this device…")
                            : clean              ? Text::tr("Everything looks good")
                                                 : summary);
@@ -1294,6 +1420,11 @@ namespace Qafl::Watchtower
         }
         m_startUpdate->setVisible(show);
         m_startUpdate->setEnabled(show);
+        if (m_showItems) {
+            const bool hasItems = m_loaded && m_category != Category::Ignored && !m_report.of(m_category).isEmpty();
+            m_showItems->setVisible(hasItems);
+            m_showItems->setEnabled(hasItems);
+        }
     }
 
     void Widget::populateDetails()
@@ -1376,5 +1507,55 @@ namespace Qafl::Watchtower
             Shell::showSafety(tabs->currentDatabaseWidget());
         });
         refresh();
+    }
+    namespace
+    {
+        const QString ListQueryPrefix = QStringLiteral("qafl-safety:");
+    } // namespace
+
+    QString listQuery(Category category)
+    {
+        return ListQueryPrefix + QString::number(static_cast<int>(category));
+    }
+
+    bool isListQuery(const QString& query)
+    {
+        if (!query.startsWith(ListQueryPrefix)) {
+            return false;
+        }
+        bool ok = false;
+        const int index = QStringView(query).mid(ListQueryPrefix.size()).toInt(&ok);
+        return ok && index >= 0 && index < static_cast<int>(CategoryCount);
+    }
+
+    QString listTitle(const QString& query)
+    {
+        if (!isListQuery(query)) {
+            return {};
+        }
+        const int index = QStringView(query).mid(ListQueryPrefix.size()).toInt();
+        return Text::tr(Issues[static_cast<std::size_t>(index)].title);
+    }
+
+    QList<Entry*> listEntries(const Database* database, const QString& query)
+    {
+        QList<Entry*> entries;
+        if (!isListQuery(query)) {
+            return entries;
+        }
+        const auto* report = Analysis::cachedReport(database);
+        if (!report) {
+            return entries;
+        }
+        const int index = QStringView(query).mid(ListQueryPrefix.size()).toInt();
+        QSet<const Entry*> seen;
+        for (const auto& item : report->of(static_cast<Category>(index))) {
+            Entry* entry = item.entry.data();
+            if (entry && !seen.contains(entry)) {
+                seen.insert(entry);
+                entries.append(entry);
+            }
+        }
+        return entries;
     }
 } // namespace Qafl::Watchtower

@@ -606,6 +606,25 @@ namespace Qafl::Shell
             }
         }
 
+        void Sidebar::openSafetyList(Watchtower::Category category)
+        {
+            if (m_database->isLocked() || !isSafetyVisible()) {
+                return;
+            }
+            const auto issue = m_safetyPage->issueContext();
+            hideHome();
+            Cards::resetTypeFilter(m_database->entryView());
+            activateSearch(Watchtower::listQuery(category));
+            m_returnEntry.clear();
+            if (m_returnBar) {
+                m_returnContext->setText(issue);
+                m_returnBar->show();
+            }
+            if (auto* view = m_database->entryView()) {
+                view->setFocus();
+            }
+        }
+
         void Sidebar::openSafetyEntry(Entry* entry, bool rotate)
         {
             if (!entry || !entry->group() || m_database->isLocked() || !isSafetyVisible()) {

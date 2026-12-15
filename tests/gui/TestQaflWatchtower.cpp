@@ -35,6 +35,8 @@
 #include "gui/MainWindow.h"
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
+#include "gui/entry/EntryView.h"
+#include "gui/qafl/shell/QaflShell.h"
 #include "gui/qafl/shell/QaflCommandPalette.h"
 #include "gui/reports/ReportsDialog.h"
 #include "gui/reports/ReportsWidgetHibp.h"
@@ -778,6 +780,19 @@ private slots:
         QTRY_VERIFY(inShell());
         QCOMPARE(page->currentCategory(), Category::Weak);
         QCOMPARE(safetyItems->currentIndex().row(), 0);
+
+        // "Show items" filters the main item list to this category, with the way back.
+        auto* showItems = page->findChild<QPushButton*>("qaflRadarShowItems");
+        QVERIFY(showItems && showItems->isVisible());
+        showItems->click();
+        QTRY_VERIFY(back->isVisible());
+        QCOMPARE(vault->getCurrentSearch(), Radar::listQuery(Category::Weak));
+        QVERIFY(vault->entryView()->indexFromEntry(weak).isValid());
+        QCOMPARE(Qafl::Shell::sidebarSearchTitle(vault->getCurrentSearch()), QStringLiteral("Weak passwords"));
+        back->click();
+        QTRY_VERIFY(inShell());
+        safetyItems->setFocus();
+        safetyItems->setCurrentIndex(safetyItems->model()->index(0, 0));
         QTest::keyClick(safetyItems, Qt::Key_Return);
         // Enter opens the item without rotating it.
         QTRY_VERIFY(back && back->isVisible());
