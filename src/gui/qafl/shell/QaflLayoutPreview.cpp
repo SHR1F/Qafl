@@ -332,8 +332,10 @@ namespace Qafl::Layout
         if (!database || !database->entryView() || Cards::entryCount(database->entryView()) == 0) {
             return false;
         }
-        auto* page = ui->stackedWidget->findChild<EmptyPreviewPage*>(QStringLiteral("qaflEmptyPreview"),
-                                                                     Qt::FindDirectChildrenOnly);
+        // EmptyPreviewPage has no Q_OBJECT, so look it up as a QWidget (Qt 6.7+ asserts on
+        // findChild with a class that lacks it).
+        auto* page = static_cast<EmptyPreviewPage*>(
+            ui->stackedWidget->findChild<QWidget*>(QStringLiteral("qaflEmptyPreview"), Qt::FindDirectChildrenOnly));
         if (!page) {
             page = new EmptyPreviewPage(ui->stackedWidget);
             ui->stackedWidget->addWidget(page);
