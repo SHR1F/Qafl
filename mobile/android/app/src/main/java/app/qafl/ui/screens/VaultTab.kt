@@ -98,6 +98,8 @@ data class VaultTabState(
     val banner: String? = null,
     val canCreate: Boolean = false,
     val openKeyboard: Boolean = false,
+    /** Pre-filtered items for [filter] when [filter] != [FILTER_ALL], computed outside composition. */
+    val filtered: List<ItemSummary>? = null,
 )
 
 class VaultTabActions(
@@ -117,6 +119,13 @@ fun VaultTab(state: VaultTabState, actions: VaultTabActions, bottomPadding: Dp) 
     val c = Qafl.colors
     val t = Qafl.type
     val focus = remember { FocusRequester() }
+    val filteredItems = state.filtered ?: remember(state.all, state.filter) {
+        if (state.filter == FILTER_ALL) {
+            state.all
+        } else {
+            state.all.filter { if (state.filter == FILTER_PASSKEYS) it.hasPasskey else it.typeId == state.filter }
+        }
+    }
     LaunchedEffect(state.openKeyboard) {
         if (state.openKeyboard) runCatching { focus.requestFocus() }
     }
@@ -197,11 +206,10 @@ fun VaultTab(state: VaultTabState, actions: VaultTabActions, bottomPadding: Dp) 
                     }
                 }
                 state.filter != FILTER_ALL -> {
-                    val list = state.all.filter { if (state.filter == FILTER_PASSKEYS) it.hasPasskey else it.typeId == state.filter }
-                    if (list.isEmpty()) {
+                    if (filteredItems.isEmpty()) {
                         item(key = "emptyfilter") { EmptyState(stringResource(R.string.filter_empty), null) }
                     } else {
-                        rows(this, "f", list, actions)
+                        rows(this, "f", filteredItems, actions)
                     }
                 }
                 state.all.isEmpty() -> {

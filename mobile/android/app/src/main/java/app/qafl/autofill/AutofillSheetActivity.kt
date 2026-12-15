@@ -43,10 +43,13 @@ import androidx.lifecycle.lifecycleScope
 import app.qafl.QaflApplication
 import app.qafl.R
 import app.qafl.core.ItemSummary
-import app.qafl.data.UnlockResult
+import app.qafl.core.QaflVault
+import app.qafl.data.SecureClipboard
 import app.qafl.data.VaultRef
+import app.qafl.data.errorMessage
 import app.qafl.ui.theme.QaflTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -63,6 +66,8 @@ class AutofillSheetActivity : FragmentActivity() {
     private var otpId: AutofillId? = null
     /** Fill the one clear match by itself once the vault is open (the "Unlock Qafl" chip). */
     private var autoFill = false
+    private var autoPrompted = false
+    private var searchJob: Job? = null
 
     private var state by mutableStateOf(SheetUiState())
 
@@ -92,7 +97,13 @@ class AutofillSheetActivity : FragmentActivity() {
             val open by graph.session.open.collectAsState()
             val selected by graph.session.selected.collectAsState()
             LaunchedEffect(open) { refreshMatches() }
-            LaunchedEffect(Unit) { if (open == null) selected?.let { promptBiometric(it, auto = true) } }
+            LaunchedEffect(selected?.uri) {
+                val ref = selected
+                if (open == null && ref != null && !autoPrompted) {
+                    autoPrompted = true
+                    promptBiometric(ref, auto = true)
+                }
+            }
             QaflTheme(mode = settings.theme, accent = settings.accent) {
                 AutofillSheet(
                     state = state.copy(
@@ -103,7 +114,10 @@ class AutofillSheetActivity : FragmentActivity() {
                     onDismiss = { finish() },
                     onFill = ::pick,
                     onQuery = ::search,
-                    onSearchMode = { state = state.copy(searching = true) },
+                    onSearchMode = {
+                        state = state.copy(searching = true)
+                        search(state.query)
+                    },
                     onPassword = { bytes -> selected?.let { unlockWithPassword(it, bytes) } },
                     onBiometric = { selected?.let { promptBiometric(it, auto = false) } },
                     onConfirmLink = ::confirmLink,
@@ -135,7 +149,9 @@ class AutofillSheetActivity : FragmentActivity() {
         )
         val rest = Suggestions.rank(found, target.webHost).filterNot { m -> plan.items.any { it.id == m.id } }
         val matches = plan.items + rest
-        state = state.copy(matches = matches, searching = state.searching || matches.isEmpty())
+        val shouldSearch = state.searching || matches.isEmpty()
+        state = state.copy(matches = matches, searching = shouldSearch)
+        if (shouldSearch) search(state.query)
         if (autoFill) {
             autoFill = false
             // After "Unlock Qafl" and the fingerprint: fill the clear match with no extra tap.
@@ -146,15 +162,11 @@ class AutofillSheetActivity : FragmentActivity() {
 
     private fun search(query: String) {
         state = state.copy(query = query)
+        searchJob?.cancel()
         val open = graph.session.open.value ?: return
-        lifecycleScope.launch {
+        searchJob = lifecycleScope.launch {
             val found = withContext(Dispatchers.Default) {
-                if (query.isBlank()) {
-                    open.items.sortedByDescending { it.usedUnix }.take(30)
-                } else {
-                    val byId = open.items.associateBy { it.id }
-                    runCatching { open.vault.search(query, 50u) }.getOrDefault(emptyList()).mapNotNull { byId[it] }
-                }
+                autofillSearchResults(open.items, open.vault, query)
             }
             if (state.query == query) state = state.copy(results = found)
         }
@@ -204,6 +216,7 @@ class AutofillSheetActivity : FragmentActivity() {
             bytes.fill(0)
         }
         val otp = otpId
+        var filledOtp = false
         if (otp != null && item.hasCode) {
             runCatching { open.vault.code(item.id, (System.currentTimeMillis() / 1000).toULong()) }.getOrNull()?.let { view ->
                 val code = (if (view.remaining.toInt() <= 5) view.nextCode else view.code).decodeToString()
@@ -212,11 +225,21 @@ class AutofillSheetActivity : FragmentActivity() {
                 if (code.isNotEmpty()) {
                     builder.setValue(otp, AutofillValue.forText(code))
                     any = true
+                    filledOtp = true
                 }
             }
         }
         if (any) {
             SignInSessions.picked(target.sessionKey, item.id, item.subtitle.takeIf { it.isNotBlank() })
+            val settings = graph.settings.value
+            copyCodeAfterFillIfEnabled(
+                vault = open.vault,
+                item = item,
+                filledOtp = filledOtp,
+                copyCodeAfterFill = settings.copyCodeAfterFill,
+                clipboard = graph.clipboard,
+                clipboardSeconds = settings.clipboardSeconds,
+            )
             setResult(Activity.RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, builder.build()))
         }
         finish()
@@ -226,19 +249,23 @@ class AutofillSheetActivity : FragmentActivity() {
         state = state.copy(working = true, error = null)
         lifecycleScope.launch {
             val result = graph.session.unlockWithPassword(ref, password, null)
-            state = state.copy(working = false)
-            if (result == UnlockResult.Success) {
+            val error = result.errorMessage(this@AutofillSheetActivity, ref.usesKeyFile)
+            if (error == null) {
                 graph.biometric.notePasswordUnlock(ref.uri)
+                state = state.copy(working = false, error = null)
             } else {
-                state = state.copy(error = getString(R.string.error_wrong_password), errorCount = state.errorCount + 1)
+                state = state.copy(working = false, error = error, errorCount = state.errorCount + 1)
             }
         }
     }
 
-    @Suppress("UNUSED_PARAMETER")
     private fun promptBiometric(ref: VaultRef, auto: Boolean) {
         if (!biometricReady(ref)) return
-        val cipher = graph.biometric.decryptCipher(ref.uri) ?: return
+        val cipher = graph.biometric.decryptCipher(ref.uri)
+        if (cipher == null) {
+            if (!auto) state = state.copy(error = getString(R.string.error_biometric_changed), errorCount = state.errorCount + 1)
+            return
+        }
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(getString(R.string.autofill_sign_in_to, state.title))
             .setSubtitle(getString(R.string.biometric_unlock_sub))
@@ -252,11 +279,26 @@ class AutofillSheetActivity : FragmentActivity() {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     val approved = result.cryptoObject?.cipher ?: return
-                    val raw = runCatching { graph.biometric.load(ref.uri, approved) }.getOrNull() ?: return
+                    val raw = try {
+                        graph.biometric.load(ref.uri, approved)
+                    } catch (e: Exception) {
+                        graph.biometric.delete(ref.uri)
+                        state = state.copy(
+                            working = false,
+                            error = getString(R.string.error_biometric_changed),
+                            errorCount = state.errorCount + 1,
+                        )
+                        return
+                    }
                     lifecycleScope.launch {
-                        state = state.copy(working = true)
-                        graph.session.unlockWithRawKey(ref, raw)
-                        state = state.copy(working = false)
+                        state = state.copy(working = true, error = null)
+                        val unlockResult = graph.session.unlockWithRawKey(ref, raw)
+                        val error = unlockResult.errorMessage(this@AutofillSheetActivity, ref.usesKeyFile)
+                        state = state.copy(
+                            working = false,
+                            error = error,
+                            errorCount = if (error != null) state.errorCount + 1 else state.errorCount,
+                        )
                     }
                 }
             },
@@ -292,4 +334,43 @@ class AutofillSheetActivity : FragmentActivity() {
                 .putExtra(EXTRA_OTP_ID, otp)
                 .putExtra(EXTRA_AUTO_FILL, autoFill)
     }
+}
+
+/**
+ * Search results for the autofill sheet: a blank query returns the 30 most recently used
+ * items immediately; a non-blank query delegates to the Rust search index.
+ */
+internal fun autofillSearchResults(
+    items: List<ItemSummary>,
+    vault: QaflVault,
+    query: String,
+    byId: Map<String, ItemSummary> = items.associateBy { it.id },
+): List<ItemSummary> = if (query.isBlank()) {
+    items.sortedByDescending { it.usedUnix }.take(30)
+} else {
+    runCatching { vault.search(query, 50u) }.getOrDefault(emptyList()).mapNotNull { byId[it] }
+}
+
+/**
+ * Copies [item]'s current one-time code (or the next code in its last 5 seconds) to
+ * [clipboard] when [copyCodeAfterFill] is on, [item] has a code, and no OTP field was
+ * already filled directly. Wipes both code buffers before returning.
+ */
+internal fun copyCodeAfterFillIfEnabled(
+    vault: QaflVault,
+    item: ItemSummary,
+    filledOtp: Boolean,
+    copyCodeAfterFill: Boolean,
+    clipboard: SecureClipboard,
+    clipboardSeconds: Int,
+    nowSec: Long = System.currentTimeMillis() / 1000L,
+): Boolean {
+    if (filledOtp || !item.hasCode || !copyCodeAfterFill) return false
+    val view = runCatching { vault.code(item.id, nowSec.toULong()) }.getOrNull() ?: return false
+    val bytes = if (view.remaining.toInt() <= 5) view.nextCode else view.code
+    val copied = bytes.isNotEmpty()
+    if (copied) clipboard.copy(bytes, true, clipboardSeconds)
+    view.code.fill(0)
+    view.nextCode.fill(0)
+    return copied
 }
