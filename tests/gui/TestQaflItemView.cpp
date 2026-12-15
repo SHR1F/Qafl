@@ -55,6 +55,7 @@
 #include <QTemporaryDir>
 #include <QImage>
 #include <QTest>
+#include <QStackedWidget>
 #include <QToolButton>
 
 #include <memory>
@@ -298,6 +299,42 @@ private slots:
     // A long folder name ran past the sidebar instead of ending in "…" (round 2 audit). With
     // "stretch last section" also on, Qt keeps the folder tree's only column as wide as its
     // longest name once it has laid out a vault opened from its file; the column must only stretch.
+    // Spec 2.1: with nothing chosen in a list that has items, the item pane stays and shows the
+    // faint logo with "Select an item or press Ctrl+N" instead of collapsing.
+    void testNothingSelectedShowsEmptyPane()
+    {
+        auto* view = m_vault->entryView();
+        auto* preview = m_vault->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget"));
+        QVERIFY(view && preview);
+        m_vault->findChild<QToolButton*>(QStringLiteral("qaflAllItems"))->click();
+        QCoreApplication::processEvents();
+        view->selectionModel()->clear();
+        QCoreApplication::processEvents();
+        auto* stack = preview->findChild<QStackedWidget*>(QStringLiteral("stackedWidget"));
+        QVERIFY(stack);
+        QTRY_VERIFY(preview->isVisible());
+        QTRY_COMPARE(stack->currentWidget()->objectName(), QStringLiteral("qaflEmptyPreview"));
+
+        // Choosing an item replaces the empty state with the item.
+        view->setCurrentEntry(m_full);
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(stack->currentWidget()->objectName() != QStringLiteral("qaflEmptyPreview"));
+
+        // A very wide pane keeps the item's content in a centred column of at most 720 px.
+        auto* body = preview->findChild<QWidget*>(QStringLiteral("qaflDetailsBody"));
+        QVERIFY(body);
+        m_window->resize(1900, 900);
+        QCoreApplication::processEvents();
+        if (body->width() > 720 + 2 * 24) {
+            const auto margins = body->layout()->contentsMargins();
+            QVERIFY(qAbs(margins.left() - margins.right()) <= 1);
+            QVERIFY2(body->width() - margins.left() - margins.right() <= 720,
+                     qPrintable(QString::number(body->width() - margins.left() - margins.right())));
+        }
+        m_window->resize(1280, 800);
+        QCoreApplication::processEvents();
+    }
+
     void testLongFolderNameFitsSidebar()
     {
         auto* tree = m_vault->findChild<QTreeView*>(QStringLiteral("groupView"));
