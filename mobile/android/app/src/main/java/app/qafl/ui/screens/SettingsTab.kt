@@ -330,7 +330,7 @@ private fun SettingsPageScreen(
                         onChoose(choiceOf(themeTitle, themes, s.theme) { v -> actions.onChange { it.copy(theme = v) } })
                     }
                     if (state.showLanguage) {
-                        ValueRow(QaflIcons.Globe, stringResource(R.string.settings_language), state.language ?: stringResource(R.string.language_system), actions.onLanguage)
+                        ValueRow(QaflIcons.Globe, stringResource(R.string.settings_language), state.language ?: stringResource(R.string.language_system), onClick = actions.onLanguage)
                     }
                 }
                 Group(null) { AccentRow(s.accent) { a -> actions.onChange { it.copy(accent = a) } } }
