@@ -471,8 +471,8 @@ class AppController(private val context: Context, val graph: AppGraph) {
             }
             scope.launch {
                 val result = session.unlockWithRawKey(ref, raw)
-                unlockWorking = false
                 handle(result, ref, viaPassword = false)
+                unlockWorking = false
             }
         }
     }
@@ -487,8 +487,8 @@ class AppController(private val context: Context, val graph: AppGraph) {
         val key = keyFile?.copyOf()
         scope.launch {
             val result = session.unlockWithPassword(ref, password.takeIf { it.isNotEmpty() }, key)
-            unlockWorking = false
             handle(result, ref, viaPassword = true)
+            unlockWorking = false
         }
     }
 
